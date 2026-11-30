@@ -321,6 +321,14 @@ async def test_a_requested_for_change_in_fulfilment_is_refused_and_tasks_stay(
         a.tenant, uuid.UUID(record["id"]),
     )  # fmt: skip
     assert [t["status"] for t in tasks] == ["in_progress"]  # the technicians' work stays
+    lines = await world.sql(
+        "SELECT new_value, reason FROM field_changes WHERE tenant_id = $1 AND record_id = $2"
+        " AND field = 'edit_refused'",
+        a.tenant, uuid.UUID(record["id"]),
+    )  # fmt: skip
+    [line] = lines  # history explains the refusal (its own transaction), never values
+    assert line["reason"] == "request_in_fulfilment"
+    assert json.loads(line["new_value"]) == {"keys": ["requested_for"]}
 
 
 async def test_a_half_decided_stage_is_opened_again_in_full_never_kept_half_way(

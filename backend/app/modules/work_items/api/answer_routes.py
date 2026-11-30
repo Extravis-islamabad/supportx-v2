@@ -75,11 +75,13 @@ def add_answer_routes(router: APIRouter, wtype: WorkItemType) -> None:
                 facts=RequestFacts.of(request),
             )
         except Conflict as refused:
-            if refused.instance_code == restarts.IN_FULFILMENT:
-                context = request.state.tenant_context
-                async with request.app.state.db.tenant_session(context) as own:
-                    keys = str(refused.params.get("keys", "")).split(",")
-                    await restarts.note_refused(own, record_id, keys, source=source_of(request))
+            await restarts.note_refused_in_own_session(
+                request.app.state.db,
+                request.state.tenant_context,
+                record_id,
+                refused,
+                source=source_of(request),
+            )
             raise
         set_etag(response, record.version)
         return AnswersOut(version=record.version, restarted=keys)

@@ -456,3 +456,23 @@ async def note_refused(
         reason=IN_FULFILMENT,
         subtype=record_type,
     )
+
+
+async def note_refused_in_own_session(
+    database: Any,  # noqa: ANN401 - the app's Database (app.state.db), as log_refusal takes it
+    context: Any,  # noqa: ANN401 - the request's TenantContext
+    record_id: uuid.UUID,
+    refused: Conflict,
+    *,
+    source: Source,
+) -> None:
+    """D-192: after an in-fulfilment refusal, its history line in a fresh transaction.
+
+    Any route whose edit may be refused this way calls it before re-raising (the answers and the
+    record's own PATCH); other conflicts are left alone.
+    """
+    if refused.instance_code != IN_FULFILMENT:
+        return
+    keys = [k for k in str(refused.params.get("keys", "")).split(",") if k]
+    async with database.tenant_session(context) as own:
+        await note_refused(own, record_id, keys, source=source)

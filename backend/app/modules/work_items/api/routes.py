@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_permission, require_signed_in
 from app.core.database import TenantSession
-from app.core.errors import BadRequest, ProblemDetail
+from app.core.errors import BadRequest, Conflict, ProblemDetail
 from app.core.recent_auth import RecentAuth
 from app.modules.ai import GATEWAY_STATE, Gateway
 from app.modules.audit import AuditNote, RequestFacts, audited, entries_for_changes
@@ -117,6 +117,7 @@ from app.modules.work_items.service import (
     release_links,
     requester_requests,
     resolution,
+    restarts,
     stage_approvals,
 )
 from app.modules.work_items.service import change_boards as board_service
@@ -3265,17 +3266,27 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
         """Change the fields you send. Needs If-Match. Priority by hand needs a reason."""
         values = body.model_dump(include=body.model_fields_set)
         reason = values.pop("edit_reason", None)
-        view = await service.update(
-            session,
-            subject,
-            wtype,
-            record_id,
-            expected_version=version,
-            values=values,
-            source=source_of(request),
-            reason=reason,
-            facts=RequestFacts.of(request),
-        )
+        try:
+            view = await service.update(
+                session,
+                subject,
+                wtype,
+                record_id,
+                expected_version=version,
+                values=values,
+                source=source_of(request),
+                reason=reason,
+                facts=RequestFacts.of(request),
+            )
+        except Conflict as refused:  # D-192: a requested-for change in fulfilment; history says so
+            await restarts.note_refused_in_own_session(
+                request.app.state.db,
+                request.state.tenant_context,
+                record_id,
+                refused,
+                source=source_of(request),
+            )
+            raise
         set_etag(response, view.record.version)
         return WorkItemOut.of(view)
 
