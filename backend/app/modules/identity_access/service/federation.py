@@ -20,6 +20,7 @@ from app.core.config import Settings
 from app.core.errors import ServiceUnavailable
 from app.core.logging import get_logger
 from app.modules.identity_access.infra.keycloak_admin import (
+    IdentityAdminNotApplied,
     IdentityAdminRefused,
     IdentityAdminUnavailable,
     KeycloakAdmin,
@@ -71,7 +72,15 @@ def _identity(settings: Settings) -> KeycloakAdmin:
     return admin
 
 
+NOT_APPLIED = "ldap_federation_not_applied"  # Keycloak said yes but didn't store it (read back)
+
+
 def _failed(exc: Exception) -> FederationFailed:
+    if isinstance(exc, IdentityAdminNotApplied):
+        # Key names only (never a value: the config holds the bind password). The directory keeps
+        # its saved settings and this code; the admin can save again (the worker retries).
+        log.warning("ldap_federation_not_applied", keys=exc.keys)
+        return FederationFailed(NOT_APPLIED)
     if isinstance(exc, IdentityAdminRefused):
         # The message can name the customer's server; the log keeps it, the screen gets a code.
         log.warning("ldap_federation_refused", status=exc.status, reason=exc.message)
@@ -95,7 +104,7 @@ async def put_ldap_federation(
     try:
         component_id = await admin.put_federation_component(component(await admin.realm_id()))
         await admin.replace_federation_mappers(component_id, mappers(component_id))
-    except (IdentityAdminUnavailable, IdentityAdminRefused) as exc:
+    except (IdentityAdminUnavailable, IdentityAdminRefused, IdentityAdminNotApplied) as exc:
         raise _failed(exc) from exc
     finally:
         await admin.close()

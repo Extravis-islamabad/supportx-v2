@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY, Database
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
+from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.identity_access.domain import sso
 from app.modules.identity_access.events import SsoProviderChanged
@@ -54,6 +55,10 @@ from app.shared.ids import new_id
 
 # Settings that decide how SupportX connects: a change sends the set-up back to draft.
 CONNECTION_KEYS = ("issuer", "client_id", "scopes", "sso_url", "certificate", "entity_id")
+
+log = get_logger(__name__)
+
+SECRET_NOT_KEPT = "sso_secret_not_kept"  # noqa: S105 - a problem code: Keycloak dropped the secret (read back)
 
 
 @dataclass(frozen=True)
@@ -542,6 +547,12 @@ async def update_provider(  # noqa: PLR0913, PLR0915 - the record and its input;
     if connection_changed and row.state == "on":
         raise Conflict(code="sso_switch_off_first")
     state: sso.State = "draft" if connection_changed else row.state  # type: ignore[assignment]  # the column only holds states
+    # No new secret entered: keep the stored one, server-side (Keycloak 26.8.1 drops it from a
+    # provider updated without one, #655 run 5). Keycloak returns it masked, and a PUT carrying
+    # that masked form keeps the stored secret. It never leaves the server or reaches a log.
+    secret = values.client_secret
+    if secret is None:
+        secret = await _stored_secret(keycloak, row.alias)
     try:
         await keycloak.update_provider(
             row.alias,
@@ -551,12 +562,17 @@ async def update_provider(  # noqa: PLR0913, PLR0915 - the record and its input;
                 display_name=values.display_name.strip(),
                 config=config,
                 state=state,
-                client_secret=values.client_secret,
+                client_secret=secret,
                 post_broker_flow=await _post_broker_flow(session),
             ),
         )
     except IdentityAdminRefused as exc:
         raise Conflict(code="sso_provider_refused") from exc
+    if secret is not None and await _stored_secret(keycloak, row.alias) is None:
+        # Read back: Keycloak said yes but no longer holds a secret. The transaction rolls back,
+        # so SupportX keeps the set-up as it was; the admin enters the secret again.
+        log.warning("sso_secret_not_kept", alias=row.alias)
+        raise Conflict(code=SECRET_NOT_KEPT)
     mapping = values.mapping or (
         sso.SAML_MAPPING if values.protocol == "saml" else sso.OIDC_MAPPING
     )
@@ -729,6 +745,13 @@ async def get_provider(session: AsyncSession, provider_id: uuid.UUID) -> SsoView
     if row is None:
         raise NotFound(code="sso_provider_not_found")
     return _view(row)
+
+
+async def _stored_secret(keycloak: IdentityAdmin, alias: str) -> str | None:
+    """The provider's stored client secret as Keycloak returns it (masked), or None if none."""
+    stored = await keycloak.provider(alias)
+    found = ((stored or {}).get("config") or {}).get("clientSecret")
+    return str(found) if found else None
 
 
 async def _post_broker_flow(session: AsyncSession) -> str | None:

@@ -147,3 +147,18 @@ def test_a_too_long_name_is_skipped_alone() -> None:
     assert isinstance(change, DirectoryPerson)
     assert "first_name" not in change.values
     assert change.skipped == (("first_name", SkipReason.TOO_LONG),)
+
+
+def test_a_removed_filter_is_sent_empty_never_left_out() -> None:
+    """Keycloak keeps a config key a PUT leaves out (#655 run 5), so a removed filter would go on
+    narrowing who is imported. The key is always sent: the filter, or empty."""
+    with_filter = component(
+        replace(AD, user_filter="(department=IT)"), name="x", realm_id="r", bind_password="p"
+    )
+    assert with_filter["config"]["customUserSearchFilter"] == ["(department=IT)"]
+    cleared = component(replace(AD, user_filter=""), name="x", realm_id="r", bind_password="p")
+    assert cleared["config"]["customUserSearchFilter"] == []  # present, and empty
+    assert (
+        component(AD, name="x", realm_id="r", bind_password="p")["config"]["customUserSearchFilter"]
+        == []
+    )

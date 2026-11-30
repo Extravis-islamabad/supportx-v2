@@ -48,6 +48,41 @@ class IdentityAdminRefused(Exception):
         self.message = message
 
 
+class IdentityAdminNotApplied(Exception):
+    """Keycloak answered a write with success but didn't store it (read back): the keys only.
+
+    Keycloak 26.8.1 accepts some writes and changes nothing: a component config key left out of
+    a PUT is kept, and an identity provider updated without its secret loses it (#655 run 5).
+    Never a value: config can hold a bind password or a client secret.
+    """
+
+    def __init__(self, keys: list[str]) -> None:
+        super().__init__(f"not applied: {', '.join(keys)}")
+        self.keys = keys
+
+
+# Config keys Keycloak never returns as stored (secrets come back masked): not compared.
+_MASKED_CONFIG_KEYS = frozenset({"bindCredential", "clientSecret"})
+
+
+def _unapplied_config(sent: dict[str, Any], stored: dict[str, Any]) -> list[str]:
+    """The config keys whose stored values differ from what was sent (names only).
+
+    A key sent with no values must be absent or empty once stored (`[]` or `[""]`).
+    """
+    wrong: list[str] = []
+    for key, values in sent.items():
+        if key in _MASKED_CONFIG_KEYS:
+            continue
+        kept = stored.get(key)
+        if not values:
+            if kept not in (None, [], [""]):
+                wrong.append(key)
+        elif kept != values:
+            wrong.append(key)
+    return sorted(wrong)
+
+
 @dataclass(frozen=True)
 class Organization:
     """A tenant's Keycloak organization (alias = tenant slug)."""
@@ -317,15 +352,29 @@ class KeycloakAdmin:
         return next((c for c in found or [] if c.get("name") == name), None)
 
     async def put_federation_component(self, body: dict[str, Any]) -> str:  # Any: Keycloak's JSON
-        """Create or replace the component (matched by its name); its ID."""
+        """Create or replace the component (matched by its name); its ID.
+
+        Read back after the write: a config value Keycloak didn't store (a cleared filter it
+        kept, #655 run 5) raises `IdentityAdminNotApplied` naming the keys, never a value.
+        """
         current = await self.federation_component(str(body["name"]))
         if current is None:
             response = await self._call("POST", "/components", json=body)
             assert response is not None  # noqa: S101 - _call returns None only with missing_ok
             location = str(response.headers.get("Location", ""))
-            return location.rstrip("/").rsplit("/", 1)[-1]
-        await self._call("PUT", f"/components/{current['id']}", json={**body, "id": current["id"]})
-        return str(current["id"])
+            component_id = location.rstrip("/").rsplit("/", 1)[-1]
+        else:
+            component_id = str(current["id"])
+            await self._call(
+                "PUT", f"/components/{component_id}", json={**body, "id": component_id}
+            )
+        stored = await self._json("GET", f"/components/{component_id}", missing_ok=True)
+        wrong = _unapplied_config(
+            dict(body.get("config") or {}), dict((stored or {}).get("config") or {})
+        )
+        if stored is None or wrong:
+            raise IdentityAdminNotApplied(wrong or ["component"])
+        return component_id
 
     async def replace_federation_mappers(
         self,
