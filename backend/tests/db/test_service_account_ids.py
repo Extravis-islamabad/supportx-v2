@@ -21,19 +21,21 @@ __all__ = ["module_world", "shared_world"]  # the fixtures, used by name
 
 async def test_only_service_accounts_active_or_not_and_only_this_tenants(world: World) -> None:
     a, b = world.a, world.b
-    service, retired_service, person, gone_person, vendor = await seed_users(
+    service, retired_service, removed_service, person, gone_person, vendor = await seed_users(
         world.db,
         a.tenant,
         [
             {"user_type": "technician"},  # made a service account below
             {"user_type": "technician", "status": "disabled"},  # likewise
+            {"user_type": "technician"},  # likewise, then soft-deleted
             {"user_type": "technician"},
             {"user_type": "technician", "status": "disabled"},
             {"user_type": "vendor_support"},
         ],
     )
     [elsewhere] = await seed_users(world.db, b.tenant, [{"user_type": "technician"}])
-    for tenant, ids in ((a.tenant, [service, retired_service]), (b.tenant, [elsewhere])):
+    made = [service, retired_service, removed_service]
+    for tenant, ids in ((a.tenant, made), (b.tenant, [elsewhere])):
         # A service account never signs in (0052's check): no subject, no address.
         await world.sql(
             "UPDATE users SET user_type = 'service', external_subject = NULL, email = NULL,"
@@ -41,8 +43,22 @@ async def test_only_service_accounts_active_or_not_and_only_this_tenants(world: 
             tenant,
             ids,
         )
-    asked = [service, retired_service, person, gone_person, vendor, elsewhere, uuid.uuid4()]
+    await world.sql(
+        "UPDATE users SET deleted_at = now() WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        removed_service,
+    )  # lane C's #651 note: a removed account is still not a person
+    asked = [
+        service,
+        retired_service,
+        removed_service,
+        person,
+        gone_person,
+        vendor,
+        elsewhere,
+        uuid.uuid4(),
+    ]
     async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
         found = await service_account_ids(session, asked)
         assert await service_account_ids(session, []) == frozenset()
-    assert found == {service, retired_service}
+    assert found == {service, retired_service, removed_service}
