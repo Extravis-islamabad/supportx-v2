@@ -7792,6 +7792,42 @@
         "type": "object"
       }
     },
+    "work_items.survey_definition.changed": {
+      "1": {
+        "description": "A survey definition changed (survey engine SV1): lists and open editors refetch.\n\nIDs and codes only: never the survey's texts. `change` says what happened.",
+        "properties": {
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "published",
+              "draft_opened",
+              "enabled",
+              "disabled",
+              "retired"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition_id",
+          "change",
+          "version"
+        ],
+        "title": "SurveyDefinitionChanged",
+        "type": "object"
+      }
+    },
     "work_items.task.assigned": {
       "1": {
         "description": "A task was given to someone (WP-046a S1; REQ-INC-076 AC1): its owner is told.\n\nRaised when a task is made with an owner or its owner changes to another person. IDs only;\nthe notification source reads the task and its record at send time.",

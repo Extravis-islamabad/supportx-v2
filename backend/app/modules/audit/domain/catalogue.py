@@ -368,6 +368,13 @@ ACTIONS: dict[str, Action] = _actions(
     ("service_request.settings_changed", AuditCategory.CONFIGURATION, "work_items"),
     ("portal.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # WP-032 D8
     ("approvals.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # D-146 chair
+    ("surveys.definition_created", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_updated", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_published", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.draft_opened", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_enabled", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_disabled", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_retired", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.category_created", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.category_changed", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.template_created", AuditCategory.CONFIGURATION, "work_items"),

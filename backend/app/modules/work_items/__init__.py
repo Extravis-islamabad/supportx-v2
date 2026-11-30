@@ -61,6 +61,7 @@ from app.modules.work_items.api.portal_routes import router as portal_router
 from app.modules.work_items.api.portal_task_routes import router as portal_task_router
 from app.modules.work_items.api.repeat_routes import router as repeat_router
 from app.modules.work_items.api.routes import build_router
+from app.modules.work_items.api.survey_routes import router as survey_router
 from app.modules.work_items.domain.closure import OpenItem, OpenWorkKind
 from app.modules.work_items.domain.types import (
     CHANGE,
@@ -135,6 +136,7 @@ from app.modules.work_items.service.realtime import CHANNELS, ROUTES
 from app.modules.work_items.service.reporting import register_sources, unregister_sources
 from app.modules.work_items.service.sla import register_sla
 from app.modules.work_items.service.stage_approvals import register as register_stage_approvals
+from app.modules.work_items.service.surveys import PERMISSIONS as SURVEY_PERMISSIONS
 from app.modules.work_items.service.usage import register_record_usage
 from app.modules.work_items.service.work_items import labels_of
 from app.shared.files.ports import register_owner_access, unregister_owner_access
@@ -267,6 +269,7 @@ module = ModuleSpec(
         portal_task_router,  # WP-047a S5: task-only owners' own tasks
         portal_home_router,  # WP-032 D1
         approval_settings_router,  # D-146: the approval chair (WP-048b S2)
+        survey_router,  # the survey engine SV1: definitions for lane C's designer
         delegation_router,  # WP-047a S3b (REQ-SR-035): approval delegations
         change_board_router,  # WP-045b S2
         repeat_router,  # WP-044c D16: the problem module's
@@ -290,6 +293,7 @@ module = ModuleSpec(
         SERVICE_REQUEST.feature,  # task-only owners' own plan tasks (WP-047a S5)
         INCIDENT.feature,  # the portal home's summary: the portal is the incident feature's
         None,  # approval settings: the engine is core, every type with approvals uses them
+        None,  # surveys: incidents and requests are both Essentials; rights decide
         SERVICE_REQUEST.feature,  # approval delegations (WP-047a S3b): request approvals
         CHANGE.feature,  # change advisory boards
         PROBLEM.feature,  # repeat incident rules (D-140 item 5: not in Essentials)
@@ -313,6 +317,7 @@ module = ModuleSpec(
             "config.service_desk", "incident", defaults=((SERVICE_DESK_MANAGER, "all"),)
         ),
         *portal.PERMISSIONS,  # WP-028 D2 (pending the product owner)
+        *SURVEY_PERMISSIONS,  # the survey engine: surveys.manage, surveys.view_results
     ),
     channels=CHANNELS,
     realtime=ROUTES,
