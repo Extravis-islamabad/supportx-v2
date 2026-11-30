@@ -10,6 +10,7 @@ from app.shared.db.rls import (
     ADDRESSES_ROLE,
     APP_ROLE,
     PLATFORM_AUDIT_WRITER_ROLE,
+    RUNTIME_ROLES,
     definer_function_statements,
     definer_only_table_statements,
     function_grant_statements,
@@ -69,3 +70,16 @@ def test_a_definer_only_table_has_rls_no_policy_and_no_grant() -> None:
     assert statements[0] == "ALTER TABLE x_chain ENABLE ROW LEVEL SECURITY"
     assert not any("FORCE" in s or "POLICY" in s or s.startswith("GRANT") for s in statements)
     assert "REVOKE ALL ON x_chain FROM PUBLIC" in statements
+
+
+def test_every_runtime_role_is_revoked_but_the_tables_own() -> None:
+    """The coordinator: no runtime role keeps a grant on a restricted table, the grantee aside."""
+    assert set(RUNTIME_ROLES) >= {APP_ROLE, ADDRESSES_ROLE, PLATFORM_AUDIT_WRITER_ROLE}
+    assert {"supportx_report", "supportx_relay"} <= set(RUNTIME_ROLES)
+    only = definer_only_table_statements("x_chain")
+    for role in ("PUBLIC", *RUNTIME_ROLES):
+        assert f"REVOKE ALL ON x_chain FROM {role}" in only, role
+    owned = role_table_statements("x_runs", ADDRESSES_ROLE, ("SELECT",))
+    for role in ("PUBLIC", *RUNTIME_ROLES):
+        revoked = f"REVOKE ALL ON x_runs FROM {role}" in owned
+        assert revoked is (role != ADDRESSES_ROLE), role

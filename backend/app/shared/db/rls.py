@@ -30,6 +30,9 @@ REPORT_ROLE = "supportx_report"
 ADDRESSES_ROLE = "supportx_addresses"
 # The realm Job's role for the platform audit chain (ADR-054): EXECUTE on its append definer only.
 PLATFORM_AUDIT_WRITER_ROLE = "supportx_platform_audit_writer"
+# Every runtime role tooling/sql/roles.sql makes (never the migrator, which owns everything): the
+# roles a restricted table revokes, so nobody but its own grantee keeps a grant (the coordinator).
+RUNTIME_ROLES = (APP_ROLE, RELAY_ROLE, REPORT_ROLE, ADDRESSES_ROLE, PLATFORM_AUDIT_WRITER_ROLE)
 # Runtime roles a definer may be granted to (each made by tooling/sql/roles.sql); never the owner.
 DEFINER_GRANTEES = frozenset({APP_ROLE, ADDRESSES_ROLE, PLATFORM_AUDIT_WRITER_ROLE})
 # Roles that reach a table of their own (`role_table_statements`): never the app role.
@@ -186,6 +189,10 @@ def definer_function_statements(  # noqa: PLR0913 - one statement's parts, expli
 
     `arguments` are named (`p_subject uuid`); the signature for the grants is derived from
     their types. `grantee` is supportx_app unless named (one of `DEFINER_GRANTEES`, ADR-054).
+
+    **The body must name its tenant in every query.** A definer runs as the migrator, whose
+    maintenance policies are `USING (true)`: RLS doesn't narrow it to `app.tenant_id` (#655's
+    first DB run found a definer reading every tenant's rows that way).
     """
     if grantee not in DEFINER_GRANTEES:
         msg = f"a definer may be granted only to {sorted(DEFINER_GRANTEES)}"
@@ -222,7 +229,9 @@ def function_grant_statements(signature: str, role: str) -> list[str]:
 def role_table_statements(table: str, role: str, privileges: tuple[str, ...]) -> list[str]:
     """A table one non-app runtime role reaches, and nobody else (D-190: the address job's runs).
 
-    RLS enabled and forced, one policy for that role alone, every other grant revoked.
+    RLS enabled and forced, one policy for that role alone, PUBLIC's and every other runtime
+    role's grants revoked. The policy is `USING (true)`: the role sees every row, so this is only
+    for tables holding **no tenant data** (no tenant_id, nothing per tenant).
     """
     t = _check(table)
     if role not in _TABLE_ROLES or not privileges or not set(privileges) <= {"SELECT", "INSERT"}:
@@ -233,7 +242,7 @@ def role_table_statements(table: str, role: str, privileges: tuple[str, ...]) ->
         f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY",
         f"CREATE POLICY {t}_{role} ON {t} TO {role} USING (true) WITH CHECK (true)",
         f"REVOKE ALL ON {t} FROM PUBLIC",
-        f"REVOKE ALL ON {t} FROM {APP_ROLE}",
+        *(f"REVOKE ALL ON {t} FROM {other}" for other in RUNTIME_ROLES if other != role),
         f"GRANT {', '.join(sorted(privileges))} ON {t} TO {role}",
     ]
 
@@ -248,7 +257,7 @@ def definer_only_table_statements(table: str) -> list[str]:
     return [
         f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY",
         f"REVOKE ALL ON {t} FROM PUBLIC",
-        f"REVOKE ALL ON {t} FROM {APP_ROLE}",
+        *(f"REVOKE ALL ON {t} FROM {role}" for role in RUNTIME_ROLES),
     ]
 
 

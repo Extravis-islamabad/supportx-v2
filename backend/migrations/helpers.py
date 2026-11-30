@@ -87,6 +87,8 @@ def create_definer_function(  # noqa: PLR0913 - one function's parts, explicit
 
     The one way a migration makes one (#476, D-168): the body is reviewed with the migration;
     everything that decides who may run it is here. `grantee`: the app unless named (ADR-054).
+    The body must name its tenant in every query: a definer runs as the migrator, whose
+    maintenance policies are `USING (true)`, so RLS doesn't narrow it.
     """
     for statement in definer_function_statements(
         name, arguments, returns, body, language=language, volatility=volatility, grantee=grantee
@@ -101,13 +103,17 @@ def grant_function_execute(signature: str, role: str) -> None:
 
 
 def restrict_table_to_role(table: str, role: str, privileges: tuple[str, ...]) -> None:
-    """A table only one non-app runtime role reaches (D-190: the address job's run records)."""
+    """A table only one non-app runtime role reaches (D-190: the address job's run records).
+
+    Its policy is `USING (true)`: only for tables with no tenant data. Every other runtime role's
+    grants are revoked.
+    """
     for statement in role_table_statements(table, role, privileges):
         op.execute(statement)
 
 
 def make_definer_only(table: str) -> None:
-    """A table only its owner's definers reach: RLS on, no policy, no grant (ADR-054)."""
+    """A table only its owner's definers reach: RLS on, no policy, every runtime role revoked."""
     for statement in definer_only_table_statements(table):
         op.execute(statement)
 
