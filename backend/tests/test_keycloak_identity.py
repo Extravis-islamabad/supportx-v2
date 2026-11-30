@@ -2,11 +2,13 @@
 
 import json
 import secrets
+from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
+from app.modules.identity_access.domain.client_addresses import drifted_keys, shipped_client_keys
 from app.modules.identity_access.domain.security_notice_import import NOTICE_TYPES
 from tooling.keycloak_identity import (
     CLIENT_ID,
@@ -26,6 +28,8 @@ from tooling.keycloak_identity import (
     Outcome,
     Result,
     Target,
+    _ensure_sign_in_clients,
+    password_grant_shipped,
     run,
     smtp_from_env,
 )
@@ -529,3 +533,58 @@ async def test_d187_undeclared_attributes_are_kept_for_admins_only_even_if_set_o
     keycloak.writes.clear()
     second = await _run(keycloak)
     assert (second.outcome, keycloak.writes) == (Outcome.READY, [])
+
+
+REALM_FILES = Path(__file__).resolve().parents[2] / "deploy/helm/supportx/files/keycloak"
+SIGN_IN_CLIENTS = ("supportx-console", "supportx-portal")
+
+
+def _realm_clients(kind: str) -> list[dict[str, Any]]:
+    realm = json.loads((REALM_FILES / kind / "supportx-realm.json").read_text())
+    return [c for c in realm["clients"] if c["clientId"] in SIGN_IN_CLIENTS]
+
+
+@pytest.mark.parametrize(("kind", "password_grant"), [("base", False), ("dev", True)])
+async def test_a_fresh_realm_matches_the_shipped_baseline(kind: str, password_grant: bool) -> None:
+    """#655 re-run: a fresh realm shows zero drift, and the realm Job writes exactly the baseline.
+
+    The baseline the address job judges drift by (`shipped_client_keys`) must be what the realm
+    files ship and what the realm Job resets: the chart's base realm, and the dev realm with the
+    dev quick sign-in on (its password grant, D-151).
+    """
+    files = _realm_clients(kind)
+    assert len(files) == len(SIGN_IN_CLIENTS)
+    for client in files:
+        assert drifted_keys(client, password_grant=password_grant) == [], client["clientId"]
+    keycloak = FakeKeycloak()
+    keycloak.clients += [{**c, "id": f"file-{i}"} for i, c in enumerate(files)]
+    drift: list[dict[str, Any]] = []
+    async with httpx.AsyncClient(
+        base_url=BASE, transport=httpx.MockTransport(keycloak.handler)
+    ) as http:
+        changes = await _ensure_sign_in_clients(
+            http, {}, "supportx", drift, password_grant=password_grant
+        )
+    assert changes == []
+    assert drift == []
+    # And what the realm Job writes is exactly the baseline: a drifted client is put back to it.
+    keycloak.clients[0] = {**keycloak.clients[0], "directAccessGrantsEnabled": not password_grant}
+    async with httpx.AsyncClient(
+        base_url=BASE, transport=httpx.MockTransport(keycloak.handler)
+    ) as http:
+        await _ensure_sign_in_clients(http, {}, "supportx", drift, password_grant=password_grant)
+    assert [d["keys"] for d in drift] == [["directAccessGrantsEnabled"]]
+    for name in SIGN_IN_CLIENTS:
+        held = keycloak.client(name)
+        assert {k: held.get(k) for k in shipped_client_keys()} == shipped_client_keys(
+            password_grant=password_grant
+        )
+
+
+def test_the_dev_password_grant_is_shipped_only_on_loopback_with_quick_sign_in() -> None:
+    assert password_grant_shipped("http://localhost:28080", "true") is True
+    assert password_grant_shipped("http://127.0.0.1:28080", "TRUE") is True
+    assert password_grant_shipped("http://localhost:28080", "false") is False
+    assert password_grant_shipped("http://localhost:28080", None) is False
+    assert password_grant_shipped("https://id.example.com", "true") is False  # never in a cluster
+    assert password_grant_shipped("http://keycloak:8080", "true") is False

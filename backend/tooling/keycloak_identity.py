@@ -80,19 +80,21 @@ import time
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
+from urllib.parse import urlsplit
 
 import asyncpg
 import httpx
 
 from app.modules.identity_access.domain.client_addresses import (
     SHIPPED_CLIENT_ATTRIBUTES,
-    SHIPPED_CLIENT_KEYS,
     SHIPPED_MAPPERS,
+    shipped_client_keys,
 )
 from app.modules.identity_access.domain.password_policy import PasswordPolicy, to_keycloak
 from app.modules.identity_access.domain.security_notice_import import LOCKOUT as LOCKOUT_POLICY
 from app.modules.identity_access.domain.security_notice_import import NOTICE_TYPES
 from app.modules.identity_access.domain.sso import POST_BROKER_FLOW
+from tooling.keycloak_dev_sync import local_host
 from tooling.keycloak_theme import KeycloakUnavailableError, admin_token
 
 CLIENT_ID = "supportx-identity"
@@ -195,6 +197,9 @@ class Target:
     # The platform audit chain (ADR-054), as supportx_addresses: drift found here is appended.
     platform_audit_url: str = field(repr=False, default="")
     smtp: dict[str, str] | None = field(repr=False, default=None)  # Keycloak's smtpServer
+    # The local dev stack's quick sign-in (D-151) is on: the dev realm's password grant is then
+    # shipped, not drift. Honoured only for a loopback Keycloak (see `password_grant_shipped`).
+    password_grant: bool = False
 
 
 CLIENT_TEXTS = {
@@ -804,8 +809,19 @@ async def _ensure_addresses_client(  # noqa: C901, PLR0912, PLR0915 - one accoun
     return changes
 
 
+def password_grant_shipped(keycloak_url: str, quick_sign_in: str | None) -> bool:
+    """The dev realm's password grant is shipped only with the quick sign-in on, on loopback."""
+    on = (quick_sign_in or "").strip().lower() == "true"
+    return on and local_host(urlsplit(keycloak_url).hostname)
+
+
 async def _ensure_sign_in_clients(
-    client: httpx.AsyncClient, headers: dict[str, str], realm: str, drift: list[dict[str, Any]]
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    realm: str,
+    drift: list[dict[str, Any]],
+    *,
+    password_grant: bool = False,
 ) -> list[str]:
     """The console and portal clients' shipped settings, reset on every run (lane C, #655).
 
@@ -824,7 +840,10 @@ async def _ensure_sign_in_clients(
             continue
         held = found.json()[0]
         shipped_attributes: dict[str, str] = dict(SHIPPED_CLIENT_ATTRIBUTES)
-        body: dict[str, Any] = {**SHIPPED_CLIENT_KEYS, "attributes": shipped_attributes}
+        body: dict[str, Any] = {
+            **shipped_client_keys(password_grant=password_grant),
+            "attributes": shipped_attributes,
+        }
         moved = _changed_keys(held, body)
         mappers = {str(m.get("name")) for m in held.get("protocolMappers") or []}
         if mappers - SHIPPED_MAPPERS:
@@ -982,7 +1001,9 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     changes += await _ensure_smtp(client, headers, target.realm, target.smtp)
     changes += await _ensure_email_theme(client, headers, target.realm)
     # After the mappers above: the sign-in clients' shipped settings (the address job's baseline).
-    changes += await _ensure_sign_in_clients(client, headers, target.realm, drift)
+    changes += await _ensure_sign_in_clients(
+        client, headers, target.realm, drift, password_grant=target.password_grant
+    )
     await _audit_drift(target.platform_audit_url, drift)
     return Result(Outcome.UPDATED if changes else Outcome.READY, tuple(changes))
 
@@ -1031,6 +1052,9 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
         platform_audit_url=env.get("SUPPORTX_PLATFORM_AUDIT_DATABASE_URL", ""),
         federation_secret=env.get("SUPPORTX_KEYCLOAK_FEDERATION_CLIENT_SECRET", ""),
         smtp=smtp_from_env(dict(env)),
+        password_grant=password_grant_shipped(
+            env["SUPPORTX_KEYCLOAK_URL"], env.get("SUPPORTX_DEV_QUICK_SIGN_IN")
+        ),
     )
     try:
         result = asyncio.run(
