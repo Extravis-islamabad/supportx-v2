@@ -126,6 +126,14 @@ CLIENT_ID_ENV = {
 }
 
 
+class ResetNotTakenError(RuntimeError):
+    """Keycloak answered a reset but kept the old value.
+
+    #655 run 4: Keycloak 26.8.1 ignores a null in a client PUT. The message names the client and
+    the keys, never a value.
+    """
+
+
 class ClientIdMismatchError(RuntimeError):
     """An existing sign-in client's internal ID isn't the configured one (#655).
 
@@ -650,6 +658,35 @@ async def _first_id(
     return str(items[0]["id"]) if items else None
 
 
+def _explicit(body: dict[str, Any]) -> dict[str, Any]:
+    """A reset body with no null anywhere, or refused before any PUT.
+
+    Keycloak ignores a null in a PUT and keeps the old value, so an unset value must be written
+    as its type's empty value instead. Every shipped value is explicit (tested).
+    """
+    nulls = [k for k, v in body.items() if v is None]
+    nulls += [f"attributes.{k}" for k, v in (body.get("attributes") or {}).items() if v is None]
+    if nulls:
+        msg = f"keycloak identity: a reset body holds nulls ({', '.join(sorted(nulls))})"
+        raise ValueError(msg)
+    return body
+
+
+async def _read_back(
+    client: httpx.AsyncClient, headers: dict[str, str], path: str, label: str, body: dict[str, Any]
+) -> None:
+    """After a reset: every key of `body` must now hold its value, or fail loudly (keys only)."""
+    fresh = await client.get(path, headers=headers)
+    fresh.raise_for_status()
+    left = _changed_keys(fresh.json(), body)
+    if left:
+        msg = (
+            f"keycloak identity: the reset of {label} did not take for: {', '.join(left)}"
+            " (Keycloak kept the old value)"
+        )
+        raise ResetNotTakenError(msg)
+
+
 async def _names(
     client: httpx.AsyncClient, headers: dict[str, str], path: str, key: str
 ) -> list[str]:
@@ -755,9 +792,12 @@ async def _ensure_addresses_client(  # noqa: C901, PLR0912, PLR0915 - one accoun
             put = await client.put(
                 f"{admin}/clients/{internal}",
                 headers=headers,
-                json={**held, **body, "attributes": attributes},
+                json=_explicit({**held, **body, "attributes": attributes}),
             )
             put.raise_for_status()
+            await _read_back(
+                client, headers, f"{admin}/clients/{internal}", ADDRESSES_CLIENT_ID, body
+            )
             changes.append(f"{ADDRESSES_CLIENT_ID}: settings restored ({', '.join(moved)})")
             drift.append({"source": "realm_job", "client_id": ADDRESSES_CLIENT_ID, "keys": moved})
     changes += await _ensure_roles(client, headers, realm, internal, ())
@@ -805,6 +845,10 @@ async def _ensure_addresses_client(  # noqa: C901, PLR0912, PLR0915 - one accoun
                     json={**held.json(), **policy, "id": policy_id},
                 )
             ).raise_for_status()
+            await _read_back(
+                client, headers, f"{authz}/policy/user/{policy_id}", ADDRESSES_POLICY,
+                {"users": [user_id]},
+            )  # fmt: skip
             changes.append("address account policy restored")
     permission = {
         "name": ADDRESSES_PERMISSION,
@@ -825,19 +869,7 @@ async def _ensure_addresses_client(  # noqa: C901, PLR0912, PLR0915 - one accoun
         held = await client.get(f"{authz}/permission/scope/{permission_id}", headers=headers)
         held.raise_for_status()
         now = held.json()
-        # Keycloak's permission representation carries no resources, scopes or policies: each
-        # is its own endpoint (resource names are the clients' internal IDs; #655 run 2 found the
-        # old comparison "restored" the permission on every run).
-        if (
-            await _names(client, headers, f"{authz}/permission/{permission_id}/resources", "name")
-            != permission["resources"]
-            or await _names(client, headers, f"{authz}/permission/{permission_id}/scopes", "name")
-            != permission["scopes"]
-            or await _names(
-                client, headers, f"{authz}/policy/{permission_id}/associatedPolicies", "id"
-            )
-            != permission["policies"]
-        ):
+        if await _permission_moved(client, headers, authz, permission_id, permission):
             (
                 await client.put(
                     f"{authz}/permission/scope/{permission_id}",
@@ -845,8 +877,42 @@ async def _ensure_addresses_client(  # noqa: C901, PLR0912, PLR0915 - one accoun
                     json={**now, **permission, "id": permission_id},
                 )
             ).raise_for_status()
+            left = await _permission_moved(client, headers, authz, permission_id, permission)
+            if left:
+                msg = (
+                    f"keycloak identity: the reset of {ADDRESSES_PERMISSION} did not take for:"
+                    f" {', '.join(left)} (Keycloak kept the old value)"
+                )
+                raise ResetNotTakenError(msg)
             changes.append("address account permission restored")
     return changes
+
+
+async def _permission_moved(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    authz: str,
+    permission_id: str,
+    permission: dict[str, Any],
+) -> list[str]:
+    """Which of the permission's resources, scopes and policies differ (names only).
+
+    Keycloak's permission representation carries none of them: each is its own endpoint
+    (resource names are the clients' internal IDs; #655 run 2 found the old comparison
+    "restored" the permission on every run).
+    """
+    held = {
+        "resources": await _names(
+            client, headers, f"{authz}/permission/{permission_id}/resources", "name"
+        ),
+        "scopes": await _names(
+            client, headers, f"{authz}/permission/{permission_id}/scopes", "name"
+        ),
+        "policies": await _names(
+            client, headers, f"{authz}/policy/{permission_id}/associatedPolicies", "id"
+        ),
+    }
+    return [k for k, v in held.items() if v != permission[k]]
 
 
 def password_grant_shipped(keycloak_url: str, quick_sign_in: str | None) -> bool:
@@ -935,9 +1001,10 @@ async def _ensure_sign_in_clients(
         put = await client.put(
             f"{admin}/clients/{held['id']}",
             headers=headers,
-            json={**held, **body, "attributes": attributes},
+            json=_explicit({**held, **body, "attributes": attributes}),
         )
         put.raise_for_status()
+        await _read_back(client, headers, f"{admin}/clients/{held['id']}", client_id, body)
         changes.append(f"{client_id}: shipped settings restored ({', '.join(moved)})")
         drift.append({"source": "realm_job", "client_id": client_id, "keys": moved})
     return changes
@@ -1151,7 +1218,7 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
     except KeycloakUnavailableError as error:
         sys.stderr.write(f"keycloak identity: Keycloak unavailable: {error}\n")
         return 1
-    except ClientIdMismatchError as error:
+    except (ClientIdMismatchError, ResetNotTakenError) as error:
         sys.stderr.write(f"{error}\n")
         return 1
     messages = {

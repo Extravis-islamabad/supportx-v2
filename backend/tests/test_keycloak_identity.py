@@ -56,6 +56,7 @@ class FakeKeycloak:
         self.events: dict[str, Any] = {"eventsEnabled": False, "eventsListeners": ["jboss-logging"]}
         self.profile: dict[str, Any] = {"attributes": [{"name": "email"}], "groups": []}
         self.writes: list[str] = []
+        self.ignored: set[str] = set()  # keys a client PUT silently doesn't take (a faulty write)
         self.executions: list[dict[str, str]] = [
             {"id": "e-otp", "providerId": "auth-otp-form", "requirement": "ALTERNATIVE"},
             {
@@ -133,10 +134,16 @@ class FakeKeycloak:
             return httpx.Response(200, json=[{"id": n, "name": n} for n in MANAGEMENT_ROLES])
         if parts[0] == "clients" and len(parts) >= 2:
             internal, rest = parts[1], parts[2:]
+            if not rest and request.method == "GET":
+                return httpx.Response(
+                    200, json=next(c for c in self.clients if c["id"] == internal)
+                )
             if not rest:
                 index = next(i for i, c in enumerate(self.clients) if c["id"] == internal)
-                self.clients[index] = body
-                self.secrets[internal] = body["secret"]
+                # As Keycloak 26.8.1 (#655 run 4): a null in a client PUT keeps the old value.
+                kept = {k: v for k, v in body.items() if v is not None and k not in self.ignored}
+                self.clients[index] = {**self.clients[index], **kept}
+                self.secrets[internal] = body.get("secret", self.secrets.get(internal, ""))
                 return httpx.Response(204)
             if rest == ["client-secret"]:
                 return httpx.Response(200, json={"value": self.secrets[internal]})

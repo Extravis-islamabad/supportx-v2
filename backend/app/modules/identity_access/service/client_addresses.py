@@ -295,6 +295,15 @@ def check_shipped(
         raise _Refused(rules.RUN_DRIFT, rules.REASON_DRIFT, client_id=client_id, keys=drifted)
 
 
+class _WriteNotTaken(Exception):
+    """Keycloak answered the PUT, but the address lists didn't change.
+
+    #655 run 4: Keycloak can accept a PUT and leave a value as it was. A code only, never a value.
+    """
+
+    code = "keycloak_write_not_taken"  # -> keycloak_invalid_answer (failure_reason)
+
+
 async def write_client(
     admin: ClientRepresentations, plan: _Plan, *, password_grant: bool = False
 ) -> None:
@@ -313,6 +322,9 @@ async def write_client(
             keys=changed,
         )
     await admin.write(new)
+    # Read back: the PUT carries both lists in full (never a null), and they must have taken.
+    if rules.addresses_of(await admin.read(plan.client.client_id)) != plan.target:
+        raise _WriteNotTaken
 
 
 def _owner(client: ClientBase, entry: str, wanted_by: Mapping[str, uuid.UUID]) -> uuid.UUID | None:

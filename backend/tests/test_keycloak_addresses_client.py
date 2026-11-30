@@ -19,6 +19,10 @@ import httpx
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
+from app.modules.identity_access.domain.client_addresses import (
+    SHIPPED_CLIENT_ATTRIBUTES,
+    shipped_client_keys,
+)
 from app.modules.identity_access.infra.keycloak_addresses import public_jwk
 from tests.test_keycloak_identity import BASE, SECRET, FakeKeycloak
 from tooling.keycloak_identity import (
@@ -27,7 +31,10 @@ from tooling.keycloak_identity import (
     ADDRESSES_POLICY,
     ClientIdMismatchError,
     Outcome,
+    ResetNotTakenError,
     Target,
+    _addresses_body,
+    _explicit,
     mismatch_message,
     run,
 )
@@ -123,7 +130,9 @@ class FgapKeycloak(FakeKeycloak):
             return httpx.Response(200, json=next(c for c in self.clients if c["id"] == parts[1]))
         if request.method == "PUT" and parts[0] == "clients" and len(parts) == 2:
             index = next(i for i, c in enumerate(self.clients) if c["id"] == parts[1])
-            self.clients[index] = body
+            # As Keycloak 26.8.1 (#655 run 4): a null in a client PUT keeps the old value.
+            kept = {k: v for k, v in body.items() if v is not None and k not in self.ignored}
+            self.clients[index] = {**self.clients[index], **kept}
             self.secrets[parts[1]] = body.get("secret", self.secrets.get(parts[1], ""))
             self.writes.append(f"PUT {path}")
             return httpx.Response(204)
@@ -310,3 +319,41 @@ def test_the_mismatch_message_names_both_ids_and_the_key_paths_and_no_secret() -
         assert part in message
     assert SECRET not in message
     assert "right" not in message  # the admin password in these tests
+
+
+# --- resets must take (#655 run 4: Keycloak 26.8.1 ignores a null in a client PUT) --------------
+
+
+def test_every_shipped_reset_value_is_explicit_never_null() -> None:
+    """A null would be ignored by Keycloak and the reset reported as done: none is shipped."""
+    for password_grant in (False, True):
+        assert None not in shipped_client_keys(password_grant=password_grant).values()
+    assert None not in SHIPPED_CLIENT_ATTRIBUTES.values()
+    body = _addresses_body(JWKS)
+    assert None not in body.values()
+    assert None not in body["attributes"].values()
+    with pytest.raises(ValueError, match=r"nulls \(attributes.x, rootUrl\)"):
+        _explicit({"rootUrl": None, "attributes": {"x": None}})
+
+
+async def test_a_reset_is_read_back_and_one_that_did_not_take_fails_loudly(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    keycloak = FgapKeycloak()
+    await _run(keycloak)
+    console = keycloak.client("supportx-console")
+    console["publicClient"] = True
+    console["standardFlowEnabled"] = False
+    # Keycloak answers the PUT but keeps publicClient: the old code reported it "restored".
+    keycloak.ignored = {"publicClient"}
+    with pytest.raises(ResetNotTakenError) as refused:
+        await _run(keycloak)
+    message = str(refused.value)
+    assert "supportx-console" in message
+    assert "publicClient" in message
+    assert "standardFlowEnabled" not in message  # that one took
+    assert "True" not in message  # key names only, never a value
+    assert "restored" not in capsys.readouterr().out
+    keycloak.ignored = set()  # a Keycloak that takes the write: restored, then read back clean
+    assert await _run(keycloak) == Outcome.UPDATED
+    assert keycloak.client("supportx-console")["publicClient"] is False

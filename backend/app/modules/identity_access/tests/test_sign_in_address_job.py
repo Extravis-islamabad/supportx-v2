@@ -55,9 +55,12 @@ def _rep(**extra: Any) -> dict[str, Any]:  # noqa: ANN401 - Keycloak's JSON
 class FakeKeycloak:
     """Hands out a representation; `then` changes it after the first read (a tamper)."""
 
-    def __init__(self, rep: dict[str, Any], then: dict[str, Any] | None = None) -> None:
+    def __init__(
+        self, rep: dict[str, Any], then: dict[str, Any] | None = None, *, keeps: bool = True
+    ) -> None:
         self.rep = rep
         self.then = then
+        self.keeps = keeps  # False: answers the PUT but keeps the old lists (a write not taken)
         self.reads = 0
         self.written: list[dict[str, Any]] = []
 
@@ -70,6 +73,8 @@ class FakeKeycloak:
 
     async def write(self, representation: dict[str, Any]) -> None:
         self.written.append(representation)
+        if self.keeps:
+            self.rep = dict(representation)
 
 
 # --- domain -------------------------------------------------------------------------------------
@@ -200,6 +205,22 @@ async def test_a_clean_write_changes_only_the_two_lists() -> None:
     assert rules.other_keys_changed(first, written) == []
     assert CALLBACK in written["redirectUris"]
     assert ORIGIN in written["webOrigins"]
+
+
+async def test_a_write_that_did_not_take_fails_the_run() -> None:
+    """#655 run 4: Keycloak can answer a PUT and leave a value; the job reads back."""
+    fake = FakeKeycloak(_rep(), keeps=False)
+    first = await fake.read("supportx-console")
+    plan = job.plan_client(
+        CONSOLE, first, ["acme.example.com"], set(), complete=True, allow_http=False
+    )
+    with pytest.raises(job._WriteNotTaken) as not_taken:  # noqa: SLF001 - the job's own error
+        await job.write_client(fake, plan)
+    assert rules.failure_reason(not_taken.value.code) == rules.REASON_KEYCLOAK_INVALID_ANSWER
+    [written] = fake.written
+    # Its PUT never carries a null: only the two lists change, in full.
+    assert rules.other_keys_changed(first, written) == []
+    assert all(written[k] is not None for k in ("redirectUris", "webOrigins"))
 
 
 def test_an_invalid_value_refuses_the_whole_client() -> None:
