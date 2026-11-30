@@ -4339,11 +4339,12 @@ spec:
             # private key. Without the ConfigMap the client is not made.
             - name: SUPPORTX_KEYCLOAK_ADDRESSES_JWKS
               valueFrom: {configMapKeyRef: {name: supportx-sign-in-addresses-jwks, key: jwks.json, optional: true}}
-            # Drift it resets goes into the platform audit chain (ADR-054), as the job's own role.
-            - name: SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD
-              valueFrom: {secretKeyRef: {name: supportx-app, key: addresses-db-password, optional: true}}
+            # Drift it resets goes into the platform audit chain (ADR-054), as its own role: EXECUTE
+            # on the chain's append definer only (the coordinator, 2026-12-01).
+            - name: SUPPORTX_SECRET_PLATFORM_AUDIT_WRITER_PASSWORD
+              valueFrom: {secretKeyRef: {name: supportx-app, key: platform-audit-writer-db-password, optional: true}}
             - name: SUPPORTX_PLATFORM_AUDIT_DATABASE_URL
-              value: "postgresql://supportx_addresses:$(SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD)@supportx-pg-pooler:5432/supportx"
+              value: "postgresql://supportx_platform_audit_writer:$(SUPPORTX_SECRET_PLATFORM_AUDIT_WRITER_PASSWORD)@supportx-pg-pooler:5432/supportx"
             - {name: SUPPORTX_KEYCLOAK_WAIT_SECONDS, value: "600"}
           securityContext:
             allowPrivilegeEscalation: false
@@ -4507,6 +4508,9 @@ spec:
             # The sign-in address job's own role (D-190); without the key the role stays NOLOGIN.
             - name: SUPPORTX_DEPLOY_ADDRESSES_PASSWORD
               valueFrom: {secretKeyRef: {name: supportx-app, key: addresses-db-password, optional: true}}
+            # The realm Job's platform audit role (ADR-054); without the key it stays NOLOGIN.
+            - name: SUPPORTX_DEPLOY_PLATFORM_AUDIT_WRITER_PASSWORD
+              valueFrom: {secretKeyRef: {name: supportx-app, key: platform-audit-writer-db-password, optional: true}}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

@@ -78,3 +78,22 @@
 - ruff, mypy, import-linter and events-check clean.
 **Not run (heavy slot):** `tests/db/test_client_addresses.py`, `tests/db/test_platform_audit.py`,
 the 0213 migration test, the full `tests/test_*.py`, and the private-Keycloak run.
+
+**After the first DB run (2026-12-01; the coordinator's rulings):**
+- **Access SQL through helpers only.** 0213's grants, policies and definers now go through
+  `migrations/helpers.py` (code-owned): new `create_definer_function(grantee=)`,
+  `grant_function_execute`, `restrict_table_to_role` and `make_definer_only`, in their own commit
+  with unit tests. `test_migration_policy_sql` passes unchanged.
+- **A leak, fixed.** The definers relied on RLS for the tenant filter, but the migrator's
+  maintenance policies (`USING (true)`) let them see every tenant's domains and registrations, so
+  one tenant's host reached every tenant's row. Each query now names the tenant.
+- **Organization owns** the hosts definer (`organization_sign_in_hosts()`) and the reserved-ID
+  CHECK. identity reads its own state through `sign_in_job_state()`.
+- **The race.** "tuple concurrently updated" was the harness's `ALTER ROLE … PASSWORD` running
+  outside the bootstrap's advisory lock while another xdist worker's `roles.sql` re-asserted role
+  attributes (pg_authid rows are cluster-wide). It now takes the bootstrap's lock. No retry.
+- **The realm Job's own role**, `supportx_platform_audit_writer`: EXECUTE on the append definer
+  only.
+- **Closed reason codes**, enforced by the append definer, with en/ar/ur labels (staged).
+- **Smaller fixes:** the CHECK is created through `op.f` (its prefix was doubled); the model's
+  `failures` is Integer.

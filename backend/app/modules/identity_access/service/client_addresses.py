@@ -9,8 +9,9 @@ each tenant host as a redirect URI and web origin of both clients.
 - **The registration job** (`run_job`, from `python -m workers.sign_in_addresses`: a Helm hook Job
   at install and upgrade, and a CronJob every 2 minutes) is the only writer to Keycloak. It logs in
   to the database as its own role, `supportx_addresses`, which holds no business-table grant: it
-  reads and writes tenant data only through two definers (`sign_in_wanted_addresses()`,
-  `sign_in_record(...)`, migration 0213), plus its own run table. It:
+  reads tenant data only through definers: organization's `organization_sign_in_hosts()` and
+  identity's `sign_in_job_state()` and `sign_in_record(...)` (migration 0213), plus its own run
+  table. It:
   1. holds an advisory lock (one writer, lane C);
   2. skips Keycloak when nothing is pending and the last full check is under an hour old;
   3. refuses to write a client whose shipped settings changed (`drifted_keys`: the baseline is
@@ -36,6 +37,7 @@ from typing import Any, Protocol
 
 from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -188,32 +190,38 @@ class _Refused(Exception):
 
 
 async def _read_tenants(database: Database, settings: Settings) -> tuple[list[_Tenant], bool]:
-    """Every tenant's wanted hosts, versions and registrations, through the reading definer."""
+    """Every tenant's wanted hosts (organization's definer) and the job's state (identity's)."""
     async with database.platform_session() as session:
-        found = (
-            (await session.execute(text("SELECT * FROM sign_in_wanted_addresses()")))
+        hosts = (
+            (await session.execute(text("SELECT * FROM organization_sign_in_hosts()")))
             .mappings()
             .all()
         )
+        states = {
+            row["tenant_id"]: row
+            for row in (await session.execute(text("SELECT * FROM sign_in_job_state()")))
+            .mappings()
+            .all()
+        }
     tenants: list[_Tenant] = []
     complete = True
-    for row in found:
-        if row["slug"] is None:  # a tenant whose row couldn't be read: remove nothing this run
+    for row in hosts:
+        state = states.get(row["tenant_id"])
+        if row["slug"] is None or state is None:  # unreadable: remove nothing this run
             complete = False
             continue
-        hosts = rules.tenant_hosts(
-            str(row["slug"]), settings.tenant_base_domain, list(row["verified_hosts"] or [])
-        )
         registered = {
             str(cid): {str(e) for e in entries}
-            for cid, entries in dict(row["registered"] or {}).items()
+            for cid, entries in dict(state["registered"] or {}).items()
         }
         tenants.append(
             _Tenant(
                 row["tenant_id"],
-                hosts,
-                int(row["wanted_version"]),
-                int(row["applied_version"]),
+                rules.tenant_hosts(
+                    str(row["slug"]), settings.tenant_base_domain, list(row["verified_hosts"] or [])
+                ),
+                int(state["wanted_version"]),
+                int(state["applied_version"]),
                 registered,
             )
         )
@@ -260,7 +268,10 @@ def plan_client(  # noqa: PLR0913 - the client, what it holds, and who wants wha
     bad = [e for e in added if not rules.valid_entry(client, e, allow_http=allow_http)]
     if bad:
         raise _Refused(
-            rules.RUN_REFUSED, "invalid_value", client_id=client.client_id, count=len(bad)
+            rules.RUN_REFUSED,
+            rules.REASON_INVALID_VALUE,
+            client_id=client.client_id,
+            count=len(bad),
         )
     # Only what this job registered, is no longer wanted, and is still there (lane C note 2).
     removed = (
@@ -279,7 +290,7 @@ def check_shipped(client_id: str, representation: Mapping[str, Any]) -> None:
     """Refuse a client whose shipped settings changed (lane C: the realm Job's own baseline)."""
     drifted = rules.drifted_keys(representation)
     if drifted:
-        raise _Refused(rules.RUN_DRIFT, "settings_changed", client_id=client_id, keys=drifted)
+        raise _Refused(rules.RUN_DRIFT, rules.REASON_DRIFT, client_id=client_id, keys=drifted)
 
 
 async def write_client(admin: ClientRepresentations, plan: _Plan) -> None:
@@ -292,7 +303,10 @@ async def write_client(admin: ClientRepresentations, plan: _Plan) -> None:
     changed = rules.other_keys_changed(plan.checked, new)
     if changed:
         raise _Refused(
-            rules.RUN_REFUSED, "other_keys_changed", client_id=plan.client.client_id, keys=changed
+            rules.RUN_REFUSED,
+            rules.REASON_REFUSED_CHANGE,
+            client_id=plan.client.client_id,
+            keys=changed,
         )
     await admin.write(new)
 
@@ -442,7 +456,9 @@ async def run_job(
         if got:
             result = await _run_locked(database, settings, admin, mode=mode, started=started)
         else:  # another run is writing: this one changes nothing
-            result = RunResult(rules.RUN_UNCHANGED, {"reason": "another_run", "full": False})
+            result = RunResult(
+                rules.RUN_UNCHANGED, {"reason": rules.REASON_ANOTHER_RUN, "full": False}
+            )
     await _record_run(database, mode, result, started)
     return result
 
@@ -472,7 +488,7 @@ async def _run_locked(
             registered.setdefault(cid, set()).update(entries)
     if admin is None:  # no key mounted: say so on every waiting tenant's screen
         await _save(database, pending, [], wanted_by, rules.STATE_FAILED)
-        return RunResult(rules.RUN_FAILED, {"reason": "not_configured", "full": False})
+        return RunResult(rules.RUN_FAILED, {"reason": rules.REASON_NOT_CONFIGURED, "full": False})
     by_id = {t.tenant_id: t for t in tenants}
     try:
         plans = await _apply(admin, settings, wanted_by, registered, complete, database, by_id)
@@ -482,7 +498,9 @@ async def _run_locked(
         log.warning("sign_in_addresses_refused", **refused.details)  # codes and key names only
         return RunResult(refused.outcome, {**refused.details, "full": False})
     except Exception as error:  # noqa: BLE001 - Keycloak down, a timeout: recorded, tried again
-        code = str(getattr(error, "code", type(error).__name__))
+        code = rules.failure_reason(
+            getattr(error, "code", None), database=isinstance(error, SQLAlchemyError)
+        )
         await _save(database, pending, [], wanted_by, rules.STATE_FAILED)
         log.warning("sign_in_addresses_failed", code=code)  # never the error text (it may echo)
         return RunResult(rules.RUN_FAILED, {"reason": code, "full": False})

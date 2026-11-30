@@ -292,3 +292,41 @@ async def test_a_redirect_is_never_followed_and_nothing_logs_the_key() -> None:
     assert "client_secret" not in assertions[0]
     private = KEY.private_numbers().private_value
     assert str(private) not in repr(logs)
+
+
+# --- the closed list of reasons (lane B, #655) -------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("code", "database", "reason"),
+    [
+        ("keycloak_unreachable", False, "keycloak_unreachable"),
+        ("keycloak_refused_sign_in", False, "keycloak_refused"),
+        ("keycloak_status_401", False, "keycloak_refused"),
+        ("keycloak_status_403", False, "keycloak_refused"),
+        ("keycloak_status_500", False, "keycloak_invalid_answer"),
+        ("keycloak_client_missing", False, "keycloak_invalid_answer"),
+        (None, True, "db_error"),
+        (None, False, "internal_error"),  # an unexpected exception: the generic code
+        ("RuntimeError: secret detail", False, "internal_error"),
+    ],
+)
+def test_every_failure_maps_onto_the_closed_list(
+    code: str | None,
+    database: bool,
+    reason: str,
+) -> None:
+    found = rules.failure_reason(code, database=database)
+    assert found == reason
+    assert found in rules.RUN_REASONS
+
+
+def test_the_reasons_the_chain_accepts_are_the_domains_list() -> None:
+    """0213's append definer allows exactly RUN_REASONS (migrations are data, not imports)."""
+    from pathlib import Path  # noqa: PLC0415 - only this test
+
+    migration = Path(__file__).resolve().parents[4] / "migrations" / "versions"
+    text = (migration / "0213_sign_in_address_job.py").read_text(encoding="utf-8")
+    start = text.index("RUN_REASONS = (")
+    listed = text[start : text.index(")\n", start)]
+    assert {r for r in rules.RUN_REASONS if f"'{r}'" in listed} == set(rules.RUN_REASONS)

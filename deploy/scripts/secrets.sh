@@ -76,6 +76,7 @@ if kubectl -n "$NAMESPACE" get secret "$APP_SECRET" >/dev/null 2>&1; then
   # while session-secret stays (docs/api/keys.md).
   add_missing api-key-secret "$(rand 32)"
   add_missing addresses-db-password "$(rand 24)"  # the sign-in address job's own role (D-190)
+  add_missing platform-audit-writer-db-password "$(rand 24)"  # the realm Job's (ADR-054)
   echo "secret $NAMESPACE/$APP_SECRET exists: existing values left unchanged"
 else
   kubectl -n "$NAMESPACE" create secret generic "$APP_SECRET" \
@@ -85,6 +86,7 @@ else
     --from-literal=session-secret="$(rand 32)" \
     --from-literal=api-key-secret="$(rand 32)" \
     --from-literal=addresses-db-password="$(rand 24)" \
+    --from-literal=platform-audit-writer-db-password="$(rand 24)" \
     --from-literal=centrifugo-token-secret="$(rand 32)" \
     --from-literal=centrifugo-api-key="$(rand 24)" \
     --from-literal=oidc-console-secret="$(rand 24)" \

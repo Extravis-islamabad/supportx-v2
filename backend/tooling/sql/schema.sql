@@ -11,3 +11,4 @@ GRANT USAGE ON SCHEMA public TO supportx_app;
 GRANT USAGE ON SCHEMA public TO supportx_relay;
 GRANT USAGE ON SCHEMA public TO supportx_report;
 GRANT USAGE ON SCHEMA public TO supportx_addresses;
+GRANT USAGE ON SCHEMA public TO supportx_platform_audit_writer;

@@ -170,3 +170,17 @@ def test_the_job_may_reach_dns_keycloak_and_the_database_only() -> None:
 def test_the_job_can_be_switched_off() -> None:
     docs = _render(*PROFILES["single-node"], "--set", "signInAddresses.enabled=false")
     assert not [d for d in docs if PROBE in d]
+
+
+@pytest.mark.parametrize("profile", sorted(PROFILES))
+def test_each_db_role_password_reaches_only_its_pods(profile: str) -> None:
+    """The job's role and the realm Job's writer role (ADR-054): each password only where it's
+    used, plus the migrate Job that makes the roles."""
+    docs = _render(*PROFILES[profile])
+
+    def readers(key: str) -> set[tuple[str, str]]:
+        return {(_kind(d), _name(d)) for d in docs if f"key: {key}" in d}
+
+    migrate = {d for d in readers("migrator-db-password") if d[0] == "Job"}
+    assert readers("addresses-db-password") == ALLOWED | migrate
+    assert readers("platform-audit-writer-db-password") == {BOOTSTRAP} | migrate

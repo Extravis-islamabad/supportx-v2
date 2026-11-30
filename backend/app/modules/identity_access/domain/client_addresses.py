@@ -209,6 +209,42 @@ STATE_REGISTERED: State = "registered"
 STATE_FAILED: State = "failed"
 STATE_REFUSED: State = "refused"
 STATE_DRIFT: State = "drift"
+# Why a run ended as it did: a closed list (the run record, and the platform audit chain whose
+# append definer accepts only these). Never an exception's class name or message (lane B, #655).
+REASON_NOT_CONFIGURED = "not_configured"  # no key mounted yet
+REASON_ANOTHER_RUN = "another_run"  # another run held the lock
+REASON_DRIFT = "drift"  # a sign-in client's shipped settings changed
+REASON_INVALID_VALUE = "invalid_value"  # a value to add isn't SupportX's shape
+REASON_REFUSED_CHANGE = "refused_change"  # another key moved between the check and the write
+REASON_KEYCLOAK_UNREACHABLE = "keycloak_unreachable"
+REASON_KEYCLOAK_REFUSED = "keycloak_refused"  # sign-in refused, or 401/403
+REASON_KEYCLOAK_INVALID_ANSWER = "keycloak_invalid_answer"  # any other status or shape
+REASON_DB_ERROR = "db_error"
+REASON_INTERNAL_ERROR = "internal_error"  # anything unexpected
+RUN_REASONS = frozenset({
+    REASON_NOT_CONFIGURED, REASON_ANOTHER_RUN, REASON_DRIFT, REASON_INVALID_VALUE,
+    REASON_REFUSED_CHANGE, REASON_KEYCLOAK_UNREACHABLE, REASON_KEYCLOAK_REFUSED,
+    REASON_KEYCLOAK_INVALID_ANSWER, REASON_DB_ERROR, REASON_INTERNAL_ERROR,
+})  # fmt: skip
+_REFUSED_STATUSES = frozenset({"keycloak_status_401", "keycloak_status_403"})
+
+
+def failure_reason(code: str | None, *, database: bool = False) -> str:
+    """A failure's reason from the closed list (never an exception's name or text).
+
+    The Keycloak client's code, a database error, or `internal_error` for anything else.
+    """
+    if database:
+        return REASON_DB_ERROR
+    if code == "keycloak_unreachable":
+        return REASON_KEYCLOAK_UNREACHABLE
+    if code == "keycloak_refused_sign_in" or code in _REFUSED_STATUSES:
+        return REASON_KEYCLOAK_REFUSED
+    if code is not None and code.startswith("keycloak_"):
+        return REASON_KEYCLOAK_INVALID_ANSWER
+    return REASON_INTERNAL_ERROR
+
+
 # Consecutive failed runs before a tenant's state raises the failing event (D-190 condition 3).
 FAILING_AFTER = 3
 

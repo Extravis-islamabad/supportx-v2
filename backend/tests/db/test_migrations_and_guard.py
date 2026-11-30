@@ -86,7 +86,12 @@ def test_rls_guard_passes_on_the_migrated_database(
     assert set(by_name) >= {"tenants", "display_id_sequences", "probe_items"}
     assert by_name["tenants"].kind == "platform"
     assert by_name["display_id_sequences"].kind == "tenant"
-    assert all(r.rls_enabled and r.rls_forced for r in reports)
+    # ADR-054's definer-only tables are enabled but deliberately not forced (their owner's
+    # definers must reach them); the guard checks they have no policy and no grant instead.
+    assert all(
+        r.rls_enabled and (r.rls_forced or r.name in rls_guard.DEFINER_ONLY_TABLES) for r in reports
+    )
+    assert [r.name for r in reports if r.problems] == []
     assert role_problems == []
     assert "RLS guard: PASS" in rls_guard.render(reports, role_problems)
 

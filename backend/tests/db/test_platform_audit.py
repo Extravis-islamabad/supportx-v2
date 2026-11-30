@@ -92,6 +92,11 @@ async def test_the_app_role_cannot_append(world: World) -> None:
         (RUN, {"added": 1.5}, "counts only"),
         (RUN, {"clients": ["a"] * 51}, "list too long"),
         (RUN, {"reason": "x" * 254}, "value not allowed"),
+        (RUN, {"reason": "ConnectionError"}, "reason not allowed"),  # never an exception's name
+        (RUN, {"reason": "internal-error"}, "reason not allowed"),
+        (RUN, {"mode": "manual"}, "mode not allowed"),
+        (RUN, {"outcome": "exploded"}, "outcome not allowed"),
+        ("identity.sign_in_client_drift", {"source": "someone"}, "source not allowed"),
         ("identity.sign_in_client_drift", {"keys": [{"nested": True}]}, "list value"),
     ],
 )
@@ -177,3 +182,38 @@ async def test_the_platform_chain_id_is_never_a_tenants(world: World) -> None:
         " WHERE conname = 'ck_tenants_not_platform_chain'"
     )
     assert str(PLATFORM_CHAIN_ID) in str(rows[0]["def"])
+
+
+@pytest.fixture
+async def writer(world: World) -> AsyncIterator[Database]:
+    """The realm Job's own role (ADR-054): EXECUTE on the append definer only."""
+    database = Database(
+        create_engine(
+            world.db.platform_audit_writer_url, application_name="tests", use_null_pool=True
+        )
+    )
+    yield database
+    await database.dispose()
+
+
+async def test_the_realm_jobs_role_only_appends(writer: Database) -> None:
+    seq = await _append(
+        writer,
+        "identity.sign_in_client_drift",
+        {"source": "realm_job", "client_id": "supportx-console", "keys": ["publicClient"]},
+    )
+    assert seq >= 1
+    for statement in (
+        "SELECT count(*) FROM platform_audit_entries",
+        "SELECT count(*) FROM tenants",
+        "SELECT count(*) FROM tenant_domains",
+        "SELECT count(*) FROM sign_in_address_states",
+        "SELECT count(*) FROM sign_in_address_runs",
+        "SELECT * FROM organization_sign_in_hosts()",
+        "SELECT * FROM sign_in_job_state()",
+        "SELECT * FROM platform_audit_rows(0, 10)",
+        "SELECT platform_audit_purge(now() - interval '400 days')",
+    ):
+        async with writer.platform_session() as session:
+            with pytest.raises(Exception, match="permission denied"):
+                await session.execute(text(statement))

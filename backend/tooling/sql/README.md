@@ -17,6 +17,6 @@ exactly this):
 
 | File | Connected to | Variables |
 |---|---|---|
-| `roles.sql` | any database (superuser) | `app_password`, `migrator_password`, `relay_password`, `addresses_password` (empty: the role stays NOLOGIN) |
+| `roles.sql` | any database (superuser) | `app_password`, `migrator_password`, `relay_password`, `addresses_password`, `platform_audit_writer_password` (empty: that role stays NOLOGIN) |
 | `database.sql` | `postgres` (superuser) | `database` |
 | `schema.sql` | the new database (superuser) | — |

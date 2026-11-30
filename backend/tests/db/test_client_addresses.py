@@ -416,7 +416,8 @@ async def test_the_job_role_reaches_no_business_table(world: World, statement: s
 async def test_the_job_role_reads_tenants_only_through_its_definer(
     world: World, keycloak: FakeKeycloak
 ) -> None:
-    """Its reading definer answers every tenant; its own run table is its only direct table."""
+    """organization's definer answers every tenant, each with only its own hosts (#655: the
+    migrator's maintenance policy once let one tenant's hosts into every row)."""
     a, b = world.a, world.b
     host = _host()
     await _domain(world, a, host)
@@ -424,7 +425,7 @@ async def test_the_job_role_reads_tenants_only_through_its_definer(
     try:
         async with database.platform_session() as session:
             rows = (
-                (await session.execute(text("SELECT * FROM sign_in_wanted_addresses()")))
+                (await session.execute(text("SELECT * FROM organization_sign_in_hosts()")))
                 .mappings()
                 .all()
             )
@@ -454,3 +455,32 @@ async def test_the_recording_definer_refuses_what_it_does_not_know(world: World)
                     )
     finally:
         await database.dispose()
+
+
+async def test_an_unexpected_failure_is_recorded_as_internal_error_never_its_text(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    """Lane B: a run's reason is a closed code; an exception's name or message never reaches the
+    run record or the platform chain."""
+    await _run(world, keycloak, "deploy")
+    await _domain(world, world.a, _host())
+    assert await _deliver(world, _event(world.a, uuid.uuid4(), "verified"))
+
+    async def boom(client_id: str) -> dict[str, Any]:
+        del client_id
+        msg = "boom-with-a-detail-that-must-not-leak"
+        raise RuntimeError(msg)
+
+    keycloak.read = boom  # type: ignore[method-assign]  # a fake that fails unexpectedly
+    assert await _run(world, keycloak) == "failed"
+    run = await world.sql(
+        "SELECT details FROM sign_in_address_runs ORDER BY created_at DESC LIMIT 1"
+    )
+    audited = await world.sql(
+        "SELECT details FROM platform_audit_entries"
+        " WHERE action = 'identity.sign_in_addresses_run' ORDER BY seq DESC LIMIT 1"
+    )
+    for row in (run[0], audited[0]):
+        assert '"internal_error"' in str(row["details"])
+        assert "boom" not in str(row["details"])
+        assert "RuntimeError" not in str(row["details"])

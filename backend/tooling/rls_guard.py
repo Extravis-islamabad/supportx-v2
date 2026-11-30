@@ -34,7 +34,14 @@ from dataclasses import dataclass, field
 import asyncpg
 
 from app.core.config import Settings
-from app.shared.db.rls import ADDRESSES_ROLE, APP_ROLE, MIGRATOR_ROLE, RELAY_ROLE, REPORT_ROLE
+from app.shared.db.rls import (
+    ADDRESSES_ROLE,
+    APP_ROLE,
+    MIGRATOR_ROLE,
+    PLATFORM_AUDIT_WRITER_ROLE,
+    RELAY_ROLE,
+    REPORT_ROLE,
+)
 
 SCHEMA = "public"
 # Tables that are deliberately not tenant-scoped, with what the app may do on them.
@@ -234,7 +241,7 @@ async def _check_restricted(conn: asyncpg.Connection, table: asyncpg.Record) -> 
             frozenset(),
         )
     )
-    for role in (APP_ROLE, RELAY_ROLE, REPORT_ROLE, ADDRESSES_ROLE):
+    for role in (APP_ROLE, RELAY_ROLE, REPORT_ROLE, ADDRESSES_ROLE, PLATFORM_AUDIT_WRITER_ROLE):
         granted = await _granted(conn, role, name)
         permitted = allowed if role == owner_role else frozenset()
         if granted - permitted:
@@ -421,7 +428,7 @@ async def _check_indexes(conn: asyncpg.Connection, oid: int, report: TableReport
 async def role_problems(conn: asyncpg.Connection) -> list[str]:
     """Problems with the runtime roles themselves (application, relay and reporting)."""
     problems = []
-    for name in (APP_ROLE, RELAY_ROLE, REPORT_ROLE, ADDRESSES_ROLE):
+    for name in (APP_ROLE, RELAY_ROLE, REPORT_ROLE, ADDRESSES_ROLE, PLATFORM_AUDIT_WRITER_ROLE):
         role = await conn.fetchrow(
             "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1", name
         )

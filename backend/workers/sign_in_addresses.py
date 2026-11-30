@@ -59,7 +59,7 @@ async def main(mode: str) -> int:
             result = await run_sign_in_address_job(
                 database, settings, os.environ.get(KEY_FILE_ENV), mode=mode
             )
-            not_set_up = result.details.get("reason") == "not_configured"
+            not_set_up = result.details.get("reason") == "not_configured"  # REASON_NOT_CONFIGURED
             if mode == "deploy" and not_set_up:
                 # An install without the secret yet: never block the upgrade; every waiting
                 # tenant's screen says "not set up" until it exists.

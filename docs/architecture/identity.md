@@ -194,9 +194,15 @@ its callback there, so each such host must be a redirect URI and web origin of
   **public JWKS** (a ConfigMap). The account has no realm-management role, a 60 s token, and one
   fine-grained (FGAP v2) permission, view and manage on the two clients only.
 - **Its database login is its own role, `supportx_addresses`:** no BYPASSRLS and no grant on any
-  business table. It reads and writes tenant data only through two SECURITY DEFINER functions,
-  `sign_in_wanted_addresses()` and `sign_in_record(...)`, plus its own run table (operations
-  only: status, last run).
+  business table. It reaches tenant data only through SECURITY DEFINER functions:
+  organization's `organization_sign_in_hosts()` (each tenant's slug and verified domains; see
+  branding.md), and identity's `sign_in_job_state()` and `sign_in_record(...)`. Plus its own run
+  table (operations only: status, last run). Every run's reason is a closed code (`not_configured`,
+  `another_run`, `drift`, `invalid_value`, `refused_change`, `keycloak_unreachable`,
+  `keycloak_refused`, `keycloak_invalid_answer`, `db_error`, `internal_error`), never an
+  exception's text.
+- **The realm Job's drift entries** go into the platform chain as its own role,
+  `supportx_platform_audit_writer`: EXECUTE on the append definer only.
 - **What a run may do:**
   1. take an advisory lock;
   2. refuse to write a client whose shipped settings changed (`drift`): the baseline is what the

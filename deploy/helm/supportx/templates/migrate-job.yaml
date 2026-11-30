@@ -65,6 +65,9 @@ spec:
             # The sign-in address job's own role (D-190); without the key the role stays NOLOGIN.
             - name: SUPPORTX_DEPLOY_ADDRESSES_PASSWORD
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: addresses-db-password, optional: true}}
+            # The realm Job's platform audit role (ADR-054); without the key it stays NOLOGIN.
+            - name: SUPPORTX_DEPLOY_PLATFORM_AUDIT_WRITER_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: platform-audit-writer-db-password, optional: true}}
             {{- end }}
           {{- include "supportx.containerSecurityContext" . | nindent 10 }}
           resources:

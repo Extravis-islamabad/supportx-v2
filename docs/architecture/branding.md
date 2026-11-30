@@ -201,3 +201,16 @@ be used to find tenants (`test_the_public_brand_tells_only_logo_and_colours_and_
   ADR-031). Each custom domain must also be a redirect URI of the console and portal clients.
 - **Sign-in:** on a tenant's address the BFF asks Keycloak for that organization only and keeps
   the callback there. A person who is not a member gets `no_organization`, on that address.
+
+## Sign-in hosts for the address job (organization's; #579 part 2, D-190)
+
+Organization owns `organization_sign_in_hosts()` (migration 0213; the coordinator, 2026-12-01): a
+migrator-owned SECURITY DEFINER that returns, per tenant, its ID, its slug and its **verified**
+custom domains (live, `status = 'verified'`), and nothing else. Only the sign-in address job's
+role (`supportx_addresses`) may run it; identity_access calls it and never reads `tenants` or
+`tenant_domains` itself. Each query names the tenant explicitly: the migrator's maintenance
+policies would otherwise show it every tenant's domains.
+
+Organization also owns the CHECK `ck_tenants_not_platform_chain` on `tenants` (0213): the
+platform audit chain's reserved ID (ADR-054) is never a tenant's.
+

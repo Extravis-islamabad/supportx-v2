@@ -1431,7 +1431,7 @@ class SignInAddressState(TenantKeyed, Timestamps, Actors, Versioned, Base):
     wanted_version: Mapped[int] = mapped_column(BigInteger, server_default="1")
     applied_version: Mapped[int] = mapped_column(BigInteger, server_default="0")
     outcome: Mapped[str] = mapped_column(String(16), server_default="pending")
-    failures: Mapped[int] = mapped_column(server_default="0")
+    failures: Mapped[int] = mapped_column(Integer, server_default="0")
     last_run_at: Mapped[datetime | None]
 
 

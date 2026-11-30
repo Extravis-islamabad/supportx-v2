@@ -48,11 +48,12 @@ spec:
             # private key. Without the ConfigMap the client is not made.
             - name: SUPPORTX_KEYCLOAK_ADDRESSES_JWKS
               valueFrom: {configMapKeyRef: {name: {{ .Values.signInAddresses.jwks }}, key: jwks.json, optional: true}}
-            # Drift it resets goes into the platform audit chain (ADR-054), as the job's own role.
-            - name: SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD
-              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: addresses-db-password, optional: true}}
+            # Drift it resets goes into the platform audit chain (ADR-054), as its own role: EXECUTE
+            # on the chain's append definer only (the coordinator, 2026-12-01).
+            - name: SUPPORTX_SECRET_PLATFORM_AUDIT_WRITER_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: platform-audit-writer-db-password, optional: true}}
             - name: SUPPORTX_PLATFORM_AUDIT_DATABASE_URL
-              value: "postgresql://supportx_addresses:$(SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD)@{{ include "supportx.dbPoolerHost" . }}:{{ include "supportx.dbPort" . }}/{{ .Values.postgresql.database }}"
+              value: "postgresql://supportx_platform_audit_writer:$(SUPPORTX_SECRET_PLATFORM_AUDIT_WRITER_PASSWORD)@{{ include "supportx.dbPoolerHost" . }}:{{ include "supportx.dbPort" . }}/{{ .Values.postgresql.database }}"
             {{- end }}
             {{- if .Values.directory.ldap.enabled }}
             {{- if .Values.multiTenant }}

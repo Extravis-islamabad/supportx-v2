@@ -53,23 +53,12 @@ def test_bootstrap_files_define_the_rls_roles() -> None:
             "migrator_password": "m",
             "relay_password": "r",
             "addresses_password": "x",
+            "platform_audit_writer_password": "w",
         },
     )
-    # Four roles made, the address job's role made and its login set (gexec), then attributes.
-    assert [s.gexec for s in statements] == [
-        True,
-        True,
-        True,
-        True,
-        True,
-        True,
-        False,
-        False,
-        False,
-        False,
-        False,
-        False,
-    ]
+    # Four roles made; the address job's and the writer's roles made and their logins set
+    # (gexec); then each role's attributes and the report membership.
+    assert [s.gexec for s in statements] == [True] * 8 + [False] * 7
     assert "'supportx_relay'" in roles
     assert "ALTER ROLE supportx_relay LOGIN NOSUPERUSER" in roles
     assert (
