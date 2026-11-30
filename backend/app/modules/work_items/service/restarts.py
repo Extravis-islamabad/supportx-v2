@@ -119,6 +119,10 @@ async def check(  # noqa: PLR0913 - what changed and how, explicit
     if record.approval_status not in _RUNNING:
         return []
     keys = list(change.keys)
+    if await _fulfilment_started(session, record):
+        # Defensive (lane B's #656 review): a material change reaching here after fulfilment
+        # started (a requested-for PATCH) is refused; the whole save rolls back with it.
+        raise Conflict(code=IN_FULFILMENT, params={"keys": ",".join(keys)})
     stages = stage_snapshot.from_json(record.approval_stages) if record.approval_stages else ()
     start = domain.first_affected_stage(stages, change)
     await restart(
@@ -240,6 +244,10 @@ async def restart(  # noqa: PLR0913 - the request, why and its item, explicit
     updated = await items.back_to_approval(
         session, wtype, record, approval_round=next_round, source=source
     )
+    # Never past a stage still waiting (lane B's #656 review): a partly decided stage is opened
+    # again in full, never kept half-way, so nobody is left un-asked.
+    # `pending` was read before this round's open rows were closed above (their state moved on).
+    start_stage = min([start_stage, *(r.stage for r in pending)])
     kept = [
         r
         for r in this_round

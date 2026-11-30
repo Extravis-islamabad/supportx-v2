@@ -291,3 +291,54 @@ async def test_kept_from_id_never_points_into_another_tenant(world: World) -> No
                 text("UPDATE work_item_approvals SET kept_from_id = :a WHERE id = :b"),
                 {"a": uuid.UUID(mine["id"]), "b": uuid.UUID(theirs["id"])},
             )
+
+
+async def test_a_requested_for_change_in_fulfilment_is_refused_and_tasks_stay(
+    world: World,
+) -> None:
+    """Lane B's #656 review 1: requested-for is always material; refused in fulfilment."""
+    a = world.a
+    item = await _item(world, a, [{"approvers": [_person(a.tech_a)]}], plan=[step("Set up")])
+    record = await _raised(world, a, item)
+    await _approve_all(world, a, record)
+    await world.sql(
+        "UPDATE work_item_tasks SET status = 'in_progress' WHERE tenant_id = $1"
+        " AND work_item_id = $2",
+        a.tenant, uuid.UUID(record["id"]),
+    )  # fmt: skip
+    now = await fresh(world, a, record)
+    moved = await world.call(
+        "PATCH", f"{SR}/{record['id']}", a, a.admin, json={"on_behalf_of_id": str(a.tech_b)},
+        headers={"If-Match": f'"{now["version"]}"', **CONSOLE},
+    )  # fmt: skip
+    assert problem(moved) == (409, "request_in_fulfilment")
+    after = await fresh(world, a, record)
+    assert (after["on_behalf_of_id"], after["approval_status"]) == (
+        now["on_behalf_of_id"], "approved",
+    )  # fmt: skip  # nothing saved, approval untouched
+    tasks = await world.sql(
+        "SELECT status FROM work_item_tasks WHERE tenant_id = $1 AND work_item_id = $2",
+        a.tenant, uuid.UUID(record["id"]),
+    )  # fmt: skip
+    assert [t["status"] for t in tasks] == ["in_progress"]  # the technicians' work stays
+
+
+async def test_a_half_decided_stage_is_opened_again_in_full_never_kept_half_way(
+    world: World,
+) -> None:
+    """Lane B's #656 review 2: never restart past a stage still waiting."""
+    a = world.a
+    item = await _item(world, a, [
+        {"approvers": [_person(a.tech_a), _person(a.tech_b)], "rule": "all"},
+        {"approvers": [_person(a.admin)],
+         "condition": {"field": "colour", "op": "in", "value": ["grey", "blue"]}},
+    ])  # fmt: skip
+    record = await _raised(world, a, item)
+    first = next(r for r in await approvals(world, a, a.admin, record)
+                 if r["approver_id"] == str(a.tech_a))  # fmt: skip
+    assert (await decide(world, a, a.tech_a, record, first, "approve")).status_code == 200
+    changed = await _change(world, a, record, answers={"colour": "blue"})  # only stage 2 reads it
+    assert changed.status_code == 200, changed.text
+    round_2 = [r for r in await approvals(world, a, a.admin, record) if r["round"] == 2]
+    assert sorted((r["stage"], r["state"]) for r in round_2) == [(1, "pending"), (1, "pending")]
+    assert all(r["kept_from_id"] is None for r in round_2)  # nothing kept half-way

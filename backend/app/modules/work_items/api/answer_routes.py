@@ -75,7 +75,7 @@ def add_answer_routes(router: APIRouter, wtype: WorkItemType) -> None:
                 facts=RequestFacts.of(request),
             )
         except Conflict as refused:
-            if refused.code == restarts.IN_FULFILMENT:
+            if refused.instance_code == restarts.IN_FULFILMENT:
                 context = request.state.tenant_context
                 async with request.app.state.db.tenant_session(context) as own:
                     keys = str(refused.params.get("keys", "")).split(",")
