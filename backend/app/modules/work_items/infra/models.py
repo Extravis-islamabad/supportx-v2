@@ -699,6 +699,13 @@ class WorkItem(TenantEntity):
             "estimate_period IS NULL OR estimate_period IN ('once', 'month', 'year')",
             name="estimate_period_code",
         ),
+        # D-189 (0212): the approved estimate, never negative, with the estimate's periods.
+        CheckConstraint(
+            "(approved_estimate IS NULL OR approved_estimate >= 0)"
+            " AND (approved_estimate_period IS NULL"
+            " OR approved_estimate_period IN ('once', 'month', 'year'))",
+            name="approved_estimate_valid",
+        ),
         Index(
             "ix_work_items_charged",
             "tenant_id",
@@ -938,6 +945,10 @@ class WorkItem(TenantEntity):
     # request charged, frozen then (REQ-CAT-021 AC1). Base currency (D-164).
     estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     estimate_period: Mapped[str | None] = mapped_column(String(10))
+    # D-189 (0212): the estimate as approved: fixed when the approval completes (at submission
+    # when no approval is needed) and again on a re-approval (D-192); what fulfilment charges.
+    approved_estimate: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    approved_estimate_period: Mapped[str | None] = mapped_column(String(10))
     charge_department_id: Mapped[uuid.UUID | None]
     charge_cost_centre: Mapped[str | None] = mapped_column(String(100))
     charged_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))

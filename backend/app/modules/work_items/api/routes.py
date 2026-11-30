@@ -765,6 +765,11 @@ class WorkItemOut(BaseModel):
         default=None, description="Service requests: price x quantity, taken at submission."
     )
     estimate_period: str | None = Field(default=None, description="once, month or year.")
+    approved_estimate: Decimal | None = Field(
+        default=None,
+        description="Service requests: the estimate as approved, what fulfilment charges (D-189).",
+    )
+    approved_estimate_period: str | None = Field(default=None, description="once, month or year.")
     charged_amount: Decimal | None = Field(
         default=None, description="Service requests: what fulfilment charged (view_costs)."
     )
@@ -923,6 +928,8 @@ _RECORD_FIELDS = (
     # WP-047b S1 (D-184, REQ-CAT-021): withheld by the service when the reader may not see money.
     "estimated_cost",
     "estimate_period",
+    "approved_estimate",  # D-189
+    "approved_estimate_period",
     "charged_amount",
     "charge_department_id",
     "charge_cost_centre",

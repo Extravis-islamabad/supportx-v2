@@ -565,7 +565,28 @@ async def _finish(
     )
     if item is not None:
         await items.refresh_expected_delivery(session, record, source=source)  # REQ-SR-015 AC3
+    if status is ApprovalStatus.APPROVED and record.type == SERVICE_REQUEST.code.value:
+        await _fix_approved_estimate(session, record, source=source)
     await fulfilment.start_plan(session, record, item, source=source)  # REQ-SR-021 AC1
+
+
+async def _fix_approved_estimate(
+    session: AsyncSession, record: WorkItem, *, source: Source
+) -> None:
+    """D-189: the estimate the approvers just approved is what fulfilment will charge.
+
+    Set on every approval, a re-approval after a material change (D-192) included; the history
+    line shows the old figure beside the new one, so a re-approval reads as one.
+    """
+    fresh = await session.get(WorkItem, record.id, populate_existing=True)
+    assert fresh is not None  # noqa: S101 - locked by the decision above
+    changes = {
+        "approved_estimate": fresh.estimated_cost,
+        "approved_estimate_period": fresh.estimate_period,
+    }
+    if all(getattr(fresh, k) == v for k, v in changes.items()):
+        return
+    await items.set_fields(session, fresh, changes, expected_version=fresh.version, source=source)
 
 
 ACCEPT_REVIEW_DAYS = 90  # REQ-PRB-050, Appendix A: accepted known errors are looked at again
