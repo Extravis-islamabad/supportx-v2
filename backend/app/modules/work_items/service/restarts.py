@@ -398,6 +398,8 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
         before_answers,
         merged,
         quantity=(before_quantity, quantity if quantity is not None else before_quantity),
+        # The person never changes through answers or quantity (the record's own PATCH does that,
+        # and `check` guards it there): unchanged on purpose (lane B's #656 comment).
         requested_for=(record.on_behalf_of_id, record.on_behalf_of_id),
     )
     if change.keys and await _fulfilment_started(session, record):
