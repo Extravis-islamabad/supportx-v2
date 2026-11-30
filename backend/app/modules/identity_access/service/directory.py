@@ -34,6 +34,7 @@ from app.modules.identity_access.domain.identity import (
     FormDensity,
     NavLayout,
     ThemeMode,
+    UserType,
 )
 from app.modules.identity_access.domain.people import clean_text, person_problems
 from app.modules.identity_access.domain.policy import RecordFacts, Subject
@@ -642,5 +643,22 @@ async def active_user_ids(
             User.status == "active",
             User.user_type.not_in(NOT_PEOPLE),
         )
+    )
+    return frozenset(rows)
+
+
+async def service_account_ids(
+    session: AsyncSession, user_ids: Sequence[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """Which of `user_ids` are service accounts of the session's tenant, active or not.
+
+    For "did a person do this?" (lane A's external-problem touch rule, WP-053 S7a): an actor that
+    is a user but not in this set is a person, even one deactivated or removed since. A vendor's
+    support engineer (D-173) is a person, so never in it. Other tenants' IDs are absent (RLS).
+    """
+    if not user_ids:
+        return frozenset()
+    rows = await session.scalars(
+        select(User.id).where(User.id.in_(list(user_ids)), User.user_type == UserType.SERVICE.value)
     )
     return frozenset(rows)
