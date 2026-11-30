@@ -180,9 +180,14 @@ lane C's step-0 capture of Keycloak 26.8.1:
   **The passwordless step's value is not set yet:** it's pinned in lane C's pair run with a
   virtual authenticator, together with how a user-verified passkey shows in `amr`.
 - **The passwordless policy** is a security baseline, set again on every run:
-  - a discoverable credential (resident key "Yes");
+  - a discoverable credential (`webAuthnPolicyPasswordlessResidentKey` "required"; the older
+    `…RequireResidentKey` is deprecated in 26.x and never written);
   - user verification required;
   - attestation "none".
+- **How it's written:** Keycloak 26.8.1 answers 204 to a partial realm PUT of these keys but
+  keeps the old values (lane C's pair run, 2026-11-30). So the step sends the whole realm
+  representation back with only these keys changed, then reads it back. A key that didn't take
+  fails the deploy step loudly, naming the key, never its value.
 - **Its RP ID is set once, never again:** empty (the realm's own public host) when the realm has
   none. Every sign-in page, tenant addresses included, serves Keycloak on that one host (S6a
   point 2). A passkey is bound to its RP ID, so changing it would orphan every registered key.
@@ -191,6 +196,10 @@ lane C's step-0 capture of Keycloak 26.8.1:
 - **`amr` in the ID token** of the console and portal clients (`oidc-amr-mapper`): never in the
   access token or userinfo. It's put back exactly if changed. SupportX reads it at sign-in to
   tell a user-verified passkey, which satisfies "MFA required" (S6a point 1, decided (a)).
+- **Passkeys on the existing sign-in form:** Keycloak 26.8.1 has the `PASSKEYS` feature on by
+  default (lane C's pair run). It offers passkey sign-in on the existing username form, with no
+  flow restructure. The realm setting that switches it on or off is still to be identified, and
+  SupportX doesn't set it yet.
 - **Not yet in the realm:** the passwordless *browser* alternative. In 26.8.1 the `forms`
   sub-flow has the username-and-password form as REQUIRED, and Keycloak ignores an ALTERNATIVE
   beside a REQUIRED step at the same level. Offering passkeys at the first step needs a

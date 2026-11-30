@@ -122,7 +122,9 @@ RECOVERY_CODE_STEP = "auth-recovery-authn-code-form"
 WEBAUTHN_STEP = "webauthn-authenticator"  # the second step, beside the OTP form
 WEBAUTHN_ACTIONS = ("webauthn-register", "webauthn-register-passwordless")
 PASSWORDLESS_POLICY = {  # a security baseline: set again on every run
-    "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
+    # The current key (lane C's pair run): the old `…RequireResidentKey` is deprecated in 26.x.
+    # Allowed: "not specified", "required", "preferred", "discouraged".
+    "webAuthnPolicyPasswordlessResidentKey": "required",
     "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
     "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
 }
@@ -140,6 +142,16 @@ AMR_REFERENCES = {
 }
 AMR_REFERENCE_KEY = "default.reference.value"
 log = logging.getLogger(__name__)
+
+
+class RealmSettingIgnoredError(RuntimeError):
+    """Keycloak answered a realm write but kept the old value: never pass silently (#653)."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(f"Keycloak ignored the realm setting {key}")
+        self.key = key  # the setting's name only, never its value
+
+
 # What the realm import shipped before WP-039 session 3.
 OLD_LOCKOUT = {"waitIncrementSeconds": 60, "maxFailureWaitSeconds": 900, "failureFactor": 5}
 # What the realm import shipped before WP-039 session 2 (Keycloak stores it this way).
@@ -862,11 +874,15 @@ async def _ensure_passwordless_policy(
     Resident key, user verification and attestation are set again on every run. The RP ID is set
     only when the realm has none; one that differs from SupportX's is logged and kept, since
     changing it would orphan every registered passkey.
+
+    Keycloak 26.8.1 ignores a partial realm PUT of these keys (lane C's pair run), so the whole
+    realm representation goes back with only these keys changed, and is read back: a key that
+    didn't take fails the run with `RealmSettingIgnoredError` (its name, never its value).
     """
     path = f"/admin/realms/{realm}"
     current = await client.get(path, headers=headers)
     current.raise_for_status()
-    found = current.json()
+    found: dict[str, Any] = current.json()
     update = {key: value for key, value in PASSWORDLESS_POLICY.items() if found.get(key) != value}
     if RP_ID_KEY not in found:
         update[RP_ID_KEY] = RP_ID
@@ -874,7 +890,12 @@ async def _ensure_passwordless_policy(
         log.warning("%s differs from SupportX's and is kept", RP_ID_KEY)
     if not update:
         return []
-    (await client.put(path, headers=headers, json=update)).raise_for_status()
+    (await client.put(path, headers=headers, json={**found, **update})).raise_for_status()
+    after = await client.get(path, headers=headers)
+    after.raise_for_status()
+    for key, value in update.items():
+        if after.json().get(key) != value:
+            raise RealmSettingIgnoredError(key)
     return ["passkey policy: discoverable, user-verified, no attestation"]
 
 
@@ -964,6 +985,9 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
         )
     except KeycloakUnavailableError as error:
         sys.stderr.write(f"keycloak identity: Keycloak unavailable: {error}\n")
+        return 1
+    except RealmSettingIgnoredError as error:
+        sys.stderr.write(f"keycloak identity: FAILED, {error} (it kept its old value)\n")
         return 1
     messages = {
         Outcome.READY: f"keycloak identity: realm {realm} ready, nothing changed",

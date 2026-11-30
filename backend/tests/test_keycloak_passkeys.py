@@ -26,6 +26,7 @@ from tooling.keycloak_identity import (
     RP_ID_KEY,
     WEBAUTHN_ACTIONS,
     WEBAUTHN_STEP,
+    RealmSettingIgnoredError,
     _enable_webauthn_step,
     _ensure_amr_claim,
     _ensure_amr_references,
@@ -37,6 +38,7 @@ CAPTURE = json.loads(
     (Path(__file__).parent / "fixtures" / "keycloak" / "s6a-26.8.1-capture.json").read_text()
 )
 REALM = "/admin/realms/supportx"
+PASSWORDLESS_PREFIX = "webAuthnPolicyPasswordless"
 
 
 class Keycloak:
@@ -52,6 +54,7 @@ class Keycloak:
         self.mappers: dict[str, list[dict[str, Any]]] = {f"id-{c}": [] for c in APP_CLIENTS}
         self.configs: dict[str, dict[str, Any]] = {}  # authenticator configs (amr references)
         self.refuse_configs = False  # a Keycloak that won't configure these steps
+        self.ignore_policy = False  # a Keycloak that drops even a whole write of the policy
         self.writes: list[tuple[str, str, Any]] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -82,7 +85,16 @@ class Keycloak:
 
     def _realm(self, method: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
         if method == "PUT":
-            self.realm.update(body)
+            # As 26.8.1 does (lane C's pair run): the passwordless policy is taken only from a whole
+            # representation; a partial PUT of those keys answers 204 and changes nothing.
+            group = [k for k in self.realm if k.startswith(PASSWORDLESS_PREFIX)]
+            whole = "realm" in body and all(k in body for k in group)
+            taken = {
+                k: v
+                for k, v in body.items()
+                if (whole and not self.ignore_policy) or not k.startswith(PASSWORDLESS_PREFIX)
+            }
+            self.realm.update(taken)
             return httpx.Response(204)
         return httpx.Response(200, json=self.realm)
 
@@ -199,8 +211,10 @@ async def test_a_stronger_choice_is_kept_and_only_the_policy_keys_are_written() 
     await _run(kc)
     assert kc.step(WEBAUTHN_STEP)["requirement"] == "REQUIRED"  # never weakened
     (policy,) = [w for w in kc.writes if w[1] == REALM]
-    assert set(policy[2]) <= set(PASSWORDLESS_POLICY)  # the realm PUT carries nothing else
-    assert RP_ID_KEY not in policy[2]  # the realm already has one: never written
+    sent, read = policy[2], CAPTURE["webauthn_policy"]
+    changed = {k for k in sent if k in read and sent[k] != read[k]}
+    assert changed <= set(PASSWORDLESS_POLICY)  # the whole representation, only these changed
+    assert sent[RP_ID_KEY] == read[RP_ID_KEY]  # the realm already has one: never changed
 
 
 async def test_a_keycloak_without_the_actions_or_flow_is_left_alone() -> None:
@@ -215,7 +229,7 @@ async def test_the_rp_id_is_set_once_and_an_operators_value_is_kept_with_a_warni
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     kc = Keycloak()
-    del kc.realm[RP_ID_KEY]  # a realm that has none yet
+    del kc.realm[RP_ID_KEY]  # a realm that has none yet (the fake's whole-write rule allows it)
     await _run(kc)
     assert kc.realm[RP_ID_KEY] == RP_ID  # the first run sets it
     kc.realm[RP_ID_KEY] = "login.example.com"  # an operator's own, with keys bound to it
@@ -271,3 +285,31 @@ async def test_a_custom_bound_browser_flow_is_skipped_and_logged(
     ]
     assert kc.step(WEBAUTHN_STEP)["requirement"] == "DISABLED"
     assert "custom browser flow corporate browser" in caplog.text
+
+
+async def test_a_partial_policy_write_would_not_take_so_the_whole_realm_is_written() -> None:
+    kc = Keycloak()
+    await _run(kc)
+    # The fake drops partial passwordless PUTs as 26.8.1 does: these only took via a whole write.
+    assert kc.realm["webAuthnPolicyPasswordlessResidentKey"] == "required"
+    assert kc.realm["webAuthnPolicyPasswordlessAttestationConveyancePreference"] == "none"
+    # The deprecated key is never written by SupportX.
+    sent = [w[2] for w in kc.writes if w[1] == REALM]
+    assert all(
+        s.get("webAuthnPolicyPasswordlessRequireResidentKey") == "not specified" for s in sent
+    )
+    kc.writes.clear()
+    assert await _run(kc) == []  # the second run changes nothing
+    assert kc.writes == []
+
+
+async def test_a_setting_keycloak_ignores_fails_the_run_naming_the_key_only() -> None:
+    kc = Keycloak()
+    kc.ignore_policy = True
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(kc.handle), base_url="http://kc"
+    ) as client:
+        with pytest.raises(RealmSettingIgnoredError) as failed:
+            await _ensure_passwordless_policy(client, {}, "supportx")
+    assert failed.value.key.startswith(PASSWORDLESS_PREFIX)
+    assert "none" not in str(failed.value)  # the name, never the value

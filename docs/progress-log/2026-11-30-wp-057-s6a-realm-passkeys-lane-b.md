@@ -14,13 +14,17 @@
   `pwd`, OTP `otp`, WebAuthn second step `hwk`, set and put back, keeping the config's other
   settings. A refused config is logged and the deploy goes on. The passwordless value is pinned in
   the pair run.
-- `_ensure_passwordless_policy`: resident key "Yes", user verification "required" and attestation
-  "none", set again on every run. **The RP ID is set only when absent** and never changed after,
+- `_ensure_passwordless_policy`: `webAuthnPolicyPasswordlessResidentKey` "required", user
+  verification "required" and attestation "none", set again on every run. **Lane C's pair run
+  found a real bug:** 26.8.1 ignores a partial realm PUT of these keys, so the first version
+  wasn't idempotent and never set them. Now the whole realm representation is written with only
+  these keys changed, and read back; a key that didn't take fails the step loudly with
+  `RealmSettingIgnoredError` (its name only). **The RP ID is set only when absent** and never changed after,
   since a passkey is bound to it. A different value is logged by key name and kept.
 - `_ensure_amr_claim`: `oidc-amr-mapper` on both app clients, ID token only, put back exactly.
   It shares one helper (`_ensure_mapper`) with the `sx_idp` claim.
 
-**Tests:** `tests/test_keycloak_passkeys.py` (8) runs against a fake Keycloak seeded from the
+**Tests:** `tests/test_keycloak_passkeys.py` (10) runs against a fake Keycloak seeded from the
 capture (`tests/fixtures/keycloak/s6a-26.8.1-capture.json`):
 - a fresh realm gets everything once, and a second run writes nothing;
 - whatever was switched off is put back;
@@ -30,7 +34,10 @@ capture (`tests/fixtures/keycloak/s6a-26.8.1-capture.json`):
   logged);
 - the `amr` references are set, put back, and idempotent;
 - a refused config warns and the rest runs;
-- a custom bound flow is skipped and logged.
+- a custom bound flow is skipped and logged;
+- the fake drops partial passwordless writes as 26.8.1 does (the previous code fails these
+  tests), so the whole-write path is proven, and a second run changes nothing;
+- a setting Keycloak ignores even in a whole write fails the run, naming the key.
 The existing Keycloak tooling tests still pass.
 
 **Open:**
