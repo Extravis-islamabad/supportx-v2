@@ -134,6 +134,7 @@ from app.modules.identity_access.service.directory import (
     mail_recipients,
     notifiable_people,
     people_matching,
+    service_account_ids,
     user_contacts,
     user_names,
 )
@@ -698,6 +699,7 @@ __all__ = [
     "role_names",
     "roles_for_service",
     "scope_filter",
+    "service_account_ids",
     "service_identity",
     "service_roles_out",
     "set_service_identity_active",
