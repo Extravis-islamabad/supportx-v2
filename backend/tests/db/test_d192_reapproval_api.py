@@ -350,3 +350,24 @@ async def test_a_half_decided_stage_is_opened_again_in_full_never_kept_half_way(
     round_2 = [r for r in await approvals(world, a, a.admin, record) if r["round"] == 2]
     assert sorted((r["stage"], r["state"]) for r in round_2) == [(1, "pending"), (1, "pending")]
     assert all(r["kept_from_id"] is None for r in round_2)  # nothing kept half-way
+
+
+async def test_a_never_opened_earlier_stage_is_simply_evaluated_again(world: World) -> None:
+    """Lane B's #656 note: a skipped stage before the restart has no rows, so nothing is kept for
+    it; the new round evaluates it afresh (still skipped here) and opens the affected stage."""
+    a = world.a
+    item = await _item(world, a, [
+        {"approvers": [_person(a.tech_a)]},
+        {"approvers": [_person(a.tech_b)],  # reads only `note`, never set: skipped, no rows
+         "condition": {"field": "note", "op": "eq", "value": "urgent"}},
+        {"approvers": [_person(a.admin)],
+         "condition": {"field": "colour", "op": "in", "value": ["grey", "blue"]}},
+    ])  # fmt: skip
+    record = await _raised(world, a, item)
+    await _approve_all(world, a, record)
+    assert not [r for r in await approvals(world, a, a.admin, record) if r["stage"] == 2]
+    changed = await _change(world, a, record, answers={"colour": "blue"})  # only stage 3 reads it
+    assert changed.status_code == 200, changed.text
+    round_2 = [r for r in await approvals(world, a, a.admin, record) if r["round"] == 2]
+    shape = sorted((r["stage"], r["state"], r["kept_from_id"] is not None) for r in round_2)
+    assert shape == [(1, "approved", True), (3, "pending", False)]  # stage 2: none, as before
