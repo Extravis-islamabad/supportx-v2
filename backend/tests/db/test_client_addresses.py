@@ -11,6 +11,7 @@ claim); the job runs as `workers.sign_in_addresses` does (`run_job`, deploy then
 - condition 3: a failed run shows on the tenant's state and counts towards `failing`.
 """
 
+import json
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -449,7 +450,7 @@ async def test_the_recording_definer_refuses_what_it_does_not_know(world: World)
                     await session.execute(
                         text(
                             "SELECT sign_in_record(:p, :t, :s, 1, '[]'::jsonb, '[]'::jsonb,"
-                            " gen_random_uuid())"
+                            " gen_random_uuid(), NULL)"
                         ),
                         {"p": phase, "t": world.a.tenant, "s": state},
                     )
@@ -516,7 +517,7 @@ async def test_every_tenant_reading_definer_keeps_tenants_apart(
             await session.execute(
                 text(
                     "SELECT sign_in_record('result', :t, 'failed', 1, '[]'::jsonb, '[]'::jsonb,"
-                    " gen_random_uuid())"
+                    " gen_random_uuid(), NULL)"
                 ),
                 {"t": b.tenant},
             )
@@ -530,3 +531,57 @@ async def test_every_tenant_reading_definer_keeps_tenants_apart(
     assert not any(host in e for e in b_entries)
     assert (await _state(world, a))["outcome"] == "registered"  # b's result never touched a's
     assert (await _state(world, b))["failures"] == b_before.get("failures", 0) + 1
+
+
+async def test_the_recording_definer_refuses_another_tenants_host(world: World) -> None:
+    """Lane C: RECORD takes only p_tenant's own hosts (a verified domain, or its slug host)."""
+    a, b = world.a, world.b
+    theirs = _host()
+    await _domain(world, b, theirs)  # verified, but b's
+    entry = {
+        "client_id": "supportx-console", "kind": "web_origin",
+        "entry": f"https://{theirs}", "host": theirs,
+    }  # fmt: skip
+    database = _job_database(world)
+    try:
+        async with database.platform_session() as session:
+            with pytest.raises(Exception, match="not this tenant"):
+                await session.execute(
+                    text(
+                        "SELECT sign_in_record('register', :t, 'pending', 1,"
+                        " CAST(:added AS jsonb), '[]'::jsonb, gen_random_uuid(), :base)"
+                    ),
+                    {"t": a.tenant, "added": json.dumps([entry]), "base": BASE},
+                )
+        mine = await _slug(world, a)
+        own = {**entry, "entry": f"https://{mine}.{BASE}", "host": f"{mine}.{BASE}"}
+        async with database.platform_session() as session:  # its own slug host is accepted
+            await session.execute(
+                text(
+                    "SELECT sign_in_record('register', :t, 'pending', 1,"
+                    " CAST(:added AS jsonb), '[]'::jsonb, gen_random_uuid(), :base)"
+                ),
+                {"t": a.tenant, "added": json.dumps([own]), "base": BASE},
+            )
+    finally:
+        await database.dispose()
+
+
+async def test_the_definers_envelope_is_a_valid_event(world: World, keycloak: FakeKeycloak) -> None:
+    """Lane C: RECORD builds its outbox envelope in SQL; the Python models must accept it."""
+    from app.modules.identity_access.events import SignInAddressesChanged  # noqa: PLC0415
+
+    await _domain(world, world.a, _host())
+    assert await _deliver(world, _event(world.a, uuid.uuid4(), "verified"))
+    await _run(world, keycloak, "deploy")
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1 AND event_type = $2"
+        " AND envelope->'actor'->>'type' = 'system' ORDER BY created_at DESC LIMIT 1",
+        world.a.tenant,
+        client_addresses.ADDRESSES_CHANGED,
+    )
+    envelope = EventEnvelope.model_validate_json(str(rows[0]["envelope"]))
+    event = SignInAddressesChanged.model_validate(envelope.payload)
+    assert envelope.event_type == SignInAddressesChanged.event_type
+    assert envelope.schema_version == SignInAddressesChanged.schema_version
+    assert event.tenant_id == world.a.tenant

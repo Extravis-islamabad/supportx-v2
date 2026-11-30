@@ -53,10 +53,14 @@ but not hash-linked, so not tamper-evident. Writing a no-change run into every t
    key and cadence, and verifies it from the oldest kept row against its anchors. A break raises
    the integrity alert (its log line and metric) under the chain's name `platform`, and a tenant
    chain's verification is unaffected (tested).
-7. **Retention and purge** (lane C's review): `platform_audit_purge()` takes **no cut-off**. Its
-   floor is the configured platform retention, 400 days (`PLATFORM_RETENTION_DAYS`), held as the
-   definer's own constant, so no caller, the app included, can shorten it. It removes rows only
-   when every row up to the cut is past the retention (by when stored), and only:
+7. **Retention and purge** (lane C's review; the coordinator): `platform_audit_purge()` takes
+   **no cut-off**. It keeps rows for **max(400 days, the configured platform retention)**:
+   - the configured value is read **inside the definer** from `platform_audit_settings`, a
+     single-row table the migrator owns and no runtime role may write;
+   - a missing row, a NULL, zero or negative value all give exactly 400 days (tested);
+   - so a setting can only ever **lengthen** the retention, never shorten it.
+   It removes rows only when every row up to the cut is past the retention (by when stored),
+   and only:
    - **below the second newest anchor**: the newest anchored segment always stays, and the
      oldest kept row has an anchor to verify against;
    - after **re-verifying** those rows in SQL (entry hashes, links, and the anchor's hash). Any
@@ -65,6 +69,9 @@ but not hash-linked, so not tamper-evident. Writing a no-change run into every t
      to the chain, inside the same transaction.
    Tested: the floor holds, the newest segment stays, the purge is recorded, a tampered row
    stops it, and what's kept still verifies.
+   The purge trusts the anchor's **hash**, not its signature: it checks the rows against the
+   stored anchor's chain hash, never its signature. That is bounded by the retention floor, and
+   every purge is itself recorded on the chain; signatures are the integrity job's check.
 8. **Reading is CLI only, no HTTP route.** The integrity job and `python -m tooling.platform_audit
    verify|export` read it, through the app role's reading definers. No API module refers to the
    tables, the definers or the service, and no route names them (tested). The verifier trusts

@@ -640,3 +640,18 @@ class PlatformAuditAnchor(Base):
     key_id: Mapped[str] = mapped_column(String(40))
     public_key: Mapped[bytes] = mapped_column(LargeBinary)
     signature: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class PlatformAuditSettings(Base):
+    """The configured platform retention (ADR-054; 0213): one row at most, migrator-owned.
+
+    No runtime role may read or write it; only the purge definer reads it, and keeps
+    max(400 days, this). No row, or a NULL, zero or negative value, means 400.
+    """
+
+    __tablename__ = "platform_audit_settings"
+    __table_args__ = (CheckConstraint("singleton", name="singleton"),)
+
+    singleton: Mapped[bool] = mapped_column(primary_key=True, server_default=text("true"))
+    retention_days: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(server_default=text("now()"))

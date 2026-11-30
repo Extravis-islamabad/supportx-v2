@@ -30,7 +30,8 @@ and no grant, so only the owner's definers reach them.
   chain hash, under the tenant chain's own lock (`audit_seal()`'s advisory lock).
 - `platform_audit_head/rows/anchors/store_anchor/purge`: the integrity job's and the CLI's way to
   verify, anchor and purge (supportx_app, EXECUTE only; the app has no verb on the tables).
-- The purge's floor is the configured retention, a constant in the definer the app can't change.
+- The purge keeps max(400 days, the configured retention in `platform_audit_settings`, a
+  migrator-owned table no runtime role may write); a setting can only lengthen it.
   It deletes only rows it has just re-verified, never the newest anchored segment, and appends
   `platform_audit.purged` (cut-off, count) to the chain before deleting.
 - **organization's** CHECK on `tenants`: the platform chain's reserved ID is never a tenant's.
@@ -67,6 +68,7 @@ REGISTRATIONS = "sign_in_address_registrations"
 RUNS = "sign_in_address_runs"
 ENTRIES = "platform_audit_entries"
 ANCHORS = "platform_audit_anchors"
+SETTINGS = "platform_audit_settings"
 JOB_ROLE = "supportx_addresses"
 WRITER_ROLE = "supportx_platform_audit_writer"
 APP_ROLE = "supportx_app"
@@ -165,6 +167,17 @@ BEGIN
         IF (item->>'kind') NOT IN {KINDS} OR length(item->>'entry') NOT BETWEEN 1 AND 600
            OR length(item->>'host') NOT BETWEEN 1 AND 253 OR length(item->>'client_id') > 255 THEN
             RAISE EXCEPTION 'sign_in_record: bad entry' USING ERRCODE = '22023';
+        END IF;
+        -- Only this tenant's own hosts (lane C): a verified domain of p_tenant, or its slug under
+        -- the installation's base domain.
+        IF NOT EXISTS (SELECT 1 FROM tenant_domains d
+                        WHERE d.tenant_id = p_tenant AND d.host = item->>'host'
+                          AND d.status = 'verified' AND d.deleted_at IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM tenants x
+                            WHERE x.id = p_tenant AND p_base_domain IS NOT NULL
+                              AND p_base_domain <> ''
+                              AND item->>'host' = x.slug || '.' || p_base_domain) THEN
+            RAISE EXCEPTION 'sign_in_record: not this tenant''s host' USING ERRCODE = '22023';
         END IF;
         INSERT INTO {REGISTRATIONS} (id, tenant_id, client_id, kind, entry, host)
         VALUES (gen_random_uuid(), p_tenant, item->>'client_id', item->>'kind', item->>'entry',
@@ -302,7 +315,7 @@ BEGIN
                 USING ERRCODE = '22023';
         END IF;
         IF jsonb_typeof(v) = 'string' THEN
-            IF (v #>> '{{}}') !~ '^[A-Za-z0-9._:/@+-]{{0,253}}$' THEN
+            IF (v #>> '{{}}') !~ '^[A-Za-z0-9._:/+-]{{0,253}}$' THEN
                 RAISE EXCEPTION 'platform audit: value not allowed' USING ERRCODE = '22023';
             END IF;
         ELSIF jsonb_typeof(v) = 'number' THEN
@@ -315,7 +328,7 @@ BEGIN
             END IF;
             FOR e IN SELECT * FROM jsonb_array_elements(v) LOOP
                 IF jsonb_typeof(e) <> 'string'
-                   OR (e #>> '{{}}') !~ '^[A-Za-z0-9._:/@+-]{{1,253}}$' THEN
+                   OR (e #>> '{{}}') !~ '^[A-Za-z0-9._:/+-]{{1,253}}$' THEN
                     RAISE EXCEPTION 'platform audit: list value not allowed'
                         USING ERRCODE = '22023';
                 END IF;
@@ -386,8 +399,11 @@ BEGIN
     ON CONFLICT (chain_id, seq) DO NOTHING;
 END
 """  # noqa: S608 - fixed names
-# The configured platform retention (domain/platform.py PLATFORM_RETENTION_DAYS): a constant in
-# the definer, so no caller, the app included, can shorten it (lane C, #655).
+# The retention floor (domain/platform.py PLATFORM_RETENTION_DAYS). The purge keeps rows for
+# max(400 days, the configured platform retention), the configured value read here from
+# `platform_audit_settings` (migrator-owned, no runtime role may write it). A NULL, zero or
+# negative setting gives exactly 400: a setting can only ever lengthen the retention, never
+# shorten it (the coordinator; lane C, #655).
 RETENTION_DAYS = 400
 PURGE = f"""
 DECLARE
@@ -398,8 +414,13 @@ DECLARE
     gone integer;
     expected_prev bytea;
     r record;
+    days integer;
 BEGIN
     PERFORM pg_advisory_xact_lock(724118, hashtext('{PLATFORM_CHAIN_ID}'));
+    -- max(floor, configured): never below the floor, whatever the setting holds.
+    SELECT GREATEST({RETENTION_DAYS}, COALESCE(max(s.retention_days), {RETENTION_DAYS}))
+      INTO days FROM {SETTINGS} s;
+    days := GREATEST({RETENTION_DAYS}, COALESCE(days, {RETENTION_DAYS}));
     -- Never the newest anchored segment: rows stay from the second newest anchor on, so the
     -- oldest kept row still has an anchor to verify against.
     SELECT a.seq INTO newest FROM {ANCHORS} a WHERE a.chain_id = '{PLATFORM_CHAIN_ID}'
@@ -413,7 +434,7 @@ BEGIN
     -- created_at isn't hashed): the cut stops before the oldest row still too young.
     SELECT COALESCE(min(p.seq) - 1, kept_from - 1) INTO through FROM {ENTRIES} p
      WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq < kept_from
-       AND p.created_at >= now() - interval '{RETENTION_DAYS} days';
+       AND p.created_at >= now() - make_interval(days => days);
     IF NOT EXISTS (SELECT 1 FROM {ENTRIES} p
                     WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq <= through) THEN
         RETURN 0;
@@ -442,7 +463,7 @@ BEGIN
      WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq <= through;
     -- The purge itself is evidence: on the chain before anything is deleted.
     PERFORM platform_audit_append('platform_audit.purged', jsonb_build_object(
-        'before', to_char((now() - interval '{RETENTION_DAYS} days') AT TIME ZONE 'UTC',
+        'before', to_char((now() - make_interval(days => days)) AT TIME ZONE 'UTC',
                           'YYYY-MM-DD'),
         'count', gone, 'through_seq', through));
     DELETE FROM {ENTRIES} p WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq <= through;
@@ -466,7 +487,7 @@ DEFINERS: list[tuple[str, str, str, str, str, str, str]] = [
     (
         "sign_in_record",
         ("p_phase text, p_tenant uuid, p_state text, p_wanted bigint, p_added jsonb,"
-         " p_removed jsonb, p_event_id uuid"),
+         " p_removed jsonb, p_event_id uuid, p_base_domain text"),
         "void", RECORD, "plpgsql", "VOLATILE", JOB_ROLE,
     ),
     ("platform_audit_append", "p_action text, p_details jsonb", "bigint", APPEND, "plpgsql",
@@ -487,7 +508,7 @@ DEFINERS: list[tuple[str, str, str, str, str, str, str]] = [
 SIGNATURES = [
     "organization_sign_in_hosts()",
     "sign_in_job_state()",
-    "sign_in_record(text, uuid, text, bigint, jsonb, jsonb, uuid)",
+    "sign_in_record(text, uuid, text, bigint, jsonb, jsonb, uuid, text)",
     "platform_audit_append(text, jsonb)",
     "platform_audit_head()",
     "platform_audit_rows(bigint, integer)",
@@ -615,8 +636,22 @@ def upgrade() -> None:
             name=op.f(f"ck_{ANCHORS}_lengths"),
         ),
     )  # fmt: skip
+    # The configured platform retention: one row at most, migrator-owned, no runtime role may
+    # read or write it (only the purge definer reads it); no row means the 400-day floor.
+    op.create_table(
+        SETTINGS,
+        sa.Column("singleton", sa.Boolean(), server_default=sa.text("true"), nullable=False),
+        sa.Column("retention_days", sa.Integer(), nullable=True),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.PrimaryKeyConstraint("singleton", name=op.f(f"pk_{SETTINGS}")),
+        sa.CheckConstraint("singleton", name=op.f(f"ck_{SETTINGS}_singleton")),
+    )  # fmt: skip
     make_definer_only(ENTRIES)
     make_definer_only(ANCHORS)
+    make_definer_only(SETTINGS)
     # organization's (the coordinator, 2026-12-01): the platform chain's ID is never a tenant's.
     op.create_check_constraint(
         op.f("ck_tenants_not_platform_chain"), "tenants", f"id <> '{PLATFORM_CHAIN_ID}'"
@@ -643,6 +678,7 @@ def downgrade() -> None:
     )
     op.execute("DROP FUNCTION platform_audit_canonical(jsonb)")
     op.drop_constraint(op.f("ck_tenants_not_platform_chain"), "tenants", type_="check")
+    op.drop_table(SETTINGS)
     op.drop_table(ANCHORS)
     op.drop_table(ENTRIES)
     op.drop_index(f"ix_{RUNS}_mode_created", table_name=RUNS)

@@ -313,3 +313,43 @@ async def test_the_runs_table_holds_no_tenant_data(world: World) -> None:
     columns = {r["column_name"] for r in rows}
     assert columns
     assert not columns & {"tenant_id", "host", "hosts", "entry", "entries"}
+
+
+async def _retention(world: World, days: object) -> None:
+    """The configured platform retention (migrator-owned; set here as the superuser)."""
+    await world.sql("DELETE FROM platform_audit_settings")
+    if days != "none":
+        await world.sql("INSERT INTO platform_audit_settings (retention_days) VALUES ($1)", days)
+
+
+async def test_a_longer_configured_retention_keeps_rows_the_floor_would_purge(
+    world: World, job: Database
+) -> None:
+    """The coordinator: max(400 days, the configured retention), read inside the definer."""
+    older, _newest = await _two_anchors(world, job)
+    await _age(world, older - 1, 450)
+    try:
+        await _retention(world, 500)
+        before = len((await _kept(world))[0])
+        assert await _purge(world) == 0  # 450 days old, but kept for 500
+        assert len((await _kept(world))[0]) == before
+        await _retention(world, "none")
+        assert await _purge(world) >= 1  # no setting: the 400-day floor
+    finally:
+        await _retention(world, "none")
+
+
+@pytest.mark.parametrize("configured", [0, None, -2147483648, 1])
+async def test_a_setting_can_never_lower_the_floor(
+    world: World, job: Database, configured: int | None
+) -> None:
+    """Lane C: 0, NULL, the largest negative or a tiny value all give exactly 400 days."""
+    older, _newest = await _two_anchors(world, job)
+    await _age(world, older - 1, PLATFORM_RETENTION_DAYS - 1)
+    try:
+        await _retention(world, configured)
+        before = len((await _kept(world))[0])
+        assert await _purge(world) == 0  # 399 days old: never sooner than 400
+        assert len((await _kept(world))[0]) == before
+    finally:
+        await _retention(world, "none")

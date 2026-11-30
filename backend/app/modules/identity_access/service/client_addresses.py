@@ -344,12 +344,13 @@ async def _definer_record(  # noqa: PLR0913, PLR0917 - one call of the recording
     state: rules.State,
     added: list[dict[str, str]],
     removed: list[dict[str, str]],
+    base_domain: str | None,
 ) -> None:
     async with database.platform_session() as session:
         await session.execute(
             text(
                 "SELECT sign_in_record(:phase, :tenant, :state, :wanted,"
-                " CAST(:added AS jsonb), CAST(:removed AS jsonb), :event)"
+                " CAST(:added AS jsonb), CAST(:removed AS jsonb), :event, :base)"
             ),
             {
                 "phase": phase,
@@ -359,6 +360,8 @@ async def _definer_record(  # noqa: PLR0913, PLR0917 - one call of the recording
                 "added": json.dumps(added),
                 "removed": json.dumps(removed),
                 "event": new_id(),
+                # The definer accepts only this tenant's own hosts (lane C, #655).
+                "base": base_domain,
             },
         )
 
@@ -368,6 +371,7 @@ async def _preregister(
     tenants: Mapping[uuid.UUID, _Tenant],
     plans: list[_Plan],
     wanted_by: Mapping[str, uuid.UUID],
+    base_domain: str | None,
 ) -> None:
     """Record every entry about to be added, per owning tenant, before any write.
 
@@ -376,16 +380,18 @@ async def _preregister(
     """
     for owner, entries in _owned(plans, wanted_by).items():
         await _definer_record(
-            database, "register", tenants[owner], rules.STATE_PENDING, entries, []
+            database, "register", tenants[owner], rules.STATE_PENDING, entries, [], base_domain
         )
 
 
-async def _save(
+async def _save(  # noqa: PLR0913 - the outcome, per tenant
     database: Database,
     tenants: Iterable[_Tenant],
     plans: list[_Plan],
     wanted_by: Mapping[str, uuid.UUID],
     state: rules.State,
+    *,
+    base_domain: str | None = None,
 ) -> None:
     """Each tenant's result, through the recording definer (its state, removals and event)."""
     ok = state == rules.STATE_REGISTERED
@@ -401,7 +407,13 @@ async def _save(
             else []
         )
         await _definer_record(
-            database, "result", tenant, state, owned.get(tenant.tenant_id, []), removed
+            database,
+            "result",
+            tenant,
+            state,
+            owned.get(tenant.tenant_id, []),
+            removed,
+            base_domain,
         )
 
 
@@ -513,7 +525,14 @@ async def _run_locked(
         if p.removed & t.registered.get(p.client.client_id, set())
     }
     saved = [t for t in tenants if t.wanted_version > t.applied_version or t.tenant_id in touched]
-    await _save(database, saved, plans, wanted_by, rules.STATE_REGISTERED)
+    await _save(
+        database,
+        saved,
+        plans,
+        wanted_by,
+        rules.STATE_REGISTERED,
+        base_domain=settings.tenant_base_domain,
+    )
     return RunResult(
         rules.RUN_APPLIED if changed else rules.RUN_UNCHANGED,
         {
@@ -550,7 +569,7 @@ async def _apply(  # noqa: PLR0913, PLR0917 - the run's inputs, explicit
         )
         for client in clients(settings)
     ]
-    await _preregister(database, tenants, plans, wanted_by)
+    await _preregister(database, tenants, plans, wanted_by, settings.tenant_base_domain)
     for plan in plans:
         if plan.added or plan.removed:
             await write_client(admin, plan)
