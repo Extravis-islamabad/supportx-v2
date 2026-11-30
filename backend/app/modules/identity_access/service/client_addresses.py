@@ -23,7 +23,8 @@ each tenant host as a redirect URI and web origin of both clients.
   8. writes one run record (D-190 condition c: `sign_in_address_runs`), and audits each tenant whose
      addresses changed (`identity.client_addresses_changed`).
 - Each tenant's state (`pending`, `registered`, `failed`, `refused`, `drift`) is shown on the admin
-  domain screen, live through `identity_access.sign_in_addresses.changed`. After `FAILING_AFTER`
+  domain screen, live through `identity_access.sign_in_addresses.changed` (the tenant channel's
+  `identity.sign_in_addresses_changed`). After `FAILING_AFTER`
   consecutive failures the event says `failing` (D-190 condition 3).
 """
 
@@ -207,8 +208,10 @@ async def _last_run(database: Database, *, deploy: bool) -> SignInAddressRun | N
     """The last deploy run (its fingerprints), or the last full check (deploy or cron)."""
     async with database.platform_session() as session:
         query = select(SignInAddressRun).order_by(SignInAddressRun.created_at.desc()).limit(1)
-        if deploy:
-            query = query.where(SignInAddressRun.mode == "deploy")
+        if deploy:  # the last deploy run that recorded a baseline (a failed one has none)
+            query = query.where(
+                SignInAddressRun.mode == "deploy", SignInAddressRun.details.has_key("fingerprints")
+            )
         else:
             query = query.where(SignInAddressRun.details["full"].astext == "true")
         found: SignInAddressRun | None = await session.scalar(query)

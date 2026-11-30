@@ -665,6 +665,21 @@ metrics:
   # present the chart creates PodMonitors, else it annotates the pods for plain Prometheus.
   podMonitors: auto                 # auto | true | false
 
+# --- tenant sign-in addresses (#579 part 2, D-190) ---------------------------------------------
+# A short job registers each tenant's addresses on the console and portal clients; no long-running
+# pod holds that Keycloak credential (templates/sign-in-addresses.yaml).
+signInAddresses:
+  enabled: true
+  # Its own Secret, key `client-secret` (deploy/scripts/secrets.sh makes it). Mounted only into the
+  # job's pods, as a read-only file; until it exists every run says "not set up".
+  secret: supportx-sign-in-addresses
+  schedule: "*/2 * * * *"
+  # An external database only: its addresses for the job's egress rule (else its port, any address).
+  databaseCidrs: []
+  resources:
+    requests: {cpu: 10m, memory: 96Mi}
+    limits: {cpu: 300m, memory: 256Mi}
+
 networkPolicies:
   enabled: true
   # Where the gateway / ingress controller runs (Traefik is in kube-system on k3s).

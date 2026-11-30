@@ -3542,6 +3542,15 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   there is internet, never from an air-gapped install; registering custom domains as Keycloak
   redirect URIs comes with it. Offering only the sign-in methods a tenant enabled (REQ-SEC-003
   AC2) needs WP-039 SSO.
+- [~] **Tenant addresses as sign-in callbacks (ADR-031 plan A; lane B; #579):** part 1 (the
+  domain, the consumer, a fake port) merged as #579. **Part 2 (D-190, migration 0213):** a short
+  job (`workers/sign_in_addresses.py`; a Helm hook Job plus a CronJob every 2 minutes) registers
+  every tenant's addresses as `supportx-addresses` (FGAP v2, the console and portal clients
+  only); the worker only marks tenants pending. Diff guard, drift baseline, value checks, one run
+  record per run, the domain screen's state endpoint, its own Secret mounted only there, a locked
+  pod and NetworkPolicy. Log: progress-log/2026-11-30-579-part2-address-job-lane-b.md. **Open:**
+  the domain screen's state tag (frontend, staged for a heavy-slot commit); the private-Keycloak
+  integration run (FGAP v2 JSON shapes, a verified domain's sign-in accepted); DB tests.
 - **Depends on:** WP-010, WP-014, WP-016
 
 ### [x] WP-039 — Identity: SSO, MFA, invitations, sessions, my account (lane B; D-089, D-094; ADR-036; sessions 1-3 done 2026-10-27/28)

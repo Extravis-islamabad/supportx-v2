@@ -25,7 +25,11 @@ metadata:
   labels:
     {{- include "supportx.labels" (dict "root" . "component" "network") | nindent 4 }}
 spec:
-  podSelector: {}
+  # Every pod but the sign-in address job's, which has its own narrower policy (D-190): a policy
+  # selecting it here would add this namespace's every pod to what it may reach.
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/component, operator: NotIn, values: [sign-in-addresses]}
   policyTypes: [Egress]
   egress:
     - to:

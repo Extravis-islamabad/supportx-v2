@@ -1422,7 +1422,7 @@ class SignInAddressesOut(BaseModel):
 
 @router.get("/sign-in-addresses", summary="Your sign-in addresses' registration state")
 async def sign_in_addresses(session: TenantSession, subject: ManageAddresses) -> SignInAddressesOut:
-    """Live: `identity.changed` on the identity channel when the state moves."""
+    """Live: `identity.sign_in_addresses_changed` on the tenant channel when the state moves."""
     del subject
     found = await client_addresses.state_of(session)
     if found is None:  # nothing asked of the job yet: the subdomain alone, registered at deploy

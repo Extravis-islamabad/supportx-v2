@@ -477,6 +477,23 @@ async def _plan_changed(envelope: EventEnvelope, session: AsyncSession) -> Realt
     return RealtimeEffects(revoke_users=users)
 
 
+SIGN_IN_ADDRESSES_CHANGED = "identity.sign_in_addresses_changed"
+
+
+async def _sign_in_addresses_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """A tenant's sign-in addresses moved state (D-190): the Addresses card refetches.
+
+    The tenant-wide broadcast, as the card's domain list uses: no IDs, no state, no hosts; the
+    card asks the API, which checks who may see it.
+    """
+    del session
+    return RealtimeEffects(
+        publications=[Publication(broadcast(envelope.tenant_id), SIGN_IN_ADDRESSES_CHANGED)]
+    )
+
+
 ROUTES = [
     RealtimeRoute(
         (
@@ -506,8 +523,6 @@ ROUTES = [
             "identity_access.mfa.changed",
             # Verified e-mail domains (WP-057 S5d): IDs and a change code only.
             "identity_access.verified_domain.changed",
-            # A tenant's sign-in addresses (#579 part 2, D-190): a state code only.
-            "identity_access.sign_in_addresses.changed",
         ),
         _identity_changed,
     ),
@@ -520,4 +535,5 @@ ROUTES = [
     RealtimeRoute(("identity_access.user_cost_rate.changed",), _cost_rate_changed),
     RealtimeRoute(("identity_access.sign_in.recorded",), _sign_in_recorded),
     RealtimeRoute(("identity_access.person_erasure.changed",), _erasure_changed),
+    RealtimeRoute(("identity_access.sign_in_addresses.changed",), _sign_in_addresses_changed),
 ]

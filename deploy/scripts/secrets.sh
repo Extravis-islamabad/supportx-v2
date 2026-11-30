@@ -12,6 +12,9 @@ set -euo pipefail
 NAMESPACE="${1:-supportx}"
 APP_SECRET="supportx-app"
 KEYCLOAK_DB_SECRET="supportx-db-keycloak"
+# The sign-in address job's Keycloak account (D-190): its own Secret, so the chart can mount it
+# into that job alone (signInAddresses.secret). Rotate: Keycloak first, then this Secret.
+ADDRESSES_SECRET="supportx-sign-in-addresses"
 # The HA SeaweedFS filers' database role (D-166, objectStorage.seaweedfs.ha): created everywhere,
 # read only with that on. CloudNativePG's managed role takes its password from it.
 FILER_DB_SECRET="supportx-db-seaweedfs-filer"
@@ -102,4 +105,12 @@ else
     --from-literal=username=seaweedfs_filer \
     --from-literal=password="$(rand 24)" >/dev/null
   echo "secret $NAMESPACE/$FILER_DB_SECRET created"
+fi
+
+if kubectl -n "$NAMESPACE" get secret "$ADDRESSES_SECRET" >/dev/null 2>&1; then
+  echo "secret $NAMESPACE/$ADDRESSES_SECRET exists: left unchanged"
+else
+  kubectl -n "$NAMESPACE" create secret generic "$ADDRESSES_SECRET" \
+    --from-literal=client-secret="$(rand 24)" >/dev/null
+  echo "secret $NAMESPACE/$ADDRESSES_SECRET created"
 fi

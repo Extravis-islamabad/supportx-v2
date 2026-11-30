@@ -43,6 +43,12 @@ spec:
             # supportx-events (view-events only, the sign-in log's import); without it not made.
             - name: SUPPORTX_KEYCLOAK_EVENTS_CLIENT_SECRET
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: keycloak-events-client-secret, optional: true}}
+            {{- if .Values.signInAddresses.enabled }}
+            # supportx-addresses (D-190): set on the Keycloak client here; otherwise only the
+            # sign-in address job's pods read this Secret. Without it the client is not made.
+            - name: SUPPORTX_KEYCLOAK_ADDRESSES_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: {{ .Values.signInAddresses.secret }}, key: client-secret, optional: true}}
+            {{- end }}
             {{- if .Values.directory.ldap.enabled }}
             {{- if .Values.multiTenant }}
             {{- fail "directory.ldap.enabled needs a single-tenant installation (multiTenant: false): a shared realm would show a directory's people to every tenant (D-118)" }}

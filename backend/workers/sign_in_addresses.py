@@ -13,6 +13,7 @@ or `applied`; 1 otherwise, so Kubernetes counts the failed Job too.
 import asyncio
 import os
 import sys
+import time
 from typing import Self
 
 from pydantic import model_validator
@@ -25,6 +26,8 @@ from app.modules.identity_access import SIGN_IN_ADDRESS_JOB_MODES, run_sign_in_a
 log = get_logger("workers.sign_in_addresses")
 SECRET_FILE_ENV = "SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE"  # noqa: S105 - a variable name
 OK_OUTCOMES = frozenset({"unchanged", "applied"})
+DEPLOY_WAIT_SECONDS = 480.0  # inside the hook Job's 600 s deadline
+DEPLOY_RETRY_SECONDS = 15.0
 
 
 class AddressJobSettings(Settings):
@@ -49,10 +52,22 @@ async def main(mode: str) -> int:
     if database is None:
         log.error("sign_in_addresses_no_database")
         return 1
+    deadline = time.monotonic() + DEPLOY_WAIT_SECONDS
     try:
-        result = await run_sign_in_address_job(
-            database, settings, os.environ.get(SECRET_FILE_ENV), mode=mode
-        )
+        while True:
+            result = await run_sign_in_address_job(
+                database, settings, os.environ.get(SECRET_FILE_ENV), mode=mode
+            )
+            not_set_up = result.details.get("reason") == "not_configured"
+            if mode == "deploy" and not_set_up:
+                # An install without the secret yet: never block the upgrade; every waiting
+                # tenant's screen says "not set up" until it exists.
+                return 0
+            waiting = mode == "deploy" and result.outcome == "failed"
+            if not waiting or time.monotonic() >= deadline:
+                break
+            # The deploy run waits for Keycloak and the realm Job's client (each try recorded).
+            await asyncio.sleep(DEPLOY_RETRY_SECONDS)
     finally:
         await database.dispose()
     return 0 if result.outcome in OK_OUTCOMES else 1

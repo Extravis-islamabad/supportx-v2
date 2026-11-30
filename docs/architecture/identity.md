@@ -176,6 +176,35 @@ worker decides exactly as the API would. A deactivated or deleted user gets the 
 do nothing. Tested against the API's compile in `tests/db/test_subject_for.py`.
 
 
+## Tenant sign-in addresses (ADR-031; #579, D-190)
+
+A sign-in from a tenant's own address (`<slug>.<base domain>` or a verified custom domain) keeps
+its callback there, so each such host must be a redirect URI and web origin of
+`supportx-console` and `supportx-portal`.
+
+- **No long-running process writes them (D-190).** On `organization.domain.changed` (verified,
+  removed, failed) and `organization.tenant.provisioned`, the consumers worker only marks the
+  tenant pending (`sign_in_address_states`). It has no Keycloak credential for this.
+- **A short job writes them**, `python -m workers.sign_in_addresses`: a Helm post-install and
+  post-upgrade hook (`deploy`, which also records each client's settings fingerprint as the
+  baseline), and a CronJob every 2 minutes (`cron`), which exits at once when nothing is pending
+  and the last full check is under an hour old. It signs in as `supportx-addresses`: no
+  realm-management role, a 60 s token, and one fine-grained (FGAP v2) permission, view and manage
+  on the two clients only, for a policy naming this account alone. The realm Job keeps all of
+  that as shipped.
+- **What a run may do:** take an advisory lock; read each tenant under RLS; refuse to write if a
+  client's settings differ from the deploy baseline (`drift`); validate each value (SupportX's
+  shape only, https, a tenant's verified host); register additions before writing; re-read and
+  write only if nothing but `redirectUris` and `webOrigins` differs from what it checked (else
+  `refused`); remove only entries it registered itself, and none when a tenant couldn't be read.
+- **Records:** one `sign_in_address_runs` row per run (the run's audit: mode, outcome, counts,
+  hosts; never a secret), and `identity.client_addresses_changed` in each tenant whose addresses
+  changed.
+- **The domain screen** shows the tenant's state (`GET /api/v1/identity/sign-in-addresses`:
+  pending, registered, failed, refused, drift), live through `identity.sign_in_addresses_changed`
+  on the tenant channel. After 3 failed
+  runs in a row the state says `failing` and the event carries it.
+
 ## Operators
 
 - New installation or upgrade: nothing to do; the chart's Job sets up the service account.
@@ -194,6 +223,19 @@ do nothing. Tested against the API's compile in `tests/db/test_subject_for.py`.
   `keycloak-realm-secret` to an existing secret; the next Helm revision's Job makes the client.
   Without it the policy is saved but not applied (the card says so). By hand: a confidential
   client, service accounts only, `realm-management` role `manage-realm` and nothing else.
+- **Tenant sign-in addresses (D-190):** `deploy/scripts/secrets.sh` creates the Secret
+  `supportx-sign-in-addresses` (key `client-secret`). Only the sign-in address job's pods mount
+  it (a read-only file) and the realm Job reads it to set it on Keycloak. Until it exists every
+  run says "not set up" on the domain screen and upgrades still go through. **Rotation:** change
+  the secret on the `supportx-addresses` client in Keycloak first, then the Secret; the next run
+  (a fresh pod) uses it, with no restart. A `drift` state means someone changed a sign-in
+  client's settings: check them, then run a Helm upgrade (the realm Job restores the shipped
+  settings and the deploy run records the new baseline). By hand: a confidential client, service
+  accounts only, no realm-management role, FGAP v2 on, and one Clients permission (view, manage)
+  on the console and portal clients for a user policy naming its service account.
 - Compose dev stack: `make dev-init` (adds `KEYCLOAK_IDENTITY_CLIENT_SECRET` and
   `KEYCLOAK_REALM_CLIENT_SECRET`), `make keycloak-identity`, `make backend-env`. Keycloak needs
-  recreating once for the breached-list mount and the reset page address.
+  recreating once for the breached-list mount and the reset page address. Sign-in addresses:
+  add `KEYCLOAK_ADDRESSES_CLIENT_SECRET` to an existing `.env`, `make keycloak-identity`, then
+  `make sign-in-addresses mode=deploy` once and `make sign-in-addresses` after a domain change
+  (dev has no NetworkPolicy; the cluster's job has one).

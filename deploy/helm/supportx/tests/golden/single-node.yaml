@@ -313,6 +313,56 @@ spec:
         - {port: 9187, protocol: TCP}   # CloudNativePG metrics
 
 ---
+# Source: supportx/templates/sign-in-addresses.yaml
+# The job's pods: no ingress at all; egress to DNS, Keycloak's in-cluster Service (never the
+# gateway, so the secret stays on the cluster network) and the database only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: supportx-sign-in-addresses
+  labels:
+    app.kubernetes.io/name: supportx
+    app.kubernetes.io/instance: supportx
+    app.kubernetes.io/component: network
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: supportx
+      app.kubernetes.io/component: sign-in-addresses
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: supportx
+              app.kubernetes.io/component: keycloak
+      ports:
+        - {protocol: TCP, port: 8080}
+    - to:
+        - podSelector:
+            matchExpressions:
+              - {key: cnpg.io/poolerName, operator: Exists}
+        - podSelector:
+            matchExpressions:
+              - {key: cnpg.io/cluster, operator: In, values: [supportx-pg]}
+      ports:
+        - {protocol: TCP, port: 5432}
+
+---
 # Source: supportx/templates/temporal.yaml
 # Who may reach Temporal: its gRPC from the API and the workers that start or run its work, and
 # its own pods (membership and the services' internal ports).
@@ -411,6 +461,22 @@ metadata:
     app.kubernetes.io/name: supportx
     app.kubernetes.io/instance: supportx
     app.kubernetes.io/component: rbac
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-0.1.0
+automountServiceAccountToken: false
+
+---
+# Source: supportx/templates/sign-in-addresses.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: supportx-sign-in-addresses
+  labels:
+    app.kubernetes.io/name: supportx
+    app.kubernetes.io/instance: supportx
+    app.kubernetes.io/component: sign-in-addresses
     app.kubernetes.io/version: "0.1.0"
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/part-of: supportx
@@ -4269,6 +4335,10 @@ spec:
             # supportx-events (view-events only, the sign-in log's import); without it not made.
             - name: SUPPORTX_KEYCLOAK_EVENTS_CLIENT_SECRET
               valueFrom: {secretKeyRef: {name: supportx-app, key: keycloak-events-client-secret, optional: true}}
+            # supportx-addresses (D-190): set on the Keycloak client here; otherwise only the
+            # sign-in address job's pods read this Secret. Without it the client is not made.
+            - name: SUPPORTX_KEYCLOAK_ADDRESSES_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: supportx-sign-in-addresses, key: client-secret, optional: true}}
             - {name: SUPPORTX_KEYCLOAK_WAIT_SECONDS, value: "600"}
           securityContext:
             allowPrivilegeEscalation: false
@@ -4610,6 +4680,115 @@ spec:
           emptyDir: {}
 
 ---
+# Source: supportx/templates/sign-in-addresses.yaml
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: supportx-sign-in-addresses
+  labels:
+    app.kubernetes.io/name: supportx
+    app.kubernetes.io/instance: supportx
+    app.kubernetes.io/component: sign-in-addresses
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-0.1.0
+spec:
+  schedule: "*/2 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 60
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: supportx
+        app.kubernetes.io/instance: supportx
+        app.kubernetes.io/component: sign-in-addresses
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: supportx
+        helm.sh/chart: supportx-0.1.0
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 90
+      ttlSecondsAfterFinished: 600
+      template:
+        
+        metadata:
+          labels:
+            app.kubernetes.io/name: supportx
+            app.kubernetes.io/instance: supportx
+            app.kubernetes.io/component: sign-in-addresses
+            app.kubernetes.io/version: "0.1.0"
+            app.kubernetes.io/managed-by: Helm
+            app.kubernetes.io/part-of: supportx
+            helm.sh/chart: supportx-0.1.0
+        spec:
+          restartPolicy: Never
+          serviceAccountName: supportx-sign-in-addresses
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          hostNetwork: false
+          hostPID: false
+          hostIPC: false
+          
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            fsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sign-in-addresses
+              image: ghcr.io/extravis-islamabad/supportx-backend:0.1.0
+              imagePullPolicy: IfNotPresent
+              command: ["python", "-m", "workers.sign_in_addresses", "cron"]
+              envFrom:
+                - configMapRef:
+                    name: supportx-env
+              env:
+                - name: SUPPORTX_SECRET_APP_DB_PASSWORD
+                  valueFrom: {secretKeyRef: {name: supportx-app, key: app-db-password}}
+                - name: SUPPORTX_DATABASE_URL
+                  value: "postgresql://supportx_app:$(SUPPORTX_SECRET_APP_DB_PASSWORD)@supportx-pg-pooler:5432/supportx"
+                - name: SUPPORTX_SERVICE_NAME
+                  value: supportx-sign-in-addresses
+                - name: SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE
+                  value: /run/secrets/sign-in-addresses/client-secret
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 10001
+                runAsGroup: 10001
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                limits:
+                  cpu: 300m
+                  memory: 256Mi
+                requests:
+                  cpu: 10m
+                  memory: 96Mi
+              volumeMounts:
+                - {name: client-secret, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
+                - {name: tmp, mountPath: /tmp}
+                
+          volumes:
+            - name: client-secret
+              secret:
+                secretName: supportx-sign-in-addresses
+                defaultMode: 0400
+                optional: true  # not yet created (an older install): the run says "not set up", visibly
+                items:
+                  - {key: client-secret, path: client-secret}
+            - name: tmp
+              emptyDir: {medium: Memory, sizeLimit: 16Mi}
+            
+
+---
 # Source: supportx/templates/postgresql.yaml
 # PostgreSQL 16 + pgvector through the CloudNativePG operator (D1, D-037). The bootstrap database
 # is Keycloak's; SupportX's own roles and database come from tooling/sql via the migrate Job
@@ -4796,3 +4975,100 @@ spec:
     parameters:
       default_pool_size: "25"
       max_client_conn: "500"
+---
+# Source: supportx/templates/sign-in-addresses.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: supportx-sign-in-addresses-deploy
+  labels:
+    app.kubernetes.io/name: supportx
+    app.kubernetes.io/instance: supportx
+    app.kubernetes.io/component: sign-in-addresses
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-0.1.0
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600  # the deploy run waits for Keycloak and the realm Job's client
+  ttlSecondsAfterFinished: 86400
+  template:
+    
+    metadata:
+      labels:
+        app.kubernetes.io/name: supportx
+        app.kubernetes.io/instance: supportx
+        app.kubernetes.io/component: sign-in-addresses
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: supportx
+        helm.sh/chart: supportx-0.1.0
+    spec:
+      restartPolicy: Never
+      serviceAccountName: supportx-sign-in-addresses
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      hostNetwork: false
+      hostPID: false
+      hostIPC: false
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: sign-in-addresses
+          image: ghcr.io/extravis-islamabad/supportx-backend:0.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "workers.sign_in_addresses", "deploy"]
+          envFrom:
+            - configMapRef:
+                name: supportx-env
+          env:
+            - name: SUPPORTX_SECRET_APP_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: supportx-app, key: app-db-password}}
+            - name: SUPPORTX_DATABASE_URL
+              value: "postgresql://supportx_app:$(SUPPORTX_SECRET_APP_DB_PASSWORD)@supportx-pg-pooler:5432/supportx"
+            - name: SUPPORTX_SERVICE_NAME
+              value: supportx-sign-in-addresses
+            - name: SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE
+              value: /run/secrets/sign-in-addresses/client-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            limits:
+              cpu: 300m
+              memory: 256Mi
+            requests:
+              cpu: 10m
+              memory: 96Mi
+          volumeMounts:
+            - {name: client-secret, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+            
+      volumes:
+        - name: client-secret
+          secret:
+            secretName: supportx-sign-in-addresses
+            defaultMode: 0400
+            optional: true  # not yet created (an older install): the run says "not set up", visibly
+            items:
+              - {key: client-secret, path: client-secret}
+        - name: tmp
+          emptyDir: {medium: Memory, sizeLimit: 16Mi}
+        
+
