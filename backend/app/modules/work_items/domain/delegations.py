@@ -18,6 +18,8 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
+from app.shared.conditions import condition_fields
+
 MAX_DAYS = 90  # the coordinator's cap: a delegation is for a leave, never for good
 REASON_MAX = 500
 QUANTITY = "quantity"  # restart keys for the request's own values, next to its answers' keys
@@ -154,3 +156,38 @@ def material(  # noqa: PLR0913 - what was, what is, and what counts, explicit
         keys.append(REQUESTED_FOR)
     price_moving = moved_quantity or any(k in priced_keys for k in answers)
     return Material(tuple(keys), price_moving)
+
+
+# Approver kinds resolved from the requested-for person: a change of that person changes them.
+_FROM_REQUESTED_FOR = frozenset({"requested_for_manager", "manager_of_manager", "department_head"})
+# Approver kinds that read nothing the request's edit can change (named, or the request's group).
+_FIXED = frozenset({"person", "group", "group_leads", "asset_owner", "ci_owner"})
+
+
+def first_affected_stage(stages: Sequence[Any], change: Material) -> int:
+    """The stage a D-192 restart opens at; earlier stages keep their decisions.
+
+    A price-moving change opens at stage 1: every stage's approvers saw the figure (the
+    coordinator's condition 1). Otherwise the first stage whose condition, automatic rules or
+    approvers read a changed key. Nothing reading it, or anything unknown, opens at stage 1.
+    `stages` are the request's snapshot stages (`stage_snapshot.SnapStage`).
+    """
+    if change.price_moving or not stages:
+        return 1
+    keys = set(change.keys)
+    for number, stage in enumerate(stages, start=1):
+        read: set[str] = set()
+        if stage.condition:
+            read |= condition_fields(stage.condition)
+        for rule in stage.auto_rules:
+            read |= condition_fields(rule.condition)
+        for approver in stage.approvers:
+            if approver.kind in _FROM_REQUESTED_FOR:
+                read.add(REQUESTED_FOR)
+            elif approver.kind == "person_answer" and approver.question_key:
+                read.add(approver.question_key)
+            elif approver.kind not in _FIXED:
+                return 1  # a kind this rule doesn't know: unsure, so from the start
+        if read & keys:
+            return number
+    return 1
