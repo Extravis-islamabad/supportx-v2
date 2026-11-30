@@ -858,6 +858,7 @@ data:
       },
       "clients": [
         {
+          "id": "${SUPPORTX_KC_CONSOLE_ID:8de88900-7d39-4e6b-98e0-afcb031951dc}",
           "clientId": "supportx-console",
           "name": "SupportX Console",
           "enabled": true,
@@ -931,6 +932,7 @@ data:
           ]
         },
         {
+          "id": "${SUPPORTX_KC_PORTAL_ID:b54a904d-5704-4fca-85ac-b41fa0814172}",
           "clientId": "supportx-portal",
           "name": "SupportX Portal",
           "enabled": true,
@@ -2693,6 +2695,9 @@ spec:
               valueFrom: {secretKeyRef: {name: supportx-app, key: oidc-console-secret}}
             - name: SUPPORTX_KC_PORTAL_SECRET
               valueFrom: {secretKeyRef: {name: supportx-app, key: oidc-portal-secret}}
+            # The two sign-in clients' fixed internal IDs (#655), used when the realm is imported.
+            - {name: SUPPORTX_KC_CONSOLE_ID, value: "8de88900-7d39-4e6b-98e0-afcb031951dc"}
+            - {name: SUPPORTX_KC_PORTAL_ID, value: "b54a904d-5704-4fca-85ac-b41fa0814172"}
             - {name: SUPPORTX_KC_CONSOLE_ORIGIN, value: "https://supportx.example.com"}
             - {name: SUPPORTX_KC_PORTAL_ORIGIN, value: "https://supportx.example.com"}
             # "Forgot password?" on the sign-in page: the portal's reset page (WP-039, D-099).
@@ -4335,6 +4340,10 @@ spec:
             # supportx-events (view-events only, the sign-in log's import); without it not made.
             - name: SUPPORTX_KEYCLOAK_EVENTS_CLIENT_SECRET
               valueFrom: {secretKeyRef: {name: supportx-app, key: keycloak-events-client-secret, optional: true}}
+            # The sign-in clients' fixed internal IDs (#655): checked first; a mismatch refuses
+            # and prints each client's current ID and the value to set.
+            - {name: SUPPORTX_KEYCLOAK_CONSOLE_CLIENT_UUID, value: "8de88900-7d39-4e6b-98e0-afcb031951dc"}
+            - {name: SUPPORTX_KEYCLOAK_PORTAL_CLIENT_UUID, value: "b54a904d-5704-4fca-85ac-b41fa0814172"}
             # supportx-addresses (D-190): only its PUBLIC JWKS (client-jwt); this Job never sees the
             # private key. Without the ConfigMap the client is not made.
             - name: SUPPORTX_KEYCLOAK_ADDRESSES_JWKS
@@ -4770,6 +4779,11 @@ spec:
                   value: supportx-sign-in-addresses
                 - name: SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE
                   value: /run/secrets/sign-in-addresses/private-key.pem
+                # The two clients it reads and writes, by fixed internal ID only (#655): never a search.
+                - name: SUPPORTX_OIDC_CONSOLE_CLIENT_UUID
+                  value: "8de88900-7d39-4e6b-98e0-afcb031951dc"
+                - name: SUPPORTX_OIDC_PORTAL_CLIENT_UUID
+                  value: "b54a904d-5704-4fca-85ac-b41fa0814172"
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -5055,6 +5069,11 @@ spec:
               value: supportx-sign-in-addresses
             - name: SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE
               value: /run/secrets/sign-in-addresses/private-key.pem
+            # The two clients it reads and writes, by fixed internal ID only (#655): never a search.
+            - name: SUPPORTX_OIDC_CONSOLE_CLIENT_UUID
+              value: "8de88900-7d39-4e6b-98e0-afcb031951dc"
+            - name: SUPPORTX_OIDC_PORTAL_CLIENT_UUID
+              value: "b54a904d-5704-4fca-85ac-b41fa0814172"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

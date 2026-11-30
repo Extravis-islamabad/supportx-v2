@@ -714,6 +714,29 @@ Jaeger, Perses) come with WP-014b.
 | [restore.md](runbooks/restore.md) | Restore the database to a chosen moment from its backups (WP-014b) |
 | [staging-laptop.md](runbooks/staging-laptop.md) | Staging on a spare laptop: OS, k3s, first install, the nightly pull-based upgrade (D-169) |
 
+## Upgrading an existing install: the sign-in clients' fixed IDs
+
+The sign-in address job reads and writes the console and portal clients in Keycloak by their
+internal IDs; it isn't allowed to search clients (#655). A new realm is created with the IDs in
+`keycloak.clientIds.console` and `keycloak.clientIds.portal`. A realm that existed before this
+release has other IDs, so on upgrade the Keycloak setup Job stops before changing anything. Its
+log shows each client's current ID and the exact value to set, for example:
+
+```
+keycloak identity: REFUSED: the sign-in clients' internal IDs differ from the configured ones. ...
+  keycloak.clientIds.console: "3f1c..."   # supportx-console; configured 8de88900-...
+```
+
+Set those values (in your values file, or with `--set`) and upgrade again. The IDs aren't secret,
+and an admin can also read them in Keycloak's admin console (Clients, then the client's URL).
+Never delete or recreate a client to change its ID: that signs everyone out and replaces the
+client's secret.
+
+On a local dev stack whose realm predates this, set `SUPPORTX_OIDC_CONSOLE_CLIENT_UUID` and
+`SUPPORTX_OIDC_PORTAL_CLIENT_UUID` in `backend/.env` to the printed IDs; `make keycloak-identity`
+and the address job both read them.
+
+
 ## Troubleshooting
 
 - Pods stuck in `Init`: `kubectl -n supportx logs job/supportx-migrate-<revision>`.

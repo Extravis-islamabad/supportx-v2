@@ -557,6 +557,14 @@ keycloak:
   replicas: 1
   # base = settings, roles and clients only (production); dev = plus demo users/orgs (never prod).
   realmImport: base
+  # The console and portal clients' fixed internal IDs (#655): the realm import creates them with
+  # these, the realm Job checks them, and the sign-in address job reads and writes the two clients
+  # by them (its account may not search clients). Upgrading an install whose realm already
+  # existed: set these to the existing clients' IDs; the realm Job's refusal prints them
+  # (docs/deployment.md, "Upgrading an existing install"). Never recreate a client to change one.
+  clientIds:
+    console: 8de88900-7d39-4e6b-98e0-afcb031951dc
+    portal: b54a904d-5704-4fca-85ac-b41fa0814172
   # Route /auth/admin publicly (gateway mode). Off in production: SupportX manages its users;
   # the dev profile turns it on for the e2e suite. Plain Ingress cannot block it (WP-014b).
   exposeAdmin: false

@@ -16,6 +16,7 @@ import hashlib
 import json
 import time
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -102,16 +103,20 @@ def client_assertion(
 class KeycloakClientRepresentations:
     """Reads and replaces one OIDC client's representation, as `supportx-addresses`."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - connection settings, keyword-only
         self,
         base_url: str,
         realm: str,
         *,
         key: ec.EllipticCurvePrivateKey,
         issuer: str,
+        internal_ids: Mapping[str, uuid.UUID],
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.realm = realm
+        # clientId -> Keycloak's internal ID: the account may read and write these two clients
+        # by ID only (FGAP v2 refuses it a search, and it gets no query role, #655).
+        self._ids = {client_id: str(internal) for client_id, internal in internal_ids.items()}
         self._key = key
         self._issuer = issuer
         self._http = httpx.AsyncClient(
@@ -133,7 +138,16 @@ class KeycloakClientRepresentations:
         if found is None or key is None or not settings.oidc_issuer:
             return None
         base, realm = found
-        return cls(base, realm, key=key, issuer=settings.oidc_issuer.rstrip("/"))
+        return cls(
+            base,
+            realm,
+            key=key,
+            issuer=settings.oidc_issuer.rstrip("/"),
+            internal_ids={
+                settings.oidc_console_client_id: settings.oidc_console_client_uuid,
+                settings.oidc_portal_client_id: settings.oidc_portal_client_uuid,
+            },
+        )
 
     async def close(self) -> None:
         """Close the connection pool."""
@@ -172,15 +186,26 @@ class KeycloakClientRepresentations:
         return response
 
     async def read(self, client_id: str) -> dict[str, Any]:  # Any: Keycloak's JSON
-        """The full representation of the client with this `clientId`."""
-        found = (await self._request("GET", "/clients", params={"clientId": client_id})).json()
-        if not isinstance(found, list) or len(found) != 1 or not isinstance(found[0], dict):
+        """The full representation of the client with this `clientId`, by its fixed ID only."""
+        internal = self._ids.get(client_id)
+        if internal is None:
             raise AddressAdminUnavailable("keycloak_client_missing")  # noqa: EM101 - a code, not a message
-        return dict(found[0])
+        found = (await self._request("GET", f"/clients/{internal}")).json()
+        # The configured ID must hold the client it names: never another client's settings.
+        if (
+            not isinstance(found, dict)
+            or found.get("id") != internal
+            or found.get("clientId") != client_id
+        ):
+            raise AddressAdminUnavailable("keycloak_client_missing")  # noqa: EM101 - a code, not a message
+        return dict(found)
 
     async def write(self, representation: dict[str, Any]) -> None:  # Any: Keycloak's JSON
-        """Replace the client (PUT the full representation, as Keycloak requires)."""
-        await self._request("PUT", f"/clients/{representation['id']}", json=representation)
+        """Replace the client (PUT the full representation, as Keycloak requires), by its ID."""
+        internal = self._ids.get(str(representation.get("clientId")))
+        if internal is None or representation.get("id") != internal:
+            raise AddressAdminUnavailable("keycloak_client_missing")  # noqa: EM101 - a code, not a message
+        await self._request("PUT", f"/clients/{internal}", json=representation)
 
 
 __all__ = [

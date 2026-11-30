@@ -15,6 +15,7 @@ interface only (CLAUDE.md rule f).
 import ipaddress
 import json
 import re
+import uuid
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Self
@@ -39,6 +40,12 @@ SESSION_KEY_MIN_BYTES = 32
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = BACKEND_DIR / ".env"
+
+
+# The sign-in clients' default internal IDs (#655): also in values.yaml (keycloak.clientIds) and
+# both realm files' placeholders; tests/test_keycloak_client_ids.py pins them all equal.
+CONSOLE_CLIENT_UUID = uuid.UUID("8de88900-7d39-4e6b-98e0-afcb031951dc")
+PORTAL_CLIENT_UUID = uuid.UUID("b54a904d-5704-4fca-85ac-b41fa0814172")
 
 
 class Settings(BaseSettings):
@@ -133,6 +140,11 @@ class Settings(BaseSettings):
     oidc_console_client_secret: SecretStr | None = None
     oidc_portal_client_id: str = "supportx-portal"
     oidc_portal_client_secret: SecretStr | None = None
+    # The two sign-in clients' fixed Keycloak internal IDs (#655): the realm files create them
+    # with these, and the sign-in address job reads and writes them by ID only (it may not search
+    # clients). The chart's keycloak.clientIds.console / .portal; these are its defaults.
+    oidc_console_client_uuid: uuid.UUID = CONSOLE_CLIENT_UUID
+    oidc_portal_client_uuid: uuid.UUID = PORTAL_CLIENT_UUID
     oidc_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     # Identity administration (WP-039, ADR-036): the service account SupportX manages SSO,
     # sessions and MFA with through Keycloak's admin API (tooling/keycloak_identity.py sets it up).

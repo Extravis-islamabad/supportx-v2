@@ -21,6 +21,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from structlog.testing import capture_logs
 
+from app.core.config import CONSOLE_CLIENT_UUID, PORTAL_CLIENT_UUID
 from app.modules.identity_access.domain import client_addresses as rules
 from app.modules.identity_access.domain.client_addresses import Addresses, ClientBase
 from app.modules.identity_access.infra.keycloak_addresses import (
@@ -280,6 +281,7 @@ async def test_a_redirect_is_never_followed_and_nothing_logs_the_key() -> None:
         "supportx",
         key=KEY,
         issuer=ISSUER,
+        internal_ids=IDS,
         transport=httpx.MockTransport(answer),
     )
     structlog.reset_defaults()
@@ -292,6 +294,47 @@ async def test_a_redirect_is_never_followed_and_nothing_logs_the_key() -> None:
     assert "client_secret" not in assertions[0]
     private = KEY.private_numbers().private_value
     assert str(private) not in repr(logs)
+
+
+IDS = {"supportx-console": CONSOLE_CLIENT_UUID, "supportx-portal": PORTAL_CLIENT_UUID}
+
+
+async def test_the_job_reads_and_writes_by_fixed_id_and_never_searches() -> None:
+    """#655 re-run: FGAP v2 refuses the account a client search, so it never makes one."""
+    calls: list[str] = []
+    console = {"id": str(CONSOLE_CLIENT_UUID), "clientId": "supportx-console"}
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 60})
+        calls.append(f"{request.method} {request.url.path}?{request.url.query.decode()}")
+        if request.url.path.endswith(f"/clients/{CONSOLE_CLIENT_UUID}"):
+            return httpx.Response(200 if request.method == "GET" else 204, json=console)
+        return httpx.Response(200, json={"id": str(PORTAL_CLIENT_UUID), "clientId": "other"})
+
+    admin = KeycloakClientRepresentations(
+        "https://keycloak.internal", "supportx", key=KEY, issuer=ISSUER,
+        internal_ids=IDS, transport=httpx.MockTransport(answer),
+    )  # fmt: skip
+    try:
+        assert await admin.read("supportx-console") == console
+        await admin.write(console)
+        # The portal's ID answering with another client: refused, never trusted.
+        with pytest.raises(AddressAdminUnavailable) as wrong:
+            await admin.read("supportx-portal")
+        assert wrong.value.code == "keycloak_client_missing"
+        with pytest.raises(AddressAdminUnavailable):  # a client it has no ID for
+            await admin.read("account")
+        with pytest.raises(AddressAdminUnavailable):  # a write to another ID
+            await admin.write({**console, "id": str(PORTAL_CLIENT_UUID)})
+    finally:
+        await admin.close()
+    assert calls == [
+        f"GET /admin/realms/supportx/clients/{CONSOLE_CLIENT_UUID}?",
+        f"PUT /admin/realms/supportx/clients/{CONSOLE_CLIENT_UUID}?",
+        f"GET /admin/realms/supportx/clients/{PORTAL_CLIENT_UUID}?",
+    ]
+    assert not [c for c in calls if c.split("?")[0].endswith("/clients")]  # no search, ever
 
 
 # --- the closed list of reasons (lane B, #655) -------------------------------------------------

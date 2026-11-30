@@ -85,6 +85,7 @@ from urllib.parse import urlsplit
 import asyncpg
 import httpx
 
+from app.core.config import CONSOLE_CLIENT_UUID, PORTAL_CLIENT_UUID
 from app.modules.identity_access.domain.client_addresses import (
     SHIPPED_CLIENT_ATTRIBUTES,
     SHIPPED_MAPPERS,
@@ -114,6 +115,26 @@ EVENTS_CLIENT_ID = "supportx-events"
 # fine-grained (FGAP v2) permission, view and manage on the console and portal clients only.
 ADDRESSES_CLIENT_ID = "supportx-addresses"
 ADDRESSES_TARGETS = ("supportx-console", "supportx-portal")
+# Each sign-in client's fixed internal ID (#655): the chart value an operator sets it with.
+CLIENT_ID_VALUES = {
+    "supportx-console": "keycloak.clientIds.console",
+    "supportx-portal": "keycloak.clientIds.portal",
+}
+CLIENT_ID_ENV = {
+    "supportx-console": "SUPPORTX_KEYCLOAK_CONSOLE_CLIENT_UUID",
+    "supportx-portal": "SUPPORTX_KEYCLOAK_PORTAL_CLIENT_UUID",
+}
+
+
+class ClientIdMismatchError(RuntimeError):
+    """An existing sign-in client's internal ID isn't the configured one (#655).
+
+    The realm Job never recreates or replaces a client to force its ID (live sessions and the
+    client's secret would break); the operator sets the chart value to the existing ID instead.
+    The message names each client's current internal ID (not a secret) and the value to set.
+    """
+
+
 ADDRESSES_TOKEN_SECONDS = "60"  # noqa: S105 - seconds, not a secret: each run uses one token once
 ADDRESSES_ALGORITHM = "ES256"
 ADDRESSES_POLICY = "supportx-addresses account"
@@ -197,6 +218,8 @@ class Target:
     # The platform audit chain (ADR-054), as supportx_addresses: drift found here is appended.
     platform_audit_url: str = field(repr=False, default="")
     smtp: dict[str, str] | None = field(repr=False, default=None)  # Keycloak's smtpServer
+    # The sign-in clients' configured internal IDs (clientId -> ID, #655); empty = not checked.
+    client_ids: dict[str, str] = field(default_factory=dict)
     # The local dev stack's quick sign-in (D-151) is on: the dev realm's password grant is then
     # shipped, not drift. Honoured only for a loopback Keycloak (see `password_grant_shipped`).
     password_grant: bool = False
@@ -627,6 +650,15 @@ async def _first_id(
     return str(items[0]["id"]) if items else None
 
 
+async def _names(
+    client: httpx.AsyncClient, headers: dict[str, str], path: str, key: str
+) -> list[str]:
+    """One field of each item a Keycloak list endpoint returns, sorted."""
+    found = await client.get(path, headers=headers)
+    found.raise_for_status()
+    return sorted(str(item.get(key)) for item in found.json())
+
+
 def _addresses_body(jwks: str) -> dict[str, Any]:
     """`supportx-addresses` as shipped: signed-JWT auth (no secret), its public keys pinned."""
     name, description = CLIENT_TEXTS[ADDRESSES_CLIENT_ID]
@@ -793,10 +825,18 @@ async def _ensure_addresses_client(  # noqa: C901, PLR0912, PLR0915 - one accoun
         held = await client.get(f"{authz}/permission/scope/{permission_id}", headers=headers)
         held.raise_for_status()
         now = held.json()
+        # Keycloak's permission representation carries no resources, scopes or policies: each
+        # is its own endpoint (resource names are the clients' internal IDs; #655 run 2 found the
+        # old comparison "restored" the permission on every run).
         if (
-            sorted(now.get("resources") or []) != permission["resources"]
-            or sorted(now.get("scopes") or []) != permission["scopes"]
-            or list(now.get("policies") or []) != permission["policies"]
+            await _names(client, headers, f"{authz}/permission/{permission_id}/resources", "name")
+            != permission["resources"]
+            or await _names(client, headers, f"{authz}/permission/{permission_id}/scopes", "name")
+            != permission["scopes"]
+            or await _names(
+                client, headers, f"{authz}/policy/{permission_id}/associatedPolicies", "id"
+            )
+            != permission["policies"]
         ):
             (
                 await client.put(
@@ -813,6 +853,44 @@ def password_grant_shipped(keycloak_url: str, quick_sign_in: str | None) -> bool
     """The dev realm's password grant is shipped only with the quick sign-in on, on loopback."""
     on = (quick_sign_in or "").strip().lower() == "true"
     return on and local_host(urlsplit(keycloak_url).hostname)
+
+
+def mismatch_message(found: dict[str, str], configured: dict[str, str]) -> str:
+    """The operator's one-step fix: each client's current ID and the chart value to set (#655)."""
+    lines = [
+        (
+            "keycloak identity: REFUSED: the sign-in clients' internal IDs differ from the"
+            " configured ones. The address job reads these clients by ID, so set the chart values"
+            " to the existing IDs and upgrade again (never recreate a client: its sessions and"
+            " secret would break):"
+        )
+    ]
+    for client_id in sorted(found):
+        app_env = f"SUPPORTX_OIDC_{client_id.removeprefix('supportx-').upper()}_CLIENT_UUID"
+        lines.append(
+            f'  {CLIENT_ID_VALUES[client_id]}: "{found[client_id]}"'
+            f"   # {client_id}; configured {configured[client_id]};"
+            f" on a local dev stack: {app_env}={found[client_id]} in backend/.env"
+        )
+    return "\n".join(lines)
+
+
+async def _check_client_ids(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str, configured: dict[str, str]
+) -> None:
+    """Refuse when an existing sign-in client's internal ID isn't the configured one (#655)."""
+    if not configured:
+        return
+    wrong: dict[str, str] = {}
+    for client_id, wanted in configured.items():
+        found = await client.get(
+            f"/admin/realms/{realm}/clients", headers=headers, params={"clientId": client_id}
+        )
+        found.raise_for_status()
+        if found.json() and str(found.json()[0]["id"]) != wanted:
+            wrong[client_id] = str(found.json()[0]["id"])
+    if wrong:
+        raise ClientIdMismatchError(mismatch_message(wrong, {k: configured[k] for k in wrong}))
 
 
 async def _ensure_sign_in_clients(
@@ -977,6 +1055,8 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     if realm.status_code == httpx.codes.NOT_FOUND:
         return Result(Outcome.NO_REALM)
     realm.raise_for_status()
+    # First, before any change: the address job's fixed client IDs hold (#655).
+    await _check_client_ids(client, headers, target.realm, target.client_ids)
     internal, changes = await _ensure_client(client, headers, target.realm, target.secret)
     changes += await _ensure_roles(client, headers, target.realm, internal)
     changes += await _ensure_realm_client(client, headers, target.realm, target.realm_secret)
@@ -1052,6 +1132,14 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
         platform_audit_url=env.get("SUPPORTX_PLATFORM_AUDIT_DATABASE_URL", ""),
         federation_secret=env.get("SUPPORTX_KEYCLOAK_FEDERATION_CLIENT_SECRET", ""),
         smtp=smtp_from_env(dict(env)),
+        client_ids={
+            # Empty or unset: the defaults (make keycloak-identity passes backend/.env's values).
+            client_id: env.get(CLIENT_ID_ENV[client_id]) or str(default)
+            for client_id, default in (
+                ("supportx-console", CONSOLE_CLIENT_UUID),
+                ("supportx-portal", PORTAL_CLIENT_UUID),
+            )
+        },
         password_grant=password_grant_shipped(
             env["SUPPORTX_KEYCLOAK_URL"], env.get("SUPPORTX_DEV_QUICK_SIGN_IN")
         ),
@@ -1062,6 +1150,9 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
         )
     except KeycloakUnavailableError as error:
         sys.stderr.write(f"keycloak identity: Keycloak unavailable: {error}\n")
+        return 1
+    except ClientIdMismatchError as error:
+        sys.stderr.write(f"{error}\n")
         return 1
     messages = {
         Outcome.READY: f"keycloak identity: realm {realm} ready, nothing changed",

@@ -25,8 +25,10 @@ from tooling.keycloak_identity import (
     ADDRESSES_CLIENT_ID,
     ADDRESSES_PERMISSION,
     ADDRESSES_POLICY,
+    ClientIdMismatchError,
     Outcome,
     Target,
+    mismatch_message,
     run,
 )
 
@@ -49,7 +51,7 @@ class FgapKeycloak(FakeKeycloak):
         self.permissions: dict[str, dict[str, Any]] = {}
         self.mappers: dict[str, list[dict[str, Any]]] = {}
 
-    def handler(self, request: httpx.Request) -> httpx.Response:  # noqa: C901, PLR0911, PLR0912 - the authz part of the fake
+    def handler(self, request: httpx.Request) -> httpx.Response:  # noqa: C901, PLR0911, PLR0912, PLR0915 - the authz part of the fake
         path = request.url.path.removeprefix("/auth")
         authz = "/admin/realms/supportx/clients/ap/authz/resource-server"
         if path.endswith("/token"):
@@ -76,6 +78,24 @@ class FgapKeycloak(FakeKeycloak):
                 made = {**body, "id": f"perm{len(self.permissions) + 1}"}
                 self.permissions[made["id"]] = made
                 return httpx.Response(201, json=made)
+            # As Keycloak: a permission's resources, scopes and policies are their own endpoints
+            # (resource names are the clients' internal IDs), never in its representation.
+            parts = rest.strip("/").split("/")
+            if request.method == "GET" and len(parts) == 3:
+                kind, key, listing = parts
+                if kind == "permission" and listing == "resources":
+                    held = self.permissions[key]["resources"]
+                    return httpx.Response(200, json=[{"_id": f"r-{n}", "name": n} for n in held])
+                if kind == "permission" and listing == "scopes":
+                    held = self.permissions[key]["scopes"]
+                    return httpx.Response(200, json=[{"id": f"s-{n}", "name": n} for n in held])
+                if kind == "policy" and listing == "associatedPolicies":
+                    held = self.permissions[key]["policies"]
+                    return httpx.Response(200, json=[{"id": p, "type": "user"} for p in held])
+            if request.method == "GET" and rest.startswith("/permission/scope/"):
+                held = self.permissions[rest.removeprefix("/permission/scope/")]
+                hidden = ("resources", "scopes", "policies")
+                return httpx.Response(200, json={k: v for k, v in held.items() if k not in hidden})
             stores = (("/policy/user/", self.policies), ("/permission/scope/", self.permissions))
             for kind, store in stores:
                 if rest.startswith(kind):
@@ -110,9 +130,18 @@ class FgapKeycloak(FakeKeycloak):
         return super().handler(request)
 
 
-async def _run(keycloak: FgapKeycloak, jwks: str = JWKS) -> Outcome:
+async def _run(
+    keycloak: FgapKeycloak, jwks: str = JWKS, client_ids: dict[str, str] | None = None
+) -> Outcome:
     result = await run(
-        Target(BASE, user="admin", password="right", secret=SECRET, addresses_jwks=jwks),
+        Target(
+            BASE,
+            user="admin",
+            password="right",
+            secret=SECRET,
+            addresses_jwks=jwks,
+            client_ids=client_ids or {},
+        ),
         wait_seconds=0,
         transport=httpx.MockTransport(keycloak.handler),
         retry_seconds=0,
@@ -233,3 +262,51 @@ async def test_the_sign_in_clients_get_their_shipped_settings_back(
     assert "drift on supportx-console: attributes.pkce.code.challenge.method, publicClient" in (
         capsys.readouterr().out
     )
+
+
+# --- the sign-in clients' fixed internal IDs (#655) ----------------------------------------------
+
+
+async def test_matching_client_ids_pass_and_a_second_run_writes_nothing() -> None:
+    """The permission is compared through its own endpoints, so a second run changes nothing."""
+    keycloak = FgapKeycloak()
+    ids = {"supportx-console": "console", "supportx-portal": "portal"}
+    assert await _run(keycloak, client_ids=ids) == Outcome.UPDATED
+    writes = list(keycloak.writes)
+    assert await _run(keycloak, client_ids=ids) == Outcome.READY
+    assert keycloak.writes == writes
+
+
+async def test_other_client_ids_are_refused_before_any_change() -> None:
+    keycloak = FgapKeycloak()
+    wanted = {
+        "supportx-console": "8de88900-7d39-4e6b-98e0-afcb031951dc",
+        "supportx-portal": "portal",
+    }
+    with pytest.raises(ClientIdMismatchError) as refused:
+        await _run(keycloak, client_ids=wanted)
+    assert keycloak.writes == []  # nothing made, nothing recreated
+    assert [c["id"] for c in keycloak.clients if c["clientId"] == "supportx-console"] == ["console"]
+    message = str(refused.value)
+    assert 'keycloak.clientIds.console: "console"' in message  # the value to set, in one step
+    assert "8de88900-7d39-4e6b-98e0-afcb031951dc" in message  # what was configured
+    assert "keycloak.clientIds.portal" not in message  # the portal matched
+
+
+def test_the_mismatch_message_names_both_ids_and_the_key_paths_and_no_secret() -> None:
+    message = mismatch_message(
+        {"supportx-console": "c-now", "supportx-portal": "p-now"},
+        {"supportx-console": "c-want", "supportx-portal": "p-want"},
+    )
+    for part in (
+        'keycloak.clientIds.console: "c-now"',
+        'keycloak.clientIds.portal: "p-now"',
+        "c-want",
+        "p-want",
+        "SUPPORTX_OIDC_CONSOLE_CLIENT_UUID",
+        "SUPPORTX_OIDC_PORTAL_CLIENT_UUID",
+        "never recreate",
+    ):
+        assert part in message
+    assert SECRET not in message
+    assert "right" not in message  # the admin password in these tests

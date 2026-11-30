@@ -43,6 +43,10 @@ spec:
             # supportx-events (view-events only, the sign-in log's import); without it not made.
             - name: SUPPORTX_KEYCLOAK_EVENTS_CLIENT_SECRET
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: keycloak-events-client-secret, optional: true}}
+            # The sign-in clients' fixed internal IDs (#655): checked first; a mismatch refuses
+            # and prints each client's current ID and the value to set.
+            - {name: SUPPORTX_KEYCLOAK_CONSOLE_CLIENT_UUID, value: {{ include "supportx.signInClientId" (dict "root" . "name" "console") | quote }}}
+            - {name: SUPPORTX_KEYCLOAK_PORTAL_CLIENT_UUID, value: {{ include "supportx.signInClientId" (dict "root" . "name" "portal") | quote }}}
             {{- if .Values.signInAddresses.enabled }}
             # supportx-addresses (D-190): only its PUBLIC JWKS (client-jwt); this Job never sees the
             # private key. Without the ConfigMap the client is not made.

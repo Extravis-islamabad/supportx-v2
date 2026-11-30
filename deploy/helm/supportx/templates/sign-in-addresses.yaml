@@ -58,6 +58,11 @@ spec:
           value: supportx-sign-in-addresses
         - name: SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE
           value: /run/secrets/sign-in-addresses/private-key.pem
+        # The two clients it reads and writes, by fixed internal ID only (#655): never a search.
+        - name: SUPPORTX_OIDC_CONSOLE_CLIENT_UUID
+          value: {{ include "supportx.signInClientId" (dict "root" $root "name" "console") | quote }}
+        - name: SUPPORTX_OIDC_PORTAL_CLIENT_UUID
+          value: {{ include "supportx.signInClientId" (dict "root" $root "name" "portal") | quote }}
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true

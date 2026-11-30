@@ -419,6 +419,8 @@ keycloak-identity: $(DEV_ENV) ## Set up the service account SupportX manages SSO
 	SUPPORTX_KEYCLOAK_REALM_CLIENT_SECRET="$$(env_value KEYCLOAK_REALM_CLIENT_SECRET)" \
 	SUPPORTX_KEYCLOAK_ADDRESSES_JWKS="$$jwks" \
 	SUPPORTX_DEV_QUICK_SIGN_IN="$$(env_value DEV_QUICK_SIGN_IN)" \
+	SUPPORTX_KEYCLOAK_CONSOLE_CLIENT_UUID="$$(grep '^SUPPORTX_OIDC_CONSOLE_CLIENT_UUID=' $(CURDIR)/backend/.env 2>/dev/null | cut -d= -f2-)" \
+	SUPPORTX_KEYCLOAK_PORTAL_CLIENT_UUID="$$(grep '^SUPPORTX_OIDC_PORTAL_CLIENT_UUID=' $(CURDIR)/backend/.env 2>/dev/null | cut -d= -f2-)" \
 	SUPPORTX_PLATFORM_AUDIT_DATABASE_URL="postgresql://supportx_platform_audit_writer:$$(env_value SUPPORTX_PLATFORM_AUDIT_WRITER_PASSWORD)@127.0.0.1:$$(env_value POSTGRES_PORT)/supportx" \
 	SUPPORTX_MAIL_SMTP_HOST=127.0.0.1 SUPPORTX_MAIL_SMTP_SECURITY=none \
 	SUPPORTX_MAIL_FROM_ADDRESS=support@supportx.localhost \
