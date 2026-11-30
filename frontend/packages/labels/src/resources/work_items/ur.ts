@@ -3008,6 +3008,8 @@ export const ur: LabelResource = {
   'work_item.field.workflow_stopped': 'ورک فلو روک دیا گیا',
   'work_item.field.workflow_version': 'ورک فلو ورژن',
   'work_item.field.worklog': 'ورک لاگ',
+  'work_item.history.approval_kept':
+    'مرحلہ {{stages}} کی منظوری دور {{round}} سے برقرار رکھی گئی: تبدیلی نے اسے متاثر نہیں کیا',
   'work_item.history.changed': '{{who}} نے {{field}} کو {{old}} سے {{new}} میں بدلا',
   'work_item.history.changed_only': '{{who}} نے {{field}} بدلا',
   'work_item.history.cleared': '{{who}} نے {{field}} خالی کیا',

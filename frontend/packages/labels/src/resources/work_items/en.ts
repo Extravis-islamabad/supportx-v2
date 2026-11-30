@@ -2999,6 +2999,8 @@ export const en = {
   'work_item.field.workflow_stopped': 'Workflow stopped',
   'work_item.field.workflow_version': 'Workflow version',
   'work_item.field.worklog': 'Worklog',
+  'work_item.history.approval_kept':
+    "Stage {{stages}} approval kept from round {{round}}: the change didn't affect it",
   'work_item.history.changed': '{{who}} changed {{field}} from {{old}} to {{new}}',
   'work_item.history.changed_only': '{{who}} changed {{field}}',
   'work_item.history.cleared': '{{who}} cleared {{field}}',

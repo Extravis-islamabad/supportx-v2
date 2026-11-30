@@ -1272,6 +1272,8 @@ export const en = {
   'errors.report_schedule_not_found': 'This schedule does not exist or is not yours.',
   'errors.report_timeout':
     'The report took longer than {{seconds}} seconds and was stopped. Narrow the date range or the filters and try again.',
+  'errors.request_in_fulfilment':
+    "This request is already being fulfilled, so this change can't be made. Fulfilment follows the approved request.",
   'errors.request_not_awaiting_answers': 'This request is no longer waiting for answers.',
   'errors.request_too_slow':
     'This took too long to finish, so it was stopped. Try a narrower search or filter, or try again later.',

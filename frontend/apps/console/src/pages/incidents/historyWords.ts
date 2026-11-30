@@ -333,6 +333,14 @@ export function useHistoryWords(
     ) {
       return t(`work_item.history.${change.field}.${change.new}`);
     }
+    // D-192: earlier stages' decisions kept into a new round by the system, never re-decided.
+    if (change.field === 'approval_kept' && change.new !== null && typeof change.new === 'object') {
+      const kept = change.new as { round?: number; stages?: number[] };
+      return t('work_item.history.approval_kept', {
+        round: kept.round ?? 0,
+        stages: (kept.stages ?? []).join(', '),
+      });
+    }
     // Sent back for approval again (REQ-CHG-053): one sentence, naming what changed.
     if (change.field === 'reapproval_restarted') {
       return t('work_item.history.reapproval_restarted', {
