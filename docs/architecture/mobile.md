@@ -68,6 +68,25 @@ Mobile sessions keep the web's idle and absolute limits (D-157) until the produc
 - Windows dev: Android emulator plus dev client. iOS builds need a Mac or a macOS CI runner.
 - First-run screen asks for the **server address** (SaaS default or on-prem URL). Plan for private-CA certificates on on-prem servers.
 
+## Known advisories below the gate (`mobile/pnpm-lock.yaml`)
+
+The Security workflow fails on HIGH and CRITICAL only. These MEDIUM items are known and open, rechecked
+2026-11-30 (Trivy 0.76.1 and the GitHub advisories). All of them are build and dev tooling (the Expo
+CLI and config, Jest, ESLint and typescript-eslint); none is in the app the phones run.
+
+| Package | Advisory | Comes from | Why it stays |
+|---|---|---|---|
+| glob 10.5.0 | CVE-2026-118773 (GHSA-3g3m-2fjr-6pw4) | `test-exclude` 7 (`^10.4.1`; Jest coverage) | no 10.x fix; the fixes are 13.0.7 and 14.0.2, outside the range |
+| glob 13.0.7 | the same | Expo CLI, config and fingerprint, Jest | patched per GHSA (13.0.7 backport); Trivy's database lists only 14.0.2, so it still reports it |
+| minimatch 9.0.9 | CVE-2026-118764 (GHSA-g3hv-75wg-m249) | glob 10.5.0 (`^9.0.4`) | the only fix is 11.0.1, a major jump |
+| minimatch 10.2.6 | the same | ESLint, typescript-eslint, Expo fingerprint, glob 13 (`^10.2.2`/`^10.2.6`) | the same |
+
+No override forces the new majors, because the packages above declare the old ones. They go when
+upstream moves (test-exclude 8, a glob 13 or minimatch 10 backport, or Expo and ESLint adopting
+minimatch 11). node-forge 1.4.2 (CVE-2026-125332 to 125335, from the Expo CLI's code signing) moved to
+1.4.3 within `^1.4.0` on 2026-11-30. If any of these reaches a bundle (#540's Metro check) or turns
+HIGH, it is fixed before a mobile release.
+
 ## Work packages (one per session)
 1. **WP-M1 Scaffold (first session):**
    - `create-expo-app` (SDK 58, TS template) into `mobile/`, then Expo Router, Metro monorepo config and the shared package links.
