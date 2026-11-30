@@ -586,6 +586,10 @@ class SignInAddressesChanged(DomainEvent):
     tenant_id: uuid.UUID
     state: Literal["pending", "registered", "failed", "refused", "drift"]
     failing: bool
+    # The entries a run added or removed for this tenant (from the job's recording definer, so
+    # the worker writes the tenant's own audit entry). Empty when the consumer marks it pending.
+    added: list[str] = Field(default_factory=list)
+    removed: list[str] = Field(default_factory=list)
 
 
 EVENTS: tuple[type[DomainEvent], ...] = (

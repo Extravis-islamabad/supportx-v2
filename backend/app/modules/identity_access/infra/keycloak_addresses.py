@@ -1,25 +1,37 @@
 """The sign-in address job's Keycloak client: two clients' representations, nothing else (D-190).
 
 `supportx-addresses` holds one fine-grained (FGAP v2) permission: view and manage on the
-`supportx-console` and `supportx-portal` clients. Its secret reaches only the registration job's
-pod, as a read-only file (lane C's #579 Q3): read once here, kept in memory, never logged.
-
-- TLS is verified with the system bundle (and the installation's CA through the usual
-  `SSL_CERT_FILE`); redirects are never followed, so the secret can't be sent to another host.
-- The job, not this client, decides what changes: it hands back a representation whose only
-  differences are the two address lists (`domain.client_addresses.other_keys_changed`).
+`supportx-console` and `supportx-portal` clients. It authenticates with a **signed JWT**
+(`client-jwt`, RFC 7523): no shared secret exists anywhere. The job holds the **private key**, an
+EC P-256 key mounted only into its own pods as a read-only file (lane C, #655); Keycloak holds
+only the public JWKS (the realm Job registers it). The assertion:
+- ES256, `kid` = the key's RFC 7638 thumbprint (two keys may be registered during a rotation);
+- `iss` and `sub` = the client ID, `aud` = the realm issuer URL, a unique `jti`, `exp` 60 s ahead.
+TLS is verified and redirects are never followed, so the assertion can't go to another host. The
+key is read once, kept in memory, never logged.
 """
 
+import base64
+import hashlib
+import json
+import time
+import uuid
 from pathlib import Path
 from typing import Any
 
 import httpx
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 from app.core.config import Settings
 from app.modules.identity_access.infra.keycloak_admin import admin_base
 
 ADDRESSES_CLIENT_ID = "supportx-addresses"
+ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+ASSERTION_SECONDS = 60
 _TIMEOUT_SECONDS = 10.0
+_P256_BYTES = 32
 
 
 class AddressAdminUnavailable(Exception):
@@ -30,15 +42,61 @@ class AddressAdminUnavailable(Exception):
         self.code = code
 
 
-def read_secret_file(path: str | None) -> str | None:
-    """The client secret from its mounted file; None when no file is configured or it's empty."""
+def _b64(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def public_jwk(key: ec.EllipticCurvePublicKey) -> dict[str, str]:
+    """The public key as a JWK (EC P-256), with its RFC 7638 thumbprint as `kid`."""
+    numbers = key.public_numbers()
+    core = {
+        "crv": "P-256",
+        "kty": "EC",
+        "x": _b64(numbers.x.to_bytes(_P256_BYTES, "big")),
+        "y": _b64(numbers.y.to_bytes(_P256_BYTES, "big")),
+    }
+    thumbprint = hashlib.sha256(
+        json.dumps(core, sort_keys=True, separators=(",", ":")).encode()
+    ).digest()
+    return {**core, "kid": _b64(thumbprint), "alg": "ES256", "use": "sig"}
+
+
+def read_private_key(path: str | None) -> ec.EllipticCurvePrivateKey | None:
+    """The job's private key from its mounted file; None when absent, unreadable or not P-256."""
     if not path:
         return None
     try:
-        value = Path(path).read_text(encoding="utf-8").strip()
-    except OSError:
+        key = serialization.load_pem_private_key(Path(path).read_bytes(), password=None)
+    except (OSError, ValueError, TypeError):
         return None
-    return value or None
+    if not isinstance(key, ec.EllipticCurvePrivateKey) or key.curve.name != "secp256r1":
+        return None
+    return key
+
+
+def client_assertion(
+    key: ec.EllipticCurvePrivateKey, *, audience: str, now: float | None = None
+) -> str:
+    """A signed client assertion (RFC 7523): ES256, unique `jti`, 60 s lifetime."""
+    issued = int(now if now is not None else time.time())
+    header = {"alg": "ES256", "typ": "JWT", "kid": public_jwk(key.public_key())["kid"]}
+    claims = {
+        "iss": ADDRESSES_CLIENT_ID,
+        "sub": ADDRESSES_CLIENT_ID,
+        "aud": audience,
+        "jti": str(uuid.uuid4()),
+        "iat": issued,
+        "exp": issued + ASSERTION_SECONDS,
+    }
+    signing_input = (
+        _b64(json.dumps(header, separators=(",", ":")).encode())
+        + "."
+        + _b64(json.dumps(claims, separators=(",", ":")).encode())
+    )
+    der = key.sign(signing_input.encode("ascii"), ec.ECDSA(hashes.SHA256()))
+    r, s = decode_dss_signature(der)  # JOSE wants the raw r ‖ s, not DER
+    signature = r.to_bytes(_P256_BYTES, "big") + s.to_bytes(_P256_BYTES, "big")
+    return signing_input + "." + _b64(signature)
 
 
 class KeycloakClientRepresentations:
@@ -49,15 +107,17 @@ class KeycloakClientRepresentations:
         base_url: str,
         realm: str,
         *,
-        secret: str,
+        key: ec.EllipticCurvePrivateKey,
+        issuer: str,
         transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.realm = realm
-        self._secret = secret
+        self._key = key
+        self._issuer = issuer
         self._http = httpx.AsyncClient(
             base_url=base_url,
             timeout=_TIMEOUT_SECONDS,
-            follow_redirects=False,  # lane C: the secret never goes to a redirected host
+            follow_redirects=False,  # lane C: the assertion never goes to a redirected host
             verify=True,
             transport=transport,
         )
@@ -65,15 +125,15 @@ class KeycloakClientRepresentations:
 
     @classmethod
     def from_settings(
-        cls, settings: Settings, secret_file: str | None
+        cls, settings: Settings, key_file: str | None
     ) -> "KeycloakClientRepresentations | None":
-        """The client for this installation, or None without a realm URL or a secret file."""
+        """The client for this installation, or None without a realm URL, issuer or key."""
         found = admin_base(settings)
-        secret = read_secret_file(secret_file)
-        if found is None or secret is None:
+        key = read_private_key(key_file)
+        if found is None or key is None or not settings.oidc_issuer:
             return None
         base, realm = found
-        return cls(base, realm, secret=secret)
+        return cls(base, realm, key=key, issuer=settings.oidc_issuer.rstrip("/"))
 
     async def close(self) -> None:
         """Close the connection pool."""
@@ -88,7 +148,8 @@ class KeycloakClientRepresentations:
                 data={
                     "grant_type": "client_credentials",
                     "client_id": ADDRESSES_CLIENT_ID,
-                    "client_secret": self._secret,
+                    "client_assertion_type": ASSERTION_TYPE,
+                    "client_assertion": client_assertion(self._key, audience=self._issuer),
                 },
             )
         except httpx.TransportError as exc:
@@ -126,5 +187,7 @@ __all__ = [
     "ADDRESSES_CLIENT_ID",
     "AddressAdminUnavailable",
     "KeycloakClientRepresentations",
-    "read_secret_file",
+    "client_assertion",
+    "public_jwk",
+    "read_private_key",
 ]

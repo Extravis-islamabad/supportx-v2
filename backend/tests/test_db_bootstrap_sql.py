@@ -47,13 +47,23 @@ def test_bootstrap_files_define_the_rls_roles() -> None:
     assert f"'{MIGRATOR_ROLE}'" in roles
     assert "NOBYPASSRLS NOINHERIT" in roles
     statements = parse(
-        roles, {"app_password": "a", "migrator_password": "m", "relay_password": "r"}
+        roles,
+        {
+            "app_password": "a",
+            "migrator_password": "m",
+            "relay_password": "r",
+            "addresses_password": "x",
+        },
     )
+    # Four roles made, the address job's role made and its login set (gexec), then attributes.
     assert [s.gexec for s in statements] == [
         True,
         True,
         True,
         True,
+        True,
+        True,
+        False,
         False,
         False,
         False,
@@ -73,6 +83,10 @@ def test_bootstrap_files_define_the_rls_roles() -> None:
         in roles
     )
     assert "GRANT supportx_report TO supportx_app;" in roles
+    # The sign-in address job (D-190): NOLOGIN until a password is given; never BYPASSRLS.
+    assert (
+        "supportx_addresses NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS" in roles
+    )
 
 
 def test_dev_stack_init_runs_the_same_files() -> None:

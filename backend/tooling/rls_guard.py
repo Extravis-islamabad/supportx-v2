@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 import asyncpg
 
 from app.core.config import Settings
-from app.shared.db.rls import APP_ROLE, MIGRATOR_ROLE, RELAY_ROLE, REPORT_ROLE
+from app.shared.db.rls import ADDRESSES_ROLE, APP_ROLE, MIGRATOR_ROLE, RELAY_ROLE, REPORT_ROLE
 
 SCHEMA = "public"
 # Tables that are deliberately not tenant-scoped, with what the app may do on them.
@@ -73,6 +73,21 @@ PLATFORM_TABLES: dict[str, tuple[frozenset[str], str]] = {
             "0151): Keycloak's events are the realm's, so no tenant owns the cursor. A realm name "
             "and a time only; the events themselves go into each tenant's own sign_in_events."
         ),
+    ),
+}
+# Reached only through their owner's SECURITY DEFINER functions (ADR-054, the platform audit chain):
+# RLS enabled but not forced (the owner's definers must reach them), no policy at all, and no
+# grant to any runtime role. Not business tables, so no tenant_id (rule 5a's stated exception).
+DEFINER_ONLY_TABLES: dict[str, str] = {
+    "platform_audit_entries": "The platform audit chain (ADR-054): append and read by definers.",
+    "platform_audit_anchors": "The platform chain's signed anchors (ADR-054): by definers.",
+}
+# Reached by one named runtime role only, never the app: (role, its privileges, why).
+ROLE_TABLES: dict[str, tuple[str, frozenset[str], str]] = {
+    "sign_in_address_runs": (
+        ADDRESSES_ROLE,
+        frozenset({"SELECT", "INSERT"}),
+        "The sign-in address job's own run records (D-190, 0213): operations only.",
     ),
 }
 # Not application data at all: never reachable by supportx_app.
@@ -159,6 +174,9 @@ async def inspect(conn: asyncpg.Connection) -> list[TableReport]:
         name = table["relname"]
         if name in IGNORED_TABLES:
             continue
+        if name in DEFINER_ONLY_TABLES or name in ROLE_TABLES:
+            reports.append(await _check_restricted(conn, table))
+            continue
         kind = "platform" if name in PLATFORM_TABLES else "tenant"
         report = TableReport(
             name=name,
@@ -177,6 +195,61 @@ async def inspect(conn: asyncpg.Connection) -> list[TableReport]:
                 )
         reports.append(report)
     return reports
+
+
+async def _granted(conn: asyncpg.Connection, role: str, table: str) -> set[str]:
+    rows = await conn.fetch(
+        """
+        SELECT privilege_type FROM information_schema.role_table_grants
+        WHERE grantee = $1 AND table_schema = $2 AND table_name = $3
+        """,
+        role,
+        SCHEMA,
+        table,
+    )
+    return {row["privilege_type"] for row in rows}
+
+
+async def _check_restricted(conn: asyncpg.Connection, table: asyncpg.Record) -> TableReport:
+    """A definer-only or role-only table: no runtime role beyond its own (ADR-054, D-190)."""
+    name = table["relname"]
+    report = TableReport(
+        name=name,
+        kind="restricted",
+        rls_enabled=table["relrowsecurity"],
+        rls_forced=table["relforcerowsecurity"],
+    )
+    if not report.rls_enabled:
+        report.problems.append("RLS not enabled")
+    policies = await conn.fetch(
+        "SELECT polname, polroles::regrole[]::text[] AS roles FROM pg_policy WHERE polrelid = $1",
+        table["oid"],
+    )
+    report.policies = [p["polname"] for p in policies]
+    owner_role, allowed = (
+        (ROLE_TABLES[name][0], ROLE_TABLES[name][1])
+        if name in ROLE_TABLES
+        else (
+            None,
+            frozenset(),
+        )
+    )
+    for role in (APP_ROLE, RELAY_ROLE, REPORT_ROLE, ADDRESSES_ROLE):
+        granted = await _granted(conn, role, name)
+        permitted = allowed if role == owner_role else frozenset()
+        if granted - permitted:
+            report.problems.append(f"{role} has {sorted(granted - permitted)}")
+    if owner_role is None and policies:
+        report.problems.append("a definer-only table has a policy")
+    if owner_role is not None:
+        if not report.rls_forced:
+            report.problems.append("RLS not forced (the owner would bypass it)")
+        for policy in policies:
+            if list(policy["roles"]) != [owner_role]:
+                report.problems.append(
+                    f"policy {policy['polname']} must apply only TO {owner_role}"
+                )
+    return report
 
 
 async def _check_common(
@@ -348,7 +421,7 @@ async def _check_indexes(conn: asyncpg.Connection, oid: int, report: TableReport
 async def role_problems(conn: asyncpg.Connection) -> list[str]:
     """Problems with the runtime roles themselves (application, relay and reporting)."""
     problems = []
-    for name in (APP_ROLE, RELAY_ROLE, REPORT_ROLE):
+    for name in (APP_ROLE, RELAY_ROLE, REPORT_ROLE, ADDRESSES_ROLE):
         role = await conn.fetchrow(
             "SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = $1", name
         )

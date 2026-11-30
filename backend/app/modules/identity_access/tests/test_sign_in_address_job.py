@@ -2,19 +2,23 @@
 
 - D-190 (b): only `redirectUris` and `webOrigins` may change; a key that moved between the check
   and the write (a tampered `publicClient`) refuses the write;
-- lane C: values are validated before a write; a client whose settings drifted from the deploy
-  baseline is never written; only entries the job registered are removed, and none when a tenant
+- lane C: values are validated before a write; a client whose shipped settings changed is never
+  written; only entries the job registered are removed, and none when a tenant
   couldn't be read;
 - the Keycloak client never follows a redirect, and no log line carries the secret.
 """
 
-import uuid
+import base64
+import json
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 import structlog
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from structlog.testing import capture_logs
 
 from app.modules.identity_access.domain import client_addresses as rules
@@ -22,7 +26,9 @@ from app.modules.identity_access.domain.client_addresses import Addresses, Clien
 from app.modules.identity_access.infra.keycloak_addresses import (
     AddressAdminUnavailable,
     KeycloakClientRepresentations,
-    read_secret_file,
+    client_assertion,
+    public_jwk,
+    read_private_key,
 )
 from app.modules.identity_access.service import client_addresses as job
 
@@ -36,8 +42,8 @@ def _rep(**extra: Any) -> dict[str, Any]:  # noqa: ANN401 - Keycloak's JSON
     return {
         "id": "c-1",
         "clientId": "supportx-console",
-        "publicClient": False,
-        "standardFlowEnabled": True,
+        **rules.SHIPPED_CLIENT_KEYS,
+        "protocolMappers": [{"name": n} for n in sorted(rules.SHIPPED_MAPPERS)],
         "redirectUris": ["https://support.example.com/*"],
         "webOrigins": ["https://support.example.com"],
         "attributes": {"pkce.code.challenge.method": "S256"},
@@ -102,12 +108,17 @@ def test_only_the_two_address_lists_may_differ() -> None:
     ]
 
 
-def test_the_fingerprint_ignores_addresses_and_the_secret_only() -> None:
-    base = rules.fingerprint(_rep())
-    assert rules.fingerprint(_rep(redirectUris=[CALLBACK], webOrigins=[ORIGIN])) == base
-    assert rules.fingerprint(_rep(secret="rotated")) == base
-    assert rules.fingerprint(_rep(publicClient=True)) != base
-    assert rules.fingerprint(_rep(attributes={"pkce.code.challenge.method": ""})) != base
+def test_drift_is_judged_against_the_shipped_settings_never_the_client() -> None:
+    """Lane C: the baseline is what the realm Job ships; key names only, never values."""
+    assert rules.drifted_keys(_rep()) == []
+    assert rules.drifted_keys(_rep(redirectUris=[CALLBACK])) == []  # addresses aren't settings
+    assert rules.drifted_keys(_rep(publicClient=True)) == ["publicClient"]
+    assert rules.drifted_keys(_rep(attributes={})) == ["attributes.pkce.code.challenge.method"]
+    extra = [*_rep()["protocolMappers"], {"name": "forged-claim"}]
+    assert rules.drifted_keys(_rep(protocolMappers=extra)) == ["protocolMappers"]
+    assert rules.drifted_keys(_rep(clientAuthenticatorType="client-jwt")) == [
+        "clientAuthenticatorType"
+    ]
 
 
 # --- the plan and the write ---------------------------------------------------------------------
@@ -144,27 +155,35 @@ def test_nothing_is_removed_when_a_tenant_could_not_be_read() -> None:
 
 
 async def test_a_key_changed_between_check_and_write_refuses_the_write() -> None:
-    """D-190 (b), lane C: a tampered `publicClient` is never PUT back."""
-    fake = FakeKeycloak(_rep(), then={"publicClient": True})
-    plan = job.plan_client(
-        CONSOLE, await fake.read("supportx-console"), ["acme.example.com"], set(),
-        complete=True, allow_http=False,
-    )  # fmt: skip
-    with pytest.raises(job._Refused) as refused:  # noqa: SLF001 - the job's own refusal
-        await job.write_client(fake, plan, baseline=None)
-    assert refused.value.outcome == rules.RUN_REFUSED
-    assert refused.value.details["keys"] == ["publicClient"]
-    assert fake.written == []
+    """D-190 (b), lane C: a key changed between the check and the write is never PUT back.
+
+    A shipped setting (a tampered `publicClient`) is caught as drift; any other key (here the
+    client's `rootUrl`, which the realm Job doesn't own) by the diff guard. Either way: no write.
+    """
+    for then, outcome, keys in (
+        ({"publicClient": True}, rules.RUN_DRIFT, ["publicClient"]),
+        ({"rootUrl": "https://evil.example.net"}, rules.RUN_REFUSED, ["rootUrl"]),
+    ):
+        fake = FakeKeycloak(_rep(), then=then)
+        plan = job.plan_client(
+            CONSOLE, await fake.read("supportx-console"), ["acme.example.com"], set(),
+            complete=True, allow_http=False,
+        )  # fmt: skip
+        with pytest.raises(job._Refused) as refused:  # noqa: SLF001 - the job's own refusal
+            await job.write_client(fake, plan)
+        assert refused.value.outcome == outcome
+        assert refused.value.details["keys"] == keys
+        assert fake.written == []
 
 
-async def test_drift_from_the_deploy_baseline_refuses_the_write() -> None:
+async def test_drift_from_the_shipped_settings_refuses_the_write() -> None:
     fake = FakeKeycloak(_rep(), then={"standardFlowEnabled": False})
     first = await fake.read("supportx-console")
     plan = job.plan_client(
         CONSOLE, first, ["acme.example.com"], set(), complete=True, allow_http=False
     )
     with pytest.raises(job._Refused) as refused:  # noqa: SLF001
-        await job.write_client(fake, plan, baseline=rules.fingerprint(first))
+        await job.write_client(fake, plan)
     assert refused.value.outcome == rules.RUN_DRIFT
     assert fake.written == []
 
@@ -175,7 +194,7 @@ async def test_a_clean_write_changes_only_the_two_lists() -> None:
     plan = job.plan_client(
         CONSOLE, first, ["acme.example.com"], set(), complete=True, allow_http=False
     )
-    await job.write_client(fake, plan, baseline=rules.fingerprint(first))
+    await job.write_client(fake, plan)
     [written] = fake.written
     assert rules.other_keys_changed(first, written) == []
     assert CALLBACK in written["redirectUris"]
@@ -190,30 +209,77 @@ def test_an_invalid_value_refuses_the_whole_client() -> None:
 
 # --- the Keycloak client ------------------------------------------------------------------------
 
-SECRET = f"sx-{uuid.uuid4().hex}"
+KEY = ec.generate_private_key(ec.SECP256R1())
+NEW_KEY = ec.generate_private_key(ec.SECP256R1())
+ISSUER = "https://support.example.com/auth/realms/supportx"
 
 
-def test_the_secret_comes_from_its_file_only(tmp_path: Path) -> None:
-    path = tmp_path / "secret"
-    path.write_text(f"{SECRET}\n", encoding="utf-8")
-    assert read_secret_file(str(path)) == SECRET
-    assert read_secret_file(None) is None
-    assert read_secret_file(str(tmp_path / "missing")) is None
+def _claims(assertion: str) -> tuple[dict[str, Any], dict[str, Any], bytes]:
+    def part(text: str) -> bytes:
+        return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+
+    header, claims, signature = assertion.split(".")
+    return json.loads(part(header)), json.loads(part(claims)), part(signature)
 
 
-async def test_a_redirect_is_never_followed_and_nothing_logs_the_secret() -> None:
+def test_the_assertion_is_es256_short_unique_and_for_the_issuer() -> None:
+    """Lane C: ES256, iss = sub = the client ID, aud = the realm issuer, exp <= 60 s, a jti."""
+    one = client_assertion(KEY, audience=ISSUER, now=1_000_000)
+    two = client_assertion(KEY, audience=ISSUER, now=1_000_000)
+    header, claims, signature = _claims(one)
+    assert header == {"alg": "ES256", "typ": "JWT", "kid": public_jwk(KEY.public_key())["kid"]}
+    assert claims["iss"] == claims["sub"] == "supportx-addresses"
+    assert claims["aud"] == ISSUER
+    assert claims["exp"] - claims["iat"] <= 60
+    assert _claims(two)[1]["jti"] != claims["jti"]
+    # The raw r || s signature verifies against the public key alone.
+    r = int.from_bytes(signature[:32], "big")
+    s = int.from_bytes(signature[32:], "big")
+    signing_input = one.rsplit(".", 1)[0].encode()
+    KEY.public_key().verify(encode_dss_signature(r, s), signing_input, ec.ECDSA(hashes.SHA256()))
+
+
+def test_during_a_rotation_the_job_signs_with_the_new_kid() -> None:
+    """Two keys in the JWKS: the job's assertion names the key it holds now."""
+    jwks = {"keys": [public_jwk(KEY.public_key()), public_jwk(NEW_KEY.public_key())]}
+    kids = [k["kid"] for k in jwks["keys"]]
+    assert len(set(kids)) == 2
+    header, *_rest = _claims(client_assertion(NEW_KEY, audience=ISSUER))
+    assert header["kid"] == kids[1]
+
+
+def test_the_key_comes_from_its_file_only(tmp_path: Path) -> None:
+    path = tmp_path / "private-key.pem"
+    path.write_bytes(
+        KEY.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
+    found = read_private_key(str(path))
+    assert found is not None
+    assert public_jwk(found.public_key()) == public_jwk(KEY.public_key())
+    assert read_private_key(None) is None
+    assert read_private_key(str(tmp_path / "missing")) is None
+
+
+async def test_a_redirect_is_never_followed_and_nothing_logs_the_key() -> None:
     sent_to: list[str] = []
+    assertions: list[str] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
         sent_to.append(str(request.url.host))
         if request.url.path.endswith("/token"):
+            assertions.append(request.content.decode())
             return httpx.Response(200, json={"access_token": "t", "expires_in": 60})
         return httpx.Response(302, headers={"Location": "https://evil.example.net/steal"})
 
     admin = KeycloakClientRepresentations(
         "https://keycloak.internal",
         "supportx",
-        secret=SECRET,
+        key=KEY,
+        issuer=ISSUER,
         transport=httpx.MockTransport(answer),
     )
     structlog.reset_defaults()
@@ -222,4 +288,7 @@ async def test_a_redirect_is_never_followed_and_nothing_logs_the_secret() -> Non
     await admin.close()
     assert down.value.code == "keycloak_status_302"
     assert set(sent_to) == {"keycloak.internal"}  # never the redirect's host
-    assert SECRET not in repr(logs)
+    assert "client_assertion_type=urn" in assertions[0]
+    assert "client_secret" not in assertions[0]
+    private = KEY.private_numbers().private_value
+    assert str(private) not in repr(logs)

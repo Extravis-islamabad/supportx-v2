@@ -16,8 +16,6 @@ addresses (the clients' own base URLs, the mobile return address) are never mana
 removed; an entry of any other shape (added by hand by an operator) is left alone. Pure: no I/O.
 """
 
-import hashlib
-import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -196,9 +194,6 @@ def change(
 
 # The only keys the job may change on a client (D-190 condition b).
 ADDRESS_KEYS = frozenset({"redirectUris", "webOrigins"})
-# Left out of a client's settings fingerprint: the addresses themselves, and the secret (never
-# stored or compared).
-_UNFINGERPRINTED = ADDRESS_KEYS | {"secret"}
 
 # Job outcomes: the run's record (`sign_in_address_runs.outcome`) and the tenant's state.
 RUN_UNCHANGED, RUN_APPLIED, RUN_REFUSED, RUN_DRIFT, RUN_FAILED = (
@@ -256,8 +251,37 @@ def other_keys_changed(before: Mapping[str, object], after: Mapping[str, object]
     return sorted(k for k in keys if before.get(k) != after.get(k))
 
 
-def fingerprint(representation: Mapping[str, object]) -> str:
-    """A hash of a client's settings other than its addresses and secret (the drift check)."""
-    kept = {k: v for k, v in representation.items() if k not in _UNFINGERPRINTED}
-    blob = json.dumps(kept, sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha256(blob.encode()).hexdigest()
+# The sign-in clients' settings SupportX ships and the realm Job resets on every deploy
+# (deploy/helm/supportx/files/keycloak/base/supportx-realm.json): the drift baseline (lane C,
+# #655). Never read back from the client: a tampered client can't become the baseline.
+SHIPPED_CLIENT_KEYS: dict[str, object] = {
+    "enabled": True,
+    "protocol": "openid-connect",
+    "publicClient": False,
+    "clientAuthenticatorType": "client-secret",
+    "standardFlowEnabled": True,
+    "implicitFlowEnabled": False,
+    "directAccessGrantsEnabled": False,
+    "serviceAccountsEnabled": False,
+    "frontchannelLogout": False,
+}
+SHIPPED_CLIENT_ATTRIBUTES: dict[str, str] = {"pkce.code.challenge.method": "S256"}
+# Mappers put claims in tokens: any other mapper is drift (it could forge a claim).
+SHIPPED_MAPPERS = frozenset({"organization-membership", "realm-roles", "sign-in-identity-provider"})
+
+
+def drifted_keys(representation: Mapping[str, object]) -> list[str]:
+    """The shipped settings this client no longer has (key names only, never values)."""
+    found = [k for k, v in SHIPPED_CLIENT_KEYS.items() if representation.get(k) != v]
+    attributes = representation.get("attributes")
+    held = attributes if isinstance(attributes, Mapping) else {}
+    found += [f"attributes.{k}" for k, v in SHIPPED_CLIENT_ATTRIBUTES.items() if held.get(k) != v]
+    mappers = representation.get("protocolMappers")
+    names = (
+        {str(m.get("name")) for m in mappers if isinstance(m, Mapping)}
+        if isinstance(mappers, list)
+        else set()
+    )
+    if names - SHIPPED_MAPPERS:
+        found.append("protocolMappers")
+    return sorted(found)

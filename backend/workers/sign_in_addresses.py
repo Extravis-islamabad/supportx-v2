@@ -4,10 +4,11 @@ One short run, then exit: a Helm post-install/post-upgrade hook Job (`deploy`, w
 the clients' settings baseline) and a CronJob every 2 minutes (`cron`). It is the only process
 that writes tenant addresses to Keycloak; no long-running pod holds that credential (D-190).
 
-The pod gets the database and the sign-in client settings, plus `supportx-addresses`' secret as a
-read-only file (`SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE`). It gets none of the API's other secrets,
-so this process checks only what it needs (`AddressJobSettings`). Exit status: 0 for `unchanged`
-or `applied`; 1 otherwise, so Kubernetes counts the failed Job too.
+The pod gets its own database role's URL (`supportx_addresses`: definers and its run table only)
+and the sign-in client settings, plus `supportx-addresses`' private key as a read-only file
+(`SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE`; it signs a client assertion, no shared secret exists). It
+gets none of the API's other secrets, so this process checks only what it needs. Exit status:
+0 for `unchanged` or `applied`; 1 otherwise, so Kubernetes counts the failed Job too.
 """
 
 import asyncio
@@ -24,7 +25,7 @@ from app.core.logging import configure_logging, get_logger
 from app.modules.identity_access import SIGN_IN_ADDRESS_JOB_MODES, run_sign_in_address_job
 
 log = get_logger("workers.sign_in_addresses")
-SECRET_FILE_ENV = "SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE"  # noqa: S105 - a variable name
+KEY_FILE_ENV = "SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE"
 OK_OUTCOMES = frozenset({"unchanged", "applied"})
 DEPLOY_WAIT_SECONDS = 480.0  # inside the hook Job's 600 s deadline
 DEPLOY_RETRY_SECONDS = 15.0
@@ -56,7 +57,7 @@ async def main(mode: str) -> int:
     try:
         while True:
             result = await run_sign_in_address_job(
-                database, settings, os.environ.get(SECRET_FILE_ENV), mode=mode
+                database, settings, os.environ.get(KEY_FILE_ENV), mode=mode
             )
             not_set_up = result.details.get("reason") == "not_configured"
             if mode == "deploy" and not_set_up:

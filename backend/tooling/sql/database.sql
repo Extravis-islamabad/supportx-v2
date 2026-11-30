@@ -5,3 +5,4 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = :'database') \gexec
 REVOKE ALL ON DATABASE :"database" FROM PUBLIC;
 GRANT CONNECT, TEMPORARY ON DATABASE :"database" TO supportx_app;
 GRANT CONNECT ON DATABASE :"database" TO supportx_relay;
+GRANT CONNECT ON DATABASE :"database" TO supportx_addresses;

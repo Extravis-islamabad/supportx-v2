@@ -43,7 +43,9 @@ class FakeKeycloak:
             c.client_id: {
                 "id": f"id-{c.client_id}",
                 "clientId": c.client_id,
-                "publicClient": False,
+                **rules.SHIPPED_CLIENT_KEYS,
+                "attributes": dict(rules.SHIPPED_CLIENT_ATTRIBUTES),
+                "protocolMappers": [{"name": n} for n in sorted(rules.SHIPPED_MAPPERS)],
                 "redirectUris": [c.base_url.rstrip("/") + "/*"],
                 "webOrigins": [c.base_url.rstrip("/")],
             }
@@ -85,15 +87,40 @@ def keycloak(world: World) -> FakeKeycloak:
     return FakeKeycloak(_settings(world))
 
 
-async def _run(world: World, kc: FakeKeycloak | None, mode: str = "cron", *, later: int = 0) -> str:
-    result = await client_addresses.run_job(
-        world.app.state.db,
-        _settings(world),
-        kc,
-        mode=mode,
-        now=datetime.now(UTC) + timedelta(hours=later),
+def _job_database(world: World) -> Database:
+    """The job's own login (condition 1): supportx_addresses, never supportx_app."""
+    return Database(
+        create_engine(world.db.addresses_url, application_name="tests", use_null_pool=True)
     )
+
+
+async def _run(world: World, kc: FakeKeycloak | None, mode: str = "cron", *, later: int = 0) -> str:
+    database = _job_database(world)
+    try:
+        result = await client_addresses.run_job(
+            database,
+            _settings(world),
+            kc,
+            mode=mode,
+            now=datetime.now(UTC) + timedelta(hours=later),
+        )
+    finally:
+        await database.dispose()
+    await _audit_from_events(world)
     return result.outcome
+
+
+async def _audit_from_events(world: World) -> None:
+    """The worker's side: each result event becomes the tenant's own audit entry (app role)."""
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE event_type = $1 ORDER BY created_at",
+        client_addresses.ADDRESSES_CHANGED,
+    )
+    for row in rows:
+        envelope = EventEnvelope.model_validate_json(str(row["envelope"]))
+        async with world.app.state.db.tenant_session(TenantContext(envelope.tenant_id)) as session:
+            if await claim(session, client_addresses.ADDRESSES_AUDIT.name, envelope):
+                await client_addresses.on_addresses_changed(envelope, session)
 
 
 async def _state(world: World, org: Org) -> dict[str, Any]:
@@ -253,7 +280,7 @@ async def test_a_removed_domain_goes_but_an_operators_own_entry_stays(
 async def test_a_tampered_client_is_refused_and_never_written(
     world: World, keycloak: FakeKeycloak
 ) -> None:
-    """Lane C: drift from the deploy baseline stops writes; the tenant sees `drift`."""
+    """Lane C: drift from the shipped settings stops writes; the tenant sees `drift`; audited."""
     a = world.a
     await _run(world, keycloak, "deploy")
     settings = _settings(world)
@@ -264,6 +291,11 @@ async def test_a_tampered_client_is_refused_and_never_written(
     assert await _run(world, keycloak) == "drift"
     assert len(keycloak.writes) == writes
     assert (await _state(world, a))["outcome"] == "drift"
+    drift = await world.sql(
+        "SELECT details FROM platform_audit_entries WHERE action = 'identity.sign_in_client_drift'"
+        " ORDER BY seq DESC LIMIT 1"
+    )
+    assert "publicClient" in str(drift[0]["details"])  # key names only, never values
 
 
 async def test_keycloak_down_marks_failed_and_counts_towards_failing(
@@ -301,12 +333,21 @@ async def test_without_a_secret_the_run_fails_visibly(world: World) -> None:
 async def test_every_run_is_recorded_even_when_nothing_changed(
     world: World, keycloak: FakeKeycloak
 ) -> None:
-    """D-190 (c): one record per run; a quiet run doesn't even read Keycloak."""
+    """D-190 (c): every run is audited in the platform chain (ADR-054); quiet ones skip Keycloak."""
     await _run(world, keycloak, "deploy")
     before = await _runs(world)
+    audited = await world.sql(
+        "SELECT count(*) AS n FROM platform_audit_entries"
+        " WHERE action = 'identity.sign_in_addresses_run'"
+    )
     reads_before = len(keycloak.writes)
     assert await _run(world, keycloak) == "unchanged"
     assert await _runs(world) == before + 1
+    after = await world.sql(
+        "SELECT count(*) AS n FROM platform_audit_entries"
+        " WHERE action = 'identity.sign_in_addresses_run'"
+    )
+    assert after[0]["n"] == audited[0]["n"] + 1
     assert len(keycloak.writes) == reads_before
 
 
@@ -319,14 +360,15 @@ async def test_one_tenants_state_and_registrations_are_hidden_from_another(
     assert await _deliver(world, _event(a, uuid.uuid4(), "verified"))
     await _run(world, keycloak, "deploy")
     async with world.app.state.db.tenant_session(TenantContext(b.tenant)) as session:
-        for table in ("sign_in_address_states", "sign_in_address_registrations"):
-            seen = await session.scalar(
-                text(
-                    f"SELECT count(*) FROM {table} WHERE tenant_id = :t"  # noqa: S608 - fixed names
-                ),
-                {"t": a.tenant},
-            )
-            assert seen == 0, table
+        seen = await session.scalar(
+            text("SELECT count(*) FROM sign_in_address_states WHERE tenant_id = :t"),
+            {"t": a.tenant},
+        )
+        assert seen == 0
+    async with world.app.state.db.tenant_session(TenantContext(b.tenant)) as session:
+        with pytest.raises(Exception, match="permission denied"):  # no app grant at all
+            await session.execute(text("SELECT count(*) FROM sign_in_address_registrations"))
+    async with world.app.state.db.tenant_session(TenantContext(b.tenant)) as session:
         with pytest.raises(Exception, match="row-level security"):
             await session.execute(
                 text("INSERT INTO sign_in_address_states (tenant_id) VALUES (:t)"),
@@ -340,3 +382,75 @@ async def test_the_callback_path_matches_the_sign_in() -> None:
     )
 
     assert CALLBACK_PATH == SIGN_IN_CALLBACK
+
+
+# --- condition 1: the job's own role --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT count(*) FROM users",
+        "SELECT count(*) FROM tenants",
+        "SELECT count(*) FROM tenant_domains",
+        "SELECT count(*) FROM sign_in_address_states",
+        "SELECT count(*) FROM sign_in_address_registrations",
+        "SELECT count(*) FROM outbox_events",
+        "SELECT count(*) FROM audit_entries",
+        "SELECT count(*) FROM platform_audit_entries",
+        "UPDATE sign_in_address_states SET failures = 0",
+        "DELETE FROM sign_in_address_registrations",
+    ],
+)
+async def test_the_job_role_reaches_no_business_table(world: World, statement: str) -> None:
+    """Logged in as supportx_addresses: every table read or write outside its definers refused."""
+    database = _job_database(world)
+    try:
+        async with database.platform_session() as session:
+            with pytest.raises(Exception, match="permission denied"):
+                await session.execute(text(statement))
+    finally:
+        await database.dispose()
+
+
+async def test_the_job_role_reads_tenants_only_through_its_definer(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    """Its reading definer answers every tenant; its own run table is its only direct table."""
+    a, b = world.a, world.b
+    host = _host()
+    await _domain(world, a, host)
+    database = _job_database(world)
+    try:
+        async with database.platform_session() as session:
+            rows = (
+                (await session.execute(text("SELECT * FROM sign_in_wanted_addresses()")))
+                .mappings()
+                .all()
+            )
+            assert await session.scalar(text("SELECT count(*) FROM sign_in_address_runs")) >= 0
+            with pytest.raises(Exception, match="permission denied"):
+                await session.execute(text("SELECT audit_tenant_ids()"))  # not its function
+    finally:
+        await database.dispose()
+    by_tenant = {r["tenant_id"]: r for r in rows}
+    assert host in by_tenant[a.tenant]["verified_hosts"]
+    assert host not in (by_tenant[b.tenant]["verified_hosts"] or [])
+    del keycloak
+
+
+async def test_the_recording_definer_refuses_what_it_does_not_know(world: World) -> None:
+    database = _job_database(world)
+    try:
+        for phase, state in (("rewrite", "registered"), ("result", "hacked")):
+            async with database.platform_session() as session:
+                with pytest.raises(Exception, match="sign_in_record"):
+                    await session.execute(
+                        text(
+                            "SELECT sign_in_record(:p, :t, :s, 1, '[]'::jsonb, '[]'::jsonb,"
+                            " gen_random_uuid())"
+                        ),
+                        {"p": phase, "t": world.a.tenant, "s": state},
+                    )
+    finally:
+        await database.dispose()

@@ -91,6 +91,8 @@ class DeployConfig:
                 app=env["SUPPORTX_DEPLOY_APP_PASSWORD"],
                 migrator=env["SUPPORTX_DEPLOY_MIGRATOR_PASSWORD"],
                 relay=env["SUPPORTX_DEPLOY_RELAY_PASSWORD"],
+                # The sign-in address job's role (D-190); empty: it stays NOLOGIN.
+                addresses=env.get("SUPPORTX_DEPLOY_ADDRESSES_PASSWORD", ""),
             )
         root = env.get("SUPPORTX_DATABASE_SSL_ROOT_CERT")
         return cls(

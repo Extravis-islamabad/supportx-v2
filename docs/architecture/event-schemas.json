@@ -3755,9 +3755,23 @@
       "1": {
         "description": "A tenant's sign-in addresses changed state (#579 part 2, D-190): codes only, no hosts.\n\n`pending` when its wanted addresses moved; then the registration job's outcome. `failing`\nafter `FAILING_AFTER` consecutive failed runs (D-190 condition 3).",
         "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
           "failing": {
             "title": "Failing",
             "type": "boolean"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
           },
           "state": {
             "enum": [

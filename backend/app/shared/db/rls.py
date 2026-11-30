@@ -26,6 +26,8 @@ MIGRATOR_ROLE = "supportx_migrator"
 RELAY_ROLE = "supportx_relay"  # outbox relay (WP-007, docs/architecture/events.md)
 # Reporting (WP-035, ADR-033): NOLOGIN, SELECT only; supportx_app enters it with SET LOCAL ROLE.
 REPORT_ROLE = "supportx_report"
+# The sign-in address job (D-190): EXECUTE on its own definers, no business-table grant.
+ADDRESSES_ROLE = "supportx_addresses"
 TENANT_COLUMN = "tenant_id"
 CURRENT_TENANT_SQL = "NULLIF(current_setting('app.tenant_id', true), '')::uuid"
 APP_DML_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE")

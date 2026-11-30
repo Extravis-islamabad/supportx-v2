@@ -32,7 +32,7 @@ from app.modules.audit.domain.system_log import SystemLogCode, SystemLogEntryIn,
 from app.modules.audit.events import AuditAlertRaised
 from app.modules.audit.infra.models import AuditEntry, AuditVerificationRun
 from app.modules.audit.infra.signing import AnchorSigner, LocalSigner, trusted_keys
-from app.modules.audit.service import access_log, system_log
+from app.modules.audit.service import access_log, platform_chain, system_log
 from app.modules.audit.service.exports import build_export, expire_exports
 from app.modules.audit.service.integrity import anchor, seal, unsealed_overdue, verify
 from app.modules.audit.service.recording import WORKER, record
@@ -184,6 +184,9 @@ async def _alerted_recently(session: AsyncSession) -> bool:
     return found is not None
 
 
+_platform_due: list[datetime | None] = [None]  # when this worker last verified the platform chain
+
+
 async def anchor_all(database: Database, settings: Settings) -> None:
     """Sign each tenant's newest chain position (at most once per interval)."""
     signer = signer_from(settings)
@@ -194,6 +197,11 @@ async def anchor_all(database: Database, settings: Settings) -> None:
     for tenant in await tenant_ids(database):
         async with database.tenant_session(TenantContext(tenant)) as session:
             await anchor(session, signer, every=every)
+    # The platform chain (ADR-054): anchored with the same key, then purged past its retention,
+    # never past the newest anchor (anchor before purge).
+    async with database.platform_session() as session:
+        await platform_chain.anchor(session, signer, every=every)
+        await platform_chain.purge(session, now=system_clock.now())
 
 
 async def _due(session: AsyncSession, kind: str, every: timedelta) -> bool:
@@ -225,6 +233,11 @@ async def verify_due(database: Database, settings: Settings) -> None:
         async with database.tenant_session(TenantContext(tenant)) as session:
             if await _due(session, "weekly", WEEKLY_EVERY):
                 await verify(session, kind="weekly", trusted_keys=trusted, unsealed_limit=limit)
+    # The platform chain (ADR-054): its kept rows and anchors, at most daily per worker.
+    if _platform_due[0] is None or system_clock.now() - _platform_due[0] >= DAILY_EVERY:
+        async with database.platform_session() as session:
+            await platform_chain.verify(session, trusted)
+        _platform_due[0] = system_clock.now()
 
 
 async def ensure_partitions(database: Database, settings: Settings) -> None:

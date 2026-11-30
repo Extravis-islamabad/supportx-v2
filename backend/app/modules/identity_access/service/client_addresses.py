@@ -5,29 +5,29 @@ each tenant host as a redirect URI and web origin of both clients.
 
 **D-190 (Haider, option 2): no long-running process holds a Keycloak credential.**
 - **The consumer** (`organization.domain.changed`, `organization.tenant.provisioned`) only marks the
-  tenant's wanted addresses as changed (`sign_in_address_states.wanted_version`). It never calls
-  Keycloak: the consumers worker has no Keycloak secret for this.
+  tenant's wanted addresses as changed (`sign_in_address_states.wanted_version`), as the app role.
 - **The registration job** (`run_job`, from `python -m workers.sign_in_addresses`: a Helm hook Job
-  at install and upgrade, and a CronJob every 2 minutes) is the only writer. Its secret is mounted
-  only into its own pod. It:
+  at install and upgrade, and a CronJob every 2 minutes) is the only writer to Keycloak. It logs in
+  to the database as its own role, `supportx_addresses`, which holds no business-table grant: it
+  reads and writes tenant data only through two definers (`sign_in_wanted_addresses()`,
+  `sign_in_record(...)`, migration 0213), plus its own run table. It:
   1. holds an advisory lock (one writer, lane C);
-  2. reads every tenant's wanted hosts under RLS, one tenant at a time;
-  3. skips Keycloak when nothing is pending and the last full check is under an hour old;
-  4. checks each client's settings fingerprint against the last deploy run's, and refuses to write
-     on drift (lane C: never PUT back a tampered client);
-  5. validates every value it would add (`valid_entry`), and refuses the run on any bad one;
-  6. re-reads the client just before writing and refuses unless the new representation differs
-     from the one it checked **only** in `redirectUris` and `webOrigins` (D-190 condition b);
-  7. removes only entries it registered itself (`sign_in_address_registrations`), and nothing at all
-     when a tenant couldn't be read;
-  8. writes one run record (D-190 condition c: `sign_in_address_runs`), and audits each tenant whose
-     addresses changed (`identity.client_addresses_changed`).
-- Each tenant's state (`pending`, `registered`, `failed`, `refused`, `drift`) is shown on the admin
-  domain screen, live through `identity_access.sign_in_addresses.changed` (the tenant channel's
-  `identity.sign_in_addresses_changed`). After `FAILING_AFTER`
-  consecutive failures the event says `failing` (D-190 condition 3).
+  2. skips Keycloak when nothing is pending and the last full check is under an hour old;
+  3. refuses to write a client whose shipped settings changed (`drifted_keys`: the baseline is
+     what the realm Job ships and resets, never read back from the client), and audits the drift;
+  4. validates every value it would add, and refuses the run on any bad one;
+  5. registers additions before writing, re-reads, and writes only if nothing but `redirectUris`
+     and `webOrigins` differs from what it checked (D-190 condition b);
+  6. removes only entries it registered itself, and none when a tenant couldn't be read;
+  7. audits every run in the platform chain (ADR-054, D-190 condition c); each tenant whose
+     addresses changed gets its own audit entry from the worker, off the definer's event.
+- Each tenant's state (`pending`, `registered`, `failed`, `refused`, `drift`) is on the admin domain
+  screen and the Security overview, live through `identity_access.sign_in_addresses.changed` (the
+  tenant channel's `identity.sign_in_addresses_changed`). After `FAILING_AFTER` consecutive failed
+  runs the event says `failing` (D-190 condition 3).
 """
 
+import json
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -41,19 +41,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.database import SESSION_TENANT_KEY, Database
 from app.core.logging import get_logger
-from app.core.tenancy import TenantContext
-from app.modules.audit import WORKER, record
+from app.modules.audit import (
+    SIGN_IN_ADDRESSES_RUN,
+    SIGN_IN_CLIENT_DRIFT,
+    WORKER,
+    append_platform,
+    record,
+)
 from app.modules.identity_access.domain import client_addresses as rules
 from app.modules.identity_access.domain.client_addresses import Addresses, ClientBase
 from app.modules.identity_access.events import SignInAddressesChanged
 from app.modules.identity_access.infra.keycloak_addresses import KeycloakClientRepresentations
-from app.modules.identity_access.infra.models import (
-    SignInAddressRegistration,
-    SignInAddressRun,
-    SignInAddressState,
-)
-from app.modules.organization import tenant_addresses
+from app.modules.identity_access.infra.models import SignInAddressRun, SignInAddressState
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
+from app.shared.ids import new_id
 
 log = get_logger(__name__)
 
@@ -61,6 +62,7 @@ ACTION = "identity.client_addresses_changed"
 OBJECT_TYPE = "sign_in_client"
 DOMAIN_CHANGED = "organization.domain.changed"
 TENANT_PROVISIONED = "organization.tenant.provisioned"
+ADDRESSES_CHANGED = SignInAddressesChanged.event_type
 FULL_CHECK_EVERY = timedelta(hours=1)
 _LOCK_KEY = "sign_in_address_job"
 KIND_REDIRECT, KIND_ORIGIN = "redirect_uri", "web_origin"
@@ -87,7 +89,7 @@ def _tenant(session: AsyncSession) -> uuid.UUID:
     return uuid.UUID(str(session.info[SESSION_TENANT_KEY].tenant_id))
 
 
-# --- the consumer: mark the tenant pending -----------------------------------------------------
+# --- the consumers (the worker, as the app role) -------------------------------------------------
 
 
 async def mark_wanted(session: AsyncSession) -> None:
@@ -130,13 +132,35 @@ CLIENT_ADDRESSES = ConsumerSpec(
 )
 
 
+async def on_addresses_changed(envelope: EventEnvelope, session: AsyncSession | None) -> None:
+    """Consumer: the job's result for one tenant; its own audit entry when entries changed."""
+    assert session is not None  # noqa: S101 - transactional consumer
+    added = [str(e) for e in envelope.payload.get("added") or []]
+    removed = [str(e) for e in envelope.payload.get("removed") or []]
+    if added or removed:
+        await record(
+            session,
+            action_code=ACTION,
+            facts=WORKER,
+            object_type=OBJECT_TYPE,
+            details={"added": sorted(added), "removed": sorted(removed)},
+        )
+
+
+ADDRESSES_AUDIT = ConsumerSpec(
+    name="identity_access__sign_in_addresses_audit",
+    event_types=(ADDRESSES_CHANGED,),
+    handler=on_addresses_changed,
+)
+
+
 async def state_of(session: AsyncSession) -> SignInAddressState | None:
     """The session's tenant's registration state (the admin domain screen)."""
     found: SignInAddressState | None = await session.get(SignInAddressState, _tenant(session))
     return found
 
 
-# --- the job ------------------------------------------------------------------------------------
+# --- the job (as supportx_addresses: definers and its run table only) ----------------------------
 
 
 @dataclass(eq=False)
@@ -145,13 +169,12 @@ class _Tenant:
     hosts: frozenset[str]
     wanted_version: int
     applied_version: int
-    failures: int
     registered: dict[str, set[str]] = field(default_factory=dict)  # client ID -> entries
 
 
 @dataclass
 class RunResult:
-    """What one run did: its outcome code and counts (also its record's details)."""
+    """What one run did: its outcome code and counts (also its run record's details)."""
 
     outcome: str
     details: dict[str, Any] = field(default_factory=dict)  # Any: JSON for the run record
@@ -164,57 +187,47 @@ class _Refused(Exception):
         self.details: dict[str, Any] = {"reason": reason, **details}
 
 
-async def _tenant_ids(database: Database) -> list[uuid.UUID]:
-    async with database.platform_session() as session:
-        return list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-
-
 async def _read_tenants(database: Database, settings: Settings) -> tuple[list[_Tenant], bool]:
-    """Every tenant's wanted hosts, state and registrations; False if any tenant failed to read."""
-    found: list[_Tenant] = []
+    """Every tenant's wanted hosts, versions and registrations, through the reading definer."""
+    async with database.platform_session() as session:
+        found = (
+            (await session.execute(text("SELECT * FROM sign_in_wanted_addresses()")))
+            .mappings()
+            .all()
+        )
+    tenants: list[_Tenant] = []
     complete = True
-    for tenant in await _tenant_ids(database):
-        try:
-            async with database.tenant_session(TenantContext(tenant)) as session:
-                mine = await tenant_addresses(session)
-                state = await session.get(SignInAddressState, tenant)
-                rows = await session.scalars(
-                    select(SignInAddressRegistration).where(
-                        SignInAddressRegistration.deleted_at.is_(None)
-                    )
-                )
-                registered: dict[str, set[str]] = {}
-                for row in rows:
-                    registered.setdefault(row.client_id, set()).add(row.entry)
-        except Exception:  # one tenant's failure never stops the others; it is logged
-            log.exception("sign_in_addresses_tenant_unreadable", tenant_id=str(tenant))
+    for row in found:
+        if row["slug"] is None:  # a tenant whose row couldn't be read: remove nothing this run
             complete = False
             continue
-        hosts = rules.tenant_hosts(mine.slug, settings.tenant_base_domain, mine.verified_hosts)
-        found.append(
+        hosts = rules.tenant_hosts(
+            str(row["slug"]), settings.tenant_base_domain, list(row["verified_hosts"] or [])
+        )
+        registered = {
+            str(cid): {str(e) for e in entries}
+            for cid, entries in dict(row["registered"] or {}).items()
+        }
+        tenants.append(
             _Tenant(
-                tenant,
+                row["tenant_id"],
                 hosts,
-                state.wanted_version if state else 1,
-                state.applied_version if state else 0,
-                state.failures if state else 0,
+                int(row["wanted_version"]),
+                int(row["applied_version"]),
                 registered,
             )
         )
-    return found, complete
+    return tenants, complete
 
 
-async def _last_run(database: Database, *, deploy: bool) -> SignInAddressRun | None:
-    """The last deploy run (its fingerprints), or the last full check (deploy or cron)."""
+async def _last_full_check(database: Database) -> SignInAddressRun | None:
     async with database.platform_session() as session:
-        query = select(SignInAddressRun).order_by(SignInAddressRun.created_at.desc()).limit(1)
-        if deploy:  # the last deploy run that recorded a baseline (a failed one has none)
-            query = query.where(
-                SignInAddressRun.mode == "deploy", SignInAddressRun.details.has_key("fingerprints")
-            )
-        else:
-            query = query.where(SignInAddressRun.details["full"].astext == "true")
-        found: SignInAddressRun | None = await session.scalar(query)
+        found: SignInAddressRun | None = await session.scalar(
+            select(SignInAddressRun)
+            .where(SignInAddressRun.details["full"].astext == "true")
+            .order_by(SignInAddressRun.created_at.desc())
+            .limit(1)
+        )
         return found
 
 
@@ -262,11 +275,17 @@ def plan_client(  # noqa: PLR0913 - the client, what it holds, and who wants wha
     return _Plan(client, representation, target, frozenset(added), frozenset(removed))
 
 
-async def write_client(admin: ClientRepresentations, plan: _Plan, baseline: str | None) -> None:
+def check_shipped(client_id: str, representation: Mapping[str, Any]) -> None:
+    """Refuse a client whose shipped settings changed (lane C: the realm Job's own baseline)."""
+    drifted = rules.drifted_keys(representation)
+    if drifted:
+        raise _Refused(rules.RUN_DRIFT, "settings_changed", client_id=client_id, keys=drifted)
+
+
+async def write_client(admin: ClientRepresentations, plan: _Plan) -> None:
     """Re-read, check nothing else moved, then replace only the two lists (D-190 condition b)."""
     fresh = await admin.read(plan.client.client_id)
-    if baseline is not None and rules.fingerprint(fresh) != baseline:
-        raise _Refused(rules.RUN_DRIFT, "settings_changed", client_id=plan.client.client_id)
+    check_shipped(plan.client.client_id, fresh)
     new = rules.with_addresses(fresh, plan.target)
     # Against what was checked, not just the fresh copy: a key changed between the two reads
     # (a tampered `publicClient`, say) refuses the write rather than being PUT back.
@@ -283,130 +302,123 @@ def _owner(client: ClientBase, entry: str, wanted_by: Mapping[str, uuid.UUID]) -
     return wanted_by.get(host) if host is not None else None
 
 
-async def _register(
-    session: AsyncSession,
-    tenant: _Tenant,
-    plans: list[_Plan],
-    wanted_by: Mapping[str, uuid.UUID],
-    now: datetime,
-) -> dict[str, dict[str, list[str]]]:
-    """The tenant's registrations after a write; what changed, for its audit entry."""
-    changes: dict[str, dict[str, list[str]]] = {}
+def _owned(
+    plans: Iterable[_Plan], wanted_by: Mapping[str, uuid.UUID]
+) -> dict[uuid.UUID, list[dict[str, str]]]:
+    """Each tenant's additions, as the recording definer takes them."""
+    out: dict[uuid.UUID, list[dict[str, str]]] = {}
     for plan in plans:
-        cid = plan.client.client_id
-        mine_added = sorted(
-            e for e in plan.added if _owner(plan.client, e, wanted_by) == tenant.tenant_id
+        for entry in sorted(plan.added):
+            owner = _owner(plan.client, entry, wanted_by)
+            if owner is not None:
+                out.setdefault(owner, []).append(
+                    {
+                        "client_id": plan.client.client_id,
+                        "kind": KIND_REDIRECT if entry.endswith(rules.CALLBACK_PATH)
+                        else KIND_ORIGIN,
+                        "entry": entry,
+                        "host": rules.managed_host(plan.client, entry) or "",
+                    }
+                )  # fmt: skip
+    return out
+
+
+async def _definer_record(  # noqa: PLR0913, PLR0917 - one call of the recording definer
+    database: Database,
+    phase: str,
+    tenant: _Tenant,
+    state: rules.State,
+    added: list[dict[str, str]],
+    removed: list[dict[str, str]],
+) -> None:
+    async with database.platform_session() as session:
+        await session.execute(
+            text(
+                "SELECT sign_in_record(:phase, :tenant, :state, :wanted,"
+                " CAST(:added AS jsonb), CAST(:removed AS jsonb), :event)"
+            ),
+            {
+                "phase": phase,
+                "tenant": tenant.tenant_id,
+                "state": state,
+                "wanted": tenant.wanted_version,
+                "added": json.dumps(added),
+                "removed": json.dumps(removed),
+                "event": new_id(),
+            },
         )
-        # Additions were registered before the write (`_preregister`), so a run that stops part
-        # way never leaves an entry in Keycloak that SupportX doesn't know it added.
-        mine_removed = sorted(plan.removed & tenant.registered.get(cid, set()))
-        if mine_removed:
-            for row in await session.scalars(
-                select(SignInAddressRegistration).where(
-                    SignInAddressRegistration.client_id == cid,
-                    SignInAddressRegistration.entry.in_(mine_removed),
-                    SignInAddressRegistration.deleted_at.is_(None),
-                )
-            ):
-                row.deleted_at = now
-        if mine_added or mine_removed:
-            changes[cid] = {"added": mine_added, "removed": mine_removed}
-    return changes
 
 
 async def _preregister(
-    database: Database, plans: list[_Plan], wanted_by: Mapping[str, uuid.UUID]
+    database: Database,
+    tenants: Mapping[uuid.UUID, _Tenant],
+    plans: list[_Plan],
+    wanted_by: Mapping[str, uuid.UUID],
 ) -> None:
     """Record every entry about to be added, per owning tenant, before any write.
 
     An entry recorded here but never written is harmless: removal only touches entries that are
     both registered and present on the client.
     """
-    by_tenant: dict[uuid.UUID, list[tuple[_Plan, str]]] = {}
-    for plan in plans:
-        for entry in sorted(plan.added):
-            if (owner := _owner(plan.client, entry, wanted_by)) is not None:
-                by_tenant.setdefault(owner, []).append((plan, entry))
-    for tenant, entries in by_tenant.items():
-        async with database.tenant_session(TenantContext(tenant)) as session:
-            for plan, entry in entries:
-                await session.execute(
-                    insert(SignInAddressRegistration)
-                    .values(
-                        id=uuid.uuid4(),
-                        tenant_id=tenant,
-                        client_id=plan.client.client_id,
-                        kind=KIND_REDIRECT if entry.endswith(rules.CALLBACK_PATH) else KIND_ORIGIN,
-                        entry=entry,
-                        host=rules.managed_host(plan.client, entry) or "",
-                    )
-                    .on_conflict_do_nothing(
-                        index_elements=["tenant_id", "client_id", "entry"],
-                        index_where=SignInAddressRegistration.deleted_at.is_(None),
-                    )
-                )
+    for owner, entries in _owned(plans, wanted_by).items():
+        await _definer_record(
+            database, "register", tenants[owner], rules.STATE_PENDING, entries, []
+        )
 
 
-async def _save(  # noqa: PLR0913, PLR0917 - the outcome, per tenant
+async def _save(
     database: Database,
     tenants: Iterable[_Tenant],
     plans: list[_Plan],
     wanted_by: Mapping[str, uuid.UUID],
     state: rules.State,
-    now: datetime,
 ) -> None:
-    """Each tenant's registrations, state, audit and live event, in its own transaction."""
+    """Each tenant's result, through the recording definer (its state, removals and event)."""
     ok = state == rules.STATE_REGISTERED
+    owned = _owned(plans, wanted_by) if ok else {}
     for tenant in tenants:
-        async with database.tenant_session(TenantContext(tenant.tenant_id)) as session:
-            changes = await _register(session, tenant, plans, wanted_by, now) if ok else {}
-            failures = 0 if ok else tenant.failures + 1
-            values: dict[str, Any] = {"outcome": state, "failures": failures, "last_run_at": now}
-            if ok:
-                values["applied_version"] = tenant.wanted_version
-            await session.execute(
-                insert(SignInAddressState)
-                .values(tenant_id=tenant.tenant_id, wanted_version=tenant.wanted_version, **values)
-                .on_conflict_do_update(
-                    index_elements=[SignInAddressState.tenant_id],
-                    set_={
-                        **values,
-                        "updated_at": func.now(),
-                        "version": SignInAddressState.version + 1,
-                    },
-                )
-            )
-            if changes:
-                await record(
-                    session,
-                    action_code=ACTION,
-                    facts=WORKER,
-                    object_type=OBJECT_TYPE,
-                    details=changes,
-                )
-            await record_event(
-                session,
-                SignInAddressesChanged(
-                    tenant_id=tenant.tenant_id,
-                    state=state,
-                    failing=not ok and failures >= rules.FAILING_AFTER,
-                ),
-                aggregate_id=tenant.tenant_id,
-            )
+        removed = (
+            [
+                {"client_id": p.client.client_id, "entry": e}
+                for p in plans
+                for e in sorted(p.removed & tenant.registered.get(p.client.client_id, set()))
+            ]
+            if ok
+            else []
+        )
+        await _definer_record(
+            database, "result", tenant, state, owned.get(tenant.tenant_id, []), removed
+        )
 
 
 async def _record_run(database: Database, mode: str, result: RunResult, started: datetime) -> None:
-    """D-190 condition c: one record per run, whatever happened (codes, counts, hosts only)."""
+    """The run's operational record (its table) and its audit (the platform chain, ADR-054)."""
     async with database.platform_session() as session:
         session.add(
             SignInAddressRun(
-                id=uuid.uuid4(),
+                id=new_id(),
                 mode=mode,
                 outcome=result.outcome,
                 details=result.details,
                 started_at=started,
             )
         )
+        audited = {
+            k: v
+            for k, v in {"mode": mode, "outcome": result.outcome, **result.details}.items()
+            if k in {"mode", "outcome", "reason", "tenants", "added", "removed", "complete", "full"}
+        }
+        await append_platform(session, SIGN_IN_ADDRESSES_RUN, audited)
+        if result.outcome == rules.RUN_DRIFT and "client_id" in result.details:
+            await append_platform(
+                session,
+                SIGN_IN_CLIENT_DRIFT,
+                {
+                    "source": "address_job",
+                    "client_id": str(result.details["client_id"]),
+                    "keys": list(result.details.get("keys", [])),
+                },
+            )
     log.info("sign_in_addresses_run", mode=mode, outcome=result.outcome)
 
 
@@ -445,7 +457,7 @@ async def _run_locked(
 ) -> RunResult:
     tenants, complete = await _read_tenants(database, settings)
     pending = [t for t in tenants if t.wanted_version > t.applied_version]
-    last_full = await _last_run(database, deploy=False)
+    last_full = await _last_full_check(database)
     full = (
         mode == "deploy" or last_full is None or started - last_full.created_at >= FULL_CHECK_EVERY
     )
@@ -458,21 +470,20 @@ async def _run_locked(
             wanted_by.setdefault(host, tenant.tenant_id)
         for cid, entries in tenant.registered.items():
             registered.setdefault(cid, set()).update(entries)
-    if admin is None:  # no secret mounted: say so on every waiting tenant's screen
-        await _save(database, pending, [], wanted_by, rules.STATE_FAILED, started)
+    if admin is None:  # no key mounted: say so on every waiting tenant's screen
+        await _save(database, pending, [], wanted_by, rules.STATE_FAILED)
         return RunResult(rules.RUN_FAILED, {"reason": "not_configured", "full": False})
+    by_id = {t.tenant_id: t for t in tenants}
     try:
-        plans, prints = await _apply(
-            admin, settings, mode, wanted_by, registered, complete=complete, database=database
-        )
+        plans = await _apply(admin, settings, wanted_by, registered, complete, database, by_id)
     except _Refused as refused:
         state = rules.STATE_DRIFT if refused.outcome == rules.RUN_DRIFT else rules.STATE_REFUSED
-        await _save(database, pending, [], wanted_by, state, started)
-        log.warning("sign_in_addresses_refused", **refused.details)  # codes and IDs only
+        await _save(database, pending, [], wanted_by, state)
+        log.warning("sign_in_addresses_refused", **refused.details)  # codes and key names only
         return RunResult(refused.outcome, {**refused.details, "full": False})
     except Exception as error:  # noqa: BLE001 - Keycloak down, a timeout: recorded, tried again
         code = str(getattr(error, "code", type(error).__name__))
-        await _save(database, pending, [], wanted_by, rules.STATE_FAILED, started)
+        await _save(database, pending, [], wanted_by, rules.STATE_FAILED)
         log.warning("sign_in_addresses_failed", code=code)  # never the error text (it may echo)
         return RunResult(rules.RUN_FAILED, {"reason": code, "full": False})
     changed = [p for p in plans if p.added or p.removed]
@@ -484,42 +495,32 @@ async def _run_locked(
         if p.removed & t.registered.get(p.client.client_id, set())
     }
     saved = [t for t in tenants if t.wanted_version > t.applied_version or t.tenant_id in touched]
-    await _save(database, saved, plans, wanted_by, rules.STATE_REGISTERED, started)
-    details: dict[str, Any] = {
-        "full": True,
-        "tenants": len(tenants),
-        "complete": complete,
-        "added": sum(len(p.added) for p in plans),
-        "removed": sum(len(p.removed) for p in plans),
-    }
-    if mode == "deploy":
-        details["fingerprints"] = prints
-    return RunResult(rules.RUN_APPLIED if changed else rules.RUN_UNCHANGED, details)
+    await _save(database, saved, plans, wanted_by, rules.STATE_REGISTERED)
+    return RunResult(
+        rules.RUN_APPLIED if changed else rules.RUN_UNCHANGED,
+        {
+            "full": True,
+            "tenants": len(tenants),
+            "complete": complete,
+            "added": sum(len(p.added) for p in plans),
+            "removed": sum(len(p.removed) for p in plans),
+        },
+    )
 
 
-async def _apply(  # noqa: PLR0913 - the run's inputs, explicit
+async def _apply(  # noqa: PLR0913, PLR0917 - the run's inputs, explicit
     admin: ClientRepresentations,
     settings: Settings,
-    mode: str,
     wanted_by: Mapping[str, uuid.UUID],
     registered: Mapping[str, set[str]],
-    *,
-    complete: bool,
+    complete: bool,  # noqa: FBT001 - positional by its one caller
     database: Database,
-) -> tuple[list[_Plan], dict[str, str]]:
-    """Read, check against the deploy baseline, validate, then write each changed client."""
+    tenants: Mapping[uuid.UUID, _Tenant],
+) -> list[_Plan]:
+    """Read, check the shipped settings, validate, pre-register, then write each changed client."""
     reps = {c.client_id: await admin.read(c.client_id) for c in clients(settings)}
-    prints = {cid: rules.fingerprint(rep) for cid, rep in reps.items()}
-    if mode == "deploy":
-        # The deploy run sets the baseline: it runs after the realm Job restored the shipped
-        # client settings, so what it sees is what later runs expect (see the PR's open point).
-        baselines = prints
-    else:
-        last = await _last_run(database, deploy=True)
-        baselines = dict((last.details or {}).get("fingerprints", {})) if last else {}
-        moved = sorted(cid for cid, fp in prints.items() if baselines.get(cid) != fp)
-        if moved:
-            raise _Refused(rules.RUN_DRIFT, "settings_changed", clients=moved)
+    for client_id, rep in reps.items():
+        check_shipped(client_id, rep)
     plans = [
         plan_client(
             client,
@@ -531,18 +532,18 @@ async def _apply(  # noqa: PLR0913 - the run's inputs, explicit
         )
         for client in clients(settings)
     ]
-    await _preregister(database, plans, wanted_by)
+    await _preregister(database, tenants, plans, wanted_by)
     for plan in plans:
         if plan.added or plan.removed:
-            await write_client(admin, plan, baselines.get(plan.client.client_id))
-    return plans, prints
+            await write_client(admin, plan)
+    return plans
 
 
-async def run_with_secret_file(
-    database: Database, settings: Settings, secret_file: str | None, *, mode: str
+async def run_with_key_file(
+    database: Database, settings: Settings, key_file: str | None, *, mode: str
 ) -> RunResult:
-    """The job's entry: the Keycloak client from the mounted secret file (none: not configured)."""
-    admin = KeycloakClientRepresentations.from_settings(settings, secret_file)
+    """The job's entry: the Keycloak client from the mounted private key (none: not set up)."""
+    admin = KeycloakClientRepresentations.from_settings(settings, key_file)
     try:
         return await run_job(database, settings, admin, mode=mode)
     finally:
@@ -551,16 +552,19 @@ async def run_with_secret_file(
 
 
 __all__ = [
+    "ADDRESSES_AUDIT",
     "CLIENT_ADDRESSES",
     "MODES",
     "ClientRepresentations",
     "RunResult",
+    "check_shipped",
     "clients",
     "mark_wanted",
     "on_address_event",
+    "on_addresses_changed",
     "plan_client",
     "run_job",
-    "run_with_secret_file",
+    "run_with_key_file",
     "state_of",
     "write_client",
 ]

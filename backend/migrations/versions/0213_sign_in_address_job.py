@@ -1,22 +1,36 @@
-"""Tenant sign-in addresses, registered by a short job (#579 part 2, D-190).
+"""Tenant sign-in addresses by a short job (#579 part 2, D-190) and the platform audit chain (ADR-054).
 
-Haider's D-190 (option 2): no long-running Keycloak credential. The consumers worker only marks a
-tenant's wanted addresses as changed; a short job (`python -m workers.sign_in_addresses`, a Helm
-hook Job plus a CronJob every 2 minutes) registers them on the console and portal clients.
+**The address job's data (D-190, the coordinator's condition 1).** The job logs in as its own role,
+`supportx_addresses` (tooling/sql/roles.sql): no BYPASSRLS, no grant on any business table.
+It reaches tenant data only through two SECURITY DEFINER functions (owned by the migrator,
+`search_path` pinned, EXECUTE revoked from PUBLIC):
+- `sign_in_wanted_addresses()`: per tenant, its slug and verified hosts, its wanted and applied
+  versions, failures, and the entries the job registered. Hosts and IDs only.
+- `sign_in_record(...)`: per tenant, registers additions (phase `register`, before any Keycloak
+  write) or records a run's result (phase `result`): removals, the state, and an outbox event
+  (`identity_access.sign_in_addresses.changed`). The worker then writes the tenant's own audit
+  entry from that event, as the app role.
+Its own run table, `sign_in_address_runs`, is for operations only (status, last run, the hourly
+full check): INSERT and SELECT for the job role, nothing for the app.
 
-- **sign_in_address_states** (RLS, one row per tenant): the wanted-set version the consumer bumps,
-  the version the job last applied, and the outcome the admin domain screen shows (`pending`,
-  `registered`, `failed`, `refused`, `drift`), with consecutive failures for the alert.
-- **sign_in_address_registrations** (RLS, soft delete): each redirect URI or web origin SupportX
-  added for the tenant. Removal touches only these, never an operator's own entry of the same
-  shape (lane C's #579 note 2). It moved here from a Keycloak client attribute: the job may
-  change no Keycloak key but the two URI lists (D-190 condition b).
-- **sign_in_address_runs** (platform, append-only): one row per job run, the run's audit (D-190
-  condition c): outcome code, counts, and on a deploy run the clients' settings fingerprints the
-  later runs check before writing. No tenant data: hosts are installation configuration.
+- **sign_in_address_states** (RLS): the wanted version the consumer bumps, what the job applied,
+  the state shown on screens, consecutive failures.
+- **sign_in_address_registrations** (RLS, soft delete): each entry SupportX added for a tenant; the
+  job removes only these. No app grant: only the definers touch it.
 
-The job reads tenants with the app role under RLS, one tenant at a time; its one cross-tenant
-read is the existing `audit_tenant_ids()` (IDs only). No role here has BYPASSRLS.
+**The platform audit chain (ADR-054).** `platform_audit_entries` holds what no tenant owns (the
+address job's runs, sign-in client drift). It's a platform table, **not a business table**, so it
+has no tenant_id and no tenant RLS policy (rule 5a's stated exception, ADR-054): RLS is enabled
+with no policy at all and no role holds a grant on it, so only the owner's definers reach it.
+- `platform_audit_append(code, details)`: the only way in. The code is checked against a closed
+  list and the details' keys against an allow-list per code (codes, counts, hosts, IDs; strings of
+  a safe alphabet; at most 2 KiB). It computes everything else under the same advisory lock the
+  tenant chain's `audit_seal()` uses: id, time, seq, entry hash (the canonical form of
+  app/modules/audit/domain/integrity.py, byte for byte), previous and chain hash.
+- `platform_audit_head()`, `platform_audit_rows(after, limit)`, `platform_audit_anchors()`,
+  `platform_audit_store_anchor(...)` and `platform_audit_purge(before)`: the integrity job's and
+  the CLI's way to verify, anchor and keep the retention (supportx_app, EXECUTE only).
+- The platform chain ID is reserved: `tenants` may never use it (a CHECK).
 
 Revision ID: 0213
 Revises: 0205
@@ -39,9 +53,15 @@ depends_on: str | Sequence[str] | None = None
 STATES = "sign_in_address_states"
 REGISTRATIONS = "sign_in_address_registrations"
 RUNS = "sign_in_address_runs"
+ENTRIES = "platform_audit_entries"
+ANCHORS = "platform_audit_anchors"
+JOB_ROLE = "supportx_addresses"
+# ADR-054: the platform chain's ID (app/modules/audit/domain/platform.py PLATFORM_CHAIN_ID).
+PLATFORM_CHAIN_ID = "00000000-0000-7000-8000-000000000a54"
 OUTCOMES = "('pending', 'registered', 'failed', 'refused', 'drift')"
 RUN_OUTCOMES = "('unchanged', 'applied', 'refused', 'drift', 'failed')"
 KINDS = "('redirect_uri', 'web_origin')"
+FAILING_AFTER = 3  # domain/client_addresses.py FAILING_AFTER
 
 
 def _audit_columns() -> list[sa.Column[Any]]:  # Any: each column has its own type
@@ -59,8 +79,316 @@ def _audit_columns() -> list[sa.Column[Any]]:  # Any: each column has its own ty
     ]  # fmt: skip
 
 
+# --- the address job's definers ------------------------------------------------------------------
+
+WANTED = f"""
+CREATE FUNCTION sign_in_wanted_addresses()
+RETURNS TABLE (tenant_id uuid, slug text, verified_hosts text[], wanted_version bigint,
+               applied_version bigint, failures integer, registered jsonb)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+    t uuid;
+BEGIN
+    -- Business tables force RLS on the owner too: each tenant is read with its own app.tenant_id.
+    FOR t IN SELECT audit_tenant_ids() LOOP
+        PERFORM set_config('app.tenant_id', t::text, true);
+        RETURN QUERY
+        SELECT t,
+               (SELECT x.slug::text FROM tenants x WHERE x.id = t),
+               COALESCE((SELECT array_agg(d.host::text ORDER BY d.host)
+                           FROM tenant_domains d
+                          WHERE d.status = 'verified' AND d.deleted_at IS NULL), '{{}}'),
+               COALESCE(s.wanted_version, 1),
+               COALESCE(s.applied_version, 0),
+               COALESCE(s.failures, 0),
+               COALESCE((SELECT jsonb_object_agg(g.client_id, g.entries)
+                           FROM (SELECT r.client_id, jsonb_agg(r.entry ORDER BY r.entry) AS entries
+                                   FROM {REGISTRATIONS} r
+                                  WHERE r.deleted_at IS NULL
+                                  GROUP BY r.client_id) g), '{{}}'::jsonb)
+          FROM (SELECT 1) one
+          LEFT JOIN {STATES} s ON s.tenant_id = t;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', '', true);
+END
+$$
+"""  # noqa: S608 - fixed names
+
+RECORD = f"""
+CREATE FUNCTION sign_in_record(p_phase text, p_tenant uuid, p_state text, p_wanted bigint,
+                               p_added jsonb, p_removed jsonb, p_event_id uuid)
+RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+    item jsonb;
+    fails integer;
+    ok boolean := p_state = 'registered';
+    added text[] := '{{}}';
+    removed text[] := '{{}}';
+BEGIN
+    IF p_phase NOT IN ('register', 'result') THEN
+        RAISE EXCEPTION 'sign_in_record: unknown phase' USING ERRCODE = '22023';
+    END IF;
+    IF p_tenant IS NULL OR p_state NOT IN {OUTCOMES} THEN
+        RAISE EXCEPTION 'sign_in_record: bad tenant or state' USING ERRCODE = '22023';
+    END IF;
+    IF jsonb_typeof(p_added) <> 'array' OR jsonb_typeof(p_removed) <> 'array'
+       OR jsonb_array_length(p_added) > 400 OR jsonb_array_length(p_removed) > 400 THEN
+        RAISE EXCEPTION 'sign_in_record: entries must be short lists' USING ERRCODE = '22023';
+    END IF;
+    PERFORM set_config('app.tenant_id', p_tenant::text, true);
+    FOR item IN SELECT * FROM jsonb_array_elements(p_added) LOOP
+        IF (item->>'kind') NOT IN {KINDS} OR length(item->>'entry') NOT BETWEEN 1 AND 600
+           OR length(item->>'host') NOT BETWEEN 1 AND 253 OR length(item->>'client_id') > 255 THEN
+            RAISE EXCEPTION 'sign_in_record: bad entry' USING ERRCODE = '22023';
+        END IF;
+        INSERT INTO {REGISTRATIONS} (id, tenant_id, client_id, kind, entry, host)
+        VALUES (gen_random_uuid(), p_tenant, item->>'client_id', item->>'kind', item->>'entry',
+                item->>'host')
+        ON CONFLICT (tenant_id, client_id, entry) WHERE deleted_at IS NULL DO NOTHING;
+        added := added || (item->>'entry');
+    END LOOP;
+    IF p_phase = 'register' THEN
+        PERFORM set_config('app.tenant_id', '', true);
+        RETURN;
+    END IF;
+    FOR item IN SELECT * FROM jsonb_array_elements(p_removed) LOOP
+        UPDATE {REGISTRATIONS} SET deleted_at = now(), updated_at = now(), version = version + 1
+         WHERE tenant_id = p_tenant AND client_id = item->>'client_id'
+           AND entry = item->>'entry' AND deleted_at IS NULL;
+        removed := removed || (item->>'entry');
+    END LOOP;
+    INSERT INTO {STATES} AS s (tenant_id, wanted_version, applied_version, outcome, failures,
+                               last_run_at)
+    VALUES (p_tenant, COALESCE(p_wanted, 1), CASE WHEN ok THEN COALESCE(p_wanted, 1) ELSE 0 END,
+            p_state, CASE WHEN ok THEN 0 ELSE 1 END, now())
+    ON CONFLICT (tenant_id) DO UPDATE SET
+        applied_version = CASE WHEN ok THEN GREATEST(s.applied_version, COALESCE(p_wanted, 1))
+                               ELSE s.applied_version END,
+        outcome = p_state,
+        failures = CASE WHEN ok THEN 0 ELSE s.failures + 1 END,
+        last_run_at = now(), updated_at = now(), version = s.version + 1
+    RETURNING s.failures INTO fails;
+    -- The live state, and the worker's cue to audit the tenant's own entry (app role, its chain).
+    INSERT INTO outbox_events (id, tenant_id, event_type, schema_version, aggregate_type,
+                               aggregate_id, envelope)
+    VALUES (p_event_id, p_tenant, 'identity_access.sign_in_addresses.changed', 1, 'tenant',
+            p_tenant::text,
+            jsonb_build_object(
+                'event_id', p_event_id, 'event_type', 'identity_access.sign_in_addresses.changed',
+                'schema_version', 1, 'tenant_id', p_tenant,
+                'actor', jsonb_build_object('type', 'system', 'id', 'identity_access'),
+                'occurred_at', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+                'aggregate_type', 'tenant', 'aggregate_id', p_tenant::text,
+                'aggregate_version', NULL, 'correlation_id', NULL, 'causation_id', NULL,
+                'traceparent', NULL,
+                'payload', jsonb_build_object(
+                    'tenant_id', p_tenant, 'state', p_state,
+                    'failing', NOT ok AND fails >= {FAILING_AFTER},
+                    'added', to_jsonb(added), 'removed', to_jsonb(removed))));
+    PERFORM set_config('app.tenant_id', '', true);
+END
+$$
+"""  # noqa: S608 - fixed names
+
+# --- the platform audit chain (ADR-054) ----------------------------------------------------------
+
+CANONICAL = """
+CREATE FUNCTION platform_audit_canonical(v jsonb) RETURNS text
+LANGUAGE plpgsql IMMUTABLE SET search_path = pg_catalog, public AS $$
+DECLARE
+    out text;
+BEGIN
+    -- integrity.canonical(): keys sorted by code point, no whitespace, integers only, UTF-8.
+    CASE jsonb_typeof(v)
+        WHEN 'object' THEN
+            SELECT '{' || COALESCE(string_agg(to_jsonb(k)::text || ':'
+                                              || platform_audit_canonical(v -> k),
+                                              ',' ORDER BY k COLLATE "C"), '') || '}'
+              INTO out FROM jsonb_object_keys(v) AS k;
+            RETURN out;
+        WHEN 'array' THEN
+            SELECT '[' || COALESCE(string_agg(platform_audit_canonical(e), ',' ORDER BY i), '')
+                   || ']'
+              INTO out FROM jsonb_array_elements(v) WITH ORDINALITY AS a(e, i);
+            RETURN out;
+        WHEN 'number' THEN
+            IF v::text !~ '^-?[0-9]+$' THEN
+                RAISE EXCEPTION 'platform audit: integers only' USING ERRCODE = '22023';
+            END IF;
+            RETURN v::text;
+        WHEN 'string' THEN RETURN v::text;
+        WHEN 'boolean' THEN RETURN v::text;
+        ELSE RETURN 'null';
+    END CASE;
+END
+$$
+"""
+
+APPEND = f"""
+CREATE FUNCTION platform_audit_append(p_action text, p_details jsonb) RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+    chain constant uuid := '{PLATFORM_CHAIN_ID}';
+    allowed text[];
+    k text;
+    v jsonb;
+    e jsonb;
+    last_seq bigint;
+    last_hash bytea;
+    new_id uuid := gen_random_uuid();
+    at timestamptz := date_trunc('microseconds', clock_timestamp());
+    content jsonb;
+    eh bytea;
+    ch bytea;
+BEGIN
+    -- The closed list of codes, and each code's allowed detail keys (ADR-054: codes, counts,
+    -- hosts and IDs only; never a secret or a person's data).
+    allowed := CASE p_action
+        WHEN 'identity.sign_in_addresses_run' THEN
+            ARRAY['mode', 'outcome', 'reason', 'tenants', 'added', 'removed', 'complete', 'full',
+                  'clients']
+        WHEN 'identity.sign_in_client_drift' THEN ARRAY['source', 'client_id', 'keys']
+        ELSE NULL END;
+    IF allowed IS NULL THEN
+        RAISE EXCEPTION 'platform audit: unknown code' USING ERRCODE = '22023';
+    END IF;
+    IF p_details IS NULL OR jsonb_typeof(p_details) <> 'object'
+       OR octet_length(p_details::text) > 2048 THEN
+        RAISE EXCEPTION 'platform audit: details must be a small object' USING ERRCODE = '22023';
+    END IF;
+    FOR k, v IN SELECT * FROM jsonb_each(p_details) LOOP
+        IF NOT k = ANY (allowed) THEN
+            RAISE EXCEPTION 'platform audit: key not allowed for this code'
+                USING ERRCODE = '22023';
+        END IF;
+        IF jsonb_typeof(v) = 'string' THEN
+            IF (v #>> '{{}}') !~ '^[A-Za-z0-9._:/@+-]{{0,253}}$' THEN
+                RAISE EXCEPTION 'platform audit: value not allowed' USING ERRCODE = '22023';
+            END IF;
+        ELSIF jsonb_typeof(v) = 'number' THEN
+            IF v::text !~ '^[0-9]{{1,9}}$' THEN
+                RAISE EXCEPTION 'platform audit: counts only' USING ERRCODE = '22023';
+            END IF;
+        ELSIF jsonb_typeof(v) = 'array' THEN
+            IF jsonb_array_length(v) > 50 THEN
+                RAISE EXCEPTION 'platform audit: list too long' USING ERRCODE = '22023';
+            END IF;
+            FOR e IN SELECT * FROM jsonb_array_elements(v) LOOP
+                IF jsonb_typeof(e) <> 'string'
+                   OR (e #>> '{{}}') !~ '^[A-Za-z0-9._:/@+-]{{1,253}}$' THEN
+                    RAISE EXCEPTION 'platform audit: list value not allowed'
+                        USING ERRCODE = '22023';
+                END IF;
+            END LOOP;
+        ELSIF jsonb_typeof(v) NOT IN ('boolean', 'null') THEN
+            RAISE EXCEPTION 'platform audit: value type not allowed' USING ERRCODE = '22023';
+        END IF;
+    END LOOP;
+    -- One writer at a time on the chain: the same lock as the tenant chain's audit_seal().
+    PERFORM pg_advisory_xact_lock(724118, hashtext(chain::text));
+    SELECT p.seq, p.chain_hash INTO last_seq, last_hash
+      FROM {ENTRIES} p WHERE p.chain_id = chain ORDER BY p.seq DESC LIMIT 1;
+    IF last_seq IS NULL THEN
+        last_seq := 0;
+        last_hash := decode(repeat('00', 32), 'hex');
+    END IF;
+    -- integrity.entry_content(): every ENTRY_FIELDS key, the chain ID in place of tenant_id.
+    content := jsonb_build_object(
+        'id', new_id::text, 'tenant_id', chain::text,
+        'occurred_at', to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'action', p_action, 'category', 'security', 'module', 'identity_access',
+        'outcome', 'success', 'reason_code', NULL, 'actor_type', 'system', 'actor_id', NULL,
+        'on_behalf_id', NULL, 'object_type', 'platform', 'object_id', NULL,
+        'details', p_details, 'client', NULL, 'request_id', NULL, 'change_id', NULL,
+        'personal_commitments', '{{}}'::jsonb);
+    eh := sha256(convert_to(platform_audit_canonical(content), 'UTF8'));
+    -- integrity.chain_hash(), as audit_seal() computes it.
+    ch := sha256(convert_to('sx-audit-v1', 'UTF8') || uuid_send(chain) || int8send(last_seq + 1)
+                 || last_hash || eh);
+    INSERT INTO {ENTRIES} (chain_id, seq, id, occurred_at, action, category, module, outcome,
+                           actor_type, object_type, details, entry_hash, prev_hash, chain_hash)
+    VALUES (chain, last_seq + 1, new_id, at, p_action, 'security', 'identity_access', 'success',
+            'system', 'platform', p_details, eh, last_hash, ch);
+    RETURN last_seq + 1;
+END
+$$
+"""  # noqa: S608 - fixed names
+
+READERS = f"""
+CREATE FUNCTION platform_audit_head() RETURNS TABLE (seq bigint, chain_hash bytea)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+    SELECT p.seq, p.chain_hash FROM {ENTRIES} p
+     WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' ORDER BY p.seq DESC LIMIT 1
+$$;
+CREATE FUNCTION platform_audit_rows(p_after bigint, p_limit integer)
+RETURNS SETOF {ENTRIES}
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+    SELECT * FROM {ENTRIES} p
+     WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq > p_after
+     ORDER BY p.seq LIMIT LEAST(GREATEST(p_limit, 1), 5000)
+$$;
+CREATE FUNCTION platform_audit_anchors() RETURNS SETOF {ANCHORS}
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+    SELECT * FROM {ANCHORS} a WHERE a.chain_id = '{PLATFORM_CHAIN_ID}' ORDER BY a.seq
+$$;
+CREATE FUNCTION platform_audit_store_anchor(p_seq bigint, p_chain_hash bytea,
+                                            p_created_at timestamptz, p_key_id text,
+                                            p_public_key bytea, p_signature bytea)
+RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN
+    -- Only a hash the chain really has at that position may be anchored.
+    IF NOT EXISTS (SELECT 1 FROM {ENTRIES} p WHERE p.chain_id = '{PLATFORM_CHAIN_ID}'
+                     AND p.seq = p_seq AND p.chain_hash = p_chain_hash) THEN
+        RAISE EXCEPTION 'platform audit: no such chain position' USING ERRCODE = '22023';
+    END IF;
+    INSERT INTO {ANCHORS} (chain_id, seq, chain_hash, created_at, key_id, public_key, signature)
+    VALUES ('{PLATFORM_CHAIN_ID}', p_seq, p_chain_hash, p_created_at, p_key_id, p_public_key,
+            p_signature)
+    ON CONFLICT (chain_id, seq) DO NOTHING;
+END
+$$;
+CREATE FUNCTION platform_audit_purge(p_before timestamptz) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE
+    anchored bigint;
+    gone integer;
+BEGIN
+    IF p_before > now() - interval '30 days' THEN
+        RAISE EXCEPTION 'platform audit: retention is at least 30 days' USING ERRCODE = '22023';
+    END IF;
+    PERFORM pg_advisory_xact_lock(724118, hashtext('{PLATFORM_CHAIN_ID}'));
+    -- Anchor before purge: never past the newest anchor, so the oldest kept row still has one.
+    SELECT max(a.seq) INTO anchored FROM {ANCHORS} a WHERE a.chain_id = '{PLATFORM_CHAIN_ID}';
+    IF anchored IS NULL THEN
+        RETURN 0;
+    END IF;
+    DELETE FROM {ENTRIES} p
+     WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.occurred_at < p_before AND p.seq < anchored;
+    GET DIAGNOSTICS gone = ROW_COUNT;
+    RETURN gone;
+END
+$$
+"""  # noqa: S608 - fixed names
+
+FUNCTIONS = {
+    "sign_in_wanted_addresses()": (JOB_ROLE,),
+    "sign_in_record(text, uuid, text, bigint, jsonb, jsonb, uuid)": (JOB_ROLE,),
+    "platform_audit_canonical(jsonb)": (),
+    "platform_audit_append(text, jsonb)": (JOB_ROLE,),
+    "platform_audit_head()": ("supportx_app",),
+    "platform_audit_rows(bigint, integer)": ("supportx_app",),
+    "platform_audit_anchors()": ("supportx_app",),
+    "platform_audit_store_anchor(bigint, bytea, timestamptz, text, bytea, bytea)": (
+        "supportx_app",
+    ),
+    "platform_audit_purge(timestamptz)": ("supportx_app",),
+}
+
+
 def upgrade() -> None:
-    """The three tables, their RLS and grants."""
+    """The tables, then the definers and their grants."""
     op.create_table(
         STATES,
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
@@ -81,7 +409,7 @@ def upgrade() -> None:
     )  # fmt: skip
     enable_tenant_rls(STATES)
     enable_actor_audit(STATES)
-    grant_app(STATES, ("SELECT", "INSERT", "UPDATE"))
+    grant_app(STATES, ("SELECT", "INSERT", "UPDATE"))  # the consumer marks; the screen reads
 
     op.create_table(
         REGISTRATIONS,
@@ -110,8 +438,9 @@ def upgrade() -> None:
     )
     enable_tenant_rls(REGISTRATIONS)
     enable_actor_audit(REGISTRATIONS)
-    grant_app(REGISTRATIONS, ("SELECT", "INSERT", "UPDATE"))  # soft delete only
+    # No app grant: only the address job's definers read or write it.
 
+    # The job's run table: operations only (status, last run); the audit is the platform chain.
     op.create_table(
         RUNS,
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -128,12 +457,81 @@ def upgrade() -> None:
         sa.CheckConstraint("mode IN ('deploy', 'cron')", name=op.f(f"ck_{RUNS}_mode")),
     )  # fmt: skip
     op.create_index(f"ix_{RUNS}_mode_created", RUNS, ["mode", "created_at"])
-    # Append-only: a run's record is never changed or removed by the application.
-    grant_app(RUNS, ("SELECT", "INSERT"))
+    op.execute(f"ALTER TABLE {RUNS} ENABLE ROW LEVEL SECURITY")
+    op.execute(f"ALTER TABLE {RUNS} FORCE ROW LEVEL SECURITY")
+    op.execute(f"CREATE POLICY {RUNS}_job ON {RUNS} TO {JOB_ROLE} USING (true) WITH CHECK (true)")
+    op.execute(f"GRANT SELECT, INSERT ON {RUNS} TO {JOB_ROLE}")
+
+    op.create_table(
+        ENTRIES,
+        sa.Column("chain_id", sa.Uuid(), nullable=False),
+        sa.Column("seq", sa.BigInteger(), nullable=False),
+        sa.Column("id", sa.Uuid(), nullable=False),
+        sa.Column("occurred_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("action", sa.String(length=100), nullable=False),
+        sa.Column("category", sa.String(length=32), nullable=False),
+        sa.Column("module", sa.String(length=64), nullable=False),
+        sa.Column("outcome", sa.String(length=16), nullable=False),
+        sa.Column("actor_type", sa.String(length=16), nullable=False),
+        sa.Column("object_type", sa.String(length=64), nullable=False),
+        sa.Column("details", sa.dialects.postgresql.JSONB(), nullable=False),
+        sa.Column("entry_hash", sa.LargeBinary(), nullable=False),
+        sa.Column("prev_hash", sa.LargeBinary(), nullable=False),
+        sa.Column("chain_hash", sa.LargeBinary(), nullable=False),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"),
+            nullable=False,
+        ),
+        sa.PrimaryKeyConstraint("chain_id", "seq", name=op.f(f"pk_{ENTRIES}")),
+        sa.CheckConstraint(f"chain_id = '{PLATFORM_CHAIN_ID}'", name=op.f(f"ck_{ENTRIES}_chain")),
+        sa.CheckConstraint("seq >= 1", name=op.f(f"ck_{ENTRIES}_seq")),
+        sa.CheckConstraint(
+            "octet_length(entry_hash) = 32 AND octet_length(prev_hash) = 32"
+            " AND octet_length(chain_hash) = 32",
+            name=op.f(f"ck_{ENTRIES}_hashes"),
+        ),
+    )  # fmt: skip
+    op.create_table(
+        ANCHORS,
+        sa.Column("chain_id", sa.Uuid(), nullable=False),
+        sa.Column("seq", sa.BigInteger(), nullable=False),
+        sa.Column("chain_hash", sa.LargeBinary(), nullable=False),
+        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("key_id", sa.String(length=40), nullable=False),
+        sa.Column("public_key", sa.LargeBinary(), nullable=False),
+        sa.Column("signature", sa.LargeBinary(), nullable=False),
+        sa.PrimaryKeyConstraint("chain_id", "seq", name=op.f(f"pk_{ANCHORS}")),
+        sa.CheckConstraint(f"chain_id = '{PLATFORM_CHAIN_ID}'", name=op.f(f"ck_{ANCHORS}_chain")),
+        sa.CheckConstraint(
+            "octet_length(chain_hash) = 32 AND octet_length(public_key) = 32"
+            " AND octet_length(signature) = 64",
+            name=op.f(f"ck_{ANCHORS}_lengths"),
+        ),
+    )  # fmt: skip
+    for table in (ENTRIES, ANCHORS):
+        # ADR-054: enabled, not forced, no policy and no grant: the owner's definers only.
+        op.execute(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY")
+        op.execute(f"REVOKE ALL ON {table} FROM PUBLIC")
+    # The platform chain's ID is never a tenant's (ADR-054).
+    op.create_check_constraint(
+        "ck_tenants_not_platform_chain", "tenants", f"id <> '{PLATFORM_CHAIN_ID}'"
+    )
+
+    for sql in (WANTED, RECORD, CANONICAL, APPEND, *READERS.split(";\nCREATE")):
+        op.execute(sql if sql.lstrip().startswith("CREATE") else "CREATE" + sql)
+    for signature, roles in FUNCTIONS.items():
+        op.execute(f"REVOKE EXECUTE ON FUNCTION {signature} FROM PUBLIC")
+        for role in roles:
+            op.execute(f"GRANT EXECUTE ON FUNCTION {signature} TO {role}")
 
 
 def downgrade() -> None:
-    """Drop the three tables (nothing else refers to them)."""
+    """Drop the definers, then the tables and the reserved-ID check."""
+    for signature in reversed(list(FUNCTIONS)):
+        op.execute(f"DROP FUNCTION IF EXISTS {signature}")
+    op.drop_constraint("ck_tenants_not_platform_chain", "tenants", type_="check")
+    op.drop_table(ANCHORS)
+    op.drop_table(ENTRIES)
     op.drop_index(f"ix_{RUNS}_mode_created", table_name=RUNS)
     op.drop_table(RUNS)
     op.drop_index(f"uq_{REGISTRATIONS}_live", table_name=REGISTRATIONS)

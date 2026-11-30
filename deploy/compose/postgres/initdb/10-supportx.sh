@@ -20,6 +20,7 @@ psql_su --dbname postgres \
   -v app_password="$SUPPORTX_APP_PASSWORD" \
   -v migrator_password="$SUPPORTX_MIGRATOR_PASSWORD" \
   -v relay_password="$SUPPORTX_RELAY_PASSWORD" \
+  -v addresses_password="${SUPPORTX_ADDRESSES_PASSWORD:-}" \
   -f "$SQL_DIR/roles.sql"
 psql_su --dbname postgres -v database=supportx -f "$SQL_DIR/database.sql"
 psql_su --dbname supportx -f "$SQL_DIR/schema.sql"

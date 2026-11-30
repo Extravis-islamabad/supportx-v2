@@ -62,6 +62,9 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: migrator-db-password}}
             - name: SUPPORTX_DEPLOY_RELAY_PASSWORD
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: relay-db-password}}
+            # The sign-in address job's own role (D-190); without the key the role stays NOLOGIN.
+            - name: SUPPORTX_DEPLOY_ADDRESSES_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: addresses-db-password, optional: true}}
             {{- end }}
           {{- include "supportx.containerSecurityContext" . | nindent 10 }}
           resources:

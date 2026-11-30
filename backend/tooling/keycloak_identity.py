@@ -73,6 +73,7 @@ SUPPORTX_KEYCLOAK_WAIT_SECONDS (default 300).
 """
 
 import asyncio
+import json
 import os
 import sys
 import time
@@ -80,8 +81,14 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
 
+import asyncpg
 import httpx
 
+from app.modules.identity_access.domain.client_addresses import (
+    SHIPPED_CLIENT_ATTRIBUTES,
+    SHIPPED_CLIENT_KEYS,
+    SHIPPED_MAPPERS,
+)
 from app.modules.identity_access.domain.password_policy import PasswordPolicy, to_keycloak
 from app.modules.identity_access.domain.security_notice_import import LOCKOUT as LOCKOUT_POLICY
 from app.modules.identity_access.domain.security_notice_import import NOTICE_TYPES
@@ -106,6 +113,7 @@ EVENTS_CLIENT_ID = "supportx-events"
 ADDRESSES_CLIENT_ID = "supportx-addresses"
 ADDRESSES_TARGETS = ("supportx-console", "supportx-portal")
 ADDRESSES_TOKEN_SECONDS = "60"  # noqa: S105 - seconds, not a secret: each run uses one token once
+ADDRESSES_ALGORITHM = "ES256"
 ADDRESSES_POLICY = "supportx-addresses account"
 ADDRESSES_PERMISSION = "supportx-addresses: sign-in clients"
 EVENTS_ROLES = ("view-events",)  # the sign-in log import (WP-057 S1b); nothing else (lane B)
@@ -182,8 +190,10 @@ class Target:
     events_secret: str = field(repr=False, default="")  # supportx-events; empty = not made
     # supportx-federation: only on an on-prem install with LDAP on; empty = off (never deleted).
     federation_secret: str = field(repr=False, default="")
-    # supportx-addresses (D-190): the sign-in address job; empty = not made.
-    addresses_secret: str = field(repr=False, default="")
+    # supportx-addresses (D-190): its PUBLIC JWKS (the job holds the private key); empty = not made.
+    addresses_jwks: str = ""
+    # The platform audit chain (ADR-054), as supportx_addresses: drift found here is appended.
+    platform_audit_url: str = field(repr=False, default="")
     smtp: dict[str, str] | None = field(repr=False, default=None)  # Keycloak's smtpServer
 
 
@@ -612,33 +622,108 @@ async def _first_id(
     return str(items[0]["id"]) if items else None
 
 
-async def _ensure_addresses_client(  # noqa: C901, PLR0915 - one account and its one permission
-    client: httpx.AsyncClient, headers: dict[str, str], realm: str, secret: str
-) -> list[str]:
-    """`supportx-addresses` (D-190), when its secret is given; restored if changed.
+def _addresses_body(jwks: str) -> dict[str, Any]:
+    """`supportx-addresses` as shipped: signed-JWT auth (no secret), its public keys pinned."""
+    name, description = CLIENT_TEXTS[ADDRESSES_CLIENT_ID]
+    return {
+        "clientId": ADDRESSES_CLIENT_ID,
+        "name": name,
+        "description": description,
+        "enabled": True,
+        "publicClient": False,
+        "clientAuthenticatorType": "client-jwt",
+        "serviceAccountsEnabled": True,
+        "standardFlowEnabled": False,
+        "implicitFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+        "frontchannelLogout": False,
+        "attributes": {
+            "use.jwks.url": "false",
+            "use.jwks.string": "true",
+            "jwks.string": jwks,
+            # Keycloak refuses an assertion signed any other way (lane C).
+            "token.endpoint.auth.signing.alg": ADDRESSES_ALGORITHM,
+            "access.token.lifespan": ADDRESSES_TOKEN_SECONDS,
+        },
+    }
 
+
+def _changed_keys(current: dict[str, Any], body: dict[str, Any]) -> list[str]:
+    """Key names whose shipped value differs (attributes by name); never the values."""
+    changed = [k for k, v in body.items() if k != "attributes" and current.get(k) != v]
+    held = current.get("attributes") or {}
+    changed += [
+        f"attributes.{k}" for k, v in (body.get("attributes") or {}).items() if held.get(k) != v
+    ]
+    return sorted(changed)
+
+
+def _public_jwks(text: str) -> str:
+    """The JWKS the realm Job registers: public EC keys only (it never holds a private key)."""
+    parsed = json.loads(text)
+    keys = parsed.get("keys") if isinstance(parsed, dict) else None
+    if not isinstance(keys, list) or not keys or len(keys) > 2:  # noqa: PLR2004 - one, or two while rotating
+        msg = "the sign-in address JWKS must hold one or two keys"
+        raise ValueError(msg)
+    for key in keys:
+        if not isinstance(key, dict) or key.get("kty") != "EC" or "d" in key or not key.get("kid"):
+            msg = "the sign-in address JWKS must hold public EC keys with a kid"
+            raise ValueError(msg)
+    return json.dumps({"keys": keys}, sort_keys=True, separators=(",", ":"))
+
+
+async def _ensure_addresses_client(  # noqa: C901, PLR0912, PLR0915 - one account and its one permission
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    realm: str,
+    jwks: str,
+    drift: list[dict[str, Any]],
+) -> list[str]:
+    """`supportx-addresses` (D-190), when its public JWKS is given; restored if changed.
+
+    - signed-JWT client authentication (`client-jwt`, ES256 pinned), the public JWKS inline: the
+      realm Job never holds the private key (lane C, #655);
     - no realm-management role (extras taken away, as for every account here);
     - a short access-token lifespan, as each job run uses its token once;
     - Keycloak's fine-grained admin permissions v2 on for the realm (D-186);
     - one permission in `admin-permissions`: resource type Clients, scopes view and manage, on the
       console and portal clients only, for a user policy naming this account alone.
+    A reset of its own auth settings (a switch back to a secret, a swapped key) is drift.
     """
-    if not secret:
+    if not jwks:
         return []
     admin = f"/admin/realms/{realm}"
-    internal, changes = await _ensure_client(client, headers, realm, secret, ADDRESSES_CLIENT_ID)
-    changes += await _ensure_roles(client, headers, realm, internal, ())
-    current = await client.get(f"{admin}/clients/{internal}", headers=headers)
-    current.raise_for_status()
-    body = current.json()
-    attributes = dict(body.get("attributes") or {})
-    if attributes.get("access.token.lifespan") != ADDRESSES_TOKEN_SECONDS:
-        attributes["access.token.lifespan"] = ADDRESSES_TOKEN_SECONDS
-        put = await client.put(
-            f"{admin}/clients/{internal}", headers=headers, json={**body, "attributes": attributes}
+    body = _addresses_body(_public_jwks(jwks))
+    changes: list[str] = []
+    listed = await client.get(
+        f"{admin}/clients", headers=headers, params={"clientId": ADDRESSES_CLIENT_ID}
+    )
+    listed.raise_for_status()
+    if not listed.json():
+        (await client.post(f"{admin}/clients", headers=headers, json=body)).raise_for_status()
+        listed = await client.get(
+            f"{admin}/clients", headers=headers, params={"clientId": ADDRESSES_CLIENT_ID}
         )
-        put.raise_for_status()
-        changes.append(f"{ADDRESSES_CLIENT_ID}: token lifespan {ADDRESSES_TOKEN_SECONDS} s")
+        listed.raise_for_status()
+        changes.append(f"client {ADDRESSES_CLIENT_ID} created")
+        internal = str(listed.json()[0]["id"])
+    else:
+        internal = str(listed.json()[0]["id"])
+        current = await client.get(f"{admin}/clients/{internal}", headers=headers)
+        current.raise_for_status()
+        held = current.json()
+        moved = _changed_keys(held, body)
+        if moved:
+            attributes = {**(held.get("attributes") or {}), **body["attributes"]}
+            put = await client.put(
+                f"{admin}/clients/{internal}",
+                headers=headers,
+                json={**held, **body, "attributes": attributes},
+            )
+            put.raise_for_status()
+            changes.append(f"{ADDRESSES_CLIENT_ID}: settings restored ({', '.join(moved)})")
+            drift.append({"source": "realm_job", "client_id": ADDRESSES_CLIENT_ID, "keys": moved})
+    changes += await _ensure_roles(client, headers, realm, internal, ())
     realm_body = await client.get(admin, headers=headers)
     realm_body.raise_for_status()
     if realm_body.json().get("adminPermissionsEnabled") is not True:
@@ -717,6 +802,67 @@ async def _ensure_addresses_client(  # noqa: C901, PLR0915 - one account and its
             ).raise_for_status()
             changes.append("address account permission restored")
     return changes
+
+
+async def _ensure_sign_in_clients(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str, drift: list[dict[str, Any]]
+) -> list[str]:
+    """The console and portal clients' shipped settings, reset on every run (lane C, #655).
+
+    The keys the address job judges drift by (`SHIPPED_CLIENT_KEYS`, the PKCE attribute); a reset
+    is logged and audited by key name. Extra protocol mappers are reported, never deleted here
+    (an operator's mapper may be deliberate): the address job refuses to write while they exist.
+    """
+    admin = f"/admin/realms/{realm}"
+    changes: list[str] = []
+    for client_id in ADDRESSES_TARGETS:
+        found = await client.get(
+            f"{admin}/clients", headers=headers, params={"clientId": client_id}
+        )
+        found.raise_for_status()
+        if not found.json():
+            continue
+        held = found.json()[0]
+        shipped_attributes: dict[str, str] = dict(SHIPPED_CLIENT_ATTRIBUTES)
+        body: dict[str, Any] = {**SHIPPED_CLIENT_KEYS, "attributes": shipped_attributes}
+        moved = _changed_keys(held, body)
+        mappers = {str(m.get("name")) for m in held.get("protocolMappers") or []}
+        if mappers - SHIPPED_MAPPERS:
+            changes.append(f"{client_id}: protocol mappers SupportX doesn't ship")
+            drift.append(
+                {"source": "realm_job", "client_id": client_id, "keys": ["protocolMappers"]}
+            )
+        if not moved:
+            continue
+        attributes = {**(held.get("attributes") or {}), **shipped_attributes}
+        put = await client.put(
+            f"{admin}/clients/{held['id']}",
+            headers=headers,
+            json={**held, **body, "attributes": attributes},
+        )
+        put.raise_for_status()
+        changes.append(f"{client_id}: shipped settings restored ({', '.join(moved)})")
+        drift.append({"source": "realm_job", "client_id": client_id, "keys": moved})
+    return changes
+
+
+async def _audit_drift(url: str, drift: list[dict[str, Any]]) -> None:
+    """Each drift this run reset, into the platform audit chain (ADR-054), key names only."""
+    for entry in drift:
+        sys.stdout.write(
+            f"keycloak identity: drift on {entry['client_id']}: {', '.join(entry['keys'])}\n"
+        )
+    if not url or not drift:
+        return
+    connection = await asyncpg.connect(url)
+    try:
+        for entry in drift:
+            await connection.execute(
+                "SELECT platform_audit_append('identity.sign_in_client_drift', $1::jsonb)",
+                json.dumps(entry),
+            )
+    finally:
+        await connection.close()
 
 
 async def _ensure_federation_client(
@@ -810,8 +956,9 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     changes += await _ensure_roles(client, headers, target.realm, internal)
     changes += await _ensure_realm_client(client, headers, target.realm, target.realm_secret)
     changes += await _ensure_events_client(client, headers, target.realm, target.events_secret)
+    drift: list[dict[str, Any]] = []
     changes += await _ensure_addresses_client(
-        client, headers, target.realm, target.addresses_secret
+        client, headers, target.realm, target.addresses_jwks, drift
     )
     changes += await _ensure_federation_client(
         client, headers, target.realm, target.federation_secret
@@ -828,6 +975,9 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     changes += await _ensure_user_profile(client, headers, target.realm)
     changes += await _ensure_smtp(client, headers, target.realm, target.smtp)
     changes += await _ensure_email_theme(client, headers, target.realm)
+    # After the mappers above: the sign-in clients' shipped settings (the address job's baseline).
+    changes += await _ensure_sign_in_clients(client, headers, target.realm, drift)
+    await _audit_drift(target.platform_audit_url, drift)
     return Result(Outcome.UPDATED if changes else Outcome.READY, tuple(changes))
 
 
@@ -871,7 +1021,8 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
         realm=realm,
         realm_secret=env.get("SUPPORTX_KEYCLOAK_REALM_CLIENT_SECRET", ""),
         events_secret=env.get("SUPPORTX_KEYCLOAK_EVENTS_CLIENT_SECRET", ""),
-        addresses_secret=env.get("SUPPORTX_KEYCLOAK_ADDRESSES_CLIENT_SECRET", ""),
+        addresses_jwks=env.get("SUPPORTX_KEYCLOAK_ADDRESSES_JWKS", ""),
+        platform_audit_url=env.get("SUPPORTX_PLATFORM_AUDIT_DATABASE_URL", ""),
         federation_secret=env.get("SUPPORTX_KEYCLOAK_FEDERATION_CLIENT_SECRET", ""),
         smtp=smtp_from_env(dict(env)),
     )

@@ -544,6 +544,8 @@ module = ModuleSpec(
         verified_domains.DOMAIN_SYNC,
         # ADR-031, D-190: a tenant's addresses may have changed: marked pending for the job.
         client_addresses.CLIENT_ADDRESSES,
+        # D-190: each tenant's own audit entry for what the address job changed (as the app role).
+        client_addresses.ADDRESSES_AUDIT,
     ],
     # Realtime (WP-011): who may join which channel, and what identity events show on screens.
     channels=CHANNELS,
@@ -586,7 +588,7 @@ register_people_usage()
 
 # D-190: the sign-in address registration job (workers/sign_in_addresses.py), the only process
 # that writes tenant addresses to Keycloak.
-run_sign_in_address_job = client_addresses.run_with_secret_file
+run_sign_in_address_job = client_addresses.run_with_key_file
 SIGN_IN_ADDRESS_JOB_MODES = client_addresses.MODES
 
 __all__ = [

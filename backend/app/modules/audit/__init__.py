@@ -175,10 +175,19 @@ module = ModuleSpec(
     ],
 )
 
+# ADR-054: the platform audit chain's one way in, for platform writers (the sign-in address job).
+from app.modules.audit.domain.platform import (  # noqa: E402 - beside its __all__ entry
+    SIGN_IN_ADDRESSES_RUN,
+    SIGN_IN_CLIENT_DRIFT,
+)
+from app.modules.audit.service.platform_chain import append as append_platform  # noqa: E402
+
 __all__ = [
     "ACTOR_FIELDS",
     "AUDITOR",
     "MANAGE_HOLDS",
+    "SIGN_IN_ADDRESSES_RUN",
+    "SIGN_IN_CLIENT_DRIFT",
     "WORKER",
     "AccessAccessor",
     "ActorEntry",
@@ -194,6 +203,7 @@ __all__ = [
     "SystemLogObject",
     "SystemLogSeverity",
     "actor_entries",
+    "append_platform",
     "audit_read",
     "audited",
     "entries_for_changes",

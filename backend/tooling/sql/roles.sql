@@ -9,6 +9,10 @@
 --                      migration grants it (grant_report), NOBYPASSRLS. supportx_app switches to it
 --                      with SET LOCAL ROLE inside report transactions, so report queries can
 --                      never write, whatever the compiler emits.
+--   supportx_addresses the sign-in address job (D-190, #579): no table grant on any business
+--                      table; EXECUTE on its own SECURITY DEFINER functions only (migration 0213)
+--                      and INSERT/SELECT on its run table. NOLOGIN until a password is given
+--                      (`addresses_password`); then it logs in, and keeps that password.
 -- Missing roles are created; existing roles keep their passwords, only their safety attributes are
 -- re-asserted on every run.
 SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'supportx_migrator', :'migrator_password')
@@ -19,8 +23,14 @@ SELECT format('CREATE ROLE %I LOGIN PASSWORD %L', 'supportx_relay', :'relay_pass
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supportx_relay') \gexec
 SELECT format('CREATE ROLE %I NOLOGIN', 'supportx_report')
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supportx_report') \gexec
+SELECT format('CREATE ROLE %I NOLOGIN', 'supportx_addresses')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'supportx_addresses') \gexec
+SELECT format('ALTER ROLE %I LOGIN PASSWORD %L', 'supportx_addresses', :'addresses_password')
+WHERE :'addresses_password' <> ''
+  AND NOT (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'supportx_addresses') \gexec
 ALTER ROLE supportx_migrator LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 ALTER ROLE supportx_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
 ALTER ROLE supportx_relay LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
 ALTER ROLE supportx_report NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+ALTER ROLE supportx_addresses NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
 GRANT supportx_report TO supportx_app;
