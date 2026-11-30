@@ -28,6 +28,13 @@ RELAY_ROLE = "supportx_relay"  # outbox relay (WP-007, docs/architecture/events.
 REPORT_ROLE = "supportx_report"
 # The sign-in address job (D-190): EXECUTE on its own definers, no business-table grant.
 ADDRESSES_ROLE = "supportx_addresses"
+# The realm Job's role for the platform audit chain (ADR-054): EXECUTE on its append definer only.
+PLATFORM_AUDIT_WRITER_ROLE = "supportx_platform_audit_writer"
+# Runtime roles a definer may be granted to (each made by tooling/sql/roles.sql); never the owner.
+DEFINER_GRANTEES = frozenset({APP_ROLE, ADDRESSES_ROLE, PLATFORM_AUDIT_WRITER_ROLE})
+# Roles that reach a table of their own (`role_table_statements`): never the app role.
+_TABLE_ROLES = frozenset({ADDRESSES_ROLE})
+
 TENANT_COLUMN = "tenant_id"
 CURRENT_TENANT_SQL = "NULLIF(current_setting('app.tenant_id', true), '')::uuid"
 APP_DML_PRIVILEGES = ("SELECT", "INSERT", "UPDATE", "DELETE")
@@ -173,12 +180,16 @@ def definer_function_statements(  # noqa: PLR0913 - one statement's parts, expli
     *,
     language: str = "sql",
     volatility: str = "STABLE",
+    grantee: str = APP_ROLE,
 ) -> list[str]:
-    """CREATE a migrator-owned SECURITY DEFINER function, closed to PUBLIC, for supportx_app.
+    """CREATE a migrator-owned SECURITY DEFINER function, closed to PUBLIC, for one runtime role.
 
     `arguments` are named (`p_subject uuid`); the signature for the grants is derived from
-    their types.
+    their types. `grantee` is supportx_app unless named (one of `DEFINER_GRANTEES`, ADR-054).
     """
+    if grantee not in DEFINER_GRANTEES:
+        msg = f"a definer may be granted only to {sorted(DEFINER_GRANTEES)}"
+        raise ValueError(msg)
     if language not in _LANGUAGES or volatility not in _VOLATILITY:
         msg = f"language {language!r} / volatility {volatility!r} not allowed"
         raise ValueError(msg)
@@ -196,7 +207,48 @@ def definer_function_statements(  # noqa: PLR0913 - one statement's parts, expli
             f"SET search_path = pg_catalog, public AS $${body}$$"
         ),
         f"REVOKE ALL ON FUNCTION {signature} FROM PUBLIC",
-        f"GRANT EXECUTE ON FUNCTION {signature} TO {APP_ROLE}",
+        f"GRANT EXECUTE ON FUNCTION {signature} TO {grantee}",
+    ]
+
+
+def function_grant_statements(signature: str, role: str) -> list[str]:
+    """EXECUTE on an existing definer for one more runtime role (one of `DEFINER_GRANTEES`)."""
+    if role not in DEFINER_GRANTEES:
+        msg = f"EXECUTE may be granted only to {sorted(DEFINER_GRANTEES)}"
+        raise ValueError(msg)
+    return [f"GRANT EXECUTE ON FUNCTION {_check_signature(signature)} TO {role}"]
+
+
+def role_table_statements(table: str, role: str, privileges: tuple[str, ...]) -> list[str]:
+    """A table one non-app runtime role reaches, and nobody else (D-190: the address job's runs).
+
+    RLS enabled and forced, one policy for that role alone, every other grant revoked.
+    """
+    t = _check(table)
+    if role not in _TABLE_ROLES or not privileges or not set(privileges) <= {"SELECT", "INSERT"}:
+        msg = f"only SELECT/INSERT for {sorted(_TABLE_ROLES)}"
+        raise ValueError(msg)
+    return [
+        f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY",
+        f"ALTER TABLE {t} FORCE ROW LEVEL SECURITY",
+        f"CREATE POLICY {t}_{role} ON {t} TO {role} USING (true) WITH CHECK (true)",
+        f"REVOKE ALL ON {t} FROM PUBLIC",
+        f"REVOKE ALL ON {t} FROM {APP_ROLE}",
+        f"GRANT {', '.join(sorted(privileges))} ON {t} TO {role}",
+    ]
+
+
+def definer_only_table_statements(table: str) -> list[str]:
+    """A table only its owner's definers reach (ADR-054): RLS on, no policy, no grant at all.
+
+    Enabled but not forced, so the migrator-owned definers can read and write it; no policy, so
+    no other role sees a row even if it were ever granted the table.
+    """
+    t = _check(table)
+    return [
+        f"ALTER TABLE {t} ENABLE ROW LEVEL SECURITY",
+        f"REVOKE ALL ON {t} FROM PUBLIC",
+        f"REVOKE ALL ON {t} FROM {APP_ROLE}",
     ]
 
 

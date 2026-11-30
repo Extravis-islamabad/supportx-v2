@@ -12,14 +12,18 @@ from alembic import op
 
 from app.shared.db.rls import (
     APP_DML_PRIVILEGES,
+    APP_ROLE,
     actor_audit_statements,
     app_grant_statements,
     definer_function_statements,
+    definer_only_table_statements,
     drop_definer_function_statements,
     drop_tenant_rls_statements,
+    function_grant_statements,
     report_column_grant_statements,
     report_grant_statements,
     report_revoke_statements,
+    role_table_statements,
     tenant_rls_statements,
 )
 
@@ -77,15 +81,34 @@ def create_definer_function(  # noqa: PLR0913 - one function's parts, explicit
     *,
     language: str = "sql",
     volatility: str = "STABLE",
+    grantee: str = APP_ROLE,
 ) -> None:
-    """A migrator-owned SECURITY DEFINER function, fixed search_path, EXECUTE for the app only.
+    """A migrator-owned SECURITY DEFINER function, fixed search_path, EXECUTE for one role.
 
     The one way a migration makes one (#476, D-168): the body is reviewed with the migration;
-    everything that decides who may run it is here.
+    everything that decides who may run it is here. `grantee`: the app unless named (ADR-054).
     """
     for statement in definer_function_statements(
-        name, arguments, returns, body, language=language, volatility=volatility
+        name, arguments, returns, body, language=language, volatility=volatility, grantee=grantee
     ):
+        op.execute(statement)
+
+
+def grant_function_execute(signature: str, role: str) -> None:
+    """EXECUTE on an existing definer for one more runtime role (ADR-054: a second writer)."""
+    for statement in function_grant_statements(signature, role):
+        op.execute(statement)
+
+
+def restrict_table_to_role(table: str, role: str, privileges: tuple[str, ...]) -> None:
+    """A table only one non-app runtime role reaches (D-190: the address job's run records)."""
+    for statement in role_table_statements(table, role, privileges):
+        op.execute(statement)
+
+
+def make_definer_only(table: str) -> None:
+    """A table only its owner's definers reach: RLS on, no policy, no grant (ADR-054)."""
+    for statement in definer_only_table_statements(table):
         op.execute(statement)
 
 
