@@ -342,7 +342,7 @@ export function useHistoryWords(
       const kept = change.new as { round?: number; stages?: number[] };
       return t('work_item.history.approval_kept', {
         round: kept.round ?? 0,
-        stages: (kept.stages ?? []).join(', '),
+        stages: listFormat((kept.stages ?? []).map(String)),
       });
     }
     // Sent back for approval again (REQ-CHG-053): one sentence, naming what changed.
