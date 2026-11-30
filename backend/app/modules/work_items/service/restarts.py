@@ -133,8 +133,14 @@ async def _approved_now(session: AsyncSession, record: WorkItem, source: Source)
         "approved_estimate_period": record.estimate_period,
     }
     if any(getattr(record, k) != v for k, v in changes.items()):
-        await items.set_fields(
-            session, record, changes, expected_version=record.version, source=source
+        await items.set_fields(  # named, never the amount (D-184); why: no approval needed
+            session,
+            record,
+            changes,
+            expected_version=record.version,
+            source=source,
+            reason="no_approval_needed",
+            unrecorded=frozenset(changes),
         )
 
 

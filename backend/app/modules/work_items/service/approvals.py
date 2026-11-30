@@ -586,7 +586,18 @@ async def _fix_approved_estimate(
     }
     if all(getattr(fresh, k) == v for k, v in changes.items()):
         return
-    await items.set_fields(session, fresh, changes, expected_version=fresh.version, source=source)
+    # History names the change and why, never the amount: money shows only to those who may
+    # see it (D-184), and history is read by everyone who may view the record.
+    why = "re_approved" if fresh.approved_estimate is not None else "approved"
+    await items.set_fields(
+        session,
+        fresh,
+        changes,
+        expected_version=fresh.version,
+        source=source,
+        reason=why,
+        unrecorded=frozenset(changes),
+    )
 
 
 ACCEPT_REVIEW_DAYS = 90  # REQ-PRB-050, Appendix A: accepted known errors are looked at again
