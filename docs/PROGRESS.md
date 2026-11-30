@@ -2912,6 +2912,13 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
 - [ ] Session 6: passkeys; the mobile access policy. REQ-SEC-015 (a dedicated realm per
   tenant) moved to LATER (D-165).
 
+- [~] **S6a's realm part (lane B, 2026-11-30; REQ-SEC-023, no migration):** the identity step keeps
+  the WebAuthn registration actions on, turns the WebAuthn second step to ALTERNATIVE (never
+  weakening an operator's REQUIRED), sets the passwordless policy (discoverable, user-verified,
+  no attestation, RP ID the host) and puts `amr` in the console and portal ID tokens. Unit tests
+  run against lane C's 26.8.1 capture. **Open:** the passwordless browser alternative needs a flow
+  restructure (its own decision); the AMR values are proven only by the private-Keycloak run.
+  Log: progress-log/2026-11-30-wp-057-s6a-realm-passkeys-lane-b.md.
 ### [~] WP-064 — Record lifecycle in the tamper-evident audit log (lane B; D-150; ADR-045, ADR-046; sessions 1-2 of 4 built 2026-11-10/11)
 
 - [x] S1: the audit sink port in `app/shared/history.record_changes` and the audit module's sink;

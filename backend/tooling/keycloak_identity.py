@@ -54,6 +54,14 @@ makes the realm ready for that, on fresh and upgraded installations alike:
 - the user profile declares the attributes single sign-on brings (department and site, read by
   SupportX at a person's first sign-in, REQ-SEC-007 AC3): Keycloak 26 drops undeclared ones.
   Only admins see or change them; the realm's other attributes are kept as they are.
+- passkeys and security keys (WP-057 S6a, REQ-SEC-023; lane C's step-0 capture on 26.8.1):
+  the WebAuthn registration actions stay enabled; the browser flow's WebAuthn second step is
+  turned from Keycloak's DISABLED to ALTERNATIVE beside the code generator (a REQUIRED one an
+  operator chose is kept: stronger, never weakened); the passwordless policy wants a discoverable
+  credential (resident key), user verification and no attestation, on the realm's own host (RP ID
+  empty), set again on every run as a security baseline; and the console and portal clients put
+  the sign-in's authentication methods in the ID token as `amr` (never the access token or
+  userinfo), set back when changed, so SupportX can tell a user-verified passkey (S6a point 1);
 - undeclared attributes are kept for admins only (`unmanagedAttributePolicy` ADMIN_EDIT, D-187):
   an identity provider's groups arrive in per-alias attributes whose names can't be declared
   ahead. Set again on every run: ENABLED would let a person write their own groups;
@@ -106,6 +114,15 @@ EVENTS_ROLES = ("view-events",)  # the sign-in log import (WP-057 S1b); nothing 
 # reopening time also reads (REQ-SEC-033 part 2).
 LOCKOUT = LOCKOUT_POLICY.realm()
 RECOVERY_CODE_STEP = "auth-recovery-authn-code-form"
+# WP-057 S6a (REQ-SEC-023), from lane C's step-0 capture on Keycloak 26.8.1.
+WEBAUTHN_STEP = "webauthn-authenticator"  # the second step, beside the OTP form
+WEBAUTHN_ACTIONS = ("webauthn-register", "webauthn-register-passwordless")
+PASSWORDLESS_POLICY = {
+    "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
+    "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+    "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
+    "webAuthnPolicyPasswordlessRpId": "",  # the realm's own host (S6a point 2: one public host)
+}
 # What the realm import shipped before WP-039 session 3.
 OLD_LOCKOUT = {"waitIncrementSeconds": 60, "maxFailureWaitSeconds": 900, "failureFactor": 5}
 # What the realm import shipped before WP-039 session 2 (Keycloak stores it this way).
@@ -322,12 +339,28 @@ IDP_CLAIM_MAPPER: dict[str, Any] = {
     },
 }
 APP_CLIENTS = ("supportx-console", "supportx-portal")
+AMR_MAPPER: dict[str, Any] = {
+    "name": "authentication-methods",
+    "protocol": "openid-connect",
+    "protocolMapper": "oidc-amr-mapper",
+    "consentRequired": False,
+    "config": {  # the ID token only (lane C's capture): the BFF reads it at sign-in
+        "id.token.claim": "true",
+        "access.token.claim": "false",
+        "introspection.token.claim": "false",
+        "userinfo.token.claim": "false",
+    },
+}
 
 
-async def _ensure_idp_claim(
-    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+async def _ensure_mapper(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    realm: str,
+    mapper: dict[str, Any],
+    what: str,
 ) -> list[str]:
-    """The `sx_idp` mapper on the app clients (the realm import has it; older realms get it)."""
+    """`mapper` on each app client: added when missing, put back exactly when changed."""
     changes: list[str] = []
     base = f"/admin/realms/{realm}/clients"
     for client_id in APP_CLIENTS:
@@ -338,28 +371,42 @@ async def _ensure_idp_claim(
         internal = str(found.json()[0]["id"])
         mappers = await client.get(f"{base}/{internal}/protocol-mappers/models", headers=headers)
         mappers.raise_for_status()
-        current = next(
-            (m for m in mappers.json() if m.get("name") == IDP_CLAIM_MAPPER["name"]), None
-        )
+        current = next((m for m in mappers.json() if m.get("name") == mapper["name"]), None)
         if current is None:
             made = await client.post(
-                f"{base}/{internal}/protocol-mappers/models", headers=headers, json=IDP_CLAIM_MAPPER
+                f"{base}/{internal}/protocol-mappers/models", headers=headers, json=mapper
             )
             made.raise_for_status()
-            changes.append(f"{client_id}: sign-in identity provider claim added")
+            changes.append(f"{client_id}: {what} added")
         elif (
-            current.get("config") != IDP_CLAIM_MAPPER["config"]
-            or current.get("protocolMapper") != IDP_CLAIM_MAPPER["protocolMapper"]
+            current.get("config") != mapper["config"]
+            or current.get("protocolMapper") != mapper["protocolMapper"]
         ):
             # Drifted (say userinfo turned on by hand): put back exactly what SupportX trusts.
             fixed = await client.put(
                 f"{base}/{internal}/protocol-mappers/models/{current['id']}",
                 headers=headers,
-                json={**IDP_CLAIM_MAPPER, "id": current["id"]},
+                json={**mapper, "id": current["id"]},
             )
             fixed.raise_for_status()
-            changes.append(f"{client_id}: sign-in identity provider claim set back")
+            changes.append(f"{client_id}: {what} set back")
     return changes
+
+
+async def _ensure_idp_claim(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The `sx_idp` mapper on the app clients (the realm import has it; older realms get it)."""
+    return await _ensure_mapper(
+        client, headers, realm, IDP_CLAIM_MAPPER, "sign-in identity provider claim"
+    )
+
+
+async def _ensure_amr_claim(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The `amr` mapper on the app clients (WP-057 S6a): how the person signed in, ID token only."""
+    return await _ensure_mapper(client, headers, realm, AMR_MAPPER, "authentication methods claim")
 
 
 async def _ensure_post_broker_flow(
@@ -667,6 +714,63 @@ async def _enable_recovery_codes(
     return ["recovery codes offered at sign-in"]
 
 
+async def _ensure_webauthn_actions(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The two WebAuthn registration actions stay enabled (S6a: a person can add a passkey)."""
+    changes: list[str] = []
+    for alias in WEBAUTHN_ACTIONS:
+        path = f"/admin/realms/{realm}/authentication/required-actions/{alias}"
+        found = await client.get(path, headers=headers)
+        if found.status_code == httpx.codes.NOT_FOUND:
+            continue  # not offered by this Keycloak: nothing to switch on (logged by the caller)
+        found.raise_for_status()
+        action = found.json()
+        if action.get("enabled") is True:
+            continue
+        (
+            await client.put(path, headers=headers, json={**action, "enabled": True})
+        ).raise_for_status()
+        changes.append(f"{alias}: enabled")
+    return changes
+
+
+async def _enable_webauthn_step(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The browser flow's WebAuthn second step from DISABLED to ALTERNATIVE, on every run.
+
+    Unlike recovery codes, a switched-off step is turned back on: SupportX offers security keys
+    (REQ-SEC-023) and gates them per tenant itself. A REQUIRED step an operator chose is kept
+    (stronger, never weakened).
+    """
+    path = f"/admin/realms/{realm}/authentication/flows/browser/executions"
+    flow = await client.get(path, headers=headers)
+    if flow.status_code == httpx.codes.NOT_FOUND:
+        return []
+    flow.raise_for_status()
+    step = next((e for e in flow.json() if e.get("providerId") == WEBAUTHN_STEP), None)
+    if step is None or step.get("requirement") != "DISABLED":
+        return []
+    update = {"id": step["id"], "requirement": "ALTERNATIVE"}
+    (await client.put(path, headers=headers, json=update)).raise_for_status()
+    return ["security keys offered as a second step"]
+
+
+async def _ensure_passwordless_policy(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The passwordless WebAuthn policy SupportX relies on (S6a), set again on every run."""
+    path = f"/admin/realms/{realm}"
+    current = await client.get(path, headers=headers)
+    current.raise_for_status()
+    found = current.json()
+    if all(found.get(key) == value for key, value in PASSWORDLESS_POLICY.items()):
+        return []
+    (await client.put(path, headers=headers, json=PASSWORDLESS_POLICY)).raise_for_status()
+    return ["passkey policy: discoverable, user-verified, no attestation"]
+
+
 async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Result:
     """Everything in the module docstring, idempotent."""
     token = await admin_token(client, target.user, target.password)
@@ -687,8 +791,12 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     changes += await _upgrade_password_policy(client, headers, target.realm)
     changes += await _upgrade_lockout(client, headers, target.realm)
     changes += await _enable_recovery_codes(client, headers, target.realm)
+    changes += await _ensure_webauthn_actions(client, headers, target.realm)
+    changes += await _enable_webauthn_step(client, headers, target.realm)
+    changes += await _ensure_passwordless_policy(client, headers, target.realm)
     changes += await _ensure_events(client, headers, target.realm)
     changes += await _ensure_idp_claim(client, headers, target.realm)
+    changes += await _ensure_amr_claim(client, headers, target.realm)
     changes += await _ensure_post_broker_flow(client, headers, target.realm)
     changes += await _ensure_sso_session(client, headers, target.realm)
     changes += await _ensure_refresh_rotation(client, headers, target.realm)

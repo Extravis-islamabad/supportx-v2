@@ -159,6 +159,32 @@ Life cycle: **draft → tested → on ⇄ off**, removable at any time.
   hourly `identity_access__mfa_enforce` schedule). A person in several tenants gets the strictest.
 - Reset: a person's drawer, `identity.manage`, never your own; audited; the person is e-mailed.
 
+### Passkeys and security keys: the realm part (WP-057 S6a, REQ-SEC-023)
+
+The identity step (`tooling/keycloak_identity.py`) prepares the realm on every deploy run, from
+lane C's step-0 capture of Keycloak 26.8.1:
+
+- **Registration:** `webauthn-register` and `webauthn-register-passwordless` stay enabled, so a
+  person can add a security key or a passkey.
+- **Security key as the second step:** the browser flow's `webauthn-authenticator` (Keycloak
+  ships it DISABLED in "Browser - Conditional 2FA") becomes ALTERNATIVE beside the code
+  generator, and is put back if switched off. An operator's REQUIRED is kept (stronger, never
+  weakened). Which tenants and roles may use it stays SupportX's decision.
+- **The passwordless policy** is a security baseline, set again on every run:
+  - a discoverable credential (resident key "Yes");
+  - user verification required;
+  - attestation "none";
+  - RP ID empty, so the realm's own public host. Every sign-in page, tenant addresses included,
+    serves Keycloak on that one host (S6a point 2).
+- **`amr` in the ID token** of the console and portal clients (`oidc-amr-mapper`): never in the
+  access token or userinfo. It's put back exactly if changed. SupportX reads it at sign-in to
+  tell a user-verified passkey, which satisfies "MFA required" (S6a point 1, decided (a)).
+- **Not yet in the realm:** the passwordless *browser* alternative. In 26.8.1 the `forms`
+  sub-flow has the username-and-password form as REQUIRED, and Keycloak ignores an ALTERNATIVE
+  beside a REQUIRED step at the same level. Offering passkeys at the first step needs a
+  restructured or new browser flow, which changes every person's sign-in pages. That's its own
+  decision (see the S6a realm PR).
+
 ## My account (REQ-SEC-028)
 
 - Console: My profile; portal: My account. Password change, MFA set-up and new recovery codes
