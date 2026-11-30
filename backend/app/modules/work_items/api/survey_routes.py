@@ -110,6 +110,36 @@ class DefinitionPatch(BaseModel):
     low_rating_level: str | None = None
 
 
+class SurveyDraftOut(BaseModel):
+    """A definition's content, typed (lane C's #654 ask 3): an open draft or a published version."""
+
+    names: Texts
+    record_types: list[str]
+    anonymous: bool = False
+    scale: list[LevelIn] = Field(default_factory=list)
+    questions: list[QuestionIn] = Field(default_factory=list)
+    rules: SurveyRulesIn | None = None
+    messages: dict[str, Texts] | None = None
+    low_rating_level: str | None = None
+
+
+class SurveyVersionOut(BaseModel):
+    """A published version, as its invites were sent (never changes)."""
+
+    number: int
+    published_at: datetime
+    content: SurveyDraftOut
+
+
+class SurveyValidationOut(BaseModel):
+    """What the server would refuse, and what republishing would change for past answers."""
+
+    problems: list["SurveyProblemOut"]
+    warnings: list["SurveyProblemOut"] = Field(
+        description="Republish warnings: scale levels dropped, question kinds changed (ask 5)"
+    )
+
+
 class SurveyProblemOut(BaseModel):
     """One thing the server would refuse (field path and code; the screen labels it)."""
 
@@ -128,7 +158,7 @@ class DefinitionOut(BaseModel):
     anonymous: bool
     published_version: int | None
     has_draft: bool
-    draft: dict[str, Any] | None = Field(description="The open draft's content; null when closed")
+    draft: SurveyDraftOut | None = Field(description="The open draft's content; null when closed")
     retired_at: datetime | None
     version: int
 
@@ -144,7 +174,9 @@ class DefinitionOut(BaseModel):
             anonymous=row.anonymous,
             published_version=row.published_version,
             has_draft=row.draft is not None,
-            draft=None if row.draft is None else service.content(row),
+            draft=None
+            if row.draft is None
+            else SurveyDraftOut.model_validate(service.content(row)),
             retired_at=row.retired_at,
             version=row.version,
         )
@@ -191,14 +223,40 @@ async def create_definition(
 
 @router.post("/definitions/validate", summary="Check a draft without saving it")
 async def validate_definition(
-    body: dict[str, Any],
+    body: DefinitionIn,
     session: TenantSession,
     subject: SignedIn,
     definition_id: uuid.UUID | None = None,
-) -> list[SurveyProblemOut]:
-    """The server's rules for the designer to show inline (empty: it may be published)."""
-    found = await service.problems(session, subject, body, definition_id=definition_id)
-    return [SurveyProblemOut(field=f, code=c) for f, c in found]
+) -> SurveyValidationOut:
+    """The server's rules for the designer to show inline, nothing saved (empty: publishable).
+
+    The body is the same typed, size-capped shape a save takes (lane C's #654 ask 8). With
+    `definition_id`, the one-enabled-per-type rule and the republish warnings are included.
+    """
+    given = _given(body)
+    found = await service.problems(session, subject, given, definition_id=definition_id)
+    warned = (
+        []
+        if definition_id is None
+        else await service.warnings(session, subject, given, definition_id)
+    )
+    return SurveyValidationOut(
+        problems=[SurveyProblemOut(field=f, code=c) for f, c in found],
+        warnings=[SurveyProblemOut(field=f, code=c) for f, c in warned],
+    )
+
+
+@router.get("/definitions/{definition_id}/versions/{number}", summary="A published version")
+async def get_version(
+    definition_id: uuid.UUID, number: int, session: TenantSession, subject: SignedIn
+) -> SurveyVersionOut:
+    """Its raw content as published (lane C's #654 ask 4); a version never changes."""
+    found = await service.version(session, subject, definition_id, number)
+    return SurveyVersionOut(
+        number=found.number,
+        published_at=found.published_at,
+        content=SurveyDraftOut.model_validate(found.content),
+    )
 
 
 @router.get("/definitions/{definition_id}", summary="A survey definition")
@@ -221,7 +279,12 @@ async def update_definition(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     response: Response,
     note: Annotated[AuditNote, _note("definition_updated")],
 ) -> DefinitionOut:
-    """Only what is sent changes; a stale save is a 409 with what changed."""
+    """Only what is sent changes; a stale save is a 409 with what changed.
+
+    `names`, `record_types` and `anonymous` take effect at once (they are the definition's own,
+    shown in lists); the content (scale, questions, rules, messages) waits for publishing.
+    Anonymity, once published, can never be taken back (409 `survey_anonymity_locked`).
+    """
     note.object_id = str(definition_id)
     row = await service.update(
         session, subject, definition_id, _given(body), expected_version=version

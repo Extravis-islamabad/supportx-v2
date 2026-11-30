@@ -90,7 +90,7 @@ async def test_a_draft_saves_incomplete_validates_and_publishes_once_clean(world
         "POST", f"{BASE}/validate", a, a.admin, json={**row["draft"]}, headers=CONSOLE
     )
     assert checked.status_code == 200, checked.text
-    codes = {(p["field"], p["code"]) for p in checked.json()}
+    codes = {(p["field"], p["code"]) for p in checked.json()["problems"]}
     assert ("questions", "invalid_count") in codes
     assert ("scale", "invalid_count") in codes
     refused = await _act(world, a, row, "publish")
@@ -150,7 +150,9 @@ async def test_one_enabled_survey_per_record_type(world: World) -> None:
         json={**_body(record_types=["incident"])}, headers=CONSOLE,
     )  # fmt: skip
     assert checked.status_code == 200
-    assert {"field": "record_types", "code": "survey_definition_conflict"} not in checked.json()
+    assert {"field": "record_types", "code": "survey_definition_conflict"} not in (
+        checked.json()["problems"]
+    )
     off = await _act(world, a, on.json(), "disable")
     assert off.status_code == 200, off.text
     now = await _act(world, a, second, "enable")
@@ -256,3 +258,65 @@ async def test_every_survey_table_is_isolated_by_rls(world: World, table: str) -
         assert changed.rowcount == 0
     other = await world.call("GET", f"{BASE}/{row['id']}", b, b.admin)
     assert problem(other) == (404, "survey_definition_not_found")
+
+
+async def test_two_concurrent_enables_for_one_type_let_only_one_through(world: World) -> None:
+    """Lane C's #654 review: the check is serialised per tenant (an advisory lock)."""
+    import asyncio  # noqa: PLC0415 - only this test races
+
+    a = world.a
+    first = await _published(world, a, record_types=["incident"])
+    second = await _published(world, a, record_types=["incident"])
+    for row in (first, second):  # nothing else enabled for incidents in this tenant's run
+        await world.sql(
+            "UPDATE survey_definitions SET enabled = false WHERE tenant_id = $1 AND id <> $2"
+            " AND 'incident' = ANY(record_types)",
+            a.tenant, uuid.UUID(row["id"]),
+        )  # fmt: skip
+    results = await asyncio.gather(
+        _act(world, a, first, "enable"), _act(world, a, second, "enable")
+    )
+    codes = sorted(r.status_code for r in results)
+    assert codes == [200, 409], [r.text for r in results]
+    enabled = await world.sql(
+        "SELECT count(*) AS n FROM survey_definitions WHERE tenant_id = $1 AND enabled"
+        " AND 'incident' = ANY(record_types)",
+        a.tenant,
+    )
+    assert enabled[0]["n"] == 1
+
+
+async def test_anonymity_once_published_is_never_taken_back(world: World) -> None:
+    a = world.a
+    row = await _published(world, a, anonymous=True)
+    opened = await _act(world, a, row, "draft")
+    refused = await world.call(
+        "PATCH", f"{BASE}/{row['id']}", a, a.admin, json={"anonymous": False},
+        headers={"If-Match": f'"{opened.json()["version"]}"', **CONSOLE},
+    )  # fmt: skip
+    assert problem(refused) == (409, "survey_anonymity_locked")
+    version = await world.call("GET", f"{BASE}/{row['id']}/versions/1", a, a.admin)
+    assert version.status_code == 200, version.text
+    assert version.json()["content"]["anonymous"] is True  # the version says what was promised
+    assert version.json()["content"]["questions"][0]["key"] == "overall"
+
+
+async def test_republish_warns_of_dropped_levels_and_changed_kinds(world: World) -> None:
+    a = world.a
+    row = await _published(world, a)
+    draft = _body(
+        scale=[
+            {"code": "good", "label": {"en": "Good"}},
+            {"code": "great", "label": {"en": "Great"}},
+        ],
+        questions=[{"key": "overall", "kind": "yes_no", "label": {"en": "OK?"}}],
+        low_rating_level=None,
+    )
+    checked = await world.call(
+        "POST", f"{BASE}/validate?definition_id={row['id']}", a, a.admin, json=draft,
+        headers=CONSOLE,
+    )  # fmt: skip
+    assert checked.status_code == 200, checked.text
+    warned = {(w["field"], w["code"]) for w in checked.json()["warnings"]}
+    assert ("scale.poor", "level_dropped") in warned
+    assert ("questions[0].kind", "kind_changed") in warned

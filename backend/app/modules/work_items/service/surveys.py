@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import PermissionSpec
@@ -43,6 +43,7 @@ CONFLICT = "survey_definition_conflict"
 DRAFT_OPEN = "survey_draft_exists"
 NOT_PUBLISHED = "survey_not_published"
 RETIRED = "survey_retired"
+ANONYMITY_LOCKED = "survey_anonymity_locked"
 
 # The parts of a definition the draft holds (the rest are the row's own columns).
 _DRAFT_KEYS = ("scale", "questions", "rules", "messages", "low_rating_level")
@@ -90,9 +91,29 @@ async def _changed(session: AsyncSession, row: SurveyDefinition, change: Change)
 
 
 def content(row: SurveyDefinition) -> dict[str, Any]:
-    """The draft as the rules read it: its own parts with the row's names and types."""
+    """The draft as the rules read it: its own parts with the row's names, types and anonymity.
+
+    `anonymous` goes into every published version too, so a version always says what its
+    respondents were promised (lane C's #654 review).
+    """
     draft = dict(row.draft or {})
-    return {"names": row.names, "record_types": list(row.record_types), **draft}
+    return {
+        "names": row.names,
+        "record_types": list(row.record_types),
+        "anonymous": row.anonymous,
+        **draft,
+    }
+
+
+async def _lock_enabled_types(session: AsyncSession) -> None:
+    """Serialise the one-enabled-per-type check per tenant until the transaction ends.
+
+    Two concurrent enables (or publishes, or type changes) for the same type each passed the
+    check before (lane C's #654 review): the second now waits, then sees the first's commit.
+    """
+    tenant = session.info[SESSION_TENANT_KEY].tenant_id
+    key = f"survey_enabled_types:{tenant}"
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
 
 
 def _split(given: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -206,6 +227,34 @@ async def problems(
     return found
 
 
+async def warnings(
+    session: AsyncSession, subject: Subject, given: Mapping[str, Any], definition_id: uuid.UUID
+) -> list[rules.Problem]:
+    """What republishing this draft changes for past answers (lane C's #654 ask 5).
+
+    Scale levels the published version had and the draft drops (their past answers keep their
+    code), and questions whose kind changed. Warnings only: nothing here refuses a publish.
+    """
+    _require(subject)
+    row = await _row(session, definition_id)
+    if row.published_version is None:
+        return []
+    published = (await version(session, subject, definition_id, row.published_version)).content
+    found: list[rules.Problem] = []
+    before = [str(lvl.get("code")) for lvl in published.get("scale") or []]
+    after = [str(lvl.get("code")) for lvl in given.get("scale") or [] if isinstance(lvl, Mapping)]
+    found += [(f"scale.{code}", "level_dropped") for code in rules.dropped_levels(before, after)]
+    kinds = {q.get("key"): q.get("kind") for q in published.get("questions") or []}
+    for i, q in enumerate(given.get("questions") or []):
+        if (
+            isinstance(q, Mapping)
+            and q.get("key") in kinds
+            and kinds[q.get("key")] != q.get("kind")
+        ):
+            found.append((f"questions[{i}].kind", "kind_changed"))
+    return found
+
+
 async def preview(
     session: AsyncSession,
     subject: Subject,
@@ -271,8 +320,12 @@ async def update(
         raise Conflict(code="survey_no_draft", params={"definition_id": str(row.id)})
     _shape({"names": row.names, "record_types": row.record_types, **given})
     columns, draft = _split(given)
+    if row.published_version is not None and row.anonymous and columns.get("anonymous") is False:
+        # Respondents were promised anonymity: never named afterwards (lane C's #654 review).
+        raise Conflict(code=ANONYMITY_LOCKED, params={"definition_id": str(row.id)})
     changes: dict[str, Any] = {**columns, "draft": {**(row.draft or {}), **draft}}
     if row.enabled and "record_types" in columns:
+        await _lock_enabled_types(session)
         other = await _enabled_overlap(session, row, columns["record_types"])
         if other is not None:
             raise _conflict(other)
@@ -297,6 +350,7 @@ async def publish(
     if found:
         raise _errors(found)
     if row.enabled:
+        await _lock_enabled_types(session)
         other = await _enabled_overlap(session, row, row.record_types)
         if other is not None:
             raise _conflict(other)
@@ -357,6 +411,7 @@ async def set_enabled(
             raise Conflict(code=RETIRED)
         if row.published_version is None:
             raise Conflict(code=NOT_PUBLISHED)
+        await _lock_enabled_types(session)
         other = await _enabled_overlap(session, row, row.record_types)
         if other is not None:
             raise _conflict(other)

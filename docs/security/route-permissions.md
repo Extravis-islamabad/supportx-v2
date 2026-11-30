@@ -1523,6 +1523,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/surveys/definitions/{definition_id}/preview` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/{definition_id}/publish` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/{definition_id}/retire` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}/versions/{number}` | signed_in | - | - |
 | GET | `/api/v1/users` | `users.view` | users.view: all/site/group/own | - |
 | POST | `/api/v1/users` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |

@@ -441,8 +441,17 @@ async def _surveys_changed(envelope: EventEnvelope, session: AsyncSession) -> Re
     The API then answers each reader by their own rights (surveys.manage).
     """
     del session
+    payload = envelope.payload
     return RealtimeEffects(
-        publications=[Publication(broadcast(envelope.tenant_id), SURVEYS_CHANGED)]
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                SURVEYS_CHANGED,
+                ids=(str(payload["definition_id"]),),
+                fields=(str(payload["change"]),),  # lane C's #654 ask 7: what happened
+                version=int(payload["version"]),
+            )
+        ]
     )
 
 
