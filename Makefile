@@ -31,6 +31,8 @@ DEV_DIR := deploy/compose
 # Through the guard: a second project never mounts the shared stack's volumes (scripts/compose.sh).
 COMPOSE := $(DEV_DIR)/scripts/compose.sh
 DEV_ENV := $(DEV_DIR)/.env
+# The dev sign-in address job's key pair (D-190; deploy/scripts/sign-in-key.sh), never committed.
+SIGN_IN_KEY_DIR := $(CURDIR)/$(DEV_DIR)/.sign-in-key
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-20s %s\n", $$1, $$2}'
@@ -408,12 +410,15 @@ keycloak-theme: $(DEV_ENV) ## Give the dev realm the SupportX login theme if it 
 
 keycloak-identity: $(DEV_ENV) ## Set up the service account SupportX manages SSO and sessions with (idempotent)
 	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
+	[ -e $(SIGN_IN_KEY_DIR)/private-key.pem ] || bash deploy/scripts/sign-in-key.sh $(SIGN_IN_KEY_DIR) >/dev/null; \
+	jwks="$$(cat $(SIGN_IN_KEY_DIR)/jwks.json)"; \
 	cd backend && SUPPORTX_KEYCLOAK_URL="http://localhost:$$(env_value KEYCLOAK_PORT || echo 28080)" \
 	SUPPORTX_KEYCLOAK_ADMIN_USER="$$(env_value KEYCLOAK_ADMIN_USER)" \
 	SUPPORTX_KEYCLOAK_ADMIN_PASSWORD="$$(env_value KEYCLOAK_ADMIN_PASSWORD)" \
 	SUPPORTX_KEYCLOAK_IDENTITY_CLIENT_SECRET="$$(env_value KEYCLOAK_IDENTITY_CLIENT_SECRET)" \
 	SUPPORTX_KEYCLOAK_REALM_CLIENT_SECRET="$$(env_value KEYCLOAK_REALM_CLIENT_SECRET)" \
-	SUPPORTX_KEYCLOAK_ADDRESSES_CLIENT_SECRET="$$(env_value KEYCLOAK_ADDRESSES_CLIENT_SECRET)" \
+	SUPPORTX_KEYCLOAK_ADDRESSES_JWKS="$$jwks" \
+	SUPPORTX_PLATFORM_AUDIT_DATABASE_URL="postgresql://supportx_addresses:$$(env_value SUPPORTX_ADDRESSES_PASSWORD)@127.0.0.1:$$(env_value POSTGRES_PORT)/supportx" \
 	SUPPORTX_MAIL_SMTP_HOST=127.0.0.1 SUPPORTX_MAIL_SMTP_SECURITY=none \
 	SUPPORTX_MAIL_FROM_ADDRESS=support@supportx.localhost \
 	SUPPORTX_KEYCLOAK_SMTP_HOST=mailpit SUPPORTX_KEYCLOAK_SMTP_PORT=1025 \
@@ -421,9 +426,9 @@ keycloak-identity: $(DEV_ENV) ## Set up the service account SupportX manages SSO
 
 sign-in-addresses: $(DEV_ENV) ## Register tenant sign-in addresses once, as the cluster's job does (mode=deploy|cron, D-190)
 	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
-	dir="$$(mktemp -d)"; trap 'rm -rf "$$dir"' EXIT; umask 077; \
-	env_value KEYCLOAK_ADDRESSES_CLIENT_SECRET > "$$dir/client-secret"; chmod 0400 "$$dir/client-secret"; \
-	cd backend && SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE="$$dir/client-secret" \
+	[ -e $(SIGN_IN_KEY_DIR)/private-key.pem ] || { echo "run make keycloak-identity first"; exit 1; }; \
+	cd backend && SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE=$(SIGN_IN_KEY_DIR)/private-key.pem \
+	SUPPORTX_DATABASE_URL="postgresql://supportx_addresses:$$(env_value SUPPORTX_ADDRESSES_PASSWORD)@127.0.0.1:$$(env_value POSTGRES_PORT)/supportx" \
 	uv run python -m workers.sign_in_addresses $${mode:-cron}
 
 brand-assets: ## Regenerate logos, favicons and the Keycloak theme from docs/brand (branding.md)

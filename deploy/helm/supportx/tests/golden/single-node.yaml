@@ -4335,10 +4335,15 @@ spec:
             # supportx-events (view-events only, the sign-in log's import); without it not made.
             - name: SUPPORTX_KEYCLOAK_EVENTS_CLIENT_SECRET
               valueFrom: {secretKeyRef: {name: supportx-app, key: keycloak-events-client-secret, optional: true}}
-            # supportx-addresses (D-190): set on the Keycloak client here; otherwise only the
-            # sign-in address job's pods read this Secret. Without it the client is not made.
-            - name: SUPPORTX_KEYCLOAK_ADDRESSES_CLIENT_SECRET
-              valueFrom: {secretKeyRef: {name: supportx-sign-in-addresses, key: client-secret, optional: true}}
+            # supportx-addresses (D-190): only its PUBLIC JWKS (client-jwt); this Job never sees the
+            # private key. Without the ConfigMap the client is not made.
+            - name: SUPPORTX_KEYCLOAK_ADDRESSES_JWKS
+              valueFrom: {configMapKeyRef: {name: supportx-sign-in-addresses-jwks, key: jwks.json, optional: true}}
+            # Drift it resets goes into the platform audit chain (ADR-054), as the job's own role.
+            - name: SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: supportx-app, key: addresses-db-password, optional: true}}
+            - name: SUPPORTX_PLATFORM_AUDIT_DATABASE_URL
+              value: "postgresql://supportx_addresses:$(SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD)@supportx-pg-pooler:5432/supportx"
             - {name: SUPPORTX_KEYCLOAK_WAIT_SECONDS, value: "600"}
           securityContext:
             allowPrivilegeEscalation: false
@@ -4499,6 +4504,9 @@ spec:
               valueFrom: {secretKeyRef: {name: supportx-app, key: migrator-db-password}}
             - name: SUPPORTX_DEPLOY_RELAY_PASSWORD
               valueFrom: {secretKeyRef: {name: supportx-app, key: relay-db-password}}
+            # The sign-in address job's own role (D-190); without the key the role stays NOLOGIN.
+            - name: SUPPORTX_DEPLOY_ADDRESSES_PASSWORD
+              valueFrom: {secretKeyRef: {name: supportx-app, key: addresses-db-password, optional: true}}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -4749,14 +4757,15 @@ spec:
                 - configMapRef:
                     name: supportx-env
               env:
-                - name: SUPPORTX_SECRET_APP_DB_PASSWORD
-                  valueFrom: {secretKeyRef: {name: supportx-app, key: app-db-password}}
+                # Its own role (D-190 condition 1): definers and its run table only, never the app role.
+                - name: SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD
+                  valueFrom: {secretKeyRef: {name: supportx-app, key: addresses-db-password}}
                 - name: SUPPORTX_DATABASE_URL
-                  value: "postgresql://supportx_app:$(SUPPORTX_SECRET_APP_DB_PASSWORD)@supportx-pg-pooler:5432/supportx"
+                  value: "postgresql://supportx_addresses:$(SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD)@supportx-pg-pooler:5432/supportx"
                 - name: SUPPORTX_SERVICE_NAME
                   value: supportx-sign-in-addresses
-                - name: SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE
-                  value: /run/secrets/sign-in-addresses/client-secret
+                - name: SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE
+                  value: /run/secrets/sign-in-addresses/private-key.pem
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -4773,17 +4782,17 @@ spec:
                   cpu: 10m
                   memory: 96Mi
               volumeMounts:
-                - {name: client-secret, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
+                - {name: private-key, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
                 - {name: tmp, mountPath: /tmp}
                 
           volumes:
-            - name: client-secret
+            - name: private-key
               secret:
                 secretName: supportx-sign-in-addresses
                 defaultMode: 0400
                 optional: true  # not yet created (an older install): the run says "not set up", visibly
                 items:
-                  - {key: client-secret, path: client-secret}
+                  - {key: private-key.pem, path: private-key.pem}
             - name: tmp
               emptyDir: {medium: Memory, sizeLimit: 16Mi}
             
@@ -5033,14 +5042,15 @@ spec:
             - configMapRef:
                 name: supportx-env
           env:
-            - name: SUPPORTX_SECRET_APP_DB_PASSWORD
-              valueFrom: {secretKeyRef: {name: supportx-app, key: app-db-password}}
+            # Its own role (D-190 condition 1): definers and its run table only, never the app role.
+            - name: SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: supportx-app, key: addresses-db-password}}
             - name: SUPPORTX_DATABASE_URL
-              value: "postgresql://supportx_app:$(SUPPORTX_SECRET_APP_DB_PASSWORD)@supportx-pg-pooler:5432/supportx"
+              value: "postgresql://supportx_addresses:$(SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD)@supportx-pg-pooler:5432/supportx"
             - name: SUPPORTX_SERVICE_NAME
               value: supportx-sign-in-addresses
-            - name: SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE
-              value: /run/secrets/sign-in-addresses/client-secret
+            - name: SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE
+              value: /run/secrets/sign-in-addresses/private-key.pem
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -5057,17 +5067,17 @@ spec:
               cpu: 10m
               memory: 96Mi
           volumeMounts:
-            - {name: client-secret, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
+            - {name: private-key, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
             - {name: tmp, mountPath: /tmp}
             
       volumes:
-        - name: client-secret
+        - name: private-key
           secret:
             secretName: supportx-sign-in-addresses
             defaultMode: 0400
             optional: true  # not yet created (an older install): the run says "not set up", visibly
             items:
-              - {key: client-secret, path: client-secret}
+              - {key: private-key.pem, path: private-key.pem}
         - name: tmp
           emptyDir: {medium: Memory, sizeLimit: 16Mi}
         

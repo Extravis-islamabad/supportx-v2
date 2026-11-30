@@ -8,15 +8,17 @@ clients as `supportx-addresses` (one fine-grained permission on those two client
     baseline that later runs check before writing);
   - a CronJob every 2 minutes (`cron`), which exits at once when nothing is pending.
 Lane C's #579 Q3:
-  - the account's secret is its own Secret (`signInAddresses.secret`, key `client-secret`),
-    mounted only here, as a 0400 read-only file, never an environment variable. The realm
-    bootstrap Job also reads it, to set it on the Keycloak client; it already holds Keycloak's
-    admin password. tests/test_chart_sign_in_addresses.py fails on any other reference;
+  - the account signs a client assertion (`client-jwt`): its PRIVATE key is its own Secret
+    (`signInAddresses.secret`, key `private-key.pem`), mounted only here, as a 0400 read-only
+    file, never an environment variable. The realm bootstrap Job reads only the PUBLIC JWKS
+    (`signInAddresses.jwks`, a ConfigMap). tests/test_chart_sign_in_addresses.py fails on any
+    other reference to the private key's Secret;
   - its own ServiceAccount with no token, no service links, non-root with a fixed UID/GID, a
     read-only root, all capabilities dropped, RuntimeDefault seccomp, limits;
   - a NetworkPolicy: no ingress; egress to Keycloak's Service, the database and DNS only. The
     namespace-wide egress base leaves these pods out, so nothing widens it.
-Rotation needs no restart: every run is a fresh pod that reads the file again.
+Rotation needs no restart: every run is a fresh pod that reads the file again
+(deploy/scripts/secrets.sh --rotate-sign-in-key, --switch-sign-in-key, --retire-sign-in-key).
 */ -}}
 {{- define "supportx.signInAddressesPod" -}}
 {{- $root := .root }}
@@ -47,14 +49,15 @@ spec:
       command: ["python", "-m", "workers.sign_in_addresses", {{ .mode | quote }}]
       {{- include "supportx.backendEnvFrom" $root | nindent 6 }}
       env:
-        - name: SUPPORTX_SECRET_APP_DB_PASSWORD
-          valueFrom: {secretKeyRef: {name: {{ $root.Values.secrets.app }}, key: app-db-password}}
+        # Its own role (D-190 condition 1): definers and its run table only, never the app role.
+        - name: SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: {{ $root.Values.secrets.app }}, key: addresses-db-password}}
         - name: SUPPORTX_DATABASE_URL
-          value: "postgresql://supportx_app:$(SUPPORTX_SECRET_APP_DB_PASSWORD)@{{ include "supportx.dbPoolerHost" $root }}:{{ include "supportx.dbPort" $root }}/{{ $root.Values.postgresql.database }}"
+          value: "postgresql://supportx_addresses:$(SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD)@{{ include "supportx.dbPoolerHost" $root }}:{{ include "supportx.dbPort" $root }}/{{ $root.Values.postgresql.database }}"
         - name: SUPPORTX_SERVICE_NAME
           value: supportx-sign-in-addresses
-        - name: SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE
-          value: /run/secrets/sign-in-addresses/client-secret
+        - name: SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE
+          value: /run/secrets/sign-in-addresses/private-key.pem
       securityContext:
         allowPrivilegeEscalation: false
         readOnlyRootFilesystem: true
@@ -66,17 +69,17 @@ spec:
       resources:
         {{- toYaml $s.resources | nindent 8 }}
       volumeMounts:
-        - {name: client-secret, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
+        - {name: private-key, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
         - {name: tmp, mountPath: /tmp}
         {{- include "supportx.dbCaMount" $root | nindent 8 }}
   volumes:
-    - name: client-secret
+    - name: private-key
       secret:
         secretName: {{ $s.secret }}
         defaultMode: 0400
         optional: true  # not yet created (an older install): the run says "not set up", visibly
         items:
-          - {key: client-secret, path: client-secret}
+          - {key: private-key.pem, path: private-key.pem}
     - name: tmp
       emptyDir: {medium: Memory, sizeLimit: 16Mi}
     {{- include "supportx.dbCaVolume" $root | nindent 4 }}

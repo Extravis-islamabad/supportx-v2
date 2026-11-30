@@ -670,9 +670,12 @@ metrics:
 # pod holds that Keycloak credential (templates/sign-in-addresses.yaml).
 signInAddresses:
   enabled: true
-  # Its own Secret, key `client-secret` (deploy/scripts/secrets.sh makes it). Mounted only into the
-  # job's pods, as a read-only file; until it exists every run says "not set up".
+  # client-jwt (D-190): its PRIVATE key is its own Secret (key `private-key.pem`), mounted only
+  # into the job's pods as a read-only file; its PUBLIC JWKS is a ConfigMap (key `jwks.json`) the
+  # realm Job registers. deploy/scripts/secrets.sh makes both (or takes your own key:
+  # --sign-in-key-file). Until they exist every run says "not set up".
   secret: supportx-sign-in-addresses
+  jwks: supportx-sign-in-addresses-jwks
   schedule: "*/2 * * * *"
   # An external database only: its addresses for the job's egress rule (else its port, any address).
   databaseCidrs: []

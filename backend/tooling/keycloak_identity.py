@@ -854,7 +854,13 @@ async def _audit_drift(url: str, drift: list[dict[str, Any]]) -> None:
         )
     if not url or not drift:
         return
-    connection = await asyncpg.connect(url)
+    try:
+        connection = await asyncpg.connect(url)
+    except (OSError, asyncpg.PostgresError, ValueError):
+        # An install without the job role's password yet: the reset still stands and is logged
+        # above; never fail an upgrade over it (said once, without the URL).
+        sys.stderr.write("keycloak identity: drift not audited (no platform audit database)\n")
+        return
     try:
         for entry in drift:
             await connection.execute(

@@ -44,10 +44,15 @@ spec:
             - name: SUPPORTX_KEYCLOAK_EVENTS_CLIENT_SECRET
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: keycloak-events-client-secret, optional: true}}
             {{- if .Values.signInAddresses.enabled }}
-            # supportx-addresses (D-190): set on the Keycloak client here; otherwise only the
-            # sign-in address job's pods read this Secret. Without it the client is not made.
-            - name: SUPPORTX_KEYCLOAK_ADDRESSES_CLIENT_SECRET
-              valueFrom: {secretKeyRef: {name: {{ .Values.signInAddresses.secret }}, key: client-secret, optional: true}}
+            # supportx-addresses (D-190): only its PUBLIC JWKS (client-jwt); this Job never sees the
+            # private key. Without the ConfigMap the client is not made.
+            - name: SUPPORTX_KEYCLOAK_ADDRESSES_JWKS
+              valueFrom: {configMapKeyRef: {name: {{ .Values.signInAddresses.jwks }}, key: jwks.json, optional: true}}
+            # Drift it resets goes into the platform audit chain (ADR-054), as the job's own role.
+            - name: SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: addresses-db-password, optional: true}}
+            - name: SUPPORTX_PLATFORM_AUDIT_DATABASE_URL
+              value: "postgresql://supportx_addresses:$(SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD)@{{ include "supportx.dbPoolerHost" . }}:{{ include "supportx.dbPort" . }}/{{ .Values.postgresql.database }}"
             {{- end }}
             {{- if .Values.directory.ldap.enabled }}
             {{- if .Values.multiTenant }}

@@ -1,11 +1,12 @@
 """The sign-in address job's secret and pod (#579 part 2, D-190; lane C's Q3), in every profile.
 
-- (a) the account's Secret reaches only the job's two pod templates (the hook Job and the
-  CronJob) and the realm bootstrap Job, which sets it on Keycloak and already holds the admin
-  password. Every way a pod can reach a Secret names it (secretKeyRef, envFrom secretRef, secret
-  and projected volumes, in containers and initContainers), so a probe name found anywhere else
-  fails; and no chart Role or ClusterRole may read secrets;
-- in the job it is a 0400 read-only file, never an environment variable;
+- (a) client-jwt: the private key's Secret has exactly one consumer, the job's two pod templates
+  (the hook Job and the CronJob); the realm bootstrap Job never references it and reads only the
+  public JWKS ConfigMap. Every way a pod can reach a Secret names it (secretKeyRef, envFrom
+  secretRef, secret and projected volumes, in containers and initContainers), so a probe name
+  found anywhere else fails; and no chart Role or ClusterRole may read secrets;
+- in the job the key is a 0400 read-only file, never an environment variable;
+- the job's database login is its own role, supportx_addresses, never supportx_app;
 - the pod: no service-account token, no service links, non-root with a fixed UID/GID, read-only
   root, no privilege escalation, all capabilities dropped, RuntimeDefault seccomp, no host
   namespaces or paths, limits;
@@ -23,6 +24,7 @@ import pytest
 
 CHART = Path(__file__).resolve().parents[2] / "deploy" / "helm" / "supportx"
 PROBE = "sx-addresses-secret-probe"
+JWKS_PROBE = "sx-addresses-jwks-probe"
 PROFILES = {
     "dev": ("-f", str(CHART / "values-dev.yaml")),
     "single-node": (
@@ -46,8 +48,8 @@ WORKLOADS = ("Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob", "Pod", 
 ALLOWED = {
     ("Job", "supportx-sign-in-addresses-deploy"),
     ("CronJob", "supportx-sign-in-addresses"),
-    ("Job", "supportx-keycloak-identity-1"),  # the realm bootstrap sets it on the Keycloak client
 }
+BOOTSTRAP = ("Job", "supportx-keycloak-identity-1")
 
 pytestmark = pytest.mark.skipif(
     shutil.which("helm") is None
@@ -60,7 +62,8 @@ pytestmark = pytest.mark.skipif(
 def _render(*values: str) -> list[str]:
     out = subprocess.run(  # noqa: S603 - the test's own helm call
         ["helm", "template", "supportx", str(CHART), "-n", "supportx",  # noqa: S607
-         "--set", f"signInAddresses.secret={PROBE}", *values],
+         "--set", f"signInAddresses.secret={PROBE}",
+         "--set", f"signInAddresses.jwks={JWKS_PROBE}", *values],
         capture_output=True, text=True, check=True,
     ).stdout  # fmt: skip
     return [d for d in out.split("\n---") if d.strip()]
@@ -91,10 +94,17 @@ def test_the_secret_reaches_only_the_job_and_the_realm_bootstrap(profile: str) -
     workloads = {h for h in holders if h[0] in WORKLOADS}
     assert workloads <= ALLOWED, f"{profile}: {sorted(workloads - ALLOWED)} reach the secret"
     assert holders == workloads, f"{profile}: {sorted(holders - workloads)} name the secret"
-    assert {
-        ("Job", "supportx-sign-in-addresses-deploy"),
-        ("CronJob", "supportx-sign-in-addresses"),
-    } <= workloads
+    assert workloads == ALLOWED  # exactly one consumer: the job's two templates, nothing else
+    assert BOOTSTRAP not in holders  # the realm Job never sees the private key
+
+
+@pytest.mark.parametrize("profile", sorted(PROFILES))
+def test_the_realm_job_reads_only_the_public_jwks(profile: str) -> None:
+    docs = _render(*PROFILES[profile])
+    readers = {(_kind(d), _name(d)) for d in docs if JWKS_PROBE in d}
+    assert readers == {BOOTSTRAP}, f"{profile}: {sorted(readers)}"
+    [bootstrap] = [d for d in docs if (_kind(d), _name(d)) == BOOTSTRAP]
+    assert f"configMapKeyRef: {{name: {JWKS_PROBE}, key: jwks.json" in bootstrap
 
 
 @pytest.mark.parametrize("profile", sorted(PROFILES))
@@ -109,7 +119,11 @@ def test_in_the_job_the_secret_is_a_read_only_file_never_an_environment_variable
         assert f"secretName: {PROBE}" in doc
         assert "defaultMode: 0400" in doc
         assert re.search(r"mountPath: /run/secrets/sign-in-addresses, readOnly: true", doc)
-        assert "SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE" in doc
+        assert "SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE" in doc
+        assert "key: private-key.pem, path: private-key.pem" in doc
+        assert "postgresql://supportx_addresses:" in doc
+        assert "postgresql://supportx_app" not in doc
+        assert "app-db-password" not in doc
         before_volumes = doc.split("volumes:")[0]
         assert PROBE not in before_volumes  # never in env, envFrom or a secretKeyRef
 

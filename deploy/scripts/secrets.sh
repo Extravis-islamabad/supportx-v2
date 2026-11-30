@@ -9,12 +9,28 @@
 # (WP-014c), single-node evaluation installs.
 set -euo pipefail
 
-NAMESPACE="${1:-supportx}"
+NAMESPACE="supportx"
+SIGN_IN_KEY_STEP=""  # --rotate-sign-in-key | --switch-sign-in-key | --retire-sign-in-key
+SIGN_IN_KEY_IMPORT=""  # --sign-in-key-file FILE: bring your own P-256 private key
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --rotate-sign-in-key) SIGN_IN_KEY_STEP=--rotate ;;
+    --switch-sign-in-key) SIGN_IN_KEY_STEP=--switch ;;
+    --retire-sign-in-key) SIGN_IN_KEY_STEP=--retire ;;
+    --sign-in-key-file) SIGN_IN_KEY_IMPORT="${2:?--sign-in-key-file needs a file}"; shift ;;
+    -*) echo "secrets.sh: unknown option $1" >&2; exit 2 ;;
+    *) NAMESPACE="$1" ;;
+  esac
+  shift
+done
 APP_SECRET="supportx-app"
 KEYCLOAK_DB_SECRET="supportx-db-keycloak"
-# The sign-in address job's Keycloak account (D-190): its own Secret, so the chart can mount it
-# into that job alone (signInAddresses.secret). Rotate: Keycloak first, then this Secret.
+# The sign-in address job's Keycloak account (D-190): signed-JWT client auth, no shared secret.
+# Its PRIVATE key is its own Secret, mounted into that job alone (signInAddresses.secret); its
+# PUBLIC JWKS is a ConfigMap the realm Job reads (signInAddresses.jwks). Made here, by the operator
+# before install, as every other platform secret (helm template, GitOps and air-gapped work).
 ADDRESSES_SECRET="supportx-sign-in-addresses"
+ADDRESSES_JWKS="supportx-sign-in-addresses-jwks"
 # The HA SeaweedFS filers' database role (D-166, objectStorage.seaweedfs.ha): created everywhere,
 # read only with that on. CloudNativePG's managed role takes its password from it.
 FILER_DB_SECRET="supportx-db-seaweedfs-filer"
@@ -59,6 +75,7 @@ if kubectl -n "$NAMESPACE" get secret "$APP_SECRET" >/dev/null 2>&1; then
   # API keys' own HMAC key (audit row 26). Keys made before it move to it on their next call
   # while session-secret stays (docs/api/keys.md).
   add_missing api-key-secret "$(rand 32)"
+  add_missing addresses-db-password "$(rand 24)"  # the sign-in address job's own role (D-190)
   echo "secret $NAMESPACE/$APP_SECRET exists: existing values left unchanged"
 else
   kubectl -n "$NAMESPACE" create secret generic "$APP_SECRET" \
@@ -67,6 +84,7 @@ else
     --from-literal=relay-db-password="$(rand 24)" \
     --from-literal=session-secret="$(rand 32)" \
     --from-literal=api-key-secret="$(rand 32)" \
+    --from-literal=addresses-db-password="$(rand 24)" \
     --from-literal=centrifugo-token-secret="$(rand 32)" \
     --from-literal=centrifugo-api-key="$(rand 24)" \
     --from-literal=oidc-console-secret="$(rand 24)" \
@@ -107,10 +125,37 @@ else
   echo "secret $NAMESPACE/$FILER_DB_SECRET created"
 fi
 
-if kubectl -n "$NAMESPACE" get secret "$ADDRESSES_SECRET" >/dev/null 2>&1; then
-  echo "secret $NAMESPACE/$ADDRESSES_SECRET exists: left unchanged"
-else
+# The key pair (deploy/scripts/sign-in-key.sh): never regenerated without a rotation step, and a
+# rotation only ever adds a key to the JWKS first, so a re-run can't lock the job out.
+KEYDIR="$(umask 077; mktemp -d)"
+trap 'rm -rf "$KEYDIR"' EXIT
+apply_sign_in_key() {
   kubectl -n "$NAMESPACE" create secret generic "$ADDRESSES_SECRET" \
-    --from-literal=client-secret="$(rand 24)" >/dev/null
-  echo "secret $NAMESPACE/$ADDRESSES_SECRET created"
+    --from-file=private-key.pem="$KEYDIR/private-key.pem" \
+    $( [ -e "$KEYDIR/next-key.pem" ] && printf -- '--from-file=next-key.pem=%s' "$KEYDIR/next-key.pem" ) \
+    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+  kubectl -n "$NAMESPACE" create configmap "$ADDRESSES_JWKS" --from-file=jwks.json="$KEYDIR/jwks.json" \
+    --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+}
+if kubectl -n "$NAMESPACE" get secret "$ADDRESSES_SECRET" >/dev/null 2>&1; then
+  if [ -z "$SIGN_IN_KEY_STEP" ]; then
+    echo "secret $NAMESPACE/$ADDRESSES_SECRET exists: left unchanged (rotate with --rotate-sign-in-key)"
+  else
+    kubectl -n "$NAMESPACE" get secret "$ADDRESSES_SECRET" -o jsonpath='{.data.private-key\.pem}' |
+      base64 -d >"$KEYDIR/private-key.pem"
+    next="$(kubectl -n "$NAMESPACE" get secret "$ADDRESSES_SECRET" -o jsonpath='{.data.next-key\.pem}')"
+    [ -n "$next" ] && printf '%s' "$next" | base64 -d >"$KEYDIR/next-key.pem"
+    kubectl -n "$NAMESPACE" get configmap "$ADDRESSES_JWKS" -o jsonpath='{.data.jwks\.json}' >"$KEYDIR/jwks.json"
+    bash "$(dirname "$0")/sign-in-key.sh" "$KEYDIR" "$SIGN_IN_KEY_STEP" >/dev/null
+    apply_sign_in_key
+    echo "sign-in key: $SIGN_IN_KEY_STEP done; run a Helm upgrade so the realm Job registers the JWKS"
+  fi
+else
+  if [ -n "$SIGN_IN_KEY_IMPORT" ]; then
+    bash "$(dirname "$0")/sign-in-key.sh" "$KEYDIR" --import "$SIGN_IN_KEY_IMPORT" >/dev/null
+  else
+    bash "$(dirname "$0")/sign-in-key.sh" "$KEYDIR" >/dev/null
+  fi
+  apply_sign_in_key
+  echo "secret $NAMESPACE/$ADDRESSES_SECRET and configmap $NAMESPACE/$ADDRESSES_JWKS created"
 fi
