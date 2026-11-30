@@ -1798,6 +1798,15 @@ with lane C's WP-034.
     `estimated_cost`.
   - Gaps: an organization cost-centre list (lane B's module); the actual cost beside the charged
     amount in the export needs a stored figure (follow-up); what is charged awaits Haider.
+- [~] **D-189 + D-192, the charge is the approved estimate; material edits go back** (migration
+  0212):
+  - `approved_estimate` is fixed when the approval completes (at submission without one) and
+    charged.
+  - A material edit after approval restarts at the first affected stage (stage 1 when the price
+    moves), with earlier stages kept as a system action (`kept_from_id`).
+  - Once fulfilment has started, the edit is refused (409).
+  - Open tasks are cancelled and re-planned.
+  - Follow-up: D-189's tenant setting to charge the actual cost instead (not built).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
