@@ -1175,6 +1175,7 @@ export const en = {
   'event_type.identity_access.service_account.needs_owner': 'Service account needs a new owner',
   'event_type.identity_access.session.tenant_switched': 'Switched organisation',
   'event_type.identity_access.sign_in.recorded': 'Sign-in logged',
+  'event_type.identity_access.sign_in_addresses.changed': 'Sign-in addresses changed',
   'event_type.identity_access.sign_in_secret.expiring': 'Sign-in certificate or secret running out',
   'event_type.identity_access.sso_provider.changed': 'Single sign-on set-up changed',
   'event_type.identity_access.support_grant.changed': 'Vendor support access changed',

@@ -152,6 +152,9 @@ export const ar: LabelResource = {
   'domains.remove': 'إزالة',
   'domains.remove_body': 'سيتوقف عن فتح مؤسستك فورًا.',
   'domains.remove_title': 'إزالة {{host}}؟',
+  'domains.sign_in_addresses': 'تسجيل الدخول على هذه العناوين:',
+  'domains.sign_in_failing':
+    'تعذّر تسجيل عناوين تسجيل الدخول منذ عدة دقائق. يحتاج مسؤول التثبيت إلى التحقق من إعداد تسجيل الدخول.',
   'domains.status': 'الحالة',
   'domains.subdomain': 'عنوانك:',
   'domains.title': 'العناوين',
@@ -476,6 +479,11 @@ export const ar: LabelResource = {
   'secret_type.client_secret': 'سر العميل',
   'secret_type.password': 'كلمة المرور',
   'secret_type.refresh_token': 'رمز تسجيل الدخول',
+  'sign_in_address_state.drift': 'متوقف: تم تغيير إعدادات تسجيل الدخول',
+  'sign_in_address_state.failed': 'لم يُسجَّل بعد: ستُعاد المحاولة',
+  'sign_in_address_state.pending': 'قيد التسجيل (بضع دقائق)',
+  'sign_in_address_state.refused': 'مرفوض: تعذّر استخدام أحد العناوين',
+  'sign_in_address_state.registered': 'جاهز',
   'sync_scope.all_users': 'الجميع في الدليل',
   'sync_scope.groups': 'أعضاء مجموعات مختارة',
 };

@@ -158,6 +158,9 @@ export const ur: LabelResource = {
   'domains.remove': 'ہٹائیں',
   'domains.remove_body': 'یہ فوراً آپ کا ادارہ کھولنا بند کر دے گا۔',
   'domains.remove_title': '{{host}} ہٹائیں؟',
+  'domains.sign_in_addresses': 'ان پتوں پر سائن اِن:',
+  'domains.sign_in_failing':
+    'سائن اِن کے پتے کئی منٹ سے رجسٹر نہیں ہو سکے۔ انسٹالیشن کے منتظم کو سائن اِن کی ترتیب دیکھنی ہوگی۔',
   'domains.status': 'حالت',
   'domains.subdomain': 'آپ کا پتہ:',
   'domains.title': 'پتے',
@@ -481,6 +484,11 @@ export const ur: LabelResource = {
   'secret_type.client_secret': 'کلائنٹ سیکرٹ',
   'secret_type.password': 'پاس ورڈ',
   'secret_type.refresh_token': 'سائن اِن ٹوکن',
+  'sign_in_address_state.drift': 'رکا ہوا: سائن اِن کی ترتیبات بدلی گئیں',
+  'sign_in_address_state.failed': 'ابھی رجسٹر نہیں ہوا: دوبارہ کوشش ہوگی',
+  'sign_in_address_state.pending': 'رجسٹر ہو رہا ہے (چند منٹ)',
+  'sign_in_address_state.refused': 'مسترد: ایک پتہ استعمال نہیں ہو سکا',
+  'sign_in_address_state.registered': 'تیار',
   'sync_scope.all_users': 'ڈائریکٹری میں سب',
   'sync_scope.groups': 'منتخب گروپس کے ارکان',
 };

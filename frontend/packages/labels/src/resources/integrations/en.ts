@@ -155,6 +155,9 @@ export const en = {
   'domains.remove': 'Remove',
   'domains.remove_body': 'It stops opening your organisation at once.',
   'domains.remove_title': 'Remove {{host}}?',
+  'domains.sign_in_addresses': 'Sign-in on these addresses:',
+  'domains.sign_in_failing':
+    'Sign-in addresses could not be registered for several minutes. An installation administrator needs to check the sign-in set-up.',
   'domains.status': 'Status',
   'domains.subdomain': 'Your address:',
   'domains.title': 'Addresses',
@@ -481,6 +484,11 @@ export const en = {
   'secret_type.client_secret': 'Client secret',
   'secret_type.password': 'Password',
   'secret_type.refresh_token': 'Sign-in token',
+  'sign_in_address_state.drift': 'Stopped: the sign-in settings were changed',
+  'sign_in_address_state.failed': 'Not registered yet: will retry',
+  'sign_in_address_state.pending': 'Being registered (a few minutes)',
+  'sign_in_address_state.refused': 'Refused: an address could not be used',
+  'sign_in_address_state.registered': 'Ready',
   'sync_scope.all_users': 'Everyone in the directory',
   'sync_scope.groups': 'Members of chosen groups',
 } as const;

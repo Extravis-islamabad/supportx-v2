@@ -1,7 +1,7 @@
 import { Col, Flex, List, Row, Skeleton, Typography } from 'antd';
 import { useNavigate } from 'react-router';
 
-import { useSecurityOverview, type SecurityFlag } from '@supportx/api-client';
+import { useSecurityOverview, useSignInAddresses, type SecurityFlag } from '@supportx/api-client';
 import {
   KpiTile,
   SettingsCard,
@@ -70,6 +70,8 @@ export function SecurityOverview() {
   const { intlLocale } = useAppearance();
   const dates = useDateTime();
   const found = useSecurityOverview();
+  // D-190 (lane C): the sign-in address job's state shows here too, not only on the domain screen.
+  const signIn = useSignInAddresses();
   const open = useOpen();
   const number = new Intl.NumberFormat(intlLocale);
   const n = (value: number) => number.format(value);
@@ -190,6 +192,22 @@ export function SecurityOverview() {
             </Col>
           ))}
         </Row>
+        {signIn.data !== undefined && signIn.data.state !== 'registered' && (
+          <Flex gap={8} align="center" wrap data-testid="security-sign-in-addresses">
+            <ToneTag tone={signIn.data.failing ? 'error' : 'warning'}>
+              {t(
+                signIn.data.failing
+                  ? 'security.sign_in_addresses.failing'
+                  : 'security.sign_in_addresses.attention',
+              )}
+            </ToneTag>
+            <Typography.Text>
+              {t('security.sign_in_addresses.state', {
+                state: t(`sign_in_address_state.${signIn.data.state}`),
+              })}
+            </Typography.Text>
+          </Flex>
+        )}
         <div>
           <Typography.Title level={5} id="security-flags-title" style={{ marginTop: 0 }}>
             {t('security.overview.flags')}

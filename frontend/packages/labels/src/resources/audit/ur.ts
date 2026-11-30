@@ -1172,6 +1172,7 @@ export const ur: LabelResource = {
   'event_type.identity_access.service_account.needs_owner': 'سروس اکاؤنٹ کو نئے مالک کی ضرورت ہے',
   'event_type.identity_access.session.tenant_switched': 'ادارہ تبدیل کیا',
   'event_type.identity_access.sign_in.recorded': 'سائن اِن درج ہوا',
+  'event_type.identity_access.sign_in_addresses.changed': 'سائن اِن کے پتے بدل گئے',
   'event_type.identity_access.sign_in_secret.expiring':
     'سائن اِن سرٹیفکیٹ یا خفیہ کلید ختم ہو رہی ہے',
   'event_type.identity_access.sso_provider.changed': 'سنگل سائن آن کا سیٹ اپ بدلا',

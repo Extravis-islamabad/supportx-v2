@@ -55,6 +55,7 @@ export const queryKeys = {
     settings: ['identity', 'settings'] as const,
     sso: ['identity', 'sso'] as const,
     domains: ['identity', 'domains'] as const,
+    signInAddresses: ['identity', 'sign-in-addresses'] as const,
     invitations: ['identity', 'invitations'] as const,
     personInvitations: (userId: string) => ['identity', 'invitations', userId] as const,
     mfa: ['identity', 'mfa'] as const,

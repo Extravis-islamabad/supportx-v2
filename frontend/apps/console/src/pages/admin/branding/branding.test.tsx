@@ -281,6 +281,29 @@ describe('addresses', () => {
     ).toBeGreaterThan(0);
     expect(screen.getByText('Check failed')).toBeTruthy();
   });
+
+  it('D-190: the addresses say whether sign-in on them is registered yet, and when it keeps failing', async () => {
+    api({
+      me: ADMIN,
+      routes: {
+        'GET /api/v1/organization/branding/settings': { body: settings() },
+        'POST /api/v1/organization/branding/check': { body: PASSING },
+        'GET /api/v1/organization/domains': {
+          body: { subdomain: 'demo.support.example', point_to: 'demo.support.example', items: [] },
+        },
+        'GET /api/v1/identity/sign-in-addresses': {
+          body: { state: 'failed', failing: true, last_run_at: '2026-11-30T10:00:00Z' },
+        },
+      },
+    });
+    render(<App />);
+    const row = await screen.findByTestId('domains-sign-in');
+    expect(row.textContent).toContain('Not registered yet: will retry');
+    expect(screen.getByTestId('domains-sign-in-failing').textContent).toContain(
+      'An installation administrator needs to check the sign-in set-up.',
+    );
+    expect(row.textContent).not.toContain('failed'); // a label, never the raw code
+  });
 });
 
 // ---- WP-017-FIX: the QA bugs of ~/Desktop/qa-wp017/QA-REPORT.md, one test (or more) per ID ----

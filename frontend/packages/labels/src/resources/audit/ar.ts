@@ -1165,6 +1165,7 @@ export const ar: LabelResource = {
   'event_type.identity_access.service_account.needs_owner': 'حساب خدمة يحتاج إلى مالك جديد',
   'event_type.identity_access.session.tenant_switched': 'تم تبديل المؤسسة',
   'event_type.identity_access.sign_in.recorded': 'سُجّل تسجيل دخول',
+  'event_type.identity_access.sign_in_addresses.changed': 'تغيّرت عناوين تسجيل الدخول',
   'event_type.identity_access.sign_in_secret.expiring':
     'شهادة أو سر لتسجيل الدخول على وشك الانتهاء',
   'event_type.identity_access.sso_provider.changed': 'تغيّر إعداد تسجيل الدخول الموحّد',

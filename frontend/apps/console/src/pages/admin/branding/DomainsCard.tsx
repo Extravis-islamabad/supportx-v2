@@ -1,4 +1,4 @@
-import { App, Card, Flex, Input, List, Modal, Space, Typography } from 'antd';
+import { Alert, App, Card, Flex, Input, List, Modal, Space, Typography } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -8,6 +8,7 @@ import {
   useAddDomain,
   useDomains,
   useRemoveDomain,
+  useSignInAddresses,
   useUploadCertificate,
   useVerifyDomain,
   type CustomDomain,
@@ -31,6 +32,15 @@ import { domainProblem, fieldProblems, pemProblem } from './checks';
 import { FieldProblem } from './FieldProblem';
 
 const DOMAINS_CHANGED = 'organization.domains_changed';
+// The sign-in address job moved this tenant's state (D-190): only a refetch signal.
+const SIGN_IN_ADDRESSES_CHANGED = 'identity.sign_in_addresses_changed';
+const SIGN_IN_TONE = {
+  pending: 'warning',
+  registered: 'success',
+  failed: 'error',
+  refused: 'error',
+  drift: 'error',
+} as const;
 const STATUS_TONE = { pending: 'default', verified: 'success', failed: 'error' } as const;
 /** Refusals of a domain that are about the host typed, said at the field (QA BUG-02). */
 const HOST_CONFLICTS = new Set(['domain_taken', 'domain_limit']);
@@ -213,6 +223,7 @@ export function DomainsCard() {
   const { message, modal } = App.useApp();
   const queryClient = useQueryClient();
   const domains = useDomains();
+  const signIn = useSignInAddresses();
   const add = useAddDomain();
   const verify = useVerifyDomain();
   const remove = useRemoveDomain();
@@ -226,6 +237,9 @@ export function DomainsCard() {
   useTenantChannel((event) => {
     if (event.type === DOMAINS_CHANGED) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.branding.domains });
+    }
+    if (event.type === SIGN_IN_ADDRESSES_CHANGED) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.identity.signInAddresses });
     }
   });
 
@@ -246,6 +260,22 @@ export function DomainsCard() {
           <Typography.Text data-testid="domains-subdomain">
             {t('domains.subdomain')} <Typography.Text code>{data.subdomain}</Typography.Text>
           </Typography.Text>
+        )}
+        {signIn.data !== undefined && (
+          <Flex gap={8} align="center" wrap data-testid="domains-sign-in">
+            <Typography.Text>{t('domains.sign_in_addresses')}</Typography.Text>
+            <ToneTag tone={SIGN_IN_TONE[signIn.data.state]}>
+              {t(`sign_in_address_state.${signIn.data.state}`)}
+            </ToneTag>
+          </Flex>
+        )}
+        {signIn.data?.failing === true && (
+          <Alert
+            type="error"
+            showIcon
+            message={t('domains.sign_in_failing')}
+            data-testid="domains-sign-in-failing"
+          />
         )}
         <Typography.Text type="secondary">
           {t('domains.how', { target: data?.point_to ?? '' })}
