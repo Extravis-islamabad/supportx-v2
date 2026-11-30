@@ -220,3 +220,22 @@ def next_target(plan: CallPlan, tried: Sequence[tuple[Target, Fault]]) -> Target
             return plan.primary
         return plan.fallback
     return None
+
+
+_RATE_LIMITED = 429
+_AUTH = frozenset({401, 403})
+_SERVER = 500
+_TIMEOUT_STATUSES = frozenset({408, 504})
+
+
+def fault_of_status(status: int | None) -> Fault:
+    """A provider's HTTP status as a fault; None is no answer at all (connection failure)."""
+    if status is None or (status >= _SERVER and status not in _TIMEOUT_STATUSES):
+        return Fault.UNAVAILABLE
+    if status in _TIMEOUT_STATUSES:
+        return Fault.TIMEOUT
+    if status == _RATE_LIMITED:
+        return Fault.RATE_LIMITED
+    if status in _AUTH:
+        return Fault.AUTH
+    return Fault.REFUSED

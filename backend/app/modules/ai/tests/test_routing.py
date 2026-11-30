@@ -16,6 +16,7 @@ from app.modules.ai.domain.routing import (
     RouteProblem,
     RouteSpec,
     Target,
+    fault_of_status,
     next_target,
     plan_call,
     route_problems,
@@ -113,3 +114,22 @@ def test_a_fault_the_same_request_would_repeat_goes_straight_to_the_fallback(fau
     assert next_target(plan, [(CLOUD_T, fault)]) == LOCAL_T
     alone = plan_call("x", [RouteSpec(None, CLOUD_T)], PROVIDERS, OPEN, local_model="m")
     assert next_target(alone, [(CLOUD_T, fault)]) is None
+
+
+@pytest.mark.parametrize(
+    ("status", "fault"),
+    [
+        (None, Fault.UNAVAILABLE),
+        (500, Fault.UNAVAILABLE),
+        (503, Fault.UNAVAILABLE),
+        (504, Fault.TIMEOUT),
+        (408, Fault.TIMEOUT),
+        (429, Fault.RATE_LIMITED),
+        (401, Fault.AUTH),
+        (403, Fault.AUTH),
+        (400, Fault.REFUSED),
+        (404, Fault.REFUSED),
+    ],
+)
+def test_a_provider_status_becomes_a_fault(status: int | None, fault: Fault) -> None:
+    assert fault_of_status(status) is fault
