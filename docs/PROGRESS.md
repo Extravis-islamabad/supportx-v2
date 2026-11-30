@@ -3561,6 +3561,9 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   it today (D-190 condition 3; lane C).
 - [ ] **Follow-up (ADR-054):** a platform-operator screen for the platform audit chain; until then
   it is read with `python -m tooling.platform_audit verify|export` only.
+- [ ] **Follow-up (ADR-054, the coordinator 2026-12-01):** an operator setting for the platform
+  audit retention (a `deploy_migrate` value, never lower than 400 days). Until then the purge's
+  floor is 400 days, and only migrator SQL can lengthen it (`platform_audit_settings`).
 - **Depends on:** WP-010, WP-014, WP-016
 
 ### [x] WP-039 — Identity: SSO, MFA, invitations, sessions, my account (lane B; D-089, D-094; ADR-036; sessions 1-3 done 2026-10-27/28)

@@ -654,4 +654,4 @@ class PlatformAuditSettings(Base):
 
     singleton: Mapped[bool] = mapped_column(primary_key=True, server_default=text("true"))
     retention_days: Mapped[int | None] = mapped_column(Integer)
-    updated_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
+    updated_at: Mapped[datetime] = mapped_column(server_default=text("now()"), onupdate=utc_now)
