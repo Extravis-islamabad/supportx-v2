@@ -269,7 +269,7 @@ async def test_the_realm_jobs_role_only_appends(writer: Database) -> None:
         "SELECT * FROM organization_sign_in_hosts()",
         "SELECT * FROM sign_in_job_state()",
         "SELECT * FROM platform_audit_rows(0, 10)",
-        "SELECT platform_audit_purge(now() - interval '400 days')",
+        "SELECT platform_audit_purge()",
     ):
         async with writer.platform_session() as session:
             with pytest.raises(Exception, match="permission denied"):
