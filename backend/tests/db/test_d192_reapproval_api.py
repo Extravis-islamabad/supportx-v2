@@ -11,6 +11,7 @@ Real PostgreSQL with RLS. The coordinator's conditions (2026-11-30):
 - `kept_from_id` stays inside its tenant.
 """
 
+import json
 import uuid
 from typing import Any
 
@@ -246,6 +247,19 @@ async def test_once_fulfilment_started_a_material_edit_is_refused(world: World) 
     refused = await _change(world, a, record, quantity=3)
     assert problem(refused) == (409, "request_in_fulfilment")
     assert (await fresh(world, a, record))["quantity"] in (None, 1)  # nothing saved
+    # The coordinator: history explains it (own transaction), keys and reason, never values.
+    lines = await world.sql(
+        "SELECT new_value, reason, actor_id FROM field_changes WHERE tenant_id = $1"
+        " AND record_id = $2 AND field = 'edit_refused'",
+        a.tenant, uuid.UUID(record["id"]),
+    )  # fmt: skip
+    [line] = lines
+    assert line["reason"] == "request_in_fulfilment"
+    assert json.loads(line["new_value"]) == {"keys": ["quantity"]}
+    assert line["actor_id"] == str(a.admin)  # who tried
+    seen = await world.call("GET", f"{SR}/{record['id']}/history", a, a.tech_a)
+    assert seen.status_code == 200, seen.text
+    assert "500.00" not in seen.text  # the estimate's amount never reaches a viewer
 
 
 async def test_with_no_approval_the_estimate_is_approved_at_submission(world: World) -> None:

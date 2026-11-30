@@ -15,7 +15,7 @@ flagged on the record's history, with no restart (the WP plan's Q7).
 """
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sqlalchemy import select, update
@@ -49,6 +49,7 @@ FIELD = "approval_restarted"  # the record's history line
 FLAGGED = "approval_restart_skipped"  # before D-192: changed after fulfilment started (history)
 KEPT = "approval_kept"  # D-192: earlier stages' decisions kept into the new round (system)
 IN_FULFILMENT = "request_in_fulfilment"  # D-192: a material edit once fulfilment started
+REFUSED = "edit_refused"  # D-192: the refused edit's own history line (keys and why, no values)
 LINK_OBJECT = "work_item_approval"
 _RUNNING = (ApprovalStatus.PENDING.value, ApprovalStatus.APPROVED.value)
 
@@ -421,3 +422,29 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
 
 
 __all__ = ["FIELD", "FLAGGED", "RESTARTED", "change_answers", "check", "restart"]
+
+
+async def note_refused(
+    session: AsyncSession, record_id: uuid.UUID, keys: Sequence[str], *, source: Source
+) -> None:
+    """D-192: a refused edit's history line, written in its own transaction after the refusal.
+
+    Who tried (the session's person), which keys, and why (`request_in_fulfilment`); never the
+    values or an amount. The caller opens a fresh tenant session: the refused request's own
+    transaction rolls back, as an audited refusal's entry does (`log_refusal`).
+    """
+    version = await session.scalar(select(WorkItem.version).where(WorkItem.id == record_id))
+    if version is None:
+        return
+    record_type = await session.scalar(select(WorkItem.type).where(WorkItem.id == record_id))
+    await record_changes(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=record_id,
+        version=version,
+        kind="child_changed",
+        changes=[Change(REFUSED, None, {"keys": list(keys)})],
+        source=source,
+        reason=IN_FULFILMENT,
+        subtype=record_type,
+    )
