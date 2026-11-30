@@ -112,6 +112,10 @@ async def check(  # noqa: PLR0913 - what changed and how, explicit
     )
     if not change.keys:
         return []  # not material: nothing restarts (a phone, a note)
+    if await _fulfilment_started(session, record):
+        # D-192 for every request, with or without an approval (lane B's #656 notes): once
+        # fulfilment started a material change is refused, and the whole save rolls back.
+        raise Conflict(code=IN_FULFILMENT, params={"keys": ",".join(change.keys)})
     if record.approval_status == ApprovalStatus.NOT_NEEDED.value:
         if change.price_moving:
             await _approved_now(session, record, source)
@@ -119,10 +123,6 @@ async def check(  # noqa: PLR0913 - what changed and how, explicit
     if record.approval_status not in _RUNNING:
         return []
     keys = list(change.keys)
-    if await _fulfilment_started(session, record):
-        # Defensive (lane B's #656 review): a material change reaching here after fulfilment
-        # started (a requested-for PATCH) is refused; the whole save rolls back with it.
-        raise Conflict(code=IN_FULFILMENT, params={"keys": ",".join(keys)})
     stages = stage_snapshot.from_json(record.approval_stages) if record.approval_stages else ()
     start = domain.first_affected_stage(stages, change)
     await restart(
