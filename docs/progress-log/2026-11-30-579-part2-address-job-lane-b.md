@@ -51,3 +51,30 @@
 - the FGAP v2 JSON shapes confirmed on a private Keycloak 26.8.1;
 - where the "failing" alert is delivered beyond the screen and the event (no alerting stack in the
   chart yet; WP-014b S3).
+
+**Build review of #655 (same day; the coordinator and lane C), now built:**
+- **Condition 1:** the job's own role `supportx_addresses` (the role bootstrap, deploy migrate,
+  compose, the test harness): no BYPASSRLS, no business-table grant, EXECUTE only on
+  `sign_in_wanted_addresses()` and `sign_in_record(...)` plus its run table. DB tests log in as it.
+- **client-jwt** replaces the shared secret: an ES256 assertion (iss = sub = the client ID, aud =
+  the realm issuer, a unique jti, 60 s, kid = RFC 7638 thumbprint).
+  - The realm Job registers only the public JWKS (one or two keys while rotating).
+  - `deploy/scripts/sign-in-key.sh` makes, rotates, switches and retires the pair, or imports the
+    operator's own; `secrets.sh` runs it.
+  - The chart allows exactly one consumer of the private key's Secret.
+- **Drift:** judged against the shipped settings the realm Job resets (and the account's own auth
+  settings), never read back from the client; audited by key name.
+- **ADR-054, in 0213:**
+  - a platform audit chain: RLS enabled, no policy, no grant;
+  - one append definer that computes every hash under the tenant chain's lock, with a closed code
+    list and per-code key allow-lists;
+  - anchored, purged behind an anchor and verified by the integrity job; read by CLI only.
+- The run table is for operations only, never the audit.
+
+**Tests (no heavy slot):**
+- identity and audit unit tests plus the realm Job, key-script, chart, bootstrap-SQL and no-route
+  tests: all passing;
+- chart-lint with kubeconform in every profile;
+- ruff, mypy, import-linter and events-check clean.
+**Not run (heavy slot):** `tests/db/test_client_addresses.py`, `tests/db/test_platform_audit.py`,
+the 0213 migration test, the full `tests/test_*.py`, and the private-Keycloak run.
