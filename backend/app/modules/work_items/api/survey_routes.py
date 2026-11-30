@@ -230,7 +230,9 @@ async def validate_definition(
 ) -> SurveyValidationOut:
     """The server's rules for the designer to show inline, nothing saved (empty: publishable).
 
-    The body is the same typed, size-capped shape a save takes (lane C's #654 ask 8). With
+    The body is the same typed, size-capped shape a save takes (lane C's #654 ask 8): a body
+    that doesn't fit that shape is a 422 whose field paths are `body.<field>.<index>.<field>`
+    (FastAPI's), while the rules' problems and warnings here use `questions[0].kind` paths. With
     `definition_id`, the one-enabled-per-type rule and the republish warnings are included.
     """
     given = _given(body)

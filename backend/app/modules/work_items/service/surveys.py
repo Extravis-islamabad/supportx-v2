@@ -241,9 +241,12 @@ async def warnings(
         return []
     published = (await version(session, subject, definition_id, row.published_version)).content
     found: list[rules.Problem] = []
-    before = [str(lvl.get("code")) for lvl in published.get("scale") or []]
-    after = [str(lvl.get("code")) for lvl in given.get("scale") or [] if isinstance(lvl, Mapping)]
-    found += [(f"scale.{code}", "level_dropped") for code in rules.dropped_levels(before, after)]
+    # Only what was sent is compared: an omitted scale or question list changes nothing
+    # (lane C's #654 note 1: a partial body is not a deletion).
+    if "scale" in given:
+        before = [str(lvl.get("code")) for lvl in published.get("scale") or []]
+        after = [str(lvl.get("code")) for lvl in given["scale"] or [] if isinstance(lvl, Mapping)]
+        found += [(f"scale.{c}", "level_dropped") for c in rules.dropped_levels(before, after)]
     kinds = {q.get("key"): q.get("kind") for q in published.get("questions") or []}
     for i, q in enumerate(given.get("questions") or []):
         if (

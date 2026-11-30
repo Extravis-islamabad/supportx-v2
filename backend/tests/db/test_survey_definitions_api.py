@@ -320,3 +320,15 @@ async def test_republish_warns_of_dropped_levels_and_changed_kinds(world: World)
     warned = {(w["field"], w["code"]) for w in checked.json()["warnings"]}
     assert ("scale.poor", "level_dropped") in warned
     assert ("questions[0].kind", "kind_changed") in warned
+
+
+async def test_a_partial_validate_body_warns_of_nothing_it_did_not_send(world: World) -> None:
+    """Lane C's #654 note 1: omitting the scale is not dropping every level."""
+    a = world.a
+    row = await _published(world, a)
+    checked = await world.call(
+        "POST", f"{BASE}/validate?definition_id={row['id']}", a, a.admin,
+        json={"names": {"en": "Renamed"}, "record_types": ["service_request"]}, headers=CONSOLE,
+    )  # fmt: skip
+    assert checked.status_code == 200, checked.text
+    assert checked.json()["warnings"] == []
