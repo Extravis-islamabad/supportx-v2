@@ -506,6 +506,8 @@ ROUTES = [
             "identity_access.mfa.changed",
             # Verified e-mail domains (WP-057 S5d): IDs and a change code only.
             "identity_access.verified_domain.changed",
+            # A tenant's sign-in addresses (#579 part 2, D-190): a state code only.
+            "identity_access.sign_in_addresses.changed",
         ),
         _identity_changed,
     ),

@@ -16,9 +16,12 @@ addresses (the clients' own base URLs, the mobile return address) are never mana
 removed; an entry of any other shape (added by hand by an operator) is left alone. Pure: no I/O.
 """
 
+import hashlib
+import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import Literal
 from urllib.parse import urlsplit
 
 CALLBACK_PATH = "/api/v1/auth/callback"  # as identity_access/service/auth.py CALLBACK_PATH
@@ -187,3 +190,74 @@ def change(
         web_origins=gone(current.web_origins, want.web_origins),
     )
     return Change(client.client_id, add, remove)
+
+
+# --- the registration job's rules (#579 part 2, D-190) -------------------------------------------
+
+# The only keys the job may change on a client (D-190 condition b).
+ADDRESS_KEYS = frozenset({"redirectUris", "webOrigins"})
+# Left out of a client's settings fingerprint: the addresses themselves, and the secret (never
+# stored or compared).
+_UNFINGERPRINTED = ADDRESS_KEYS | {"secret"}
+
+# Job outcomes: the run's record (`sign_in_address_runs.outcome`) and the tenant's state.
+RUN_UNCHANGED, RUN_APPLIED, RUN_REFUSED, RUN_DRIFT, RUN_FAILED = (
+    "unchanged",
+    "applied",
+    "refused",
+    "drift",
+    "failed",
+)
+State = Literal["pending", "registered", "failed", "refused", "drift"]
+STATE_PENDING: State = "pending"
+STATE_REGISTERED: State = "registered"
+STATE_FAILED: State = "failed"
+STATE_REFUSED: State = "refused"
+STATE_DRIFT: State = "drift"
+# Consecutive failed runs before a tenant's state raises the failing event (D-190 condition 3).
+FAILING_AFTER = 3
+
+
+def valid_entry(client: ClientBase, entry: str, *, allow_http: bool) -> bool:
+    """Whether the job may write `entry` on `client` (lane C's #579 points, checked before a PUT).
+
+    Exactly SupportX's shape (`managed_host`: the callback or the bare origin on a plain host
+    name, no wildcard, query, fragment, credentials or IP literal), and https unless this
+    installation is the local dev one.
+    """
+    if managed_host(client, entry) is None:
+        return False
+    return urlsplit(entry).scheme == "https" or allow_http
+
+
+def addresses_of(representation: Mapping[str, object]) -> Addresses:
+    """A client representation's redirect URIs and web origins."""
+
+    def strings(key: str) -> frozenset[str]:
+        found = representation.get(key)
+        if not isinstance(found, list):
+            return frozenset()
+        return frozenset(e for e in found if isinstance(e, str))
+
+    return Addresses(redirect_uris=strings("redirectUris"), web_origins=strings("webOrigins"))
+
+
+def with_addresses(representation: Mapping[str, object], addresses: Addresses) -> dict[str, object]:
+    """The representation with only its two address lists replaced (sorted, so stable)."""
+    out = dict(representation)
+    out["redirectUris"] = sorted(addresses.redirect_uris)
+    out["webOrigins"] = sorted(addresses.web_origins)
+    return out
+
+
+def other_keys_changed(before: Mapping[str, object], after: Mapping[str, object]) -> list[str]:
+    """Keys outside the two address lists whose value differs: anything here refuses the write."""
+    keys = (set(before) | set(after)) - ADDRESS_KEYS
+    return sorted(k for k in keys if before.get(k) != after.get(k))
+
+
+def fingerprint(representation: Mapping[str, object]) -> str:
+    """A hash of a client's settings other than its addresses and secret (the drift check)."""
+    kept = {k: v for k, v in representation.items() if k not in _UNFINGERPRINTED}
+    blob = json.dumps(kept, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()

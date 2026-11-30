@@ -542,7 +542,7 @@ module = ModuleSpec(
         KEYCLOAK_SESSION_END,
         service_account_handover.OWNER_LEFT,
         verified_domains.DOMAIN_SYNC,
-        # ADR-031 (plan A): tenant addresses as the sign-in clients' callbacks.
+        # ADR-031, D-190: a tenant's addresses may have changed: marked pending for the job.
         client_addresses.CLIENT_ADDRESSES,
     ],
     # Realtime (WP-011): who may join which channel, and what identity events show on screens.
@@ -563,12 +563,8 @@ module = ModuleSpec(
         ScheduleSpec("identity_access__expiry_alerts", 86400, expiry_alerts.expiry_schedule),
         # REQ-SEC-010 (WP-057 S5d): domain checks, lapses and the Keycloak reconcile.
         ScheduleSpec("identity_access__verified_domains", 86400, verified_domains.check_schedule),
-        # ADR-031 (plan A): the clients' tenant addresses re-synced from the database.
-        ScheduleSpec(
-            "identity_access__client_addresses",
-            client_addresses.EVERY_SECONDS,
-            client_addresses.reconcile_schedule,
-        ),
+        # ADR-031: the clients' tenant addresses are registered by the short job, not the worker
+        # (D-190: no long-running Keycloak credential; workers/sign_in_addresses.py).
         # Sign-in key ring changes claimed at start-up, into every tenant's audit log (D-162).
         ScheduleSpec("identity_access__session_key_announce", 30, announce_session_keys),
         # GDPR erasures (ADR-052): expire unapproved requests, run approved ones step by step.
@@ -588,6 +584,11 @@ AUTHZ_CACHE_TTL_SECONDS = 300
 
 register_people_usage()
 
+# D-190: the sign-in address registration job (workers/sign_in_addresses.py), the only process
+# that writes tenant addresses to Keycloak.
+run_sign_in_address_job = client_addresses.run_with_secret_file
+SIGN_IN_ADDRESS_JOB_MODES = client_addresses.MODES
+
 __all__ = [
     "ASSET_MANAGER",
     "CHANGE_MANAGER",
@@ -603,6 +604,7 @@ __all__ = [
     "REQUIRED_MENTION_PORTS",
     "REQUIRED_PORTS",
     "SERVICE_DESK_MANAGER",
+    "SIGN_IN_ADDRESS_JOB_MODES",
     "SITE_ADMIN",
     "TEAM_LEAD",
     "AccessCriteria",
@@ -697,6 +699,7 @@ __all__ = [
     "restricted_fields",
     "role_names",
     "roles_for_service",
+    "run_sign_in_address_job",
     "scope_filter",
     "service_identity",
     "service_roles_out",

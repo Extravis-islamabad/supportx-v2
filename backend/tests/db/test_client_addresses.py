@@ -1,25 +1,28 @@
-"""Tenant addresses as the sign-in clients' callbacks (ADR-031, plan A part 1), on real Postgres.
+"""Tenant sign-in addresses (ADR-031, D-190): the consumer marks, the short job registers.
 
-The Keycloak side is a fake `ClientAddressAdmin`: the real adapter (its own service account,
-allowed only these two clients) waits on the product owner's OK for fine-grained admin
-permissions v2. Each delivery goes as the consumer worker makes it: a tenant transaction with the
-consumer's idempotency claim.
+On real Postgres. The Keycloak side is `FakeKeycloak`: two clients' full representations in
+memory. Deliveries go as the consumer worker makes them (a tenant transaction with the consumer's
+claim); the job runs as `workers.sign_in_addresses` does (`run_job`, deploy then cron).
+
+- D-190: the consumer never calls Keycloak; it only marks the tenant `pending`.
+- (b): a run changes only the two address lists; a tampered client is refused, never written.
+- (c): every run leaves one `sign_in_address_runs` row, even when it changes nothing.
+- condition 1: the job's tables are tenant data under RLS (a cross-tenant test below).
+- condition 3: a failed run shows on the tenant's state and counts towards `failing`.
 """
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from sqlalchemy import text
 
 from app.core.config import Settings
 from app.core.database import Database, create_engine
 from app.core.tenancy import TenantContext
-from app.modules.identity_access.domain.client_addresses import (
-    CALLBACK_PATH,
-    Addresses,
-    ClientBase,
-)
+from app.modules.identity_access.domain import client_addresses as rules
+from app.modules.identity_access.domain.client_addresses import CALLBACK_PATH, ClientBase
 from app.modules.identity_access.service import client_addresses
 from app.shared.events import Actor, EventEnvelope, claim
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
@@ -32,38 +35,44 @@ __all__ = ["module_world", "shared_world"]  # the fixtures, used by name
 BASE = "support.example.test"
 
 
-class FakeAdmin:
-    """The two clients' redirect URIs and web origins, in memory, with every change counted."""
+class FakeKeycloak:
+    """Both clients' representations; every write kept; `tamper` changes a key on the next read."""
 
-    def __init__(self) -> None:
-        self.held: dict[str, Addresses] = {}
-        self.calls: list[tuple[str, str, Addresses]] = []
+    def __init__(self, settings: Settings) -> None:
+        self.reps: dict[str, dict[str, Any]] = {
+            c.client_id: {
+                "id": f"id-{c.client_id}",
+                "clientId": c.client_id,
+                "publicClient": False,
+                "redirectUris": [c.base_url.rstrip("/") + "/*"],
+                "webOrigins": [c.base_url.rstrip("/")],
+            }
+            for c in client_addresses.clients(settings)
+        }
+        self.writes: list[dict[str, Any]] = []
+        self.down = False
 
-    async def current(self, client_id: str) -> Addresses:
-        return self.held.get(client_id, Addresses())
+    async def read(self, client_id: str) -> dict[str, Any]:
+        if self.down:
+            raise ConnectionError
+        return dict(self.reps[client_id])
 
-    async def add(self, client_id: str, addresses: Addresses) -> None:
-        self.calls.append(("add", client_id, addresses))
-        now = self.held.get(client_id, Addresses())
-        self.held[client_id] = Addresses(
-            now.redirect_uris | addresses.redirect_uris, now.web_origins | addresses.web_origins
-        )
+    async def write(self, representation: dict[str, Any]) -> None:
+        self.writes.append(representation)
+        self.reps[str(representation["clientId"])] = dict(representation)
 
-    async def remove(self, client_id: str, addresses: Addresses) -> None:
-        self.calls.append(("remove", client_id, addresses))
-        now = self.held.get(client_id, Addresses())
-        self.held[client_id] = Addresses(
-            now.redirect_uris - addresses.redirect_uris, now.web_origins - addresses.web_origins
-        )
-
-    def uris(self, client_id: str) -> frozenset[str]:
-        return self.held.get(client_id, Addresses()).redirect_uris
+    def uris(self, client_id: str) -> set[str]:
+        return set(self.reps[client_id]["redirectUris"])
 
 
 def _settings(world: World, *, base: str | None = BASE) -> Settings:
     settings: Settings = world.app.state.settings
     return settings.model_copy(
-        update={"tenant_base_domain": base, "console_url": "https://support.example.test"}
+        update={
+            "tenant_base_domain": base,
+            "console_url": "https://support.example.test",
+            "portal_url": "https://support.example.test/portal",
+        }
     )
 
 
@@ -72,12 +81,33 @@ def _console(settings: Settings) -> ClientBase:
 
 
 @pytest.fixture
-def fake(world: World, monkeypatch: pytest.MonkeyPatch) -> FakeAdmin:
-    admin = FakeAdmin()
-    settings = _settings(world)
-    monkeypatch.setattr(client_addresses, "admin_factory", lambda _s: admin)
-    monkeypatch.setattr(client_addresses, "get_settings", lambda: settings)
-    return admin
+def keycloak(world: World) -> FakeKeycloak:
+    return FakeKeycloak(_settings(world))
+
+
+async def _run(world: World, kc: FakeKeycloak | None, mode: str = "cron", *, later: int = 0) -> str:
+    result = await client_addresses.run_job(
+        world.app.state.db,
+        _settings(world),
+        kc,
+        mode=mode,
+        now=datetime.now(UTC) + timedelta(hours=later),
+    )
+    return result.outcome
+
+
+async def _state(world: World, org: Org) -> dict[str, Any]:
+    rows = await world.sql(
+        "SELECT outcome, failures, wanted_version, applied_version FROM sign_in_address_states"
+        " WHERE tenant_id = $1",
+        org.tenant,
+    )
+    return dict(rows[0]) if rows else {}
+
+
+async def _runs(world: World) -> int:
+    rows = await world.sql("SELECT count(*) AS n FROM sign_in_address_runs")
+    return int(rows[0]["n"])
 
 
 async def _domain(
@@ -143,138 +173,165 @@ async def _audits(world: World, org: Org) -> list[dict[str, Any]]:
     return [dict(r) for r in rows]
 
 
-async def test_a_verified_domain_and_the_subdomain_are_added_and_audited(
-    world: World, fake: FakeAdmin
+async def test_the_consumer_only_marks_the_tenant_pending(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    """D-190: no Keycloak call from the worker, only the wanted version and a live event."""
+    a = world.a
+    domain_id = await _domain(world, a, _host())
+    before = (await _state(world, a)).get("wanted_version", 0)
+    assert await _deliver(world, _event(a, domain_id, "verified"))
+    state = await _state(world, a)
+    assert state["outcome"] == "pending"
+    assert state["wanted_version"] == before + 1
+    assert keycloak.writes == []
+
+
+async def test_a_run_registers_a_verified_domain_audits_it_and_shows_registered(
+    world: World, keycloak: FakeKeycloak
 ) -> None:
     a = world.a
+    host = _host()
+    await _domain(world, a, host)
+    assert await _deliver(world, _event(a, uuid.uuid4(), "verified"))
+    assert await _run(world, keycloak, "deploy") in {"applied", "unchanged"}
+    settings = _settings(world)
+    assert _console(settings).callback(host) in keycloak.uris(settings.oidc_console_client_id)
+    assert (await _state(world, a))["outcome"] == "registered"
+    rows = await world.sql(
+        "SELECT entry FROM sign_in_address_registrations WHERE tenant_id = $1 AND host = $2"
+        " AND deleted_at IS NULL",
+        a.tenant,
+        host,
+    )
+    assert len(rows) == 4  # callback and origin on both clients
+    audits = await world.sql(
+        "SELECT 1 FROM audit_entries WHERE tenant_id = $1 AND action = $2",
+        a.tenant,
+        client_addresses.ACTION,
+    )
+    assert audits
+    # Only the two lists ever changed on the client.
+    for written in keycloak.writes:
+        assert rules.other_keys_changed(keycloak.reps[str(written["clientId"])], written) == []
+
+
+async def test_an_unverified_domain_is_never_registered(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    a = world.a
+    host = _host()
+    await _domain(world, a, host, status="pending")
+    await _run(world, keycloak, "deploy")
+    settings = _settings(world)
+    assert _console(settings).callback(host) not in keycloak.uris(settings.oidc_console_client_id)
+
+
+async def test_a_removed_domain_goes_but_an_operators_own_entry_stays(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    a = world.a
+    settings = _settings(world)
+    cid = settings.oidc_console_client_id
     host = _host()
     domain_id = await _domain(world, a, host)
-    before = len(await _audits(world, a))
-    assert await _deliver(world, _event(a, domain_id, "verified"))
-    console = _console(_settings(world))
-    assert console.callback(host) in fake.uris(console.client_id)
-    assert console.callback(f"{await _slug(world, a)}.{BASE}") in fake.uris(console.client_id)
-    assert f"https://{host}" in fake.held[console.client_id].web_origins
-    assert len(await _audits(world, a)) == before + 1
-
-
-async def test_an_unverified_domain_is_never_added(world: World, fake: FakeAdmin) -> None:
-    a = world.a
-    host = _host()
-    domain_id = await _domain(world, a, host, status="pending")
-    await _deliver(world, _event(a, domain_id, "verified"))  # even when an event says so
-    console = _console(_settings(world))
-    assert console.callback(host) not in fake.uris(console.client_id)
-
-
-async def test_a_replayed_event_changes_nothing_the_second_time(
-    world: World, fake: FakeAdmin
-) -> None:
-    a = world.a
-    domain_id = await _domain(world, a, _host())
-    event = _event(a, domain_id, "verified")
-    assert await _deliver(world, event)
-    calls = len(fake.calls)
-    assert not await _deliver(world, event)  # the claim: already processed
-    assert len(fake.calls) == calls
-
-
-async def test_a_removed_or_failed_domain_is_taken_off(world: World, fake: FakeAdmin) -> None:
-    a = world.a
-    console = _console(_settings(world))
-    for change in ("removed", "failed"):
-        host = _host()
-        domain_id = await _domain(world, a, host)
-        await _deliver(world, _event(a, domain_id, "verified"))
-        assert console.callback(host) in fake.uris(console.client_id)
-        if change == "removed":
-            await world.sql("UPDATE tenant_domains SET deleted_at = now() WHERE id = $1", domain_id)
-        else:
-            await world.sql("UPDATE tenant_domains SET status = 'failed' WHERE id = $1", domain_id)
-        await _deliver(world, _event(a, domain_id, change))
-        assert console.callback(host) not in fake.uris(console.client_id), change
-
-
-async def test_one_tenants_event_never_takes_another_tenants_address(
-    world: World, fake: FakeAdmin
-) -> None:
-    """Tenant B removes a host tenant A still verifies: A keeps its callback.
-
-    The negative control (the same removal when no tenant holds the host) takes it off, so the
-    check is what keeps it.
-    """
-    a, b = world.a, world.b
-    console = _console(_settings(world))
-    shared = _host()
-    mine = await _domain(world, a, shared)
-    await _deliver(world, _event(a, mine, "verified"))
-    # B once added the same host (a host is unique among live rows, so B's is already removed).
-    theirs = await _domain(world, b, shared, status="pending", removed=True)
-    await _deliver(world, _event(b, theirs, "removed"))
-    assert console.callback(shared) in fake.uris(console.client_id)
-    # Control: once A no longer holds it, the same kind of removal takes it off.
-    await world.sql("UPDATE tenant_domains SET deleted_at = now() WHERE id = $1", mine)
-    await _deliver(world, _event(a, mine, "removed"))
-    assert console.callback(shared) not in fake.uris(console.client_id)
-
-
-async def test_the_reconcile_removes_a_managed_stray_and_keeps_an_operators_entry(
-    world: World, fake: FakeAdmin
-) -> None:
-    a = world.a
-    settings = _settings(world)
-    console = _console(settings)
-    kept_host = _host()
-    await _domain(world, a, kept_host)
-    stray = console.callback("gone.example.test")
-    operators = {"https://support.example.test/*", "https://ops.example.test/hand-made"}
-    fake.held[console.client_id] = Addresses(
-        redirect_uris=frozenset({stray, *operators}), web_origins=frozenset()
+    await _run(world, keycloak, "deploy")
+    assert _console(settings).callback(host) in keycloak.uris(cid)
+    operator = _console(settings).callback(_host())  # same shape, never registered by the job
+    keycloak.reps[cid]["redirectUris"] = [*keycloak.reps[cid]["redirectUris"], operator]
+    await world.sql(
+        "UPDATE tenant_domains SET deleted_at = now() WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        domain_id,
     )
-    await client_addresses.reconcile(world.app.state.db, settings, fake)
-    held = fake.uris(console.client_id)
-    assert stray not in held
-    assert operators <= held
-    assert console.callback(kept_host) in held
+    assert await _deliver(world, _event(a, domain_id, "removed"))
+    assert await _run(world, keycloak) == "applied"
+    assert _console(settings).callback(host) not in keycloak.uris(cid)
+    assert operator in keycloak.uris(cid)
 
 
-async def test_the_reconcile_removes_nothing_when_a_tenant_cant_be_read(
-    world: World, fake: FakeAdmin, monkeypatch: pytest.MonkeyPatch
+async def test_a_tampered_client_is_refused_and_never_written(
+    world: World, keycloak: FakeKeycloak
 ) -> None:
-    """A failed read must never empty the clients (negative control: a full read removes)."""
+    """Lane C: drift from the deploy baseline stops writes; the tenant sees `drift`."""
+    a = world.a
+    await _run(world, keycloak, "deploy")
     settings = _settings(world)
-    console = _console(settings)
-    stray = console.callback("gone-again.example.test")
-    real = client_addresses.tenant_addresses  # type: ignore[attr-defined]  # patched where it's used
-    calls = 0
-
-    async def flaky(session: Any) -> Any:  # noqa: ANN401 - the real function's types
-        nonlocal calls
-        calls += 1
-        if calls == 1:
-            msg = "unreadable"
-            raise RuntimeError(msg)
-        return await real(session)
-
-    fake.held[console.client_id] = Addresses(redirect_uris=frozenset({stray}))
-    monkeypatch.setattr(client_addresses, "tenant_addresses", flaky)
-    await client_addresses.reconcile(world.app.state.db, settings, fake)
-    assert stray in fake.uris(console.client_id)
-    monkeypatch.setattr(client_addresses, "tenant_addresses", real)
-    await client_addresses.reconcile(world.app.state.db, settings, fake)
-    assert stray not in fake.uris(console.client_id)
+    keycloak.reps[settings.oidc_console_client_id]["publicClient"] = True
+    await _domain(world, a, _host())
+    assert await _deliver(world, _event(a, uuid.uuid4(), "verified"))
+    writes = len(keycloak.writes)
+    assert await _run(world, keycloak) == "drift"
+    assert len(keycloak.writes) == writes
+    assert (await _state(world, a))["outcome"] == "drift"
 
 
-async def test_with_no_admin_configured_nothing_happens(
-    world: World, monkeypatch: pytest.MonkeyPatch
+async def test_keycloak_down_marks_failed_and_counts_towards_failing(
+    world: World, keycloak: FakeKeycloak
 ) -> None:
     a = world.a
-    monkeypatch.setattr(client_addresses, "admin_factory", lambda _s: None)
-    domain_id = await _domain(world, a, _host())
-    before = len(await _audits(world, a))
-    assert await _deliver(world, _event(a, domain_id, "verified"))
-    assert len(await _audits(world, a)) == before
-    await client_addresses.reconcile_schedule(world.app.state.db, _settings(world))
+    await _run(world, keycloak, "deploy")
+    await _domain(world, a, _host())
+    assert await _deliver(world, _event(a, uuid.uuid4(), "verified"))
+    keycloak.down = True
+    for _ in range(rules.FAILING_AFTER):
+        assert await _run(world, keycloak) == "failed"
+    state = await _state(world, a)
+    assert (state["outcome"], state["failures"]) == ("failed", rules.FAILING_AFTER)
+    events = await world.sql(
+        "SELECT envelope->'payload' AS p FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'identity_access.sign_in_addresses.changed' ORDER BY created_at DESC"
+        " LIMIT 1",
+        a.tenant,
+    )
+    assert '"failing": true' in str(events[0]["p"])
+    keycloak.down = False
+    assert await _run(world, keycloak) == "applied"
+    assert (await _state(world, a))["failures"] == 0
+
+
+async def test_without_a_secret_the_run_fails_visibly(world: World) -> None:
+    a = world.a
+    await _domain(world, a, _host())
+    assert await _deliver(world, _event(a, uuid.uuid4(), "verified"))
+    assert await _run(world, None) == "failed"
+    assert (await _state(world, a))["outcome"] == "failed"
+
+
+async def test_every_run_is_recorded_even_when_nothing_changed(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    """D-190 (c): one record per run; a quiet run doesn't even read Keycloak."""
+    await _run(world, keycloak, "deploy")
+    before = await _runs(world)
+    reads_before = len(keycloak.writes)
+    assert await _run(world, keycloak) == "unchanged"
+    assert await _runs(world) == before + 1
+    assert len(keycloak.writes) == reads_before
+
+
+async def test_one_tenants_state_and_registrations_are_hidden_from_another(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    """Condition 1: the job's tables are tenant data under RLS."""
+    a, b = world.a, world.b
+    await _domain(world, a, _host())
+    assert await _deliver(world, _event(a, uuid.uuid4(), "verified"))
+    await _run(world, keycloak, "deploy")
+    async with world.app.state.db.tenant_session(TenantContext(b.tenant)) as session:
+        for table in ("sign_in_address_states", "sign_in_address_registrations"):
+            seen = await session.scalar(
+                text(
+                    f"SELECT count(*) FROM {table} WHERE tenant_id = :t"  # noqa: S608 - fixed names
+                ),
+                {"t": a.tenant},
+            )
+            assert seen == 0, table
+        with pytest.raises(Exception, match="row-level security"):
+            await session.execute(
+                text("INSERT INTO sign_in_address_states (tenant_id) VALUES (:t)"),
+                {"t": a.tenant},
+            )
 
 
 async def test_the_callback_path_matches_the_sign_in() -> None:

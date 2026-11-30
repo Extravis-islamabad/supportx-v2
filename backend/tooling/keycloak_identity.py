@@ -101,6 +101,13 @@ REALM_ROLES = ("manage-realm",)  # the password policy; held by the consumers wo
 FEDERATION_CLIENT_ID = "supportx-federation"
 FEDERATION_ROLES = ("manage-realm",)  # the LDAP user-federation component (D-118); nothing else
 EVENTS_CLIENT_ID = "supportx-events"
+# D-190 (#579 part 2): the sign-in address job's account. No realm-management role at all: one
+# fine-grained (FGAP v2) permission, view and manage on the console and portal clients only.
+ADDRESSES_CLIENT_ID = "supportx-addresses"
+ADDRESSES_TARGETS = ("supportx-console", "supportx-portal")
+ADDRESSES_TOKEN_SECONDS = "60"  # noqa: S105 - seconds, not a secret: each run uses one token once
+ADDRESSES_POLICY = "supportx-addresses account"
+ADDRESSES_PERMISSION = "supportx-addresses: sign-in clients"
 EVENTS_ROLES = ("view-events",)  # the sign-in log import (WP-057 S1b); nothing else (lane B)
 # Lock-out (REQ-SEC-005 AC2, D-104): one copy in the domain, which the lock-out notice's earliest
 # reopening time also reads (REQ-SEC-033 part 2).
@@ -175,6 +182,8 @@ class Target:
     events_secret: str = field(repr=False, default="")  # supportx-events; empty = not made
     # supportx-federation: only on an on-prem install with LDAP on; empty = off (never deleted).
     federation_secret: str = field(repr=False, default="")
+    # supportx-addresses (D-190): the sign-in address job; empty = not made.
+    addresses_secret: str = field(repr=False, default="")
     smtp: dict[str, str] | None = field(repr=False, default=None)  # Keycloak's smtpServer
 
 
@@ -194,6 +203,10 @@ CLIENT_TEXTS = {
     EVENTS_CLIENT_ID: (
         "SupportX sign-in log",
         "Service account the SupportX worker reads login events with (WP-057 S1b).",
+    ),
+    ADDRESSES_CLIENT_ID: (
+        "SupportX sign-in addresses",
+        "Service account the SupportX address job registers tenant sign-in addresses with (D-190).",
     ),
 }
 
@@ -590,6 +603,122 @@ async def _ensure_events_client(
     return changes + await _ensure_roles(client, headers, realm, internal, EVENTS_ROLES)
 
 
+async def _first_id(
+    client: httpx.AsyncClient, headers: dict[str, str], path: str, **params: str
+) -> str | None:
+    found = await client.get(path, headers=headers, params=params)
+    found.raise_for_status()
+    items = found.json()
+    return str(items[0]["id"]) if items else None
+
+
+async def _ensure_addresses_client(  # noqa: C901, PLR0915 - one account and its one permission
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str, secret: str
+) -> list[str]:
+    """`supportx-addresses` (D-190), when its secret is given; restored if changed.
+
+    - no realm-management role (extras taken away, as for every account here);
+    - a short access-token lifespan, as each job run uses its token once;
+    - Keycloak's fine-grained admin permissions v2 on for the realm (D-186);
+    - one permission in `admin-permissions`: resource type Clients, scopes view and manage, on the
+      console and portal clients only, for a user policy naming this account alone.
+    """
+    if not secret:
+        return []
+    admin = f"/admin/realms/{realm}"
+    internal, changes = await _ensure_client(client, headers, realm, secret, ADDRESSES_CLIENT_ID)
+    changes += await _ensure_roles(client, headers, realm, internal, ())
+    current = await client.get(f"{admin}/clients/{internal}", headers=headers)
+    current.raise_for_status()
+    body = current.json()
+    attributes = dict(body.get("attributes") or {})
+    if attributes.get("access.token.lifespan") != ADDRESSES_TOKEN_SECONDS:
+        attributes["access.token.lifespan"] = ADDRESSES_TOKEN_SECONDS
+        put = await client.put(
+            f"{admin}/clients/{internal}", headers=headers, json={**body, "attributes": attributes}
+        )
+        put.raise_for_status()
+        changes.append(f"{ADDRESSES_CLIENT_ID}: token lifespan {ADDRESSES_TOKEN_SECONDS} s")
+    realm_body = await client.get(admin, headers=headers)
+    realm_body.raise_for_status()
+    if realm_body.json().get("adminPermissionsEnabled") is not True:
+        (
+            await client.put(admin, headers=headers, json={"adminPermissionsEnabled": True})
+        ).raise_for_status()
+        changes.append("fine-grained admin permissions (v2) on")
+    account = await client.get(f"{admin}/clients/{internal}/service-account-user", headers=headers)
+    account.raise_for_status()
+    user_id = str(account.json()["id"])
+    permissions_client = await _first_id(
+        client, headers, f"{admin}/clients", clientId="admin-permissions"
+    )
+    if permissions_client is None:  # FGAP v2 makes it when switched on; a retry finds it
+        msg = "admin-permissions client missing after enabling FGAP v2"
+        raise KeycloakUnavailableError(msg)
+    targets = []
+    for client_id in ADDRESSES_TARGETS:
+        found = await _first_id(client, headers, f"{admin}/clients", clientId=client_id)
+        if found is None:
+            msg = f"{client_id} missing"
+            raise KeycloakUnavailableError(msg)
+        targets.append(found)
+    authz = f"{admin}/clients/{permissions_client}/authz/resource-server"
+    policy = {"name": ADDRESSES_POLICY, "users": [user_id], "logic": "POSITIVE"}
+    policy_id = await _first_id(
+        client, headers, f"{authz}/policy", name=ADDRESSES_POLICY, exact="true"
+    )
+    if policy_id is None:
+        made = await client.post(f"{authz}/policy/user", headers=headers, json=policy)
+        made.raise_for_status()
+        policy_id = str(made.json()["id"])
+        changes.append("address account policy made")
+    else:
+        held = await client.get(f"{authz}/policy/user/{policy_id}", headers=headers)
+        held.raise_for_status()
+        if sorted(held.json().get("users") or []) != [user_id]:
+            (
+                await client.put(
+                    f"{authz}/policy/user/{policy_id}",
+                    headers=headers,
+                    json={**held.json(), **policy, "id": policy_id},
+                )
+            ).raise_for_status()
+            changes.append("address account policy restored")
+    permission = {
+        "name": ADDRESSES_PERMISSION,
+        "resourceType": "Clients",
+        "resources": sorted(targets),
+        "scopes": ["manage", "view"],
+        "policies": [policy_id],
+        "decisionStrategy": "UNANIMOUS",
+    }
+    permission_id = await _first_id(
+        client, headers, f"{authz}/permission", name=ADDRESSES_PERMISSION, exact="true"
+    )
+    if permission_id is None:
+        made = await client.post(f"{authz}/permission/scope", headers=headers, json=permission)
+        made.raise_for_status()
+        changes.append("address account permission made")
+    else:
+        held = await client.get(f"{authz}/permission/scope/{permission_id}", headers=headers)
+        held.raise_for_status()
+        now = held.json()
+        if (
+            sorted(now.get("resources") or []) != permission["resources"]
+            or sorted(now.get("scopes") or []) != permission["scopes"]
+            or list(now.get("policies") or []) != permission["policies"]
+        ):
+            (
+                await client.put(
+                    f"{authz}/permission/scope/{permission_id}",
+                    headers=headers,
+                    json={**now, **permission, "id": permission_id},
+                )
+            ).raise_for_status()
+            changes.append("address account permission restored")
+    return changes
+
+
 async def _ensure_federation_client(
     client: httpx.AsyncClient, headers: dict[str, str], realm: str, secret: str
 ) -> list[str]:
@@ -681,6 +810,9 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     changes += await _ensure_roles(client, headers, target.realm, internal)
     changes += await _ensure_realm_client(client, headers, target.realm, target.realm_secret)
     changes += await _ensure_events_client(client, headers, target.realm, target.events_secret)
+    changes += await _ensure_addresses_client(
+        client, headers, target.realm, target.addresses_secret
+    )
     changes += await _ensure_federation_client(
         client, headers, target.realm, target.federation_secret
     )
@@ -739,6 +871,7 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
         realm=realm,
         realm_secret=env.get("SUPPORTX_KEYCLOAK_REALM_CLIENT_SECRET", ""),
         events_secret=env.get("SUPPORTX_KEYCLOAK_EVENTS_CLIENT_SECRET", ""),
+        addresses_secret=env.get("SUPPORTX_KEYCLOAK_ADDRESSES_CLIENT_SECRET", ""),
         federation_secret=env.get("SUPPORTX_KEYCLOAK_FEDERATION_CLIENT_SECRET", ""),
         smtp=smtp_from_env(dict(env)),
     )

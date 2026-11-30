@@ -3751,6 +3751,40 @@
         "type": "object"
       }
     },
+    "identity_access.sign_in_addresses.changed": {
+      "1": {
+        "description": "A tenant's sign-in addresses changed state (#579 part 2, D-190): codes only, no hosts.\n\n`pending` when its wanted addresses moved; then the registration job's outcome. `failing`\nafter `FAILING_AFTER` consecutive failed runs (D-190 condition 3).",
+        "properties": {
+          "failing": {
+            "title": "Failing",
+            "type": "boolean"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "registered",
+              "failed",
+              "refused",
+              "drift"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "state",
+          "failing"
+        ],
+        "title": "SignInAddressesChanged",
+        "type": "object"
+      }
+    },
     "identity_access.sign_in_secret.expiring": {
       "1": {
         "description": "A sign-in certificate or client secret is about to run out, or has (REQ-SEC-011).\n\nWP-057 S2b-2: the tenant's admins are told, once per threshold (30, 7, 1 days; 0 = run out).\nIDs and codes only: the provider, which kind of item, the threshold and the date.",

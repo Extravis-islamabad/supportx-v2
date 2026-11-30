@@ -572,6 +572,22 @@ class VendorSupportSettingChanged(DomainEvent):
     never_allow: bool
 
 
+class SignInAddressesChanged(DomainEvent):
+    """A tenant's sign-in addresses changed state (#579 part 2, D-190): codes only, no hosts.
+
+    `pending` when its wanted addresses moved; then the registration job's outcome. `failing`
+    after `FAILING_AFTER` consecutive failed runs (D-190 condition 3).
+    """
+
+    event_type: ClassVar[str] = "identity_access.sign_in_addresses.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "tenant"
+
+    tenant_id: uuid.UUID
+    state: Literal["pending", "registered", "failed", "refused", "drift"]
+    failing: bool
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     UserProvisioned,
     UserUpdated,
@@ -611,4 +627,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     SupportGrantChanged,
     VerifiedDomainChanged,
     VendorSupportSettingChanged,
+    SignInAddressesChanged,
 )

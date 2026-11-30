@@ -16,7 +16,7 @@ import ipaddress
 import uuid
 from dataclasses import replace
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,6 +29,7 @@ from app.core.recent_auth import RecentAuth
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access.api.sessions import ListedSessionOut, PlaceOut, listed_out
 from app.modules.identity_access.domain import sso as sso_rules
+from app.modules.identity_access.domain.client_addresses import FAILING_AFTER
 from app.modules.identity_access.domain.network import NetworkApp, address_of
 from app.modules.identity_access.domain.place import MAX_SITE_NETWORKS, place_of
 from app.modules.identity_access.domain.policy import Subject
@@ -48,6 +49,7 @@ from app.modules.identity_access.infra.models import (
 from app.modules.identity_access.service import (
     api_keys,
     break_glass,
+    client_addresses,
     identity_settings,
     invitations,
     mfa,
@@ -1400,3 +1402,34 @@ async def reset_mfa(
     person = await mfa.reset(session, admin, user_id, actor_id=subject.user_id)
     await mfa.notify_reset(session, request.app.state.settings, person)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# --- the tenant's sign-in addresses (#579 part 2, D-190) ----------------------------------------
+
+# The organization domain screen's own right: who manages the addresses sees their state.
+ManageAddresses = Annotated[Subject, Depends(require_permission("branding.manage"))]
+
+
+class SignInAddressesOut(BaseModel):
+    """Whether the tenant's addresses are registered for sign-in (codes only, never hosts)."""
+
+    state: Literal["pending", "registered", "failed", "refused", "drift"] = Field(
+        description="`pending` until the next registration run (at most a few minutes)."
+    )
+    failing: bool = Field(description="Several runs in a row have failed (an administrator acts).")
+    last_run_at: datetime | None
+
+
+@router.get("/sign-in-addresses", summary="Your sign-in addresses' registration state")
+async def sign_in_addresses(session: TenantSession, subject: ManageAddresses) -> SignInAddressesOut:
+    """Live: `identity.changed` on the identity channel when the state moves."""
+    del subject
+    found = await client_addresses.state_of(session)
+    if found is None:  # nothing asked of the job yet: the subdomain alone, registered at deploy
+        return SignInAddressesOut(state="registered", failing=False, last_run_at=None)
+    state = cast("Literal['pending', 'registered', 'failed', 'refused', 'drift']", found.outcome)
+    return SignInAddressesOut(
+        state=state,
+        failing=found.failures >= FAILING_AFTER,
+        last_run_at=found.last_run_at,
+    )

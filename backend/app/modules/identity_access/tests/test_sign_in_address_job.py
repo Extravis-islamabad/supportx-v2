@@ -1,0 +1,225 @@
+"""The sign-in address job's rules (#579 part 2, D-190), with no database and no Keycloak.
+
+- D-190 (b): only `redirectUris` and `webOrigins` may change; a key that moved between the check
+  and the write (a tampered `publicClient`) refuses the write;
+- lane C: values are validated before a write; a client whose settings drifted from the deploy
+  baseline is never written; only entries the job registered are removed, and none when a tenant
+  couldn't be read;
+- the Keycloak client never follows a redirect, and no log line carries the secret.
+"""
+
+import uuid
+from pathlib import Path
+from typing import Any
+
+import httpx
+import pytest
+import structlog
+from structlog.testing import capture_logs
+
+from app.modules.identity_access.domain import client_addresses as rules
+from app.modules.identity_access.domain.client_addresses import Addresses, ClientBase
+from app.modules.identity_access.infra.keycloak_addresses import (
+    AddressAdminUnavailable,
+    KeycloakClientRepresentations,
+    read_secret_file,
+)
+from app.modules.identity_access.service import client_addresses as job
+
+CONSOLE = ClientBase("supportx-console", "https://support.example.com")
+DEV = ClientBase("supportx-console", "http://localhost:5173")
+CALLBACK = "https://acme.example.com/api/v1/auth/callback"
+ORIGIN = "https://acme.example.com"
+
+
+def _rep(**extra: Any) -> dict[str, Any]:  # noqa: ANN401 - Keycloak's JSON
+    return {
+        "id": "c-1",
+        "clientId": "supportx-console",
+        "publicClient": False,
+        "standardFlowEnabled": True,
+        "redirectUris": ["https://support.example.com/*"],
+        "webOrigins": ["https://support.example.com"],
+        "attributes": {"pkce.code.challenge.method": "S256"},
+        **extra,
+    }
+
+
+class FakeKeycloak:
+    """Hands out a representation; `then` changes it after the first read (a tamper)."""
+
+    def __init__(self, rep: dict[str, Any], then: dict[str, Any] | None = None) -> None:
+        self.rep = rep
+        self.then = then
+        self.reads = 0
+        self.written: list[dict[str, Any]] = []
+
+    async def read(self, client_id: str) -> dict[str, Any]:
+        del client_id
+        self.reads += 1
+        if self.reads > 1 and self.then is not None:
+            return {**self.rep, **self.then}
+        return dict(self.rep)
+
+    async def write(self, representation: dict[str, Any]) -> None:
+        self.written.append(representation)
+
+
+# --- domain -------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("entry", "ok"),
+    [
+        (CALLBACK, True),
+        (ORIGIN, True),
+        ("https://*.example.com", False),  # wildcard
+        ("https://acme.example.com/api/v1/auth/callback?x=1", False),  # query
+        ("https://acme.example.com/#f", False),  # fragment
+        ("https://10.0.0.1", False),  # IP literal
+        ("https://u:p@acme.example.com", False),  # credentials
+        ("https://acme.example.com/other", False),  # another path
+        ("https://support.example.com", False),  # the shared host is never managed
+    ],
+)
+def test_only_supportx_shaped_values_may_be_written(entry: str, ok: bool) -> None:
+    assert rules.valid_entry(CONSOLE, entry, allow_http=False) is ok
+
+
+def test_http_only_on_the_dev_installation() -> None:
+    entry = "http://acme.localhost:5173"
+    assert rules.valid_entry(DEV, entry, allow_http=True)
+    assert not rules.valid_entry(DEV, entry, allow_http=False)
+
+
+def test_only_the_two_address_lists_may_differ() -> None:
+    before = _rep()
+    after = rules.with_addresses(before, Addresses(frozenset({CALLBACK}), frozenset({ORIGIN})))
+    assert rules.other_keys_changed(before, after) == []
+    assert rules.other_keys_changed(before, {**after, "publicClient": True}) == ["publicClient"]
+    assert rules.other_keys_changed(before, {**after, "protocolMappers": [{}]}) == [
+        "protocolMappers"
+    ]
+
+
+def test_the_fingerprint_ignores_addresses_and_the_secret_only() -> None:
+    base = rules.fingerprint(_rep())
+    assert rules.fingerprint(_rep(redirectUris=[CALLBACK], webOrigins=[ORIGIN])) == base
+    assert rules.fingerprint(_rep(secret="rotated")) == base
+    assert rules.fingerprint(_rep(publicClient=True)) != base
+    assert rules.fingerprint(_rep(attributes={"pkce.code.challenge.method": ""})) != base
+
+
+# --- the plan and the write ---------------------------------------------------------------------
+
+
+def test_a_plan_adds_what_is_wanted_and_removes_only_its_own_entries() -> None:
+    rep = _rep(
+        redirectUris=[
+            "https://support.example.com/*",
+            "https://old.example.com/api/v1/auth/callback",
+        ],
+        webOrigins=["https://support.example.com", "https://ops.example.com"],
+    )
+    plan = job.plan_client(
+        CONSOLE,
+        rep,
+        ["acme.example.com"],
+        {"https://old.example.com/api/v1/auth/callback"},  # registered by the job earlier
+        complete=True,
+        allow_http=False,
+    )
+    assert plan.added == {CALLBACK, ORIGIN}
+    assert plan.removed == {"https://old.example.com/api/v1/auth/callback"}
+    # The operator's own same-shape origin was never registered, so it stays.
+    assert "https://ops.example.com" in plan.target.web_origins
+
+
+def test_nothing_is_removed_when_a_tenant_could_not_be_read() -> None:
+    old = "https://old.example.com/api/v1/auth/callback"
+    plan = job.plan_client(
+        CONSOLE, _rep(redirectUris=[old]), [], {old}, complete=False, allow_http=False
+    )
+    assert plan.removed == frozenset()
+
+
+async def test_a_key_changed_between_check_and_write_refuses_the_write() -> None:
+    """D-190 (b), lane C: a tampered `publicClient` is never PUT back."""
+    fake = FakeKeycloak(_rep(), then={"publicClient": True})
+    plan = job.plan_client(
+        CONSOLE, await fake.read("supportx-console"), ["acme.example.com"], set(),
+        complete=True, allow_http=False,
+    )  # fmt: skip
+    with pytest.raises(job._Refused) as refused:  # noqa: SLF001 - the job's own refusal
+        await job.write_client(fake, plan, baseline=None)
+    assert refused.value.outcome == rules.RUN_REFUSED
+    assert refused.value.details["keys"] == ["publicClient"]
+    assert fake.written == []
+
+
+async def test_drift_from_the_deploy_baseline_refuses_the_write() -> None:
+    fake = FakeKeycloak(_rep(), then={"standardFlowEnabled": False})
+    first = await fake.read("supportx-console")
+    plan = job.plan_client(
+        CONSOLE, first, ["acme.example.com"], set(), complete=True, allow_http=False
+    )
+    with pytest.raises(job._Refused) as refused:  # noqa: SLF001
+        await job.write_client(fake, plan, baseline=rules.fingerprint(first))
+    assert refused.value.outcome == rules.RUN_DRIFT
+    assert fake.written == []
+
+
+async def test_a_clean_write_changes_only_the_two_lists() -> None:
+    fake = FakeKeycloak(_rep())
+    first = await fake.read("supportx-console")
+    plan = job.plan_client(
+        CONSOLE, first, ["acme.example.com"], set(), complete=True, allow_http=False
+    )
+    await job.write_client(fake, plan, baseline=rules.fingerprint(first))
+    [written] = fake.written
+    assert rules.other_keys_changed(first, written) == []
+    assert CALLBACK in written["redirectUris"]
+    assert ORIGIN in written["webOrigins"]
+
+
+def test_an_invalid_value_refuses_the_whole_client() -> None:
+    with pytest.raises(job._Refused) as refused:  # noqa: SLF001
+        job.plan_client(DEV, _rep(), ["acme.localhost"], set(), complete=True, allow_http=False)
+    assert refused.value.details["reason"] == "invalid_value"
+
+
+# --- the Keycloak client ------------------------------------------------------------------------
+
+SECRET = f"sx-{uuid.uuid4().hex}"
+
+
+def test_the_secret_comes_from_its_file_only(tmp_path: Path) -> None:
+    path = tmp_path / "secret"
+    path.write_text(f"{SECRET}\n", encoding="utf-8")
+    assert read_secret_file(str(path)) == SECRET
+    assert read_secret_file(None) is None
+    assert read_secret_file(str(tmp_path / "missing")) is None
+
+
+async def test_a_redirect_is_never_followed_and_nothing_logs_the_secret() -> None:
+    sent_to: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent_to.append(str(request.url.host))
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 60})
+        return httpx.Response(302, headers={"Location": "https://evil.example.net/steal"})
+
+    admin = KeycloakClientRepresentations(
+        "https://keycloak.internal",
+        "supportx",
+        secret=SECRET,
+        transport=httpx.MockTransport(answer),
+    )
+    structlog.reset_defaults()
+    with capture_logs() as logs, pytest.raises(AddressAdminUnavailable) as down:
+        await admin.read("supportx-console")
+    await admin.close()
+    assert down.value.code == "keycloak_status_302"
+    assert set(sent_to) == {"keycloak.internal"}  # never the redirect's host
+    assert SECRET not in repr(logs)

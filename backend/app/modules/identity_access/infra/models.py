@@ -6,6 +6,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     Computed,
     ForeignKeyConstraint,
@@ -1409,3 +1410,70 @@ class VerifiedDomain(TenantEntity):
     last_outcome: Mapped[str | None] = mapped_column(String(40))
     failing_since: Mapped[datetime | None]
     failure_count: Mapped[int] = mapped_column(Integer, server_default="0")
+
+
+class SignInAddressState(TenantKeyed, Timestamps, Actors, Versioned, Base):
+    """A tenant's sign-in addresses: wanted vs registered, and the job's last outcome (0213).
+
+    The consumer bumps `wanted_version` when the tenant's addresses may have changed; the
+    registration job (D-190) sets `applied_version`, `outcome` and `failures`. The admin domain
+    screen shows `outcome` (pending while wanted is ahead of applied).
+    """
+
+    __tablename__ = "sign_in_address_states"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('pending', 'registered', 'failed', 'refused', 'drift')", name="outcome"
+        ),
+        CheckConstraint("failures >= 0", name="failures"),
+    )
+
+    wanted_version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+    applied_version: Mapped[int] = mapped_column(BigInteger, server_default="0")
+    outcome: Mapped[str] = mapped_column(String(16), server_default="pending")
+    failures: Mapped[int] = mapped_column(server_default="0")
+    last_run_at: Mapped[datetime | None]
+
+
+class SignInAddressRegistration(TenantEntity):
+    """A redirect URI or web origin SupportX added for the tenant (0213): only these go."""
+
+    __tablename__ = "sign_in_address_registrations"
+    __table_args__ = (
+        CheckConstraint("kind IN ('redirect_uri', 'web_origin')", name="kind"),
+        Index(
+            "uq_sign_in_address_registrations_live",
+            "tenant_id", "client_id", "entry",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )  # fmt: skip
+
+    client_id: Mapped[str] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(16))
+    entry: Mapped[str] = mapped_column(String(600))
+    host: Mapped[str] = mapped_column(String(253))
+
+
+class SignInAddressRun(Base):
+    """One registration job run: its audit record (D-190 condition c; platform-level, 0213).
+
+    Append-only (the app role may only insert and read). A deploy run also keeps the two clients'
+    settings fingerprints, which later runs compare before any write.
+    """
+
+    __tablename__ = "sign_in_address_runs"
+    __table_args__ = (
+        CheckConstraint(
+            "outcome IN ('unchanged', 'applied', 'refused', 'drift', 'failed')", name="outcome"
+        ),
+        CheckConstraint("mode IN ('deploy', 'cron')", name="mode"),
+        Index("ix_sign_in_address_runs_mode_created", "mode", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    mode: Mapped[str] = mapped_column(String(8))
+    outcome: Mapped[str] = mapped_column(String(16))
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
+    started_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

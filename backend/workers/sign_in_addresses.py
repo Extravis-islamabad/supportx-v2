@@ -1,0 +1,66 @@
+"""`python -m workers.sign_in_addresses <deploy|cron>`: register tenant sign-in addresses (D-190).
+
+One short run, then exit: a Helm post-install/post-upgrade hook Job (`deploy`, which also records
+the clients' settings baseline) and a CronJob every 2 minutes (`cron`). It is the only process
+that writes tenant addresses to Keycloak; no long-running pod holds that credential (D-190).
+
+The pod gets the database and the sign-in client settings, plus `supportx-addresses`' secret as a
+read-only file (`SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE`). It gets none of the API's other secrets,
+so this process checks only what it needs (`AddressJobSettings`). Exit status: 0 for `unchanged`
+or `applied`; 1 otherwise, so Kubernetes counts the failed Job too.
+"""
+
+import asyncio
+import os
+import sys
+from typing import Self
+
+from pydantic import model_validator
+
+from app.core.config import Settings
+from app.core.database import Database
+from app.core.logging import configure_logging, get_logger
+from app.modules.identity_access import SIGN_IN_ADDRESS_JOB_MODES, run_sign_in_address_job
+
+log = get_logger("workers.sign_in_addresses")
+SECRET_FILE_ENV = "SUPPORTX_SIGN_IN_ADDRESSES_SECRET_FILE"  # noqa: S105 - a variable name
+OK_OUTCOMES = frozenset({"unchanged", "applied"})
+
+
+class AddressJobSettings(Settings):
+    """The app's settings, checking only what this job needs (never the API's other secrets)."""
+
+    @model_validator(mode="after")
+    def _production_requires_backing_services(self) -> Self:
+        if self.profile == "production":
+            missing = [n for n in ("database_url", "oidc_issuer") if getattr(self, n) is None]
+            if missing:
+                names = ", ".join(f"SUPPORTX_{m.upper()}" for m in missing)
+                msg = f"the sign-in address job requires: {names}"
+                raise ValueError(msg)
+        return self
+
+
+async def main(mode: str) -> int:
+    """One run; the exit status."""
+    settings = AddressJobSettings.load(service_name="supportx-sign-in-addresses")
+    configure_logging(settings)
+    database = Database.from_settings(settings)
+    if database is None:
+        log.error("sign_in_addresses_no_database")
+        return 1
+    try:
+        result = await run_sign_in_address_job(
+            database, settings, os.environ.get(SECRET_FILE_ENV), mode=mode
+        )
+    finally:
+        await database.dispose()
+    return 0 if result.outcome in OK_OUTCOMES else 1
+
+
+if __name__ == "__main__":
+    chosen = sys.argv[1] if len(sys.argv) > 1 else "cron"
+    if chosen not in SIGN_IN_ADDRESS_JOB_MODES:
+        sys.stderr.write("usage: python -m workers.sign_in_addresses <deploy|cron>\n")
+        sys.exit(2)
+    sys.exit(asyncio.run(main(chosen)))
