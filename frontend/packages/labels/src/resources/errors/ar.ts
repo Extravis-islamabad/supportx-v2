@@ -587,10 +587,13 @@ export const ar: LabelResource = {
   'errors.field.kb_vote_reason_for_no_only': 'السبب يُذكر مع «لا» فقط.',
   'errors.field.kb_vote_reason_unknown': 'اختر أحد الأسباب المعروضة.',
   'errors.field.key_cannot_change': 'لا يمكن تغيير اسم الحقل في الواجهة البرمجية.',
+  'errors.field.kind_changed': 'تغيّر نوع هذا السؤال. أُعطيت الإجابات السابقة للنوع القديم.',
   'errors.field.languages_invalid': 'الإنجليزية متاحة دائمًا؛ اختر العربية أو الأردية أيضًا.',
   'errors.field.last_value': 'يجب أن تبقى قيمة واحدة على الأقل قيد الاستخدام.',
   'errors.field.level_does_nothing':
     'هذا المستوى لا يُبلغ أحدًا ولا ينفذ شيئًا. أضف مستلمين أو إجراءً.',
+  'errors.field.level_dropped':
+    'سيُحذف هذا المستوى. تحتفظ به الإجابات السابقة، لكن لن تمنحه الاستبيانات الجديدة.',
   'errors.field.level_too_many_actions': 'يُسمح بـ {{max}} إجراءات على الأكثر لكل مستوى.',
   'errors.field.level_too_many_recipients': 'يُسمح بـ {{max}} مستلمًا على الأكثر لكل مستوى.',
   'errors.field.levels_same_moment':
@@ -1274,6 +1277,8 @@ export const ar: LabelResource = {
     'لا يمكن إرسال رابط جديد إلا قبل أول تسجيل دخول للمهندس، وللوصول المؤكَّد بالبريد الإلكتروني.',
   'errors.support_sign_in_brokered':
     'يسجّل حساب دعم Extravis الدخول بكلمة مروره وخطوته الثانية فقط، ولا يستخدم أبدًا موفّر تسجيل الدخول لمؤسستك.',
+  'errors.survey_anonymity_locked':
+    'وعد هذا الاستبيان المجيبين بعدم الكشف عن هويتهم، لذا يبقى مجهول الهوية.',
   'errors.survey_definition_conflict': 'يخدم استبيان مفعَّل آخر هذا النوع من السجلات. عطّله أولًا.',
   'errors.survey_definition_not_found': 'هذا الاستبيان غير موجود أو لا يمكنك رؤيته.',
   'errors.survey_draft_exists': 'لهذا الاستبيان مسودة مفتوحة. تابع تعديل تلك المسودة.',

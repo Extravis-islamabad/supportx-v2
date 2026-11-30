@@ -641,10 +641,14 @@ export const ur: LabelResource = {
   'errors.field.kb_vote_reason_for_no_only': 'وجہ صرف «نہیں» کے ساتھ دی جاتی ہے۔',
   'errors.field.kb_vote_reason_unknown': 'پیش کردہ وجوہات میں سے ایک منتخب کریں۔',
   'errors.field.key_cannot_change': 'خانے کا API نام تبدیل نہیں ہو سکتا۔',
+  'errors.field.kind_changed':
+    'اس سوال کی قسم بدل گئی ہے۔ پرانے جوابات پرانی قسم کے لیے دیے گئے تھے۔',
   'errors.field.languages_invalid': 'انگریزی ہمیشہ دستیاب ہے؛ عربی اور اردو میں سے بھی چنیں۔',
   'errors.field.last_value': 'کم از کم ایک قدر استعمال میں رہنی چاہیے۔',
   'errors.field.level_does_nothing':
     'یہ درجہ نہ کسی کو بتاتا ہے نہ کچھ کرتا ہے۔ وصول کنندگان یا کوئی کارروائی شامل کریں۔',
+  'errors.field.level_dropped':
+    'یہ درجہ ہٹایا جا رہا ہے۔ پرانے جوابات میں یہ رہے گا، مگر نئے سروے اسے نہیں دیں گے۔',
   'errors.field.level_too_many_actions': 'ہر درجے کے لیے زیادہ سے زیادہ {{max}} کارروائیاں۔',
   'errors.field.level_too_many_recipients': 'ہر درجے کے لیے زیادہ سے زیادہ {{max}} وصول کنندگان۔',
   'errors.field.levels_same_moment': 'دو درجے ایک ہی وقت پر چلتے ہیں۔ ہر ایک کو اپنا وقت دیں۔',
@@ -1390,6 +1394,8 @@ export const ur: LabelResource = {
     'نیا لنک صرف انجینئر کے پہلے سائن اِن سے پہلے، اور ای میل سے تصدیق شدہ رسائی کے لیے بھیجا جا سکتا ہے۔',
   'errors.support_sign_in_brokered':
     'Extravis سپورٹ اکاؤنٹ صرف اپنے پاس ورڈ اور دوسرے مرحلے سے سائن اِن کرتا ہے، آپ کے ادارے کے سائن اِن فراہم کنندہ سے کبھی نہیں۔',
+  'errors.survey_anonymity_locked':
+    'اس سروے نے جواب دینے والوں سے گمنامی کا وعدہ کیا تھا، اس لیے یہ گمنام رہے گا۔',
   'errors.survey_definition_conflict':
     'ایک اور فعال سروے پہلے ہی اس قسم کے ریکارڈ کے لیے ہے۔ پہلے اسے غیر فعال کریں۔',
   'errors.survey_definition_not_found': 'یہ سروے موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',

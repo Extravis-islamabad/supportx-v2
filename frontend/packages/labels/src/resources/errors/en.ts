@@ -637,10 +637,14 @@ export const en = {
   'errors.field.kb_vote_reason_for_no_only': 'A reason goes with "No" only.',
   'errors.field.kb_vote_reason_unknown': 'Choose one of the reasons offered.',
   'errors.field.key_cannot_change': "The field's API name cannot change.",
+  'errors.field.kind_changed':
+    "This question's kind changed. Past answers were given to the old kind.",
   'errors.field.languages_invalid': 'English is always offered; choose any of Arabic and Urdu too.',
   'errors.field.last_value': 'At least one value must stay in use.',
   'errors.field.level_does_nothing':
     'This level tells no one and does nothing. Add recipients or an action.',
+  'errors.field.level_dropped':
+    "This level is dropped. Past answers keep it, but new surveys can't give it.",
   'errors.field.level_too_many_actions': 'At most {{max}} actions per level.',
   'errors.field.level_too_many_recipients': 'At most {{max}} recipients per level.',
   'errors.field.levels_same_moment': 'Two levels run at the same moment. Give each its own time.',
@@ -1376,6 +1380,8 @@ export const en = {
     "A new link can only be sent before the engineer's first sign-in, for access confirmed by e-mail.",
   'errors.support_sign_in_brokered':
     "An Extravis support account signs in with its own password and second step, never through your organisation's sign-in provider.",
+  'errors.survey_anonymity_locked':
+    'This survey promised its respondents anonymity, so it stays anonymous.',
   'errors.survey_definition_conflict':
     'Another enabled survey already serves this record type. Disable it first.',
   'errors.survey_definition_not_found': 'This survey does not exist or you cannot see it.',
