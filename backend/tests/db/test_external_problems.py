@@ -50,7 +50,9 @@ RIGHTS = [
 ]
 
 
-async def _service_account(world: World, org: Org, *, rights: bool = True) -> uuid.UUID:
+async def _service_account(
+    world: World, org: Org, *, rights: bool = True, without: tuple[str, ...] = ()
+) -> uuid.UUID:
     """A real service account (WP-057 S4a, no sign-in) with a real role, never a bypass."""
     made = await world.call(
         "POST", "/service-accounts", org, org.admin,
@@ -60,7 +62,8 @@ async def _service_account(world: World, org: Org, *, rights: bool = True) -> uu
     assert made.status_code == 201, made.text
     account = uuid.UUID(made.json()["id"])
     if rights:
-        given = await role(world, org, f"Monitoring {uuid.uuid4().hex[:6]}", RIGHTS)
+        grants = [g for g in RIGHTS if g[0] not in without]
+        given = await role(world, org, f"Monitoring {uuid.uuid4().hex[:6]}", grants)
         put = await world.call("PUT", f"/service-accounts/{account}/roles/{given}", org, org.admin)
         assert put.status_code == 204, put.text
     return account
@@ -396,3 +399,66 @@ async def test_tenant_b_neither_sees_nor_writes_tenant_as_keys(world: World) -> 
                 ),
                 {"i": uuid.uuid4(), "t": a.tenant, "s": uuid.uuid4(), "w": made.record_id},
             )
+
+
+async def _incidents_titled(world: World, org: Org, subject: str) -> int:
+    rows = await world.sql(
+        "SELECT count(*) AS n FROM work_items WHERE tenant_id = $1 AND subject = $2",
+        org.tenant,
+        subject,
+    )
+    return int(rows[0]["n"])
+
+
+async def test_a_refusal_at_the_ci_step_leaves_nothing_and_the_next_delivery_makes_one(
+    world: World,
+) -> None:
+    """Lane B's #647 review: the savepoint takes the half-made incident back; no orphan."""
+    a = world.a
+    account = await _service_account(world, a)
+    source = _source()
+    title = f"Savepoint {uuid.uuid4().hex[:8]}"
+    template = await _template(world, a)
+    async with _as(world, a, account) as (session, actor):  # the caller commits on exit
+        with pytest.raises(ExternalProblemRefused) as refused:
+            await work_items.create_from_external_problem(
+                session, actor=actor, source=source, external_id="P-20", version=1,
+                template_id=template, priority="p2", group_id=None,
+                ci_ids=[uuid.uuid4()],  # no such CI: refused after the incident was flushed
+                subject=title, opened_at=NOW,
+            )  # fmt: skip
+    assert refused.value.code == "ci_not_linkable"
+    assert await _incidents_titled(world, a, title) == 0  # nothing was left behind
+    made = await _create(world, a, account, source, "P-20", subject=title)
+    assert made.created
+    assert await _incidents_titled(world, a, title) == 1
+
+
+async def test_a_refused_resolve_is_undone_whole_and_noted(world: World) -> None:
+    """Lane B's #647 review: a resolve the rules refuse leaves no half-made move."""
+    a = world.a
+    account = await _service_account(world, a, without=("incidents.resolve",))
+    source = _source()
+    made = await _create(world, a, account, source, "P-21")
+    assert made.record_id is not None
+    before = await _record(world, a, made.record_id)
+    kept = await _recover(world, a, account, source, "P-21", 2)
+    assert kept is not None
+    assert kept.decision == "noted"
+    after = await _record(world, a, made.record_id)
+    assert after["status"] == before["status"]  # never half-resolved
+    assert after["status_category"] != "resolved"
+    events = await world.sql(
+        "SELECT envelope->'payload'->>'why' AS why FROM outbox_events WHERE tenant_id = $1"
+        " AND envelope->>'event_type' = 'work_items.work_item.source_recovered'"
+        " AND envelope->'payload'->>'work_item_id' = $2",
+        a.tenant, str(made.record_id),
+    )  # fmt: skip
+    assert [e["why"] for e in events] == ["closure_rules"]
+    resolved = await world.sql(
+        "SELECT count(*) AS n FROM outbox_events WHERE tenant_id = $1"
+        " AND envelope->>'event_type' = 'work_items.work_item.status_changed'"
+        " AND envelope->'payload'->>'work_item_id' = $2",
+        a.tenant, str(made.record_id),
+    )  # fmt: skip
+    assert resolved[0]["n"] == 0  # the refused move's own event was taken back too

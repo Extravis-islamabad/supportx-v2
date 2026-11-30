@@ -39,6 +39,7 @@ from app.modules.work_items.domain.external_problems import (
     Facts,
     HistoryTouch,
     NoteCode,
+    RefusalCode,
     before_update,
     on_recovery,
     plain,
@@ -251,22 +252,27 @@ async def _requester(
     return requester_id
 
 
+# Create's own refusals by their exact field (`body.<name>`) or code: anything else is re-raised
+# (lane B's #647 note: never a loose substring match on unrelated codes).
+_BY_FIELD: dict[str, RefusalCode] = {
+    "template_id": "template_unusable",
+    "group_id": "group_gone",
+    "priority": "priority_unknown",
+    "priority_reason": "priority_unknown",
+    "ci_ids": "ci_not_linkable",
+}
+_BY_CODE: dict[str, RefusalCode] = {"entitlement_required": "ci_not_linkable"}  # CIs, no CMDB
+
+
 def _refusal(error: AppError) -> ExternalProblemRefused:
-    """Create's own refusals as the four agreed codes (labelled; the detail stays in params)."""
-    fields = {e.field for e in getattr(error, "errors", ()) or ()}
+    """Create's refusals as the agreed labelled codes; the detail stays in params."""
     code = str(getattr(error, "code", "") or "")
-    if code == "entitlement_required":  # CIs sent on a plan without the CMDB
-        return ExternalProblemRefused("ci_not_linkable", {"code": code})
-    if isinstance(error, PermissionDenied) and "ci" in code:
-        return ExternalProblemRefused("ci_not_linkable", {"code": code})
-    if any("template" in f for f in fields) or "template" in code:
-        return ExternalProblemRefused("template_unusable", {"code": code})
-    if any("group" in f for f in fields) or "group" in code:
-        return ExternalProblemRefused("group_gone", {"code": code})
-    if any("priority" in f for f in fields) or "priority" in code:
-        return ExternalProblemRefused("priority_unknown", {"code": code})
-    if any("ci" in f for f in fields) or "ci" in code:
-        return ExternalProblemRefused("ci_not_linkable", {"code": code})
+    for problem in getattr(error, "errors", ()) or ():
+        name = str(problem.field).removeprefix("body.")
+        if name in _BY_FIELD:
+            return ExternalProblemRefused(_BY_FIELD[name], {"code": str(problem.code)})
+    if code in _BY_CODE:
+        return ExternalProblemRefused(_BY_CODE[code], {"code": code})
     raise error  # anything else is a real fault the caller must see
 
 
@@ -314,17 +320,24 @@ async def create_from_external_problem(  # noqa: PLR0913 - the problem, explicit
         **({"group_id": group_id} if group_id is not None else {}),
     }
     try:
-        with automated(session, _ref(source)):
-            made = await items.create(
-                session,
-                actor,
-                INCIDENT,
-                values,
-                source="integration",
-                holders=worker_policy(),
-                channel=Channel.MONETX if source.kind == "monetx" else Channel.API,
-            )
-            await ci_links.link_new(session, actor, made.record, list(ci_ids), source="integration")
+        # A savepoint (lane B's #647 review): a refusal after the incident is flushed (say at the
+        # CI step) takes the incident, its history and its outbox row back with it, so the caller
+        # may record the refusal and commit without leaving an orphan that the next delivery
+        # would duplicate.
+        async with session.begin_nested():
+            with automated(session, _ref(source)):
+                made = await items.create(
+                    session,
+                    actor,
+                    INCIDENT,
+                    values,
+                    source="integration",
+                    holders=worker_policy(),
+                    channel=Channel.MONETX if source.kind == "monetx" else Channel.API,
+                )
+                await ci_links.link_new(
+                    session, actor, made.record, list(ci_ids), source="integration"
+                )
     except AppError as error:
         raise _refusal(error) from error
     session.add(
@@ -421,29 +434,36 @@ async def external_problem_recovered(  # noqa: PLR0913 - the problem, explicit
     if decision == "resolved":
         _, language = await offered_languages(session)
         try:
-            with automated(session, _ref(source)):
-                await items.transition(
-                    session,
-                    actor,
-                    INCIDENT,
-                    record.id,
-                    WorkItemAction.RESOLVE,
-                    expected_version=record.version,
-                    reason_code=None,
-                    reason_text=None,
-                    source="integration",
-                    holders=worker_policy(),
-                    closing_input=closing.MoveInput(
-                        resolution=plain_label(
-                            "incidents.external_problem_recovered_resolution", language
-                        )
-                    ),
-                )
+            # A savepoint: a resolve the tenant's closure rules refuse is undone whole, never
+            # half-made in the caller's transaction (lane B's #647 review).
+            async with session.begin_nested():
+                with automated(session, _ref(source)):
+                    await items.transition(
+                        session,
+                        actor,
+                        INCIDENT,
+                        record.id,
+                        WorkItemAction.RESOLVE,
+                        expected_version=record.version,
+                        reason_code=None,
+                        reason_text=None,
+                        source="integration",
+                        holders=worker_policy(),
+                        closing_input=closing.MoveInput(
+                            resolution=plain_label(
+                                "incidents.external_problem_recovered_resolution", language
+                            )
+                        ),
+                    )
             await _note(session, record, "external_problem.recovered", source)
             await session.flush()
             return _out(record, "resolved")
         except AppError:
             why_open: KeptOpen = "closure_rules"  # the tenant's closure rules keep it open
+            # The savepoint's rollback expired the record: read it again before the note.
+            again = await session.get(WorkItem, record.id, populate_existing=True)
+            assert again is not None  # noqa: S101 - it was locked by this transaction
+            record = again
     else:
         why_open = "not_asked" if not resolve else "touched"
     await _note(session, record, "external_problem.recovered_kept_open", source)
