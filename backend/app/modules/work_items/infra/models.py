@@ -3136,6 +3136,8 @@ class SurveyDefinition(TenantEntity):
 
     __tablename__ = "survey_definitions"
     __table_args__ = (
+        # Children point here with the tenant in the key.
+        UniqueConstraint("tenant_id", "id", name="uq_survey_definitions_tenant_id_id"),
         Index("ix_survey_definitions_tenant_enabled", "tenant_id", "enabled"),
         CheckConstraint(
             "status IN ('draft', 'published', 'retired')", name="ck_survey_definitions_status_code"
@@ -3209,6 +3211,8 @@ class SurveyInvite(TenantEntity):
 
     __tablename__ = "survey_invites"
     __table_args__ = (
+        # Children point here with the tenant in the key.
+        UniqueConstraint("tenant_id", "id", name="uq_survey_invites_tenant_id_id"),
         _work_item_fk("fk_survey_invites_work_item"),
         ForeignKeyConstraint(
             ["tenant_id", "definition_id"],
@@ -3238,6 +3242,8 @@ class SurveyResponse(TenantEntity):
 
     __tablename__ = "survey_responses"
     __table_args__ = (
+        # Children point here with the tenant in the key.
+        UniqueConstraint("tenant_id", "id", name="uq_survey_responses_tenant_id_id"),
         UniqueConstraint("tenant_id", "invite_id", name="uq_survey_responses_invite"),
         ForeignKeyConstraint(
             ["tenant_id", "invite_id"],
