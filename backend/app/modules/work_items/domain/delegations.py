@@ -112,3 +112,45 @@ def restart_keys(  # noqa: PLR0913 - what was, what is, and what counts, explici
 def current_round(rounds: Sequence[int]) -> int:
     """The round the engine counts: the latest one (earlier rounds stay in history only)."""
     return max(rounds, default=1)
+
+
+@dataclass(frozen=True)
+class Material:
+    """What a change after submission does to the approval (D-192).
+
+    `keys`: every material key that changed (empty: nothing restarts). `price_moving`: the
+    change moves the estimate (the quantity, or an answer to a question with option prices), so
+    every stage's approvers saw a figure that is no longer true: the restart opens at stage 1
+    whatever the conditions read (the coordinator's D-192 condition 1).
+    """
+
+    keys: tuple[str, ...]
+    price_moving: bool
+
+
+def material(  # noqa: PLR0913 - what was, what is, and what counts, explicit
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+    marked: Iterable[str],
+    priced: Iterable[str],
+    *,
+    quantity: tuple[int | None, int | None] = (None, None),
+    requested_for: tuple[uuid.UUID | None, uuid.UUID | None] = (None, None),
+) -> Material:
+    """D-192's material change: marked answers, priced answers, the quantity, the person.
+
+    The quantity, an answer to a priced question and the requested-for person always count
+    (the item's per-key opt-in for the quantity and the person no longer applies); any other
+    answer counts when its question is marked "restarts approval". Everything else (a contact
+    phone, a note) is not material and never restarts.
+    """
+    priced_keys = set(priced)
+    answers = sorted(k for k in set(marked) | priced_keys if before.get(k) != after.get(k))
+    keys = list(answers)
+    moved_quantity = quantity[0] != quantity[1]
+    if moved_quantity:
+        keys.append(QUANTITY)
+    if requested_for[0] != requested_for[1]:
+        keys.append(REQUESTED_FOR)
+    price_moving = moved_quantity or any(k in priced_keys for k in answers)
+    return Material(tuple(keys), price_moving)
