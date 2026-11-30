@@ -489,9 +489,9 @@ export const en = {
   'monitoring_health.unknown': 'Unknown',
   'monitoring_health.unmonitored': 'Not monitored',
   'monitoring_health.up': 'Up',
+  'monitoring_reason.monitoring_address_blocked':
+    'This MonetX address is not allowed by the outbound rules here. A MonetX on a private network cannot be reached from the hosted service yet.',
   'monitoring_reason.monitoring_invalid_answer': 'MonetX sent an answer SupportX could not read.',
-  'monitoring_reason.monitoring_not_reachable_from_saas':
-    'This MonetX is on a private network, which is not reachable from SaaS yet.',
   'monitoring_reason.monitoring_refused': 'MonetX refused the API token.',
   'monitoring_reason.monitoring_secret_missing': 'No API token is set.',
   'monitoring_reason.monitoring_too_large':

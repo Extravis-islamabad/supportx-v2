@@ -484,9 +484,9 @@ export const ar: LabelResource = {
   'monitoring_health.unknown': 'غير معروف',
   'monitoring_health.unmonitored': 'غير مراقَب',
   'monitoring_health.up': 'يعمل',
+  'monitoring_reason.monitoring_address_blocked':
+    'قواعد الاتصال الصادر هنا لا تسمح بعنوان MonetX هذا. لا يمكن الوصول إلى خادم MonetX على شبكة خاصة من الخدمة المستضافة بعد.',
   'monitoring_reason.monitoring_invalid_answer': 'أرسل MonetX ردًا تعذّرت قراءته.',
-  'monitoring_reason.monitoring_not_reachable_from_saas':
-    'خادم MonetX هذا على شبكة خاصة لا يمكن الوصول إليها من الخدمة السحابية بعد.',
   'monitoring_reason.monitoring_refused': 'رفض MonetX رمز واجهة البرمجة.',
   'monitoring_reason.monitoring_secret_missing': 'لم يُضبط رمز واجهة البرمجة.',
   'monitoring_reason.monitoring_too_large':

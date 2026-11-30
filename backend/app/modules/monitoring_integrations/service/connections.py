@@ -6,7 +6,8 @@
   no answer ever carries the token (`has_secret` says whether one is set).
 - Changes take If-Match; every change is audited by the route and emits `ConnectionChanged`.
 - A connection test is one read (GET). Its failure is a labelled reason, e.g.
-  `monitoring_not_reachable_from_saas` for a private MonetX that SaaS can't reach yet (D-172).
+  `monitoring_address_blocked` when the installation's outbound rules refuse the address (a
+  private MonetX from a hosted installation, until the relay exists, D-172).
 """
 
 import uuid

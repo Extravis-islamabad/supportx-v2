@@ -9,8 +9,8 @@ in-process stand-in (tests/monetx_fake.py) behind the client's transport. Covers
   links the import made are ever removed;
 - health: only CIs the reader may see; one MonetX read for many readers (single flight); the
   breaker answers `unknown` with `monitoring_unreachable`; without the licence feature every CI
-  is `unmonitored` and MonetX is never asked; a private address on SaaS is refused by egress
-  (`monitoring_not_reachable_from_saas`);
+  is `unmonitored` and MonetX is never asked; an address egress refuses is
+  `monitoring_address_blocked`;
 - the health event carries the state code only.
 """
 
@@ -28,7 +28,7 @@ from sqlalchemy.exc import DBAPIError
 from app.core.errors import EntitlementRequired
 from app.core.tenancy import TenantContext
 from app.modules import licensing
-from app.modules.monitoring_integrations.domain.monitoring import NOT_REACHABLE_FROM_SAAS
+from app.modules.monitoring_integrations.domain.monitoring import ADDRESS_BLOCKED
 from app.modules.monitoring_integrations.infra.models import MonitoredDevice
 from app.modules.monitoring_integrations.infra.monetx_client import (
     EgressTransport,
@@ -260,7 +260,7 @@ async def test_a_connection_test_reads_once_and_reports_a_code(
     assert refused.json() == {"ok": False, "reason": "monitoring_refused"}
 
 
-async def test_a_private_monetx_is_refused_from_saas_by_egress(world: World) -> None:
+async def test_an_address_egress_blocks_is_refused(world: World) -> None:
     """Egress (not a deployment-mode branch, rule f) blocks a private address."""
     transport = EgressTransport(
         base_url="https://10.0.0.5",
@@ -270,7 +270,7 @@ async def test_a_private_monetx_is_refused_from_saas_by_egress(world: World) -> 
     )
     with pytest.raises(MonitoringUnavailableError) as caught:
         await transport.read("/api/v1/devices", {"limit": "1"})
-    assert caught.value.code == NOT_REACHABLE_FROM_SAAS
+    assert caught.value.code == ADDRESS_BLOCKED
 
 
 async def test_without_the_feature_a_connection_cannot_be_added(

@@ -45,7 +45,10 @@ class RunState(StrEnum):
 
 # Reasons (`errors.<code>`): codes only, never MonetX's own text.
 UNREACHABLE = "monitoring_unreachable"
-NOT_REACHABLE_FROM_SAAS = "monitoring_not_reachable_from_saas"
+# The installation's outbound rules refuse MonetX's address (egress `blocked`): on a hosted
+# installation, a private MonetX until the relay exists (D-172); anywhere, an address the tenant
+# isn't allowed to reach. One code for every deployment (CLAUDE.md rule f).
+ADDRESS_BLOCKED = "monitoring_address_blocked"
 NO_SECRET = "monitoring_secret_missing"  # noqa: S105 - a reason code
 REFUSED = "monitoring_refused"
 INVALID_ANSWER = "monitoring_invalid_answer"

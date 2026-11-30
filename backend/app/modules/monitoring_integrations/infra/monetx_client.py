@@ -20,8 +20,8 @@ from typing import Any, Protocol
 from urllib.parse import urlencode
 
 from app.modules.monitoring_integrations.domain.monitoring import (
+    ADDRESS_BLOCKED,
     INVALID_ANSWER,
-    NOT_REACHABLE_FROM_SAAS,
     REFUSED,
     TOO_LARGE,
     UNREACHABLE,
@@ -128,11 +128,11 @@ class EgressTransport:
 def _reason(error: EgressError) -> str:
     """Egress's code as ours (a labelled reason, never MonetX's text).
 
-    `blocked` is an address this installation may not reach. On SaaS that's a private MonetX,
-    which waits for the relay (D-172).
+    `blocked` is an address this installation's outbound rules refuse (for a hosted
+    installation, a private MonetX waits for the relay, D-172). The same code everywhere.
     """
     if error.code == "blocked":
-        return NOT_REACHABLE_FROM_SAAS
+        return ADDRESS_BLOCKED
     if error.status in _HTTP_REFUSED:
         return REFUSED
     return UNREACHABLE

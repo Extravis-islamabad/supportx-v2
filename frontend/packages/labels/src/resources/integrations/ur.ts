@@ -489,9 +489,9 @@ export const ur: LabelResource = {
   'monitoring_health.unknown': 'نامعلوم',
   'monitoring_health.unmonitored': 'نگرانی میں نہیں',
   'monitoring_health.up': 'فعال',
+  'monitoring_reason.monitoring_address_blocked':
+    'یہاں کے بیرونی رابطے کے قواعد MonetX کے اس پتے کی اجازت نہیں دیتے۔ نجی نیٹ ورک پر موجود MonetX تک ہوسٹڈ سروس سے ابھی رسائی نہیں۔',
   'monitoring_reason.monitoring_invalid_answer': 'MonetX نے ایسا جواب بھیجا جو پڑھا نہیں جا سکا۔',
-  'monitoring_reason.monitoring_not_reachable_from_saas':
-    'یہ MonetX ایک نجی نیٹ ورک پر ہے، جس تک SaaS سے ابھی رسائی نہیں۔',
   'monitoring_reason.monitoring_refused': 'MonetX نے API ٹوکن مسترد کر دیا۔',
   'monitoring_reason.monitoring_secret_missing': 'کوئی API ٹوکن مقرر نہیں۔',
   'monitoring_reason.monitoring_too_large':
