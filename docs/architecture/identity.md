@@ -166,16 +166,28 @@ lane C's step-0 capture of Keycloak 26.8.1:
 
 - **Registration:** `webauthn-register` and `webauthn-register-passwordless` stay enabled, so a
   person can add a security key or a passkey.
+- **The bound browser flow only:** the step reads the realm's bound browser flow (`browserFlow`).
+  If an operator bound a custom flow, SupportX leaves its steps alone and logs that it skipped
+  it. Its arrangement, and offering security keys in it, is then theirs.
 - **Security key as the second step:** the browser flow's `webauthn-authenticator` (Keycloak
   ships it DISABLED in "Browser - Conditional 2FA") becomes ALTERNATIVE beside the code
   generator, and is put back if switched off. An operator's REQUIRED is kept (stronger, never
   weakened). Which tenants and roles may use it stays SupportX's decision.
+- **Each step's `amr` value** (`default.reference.value` in its authenticator config, RFC 8176):
+  password form `pwd`, code generator `otp`, security key `hwk`. They're set, and put back if
+  changed; a step's other config settings are kept. Keycloak 26.8.1 lists these steps as
+  `configurable: false`. If it refuses a step's config, the deploy logs that and goes on.
+  **The passwordless step's value is not set yet:** it's pinned in lane C's pair run with a
+  virtual authenticator, together with how a user-verified passkey shows in `amr`.
 - **The passwordless policy** is a security baseline, set again on every run:
   - a discoverable credential (resident key "Yes");
   - user verification required;
-  - attestation "none";
-  - RP ID empty, so the realm's own public host. Every sign-in page, tenant addresses included,
-    serves Keycloak on that one host (S6a point 2).
+  - attestation "none".
+- **Its RP ID is set once, never again:** empty (the realm's own public host) when the realm has
+  none. Every sign-in page, tenant addresses included, serves Keycloak on that one host (S6a
+  point 2). A passkey is bound to its RP ID, so changing it would orphan every registered key.
+  If an operator set another value, it's kept, and the deploy logs a warning naming the setting
+  (never the value).
 - **`amr` in the ID token** of the console and portal clients (`oidc-amr-mapper`): never in the
   access token or userinfo. It's put back exactly if changed. SupportX reads it at sign-in to
   tell a user-verified passkey, which satisfies "MFA required" (S6a point 1, decided (a)).

@@ -7,19 +7,30 @@
 **Built:**
 - `_ensure_webauthn_actions`: `webauthn-register` and `webauthn-register-passwordless` are
   enabled (already so on 26.8.1; put back if switched off).
-- `_enable_webauthn_step`: the browser flow's `webauthn-authenticator` goes from DISABLED to
-  ALTERNATIVE on every run; a REQUIRED one is kept.
-- `_ensure_passwordless_policy`: resident key "Yes", user verification "required", attestation
-  "none" and RP ID "" (the host), set again on every run. The PUT carries only those four keys.
+- `_enable_webauthn_step`: in the realm's **bound** browser flow (`browserFlow`; a custom one is
+  skipped and logged), `webauthn-authenticator` goes from DISABLED to ALTERNATIVE on every run;
+  a REQUIRED one is kept.
+- `_ensure_amr_references` (lane C's review): each step's `default.reference.value`, password
+  `pwd`, OTP `otp`, WebAuthn second step `hwk`, set and put back, keeping the config's other
+  settings. A refused config is logged and the deploy goes on. The passwordless value is pinned in
+  the pair run.
+- `_ensure_passwordless_policy`: resident key "Yes", user verification "required" and attestation
+  "none", set again on every run. **The RP ID is set only when absent** and never changed after,
+  since a passkey is bound to it. A different value is logged by key name and kept.
 - `_ensure_amr_claim`: `oidc-amr-mapper` on both app clients, ID token only, put back exactly.
   It shares one helper (`_ensure_mapper`) with the `sx_idp` claim.
 
-**Tests:** `tests/test_keycloak_passkeys.py` (4) runs against a fake Keycloak seeded from the
+**Tests:** `tests/test_keycloak_passkeys.py` (8) runs against a fake Keycloak seeded from the
 capture (`tests/fixtures/keycloak/s6a-26.8.1-capture.json`):
 - a fresh realm gets everything once, and a second run writes nothing;
 - whatever was switched off is put back;
 - a REQUIRED step is kept, and only the policy keys are written;
-- a Keycloak without the actions or the step is left alone.
+- a Keycloak without the actions or the step is left alone;
+- the RP ID is set on the first run, and an operator's value survives with a warning (no value
+  logged);
+- the `amr` references are set, put back, and idempotent;
+- a refused config warns and the rest runs;
+- a custom bound flow is skipped and logged.
 The existing Keycloak tooling tests still pass.
 
 **Open:**
@@ -27,4 +38,5 @@ The existing Keycloak tooling tests still pass.
   and an ALTERNATIVE beside it is ignored by Keycloak, so it needs a browser-flow restructure.
   That's a decision for lane C and the coordinator.
 - The `amr` values: a passkey sign-in on the private Keycloak (lane C's virtual authenticator)
-  must show which values arrive, and whether executions need AMR reference configs.
+  must show which values arrive. It must also prove that 26.8.1 accepts configs on steps it lists
+  as `configurable: false`, and pin the passwordless step's value.

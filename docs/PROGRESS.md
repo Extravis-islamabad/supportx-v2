@@ -2913,9 +2913,10 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   tenant) moved to LATER (D-165).
 
 - [~] **S6a's realm part (lane B, 2026-11-30; REQ-SEC-023, no migration):** the identity step keeps
-  the WebAuthn registration actions on, turns the WebAuthn second step to ALTERNATIVE (never
-  weakening an operator's REQUIRED), sets the passwordless policy (discoverable, user-verified,
-  no attestation, RP ID the host) and puts `amr` in the console and portal ID tokens. Unit tests
+  the WebAuthn registration actions on, turns the bound flow's WebAuthn second step to ALTERNATIVE
+  (never weakening an operator's REQUIRED; a custom flow is skipped), sets each step's `amr` value
+  (pwd, otp, hwk), sets the passwordless policy (discoverable, user-verified, no attestation;
+  the RP ID set once, never re-set) and puts `amr` in the console and portal ID tokens. Unit tests
   run against lane C's 26.8.1 capture. **Open:** the passwordless browser alternative needs a flow
   restructure (its own decision); the AMR values are proven only by the private-Keycloak run.
   Log: progress-log/2026-11-30-wp-057-s6a-realm-passkeys-lane-b.md.

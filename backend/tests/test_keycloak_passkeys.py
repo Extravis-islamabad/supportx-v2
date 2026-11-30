@@ -2,24 +2,33 @@
 
 The fake Keycloak starts from lane C's step-0 capture on 26.8.1 (tests/fixtures/keycloak). The
 step switches on what SupportX relies on, changes nothing on a second run, puts back what someone
-switched off, never weakens a stronger choice, and leaves every other flow step alone.
+switched off, never weakens a stronger choice, and leaves every other flow step alone. Lane C's
+#653 review: the RP ID is set once and never again (a passkey is bound to it), each step's `amr`
+reference is set and put back, and a custom bound browser flow is skipped.
 """
 
 import copy
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 
 from tooling.keycloak_identity import (
     AMR_MAPPER,
+    AMR_REFERENCE_KEY,
+    AMR_REFERENCES,
     APP_CLIENTS,
     PASSWORDLESS_POLICY,
+    RP_ID,
+    RP_ID_KEY,
     WEBAUTHN_ACTIONS,
     WEBAUTHN_STEP,
     _enable_webauthn_step,
     _ensure_amr_claim,
+    _ensure_amr_references,
     _ensure_passwordless_policy,
     _ensure_webauthn_actions,
 )
@@ -41,6 +50,8 @@ class Keycloak:
             **copy.deepcopy(CAPTURE["webauthn_policy"]),
         }
         self.mappers: dict[str, list[dict[str, Any]]] = {f"id-{c}": [] for c in APP_CLIENTS}
+        self.configs: dict[str, dict[str, Any]] = {}  # authenticator configs (amr references)
+        self.refuse_configs = False  # a Keycloak that won't configure these steps
         self.writes: list[tuple[str, str, Any]] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -48,17 +59,26 @@ class Keycloak:
         body = json.loads(request.content) if request.content else None
         if method != "GET":
             self.writes.append((method, path, body))
-        actions = f"{REALM}/authentication/required-actions/"
         if path == REALM:
             return self._realm(method, body)
-        if path.startswith(actions):
-            return self._action(path.removeprefix(actions), method, body)
-        if path == f"{REALM}/authentication/flows/browser/executions":
-            return self._flow(method, body)
+        if path.startswith(f"{REALM}/authentication/"):
+            return self._auth(path.removeprefix(f"{REALM}/authentication/"), method, body)
         if path == f"{REALM}/clients":
             wanted = request.url.params["clientId"]
             return httpx.Response(200, json=[{"id": f"id-{wanted}", "clientId": wanted}])
         return self._mappers(path.removeprefix(f"{REALM}/clients/").split("/")[0], method, body)
+
+    def _auth(self, rest: str, method: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
+        flow = self.realm.get("browserFlow", "browser")
+        if rest.startswith("required-actions/"):
+            return self._action(rest.removeprefix("required-actions/"), method, body)
+        if rest == f"flows/{flow}/executions":
+            return self._flow(method, body)
+        if rest.startswith("executions/"):
+            return self._new_config(rest.split("/")[1], body)
+        if rest.startswith("config/"):
+            return self._config(rest.removeprefix("config/"), method, body)
+        return httpx.Response(404)
 
     def _realm(self, method: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
         if method == "PUT":
@@ -80,6 +100,24 @@ class Keycloak:
             step["requirement"] = body["requirement"]
             return httpx.Response(204)
         return httpx.Response(200, json=self.executions)
+
+    def _new_config(self, step_id: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
+        if self.refuse_configs:
+            return httpx.Response(400)
+        step = next(e for e in self.executions if e["id"] == step_id)
+        step["authenticationConfig"] = f"c-{step_id}"
+        self.configs[f"c-{step_id}"] = {**body, "id": f"c-{step_id}"}
+        return httpx.Response(201)
+
+    def _config(self, config_id: str, method: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
+        if method == "PUT":
+            self.configs[config_id] = body
+            return httpx.Response(204)
+        return httpx.Response(200, json=self.configs[config_id])
+
+    def reference(self, provider: str) -> str | None:
+        config = self.configs.get(str(self.step(provider).get("authenticationConfig")))
+        return None if config is None else config["config"].get(AMR_REFERENCE_KEY)
 
     def _mappers(self, internal: str, method: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
         found = self.mappers[internal]
@@ -104,6 +142,7 @@ async def _run(kc: Keycloak) -> list[str]:
             _ensure_webauthn_actions,
             _enable_webauthn_step,
             _ensure_passwordless_policy,
+            _ensure_amr_references,
             _ensure_amr_claim,
         ):
             changes += await step(client, {}, "supportx")
@@ -160,7 +199,8 @@ async def test_a_stronger_choice_is_kept_and_only_the_policy_keys_are_written() 
     await _run(kc)
     assert kc.step(WEBAUTHN_STEP)["requirement"] == "REQUIRED"  # never weakened
     (policy,) = [w for w in kc.writes if w[1] == REALM]
-    assert set(policy[2]) == set(PASSWORDLESS_POLICY)  # the realm PUT carries nothing else
+    assert set(policy[2]) <= set(PASSWORDLESS_POLICY)  # the realm PUT carries nothing else
+    assert RP_ID_KEY not in policy[2]  # the realm already has one: never written
 
 
 async def test_a_keycloak_without_the_actions_or_flow_is_left_alone() -> None:
@@ -169,3 +209,65 @@ async def test_a_keycloak_without_the_actions_or_flow_is_left_alone() -> None:
     kc.executions = [e for e in kc.executions if e.get("providerId") != WEBAUTHN_STEP]
     changes = await _run(kc)
     assert not [c for c in changes if "enabled" in c or "second step" in c]
+
+
+async def test_the_rp_id_is_set_once_and_an_operators_value_is_kept_with_a_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    kc = Keycloak()
+    del kc.realm[RP_ID_KEY]  # a realm that has none yet
+    await _run(kc)
+    assert kc.realm[RP_ID_KEY] == RP_ID  # the first run sets it
+    kc.realm[RP_ID_KEY] = "login.example.com"  # an operator's own, with keys bound to it
+    kc.writes.clear()
+    with caplog.at_level(logging.WARNING, logger="tooling.keycloak_identity"):
+        await _run(kc)
+    assert kc.realm[RP_ID_KEY] == "login.example.com"  # kept: changing it orphans every passkey
+    assert not [w for w in kc.writes if w[1] == REALM]
+    assert RP_ID_KEY in caplog.text
+    assert "login.example.com" not in caplog.text  # the key name only, never the value
+
+
+async def test_each_steps_amr_reference_is_set_and_put_back() -> None:
+    kc = Keycloak()
+    await _run(kc)
+    for provider, value in AMR_REFERENCES.items():
+        assert kc.reference(provider) == value
+    otp = str(kc.step("auth-otp-form")["authenticationConfig"])
+    kc.configs[otp]["config"] = {AMR_REFERENCE_KEY: "pwd", "default.reference.maxAge": "300"}
+    kc.writes.clear()
+    assert await _run(kc) == ["auth-otp-form: amr otp set back"]
+    assert kc.configs[otp]["config"] == {
+        AMR_REFERENCE_KEY: "otp",
+        "default.reference.maxAge": "300",
+    }
+    kc.writes.clear()
+    assert await _run(kc) == []
+    assert kc.writes == []
+
+
+async def test_a_keycloak_that_refuses_a_steps_config_warns_and_goes_on(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    kc = Keycloak()
+    kc.refuse_configs = True
+    with caplog.at_level(logging.WARNING, logger="tooling.keycloak_identity"):
+        changes = await _run(kc)
+    assert not [c for c in changes if "amr" in c and ":" in c and "claim" not in c]
+    assert "refused its amr reference" in caplog.text
+    assert "security keys offered as a second step" in changes  # the rest still ran
+
+
+async def test_a_custom_bound_browser_flow_is_skipped_and_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    kc = Keycloak()
+    kc.realm["browserFlow"] = "corporate browser"
+    with caplog.at_level(logging.WARNING, logger="tooling.keycloak_identity"):
+        changes = await _run(kc)
+    assert "security keys offered as a second step" not in changes
+    assert not [
+        w for w in kc.writes if "/authentication/" in w[1] and "required-actions" not in w[1]
+    ]
+    assert kc.step(WEBAUTHN_STEP)["requirement"] == "DISABLED"
+    assert "custom browser flow corporate browser" in caplog.text
