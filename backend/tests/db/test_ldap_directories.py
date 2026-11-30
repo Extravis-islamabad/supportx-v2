@@ -240,7 +240,19 @@ async def test_a_write_keycloak_did_not_keep_leaves_the_saved_settings_and_a_lab
     }
     assert [dict(r) for r in await world.sql(query, view.row.id)] == before
     keycloak.fail = None
-    assert await _apply(world, view.row.id) == "applied"  # saving again (a retry) works
+    # Lane A: a redelivered event changes nothing (only a pending directory is applied) ...
+    assert await _apply(world, view.row.id) == "skipped"
+    # ... the retry is the admin's next save, which sets it pending again; then it applies.
+    (version,) = [r["version"] for r in await world.sql(
+        "SELECT version FROM directory_connectors WHERE id = $1", view.row.id
+    )]  # fmt: skip
+    async with world.app.state.db.tenant_session(_context(world)) as session:
+        saved = await ldap_directories.update_ldap_directory(
+            session, world.app.state.settings, world.a.tenant, view.row.id, BODY,
+            expected_version=version, bind_password=None, multi_tenant=False,
+        )  # fmt: skip
+    assert saved.row.federation_state == "pending"
+    assert await _apply(world, view.row.id) == "applied"
 
 
 @pytest.mark.usefixtures("licensed")

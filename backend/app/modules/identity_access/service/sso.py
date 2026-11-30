@@ -238,7 +238,17 @@ def _validate_oidc(values: SsoInput, *, creating: bool) -> list[sso.Problem]:
         problems.append(sso.Problem("client_id", "sso_client_id_required"))
     if creating and not values.client_secret:
         problems.append(sso.Problem("client_secret", "sso_client_secret_required"))
+    elif values.client_secret and _is_mask(values.client_secret):
+        # Keycloak's masked form means "keep the stored secret" on update: typed as a new secret,
+        # it would silently set nothing new (the coordinator, #657).
+        problems.append(sso.Problem("client_secret", "sso_client_secret_masked"))
     return problems
+
+
+def _is_mask(secret: str) -> bool:
+    """Keycloak's masked secret (asterisks only), never a real one."""
+    text = secret.strip()
+    return bool(text) and set(text) == {"*"}
 
 
 def _validate_saml(values: SsoInput) -> list[sso.Problem]:

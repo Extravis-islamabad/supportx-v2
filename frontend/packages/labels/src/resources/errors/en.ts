@@ -802,6 +802,8 @@ export const en = {
     'The certificate cannot be read: paste it in PEM format.',
   'errors.field.sso_client_id_required': 'Enter the client ID.',
   'errors.field.sso_client_rejected': 'The identity provider refused this client ID and secret.',
+  'errors.field.sso_client_secret_masked':
+    'That is the hidden form of the stored secret, not a new one. Leave the field empty to keep the stored secret, or enter the new secret.',
   'errors.field.sso_client_secret_required': 'Enter the client secret.',
   'errors.field.sso_discovery_invalid':
     'This address does not answer like an OpenID Connect issuer.',
@@ -1075,6 +1077,8 @@ export const en = {
   'errors.ldap_dn_invalid': 'Enter a distinguished name such as OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable':
     'The identity service did not answer. The directory will be connected when it is back.',
+  'errors.ldap_federation_not_applied':
+    "The identity service didn't keep the directory settings. Your saved settings are unchanged; save them again.",
   'errors.ldap_federation_not_installed':
     'AD/LDAP is not turned on for this installation. Ask your administrator to enable it.',
   'errors.ldap_federation_refused':
@@ -1342,6 +1346,8 @@ export const en = {
     "Your organisation requires single sign-on. Sign in with your organisation's account instead of a password.",
   'errors.sso_required_needs_break_glass':
     'Name at least one emergency (break-glass) administrator with two-step sign-in before requiring single sign-on.',
+  'errors.sso_secret_not_kept':
+    "The sign-in service lost this set-up's client secret. Nothing was saved; enter the client secret again and save.",
   'errors.sso_switch_off_first':
     'Switch the set-up off before changing how it connects, so nobody is locked out.',
   'errors.sso_switched_off': 'Switch the set-up on, or change it, before testing it.',
