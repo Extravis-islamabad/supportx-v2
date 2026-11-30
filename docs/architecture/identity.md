@@ -176,9 +176,9 @@ lane C's step-0 capture of Keycloak 26.8.1:
 - **Each step's `amr` value** (`default.reference.value` in its authenticator config, RFC 8176):
   password form `pwd`, code generator `otp`, security key `hwk`. They're set, and put back if
   changed; a step's other config settings are kept. Keycloak 26.8.1 lists these steps as
-  `configurable: false`. If it refuses a step's config, the deploy logs that and goes on.
-  **The passwordless step's value is not set yet:** it's pinned in lane C's pair run with a
-  virtual authenticator, together with how a user-verified passkey shows in `amr`.
+  `configurable: false` but stores the configs (lane C's re-run, 2026-11-30: all three linked).
+  If it refuses one, the deploy logs that and goes on. The passwordless step's value comes with
+  passwordless sign-in itself (see below).
 - **The passwordless policy** is a security baseline, set again on every run:
   - a discoverable credential (`webAuthnPolicyPasswordlessResidentKey` "required"; the older
     `…RequireResidentKey` is deprecated in 26.x and never written);
@@ -194,12 +194,22 @@ lane C's step-0 capture of Keycloak 26.8.1:
   If an operator set another value, it's kept, and the deploy logs a warning naming the setting
   (never the value).
 - **`amr` in the ID token** of the console and portal clients (`oidc-amr-mapper`): never in the
-  access token or userinfo. It's put back exactly if changed. SupportX reads it at sign-in to
-  tell a user-verified passkey, which satisfies "MFA required" (S6a point 1, decided (a)).
+  access token or userinfo. It's put back exactly if changed. What 26.8.1 actually puts in it
+  (lane C's re-run, 2026-11-30):
+  - password plus a security key as the second step: `["hwk"]`;
+  - password alone: `[]`. **`pwd` never appears**, although its reference is stored (perhaps a
+    max-age is needed, or the identity-first form splits the step). It's not needed: what
+    SupportX asks of `amr` is whether a second factor happened.
+  - **The rule SupportX uses:** MFA happened only when `amr` holds `hwk` or `otp`. **Never** "the
+    person has a key": someone who holds only a passwordless credential signs in with a password
+    alone and is **not** asked for a second step (Conditional 2FA counts the `webauthn` type, not
+    `webauthn-passwordless`), and their `amr` is empty. A user-verified passkey counting as MFA
+    (S6a point 1, decided (a)) comes from a passwordless sign-in, which isn't offered yet.
+  - **`acr` is always "1"** (no level-of-assurance mapping): SupportX never reads `acr` for this.
 - **Passkeys on the existing sign-in form:** Keycloak 26.8.1 has the `PASSKEYS` feature on by
-  default (lane C's pair run). It offers passkey sign-in on the existing username form, with no
-  flow restructure. The realm setting that switches it on or off is still to be identified, and
-  SupportX doesn't set it yet.
+  default, but the re-run found **no passkey offer on the page** and no realm key for it. It may
+  need the Organization identity-first form off, or a newer realm switch. That's the open
+  question for passwordless sign-in; SupportX sets nothing for it yet.
 - **Not yet in the realm:** the passwordless *browser* alternative. In 26.8.1 the `forms`
   sub-flow has the username-and-password form as REQUIRED, and Keycloak ignores an ALTERNATIVE
   beside a REQUIRED step at the same level. Offering passkeys at the first step needs a
