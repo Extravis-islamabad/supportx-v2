@@ -484,3 +484,49 @@ async def test_an_unexpected_failure_is_recorded_as_internal_error_never_its_tex
         assert '"internal_error"' in str(row["details"])
         assert "boom" not in str(row["details"])
         assert "RuntimeError" not in str(row["details"])
+
+
+async def test_every_tenant_reading_definer_keeps_tenants_apart(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    """Lane C: one two-tenant test per definer (the migrator's maintenance policies are USING
+    (true), so only the definer's own tenant filter keeps rows apart)."""
+    a, b = world.a, world.b
+    host = _host()
+    await _domain(world, a, host)
+    assert await _deliver(world, _event(a, uuid.uuid4(), "verified"))
+    await _run(world, keycloak, "deploy")
+    b_before = await _state(world, b)
+    database = _job_database(world)
+    try:
+        async with database.platform_session() as session:
+            hosts = {
+                r["tenant_id"]: r
+                for r in (await session.execute(text("SELECT * FROM organization_sign_in_hosts()")))
+                .mappings()
+                .all()
+            }
+            states = {
+                r["tenant_id"]: r
+                for r in (await session.execute(text("SELECT * FROM sign_in_job_state()")))
+                .mappings()
+                .all()
+            }
+        async with database.platform_session() as session:
+            await session.execute(
+                text(
+                    "SELECT sign_in_record('result', :t, 'failed', 1, '[]'::jsonb, '[]'::jsonb,"
+                    " gen_random_uuid())"
+                ),
+                {"t": b.tenant},
+            )
+    finally:
+        await database.dispose()
+    assert host in hosts[a.tenant]["verified_hosts"]
+    assert host not in (hosts[b.tenant]["verified_hosts"] or [])
+    a_entries = {e for es in (states[a.tenant]["registered"] or {}).values() for e in es}
+    b_entries = {e for es in (states[b.tenant]["registered"] or {}).values() for e in es}
+    assert any(host in e for e in a_entries)
+    assert not any(host in e for e in b_entries)
+    assert (await _state(world, a))["outcome"] == "registered"  # b's result never touched a's
+    assert (await _state(world, b))["failures"] == b_before.get("failures", 0) + 1

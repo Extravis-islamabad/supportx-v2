@@ -201,7 +201,7 @@ async def anchor_all(database: Database, settings: Settings) -> None:
     # never past the newest anchor (anchor before purge).
     async with database.platform_session() as session:
         await platform_chain.anchor(session, signer, every=every)
-        await platform_chain.purge(session, now=system_clock.now())
+        await platform_chain.purge(session)
 
 
 async def _due(session: AsyncSession, kind: str, every: timedelta) -> bool:

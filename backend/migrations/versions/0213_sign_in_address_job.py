@@ -29,7 +29,10 @@ and no grant, so only the owner's definers reach them.
   computes id, time, seq, entry hash (integrity.py's canonical form, byte for byte), previous and
   chain hash, under the tenant chain's own lock (`audit_seal()`'s advisory lock).
 - `platform_audit_head/rows/anchors/store_anchor/purge`: the integrity job's and the CLI's way to
-  verify, anchor and purge (supportx_app, EXECUTE only).
+  verify, anchor and purge (supportx_app, EXECUTE only; the app has no verb on the tables).
+- The purge's floor is the configured retention, a constant in the definer the app can't change.
+  It deletes only rows it has just re-verified, never the newest anchored segment, and appends
+  `platform_audit.purged` (cut-off, count) to the chain before deleting.
 - **organization's** CHECK on `tenants`: the platform chain's reserved ID is never a tenant's.
 
 Revision ID: 0213
@@ -245,6 +248,24 @@ END
 $$
 """
 
+# A plain function too: integrity.entry_content() and entry_hash() in SQL, from an entry's
+# columns, for the append (new rows) and the purge (re-verifying stored rows before deleting).
+ENTRY_HASH = f"""
+CREATE FUNCTION platform_audit_entry_hash(p_id uuid, p_at timestamptz, p_action text,
+                                          p_category text, p_module text, p_outcome text,
+                                          p_actor_type text, p_object_type text, p_details jsonb)
+RETURNS bytea
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
+    SELECT sha256(convert_to(platform_audit_canonical(jsonb_build_object(
+        'id', p_id::text, 'tenant_id', '{PLATFORM_CHAIN_ID}',
+        'occurred_at', to_char(p_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+        'action', p_action, 'category', p_category, 'module', p_module, 'outcome', p_outcome,
+        'reason_code', NULL, 'actor_type', p_actor_type, 'actor_id', NULL, 'on_behalf_id', NULL,
+        'object_type', p_object_type, 'object_id', NULL, 'details', p_details, 'client', NULL,
+        'request_id', NULL, 'change_id', NULL, 'personal_commitments', '{{}}'::jsonb)), 'UTF8'))
+$$
+"""
+
 APPEND = f"""
 DECLARE
     chain constant uuid := '{PLATFORM_CHAIN_ID}';
@@ -256,7 +277,6 @@ DECLARE
     last_hash bytea;
     new_id uuid := gen_random_uuid();
     at timestamptz := date_trunc('microseconds', clock_timestamp());
-    content jsonb;
     eh bytea;
     ch bytea;
 BEGIN
@@ -267,6 +287,7 @@ BEGIN
             ARRAY['mode', 'outcome', 'reason', 'tenants', 'added', 'removed', 'complete', 'full',
                   'clients']
         WHEN 'identity.sign_in_client_drift' THEN ARRAY['source', 'client_id', 'keys']
+        WHEN 'platform_audit.purged' THEN ARRAY['before', 'count', 'through_seq']
         ELSE NULL END;
     IF allowed IS NULL THEN
         RAISE EXCEPTION 'platform audit: unknown code' USING ERRCODE = '22023';
@@ -326,16 +347,9 @@ BEGIN
         last_seq := 0;
         last_hash := decode(repeat('00', 32), 'hex');
     END IF;
-    -- integrity.entry_content(): every ENTRY_FIELDS key, the chain ID in place of tenant_id.
-    content := jsonb_build_object(
-        'id', new_id::text, 'tenant_id', chain::text,
-        'occurred_at', to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
-        'action', p_action, 'category', 'security', 'module', 'identity_access',
-        'outcome', 'success', 'reason_code', NULL, 'actor_type', 'system', 'actor_id', NULL,
-        'on_behalf_id', NULL, 'object_type', 'platform', 'object_id', NULL,
-        'details', p_details, 'client', NULL, 'request_id', NULL, 'change_id', NULL,
-        'personal_commitments', '{{}}'::jsonb);
-    eh := sha256(convert_to(platform_audit_canonical(content), 'UTF8'));
+    -- integrity.entry_content() and entry_hash(): the chain ID in place of tenant_id.
+    eh := platform_audit_entry_hash(new_id, at, p_action, 'security', 'identity_access',
+                                    'success', 'system', 'platform', p_details);
     -- integrity.chain_hash(), as audit_seal() computes it.
     ch := sha256(convert_to('sx-audit-v1', 'UTF8') || uuid_send(chain) || int8send(last_seq + 1)
                  || last_hash || eh);
@@ -372,23 +386,66 @@ BEGIN
     ON CONFLICT (chain_id, seq) DO NOTHING;
 END
 """  # noqa: S608 - fixed names
+# The configured platform retention (domain/platform.py PLATFORM_RETENTION_DAYS): a constant in
+# the definer, so no caller, the app included, can shorten it (lane C, #655).
+RETENTION_DAYS = 400
 PURGE = f"""
 DECLARE
-    anchored bigint;
+    newest bigint;
+    kept_from bigint;
+    anchor_hash bytea;
+    through bigint;
     gone integer;
+    expected_prev bytea;
+    r record;
 BEGIN
-    IF p_before > now() - interval '30 days' THEN
-        RAISE EXCEPTION 'platform audit: retention is at least 30 days' USING ERRCODE = '22023';
-    END IF;
     PERFORM pg_advisory_xact_lock(724118, hashtext('{PLATFORM_CHAIN_ID}'));
-    -- Anchor before purge: never past the newest anchor, so the oldest kept row still has one.
-    SELECT max(a.seq) INTO anchored FROM {ANCHORS} a WHERE a.chain_id = '{PLATFORM_CHAIN_ID}';
-    IF anchored IS NULL THEN
+    -- Never the newest anchored segment: rows stay from the second newest anchor on, so the
+    -- oldest kept row still has an anchor to verify against.
+    SELECT a.seq INTO newest FROM {ANCHORS} a WHERE a.chain_id = '{PLATFORM_CHAIN_ID}'
+     ORDER BY a.seq DESC LIMIT 1;
+    SELECT a.seq, a.chain_hash INTO kept_from, anchor_hash FROM {ANCHORS} a
+     WHERE a.chain_id = '{PLATFORM_CHAIN_ID}' AND a.seq < newest ORDER BY a.seq DESC LIMIT 1;
+    IF kept_from IS NULL THEN
         RETURN 0;
     END IF;
-    DELETE FROM {ENTRIES} p
-     WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.occurred_at < p_before AND p.seq < anchored;
-    GET DIAGNOSTICS gone = ROW_COUNT;
+    -- Below that anchor, and every row up to the cut past the retention (by when stored;
+    -- created_at isn't hashed): the cut stops before the oldest row still too young.
+    SELECT COALESCE(min(p.seq) - 1, kept_from - 1) INTO through FROM {ENTRIES} p
+     WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq < kept_from
+       AND p.created_at >= now() - interval '{RETENTION_DAYS} days';
+    IF NOT EXISTS (SELECT 1 FROM {ENTRIES} p
+                    WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq <= through) THEN
+        RETURN 0;
+    END IF;
+    -- Only verified rows go: every link from the oldest row up to the anchor is re-checked.
+    expected_prev := NULL;
+    FOR r IN SELECT * FROM {ENTRIES} p WHERE p.chain_id = '{PLATFORM_CHAIN_ID}'
+                AND p.seq <= kept_from ORDER BY p.seq LOOP
+        IF (expected_prev IS NOT NULL AND r.prev_hash <> expected_prev)
+           OR r.entry_hash <> platform_audit_entry_hash(r.id, r.occurred_at, r.action, r.category,
+                                                        r.module, r.outcome, r.actor_type,
+                                                        r.object_type, r.details)
+           OR r.chain_hash <> sha256(convert_to('sx-audit-v1', 'UTF8')
+                                     || uuid_send('{PLATFORM_CHAIN_ID}'::uuid)
+                                     || int8send(r.seq) || r.prev_hash || r.entry_hash) THEN
+            RAISE EXCEPTION 'platform audit: the chain does not verify; nothing purged'
+                USING ERRCODE = '22023';
+        END IF;
+        expected_prev := r.chain_hash;
+    END LOOP;
+    IF expected_prev IS DISTINCT FROM anchor_hash THEN
+        RAISE EXCEPTION 'platform audit: the anchor does not match; nothing purged'
+            USING ERRCODE = '22023';
+    END IF;
+    SELECT count(*) INTO gone FROM {ENTRIES} p
+     WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq <= through;
+    -- The purge itself is evidence: on the chain before anything is deleted.
+    PERFORM platform_audit_append('platform_audit.purged', jsonb_build_object(
+        'before', to_char((now() - interval '{RETENTION_DAYS} days') AT TIME ZONE 'UTC',
+                          'YYYY-MM-DD'),
+        'count', gone, 'through_seq', through));
+    DELETE FROM {ENTRIES} p WHERE p.chain_id = '{PLATFORM_CHAIN_ID}' AND p.seq <= through;
     RETURN gone;
 END
 """  # noqa: S608 - fixed names
@@ -425,8 +482,7 @@ DEFINERS: list[tuple[str, str, str, str, str, str, str]] = [
          " p_public_key bytea, p_signature bytea"),
         "void", STORE_ANCHOR, "plpgsql", "VOLATILE", APP_ROLE,
     ),
-    ("platform_audit_purge", "p_before timestamptz", "integer", PURGE, "plpgsql", "VOLATILE",
-     APP_ROLE),
+    ("platform_audit_purge", "", "integer", PURGE, "plpgsql", "VOLATILE", APP_ROLE),
 ]  # fmt: skip
 SIGNATURES = [
     "organization_sign_in_hosts()",
@@ -437,7 +493,7 @@ SIGNATURES = [
     "platform_audit_rows(bigint, integer)",
     "platform_audit_anchors()",
     "platform_audit_store_anchor(bigint, bytea, timestamptz, text, bytea, bytea)",
-    "platform_audit_purge(timestamptz)",
+    "platform_audit_purge()",
 ]
 
 
@@ -567,6 +623,7 @@ def upgrade() -> None:
     )
 
     op.execute(CANONICAL)
+    op.execute(ENTRY_HASH)
     for name, arguments, returns, body, language, volatility, grantee in DEFINERS:
         create_definer_function(
             name, arguments, returns, body,
@@ -580,6 +637,10 @@ def downgrade() -> None:
     """Drop the functions, then the tables and organization's reserved-ID check."""
     for signature in reversed(SIGNATURES):
         drop_definer_function(signature)
+    op.execute(
+        "DROP FUNCTION platform_audit_entry_hash(uuid, timestamptz, text, text, text, text, text,"
+        " text, jsonb)"
+    )
     op.execute("DROP FUNCTION platform_audit_canonical(jsonb)")
     op.drop_constraint(op.f("ck_tenants_not_platform_chain"), "tenants", type_="check")
     op.drop_table(ANCHORS)

@@ -13,7 +13,10 @@ PLATFORM_CHAIN_NAME = "platform"
 # The closed list of codes (the append definer refuses any other).
 SIGN_IN_ADDRESSES_RUN = "identity.sign_in_addresses_run"
 SIGN_IN_CLIENT_DRIFT = "identity.sign_in_client_drift"
-PLATFORM_CODES = frozenset({SIGN_IN_ADDRESSES_RUN, SIGN_IN_CLIENT_DRIFT})
-# Kept this long, then purged (never past the newest anchor). Hosts here are tenants' custom
-# domain names: company data, not a person's, so a tenant's erasure doesn't touch them (ADR-054).
+PLATFORM_PURGED = "platform_audit.purged"  # appended by the purge definer itself, never a caller
+PLATFORM_CODES = frozenset({SIGN_IN_ADDRESSES_RUN, SIGN_IN_CLIENT_DRIFT, PLATFORM_PURGED})
+# Kept this long, then purged: the configured platform retention. Migration 0213's purge definer
+# holds the same number as its own constant, so no caller (the app included) can shorten it.
+# Hosts here are tenants' custom domain names: company data, not a person's, so a tenant's
+# erasure doesn't touch them (ADR-054).
 PLATFORM_RETENTION_DAYS = 400

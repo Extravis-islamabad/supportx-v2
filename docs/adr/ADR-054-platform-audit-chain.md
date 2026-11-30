@@ -21,17 +21,25 @@ but not hash-linked, so not tamper-evident. Writing a no-change run into every t
    entry content, the chain hash and the anchor message.
 2. **The rule 5a exception, stated:** this is a **platform table, not a business table**. It holds
    no tenant's data, so it has no `tenant_id` and no tenant RLS policy. RLS is **enabled, not
-   forced, with no policy**, and **no role holds any grant** on it or its anchors: only the owner's
-   SECURITY DEFINER functions reach them. Tested: `supportx_app` and every tenant-facing role is
-   refused SELECT, INSERT, UPDATE and DELETE; `supportx_addresses` can only append, through the
-   definer.
+   forced, with no policy**, and **no runtime role holds any grant** on it or its anchors
+   (PUBLIC and every role from tooling/sql/roles.sql revoked; the RLS guard reads the catalogue's
+   own table and column ACLs): only the owner's SECURITY DEFINER functions reach them. "Refused"
+   means **table verbs**: `supportx_app` and every tenant-facing role are refused SELECT,
+   INSERT, UPDATE and DELETE on the tables (tested). Each definer's EXECUTE list is a policy, so
+   it is pinned by a test on `pg_proc.proacl`:
+   - `platform_audit_append`: `supportx_addresses` (the address job) and
+     `supportx_platform_audit_writer` (the realm Job; nothing else);
+   - `platform_audit_head`, `_rows`, `_anchors`, `_store_anchor`, `_purge`: `supportx_app` only.
+     These are how the integrity job and the export CLI reach the chain, and the only way.
 3. **The definer computes everything.** `platform_audit_append(code, details)` is the only way in.
    Callers pass the code and the details only; the definer computes the entry's ID, time, `seq`,
    `entry_hash` (the canonical form of integrity.py, byte for byte), `prev_hash` and `chain_hash`.
    - `SET search_path = pg_catalog, public`; EXECUTE revoked from PUBLIC and granted to the writer
      roles only (`supportx_addresses`, used by the address job and, for drift, the realm Job).
    - The code is checked against a **closed list** (`identity.sign_in_addresses_run`,
-     `identity.sign_in_client_drift`), and each code's detail **keys are allow-listed**. Values are
+     `identity.sign_in_client_drift`, `platform_audit.purged`), and each code's detail **keys
+     are allow-listed**. Keys that are codes take **closed values** too (a run's `mode`,
+     `outcome` and `reason`; a drift's `source`): never an exception's name or text. Values are
      strings of a safe alphabet (at most 253 characters), counts, booleans, or short lists of such
      strings; details are at most 2 KiB. This enforces "codes, counts, hosts and IDs".
    - Each refusal is tested.
@@ -45,12 +53,24 @@ but not hash-linked, so not tamper-evident. Writing a no-change run into every t
    key and cadence, and verifies it from the oldest kept row against its anchors. A break raises
    the integrity alert (its log line and metric) under the chain's name `platform`, and a tenant
    chain's verification is unaffected (tested).
-7. **Retention and purge:** 400 days (`PLATFORM_RETENTION_DAYS`). A migrator-owned purge definer
-   removes rows past it, **anchor before purge**: never past the newest anchor, so the oldest kept
-   row still has an anchor to verify against. Tested: a purge, then verification passes.
+7. **Retention and purge** (lane C's review): `platform_audit_purge()` takes **no cut-off**. Its
+   floor is the configured platform retention, 400 days (`PLATFORM_RETENTION_DAYS`), held as the
+   definer's own constant, so no caller, the app included, can shorten it. It removes rows only
+   when every row up to the cut is past the retention (by when stored), and only:
+   - **below the second newest anchor**: the newest anchored segment always stays, and the
+     oldest kept row has an anchor to verify against;
+   - after **re-verifying** those rows in SQL (entry hashes, links, and the anchor's hash). Any
+     mismatch purges nothing;
+   - after **appending `platform_audit.purged`** (the cut-off date, the count, the last sequence)
+     to the chain, inside the same transaction.
+   Tested: the floor holds, the newest segment stays, the purge is recorded, a tampered row
+   stops it, and what's kept still verifies.
 8. **Reading is CLI only, no HTTP route.** The integrity job and `python -m tooling.platform_audit
-   verify|export` read it, through the app role's reading definers. No API module refers to it and
-   no route names it (tested). A screen for platform operators is a PROGRESS follow-up.
+   verify|export` read it, through the app role's reading definers. No API module refers to the
+   tables, the definers or the service, and no route names them (tested). The verifier trusts
+   only **configured** anchor keys (`trusted.get(key_id)`), never the key stored beside an
+   anchor, so a forged first anchor (`store_anchor` is first-writer-wins) fails verification
+   (tested). A screen for platform operators is a PROGRESS follow-up.
 
 ## Consequences
 

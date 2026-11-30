@@ -16,7 +16,7 @@ import base64
 import json
 import os
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -24,7 +24,7 @@ from sqlalchemy import text
 
 from app.core.database import Database, create_engine
 from app.modules.audit.domain.integrity import Problem
-from app.modules.audit.domain.platform import PLATFORM_CHAIN_ID
+from app.modules.audit.domain.platform import PLATFORM_CHAIN_ID, PLATFORM_RETENTION_DAYS
 from app.modules.audit.infra.signing import LocalSigner
 from app.modules.audit.service import platform_chain
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
@@ -156,24 +156,81 @@ async def test_a_tampered_row_is_found_and_a_tenant_chain_is_unaffected(
     )
 
 
-async def test_anchor_before_purge_then_what_is_kept_still_verifies(
+async def _anchor(world: World) -> int | None:
+    async with world.app.state.db.platform_session() as session:
+        return await platform_chain.anchor(session, SIGNER, every=timedelta(0))
+
+
+async def _purge(world: World) -> int:
+    async with world.app.state.db.platform_session() as session:
+        return await platform_chain.purge(session)
+
+
+async def _age(world: World, through: int, days: int) -> None:
+    """Back-date when rows were stored (created_at isn't hashed): the retention test's clock."""
+    await world.sql(
+        "UPDATE platform_audit_entries SET created_at = now() - make_interval(days => $2)"
+        " WHERE seq <= $1",
+        through,
+        days,
+    )
+
+
+async def _two_anchors(world: World, job: Database) -> tuple[int, int]:
+    """Rows, an anchor, more rows, a newer anchor: (the older anchor's seq, the newest's)."""
+    for _ in range(3):
+        await _append(job, RUN, {"mode": "cron", "outcome": "unchanged"})
+    older = await _anchor(world)
+    for _ in range(2):
+        await _append(job, RUN, {"mode": "cron", "outcome": "unchanged"})
+    newest = await _anchor(world)
+    assert older is not None
+    assert newest is not None
+    return older, newest
+
+
+async def test_the_purge_floor_is_the_configured_retention(world: World, job: Database) -> None:
+    """Lane C: 30 days, or anything short of the retention, never purges (the app can't pass a
+    cut-off: the definer takes none)."""
+    older, _newest = await _two_anchors(world, job)
+    await _age(world, older - 1, PLATFORM_RETENTION_DAYS - 1)
+    before = len((await _kept(world))[0])
+    assert await _purge(world) == 0
+    assert len((await _kept(world))[0]) == before
+
+
+async def test_a_purge_is_recorded_first_and_never_takes_the_newest_anchored_segment(
     world: World, job: Database
 ) -> None:
-    first = await _append(job, RUN, {"mode": "cron", "outcome": "unchanged"})
-    await _append(job, RUN, {"mode": "cron", "outcome": "unchanged"})
-    last = await _append(job, RUN, {"mode": "cron", "outcome": "unchanged"})
-    await world.sql(  # the old rows are past the retention (their hashes no longer matter)
-        "UPDATE platform_audit_entries SET occurred_at = now() - interval '800 days'"
-        " WHERE seq < $1",
-        last,
-    )
-    async with world.app.state.db.platform_session() as session:
-        assert await platform_chain.anchor(session, SIGNER, every=timedelta(0)) == last
-        gone = await platform_chain.purge(session, now=datetime.now(UTC))
-    assert gone >= last - first
+    older, newest = await _two_anchors(world, job)
+    await _age(world, older - 1, PLATFORM_RETENTION_DAYS + 30)
+    gone = await _purge(world)
+    assert gone >= 1
     kept, anchors = await _kept(world)
-    assert int(kept[0]["seq"]) == last
+    assert int(kept[0]["seq"]) == older  # from the older anchor on: the newest segment stays
+    assert newest in {int(r["seq"]) for r in kept}
+    [purged] = [r for r in kept if r["action"] == "platform_audit.purged"][-1:]
+    assert purged["details"]["count"] == gone
+    assert purged["details"]["through_seq"] == older - 1
     assert platform_chain.verify_rows(kept, anchors, TRUSTED).finding is None
+
+
+async def test_a_purge_refuses_rows_that_do_not_verify(world: World, job: Database) -> None:
+    older, _newest = await _two_anchors(world, job)
+    await _age(world, older - 1, PLATFORM_RETENTION_DAYS + 30)
+    await world.sql(
+        "UPDATE platform_audit_entries SET details = details || '{\"tenants\": 999}'::jsonb"
+        " WHERE seq = $1",
+        older - 1,
+    )
+    before = len((await _kept(world))[0])
+    with pytest.raises(Exception, match="does not verify"):
+        await _purge(world)
+    assert len((await _kept(world))[0]) == before  # nothing purged, nothing appended
+    await world.sql(  # put it back for the tests after this one
+        "UPDATE platform_audit_entries SET details = details - 'tenants' WHERE seq = $1",
+        older - 1,
+    )
 
 
 async def test_the_platform_chain_id_is_never_a_tenants(world: World) -> None:
@@ -217,3 +274,42 @@ async def test_the_realm_jobs_role_only_appends(writer: Database) -> None:
         async with writer.platform_session() as session:
             with pytest.raises(Exception, match="permission denied"):
                 await session.execute(text(statement))
+
+
+# The exact EXECUTE list of every 0213 definer (lane C: an ACL is a policy, so it's pinned).
+EXECUTE_ACL = {
+    "organization_sign_in_hosts": {"supportx_addresses"},
+    "sign_in_job_state": {"supportx_addresses"},
+    "sign_in_record": {"supportx_addresses"},
+    "platform_audit_append": {"supportx_addresses", "supportx_platform_audit_writer"},
+    "platform_audit_head": {"supportx_app"},
+    "platform_audit_rows": {"supportx_app"},
+    "platform_audit_anchors": {"supportx_app"},
+    "platform_audit_store_anchor": {"supportx_app"},
+    "platform_audit_purge": {"supportx_app"},
+}
+
+
+async def test_each_definers_execute_list_is_exactly_as_ruled(world: World) -> None:
+    rows = await world.sql(
+        "SELECT p.proname,"
+        " array_agg(CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE acl.grantee::regrole::text END)"
+        "   FILTER (WHERE acl.grantee <> p.proowner AND acl.privilege_type = 'EXECUTE')"
+        "   AS grantees"
+        " FROM pg_proc p LEFT JOIN LATERAL aclexplode(p.proacl) acl ON true"
+        " WHERE p.proname = ANY($1::text[]) GROUP BY p.proname",
+        list(EXECUTE_ACL),
+    )
+    found = {r["proname"]: set(r["grantees"] or []) for r in rows}
+    assert found == EXECUTE_ACL
+
+
+async def test_the_runs_table_holds_no_tenant_data(world: World) -> None:
+    """restrict_table_to_role's policy is USING (true): only for a table with no tenant data."""
+    rows = await world.sql(
+        "SELECT column_name FROM information_schema.columns WHERE table_name = $1",
+        "sign_in_address_runs",
+    )
+    columns = {r["column_name"] for r in rows}
+    assert columns
+    assert not columns & {"tenant_id", "host", "hosts", "entry", "entries"}

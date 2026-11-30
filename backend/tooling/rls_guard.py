@@ -204,19 +204,6 @@ async def inspect(conn: asyncpg.Connection) -> list[TableReport]:
     return reports
 
 
-async def _granted(conn: asyncpg.Connection, role: str, table: str) -> set[str]:
-    rows = await conn.fetch(
-        """
-        SELECT privilege_type FROM information_schema.role_table_grants
-        WHERE grantee = $1 AND table_schema = $2 AND table_name = $3
-        """,
-        role,
-        SCHEMA,
-        table,
-    )
-    return {row["privilege_type"] for row in rows}
-
-
 async def _check_restricted(conn: asyncpg.Connection, table: asyncpg.Record) -> TableReport:
     """A definer-only or role-only table: no runtime role beyond its own (ADR-054, D-190)."""
     name = table["relname"]
@@ -241,11 +228,32 @@ async def _check_restricted(conn: asyncpg.Connection, table: asyncpg.Record) -> 
             frozenset(),
         )
     )
-    for role in (APP_ROLE, RELAY_ROLE, REPORT_ROLE, ADDRESSES_ROLE, PLATFORM_AUDIT_WRITER_ROLE):
-        granted = await _granted(conn, role, name)
-        permitted = allowed if role == owner_role else frozenset()
-        if granted - permitted:
-            report.problems.append(f"{role} has {sorted(granted - permitted)}")
+    # Straight from the catalogue (lane C, #655): every grantee, PUBLIC included, and column-level
+    # grants too, which information_schema.role_table_grants doesn't show.
+    for grant in await conn.fetch(
+        """
+        SELECT CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE acl.grantee::regrole::text END
+                 AS grantee, acl.privilege_type
+        FROM pg_class c, aclexplode(c.relacl) acl
+        WHERE c.oid = $1 AND acl.grantee <> c.relowner
+        """,
+        table["oid"],
+    ):
+        if grant["grantee"] != owner_role or grant["privilege_type"] not in allowed:
+            report.problems.append(f"{grant['grantee']} has {grant['privilege_type']}")
+    for grant in await conn.fetch(
+        """
+        SELECT a.attname,
+               CASE WHEN acl.grantee = 0 THEN 'PUBLIC' ELSE acl.grantee::regrole::text END
+                 AS grantee, acl.privilege_type
+        FROM pg_attribute a, aclexplode(a.attacl) acl
+        WHERE a.attrelid = $1
+        """,
+        table["oid"],
+    ):
+        report.problems.append(
+            f"{grant['grantee']} has column {grant['privilege_type']} on {grant['attname']}"
+        )
     if owner_role is None and policies:
         report.problems.append("a definer-only table has a policy")
     if owner_role is not None:

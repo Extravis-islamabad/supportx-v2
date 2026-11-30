@@ -10,7 +10,7 @@ chain's reserved ID stands where a tenant chain has its tenant ID.
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from opentelemetry import metrics
@@ -30,7 +30,6 @@ from app.modules.audit.domain.platform import (
     PLATFORM_CHAIN_ID,
     PLATFORM_CHAIN_NAME,
     PLATFORM_CODES,
-    PLATFORM_RETENTION_DAYS,
 )
 from app.modules.audit.infra.signing import AnchorSigner, signature_valid
 from app.shared.clock import Clock, system_clock
@@ -195,10 +194,13 @@ async def verify(session: AsyncSession, trusted: Mapping[str, bytes]) -> Platfor
     return result
 
 
-async def purge(session: AsyncSession, *, now: datetime) -> int:
-    """Rows past the platform retention (never past the newest anchor)."""
-    before = now - timedelta(days=PLATFORM_RETENTION_DAYS)
-    gone = await session.scalar(text("SELECT platform_audit_purge(:before)"), {"before": before})
+async def purge(session: AsyncSession) -> int:
+    """Rows past the platform retention, by the definer's own rules (ADR-054, lane C).
+
+    The retention is its constant (`PLATFORM_RETENTION_DAYS`); only rows it has just re-verified
+    go; never the newest anchored segment; and `platform_audit.purged` is appended first.
+    """
+    gone = await session.scalar(text("SELECT platform_audit_purge()"))
     return int(gone or 0)
 
 
