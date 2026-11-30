@@ -3316,6 +3316,7 @@ export const ar: LabelResource = {
   'work_item.history.changed': 'غيّر {{who}} {{field}} من {{old}} إلى {{new}}',
   'work_item.history.changed_only': 'غيّر {{who}} {{field}}',
   'work_item.history.cleared': 'أفرغ {{who}} {{field}}',
+  'work_item.history.edit_refused': 'رُفض تغيير: يجري تنفيذ الطلب بالفعل',
   'work_item.history.linked': 'أضاف {{who}} رابطًا ({{kind}})',
   'work_item.history.logged': 'سجّل {{who}} {{duration}} ({{type}})',
   'work_item.history.logged_for': 'سجّل {{who}} {{duration}} ({{type}}) لـ {{person}}',

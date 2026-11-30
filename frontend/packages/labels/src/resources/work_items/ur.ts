@@ -3013,6 +3013,7 @@ export const ur: LabelResource = {
   'work_item.history.changed': '{{who}} نے {{field}} کو {{old}} سے {{new}} میں بدلا',
   'work_item.history.changed_only': '{{who}} نے {{field}} بدلا',
   'work_item.history.cleared': '{{who}} نے {{field}} خالی کیا',
+  'work_item.history.edit_refused': 'ایک تبدیلی رد کی گئی: درخواست پر عمل درآمد شروع ہو چکا ہے',
   'work_item.history.linked': '{{who}} نے ایک ربط شامل کیا ({{kind}})',
   'work_item.history.logged': '{{who}} نے {{duration}} درج کیے ({{type}})',
   'work_item.history.logged_for': '{{who}} نے {{person}} کے لیے {{duration}} درج کیے ({{type}})',

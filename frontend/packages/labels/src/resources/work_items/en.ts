@@ -3004,6 +3004,7 @@ export const en = {
   'work_item.history.changed': '{{who}} changed {{field}} from {{old}} to {{new}}',
   'work_item.history.changed_only': '{{who}} changed {{field}}',
   'work_item.history.cleared': '{{who}} cleared {{field}}',
+  'work_item.history.edit_refused': 'A change was refused: the request is already being fulfilled',
   'work_item.history.linked': '{{who}} added a link ({{kind}})',
   'work_item.history.logged': '{{who}} logged {{duration}} ({{type}})',
   'work_item.history.logged_for': '{{who}} logged {{duration}} ({{type}}) for {{person}}',

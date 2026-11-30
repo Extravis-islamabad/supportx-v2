@@ -333,6 +333,10 @@ export function useHistoryWords(
     ) {
       return t(`work_item.history.${change.field}.${change.new}`);
     }
+    // D-192: a material edit refused once fulfilment started; the keys, never their values.
+    if (change.field === 'edit_refused') {
+      return t('work_item.history.edit_refused');
+    }
     // D-192: earlier stages' decisions kept into a new round by the system, never re-decided.
     if (change.field === 'approval_kept' && change.new !== null && typeof change.new === 'object') {
       const kept = change.new as { round?: number; stages?: number[] };
