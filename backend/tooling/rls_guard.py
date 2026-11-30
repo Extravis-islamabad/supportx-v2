@@ -88,6 +88,7 @@ PLATFORM_TABLES: dict[str, tuple[frozenset[str], str]] = {
 DEFINER_ONLY_TABLES: dict[str, str] = {
     "platform_audit_entries": "The platform audit chain (ADR-054): append and read by definers.",
     "platform_audit_anchors": "The platform chain's signed anchors (ADR-054): by definers.",
+    "platform_audit_settings": "The platform retention the purge definer reads (ADR-054).",
 }
 # Reached by one named runtime role only, never the app: (role, its privileges, why).
 ROLE_TABLES: dict[str, tuple[str, frozenset[str], str]] = {
