@@ -68,6 +68,9 @@ _MASKED_CONFIG_KEYS = frozenset({"bindCredential", "clientSecret"})
 def _unapplied_config(sent: dict[str, Any], stored: dict[str, Any]) -> list[str]:
     """The config keys whose stored values differ from what was sent (names only).
 
+    Lists compare in order: right for today's single-valued keys. A multi-valued key (one whose
+    order Keycloak may change) must compare as a set (lane C's #657 note).
+
     A key sent with no values must be absent or empty once stored (`[]` or `[""]`).
     """
     wrong: list[str] = []

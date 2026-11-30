@@ -582,6 +582,10 @@ async def update_provider(  # noqa: PLR0913, PLR0915 - the record and its input;
         # Read back: Keycloak said yes but no longer holds a secret. The transaction rolls back,
         # so SupportX keeps the set-up as it was; the admin enters the secret again.
         log.warning("sso_secret_not_kept", alias=row.alias)
+        # Keycloak has already taken this PUT's other changes (the new name, for one) while
+        # SupportX rolls back its own row: the two differ until the admin re-enters the secret
+        # and saves, which re-sends everything (lane C's #657 note; not seen on 26.8.1, which kept
+        # the secret once the mask was sent).
         raise Conflict(code=SECRET_NOT_KEPT)
     mapping = values.mapping or (
         sso.SAML_MAPPING if values.protocol == "saml" else sso.OIDC_MAPPING
