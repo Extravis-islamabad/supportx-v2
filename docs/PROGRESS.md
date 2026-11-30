@@ -1807,6 +1807,8 @@ with lane C's WP-034.
   - Once fulfilment has started, the edit is refused (409).
   - Open tasks are cancelled and re-planned.
   - Follow-up: D-189's tenant setting to charge the actual cost instead (not built).
+  - Follow-up: show "Approved: X" beside the estimate on the console's request page (lane C's
+    #656 note 1).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
