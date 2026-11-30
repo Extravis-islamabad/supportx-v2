@@ -602,6 +602,7 @@ export const en = {
   'errors.field.invalid_choice': 'This is not one of the allowed values.',
   'errors.field.invalid_code': 'Use letters, digits, dots, dashes or underscores (up to 50).',
   'errors.field.invalid_colour': 'Choose a colour such as #1677ff.',
+  'errors.field.invalid_count': 'There are too few or too many of these.',
   'errors.field.invalid_currency': 'Use a three-letter currency code, such as USD or SAR.',
   'errors.field.invalid_date': 'Enter a date.',
   'errors.field.invalid_email': 'These addresses are not valid: {{addresses}}',
@@ -620,6 +621,7 @@ export const en = {
   'errors.field.invalid_sort': 'Choose between one and three sort fields.',
   'errors.field.invalid_tag': 'Tags may use letters, digits, spaces, dots and dashes (up to 40).',
   'errors.field.invalid_text': 'Enter text.',
+  'errors.field.invalid_type': 'This value has the wrong form.',
   'errors.field.invalid_value': 'This value is not valid for the field.',
   'errors.field.invalid_website': 'Enter a web address starting with http:// or https://.',
   'errors.field.invitation_days_out_of_range': 'Use between {{min}} and {{max}} days.',
@@ -699,6 +701,7 @@ export const en = {
   'errors.field.offset_too_large':
     'A level can be at most 30 business days from its starting point.',
   'errors.field.one_day_required': 'Choose one day of the week.',
+  'errors.field.one_rating_required': 'A survey needs exactly one rating question.',
   'errors.field.one_target_required': 'Choose either a role or a support group.',
   'errors.field.operator_not_allowed': 'This comparison cannot be used with this field.',
   'errors.field.order_incomplete':
@@ -838,6 +841,8 @@ export const en = {
     'At most three support accesses can be open at once. End one first.',
   'errors.field.support_ip_list_too_long': 'List at most 20 addresses or ranges.',
   'errors.field.support_text_too_long': 'This is too long.',
+  'errors.field.survey_definition_conflict':
+    'Another enabled survey already serves this record type.',
   'errors.field.system_calendar_fixed':
     'Around the clock always counts every hour. Only its name can change.',
   'errors.field.target_amount_invalid': 'Enter a whole number from 1 to 100,000.',
@@ -1371,6 +1376,15 @@ export const en = {
     "A new link can only be sent before the engineer's first sign-in, for access confirmed by e-mail.",
   'errors.support_sign_in_brokered':
     "An Extravis support account signs in with its own password and second step, never through your organisation's sign-in provider.",
+  'errors.survey_definition_conflict':
+    'Another enabled survey already serves this record type. Disable it first.',
+  'errors.survey_definition_not_found': 'This survey does not exist or you cannot see it.',
+  'errors.survey_draft_exists':
+    'This survey already has a draft open. Continue editing that draft.',
+  'errors.survey_no_draft': 'This survey has no open draft. Open one to make changes.',
+  'errors.survey_not_published': 'Publish this survey before enabling it.',
+  'errors.survey_retired': 'This survey is retired and can no longer change.',
+  'errors.survey_version_not_found': 'This version of the survey does not exist.',
   'errors.survivor_is_a_child':
     '{{display_id}} is a child of another incident, so it cannot take children.',
   'errors.system_calendar_required':
