@@ -137,5 +137,6 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
         ),
         record=Record(record_type, record_id),
         names=conversation.names,
+        people=conversation.people,
         max_tokens=700,
     )

@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    ForeignKeyConstraint,
     Index,
     Integer,
     SmallInteger,
@@ -55,6 +56,8 @@ class AiSettings(TenantKeyed, Base):
     log_retention_days: Mapped[int] = mapped_column(Integer, server_default="30")
     # Which parts summaries read (WP-038); None: the default, applied at read time.
     summary_sources: Mapped[list[str] | None] = mapped_column(ARRAY(String(20)))
+    # REQ-AI-032 AC3 (WP-059a S4): off, calls keep their facts but never their text.
+    store_text: Mapped[bool] = mapped_column(Boolean, server_default="true")
     version: Mapped[int] = mapped_column(Integer, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     updated_by: Mapped[uuid.UUID | None]
@@ -71,8 +74,14 @@ class AiCall(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
     __table_args__ = (
         CheckConstraint("status IN ('ok', 'failed', 'refused')", name="status_code"),
         CheckConstraint(
-            "outcome IS NULL OR outcome IN ('accepted', 'edited', 'discarded')", name="outcome_code"
+            "outcome IS NULL OR outcome IN "
+            "('accepted', 'edited', 'discarded', 'rejected', 'ignored')",
+            name="outcome_code",
         ),
+        CheckConstraint(
+            "edit_ratio IS NULL OR edit_ratio BETWEEN 0 AND 100", name="edit_ratio_range"
+        ),
+        CheckConstraint("rating IS NULL OR rating IN (-1, 1)", name="rating_value"),
         Index("ix_ai_calls_tenant_created", "tenant_id", "created_at"),
         Index("ix_ai_calls_tenant_feature", "tenant_id", "feature", "created_at"),
     )
@@ -99,6 +108,22 @@ class AiCall(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
     error_code: Mapped[str | None] = mapped_column(String(60))
     outcome: Mapped[str | None] = mapped_column(String(10))
     text_purged_at: Mapped[datetime | None]
+    # REQ-AI-034 (WP-059a S4): how much of an accepted draft was changed, and an answer's rating.
+    edit_ratio: Mapped[int | None] = mapped_column(SmallInteger)
+    rating: Mapped[int | None] = mapped_column(SmallInteger)
+
+
+class AiCallPerson(TenantKeyed, Base):
+    """A person a call is about (REQ-AI-032 AC2): erasing them clears the call's text too."""
+
+    __tablename__ = "ai_call_people"
+    __table_args__ = (
+        ForeignKeyConstraint(["call_id"], ["ai_calls.id"], ondelete="CASCADE"),
+        Index("ix_ai_call_people_tenant_person", "tenant_id", "person_id"),
+    )
+
+    call_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    person_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
 
 
 # The embedding width of both approved models (bge-m3, multilingual-e5-large; D-131). The HNSW

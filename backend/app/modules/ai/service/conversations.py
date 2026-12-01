@@ -45,6 +45,9 @@ class ConversationText:
     # Everyone named in it, for masking.
     names: tuple[str, ...]
     private_included: bool
+    # The people it is about (the requester and everyone named, by user ID): erasing one clears
+    # the text of the calls made from it (REQ-AI-032 AC2, WP-059a S4).
+    people: tuple[uuid.UUID, ...] = ()
 
 
 # (session, subject, record ID, sources) → the text; raises NotFound when the record is not visible.

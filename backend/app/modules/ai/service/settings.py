@@ -31,6 +31,7 @@ EDITABLE = (
     "mask_local",
     "log_retention_days",
     "summary_sources",
+    "store_text",
 )
 
 

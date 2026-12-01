@@ -116,6 +116,7 @@ async def refresh(
         messages=[Message("system", SYSTEM), Message("user", prompt_text(conversation))],
         record=Record(record_type, record_id),
         names=conversation.names,
+        people=conversation.people,
         max_tokens=400,
     )
     level = level_of(sources)

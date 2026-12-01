@@ -90,6 +90,7 @@ class AiSettingsOut(BaseModel):
     disabled_features: list[str]
     mask_local: bool
     log_retention_days: int
+    store_text: bool = Field(description="Off: calls keep their facts, never their text.")
     # What conversation summaries read (WP-038); the default when the admin has not chosen.
     summary_sources: list[SummarySource]
     version: int
@@ -104,6 +105,7 @@ class AiSettingsOut(BaseModel):
             disabled_features=list(row.disabled_features),
             mask_local=row.mask_local,
             log_retention_days=row.log_retention_days,
+            store_text=row.store_text,
             summary_sources=list(summary_sources(row)),  # type: ignore[arg-type]  # known codes (check constraint)
             version=row.version,
             features=[
@@ -130,6 +132,7 @@ class AiSettingsPatch(BaseModel):
     enabled: bool | None = None
     disabled_features: list[str] | None = Field(default=None, max_length=50)
     mask_local: bool | None = None
+    store_text: bool | None = None
     log_retention_days: int | None = Field(
         default=None, ge=RETENTION_DAYS.start, le=RETENTION_DAYS.stop - 1
     )
@@ -141,7 +144,11 @@ class OutcomeIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    outcome: Literal["accepted", "edited", "discarded"]
+    outcome: Literal["accepted", "edited", "rejected", "ignored", "discarded"]
+    edit_ratio: int | None = Field(
+        default=None, ge=0, le=100, description="Edited: how much of the draft changed, in %."
+    )
+    rating: Literal[-1, 1] | None = Field(default=None, description="An answer's thumbs.")
 
 
 Gw = Annotated[Gateway, Depends(get_gateway)]
@@ -188,8 +195,14 @@ async def patch_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 async def post_outcome(
     call_id: uuid.UUID, body: OutcomeIn, session: TenantSession, subject: SignedIn
 ) -> None:
-    """Accepted, edited or discarded: for quality and usage reporting. Your own calls only."""
-    await calls.set_outcome(session, subject, call_id, body.outcome)
+    """What you did with an AI answer (REQ-AI-034); your own calls only.
+
+    Accepted, edited (how much), rejected or ignored, and a rating: for quality and usage
+    reporting. `discarded` is the old word for `rejected`.
+    """
+    await calls.set_outcome(
+        session, subject, call_id, body.outcome, edit_ratio=body.edit_ratio, rating=body.rating
+    )
 
 
 # --- conversation summaries (WP-038, REQ-INC-137) -------------------------------------------------
