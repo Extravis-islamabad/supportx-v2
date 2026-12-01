@@ -1858,6 +1858,7 @@ export const ar: LabelResource = {
   'sign_in_reason.mfa_enrolment_due': 'لم يُعدّ تسجيل الدخول بخطوتين في الوقت المحدد',
   'sign_in_reason.mfa_enrolment_unavailable': 'تعذّر بدء إعداد تسجيل الدخول بخطوتين',
   'sign_in_reason.mfa_not_used': 'لم يُستخدم تسجيل الدخول بخطوتين',
+  'sign_in_reason.mobile_mfa_enrolment_required': 'يلزم تسجيل الدخول بخطوتين لتطبيق الجوال',
   'sign_in_reason.mobile_not_allowed': 'تطبيق الهاتف غير مسموح',
   'sign_in_reason.other': 'سبب آخر',
   'sign_in_reason.reauth_failed': 'تعذّر تأكيد هويته',
