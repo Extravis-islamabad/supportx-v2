@@ -51,6 +51,7 @@ from app.modules.service_catalog.domain.items import (
     Approver,
     ApproverKind,
     AutoRule,
+    Column,
     EscalationTarget,
     ItemAudience,
     ItemRules,
@@ -181,6 +182,20 @@ def _question(q: Mapping[str, Any]) -> Question:
         restarts_approval=bool(q.get("restarts_approval", False)),
         option_prices={str(k): str(v) for k, v in (q.get("option_prices") or {}).items()},
         section=q.get("section") or None,
+        columns=tuple(_column(c) for c in q.get("columns") or ()),
+        max_rows=q.get("max_rows"),
+    )
+
+
+def _column(c: Mapping[str, Any]) -> Column:
+    kind = c.get("kind")
+    return Column(
+        str(c.get("key", "")),
+        dict(c.get("label") or {}),
+        QuestionKind(kind) if kind in set(QuestionKind) else QuestionKind.TEXT,
+        bool(c.get("required", False)),
+        tuple(c.get("options") or ()),
+        {str(k): dict(v) for k, v in (c.get("option_labels") or {}).items()},
     )
 
 
@@ -391,6 +406,27 @@ def _stored_question(q: Mapping[str, Any]) -> dict[str, Any]:
         ),
         # WP-047b S2a (REQ-CAT-011): its form section, kept only when set.
         **({"section": q["section"]} if q.get("section") else {}),
+        # WP-047b S2b (REQ-CAT-010): a table's columns and row limit, kept only when set.
+        **(
+            {
+                "columns": [
+                    {
+                        "key": c.get("key"),
+                        "label": dict(c.get("label") or {}),
+                        "kind": c.get("kind") or "text",
+                        "required": bool(c.get("required", False)),
+                        "options": list(c.get("options") or []),
+                        "option_labels": {
+                            k: dict(v) for k, v in (c.get("option_labels") or {}).items()
+                        },
+                    }
+                    for c in q["columns"]
+                ]
+            }
+            if q.get("columns")
+            else {}
+        ),
+        **({"max_rows": q["max_rows"]} if q.get("max_rows") is not None else {}),
     }
 
 

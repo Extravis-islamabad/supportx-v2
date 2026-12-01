@@ -90,6 +90,28 @@ class QuestionIO(BaseModel):
     section: str | None = Field(
         default=None, max_length=40, description="The key of its form section (REQ-CAT-011)."
     )
+    columns: list["CatalogTableColumnIO"] = Field(
+        default_factory=list,
+        max_length=10,
+        description="A table's columns (REQ-CAT-010): text, number, decimal, choice, date or "
+        "yes_no. The answer is a list of rows, each an object by column key.",
+    )
+    max_rows: int | None = Field(
+        default=None, ge=1, le=50, description="A table's most rows (REQ-CAT-010)."
+    )
+
+
+class CatalogTableColumnIO(BaseModel):
+    """One column of a table question (REQ-CAT-010)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(max_length=40)
+    label: dict[str, str]
+    kind: QuestionKind = QuestionKind.TEXT
+    required: bool = False
+    options: list[str] = Field(default_factory=list, max_length=50)
+    option_labels: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 
 class CatalogFormSectionIO(BaseModel):

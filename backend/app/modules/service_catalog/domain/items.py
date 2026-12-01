@@ -53,6 +53,7 @@ class QuestionKind(StrEnum):
     URL = "url"
     PERSON = "person"
     ATTACHMENT = "attachment"
+    TABLE = "table"  # WP-047b S2b (REQ-CAT-010): repeating rows of columns
 
 
 class QuestionAudience(StrEnum):
@@ -87,6 +88,7 @@ MAX_SECTIONS = 10
 SECTION_PREFIX = "section."
 QUANTITY = "quantity"
 NOT_SHOWN = "not_shown"
+TOO_MANY_ROWS = "too_many_rows"
 
 
 class ApproverKind(StrEnum):
@@ -123,6 +125,43 @@ class StageRule(StrEnum):
 
 Problem = tuple[str, str]  # (field path, code)
 
+# WP-047b S2b (REQ-CAT-010): a table's columns take these kinds (a cell is one simple value).
+COLUMN_KINDS = frozenset(
+    {
+        QuestionKind.TEXT,
+        QuestionKind.NUMBER,
+        QuestionKind.DECIMAL,
+        QuestionKind.CHOICE,
+        QuestionKind.DATE,
+        QuestionKind.YES_NO,
+    }
+)
+MAX_COLUMNS = 10
+MAX_ROWS = 50  # the spec's limit for rows in a repeating group (file 02, limits)
+
+
+@dataclass(frozen=True)
+class Column:
+    """One column of a table question (REQ-CAT-010): each row has one answer per column."""
+
+    key: str
+    label: Mapping[str, str]
+    kind: QuestionKind = QuestionKind.TEXT
+    required: bool = False
+    options: Sequence[str] = ()
+    option_labels: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+
+    def as_json(self) -> dict[str, Any]:
+        """For the item's JSON column."""
+        return {
+            "key": self.key,
+            "label": dict(self.label),
+            "kind": self.kind.value,
+            "required": self.required,
+            "options": list(self.options),
+            "option_labels": {k: dict(v) for k, v in self.option_labels.items()},
+        }
+
 
 @dataclass(frozen=True)
 class Question:
@@ -146,6 +185,9 @@ class Question:
     option_prices: Mapping[str, str] = field(default_factory=dict)
     # WP-047b S2a (REQ-CAT-011): the form section it sits in (None: before every section).
     section: str | None = None
+    # WP-047b S2b (REQ-CAT-010): a table's columns and its most rows (table only).
+    columns: Sequence[Column] = ()
+    max_rows: int | None = None
 
     def as_json(self) -> dict[str, Any]:
         """For the item's JSON column."""
@@ -162,6 +204,8 @@ class Question:
             **({"restarts_approval": True} if self.restarts_approval else {}),
             **({"option_prices": dict(self.option_prices)} if self.option_prices else {}),
             **({"section": self.section} if self.section else {}),
+            **({"columns": [c.as_json() for c in self.columns]} if self.columns else {}),
+            **({"max_rows": self.max_rows} if self.max_rows is not None else {}),
         }
 
 
@@ -373,16 +417,77 @@ def question_problems(questions: Sequence[Question]) -> list[Problem]:
         found += name_problems(f"{at}.label", q.label, required=True)
         found += _help_problems(f"{at}.help", q.help)
         found += _option_problems(at, q)
+        found += _table_problems(at, q)
         if not q.shown_to:
             found.append((f"{at}.shown_to", "required"))
         elif q.required and QuestionAudience.REQUESTER not in q.shown_to:
             # Nobody on the form could answer it.
             found.append((f"{at}.required", "not_allowed"))
         if q.default is not None and (
-            q.kind in {QuestionKind.ATTACHMENT, QuestionKind.PERSON}
+            q.kind in {QuestionKind.ATTACHMENT, QuestionKind.PERSON, QuestionKind.TABLE}
             or _value_problem(q, q.default) is not None
         ):
             found.append((f"{at}.default", "invalid_value"))
+    return found
+
+
+def _table_problems(at: str, q: Question) -> list[Problem]:
+    """A table has 1-MAX_COLUMNS columns of simple kinds and a row limit; nothing else has them."""
+    if q.kind is not QuestionKind.TABLE:
+        return [
+            (f"{at}.{name}", "not_allowed")
+            for name, given in (("columns", q.columns), ("max_rows", q.max_rows is not None))
+            if given
+        ]
+    found: list[Problem] = []
+    if q.max_rows is None:
+        found.append((f"{at}.max_rows", "required"))
+    elif not 1 <= q.max_rows <= MAX_ROWS:
+        found.append((f"{at}.max_rows", "out_of_range"))
+    if not q.columns:
+        return [*found, (f"{at}.columns", "required")]
+    if len(q.columns) > MAX_COLUMNS:
+        found.append((f"{at}.columns", "too_many_values"))
+    seen: set[str] = set()
+    for i, c in enumerate(q.columns):
+        here = f"{at}.columns.{i}"
+        if not _KEY.fullmatch(c.key):
+            found.append((f"{here}.key", "invalid_key"))
+        elif c.key in seen:
+            found.append((f"{here}.key", "duplicate"))
+        seen.add(c.key)
+        found += name_problems(f"{here}.label", c.label, required=True)
+        if c.kind not in COLUMN_KINDS:
+            found.append((f"{here}.kind", "invalid_choice"))
+        found += _option_problems(here, _as_question(c))
+    return found
+
+
+def _as_question(c: Column) -> Question:
+    """A column as a one-off question, so a cell is checked by its kind's own rules."""
+    return Question(
+        c.key, c.label, c.kind, c.required, tuple(c.options), option_labels=c.option_labels
+    )
+
+
+def _table_answer_problems(q: Question, value: Any) -> list[Problem]:  # noqa: ANN401 - JSON
+    """A table answer: a list of row objects, at most max_rows; each cell by its column."""
+    at = f"answers.{q.key}"
+    if not isinstance(value, list) or not all(isinstance(r, Mapping) for r in value):
+        return [(at, "invalid_value")]
+    if len(value) > (q.max_rows or MAX_ROWS):
+        return [(at, TOO_MANY_ROWS)]
+    columns = {c.key: c for c in q.columns}
+    found: list[Problem] = []
+    for n, row in enumerate(value):
+        found += [(f"{at}.{n}.{k}", "unknown_question") for k in row if k not in columns]
+        for c in q.columns:
+            cell = row.get(c.key)
+            if _empty(cell):
+                if c.required:
+                    found.append((f"{at}.{n}.{c.key}", "required"))
+            elif (code := _value_problem(_as_question(c), cell)) is not None:
+                found.append((f"{at}.{n}.{c.key}", code))
     return found
 
 
@@ -616,6 +721,7 @@ def form_rule_problems(
     question (a section has no value).
     """
     names = [q.key for q in questions] + [f"{SECTION_PREFIX}{s.key}" for s in sections]
+    tables = {q.key for q in questions if q.kind is QuestionKind.TABLE}
     found = rule_problems(list(form_rules), [*names, QUANTITY])
     if form_rules:
         # A rule's `quantity` is the item's quantity, never a question's answer.
@@ -633,11 +739,15 @@ def form_rule_problems(
             target, do = action.get("field"), action.get("do")
             if target == QUANTITY and do in set(RuleAction):
                 found.append((f"form_rules.{i}.then.{n}.field", "not_a_form_field"))
-            elif str(target).startswith(SECTION_PREFIX) and do in {
-                RuleAction.SET.value,
-                RuleAction.REQUIRE.value,
-                RuleAction.LOCK.value,
-            }:
+            elif (
+                str(target).startswith(SECTION_PREFIX)
+                and do
+                in {
+                    RuleAction.SET.value,
+                    RuleAction.REQUIRE.value,
+                    RuleAction.LOCK.value,
+                }
+            ) or (do == RuleAction.SET.value and target in tables):
                 found.append((f"form_rules.{i}.then.{n}.do", "invalid_choice"))
             elif str(target).startswith(SECTION_PREFIX) and "keep_value" in action:
                 # A section has no answer of its own; its questions keep theirs by their own rule.
@@ -810,7 +920,9 @@ def answer_problems(  # noqa: PLR0913 - the form's parts, explicit
             if q.key in ruled.required and by is QuestionAudience.REQUESTER:
                 found.append((f"answers.{q.key}", "required"))
             continue
-        if (code := _value_problem(q, value)) is not None:
+        if q.kind is QuestionKind.TABLE:
+            found += _table_answer_problems(q, value)
+        elif (code := _value_problem(q, value)) is not None:
             found.append((f"answers.{q.key}", code))
     return found
 
@@ -834,6 +946,7 @@ __all__ = [
     "Approver",
     "ApproverKind",
     "AutoRule",
+    "Column",
     "ItemAudience",
     "ItemRules",
     "PlannedTask",
@@ -885,4 +998,4 @@ def request_again(questions: Sequence[Question], answers: Mapping[str, Any]) -> 
 
 
 # The field-problem codes this module adds for item forms (tests/test_error_labels.py reads them).
-FIELD_PROBLEMS = frozenset({"not_shown", "unknown_section"})
+FIELD_PROBLEMS = frozenset({"not_shown", "unknown_section", "too_many_rows"})
