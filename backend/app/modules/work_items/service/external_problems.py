@@ -28,7 +28,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import AppError, PermissionDenied, ValidationFailed
 from app.modules import cmdb
-from app.modules.identity_access import Subject, active_user_ids, worker_policy
+from app.modules.identity_access import (
+    Subject,
+    active_user_ids,
+    service_account_ids,
+    worker_policy,
+)
 from app.modules.organization import offered_languages
 from app.modules.work_items.domain.external_problems import (
     NOTE_CODES,
@@ -138,8 +143,9 @@ async def _survivor(session: AsyncSession, record_id: uuid.UUID) -> WorkItem | N
 async def _touches(session: AsyncSession, record: WorkItem) -> tuple[HistoryTouch, ...]:
     """The record's history as the touched rule needs it.
 
-    Each row's source, and whether a person made it: an active person of the tenant, never a
-    service account. A technician deactivated since counts as no person (said in the PR).
+    Each row's source, and whether a person made it: a user who is not a service account
+    (identity_access.service_account_ids, #651), so a technician deactivated or removed since
+    still counts as the person who touched it (the coordinator's follow-up to #647).
     """
     rows = list(
         await session.execute(
@@ -155,7 +161,7 @@ async def _touches(session: AsyncSession, record: WorkItem) -> tuple[HistoryTouc
                 ids.add(uuid.UUID(actor_id))
             except ValueError:  # pragma: no cover - a user actor is always a UUID
                 continue
-    people = await active_user_ids(session, list(ids))
+    people = ids - await service_account_ids(session, list(ids))
     return tuple(
         HistoryTouch(
             source,
@@ -165,7 +171,7 @@ async def _touches(session: AsyncSession, record: WorkItem) -> tuple[HistoryTouc
     )
 
 
-def _is(actor_id: str, people: frozenset[uuid.UUID]) -> bool:
+def _is(actor_id: str, people: set[uuid.UUID]) -> bool:
     try:
         return uuid.UUID(actor_id) in people
     except ValueError:  # pragma: no cover - see above

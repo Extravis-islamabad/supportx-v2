@@ -25,6 +25,8 @@ NoteCode = Literal[
     "external_problem.updated",
     "external_problem.recovered",
     "external_problem.recovered_kept_open",
+    # Lane B's S7a (#660): some of the problem's devices have no matching CI (no count, no names).
+    "external_problem.unmapped_device",
 ]
 NOTE_CODES: frozenset[str] = frozenset(
     {
@@ -32,6 +34,7 @@ NOTE_CODES: frozenset[str] = frozenset(
         "external_problem.updated",
         "external_problem.recovered",
         "external_problem.recovered_kept_open",
+        "external_problem.unmapped_device",
     }
 )
 

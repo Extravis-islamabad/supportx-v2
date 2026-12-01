@@ -462,3 +462,45 @@ async def test_a_refused_resolve_is_undone_whole_and_noted(world: World) -> None
         a.tenant, str(made.record_id),
     )  # fmt: skip
     assert resolved[0]["n"] == 0  # the refused move's own event was taken back too
+
+
+async def test_a_change_by_someone_deactivated_since_still_keeps_it_open(world: World) -> None:
+    """The follow-up to #647: a person is any user who is not a service account (#651's
+    service_account_ids), so a technician disabled after their change still counts."""
+    a = world.a
+    account = await _service_account(world, a)
+    source = _source()
+    made = await _create(world, a, account, source, "P-41")
+    assert made.record_id is not None
+    record = await _record(world, a, made.record_id)
+    patched = await world.call(
+        "PATCH", f"/incidents/{made.record_id}", a, a.admin,
+        json={"subject": "Disk full on db2 (looking)"},
+        headers={"If-Match": f'"{record["version"]}"', **CONSOLE},
+    )  # fmt: skip
+    assert patched.status_code == 200, patched.text
+    await world.sql(
+        "UPDATE users SET status = 'disabled' WHERE tenant_id = $1 AND id = $2", a.tenant, a.admin
+    )
+    try:
+        kept = await _recover(world, a, account, source, "P-41", 2)
+    finally:
+        await world.sql(
+            "UPDATE users SET status = 'active' WHERE tenant_id = $1 AND id = $2", a.tenant, a.admin
+        )
+    assert kept is not None
+    assert kept.decision == "noted"
+
+
+async def test_an_unmapped_device_note_is_written_without_detail(world: World) -> None:
+    """Lane B's S7a (#660): the note says some devices have no CI, never which (no params)."""
+    a = world.a
+    account = await _service_account(world, a)
+    made = await _create(
+        world, a, account, _source(), "P-42",
+        note_codes=["external_problem.opened", "external_problem.unmapped_device"],
+    )  # fmt: skip
+    assert made.record_id is not None
+    assert ("external_problem", "unmapped_device", "integration") in await _history(
+        world, a, made.record_id
+    )
