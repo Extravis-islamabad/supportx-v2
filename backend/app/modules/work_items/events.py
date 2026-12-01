@@ -814,6 +814,39 @@ class SurveyDefinitionChanged(DomainEvent):
     version: int
 
 
+class SurveySent(DomainEvent):
+    """A survey invite was made for a closed record (survey engine SV2).
+
+    IDs only. `requester_id` is None for an anonymous survey: the invite keeps the person
+    internally (erasure finds by it), never in an event (Haider, 2026-11-30).
+    """
+
+    event_type: ClassVar[str] = "work_items.survey.sent"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "survey_invite"
+
+    invite_id: uuid.UUID
+    definition_id: uuid.UUID
+    version_number: int
+    work_item_id: uuid.UUID
+    requester_id: uuid.UUID | None
+
+
+class SurveyAnswered(DomainEvent):
+    """A survey was answered (SV2): the level's code only, never free text or a name."""
+
+    event_type: ClassVar[str] = "work_items.survey.answered"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "survey_invite"
+
+    invite_id: uuid.UUID
+    definition_id: uuid.UUID
+    work_item_id: uuid.UUID
+    level: str | None
+    channel: Literal["portal", "mail", "mobile"]
+    requester_id: uuid.UUID | None  # None when anonymous, as `SurveySent`
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     WorkItemDraftChanged,
     ServiceRequestReadyToFulfil,
@@ -823,6 +856,8 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     WorkItemCreated,
     WorkItemWorkflowNotice,
     SurveyDefinitionChanged,
+    SurveySent,
+    SurveyAnswered,
     WorkItemMajorChanged,
     WorkItemUpdated,
     WorkItemStatusChanged,

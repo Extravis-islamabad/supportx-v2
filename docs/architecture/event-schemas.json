@@ -7894,6 +7894,117 @@
         "type": "object"
       }
     },
+    "work_items.survey.answered": {
+      "1": {
+        "description": "A survey was answered (SV2): the level's code only, never free text or a name.",
+        "properties": {
+          "channel": {
+            "enum": [
+              "portal",
+              "mail",
+              "mobile"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "requester_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Id"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "definition_id",
+          "work_item_id",
+          "level",
+          "channel",
+          "requester_id"
+        ],
+        "title": "SurveyAnswered",
+        "type": "object"
+      }
+    },
+    "work_items.survey.sent": {
+      "1": {
+        "description": "A survey invite was made for a closed record (survey engine SV2).\n\nIDs only. `requester_id` is None for an anonymous survey: the invite keeps the person\ninternally (erasure finds by it), never in an event (Haider, 2026-11-30).",
+        "properties": {
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "requester_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Id"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "definition_id",
+          "version_number",
+          "work_item_id",
+          "requester_id"
+        ],
+        "title": "SurveySent",
+        "type": "object"
+      }
+    },
     "work_items.survey_definition.changed": {
       "1": {
         "description": "A survey definition changed (survey engine SV1): lists and open editors refetch.\n\nIDs and codes only: never the survey's texts. `change` says what happened.",

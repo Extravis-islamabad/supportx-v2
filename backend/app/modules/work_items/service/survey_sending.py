@@ -21,6 +21,7 @@ from app.modules.identity_access import active_user_ids, service_account_ids
 from app.modules.work_items.domain import survey_sending as sending
 from app.modules.work_items.domain.lifecycle import StatusCategory
 from app.modules.work_items.domain.surveys import RECORD_TYPES
+from app.modules.work_items.events import SurveySent
 from app.modules.work_items.infra.models import (
     SurveyCounter,
     SurveyDefinition,
@@ -28,7 +29,7 @@ from app.modules.work_items.infra.models import (
     SurveyVersion,
     WorkItem,
 )
-from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 
 CLOSING = frozenset({StatusCategory.RESOLVED.value, StatusCategory.CLOSED.value})
 
@@ -137,7 +138,7 @@ async def on_closed(envelope: EventEnvelope, session: AsyncSession) -> uuid.UUID
     if not sending.decide(rules, facts, now).send:
         return None
     _token, hashed = sending.new_token()  # the mail step (SV2b) mints its own at send
-    return await session.scalar(
+    made: uuid.UUID | None = await session.scalar(
         insert(SurveyInvite)
         .values(
             tenant_id=_tenant(session),
@@ -156,6 +157,20 @@ async def on_closed(envelope: EventEnvelope, session: AsyncSession) -> uuid.UUID
         )
         .returning(SurveyInvite.id)
     )
+    if made is not None:
+        anonymous = bool(definition.anonymous or version.content.get("anonymous"))
+        await record_event(
+            session,
+            SurveySent(
+                invite_id=made,
+                definition_id=definition.id,
+                version_number=version.number,
+                work_item_id=record.id,
+                requester_id=None if anonymous else requester,
+            ),
+            aggregate_id=made,
+        )
+    return made
 
 
 async def _handle(envelope: EventEnvelope, session: AsyncSession | None) -> None:
