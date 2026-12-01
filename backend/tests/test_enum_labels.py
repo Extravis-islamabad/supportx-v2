@@ -20,6 +20,7 @@ from tests.test_error_labels import label_keys
 ENUM_PREFIXES: dict[str, str] = {
     "ChargeTo": "catalog_charge_to",  # WP-047b S1
     "PricePeriod": "price_period",  # WP-047b S1
+    "AssetScope": "catalog_asset_scope",  # WP-047b S2c
     # WP-047a S5 (REQ-SR-049, -050, -056): fulfilment plan steps.
     "PlanStepKind": "plan_step_kind",
     "TaskFieldKind": "task_field_kind",

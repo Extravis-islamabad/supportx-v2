@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from tests.db import test_incidents_api
+from tests.db.test_approvals_api import manager_of
 from tests.db.test_asset_audits_api import _asset, _hold
 from tests.db.test_incidents_api import Org, World, field_codes
 from tests.db.test_service_requests_api import SR, an_item, raise_request
@@ -52,7 +53,7 @@ async def test_ac1_ac3_my_asset_is_taken_and_linked_and_anothers_is_refused(worl
     assert made.status_code == 201, made.text
     linked = await world.call("GET", f"{SR}/{made.json()['id']}/assets", a, a.admin)
     assert linked.status_code == 200, linked.text
-    assert [x["asset_id"] for x in linked.json()] == [mine["id"]]
+    assert [x["asset_id"] for x in linked.json()["items"]] == [mine["id"]]
 
 
 async def test_condition_1_a_requester_never_reaches_a_colleagues_asset(world: World) -> None:
@@ -100,3 +101,19 @@ async def test_an_asset_question_needs_its_scope(world: World) -> None:
         "questions.0.scope": "required",
         "questions.1.scope": "not_allowed",
     }
+
+
+async def test_condition_1_naming_a_colleague_falls_back_to_my_own_assets(world: World) -> None:
+    """The submitter may not see the colleague's assets: "mine" offers the submitter's own."""
+    a = world.a
+    item = await an_item(world, a, questions=[ASSET_Q])
+    own = await _asset(world, a, "My own laptop")
+    await _hold(world, a, own, a.requester)
+    theirs = await _asset(world, a, "The colleague's laptop")
+    await _hold(world, a, theirs, a.requester2)
+    await manager_of(world, a.requester2, a.requester)  # may raise for their report
+    body = {"on_behalf_of_id": str(a.requester2)}
+    refused = await _raise(world, a, item, a.requester, answers={"laptop": theirs["id"]}, **body)
+    assert field_codes(refused) == {"answers.laptop": "not_visible"}
+    made = await _raise(world, a, item, a.requester, answers={"laptop": own["id"]}, **body)
+    assert made.status_code == 201, made.text

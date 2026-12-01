@@ -2838,6 +2838,21 @@ async def lookup_answer_problems(
     return found
 
 
+async def _mine_offered(
+    session: AsyncSession, subject: Subject, person: uuid.UUID
+) -> set[uuid.UUID]:
+    """The assets a "mine" question offers (the coordinator's condition 1).
+
+    The requested-for person's own that the submitter may see; when the submitter may see none
+    of them (a requester naming a colleague), the submitter's own instead, never an empty choice.
+    """
+    held = [ref.id for ref in await assets.assets_of(session, person)]
+    seen = {a for a in held if await assets.can_see(session, subject, a)}
+    if person == subject.user_id or seen:
+        return seen
+    return {ref.id for ref in await assets.assets_of(session, subject.user_id)}
+
+
 async def _lookups_visible(  # noqa: PLR0913 - the lookup and who fills it, explicit
     session: AsyncSession,
     subject: Subject,
@@ -2851,8 +2866,7 @@ async def _lookups_visible(  # noqa: PLR0913 - the lookup and who fills it, expl
         if not all([await assets.can_see(session, subject, a) for a in ids]):
             return False
         if scope == "mine":
-            held = {ref.id for ref in await assets.assets_of(session, uuid.UUID(str(person)))}
-            return set(ids) <= held
+            return set(ids) <= await _mine_offered(session, subject, uuid.UUID(str(person)))
         return True
     if kind == "ci":
         return all([await cmdb.can_see(session, subject, c) for c in ids])
