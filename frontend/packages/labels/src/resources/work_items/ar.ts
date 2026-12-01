@@ -3329,6 +3329,8 @@ export const ar: LabelResource = {
   'work_item.history.external_problem.recovered': 'تعافى مصدر المراقبة: حُسم تلقائيًا',
   'work_item.history.external_problem.recovered_kept_open':
     'تعافى مصدر المراقبة: بقي مفتوحًا لأن العمل جارٍ عليه',
+  'work_item.history.external_problem.unmapped_device':
+    'بعض أجهزة هذه المشكلة ليس لها عنصر تكوين مطابق.',
   'work_item.history.external_problem.updated': 'تغيّرت مشكلة المراقبة',
   'work_item.history.linked': 'أضاف {{who}} رابطًا ({{kind}})',
   'work_item.history.logged': 'سجّل {{who}} {{duration}} ({{type}})',
