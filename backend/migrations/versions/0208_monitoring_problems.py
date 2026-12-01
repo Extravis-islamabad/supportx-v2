@@ -31,7 +31,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0208"
-down_revision: str | None = "0210"  # main's head at its queue turn (after #647)
+down_revision: str | None = "0211"  # main's head now; re-pointed again at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
