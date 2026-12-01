@@ -31,9 +31,21 @@ from dataclasses import dataclass, replace
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
-from app.core.errors import EntitlementRequired, NotFound, PermissionDenied, ServiceUnavailable
+from app.core.errors import (
+    EntitlementRequired,
+    NotFound,
+    PermissionDenied,
+    ServiceUnavailable,
+    ValidationFailed,
+)
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import feature as feature_spec
+from app.modules.ai.domain.guardrails import (
+    SAFETY_SYSTEM,
+    filter_injection,
+    harmful,
+    safety_verdict,
+)
 from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore
 from app.modules.ai.service import calls
 from app.modules.ai.service.embeddings import Embeddings, EmbeddingWidthError, Hit
@@ -49,6 +61,7 @@ from app.modules.ai.service.settings import feature_on, settings_row
 from app.modules.identity_access import Subject
 from app.modules.licensing import has_feature
 
+SAFETY_FEATURE = "safety_check"  # the harmful-output check's own log entries (REQ-AI-022)
 AI_FEATURE = "ai_assist"  # the licence feature every assist feature needs (Essentials and up)
 
 
@@ -59,6 +72,10 @@ class AiAnswer:
     call_id: uuid.UUID
     text: str
     model: str
+    # REQ-AI-022: False when the safety check could not run or was unclear ("not checked").
+    checked: bool = True
+    # REQ-AI-017: True when the input was over the feature's limit and its newest part was used.
+    truncated: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,6 +94,8 @@ class _Prepared:
     # What the log keeps: always masked, whatever the model saw.
     log_input: str
     names: tuple[str, ...]
+    # Guardrail events for the log (REQ-AI-020, 017): what was cut from the input, and why.
+    events: tuple[dict[str, object], ...] = ()
 
     def log_output(self, text: str) -> str:
         """The answer as the log keeps it: masked (an unmasked model may repeat personal data)."""
@@ -177,7 +196,20 @@ class Gateway:
                 error=PermissionDenied(code="ai_feature_off", params={"feature": feature}),
             )
         names = tuple(names)
-        texts = [m.content for m in messages]
+        # REQ-AI-020: the record's text reaches the model in user messages only; known
+        # injection phrases are cut from them before anything else (never the system prompt).
+        texts: list[str] = []
+        removed = 0
+        for m in messages:
+            if m.role == "user":
+                cleaned = filter_injection(m.content)
+                texts.append(cleaned.text)
+                removed += cleaned.removed
+            else:
+                texts.append(m.content)
+        events: tuple[dict[str, object], ...] = (
+            ({"type": "injection_removed", "count": removed},) if removed else ()
+        )
         masked_texts, values = mask(texts, names=names)
         masked = self.provider.external or settings.mask_local
         sent = masked_texts if masked else texts
@@ -189,7 +221,7 @@ class Gateway:
         log_input = "\n\n".join(
             f"[{m.role}]\n{t}" for m, t in zip(messages, masked_texts, strict=True)
         )
-        return _Prepared(request, values if masked else {}, masked, log_input, names)
+        return _Prepared(request, values if masked else {}, masked, log_input, names, events)
 
     async def _log(
         self,
@@ -225,8 +257,14 @@ class Gateway:
         record: Record | None = None,
         names: Iterable[str] = (),
         max_tokens: int = 800,
+        truncated: bool = False,
     ) -> AiAnswer:
-        """The whole answer, restored, after every check; logged whatever happens."""
+        """The whole answer, restored, after every check; logged whatever happens.
+
+        `truncated`: the caller kept only the newest part of an input over the feature's limit
+        (REQ-AI-017); it is logged and the answer says so. The answer passes the harmful-output
+        checks (REQ-AI-022) before anyone sees it.
+        """
         prepared = await self._prepare(
             session,
             subject,
@@ -257,6 +295,21 @@ class Gateway:
                 else "ai_unavailable"
             )
             raise ServiceUnavailable(code=code) from error
+        logged_output = prepared.log_output(result.text)  # never the restored values
+        events = [*prepared.events, *([{"type": "input_truncated"}] if truncated else [])]
+        checked = True
+        refusal: str | None = None
+        if harmful(result.text):
+            refusal = "ai_output_unsafe"
+            events.append({"type": "harmful_output", "by": "wordlist"})
+        else:
+            verdict = await self._safety_check(session, subject, logged_output)
+            if verdict is False:
+                refusal = "ai_output_unsafe"
+                events.append({"type": "harmful_output", "by": "safety_check"})
+            elif verdict is None:
+                checked = False  # a technician's answer is shown, marked "not checked" (Q6)
+                events.append({"type": "not_checked"})
         call_id = await self._log(
             session,
             subject,
@@ -264,13 +317,71 @@ class Gateway:
             record,
             started,
             model=result.model,
-            output=prepared.log_output(result.text),  # never the restored values
+            output=logged_output,
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
             tools=[{"name": c.name} for c in result.tool_calls],
+            guardrail_events=events,
+            status="refused" if refusal else "ok",
+            **({"error_code": refusal} if refusal else {}),
+        )
+        if refusal is not None:
+            raise ValidationFailed(code=refusal)
+        return AiAnswer(
+            call_id,
+            restore(result.text, prepared.values),
+            result.model,
+            checked=checked,
+            truncated=truncated,
+        )
+
+    async def _safety_check(
+        self, session: AsyncSession, subject: Subject, masked_output: str
+    ) -> bool | None:
+        """The local model's verdict on an answer (REQ-AI-022): True, False, or None (unclear).
+
+        None also when the model is unavailable. Masked like any call, and logged and counted as
+        its own call (feature `safety_check`), so the check never costs anything unseen.
+        """
+        request = ChatRequest(
+            feature=SAFETY_FEATURE,
+            messages=(Message("system", SAFETY_SYSTEM), Message("user", masked_output)),
+            max_tokens=4,
+            temperature=0.0,
+        )
+        started = time.monotonic()
+        try:
+            answer = await self.provider.chat(request)
+        except ProviderError:
+            await self._write(
+                session,
+                subject,
+                feature=SAFETY_FEATURE,
+                user_id=subject.user_id,
+                provider=self.provider.name,
+                model=self.provider.model,
+                masked=True,
+                latency_ms=int((time.monotonic() - started) * 1000),
+                status="failed",
+                error_code="ai_provider_unavailable",
+            )
+            return None
+        verdict = safety_verdict(answer.text)
+        await self._write(
+            session,
+            subject,
+            feature=SAFETY_FEATURE,
+            user_id=subject.user_id,
+            provider=self.provider.name,
+            model=answer.model,
+            masked=True,
+            input_tokens=answer.input_tokens,
+            output_tokens=answer.output_tokens,
+            latency_ms=int((time.monotonic() - started) * 1000),
+            output={True: "SAFE", False: "UNSAFE", None: "unclear"}[verdict],
             status="ok",
         )
-        return AiAnswer(call_id, restore(result.text, prepared.values), result.model)
+        return verdict
 
     async def stream(  # noqa: PLR0913 - the request's parts, explicit
         self,

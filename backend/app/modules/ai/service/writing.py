@@ -19,12 +19,13 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound, ValidationFailed
+from app.modules.ai.domain.features import input_limit
 from app.modules.ai.domain.prompts import RULES
 from app.modules.ai.service.conversations import conversation_source
 from app.modules.ai.service.gateway import AiAnswer, Gateway, Record
 from app.modules.ai.service.providers import Message
 from app.modules.ai.service.settings import settings_row, summary_sources
-from app.modules.ai.service.summaries import prompt_text
+from app.modules.ai.service.summaries import prompt_parts
 from app.modules.identity_access import Subject
 
 Mode = Literal["draft", "improve"]
@@ -122,6 +123,7 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
     # A reply reaches the requester: private notes never feed it (REQ-AI-025, D-077).
     sources = tuple(s for s in chosen if s != "private_notes") if kind == "reply" else chosen
     conversation = await source(session, subject, record_id, sources)
+    record_text, truncated = prompt_parts(conversation, input_limit(FEATURES[mode]))
     return await gateway.chat(
         session,
         subject,
@@ -129,7 +131,7 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
         messages=messages_for(
             mode=mode,
             kind=kind,
-            record_text=prompt_text(conversation),
+            record_text=record_text,
             instruction=(instruction or "").strip()[:INSTRUCTION_MAX] or None,
             text=(text or "").strip()[:TEXT_MAX] or None,
             style=style,
@@ -138,4 +140,5 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
         record=Record(record_type, record_id),
         names=conversation.names,
         max_tokens=700,
+        truncated=truncated,
     )

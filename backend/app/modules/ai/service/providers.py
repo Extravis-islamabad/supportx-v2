@@ -156,6 +156,8 @@ class FakeProvider:
         recorded = self.recordings.get(prompt_key(request))
         if recorded is not None:
             return recorded
+        if request.feature == "safety_check":
+            return "SAFE"  # the fake judges its own answers safe; a recording can say otherwise
         if not self.echo:
             raise ProviderNotConfigured(request.feature)
         last = next((m.content for m in reversed(request.messages) if m.role == "user"), "")
