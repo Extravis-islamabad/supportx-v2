@@ -816,6 +816,8 @@ export const ur: LabelResource = {
   'errors.field.sso_client_id_required': 'کلائنٹ آئی ڈی درج کریں۔',
   'errors.field.sso_client_rejected':
     'شناخت فراہم کنندہ نے یہ کلائنٹ آئی ڈی اور سیکرٹ قبول نہیں کیے۔',
+  'errors.field.sso_client_secret_masked':
+    'یہ محفوظ راز کی چھپی ہوئی شکل ہے، نیا راز نہیں۔ محفوظ راز رکھنے کے لیے خانہ خالی چھوڑیں، یا نیا راز درج کریں۔',
   'errors.field.sso_client_secret_required': 'کلائنٹ سیکرٹ درج کریں۔',
   'errors.field.sso_discovery_invalid': 'یہ پتا OpenID Connect جاری کنندہ کی طرح جواب نہیں دیتا۔',
   'errors.field.sso_discovery_unreachable': 'SupportX اس جاری کنندہ تک نہیں پہنچ سکا۔ پتا جانچیں۔',
@@ -1090,6 +1092,8 @@ export const ur: LabelResource = {
   'errors.ldap_dn_invalid': 'ایک ممتاز نام درج کریں، جیسے OU=People,DC=example,DC=com۔',
   'errors.ldap_federation_keycloak_unavailable':
     'شناختی سروس نے جواب نہیں دیا۔ واپس آنے پر ڈائریکٹری جوڑ دی جائے گی۔',
+  'errors.ldap_federation_not_applied':
+    'شناختی سروس نے ڈائریکٹری کی ترتیبات محفوظ نہیں رکھیں۔ آپ کی محفوظ ترتیبات نہیں بدلیں؛ انہیں دوبارہ محفوظ کریں۔',
   'errors.ldap_federation_not_installed':
     'اس تنصیب پر AD/LDAP فعال نہیں ہے۔ اپنے منتظم سے اسے فعال کرنے کو کہیں۔',
   'errors.ldap_federation_refused':
@@ -1368,6 +1372,8 @@ export const ur: LabelResource = {
     'آپ کی تنظیم سنگل سائن آن کا تقاضا کرتی ہے۔ پاس ورڈ کے بجائے اپنی تنظیم کے اکاؤنٹ سے سائن اِن کریں۔',
   'errors.sso_required_needs_break_glass':
     'سنگل سائن آن لازمی کرنے سے پہلے کم از کم ایک ہنگامی منتظم، دو مرحلہ سائن اِن کے ساتھ، مقرر کریں۔',
+  'errors.sso_secret_not_kept':
+    'سائن اِن کی سروس نے اس سیٹ اپ کا کلائنٹ سیکرٹ کھو دیا۔ کچھ محفوظ نہیں ہوا؛ کلائنٹ سیکرٹ دوبارہ درج کر کے محفوظ کریں۔',
   'errors.sso_switch_off_first':
     'رابطے کا طریقہ بدلنے سے پہلے سیٹ اپ بند کریں، تاکہ کوئی باہر نہ رہ جائے۔',
   'errors.sso_switched_off': 'آزمانے سے پہلے سیٹ اپ چالو کریں یا اسے بدلیں۔',

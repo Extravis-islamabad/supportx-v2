@@ -8,7 +8,8 @@ import pytest
 from pydantic import SecretStr
 
 from app.core.config import Settings
-from app.modules.identity_access.infra.keycloak_admin import KeycloakAdmin
+from app.modules.identity_access.infra.keycloak_admin import IdentityAdminNotApplied, KeycloakAdmin
+from app.modules.identity_access.service import federation
 from app.modules.identity_access.service.federation import FederationFailed, put_ldap_federation
 
 BASE = "http://keycloak.test/auth"
@@ -23,6 +24,39 @@ class FakeRealm:
         self.synced: list[str] = []
         self.client_id: str | None = None
         self.users: list[dict[str, Any]] = []  # Any: Keycloak's JSON
+        self.ignores: set[str] = set()  # config keys a write leaves as they were (read-back)
+
+    def _store(self, component: str, body: dict[str, Any]) -> None:  # Any: Keycloak's JSON
+        """As Keycloak 26.8.1 does (#655 run 5): an omitted config key is kept as stored, a key
+        sent with no values is dropped, everything else replaced."""
+        old = dict(self.components.get(component, {}).get("config") or {})
+        config = dict(old)
+        for key, values in (body.get("config") or {}).items():
+            if key in self.ignores:
+                continue
+            if values in ([], [""]):
+                config.pop(key, None)
+            else:
+                config[key] = values
+        self.components[component] = {**body, "id": component, "config": config}
+
+    def _one(self, request: httpx.Request, component: str) -> httpx.Response:
+        """One component by its ID: read (secrets masked), replace or delete."""
+        if request.method == "GET":
+            found = self.components.get(component)
+            if found is None:
+                return httpx.Response(404)
+            config = dict(found.get("config") or {})
+            if "bindCredential" in config:
+                config["bindCredential"] = ["**********"]  # secrets come back masked
+            return httpx.Response(200, json={**found, "config": config})
+        if request.method == "PUT":
+            self._store(component, json.loads(request.content))
+            return httpx.Response(204)
+        if request.method == "DELETE":
+            self.components.pop(component, None)
+            return httpx.Response(204)
+        return httpx.Response(405)
 
     def handler(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911 - one answer per call
         path = request.url.path.removeprefix("/auth")
@@ -47,16 +81,10 @@ class FakeRealm:
         if path == f"{base}/components" and request.method == "POST":
             body = json.loads(request.content)
             new = f"cmp-{len(self.components) + 1}"
-            self.components[new] = {**body, "id": new}
+            self._store(new, body)
             return httpx.Response(201, headers={"Location": f"{BASE}{base}/components/{new}"})
         if path.startswith(f"{base}/components/"):
-            component = path.rsplit("/", 1)[-1]
-            if request.method == "PUT":
-                self.components[component] = json.loads(request.content)
-                return httpx.Response(204)
-            if request.method == "DELETE":
-                self.components.pop(component, None)
-                return httpx.Response(204)
+            return self._one(request, path.rsplit("/", 1)[-1])
         if path == f"{base}/users" and request.method == "GET":
             first, size = int(request.url.params["first"]), int(request.url.params["max"])
             return httpx.Response(200, json=self.users[first : first + size])
@@ -169,3 +197,66 @@ async def test_d177_a_multi_tenant_realm_never_gets_a_directory() -> None:
     with pytest.raises(FederationFailed) as refused:
         await put_ldap_federation(settings, component=never, mappers=lambda _c: [])
     assert refused.value.code == "ldap_single_tenant_only"
+
+
+async def test_a_cleared_filter_is_sent_empty_because_an_omitted_one_is_kept() -> None:
+    """#655 run 5: Keycloak keeps a config key a PUT leaves out. Leaving the filter out (the old
+    `ldap.component`) keeps it; sending it empty clears it."""
+    realm = FakeRealm()
+    admin = _admin(realm)
+    with_filter = {**_ldap(), "config": {**_ldap()["config"], "customUserSearchFilter": ["(x=1)"]}}
+    made = await admin.put_federation_component(with_filter)
+    await admin.put_federation_component(_ldap())  # left out: Keycloak keeps it
+    assert realm.components[made]["config"]["customUserSearchFilter"] == ["(x=1)"]
+    cleared = {**_ldap(), "config": {**_ldap()["config"], "customUserSearchFilter": []}}
+    await admin.put_federation_component(cleared)  # sent empty: gone
+    assert "customUserSearchFilter" not in realm.components[made]["config"]
+    changed = {**_ldap(), "config": {**_ldap()["config"], "customUserSearchFilter": ["(y=2)"]}}
+    await admin.put_federation_component(changed)  # the negative control: a new filter takes
+    assert realm.components[made]["config"]["customUserSearchFilter"] == ["(y=2)"]
+    await admin.close()
+
+
+async def test_a_write_keycloak_does_not_store_is_refused_with_a_code_and_no_value() -> None:
+    realm = FakeRealm()
+    admin = _admin(realm)
+    secret = {**_ldap(), "config": {**_ldap()["config"], "bindCredential": ["bind-pw"]}}
+    made = await admin.put_federation_component(secret)  # the masked password is never compared
+    realm.ignores = {"connectionUrl"}
+    moved = {**secret, "config": {**secret["config"], "connectionUrl": ["ldaps://dc9:636"]}}
+    with pytest.raises(IdentityAdminNotApplied) as caught:
+        await admin.put_federation_component(moved)
+    assert caught.value.keys == ["connectionUrl"]
+    assert "bind-pw" not in str(caught.value)
+    assert "dc9" not in str(caught.value)  # key names only, never a value
+    assert realm.components[made]["config"]["connectionUrl"] == ["ldaps://dc1:636"]
+    await admin.close()
+
+
+async def test_the_federation_service_turns_a_lost_write_into_its_labelled_code(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The directory screen gets `ldap_federation_not_applied` (labelled), never Keycloak's text."""
+    realm = FakeRealm()
+    setup = _admin(realm)
+    await setup.put_federation_component(_ldap())  # the component as it was
+    await setup.close()
+    realm.ignores = {"connectionUrl"}
+    monkeypatch.setattr(federation, "_admin", lambda _settings: _admin(realm))
+    settings = Settings.load(
+        env_file=None, profile="test", oidc_issuer="http://kc.test/auth/realms/supportx"
+    ).model_copy(
+        update={"keycloak_federation_client_secret": SecretStr("s" * 24), "multi_tenant": False}
+    )
+    with pytest.raises(FederationFailed) as caught:
+        await put_ldap_federation(
+            settings,
+            component=lambda realm_id: {
+                **_ldap(),
+                "parentId": realm_id,
+                "config": {"connectionUrl": ["ldaps://dc9:636"]},
+            },
+            mappers=lambda _c: [],
+        )
+    assert caught.value.code == "ldap_federation_not_applied"
+    assert "dc9" not in str(caught.value)

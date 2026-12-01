@@ -748,6 +748,8 @@ export const ar: LabelResource = {
   'errors.field.sso_certificate_unreadable': 'تعذّرت قراءة الشهادة: الصقها بصيغة PEM.',
   'errors.field.sso_client_id_required': 'أدخل معرّف العميل.',
   'errors.field.sso_client_rejected': 'رفض مزوّد الهوية معرّف العميل وكلمة السر هذين.',
+  'errors.field.sso_client_secret_masked':
+    'هذه هي الصيغة المخفية للسر المخزّن، وليست سرًا جديدًا. اترك الحقل فارغًا للإبقاء على السر المخزّن، أو أدخل السر الجديد.',
   'errors.field.sso_client_secret_required': 'أدخل كلمة سر العميل.',
   'errors.field.sso_discovery_invalid': 'هذا العنوان لا يجيب كجهة إصدار OpenID Connect.',
   'errors.field.sso_discovery_unreachable':
@@ -1001,6 +1003,8 @@ export const ar: LabelResource = {
   'errors.ldap_bind_password_missing': 'لا توجد كلمة مرور ربط محفوظة. أدخلها مرة أخرى.',
   'errors.ldap_dn_invalid': 'أدخل اسمًا مميزًا مثل OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable': 'لم تستجب خدمة الهوية. سيُربط الدليل عند عودتها.',
+  'errors.ldap_federation_not_applied':
+    'لم تحتفظ خدمة الهوية بإعدادات الدليل. إعداداتك المحفوظة لم تتغيّر؛ احفظها مرة أخرى.',
   'errors.ldap_federation_not_installed':
     'لم يتم تفعيل AD/LDAP في هذا التثبيت. اطلب من المسؤول تفعيله.',
   'errors.ldap_federation_refused':
@@ -1256,6 +1260,8 @@ export const ar: LabelResource = {
     'تشترط مؤسستك الدخول الموحد. سجّل الدخول بحساب مؤسستك بدلًا من كلمة المرور.',
   'errors.sso_required_needs_break_glass':
     'عيّن مسؤول طوارئ واحدًا على الأقل لديه تسجيل الدخول بخطوتين قبل اشتراط الدخول الموحد.',
+  'errors.sso_secret_not_kept':
+    'فقدت خدمة تسجيل الدخول السرّ الخاص بهذا الإعداد. لم يُحفظ أي شيء؛ أدخل السرّ مرة أخرى ثم احفظ.',
   'errors.sso_switch_off_first': 'أوقف الإعداد قبل تغيير طريقة اتصاله، حتى لا يُحرم أحد من الدخول.',
   'errors.sso_switched_off': 'شغّل الإعداد أو غيّره قبل اختباره.',
   'errors.sso_test_not_found': 'انتهى هذا الاختبار. ابدأ اختبارًا جديدًا.',
