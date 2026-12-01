@@ -622,6 +622,11 @@ export const ar: LabelResource = {
   'errors.field.message_required': 'اكتب الرسالة بالإنجليزية على الأقل.',
   'errors.field.mfa_grace_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',
   'errors.field.mfa_mode_invalid': 'اختر معطّلة أو اختيارية أو مطلوبة.',
+  'errors.field.mobile_invalid': 'اكتب الرسالة بالإنجليزية أو العربية أو الأردية.',
+  'errors.field.mobile_limits_both':
+    'حدد حدّي جلسة الهاتف معًا، أو اتركهما فارغين لاستخدام حدود الويب.',
+  'errors.field.mobile_out_of_range': 'استخدم ما بين 1 و60 دقيقة.',
+  'errors.field.mobile_too_long': 'اجعل الرسالة في حدود 500 حرف.',
   'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
   'errors.field.month_out_of_range': 'اختر شهرًا من القائمة.',
   'errors.field.move_articles_first': 'لا يزال هذا الموضوع يحتوي على مقالات. اختر إلى أين تُنقل.',
@@ -1088,6 +1093,11 @@ export const ar: LabelResource = {
   'errors.mfa_reset_not_signed_in': 'لم يسجّل هذا الشخص الدخول بعد، فلا يوجد ما يُعاد تعيينه.',
   'errors.mfa_reset_own':
     'لا يمكنك إعادة تعيين تسجيل الدخول بخطوتين الخاص بك. اطلب ذلك من مسؤول آخر.',
+  'errors.mobile_mfa_enrolment_required':
+    'تتطلب مؤسستك تسجيل الدخول بخطوتين في تطبيق الهاتف. أعدّه في حسابك، ثم بدّل مرة أخرى.',
+  'errors.mobile_not_allowed':
+    'لا تسمح مؤسستك باستخدام تطبيق الهاتف. استخدم SupportX في متصفح الويب.',
+  'errors.mobile_session_required': 'لا يمكن قراءة هذا إلا من تطبيق SupportX للهاتف.',
   'errors.monitoring_connection_name_taken': 'يوجد اتصال MonetX آخر بهذا الاسم.',
   'errors.monitoring_connection_not_found': 'لم يُعثر على اتصال MonetX.',
   'errors.name_taken': 'هذا الاسم مستخدم بالفعل.',

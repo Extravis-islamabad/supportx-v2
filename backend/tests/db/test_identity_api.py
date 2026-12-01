@@ -41,7 +41,11 @@ from app.modules.identity_access.infra.keycloak_admin import (
 from app.modules.identity_access.infra.store import SessionStore
 from app.modules.identity_access.service import password_policy, password_reset
 from app.modules.identity_access.service import sso as sso_service
-from app.modules.identity_access.service.identity_settings import DEFAULTS, STATE_FIELDS
+from app.modules.identity_access.service.identity_settings import (
+    DEFAULTS,
+    MOBILE_FIELDS,
+    STATE_FIELDS,
+)
 from app.modules.identity_access.service.users import provision_user
 from app.modules.identity_access.tests.fake_idp import MemoryKeyValue
 from app.shared.egress import Allowance
@@ -436,7 +440,8 @@ async def test_new_tables_are_tenant_isolated(world: World) -> None:
 
 def _settings_body(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
     body = {name: getattr(DEFAULTS, name) for name in DEFAULTS.__dataclass_fields__}
-    for name in STATE_FIELDS:
+    # The mobile app's fields have their own endpoint (S6b): the general save refuses them.
+    for name in (*STATE_FIELDS, *MOBILE_FIELDS):
         body.pop(name)
     return body | changes
 
@@ -448,6 +453,7 @@ async def test_settings_start_at_the_appendix_a_defaults_and_save_with_if_match(
     assert found.status_code == 200
     assert found.json() == {
         **_settings_body(),
+        **{name: getattr(DEFAULTS, name) for name in MOBILE_FIELDS},  # read here, saved apart
         "version": 0,
         "password_policy_editable": True,
         "password_policy_state": "default",

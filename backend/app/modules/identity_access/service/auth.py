@@ -41,6 +41,7 @@ from app.core.tenancy import AccessSource, AccessSourceKind, TenantContext
 from app.modules.audit import WORKER, RequestFacts, record_alone
 from app.modules.identity_access.domain import group_mappings as group_rules
 from app.modules.identity_access.domain import mfa as mfa_rules
+from app.modules.identity_access.domain import mobile as mobile_rules
 from app.modules.identity_access.domain import quick_sign_in as quick
 from app.modules.identity_access.domain import sso as sso_domain
 from app.modules.identity_access.domain.group_mappings import IDP_GROUPS_UNAVAILABLE
@@ -53,6 +54,8 @@ from app.modules.identity_access.domain.identity import (
 )
 from app.modules.identity_access.domain.mobile import (
     HANDOFF_TTL,
+    MOBILE_MFA_ENROLMENT_REQUIRED,
+    MOBILE_NOT_ALLOWED,
     SESSION_HEADER,
     MobileStart,
     app_return,
@@ -100,6 +103,7 @@ from app.modules.identity_access.service import (
     break_glass,
     confirm,
     group_mappings,
+    identity_settings,
     known_devices,
     sign_in_log,
     site_networks,
@@ -116,6 +120,7 @@ from app.modules.identity_access.service.users import (
     requester_only,
     tenant_name,
 )
+from app.modules.organization import offered_languages
 from app.shared.api.ratelimit import client_address
 from app.shared.clock import Clock
 from app.shared.events import record_event
@@ -249,6 +254,11 @@ class ListedSession:
 def user_key(tenant_id: str, user_id: str) -> str:
     """The session store's key for a person in a tenant."""
     return f"{tenant_id}:{user_id}"
+
+
+def mobile_key(tenant_id: str) -> str:
+    """The store's key for "every mobile session of this tenant ended" (WP-057 S6b, AC1)."""
+    return f"mobile:{tenant_id}"
 
 
 @dataclass(frozen=True)
@@ -717,7 +727,10 @@ class AuthService:
         mobile = MobileStart.from_pending(pending)
         if mobile is not None:  # the person's session list names the phone (ADR-044 item 5)
             session = replace(
-                session, device_platform=mobile.platform, app_version=mobile.app_version
+                session,
+                device_platform=mobile.platform,
+                app_version=mobile.app_version,
+                mobile=True,
             )
         session_id = await self._save_new(session)
         log.info(
@@ -1026,6 +1039,7 @@ class AuthService:
         tenant_id: uuid.UUID,
         required_here: bool,
         break_glass: bool,
+        mobile_mfa: bool = False,
     ) -> bool:
         """The sign-in's MFA rules; True when a factor was added beside another (to notice).
 
@@ -1048,7 +1062,9 @@ class AuthService:
             else synced.enrolled_before
         )
         refusal = mfa_rules.second_factor_refusal(
-            required=break_glass or (required_here and mfa.mode == "required"),
+            # Break-glass, and a mobile sign-in where the tenant asks for a second factor on
+            # mobile (REQ-SEC-047), need it shown in this sign-in's token too.
+            required=break_glass or mobile_mfa or (required_here and mfa.mode == "required"),
             had_factor=had_factor,
             used=mfa_rules.mfa_used(identity.amr),
         )
@@ -1097,6 +1113,8 @@ class AuthService:
         if support is not None:
             await self._log_policy_refusal(uuid.UUID(target.tenant_id), identity, attempt, support)
             raise PermissionDenied(code=support)
+        # WP-057 S6b (REQ-SEC-047 AC1): the tenant's mobile policy, before anyone is provisioned.
+        mobile = await self._mobile_policy(uuid.UUID(target.tenant_id), identity, attempt)
         # D-177: whether this person already had an account here, for the link audit below.
         existed = (
             await known_user_id(self.database, uuid.UUID(target.tenant_id), identity.subject)
@@ -1125,6 +1143,16 @@ class AuthService:
             self.database, self.identity_admin, uuid.UUID(target.tenant_id), user.user_id
         )
         mfa = synced.status
+        # The tenant asks for a second factor on mobile (REQ-SEC-047): enrol first, no grace.
+        if mobile is not None and mobile.mobile_mfa_required and not mfa.enrolled:
+            # No grace on mobile: Keycloak is told to make them enrol now, whatever the grace.
+            told = synced.enforced or await mfa_service.require_enrolment(
+                self.database, self.identity_admin, uuid.UUID(target.tenant_id), user.user_id
+            )
+            if not told:
+                # Keycloak could not be told: never loop through sign-in, say so instead.
+                raise PermissionDenied(code="mfa_enrolment_unavailable")
+            raise MfaEnrolmentDue
         added = await self._second_factor(
             identity,
             synced,
@@ -1133,6 +1161,7 @@ class AuthService:
             tenant_id=uuid.UUID(target.tenant_id),
             required_here=requires_supportx_mfa(method, also_require_mfa=also_mfa),
             break_glass=verdict.break_glass,
+            mobile_mfa=mobile is not None and mobile.mobile_mfa_required,
         )
         built = Session(
             mfa_due_at=None if mfa.due_at is None else mfa.due_at.isoformat(),
@@ -1155,8 +1184,12 @@ class AuthService:
             refresh_token=tokens.refresh_token,
             id_token=tokens.id_token,
             keycloak_session_id=identity.keycloak_session_id,
-            idle_seconds=user.session_idle_seconds,
-            absolute_seconds=user.session_absolute_seconds,
+            idle_seconds=user.session_idle_seconds
+            if mobile is None
+            else mobile.mobile_session_limits(app)[0],
+            absolute_seconds=user.session_absolute_seconds
+            if mobile is None
+            else mobile.mobile_session_limits(app)[1],
             sign_in_method=method.value,
             identity_provider=identity.identity_provider,
             break_glass=verdict.break_glass,
@@ -1235,6 +1268,29 @@ class AuthService:
             object_type="user",
             object_id=user_id,
             details={"identity_provider": identity_provider},
+        )
+
+    async def _mobile_policy(
+        self, tenant_id: uuid.UUID, identity: Identity, attempt: "Attempt | None"
+    ) -> "identity_settings.IdentitySettingsView | None":
+        """A mobile sign-in's settings (None for the web apps); refused when the app is off.
+
+        AC1: refused before anyone is provisioned or any session exists, with the tenant's own
+        message in the person's language (else the tenant's default; else the app's built-in
+        text), cleaned to plain text. Logged in the sign-in log as any policy refusal.
+        """
+        if attempt is None or not attempt.mobile:
+            return None
+        assert self.database is not None  # noqa: S101 - _new_session checked it
+        async with self.database.tenant_session(TenantContext(tenant_id)) as session:
+            found = await identity_settings.get_identity_settings(session)
+            _offered, default = await offered_languages(session)
+        if found.mobile_allowed:
+            return found
+        await self._log_policy_refusal(tenant_id, identity, attempt, MOBILE_NOT_ALLOWED)
+        text = mobile_rules.refusal_message(found.mobile_policy(), identity.locale, default)
+        raise PermissionDenied(
+            code=MOBILE_NOT_ALLOWED, params={} if text is None else {"tenant_message": text}
         )
 
     async def _log_policy_refusal(
@@ -1389,11 +1445,7 @@ class AuthService:
         if session.expiry(now, idle=self.idle, absolute=self.absolute) is not None:
             await self.store.delete_session(session_id)
             raise Unauthenticated(code="session_expired")
-        ended = await self.store.user_sessions_ended(user_key(session.tenant_id, session.user_id))
-        if ended is not None and session.created_at <= ended:
-            # Deactivated or sign-in turned off since (REQ-ADM-010 AC1): over at once.
-            await self.store.delete_session(session_id)
-            raise Unauthenticated(code="session_expired")
+        await self._refuse_ended(session_id, session)
         if request.method not in SAFE_METHODS:
             self._check_csrf(request, session)
         if session.needs_refresh(now):
@@ -1513,6 +1565,30 @@ class AuthService:
         )
         if self.end_realtime is not None:
             await self.end_realtime(tenant_id, user_id)
+
+    async def _refuse_ended(self, session_id: str, session: Session) -> None:
+        """401 for a session ended since it began: the person's, or the tenant's mobile ones."""
+        ended = await self.store.user_sessions_ended(user_key(session.tenant_id, session.user_id))
+        if ended is not None and session.created_at <= ended:
+            # Deactivated or sign-in turned off since (REQ-ADM-010 AC1): over at once.
+            await self.store.delete_session(session_id)
+            raise Unauthenticated(code="session_expired")
+        if session.mobile:
+            # The tenant switched the mobile app off since (REQ-SEC-047 AC1): its sessions end.
+            off = await self.store.user_sessions_ended(mobile_key(session.tenant_id))
+            if off is not None and session.created_at <= off:
+                await self.store.delete_session(session_id)
+                raise Unauthenticated(code=MOBILE_NOT_ALLOWED)
+
+    async def end_mobile_sessions(self, tenant_id: uuid.UUID) -> None:
+        """End every mobile app session of the tenant now: the app was switched off (AC1).
+
+        The app's next request gets 401 `mobile_not_allowed`; its next sign-in is refused with
+        the tenant's message. The marker outlives the longest mobile session.
+        """
+        await self.store.end_user_sessions(
+            mobile_key(str(tenant_id)), self.clock.now(), MAX_SESSION
+        )
 
     async def check_address(self, request: Request) -> None:
         """Refuse a signed-in request from outside its tenant's list for its app (REQ-SEC-034).
@@ -1819,6 +1895,15 @@ class AuthService:
             memberships=(),
             keycloak_session_id=session.keycloak_session_id,
         )
+        # WP-057 S6b (lane B's #642 review): the app's session switching tenant meets the target's
+        # mobile policy as a sign-in does, before anyone is provisioned there.
+        mobile = (
+            await self._mobile_policy(
+                tenant_id, identity, Attempt(_client_app(session), client_ip, None, mobile=True)
+            )
+            if session.mobile
+            else None
+        )
         user = await provision_user(
             self.database,
             tenant_id,
@@ -1842,7 +1927,9 @@ class AuthService:
             refusal = MFA_ENROLMENT_DUE if synced.enforced else "mfa_enrolment_unavailable"
         else:
             refusal = mfa_rules.second_factor_refusal(
-                required=verdict.break_glass or (supportx_mfa and status.mode == "required"),
+                required=verdict.break_glass
+                or (mobile is not None and mobile.mobile_mfa_required)
+                or (supportx_mfa and status.mode == "required"),
                 had_factor=status.enrolled,
                 used=bool(session.mfa_used),
             )
@@ -1852,6 +1939,9 @@ class AuthService:
             facts = attempt.facts(SignInOutcome.FAILED, user.user_id, reason=refusal, method=method)
             await sign_in_log.record(self.database, tenant_id, facts)
             raise PermissionDenied(code=refusal)
+        # REQ-SEC-047 there too: a tenant asking for a second factor on mobile needs it held.
+        if mobile is not None and mobile.mobile_mfa_required and not status.enrolled:
+            raise PermissionDenied(code=MOBILE_MFA_ENROLMENT_REQUIRED)
         switched = replace(
             session,
             tenant_id=str(tenant_id),
@@ -1860,8 +1950,12 @@ class AuthService:
             csrf_token=secrets.token_urlsafe(32),
             # The new tenant's limits, counted from now: a new session in all but its tokens.
             created_at=self.clock.now(),
-            idle_seconds=user.session_idle_seconds,
-            absolute_seconds=user.session_absolute_seconds,
+            idle_seconds=user.session_idle_seconds
+            if mobile is None
+            else mobile.mobile_session_limits(_client_app(session))[0],
+            absolute_seconds=user.session_absolute_seconds
+            if mobile is None
+            else mobile.mobile_session_limits(_client_app(session))[1],
             # The new tenant maps its own address ranges to its own sites.
             place=await self.place_at(tenant_id, session.sign_in_ip),
         )
