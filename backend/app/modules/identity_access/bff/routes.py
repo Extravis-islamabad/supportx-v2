@@ -57,6 +57,7 @@ from app.modules.identity_access.domain.support_grants import SUPPORT_USER_TYPE
 from app.modules.identity_access.infra.models import SupportGrant, User
 from app.modules.identity_access.infra.oidc import IdentityProviderUnavailable
 from app.modules.identity_access.service import confirm as confirm_service
+from app.modules.identity_access.service import mfa as mfa_service
 from app.modules.identity_access.service import password_reset as password_reset_service
 from app.modules.identity_access.service import sso
 from app.modules.identity_access.service.auth import (
@@ -443,10 +444,28 @@ async def _finish_callback(  # noqa: PLR0913, PLR0917 - the callback's parts, pa
         # A break-glass admin past "single sign-on required" (REQ-SEC-009 AC3): its own entry;
         # the BreakGlassSignedIn event alerts the other tenant admins.
         await _audit_session(request, result.session, "session.break_glass_sign_in")
+    if result.session.mfa_added_at_sign_in:
+        # Ruling (b), WP-057 S6a: a second factor added at this sign-in beside a credential the
+        # person already held: audited, and they are told by a security notice.
+        await _audit_session(request, result.session, mfa_service.ADDED_AT_SIGN_IN)
+        await _notify_added(request, auth, result.session)
     response = RedirectResponse(result.redirect_to, status_code=status.HTTP_302_FOUND)
     if not result.mobile:  # the app gets a hand-off code in the address instead (ADR-044)
         set_session_cookie(response, auth.settings, result.session_id)
     return response
+
+
+async def _notify_added(request: Request, auth: AuthService, session: Session) -> None:
+    """The ruling (b) notice; a mail failure is logged, never a failed sign-in."""
+    database: Database | None = getattr(request.app.state, "db", None)
+    if database is None:
+        return
+    try:
+        await mfa_service.notify_added_at_sign_in(
+            database, auth.settings, session.tenant_uuid, session.user_uuid
+        )
+    except Exception:
+        log.exception("mfa_added_notice_failed")
 
 
 async def _failure_response(request: Request, auth: AuthService, failure: LoginFailure) -> Response:

@@ -1157,8 +1157,12 @@ export const en = {
     'Merging lets more people see these incidents: {{staff}} staff, {{requesters}} requesters of the incident you keep and {{followers}} requesters of the duplicate. Confirm to go ahead.',
   'errors.message_refused': 'The mail server refused the message.',
   'errors.method_not_allowed': 'This action is not supported here.',
+  'errors.mfa_enrolment_due':
+    'This organisation requires two-step sign-in and your time to set it up has ended. Sign out and sign in again to set it up.',
   'errors.mfa_enrolment_unavailable':
     'Two-step sign-in has to be set up first, but the sign-in service cannot be reached. Try again in a moment.',
+  'errors.mfa_not_used':
+    'This organisation requires two-step sign-in. Sign in again and use your authenticator app or security key when asked.',
   'errors.mfa_reset_not_signed_in':
     'This person has not signed in yet, so there is nothing to reset.',
   'errors.mfa_reset_own': 'You cannot reset your own two-step sign-in. Ask another administrator.',

@@ -55,6 +55,7 @@ class Keycloak:
         self.configs: dict[str, dict[str, Any]] = {}  # authenticator configs (amr references)
         self.refuse_configs = False  # a Keycloak that won't configure these steps
         self.ignore_policy = False  # a Keycloak that drops even a whole write of the policy
+        self.ignore_actions = False  # a Keycloak that answers 204 to an action write, keeps it
         self.writes: list[tuple[str, str, Any]] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -102,7 +103,8 @@ class Keycloak:
         if alias not in self.actions:
             return httpx.Response(404)
         if method == "PUT":
-            self.actions[alias] = body
+            if not self.ignore_actions:
+                self.actions[alias] = body
             return httpx.Response(204)
         return httpx.Response(200, json=self.actions[alias])
 
@@ -179,8 +181,16 @@ async def test_a_fresh_26_8_1_realm_gets_everything_once() -> None:
     after = {e["id"]: e["requirement"] for e in kc.executions}
     moved = {i for i in before if before[i] != after[i]}
     assert moved == {kc.step(WEBAUTHN_STEP)["id"]}
-    # The registration actions were already on in 26.8.1: not written.
-    assert not [w for w in kc.writes if "required-actions" in w[1]]
+    # Security-key registration was already on in 26.8.1: not written. Password-free passkey
+    # registration was on too and is switched off (ruling (c): no passkey-only holder while the
+    # username form offers no passkey sign-in).
+    assert f"{WEBAUTHN_ACTIONS[1]}: disabled" in changes
+    assert kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is False
+    written = [w[1] for w in kc.writes if "required-actions" in w[1]]
+    assert written == [
+        f"/admin/realms/supportx/authentication/required-actions/{WEBAUTHN_ACTIONS[1]}"
+    ]
     kc.writes.clear()
     assert await _run(kc) == []  # idempotent
     assert kc.writes == []
@@ -189,7 +199,8 @@ async def test_a_fresh_26_8_1_realm_gets_everything_once() -> None:
 async def test_what_someone_switched_off_is_put_back() -> None:
     kc = Keycloak()
     await _run(kc)
-    kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] = False
+    kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] = False
+    kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] = True  # someone switched it on by hand
     kc.step(WEBAUTHN_STEP)["requirement"] = "DISABLED"
     kc.realm["webAuthnPolicyPasswordlessUserVerificationRequirement"] = "discouraged"
     kc.mappers["id-supportx-portal"][0]["config"] = {
@@ -197,10 +208,12 @@ async def test_what_someone_switched_off_is_put_back() -> None:
         "userinfo.token.claim": "true",
     }
     changes = await _run(kc)
-    assert f"{WEBAUTHN_ACTIONS[1]}: enabled" in changes
+    assert f"{WEBAUTHN_ACTIONS[0]}: enabled" in changes
+    assert f"{WEBAUTHN_ACTIONS[1]}: disabled" in changes
     assert "security keys offered as a second step" in changes
     assert "supportx-portal: authentication methods claim set back" in changes
-    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is False
     assert kc.realm["webAuthnPolicyPasswordlessUserVerificationRequirement"] == "required"
     assert kc.mappers["id-supportx-portal"][0]["config"] == AMR_MAPPER["config"]
 
@@ -313,3 +326,16 @@ async def test_a_setting_keycloak_ignores_fails_the_run_naming_the_key_only() ->
             await _ensure_passwordless_policy(client, {}, "supportx")
     assert failed.value.key.startswith(PASSWORDLESS_PREFIX)
     assert "none" not in str(failed.value)  # the name, never the value
+
+
+async def test_a_registration_action_keycloak_keeps_on_fails_the_run_naming_it() -> None:
+    """Lane B (#658): ruling (c) rests on the password-free action being off; read it back."""
+    kc = Keycloak()
+    kc.ignore_actions = True
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(kc.handle), base_url="http://kc"
+    ) as client:
+        with pytest.raises(RealmSettingIgnoredError) as failed:
+            await _ensure_webauthn_actions(client, {}, "supportx")
+    assert failed.value.key == f"required action {WEBAUTHN_ACTIONS[1]}"
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is True  # still on: the run said so

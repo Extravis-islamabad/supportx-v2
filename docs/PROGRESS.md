@@ -2920,6 +2920,17 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   run against lane C's 26.8.1 capture. **Open:** the passwordless browser alternative needs a flow
   restructure (its own decision); the AMR values are proven only by the private-Keycloak run.
   Log: progress-log/2026-11-30-wp-057-s6a-realm-passkeys-lane-b.md.
+- [~] **S6a's sign-in part (lane C, #658, 2026-12-01; no migration):** MFA counts only when the
+  sign-in's verified `amr` shows `otp` or `hwk`, never because a key is held; a password-free
+  passkey is not a second factor. Where MFA is required (and for break-glass) a factor held
+  before the sign-in but unused is refused (`mfa_not_used`); a tenant switch is judged the same
+  way and refuses a tenant past its grace (`mfa_enrolment_due`), all logged. Ruling (c): passkey
+  registration is kept off in the realm until password-free sign-in works, so no passkey-only
+  holder exists; ruling (b): a factor added at sign-in beside a held credential is audited and
+  the person told.
+  **Follow-up, tied to item 30 (a passkey with UV as MFA):** once password-free sign-in works,
+  turn `PASSWORDLESS_REGISTRATION` on and refuse a password sign-in by a passkey-only holder on a
+  tenant requiring MFA (lane B's option (a)).
 ### [~] WP-064 — Record lifecycle in the tamper-evident audit log (lane B; D-150; ADR-045, ADR-046; sessions 1-2 of 4 built 2026-11-10/11)
 
 - [x] S1: the audit sink port in `app/shared/history.record_changes` and the audit module's sink;
