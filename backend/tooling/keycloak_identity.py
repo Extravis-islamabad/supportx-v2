@@ -773,6 +773,13 @@ async def _ensure_webauthn_actions(
         (
             await client.put(path, headers=headers, json={**action, "enabled": enabled})
         ).raise_for_status()
+        # Read back: Keycloak 26.8.1 has answered 204 and kept the old value (#655, #657), and
+        # ruling (c) rests on the password-free action really being off (lane B, #658).
+        kept = await client.get(path, headers=headers)
+        kept.raise_for_status()
+        if kept.json().get("enabled") is not enabled:
+            ignored = f"required action {alias}"
+            raise RealmSettingIgnoredError(ignored)
         changes.append(f"{alias}: {'enabled' if enabled else 'disabled'}")
     return changes
 

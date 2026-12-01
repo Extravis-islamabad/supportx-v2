@@ -55,6 +55,7 @@ class Keycloak:
         self.configs: dict[str, dict[str, Any]] = {}  # authenticator configs (amr references)
         self.refuse_configs = False  # a Keycloak that won't configure these steps
         self.ignore_policy = False  # a Keycloak that drops even a whole write of the policy
+        self.ignore_actions = False  # a Keycloak that answers 204 to an action write, keeps it
         self.writes: list[tuple[str, str, Any]] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -102,7 +103,8 @@ class Keycloak:
         if alias not in self.actions:
             return httpx.Response(404)
         if method == "PUT":
-            self.actions[alias] = body
+            if not self.ignore_actions:
+                self.actions[alias] = body
             return httpx.Response(204)
         return httpx.Response(200, json=self.actions[alias])
 
@@ -324,3 +326,16 @@ async def test_a_setting_keycloak_ignores_fails_the_run_naming_the_key_only() ->
             await _ensure_passwordless_policy(client, {}, "supportx")
     assert failed.value.key.startswith(PASSWORDLESS_PREFIX)
     assert "none" not in str(failed.value)  # the name, never the value
+
+
+async def test_a_registration_action_keycloak_keeps_on_fails_the_run_naming_it() -> None:
+    """Lane B (#658): ruling (c) rests on the password-free action being off; read it back."""
+    kc = Keycloak()
+    kc.ignore_actions = True
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(kc.handle), base_url="http://kc"
+    ) as client:
+        with pytest.raises(RealmSettingIgnoredError) as failed:
+            await _ensure_webauthn_actions(client, {}, "supportx")
+    assert failed.value.key == f"required action {WEBAUTHN_ACTIONS[1]}"
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is True  # still on: the run said so
