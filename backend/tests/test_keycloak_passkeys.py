@@ -260,6 +260,8 @@ async def test_each_steps_amr_reference_is_set_and_put_back() -> None:
     await _run(kc)
     for provider, value in AMR_REFERENCES.items():
         assert kc.reference(provider) == value
+    # #659's e2e: a recovery-code sign-in must say it used a second factor.
+    assert kc.reference("auth-recovery-authn-code-form") == "otp"
     otp = str(kc.step("auth-otp-form")["authenticationConfig"])
     kc.configs[otp]["config"] = {AMR_REFERENCE_KEY: "pwd", "default.reference.maxAge": "300"}
     kc.writes.clear()

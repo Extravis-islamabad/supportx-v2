@@ -278,3 +278,36 @@ async def test_my_account_offers_no_password_free_passkey_registration(bff: Bff)
         "/api/v1/auth/account-action", params={"action": "passkey"}, follow_redirects=False
     )
     assert refused.status_code == 422
+
+
+async def test_a_factor_keycloak_enrolled_just_before_stamping_auth_time_is_this_sign_ins(
+    bff: Bff,
+) -> None:
+    """Reproduced on Keycloak 26.8.1 (2026-12-01): on a fresh sign-in that runs the enrol actions,
+    `auth_time` is stamped when the flow ends, after the code generator was made (created
+    03:57:55.462, auth_time 03:57:56). The new factor belongs to this sign-in: never refused."""
+    a, _b = bff.tenants
+    admin = _admin(bff)
+    person = bff.user("a", email=_email("stamped"))
+    admin.credentials_of[person.subject] = [
+        Credential("pw", "password", _ms(bff, -86400)),
+        Credential("otp", "otp", _ms(bff, -0.7)),  # just before auth_time, as Keycloak stamps it
+        Credential("rc", "recovery-authn-codes", _ms(bff, -0.68)),
+    ]
+    assert (await bff.login(person)).status_code == 302
+    assert await _enrolled(bff.db, a, person.email)
+
+
+async def test_once_supportx_knows_the_factor_it_is_never_excused_by_the_window(
+    bff: Bff,
+) -> None:
+    """The window is for a factor this sign-in made; one an earlier sign-in recorded is held."""
+    a, _b = bff.tenants
+    admin = _admin(bff)
+    person = bff.user("a", email=_email("known"))
+    admin.credentials_of[person.subject] = [Credential("otp", "otp", _ms(bff, -60))]
+    assert (await bff.login(replace(person, amr=("otp",)))).status_code == 302  # recorded now
+    await bff.client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": await bff.csrf()})
+    refused = await bff.login(person)  # the same factor, a minute old, not used this time
+    assert (refused.status_code, refused.json()["code"]) == (403, "mfa_not_used")
+    assert await _enrolled(bff.db, a, person.email)

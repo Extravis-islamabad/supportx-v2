@@ -146,6 +146,9 @@ AMR_REFERENCES = {
     "auth-username-password-form": "pwd",
     "auth-otp-form": "otp",
     WEBAUTHN_STEP: "hwk",
+    # A recovery code is a one-time password (RFC 8176 `otp`): without a reference, a sign-in
+    # with one carried no `amr` and S6a refused it as no second factor (#659's e2e, 2026-12-01).
+    RECOVERY_CODE_STEP: "otp",
 }
 AMR_REFERENCE_KEY = "default.reference.value"
 log = logging.getLogger(__name__)
