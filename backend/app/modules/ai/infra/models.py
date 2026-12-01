@@ -14,6 +14,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql.base import ischema_names
@@ -23,6 +24,7 @@ from sqlalchemy.types import UserDefinedType
 from app.shared.db.models import (
     Actors,
     Base,
+    TenantEntity,
     TenantKeyed,
     TenantScoped,
     Timestamps,
@@ -99,6 +101,32 @@ class AiCall(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
     error_code: Mapped[str | None] = mapped_column(String(60))
     outcome: Mapped[str | None] = mapped_column(String(10))
     text_purged_at: Mapped[datetime | None]
+    # REQ-AI-019 AC2 (WP-059a S2b): how many values of each kind were masked, never the values.
+    masked_counts: Mapped[dict[str, int]] = mapped_column(JSONB, server_default="{}")
+
+
+class AiMaskPattern(TenantEntity):
+    """A tenant's own masking pattern (REQ-AI-019): a safe regular expression.
+
+    Masked as `SENSITIVE` in every AI call; checked before it is saved and again before use.
+    """
+
+    __tablename__ = "ai_mask_patterns"
+    __table_args__ = (
+        CheckConstraint("length(name) BETWEEN 1 AND 80", name="name_length"),
+        CheckConstraint("length(pattern) BETWEEN 1 AND 200", name="pattern_length"),
+        Index(
+            "uq_ai_mask_patterns_name",
+            "tenant_id",
+            func.lower(text("name")),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    name: Mapped[str] = mapped_column(String(80))
+    pattern: Mapped[str] = mapped_column(String(200))
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default="true")
 
 
 # The embedding width of both approved models (bge-m3, multilingual-e5-large; D-131). The HNSW

@@ -17,9 +17,10 @@ from app.core.database import TenantSession
 from app.core.errors import PermissionDenied, ProblemDetail
 from app.modules.ai.domain.features import FEATURES, AiArea
 from app.modules.ai.infra.models import AiSettings, AiSummary
-from app.modules.ai.service import calls, summaries, writing
+from app.modules.ai.service import calls, mask_patterns, summaries, writing
 from app.modules.ai.service.gateway import Gateway
 from app.modules.ai.service.settings import (
+    MANAGE,
     RETENTION_DAYS,
     settings_row,
     summary_sources,
@@ -28,6 +29,7 @@ from app.modules.ai.service.settings import (
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
+from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 
@@ -333,3 +335,150 @@ async def post_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         language=body.language,
     )
     return WritingOut(text=answer.text, model=answer.model, call_id=answer.call_id)
+
+
+# --- masking patterns and the masking report (REQ-AI-019, WP-059a S2b) ---------------------------
+
+
+class MaskPatternIn(BaseModel):
+    """A masking pattern: a name and a safe regular expression (refusals by field)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=80)
+    pattern: str = Field(min_length=1, max_length=200)
+    enabled: bool = True
+
+
+class MaskPatternPatch(BaseModel):
+    """A change to a pattern; only what is sent changes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    pattern: str | None = Field(default=None, min_length=1, max_length=200)
+    enabled: bool | None = None
+
+
+class MaskPatternOut(BaseModel):
+    """A tenant's masking pattern."""
+
+    id: uuid.UUID
+    name: str
+    pattern: str
+    enabled: bool
+    version: int
+
+    @classmethod
+    def of(cls, row: Any) -> "MaskPatternOut":  # noqa: ANN401 - an AiMaskPattern row
+        """From the row."""
+        return cls.model_validate(row, from_attributes=True)
+
+
+class MaskTryIn(BaseModel):
+    """A pattern and sample text, to see what it would mask (nothing is stored)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pattern: str = Field(min_length=1, max_length=200)
+    sample: str = Field(min_length=1, max_length=2000)
+
+
+class MaskTryOut(BaseModel):
+    """The sample as a model would see it, and how many values the pattern caught."""
+
+    masked: str
+    caught: int
+
+
+class MaskReportRowOut(BaseModel):
+    """Values of one kind masked by one feature on one day: a count, never a value."""
+
+    day: str
+    feature: str
+    kind: str
+    count: int
+
+
+@router.get("/mask-patterns", summary="Masking patterns")
+async def list_mask_patterns(session: TenantSession, subject: SignedIn) -> list[MaskPatternOut]:
+    """Needs `ai.manage`: the tenant's own patterns, masked in every AI call."""
+    if not subject.holds(MANAGE):
+        raise PermissionDenied(params={"permission": MANAGE})
+    return [MaskPatternOut.of(r) for r in await mask_patterns.list_patterns(session)]
+
+
+@router.post(
+    "/mask-patterns",
+    summary="Add a masking pattern",
+    status_code=201,
+    dependencies=[audited("ai.mask_pattern_added", object_type="ai_settings")],
+)
+async def add_mask_pattern(
+    body: MaskPatternIn, session: TenantSession, subject: SignedIn, idempotency: Idempotency
+) -> Response:
+    """Needs `ai.manage`. Only a safe pattern is saved. Send an Idempotency-Key."""
+
+    async def run() -> Created:
+        row = await mask_patterns.create_pattern(session, subject, body.model_dump())
+        return Created(body=MaskPatternOut.of(row), headers={"ETag": f'"{row.version}"'})
+
+    return await idempotency.run(body, run, status_code=201)
+
+
+@router.patch(
+    "/mask-patterns/{pattern_id}",
+    summary="Change a masking pattern",
+    dependencies=[audited("ai.mask_pattern_changed", object_type="ai_settings")],
+)
+async def change_mask_pattern(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    pattern_id: uuid.UUID,
+    body: MaskPatternPatch,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: SignedIn,
+    response: Response,
+) -> MaskPatternOut:
+    """Needs `ai.manage`, If-Match."""
+    row = await mask_patterns.update_pattern(
+        session,
+        subject,
+        pattern_id,
+        body.model_dump(exclude_unset=True),
+        expected_version=version,
+    )
+    set_etag(response, row.version)
+    return MaskPatternOut.of(row)
+
+
+@router.delete(
+    "/mask-patterns/{pattern_id}",
+    summary="Remove a masking pattern",
+    status_code=204,
+    dependencies=[audited("ai.mask_pattern_removed", object_type="ai_settings")],
+)
+async def remove_mask_pattern(
+    pattern_id: uuid.UUID, version: ExpectedVersion, session: TenantSession, subject: SignedIn
+) -> Response:
+    """Needs `ai.manage`, If-Match. Calls from now on no longer mask with it."""
+    await mask_patterns.remove_pattern(session, subject, pattern_id, expected_version=version)
+    return Response(status_code=204)
+
+
+@router.post("/mask-patterns/try", summary="Try a masking pattern on sample text")
+async def try_mask_pattern(body: MaskTryIn, subject: SignedIn) -> MaskTryOut:
+    """Needs `ai.manage`. Shows what it would mask before saving; the sample is never kept."""
+    tried = mask_patterns.try_pattern(subject, body.pattern, body.sample)
+    return MaskTryOut(masked=tried.masked, caught=tried.caught)
+
+
+@router.get("/masking-report", summary="What AI calls masked, by day, feature and kind")
+async def masking_report(
+    session: TenantSession, subject: SignedIn, days: int = 30
+) -> list[MaskReportRowOut]:
+    """Needs `ai.manage`. Counts only, never a masked value (REQ-AI-019 AC2)."""
+    rows = await mask_patterns.report(session, subject, days)
+    return [
+        MaskReportRowOut(day=r.day.isoformat(), feature=r.feature, kind=r.kind, count=r.count)
+        for r in rows
+    ]
