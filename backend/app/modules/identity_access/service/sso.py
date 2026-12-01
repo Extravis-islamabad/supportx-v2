@@ -526,6 +526,50 @@ async def create_provider(
     return _view(row)
 
 
+async def _put_keeping_secret(  # noqa: PLR0913 - the provider, its input and what to send
+    keycloak: IdentityAdmin,
+    alias: str,
+    values: SsoInput,
+    *,
+    config: dict[str, Any],
+    state: sso.State,
+    post_broker_flow: str | None,
+) -> None:
+    """PUT the provider, keeping its stored secret unless a new one was entered; read back.
+
+    No new secret entered: keep the stored one, server-side (Keycloak 26.8.1 drops it from a
+    provider updated without one, #655 run 5). Keycloak returns it masked, and a PUT carrying
+    that masked form keeps the stored secret. It never leaves the server or reaches a log.
+    """
+    secret = values.client_secret
+    if secret is None:
+        secret = await _stored_secret(keycloak, alias)
+    try:
+        await keycloak.update_provider(
+            alias,
+            sso.representation(
+                alias=alias,
+                protocol=values.protocol,
+                display_name=values.display_name.strip(),
+                config=config,
+                state=state,
+                client_secret=secret,
+                post_broker_flow=post_broker_flow,
+            ),
+        )
+    except IdentityAdminRefused as exc:
+        raise Conflict(code="sso_provider_refused") from exc
+    if secret is not None and await _stored_secret(keycloak, alias) is None:
+        # Read back: Keycloak said yes but no longer holds a secret. The transaction rolls back,
+        # so SupportX keeps the set-up as it was; the admin enters the secret again.
+        log.warning("sso_secret_not_kept", alias=alias)
+        # Keycloak has already taken this PUT's other changes (the new name, for one) while
+        # SupportX rolls back its own row: the two differ until the admin re-enters the secret
+        # and saves, which re-sends everything (lane C's #657 note; not seen on 26.8.1, which kept
+        # the secret once the mask was sent).
+        raise Conflict(code=SECRET_NOT_KEPT)
+
+
 async def update_provider(  # noqa: PLR0913, PLR0915 - the record and its input; one statement per stored field
     session: AsyncSession,
     admin: IdentityAdmin | None,
@@ -567,36 +611,14 @@ async def update_provider(  # noqa: PLR0913, PLR0915 - the record and its input;
     if connection_changed and row.state == "on":
         raise Conflict(code="sso_switch_off_first")
     state: sso.State = "draft" if connection_changed else row.state  # type: ignore[assignment]  # the column only holds states
-    # No new secret entered: keep the stored one, server-side (Keycloak 26.8.1 drops it from a
-    # provider updated without one, #655 run 5). Keycloak returns it masked, and a PUT carrying
-    # that masked form keeps the stored secret. It never leaves the server or reaches a log.
-    secret = values.client_secret
-    if secret is None:
-        secret = await _stored_secret(keycloak, row.alias)
-    try:
-        await keycloak.update_provider(
-            row.alias,
-            sso.representation(
-                alias=row.alias,
-                protocol=values.protocol,
-                display_name=values.display_name.strip(),
-                config=config,
-                state=state,
-                client_secret=secret,
-                post_broker_flow=await _post_broker_flow(session),
-            ),
-        )
-    except IdentityAdminRefused as exc:
-        raise Conflict(code="sso_provider_refused") from exc
-    if secret is not None and await _stored_secret(keycloak, row.alias) is None:
-        # Read back: Keycloak said yes but no longer holds a secret. The transaction rolls back,
-        # so SupportX keeps the set-up as it was; the admin enters the secret again.
-        log.warning("sso_secret_not_kept", alias=row.alias)
-        # Keycloak has already taken this PUT's other changes (the new name, for one) while
-        # SupportX rolls back its own row: the two differ until the admin re-enters the secret
-        # and saves, which re-sends everything (lane C's #657 note; not seen on 26.8.1, which kept
-        # the secret once the mask was sent).
-        raise Conflict(code=SECRET_NOT_KEPT)
+    await _put_keeping_secret(
+        keycloak,
+        row.alias,
+        values,
+        config=config,
+        state=state,
+        post_broker_flow=await _post_broker_flow(session),
+    )
     mapping = values.mapping or (
         sso.SAML_MAPPING if values.protocol == "saml" else sso.OIDC_MAPPING
     )
