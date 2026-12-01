@@ -54,6 +54,8 @@ from app.modules.notifications.domain.templates import (
     MARK,
     TABLE_COLUMNS_MAX,
     TABLE_ROWS_MAX,
+    TABLE_TOTAL_CELLS,
+    TABLE_TOTAL_CHARS,
     LocalTable,
     Rendered,
     cut,
@@ -241,22 +243,45 @@ def _cell(value: object, language: Language) -> str:
     return cut(str(value))
 
 
-def local_table(value: TableValue, language: Language) -> LocalTable:
-    """A table variable in one language, capped: 50 rows (the rest said in words), 20 columns."""
+@dataclass
+class _Budget:
+    """What one table variable may still add, across its inner tables too (lane B's #S2 review)."""
+
+    cells: int = TABLE_TOTAL_CELLS
+    chars: int = TABLE_TOTAL_CHARS
+
+
+def local_table(value: TableValue, language: Language, budget: _Budget | None = None) -> LocalTable:
+    """A table variable in one language, capped.
+
+    Per table: 50 rows, 20 columns, 500 characters a cell. Across the whole variable, inner
+    tables included: 1,000 cells and 100,000 characters. Rows past either cap are left out and
+    said in words ("and N more rows"); a short row is padded, so a bad source never fails a send.
+    """
+    budget = budget if budget is not None else _Budget()
     columns = value.columns[:TABLE_COLUMNS_MAX]
-    shown = value.rows[:TABLE_ROWS_MAX]
-    more = len(value.rows) - len(shown)
-    return LocalTable(
-        headers=tuple(_cell(c, language) for c in columns),
-        rows=tuple(
+    headers = tuple(_cell(c, language) for c in columns)
+    budget.cells -= len(headers)
+    budget.chars -= sum(len(h) for h in headers)
+    rows: list[tuple[str | LocalTable, ...]] = []
+    for row in value.rows[:TABLE_ROWS_MAX]:
+        padded = (tuple(row) + ("",) * len(columns))[: len(columns)]
+        texts = [None if isinstance(c, TableValue) else _cell(c, language) for c in padded]
+        cost = sum(len(x) for x in texts if x is not None)
+        if budget.cells < len(columns) or budget.chars < cost:
+            break
+        budget.cells -= len(columns)
+        budget.chars -= cost
+        rows.append(
             tuple(
-                local_table(cell, language)
-                if isinstance(cell, TableValue)
-                else _cell(cell, language)
-                for cell in row[: len(columns)]
+                local_table(c, language, budget) if isinstance(c, TableValue) else (x or "")
+                for c, x in zip(padded, texts, strict=True)
             )
-            for row in shown
-        ),
+        )
+    more = len(value.rows) - len(rows)
+    return LocalTable(
+        headers=headers,
+        rows=tuple(rows),
         more_rows=more,
         more_text=label("notification.table_more_rows", language, count=more) if more else "",
     )

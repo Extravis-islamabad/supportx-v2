@@ -109,6 +109,9 @@ def render(subject: str, body: str, variables: Mapping[str, object]) -> Rendered
 TABLE_ROWS_MAX = 50
 TABLE_COLUMNS_MAX = 20
 TABLE_CELL_MAX = 500
+# Across one table variable, inner tables included (lane B: a mail never balloons).
+TABLE_TOTAL_CELLS = 1_000
+TABLE_TOTAL_CHARS = 100_000
 ELLIPSIS = "\u2026"
 
 

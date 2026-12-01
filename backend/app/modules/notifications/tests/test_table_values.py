@@ -170,3 +170,25 @@ def test_values_are_never_logged() -> None:
         engine._text_with_link(message, "Open")  # noqa: SLF001
     assert "Sara" not in str(logs)
     assert "script" not in str(logs)
+
+
+def test_a_total_cap_across_inner_tables() -> None:
+    """Lane B's required change: nested tables never exceed the whole variable's caps."""
+    inner = TableValue(
+        columns=tuple(f"C{n}" for n in range(20)),
+        rows=tuple(tuple("x" * 500 for _ in range(20)) for _ in range(50)),
+    )
+    outer = TableValue(columns=("Q", "A"), rows=tuple((f"q{n}", inner) for n in range(50)))
+    message = _message(outer)
+    html = _html(message)
+    assert len(html) < 400_000  # 100,000 characters of cells, escaped and laid out
+    table = engine.local_table(outer, "en")
+
+    def cells(t: templates.LocalTable) -> int:
+        return len(t.headers) + sum(
+            cells(c) if isinstance(c, templates.LocalTable) else 1 for r in t.rows for c in r
+        )
+
+    assert cells(table) <= templates.TABLE_TOTAL_CELLS
+    assert table.more_rows > 0  # said in words, never dropped silently
+    assert "more rows, not shown here" in html
