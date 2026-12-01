@@ -1827,6 +1827,7 @@ export const ar: LabelResource = {
   'sign_in_reason.identity_provider_refused': 'رفض مزوّد الدخول الموحد',
   'sign_in_reason.idp_groups_unavailable': 'تعذرت قراءة مجموعات تسجيل الدخول',
   'sign_in_reason.ip_not_allowed': 'الشبكة غير مسموح بها',
+  'sign_in_reason.mfa_not_used': 'لم يُستخدم تسجيل الدخول بخطوتين',
   'sign_in_reason.other': 'سبب آخر',
   'sign_in_reason.reauth_failed': 'تعذّر تأكيد هويته',
   'sign_in_reason.sign_in_expired': 'استغرق تسجيل الدخول وقتًا طويلًا',

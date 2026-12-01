@@ -40,6 +40,7 @@ from app.core.recent_auth import RECENT_AUTH_WINDOW, SignInFreshness, record_fre
 from app.core.tenancy import AccessSource, AccessSourceKind, TenantContext
 from app.modules.audit import WORKER, RequestFacts, record_alone
 from app.modules.identity_access.domain import group_mappings as group_rules
+from app.modules.identity_access.domain import mfa as mfa_rules
 from app.modules.identity_access.domain import quick_sign_in as quick
 from app.modules.identity_access.domain import sso as sso_domain
 from app.modules.identity_access.domain.group_mappings import IDP_GROUPS_UNAVAILABLE
@@ -130,7 +131,9 @@ IP_NOT_ALLOWED = "ip_not_allowed"
 # A brokered sign-in through a provider no tenant of the person's owns (_provider_tenants).
 SSO_PROVIDER_ELSEWHERE = "sso_provider_not_this_tenant"
 # Refusals that end Keycloak's own session too: the person is not let in here at all.
-SIGN_IN_REFUSALS = frozenset({IP_NOT_ALLOWED, SSO_REQUIRED, BREAK_GLASS_NEEDS_MFA})
+SIGN_IN_REFUSALS = frozenset(
+    {IP_NOT_ALLOWED, SSO_REQUIRED, BREAK_GLASS_NEEDS_MFA, mfa_rules.MFA_NOT_USED}
+)
 
 
 def _identity_of(session: Session) -> Identity:
@@ -295,6 +298,11 @@ ACCOUNT_ACTIONS = {
 }
 AccountAction = Literal["password", "mfa", "recovery_codes"]
 ACTION_STATUSES = frozenset({"success", "cancelled", "error"})
+
+
+# A tenant switch into a tenant whose MFA grace has ended for the person (labelled): signing in
+# again runs Keycloak's enrol actions, as a sign-in there would.
+MFA_ENROLMENT_DUE = "mfa_enrolment_due"
 
 
 class MfaEnrolmentDue(Exception):
@@ -1075,11 +1083,29 @@ class AuthService:
         mfa = synced.status
         # The identity provider's MFA is trusted after a single sign-on, unless the tenant also
         # requires SupportX's (REQ-SEC-026); then an SSO user must enrol before any session.
-        if requires_supportx_mfa(method, also_require_mfa=also_mfa) and mfa.must_enrol(now):
+        supportx_mfa = requires_supportx_mfa(method, also_require_mfa=also_mfa)
+        if supportx_mfa and mfa.must_enrol(now):
             if not synced.enforced:
                 # Keycloak could not be told: never loop through sign-in, say so instead.
                 raise PermissionDenied(code="mfa_enrolment_unavailable")
             raise MfaEnrolmentDue
+        # WP-057 S6a: MFA counts only when this sign-in's verified token shows a second factor
+        # (`amr` otp or hwk), never because the person holds one. A break-glass sign-in always
+        # needs it. A factor set up during this very sign-in (Keycloak's enrol action) is not
+        # held against it: it leaves no `amr` entry.
+        had_factor = (
+            mfa_rules.set_up_before(synced.factors_created_ms, identity.auth_time)
+            if synced.factors_created_ms is not None
+            else synced.enrolled_before
+        )
+        refusal = mfa_rules.second_factor_refusal(
+            required=verdict.break_glass or (supportx_mfa and mfa.mode == "required"),
+            had_factor=had_factor,
+            used=mfa_rules.mfa_used(identity.amr),
+        )
+        if refusal is not None:
+            await self._log_policy_refusal(uuid.UUID(target.tenant_id), identity, attempt, refusal)
+            raise PermissionDenied(code=refusal)
         built = Session(
             mfa_due_at=None if mfa.due_at is None else mfa.due_at.isoformat(),
             subject=identity.subject,
@@ -1106,6 +1132,7 @@ class AuthService:
             sign_in_method=method.value,
             identity_provider=identity.identity_provider,
             break_glass=verdict.break_glass,
+            mfa_used=mfa_rules.mfa_used(identity.amr),
             # Where and on what it signed in (REQ-SEC-030), and when the person last proved who
             # they are (REQ-SEC-027): the verified ID token's auth_time, at login only.
             sign_in_ip=attempt.ip if attempt is not None else None,
@@ -1748,7 +1775,7 @@ class AuthService:
         # REQ-SEC-009 there too, judged by how this session began (lane B's condition 2: a switch
         # has no new token). A session from before S1b counts as a password one.
         method = _stored_method(session) or SignInMethod.PASSWORD
-        rule, person, _also_mfa = await break_glass.policy_facts(
+        rule, person, also_mfa = await break_glass.policy_facts(
             self.database, tenant_id, _identity_of(session)
         )
         verdict = judge(rule, person, method)
@@ -1772,6 +1799,26 @@ class AuthService:
             reason="tenant_switch",
             on_roles_mapped=self.on_roles_mapped,
         )
+        # WP-057 S6a there too: the tenant entered judges the second factor of the session's own
+        # sign-in (a switch has no new token), against what SupportX knows the person holds.
+        # Past the grace period without a factor, the tenant's policy holds here as at a sign-in
+        # (lane B, #S6a review 2): Keycloak is told to make them enrol, and the switch is refused.
+        synced = await mfa_service.on_sign_in(
+            self.database, self.identity_admin, tenant_id, user.user_id
+        )
+        status = synced.status
+        supportx_mfa = requires_supportx_mfa(method, also_require_mfa=also_mfa)
+        if supportx_mfa and status.must_enrol(self.clock.now()):
+            raise PermissionDenied(
+                code="mfa_enrolment_unavailable" if not synced.enforced else MFA_ENROLMENT_DUE
+            )
+        refusal = mfa_rules.second_factor_refusal(
+            required=verdict.break_glass or (supportx_mfa and status.mode == "required"),
+            had_factor=status.enrolled,
+            used=bool(session.mfa_used),
+        )
+        if refusal is not None:
+            raise PermissionDenied(code=refusal)
         switched = replace(
             session,
             tenant_id=str(tenant_id),

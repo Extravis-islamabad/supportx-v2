@@ -1815,6 +1815,7 @@ export const en = {
   'sign_in_reason.identity_provider_refused': 'The single sign-on provider refused',
   'sign_in_reason.idp_groups_unavailable': 'Sign-in groups could not be read',
   'sign_in_reason.ip_not_allowed': 'Network not allowed',
+  'sign_in_reason.mfa_not_used': 'Two-step sign-in not used',
   'sign_in_reason.other': 'Another reason',
   'sign_in_reason.reauth_failed': 'Could not confirm it was them',
   'sign_in_reason.sign_in_expired': 'Sign-in took too long',
