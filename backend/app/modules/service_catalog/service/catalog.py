@@ -903,6 +903,22 @@ async def requester_question_keys(
     return await question_keys(session, item_ids, QuestionAudience.REQUESTER)
 
 
+async def requester_questions(session: AsyncSession, item_id: uuid.UUID) -> list[dict[str, Any]]:
+    """An item's questions its requesters see, as stored, in order (WP-047b S2b).
+
+    For a request's notices (its answers as a table, REQ-CAT-010 AC2): the same default deny as
+    `requester_question_keys`. Read as system data; the caller decided who reads the notice.
+    """
+    row = await session.get(CatalogItem, item_id)
+    if row is None:
+        return []
+    return [
+        dict(q)
+        for q in row.questions or []
+        if QuestionAudience.REQUESTER.value in (q.get("shown_to") or [QuestionAudience.REQUESTER])
+    ]
+
+
 async def approver_question_keys(
     session: AsyncSession, item_ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, frozenset[str]]:

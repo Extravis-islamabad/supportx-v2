@@ -72,8 +72,39 @@ class Localised:
     fallback: str | None = None  # label key when the admin wrote nothing for the language
 
 
+# A table cell's own value (WP-047b S2b): text, a label or per-language words, or nothing.
+TableCell = str | LabelRef | Localised | None
+
+
+@dataclass(frozen=True)
+class TableValue:
+    """Rows of cells under column headers (WP-047b S2b; REQ-CAT-010 AC2: answers as a table).
+
+    E-mail shows it as an escaped table in the HTML part and as "Column: value" lines in the
+    text part; every other surface (the in-app text, a subject) shows a one-line "N rows". A cell
+    may hold one table itself, one level only (a request's answers with a repeating-rows answer
+    inside): a deeper table is refused here, so no renderer meets one. Lane B's conditions.
+    """
+
+    columns: tuple[str | LabelRef | Localised, ...]
+    rows: tuple[tuple["TableCell | TableValue", ...], ...]
+
+    def __post_init__(self) -> None:
+        """Every row has one cell per column; a table in a cell holds no table of its own."""
+        for row in self.rows:
+            if len(row) != len(self.columns):
+                msg = "each row needs one cell per column"
+                raise ValueError(msg)
+            for cell in row:
+                if isinstance(cell, TableValue) and any(
+                    isinstance(inner, TableValue) for r in cell.rows for inner in r
+                ):
+                    msg = "a table in a cell may not hold another table"
+                    raise ValueError(msg)
+
+
 # What a variable may hold. Datetimes are shown in the recipient's zone and language.
-VariableValue = str | int | LabelRef | Localised | datetime | None
+VariableValue = str | int | LabelRef | Localised | datetime | TableValue | None
 
 
 @dataclass(frozen=True)

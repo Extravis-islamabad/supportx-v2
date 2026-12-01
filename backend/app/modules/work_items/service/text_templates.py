@@ -52,7 +52,7 @@ from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Change, Source, record_changes
 from app.shared.labels import label
-from app.shared.notifications.ports import LabelRef, Localised, VariableValue
+from app.shared.notifications.ports import LabelRef, Localised, TableValue, VariableValue
 from app.shared.richtext import is_blank, sanitize_html
 
 # The type's settings right: shared templates are written with it.
@@ -386,6 +386,8 @@ async def delete(  # noqa: PLR0913 - the template, its version and the context, 
 def _localise(value: VariableValue, language: str) -> str | None:
     if value is None:
         return None
+    if isinstance(value, TableValue):  # a reply template shows a table as its one line
+        return label("notification.table_rows", language, count=len(value.rows))
     if isinstance(value, LabelRef):
         return label(value.key, language)
     if isinstance(value, Localised):

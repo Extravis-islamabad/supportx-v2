@@ -104,11 +104,116 @@ def render(subject: str, body: str, variables: Mapping[str, object]) -> Rendered
     return Rendered(one_line, rendered_body.strip())
 
 
-def html_body(body: str, *, link: str, link_text: str, colour: str) -> Markup:
-    """The rendered text as escaped HTML paragraphs, with a button to the record."""
+# --- tables (WP-047b S2b; REQ-CAT-010 AC2; lane B's conditions) ------------------------------
+
+TABLE_ROWS_MAX = 50
+TABLE_COLUMNS_MAX = 20
+TABLE_CELL_MAX = 500
+ELLIPSIS = "\u2026"
+
+
+@dataclass(frozen=True)
+class LocalTable:
+    """A table variable in one recipient's language: headers, cells as text, rows left out.
+
+    Built by the engine from a TableValue; already capped (rows, columns, cell length), so the
+    renderers below only lay it out. A cell may be one LocalTable (one level, as TableValue).
+    """
+
+    headers: tuple[str, ...]
+    rows: tuple[tuple["str | LocalTable", ...], ...]
+    more_rows: int = 0  # rows past TABLE_ROWS_MAX, said in words ("and 3 more rows")
+    more_text: str = ""  # those words, in the recipient's language
+
+
+def cut(text: str) -> str:
+    """One cell's text, at most TABLE_CELL_MAX characters (an ellipsis says it was cut)."""
+    return text if len(text) <= TABLE_CELL_MAX else text[: TABLE_CELL_MAX - 1] + ELLIPSIS
+
+
+MARK = "\u2063"  # INVISIBLE SEPARATOR: the engine removes it from every value
+
+
+def marker(index: int) -> str:
+    """Where a table goes in the rendered text: a token no value can contain.
+
+    The invisible separators around it are removed from every variable's value first (the
+    engine's `_no_marks`), so only a table can produce one; escaping leaves it as it is.
+    """
+    return f"{MARK}sx-table-{index}{MARK}"
+
+
+_CELL = Markup(
+    '<td style="border:1px solid #d9d9d9;padding:6px 8px;text-align:start;vertical-align:top;"'
+    ' dir="auto">{}</td>'
+)
+_HEAD = Markup(
+    '<th style="border:1px solid #d9d9d9;padding:6px 8px;text-align:start;background:#fafafa;"'
+    ' dir="auto">{}</th>'
+)
+
+
+def table_html(table: LocalTable, *, direction: str) -> Markup:
+    """Mail-safe HTML: inline styles only, every header and cell escaped, each cell dir="auto"."""
+    head = Markup("").join(_HEAD.format(h) for h in table.headers)
+    body = Markup("").join(
+        Markup("<tr>{}</tr>").format(
+            Markup("").join(
+                _CELL.format(
+                    table_html(cell, direction=direction) if isinstance(cell, LocalTable) else cell,
+                )
+                for cell in row
+            )
+        )
+        for row in table.rows
+    )
+    more = (
+        Markup('<p style="margin:4px 0 0;" dir="auto">{}</p>').format(table.more_text)
+        if table.more_rows
+        else Markup("")
+    )
+    return Markup(
+        '<table dir="{}" style="border-collapse:collapse;margin:0 0 12px;" role="table">'
+        "<thead><tr>{}</tr></thead><tbody>{}</tbody></table>{}"
+    ).format(direction, head, body, more)
+
+
+def table_text(table: LocalTable, *, indent: str = "") -> str:
+    """Plain text: one block per row, "Column: value" lines; an inner table indented."""
+    blocks: list[str] = []
+    for row in table.rows:
+        lines: list[str] = []
+        for header, cell in zip(table.headers, row, strict=True):
+            if isinstance(cell, LocalTable):
+                lines.append(f"{indent}{header}:")
+                lines.append(table_text(cell, indent=indent + "  "))
+            else:
+                lines.append(f"{indent}{header}: {cell}")
+        blocks.append("\n".join(lines))
+    if table.more_rows:
+        blocks.append(f"{indent}{table.more_text}")
+    return "\n\n".join(blocks)
+
+
+def html_body(
+    body: str,
+    *,
+    link: str,
+    link_text: str,
+    colour: str,
+    tables: Mapping[str, Markup] | None = None,
+) -> Markup:
+    """The rendered text as escaped HTML paragraphs, with a button to the record.
+
+    `tables`: a paragraph that is only a table's marker becomes that table (already escaped
+    and laid out by `table_html`); a marker inside other text was replaced before this.
+    """
     paragraphs = [p for p in body.split("\n\n") if p.strip()]
+    found = tables or {}
     parts = [
-        Markup('<p style="margin:0 0 12px;">{}</p>').format(
+        found[paragraph.strip()]
+        if paragraph.strip() in found
+        else Markup('<p style="margin:0 0 12px;">{}</p>').format(
             Markup("<br>").join(escape(line) for line in paragraph.splitlines())
         )
         for paragraph in paragraphs

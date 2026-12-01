@@ -50,6 +50,7 @@ from app.modules.work_items.infra.models import WorkItem, WorkItemApproval, Work
 from app.modules.work_items.service import approvals
 from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.access import APPROVE_ANY
+from app.modules.work_items.service.answer_table import ANSWERS, answer_readers, answers_table
 from app.modules.work_items.service.file_access import sees_private
 from app.modules.work_items.service.notifications import move_reply_delivery, reply_excerpt
 from app.modules.work_items.service.realtime import RECORD_KIND
@@ -108,7 +109,11 @@ EVENTS: tuple[NotificationEvent, ...] = (
         NotificationCategory.APPROVAL,
         EventDefault(enabled=True, recipients=(APPROVER,)),
         required=True,
-        variables=(Variable("approval_link", "notification_variable.approval_link"),),
+        variables=(
+            Variable("approval_link", "notification_variable.approval_link"),
+            # WP-047b S2b (REQ-CAT-010 AC2): the requester's answers, tables as tables.
+            Variable(ANSWERS, "notification_variable.service_request.answers"),
+        ),
     ),
     NotificationEvent(
         FALLBACK,
@@ -122,6 +127,7 @@ EVENTS: tuple[NotificationEvent, ...] = (
         RECEIVED,
         NotificationCategory.CREATED,
         EventDefault(enabled=True, recipients=(REQUESTER,), notify_actor=True),
+        variables=(Variable(ANSWERS, "notification_variable.service_request.answers"),),
     ),
     # Required: without it the request waits on answers nobody asked for.
     NotificationEvent(
@@ -358,6 +364,34 @@ class ServiceRequestNotifications:
             session, record_id=record_id, entry_id=entry_id, state=state, reason=reason, at=at
         )
 
+    async def recipient_variables(
+        self,
+        session: AsyncSession,
+        context: RecordContext,
+        recipient_id: uuid.UUID,
+        access: RecordAccess,
+    ) -> Mapping[str, VariableValue]:
+        """The request's answers, to its requesters and its approvers only (WP-047b S2b).
+
+        Lane B's condition 6: never watchers, a group or anyone else a rule adds; only on the
+        approval and received notices, which offer the variable.
+        """
+        del access  # the same answers whatever the access: only these people get them at all
+        if context.event_code not in ANSWER_EVENTS:
+            return {}
+        record = await session.get(WorkItem, context.record_id)
+        if record is None or record.deleted_at is not None:
+            return {}
+        approvers = (
+            context.relatives.get(APPROVER, frozenset())
+            if context.event_code == REQUESTED
+            else frozenset()
+        )
+        if recipient_id not in answer_readers(record, approvers):
+            return {}
+        table = await answers_table(session, record)
+        return {} if table is None else {ANSWERS: table}
+
     async def recipient_links(
         self,
         session: AsyncSession,
@@ -385,6 +419,9 @@ class ServiceRequestNotifications:
             )
         }
 
+
+# The notices that carry the request's answers (WP-047b S2b).
+ANSWER_EVENTS = frozenset({REQUESTED, RECEIVED})
 
 # What a new request tells its requester: one of these three (`_created_context`).
 CREATED_EVENTS = frozenset({RECEIVED, ANSWERS_NEEDED, ANSWERS_NO_ACCESS})
