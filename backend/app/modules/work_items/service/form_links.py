@@ -45,6 +45,8 @@ async def link_form_records(
             chosen_assets += _ids(answers.get(key)) if answers.get(key) else []
         elif kind == "ci":
             chosen_cis += _ids(answers.get(key)) if answers.get(key) else []
+    # Two questions may name the same record: linked once (the link services skip it too).
+    chosen_assets, chosen_cis = list(dict.fromkeys(chosen_assets)), list(dict.fromkeys(chosen_cis))
     if chosen_assets:
         await asset_links.link_new(session, subject, record, chosen_assets, source=source)
     if chosen_cis:

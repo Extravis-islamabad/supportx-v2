@@ -2869,7 +2869,9 @@ async def _lookups_visible(  # noqa: PLR0913 - the lookup and who fills it, expl
             return set(ids) <= await _mine_offered(session, subject, uuid.UUID(str(person)))
         return True
     if kind == "ci":
-        return all([await cmdb.can_see(session, subject, c) for c in ids])
+        # can_link: can_see plus the tenant's "no end-of-life CIs in pickers" rule (lane B's
+        # #659 review), so the answer itself is refused, never the link after it.
+        return all([await cmdb.can_link(session, subject, c) for c in ids])
     if kind == "site":
         return set(ids) <= await existing_unit_ids(session, "site", list(ids))
     return set(ids) <= await existing_departments(session, list(ids))

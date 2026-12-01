@@ -14,6 +14,7 @@ import pytest
 from tests.db import test_incidents_api
 from tests.db.test_approvals_api import manager_of
 from tests.db.test_asset_audits_api import _asset, _hold
+from tests.db.test_cmdb_api import _ci, _states
 from tests.db.test_incidents_api import Org, World, field_codes
 from tests.db.test_service_requests_api import SR, an_item, raise_request
 
@@ -28,6 +29,7 @@ ASSET_Q = {
     "required": True,
 }
 SITE_Q = {"key": "where", "label": {"en": "Site"}, "kind": "site"}
+CI_Q = {"key": "system", "label": {"en": "Which system?"}, "kind": "ci"}
 
 
 async def _raise(world: World, org: Org, item: dict[str, Any], by: Any, **body: Any) -> Any:  # noqa: ANN401 - httpx and JSON
@@ -117,3 +119,37 @@ async def test_condition_1_naming_a_colleague_falls_back_to_my_own_assets(world:
     assert field_codes(refused) == {"answers.laptop": "not_visible"}
     made = await _raise(world, a, item, a.requester, answers={"laptop": own["id"]}, **body)
     assert made.status_code == 201, made.text
+
+
+async def test_an_end_of_life_ci_is_refused_on_its_answer(world: World) -> None:
+    """Lane B's #659 review: CI lookups follow `can_link` (end-of-life CIs left out of pickers,
+    the tenant's default), so the answer is refused, never the link after it."""
+    a = world.a
+    item = await an_item(world, a, questions=[CI_Q])
+    states = await _states(world, a)
+    live = (await _ci(world, a, "Lookup live box")).json()
+    old = (await _ci(world, a, "Lookup old box", state_id=states["retired"]["id"])).json()
+    body = {"on_behalf_of_id": str(a.requester), "group_id": str(a.ga)}
+    refused = await _raise(world, a, item, a.admin, answers={"system": old["id"]}, **body)
+    assert field_codes(refused) == {"answers.system": "not_visible"}
+    made = await _raise(world, a, item, a.admin, answers={"system": live["id"]}, **body)
+    assert made.status_code == 201, made.text
+    linked = await world.call("GET", f"{SR}/{made.json()['id']}/cis", a, a.admin)
+    assert linked.status_code == 200, linked.text
+    assert [x["ci_id"] for x in linked.json()["items"]] == [live["id"]]
+
+
+async def test_two_questions_naming_one_asset_link_it_once(world: World) -> None:
+    a = world.a
+    second = {**ASSET_Q, "key": "spare", "required": False}
+    item = await an_item(world, a, questions=[ASSET_Q, second])
+    mine = await _asset(world, a, "The one laptop")
+    await _hold(world, a, mine, a.requester)
+    made = await _raise(
+        world, a, item, a.admin,
+        answers={"laptop": mine["id"], "spare": mine["id"]},
+        on_behalf_of_id=str(a.requester), group_id=str(a.ga),
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    linked = await world.call("GET", f"{SR}/{made.json()['id']}/assets", a, a.admin)
+    assert [x["asset_id"] for x in linked.json()["items"]] == [mine["id"]]
