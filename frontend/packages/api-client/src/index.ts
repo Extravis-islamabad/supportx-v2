@@ -1154,6 +1154,15 @@ export {
   type KbVoteReason,
   type KbScores,
   type KbSnippetPart,
+  usePortalKbTopics,
+  usePortalKbHome,
+  usePortalKbArticle,
+  type KbPortalTopic,
+  type KbPortalHome,
+  usePortalKbTopicArticles,
+  type KbPortalArticle,
+  type KbPortalArticleRow,
+  type KbReaderVersion,
 } from './knowledge';
 export {
   serviceRequestKeys,
