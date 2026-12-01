@@ -1129,6 +1129,12 @@ export const ar: LabelResource = {
   'permission.sla.manage.description': 'إنشاء وتغيير تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
   'permission.sla.view': 'عرض إعداد اتفاقيات مستوى الخدمة',
   'permission.sla.view.description': 'رؤية تقويمات العمل والعطلات وسياسات مستوى الخدمة.',
+  'permission.surveys.manage': 'تصميم الاستبيانات',
+  'permission.surveys.manage.description':
+    'إنشاء استبيانات العملاء وتعديلها ونشرها وتفعيلها وإيقافها نهائيًا.',
+  'permission.surveys.view_results': 'عرض نتائج الاستبيانات',
+  'permission.surveys.view_results.description':
+    'عرض تقييمات الاستبيانات وإجاباتها للسجلات التي يمكنك رؤيتها.',
   'permission.users.manage': 'إدارة المستخدمين',
   'permission.users.manage.description': 'إسناد الأدوار والمواقع والمجموعات إلى المستخدمين.',
   'permission.users.manage_cost_rates': 'إدارة تكلفة الساعة',
@@ -1191,6 +1197,7 @@ export const ar: LabelResource = {
   'permission_module.settings': 'الإعدادات',
   'permission_module.sites': 'المواقع',
   'permission_module.sla': 'اتفاقيات مستوى الخدمة',
+  'permission_module.surveys': 'الاستبيانات',
   'permission_module.users': 'المستخدمون',
   'permission_module.vendors': 'الموردون',
   'permission_module.work_items': 'كل الطلبات (الحوادث وطلبات الخدمة)',
@@ -1858,6 +1865,7 @@ export const ar: LabelResource = {
   'sign_in_reason.mfa_enrolment_due': 'لم يُعدّ تسجيل الدخول بخطوتين في الوقت المحدد',
   'sign_in_reason.mfa_enrolment_unavailable': 'تعذّر بدء إعداد تسجيل الدخول بخطوتين',
   'sign_in_reason.mfa_not_used': 'لم يُستخدم تسجيل الدخول بخطوتين',
+  'sign_in_reason.mobile_mfa_enrolment_required': 'يلزم تسجيل الدخول بخطوتين لتطبيق الجوال',
   'sign_in_reason.mobile_not_allowed': 'تطبيق الهاتف غير مسموح',
   'sign_in_reason.other': 'سبب آخر',
   'sign_in_reason.reauth_failed': 'تعذّر تأكيد هويته',

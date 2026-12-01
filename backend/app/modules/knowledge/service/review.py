@@ -136,6 +136,7 @@ async def _step(
             version_number=version.number if version is not None else None,
             author_id=version.created_by if version is not None else None,
             readers_affected=readers_affected,
+            version_id=version.id if version is not None else None,
         ),
         aggregate_id=article.id,
         aggregate_version=article.version,

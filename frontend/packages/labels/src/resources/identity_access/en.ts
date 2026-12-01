@@ -1144,6 +1144,12 @@ export const en = {
     'Create and change working calendars, holidays and SLA policies.',
   'permission.sla.view': 'View SLA set-up',
   'permission.sla.view.description': 'See working calendars, holidays and SLA policies.',
+  'permission.surveys.manage': 'Design surveys',
+  'permission.surveys.manage.description':
+    'Create, edit, publish, enable and retire customer surveys.',
+  'permission.surveys.view_results': 'See survey results',
+  'permission.surveys.view_results.description':
+    'See survey ratings and answers for the records you may see.',
   'permission.users.manage': 'Manage users',
   'permission.users.manage.description': 'Assign roles, sites and groups to users.',
   'permission.users.manage_cost_rates': 'Manage cost rates',
@@ -1207,6 +1213,7 @@ export const en = {
   'permission_module.settings': 'Settings',
   'permission_module.sites': 'Sites',
   'permission_module.sla': 'SLA',
+  'permission_module.surveys': 'Surveys',
   'permission_module.users': 'Users',
   'permission_module.vendors': 'Vendors',
   'permission_module.work_items': 'All requests (incidents and service requests)',
@@ -1849,6 +1856,7 @@ export const en = {
   'sign_in_reason.mfa_enrolment_due': 'Two-step sign-in not set up in time',
   'sign_in_reason.mfa_enrolment_unavailable': 'Two-step sign-in set-up could not be started',
   'sign_in_reason.mfa_not_used': 'Two-step sign-in not used',
+  'sign_in_reason.mobile_mfa_enrolment_required': 'Two-step sign-in needed for the mobile app',
   'sign_in_reason.mobile_not_allowed': 'Mobile app not allowed',
   'sign_in_reason.other': 'Another reason',
   'sign_in_reason.reauth_failed': 'Could not confirm it was them',

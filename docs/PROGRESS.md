@@ -1778,6 +1778,37 @@ declare major) default to the tenant admin and service desk manager, grantable, 
     requester may withdraw. Events, history, labels en/ar/ur; the portal, the record's strip
     and the admin card.
 
+### [~] Survey engine (lane A, 2026-11-30; work_items, no ADR; SV1-SV3)
+
+The API was agreed with lane C on 2026-11-25. The plan is ~/Extravis/plans/survey-engine-plan-lane-a.md,
+approved 2026-11-30 with conditions. Lane C builds the designer (ADM-069 onward) and RPT-018 on its
+public API; REQ-INC-103 moves here from WP-046b. D-191: the rating link stays valid while the survey
+is open, up to 14 days.
+
+- [~] **SV1, storage and definitions** (migration 0211):
+  - **Tables:** seven survey tables, each with RLS and a cross-tenant test.
+  - **`/api/v1/surveys/definitions`:** list (status and type filters), create, validate without
+    saving, save the draft (If-Match), publish an immutable version, edit a published survey as
+    one call, enable and disable (one enabled per type, 409), retire, and preview per language.
+  - **Rights:** `surveys.manage` and `surveys.view_results`; every change is audited and live.
+  - **Anonymous:** a flag stored per definition (Haider 2026-11-30; it takes effect in SV3).
+- [ ] **SV2, sending and answering:** on closure under the ADM-073 rules; invites, mail and the
+  portal (PRT-012); a one-click confirm page (GET shows, POST records; single use; D-191's 14
+  days); answering anywhere closes the invite everywhere.
+- [ ] **SV3, results, the alert, reports and privacy:**
+  - the low-rating alert (INC-103), IDs and score only, with a server-checked link to the
+    response;
+  - results;
+  - report sources (no free text);
+  - the CSAT figure;
+  - erasure (ADR-052 REQUIRED_PORTS);
+  - anonymous surveys, tested on every exposure path.
+
+Follow-ups:
+- **WP-053 S7a (#647):** switch `external_problems._touches` from `active_user_ids` to lane B's
+  `service_account_ids` (#651) once both have landed (lane B's #647 note: a technician deactivated
+  since still counts as a person).
+
 ### [~] WP-047b — Catalog and portal V1 (lane A, 2026-11-25; 22 REQs, sliced S1-S9)
 
 Plan approved 2026-11-25 (the coordinator): S1 price and charge-back (0205), then S2 forms, S3
@@ -1809,9 +1840,23 @@ with lane C's WP-034.
   - Gaps: an organization cost-centre list (lane B's module); the actual cost beside the charged
     amount in the export needs a stored figure (follow-up); what is charged awaits Haider.
 
-### [ ] WP-060a, WP-060b — Knowledge V1 (lane A from D-193, 2026-12-01; about 8 sessions)
-Moved from lane C (D-193). Lane A starts it after #656, WP-047b S2 and the survey engine
-SV1-SV3; lane C's knowledge notes come first (AI retrieval, WP-059b, reads knowledge).
+### [ ] WP-060a, WP-060b — Knowledge V1 (lane B from D-195, 2026-12-02; the basic part in Release 1)
+D-193 moved it to lane A; D-195 gives it to lane B instead. Lane A's notes from lane C
+(`~/Extravis/plans/knowledge-handover-to-lane-a.md`) pass to lane B. AI retrieval (WP-059b)
+reads knowledge, so the article model is shared ground with lane C.
+
+### [ ] WP-062b (surveys) — Survey admin screens (lane A from D-195, 2026-12-02; about 2 sessions)
+Moved from lane C: the designer and the ADM-073 sending rules, on lane A's own survey engine
+(SV1-SV3). Starting brief: the "What I'll build on it" section of lane C's answers to the survey
+engine API note. The three survey report sources stay with lane C (reports), on lane A's tables.
+
+### [ ] WP-061b — Dashboards V1 (lane A from D-195, 2026-12-02; about 3 sessions in Release 1)
+Moved from lane C, after lane A's survey work. Lane C's dashboard notes come before the plan.
+
+- [~] **S1, visibility port for AI retrieval (lane B, 2026-12-02; no migration; lane C blocks):**
+  `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
+  workflow event's `version_id`; DB tests wait for a slot
+  (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
