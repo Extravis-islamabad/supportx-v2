@@ -13,7 +13,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0205"  # 0215's down revision (re-pointed with it at its queue turn)
+BEFORE = "0207"  # 0215's down revision (re-pointed with it at its queue turn)
 COLUMNS = {"form_sections", "form_rules"}
 
 
