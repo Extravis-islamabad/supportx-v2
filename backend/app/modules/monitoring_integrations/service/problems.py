@@ -84,7 +84,7 @@ _cursor_age = _meter.create_gauge(
 )
 
 WEBHOOK_ROLE = "webhook_signing"  # the secret store's role for the webhook secret
-WEBHOOK_PREVIOUS_ROLE = "webhook_signing_previous"
+WEBHOOK_PREVIOUS_ROLE = "webhook_previous"  # the role column is varchar(20)
 DELIVERY_HEADER = "X-MonetX-Delivery"  # MonetX's delivery ID (an assumption until its docs, D-172)
 BODY_MAX = 64 * 1024
 PROBLEMS_PER_DELIVERY_MAX = 100
