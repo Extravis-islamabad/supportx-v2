@@ -208,7 +208,7 @@ describe('Admin › AI', () => {
     expect(fake.find('POST', '/api/v1/ai/mask-patterns')).toHaveLength(0); // trying saves nothing
     fireEvent.click(within(card).getByTestId('ai-mask-add'));
     expect((await within(card).findByRole('alert')).textContent).toContain(
-      'A repeated group cannot itself contain a repeat',
+      'A repeated part cannot hold another repeat',
     );
     const [call] = fake.find('POST', '/api/v1/ai/mask-patterns');
     expect(call?.headers.get('Idempotency-Key')).toBeTruthy();

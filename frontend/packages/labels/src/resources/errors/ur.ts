@@ -360,8 +360,12 @@ export const ur: LabelResource = {
   'errors.field.ai_mask_pattern_invalid': 'یہ درست ریگولر ایکسپریشن نہیں۔',
   'errors.field.ai_mask_pattern_matches_empty': 'پیٹرن خالی متن سے میل نہیں کھانا چاہیے۔',
   'errors.field.ai_mask_pattern_nested_quantifier':
-    'دہرایا جانے والا گروپ خود اپنے اندر دہراؤ نہیں رکھ سکتا، جیسے (a+)+: یہ بہت سست ہو سکتا ہے۔',
+    'دہرایا جانے والا حصہ کوئی اور دہراؤ، انتخاب (|) یا گروپ نہیں رکھ سکتا، جیسے (a+)+ یا (a|b)+: یہ بہت سست ہو سکتا ہے۔',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'گنا ہوا دہراؤ زیادہ سے زیادہ 64 ہو سکتا ہے، جیسے {1,64}۔',
   'errors.field.ai_mask_pattern_too_long': 'پیٹرن زیادہ سے زیادہ 200 حروف کا ہو سکتا ہے۔',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'زیادہ سے زیادہ ایک کھلا دہراؤ (*، + یا {n,}) استعمال کریں؛ باقیوں کی حد مقرر کریں، جیسے {1,20}۔',
   'errors.field.ai_mask_pattern_unsupported':
     'لُک بی ہائنڈ اور اِن لائن فلیگ جیسے (?i) کی اجازت نہیں۔',
   'errors.field.already_has_parent':

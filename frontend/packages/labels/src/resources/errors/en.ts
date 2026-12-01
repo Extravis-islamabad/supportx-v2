@@ -362,8 +362,12 @@ export const en = {
   'errors.field.ai_mask_pattern_invalid': 'This is not a valid regular expression.',
   'errors.field.ai_mask_pattern_matches_empty': 'The pattern must not match empty text.',
   'errors.field.ai_mask_pattern_nested_quantifier':
-    'A repeated group cannot itself contain a repeat, such as (a+)+: it can be very slow.',
+    'A repeated part cannot hold another repeat, a choice (|) or a group, such as (a+)+ or (a|b)+: it can be very slow.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'A counted repeat can be at most 64, such as {1,64}.',
   'errors.field.ai_mask_pattern_too_long': 'A pattern can be at most 200 characters.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'Use at most one open-ended repeat (*, + or {n,}); give the others a limit, such as {1,20}.',
   'errors.field.ai_mask_pattern_unsupported':
     'Look-behind and inline flags such as (?i) are not allowed.',
   'errors.field.already_has_parent': 'That incident already has a parent; remove it there first.',

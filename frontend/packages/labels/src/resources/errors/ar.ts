@@ -329,8 +329,12 @@ export const ar: LabelResource = {
   'errors.field.ai_mask_pattern_invalid': 'هذا ليس تعبيرًا نمطيًا صالحًا.',
   'errors.field.ai_mask_pattern_matches_empty': 'يجب ألا يطابق النمط نصًا فارغًا.',
   'errors.field.ai_mask_pattern_nested_quantifier':
-    'لا يمكن أن تحتوي مجموعة متكررة على تكرار داخلها، مثل (a+)+: قد يكون ذلك بطيئًا جدًا.',
+    'لا يمكن أن يحتوي الجزء المتكرر على تكرار آخر أو خيار (|) أو مجموعة، مثل (a+)+ أو (a|b)+: قد يكون ذلك بطيئًا جدًا.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'يمكن أن يصل التكرار المعدود إلى 64 كحد أقصى، مثل {1,64}.',
   'errors.field.ai_mask_pattern_too_long': 'يمكن أن يتكون النمط من 200 حرف كحد أقصى.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'استخدم تكرارًا مفتوحًا واحدًا على الأكثر (* أو + أو {n,})؛ وحدّد للبقية حدًا، مثل {1,20}.',
   'errors.field.ai_mask_pattern_unsupported':
     'النظر إلى الخلف والعلامات المضمّنة مثل (?i) غير مسموح بها.',
   'errors.field.already_has_parent': 'لهذا الحادث حادث رئيسي بالفعل؛ أزله من هناك أولًا.',

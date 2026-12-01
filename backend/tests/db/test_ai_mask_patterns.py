@@ -48,7 +48,7 @@ async def test_req_ai_019_a_safe_pattern_is_saved_audited_and_an_unsafe_one_refu
     )
     made = await _add(world, a, "Account number", ACCOUNT)
     assert made.status_code == 201, made.text
-    unsafe = await _add(world, a, "Backtracking", r"(a+)+b")
+    unsafe = await _add(world, a, "Backtracking", r"(a|aa)+b")
     assert unsafe.status_code == 422
     codes = {e["code"] for e in unsafe.json()["errors"]}
     assert codes == {"ai_mask_pattern_nested_quantifier"}
