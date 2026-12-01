@@ -310,6 +310,13 @@ class Settings(BaseSettings):
     # and CI only (SUPPORTX_AI_FAKE_ECHO=true). Off, an installation without a model says "AI
     # isn't set up on this server" and never shows the echo (QA6-AI-01).
     ai_fake_echo: bool = False
+    # WP-059a S1 (REQ-AI-005 AC3, REQ-AI-016): whether this installation may use cloud model
+    # providers at all (false on an air-gapped install: none can be set up or called). Read here
+    # once and passed in; no domain or service code reads it from the environment (rule 5f).
+    ai_cloud_allowed: bool = True
+    # How often ready cloud providers are probed (REQ-AI-009 AC2: unhealthy within 5 minutes).
+    # Each probe is a logged, counted call (`health` in usage), so it never costs money unseen.
+    ai_health_interval_seconds: int = Field(default=300, ge=60, le=3600)
 
     # API conventions (WP-008, docs/architecture/api-conventions.md).
     # Key for signing list cursors. None = derived from SUPPORTX_SESSION_SECRET; with neither
