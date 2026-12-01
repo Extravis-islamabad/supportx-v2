@@ -3,6 +3,7 @@
 import asyncio
 import uuid
 from datetime import UTC, datetime
+from typing import Any, ClassVar
 
 import pytest
 
@@ -316,10 +317,27 @@ def test_a_read_only_tenants_delivery_gets_the_same_refusal_after_the_hmac(
 def test_only_an_active_or_grace_licence_may_write(
     monkeypatch: pytest.MonkeyPatch, state: str, *, writable: bool
 ) -> None:
-    from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
+    from app.modules.monitoring_integrations.service import writable as w  # noqa: PLC0415
 
     _read_only(monkeypatch, state)
-    assert asyncio.run(problems.may_write(uuid.uuid4())) is writable
+    assert asyncio.run(w.may_write(uuid.uuid4())) is writable
+
+
+@pytest.mark.parametrize("state", ["read_only", "invalid"])
+def test_a_read_only_tenant_gets_no_topology_import(
+    monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    """S6's import writes CIs: never for a tenant whose licence refuses writes (§13)."""
+    from app.modules.monitoring_integrations.service import topology  # noqa: PLC0415
+
+    _read_only(monkeypatch, state)
+
+    class _Session:
+        info: ClassVar[dict[str, Any]] = {}
+
+    monkeypatch.setattr(topology, "_tenant", lambda _session: uuid.uuid4())
+    monkeypatch.setattr(topology, "_due", _fail_if_read)
+    assert asyncio.run(topology.run_tenant(_Session(), None)) == 0  # type: ignore[arg-type]  # a stand-in session
 
 
 def test_catch_up_skips_a_read_only_tenant_without_reading(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -329,3 +347,9 @@ def test_catch_up_skips_a_read_only_tenant_without_reading(monkeypatch: pytest.M
     # No database (None): a skipped tenant reads nothing, writes nothing, raises nothing.
     found = asyncio.run(problems.catch_up(None, None, uuid.uuid4(), uuid.uuid4()))  # type: ignore[arg-type]  # see above
     assert found == {}
+
+
+async def _fail_if_read(_session: object) -> list[Any]:
+    """A read-only tenant's run must stop before looking for due connections."""
+    msg = "read-only tenant: nothing may be read or written"
+    raise AssertionError(msg)

@@ -44,7 +44,7 @@ from app.core.errors import AppError, ServiceUnavailable
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.core.valkey import client as valkey_client
-from app.modules import cmdb, integrations, licensing
+from app.modules import cmdb, integrations
 from app.modules.audit import (
     SystemLogCode,
     SystemLogEntryIn,
@@ -52,7 +52,6 @@ from app.modules.audit import (
     record_system_coalesced,
 )
 from app.modules.identity_access import Subject, subject_for
-from app.modules.licensing import EntitlementState
 from app.modules.monitoring_integrations.domain import problems as rules
 from app.modules.monitoring_integrations.domain.problems import Decision, Problem, ProblemState
 from app.modules.monitoring_integrations.events import ProblemHandled
@@ -64,13 +63,14 @@ from app.modules.monitoring_integrations.infra.models import (
 )
 from app.modules.monitoring_integrations.infra.monetx_client import MonitoringUnavailableError
 from app.modules.monitoring_integrations.service import incident_port
-from app.modules.monitoring_integrations.service.connections import FEATURE, OWNER_KIND, client_for
+from app.modules.monitoring_integrations.service.connections import OWNER_KIND, client_for
 from app.modules.monitoring_integrations.service.incident_port import (
     NOTE_OPENED,
     IncidentRef,
     IncidentRefused,
     NewIncident,
 )
+from app.modules.monitoring_integrations.service.writable import may_write
 from app.shared.crypto import signing
 from app.shared.events import record_event
 
@@ -411,20 +411,6 @@ async def handle(  # noqa: PLR0913, PLR0917 - the session, who, the connection, 
 # bad signature and its timing says nothing about which tenants or connections exist (the
 # coordinator's #660 ruling). Not a secret: it never verifies anything (`_verified` refuses it).
 DUMMY_KEY = b"supportx-monitoring-webhook-no-secret"
-
-
-_WRITABLE = frozenset({EntitlementState.ACTIVE, EntitlementState.GRACE})
-
-
-async def may_write(tenant: uuid.UUID) -> bool:
-    """Whether problems may make incidents for this tenant now.
-
-    MonetX in its plan, and a licence that allows writes: active or grace. A suspended or invalid
-    one (`read_only` / `invalid`) never does.
-    """
-    if not await licensing.has_feature(tenant, FEATURE):
-        return False
-    return (await licensing.current_state(tenant)).state in _WRITABLE
 
 
 def _uuid(raw: str) -> uuid.UUID | None:
