@@ -7,8 +7,9 @@
   rate-limited per source address and per (tenant, connection) path. Every unverified delivery
   (a malformed ID, an unknown or unlicensed tenant, an unknown, disabled or other tenant's
   connection, no secret, a bad signature, an old timestamp) gets the **same** 401
-  `monitoring_webhook_refused`, after the same HMAC work, so neither the answer nor its timing
-  says which tenants or connections exist.
+  `monitoring_webhook_refused`, with the HMAC computed every time. The answer says nothing about
+  what was wrong; the timing is not fully uniform (a known connection costs a query and a
+  decrypt), which matters little as the IDs are in the URL, not secrets.
 - `/monitoring/connections/{id}/policy` (GET, POST, PUT, DELETE): `monitoring.manage`, audited,
   Idempotency-Key on create and If-Match on change. The rules are D-194's basic scope only (two
   mappings, the template, recovery); simulate and screening rules aren't in the API.
@@ -113,7 +114,7 @@ class WebhookAccepted(BaseModel):
     summary="MonetX posts problems here (signed; no sign-in)",
     responses={
         401: {"model": ProblemDetail, "description": "Not verified (always the same answer)."},
-        422: {"model": ProblemDetail, "description": "Verified, but not a problem list."},
+        400: {"model": ProblemDetail, "description": "Verified, but not a problem list."},
         429: {"model": ProblemDetail, "description": "Too many deliveries."},
         503: {"model": ProblemDetail, "description": "Incidents can't be made yet."},
     },

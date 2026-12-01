@@ -3328,10 +3328,11 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   support group map with a fallback (devices' `host_group`, 0208), recovery resolves untouched
   by default (Haider, 2026-12-01). `monitoring_problems` keeps IDs
   and codes, never the title. Log: progress-log/2026-12-01-wp-053-s7a-problems-lane-b.md.
-  **Open:** wiring the entry point once #647 lands (the adapter is written, registered then;
-  until then every path answers `monitoring_incidents_not_available`); the admin screen
-  (built, staged with the labels); an "unmapped device" note
-  (not in #647's closed note codes); a catch-up right after the breaker closes.
+  The adapter over #647's entry point is registered at startup (0208 now follows #647's 0210).
+  The admin screen (connections, webhook, D-194 mappings) is in. **Open:** an "unmapped device"
+  note (not in #647's closed note codes); a catch-up right after the breaker closes.
+  **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
+  can't arrive under a fresh delivery ID inside the five-minute window.
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 

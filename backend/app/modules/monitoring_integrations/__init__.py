@@ -23,6 +23,9 @@ from app.modules.monitoring_integrations.events import EVENTS
 from app.modules.monitoring_integrations.service import catalogue
 from app.modules.monitoring_integrations.service.connections import FEATURE, MANAGE
 from app.modules.monitoring_integrations.service.health import ensure_cache, refresh_schedule
+from app.modules.monitoring_integrations.service.incident_adapter import (
+    register as register_incident_entry_adapter,
+)
 from app.modules.monitoring_integrations.service.incident_port import (
     IncidentEntry,
     IncidentRef,
@@ -54,16 +57,16 @@ def problem_kind_label(code: str, language: str) -> str:
     return plain_label(f"monitoring.problem_kind.{kind}", language)
 
 
-# Work items' empty-title fallback names the kind by our label (lane A's #647). Registered only
-# where work items offers the hook: until #647 is on main there is nothing to register with.
-_register_kind_labels = getattr(work_items, "register_problem_kind_labels", None)
-if _register_kind_labels is not None:  # pragma: no cover - once #647 lands
-    _register_kind_labels(problem_kind_label)
+# Work items' empty-title fallback names the kind by our label (lane A's #647).
+work_items.register_problem_kind_labels(problem_kind_label)
 
 
 async def _startup(app: FastAPI) -> None:
     ensure_cache(app.state.settings)
     ensure_replay(app.state.settings)
+    # The incident port's real entry point: work items' public API (#647). Tests that register
+    # a stand-in replace it; with nothing registered every path refuses (`NOT_AVAILABLE`).
+    register_incident_entry_adapter()
 
 
 module = ModuleSpec(

@@ -17,7 +17,7 @@ All tenant-scoped with RLS and a cross-tenant test; reversible (the downgrade re
 tenant has a policy or a problem: rule 5h).
 
 Revision ID: 0208
-Revises: 0207
+Revises: 0210
 Created: 2026-12-01
 """
 
@@ -31,7 +31,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0208"
-down_revision: str | None = "0207"  # main's head at its queue turn
+down_revision: str | None = "0210"  # main's head at its queue turn (after #647)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

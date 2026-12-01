@@ -27,7 +27,8 @@ POST /api/v1/monitoring/webhooks/{tenant_id}/{connection_id}
   unknown, disabled or other tenant's connection, no secret set, a bad signature, an altered
   body, a missing header, or a timestamp more than five minutes off either way all get the same
   `401 monitoring_webhook_refused`. The HMAC is computed every time (with a fixed dummy key when
-  there's nothing real to check against), so the answer's timing says no more than its words.
+  there's nothing real to check against). The timing is close but not uniform: a known
+  connection costs a query and a decrypt more, which says little as its IDs are in the URL.
 - **Bounded:** 64 KB a delivery, at most 100 problems; limits per source address and per
   `(tenant, connection)` path. Each delivery ID (`X-MonetX-Delivery`) is remembered for a day, so
   a repeat is a no-op.

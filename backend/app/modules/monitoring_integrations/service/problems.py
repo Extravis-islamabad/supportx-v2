@@ -9,8 +9,9 @@ Two ways in, one handler:
   during a rotation, ±5 minutes). Each delivery ID is remembered for a day, so a repeat is a
   no-op. Every unverified delivery (a malformed ID, an unknown or unlicensed tenant, an unknown or
   other tenant's connection, no secret, a bad signature, an old timestamp) gets the **same** fixed
-  401 (`WebhookRefused`) after the same HMAC work (a dummy key when there's nothing to check
-  against), so neither the answer nor its timing says what exists. A refusal on a known
+  401 (`WebhookRefused`), with the HMAC computed every time (a dummy key when there's nothing to
+  check against). The answer says nothing; the timing is close but not uniform (a known
+  connection costs a query and a decrypt), and the IDs are in the URL anyway. A refusal on a known
   connection is counted in that tenant's system log (coalesced) for the security overview.
 - **The catch-up** (`problems_schedule`): every 5 minutes, each connection with an enabled policy
   reads problems changed since its cursor (never more than 7 days back), so a missed webhook is
@@ -104,7 +105,7 @@ class WebhookRefused(Exception):
 
 
 class WebhookInvalid(Exception):
-    """A verified delivery whose body isn't a problem list (a 422 code, never the body)."""
+    """A verified delivery whose body isn't a problem list (a 400 code, never the body)."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -409,9 +410,10 @@ async def handle(  # noqa: PLR0913, PLR0917 - the session, who, the connection, 
 
 
 # Checked when there's nothing real to check against (a malformed or unknown tenant or
-# connection, no secret set): the HMAC is still computed, so a refusal takes about as long as a
-# bad signature and its timing says nothing about which tenants or connections exist (the
-# coordinator's #660 ruling). Not a secret: it never verifies anything (`_verified` refuses it).
+# connection, no secret set): the HMAC is still computed, so a refusal costs roughly what a bad
+# signature does (the coordinator's #660 ruling). Not uniform: a known connection adds a query and
+# a decrypt; its IDs are in the URL, not secrets. The key isn't a secret either: it never
+# verifies anything (`_verified` refuses it).
 DUMMY_KEY = b"supportx-monitoring-webhook-no-secret"
 
 

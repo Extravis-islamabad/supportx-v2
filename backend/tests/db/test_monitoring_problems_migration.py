@@ -15,7 +15,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0207"  # 0208's down revision
+BEFORE = "0210"  # 0208's down revision
 TABLES = ("monitoring_policies", "monitoring_problems")
 
 

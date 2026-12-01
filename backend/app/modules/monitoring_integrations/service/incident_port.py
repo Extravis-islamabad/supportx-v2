@@ -2,9 +2,9 @@
 
 monitoring_integrations never writes work items itself. It hands each problem to work items'
 public entry point, which makes, updates or resolves the incident as the connection's service
-account, idempotently by (source, external ID). Until #647 is on main nothing is registered here,
-and every path that would make an incident refuses with `monitoring_incidents_not_available`:
-no user path is enabled before the real entry point is wired (the S7 plan).
+account, idempotently by (source, external ID). The module's startup registers the adapter over
+#647's API (`incident_adapter.register`); with nothing registered, every path that would make an
+incident refuses with `monitoring_incidents_not_available`.
 
 The contract is lane A's, agreed 2026-11-25 and final in #647's build notes:
 - the session runs **as the service account** (`TenantContext(tenant, user_id=account)`), the
@@ -111,7 +111,7 @@ _ENTRY: list[IncidentEntry] = []
 
 
 def register_incident_entry(entry: IncidentEntry) -> None:
-    """Wire the entry point (the adapter over work items' public API, once #647 is on main)."""
+    """Wire the entry point (the adapter over work items' public API, or a test's stand-in)."""
     _ENTRY[:] = [entry]
 
 

@@ -59,3 +59,14 @@ The coordinator trimmed S7a to a basic scope; Haider approved the recovery rule 
   against #647 in a throwaway merge (mypy clean, 4 tests pass) but **not on the branch**: it
   imports #647's exports, so it lands (and registers) once #647 is on main. Kept as a patch.
 - **The admin screen** is staged with its labels (frontend is heavy), backed up as a patch.
+
+## After #647 merged (same day)
+
+- Merged main; 0208 now follows #647's 0210 (one head). Its migration test downgrades to 0210.
+- The adapter over #647's real API (`service/incident_adapter.py`) is registered at the module's
+  startup; work items' `register_problem_kind_labels` is called directly. No drift from the
+  patch checked against #647: the three calls, `ExternalSource`, `ExternalRecordRef` and
+  `ExternalProblemRefused` are unchanged on main. The DB tests keep their stand-in (`FakeEntry`).
+- Lane C's notes: the timing claim softened (a known connection costs a query and a decrypt);
+  the webhook documents 400 for a body that isn't a problem list; the rotate dialog resets the
+  mutation on close (Vitest). Note 1 (sign the delivery ID) is on the post-R1 list.
