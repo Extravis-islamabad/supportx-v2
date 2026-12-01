@@ -62,6 +62,9 @@ class SystemLogCode(StrEnum):
     AUTOMATION_RUN_FAILED = "automation.run.failed"
     # work_items: a requester's ask to cancel that nobody can decide (WP-046b S5 follow-up).
     CANCELLATION_WITHOUT_DECIDER = "work_items.cancellation.no_decider"
+    # monitoring_integrations (WP-053 S7a): MonetX's problem webhook and catch-up.
+    MONITORING_WEBHOOK_REFUSED = "monitoring_integrations.webhook.refused"
+    MONITORING_PROBLEMS_FAILED = "monitoring_integrations.problems.read_failed"
 
 
 class SystemLogProblem(ValueError):

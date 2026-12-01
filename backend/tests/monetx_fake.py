@@ -13,11 +13,12 @@ from app.modules.monitoring_integrations.infra.monetx_client import MonitoringUn
 
 @dataclass
 class FakeMonetX:
-    """`devices`, `links` and `health` are what MonetX reports; `fail` makes every read fail."""
+    """What MonetX reports (devices, links, health, problems); `fail` makes every read fail."""
 
     devices: list[dict[str, Any]] = field(default_factory=list)
     links: list[dict[str, Any]] = field(default_factory=list)
     health: dict[str, dict[str, Any]] = field(default_factory=dict)
+    problems: list[dict[str, Any]] = field(default_factory=list)  # S7a's catch-up
     fail: str | None = None
     page_size: int = 500
     reads: list[tuple[str, dict[str, str]]] = field(default_factory=list)
@@ -27,8 +28,12 @@ class FakeMonetX:
         self.reads.append((path, dict(query)))
         if self.fail is not None:
             raise MonitoringUnavailableError(self.fail)
-        if path in ("/api/v1/devices", "/api/v1/links"):
-            rows = self.devices if path == "/api/v1/devices" else self.links
+        if path in ("/api/v1/devices", "/api/v1/links", "/api/v1/problems"):
+            rows = {
+                "/api/v1/devices": self.devices,
+                "/api/v1/links": self.links,
+                "/api/v1/problems": self.problems,
+            }[path]
             start = int(query.get("cursor") or 0)
             limit = min(int(query.get("limit") or self.page_size), self.page_size)
             end = start + limit

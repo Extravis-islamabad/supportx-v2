@@ -1,0 +1,526 @@
+"""MonetX problems into incidents (WP-053 S7a): the webhook, the handler, catch-up, policies.
+
+Work items' entry point (#647) isn't on main yet, so a contract-shaped stand-in (`FakeEntry`) is
+registered for these tests; with none registered every path refuses (tested first).
+"""
+
+import json
+import time
+import uuid
+from collections.abc import AsyncIterator, Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+from pydantic import SecretStr
+from sqlalchemy import select, text
+
+from app.core.tenancy import TenantContext
+from app.modules.identity_access import Subject
+from app.modules.monitoring_integrations.infra.models import MonitoringProblem
+from app.modules.monitoring_integrations.service import connections, health, problems
+from app.modules.monitoring_integrations.service.incident_port import (
+    IncidentRef,
+    IncidentRefused,
+    NewIncident,
+    clear_incident_entry,
+    register_incident_entry,
+)
+from app.shared.api.ratelimit import RATE_LIMITER_STATE, Decision
+from app.shared.crypto import signing
+from app.shared.files.keyring import KeyRing
+from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
+from tests.db.test_incidents_api import Org, World
+from tests.db.test_users_api import seed_users
+from tests.monetx_fake import FakeMonetX
+
+__all__ = ["module_world", "shared_world"]  # the fixtures, re-used
+pytestmark = [pytest.mark.db, MODULE_LOOP]
+
+BASE = "/monitoring/connections"
+TOKEN = f"fake-monetx-{uuid.uuid4().hex}"  # a stand-in's value, made per run
+
+
+@dataclass
+class FakeEntry:
+    """Work items' entry point as #647 agreed it: one record per key, versions, recovery."""
+
+    records: dict[str, uuid.UUID] = field(default_factory=dict)
+    versions: dict[str, int] = field(default_factory=dict)
+    closed: set[str] = field(default_factory=set)
+    touched: set[str] = field(default_factory=set)
+    refuse: str | None = None
+    calls: list[tuple[str, str, int]] = field(default_factory=list)
+    actors: list[uuid.UUID] = field(default_factory=list)
+
+    async def create(self, session: Any, actor: Subject, incident: NewIncident) -> IncidentRef:  # noqa: ANN401 - unused
+        del session
+        self.actors.append(actor.user_id)
+        self.calls.append(("create", incident.external_id, incident.version))
+        if self.refuse:
+            raise IncidentRefused(self.refuse)
+        key = incident.external_id
+        if key in self.records:
+            return IncidentRef(self.records[key], "INC-1", created=False, decision="exists")
+        self.records[key] = uuid.uuid4()
+        self.versions[key] = incident.version
+        return IncidentRef(self.records[key], "INC-1", created=True, decision="created")
+
+    async def update(self, session: Any, actor: Subject, **kw: Any) -> IncidentRef | None:  # noqa: ANN401 - unused, keyword contract
+        del session, actor
+        key = kw["external_id"]
+        self.calls.append(("update", key, kw["version"]))
+        if key not in self.records:
+            return None
+        if key in self.closed:
+            return IncidentRef(self.records[key], "INC-1", created=False, decision="closed_noop")
+        self.versions[key] = kw["version"]
+        return IncidentRef(self.records[key], "INC-1", created=False, decision="updated")
+
+    async def recovered(self, session: Any, actor: Subject, **kw: Any) -> IncidentRef | None:  # noqa: ANN401 - unused, keyword contract
+        del session, actor
+        key = kw["external_id"]
+        self.calls.append(("recovered", key, kw["version"]))
+        if key not in self.records:
+            return None
+        if key in self.closed:
+            return IncidentRef(self.records[key], "INC-1", created=False, decision="closed_noop")
+        resolve = kw["resolve"] and key not in self.touched
+        if resolve:
+            self.closed.add(key)
+        decision = "resolved" if resolve else "noted"
+        return IncidentRef(self.records[key], "INC-1", created=False, decision=decision)
+
+
+@pytest.fixture
+async def monetx(world: World) -> AsyncIterator[FakeMonetX]:
+    fake = FakeMonetX()
+    settings = world.app.state.settings
+    world.app.state.settings = settings.model_copy(
+        update={"files_keys": SecretStr(KeyRing.generate())}
+    )
+    connections.set_transport_factory(lambda _row, _token, _settings: fake)
+    health.use_cache(None)
+    problems.use_replay(None)
+    yield fake
+    connections.set_transport_factory(None)
+    problems.use_replay(None)
+    world.app.state.settings = settings
+
+
+@pytest.fixture
+def entry() -> Iterator[FakeEntry]:
+    fake = FakeEntry()
+    register_incident_entry(fake)
+    yield fake
+    clear_incident_entry()
+
+
+async def _connection(world: World, org: Org) -> dict[str, Any]:
+    made = await world.call(
+        "POST",
+        BASE,
+        org,
+        org.admin,
+        json={"name": f"MonetX {uuid.uuid4().hex[:6]}", "base_url": "https://m.example.com",
+              "token": TOKEN},
+        headers={"Idempotency-Key": uuid.uuid4().hex},
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    return dict(made.json())
+
+
+async def _secret(world: World, org: Org, connection: dict[str, Any]) -> str:
+    fresh = await world.call("GET", f"{BASE}/{connection['id']}", org, org.admin)
+    made = await world.call(
+        "POST",
+        f"{BASE}/{connection['id']}/webhook-secret",
+        org,
+        org.admin,
+        headers={"If-Match": fresh.headers["ETag"]},
+    )
+    assert made.status_code == 200, made.text
+    assert made.headers["Cache-Control"] == "no-store"
+    return str(made.json()["secret"])
+
+
+async def _policy_by_sql(
+    world: World, org: Org, connection_id: str, rules: dict[str, Any], *, account: uuid.UUID
+) -> None:
+    """An enabled policy, written directly (the enable-time rights check is tested on its own)."""
+    await world.sql(
+        "INSERT INTO monitoring_policies (id, tenant_id, connection_id, name, rules, enabled,"
+        " service_account_id) VALUES ($1, $2, $3, 'P', $4::jsonb, true, $5)",
+        uuid.uuid4(),
+        org.tenant,
+        uuid.UUID(connection_id),
+        json.dumps({"template_id": str(uuid.uuid4()), **rules}),
+        account,
+    )
+
+
+def _problem(**over: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON
+    return {
+        "id": "P-1",
+        "version": 1,
+        "state": "open",
+        "severity": "major",
+        "title": "Switch down",
+        "device_ids": ["d9"],
+        "opened_at": "2026-12-01T10:00:00+00:00",
+    } | over
+
+
+async def _deliver(
+    world: World,
+    connection_id: str,
+    secret: str,
+    items: list[dict[str, Any]],
+    *,
+    delivery: str | None = None,
+    when: int | None = None,
+) -> httpx.Response:
+    body = json.dumps({"problems": items}).encode()
+    headers = signing.sign([secret.encode()], when or int(time.time()), body)
+    headers["X-MonetX-Delivery"] = delivery or uuid.uuid4().hex
+    headers["Content-Type"] = "application/json"
+    return await world.client.post(
+        f"/api/v1/monitoring/webhooks/{connection_id}", content=body, headers=headers
+    )
+
+
+async def _rows(world: World, org: Org) -> dict[str, MonitoringProblem]:
+    async with world.app.state.db.tenant_session(TenantContext(org.tenant)) as session:
+        return {r.external_id: r for r in await session.scalars(select(MonitoringProblem))}
+
+
+# --- without the entry point, nothing happens -----------------------------------------------------
+
+
+async def test_without_the_entry_point_a_verified_delivery_refuses_and_stores_nothing(
+    world: World, monetx: FakeMonetX
+) -> None:
+    del monetx
+    clear_incident_entry()
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    answered = await _deliver(world, connection["id"], secret, [_problem()])
+    assert answered.status_code == 503, answered.text
+    assert answered.json()["code"] == "monitoring_incidents_not_available"
+    assert await _rows(world, world.a) == {}
+
+
+# --- the webhook --------------------------------------------------------------------------------
+
+
+async def test_a_good_delivery_creates_once_and_a_repeat_or_older_version_does_nothing(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    first = await _deliver(world, connection["id"], secret, [_problem(version=2)], delivery="d-1")
+    assert (first.status_code, first.json()["received"]) == (200, 1)
+    again = await _deliver(world, connection["id"], secret, [_problem(version=2)], delivery="d-1")
+    assert (again.status_code, again.json()["received"]) == (200, 0)  # a repeat delivery
+    older = await _deliver(world, connection["id"], secret, [_problem(version=1)])
+    assert older.status_code == 200
+    assert [c[0] for c in entry.calls] == ["create"]  # one incident, ever
+    assert entry.actors == [world.a.admin]  # as the policy's account
+    row = (await _rows(world, world.a))["P-1"]
+    assert (row.version, row.decision, row.work_item_id) == (2, "created", entry.records["P-1"])
+    stored = await world.sql(
+        "SELECT to_jsonb(p) AS r FROM monitoring_problems p WHERE tenant_id = $1", world.a.tenant
+    )
+    assert "Switch down" not in json.dumps([dict(r) for r in stored], default=str)  # no title copy
+
+
+@pytest.mark.parametrize("case", ["bad_signature", "stale", "unknown_connection"])
+async def test_every_unverified_delivery_gets_the_same_401(
+    world: World, monetx: FakeMonetX, entry: FakeEntry, case: str
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    target, used, when = connection["id"], secret, None
+    if case == "bad_signature":
+        used = "not-the-secret"
+    elif case == "stale":
+        when = int(time.time()) - 301
+    else:
+        target = str(uuid.uuid4())
+    answered = await _deliver(world, target, used, [_problem()], when=when)
+    assert answered.status_code == 401, answered.text
+    assert answered.json()["code"] == "monitoring_webhook_refused"
+    assert entry.calls == []
+
+
+async def test_a_rotated_secret_overlaps_for_a_day(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    old = await _secret(world, world.a, connection)
+    new = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    assert (await _deliver(world, connection["id"], old, [_problem(id="P-old")])).status_code == 200
+    assert (await _deliver(world, connection["id"], new, [_problem(id="P-new")])).status_code == 200
+    assert {c[1] for c in entry.calls} == {"P-old", "P-new"}
+
+
+async def test_another_tenants_connection_id_never_verifies(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    mine = await _connection(world, world.a)
+    theirs = await _connection(world, world.b)
+    secret = await _secret(world, world.a, mine)
+    answered = await _deliver(world, theirs["id"], secret, [_problem()])
+    assert answered.status_code == 401
+    assert entry.calls == []
+
+
+# --- the handler --------------------------------------------------------------------------------
+
+
+async def test_an_ignoring_policy_keeps_the_decision_code(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(
+        world, world.a, connection["id"], {"min_severity": "critical"}, account=world.a.admin
+    )
+    await _deliver(world, connection["id"], secret, [_problem(severity="minor")])
+    assert (await _rows(world, world.a))["P-1"].decision == "ignored_severity"
+    assert entry.calls == []
+
+
+async def test_an_unmapped_device_still_makes_the_incident_without_cis(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx, entry  # the stand-in must be registered
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    await _deliver(world, connection["id"], secret, [_problem(device_ids=["not-mapped"])])
+    row = (await _rows(world, world.a))["P-1"]
+    assert (row.decision, row.device_ids) == ("created", ["not-mapped"])
+
+
+async def test_recovery_notes_by_default_and_resolves_only_when_asked_and_untouched(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    await _deliver(world, connection["id"], secret, [_problem(id="N")])
+    await _deliver(
+        world, connection["id"], secret, [_problem(id="N", version=2, state="recovered")]
+    )
+    assert (await _rows(world, world.a))["N"].decision == "noted"  # note only (the default)
+
+    other = await _connection(world, world.a)
+    secret2 = await _secret(world, world.a, other)
+    await _policy_by_sql(
+        world, world.a, other["id"], {"resolve_on_recovery": True}, account=world.a.admin
+    )
+    await _deliver(world, other["id"], secret2, [_problem(id="R")])
+    await _deliver(world, other["id"], secret2, [_problem(id="T")])
+    entry.touched.add("T")  # a person worked on it
+    await _deliver(world, other["id"], secret2, [_problem(id="R", version=2, state="recovered")])
+    await _deliver(world, other["id"], secret2, [_problem(id="T", version=2, state="recovered")])
+    rows = await _rows(world, world.a)
+    assert (rows["R"].decision, rows["T"].decision) == ("resolved", "noted")
+
+
+async def test_a_hand_closed_incident_is_never_recreated(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    await _deliver(world, connection["id"], secret, [_problem()])
+    entry.closed.add("P-1")  # a person closed it
+    await _deliver(world, connection["id"], secret, [_problem(version=2, severity="critical")])
+    assert [c[0] for c in entry.calls] == ["create", "update"]  # never a second create
+    assert (await _rows(world, world.a))["P-1"].decision == "closed_noop"
+
+
+async def test_a_refusal_is_kept_as_the_decision(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    entry.refuse = "template_unusable"
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    answered = await _deliver(world, connection["id"], secret, [_problem()])
+    assert answered.status_code == 200  # never a 500
+    row = (await _rows(world, world.a))["P-1"]
+    assert (row.decision, row.refusal_code, row.work_item_id) == (
+        "refused",
+        "template_unusable",
+        None,
+    )
+
+
+# --- catch-up -----------------------------------------------------------------------------------
+
+
+async def test_catch_up_fills_a_missed_delivery_and_moves_the_cursor(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    connection = await _connection(world, world.a)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    monetx.problems = [_problem(id="missed")]
+    counts = await problems.catch_up(
+        world.app.state.db, world.app.state.settings, world.a.tenant, uuid.UUID(connection["id"])
+    )
+    assert counts == {"created": 1}
+    assert [c[1] for c in entry.calls] == ["missed"]
+    since = datetime.fromisoformat(monetx.reads[-1][1]["since"])
+    assert datetime.now(UTC) - since <= timedelta(days=7, minutes=1)  # never more than 7 days
+    state = await world.sql(
+        "SELECT problems_cursor, problems_read_at FROM monitoring_connections WHERE id = $1",
+        uuid.UUID(connection["id"]),
+    )
+    assert state[0]["problems_cursor"] is not None
+
+
+# --- policies -----------------------------------------------------------------------------------
+
+
+async def test_enabling_needs_a_service_account_with_every_right(
+    world: World, monetx: FakeMonetX
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    path = f"{BASE}/{connection['id']}/policy"
+    body = {"name": "Problems", "rules": {"template_id": str(uuid.uuid4())}, "enabled": True}
+    person = await world.call(
+        "POST", path, world.a, world.a.admin,
+        json=body | {"service_account_id": str(world.a.admin)},
+        headers={"Idempotency-Key": uuid.uuid4().hex},
+    )  # fmt: skip
+    assert person.status_code == 422, person.text
+    assert person.json()["errors"][0]["code"] == "monitoring_not_a_service_account"
+    [account] = await seed_users(world.db, world.a.tenant, [{"user_type": "technician"}])
+    await world.sql(
+        "UPDATE users SET user_type = 'service', external_subject = NULL, email = NULL,"
+        " can_sign_in = false WHERE tenant_id = $1 AND id = $2",
+        world.a.tenant,
+        account,
+    )
+    bare = await world.call(
+        "POST", path, world.a, world.a.admin,
+        json=body | {"service_account_id": str(account)},
+        headers={"Idempotency-Key": uuid.uuid4().hex},
+    )  # fmt: skip
+    assert bare.status_code == 422, bare.text
+    problem = bare.json()["errors"][0]
+    assert problem["code"] == "monitoring_service_account_rights"
+    assert "incidents.create" in problem["params"]["rights"]
+    off = await world.call(
+        "POST", path, world.a, world.a.admin,
+        json=body | {"enabled": False, "service_account_id": str(account)},
+        headers={"Idempotency-Key": uuid.uuid4().hex},
+    )  # fmt: skip
+    assert off.status_code == 201, off.text  # saved disabled; enabling waits for the rights
+
+
+async def test_simulate_counts_and_writes_nothing(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    await _deliver(
+        world,
+        connection["id"],
+        secret,
+        [_problem(id="a", severity="critical"), _problem(id="b", severity="warning")],
+    )
+    before = await world.sql(
+        "SELECT count(*) AS n FROM monitoring_problems WHERE tenant_id = $1", world.a.tenant
+    )
+    found = await world.call(
+        "POST",
+        f"{BASE}/{connection['id']}/policy/simulate",
+        world.a,
+        world.a.admin,
+        json={"rules": {"min_severity": "critical"}},
+    )
+    assert found.status_code == 200, found.text
+    assert found.json()["counts"] == {"created": 1, "ignored_severity": 1}
+    after = await world.sql(
+        "SELECT count(*) AS n FROM monitoring_problems WHERE tenant_id = $1", world.a.tenant
+    )
+    assert before[0]["n"] == after[0]["n"]
+    assert len(entry.calls) == 2  # only the delivery's, none from the simulation
+
+
+# --- tenant isolation (rule a) --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("table", ["monitoring_policies", "monitoring_problems"])
+async def test_tenant_b_neither_sees_nor_changes_tenant_as_rows(
+    world: World, monetx: FakeMonetX, entry: FakeEntry, table: str
+) -> None:
+    del monetx, entry  # the stand-in must be registered
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    await _deliver(world, connection["id"], secret, [_problem()])
+    async with world.app.state.db.tenant_session(TenantContext(world.a.tenant)) as session:
+        assert (await session.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one() > 0  # noqa: S608 - fixed table names
+    async with world.app.state.db.tenant_session(TenantContext(world.b.tenant)) as session:
+        seen = await session.execute(text(f"SELECT count(*) FROM {table}"))  # noqa: S608
+        assert seen.scalar_one() == 0
+        changed = await session.execute(
+            text(f"UPDATE {table} SET updated_at = now() WHERE tenant_id = :a"),  # noqa: S608
+            {"a": world.a.tenant},
+        )
+        assert changed.rowcount == 0
+
+
+# --- rate limits ----------------------------------------------------------------------------------
+
+
+@dataclass
+class RefusingLimiter:
+    """Counts every address-keyed hit and refuses them all."""
+
+    groups: list[str] = field(default_factory=list)
+
+    async def hit_address(self, group: str, address: str, limit: int, window: int) -> Decision:
+        del address
+        self.groups.append(group)
+        return Decision(
+            allowed=False, limit=limit, remaining=0, reset_seconds=window, window_seconds=window
+        )
+
+
+async def test_deliveries_are_limited_per_connection_and_per_address(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    del monetx
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    limiter = RefusingLimiter()
+    before = getattr(world.app.state, RATE_LIMITER_STATE, None)
+    setattr(world.app.state, RATE_LIMITER_STATE, limiter)
+    try:
+        answered = await _deliver(world, connection["id"], secret, [_problem()])
+    finally:
+        setattr(world.app.state, RATE_LIMITER_STATE, before)
+    assert answered.status_code == 429, answered.text
+    assert "monitoring_webhook_address" in limiter.groups  # the address is counted first
+    assert entry.calls == []

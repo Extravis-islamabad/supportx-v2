@@ -3274,6 +3274,17 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   realtime). Built on the OpenAPI fixture plus FakeMonetX (D-172 d). Log:
   progress-log/2026-11-25-wp-053-s6-monetx-health-lane-b.md. **Open:** the health chips (own
   PR, lane C's design); the token's expiry once MonetX documents one.
+- [~] **S7a — MonetX problems into incidents, backend (lane B, migration 0208; REQ-INT-043,
+  -044):** a signed webhook (the shared signer, two-secret rotation, ±5 min, delivery IDs kept a
+  day, one fixed 401 for anything unverified, limits per address and per connection), a 5-minute
+  cursor catch-up (at most 7 days back), and one idempotent handler by (connection, problem,
+  version) that makes the incident through work items' entry point as the policy's service
+  account. Policies per connection (`monitoring.manage`; enabling checks the account's rights);
+  simulate writes nothing; recovery is note-only unless opted in. `monitoring_problems` keeps IDs
+  and codes, never the title. Log: progress-log/2026-12-01-wp-053-s7a-problems-lane-b.md.
+  **Open:** wiring the entry point once #647 lands (until then every path answers
+  `monitoring_incidents_not_available`); the admin screen (frontend); an "unmapped device" note
+  (not in #647's closed note codes); a catch-up right after the breaker closes.
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 
