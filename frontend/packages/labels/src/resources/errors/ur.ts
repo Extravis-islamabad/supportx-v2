@@ -677,6 +677,11 @@ export const ur: LabelResource = {
   'errors.field.mfa_mode_invalid': 'بند، اختیاری یا لازمی منتخب کریں۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
+  'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
+  'errors.field.monitoring_policy_template_required':
+    'پالیسی فعال کرنے سے پہلے واقعے کا سانچہ منتخب کریں۔',
+  'errors.field.monitoring_service_account_rights':
+    'سروس اکاؤنٹ کے پاس یہ اختیارات نہیں: {{rights}}۔',
   'errors.field.month_out_of_range': 'فہرست میں سے مہینہ چنیں۔',
   'errors.field.move_articles_first': 'اس موضوع میں ابھی مضامین ہیں۔ منتخب کریں کہ وہ کہاں جائیں۔',
   'errors.field.must_be_future': 'مستقبل کا کوئی وقت منتخب کریں۔',
@@ -1175,6 +1180,11 @@ export const ur: LabelResource = {
     'آپ اپنا دو مرحلہ سائن اِن خود ری سیٹ نہیں کر سکتے۔ کسی دوسرے ایڈمنسٹریٹر سے کہیں۔',
   'errors.monitoring_connection_name_taken': 'اس نام کا ایک اور MonetX کنکشن پہلے سے موجود ہے۔',
   'errors.monitoring_connection_not_found': 'MonetX کنکشن نہیں ملا۔',
+  'errors.monitoring_incidents_not_available': 'MonetX کے مسائل سے ابھی واقعات نہیں بنائے جا سکتے۔',
+  'errors.monitoring_policy_exists': 'اس کنکشن کی پہلے سے پالیسی ہے: اسی میں تبدیلی کریں۔',
+  'errors.monitoring_policy_not_found': 'اس کنکشن کی کوئی مسئلہ پالیسی نہیں۔',
+  'errors.monitoring_webhook_body_invalid': 'یہ ترسیل مسائل کی فہرست نہیں ہے۔',
+  'errors.monitoring_webhook_refused': 'یہ ترسیل قبول نہیں کی گئی۔',
   'errors.name_taken': 'یہ نام پہلے سے استعمال میں ہے۔',
   'errors.network_error':
     'SupportX تک ابھی رسائی نہیں ہو رہی۔ اپنا کنکشن چیک کریں؛ ہم کوشش جاری رکھیں گے۔',

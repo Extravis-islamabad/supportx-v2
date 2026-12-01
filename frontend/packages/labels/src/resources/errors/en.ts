@@ -674,6 +674,11 @@ export const en = {
   'errors.field.mfa_mode_invalid': 'Choose off, optional or required.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
+  'errors.field.monitoring_policy_template_required':
+    'Choose the incident template before enabling the policy.',
+  'errors.field.monitoring_service_account_rights':
+    'The service account lacks these rights: {{rights}}.',
   'errors.field.month_out_of_range': 'Choose a month from the list.',
   'errors.field.move_articles_first': 'This topic still holds articles. Choose where they go.',
   'errors.field.must_be_future': 'Choose a time in the future.',
@@ -1164,6 +1169,11 @@ export const en = {
   'errors.mfa_reset_own': 'You cannot reset your own two-step sign-in. Ask another administrator.',
   'errors.monitoring_connection_name_taken': 'Another MonetX connection already has this name.',
   'errors.monitoring_connection_not_found': 'The MonetX connection was not found.',
+  'errors.monitoring_incidents_not_available': "Incidents can't be made from MonetX problems yet.",
+  'errors.monitoring_policy_exists': 'This connection already has a policy: change it instead.',
+  'errors.monitoring_policy_not_found': 'This connection has no problem policy.',
+  'errors.monitoring_webhook_body_invalid': "The delivery isn't a list of problems.",
+  'errors.monitoring_webhook_refused': "This delivery isn't accepted.",
   'errors.name_taken': 'This name is already used.',
   'errors.network_error':
     'SupportX cannot be reached right now. Check your connection; we will keep trying.',
