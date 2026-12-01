@@ -126,6 +126,24 @@ export function useServiceRequest(id: string) {
   });
 }
 
+/**
+ * The names of the records a request's lookup answers chose (WP-047b S2c): null for one the
+ * reader may not see. Under the record's key, so the record's live refresh refreshes it too.
+ */
+export function useServiceRequestAnswerNames(id: string, enabled = true) {
+  return useQuery({
+    queryKey: [...serviceRequestKeys.detail(id), 'answer-names'] as const,
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/service-requests/{record_id}/answer-names', {
+          params: { path: { record_id: id } },
+        }),
+      ),
+    enabled: enabled && id !== '',
+    meta: { silent: true },
+  });
+}
+
 /** Raise a request from an item. One Idempotency-Key per form, so a retry never makes two. */
 export function useRaiseServiceRequest() {
   const queryClient = useQueryClient();

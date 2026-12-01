@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CatalogItem } from '@supportx/api-client';
@@ -133,6 +133,46 @@ function api(routes: Record<string, unknown> = {}) {
 }
 
 describe('portal catalog', () => {
+  it("lane C's #659 review: typing narrows a site lookup", async () => {
+    const where: CatalogItem = {
+      ...reset,
+      questions: [
+        {
+          key: 'where',
+          restarts_approval: false,
+          label: { en: 'Site' },
+          kind: 'site',
+          required: false,
+          options: [],
+          option_labels: {},
+          help: {},
+          default: null,
+          shown_to: ['requester'],
+        },
+      ],
+    };
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: where },
+      'GET /api/v1/organization/sites': {
+        body: [
+          { id: 's1', name: 'Lahore office', kind: 'site' },
+          { id: 's2', name: 'Karachi office', kind: 'site' },
+        ],
+      },
+    });
+    render(<App />);
+    const field = await screen.findByTestId('sr-q-where');
+    const input = within(field).getByRole('combobox');
+    fireEvent.mouseDown(input);
+    expect(await screen.findByTitle('Karachi office')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'lah' } });
+    await waitFor(() => {
+      expect(screen.queryByTitle('Karachi office')).toBeNull();
+    });
+    expect(screen.getByTitle('Lahore office')).toBeTruthy();
+  });
+
   it('WP-047b S2b (REQ-CAT-010 AC1): rows are added up to the maximum and sent as rows', async () => {
     const access: CatalogItem = {
       ...reset,

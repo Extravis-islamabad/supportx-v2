@@ -11,7 +11,7 @@ import {
   useRaiseServiceRequest,
   useSession,
 } from '@supportx/api-client';
-import { answersToSend, asFormRules, ruledItemForm } from '@supportx/forms';
+import { answersToSend, asFormRules, ruledItemForm, withRuleValues } from '@supportx/forms';
 import {
   EmptyText,
   FormPage,
@@ -177,7 +177,7 @@ export function NewRequestPage() {
     null,
   );
   const missing = questions.some((q) => {
-    const value = shown[q.key] ?? (ruled.setAnswers[q.key] as QuestionValue | undefined);
+    const value = withRuleValues(ruled, shown)[q.key];
     return (
       ruled.required.has(q.key) &&
       (value == null || value === '' || (Array.isArray(value) && value.length === 0))
@@ -346,7 +346,7 @@ export function NewRequestPage() {
                 sections={chosen.form_sections ?? []}
                 shown={ruled.shown}
                 required={ruled.required}
-                answers={{ ...(ruled.setAnswers as Record<string, QuestionValue>), ...shown }}
+                answers={withRuleValues(ruled, shown)}
                 onChange={(qKey, value) => {
                   setAnswers({ ...shown, [qKey]: value });
                 }}

@@ -68,4 +68,5 @@ export {
   SECTION_PREFIX,
   type ItemFormQuestion,
   type RuledItemForm,
+  withRuleValues,
 } from './rules/itemForm';

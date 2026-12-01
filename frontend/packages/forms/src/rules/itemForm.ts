@@ -84,3 +84,25 @@ export function answersToSend(
   }
   return out;
 }
+
+/**
+ * The answers as the form shows them: a rule's value fills a field that is empty, blank text or
+ * an empty list included (lane C's #659 note 3), as `answersToSend` does when sending.
+ */
+export function withRuleValues<T>(
+  form: RuledItemForm,
+  answers: Record<string, T>,
+): Record<string, T> {
+  const out: Record<string, T> = { ...answers };
+  for (const [k, v] of Object.entries(form.setAnswers)) {
+    const given = out[k] as unknown;
+    if (
+      given === undefined ||
+      given === null ||
+      given === '' ||
+      (Array.isArray(given) && given.length === 0)
+    )
+      out[k] = v as T;
+  }
+  return out;
+}

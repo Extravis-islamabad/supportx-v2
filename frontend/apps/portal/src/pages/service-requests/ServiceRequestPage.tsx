@@ -25,6 +25,7 @@ import {
   useApprovals,
   useCatalogItem,
   usePortalRequest,
+  usePortalRequestAnswerNames,
   usePortalRequestAgain,
   usePortalRequestSteps,
   useSession,
@@ -35,6 +36,9 @@ import { refreshQueries, useRecordEvents } from '@supportx/realtime';
 import {
   reportError,
   RichTextView,
+  LookupAnswer,
+  LOOKUP_KINDS,
+  lookupIds,
   TableAnswer,
   tableRows,
   useAnswerWords,
@@ -65,6 +69,8 @@ export function ServiceRequestPage() {
   const queryClient = useQueryClient();
   const me = useSession().data?.user.id;
   const record = usePortalRequest(id);
+  // WP-047b S2c: the chosen records by name, for this reader only (null: hidden from them).
+  const answerNames = usePortalRequestAnswerNames(id).data?.names;
   const steps = usePortalRequestSteps(id);
   const approvals = useApprovals(id);
   const item = useCatalogItem(record.data?.catalog_item_id ?? undefined);
@@ -289,7 +295,9 @@ export function ServiceRequestPage() {
           )}
           {questions.map((q) => (
             <Descriptions.Item key={q.key} label={q.label[locale] ?? q.label.en ?? q.key}>
-              {q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
+              {LOOKUP_KINDS.has(q.kind) && lookupIds(r.answers?.[q.key]).length > 0 ? (
+                <LookupAnswer question={q} value={r.answers?.[q.key]} names={answerNames} />
+              ) : q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
                 <TableAnswer question={q} value={r.answers?.[q.key]} locale={locale} />
               ) : (
                 answerWords(q, r.answers?.[q.key]) || (

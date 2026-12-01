@@ -221,6 +221,21 @@ export function usePortalRequests(state: PortalState | undefined) {
   });
 }
 
+/** The names of the records your request's lookup answers chose (null: one you can't see). */
+export function usePortalRequestAnswerNames(id: string, enabled = true) {
+  return useQuery({
+    queryKey: [...portalRequestKeys.detail(id), 'answer-names'] as const,
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/portal/service-requests/{record_id}/answer-names', {
+          params: { path: { record_id: id } },
+        }),
+      ),
+    enabled: enabled && id !== '',
+    meta: { silent: true },
+  });
+}
+
 export function usePortalRequest(id: string) {
   return useQuery({
     queryKey: portalRequestKeys.detail(id),

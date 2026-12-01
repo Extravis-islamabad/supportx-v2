@@ -42,6 +42,7 @@ export function useAnswerWords(): (
       case 'site':
       case 'department':
         // The record pages name linked records themselves; here only a count (rule d: no IDs).
+        if (Array.isArray(value) && value.length === 0) return ''; // nothing chosen
         return t('catalog.answer.records', {
           count: Array.isArray(value) ? value.length : 1,
         });

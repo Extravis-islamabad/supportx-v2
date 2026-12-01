@@ -28,3 +28,11 @@ export function tableRows(value: unknown): TableRow[] {
     ? value.filter((r): r is TableRow => typeof r === 'object' && r !== null && !Array.isArray(r))
     : [];
 }
+
+/** The record IDs a lookup answer holds (one, or a list), ignoring anything else. */
+export function lookupIds(value: unknown): string[] {
+  const given: unknown[] = Array.isArray(value) ? value : [value];
+  return given.filter((v): v is string => typeof v === 'string' && v !== '');
+}
+
+export const LOOKUP_KINDS: ReadonlySet<string> = new Set(['asset', 'ci', 'site', 'department']);
