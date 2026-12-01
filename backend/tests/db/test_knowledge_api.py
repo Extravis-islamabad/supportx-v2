@@ -463,8 +463,10 @@ async def test_d108_requesters_read_published_never_drafts(world: World) -> None
     assert problem(await world.call("GET", url, a, a.requester)) == (404, "kb_article_not_found")
     await _publish(world, article)
     read = (await world.call("GET", url, a, a.requester)).json()
-    assert read["published"]["en"]["internal_note"] is None
-    assert (read["drafts"], read["can_edit"]) == ({}, False)
+    # Reader-shaped (WP-060 S2): no notes, drafts or rights in the answer at all.
+    assert "internal_note" not in read["published"]["en"]
+    assert "drafts" not in read
+    assert "can_edit" not in read
     listed = await world.call("GET", ARTICLES, a, a.requester, params={"view": "my_drafts"})
     assert listed.json() == []
 
