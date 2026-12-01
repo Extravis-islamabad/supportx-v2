@@ -3258,7 +3258,9 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
         ) -> AnswerNamesOut:
             """WP-047b S2c (REQ-CAT-009): each chosen record's name, null when hidden from you."""
             found = await service.get(session, subject, wtype, record_id)
-            names = await answer_names.answer_names(session, subject, found.record)
+            names = await answer_names.answer_names(
+                session, subject, found.record, dict(found.record.answers or {})
+            )
             return AnswerNamesOut(names={str(k): v for k, v in names.items()})
 
     @router.get("/{record_id}", summary=f"Get {'an' if name[0] in 'aeiou' else 'a'} {name}")

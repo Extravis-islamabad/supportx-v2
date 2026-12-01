@@ -188,3 +188,43 @@ async def test_record_pages_name_only_what_the_reader_may_see(world: World) -> N
     assert "Requester's own laptop" in (names[own["id"]] or "")
     assert names[other["id"]] is None
     assert "monitor" not in portal.text
+
+
+async def test_the_portal_never_names_a_staff_only_lookup(world: World) -> None:
+    """Lane C's #659 review: a technician-only lookup is left out of the portal's names (as the
+    portal's record read leaves its answer out); the staff route still names it."""
+    a = world.a
+    staff_q = {
+        **ASSET_Q,
+        "key": "spare_unit",
+        "scope": "visible",
+        "required": False,
+        "shown_to": ["technician"],
+    }
+    item = await an_item(world, a, questions=[staff_q])
+    spare = await _asset(world, a, "Spare unit in stores")
+    made = await _raise(
+        world, a, item, a.admin,
+        on_behalf_of_id=str(a.requester), group_id=str(a.ga),
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    record = made.json()["id"]
+    await world.sql(
+        "UPDATE work_items SET answers = jsonb_build_object('spare_unit', $3::text)"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        made.json()["id"],
+        spare["id"],
+    )
+    staff = await world.call("GET", f"{SR}/{record}/answer-names", a, a.admin)
+    assert "Spare unit in stores" in (staff.json()["names"][spare["id"]] or "")
+    portal = await world.call(
+        "GET",
+        f"/portal/service-requests/{record}/answer-names",
+        a,
+        a.requester,
+        headers={"X-SupportX-Client": "portal"},
+    )
+    assert portal.status_code == 200, portal.text
+    assert portal.json()["names"] == {}
+    assert spare["id"] not in portal.text

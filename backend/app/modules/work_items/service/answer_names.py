@@ -8,6 +8,8 @@ never its name.
 """
 
 import uuid
+from collections.abc import Mapping
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,21 +30,27 @@ def _ids(value: object) -> list[uuid.UUID]:
     return found
 
 
-async def answer_names(
-    session: AsyncSession, subject: Subject, record: WorkItem
+async def answer_names(  # noqa: C901 - one step per kind of record, flat
+    session: AsyncSession,
+    subject: Subject,
+    record: WorkItem,
+    answers: Mapping[str, Any],
 ) -> dict[uuid.UUID, str | None]:
     """Each ID a lookup answer names: its name for this reader, or None when they may not see it.
 
-    The caller has decided the reader may see the record itself.
+    The caller has decided the reader may see the record itself, and passes only the answers
+    this reader may see: the portal its requester's questions only (lane C's #659 review: never
+    a technician's or an approver's lookup, by name or otherwise); staff the record's answers.
     """
-    if record.catalog_item_id is None or not record.answers:
+    if record.catalog_item_id is None or not answers:
         return {}
     item = await service_catalog.item_decides(session, record.catalog_item_id)
     if item is None:
         return {}
     by_kind: dict[str, list[uuid.UUID]] = {}
     for key, kind, _scope in item.lookups:
-        by_kind.setdefault(kind, []).extend(_ids(record.answers.get(key)))
+        if key in answers:
+            by_kind.setdefault(kind, []).extend(_ids(answers[key]))
     names: dict[uuid.UUID, str | None] = {}
     if wanted := by_kind.get("asset"):
         for asset_id, ref in (await assets.asset_refs(session, subject, wanted)).items():

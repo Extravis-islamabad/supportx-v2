@@ -188,7 +188,8 @@ async def portal_answer_names(
 ) -> PortalAnswerNamesOut:
     """Out of reach reads as not found (404); a record you may not see has no name (null)."""
     found = await service.get_record(session, subject, record_id, SERVICE_REQUEST)
-    names = await answer_names.answer_names(session, subject, found.record)
+    # The requester's questions only, as the portal's own record read (lane C's #659 review).
+    names = await answer_names.answer_names(session, subject, found.record, found.answers)
     return PortalAnswerNamesOut(names={str(k): v for k, v in names.items()})
 
 
