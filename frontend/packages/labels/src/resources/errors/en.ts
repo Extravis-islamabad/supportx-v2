@@ -595,8 +595,12 @@ export const en = {
   'errors.field.ical_not_utf8': 'The file is not a text calendar file (UTF-8).',
   'errors.field.ical_too_large': 'The file is larger than 1 MB.',
   'errors.field.ical_too_many_lines': 'The file has more than 20,000 lines.',
-  'errors.field.idp_group_mappings_coming_soon':
-    'Group mappings from single sign-on are coming soon. Directory mappings work now.',
+  'errors.field.idp_groups_claim_invalid':
+    'Use letters, digits and . _ : / - only, up to 128 characters, not starting with sx_.',
+  'errors.field.idp_groups_claim_reserved':
+    'This claim names the person, not their groups. Use the claim that lists their groups, such as groups.',
+  'errors.field.idp_groups_saml_unsupported':
+    'Following groups works with OpenID Connect set-ups only for now.',
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
   'errors.field.invalid_choice': 'This is not one of the allowed values.',
@@ -668,6 +672,13 @@ export const en = {
   'errors.field.message_required': 'Write the message in English at least.',
   'errors.field.mfa_grace_out_of_range': 'Use between {{min}} and {{max}} days.',
   'errors.field.mfa_mode_invalid': 'Choose off, optional or required.',
+  'errors.field.mobile_invalid': 'Write the message in English, Arabic or Urdu.',
+  'errors.field.mobile_limits_both':
+    'Set both mobile session limits, or neither to use the web limits.',
+  'errors.field.mobile_out_of_range': 'Use between 1 and 60 minutes.',
+  'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
+  'errors.field.monitoring_base_url_invalid':
+    'Enter the address of MonetX, such as https://monetx.example.com.',
   'errors.field.month_out_of_range': 'Choose a month from the list.',
   'errors.field.move_articles_first': 'This topic still holds articles. Choose where they go.',
   'errors.field.must_be_future': 'Choose a time in the future.',
@@ -802,6 +813,8 @@ export const en = {
     'The certificate cannot be read: paste it in PEM format.',
   'errors.field.sso_client_id_required': 'Enter the client ID.',
   'errors.field.sso_client_rejected': 'The identity provider refused this client ID and secret.',
+  'errors.field.sso_client_secret_masked':
+    'That is the hidden form of the stored secret, not a new one. Leave the field empty to keep the stored secret, or enter the new secret.',
   'errors.field.sso_client_secret_required': 'Enter the client secret.',
   'errors.field.sso_discovery_invalid':
     'This address does not answer like an OpenID Connect issuer.',
@@ -985,8 +998,8 @@ export const en = {
     'Your organisation is not set up for sign-in yet. Ask your administrator.',
   'errors.identity_provider_unavailable':
     'Sign-in is temporarily unavailable. Please try again shortly.',
-  'errors.idp_group_mappings_coming_soon':
-    'Group mappings from single sign-on are coming soon. Directory mappings work now.',
+  'errors.idp_groups_unavailable':
+    'Your sign-in groups could not be read just now. Try signing in again in a moment.',
   'errors.incident_has_problem':
     'This incident is already linked to {{display_id}}. Move it to confirm.',
   'errors.insert_too_large':
@@ -1075,6 +1088,8 @@ export const en = {
   'errors.ldap_dn_invalid': 'Enter a distinguished name such as OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable':
     'The identity service did not answer. The directory will be connected when it is back.',
+  'errors.ldap_federation_not_applied':
+    "The identity service didn't keep the directory settings. Your saved settings are unchanged; save them again.",
   'errors.ldap_federation_not_installed':
     'AD/LDAP is not turned on for this installation. Ask your administrator to enable it.',
   'errors.ldap_federation_refused':
@@ -1151,11 +1166,22 @@ export const en = {
     'Merging lets more people see these incidents: {{staff}} staff, {{requesters}} requesters of the incident you keep and {{followers}} requesters of the duplicate. Confirm to go ahead.',
   'errors.message_refused': 'The mail server refused the message.',
   'errors.method_not_allowed': 'This action is not supported here.',
+  'errors.mfa_enrolment_due':
+    'This organisation requires two-step sign-in and your time to set it up has ended. Sign out and sign in again to set it up.',
   'errors.mfa_enrolment_unavailable':
     'Two-step sign-in has to be set up first, but the sign-in service cannot be reached. Try again in a moment.',
+  'errors.mfa_not_used':
+    'This organisation requires two-step sign-in. Sign in again and use your authenticator app or security key when asked.',
   'errors.mfa_reset_not_signed_in':
     'This person has not signed in yet, so there is nothing to reset.',
   'errors.mfa_reset_own': 'You cannot reset your own two-step sign-in. Ask another administrator.',
+  'errors.mobile_mfa_enrolment_required':
+    'Your organisation requires two-step sign-in on the mobile app. Set it up in your account, then switch again.',
+  'errors.mobile_not_allowed':
+    'Your organisation does not allow the mobile app. Use SupportX in a web browser.',
+  'errors.mobile_session_required': 'Only the SupportX mobile app can read this.',
+  'errors.monitoring_connection_name_taken': 'Another MonetX connection already has this name.',
+  'errors.monitoring_connection_not_found': 'The MonetX connection was not found.',
   'errors.name_taken': 'This name is already used.',
   'errors.network_error':
     'SupportX cannot be reached right now. Check your connection; we will keep trying.',
@@ -1342,6 +1368,8 @@ export const en = {
     "Your organisation requires single sign-on. Sign in with your organisation's account instead of a password.",
   'errors.sso_required_needs_break_glass':
     'Name at least one emergency (break-glass) administrator with two-step sign-in before requiring single sign-on.',
+  'errors.sso_secret_not_kept':
+    "The sign-in service lost this set-up's client secret. Nothing was saved; enter the client secret again and save.",
   'errors.sso_switch_off_first':
     'Switch the set-up off before changing how it connects, so nobody is locked out.',
   'errors.sso_switched_off': 'Switch the set-up on, or change it, before testing it.',

@@ -25,15 +25,3 @@ misconfigurations:
       backend (nft or legacy) on first run and fails on a read-only root ("Unable to redirect
       iptables binaries"; tried on k3s v1.36.5). The working Corefile and /tmp are in-memory
       emptyDirs; nothing else is written.
-vulnerabilities:
-  - id: CVE-2026-112366
-    paths:
-      - mobile/pnpm-lock.yaml
-    expired_at: 2026-12-15
-    statement: >-
-      D-174 (Haider, 2026-11-18), extended by D-182 (Haider, 2026-11-23) to 2026-12-15:
-      picomatch 2.3.2's ReDoS, no patched release (its GHSA was withdrawn 2026-11-18, the CVE
-      was not). In the mobile app it comes with expo/metro build tooling (@expo/cli,
-      jest-worker, metro-file-map), and it is in no shipped bundle (#540's Metro check) or
-      image (the cluster SBOM step). Re-checked every Monday; if picomatch reaches a bundle,
-      this entry goes and it is fixed before any mobile release.

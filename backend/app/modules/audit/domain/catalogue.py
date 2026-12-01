@@ -259,6 +259,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("identity.password_policy_reapplied", AuditCategory.SECURITY, "identity_access"),
     ("identity.mfa_policy_changed", AuditCategory.SECURITY, "identity_access"),
     ("user.mfa_reset", AuditCategory.SECURITY, "identity_access"),
+    ("user.mfa_added_at_sign_in", AuditCategory.SECURITY, "identity_access"),
     ("sso.added", AuditCategory.SECURITY, "identity_access"),
     # REQ-SEC-010 (WP-057 S5d): verified e-mail domains.
     ("identity.domain_added", AuditCategory.SECURITY, "identity_access"),
@@ -355,6 +356,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("directory.federation_failed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.federation_removed", AuditCategory.CONFIGURATION, "integrations"),
     ("connector_settings.changed", AuditCategory.CONFIGURATION, "integrations"),  # D-041
+    # MonetX connections and topology imports (WP-053 S6).
+    ("monitoring.connection_created", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.connection_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.connection_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.topology_requested", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     # record actions (REQ-WI-021)
     ("incident.deleted", AuditCategory.RECORDS, "work_items"),
     ("incident.restored", AuditCategory.RECORDS, "work_items"),
