@@ -164,11 +164,17 @@ async def _name_taken(session: AsyncSession, name: str, other: uuid.UUID | None)
     return found is not None
 
 
+MASK_CHARACTERS = frozenset("*•●·")
+
+
 def _key(value: str | None) -> str | None:
+    """A new key, or None (keep the stored one). Never a mask typed as a key (as #657)."""
     if value is None or not value.strip():
         return None
     if len(value) > KEY_MAX:
         raise ValidationFailed(errors=[_problem("api_key", "too_long")])
+    if set(value.strip()) <= MASK_CHARACTERS:
+        raise ValidationFailed(errors=[_problem("api_key", "ai_provider_key_masked")])
     return value.strip()
 
 

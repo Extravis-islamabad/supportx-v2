@@ -3,7 +3,7 @@
 import pytest
 
 from app.core.errors import ValidationFailed
-from app.modules.ai.service.provider_admin import checked
+from app.modules.ai.service.provider_admin import _key, checked
 
 
 def _codes(error: ValidationFailed) -> set[tuple[str, str]]:
@@ -40,3 +40,13 @@ def test_a_change_checks_only_what_it_sends() -> None:
         "region": "uaenorth",
         "no_training": True,
     }
+
+
+def test_a_typed_mask_is_never_taken_as_a_key() -> None:
+    assert _key(None) is None
+    assert _key("  ") is None  # nothing typed: the stored key stays
+    assert _key(" sk-new ") == "sk-new"
+    for mask in ("********", "••••••", "*•*"):
+        with pytest.raises(ValidationFailed) as failed:
+            _key(mask)
+        assert _codes(failed.value) == {("body.api_key", "ai_provider_key_masked")}
