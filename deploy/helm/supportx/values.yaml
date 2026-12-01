@@ -355,7 +355,7 @@ ai:
   # the installer creates and fills with the bundle's ai/ folder before helm upgrade), never
   # downloaded: ai.mirror is ignored and the model servers get no egress at all. The bundle is
   # mounted read-only; the installer keeps the previous release's revisions on it, so a
-  # helm rollback finds its weights offline (docs/install/air-gapped-ai.md).
+  # helm rollback finds its weights offline (docs/deployment.md § Local AI models offline).
   weights:
     source: mirror                  # mirror | bundle
     bundle:

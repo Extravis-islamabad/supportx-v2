@@ -11,7 +11,7 @@ mismatch refuses the whole bundle), and laid out as the mirror lays it out:
 
 `size` is exact: the installer's pre-flight checks free space with it. The installer (WP-014c,
 lane B) signs the bundle, manifest included, and places `ai/` on the volume the chart's
-`ai.weights.bundle.claimName` names (docs/install/air-gapped-ai.md).
+`ai.weights.bundle.claimName` names (docs/deployment.md § Local AI models offline).
 """
 
 import argparse
