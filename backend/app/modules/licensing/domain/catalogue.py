@@ -68,6 +68,9 @@ class Feature(StrEnum):
     # add-on of on-prem licences only (product owner 2026-11-03: never on SaaS), so the gate is
     # the entitlement interface, never the deployment mode (CLAUDE.md rule 5f).
     DIRECTORY_FEDERATION = "directory_federation"
+    # REQ-AI-007 (WP-059a S1, Enterprise): a tenant connects its own cloud model provider
+    # account. Without it a tenant uses only the local model (and, on SaaS, the operator's).
+    AI_BYOK = "ai_byok"
 
 
 class LimitKey(StrEnum):
@@ -117,6 +120,7 @@ _ENTERPRISE = _PROFESSIONAL | {
     Feature.LOCAL_AI_RUNTIME,
     Feature.COMPLIANCE_PACKS,
     Feature.FINE_GRAINED_ACCESS,
+    Feature.AI_BYOK,
 }
 
 # Sold only as an add-on (a licence's `extra_features`), in no edition: what an edition carries
