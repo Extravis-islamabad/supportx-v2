@@ -17,14 +17,19 @@ export const ur: LabelResource = {
   'connector_keyword.entra': 'Entra',
   'connector_keyword.imap': 'IMAP',
   'connector_keyword.key': 'کلید',
+  'connector_keyword.monetx': 'MonetX',
   'connector_keyword.oauth': 'OAuth',
   'connector_keyword.sync': 'سنک',
+  'connector_keyword.topology': 'ٹوپولوجی',
   'connector_kind.directory': 'Microsoft Entra ID',
   'connector_kind.directory.description':
     'لوگوں، شعبوں، سائٹس اور گروپس کو اپنی ڈائریکٹری کے ساتھ ہم آہنگ رکھیں۔',
   'connector_kind.mailbox': 'سپورٹ میل باکس',
   'connector_kind.mailbox.description':
     'سپورٹ پتے پر آنے والی ای میل کو واقعات اور جوابات میں بدلیں۔',
+  'connector_kind.monetx': 'MonetX',
+  'connector_kind.monetx.description':
+    'کنفیگریشن آئٹمز اور اثر کے نقشوں پر براہ راست صحت، اور CMDB میں تازہ آلات اور روابط۔ صرف پڑھنے کے لیے۔',
   'connector_manage_reason.no_permission': 'آپ کو یہ کنیکٹر سیٹ اپ کرنے کی اجازت نہیں۔',
   'connector_manage_reason.not_in_edition': 'آپ کے پلان میں یہ کنیکٹر شامل نہیں۔',
   'connector_settings.error_retention_days': 'کنیکٹر کی خرابیاں رکھیں (دن)',
@@ -301,6 +306,9 @@ export const ur: LabelResource = {
   'mail.intro':
     'سپورٹ میل باکس جنہیں SupportX پڑھتا ہے۔ کسی جانے پہچانے شخص کی میل واقعہ بنتی ہے؛ جواب اسی واقعے پر جاتا ہے جس کا وہ جواب ہے۔ جن پیغامات کو کسی شخص کی ضرورت ہو وہ یہاں انتظار کرتے ہیں۔',
   'mail.last_fetch': 'آخری بار پڑھا گیا {{when}}',
+  'mail.mfa_added.body':
+    'سائن اِن کے دوران آپ کے {{organisation}} اکاؤنٹ میں دو مرحلہ سائن اِن کا ایک نیا طریقہ شامل کیا گیا۔ اگر یہ آپ نہیں تھے تو فوراً اپنی سروس ڈیسک سے رابطہ کریں۔',
+  'mail.mfa_added.subject': 'آپ کے اکاؤنٹ میں دو مرحلہ سائن اِن کا ایک طریقہ شامل کیا گیا',
   'mail.mfa_reset.body':
     '{{organisation}} کے ایک ایڈمنسٹریٹر نے آپ کا دو مرحلہ سائن اِن ری سیٹ کیا۔ اگلے سائن اِن پر آپ اپنی تصدیقی ایپ دوبارہ سیٹ اپ کریں گے۔ اگر آپ کو اس کی توقع نہیں تھی تو اپنے سروس ڈیسک سے رابطہ کریں۔',
   'mail.mfa_reset.subject': 'آپ کا دو مرحلہ سائن اِن ری سیٹ ہو گیا',
@@ -476,7 +484,27 @@ export const ur: LabelResource = {
   'mailbox_unknown_senders.create': 'انہیں درخواست گزار کے طور پر شامل کریں',
   'mailbox_unknown_senders.create_allowed_domains': 'صرف اجازت شدہ ڈومینز سے شامل کریں',
   'mailbox_unknown_senders.reject': 'شائستگی سے جواب دیں اور کچھ نہ بنائیں',
+  'monitoring_device_state.ended': 'اب MonetX میں نہیں',
+  'monitoring_device_state.seen': 'دیکھا گیا',
+  'monitoring_device_state.stale': 'آخری درآمد میں نظر نہیں آیا',
+  'monitoring_health.degraded': 'متاثر',
+  'monitoring_health.down': 'بند',
+  'monitoring_health.unknown': 'نامعلوم',
+  'monitoring_health.unmonitored': 'نگرانی میں نہیں',
+  'monitoring_health.up': 'فعال',
+  'monitoring_reason.monitoring_address_blocked':
+    'یہاں کے بیرونی رابطے کے قواعد MonetX کے اس پتے کی اجازت نہیں دیتے۔ نجی نیٹ ورک پر موجود MonetX تک ہوسٹڈ سروس سے ابھی رسائی نہیں۔',
+  'monitoring_reason.monitoring_invalid_answer': 'MonetX نے ایسا جواب بھیجا جو پڑھا نہیں جا سکا۔',
+  'monitoring_reason.monitoring_refused': 'MonetX نے API ٹوکن مسترد کر دیا۔',
+  'monitoring_reason.monitoring_secret_missing': 'کوئی API ٹوکن مقرر نہیں۔',
+  'monitoring_reason.monitoring_too_large':
+    'MonetX نے اس سے زیادہ ڈیوائسز یا لنکس بھیجے جتنے SupportX ایک بار میں درآمد کرتا ہے (50,000)۔ MonetX میں کنکشن کا دائرہ محدود کریں۔',
+  'monitoring_reason.monitoring_unreachable': 'MonetX تک رسائی نہیں ہو سکی۔',
+  'monitoring_run_state.done': 'مکمل',
+  'monitoring_run_state.failed': 'ناکام',
+  'monitoring_run_state.running': 'جاری',
   'secret.ending': 'آخر میں …{{ending}}',
+  'secret_type.api_token': 'API ٹوکن',
   'secret_type.certificate': 'سرٹیفکیٹ',
   'secret_type.client_secret': 'کلائنٹ سیکرٹ',
   'secret_type.password': 'پاس ورڈ',

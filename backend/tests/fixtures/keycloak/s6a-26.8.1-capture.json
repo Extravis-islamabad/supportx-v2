@@ -1,0 +1,283 @@
+{
+  "source": "lane C's WP-057 S6a step-0 capture, private Keycloak 26.8.1, 2026-11-30 (flow, actions and policy only)",
+  "required_actions": [
+    {
+      "alias": "webauthn-register",
+      "providerId": "webauthn-register",
+      "enabled": true,
+      "defaultAction": false
+    },
+    {
+      "alias": "webauthn-register-passwordless",
+      "providerId": "webauthn-register-passwordless",
+      "enabled": true,
+      "defaultAction": false
+    }
+  ],
+  "webauthn_policy": {
+    "webAuthnPolicyRpEntityName": "keycloak",
+    "webAuthnPolicySignatureAlgorithms": [
+      "ES256",
+      "RS256"
+    ],
+    "webAuthnPolicyRpId": "",
+    "webAuthnPolicyAttestationConveyancePreference": "not specified",
+    "webAuthnPolicyAuthenticatorAttachment": "not specified",
+    "webAuthnPolicyRequireResidentKey": "not specified",
+    "webAuthnPolicyResidentKey": "not specified",
+    "webAuthnPolicyUserVerificationRequirement": "not specified",
+    "webAuthnPolicyCreateTimeout": 0,
+    "webAuthnPolicyAvoidSameAuthenticatorRegister": false,
+    "webAuthnPolicyAcceptableAaguids": [],
+    "webAuthnPolicyExtraOrigins": [],
+    "webAuthnPolicyPasswordlessRpEntityName": "keycloak",
+    "webAuthnPolicyPasswordlessSignatureAlgorithms": [
+      "ES256",
+      "RS256"
+    ],
+    "webAuthnPolicyPasswordlessRpId": "",
+    "webAuthnPolicyPasswordlessAttestationConveyancePreference": "not specified",
+    "webAuthnPolicyPasswordlessAuthenticatorAttachment": "not specified",
+    "webAuthnPolicyPasswordlessRequireResidentKey": "not specified",
+    "webAuthnPolicyPasswordlessResidentKey": "required",
+    "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+    "webAuthnPolicyPasswordlessCreateTimeout": 0,
+    "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": false,
+    "webAuthnPolicyPasswordlessAcceptableAaguids": [],
+    "webAuthnPolicyPasswordlessExtraOrigins": []
+  },
+  "browser_executions": [
+    {
+      "id": "7d88fa32-11c6-47d5-bf48-ad443e5feecd",
+      "requirement": "ALTERNATIVE",
+      "displayName": "Cookie",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED"
+      ],
+      "configurable": false,
+      "providerId": "auth-cookie",
+      "level": 0,
+      "index": 0,
+      "priority": 10
+    },
+    {
+      "id": "a8ca906f-037a-4927-95f1-da8647453925",
+      "requirement": "DISABLED",
+      "displayName": "Kerberos",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED"
+      ],
+      "configurable": false,
+      "providerId": "auth-spnego",
+      "level": 0,
+      "index": 1,
+      "priority": 20
+    },
+    {
+      "id": "83270895-cdc5-4016-9acf-f6d0f56819c9",
+      "requirement": "ALTERNATIVE",
+      "displayName": "Identity Provider Redirector",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED"
+      ],
+      "configurable": true,
+      "providerId": "identity-provider-redirector",
+      "level": 0,
+      "index": 2,
+      "priority": 25
+    },
+    {
+      "id": "fc487dde-b8df-47d1-ab3a-cb05b06ad5de",
+      "requirement": "ALTERNATIVE",
+      "displayName": "Organization",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED",
+        "CONDITIONAL"
+      ],
+      "configurable": false,
+      "authenticationFlow": true,
+      "flowId": "61ee6321-08a4-4353-8f3d-7ba4ba8a2e2e",
+      "level": 0,
+      "index": 3,
+      "priority": 26
+    },
+    {
+      "id": "93b4e2d1-dab7-47dd-88bf-b9218d596d22",
+      "requirement": "CONDITIONAL",
+      "displayName": "Browser - Conditional Organization",
+      "description": "Flow to determine if the organization identity-first login is to be used",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED",
+        "CONDITIONAL"
+      ],
+      "configurable": false,
+      "authenticationFlow": true,
+      "flowId": "e29d58c7-d462-4d03-80f9-425fdda1ec22",
+      "level": 1,
+      "index": 0,
+      "priority": 10
+    },
+    {
+      "id": "65611043-ad42-411a-ad45-6983506bc9d0",
+      "requirement": "REQUIRED",
+      "displayName": "Condition - user configured",
+      "requirementChoices": [
+        "REQUIRED",
+        "DISABLED"
+      ],
+      "configurable": false,
+      "providerId": "conditional-user-configured",
+      "level": 2,
+      "index": 0,
+      "priority": 10
+    },
+    {
+      "id": "01f77447-014f-4219-b77a-4181a7ac0e86",
+      "requirement": "ALTERNATIVE",
+      "displayName": "Organization Identity-First Login",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED"
+      ],
+      "configurable": true,
+      "providerId": "organization",
+      "level": 2,
+      "index": 1,
+      "priority": 20
+    },
+    {
+      "id": "eae8a303-9031-4aa7-a857-4d3237aada40",
+      "requirement": "ALTERNATIVE",
+      "displayName": "forms",
+      "description": "Username, password, otp and other auth forms.",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED",
+        "CONDITIONAL"
+      ],
+      "configurable": false,
+      "authenticationFlow": true,
+      "flowId": "6da56214-9bd0-4ab8-a684-c6cad964d49c",
+      "level": 0,
+      "index": 4,
+      "priority": 30
+    },
+    {
+      "id": "b48a40a7-ea60-49ff-a91c-76249bc207f1",
+      "requirement": "REQUIRED",
+      "displayName": "Username Password Form",
+      "requirementChoices": [
+        "REQUIRED"
+      ],
+      "configurable": false,
+      "providerId": "auth-username-password-form",
+      "level": 1,
+      "index": 0,
+      "priority": 10
+    },
+    {
+      "id": "3901b153-3992-405c-8496-64b1626799db",
+      "requirement": "CONDITIONAL",
+      "displayName": "Browser - Conditional 2FA",
+      "description": "Flow to determine if any 2FA is required for the authentication",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED",
+        "CONDITIONAL"
+      ],
+      "configurable": false,
+      "authenticationFlow": true,
+      "flowId": "f510652a-a730-4ea9-b873-be01baf997b9",
+      "level": 1,
+      "index": 1,
+      "priority": 20
+    },
+    {
+      "id": "7145f1c0-8e3f-49cc-b9cf-97c388f1ef39",
+      "requirement": "REQUIRED",
+      "displayName": "Condition - user configured",
+      "requirementChoices": [
+        "REQUIRED",
+        "DISABLED"
+      ],
+      "configurable": false,
+      "providerId": "conditional-user-configured",
+      "level": 2,
+      "index": 0,
+      "priority": 10
+    },
+    {
+      "id": "10447536-df1a-4563-8ced-2b3716874b27",
+      "requirement": "REQUIRED",
+      "displayName": "Condition - credential",
+      "alias": "browser-conditional-credential",
+      "requirementChoices": [
+        "REQUIRED",
+        "DISABLED"
+      ],
+      "configurable": true,
+      "providerId": "conditional-credential",
+      "level": 2,
+      "index": 1,
+      "priority": 20
+    },
+    {
+      "id": "cafa81e4-fae2-44ea-83bb-da454f950512",
+      "requirement": "ALTERNATIVE",
+      "displayName": "OTP Form",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED"
+      ],
+      "configurable": false,
+      "providerId": "auth-otp-form",
+      "level": 2,
+      "index": 2,
+      "priority": 30
+    },
+    {
+      "id": "15443437-34bc-49f3-b7ee-864e76981883",
+      "requirement": "DISABLED",
+      "displayName": "WebAuthn Authenticator",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED"
+      ],
+      "configurable": false,
+      "providerId": "webauthn-authenticator",
+      "level": 2,
+      "index": 3,
+      "priority": 40
+    },
+    {
+      "id": "09907507-b27a-4e01-9199-0188c23e8ecc",
+      "requirement": "DISABLED",
+      "displayName": "Recovery Authentication Code Form",
+      "requirementChoices": [
+        "REQUIRED",
+        "ALTERNATIVE",
+        "DISABLED"
+      ],
+      "configurable": false,
+      "providerId": "auth-recovery-authn-code-form",
+      "level": 2,
+      "index": 4,
+      "priority": 50
+    }
+  ]
+}

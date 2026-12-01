@@ -599,8 +599,12 @@ export const ur: LabelResource = {
   'errors.field.ical_not_utf8': 'یہ فائل ٹیکسٹ کیلنڈر فائل (UTF-8) نہیں ہے۔',
   'errors.field.ical_too_large': 'فائل 1 MB سے بڑی ہے۔',
   'errors.field.ical_too_many_lines': 'فائل میں 20,000 سے زیادہ سطریں ہیں۔',
-  'errors.field.idp_group_mappings_coming_soon':
-    'سنگل سائن آن سے گروپ میپنگ جلد آ رہی ہے۔ ڈائریکٹری میپنگ ابھی کام کرتی ہے۔',
+  'errors.field.idp_groups_claim_invalid':
+    'صرف حروف، ہندسے اور . _ : / - استعمال کریں، 128 حروف تک، sx_ سے شروع نہ ہو۔',
+  'errors.field.idp_groups_claim_reserved':
+    'یہ کلیم شخص کو ظاہر کرتا ہے، اس کے گروپ نہیں۔ وہ کلیم استعمال کریں جو گروپوں کی فہرست دیتا ہے، جیسے groups۔',
+  'errors.field.idp_groups_saml_unsupported':
+    'گروپس کی پیروی فی الحال صرف OpenID Connect سیٹ اپ کے ساتھ کام کرتی ہے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_choice': 'یہ اجازت یافتہ قدروں میں سے نہیں ہے۔',
@@ -671,6 +675,13 @@ export const ur: LabelResource = {
   'errors.field.message_required': 'کم از کم انگریزی میں پیغام لکھیں۔',
   'errors.field.mfa_grace_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',
   'errors.field.mfa_mode_invalid': 'بند، اختیاری یا لازمی منتخب کریں۔',
+  'errors.field.mobile_invalid': 'پیغام انگریزی، عربی یا اردو میں لکھیں۔',
+  'errors.field.mobile_limits_both':
+    'موبائل سیشن کی دونوں حدیں مقرر کریں، یا ویب کی حدیں استعمال کرنے کے لیے دونوں خالی چھوڑیں۔',
+  'errors.field.mobile_out_of_range': '1 سے 60 منٹ کے درمیان رکھیں۔',
+  'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
+  'errors.field.monitoring_base_url_invalid':
+    'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
   'errors.field.month_out_of_range': 'فہرست میں سے مہینہ چنیں۔',
   'errors.field.move_articles_first': 'اس موضوع میں ابھی مضامین ہیں۔ منتخب کریں کہ وہ کہاں جائیں۔',
   'errors.field.must_be_future': 'مستقبل کا کوئی وقت منتخب کریں۔',
@@ -810,6 +821,8 @@ export const ur: LabelResource = {
   'errors.field.sso_client_id_required': 'کلائنٹ آئی ڈی درج کریں۔',
   'errors.field.sso_client_rejected':
     'شناخت فراہم کنندہ نے یہ کلائنٹ آئی ڈی اور سیکرٹ قبول نہیں کیے۔',
+  'errors.field.sso_client_secret_masked':
+    'یہ محفوظ راز کی چھپی ہوئی شکل ہے، نیا راز نہیں۔ محفوظ راز رکھنے کے لیے خانہ خالی چھوڑیں، یا نیا راز درج کریں۔',
   'errors.field.sso_client_secret_required': 'کلائنٹ سیکرٹ درج کریں۔',
   'errors.field.sso_discovery_invalid': 'یہ پتا OpenID Connect جاری کنندہ کی طرح جواب نہیں دیتا۔',
   'errors.field.sso_discovery_unreachable': 'SupportX اس جاری کنندہ تک نہیں پہنچ سکا۔ پتا جانچیں۔',
@@ -996,8 +1009,8 @@ export const ur: LabelResource = {
     'آپ کی تنظیم ابھی سائن اِن کے لیے تیار نہیں۔ اپنے ایڈمنسٹریٹر سے پوچھیں۔',
   'errors.identity_provider_unavailable':
     'سائن اِن عارضی طور پر دستیاب نہیں۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔',
-  'errors.idp_group_mappings_coming_soon':
-    'سنگل سائن آن سے گروپ میپنگ جلد آ رہی ہے۔ ڈائریکٹری میپنگ ابھی کام کرتی ہے۔',
+  'errors.idp_groups_unavailable':
+    'آپ کے سائن اِن گروپس ابھی پڑھے نہیں جا سکے۔ تھوڑی دیر بعد دوبارہ سائن اِن کریں۔',
   'errors.incident_has_problem':
     'یہ واقعہ پہلے سے {{display_id}} سے جڑا ہے۔ تصدیق کے لیے اسے منتقل کریں۔',
   'errors.insert_too_large':
@@ -1084,6 +1097,8 @@ export const ur: LabelResource = {
   'errors.ldap_dn_invalid': 'ایک ممتاز نام درج کریں، جیسے OU=People,DC=example,DC=com۔',
   'errors.ldap_federation_keycloak_unavailable':
     'شناختی سروس نے جواب نہیں دیا۔ واپس آنے پر ڈائریکٹری جوڑ دی جائے گی۔',
+  'errors.ldap_federation_not_applied':
+    'شناختی سروس نے ڈائریکٹری کی ترتیبات محفوظ نہیں رکھیں۔ آپ کی محفوظ ترتیبات نہیں بدلیں؛ انہیں دوبارہ محفوظ کریں۔',
   'errors.ldap_federation_not_installed':
     'اس تنصیب پر AD/LDAP فعال نہیں ہے۔ اپنے منتظم سے اسے فعال کرنے کو کہیں۔',
   'errors.ldap_federation_refused':
@@ -1161,12 +1176,23 @@ export const ur: LabelResource = {
     'ضم کرنے سے زیادہ لوگ یہ واقعات دیکھ سکیں گے: {{staff}} عملہ، رکھے گئے واقعے کے {{requesters}} درخواست گزار اور دوہرے واقعے کے {{followers}} درخواست گزار۔ جاری رکھنے کے لیے تصدیق کریں۔',
   'errors.message_refused': 'میل سرور نے پیغام رد کر دیا۔',
   'errors.method_not_allowed': 'یہ کارروائی یہاں دستیاب نہیں۔',
+  'errors.mfa_enrolment_due':
+    'اس ادارے میں دو مرحلہ سائن اِن لازمی ہے اور اسے سیٹ اپ کرنے کی مہلت ختم ہو چکی ہے۔ سیٹ اپ کرنے کے لیے سائن آؤٹ کر کے دوبارہ سائن اِن کریں۔',
   'errors.mfa_enrolment_unavailable':
     'پہلے دو مرحلہ سائن اِن سیٹ اپ کرنا ہے، لیکن سائن اِن سروس تک رسائی نہیں ہو سکی۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
+  'errors.mfa_not_used':
+    'اس ادارے میں دو مرحلہ سائن اِن لازمی ہے۔ دوبارہ سائن اِن کریں اور پوچھے جانے پر اپنی تصدیقی ایپ یا سیکیورٹی کلید استعمال کریں۔',
   'errors.mfa_reset_not_signed_in':
     'اس شخص نے ابھی سائن اِن نہیں کیا، اس لیے ری سیٹ کرنے کو کچھ نہیں۔',
   'errors.mfa_reset_own':
     'آپ اپنا دو مرحلہ سائن اِن خود ری سیٹ نہیں کر سکتے۔ کسی دوسرے ایڈمنسٹریٹر سے کہیں۔',
+  'errors.mobile_mfa_enrolment_required':
+    'آپ کی تنظیم موبائل ایپ پر دو مرحلہ سائن اِن لازمی کرتی ہے۔ اسے اپنے اکاؤنٹ میں ترتیب دیں، پھر دوبارہ تبدیل کریں۔',
+  'errors.mobile_not_allowed':
+    'آپ کی تنظیم موبائل ایپ کی اجازت نہیں دیتی۔ SupportX ویب براؤزر میں استعمال کریں۔',
+  'errors.mobile_session_required': 'یہ صرف SupportX موبائل ایپ پڑھ سکتی ہے۔',
+  'errors.monitoring_connection_name_taken': 'اس نام کا ایک اور MonetX کنکشن پہلے سے موجود ہے۔',
+  'errors.monitoring_connection_not_found': 'MonetX کنکشن نہیں ملا۔',
   'errors.name_taken': 'یہ نام پہلے سے استعمال میں ہے۔',
   'errors.network_error':
     'SupportX تک ابھی رسائی نہیں ہو رہی۔ اپنا کنکشن چیک کریں؛ ہم کوشش جاری رکھیں گے۔',
@@ -1358,6 +1384,8 @@ export const ur: LabelResource = {
     'آپ کی تنظیم سنگل سائن آن کا تقاضا کرتی ہے۔ پاس ورڈ کے بجائے اپنی تنظیم کے اکاؤنٹ سے سائن اِن کریں۔',
   'errors.sso_required_needs_break_glass':
     'سنگل سائن آن لازمی کرنے سے پہلے کم از کم ایک ہنگامی منتظم، دو مرحلہ سائن اِن کے ساتھ، مقرر کریں۔',
+  'errors.sso_secret_not_kept':
+    'سائن اِن کی سروس نے اس سیٹ اپ کا کلائنٹ سیکرٹ کھو دیا۔ کچھ محفوظ نہیں ہوا؛ کلائنٹ سیکرٹ دوبارہ درج کر کے محفوظ کریں۔',
   'errors.sso_switch_off_first':
     'رابطے کا طریقہ بدلنے سے پہلے سیٹ اپ بند کریں، تاکہ کوئی باہر نہ رہ جائے۔',
   'errors.sso_switched_off': 'آزمانے سے پہلے سیٹ اپ چالو کریں یا اسے بدلیں۔',

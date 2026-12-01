@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import NotFound
+from app.core.tenancy import ANY_SOURCE
 from app.modules import sla
 from app.modules.identity_access import subject_for, user_names
 from app.modules.organization import unit_heads, users_in_groups
@@ -50,6 +51,7 @@ from app.modules.work_items.events import (
     WorkItemCreated,
     WorkItemFollowerAdded,
     WorkItemMajorChanged,
+    WorkItemSourceRecovered,
     WorkItemStatusChanged,
     WorkItemWorkflowNotice,
 )
@@ -101,6 +103,7 @@ APPROVER = "approver"
 # A workflow's notice (WP-048b S2): its audience is the node's, resolved at send time.
 WORKFLOW_AUDIENCE = "workflow_audience"
 NOTICE = "incident.workflow_notice"
+SOURCE_RECOVERED = "incident.source_recovered"
 
 _STATUS_EVENTS: Mapping[str, str] = {
     WorkItemAction.RESOLVE: "incident.resolved",
@@ -193,6 +196,14 @@ EVENTS: tuple[NotificationEvent, ...] = (
         "incident.closed",
         NotificationCategory.STATUS,
         EventDefault(enabled=False, recipients=("requester",)),
+    ),
+    # D-050 (WP-053 S7a): the monitoring source recovered, but a person works on it, so it stays
+    # open and its technician is told (never the requester; not required, may be muted).
+    NotificationEvent(
+        SOURCE_RECOVERED,
+        NotificationCategory.STATUS,
+        EventDefault(enabled=True, recipients=("assignee",)),
+        public=False,
     ),
     NotificationEvent(
         "incident.reopened",
@@ -503,6 +514,8 @@ def _approval_events(payload: Mapping[str, Any]) -> tuple[str, ...]:
 # Events that are one notification each, of their own code.
 _ONE_NOTICE = {
     WorkItemWorkflowNotice.event_type: NOTICE,
+    # WP-053 S7a (D-050): the outside problem recovered, the incident kept open; its assignee.
+    WorkItemSourceRecovered.event_type: SOURCE_RECOVERED,
 }
 
 
@@ -739,7 +752,7 @@ class IncidentNotifications:
         as the portal will show it (WP-028), even without a console permission.
         """
         tenant = session.info[SESSION_TENANT_KEY].tenant_id
-        subject = await subject_for(session, tenant, user_id)
+        subject = await subject_for(session, tenant, user_id, source=ANY_SOURCE)
         try:
             await items.visible_record(session, subject, INCIDENT, record_id)
         except NotFound:

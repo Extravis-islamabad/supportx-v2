@@ -546,8 +546,12 @@ export const ar: LabelResource = {
   'errors.field.ical_not_utf8': 'الملف ليس ملف تقويم نصيًا (UTF-8).',
   'errors.field.ical_too_large': 'حجم الملف أكبر من 1 ميغابايت.',
   'errors.field.ical_too_many_lines': 'يحتوي الملف على أكثر من 20,000 سطر.',
-  'errors.field.idp_group_mappings_coming_soon':
-    'ربط المجموعات من تسجيل الدخول الموحد قادم قريبًا. ربط مجموعات الدليل يعمل الآن.',
+  'errors.field.idp_groups_claim_invalid':
+    'استخدم الحروف والأرقام و . _ : / - فقط، حتى 128 حرفًا، دون أن يبدأ بـ sx_.',
+  'errors.field.idp_groups_claim_reserved':
+    'هذه المطالبة تحدد الشخص لا مجموعاته. استخدم المطالبة التي تسرد مجموعاته، مثل groups.',
+  'errors.field.idp_groups_saml_unsupported':
+    'متابعة المجموعات تعمل مع إعدادات OpenID Connect فقط حاليًا.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',
   'errors.field.invalid_code': 'استخدم حروفًا أو أرقامًا أو نقاطًا أو شرطات (حتى 50).',
@@ -618,6 +622,12 @@ export const ar: LabelResource = {
   'errors.field.message_required': 'اكتب الرسالة بالإنجليزية على الأقل.',
   'errors.field.mfa_grace_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',
   'errors.field.mfa_mode_invalid': 'اختر معطّلة أو اختيارية أو مطلوبة.',
+  'errors.field.mobile_invalid': 'اكتب الرسالة بالإنجليزية أو العربية أو الأردية.',
+  'errors.field.mobile_limits_both':
+    'حدد حدّي جلسة الهاتف معًا، أو اتركهما فارغين لاستخدام حدود الويب.',
+  'errors.field.mobile_out_of_range': 'استخدم ما بين 1 و60 دقيقة.',
+  'errors.field.mobile_too_long': 'اجعل الرسالة في حدود 500 حرف.',
+  'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
   'errors.field.month_out_of_range': 'اختر شهرًا من القائمة.',
   'errors.field.move_articles_first': 'لا يزال هذا الموضوع يحتوي على مقالات. اختر إلى أين تُنقل.',
   'errors.field.must_be_future': 'اختر وقتاً في المستقبل.',
@@ -743,6 +753,8 @@ export const ar: LabelResource = {
   'errors.field.sso_certificate_unreadable': 'تعذّرت قراءة الشهادة: الصقها بصيغة PEM.',
   'errors.field.sso_client_id_required': 'أدخل معرّف العميل.',
   'errors.field.sso_client_rejected': 'رفض مزوّد الهوية معرّف العميل وكلمة السر هذين.',
+  'errors.field.sso_client_secret_masked':
+    'هذه هي الصيغة المخفية للسر المخزّن، وليست سرًا جديدًا. اترك الحقل فارغًا للإبقاء على السر المخزّن، أو أدخل السر الجديد.',
   'errors.field.sso_client_secret_required': 'أدخل كلمة سر العميل.',
   'errors.field.sso_discovery_invalid': 'هذا العنوان لا يجيب كجهة إصدار OpenID Connect.',
   'errors.field.sso_discovery_unreachable':
@@ -917,8 +929,8 @@ export const ar: LabelResource = {
     'تعذّر الوصول إلى خدمة تسجيل الدخول الآن. حاول مجددًا بعد قليل.',
   'errors.identity_organization_missing': 'مؤسستك غير مهيأة لتسجيل الدخول بعد. اسأل المسؤول.',
   'errors.identity_provider_unavailable': 'تسجيل الدخول غير متاح مؤقتًا. يرجى المحاولة بعد قليل.',
-  'errors.idp_group_mappings_coming_soon':
-    'ربط المجموعات من تسجيل الدخول الموحد قادم قريبًا. ربط مجموعات الدليل يعمل الآن.',
+  'errors.idp_groups_unavailable':
+    'تعذرت قراءة مجموعات تسجيل الدخول الآن. حاول تسجيل الدخول مرة أخرى بعد قليل.',
   'errors.incident_has_problem': 'هذه الحادثة مرتبطة بالفعل بـ {{display_id}}. انقلها للتأكيد.',
   'errors.insert_too_large': 'صور المقالة أكبر من أن تُدرج معًا: {{limit_mb}} ميغابايت على الأكثر.',
   'errors.instance_not_failed': 'لا يمكن إعادة محاولة سير عمل إلا إذا فشل.',
@@ -996,6 +1008,8 @@ export const ar: LabelResource = {
   'errors.ldap_bind_password_missing': 'لا توجد كلمة مرور ربط محفوظة. أدخلها مرة أخرى.',
   'errors.ldap_dn_invalid': 'أدخل اسمًا مميزًا مثل OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable': 'لم تستجب خدمة الهوية. سيُربط الدليل عند عودتها.',
+  'errors.ldap_federation_not_applied':
+    'لم تحتفظ خدمة الهوية بإعدادات الدليل. إعداداتك المحفوظة لم تتغيّر؛ احفظها مرة أخرى.',
   'errors.ldap_federation_not_installed':
     'لم يتم تفعيل AD/LDAP في هذا التثبيت. اطلب من المسؤول تفعيله.',
   'errors.ldap_federation_refused':
@@ -1070,11 +1084,22 @@ export const ar: LabelResource = {
     'الدمج يسمح لعدد أكبر برؤية هذه الحوادث: {{staff}} من الموظفين و{{requesters}} من مقدمي طلب الحادث المُبقى و{{followers}} من مقدمي طلب الحادث المكرر. أكّد للمتابعة.',
   'errors.message_refused': 'رفض خادم البريد الرسالة.',
   'errors.method_not_allowed': 'هذا الإجراء غير مدعوم هنا.',
+  'errors.mfa_enrolment_due':
+    'تشترط هذه المؤسسة تسجيل الدخول بخطوتين وانتهت مهلة إعداده. سجّل الخروج ثم سجّل الدخول مجددًا لإعداده.',
   'errors.mfa_enrolment_unavailable':
     'يجب إعداد تسجيل الدخول بخطوتين أولًا، لكن تعذّر الوصول إلى خدمة تسجيل الدخول. حاول مجددًا بعد قليل.',
+  'errors.mfa_not_used':
+    'تشترط هذه المؤسسة تسجيل الدخول بخطوتين. سجّل الدخول مجددًا واستخدم تطبيق المصادقة أو مفتاح الأمان عند طلبه.',
   'errors.mfa_reset_not_signed_in': 'لم يسجّل هذا الشخص الدخول بعد، فلا يوجد ما يُعاد تعيينه.',
   'errors.mfa_reset_own':
     'لا يمكنك إعادة تعيين تسجيل الدخول بخطوتين الخاص بك. اطلب ذلك من مسؤول آخر.',
+  'errors.mobile_mfa_enrolment_required':
+    'تتطلب مؤسستك تسجيل الدخول بخطوتين في تطبيق الهاتف. أعدّه في حسابك، ثم بدّل مرة أخرى.',
+  'errors.mobile_not_allowed':
+    'لا تسمح مؤسستك باستخدام تطبيق الهاتف. استخدم SupportX في متصفح الويب.',
+  'errors.mobile_session_required': 'لا يمكن قراءة هذا إلا من تطبيق SupportX للهاتف.',
+  'errors.monitoring_connection_name_taken': 'يوجد اتصال MonetX آخر بهذا الاسم.',
+  'errors.monitoring_connection_not_found': 'لم يُعثر على اتصال MonetX.',
   'errors.name_taken': 'هذا الاسم مستخدم بالفعل.',
   'errors.network_error': 'تعذّر الوصول إلى SupportX حاليًا. تحقّق من اتصالك؛ سنواصل المحاولة.',
   'errors.no_organization': 'حسابك غير مرتبط بأي مؤسسة بعد. يرجى التواصل مع المسؤول.',
@@ -1247,6 +1272,8 @@ export const ar: LabelResource = {
     'تشترط مؤسستك الدخول الموحد. سجّل الدخول بحساب مؤسستك بدلًا من كلمة المرور.',
   'errors.sso_required_needs_break_glass':
     'عيّن مسؤول طوارئ واحدًا على الأقل لديه تسجيل الدخول بخطوتين قبل اشتراط الدخول الموحد.',
+  'errors.sso_secret_not_kept':
+    'فقدت خدمة تسجيل الدخول السرّ الخاص بهذا الإعداد. لم يُحفظ أي شيء؛ أدخل السرّ مرة أخرى ثم احفظ.',
   'errors.sso_switch_off_first': 'أوقف الإعداد قبل تغيير طريقة اتصاله، حتى لا يُحرم أحد من الدخول.',
   'errors.sso_switched_off': 'شغّل الإعداد أو غيّره قبل اختباره.',
   'errors.sso_test_not_found': 'انتهى هذا الاختبار. ابدأ اختبارًا جديدًا.',
