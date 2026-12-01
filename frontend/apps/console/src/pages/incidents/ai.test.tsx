@@ -25,6 +25,7 @@ const settings = (summaryOn: boolean): AiSettings => ({
   enabled: true,
   disabled_features: summaryOn ? [] : ['conversation_summary'],
   mask_local: false,
+  store_text: true,
   log_retention_days: 30,
   summary_sources: ['description', 'replies', 'public_notes'],
   version: 1,

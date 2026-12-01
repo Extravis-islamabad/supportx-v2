@@ -1,5 +1,6 @@
 import { Alert, App, Checkbox, Flex, InputNumber, Space, Switch, Typography } from 'antd';
 import { useMemo } from 'react';
+import { Link } from 'react-router';
 
 import { type AiSettings, queryKeys, useAiSettings, useSaveAiSettings } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
@@ -125,6 +126,13 @@ export function AiSettingsPage() {
 
   return (
     <div data-testid="ai-settings">
+      {can('ai.view_logs') && (
+        <Typography.Paragraph>
+          <Link to="/admin/ai/log" data-testid="ai-settings-log-link">
+            {t('ai_log.title')}
+          </Link>
+        </Typography.Paragraph>
+      )}
       <SettingsCard title={t('ai_settings.title')} testId="ai-card-master">
         <Row
           id="ai-master"

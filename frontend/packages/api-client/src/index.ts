@@ -613,6 +613,11 @@ export {
 } from './domains';
 export {
   useAiSettings,
+  useAiCall,
+  useAiCalls,
+  type AiCall,
+  type AiCallFilters,
+  type AiCallStatus,
   useAiOutcome,
   useAiSummary,
   useRefreshAiSummary,
