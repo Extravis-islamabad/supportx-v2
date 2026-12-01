@@ -33,7 +33,11 @@ from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules import integrations, licensing, organization
 from app.modules.identity_access import service_account_ids, subject_for
 from app.modules.monitoring_integrations.domain import problems as rules
-from app.modules.monitoring_integrations.events import PolicyChange, PolicyChanged
+from app.modules.monitoring_integrations.events import (
+    ConnectionChanged,
+    PolicyChange,
+    PolicyChanged,
+)
 from app.modules.monitoring_integrations.infra.models import (
     MonitoringConnection,
     MonitoringPolicy,
@@ -300,6 +304,14 @@ async def rotate_webhook_secret(
         value=value,
     )
     await session.flush()
+    # The connection's view changes (`has_webhook_secret`, its version): the settings page hears
+    # the tenant-wide signal and refetches. Never the secret.
+    await record_event(
+        session,
+        ConnectionChanged(connection_id=row.id, change="changed", version=row.version),
+        aggregate_id=row.id,
+        aggregate_version=row.version,
+    )
     return NewWebhookSecret(value, previous_until, row.version)
 
 
