@@ -622,6 +622,11 @@ export const ar: LabelResource = {
   'errors.field.message_required': 'اكتب الرسالة بالإنجليزية على الأقل.',
   'errors.field.mfa_grace_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',
   'errors.field.mfa_mode_invalid': 'اختر معطّلة أو اختيارية أو مطلوبة.',
+  'errors.field.mobile_invalid': 'اكتب الرسالة بالإنجليزية أو العربية أو الأردية.',
+  'errors.field.mobile_limits_both':
+    'حدد حدّي جلسة الهاتف معًا، أو اتركهما فارغين لاستخدام حدود الويب.',
+  'errors.field.mobile_out_of_range': 'استخدم ما بين 1 و60 دقيقة.',
+  'errors.field.mobile_too_long': 'اجعل الرسالة في حدود 500 حرف.',
   'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
   'errors.field.monitoring_not_a_service_account': 'اختر حساب خدمة.',
   'errors.field.monitoring_policy_template_required': 'اختر قالب الحادث قبل تفعيل السياسة.',
@@ -751,6 +756,8 @@ export const ar: LabelResource = {
   'errors.field.sso_certificate_unreadable': 'تعذّرت قراءة الشهادة: الصقها بصيغة PEM.',
   'errors.field.sso_client_id_required': 'أدخل معرّف العميل.',
   'errors.field.sso_client_rejected': 'رفض مزوّد الهوية معرّف العميل وكلمة السر هذين.',
+  'errors.field.sso_client_secret_masked':
+    'هذه هي الصيغة المخفية للسر المخزّن، وليست سرًا جديدًا. اترك الحقل فارغًا للإبقاء على السر المخزّن، أو أدخل السر الجديد.',
   'errors.field.sso_client_secret_required': 'أدخل كلمة سر العميل.',
   'errors.field.sso_discovery_invalid': 'هذا العنوان لا يجيب كجهة إصدار OpenID Connect.',
   'errors.field.sso_discovery_unreachable':
@@ -1004,6 +1011,8 @@ export const ar: LabelResource = {
   'errors.ldap_bind_password_missing': 'لا توجد كلمة مرور ربط محفوظة. أدخلها مرة أخرى.',
   'errors.ldap_dn_invalid': 'أدخل اسمًا مميزًا مثل OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable': 'لم تستجب خدمة الهوية. سيُربط الدليل عند عودتها.',
+  'errors.ldap_federation_not_applied':
+    'لم تحتفظ خدمة الهوية بإعدادات الدليل. إعداداتك المحفوظة لم تتغيّر؛ احفظها مرة أخرى.',
   'errors.ldap_federation_not_installed':
     'لم يتم تفعيل AD/LDAP في هذا التثبيت. اطلب من المسؤول تفعيله.',
   'errors.ldap_federation_refused':
@@ -1078,11 +1087,20 @@ export const ar: LabelResource = {
     'الدمج يسمح لعدد أكبر برؤية هذه الحوادث: {{staff}} من الموظفين و{{requesters}} من مقدمي طلب الحادث المُبقى و{{followers}} من مقدمي طلب الحادث المكرر. أكّد للمتابعة.',
   'errors.message_refused': 'رفض خادم البريد الرسالة.',
   'errors.method_not_allowed': 'هذا الإجراء غير مدعوم هنا.',
+  'errors.mfa_enrolment_due':
+    'تشترط هذه المؤسسة تسجيل الدخول بخطوتين وانتهت مهلة إعداده. سجّل الخروج ثم سجّل الدخول مجددًا لإعداده.',
   'errors.mfa_enrolment_unavailable':
     'يجب إعداد تسجيل الدخول بخطوتين أولًا، لكن تعذّر الوصول إلى خدمة تسجيل الدخول. حاول مجددًا بعد قليل.',
+  'errors.mfa_not_used':
+    'تشترط هذه المؤسسة تسجيل الدخول بخطوتين. سجّل الدخول مجددًا واستخدم تطبيق المصادقة أو مفتاح الأمان عند طلبه.',
   'errors.mfa_reset_not_signed_in': 'لم يسجّل هذا الشخص الدخول بعد، فلا يوجد ما يُعاد تعيينه.',
   'errors.mfa_reset_own':
     'لا يمكنك إعادة تعيين تسجيل الدخول بخطوتين الخاص بك. اطلب ذلك من مسؤول آخر.',
+  'errors.mobile_mfa_enrolment_required':
+    'تتطلب مؤسستك تسجيل الدخول بخطوتين في تطبيق الهاتف. أعدّه في حسابك، ثم بدّل مرة أخرى.',
+  'errors.mobile_not_allowed':
+    'لا تسمح مؤسستك باستخدام تطبيق الهاتف. استخدم SupportX في متصفح الويب.',
+  'errors.mobile_session_required': 'لا يمكن قراءة هذا إلا من تطبيق SupportX للهاتف.',
   'errors.monitoring_connection_name_taken': 'يوجد اتصال MonetX آخر بهذا الاسم.',
   'errors.monitoring_connection_not_found': 'لم يُعثر على اتصال MonetX.',
   'errors.monitoring_incidents_not_available': 'لا يمكن إنشاء حوادث من مشكلات MonetX بعد.',
@@ -1260,6 +1278,8 @@ export const ar: LabelResource = {
     'تشترط مؤسستك الدخول الموحد. سجّل الدخول بحساب مؤسستك بدلًا من كلمة المرور.',
   'errors.sso_required_needs_break_glass':
     'عيّن مسؤول طوارئ واحدًا على الأقل لديه تسجيل الدخول بخطوتين قبل اشتراط الدخول الموحد.',
+  'errors.sso_secret_not_kept':
+    'فقدت خدمة تسجيل الدخول السرّ الخاص بهذا الإعداد. لم يُحفظ أي شيء؛ أدخل السرّ مرة أخرى ثم احفظ.',
   'errors.sso_switch_off_first': 'أوقف الإعداد قبل تغيير طريقة اتصاله، حتى لا يُحرم أحد من الدخول.',
   'errors.sso_switched_off': 'شغّل الإعداد أو غيّره قبل اختباره.',
   'errors.sso_test_not_found': 'انتهى هذا الاختبار. ابدأ اختبارًا جديدًا.',

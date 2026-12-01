@@ -13,8 +13,9 @@ start-up:
 
 import uuid
 from collections.abc import Collection, Mapping, Sequence
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import Select, false, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
@@ -37,6 +38,17 @@ async def may_view_incident(session: AsyncSession, subject: Subject, record_id: 
     except NotFound:
         return False
     return True
+
+
+def visible_incident_ids(subject: Subject) -> Select[Any]:
+    """The live incidents the subject may see, as the list scopes them (REQ-AI-026, S3a).
+
+    Applied by the AI search before ranking, so an incident outside the person's scope never
+    takes a place among "similar incidents". Without the view permission: none.
+    """
+    if not subject.holds(INCIDENT.permission("view")):
+        return select(WorkItem.id).where(false())
+    return items.staff_rows(subject, INCIDENT).with_only_columns(WorkItem.id)
 
 
 def _wanted(kind: str, visibility: str, sources: Collection[str]) -> bool:

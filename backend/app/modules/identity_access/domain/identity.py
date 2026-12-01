@@ -134,6 +134,9 @@ class Identity:
     # sign-in matches a person by its Keycloak subject only, never links one by address or
     # login and never makes a new one (lane B's condition 8 on #566).
     subject_only: bool = False
+    # How this sign-in authenticated (the verified ID token's `amr`, the realm's AMR mapper,
+    # #653): `otp` or `hwk` when a second factor was used (WP-057 S6a). Read at login only.
+    amr: tuple[str, ...] = ()
 
     @property
     def user_type(self) -> Literal[UserType.TECHNICIAN, UserType.REQUESTER]:
@@ -228,7 +231,19 @@ def identity_from(claims: Mapping[str, Any]) -> Identity:
         identity_provider=_idp(claims.get(IDP_CLAIM)),
         auth_time=_auth_time(claims.get("auth_time")),
         subject_only=subject_only,
+        amr=_amr(claims.get("amr")),
     )
+
+
+AMR_MAX = 10  # entries kept: the realm's mapper sends one or two
+AMR_LENGTH_MAX = 20  # a method reference is a short code (RFC 8176)
+
+
+def _amr(value: object) -> tuple[str, ...]:
+    """The method references as short strings, or none (absent or malformed: no MFA proven)."""
+    if not isinstance(value, list):
+        return ()
+    return tuple(v for v in value[:AMR_MAX] if isinstance(v, str) and 0 < len(v) <= AMR_LENGTH_MAX)
 
 
 def _auth_time(value: object) -> int | None:

@@ -26,9 +26,11 @@ from app.modules.ai import (
     register_embedding_source,
     register_record_access,
     register_requested_records,
+    register_visible_ids,
     unregister_conversation_source,
     unregister_embedding_source,
     unregister_record_access,
+    unregister_visible_ids,
 )
 from app.modules.assets import register_linked_records, register_ticket_requesters
 from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
@@ -62,6 +64,11 @@ from app.modules.work_items.api.portal_task_routes import router as portal_task_
 from app.modules.work_items.api.repeat_routes import router as repeat_router
 from app.modules.work_items.api.routes import build_router
 from app.modules.work_items.domain.closure import OpenItem, OpenWorkKind
+from app.modules.work_items.domain.external_problems import (
+    ExternalProblemRefused,
+    ExternalRecordRef,
+    ExternalSource,
+)
 from app.modules.work_items.domain.types import (
     CHANGE,
     INCIDENT,
@@ -129,6 +136,13 @@ from app.modules.work_items.service.closing import (
 from app.modules.work_items.service.conversations import RequesterReply, add_requester_reply
 from app.modules.work_items.service.custom_values import HIDDEN_LINE as SEALED_HIDDEN_LINE
 from app.modules.work_items.service.custom_values import open_sealed_changes
+from app.modules.work_items.service.external_problems import (
+    clear_problem_kind_labels,
+    create_from_external_problem,
+    external_problem_recovered,
+    register_problem_kind_labels,
+    update_from_external_problem,
+)
 from app.modules.work_items.service.file_access import FILE_ACCESS
 from app.modules.work_items.service.kept_informed import KEPT_INFORMED
 from app.modules.work_items.service.person_records import records_requested_by
@@ -174,6 +188,7 @@ register_requested_records(_requested_records)
 def _register_ai() -> None:
     """What AI may read of an incident (WP-038): the record page's own rules, through here."""
     register_record_access(INCIDENT.code, ai_sources.may_view_incident)
+    register_visible_ids(INCIDENT.code, ai_sources.visible_incident_ids)  # WP-059a S3a
     register_conversation_source(INCIDENT.code, ai_sources.conversation_for)
     register_embedding_source(INCIDENT.code, ai_sources.incident_texts, ai_sources.incident_ids)
     # GDPR erasure (ADR-052, lane C's ai port): the records whose vectors go with the requester.
@@ -198,6 +213,7 @@ async def _shutdown(app: FastAPI) -> None:
     unregister_owner_access(FILE_ACCESS.owner_types)
     unregister_sources()
     unregister_record_access(INCIDENT.code)
+    unregister_visible_ids(INCIDENT.code)
     unregister_conversation_source(INCIDENT.code)
     unregister_embedding_source(INCIDENT.code)
     # The requested-records lister stays: it is registered at import, and a process that stops an
@@ -378,10 +394,17 @@ module = ModuleSpec(
 # Ports for other modules (WP-020f): open work on a record, and channels that tell requesters.
 __all__ = [
     "SEALED_HIDDEN_LINE",
+    # WP-053 S7a (D-050): incidents from an outside system's problems, for monitoring_integrations.
+    "ExternalProblemRefused",
+    "ExternalRecordRef",
+    "ExternalSource",
     "OpenItem",
     "OpenWorkKind",
     "RequesterReply",
     "add_requester_reply",
+    "clear_problem_kind_labels",
+    "create_from_external_problem",
+    "external_problem_recovered",
     # Display IDs and subjects of records another module already checked (lane B's asset history,
     # WP-049b S4a; the workflow overview).
     "labels_of",
@@ -389,8 +412,10 @@ __all__ = [
     "open_sealed_changes",
     "records_requested_by",
     "register_open_work",
+    "register_problem_kind_labels",
     "register_requester_channel",
     "resolution_notified",
     "unregister_open_work",
     "unregister_requester_channel",
+    "update_from_external_problem",
 ]

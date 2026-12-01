@@ -55,16 +55,17 @@ makes the realm ready for that, on fresh and upgraded installations alike:
   SupportX at a person's first sign-in, REQ-SEC-007 AC3): Keycloak 26 drops undeclared ones.
   Only admins see or change them; the realm's other attributes are kept as they are.
 - passkeys and security keys (WP-057 S6a, REQ-SEC-023; lane C's step-0 capture on 26.8.1):
-  the WebAuthn registration actions stay enabled; in the realm's bound browser flow (a custom
-  bound flow is skipped and logged) the WebAuthn second step is turned from Keycloak's DISABLED
-  to ALTERNATIVE beside the code generator (a REQUIRED one an operator chose is kept: stronger,
-  never weakened), and each step reports its `amr` value (password `pwd`, code `otp`, security
-  key `hwk`), put back if changed; the passwordless policy wants a discoverable credential
+  security-key registration stays enabled and password-free passkey registration stays disabled
+  until password-free sign-in works (ruling (c), 2026-12-01); in the realm's bound browser flow (a
+  custom bound flow is skipped and logged) the WebAuthn second step is turned from Keycloak's
+  DISABLED to ALTERNATIVE beside the code generator (a REQUIRED one an operator chose is kept:
+  stronger, never weakened), and each step reports its `amr` value (password `pwd`, code `otp`,
+  security key `hwk`), put back if changed; the passwordless policy wants a discoverable credential
   (resident key), user verification and no attestation, set again on every run as a security
-  baseline; its RP ID is set only when the realm has none (empty: the realm's own host) and is
-  never changed after, since a passkey is bound to it (one that differs is logged and kept); and
-  the console and portal clients put the sign-in's authentication methods in the ID token as
-  `amr` (never the access token or userinfo), set back when changed (S6a point 1);
+  baseline; its RP ID is set only when the realm has none (empty: the realm's own host) and is never
+  changed after, since a passkey is bound to it (one that differs is logged and kept); and the
+  console and portal clients put the sign-in's authentication methods in the ID token as `amr`
+  (never the access token or userinfo), set back when changed (S6a point 1);
 - undeclared attributes are kept for admins only (`unmanagedAttributePolicy` ADMIN_EDIT, D-187):
   an identity provider's groups arrive in per-alias attributes whose names can't be declared
   ahead. Set again on every run: ENABLED would let a person write their own groups;
@@ -121,6 +122,12 @@ RECOVERY_CODE_STEP = "auth-recovery-authn-code-form"
 # WP-057 S6a (REQ-SEC-023), from lane C's step-0 capture on Keycloak 26.8.1.
 WEBAUTHN_STEP = "webauthn-authenticator"  # the second step, beside the OTP form
 WEBAUTHN_ACTIONS = ("webauthn-register", "webauthn-register-passwordless")
+# Registering a password-free passkey stays OFF until password-free sign-in works (the coordinator's
+# ruling (c), 2026-12-01): the username form offers no passkey yet, so such a key would be a
+# person's only "factor" while Keycloak's second step ignores it. Switched off on every run; the
+# follow-up turns it on with password-free sign-in (item 30). A security key (`webauthn-register`)
+# stays enabled.
+PASSWORDLESS_REGISTRATION = False
 PASSWORDLESS_POLICY = {  # a security baseline: set again on every run
     # The current key (lane C's pair run): the old `…RequireResidentKey` is deprecated in 26.x.
     # Allowed: "not specified", "required", "preferred", "discouraged".
@@ -139,7 +146,16 @@ AMR_REFERENCES = {
     "auth-username-password-form": "pwd",
     "auth-otp-form": "otp",
     WEBAUTHN_STEP: "hwk",
+    # A recovery code is a one-time password (RFC 8176 `otp`): without a reference, a sign-in
+    # with one carried no `amr` and S6a refused it as no second factor (#659's e2e, 2026-12-01).
+    RECOVERY_CODE_STEP: "otp",
+    # The direct-grant flow (dev quick sign-in, D-151): password plus a TOTP code. Without these,
+    # its token carried an empty `amr`, so #658's rule refused every persona holding a factor
+    # (lane C's spike on 26.8.1, 2026-12-01: `[]` before, `["pwd", "otp"]` after).
+    "direct-grant-validate-password": "pwd",
+    "direct-grant-validate-otp": "otp",
 }
+DEFAULT_DIRECT_GRANT_FLOW = "direct grant"
 AMR_REFERENCE_KEY = "default.reference.value"
 log = logging.getLogger(__name__)
 
@@ -746,21 +762,34 @@ async def _enable_recovery_codes(
 async def _ensure_webauthn_actions(
     client: httpx.AsyncClient, headers: dict[str, str], realm: str
 ) -> list[str]:
-    """The two WebAuthn registration actions stay enabled (S6a: a person can add a passkey)."""
+    """Security-key registration enabled; password-free passkey registration as ruled (S6a).
+
+    `webauthn-register` (a security key for the second step) stays enabled. The password-free
+    one follows `PASSWORDLESS_REGISTRATION`: off until password-free sign-in works, so no person
+    can make a passkey their only key while it is not a second factor.
+    """
+    wanted = {WEBAUTHN_ACTIONS[0]: True, WEBAUTHN_ACTIONS[1]: PASSWORDLESS_REGISTRATION}
     changes: list[str] = []
-    for alias in WEBAUTHN_ACTIONS:
+    for alias, enabled in wanted.items():
         path = f"/admin/realms/{realm}/authentication/required-actions/{alias}"
         found = await client.get(path, headers=headers)
         if found.status_code == httpx.codes.NOT_FOUND:
-            continue  # not offered by this Keycloak: nothing to switch on (logged by the caller)
+            continue  # not offered by this Keycloak: nothing to switch (logged by the caller)
         found.raise_for_status()
         action = found.json()
-        if action.get("enabled") is True:
+        if action.get("enabled") is enabled:
             continue
         (
-            await client.put(path, headers=headers, json={**action, "enabled": True})
+            await client.put(path, headers=headers, json={**action, "enabled": enabled})
         ).raise_for_status()
-        changes.append(f"{alias}: enabled")
+        # Read back: Keycloak 26.8.1 has answered 204 and kept the old value (#655, #657), and
+        # ruling (c) rests on the password-free action really being off (lane B, #658).
+        kept = await client.get(path, headers=headers)
+        kept.raise_for_status()
+        if kept.json().get("enabled") is not enabled:
+            ignored = f"required action {alias}"
+            raise RealmSettingIgnoredError(ignored)
+        changes.append(f"{alias}: {'enabled' if enabled else 'disabled'}")
     return changes
 
 
@@ -774,6 +803,19 @@ async def _bound_browser_flow(
     if alias != DEFAULT_BROWSER_FLOW:
         # An operator's own flow: its steps are theirs to arrange (lane C's #653 review).
         log.warning("custom browser flow %s: SupportX's sign-in steps skipped", alias)
+        return None
+    return alias
+
+
+async def _bound_direct_grant_flow(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> str | None:
+    """The realm's bound direct-grant flow, or None (logged) when it's a custom one."""
+    found = await client.get(f"/admin/realms/{realm}", headers=headers)
+    found.raise_for_status()
+    alias = str(found.json().get("directGrantFlow") or DEFAULT_DIRECT_GRANT_FLOW)
+    if alias != DEFAULT_DIRECT_GRANT_FLOW:
+        log.warning("custom direct grant flow %s: its amr references skipped", alias)
         return None
     return alias
 
@@ -823,13 +865,19 @@ async def _ensure_amr_references(
 ) -> list[str]:
     """Each sign-in step's `amr` value (pwd, otp, hwk), added or put back (S6a).
 
+    The bound browser flow's steps, and the direct-grant flow's (dev quick sign-in): a token
+    from either says truthfully which factors were checked.
+
     A step Keycloak won't configure (it may report `configurable: false`) is logged and left;
     the deploy goes on. A custom bound flow is skipped.
     """
-    flow = await _bound_browser_flow(client, headers, realm)
-    steps = None if flow is None else await _flow_steps(client, headers, realm, flow)
-    if steps is None:
-        return []
+    steps: list[dict[str, Any]] = []
+    for flow in (
+        await _bound_browser_flow(client, headers, realm),
+        await _bound_direct_grant_flow(client, headers, realm),
+    ):
+        listed = None if flow is None else await _flow_steps(client, headers, realm, flow)
+        steps += listed or []
     changes: list[str] = []
     auth = f"/admin/realms/{realm}/authentication"
     for step in steps:

@@ -41,7 +41,11 @@ from app.modules.identity_access.infra.keycloak_admin import (
 from app.modules.identity_access.infra.store import SessionStore
 from app.modules.identity_access.service import password_policy, password_reset
 from app.modules.identity_access.service import sso as sso_service
-from app.modules.identity_access.service.identity_settings import DEFAULTS, STATE_FIELDS
+from app.modules.identity_access.service.identity_settings import (
+    DEFAULTS,
+    MOBILE_FIELDS,
+    STATE_FIELDS,
+)
 from app.modules.identity_access.service.users import provision_user
 from app.modules.identity_access.tests.fake_idp import MemoryKeyValue
 from app.shared.egress import Allowance
@@ -72,6 +76,7 @@ class FakeAdmin:
     fail_take: bool = False  # S5c-1b: the admin API failing at the read-and-clear
     events: list[LoginEvent] = field(default_factory=list)
     logged_out: list[str] = field(default_factory=list)
+    drops_secret: bool = False  # a Keycloak that loses the secret on an update (read-back test)
 
     accounts: dict[str, KeycloakUser] = field(default_factory=dict)  # by id
     enabled: dict[str, bool] = field(default_factory=dict)  # by id: the last set_enabled
@@ -208,10 +213,15 @@ class FakeAdmin:
         self.providers[representation["alias"]] = representation
 
     async def update_provider(self, alias: str, representation: dict[str, Any]) -> None:
+        # As Keycloak 26.8.1 does (#655 run 5): the masked secret keeps the stored one; a
+        # representation with no secret at all drops it. `drops_secret` simulates a Keycloak
+        # that loses it anyway, for the read-back.
         secret = self.providers[alias]["config"].get("clientSecret")
         config = dict(representation["config"])
-        if config.get("clientSecret") in (None, "**********"):
+        if config.get("clientSecret") == "**********":
             config["clientSecret"] = secret
+        if self.drops_secret:
+            config.pop("clientSecret", None)
         self.providers[alias] = {**representation, "config": config}
 
     async def delete_provider(self, alias: str) -> None:
@@ -430,7 +440,8 @@ async def test_new_tables_are_tenant_isolated(world: World) -> None:
 
 def _settings_body(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
     body = {name: getattr(DEFAULTS, name) for name in DEFAULTS.__dataclass_fields__}
-    for name in STATE_FIELDS:
+    # The mobile app's fields have their own endpoint (S6b): the general save refuses them.
+    for name in (*STATE_FIELDS, *MOBILE_FIELDS):
         body.pop(name)
     return body | changes
 
@@ -442,6 +453,7 @@ async def test_settings_start_at_the_appendix_a_defaults_and_save_with_if_match(
     assert found.status_code == 200
     assert found.json() == {
         **_settings_body(),
+        **{name: getattr(DEFAULTS, name) for name in MOBILE_FIELDS},  # read here, saved apart
         "version": 0,
         "password_policy_editable": True,
         "password_policy_state": "default",
@@ -679,6 +691,55 @@ async def test_switch_on_needs_a_passed_test_and_a_connection_change_needs_a_new
     assert changed.status_code == 200, changed.text
     assert (changed.json()["state"], changed.json()["tested_at"]) == ("draft", None)
     assert world.admin.providers[alias]["config"]["clientSecret"] == "right-secret"  # kept
+
+
+# An edit of an OIDC set-up that leaves the secret as it is (the field isn't sent).
+_OIDC_EDIT = {
+    "preset": "entra",
+    "domains": ["acme.test"],
+    "issuer": ISSUER,
+    "client_id": "supportx",
+}
+
+
+async def test_editing_only_the_name_keeps_the_secret_as_keycloak_26_8_does(world: World) -> None:
+    """#655 run 5: Keycloak 26.8.1 drops a provider's secret on an update that leaves it out.
+
+    The fake now does the same, so sending no secret (the old code) fails here; the service
+    keeps the stored one server-side by sending Keycloak's masked form back.
+    """
+    added = await world.add_oidc(world.a, mapping=None)
+    assert added.status_code == 201, added.text
+    alias = next(iter(world.admin.providers))
+    path = f"/identity/sso/{added.json()['id']}"
+    body = {**_OIDC_EDIT, "display_name": "Renamed sign-in"}  # no client_secret: not re-entered
+    renamed = await world.call(
+        "PUT", path, world.a, json=body, headers={"If-Match": f'"{added.json()["version"]}"'}
+    )
+    assert renamed.status_code == 200, renamed.text
+    provider = world.admin.providers[alias]
+    assert provider["displayName"] == "Renamed sign-in"  # the negative control: the edit took
+    assert provider["config"]["clientSecret"] == "right-secret"  # and the secret is still there
+    assert "right-secret" not in renamed.text  # never sent back to the browser
+    assert "**********" not in renamed.text
+
+
+async def test_a_secret_keycloak_loses_on_update_is_refused_and_nothing_is_saved(
+    world: World,
+) -> None:
+    added = await world.add_oidc(world.a, mapping=None)
+    assert added.status_code == 201, added.text
+    path = f"/identity/sso/{added.json()['id']}"
+    before = await _admin_rows(world.db, "SELECT settings::text AS s, version FROM sso_providers")
+    world.admin.drops_secret = True
+    body = {**_OIDC_EDIT, "display_name": "Renamed sign-in"}
+    refused = await world.call(
+        "PUT", path, world.a, json=body, headers={"If-Match": f'"{added.json()["version"]}"'}
+    )
+    assert (refused.status_code, refused.json()["code"]) == (409, "sso_secret_not_kept")
+    assert "right-secret" not in refused.text
+    after = await _admin_rows(world.db, "SELECT settings::text AS s, version FROM sso_providers")
+    assert after == before  # SupportX's set-up unchanged: the admin enters the secret again
 
 
 async def _mark_tested(world: World, org: Org, provider: uuid.UUID) -> None:

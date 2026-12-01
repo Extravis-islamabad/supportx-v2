@@ -675,6 +675,11 @@ export const ur: LabelResource = {
   'errors.field.message_required': 'کم از کم انگریزی میں پیغام لکھیں۔',
   'errors.field.mfa_grace_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',
   'errors.field.mfa_mode_invalid': 'بند، اختیاری یا لازمی منتخب کریں۔',
+  'errors.field.mobile_invalid': 'پیغام انگریزی، عربی یا اردو میں لکھیں۔',
+  'errors.field.mobile_limits_both':
+    'موبائل سیشن کی دونوں حدیں مقرر کریں، یا ویب کی حدیں استعمال کرنے کے لیے دونوں خالی چھوڑیں۔',
+  'errors.field.mobile_out_of_range': '1 سے 60 منٹ کے درمیان رکھیں۔',
+  'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
   'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
@@ -821,6 +826,8 @@ export const ur: LabelResource = {
   'errors.field.sso_client_id_required': 'کلائنٹ آئی ڈی درج کریں۔',
   'errors.field.sso_client_rejected':
     'شناخت فراہم کنندہ نے یہ کلائنٹ آئی ڈی اور سیکرٹ قبول نہیں کیے۔',
+  'errors.field.sso_client_secret_masked':
+    'یہ محفوظ راز کی چھپی ہوئی شکل ہے، نیا راز نہیں۔ محفوظ راز رکھنے کے لیے خانہ خالی چھوڑیں، یا نیا راز درج کریں۔',
   'errors.field.sso_client_secret_required': 'کلائنٹ سیکرٹ درج کریں۔',
   'errors.field.sso_discovery_invalid': 'یہ پتا OpenID Connect جاری کنندہ کی طرح جواب نہیں دیتا۔',
   'errors.field.sso_discovery_unreachable': 'SupportX اس جاری کنندہ تک نہیں پہنچ سکا۔ پتا جانچیں۔',
@@ -1095,6 +1102,8 @@ export const ur: LabelResource = {
   'errors.ldap_dn_invalid': 'ایک ممتاز نام درج کریں، جیسے OU=People,DC=example,DC=com۔',
   'errors.ldap_federation_keycloak_unavailable':
     'شناختی سروس نے جواب نہیں دیا۔ واپس آنے پر ڈائریکٹری جوڑ دی جائے گی۔',
+  'errors.ldap_federation_not_applied':
+    'شناختی سروس نے ڈائریکٹری کی ترتیبات محفوظ نہیں رکھیں۔ آپ کی محفوظ ترتیبات نہیں بدلیں؛ انہیں دوبارہ محفوظ کریں۔',
   'errors.ldap_federation_not_installed':
     'اس تنصیب پر AD/LDAP فعال نہیں ہے۔ اپنے منتظم سے اسے فعال کرنے کو کہیں۔',
   'errors.ldap_federation_refused':
@@ -1172,12 +1181,21 @@ export const ur: LabelResource = {
     'ضم کرنے سے زیادہ لوگ یہ واقعات دیکھ سکیں گے: {{staff}} عملہ، رکھے گئے واقعے کے {{requesters}} درخواست گزار اور دوہرے واقعے کے {{followers}} درخواست گزار۔ جاری رکھنے کے لیے تصدیق کریں۔',
   'errors.message_refused': 'میل سرور نے پیغام رد کر دیا۔',
   'errors.method_not_allowed': 'یہ کارروائی یہاں دستیاب نہیں۔',
+  'errors.mfa_enrolment_due':
+    'اس ادارے میں دو مرحلہ سائن اِن لازمی ہے اور اسے سیٹ اپ کرنے کی مہلت ختم ہو چکی ہے۔ سیٹ اپ کرنے کے لیے سائن آؤٹ کر کے دوبارہ سائن اِن کریں۔',
   'errors.mfa_enrolment_unavailable':
     'پہلے دو مرحلہ سائن اِن سیٹ اپ کرنا ہے، لیکن سائن اِن سروس تک رسائی نہیں ہو سکی۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
+  'errors.mfa_not_used':
+    'اس ادارے میں دو مرحلہ سائن اِن لازمی ہے۔ دوبارہ سائن اِن کریں اور پوچھے جانے پر اپنی تصدیقی ایپ یا سیکیورٹی کلید استعمال کریں۔',
   'errors.mfa_reset_not_signed_in':
     'اس شخص نے ابھی سائن اِن نہیں کیا، اس لیے ری سیٹ کرنے کو کچھ نہیں۔',
   'errors.mfa_reset_own':
     'آپ اپنا دو مرحلہ سائن اِن خود ری سیٹ نہیں کر سکتے۔ کسی دوسرے ایڈمنسٹریٹر سے کہیں۔',
+  'errors.mobile_mfa_enrolment_required':
+    'آپ کی تنظیم موبائل ایپ پر دو مرحلہ سائن اِن لازمی کرتی ہے۔ اسے اپنے اکاؤنٹ میں ترتیب دیں، پھر دوبارہ تبدیل کریں۔',
+  'errors.mobile_not_allowed':
+    'آپ کی تنظیم موبائل ایپ کی اجازت نہیں دیتی۔ SupportX ویب براؤزر میں استعمال کریں۔',
+  'errors.mobile_session_required': 'یہ صرف SupportX موبائل ایپ پڑھ سکتی ہے۔',
   'errors.monitoring_connection_name_taken': 'اس نام کا ایک اور MonetX کنکشن پہلے سے موجود ہے۔',
   'errors.monitoring_connection_not_found': 'MonetX کنکشن نہیں ملا۔',
   'errors.monitoring_incidents_not_available': 'MonetX کے مسائل سے ابھی واقعات نہیں بنائے جا سکتے۔',
@@ -1374,6 +1392,8 @@ export const ur: LabelResource = {
     'آپ کی تنظیم سنگل سائن آن کا تقاضا کرتی ہے۔ پاس ورڈ کے بجائے اپنی تنظیم کے اکاؤنٹ سے سائن اِن کریں۔',
   'errors.sso_required_needs_break_glass':
     'سنگل سائن آن لازمی کرنے سے پہلے کم از کم ایک ہنگامی منتظم، دو مرحلہ سائن اِن کے ساتھ، مقرر کریں۔',
+  'errors.sso_secret_not_kept':
+    'سائن اِن کی سروس نے اس سیٹ اپ کا کلائنٹ سیکرٹ کھو دیا۔ کچھ محفوظ نہیں ہوا؛ کلائنٹ سیکرٹ دوبارہ درج کر کے محفوظ کریں۔',
   'errors.sso_switch_off_first':
     'رابطے کا طریقہ بدلنے سے پہلے سیٹ اپ بند کریں، تاکہ کوئی باہر نہ رہ جائے۔',
   'errors.sso_switched_off': 'آزمانے سے پہلے سیٹ اپ چالو کریں یا اسے بدلیں۔',
