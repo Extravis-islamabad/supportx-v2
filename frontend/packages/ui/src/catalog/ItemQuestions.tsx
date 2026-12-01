@@ -27,6 +27,8 @@ export interface ItemQuestionsProps {
   disabled?: boolean;
   renderPerson?: QuestionFieldProps['renderPerson'];
   renderFiles?: QuestionFieldProps['renderFiles'];
+  /** The requested-for person, for asset lookups scoped to "mine" (WP-047b S2c). */
+  forUser?: string | null;
   testId?: string;
 }
 
@@ -42,6 +44,7 @@ export function ItemQuestions({
   disabled = false,
   renderPerson,
   renderFiles,
+  forUser = null,
   testId = 'item-questions',
 }: ItemQuestionsProps) {
   const known = new Set(sections.map((s) => s.key));
@@ -65,6 +68,7 @@ export function ItemQuestions({
         disabled={disabled}
         renderPerson={renderPerson}
         renderFiles={renderFiles}
+        forUser={forUser}
       />
     </Form.Item>
   );

@@ -1798,6 +1798,24 @@ with lane C's WP-034.
     `estimated_cost`.
   - Gaps: an organization cost-centre list (lane B's module); the actual cost beside the charged
     amount in the export needs a stored figure (follow-up); what is charged awaits Haider.
+- [~] **S2, item forms** (REQ-CAT-011, -010 Essentials; REQ-CAT-009 Professional), migration
+  0215, draft (lane C blocks the forms and the gate, lane B reviews lookups and the mail table):
+  - **Rules and sections (011):** the form-rule engine moved to `app/shared/form_rules.py` and
+    runs on item forms: sections (up to 10) shown or hidden whole, rules over the answers and the
+    quantity, enforced in the one answer check every path uses; an answer to a hidden question
+    is refused (`not_shown`, AC1); the browser twin runs the shared
+    `docs/architecture/item-form-vectors.json` (AC2). Admin: sections and the rule editor.
+  - **Repeating rows (010):** a `table` question (1-10 columns, 1-50 rows); more rows refused
+    (AC1); a table on the record and in the approval and received notices (AC2), through a new
+    notification `TableValue` built under lane B's conditions (escaped, capped, one level deep,
+    right to left, "N rows" in subjects and in-app text, never logged).
+  - **Lookups (009):** asset (mine or visible), CI, site and department questions, one or up to
+    10; each named record checked on the server for the person filling the form (`not_visible`,
+    AC2), an asset "mine" only the requested-for person's and only if the submitter may see it;
+    the chosen assets and CIs linked to the request in the same transaction (AC3).
+  - Follow-ups: a rule setting an option's price waits for S4 (then a D-192 material edit); the
+    D-192 materiality test for lookup answers once #656 is on main; a table's cell errors shown
+    under the table in the forms (today the server's codes map to the table as a whole).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 

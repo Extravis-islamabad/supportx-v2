@@ -41,7 +41,22 @@ export const ar: LabelResource = {
   'notice.sign_in_secret.expired': 'انتهت',
   'notice.sign_in_secret.item_certificate': 'شهادة التوقيع',
   'notice.sign_in_secret.item_client_secret': 'سر العميل',
+  'notification.answers.answer': 'الإجابة',
+  'notification.answers.question': 'السؤال',
+  'notification.answers.someone': 'شخص ما',
   'notification.open_record': 'فتح {{id}}',
+  'notification.table_more_rows_few': 'و{{count}} صفوف أخرى غير معروضة هنا',
+  'notification.table_more_rows_many': 'و{{count}} صفًا آخر غير معروض هنا',
+  'notification.table_more_rows_one': 'وصف واحد آخر غير معروض هنا',
+  'notification.table_more_rows_other': 'و{{count}} صف آخر غير معروض هنا',
+  'notification.table_more_rows_two': 'وصفان آخران غير معروضين هنا',
+  'notification.table_more_rows_zero': 'ولا صفوف أخرى',
+  'notification.table_rows_few': '{{count}} صفوف',
+  'notification.table_rows_many': '{{count}} صفًا',
+  'notification.table_rows_one': 'صف واحد',
+  'notification.table_rows_other': '{{count}} صف',
+  'notification.table_rows_two': 'صفان',
+  'notification.table_rows_zero': 'لا صفوف',
   'notification_area.announcement': 'الإعلانات',
   'notification_area.approval_delegation': 'تفويضات الموافقة',
   'notification_area.asset': 'الأصول',
@@ -847,7 +862,7 @@ export const ar: LabelResource = {
   'notification_template.service_request.approval_fallback.subject':
     'موافقة بالانتظار: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'مرحبًا {{ recipient.name }}،\n\nطلب {{ requester.name }} {{ record.display_id }} «{{ record.title }}» وهو بانتظار موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
+    'مرحبًا {{ recipient.name }}،\n\nطلب {{ requester.name }} {{ record.display_id }} «{{ record.title }}» وهو بانتظار موافقتك.\n\n{{ service_request.answers }}\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} بانتظار موافقتك: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -889,7 +904,7 @@ export const ar: LabelResource = {
   'notification_template.service_request.ready_to_fulfil.subject':
     'جاهز للتنفيذ: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.received.body':
-    'مرحبًا {{ recipient.name }}،\n\nاستلمنا طلبك «{{ record.title }}» وسجّلناه برقم {{ record.display_id }}. سنبقيك على اطلاع.',
+    'مرحبًا {{ recipient.name }}،\n\nاستلمنا طلبك «{{ record.title }}» وسجّلناه برقم {{ record.display_id }}. سنبقيك على اطلاع.\n\n{{ service_request.answers }}',
   'notification_template.service_request.received.in_app':
     'استلمنا {{ record.display_id }}: {{ record.title }}',
   'notification_template.service_request.received.subject':
@@ -1023,6 +1038,7 @@ export const ar: LabelResource = {
   'notification_variable.security.place': 'تسجيل الدخول › المكان التقريبي',
   'notification_variable.security.when': 'تسجيل الدخول › الوقت',
   'notification_variable.service_account.name': 'حساب الخدمة › الاسم',
+  'notification_variable.service_request.answers': 'الطلب › الإجابات',
   'notification_variable.sign_in_secret.expires': 'تسجيل الدخول الموحّد › ينتهي في',
   'notification_variable.sign_in_secret.item': 'تسجيل الدخول الموحّد › ما سينتهي',
   'notification_variable.sign_in_secret.left': 'تسجيل الدخول الموحّد › الوقت المتبقي',

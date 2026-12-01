@@ -703,6 +703,7 @@ export const ur: LabelResource = {
   'errors.field.not_in_past': 'یہ وقت ماضی کا ہونا چاہیے۔',
   'errors.field.not_shown':
     'فارم کے اصول اس سوال کو چھپاتے ہیں، اس لیے اس کا جواب نہیں دیا جا سکتا۔',
+  'errors.field.not_visible': 'ایسا منتخب کریں جو آپ دیکھ سکیں۔',
   'errors.field.note_too_long': 'نوٹ زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
   'errors.field.number_already_used':
     'یہ نمبر پہلے ہی استعمال ہو چکا ہے۔ {{minimum}} یا اس سے زیادہ منتخب کریں۔',
@@ -887,6 +888,7 @@ export const ur: LabelResource = {
   'errors.field.too_many_questions': 'فارم میں زیادہ سے زیادہ 30 سوال ہو سکتے ہیں۔',
   'errors.field.too_many_recipients': 'زیادہ سے زیادہ 50 افراد اور 20 گروپ۔',
   'errors.field.too_many_records': 'زیادہ سے زیادہ {{max}} ریکارڈ منتخب کریں۔',
+  'errors.field.too_many_rows': 'قطاریں اس سوال کی حد سے زیادہ ہیں۔',
   'errors.field.too_many_rules':
     'ایک مرحلے میں زیادہ سے زیادہ 5 خودکار منظوری کے قواعد ہو سکتے ہیں۔',
   'errors.field.too_many_stages': 'ایک منظوری میں زیادہ سے زیادہ 10 مراحل ہو سکتے ہیں۔',

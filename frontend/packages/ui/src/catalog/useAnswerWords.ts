@@ -37,6 +37,18 @@ export function useAnswerWords(): (
         return typeof value === 'string'
           ? (people?.[value]?.display_name ?? t('catalog.answer.someone'))
           : '';
+      case 'asset':
+      case 'ci':
+      case 'site':
+      case 'department':
+        // The record pages name linked records themselves; here only a count (rule d: no IDs).
+        return t('catalog.answer.records', {
+          count: Array.isArray(value) ? value.length : 1,
+        });
+      case 'table':
+        return Array.isArray(value) && value.length > 0
+          ? t('catalog.answer.rows', { count: value.length })
+          : '';
       case 'attachment':
         return Array.isArray(value) ? t('catalog.answer.files', { count: value.length }) : '';
       default:

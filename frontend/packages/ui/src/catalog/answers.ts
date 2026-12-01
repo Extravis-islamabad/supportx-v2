@@ -2,7 +2,10 @@ import type { CatalogQuestion } from '@supportx/api-client';
 
 // Catalog form answers (WP-031 plan D6): the values the API takes, per question kind.
 
-export type QuestionValue = string | number | boolean | string[] | null;
+/** One row of a table question's answer (WP-047b S2b): its cells by column key. */
+export type TableRow = Record<string, unknown>;
+
+export type QuestionValue = string | number | boolean | string[] | TableRow[] | null;
 
 export const TEXT_MAX = 2000;
 export const LONG_TEXT_MAX = 10_000;

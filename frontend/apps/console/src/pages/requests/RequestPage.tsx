@@ -31,6 +31,8 @@ import {
   RecordPage,
   reportError,
   useAccess,
+  TableAnswer,
+  tableRows,
   useAnswerWords,
   useAppearance,
   useDateTime,
@@ -501,10 +503,14 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                   )}
                   {questions.map((q) => (
                     <Descriptions.Item key={q.key} label={q.label[locale] ?? q.label.en ?? q.key}>
-                      {answerWords(q, r.answers?.[q.key]) || (
-                        <Typography.Text type="secondary">
-                          {t('catalog.answer.not_given')}
-                        </Typography.Text>
+                      {q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
+                        <TableAnswer question={q} value={r.answers?.[q.key]} locale={locale} />
+                      ) : (
+                        answerWords(q, r.answers?.[q.key]) || (
+                          <Typography.Text type="secondary">
+                            {t('catalog.answer.not_given')}
+                          </Typography.Text>
+                        )
                       )}
                     </Descriptions.Item>
                   ))}

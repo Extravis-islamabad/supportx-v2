@@ -39,7 +39,14 @@ export const en = {
   'notice.sign_in_secret.expired': 'has run out',
   'notice.sign_in_secret.item_certificate': 'signing certificate',
   'notice.sign_in_secret.item_client_secret': 'client secret',
+  'notification.answers.answer': 'Answer',
+  'notification.answers.question': 'Question',
+  'notification.answers.someone': 'Someone',
   'notification.open_record': 'Open {{id}}',
+  'notification.table_more_rows_one': 'and 1 more row, not shown here',
+  'notification.table_more_rows_other': 'and {{count}} more rows, not shown here',
+  'notification.table_rows_one': '1 row',
+  'notification.table_rows_other': '{{count}} rows',
   'notification_area.announcement': 'Announcements',
   'notification_area.approval_delegation': 'Approval delegations',
   'notification_area.asset': 'Assets',
@@ -850,7 +857,7 @@ export const en = {
   'notification_template.service_request.approval_fallback.subject':
     'Approval waiting: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'Hello {{ recipient.name }},\n\n{{ requester.name }} asks for {{ record.display_id }} "{{ record.title }}", and it waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
+    'Hello {{ recipient.name }},\n\n{{ requester.name }} asks for {{ record.display_id }} "{{ record.title }}", and it waits for your approval.\n\n{{ service_request.answers }}\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} waits for your approval: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -892,7 +899,7 @@ export const en = {
   'notification_template.service_request.ready_to_fulfil.subject':
     'Ready to fulfil: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.received.body':
-    'Hello {{ recipient.name }},\n\nWe received your request "{{ record.title }}" and logged it as {{ record.display_id }}. We will keep you updated.',
+    'Hello {{ recipient.name }},\n\nWe received your request "{{ record.title }}" and logged it as {{ record.display_id }}. We will keep you updated.\n\n{{ service_request.answers }}',
   'notification_template.service_request.received.in_app':
     'We received {{ record.display_id }}: {{ record.title }}',
   'notification_template.service_request.received.subject':
@@ -1031,6 +1038,7 @@ export const en = {
   'notification_variable.security.place': 'Sign-in › Approximate place',
   'notification_variable.security.when': 'Sign-in › Time',
   'notification_variable.service_account.name': 'Service account › Name',
+  'notification_variable.service_request.answers': 'Request › Answers',
   'notification_variable.sign_in_secret.expires': 'Single sign-on › Runs out on',
   'notification_variable.sign_in_secret.item': 'Single sign-on › What runs out',
   'notification_variable.sign_in_secret.left': 'Single sign-on › Time left',

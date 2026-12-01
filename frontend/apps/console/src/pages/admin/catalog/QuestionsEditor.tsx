@@ -25,6 +25,7 @@ import type {
 import { lengthLimit, textIn, useAppearance, useLabel } from '@supportx/ui';
 
 import { keyFrom } from './keys';
+import { TableColumnsEditor } from './TableColumnsEditor';
 
 const KINDS: CatalogQuestionKind[] = [
   'text',
@@ -42,7 +43,14 @@ const KINDS: CatalogQuestionKind[] = [
   'url',
   'person',
   'attachment',
+  'table',
+  // WP-047b S2c (REQ-CAT-009, Professional): records the person filling the form may see.
+  'asset',
+  'ci',
+  'site',
+  'department',
 ];
+const LOOKUPS = new Set<CatalogQuestionKind>(['asset', 'ci', 'site', 'department']);
 const AUDIENCES = ['requester', 'technician', 'approver'] as const;
 const LANGUAGES = ['en', 'ar', 'ur'] as const;
 const CHOICES = new Set<CatalogQuestionKind>(['choice', 'multi_choice']);
@@ -210,6 +218,26 @@ export function QuestionsEditor({
                       options: CHOICES.has(kind) ? question.options : [],
                       option_labels: CHOICES.has(kind) ? question.option_labels : {},
                       default: null,
+                      // WP-047b S2b: a table starts with one text column and 10 rows.
+                      columns:
+                        kind === 'table'
+                          ? (question.columns?.length ?? 0) > 0
+                            ? question.columns
+                            : [
+                                {
+                                  key: 'item',
+                                  label: { en: t('catalog_admin.table.first_column') },
+                                  kind: 'text',
+                                  required: false,
+                                  options: [],
+                                  option_labels: {},
+                                },
+                              ]
+                          : [],
+                      max_rows: kind === 'table' ? (question.max_rows ?? 10) : null,
+                      // WP-047b S2c: an asset lookup starts with the requested-for person's own.
+                      scope: kind === 'asset' ? (question.scope ?? 'mine') : null,
+                      multiple: LOOKUPS.has(kind) ? question.multiple : null,
                     });
                   }}
                   options={KINDS.map((k) => ({ value: k, label: t(`catalog_question_kind.${k}`) }))}
@@ -279,6 +307,48 @@ export function QuestionsEditor({
                 limit={500}
               />
             </Form.Item>
+            {LOOKUPS.has(question.kind) && (
+              <Flex gap={16} wrap>
+                {question.kind === 'asset' && (
+                  <Form.Item label={t('catalog_admin.form.scope')} style={{ minWidth: 260 }}>
+                    <Select
+                      value={question.scope ?? 'mine'}
+                      onChange={(scope: 'mine' | 'visible') => {
+                        put(index, { scope });
+                      }}
+                      options={(['mine', 'visible'] as const).map((s) => ({
+                        value: s,
+                        label: t(`catalog_asset_scope.${s}`),
+                      }))}
+                      aria-label={t('catalog_admin.form.scope')}
+                      data-testid={`cat-question-${String(index)}-scope`}
+                      disabled={disabled}
+                    />
+                  </Form.Item>
+                )}
+                <Form.Item label={t('catalog_admin.form.multiple')}>
+                  <Switch
+                    checked={question.multiple === true}
+                    onChange={(multiple) => {
+                      put(index, { multiple });
+                    }}
+                    aria-label={t('catalog_admin.form.multiple')}
+                    data-testid={`cat-question-${String(index)}-multiple`}
+                    disabled={disabled}
+                  />
+                </Form.Item>
+              </Flex>
+            )}
+            {question.kind === 'table' && (
+              <TableColumnsEditor
+                question={question}
+                onChange={(next) => {
+                  put(index, next);
+                }}
+                index={index}
+                disabled={disabled}
+              />
+            )}
             {CHOICES.has(question.kind) && (
               <Form.Item label={t('catalog_admin.form.options')}>
                 <OptionsEditor
@@ -339,7 +409,7 @@ export function QuestionsEditor({
  * A choice question's options: each a stable code and its words per language, and (WP-047b
  * S1, REQ-CAT-020; Professional) an extra price, in the base currency.
  */
-function OptionsEditor({
+export function OptionsEditor({
   question,
   onChange,
   priced,

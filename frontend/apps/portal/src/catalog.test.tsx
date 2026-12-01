@@ -133,6 +133,64 @@ function api(routes: Record<string, unknown> = {}) {
 }
 
 describe('portal catalog', () => {
+  it('WP-047b S2b (REQ-CAT-010 AC1): rows are added up to the maximum and sent as rows', async () => {
+    const access: CatalogItem = {
+      ...reset,
+      questions: [
+        {
+          key: 'people',
+          restarts_approval: false,
+          label: { en: 'People' },
+          kind: 'table',
+          required: true,
+          options: [],
+          option_labels: {},
+          help: {},
+          default: null,
+          shown_to: ['requester'],
+          max_rows: 2,
+          columns: [
+            {
+              key: 'name',
+              label: { en: 'Name' },
+              kind: 'text',
+              required: true,
+              options: [],
+              option_labels: {},
+            },
+          ],
+        },
+      ],
+    };
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: access },
+      'POST /api/v1/service-requests': {
+        status: 201,
+        body: { id: SR, display_id: 'SR-9', version: 1 },
+      },
+    });
+    render(<App />);
+    const add = await screen.findByTestId('sr-q-people-add');
+    fireEvent.click(add);
+    fireEvent.change(await screen.findByTestId('sr-q-people-0-name'), {
+      target: { value: 'Sara' },
+    });
+    fireEvent.click(add);
+    fireEvent.change(await screen.findByTestId('sr-q-people-1-name'), {
+      target: { value: 'Ali' },
+    });
+    expect(add).toHaveProperty('disabled', true); // two is the most
+    fireEvent.click(screen.getByTestId('portal-cat-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
+    });
+    const [sent] = fake.find('POST', '/api/v1/service-requests');
+    expect((sent?.body as { answers: Record<string, unknown> }).answers).toEqual({
+      people: [{ name: 'Sara' }, { name: 'Ali' }],
+    });
+  });
+
   it('WP-047b S2a (REQ-CAT-011 AC1): a rule shows the laptop section only for a laptop; hidden answers are not sent', async () => {
     const q = (key: string, extra: Partial<CatalogItem['questions'][number]>) => ({
       key,

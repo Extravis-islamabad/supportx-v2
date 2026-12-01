@@ -294,6 +294,7 @@ export function CatalogItemPage() {
             }}
             problems={problems}
             locale={locale}
+            forUser={onBehalf}
             testId="portal-cat-questions"
           />
           {asksQuantity && (

@@ -351,6 +351,7 @@ export function NewRequestPage() {
                   setAnswers({ ...shown, [qKey]: value });
                 }}
                 locale={locale}
+                forUser={requester}
                 testId="sr-questions"
                 renderPerson={({ id, value, onChange, disabled }) => (
                   <UserPicker
