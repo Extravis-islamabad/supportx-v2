@@ -86,6 +86,14 @@ async def open_for(
     return found
 
 
+async def render_invite(session: AsyncSession, invite: SurveyInvite, language: str) -> OpenSurvey:
+    """One invite's survey in `language`; an expired one is refused (D-191)."""
+    if invite.expires_at <= datetime.now(UTC):
+        raise Conflict(code=EXPIRED)
+    version = await _version(session, invite)
+    return OpenSurvey(invite, rules.render(version.content, language))
+
+
 async def invite_for_token(session: AsyncSession, token: str) -> SurveyInvite:
     """The invite a mail link names; a used, unknown or foreign token reads as not found."""
     invite = await session.scalar(

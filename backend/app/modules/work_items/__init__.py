@@ -61,6 +61,8 @@ from app.modules.work_items.api.portal_routes import router as portal_router
 from app.modules.work_items.api.portal_task_routes import router as portal_task_router
 from app.modules.work_items.api.repeat_routes import router as repeat_router
 from app.modules.work_items.api.routes import build_router
+from app.modules.work_items.api.survey_answer_routes import portal_router as survey_portal_router
+from app.modules.work_items.api.survey_answer_routes import public_router as survey_link_router
 from app.modules.work_items.api.survey_routes import router as survey_router
 from app.modules.work_items.domain.closure import OpenItem, OpenWorkKind
 from app.modules.work_items.domain.types import (
@@ -270,6 +272,8 @@ module = ModuleSpec(
         draft_router,  # REQ-INC-019: kept drafts of unsent create forms
         notify_links_router,  # WP-046a S6: stop mails to an address kept informed
         portal_request_router,  # WP-030 D9
+        survey_portal_router,  # survey engine SV2: pending surveys (PRT-012)
+        survey_link_router,  # SV2: the one-click mail link (D-191), no sign-in
         portal_task_router,  # WP-047a S5: task-only owners' own tasks
         portal_home_router,  # WP-032 D1
         approval_settings_router,  # D-146: the approval chair (WP-048b S2)
@@ -294,6 +298,8 @@ module = ModuleSpec(
         INCIDENT.feature,  # kept drafts (incident-new)
         INCIDENT.feature,  # stopping mails to people kept informed (WP-046a S6)
         SERVICE_REQUEST.feature,
+        None,  # pending surveys (SV2): incidents and requests both send them; the invite decides
+        None,  # the survey link (SV2): no session, the token is the credential
         SERVICE_REQUEST.feature,  # task-only owners' own plan tasks (WP-047a S5)
         INCIDENT.feature,  # the portal home's summary: the portal is the incident feature's
         None,  # approval settings: the engine is core, every type with approvals uses them
