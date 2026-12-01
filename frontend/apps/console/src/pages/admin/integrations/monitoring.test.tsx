@@ -1,5 +1,6 @@
+import { MutationObserver } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { MonitoringConnection, ProblemPolicy } from '@supportx/api-client';
 import { fakePermissions, fakeSession } from '@supportx/api-client/testing';
@@ -129,6 +130,28 @@ describe('Admin › Integrations › Monitoring', () => {
     expect(screen.getByText(/shown only this once/)).toBeTruthy();
     expect(screen.getByText(/The previous secret keeps working until/)).toBeTruthy();
     expect(fake.find('POST', SECRET)[0]?.headers.get('if-match')).toBe('"4"');
+  });
+
+  it('drops the secret from the mutation state when the dialog closes', async () => {
+    window.history.pushState({}, '', PAGE);
+    const reset = vi.spyOn(MutationObserver.prototype, 'reset');
+    api({
+      me: MANAGER,
+      routes: routes({
+        [`POST ${SECRET}`]: { body: { secret: 'whsec-gone-after', previous_valid_until: null } },
+      }),
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('monitoring-new-secret'));
+    await screen.findByTestId('monitoring-secret-value');
+    const before = reset.mock.calls.length;
+    fireEvent.click(screen.getByText("I've copied it"));
+    // The dialog's leave animation keeps its last render in jsdom; what matters is that the
+    // mutation, which held the secret, is reset.
+    await waitFor(() => {
+      expect(reset.mock.calls.length).toBeGreaterThan(before);
+    });
+    reset.mockRestore();
   });
 
   it('saves the two maps and the recovery option, and names missing rights by label', async () => {

@@ -146,6 +146,12 @@ function WebhookSection({ connection }: { connection: MonitoringConnection }) {
   const refusal = useRefusal();
   const [shown, setShown] = useState<NewWebhookSecret | null>(null);
   const [error, setError] = useState<string[] | null>(null);
+  // Closing drops the secret from the mutation's state too (lane C's #660 note 4): it was
+  // shown once and must not linger in memory for a later render or a devtools peek.
+  const close = () => {
+    setShown(null);
+    rotate.reset();
+  };
   const newSecret = () => {
     setError(null);
     rotate.mutate(
@@ -184,12 +190,8 @@ function WebhookSection({ connection }: { connection: MonitoringConnection }) {
       <Modal
         open={shown !== null}
         title={t('monitoring.webhook.secret_title')}
-        onOk={() => {
-          setShown(null);
-        }}
-        onCancel={() => {
-          setShown(null);
-        }}
+        onOk={close}
+        onCancel={close}
         cancelButtonProps={{ style: { display: 'none' } }}
         okText={t('monitoring.webhook.secret_done')}
         destroyOnHidden
