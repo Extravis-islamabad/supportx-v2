@@ -1056,10 +1056,12 @@ class AuthService:
                 # Keycloak could not be told: never loop through sign-in, say so instead.
                 raise PermissionDenied(code="mfa_enrolment_unavailable")
             raise MfaEnrolmentDue
-        had_factor = (
-            mfa_rules.set_up_before(synced.factors_created_ms, identity.auth_time)
-            if synced.factors_created_ms is not None
-            else synced.enrolled_before
+        # Held before this sign-in: SupportX recorded it at an earlier one, or Keycloak's own
+        # creation time is plainly older than this sign-in (#659's e2e: Keycloak may stamp
+        # auth_time after the factor it enrolled in this very flow).
+        had_factor = synced.enrolled_before or (
+            synced.factors_created_ms is not None
+            and mfa_rules.set_up_before(synced.factors_created_ms, identity.auth_time)
         )
         refusal = mfa_rules.second_factor_refusal(
             # Break-glass, and a mobile sign-in where the tenant asks for a second factor on
