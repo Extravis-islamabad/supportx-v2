@@ -3224,6 +3224,16 @@ class SurveyInvite(TenantEntity):
         ),
         Index("ix_survey_invites_tenant_item", "tenant_id", "work_item_id"),
         Index("uq_survey_invites_token", "token_hash", unique=True),
+        # SV2 (0216): one real invite per record per closure round.
+        Index(
+            "uq_survey_invites_tenant_item_round",
+            "tenant_id",
+            "work_item_id",
+            "round",
+            unique=True,
+            postgresql_where=text("NOT is_test"),
+        ),
+        CheckConstraint("round >= 0", name="round_not_negative"),
     )
 
     definition_id: Mapped[uuid.UUID]
@@ -3235,6 +3245,8 @@ class SurveyInvite(TenantEntity):
     expires_at: Mapped[datetime]
     answered_at: Mapped[datetime | None]
     is_test: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # SV2 (0216): the record's closure round (its reopen count when it closed).
+    round: Mapped[int] = mapped_column(Integer, server_default="0")
 
 
 class SurveyResponse(TenantEntity):
