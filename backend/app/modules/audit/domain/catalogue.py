@@ -645,6 +645,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("asset.product_deleted", AuditCategory.CONFIGURATION, "assets"),
     # ai (WP-037)
     ("ai.settings_changed", AuditCategory.CONFIGURATION, "ai"),
+    # REQ-AI-033 (WP-059a S4): opening one AI call log entry (who and when).
+    ("ai.call_viewed", AuditCategory.DATA, "ai"),
     # D-131: every deletion of AI conversation text is audited (retention purge, erasure)
     ("ai.calls_purged", AuditCategory.DATA, "ai"),
     ("ai.calls_erased", AuditCategory.DATA, "ai"),

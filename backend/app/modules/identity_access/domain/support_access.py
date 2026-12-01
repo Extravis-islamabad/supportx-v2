@@ -217,7 +217,7 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         **_never("erasure_legal_hold", "audit.manage_holds", "people.erase"),
         **_never("exports_bulk", "people.export"),
         **_never("branding", "branding.manage"),
-        **_never("ai_admin", "ai.manage"),
+        **_never("ai_admin", "ai.manage", "ai.view_logs"),
         **_never(
             "speaks_for_tenant",
             "announcements.view",

@@ -35,6 +35,8 @@ export const ar: LabelResource = {
   'ai_outcome.accepted': 'مقبول',
   'ai_outcome.discarded': 'مرفوض',
   'ai_outcome.edited': 'معدَّل',
+  'ai_outcome.ignored': 'تم تجاهله',
+  'ai_outcome.rejected': 'مرفوض',
   'ai_settings.always_masked': 'النموذج خارج منشأتك: تُخفى البيانات الشخصية دائمًا.',
   'ai_settings.confirm_master_off': 'إيقاف الذكاء الاصطناعي للجميع؟',
   'ai_settings.confirm_off': 'إيقاف «{{feature}}»؟',
@@ -78,6 +80,7 @@ export const ar: LabelResource = {
   'ai_writing_style.longer': 'اجعله أطول',
   'ai_writing_style.shorter': 'اجعله أقصر',
   'ai_writing_style.translate': 'ترجم',
+  'audit.action.ai.call_viewed': 'فتح سجل استدعاء للذكاء الاصطناعي',
   'audit.action.ai.calls_erased': 'حُذف نص محادثات شخص مع الذكاء الاصطناعي (محو البيانات)',
   'audit.action.ai.calls_purged': 'حُذف نص محادثات الذكاء الاصطناعي بعد انتهاء مدة الاحتفاظ',
   'audit.action.ai.embeddings_purged':
@@ -103,9 +106,12 @@ export const ar: LabelResource = {
   'event_type.ai.settings.changed': 'تغيّرت إعدادات الذكاء الاصطناعي',
   'event_type.ai.summary.changed': 'أُعدّ ملخص المحادثة أو لم يعد حديثًا',
   'nav.admin_ai': 'الذكاء الاصطناعي',
-  // AI gateway (WP-037).
   'permission.ai.manage': 'إدارة الذكاء الاصطناعي',
   'permission.ai.manage.description':
     'تشغيل الذكاء الاصطناعي وميزاته أو إيقافها، واختيار الإخفاء ومدة الاحتفاظ بنصوص طلبات الذكاء الاصطناعي.',
+  // AI gateway (WP-037).
+  'permission.ai.view_logs': 'عرض سجل الذكاء الاصطناعي',
+  'permission.ai.view_logs.description':
+    'قراءة سجل استدعاءات الذكاء الاصطناعي: ما طُلب (بعد الإخفاء) وما عاد وما فعله الأشخاص به. يُسجَّل فتح كل إدخال.',
   'permission_module.ai': 'الذكاء الاصطناعي',
 };

@@ -49,12 +49,12 @@ from app.modules.ai.service.records import (
     register_record_access,
     unregister_record_access,
 )
-from app.modules.ai.service.settings import MANAGE
+from app.modules.ai.service.settings import LOGS_VIEW, MANAGE
 from app.modules.ai.service.summaries import on_conversation_changed
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
 
-PERMISSIONS = (PermissionSpec(MANAGE, AI_FEATURE),)
+PERMISSIONS = (PermissionSpec(MANAGE, AI_FEATURE), PermissionSpec(LOGS_VIEW, AI_FEATURE))
 
 
 EMBEDDINGS_STATE = "ai_embeddings"

@@ -35,6 +35,8 @@ export const ur: LabelResource = {
   'ai_outcome.accepted': 'قبول شدہ',
   'ai_outcome.discarded': 'رد شدہ',
   'ai_outcome.edited': 'ترمیم شدہ',
+  'ai_outcome.ignored': 'نظر انداز',
+  'ai_outcome.rejected': 'مسترد',
   'ai_settings.always_masked': 'ماڈل آپ کی تنصیب سے باہر ہے: ذاتی ڈیٹا ہمیشہ چھپایا جاتا ہے۔',
   'ai_settings.confirm_master_off': 'سب کے لیے AI بند کریں؟',
   'ai_settings.confirm_off': '“{{feature}}” بند کریں؟',
@@ -79,6 +81,7 @@ export const ur: LabelResource = {
   'ai_writing_style.longer': 'طویل کریں',
   'ai_writing_style.shorter': 'مختصر کریں',
   'ai_writing_style.translate': 'ترجمہ کریں',
+  'audit.action.ai.call_viewed': 'AI کال لاگ کا اندراج کھولا',
   'audit.action.ai.calls_erased': 'کسی شخص کی AI گفتگو کا متن حذف کیا (ڈیٹا مٹانا)',
   'audit.action.ai.calls_purged': 'محفوظ رکھنے کی مدت کے بعد AI گفتگو کا متن حذف کیا',
   'audit.action.ai.embeddings_purged': 'ریکارڈز کا AI تلاش انڈیکس حذف کیا (AI بند کیا گیا)',
@@ -102,9 +105,12 @@ export const ur: LabelResource = {
   'event_type.ai.settings.changed': 'AI کی ترتیبات بدلیں',
   'event_type.ai.summary.changed': 'گفتگو کا خلاصہ بنا یا پرانا ہو گیا',
   'nav.admin_ai': 'AI',
-  // AI gateway (WP-037).
   'permission.ai.manage': 'AI کا انتظام',
   'permission.ai.manage.description':
     'AI اور اس کی خصوصیات آن یا آف کریں، ماسکنگ اور AI کالز کا متن رکھنے کی مدت چنیں۔',
+  // AI gateway (WP-037).
+  'permission.ai.view_logs': 'AI لاگ دیکھیں',
+  'permission.ai.view_logs.description':
+    'AI کالز کا لاگ پڑھیں: کیا پوچھا گیا (چھپا کر)، کیا جواب آیا، اور لوگوں نے اس کے ساتھ کیا کیا۔ ہر اندراج کھولنا ریکارڈ ہوتا ہے۔',
   'permission_module.ai': 'AI',
 };

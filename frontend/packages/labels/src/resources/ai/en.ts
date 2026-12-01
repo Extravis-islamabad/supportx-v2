@@ -33,6 +33,8 @@ export const en = {
   'ai_outcome.accepted': 'Accepted',
   'ai_outcome.discarded': 'Discarded',
   'ai_outcome.edited': 'Edited',
+  'ai_outcome.ignored': 'Ignored',
+  'ai_outcome.rejected': 'Rejected',
   'ai_settings.always_masked':
     'The model is outside your installation: personal data is always masked.',
   'ai_settings.confirm_master_off': 'Switch off AI for everyone?',
@@ -77,6 +79,7 @@ export const en = {
   'ai_writing_style.longer': 'Make longer',
   'ai_writing_style.shorter': 'Make shorter',
   'ai_writing_style.translate': 'Translate',
+  'audit.action.ai.call_viewed': 'Opened an AI call log entry',
   'audit.action.ai.calls_erased': 'Deleted a person\u2019s AI conversation text (erasure)',
   'audit.action.ai.calls_purged': 'Deleted AI conversation text after its retention period',
   'audit.action.ai.embeddings_purged': 'Deleted the AI search index of records (AI switched off)',
@@ -102,9 +105,12 @@ export const en = {
   'event_type.ai.settings.changed': 'AI settings changed',
   'event_type.ai.summary.changed': 'Conversation summary made or out of date',
   'nav.admin_ai': 'AI',
-  // AI gateway (WP-037).
   'permission.ai.manage': 'Manage AI',
   'permission.ai.manage.description':
     'Switch AI and its features on or off, choose masking and how long AI call text is kept.',
+  // AI gateway (WP-037).
+  'permission.ai.view_logs': 'View the AI log',
+  'permission.ai.view_logs.description':
+    'Read the log of AI calls: what was asked (masked), what came back, and what people did with it. Opening an entry is recorded.',
   'permission_module.ai': 'AI',
 } as const;
