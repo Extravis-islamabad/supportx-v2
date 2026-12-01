@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    ForeignKeyConstraint,
     Index,
     Integer,
     SmallInteger,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.dialects.postgresql.base import ischema_names
@@ -23,6 +25,7 @@ from sqlalchemy.types import UserDefinedType
 from app.shared.db.models import (
     Actors,
     Base,
+    TenantEntity,
     TenantKeyed,
     TenantScoped,
     Timestamps,
@@ -55,6 +58,8 @@ class AiSettings(TenantKeyed, Base):
     log_retention_days: Mapped[int] = mapped_column(Integer, server_default="30")
     # Which parts summaries read (WP-038); None: the default, applied at read time.
     summary_sources: Mapped[list[str] | None] = mapped_column(ARRAY(String(20)))
+    # REQ-AI-016 (WP-059a S1): no cloud provider may be saved or called for this tenant.
+    local_only: Mapped[bool] = mapped_column(Boolean, server_default="false")
     version: Mapped[int] = mapped_column(Integer, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     updated_by: Mapped[uuid.UUID | None]
@@ -99,6 +104,103 @@ class AiCall(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
     error_code: Mapped[str | None] = mapped_column(String(60))
     outcome: Mapped[str | None] = mapped_column(String(10))
     text_purged_at: Mapped[datetime | None]
+    # WP-059a S1 (REQ-AI-012, 007): the provider row that served (None: the built-in local model),
+    # the route target that failed first when a fallback served, and calls on the tenant's own key.
+    provider_id: Mapped[uuid.UUID | None]
+    fallback_from: Mapped[str | None] = mapped_column(String(160))
+    byok: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+PROVIDER_TYPES = ("azure_openai", "openai", "anthropic", "google")  # cloud; local has no row
+HEALTH_STATES = ("untested", "ready", "unhealthy")
+
+
+class AiProvider(TenantEntity):
+    """A cloud provider a tenant admin set up (REQ-AI-006, 009, 010, 015, 023; WP-059a S1).
+
+    The built-in local model is not a row: it is the installation's own and always there. The
+    key lives in integrations' secret store (`secret_ref`), never here (REQ-AI-015). Terms are
+    confirmed once per provider before any route may use it (REQ-AI-010).
+    """
+
+    __tablename__ = "ai_providers"
+    __table_args__ = (
+        CheckConstraint(f"type IN {PROVIDER_TYPES!r}", name="type_code"),
+        CheckConstraint(f"health IN {HEALTH_STATES!r}", name="health_code"),
+        CheckConstraint("length(name) BETWEEN 1 AND 120", name="name_length"),
+        CheckConstraint("cardinality(allowed_models) BETWEEN 1 AND 20", name="models_count"),
+        UniqueConstraint("tenant_id", "id"),
+        Index(
+            "uq_ai_providers_name",
+            "tenant_id",
+            func.lower(text("name")),
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    type: Mapped[str] = mapped_column(String(20))
+    name: Mapped[str] = mapped_column(String(120))
+    endpoint: Mapped[str | None] = mapped_column(String(500))
+    region: Mapped[str | None] = mapped_column(String(60))
+    deployment: Mapped[str | None] = mapped_column(String(120))  # Azure OpenAI's deployment
+    allowed_models: Mapped[list[str]] = mapped_column(ARRAY(String(120)))
+    secret_ref: Mapped[uuid.UUID | None]
+    # The tenant's own account (BYOK, Enterprise): never counted against the fair-use allowance.
+    byok: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    no_training: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    zero_retention: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    terms_confirmed_at: Mapped[datetime | None]
+    terms_confirmed_by: Mapped[uuid.UUID | None]
+    health: Mapped[str] = mapped_column(String(10), server_default="untested")
+    health_checked_at: Mapped[datetime | None]
+    health_failure_code: Mapped[str | None] = mapped_column(String(60))
+
+
+class AiRoute(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
+    """Which provider and exact model serve a feature (REQ-AI-011, 012, 014; WP-059a S1).
+
+    `feature` NULL is the tenant's default route. A NULL provider is the built-in local model.
+    `previous_model` is the one a rollback restores (REQ-AI-014 AC3).
+    """
+
+    __tablename__ = "ai_routes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "provider_id"],
+            ["ai_providers.tenant_id", "ai_providers.id"],
+            name="fk_ai_routes_provider",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "fallback_provider_id"],
+            ["ai_providers.tenant_id", "ai_providers.id"],
+            name="fk_ai_routes_fallback_provider",
+        ),
+        CheckConstraint(
+            "fallback_model IS NOT NULL OR fallback_provider_id IS NULL", name="fallback_whole"
+        ),
+        Index(
+            "uq_ai_routes_default",
+            "tenant_id",
+            unique=True,
+            postgresql_where=text("feature IS NULL"),
+        ),
+        Index(
+            "uq_ai_routes_feature",
+            "tenant_id",
+            "feature",
+            unique=True,
+            postgresql_where=text("feature IS NOT NULL"),
+        ),
+    )
+
+    feature: Mapped[str | None] = mapped_column(String(40))
+    provider_id: Mapped[uuid.UUID | None]
+    model: Mapped[str] = mapped_column(String(120))
+    previous_model: Mapped[str | None] = mapped_column(String(120))
+    fallback_provider_id: Mapped[uuid.UUID | None]
+    fallback_model: Mapped[str | None] = mapped_column(String(120))
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
 
 
 # The embedding width of both approved models (bge-m3, multilingual-e5-large; D-131). The HNSW
