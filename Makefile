@@ -242,11 +242,18 @@ licence-check: ## The shipped JS dependencies' licences against the allow-list (
 	@if [ -f mobile/package.json ]; then (cd mobile && pnpm install --frozen-lockfile --prefer-offline >/dev/null); fi
 	$(BACKEND) uv run python -m tooling.licence_check ../frontend ../mobile
 
+# The only advisory the workspace may ignore, and until when (a decision each; never by editing
+# the workspace file alone). cross-spawn's GHSA-ghv9-86vm-4v8m: dev tools only, until 2026-12-15.
+ACCEPTED_GHSA := GHSA-ghv9-86vm-4v8m
+ACCEPTED_UNTIL := 20261215
+
 audit-frontend: not-shipped-check
-	@# D-174: no ignored advisory (picomatch's GHSA was withdrawn 2026-11-18); one may only come
-	@# back as a new decision, never by editing the workspace file alone.
-	@if grep -Eq 'ignoreGhsas|ignoreCves' frontend/pnpm-workspace.yaml; then \
-		echo "D-174: frontend/pnpm-workspace.yaml ignores an advisory; that needs a new decision"; \
+	@ignored=$$(sed -n '/ignoreGhsas:/,/^[^ #]/p' frontend/pnpm-workspace.yaml | grep -Eo 'GHSA-[a-z0-9-]+' | sort -u); \
+	if grep -q 'ignoreCves' frontend/pnpm-workspace.yaml || \
+		[ -n "$$(echo "$$ignored" | grep -vx '$(ACCEPTED_GHSA)')" ]; then \
+		echo "frontend/pnpm-workspace.yaml ignores an advisory with no decision behind it"; exit 1; fi; \
+	if [ -n "$$ignored" ] && [ "$$(date -u +%Y%m%d)" -gt $(ACCEPTED_UNTIL) ]; then \
+		echo "$(ACCEPTED_GHSA)'s ignore expired on $(ACCEPTED_UNTIL): lift cross-spawn to 7.1.x and remove it"; \
 		exit 1; fi
 	$(FRONTEND) pnpm audit || true
 	$(FRONTEND) pnpm audit --audit-level high
@@ -254,18 +261,20 @@ audit-frontend: not-shipped-check
 # D-174: picomatch is accepted only while nothing shipped uses it. The production dependency
 # graph (what the frontend bundle is built from) must not contain it; the images' SBOM check is
 # in .github/workflows/cluster.yml.
-not-shipped-check: ## picomatch (D-174) absent from the production dependency graph
+not-shipped-check: ## picomatch (D-174) and cross-spawn absent from the production dependency graph
 	@# Fails closed (lane C, #536): an error, an empty graph or bad JSON fail, never pass.
 	@graph=$$($(FRONTEND) pnpm list -r --prod --depth Infinity --json) || \
 		{ echo "D-174: pnpm list failed"; exit 1; }; \
 	echo "$$graph" | jq -e 'type == "array" and length > 0' >/dev/null || \
 		{ echo "D-174: the production dependency graph is empty or not JSON"; exit 1; }; \
-	found=$$(echo "$$graph" | jq '[.. | objects | to_entries[] | select(.key == "picomatch")] | length') || \
-		{ echo "D-174: could not read the production dependency graph"; exit 1; }; \
-	if [ "$$found" != "0" ]; then \
-		echo "D-174: picomatch is in the production dependency graph; its accepted advisory no longer holds"; \
-		exit 1; fi; \
-	echo "D-174: picomatch is not in the production dependency graph"
+	for pkg in picomatch cross-spawn; do \
+		found=$$(echo "$$graph" | jq --arg p "$$pkg" '[.. | objects | to_entries[] | select(.key == $$p)] | length') || \
+			{ echo "could not read the production dependency graph"; exit 1; }; \
+		if [ "$$found" != "0" ]; then \
+			echo "$$pkg is in the production dependency graph; its accepted advisory no longer holds"; \
+			exit 1; fi; \
+		echo "$$pkg is not in the production dependency graph"; \
+	done
 
 # The repo's own rules only (.semgrep.yml), never the online registry, so it runs air-gapped; no
 # metrics, no version check. Files tracked by git, less .semgrepignore. In a git worktree the

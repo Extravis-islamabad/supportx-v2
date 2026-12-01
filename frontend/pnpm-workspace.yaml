@@ -46,5 +46,16 @@ allowBuilds:
 overrides:
   'minimatch@>=7.0.0 <11.0.1': ^11.0.1
 
-# D-174: no advisory is ignored. picomatch's GHSA-fc5q-39xc-vjpf was withdrawn on 2026-11-18,
+# D-174: picomatch's GHSA-fc5q-39xc-vjpf was withdrawn on 2026-11-18,
 # so its ignore went (2026-11-23); the mobile Trivy entry went too (2026-11-30: Trivy no longer reports it).
+
+# The one accepted advisory (pending Haider's decision; the coordinator's proposal, 2026-12-01):
+# cross-spawn >=7.0.0 <7.1.0 (GHSA-ghv9-86vm-4v8m, critical: command injection when spawning
+# batch files on Windows). Dev tools only here: all 16 paths are eslint and typescript-eslint
+# (listed, with the proof, in docs/architecture/dependency-advisories.md); not in the console's or portal's
+# production graph (make not-shipped-check proves it). The patched 7.1.0 to 7.1.2 came out on
+# 2026-11-28/29, under the two-week age rule. Expires 2026-12-15 (audit-frontend fails after
+# it); then cross-spawn is lifted to the latest 7.1.x by an override, and this entry goes.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-ghv9-86vm-4v8m
