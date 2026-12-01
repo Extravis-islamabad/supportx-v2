@@ -11,6 +11,7 @@ from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 import pytest
@@ -129,7 +130,10 @@ async def _connection(world: World, org: Org) -> dict[str, Any]:
         headers={"Idempotency-Key": uuid.uuid4().hex},
     )  # fmt: skip
     assert made.status_code == 201, made.text
-    return dict(made.json())
+    out = dict(made.json())
+    # The address MonetX posts to names the tenant and the connection (#660): not a secret.
+    assert out["webhook_url"].endswith(f"/api/v1/monitoring/webhooks/{org.tenant}/{out['id']}")
+    return out
 
 
 async def _secret(world: World, org: Org, connection: dict[str, Any]) -> str:
@@ -173,9 +177,14 @@ def _problem(**over: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON
     } | over
 
 
+def _path(connection: dict[str, Any]) -> str:
+    """The webhook's path, from the address the connection view shows (S7a, #660)."""
+    return str(urlsplit(str(connection["webhook_url"])).path)
+
+
 async def _deliver(
     world: World,
-    connection_id: str,
+    connection: dict[str, Any],
     secret: str,
     items: list[dict[str, Any]],
     *,
@@ -186,9 +195,7 @@ async def _deliver(
     headers = signing.sign([secret.encode()], when or int(time.time()), body)
     headers["X-MonetX-Delivery"] = delivery or uuid.uuid4().hex
     headers["Content-Type"] = "application/json"
-    return await world.client.post(
-        f"/api/v1/monitoring/webhooks/{connection_id}", content=body, headers=headers
-    )
+    return await world.client.post(_path(connection), content=body, headers=headers)
 
 
 async def _rows(world: World, org: Org) -> dict[str, MonitoringProblem]:
@@ -206,7 +213,7 @@ async def test_without_the_entry_point_a_verified_delivery_refuses_and_stores_no
     clear_incident_entry()
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
-    answered = await _deliver(world, connection["id"], secret, [_problem()])
+    answered = await _deliver(world, connection, secret, [_problem()])
     assert answered.status_code == 503, answered.text
     assert answered.json()["code"] == "monitoring_incidents_not_available"
     assert await _rows(world, world.a) == {}
@@ -222,11 +229,11 @@ async def test_a_good_delivery_creates_once_and_a_repeat_or_older_version_does_n
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    first = await _deliver(world, connection["id"], secret, [_problem(version=2)], delivery="d-1")
+    first = await _deliver(world, connection, secret, [_problem(version=2)], delivery="d-1")
     assert (first.status_code, first.json()["received"]) == (200, 1)
-    again = await _deliver(world, connection["id"], secret, [_problem(version=2)], delivery="d-1")
+    again = await _deliver(world, connection, secret, [_problem(version=2)], delivery="d-1")
     assert (again.status_code, again.json()["received"]) == (200, 0)  # a repeat delivery
-    older = await _deliver(world, connection["id"], secret, [_problem(version=1)])
+    older = await _deliver(world, connection, secret, [_problem(version=1)])
     assert older.status_code == 200
     assert [c[0] for c in entry.calls] == ["create"]  # one incident, ever
     assert entry.actors == [world.a.admin]  # as the policy's account
@@ -239,6 +246,10 @@ async def test_a_good_delivery_creates_once_and_a_repeat_or_older_version_does_n
 
 
 UNVERIFIED = [
+    "malformed_tenant",
+    "malformed_connection",
+    "unknown_tenant",
+    "connection_under_another_tenant",
     "bad_signature",
     "another_connections_secret",
     "stale",
@@ -253,7 +264,7 @@ UNVERIFIED = [
 
 
 @pytest.mark.parametrize("case", UNVERIFIED)
-async def test_every_unverified_delivery_gets_the_same_401(
+async def test_every_unverified_delivery_gets_the_same_401(  # noqa: C901, PLR0912 - one branch per case, flat
     world: World, monetx: FakeMonetX, entry: FakeEntry, case: str
 ) -> None:
     """lane C's and the coordinator's #660 cases: each is the same fixed 401, nothing handled."""
@@ -264,7 +275,7 @@ async def test_every_unverified_delivery_gets_the_same_401(
     other_secret = await _secret(world, world.a, other)
     bare = await _connection(world, world.a)  # no webhook secret was ever made for it
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    target, used = connection["id"], secret
+    tenant, target, used = str(world.a.tenant), connection["id"], secret
     body = json.dumps({"problems": [_problem()]}).encode()
     now = int(time.time())
     headers = signing.sign([used.encode()], now, body)
@@ -286,11 +297,19 @@ async def test_every_unverified_delivery_gets_the_same_401(
         body = b""
     elif case == "unknown_connection":
         target = str(uuid.uuid4())
+    elif case == "malformed_tenant":
+        tenant = "not-a-uuid"
+    elif case == "malformed_connection":
+        target = "not-a-uuid"
+    elif case == "unknown_tenant":
+        tenant = str(uuid.uuid4())
+    elif case == "connection_under_another_tenant":
+        tenant = str(world.b.tenant)  # A's connection ID under tenant B's ID
     else:  # no_secret_set
         target = bare["id"]
     headers["X-MonetX-Delivery"] = uuid.uuid4().hex
     answered = await world.client.post(
-        f"/api/v1/monitoring/webhooks/{target}", content=body, headers=headers
+        f"/api/v1/monitoring/webhooks/{tenant}/{target}", content=body, headers=headers
     )
     assert answered.status_code == 401, answered.text
     assert answered.json()["code"] == "monitoring_webhook_refused"
@@ -315,7 +334,7 @@ async def test_a_delivery_for_tenant_as_connection_never_writes_for_tenant_b(
     await _policy_by_sql(world, world.a, mine["id"], {}, account=world.a.admin)
     answered = await _deliver(
         world,
-        mine["id"],
+        mine,
         secret,
         [_problem(id="cross", device_ids=["b-dev"], groups=[str(world.b.tenant)])],
     )
@@ -346,8 +365,8 @@ async def test_a_rotated_secret_overlaps_for_a_day(
     old = await _secret(world, world.a, connection)
     new = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    assert (await _deliver(world, connection["id"], old, [_problem(id="P-old")])).status_code == 200
-    assert (await _deliver(world, connection["id"], new, [_problem(id="P-new")])).status_code == 200
+    assert (await _deliver(world, connection, old, [_problem(id="P-old")])).status_code == 200
+    assert (await _deliver(world, connection, new, [_problem(id="P-new")])).status_code == 200
     assert {c[1] for c in entry.calls} == {"P-old", "P-new"}
 
 
@@ -358,7 +377,7 @@ async def test_another_tenants_connection_id_never_verifies(
     mine = await _connection(world, world.a)
     theirs = await _connection(world, world.b)
     secret = await _secret(world, world.a, mine)
-    answered = await _deliver(world, theirs["id"], secret, [_problem()])
+    answered = await _deliver(world, theirs, secret, [_problem()])
     assert answered.status_code == 401
     assert entry.calls == []
 
@@ -375,7 +394,7 @@ async def test_an_ignoring_policy_keeps_the_decision_code(
     await _policy_by_sql(
         world, world.a, connection["id"], {"min_severity": "critical"}, account=world.a.admin
     )
-    await _deliver(world, connection["id"], secret, [_problem(severity="minor")])
+    await _deliver(world, connection, secret, [_problem(severity="minor")])
     assert (await _rows(world, world.a))["P-1"].decision == "ignored_severity"
     assert entry.calls == []
 
@@ -387,7 +406,7 @@ async def test_an_unmapped_device_still_makes_the_incident_without_cis(
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    await _deliver(world, connection["id"], secret, [_problem(device_ids=["not-mapped"])])
+    await _deliver(world, connection, secret, [_problem(device_ids=["not-mapped"])])
     row = (await _rows(world, world.a))["P-1"]
     assert (row.decision, row.device_ids) == ("created", ["not-mapped"])
 
@@ -399,10 +418,8 @@ async def test_recovery_notes_by_default_and_resolves_only_when_asked_and_untouc
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    await _deliver(world, connection["id"], secret, [_problem(id="N")])
-    await _deliver(
-        world, connection["id"], secret, [_problem(id="N", version=2, state="recovered")]
-    )
+    await _deliver(world, connection, secret, [_problem(id="N")])
+    await _deliver(world, connection, secret, [_problem(id="N", version=2, state="recovered")])
     assert (await _rows(world, world.a))["N"].decision == "noted"  # note only (the default)
 
     other = await _connection(world, world.a)
@@ -410,11 +427,11 @@ async def test_recovery_notes_by_default_and_resolves_only_when_asked_and_untouc
     await _policy_by_sql(
         world, world.a, other["id"], {"resolve_on_recovery": True}, account=world.a.admin
     )
-    await _deliver(world, other["id"], secret2, [_problem(id="R")])
-    await _deliver(world, other["id"], secret2, [_problem(id="T")])
+    await _deliver(world, other, secret2, [_problem(id="R")])
+    await _deliver(world, other, secret2, [_problem(id="T")])
     entry.touched.add("T")  # a person worked on it
-    await _deliver(world, other["id"], secret2, [_problem(id="R", version=2, state="recovered")])
-    await _deliver(world, other["id"], secret2, [_problem(id="T", version=2, state="recovered")])
+    await _deliver(world, other, secret2, [_problem(id="R", version=2, state="recovered")])
+    await _deliver(world, other, secret2, [_problem(id="T", version=2, state="recovered")])
     rows = await _rows(world, world.a)
     assert (rows["R"].decision, rows["T"].decision) == ("resolved", "noted")
 
@@ -426,9 +443,9 @@ async def test_a_hand_closed_incident_is_never_recreated(
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    await _deliver(world, connection["id"], secret, [_problem()])
+    await _deliver(world, connection, secret, [_problem()])
     entry.closed.add("P-1")  # a person closed it
-    await _deliver(world, connection["id"], secret, [_problem(version=2, severity="critical")])
+    await _deliver(world, connection, secret, [_problem(version=2, severity="critical")])
     assert [c[0] for c in entry.calls] == ["create", "update"]  # never a second create
     assert (await _rows(world, world.a))["P-1"].decision == "closed_noop"
 
@@ -441,7 +458,7 @@ async def test_a_refusal_is_kept_as_the_decision(
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    answered = await _deliver(world, connection["id"], secret, [_problem()])
+    answered = await _deliver(world, connection, secret, [_problem()])
     assert answered.status_code == 200  # never a 500
     row = (await _rows(world, world.a))["P-1"]
     assert (row.decision, row.refusal_code, row.work_item_id) == (
@@ -524,7 +541,7 @@ async def test_simulate_counts_and_writes_nothing(
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
     await _deliver(
         world,
-        connection["id"],
+        connection,
         secret,
         [_problem(id="a", severity="critical"), _problem(id="b", severity="warning")],
     )
@@ -558,7 +575,7 @@ async def test_tenant_b_neither_sees_nor_changes_tenant_as_rows(
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    await _deliver(world, connection["id"], secret, [_problem()])
+    await _deliver(world, connection, secret, [_problem()])
     async with world.app.state.db.tenant_session(TenantContext(world.a.tenant)) as session:
         assert (await session.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one() > 0  # noqa: S608 - fixed table names
     async with world.app.state.db.tenant_session(TenantContext(world.b.tenant)) as session:
@@ -598,7 +615,7 @@ async def test_deliveries_are_limited_per_connection_and_per_address(
     before = getattr(world.app.state, RATE_LIMITER_STATE, None)
     setattr(world.app.state, RATE_LIMITER_STATE, limiter)
     try:
-        answered = await _deliver(world, connection["id"], secret, [_problem()])
+        answered = await _deliver(world, connection, secret, [_problem()])
     finally:
         setattr(world.app.state, RATE_LIMITER_STATE, before)
     assert answered.status_code == 429, answered.text

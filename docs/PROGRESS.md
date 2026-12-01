@@ -3275,8 +3275,10 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   progress-log/2026-11-25-wp-053-s6-monetx-health-lane-b.md. **Open:** the health chips (own
   PR, lane C's design); the token's expiry once MonetX documents one.
 - [~] **S7a — MonetX problems into incidents, backend (lane B, migration 0208; REQ-INT-043,
-  -044):** a signed webhook (the shared signer, two-secret rotation, ±5 min, delivery IDs kept a
-  day, one fixed 401 for anything unverified, limits per address and per connection), a 5-minute
+  -044):** a signed webhook at `/monitoring/webhooks/{tenant_id}/{connection_id}` (the tenant from
+  the URL only, no cross-tenant read; the shared signer, two-secret rotation, ±5 min, delivery IDs
+  kept a day, one fixed 401 with the same HMAC work for anything unverified, limits per address
+  and per connection; the URL isn't a secret, the signing secret is), a 5-minute
   cursor catch-up (at most 7 days back), and one idempotent handler by (connection, problem,
   version) that makes the incident through work items' entry point as the policy's service
   account. Policies per connection (`monitoring.manage`; enabling checks the account's rights);

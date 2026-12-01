@@ -2,13 +2,16 @@
 
 Two ways in, one handler:
 - **The signed webhook** (`receive`): MonetX posts problems to
-  `/api/v1/monitoring/webhooks/{connection_id}`. The body is signed with the connection's webhook
-  secret by the shared scheme (`app/shared/crypto/signing.py`: HMAC-SHA256 over
-  `timestamp.body`, constant-time, two secrets during a rotation, ±5 minutes). Each delivery ID
-  is remembered for a day, so a repeat is a no-op. A bad signature, a stale timestamp and an
-  unknown connection all get the **same** fixed 401 (`WebhookRefused`): nothing tells a caller
-  which connections exist. A refusal on a known connection is counted in that tenant's system
-  log (coalesced) for the security overview.
+  `/api/v1/monitoring/webhooks/{tenant_id}/{connection_id}`. The tenant comes only from the URL:
+  its own session is opened and the connection looked up under ordinary RLS (no cross-tenant
+  read). The body is signed with the connection's webhook secret by the shared scheme
+  (`app/shared/crypto/signing.py`: HMAC-SHA256 over `timestamp.body`, constant-time, two secrets
+  during a rotation, ±5 minutes). Each delivery ID is remembered for a day, so a repeat is a
+  no-op. Every unverified delivery (a malformed ID, an unknown or unlicensed tenant, an unknown or
+  other tenant's connection, no secret, a bad signature, an old timestamp) gets the **same** fixed
+  401 (`WebhookRefused`) after the same HMAC work (a dummy key when there's nothing to check
+  against), so neither the answer nor its timing says what exists. A refusal on a known
+  connection is counted in that tenant's system log (coalesced) for the security overview.
 - **The catch-up** (`problems_schedule`): every 5 minutes, each connection with an enabled policy
   reads problems changed since its cursor (never more than 7 days back), so a missed webhook is
   never a missed incident.
@@ -402,13 +405,26 @@ async def handle(  # noqa: PLR0913, PLR0917 - the session, who, the connection, 
 # --- the webhook --------------------------------------------------------------------------------
 
 
-async def _tenant_of(database: Database, connection_id: uuid.UUID) -> uuid.UUID | None:
-    """The tenant of a live, enabled connection (0208's definer), else None."""
-    async with database.platform_session() as session:
-        found = await session.scalar(
-            text("SELECT monitoring_webhook_tenant(:connection)"), {"connection": connection_id}
-        )
-    return found if isinstance(found, uuid.UUID) else None
+# Checked when there's nothing real to check against (a malformed or unknown tenant or
+# connection, no secret set): the HMAC is still computed, so a refusal takes about as long as a
+# bad signature and its timing says nothing about which tenants or connections exist (the
+# coordinator's #660 ruling). Not a secret: it never verifies anything (`_verified` refuses it).
+DUMMY_KEY = b"supportx-monitoring-webhook-no-secret"
+
+
+def _uuid(raw: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(raw)
+    except ValueError:
+        return None
+
+
+def _verified(
+    secrets: Sequence[bytes], headers: Mapping[str, str], body: bytes, now: datetime
+) -> bool:
+    """The signature check, always run: with no secret, against the dummy key, then refused."""
+    checked = signing.verify(list(secrets) or [DUMMY_KEY], headers, body, now=int(now.timestamp()))
+    return checked and bool(secrets)
 
 
 async def _secrets(
@@ -470,10 +486,38 @@ def _problems_of(body: bytes) -> list[Mapping[str, Any]]:
     return [i for i in items if isinstance(i, Mapping)]
 
 
-async def receive(  # noqa: PLR0913 - the delivery's parts, explicit
+async def _known(
     database: Database,
     settings: Settings,
+    tenant: uuid.UUID,
     connection_id: uuid.UUID,
+    at: datetime,
+) -> tuple[list[bytes], MonitoringPolicy | None]:
+    """The connection's secrets and policy, looked up in **its tenant's own session** under RLS.
+
+    The tenant comes only from the URL (parsed as a UUID): no secret is found for a connection
+    of another tenant, a removed or disabled one, or a tenant without MonetX in its plan.
+    """
+    if not await licensing.has_feature(tenant, FEATURE):
+        return [], None
+    async with database.tenant_session(TenantContext(tenant)) as session:
+        row = await session.scalar(
+            select(MonitoringConnection).where(
+                MonitoringConnection.id == connection_id,
+                MonitoringConnection.deleted_at.is_(None),
+                MonitoringConnection.enabled,
+            )
+        )
+        if row is None:
+            return [], None
+        return await _secrets(session, settings, row, at), await _policy(session, connection_id)
+
+
+async def receive(  # noqa: PLR0913, PLR0917 - the delivery's parts, explicit
+    database: Database,
+    settings: Settings,
+    tenant_raw: str,
+    connection_raw: str,
     headers: Mapping[str, str],
     body: bytes,
     *,
@@ -481,21 +525,23 @@ async def receive(  # noqa: PLR0913 - the delivery's parts, explicit
 ) -> int:
     """Verify and handle one delivery; how many problems it carried (a repeat: 0).
 
-    `WebhookRefused` for anything unverified (the same 401 for every case), `WebhookInvalid` for
-    a verified body that isn't a problem list, `not_available()` without the entry point.
+    The URL names the tenant and the connection (the coordinator's #660 ruling: no cross-tenant
+    lookup). `WebhookRefused` for anything unverified: a malformed ID, an unknown or unlicensed
+    tenant, an unknown, disabled or other tenant's connection, no secret, a bad signature, an old
+    timestamp. One answer, and the HMAC is computed every time. `WebhookInvalid` for a verified
+    body that isn't a problem list; `not_available()` without the entry point.
     """
     at = now or datetime.now(UTC)
-    if len(body) > BODY_MAX:
+    tenant, connection_id = _uuid(tenant_raw), _uuid(connection_raw)
+    secrets: list[bytes] = []
+    policy: MonitoringPolicy | None = None
+    if tenant is not None and connection_id is not None and len(body) <= BODY_MAX:
+        secrets, policy = await _known(database, settings, tenant, connection_id, at)
+    if not _verified(secrets, headers, body, at):
+        if secrets and tenant is not None and connection_id is not None:
+            await _count_refusal(database, tenant, connection_id)  # a known connection's refusal
         raise WebhookRefused
-    tenant = await _tenant_of(database, connection_id)
-    if tenant is None or not await licensing.has_feature(tenant, FEATURE):
-        raise WebhookRefused  # unknown, disabled or unlicensed: the same answer as a bad signature
-    async with database.tenant_session(TenantContext(tenant)) as session:
-        row = await session.get(MonitoringConnection, connection_id)
-        secrets = await _secrets(session, settings, row, at) if row is not None else []
-        policy = await _policy(session, connection_id)
-    if not secrets or not signing.verify(secrets, headers, body, now=int(at.timestamp())):
-        await _count_refusal(database, tenant, connection_id)
+    if tenant is None or connection_id is None:  # unreachable: a secret needs both IDs
         raise WebhookRefused
     if incident_port.incident_entry() is None:
         raise not_available()

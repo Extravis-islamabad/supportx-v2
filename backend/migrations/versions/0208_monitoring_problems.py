@@ -8,10 +8,8 @@
   decision code. **Never the problem's title** (MonetX's free text goes to the incident only).
 - `monitoring_connections` gains the webhook's signing-secret references (current, and the one
   before it during a rotation, with its end), and the catch-up's cursor and last read.
-- `monitoring_webhook_tenant(uuid)`: the one cross-tenant read. A webhook names only its
-  connection, so its tenant is looked up by that globally unique ID before any tenant session;
-  it returns the tenant ID of a live, enabled connection and nothing else. EXECUTE for the app
-  role only, through `migrations/helpers.py` (D-168).
+- No cross-tenant read: the webhook's URL names its tenant, whose own session is opened before
+  the connection is looked up under ordinary RLS (the coordinator's #660 ruling).
 
 All tenant-scoped with RLS and a cross-tenant test; reversible (the downgrade refuses while any
 tenant has a policy or a problem: rule 5h).
@@ -28,12 +26,7 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-from migrations.helpers import (
-    create_definer_function,
-    drop_definer_function,
-    enable_tenant_rls,
-    grant_app,
-)
+from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0208"
 down_revision: str | None = "0207"  # main's head at its queue turn
@@ -43,7 +36,6 @@ depends_on: str | Sequence[str] | None = None
 CONNECTIONS = "monitoring_connections"
 POLICIES = "monitoring_policies"
 PROBLEMS = "monitoring_problems"
-WEBHOOK_TENANT = "monitoring_webhook_tenant"
 
 
 def _audit_columns() -> list[sa.Column[Any]]:  # Any: the columns mix types (timestamps, UUIDs)
@@ -76,26 +68,8 @@ def _connection_fk(table: str) -> sa.ForeignKeyConstraint:
     )
 
 
-_WEBHOOK_TENANT_BODY = """
-DECLARE
-    t uuid;
-    found uuid;
-    own text := current_setting('app.tenant_id', true);
-BEGIN
-    FOR t IN SELECT id FROM tenants LOOP
-        PERFORM set_config('app.tenant_id', t::text, true);
-        SELECT c.tenant_id INTO found FROM monitoring_connections c
-        WHERE c.id = p_connection AND c.deleted_at IS NULL AND c.enabled;
-        EXIT WHEN found IS NOT NULL;
-    END LOOP;
-    PERFORM set_config('app.tenant_id', coalesce(own, ''), true);
-    RETURN found;
-END
-"""
-
-
 def upgrade() -> None:
-    """The connection's new columns, the two tables with RLS, and the webhook's tenant lookup."""
+    """The connection's new columns, and the two tables with RLS."""
     op.add_column(CONNECTIONS, sa.Column("webhook_secret_ref", sa.Uuid(), nullable=True))
     op.add_column(CONNECTIONS, sa.Column("webhook_previous_ref", sa.Uuid(), nullable=True))
     op.add_column(
@@ -189,21 +163,6 @@ def upgrade() -> None:
     enable_tenant_rls(PROBLEMS)
     grant_app(PROBLEMS, ("SELECT", "INSERT", "UPDATE"))  # one row per problem for life
 
-    # The webhook's tenant, by its connection's globally unique ID: the only cross-tenant read
-    # here (a delivery names only its connection). Business tables FORCE RLS, the definer's owner
-    # included (0023), so it looks tenant by tenant through the ordinary tenant policies, as 0163's
-    # definers do (no policy of its own, nothing widened); the caller's app.tenant_id is put back.
-    # It returns one tenant ID only for a live, enabled connection: never its secret, URL or
-    # anything else.
-    create_definer_function(
-        WEBHOOK_TENANT,
-        "p_connection uuid",
-        "uuid",
-        _WEBHOOK_TENANT_BODY,
-        language="plpgsql",
-        volatility="VOLATILE",  # it sets app.tenant_id while it looks
-    )
-
 
 # Per tenant (business tables force RLS, even for the migrator; see 0023): a tenant's policies and
 # problems are never dropped by a downgrade (rule 5h).
@@ -234,7 +193,6 @@ END $$;
 def downgrade() -> None:
     """Drop it all again, only while no tenant has a policy or a problem (rule 5h)."""
     op.execute(_REFUSE_IF_ANY)
-    drop_definer_function(f"{WEBHOOK_TENANT}(uuid)")
     op.drop_table(PROBLEMS)
     op.drop_table(POLICIES)
     for column in (

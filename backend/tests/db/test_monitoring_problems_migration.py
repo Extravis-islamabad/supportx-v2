@@ -1,8 +1,8 @@
 """Migration 0208 (MonetX problems and policies) never loses data.
 
 Up, down and up again while no tenant has a policy, a problem or a webhook secret; refused once
-one does (rule 5h). The webhook's tenant lookup is a definer only the app role may run. The
-behaviour: tests/db/test_monitoring_problems.py.
+one does (rule 5h). No definer: the webhook's URL names its tenant (#660). The behaviour:
+tests/db/test_monitoring_problems.py.
 """
 
 import asyncio
@@ -26,23 +26,6 @@ async def _exist(url: str) -> set[bool]:
             bool(await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", table))
             for table in TABLES
         }
-    finally:
-        await conn.close()
-
-
-async def _lookup_rights(url: str) -> tuple[bool, bool]:
-    """Whether the app role, and PUBLIC, may run the webhook's tenant lookup."""
-    conn = await asyncpg.connect(url)
-    try:
-        app = await conn.fetchval(
-            "SELECT has_function_privilege('supportx_app', 'monitoring_webhook_tenant(uuid)',"
-            " 'EXECUTE')"
-        )
-        public = await conn.fetchval(
-            "SELECT bool_or(a.grantee = 0) FROM pg_proc p, aclexplode(p.proacl) a"
-            " WHERE p.proname = 'monitoring_webhook_tenant'"
-        )
-        return bool(app), bool(public)
     finally:
         await conn.close()
 
@@ -83,7 +66,6 @@ def test_0208_upgrades_downgrades_and_refuses_while_a_policy_exists(
         assert asyncio.run(_exist(database.admin_url)) == {False}
         db_testing.migrate(database.migrator_url, "0208")
         assert asyncio.run(_exist(database.admin_url)) == {True}
-        assert asyncio.run(_lookup_rights(database.admin_url)) == (True, False)
         db_testing.downgrade(database.migrator_url, BEFORE)
         assert asyncio.run(_exist(database.admin_url)) == {False}
         db_testing.migrate(database.migrator_url, "0208")

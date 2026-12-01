@@ -1,9 +1,14 @@
 """MonetX problems into incidents (WP-053 S7a): the signed webhook, policies, the webhook secret.
 
-- `POST /monitoring/webhooks/{connection_id}`: **public** (no session; the signature is the
-  credential). At most 64 KB; rate-limited per source address and per connection; every
-  unverified delivery (bad signature, old timestamp, unknown or disabled connection, no licence)
-  gets the **same** 401 `monitoring_webhook_refused`, so it never tells which connections exist.
+- `POST /monitoring/webhooks/{tenant_id}/{connection_id}`: **public** (no session; the
+  signature is the credential). The tenant comes only from the URL: its session is opened
+  directly and the connection is looked up under ordinary RLS (the coordinator's #660 ruling, no
+  cross-tenant lookup). The URL isn't a secret; the signing secret is. At most 64 KB;
+  rate-limited per source address and per (tenant, connection) path. Every unverified delivery
+  (a malformed ID, an unknown or unlicensed tenant, an unknown, disabled or other tenant's
+  connection, no secret, a bad signature, an old timestamp) gets the **same** 401
+  `monitoring_webhook_refused`, after the same HMAC work, so neither the answer nor its timing
+  says which tenants or connections exist.
 - `/monitoring/connections/{id}/policy` (GET, POST, PUT, DELETE) and `…/policy/simulate`:
   `monitoring.manage`, audited, Idempotency-Key on create and If-Match on change.
 - `POST /monitoring/connections/{id}/webhook-secret`: a new secret, shown once (RecentAuth,
@@ -78,14 +83,17 @@ async def _body(request: Request) -> bytes:
     return b"".join(chunks)
 
 
-async def _per_connection(request: Request, connection_id: uuid.UUID) -> None:
-    """Count the delivery against its connection (before anything is looked up)."""
+async def _per_connection(request: Request, tenant_id: str, connection_id: str) -> None:
+    """Count the delivery against its raw path (before anything is parsed or looked up)."""
     limiter: RateLimiter | None = getattr(request.app.state, RATE_LIMITER_STATE, None)
     if limiter is None:
         return
     try:
         decision = await limiter.hit_address(
-            "monitoring_webhook_connection", f"connection:{connection_id}", PER_CONNECTION, 60
+            "monitoring_webhook_connection",
+            f"connection:{tenant_id[:64]}/{connection_id[:64]}",
+            PER_CONNECTION,
+            60,
         )
     except Exception:  # noqa: BLE001 - fail open like the other limits: the signature protects
         return
@@ -100,7 +108,7 @@ class WebhookAccepted(BaseModel):
 
 
 @webhook_router.post(
-    "/{connection_id}",
+    "/{tenant_id}/{connection_id}",
     summary="MonetX posts problems here (signed; no sign-in)",
     responses={
         401: {"model": ProblemDetail, "description": "Not verified (always the same answer)."},
@@ -112,14 +120,22 @@ class WebhookAccepted(BaseModel):
 @entitlement_exempt  # no tenant before the signature is checked; the licence is checked inside
 @public_route  # no session on purpose: the connection's signing secret is the credential
 async def receive_problems(
-    connection_id: uuid.UUID, request: Request, database: DatabaseDep, settings: AppSettings
+    tenant_id: str,
+    connection_id: str,
+    request: Request,
+    database: DatabaseDep,
+    settings: AppSettings,
 ) -> WebhookAccepted:
-    """Send `X-SupportX-Timestamp`, `X-SupportX-Signature` and a unique `X-MonetX-Delivery`."""
-    await _per_connection(request, connection_id)
+    """Send `X-SupportX-Timestamp`, `X-SupportX-Signature` and a unique `X-MonetX-Delivery`.
+
+    Both path segments are read as text and parsed in the service, so a malformed one gets the
+    same 401 as any other refusal (never a 422 that says which part was wrong).
+    """
+    await _per_connection(request, tenant_id, connection_id)
     body = await _body(request)
     try:
         received = await problems.receive(
-            database, settings, connection_id, dict(request.headers), body
+            database, settings, tenant_id, connection_id, dict(request.headers), body
         )
     except problems.WebhookRefused:
         raise Unauthenticated(code=problems.REFUSED) from None

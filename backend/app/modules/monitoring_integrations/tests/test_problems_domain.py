@@ -215,3 +215,47 @@ def test_a_delivery_id_is_remembered() -> None:
         return before, await replay.seen("c:d1")
 
     assert asyncio.run(run()) == (False, True)
+
+
+# --- the webhook's refusal does the same HMAC work (the coordinator's #660 ruling) --------------
+
+
+def test_with_no_secret_the_hmac_is_still_computed_with_the_dummy_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
+
+    asked: list[list[bytes]] = []
+    real = signing.verify
+
+    def spy(secrets: list[bytes], *args: object, **kwargs: object) -> bool:
+        asked.append(list(secrets))
+        return real(secrets, *args, **kwargs)  # type: ignore[arg-type]  # the real check, passed through
+
+    monkeypatch.setattr(signing, "verify", spy)  # the module the service calls through
+    body = b'{"problems": []}'
+    headers = signing.sign([problems.DUMMY_KEY], int(NOW.timestamp()), body)
+    # Even a body signed with the (published) dummy key is refused when no secret is set.
+    assert problems._verified([], headers, body, NOW) is False  # noqa: SLF001
+    assert asked == [[problems.DUMMY_KEY]]
+
+
+def test_a_malformed_id_still_reaches_the_hmac_and_gets_the_same_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
+
+    asked: list[list[bytes]] = []
+
+    def spy(secrets: list[bytes], *args: object, **kwargs: object) -> bool:
+        del args, kwargs
+        asked.append(list(secrets))
+        return False
+
+    monkeypatch.setattr(signing, "verify", spy)  # the module the service calls through
+    body = b'{"problems": []}'
+    for tenant, connection in (("nope", str(uuid.uuid4())), (str(uuid.uuid4()), "nope")):
+        with pytest.raises(problems.WebhookRefused):
+            # No database is needed: a malformed ID never looks anything up (None would fail).
+            asyncio.run(problems.receive(None, None, tenant, connection, {}, body, now=NOW))  # type: ignore[arg-type]  # see above
+    assert asked == [[problems.DUMMY_KEY], [problems.DUMMY_KEY]]
