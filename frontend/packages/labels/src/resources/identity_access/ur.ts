@@ -1846,6 +1846,7 @@ export const ur: LabelResource = {
   'sign_in_reason.mfa_enrolment_due': 'دو مرحلہ سائن اِن وقت پر سیٹ اپ نہیں ہوا',
   'sign_in_reason.mfa_enrolment_unavailable': 'دو مرحلہ سائن اِن کا سیٹ اپ شروع نہیں ہو سکا',
   'sign_in_reason.mfa_not_used': 'دو مرحلہ سائن اِن استعمال نہیں ہوا',
+  'sign_in_reason.mobile_mfa_enrolment_required': 'موبائل ایپ کے لیے دو مرحلہ سائن اِن درکار ہے',
   'sign_in_reason.mobile_not_allowed': 'موبائل ایپ کی اجازت نہیں',
   'sign_in_reason.other': 'کوئی اور وجہ',
   'sign_in_reason.reauth_failed': 'تصدیق نہ ہو سکی کہ یہ وہی ہیں',
