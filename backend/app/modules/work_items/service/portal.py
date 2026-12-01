@@ -670,7 +670,11 @@ async def missing_answers(
     record = await _own_waiting(session, subject, record_id)
     assert record.catalog_item_id is not None  # noqa: S101 - checked above
     item = await service_catalog.request_item(
-        session, subject, record.catalog_item_id, dict(record.answers or {})
+        session,
+        subject,
+        record.catalog_item_id,
+        dict(record.answers or {}),
+        quantity=record.quantity,
     )
     keys = tuple(
         at.removeprefix("answers.")

@@ -13,6 +13,7 @@ from enum import StrEnum
 from typing import Any
 
 from app.shared.conditions import condition_problems
+from app.shared.form_rules import RuleAction, evaluate, rule_problems
 
 LANGUAGES = ("en", "ar", "ur")
 NAME_MAX = 120
@@ -81,6 +82,11 @@ _FORMATS: Mapping[QuestionKind, tuple[re.Pattern[str], str]] = {
 _DATETIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_ATTACHMENTS = 10
+# WP-047b S2a (REQ-CAT-011): form sections and the names rules use for them and the quantity.
+MAX_SECTIONS = 10
+SECTION_PREFIX = "section."
+QUANTITY = "quantity"
+NOT_SHOWN = "not_shown"
 
 
 class ApproverKind(StrEnum):
@@ -138,6 +144,8 @@ class Question:
     restarts_approval: bool = False
     # WP-047b S1 (REQ-CAT-020): a choice's extra price per option, decimal text (domain/pricing).
     option_prices: Mapping[str, str] = field(default_factory=dict)
+    # WP-047b S2a (REQ-CAT-011): the form section it sits in (None: before every section).
+    section: str | None = None
 
     def as_json(self) -> dict[str, Any]:
         """For the item's JSON column."""
@@ -153,7 +161,21 @@ class Question:
             "shown_to": sorted(a.value for a in self.shown_to),
             **({"restarts_approval": True} if self.restarts_approval else {}),
             **({"option_prices": dict(self.option_prices)} if self.option_prices else {}),
+            **({"section": self.section} if self.section else {}),
         }
+
+
+@dataclass(frozen=True)
+class Section:
+    """A titled part of an item's form (REQ-CAT-011): rules show or hide it whole."""
+
+    key: str
+    label: Mapping[str, str]
+    help: Mapping[str, str] = field(default_factory=dict)
+
+    def as_json(self) -> dict[str, Any]:
+        """For the item's JSON column."""
+        return {"key": self.key, "label": dict(self.label), "help": dict(self.help)}
 
 
 @dataclass(frozen=True)
@@ -296,6 +318,10 @@ class ItemRules:
     stages: Sequence[ApprovalStage] = ()
     # WP-047a S3b (REQ-SR-041): the request's own values whose change restarts approval.
     restart_on: frozenset["RestartOn"] = frozenset()
+    # WP-047b S2a (REQ-CAT-011): the form's sections and its rules (the shared engine's shape,
+    # app/shared/form_rules.py), over the answers and `quantity`.
+    sections: Sequence[Section] = ()
+    form_rules: Sequence[Mapping[str, Any]] = ()
 
 
 def name_problems(at: str, names: Mapping[str, str] | None, *, required: bool) -> list[Problem]:
@@ -556,12 +582,77 @@ def _has_cycle(plan: Sequence[PlannedTask]) -> bool:
     return any(visit(k) for k in edges)
 
 
+def section_problems(sections: Sequence[Section], questions: Sequence[Question]) -> list[Problem]:
+    """Sections: at most MAX_SECTIONS, keys unique, English labels; questions name real ones."""
+    found: list[Problem] = []
+    if len(sections) > MAX_SECTIONS:
+        found.append(("form_sections", "too_many_values"))
+    seen: set[str] = set()
+    for i, s in enumerate(sections):
+        at = f"form_sections.{i}"
+        if not _KEY.fullmatch(s.key):
+            found.append((f"{at}.key", "invalid_key"))
+        elif s.key in seen:
+            found.append((f"{at}.key", "duplicate"))
+        seen.add(s.key)
+        found += name_problems(f"{at}.label", s.label, required=True)
+        found += _help_problems(f"{at}.help", s.help)
+    found += [
+        (f"questions.{i}.section", "unknown_section")
+        for i, q in enumerate(questions)
+        if q.section is not None and q.section not in seen
+    ]
+    return found
+
+
+def form_rule_problems(
+    form_rules: Sequence[Mapping[str, Any]],
+    questions: Sequence[Question],
+    sections: Sequence[Section],
+) -> list[Problem]:
+    """The item's form rules: the shared engine's checks over its questions, sections, quantity.
+
+    Rules read and change questions and sections; `quantity` may only be read. A `set` names a
+    question (a section has no value).
+    """
+    names = [q.key for q in questions] + [f"{SECTION_PREFIX}{s.key}" for s in sections]
+    found = rule_problems(list(form_rules), [*names, QUANTITY])
+    if form_rules:
+        # A rule's `quantity` is the item's quantity, never a question's answer.
+        found += [
+            (f"questions.{i}.key", "duplicate")
+            for i, q in enumerate(questions)
+            if q.key == QUANTITY
+        ]
+    for i, rule in enumerate(form_rules):
+        if not isinstance(rule, Mapping) or not isinstance(rule.get("then"), list):
+            continue  # the engine's checks above name it
+        for n, action in enumerate(rule["then"]):
+            if not isinstance(action, Mapping):
+                continue
+            target, do = action.get("field"), action.get("do")
+            if target == QUANTITY and do in set(RuleAction):
+                found.append((f"form_rules.{i}.then.{n}.field", "not_a_form_field"))
+            elif str(target).startswith(SECTION_PREFIX) and do in {
+                RuleAction.SET.value,
+                RuleAction.REQUIRE.value,
+                RuleAction.LOCK.value,
+            }:
+                found.append((f"form_rules.{i}.then.{n}.do", "invalid_choice"))
+            elif str(target).startswith(SECTION_PREFIX) and "keep_value" in action:
+                # A section has no answer of its own; its questions keep theirs by their own rule.
+                found.append((f"form_rules.{i}.then.{n}.keep_value", "invalid_value"))
+    return list(dict.fromkeys(found))
+
+
 def rules_problems(rules: ItemRules) -> list[Problem]:
     """Everything wrong with an item's rules, at its field."""
     staged = len(rules.stages) > 1
     single = [] if staged else list(rules.stages[:1])
     return (
         question_problems(rules.questions)
+        + section_problems(rules.sections, rules.questions)
+        + form_rule_problems(rules.form_rules, rules.questions, rules.sections)
         + (stages_problems(rules.stages, rules.questions) if staged else [])
         + ([] if staged else approval_problems(rules.approval))
         + _single_stage_problems(single, rules.questions)
@@ -640,25 +731,83 @@ def _empty(value: Any) -> bool:  # noqa: ANN401 - JSON value
     return value is None or value == [] or (isinstance(value, str) and not value.strip())
 
 
-def answer_problems(
+@dataclass(frozen=True)
+class RuledForm:
+    """An item's form after its rules (REQ-CAT-011): what is shown and required, what is set."""
+
+    shown: frozenset[str]  # question keys on the form
+    required: frozenset[str]  # question keys that must be answered
+    keep: frozenset[str]  # hidden questions whose answer a rule keeps (`keep_value`)
+    set_answers: Mapping[str, Any]  # answers rules fill in because they were empty
+
+
+def ruled_form(
+    questions: Sequence[Question],
+    answers: Mapping[str, Any],
+    *,
+    sections: Sequence[Section] = (),
+    form_rules: Sequence[Mapping[str, Any]] = (),
+    quantity: int | None = None,
+) -> RuledForm:
+    """The form after its rules, over the answers as submitted and the quantity.
+
+    The same engine as incident templates and the browser (`@supportx/forms` evaluateRules),
+    so both sides agree by construction (AC2). A question in a hidden section is hidden; a
+    hidden question is never required.
+    """
+    base: dict[str, tuple[bool, bool]] = {q.key: (True, q.required) for q in questions}
+    base |= {f"{SECTION_PREFIX}{s.key}": (True, False) for s in sections}
+    state = evaluate(form_rules, base, {**answers, QUANTITY: quantity})
+
+    def on_form(q: Question) -> bool:
+        own = state.fields[q.key].shown
+        part = state.fields.get(f"{SECTION_PREFIX}{q.section}") if q.section else None
+        return own and (part is None or part.shown)
+
+    shown = frozenset(q.key for q in questions if on_form(q))
+    return RuledForm(
+        shown=shown,
+        required=frozenset(k for k in shown if state.fields[k].required),
+        keep=frozenset(
+            q.key for q in questions if q.key not in shown and state.fields[q.key].keep_value
+        ),
+        set_answers={k: v for k, v in state.set_values.items() if k in shown},
+    )
+
+
+def answer_problems(  # noqa: PLR0913 - the form's parts, explicit
     questions: Sequence[Question],
     answers: Mapping[str, Any],
     *,
     by: QuestionAudience = QuestionAudience.REQUESTER,
+    sections: Sequence[Section] = (),
+    form_rules: Sequence[Mapping[str, Any]] = (),
+    quantity: int | None = None,
 ) -> list[Problem]:
     """The form's answers (REQ-SR-003): required ones given, values of their kind, no strangers.
 
     `by` is who fills the form: a question not shown to them is unknown to them, so a
-    requester can never set a technician-only or approver-only answer.
+    requester can never set a technician-only or approver-only answer. The item's form rules
+    decide what is shown and required (REQ-CAT-011); an answer to a question they hide is
+    refused (`not_shown`, AC1), unless the rule keeps it.
     """
     by_key = {q.key: q for q in questions if by in q.shown_to}
     found: list[Problem] = [
         (f"answers.{key}", "unknown_question") for key in answers if key not in by_key
     ]
+    ruled = ruled_form(
+        questions, answers, sections=sections, form_rules=form_rules, quantity=quantity
+    )
     for q in by_key.values():
         value = answers.get(q.key)
+        if q.key not in ruled.shown:
+            if not _empty(value) and q.key not in ruled.keep:
+                found.append((f"answers.{q.key}", NOT_SHOWN))
+            continue
         if _empty(value):
-            if q.required and by is QuestionAudience.REQUESTER:
+            value = ruled.set_answers.get(q.key)
+        if _empty(value):
+            if q.key in ruled.required and by is QuestionAudience.REQUESTER:
                 found.append((f"answers.{q.key}", "required"))
             continue
         if (code := _value_problem(q, value)) is not None:
@@ -677,7 +826,10 @@ __all__ = [
     "ESTIMATED_COST",
     "LANGUAGES",
     "MAX_AUTO_RULES",
+    "NOT_SHOWN",
+    "QUANTITY",
     "REQUESTER_GROUPS",
+    "SECTION_PREFIX",
     "ApprovalStage",
     "Approver",
     "ApproverKind",
@@ -687,13 +839,18 @@ __all__ = [
     "PlannedTask",
     "Question",
     "QuestionKind",
+    "RuledForm",
+    "Section",
     "answer_problems",
     "approval_problems",
+    "form_rule_problems",
     "name_problems",
     "needs_approval",
     "plan_problems",
     "question_problems",
+    "ruled_form",
     "rules_problems",
+    "section_problems",
 ]
 
 
@@ -725,3 +882,7 @@ def request_again(questions: Sequence[Question], answers: Mapping[str, Any]) -> 
     }
     dropped = tuple(sorted(key for key in answers if key not in every))
     return Again(kept, dropped)
+
+
+# The field-problem codes this module adds for item forms (tests/test_error_labels.py reads them).
+FIELD_PROBLEMS = frozenset({"not_shown", "unknown_section"})

@@ -60,6 +60,7 @@ from app.modules.service_catalog.domain.items import (
     QuestionAudience,
     QuestionKind,
     RestartOn,
+    Section,
     StageRule,
     TaskField,
     TaskFieldKind,
@@ -68,6 +69,7 @@ from app.modules.service_catalog.domain.items import (
     name_problems,
     needs_approval,
     request_again,
+    ruled_form,
     rules_problems,
     uses_stages,
 )
@@ -133,6 +135,9 @@ ITEM_FIELDS = (
     "charge_to",
     "charge_question_key",
     "workflow_id",  # WP-047a S5 (REQ-SR-053)
+    # WP-047b S2a (REQ-CAT-011)
+    "form_sections",
+    "form_rules",
     "publish_at",
     "retire_at",
 )
@@ -175,7 +180,12 @@ def _question(q: Mapping[str, Any]) -> Question:
         ),
         restarts_approval=bool(q.get("restarts_approval", False)),
         option_prices={str(k): str(v) for k, v in (q.get("option_prices") or {}).items()},
+        section=q.get("section") or None,
     )
+
+
+def _section(s: Mapping[str, Any]) -> Section:
+    return Section(str(s.get("key", "")), dict(s.get("label") or {}), dict(s.get("help") or {}))
 
 
 def rules_of(item: CatalogItem) -> ItemRules:
@@ -191,6 +201,8 @@ def rules_of(item: CatalogItem) -> ItemRules:
         auto_fulfil=item.auto_fulfil,
         stages=stages,
         restart_on=restart_on_of(item.approval),
+        sections=tuple(_section(s) for s in item.form_sections or []),
+        form_rules=tuple(item.form_rules or []),
     )
 
 
@@ -304,6 +316,14 @@ def _shape_problems(values: Mapping[str, Any]) -> list[tuple[str, str]]:  # noqa
             found.append((f"questions.{i}.kind", "invalid_choice"))
         elif any(a not in set(QuestionAudience) for a in q.get("shown_to") or []):
             found.append((f"questions.{i}.shown_to", "invalid_choice"))
+    for i, s in enumerate(values.get("form_sections") or []):
+        if not isinstance(s, Mapping) or not isinstance(s.get("key"), str):
+            found.append((f"form_sections.{i}", "invalid_value"))
+    rules = values.get("form_rules")
+    if rules is not None and (
+        not isinstance(rules, list) or not all(isinstance(r, Mapping) for r in rules)
+    ):
+        found.append(("form_rules", "invalid_value"))
     approval = values.get("approval")
     if approval is not None:
         if not isinstance(approval, Mapping):
@@ -369,6 +389,8 @@ def _stored_question(q: Mapping[str, Any]) -> dict[str, Any]:
             if q.get("option_prices")
             else {}
         ),
+        # WP-047b S2a (REQ-CAT-011): its form section, kept only when set.
+        **({"section": q["section"]} if q.get("section") else {}),
     }
 
 
@@ -420,7 +442,7 @@ def _stored_approval(approval: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C9
     return {**stage(approval), **extra}
 
 
-def stored(values: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 - one rule per field, flat
+def stored(values: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901, PLR0912 - one rule per field, flat
     """The fields as the columns keep them (IDs as text inside the JSON, HTML sanitised)."""
     out = {k: values[k] for k in ITEM_FIELDS if k in values}
     if isinstance(out.get("approval"), Mapping):
@@ -448,6 +470,31 @@ def stored(values: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 - one rul
         }
     if out.get("questions") is not None:
         out["questions"] = [_stored_question(q) for q in out["questions"]]
+    if "form_sections" in out:
+        out["form_sections"] = [
+            {
+                "key": s.get("key"),
+                "label": dict(s.get("label") or {}),
+                "help": dict(s.get("help") or {}),
+            }
+            for s in out["form_sections"] or []
+        ]
+    if "form_rules" in out:
+        # An action's unset parts (null in the API body) are left out, as the engine expects.
+        out["form_rules"] = [
+            {
+                **dict(r),
+                "then": [
+                    {k: v for k, v in dict(a).items() if v is not None}
+                    if isinstance(a, Mapping)
+                    else a
+                    for a in r.get("then") or []
+                ],
+            }
+            if isinstance(r, Mapping)
+            else r
+            for r in out["form_rules"] or []
+        ]
     if out.get("plan") is not None:
         out["plan"] = [
             {
@@ -748,7 +795,9 @@ async def _check(session: AsyncSession, item: CatalogItem, clock: Clock) -> None
         + pricing.option_price_problems(rules.questions)
         + _charge_problems(item, rules)
     )
-    if item.kind == ItemKind.INCIDENT_TEMPLATE.value and (rules.questions or rules.plan):
+    if item.kind == ItemKind.INCIDENT_TEMPLATE.value and (
+        rules.questions or rules.plan or rules.sections or rules.form_rules
+    ):
         problems.append(("kind", "not_allowed"))  # the template decides the incident's form
     status = ItemStatus(item.status)
     problems += schedule_problems(status, item.publish_at, item.retire_at, clock.now())
@@ -1240,6 +1289,9 @@ class RequestItem:
     option_prices: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     charge_to: str = CHARGE_TO_DEPARTMENT
     charge_question_key: str | None = None
+    # WP-047b S2a (REQ-CAT-011): answers the form rules fill in because they were empty; the
+    # request stores them with the given ones, as the browser shows them.
+    set_answers: Mapping[str, Any] = field(default_factory=dict)
 
 
 async def request_item(
@@ -1247,6 +1299,8 @@ async def request_item(
     subject: Subject,
     item_id: uuid.UUID,
     answers: Mapping[str, Any],
+    *,
+    quantity: int | None = None,
 ) -> RequestItem:
     """The item a person raises a request from, if they may (published, open to them); else 404.
 
@@ -1256,12 +1310,21 @@ async def request_item(
     item = view.item
     if item.status != ItemStatus.PUBLISHED.value or item.kind != ItemKind.SERVICE.value:
         raise NotFound(code="catalog_item_not_found")
-    return _decides(item, answers)
+    return _decides(item, answers, quantity)
 
 
-def _decides(item: CatalogItem, answers: Mapping[str, Any]) -> RequestItem:
+def _decides(
+    item: CatalogItem, answers: Mapping[str, Any], quantity: int | None = None
+) -> RequestItem:
     rules = rules_of(item)
     stage = rules.approval
+    ruled = ruled_form(
+        rules.questions,
+        answers,
+        sections=rules.sections,
+        form_rules=rules.form_rules,
+        quantity=quantity,
+    )
     return RequestItem(
         item_id=item.id,
         needs_approval=needs_approval(rules),
@@ -1279,7 +1342,16 @@ def _decides(item: CatalogItem, answers: Mapping[str, Any]) -> RequestItem:
         charge_to=item.charge_to,
         charge_question_key=item.charge_question_key,
         asks_needed_by=item.asks_needed_by,
-        answer_problems=tuple(answer_problems(rules.questions, answers)),
+        answer_problems=tuple(
+            answer_problems(
+                rules.questions,
+                answers,
+                sections=rules.sections,
+                form_rules=rules.form_rules,
+                quantity=quantity,
+            )
+        ),
+        set_answers=dict(ruled.set_answers),
         approvers=tuple(
             (a.kind is ApproverKind.REQUESTED_FOR_MANAGER, a.person_id)
             for a in (stage.approvers if stage else ())
@@ -1372,7 +1444,11 @@ async def item_decides(session: AsyncSession, item_id: uuid.UUID) -> RequestItem
 
 
 async def item_decides_with(
-    session: AsyncSession, item_id: uuid.UUID, answers: Mapping[str, Any]
+    session: AsyncSession,
+    item_id: uuid.UUID,
+    answers: Mapping[str, Any],
+    *,
+    quantity: int | None = None,
 ) -> RequestItem | None:
     """As `item_decides`, with `answers` checked against the item's form (`answer_problems`).
 
@@ -1380,7 +1456,7 @@ async def item_decides_with(
     checks them, against the item as it is now (items have no versions yet, the plan's Q8).
     """
     row = await session.get(CatalogItem, item_id)
-    return None if row is None else _decides(row, answers)
+    return None if row is None else _decides(row, answers, quantity)
 
 
 __all__ = [

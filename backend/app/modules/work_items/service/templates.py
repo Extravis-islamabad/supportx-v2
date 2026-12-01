@@ -26,7 +26,6 @@ from app.modules.organization import (
     memberships,
 )
 from app.modules.work_items.domain import field_access as field_rules
-from app.modules.work_items.domain import form_rules as form_rule_domain
 from app.modules.work_items.domain.checklists import clean_items, item_problems
 from app.modules.work_items.domain.classification import Impact, Urgency
 from app.modules.work_items.domain.form_layout import layout_problems
@@ -66,6 +65,7 @@ from app.modules.work_items.service import catalogue as config
 from app.modules.work_items.service import stages as stage_service
 from app.modules.work_items.service.access import FIELDS
 from app.modules.work_items.service.settings import labels_of
+from app.shared import form_rules as form_rule_domain
 from app.shared.api.filters import compile_filter
 from app.shared.db.repository import Repository
 from app.shared.events import record_event

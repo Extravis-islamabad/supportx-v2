@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.modules.work_items.domain.form_rules import evaluate, rule_problems
+from app.shared.form_rules import evaluate, rule_problems
 
 VECTORS = json.loads(
     (Path(__file__).parents[5] / "docs/architecture/form-rule-vectors.json").read_text("utf-8")

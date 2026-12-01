@@ -236,7 +236,12 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
     if record.catalog_item_id is None:
         raise items.field_errors([("answers", "not_allowed")])
     merged = {**(record.answers or {}), **(answers or {})}
-    item = await service_catalog.item_decides_with(session, record.catalog_item_id, merged)
+    item = await service_catalog.item_decides_with(
+        session,
+        record.catalog_item_id,
+        merged,
+        quantity=quantity if quantity is not None else record.quantity,
+    )
     if item is None:
         raise NotFound(code="catalog_item_not_found")
     problems = list(item.answer_problems) if answers is not None else []
@@ -252,7 +257,7 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
         session,
         record,
         expected_version=expected_version,
-        answers=merged,
+        answers=items.ruled_answers(item, merged),
         quantity=quantity,
         source=source,
         item=item,  # WP-047b S1: the estimate follows the new answers (D-184)

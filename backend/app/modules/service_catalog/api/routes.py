@@ -34,6 +34,8 @@ from app.modules.identity_access import Subject
 from app.modules.organization import base_currency
 from app.modules.service_catalog.domain.catalog import ItemKind, ItemStatus
 from app.modules.service_catalog.domain.items import (
+    QUANTITY,
+    SECTION_PREFIX,
     ApproverKind,
     EscalationTarget,
     ItemAudience,
@@ -53,6 +55,7 @@ from app.modules.service_catalog.service.common import is_staff
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
+from app.shared.form_rules import RuleAction, limited_to
 from app.shared.history import source_of
 
 SignedIn = Annotated[Subject, Depends(require_signed_in())]
@@ -84,6 +87,45 @@ class QuestionIO(BaseModel):
         default=False,
         description="A change to this answer after submitting restarts approval (REQ-SR-041).",
     )
+    section: str | None = Field(
+        default=None, max_length=40, description="The key of its form section (REQ-CAT-011)."
+    )
+
+
+class CatalogFormSectionIO(BaseModel):
+    """A titled part of an item's form; rules show or hide it whole (REQ-CAT-011)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key: str = Field(max_length=40)
+    label: dict[str, str]
+    help: dict[str, str] = Field(default_factory=dict)
+
+
+class CatalogFormRuleActionIO(BaseModel):
+    """What a matching rule does to a question or a section (`section.<key>`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    do: RuleAction = Field(description="show, hide, require, lock, set (a section: show, hide).")
+    field: str = Field(max_length=60)
+    value: str | int | bool | None = Field(default=None, description="`set` only.")
+    keep_value: bool | None = Field(
+        default=None, description="`hide` only: keep the answer instead of refusing it."
+    )
+
+
+class CatalogFormRuleIO(BaseModel):
+    """An item form rule: the same engine as incident templates, in the browser and the server."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(max_length=40)
+    when: Any = Field(
+        description="A condition over the answers and `quantity`: {field, op, value} with op "
+        "eq, ne, in, not_in, is_null, is_not_null, lt, lte, gt or gte, nested in and / or lists."
+    )
+    then: list[CatalogFormRuleActionIO] = Field(min_length=1, max_length=20)
 
 
 class ApproverIO(BaseModel):
@@ -253,6 +295,9 @@ class CatalogItemIn(BaseModel):
         default=None, description="Its fulfilment workflow: a service request workflow."
     )
     questions: list[QuestionIO] | None = Field(default=None, max_length=30)
+    # WP-047b S2a (REQ-CAT-011, Essentials).
+    form_sections: list[CatalogFormSectionIO] | None = Field(default=None, max_length=10)
+    form_rules: list[CatalogFormRuleIO] | None = Field(default=None, max_length=50)
     approval: ApprovalIO | None = None
     plan: list[PlannedTaskIO] | None = Field(default=None, max_length=20)
     default_priority: str | None = Field(default=None, max_length=10)
@@ -323,6 +368,12 @@ class CatalogItemOut(BaseModel):
     workflow_id: uuid.UUID | None = None
     starter: bool
     questions: list[QuestionIO]
+    form_sections: list[CatalogFormSectionIO] = Field(default_factory=list)
+    form_rules: list[CatalogFormRuleIO] = Field(
+        default_factory=list,
+        description="To requesters only the rules that read and change their own questions; "
+        "the server enforces every rule.",
+    )
     approval: ApprovalIO | None
     plan: list[PlannedTaskIO]
     default_priority: str | None
@@ -389,6 +440,13 @@ class CatalogItemOut(BaseModel):
             fields["price"] = None
             questions = [{k: v for k, v in q.items() if k != "option_prices"} for q in questions]
         fields["currency"] = currency if prices_shown else None
+        if not staff:  # never a staff question's key or a value it tests (as templates)
+            fields["form_rules"] = limited_to(
+                item.form_rules or [],
+                [q["key"] for q in questions]
+                + [f"{SECTION_PREFIX}{s['key']}" for s in item.form_sections or []]
+                + [QUANTITY],
+            )
         return cls.model_validate(
             {
                 **fields,

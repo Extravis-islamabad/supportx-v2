@@ -91,6 +91,12 @@ class CatalogItem(TenantEntity):
             "jsonb_typeof(questions) = 'array' AND jsonb_typeof(plan) = 'array'",
             name="lists_array",
         ),
+        # WP-047b S2a (0215; REQ-CAT-011): the form's sections and rules.
+        CheckConstraint(
+            "jsonb_typeof(form_sections) = 'array' AND jsonb_array_length(form_sections) <= 10"
+            " AND jsonb_typeof(form_rules) = 'array' AND jsonb_array_length(form_rules) <= 50",
+            name="form_arrays",
+        ),
         ForeignKeyConstraint(
             ["tenant_id", "category_id"],
             ["service_categories.tenant_id", "service_categories.id"],
@@ -209,6 +215,9 @@ class CatalogItem(TenantEntity):
     charge_question_key: Mapped[str | None] = mapped_column(String(40))
     # WP-047a S5 (0204, REQ-SR-053): the item's fulfilment workflow (service request type).
     workflow_id: Mapped[uuid.UUID | None]
+    # WP-047b S2a (0215; REQ-CAT-011): sections `{key, label, help}` and the shared engine's rules.
+    form_sections: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
+    form_rules: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default="[]")
     # Columns of the table, not of the mapped object: never loaded or written by the ORM.
     search_vector: Unmapped[Any] = unmapped_column(
         TSVECTOR, Computed(SEARCH_VECTOR, persisted=True)
