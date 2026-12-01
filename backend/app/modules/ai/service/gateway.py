@@ -30,11 +30,20 @@ from dataclasses import dataclass, replace
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import Settings
 from app.core.database import Database
 from app.core.errors import EntitlementRequired, NotFound, PermissionDenied, ServiceUnavailable
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import feature as feature_spec
 from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore
+from app.modules.ai.domain.routing import (
+    LOCAL_PROVIDER_ID,
+    Fault,
+    NoRoute,
+    Target,
+    fault_of_status,
+    next_target,
+)
 from app.modules.ai.service import calls
 from app.modules.ai.service.embeddings import Embeddings, EmbeddingWidthError, Hit
 from app.modules.ai.service.providers import (
@@ -45,6 +54,7 @@ from app.modules.ai.service.providers import (
     ProviderNotConfigured,
 )
 from app.modules.ai.service.records import may_see
+from app.modules.ai.service.routing import Routing, provider_for, routing_for
 from app.modules.ai.service.settings import feature_on, settings_row
 from app.modules.identity_access import Subject
 from app.modules.licensing import has_feature
@@ -71,6 +81,7 @@ class Record:
 
 @dataclass
 class _Prepared:
+    routing: "Routing | None"
     request: ChatRequest
     values: dict[str, str]
     masked: bool
@@ -89,10 +100,19 @@ class _Prepared:
 class Gateway:
     """The gateway over one provider (the installation's)."""
 
-    def __init__(self, provider: Provider, database: Database | None = None) -> None:
+    def __init__(
+        self,
+        provider: Provider,
+        database: Database | None = None,
+        settings: Settings | None = None,
+    ) -> None:
+        # The built-in local model (the installation's own), always there.
         self.provider = provider
         # The log's own transactions; without a database (unit tests) the caller's session.
         self.database = database
+        # With settings, each call follows the tenant's routes (WP-059a S1); without (unit
+        # tests and the MVP wiring), every call goes to the local model.
+        self.settings = settings
 
     async def _write(self, session: AsyncSession, subject: Subject, **fields: object) -> uuid.UUID:
         if self.database is None:
@@ -176,10 +196,32 @@ class Gateway:
                 record=record,
                 error=PermissionDenied(code="ai_feature_off", params={"feature": feature}),
             )
+        routing: Routing | None = None
+        external = self.provider.external
+        if self.settings is not None:
+            try:
+                routing = await routing_for(
+                    session, self.settings, settings, feature, self.provider
+                )
+            except NoRoute as refused:
+                raise await self._refuse(
+                    session,
+                    subject,
+                    code=refused.code,
+                    feature=feature,
+                    record=record,
+                    error=ServiceUnavailable(code=refused.code),
+                ) from None
+            # Masked if any target of this call is outside: a fallback never sees more.
+            external = any(
+                routing.providers[t.provider_id].type.cloud
+                for t in (routing.plan.primary, routing.plan.fallback)
+                if t is not None
+            ) or (self.provider.external and LOCAL_PROVIDER_ID in _ids(routing))
         names = tuple(names)
         texts = [m.content for m in messages]
         masked_texts, values = mask(texts, names=names)
-        masked = self.provider.external or settings.mask_local
+        masked = external or settings.mask_local
         sent = masked_texts if masked else texts
         request = ChatRequest(
             feature=feature,
@@ -189,7 +231,7 @@ class Gateway:
         log_input = "\n\n".join(
             f"[{m.role}]\n{t}" for m, t in zip(messages, masked_texts, strict=True)
         )
-        return _Prepared(request, values if masked else {}, masked, log_input, names)
+        return _Prepared(routing, request, values if masked else {}, masked, log_input, names)
 
     async def _log(
         self,
@@ -207,7 +249,6 @@ class Gateway:
             user_id=subject.user_id,
             record_type=None if record is None else record.type,
             record_id=None if record is None else record.id,
-            provider=self.provider.name,
             masked=prepared.masked,
             masked_values=len(prepared.values),
             masked_input=prepared.log_input,
@@ -237,40 +278,93 @@ class Gateway:
             max_tokens=max_tokens,
         )
         started = time.monotonic()
-        try:
-            result = await self.provider.chat(prepared.request)
-        except ProviderError as error:
-            await self._log(
+        tried: list[tuple[Target, Fault]] = []
+        target = self._first(prepared)
+        last_error: ProviderError | None = None
+        while target is not None:
+            try:
+                provider = await self._provider(session, prepared, target)
+                result = await provider.chat(prepared.request)
+            except ProviderError as error:
+                last_error = error
+                tried.append((target, fault_of_status(getattr(error, "status", None))))
+                target = self._next(prepared, tried)
+                continue
+            call_id = await self._log(
                 session,
                 subject,
                 prepared,
                 record,
                 started,
-                model=self.provider.model,
-                status="failed",
-                error_code="ai_provider_unavailable",
+                **self._served(prepared, target, provider, tried),
+                model=result.model,
+                output=prepared.log_output(result.text),  # never the restored values
+                input_tokens=result.input_tokens,
+                output_tokens=result.output_tokens,
+                tools=[{"name": c.name} for c in result.tool_calls],
+                status="ok",
             )
-            # No model on this installation: say so, never a prompt echo (QA6-AI-01).
-            code = (
-                "ai_not_configured"
-                if isinstance(error, ProviderNotConfigured)
-                else "ai_unavailable"
-            )
-            raise ServiceUnavailable(code=code) from error
-        call_id = await self._log(
+            return AiAnswer(call_id, restore(result.text, prepared.values), result.model)
+        failed = tried[0][0] if tried else None
+        await self._log(
             session,
             subject,
             prepared,
             record,
             started,
-            model=result.model,
-            output=prepared.log_output(result.text),  # never the restored values
-            input_tokens=result.input_tokens,
-            output_tokens=result.output_tokens,
-            tools=[{"name": c.name} for c in result.tool_calls],
-            status="ok",
+            **self._served(prepared, failed, self.provider, []),
+            model=self.provider.model if failed is None else failed.model,
+            status="failed",
+            error_code="ai_provider_unavailable",
         )
-        return AiAnswer(call_id, restore(result.text, prepared.values), result.model)
+        # No model on this installation: say so, never a prompt echo (QA6-AI-01).
+        code = (
+            "ai_not_configured"
+            if isinstance(last_error, ProviderNotConfigured)
+            else "ai_unavailable"
+        )
+        raise ServiceUnavailable(code=code) from last_error
+
+    def _first(self, prepared: _Prepared) -> Target | None:
+        if prepared.routing is None:
+            return Target(LOCAL_PROVIDER_ID, self.provider.model)
+        return prepared.routing.plan.primary
+
+    def _next(self, prepared: _Prepared, tried: list[tuple[Target, Fault]]) -> Target | None:
+        """REQ-AI-012: one retry on a retryable fault, then the route's fallback, then none."""
+        if prepared.routing is None:
+            return None  # the local model alone: the caller's own retry policy applies
+        return next_target(prepared.routing.plan, tried)
+
+    async def _provider(
+        self, session: AsyncSession, prepared: _Prepared, target: Target
+    ) -> Provider:
+        if prepared.routing is None or self.settings is None:
+            return self.provider
+        return await provider_for(session, self.settings, prepared.routing, target, self.provider)
+
+    @staticmethod
+    def _served(
+        prepared: _Prepared,
+        target: Target | None,
+        provider: Provider,
+        tried: list[tuple[Target, Fault]],
+    ) -> dict[str, object]:
+        """The log's provider facts: which served, and what failed first if a fallback did."""
+        row = (
+            None
+            if prepared.routing is None or target is None
+            else prepared.routing.rows.get(target.provider_id)
+        )
+        first = tried[0][0] if tried and tried[0][0] != target else None
+        return {
+            "provider": provider.name,
+            "provider_id": None if row is None else row.id,
+            "byok": bool(row is not None and row.byok),
+            "fallback_from": None
+            if first is None
+            else f"{_kind(prepared, first)}:{first.model}"[:160],
+        }
 
     async def stream(  # noqa: PLR0913 - the request's parts, explicit
         self,
@@ -300,25 +394,42 @@ class Gateway:
         started = time.monotonic()
         raw: list[str] = []
         held = ""
-        try:
-            async for piece in self.provider.stream(prepared.request):
-                raw.append(piece)
-                held += piece
-                cut = held.rfind(OPEN)
-                if cut != -1 and CLOSE not in held[cut:]:
-                    ready, held = held[:cut], held[cut:]
-                else:
-                    ready, held = held, ""
-                if ready:
-                    yield restore(ready, prepared.values)
-        except ProviderError as error:
+        tried: list[tuple[Target, Fault]] = []
+        target = self._first(prepared)
+        provider = self.provider
+        error: ProviderError | None = None
+        while target is not None:
+            try:
+                provider = await self._provider(session, prepared, target)
+                async for piece in provider.stream(prepared.request):
+                    raw.append(piece)
+                    held += piece
+                    cut = held.rfind(OPEN)
+                    if cut != -1 and CLOSE not in held[cut:]:
+                        ready, held = held[:cut], held[cut:]
+                    else:
+                        ready, held = held, ""
+                    if ready:
+                        yield restore(ready, prepared.values)
+            except ProviderError as failed:
+                error = failed
+                if raw:  # part of an answer is already shown: never splice another model's
+                    break
+                tried.append((target, fault_of_status(getattr(failed, "status", None))))
+                target = self._next(prepared, tried)
+                continue
+            error = None
+            break
+        if error is not None or target is None:
+            failed_at = target or (tried[0][0] if tried else None)
             await self._log(
                 session,
                 subject,
                 prepared,
                 record,
                 started,
-                model=self.provider.model,
+                **self._served(prepared, failed_at, provider, []),
+                model=provider.model if failed_at is None else failed_at.model,
                 output=prepared.log_output("".join(raw)) or None,
                 status="failed",
                 error_code="ai_provider_unavailable",
@@ -338,7 +449,8 @@ class Gateway:
             prepared,
             record,
             started,
-            model=self.provider.model,
+            **self._served(prepared, target, provider, tried),
+            model=provider.model if target is None else target.model,
             output=prepared.log_output("".join(raw)),
             status="ok",
         )
@@ -410,3 +522,16 @@ class Gateway:
             status="ok",
         )
         return hits
+
+
+def _ids(routing: Routing) -> set[object]:
+    plan = routing.plan
+    return {t.provider_id for t in (plan.primary, plan.fallback) if t is not None}
+
+
+def _kind(prepared: _Prepared, target: Target) -> str:
+    """A target's provider type for the log (`local` for the built-in model)."""
+    if prepared.routing is None:
+        return "local"
+    spec = prepared.routing.providers.get(target.provider_id)
+    return "local" if spec is None else spec.type.value

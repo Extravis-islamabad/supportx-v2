@@ -63,7 +63,8 @@ EMBEDDINGS_STATE = "ai_embeddings"
 async def _startup(app: FastAPI) -> None:
     settings = getattr(app.state, "settings", None) or get_settings()
     provider = provider_from(settings)
-    setattr(app.state, GATEWAY_STATE, Gateway(provider, app.state.db))
+    # WP-059a S1: each call follows the tenant's routes, the local model the built-in one.
+    setattr(app.state, GATEWAY_STATE, Gateway(provider, app.state.db, settings))
     setattr(app.state, EMBEDDINGS_STATE, Embeddings(provider))
 
 
