@@ -491,6 +491,21 @@ heavy jobs (the dev stack with end-to-end tests, the cluster images) start with 
 pull request cancels that pull request's older runs; runs on `main` and nightly runs are never
 cancelled.
 
+## The end-to-end journeys on sign-in changes
+
+The Playwright journeys (`core profile, integration and e2e`, Stack smoke) run nightly, manually,
+on pull requests labelled `full-ci`, and on any ready pull request (not a draft) that changes
+sign-in, MFA, session or realm code:
+- `backend/app/modules/identity_access/` (the BFF included);
+- `backend/app/core/recent_auth.py` and `tenancy.py`;
+- `backend/tooling/keycloak_identity.py`;
+- `deploy/helm/supportx/files/keycloak/`;
+- the sign-in journeys themselves.
+
+The `sign-in paths` job decides this. Only the journeys test sign-in against the real Keycloak:
+#658 merged with every required check green while it locked out recovery-code sign-ins (#661).
+The journeys are not a required check, so read their result before `--auto`.
+
 ## Backend tests on pull requests: only what the change reaches
 
 The merge queue, the nightly run, manual runs and pull requests labelled `full-ci` always run

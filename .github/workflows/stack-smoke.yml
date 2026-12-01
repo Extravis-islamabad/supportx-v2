@@ -41,12 +41,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
+  # Sign-in, MFA and the realm are tested end to end only by the journeys, not the backend
+  # shards: a ready PR that changes them runs the full e2e (`core`) without the full-ci label.
+  # #658 merged with every required check green while it locked out recovery-code sign-ins,
+  # which only sign-in-security.spec.ts catches (#661, 2026-12-01). Cheap: a file-list read.
+  sign-in-paths:
+    name: sign-in paths
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Changes (sign-in, MFA, session or realm code)
+        id: changes
+        uses: ./.github/actions/changes
+        with:
+          needs: '^(backend/app/modules/identity_access/|backend/app/core/(recent_auth|tenancy)\.py$|backend/tooling/keycloak_identity\.py$|deploy/helm/supportx/files/keycloak/|frontend/e2e/tests/sign-in)'
+          skipped: "skipped: no sign-in, MFA, session or realm change"
+
   core:
     name: core profile, integration and e2e ${{ matrix.shard }}/3
+    needs: [sign-in-paths]
     # Speed mode (D-122): heavy, not a required check. Runs nightly, manually, and on a PR
     # labelled full-ci; never in the merge queue. Skipped here, it takes no runner.
     # A manual run with suite=smoke runs only the smoke job below.
-    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'smoke') || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
+    # Also on a ready (not draft) PR that changes sign-in code (`sign-in-paths`, #661).
+    # `!cancelled()`: a nightly or manual run still runs when that job has nothing to decide.
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'smoke') || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'full-ci') || (!github.event.pull_request.draft && needs.sign-in-paths.outputs.run == 'true')))) }}
     runs-on: ubuntu-24.04
     # The Playwright suite outgrew one job: 85 journeys took ~45 min even when green, so the job hit
     # its limit before any error or report was printed. Three shards, each on its own stack (the
