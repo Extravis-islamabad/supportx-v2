@@ -599,8 +599,12 @@ export const ur: LabelResource = {
   'errors.field.ical_not_utf8': 'یہ فائل ٹیکسٹ کیلنڈر فائل (UTF-8) نہیں ہے۔',
   'errors.field.ical_too_large': 'فائل 1 MB سے بڑی ہے۔',
   'errors.field.ical_too_many_lines': 'فائل میں 20,000 سے زیادہ سطریں ہیں۔',
-  'errors.field.idp_group_mappings_coming_soon':
-    'سنگل سائن آن سے گروپ میپنگ جلد آ رہی ہے۔ ڈائریکٹری میپنگ ابھی کام کرتی ہے۔',
+  'errors.field.idp_groups_claim_invalid':
+    'صرف حروف، ہندسے اور . _ : / - استعمال کریں، 128 حروف تک، sx_ سے شروع نہ ہو۔',
+  'errors.field.idp_groups_claim_reserved':
+    'یہ کلیم شخص کو ظاہر کرتا ہے، اس کے گروپ نہیں۔ وہ کلیم استعمال کریں جو گروپوں کی فہرست دیتا ہے، جیسے groups۔',
+  'errors.field.idp_groups_saml_unsupported':
+    'گروپس کی پیروی فی الحال صرف OpenID Connect سیٹ اپ کے ساتھ کام کرتی ہے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_choice': 'یہ اجازت یافتہ قدروں میں سے نہیں ہے۔',
@@ -676,6 +680,8 @@ export const ur: LabelResource = {
     'موبائل سیشن کی دونوں حدیں مقرر کریں، یا ویب کی حدیں استعمال کرنے کے لیے دونوں خالی چھوڑیں۔',
   'errors.field.mobile_out_of_range': '1 سے 60 منٹ کے درمیان رکھیں۔',
   'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
+  'errors.field.monitoring_base_url_invalid':
+    'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
   'errors.field.month_out_of_range': 'فہرست میں سے مہینہ چنیں۔',
   'errors.field.move_articles_first': 'اس موضوع میں ابھی مضامین ہیں۔ منتخب کریں کہ وہ کہاں جائیں۔',
   'errors.field.must_be_future': 'مستقبل کا کوئی وقت منتخب کریں۔',
@@ -1001,8 +1007,8 @@ export const ur: LabelResource = {
     'آپ کی تنظیم ابھی سائن اِن کے لیے تیار نہیں۔ اپنے ایڈمنسٹریٹر سے پوچھیں۔',
   'errors.identity_provider_unavailable':
     'سائن اِن عارضی طور پر دستیاب نہیں۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔',
-  'errors.idp_group_mappings_coming_soon':
-    'سنگل سائن آن سے گروپ میپنگ جلد آ رہی ہے۔ ڈائریکٹری میپنگ ابھی کام کرتی ہے۔',
+  'errors.idp_groups_unavailable':
+    'آپ کے سائن اِن گروپس ابھی پڑھے نہیں جا سکے۔ تھوڑی دیر بعد دوبارہ سائن اِن کریں۔',
   'errors.incident_has_problem':
     'یہ واقعہ پہلے سے {{display_id}} سے جڑا ہے۔ تصدیق کے لیے اسے منتقل کریں۔',
   'errors.insert_too_large':
@@ -1177,6 +1183,8 @@ export const ur: LabelResource = {
   'errors.mobile_not_allowed':
     'آپ کی تنظیم موبائل ایپ کی اجازت نہیں دیتی۔ SupportX ویب براؤزر میں استعمال کریں۔',
   'errors.mobile_session_required': 'یہ صرف SupportX موبائل ایپ پڑھ سکتی ہے۔',
+  'errors.monitoring_connection_name_taken': 'اس نام کا ایک اور MonetX کنکشن پہلے سے موجود ہے۔',
+  'errors.monitoring_connection_not_found': 'MonetX کنکشن نہیں ملا۔',
   'errors.name_taken': 'یہ نام پہلے سے استعمال میں ہے۔',
   'errors.network_error':
     'SupportX تک ابھی رسائی نہیں ہو رہی۔ اپنا کنکشن چیک کریں؛ ہم کوشش جاری رکھیں گے۔',

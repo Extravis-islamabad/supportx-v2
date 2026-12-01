@@ -528,6 +528,7 @@ export {
 export {
   accountActionUrl,
   useAccountSecurity,
+  useMyAccessElsewhere,
   useEndMySession,
   useEndOtherSessions,
   useEndPersonSession,
@@ -554,6 +555,10 @@ export {
   useRemoveSso,
   useSaveIdentitySettings,
   useSaveMobilePolicy,
+  useGroupMappings,
+  useCreateGroupMapping,
+  useRemoveGroupMapping,
+  groupMappingHolders,
   useSsoProviders,
   useSsoTestResult,
   useStartSsoTest,
@@ -562,8 +567,11 @@ export {
   type IdentitySettings,
   type IdentitySettingsInput,
   type MobilePolicyInput,
+  type GroupMapping,
+  type GroupMappingInput,
   type AccountAction,
   type AccountSecurity,
+  type HeldElsewhere,
   type Invitation,
   type MfaMode,
   type MfaRole,
@@ -1679,7 +1687,7 @@ export {
   type RiskLevel,
   type StageChanges,
 } from './changes';
-export { useKnownAsset, useKnownUser } from './prefill';
+export { useKnownAsset, useKnownCi, useKnownUser } from './prefill';
 export {
   sharedListKeys,
   useFavouriteView,
