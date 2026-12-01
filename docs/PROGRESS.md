@@ -1815,7 +1815,9 @@ with lane C's WP-034.
     the chosen assets and CIs linked to the request in the same transaction (AC3).
   - Follow-ups: a rule setting an option's price waits for S4 (then a D-192 material edit); the
     D-192 materiality test for lookup answers once #656 is on main; a table's cell errors shown
-    under the table in the forms (today the server's codes map to the table as a whole).
+    under the table in the forms (today the server's codes map to the table as a whole); table
+    column titles in Arabic and Urdu in the editor, and `quantity` as a rule condition in the
+    editor (the API takes both; lane C's #659 notes 5 and 6).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
