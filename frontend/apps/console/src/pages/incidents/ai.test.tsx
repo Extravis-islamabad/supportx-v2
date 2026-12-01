@@ -28,7 +28,9 @@ const settings = (summaryOn: boolean): AiSettings => ({
   log_retention_days: 30,
   summary_sources: ['description', 'replies', 'public_notes'],
   version: 1,
-  features: [{ code: 'conversation_summary', area: 'summaries', enabled: summaryOn }],
+  features: [
+    { code: 'conversation_summary', area: 'summaries', enabled: summaryOn, input_limit: 24000 },
+  ],
   provider: { name: 'fake', model: 'qwen3-4b', external: false },
 });
 const NONE: AiSummary = {
@@ -37,6 +39,8 @@ const NONE: AiSummary = {
   made_at: null,
   stale: false,
   includes_private: false,
+  checked: true,
+  truncated: false,
   call_id: null,
   version: null,
 };
@@ -46,6 +50,8 @@ const MADE: AiSummary = {
   made_at: '2026-11-04T10:00:00Z',
   stale: true,
   includes_private: false,
+  checked: true,
+  truncated: false,
   call_id: '01900000-0000-7000-8000-00000000c001',
   version: 2,
 };
@@ -74,6 +80,17 @@ function record(summaryOn: boolean, summary: AiSummary, extra = {}) {
 }
 
 describe('the conversation summary card', () => {
+  it('WP-059a S2a: a summary of the newest part, not checked, says both (REQ-AI-017, 022)', async () => {
+    record(true, { ...MADE, stale: false, truncated: true, checked: false });
+    render(<App />);
+    expect((await screen.findByTestId('ai-summary-truncated')).textContent).toBe(
+      'Based on the most recent part',
+    );
+    expect(screen.getByTestId('ai-summary-not-checked').textContent).toBe(
+      'Not checked for harmful content',
+    );
+  });
+
   it('REQ-INC-137: offers to summarise, then shows the answer marked as AI-written', async () => {
     const fake = record(true, NONE, {
       [`POST /api/v1/ai/summaries/incident/${ITEM.id}/refresh`]: {

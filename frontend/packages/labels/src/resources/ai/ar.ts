@@ -2,6 +2,9 @@ import type { LabelResource } from '../en';
 
 // ai labels (see ../README.md).
 export const ar: LabelResource = {
+  'ai.guard.input_limit': 'يقرأ حتى {{count}} حرف؛ وبعد ذلك الجزء الأحدث',
+  'ai.guard.not_checked': 'لم يُفحص بحثًا عن محتوى ضار',
+  'ai.guard.truncated': 'مبني على الجزء الأحدث',
   'ai.summary.check': 'تحقّق منه مقابل المحادثة قبل الاعتماد عليه.',
   'ai.summary.empty': 'لا يوجد ملخص بعد. لخّص المحادثة بالذكاء الاصطناعي.',
   'ai.summary.includes_private': 'يشمل الملاحظات الخاصة',

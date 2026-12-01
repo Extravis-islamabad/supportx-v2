@@ -1,5 +1,8 @@
 // ai labels (see ../README.md). English is the reference.
 export const en = {
+  'ai.guard.input_limit': 'Reads up to {{count}} characters; past that, the most recent part',
+  'ai.guard.not_checked': 'Not checked for harmful content',
+  'ai.guard.truncated': 'Based on the most recent part',
   'ai.summary.check': 'Check it against the conversation before relying on it.',
   'ai.summary.empty': 'No summary yet. Summarise the conversation with AI.',
   'ai.summary.includes_private': 'Includes private notes',

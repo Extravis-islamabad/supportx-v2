@@ -113,6 +113,16 @@ export function SummaryCard({ recordId }: { recordId: string }) {
             {data.includes_private && (
               <ToneTag tone="default">{t('ai.summary.includes_private')}</ToneTag>
             )}
+            {data.truncated && (
+              <ToneTag tone="default" testId="ai-summary-truncated">
+                {t('ai.guard.truncated')}
+              </ToneTag>
+            )}
+            {!data.checked && (
+              <ToneTag tone="warning" testId="ai-summary-not-checked">
+                {t('ai.guard.not_checked')}
+              </ToneTag>
+            )}
           </Flex>
           <Typography.Paragraph
             dir="auto"
