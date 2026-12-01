@@ -76,6 +76,24 @@ def _connection_fk(table: str) -> sa.ForeignKeyConstraint:
     )
 
 
+_WEBHOOK_TENANT_BODY = """
+DECLARE
+    t uuid;
+    found uuid;
+    own text := current_setting('app.tenant_id', true);
+BEGIN
+    FOR t IN SELECT id FROM tenants LOOP
+        PERFORM set_config('app.tenant_id', t::text, true);
+        SELECT c.tenant_id INTO found FROM monitoring_connections c
+        WHERE c.id = p_connection AND c.deleted_at IS NULL AND c.enabled;
+        EXIT WHEN found IS NOT NULL;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', coalesce(own, ''), true);
+    RETURN found;
+END
+"""
+
+
 def upgrade() -> None:
     """The connection's new columns, the two tables with RLS, and the webhook's tenant lookup."""
     op.add_column(CONNECTIONS, sa.Column("webhook_secret_ref", sa.Uuid(), nullable=True))
@@ -172,17 +190,18 @@ def upgrade() -> None:
     grant_app(PROBLEMS, ("SELECT", "INSERT", "UPDATE"))  # one row per problem for life
 
     # The webhook's tenant, by its connection's globally unique ID: the only cross-tenant read
-    # here (a delivery names only its connection). A definer runs as the migrator, whose policies
-    # are USING (true), so this body reads every tenant by design, and returns one tenant ID only
-    # for a live, enabled connection: never its secret, URL or anything else.
+    # here (a delivery names only its connection). Business tables FORCE RLS, the definer's owner
+    # included (0023), so it looks tenant by tenant through the ordinary tenant policies, as 0163's
+    # definers do (no policy of its own, nothing widened); the caller's app.tenant_id is put back.
+    # It returns one tenant ID only for a live, enabled connection: never its secret, URL or
+    # anything else.
     create_definer_function(
         WEBHOOK_TENANT,
         "p_connection uuid",
         "uuid",
-        """
-        SELECT c.tenant_id FROM monitoring_connections c
-        WHERE c.id = p_connection AND c.deleted_at IS NULL AND c.enabled
-        """,
+        _WEBHOOK_TENANT_BODY,
+        language="plpgsql",
+        volatility="VOLATILE",  # it sets app.tenant_id while it looks
     )
 
 

@@ -36,7 +36,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
-from app.core.database import Database
+from app.core.database import SESSION_TENANT_KEY, Database
 from app.core.errors import AppError, ServiceUnavailable
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
@@ -249,8 +249,14 @@ def _store(  # noqa: PLR0913, PLR0917 - the row, the problem and what came of it
     now: datetime,
 ) -> MonitoringProblem:
     if row is None:
+        # The tenant is the session's own (set by `tenant_session`, never the delivery's data):
+        # RLS refuses any other, and a bare `session.add` doesn't fill it (#660's first DB run).
+        tenant: uuid.UUID = session.info[SESSION_TENANT_KEY].tenant_id
         row = MonitoringProblem(
-            connection_id=connection_id, external_id=problem.external_id, seen_at=now
+            tenant_id=tenant,
+            connection_id=connection_id,
+            external_id=problem.external_id,
+            seen_at=now,
         )
         session.add(row)
     row.version = problem.version

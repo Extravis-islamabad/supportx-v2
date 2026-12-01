@@ -238,24 +238,104 @@ async def test_a_good_delivery_creates_once_and_a_repeat_or_older_version_does_n
     assert "Switch down" not in json.dumps([dict(r) for r in stored], default=str)  # no title copy
 
 
-@pytest.mark.parametrize("case", ["bad_signature", "stale", "unknown_connection"])
+UNVERIFIED = [
+    "bad_signature",
+    "another_connections_secret",
+    "stale",
+    "future",
+    "altered_body",
+    "no_signature",
+    "no_timestamp",
+    "empty_body",
+    "unknown_connection",
+    "no_secret_set",
+]
+
+
+@pytest.mark.parametrize("case", UNVERIFIED)
 async def test_every_unverified_delivery_gets_the_same_401(
     world: World, monetx: FakeMonetX, entry: FakeEntry, case: str
 ) -> None:
+    """lane C's and the coordinator's #660 cases: each is the same fixed 401, nothing handled."""
     del monetx
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
-    target, used, when = connection["id"], secret, None
+    other = await _connection(world, world.a)
+    other_secret = await _secret(world, world.a, other)
+    bare = await _connection(world, world.a)  # no webhook secret was ever made for it
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    target, used = connection["id"], secret
+    body = json.dumps({"problems": [_problem()]}).encode()
+    now = int(time.time())
+    headers = signing.sign([used.encode()], now, body)
     if case == "bad_signature":
-        used = "not-the-secret"
+        headers = signing.sign([b"not-the-secret"], now, body)
+    elif case == "another_connections_secret":
+        headers = signing.sign([other_secret.encode()], now, body)
     elif case == "stale":
-        when = int(time.time()) - 301
-    else:
+        headers = signing.sign([used.encode()], now - 301, body)
+    elif case == "future":
+        headers = signing.sign([used.encode()], now + 301, body)
+    elif case == "altered_body":
+        body = json.dumps({"problems": [_problem(severity="critical")]}).encode()
+    elif case == "no_signature":
+        del headers[signing.SIGNATURE_HEADER]
+    elif case == "no_timestamp":
+        del headers[signing.TIMESTAMP_HEADER]
+    elif case == "empty_body":
+        body = b""
+    elif case == "unknown_connection":
         target = str(uuid.uuid4())
-    answered = await _deliver(world, target, used, [_problem()], when=when)
+    else:  # no_secret_set
+        target = bare["id"]
+    headers["X-MonetX-Delivery"] = uuid.uuid4().hex
+    answered = await world.client.post(
+        f"/api/v1/monitoring/webhooks/{target}", content=body, headers=headers
+    )
     assert answered.status_code == 401, answered.text
     assert answered.json()["code"] == "monitoring_webhook_refused"
+    assert answered.json()["params"] == {}  # the same answer: nothing says why
     assert entry.calls == []
+    assert await _rows(world, world.a) == {}
+
+
+async def test_a_delivery_for_tenant_as_connection_never_writes_for_tenant_b(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    """The coordinator's #660 rule: the tenant is the connection's, whatever the body names."""
+    monetx.devices = [{"id": "b-dev", "name": "b-host", "kind": "server"}]
+    theirs = await _connection(world, world.b)  # tenant B maps a device `b-dev` to its CI
+    await world.call("POST", f"{BASE}/{theirs['id']}/runs", world.b, world.b.admin)
+    async with world.app.state.db.tenant_session(TenantContext(world.b.tenant)) as session:
+        from app.modules.monitoring_integrations.service import topology  # noqa: PLC0415
+
+        await topology.run_tenant(session, world.app.state.settings)
+    mine = await _connection(world, world.a)
+    secret = await _secret(world, world.a, mine)
+    await _policy_by_sql(world, world.a, mine["id"], {}, account=world.a.admin)
+    answered = await _deliver(
+        world,
+        mine["id"],
+        secret,
+        [_problem(id="cross", device_ids=["b-dev"], groups=[str(world.b.tenant)])],
+    )
+    assert answered.status_code == 200, answered.text
+    b_rows = await world.sql(
+        "SELECT count(*) AS n FROM monitoring_problems WHERE tenant_id = $1", world.b.tenant
+    )
+    assert b_rows[0]["n"] == 0  # nothing written for tenant B
+    a_rows = await world.sql(
+        "SELECT tenant_id, connection_id FROM monitoring_problems WHERE external_id = 'cross'"
+    )
+    assert [(r["tenant_id"], str(r["connection_id"])) for r in a_rows] == [
+        (world.a.tenant, mine["id"])
+    ]
+    assert entry.calls == [("create", "cross", 1)]
+    async with world.app.state.db.tenant_session(TenantContext(world.b.tenant)) as session:
+        seen = (
+            await session.execute(text("SELECT count(*) FROM monitoring_problems"))
+        ).scalar_one()
+    assert seen == 0  # and B's own session sees none of it
 
 
 async def test_a_rotated_secret_overlaps_for_a_day(
