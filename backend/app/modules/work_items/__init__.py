@@ -137,6 +137,7 @@ from app.modules.work_items.service.realtime import CHANNELS, ROUTES
 from app.modules.work_items.service.reporting import register_sources, unregister_sources
 from app.modules.work_items.service.sla import register_sla
 from app.modules.work_items.service.stage_approvals import register as register_stage_approvals
+from app.modules.work_items.service.survey_sending import SURVEY_SENDING
 from app.modules.work_items.service.surveys import PERMISSIONS as SURVEY_PERMISSIONS
 from app.modules.work_items.service.usage import register_record_usage
 from app.modules.work_items.service.work_items import labels_of
@@ -329,6 +330,7 @@ module = ModuleSpec(
         APPROVER_LEFT,
         clarifications.ANSWERS,  # WP-047a S3a (REQ-SR-037 AC2): an answer ends the question
         KEPT_INFORMED,
+        SURVEY_SENDING,  # survey engine SV2: an invite when a record closes
         drafts.OWNER_LEFT,
         search_rebuild.FIELD_ACCESS_CHANGED,  # ADR-047 §6: search text rebuilt, closed meanwhile
         view_audit.VIEW_AUDIT,  # D-176: shared views naming a restricted field go private
