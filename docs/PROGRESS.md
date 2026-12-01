@@ -1003,7 +1003,7 @@ it with no reload (rule c). Not built yet.
   both halves under the 2026-11-18 rebalance, lane B blocks the identity part, reusing lane C's
   RecentAuth. Planned with WP-047b.
 
-### [ ] WP-044a — Problems: record, creation, templates, statuses, assignment (lane A, 2026-11-05; 5 sessions; #211)
+### [x] WP-044a — Problems: record, creation, templates, statuses, assignment (lane A, 2026-11-05; 5 sessions; #211, merged 2026-11-05)
 - **Plan:** ~/Desktop/wp-044-plan.md (all of WP-044, 13 sessions; coordinator approved
   2026-11-04). Numbers: 0076, 0077, 0089 (044a), 0078 (044b), 0079 (044c), ADR-040
   (investigators widen record access).
@@ -1099,10 +1099,10 @@ it with no reload (rule c). Not built yet.
       URL form works now).
 - WP-044a is complete once #211's full-ci is green; it then leaves draft.
 
-### [ ] WP-044c — Problems: lists, views, permissions, notifications, detection (lane A, 2026-11-06; 3 sessions; #240)
+### [x] WP-044c — Problems: lists, views, permissions, notifications, detection (lane A, 2026-11-06; 3 sessions; #240, merged 2026-11-09)
 - **Paused** for the product owner's full QA stop (2026-11-06). The resume point is in
   docs/lanes/A.md.
-- [ ] S1 (in progress):
+- [x] S1 (on #240):
   - done: the views "known errors" and "accepted, due for review"; Tasks, Worklogs and History
     tabs on the problem page (the parts and history hooks take the type's prefix); the list's
     views with counts, one search for words or a PRB number, ellipsis and sticky ID/subject;
@@ -1253,6 +1253,16 @@ it with no reload (rule c). Not built yet.
     - Close conditions on linked changes and releases (REQ-PRB-054) wait for those types.
     - Problem-specific closure codes (REQ-PRB-056) use the shared closure code list for now.
     - The tenant defaults for the follow-up (notify, copy as a note) beyond Q1's resolve.
+
+### [x] WP-045a — Changes on the stage engine, backend (lane A, 2026-11-09; #299, merged 2026-11-10)
+- Plan: ~/Desktop/wp-045-plan.md, D1 to D7; file 05, REQ-CHG-002 to -039 (V1). Log:
+  docs/progress-log/2026-11-09-wp-045a-changes-backend-lane-a.md.
+- The change type on the stage engine (Appendix A stages, statuses and paths; custom fields
+  0099; type and reason lists 0101, 0102); types bound to models, standard changes pre-approved;
+  five default templates; `ChangeGuard`; roles with segregation of duties (0103); creating from
+  another record (0115), copy and retrospective changes; backout plans required before approval.
+- Left to later packages: the change manager role (REQ-CHG-038), CIs and services (CMDB), CAB
+  and risk (045b), calendar and freeze (045c), the screens (UI pass 3, D-147).
 
 ### [~] WP-045b — Changes: risk, advisory boards, approvals, re-approval (lane A, 2026-11-10; 4 sessions; backend; PR after #299)
 - **Plan:** ~/Desktop/wp-045-plan.md D8-D11, approved by the coordinator. Migrations 0116-0118.
@@ -1681,7 +1691,7 @@ it with no reload (rule c). Not built yet.
   - Also #510: a record handed out of reach (D-053) came back unredacted; fixed, with a guard
     that a record view is built only where it is redacted.
 
-### [~] WP-046b — Incidents V1, file 01 §13-23 (lane A, 2026-11-14; 5 sessions, one migration each; 31 REQs)
+### [x] WP-046b — Incidents V1, file 01 §13-23 (lane A, 2026-11-14; 5 sessions, one migration each; 31 REQs; all merged by 2026-11-23)
 
 Plan approved by the coordinator 2026-11-14 (order S1, S2, S4, S3, S5). REQ-INC-132 goes to
 WP-056, -099 and -135 to WP-059b (lane C builds the AI; lane A adds hooks), -103 with WP-062b,
@@ -1735,7 +1745,7 @@ declare major) default to the tenant admin and service desk manager, grantable, 
     pending approvals withdrawn; old numbers lead to the new record for readers only (404).
   - REQ-INC-092: a resolved parent resolves the chosen children with its resolution (a bulk job).
   - Seed version 6 tops up the `converted` status for older tenants.
-- [~] **S3, views, lists and bulk:** S3a done (0178; #549 merged 2026-11-18; lane C blocked
+- [x] **S3, views, lists and bulk:** (S3b board and calendar: #559 merged 2026-11-20) S3a done (0178; #549 merged 2026-11-18; lane C blocked
   under D-175); S3b done (cards, board and calendar; 0182; #559 merged 2026-11-20; lane C
   blocked); S3c (split view, peek, in-list edits, chart, bulk merge/link/note/delete) to come.
   - REQ-INC-111 (S3b): table, cards or board per person and view (0182: `layout`,
@@ -1758,7 +1768,7 @@ declare major) default to the tenant admin and service desk manager, grantable, 
     theirs (checked on every read); sharing on a restricted or sealed field refused; the view
     audit makes existing offending views private (history, events, the owner told, a report).
   - A link opens a view (`?view=open`, `?view=custom:<id>`).
-- [~] **S5, requester cancel and edit rules (0184; REQ-INC-148; lane C blocks):** in review.
+- [x] **S5, requester cancel and edit rules (0184; REQ-INC-148; lane C blocks):** merged (#572, 2026-11-23).
   - Per type: `requester_cancel` off (as today), direct, or ask; `requester_edit_fields`, the
     reporting fields a requester may still change (none by default: read-only apart from
     replying). Staff-only fields can never be listed or edited (domain rule, tested).
@@ -1830,6 +1840,10 @@ with lane C's WP-034.
   - Gaps: an organization cost-centre list (lane B's module); the actual cost beside the charged
     amount in the export needs a stored figure (follow-up); what is charged awaits Haider.
 
+### [ ] WP-060a, WP-060b — Knowledge V1 (lane A from D-193, 2026-12-01; about 8 sessions)
+Moved from lane C (D-193). Lane A starts it after #656, WP-047b S2 and the survey engine
+SV1-SV3; lane C's knowledge notes come first (AI retrieval, WP-059b, reads knowledge).
+
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
 Plan approved by the coordinator 2026-11-23 (`~/Extravis/plans/wp-047a-plan-lane-a.md`):
@@ -1855,7 +1869,7 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   - The portal returns only the answers to the requester's own questions (filtered in the
     service, default deny), the coordinator's condition 2; a request's subject comes from the
     item's template when none is typed (WP-031 leftover); bulk on requests (assign, take).
-- [~] **S2a, approval stages (0194; REQ-SR-029, -030, -031, -032; lane C blocks feature
+- [x] (#582, merged 2026-11-23) **S2a, approval stages (0194; REQ-SR-029, -030, -031, -032; lane C blocks feature
   permissions, lane B reviews the owner ports):** merged (#582, d86ef2cae).
   - The item's approval is a list of up to 10 stages (requests only; staged record types keep
     5). Each stage has its approvers, a rule (any, all, majority; a majority tie rejects, as the
@@ -1914,7 +1928,7 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   - Also fixed: a single stage's condition, kinds and rules are now checked before saving.
   - **Follow-ups:** a History tab for requests in the console (the Approvals panel says why it
     was automatic meanwhile); REQ-SR-033 AC2 with the price.
-- [~] **S3a, reminders, escalation and clarification (0196; REQ-SR-034, -036 AC2, -037; plan
+- [x] (#604, merged 2026-11-24) **S3a, reminders, escalation and clarification (0196; REQ-SR-034, -036 AC2, -037; plan
   `~/Extravis/plans/wp-047a-s3-plan-lane-a.md`, approved 2026-11-24; lane C blocks the sweep,
   the notices and the portal question):** draft.
   - REQ-SR-034 (Essentials): a sweep every 5 minutes reminds each pending named approver of a
@@ -1939,7 +1953,7 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   - **Follow-ups:** asking from the portal approvals page and the mobile app goes with S4
     (channels); history field names (`approval_reminder_sent`, `approval_escalated`,
     `approval_clarification`) get labels with the requests History tab.
-- [~] **S3b, delegation and restart (0197; REQ-SR-035, -041; lane B blocks delegation):**
+- [x] (#612, merged 2026-11-24) **S3b, delegation and restart (0197; REQ-SR-035, -041; lane B blocks delegation):**
   built 2026-11-24, PR after #604 merges.
   - REQ-SR-035 (Essentials, the coordinator's condition 1): an approver names a delegate for a
     date range (both dates, at most 90 days, one at a time, never oneself). While it is active,
@@ -1967,7 +1981,7 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     - requester edits of answers (`requester_edit_fields`) and a console answers editor;
     - delegation for change and release approvals;
     - delegation in the portal for requester-only approvers.
-- [~] **S4, channels (0203; REQ-SR-017, -038, -039, -043, -044; plan
+- [x] (#627, merged 2026-11-25) **S4, channels (0203; REQ-SR-017, -038, -039, -043, -044; plan
   `~/Extravis/plans/wp-047a-s4-plan-lane-a.md`, approved 2026-11-25; lane B blocks the 017 link
   and the 038 reply decisions, lane C the mail paths, 043's filtering and 044 in automation):**
   draft #627.
@@ -2005,6 +2019,10 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     triggers, since Admin › Automation lists incident triggers only, so `start_approval` is
     reachable through the API today; the mail command `item:`; native-speaker checks of the new
     Arabic and Urdu texts.
+
+- [x] **S5, fulfilment (0204; REQ-SR-047..050, -053, -056; lane B approved the hand-over):**
+  merged (#630, 2026-11-25), follow-ups merged (#636): ordered plan steps with fields and owners
+  by kind, hand-overs, the item's fulfilment workflow (REQ-SR-053), the once-per-wait notice.
 
 ### [ ] WP-031 — Service catalog administration (lane A, 2026-11-04; 2 sessions; #200)
 - **Plan:** ~/Desktop/wp-031-plan.md (coordinator approved, 2026-11-04). Decisions: D-133
@@ -2941,8 +2959,40 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
       On multi-tenant installations DNS is the way, so AC1 is met there too.
     - Open: the CLAUDE.md §3 line for D-183 waits for Haider to confirm it in lane C's session.
 - [ ] Session 6: passkeys; the mobile access policy. REQ-SEC-015 (a dedicated realm per
-  tenant) moved to LATER (D-165).
+  tenant) moved to LATER (D-165). Plan approved 2026-11-25 (~/Extravis/plans/wp-057-s6-plan.md):
+  S6b first, then S6a after a real-Keycloak spike; lane B blocks both.
+  - **S6b, the mobile app policy (REQ-SEC-047), migration 0206, built 2026-11-25 (draft PR):**
+    - On `identity_settings` beside the web session limits; the Mobile card saves only its own
+      fields under the row's version (a stale card gets 409; lane B's condition 1).
+    - Server-enforced: AC1 (refused before anyone is provisioned, with the tenant's message on
+      the app's return link, cleaned on save and on render; switching off ends mobile sessions
+      at once), two-step sign-in on mobile, the mobile session's limits (else the web's).
+    - Client-enforced, named so (the coordinator's condition 4): AC2's device unlock and
+      clearing data at sign-out, read by the app from `GET /auth/mobile/policy`. The mobile
+      team builds the app side (docs/architecture/mobile.md).
+    - Tests: domain (11), DB (policy 7, 0206 migration), Vitest (Mobile card 2).
+  - **S6a, passkeys (REQ-SEC-023):** waits for the spike; a UV-verified passkey satisfies "MFA
+    required" (the coordinator, 2026-11-25); lane B writes the realm part from the spike's JSON.
 
+- [~] **S6a's realm part (lane B, 2026-11-30; REQ-SEC-023, no migration):** the identity step keeps
+  the WebAuthn registration actions on, turns the bound flow's WebAuthn second step to ALTERNATIVE
+  (never weakening an operator's REQUIRED; a custom flow is skipped), sets each step's `amr` value
+  (pwd, otp, hwk), sets the passwordless policy (discoverable, user-verified, no attestation;
+  the RP ID set once, never re-set) and puts `amr` in the console and portal ID tokens. Unit tests
+  run against lane C's 26.8.1 capture. **Open:** the passwordless browser alternative needs a flow
+  restructure (its own decision); the AMR values are proven only by the private-Keycloak run.
+  Log: progress-log/2026-11-30-wp-057-s6a-realm-passkeys-lane-b.md.
+- [~] **S6a's sign-in part (lane C, #658, 2026-12-01; no migration):** MFA counts only when the
+  sign-in's verified `amr` shows `otp` or `hwk`, never because a key is held; a password-free
+  passkey is not a second factor. Where MFA is required (and for break-glass) a factor held
+  before the sign-in but unused is refused (`mfa_not_used`); a tenant switch is judged the same
+  way and refuses a tenant past its grace (`mfa_enrolment_due`), all logged. Ruling (c): passkey
+  registration is kept off in the realm until password-free sign-in works, so no passkey-only
+  holder exists; ruling (b): a factor added at sign-in beside a held credential is audited and
+  the person told.
+  **Follow-up, tied to item 30 (a passkey with UV as MFA):** once password-free sign-in works,
+  turn `PASSWORDLESS_REGISTRATION` on and refuse a password sign-in by a passkey-only holder on a
+  tenant requiring MFA (lane B's option (a)).
 ### [~] WP-064 — Record lifecycle in the tamper-evident audit log (lane B; D-150; ADR-045, ADR-046; sessions 1-2 of 4 built 2026-11-10/11)
 
 - [x] S1: the audit sink port in `app/shared/history.record_changes` and the audit module's sink;
@@ -3289,6 +3339,14 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   - labels in en, ar and ur;
   - a DB test: the CI total is the reader's list total, and a link to a CI they may not see is
     not counted.
+- [~] **S6 — MonetX health, backend (lane B, migration 0207; REQ-INT-040..042, REQ-CMDB-031):**
+  the new `monitoring_integrations` module: connections (`monitoring.manage`), the GET-only
+  MonetX client through `shared/egress`, hourly topology import through cmdb's public
+  `monitored_*` functions (source `monetx`, stale then ended), and `GET /monitoring/health`
+  (visible-only, a 15 s single-flight cache, a breaker per connection, the state code only in
+  realtime). Built on the OpenAPI fixture plus FakeMonetX (D-172 d). Log:
+  progress-log/2026-11-25-wp-053-s6-monetx-health-lane-b.md. **Open:** the health chips (own
+  PR, lane C's design); the token's expiry once MonetX documents one.
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 

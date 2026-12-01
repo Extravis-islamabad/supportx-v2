@@ -207,6 +207,7 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "integrations.manage_email",
             "integrations.manage_identity",
             "mailboxes.manage",
+            "monitoring.manage",  # WP-053 S6: holds the MonetX API token
         ),
         **_never("api_keys", "api_keys.manage"),
         **_never("licence", "licence.manage"),

@@ -160,8 +160,13 @@ def component(
         "priority": ["0"],
         "cachePolicy": ["DEFAULT"],
     }
-    if settings.user_filter:
-        config["customUserSearchFilter"] = [settings.user_filter]
+    # Always sent, never left out: Keycloak keeps a component config key a PUT omits, so a filter
+    # an admin removed would go on narrowing who is imported (#655 run 5, Keycloak 26.8.1). An
+    # empty list is the "no filter" form: our assumption (Keycloak's component update drops a key
+    # whose values are empty), which leaves every `userObjectClasses` entry importable, never an
+    # empty `()` filter that matches nobody. The save reads it back, and lane C's real-Keycloak
+    # check confirms both the stored value and that a user is still imported.
+    config["customUserSearchFilter"] = [settings.user_filter] if settings.user_filter else []
     return {
         "name": name,
         "providerId": COMPONENT_PROVIDER,

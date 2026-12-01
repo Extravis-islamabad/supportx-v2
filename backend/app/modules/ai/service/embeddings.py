@@ -18,9 +18,10 @@ import hashlib
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import structlog
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import Select, delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,7 +32,7 @@ from app.modules.ai.domain.features import INDEX_FEATURE
 from app.modules.ai.domain.masking import mask
 from app.modules.ai.infra.models import EMBEDDING_DIMENSION, AiEmbedding
 from app.modules.ai.service.providers import Provider, ProviderError
-from app.modules.ai.service.records import may_see
+from app.modules.ai.service.records import may_see, visible_ids
 from app.modules.ai.service.settings import session_tenant
 from app.modules.identity_access import Subject
 from app.shared.events import EventEnvelope
@@ -205,6 +206,7 @@ class Embeddings:
         query: str,
         limit: int = 10,
         exclude: uuid.UUID | None = None,
+        within: Select[Any] | None = None,
     ) -> list[Hit]:
         """The records nearest the query that the subject may see, best first.
 
@@ -223,6 +225,15 @@ class Embeddings:
         )
         if exclude is not None:
             nearest = nearest.where(AiEmbedding.source_id != exclude)
+        # REQ-AI-026 (WP-059a S3a): only records the subject may see are ranked at all, so a
+        # hidden one never takes a place among the nearest (it used to be dropped afterwards,
+        # leaving fewer results than there were). The distances stay exact: the grouping never
+        # used the vector index, so no index setting is involved.
+        allowed = visible_ids(subject, source_type)
+        if allowed is not None:
+            nearest = nearest.where(AiEmbedding.source_id.in_(allowed))
+        if within is not None:  # the caller's narrowing (open only, say), before ranking too
+            nearest = nearest.where(AiEmbedding.source_id.in_(within))
         hits: list[Hit] = []
         for source_id, gap in (await session.execute(nearest)).all():
             if len(hits) == limit:
