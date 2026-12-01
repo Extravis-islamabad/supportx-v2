@@ -666,6 +666,7 @@ export const en = {
   'audit.field.prefix': 'ID prefix',
   'audit.object.access_settings': 'Access settings',
   'audit.object.action_link': 'Action link',
+  'audit.object.ai_call': 'AI call',
   'audit.object.ai_calls': 'AI usage',
   'audit.object.ai_settings': 'AI settings',
   'audit.object.announcement': 'Announcement',

@@ -76,7 +76,19 @@ async def conversation_for(
         last_entry_id=last,
         names=tuple(sorted({n for n in names.values() if n})),
         private_included="private_notes" in sources,
+        people=_people(names, record.requester_id),
     )
+
+
+def _people(names: Mapping[str, str], requester: uuid.UUID | None) -> tuple[uuid.UUID, ...]:
+    """The requester and everyone named, by user ID (WP-059a S4: erasure follows them)."""
+    found: set[uuid.UUID] = {requester} if requester is not None else set()
+    for key in names:
+        try:
+            found.add(uuid.UUID(key))
+        except ValueError:
+            continue
+    return tuple(sorted(found))
 
 
 async def incident_texts(

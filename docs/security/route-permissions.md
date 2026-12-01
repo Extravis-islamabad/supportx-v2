@@ -29,6 +29,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/account/security` | signed_in | - | - |
 | POST | `/api/v1/action-links/peek` | signed_in | - | - |
 | POST | `/api/v1/action-links/use` | signed_in | - | - |
+| GET | `/api/v1/ai/calls` | `ai.view_logs` | ai.view_logs: all | `ai_assist` (permission) |
+| GET | `/api/v1/ai/calls/{call_id}` | `ai.view_logs` | ai.view_logs: all | `ai_assist` (permission) |
 | POST | `/api/v1/ai/calls/{call_id}/outcome` | signed_in | - | - |
 | GET | `/api/v1/ai/settings` | signed_in | - | - |
 | PATCH | `/api/v1/ai/settings` | signed_in | - | - |
@@ -2045,6 +2047,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | technician | `vendors.view` | all | all |
 | technician | `workflows.run` | all | all |
 | tenant_admin | `ai.manage` | all | all |
+| tenant_admin | `ai.view_logs` | all | all |
 | tenant_admin | `announcements.manage` | all | all |
 | tenant_admin | `announcements.publish` | all | all |
 | tenant_admin | `announcements.view` | all | all |

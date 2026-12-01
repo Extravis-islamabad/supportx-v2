@@ -650,6 +650,7 @@ export const ar: LabelResource = {
   'audit.field.prefix': 'بادئة المعرّف',
   'audit.object.access_settings': 'إعدادات الوصول',
   'audit.object.action_link': 'رابط إجراء',
+  'audit.object.ai_call': 'استدعاء ذكاء اصطناعي',
   'audit.object.ai_calls': 'استخدام الذكاء الاصطناعي',
   'audit.object.ai_settings': 'إعدادات الذكاء الاصطناعي',
   'audit.object.announcement': 'إعلان',

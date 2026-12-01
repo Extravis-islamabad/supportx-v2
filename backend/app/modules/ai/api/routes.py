@@ -12,14 +12,15 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.core.authorization import require_signed_in
+from app.core.authorization import require_permission, require_signed_in
 from app.core.database import TenantSession
 from app.core.errors import PermissionDenied, ProblemDetail
 from app.modules.ai.domain.features import FEATURES, AiArea
 from app.modules.ai.infra.models import AiSettings, AiSummary
-from app.modules.ai.service import calls, summaries, writing
+from app.modules.ai.service import call_log, calls, summaries, writing
 from app.modules.ai.service.gateway import Gateway
 from app.modules.ai.service.settings import (
+    LOGS_VIEW,
     RETENTION_DAYS,
     settings_row,
     summary_sources,
@@ -28,6 +29,7 @@ from app.modules.ai.service.settings import (
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
+from app.shared.api.listing import ListQuery, list_query
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 
@@ -90,6 +92,7 @@ class AiSettingsOut(BaseModel):
     disabled_features: list[str]
     mask_local: bool
     log_retention_days: int
+    store_text: bool = Field(description="Off: calls keep their facts, never their text.")
     # What conversation summaries read (WP-038); the default when the admin has not chosen.
     summary_sources: list[SummarySource]
     version: int
@@ -104,6 +107,7 @@ class AiSettingsOut(BaseModel):
             disabled_features=list(row.disabled_features),
             mask_local=row.mask_local,
             log_retention_days=row.log_retention_days,
+            store_text=row.store_text,
             summary_sources=list(summary_sources(row)),  # type: ignore[arg-type]  # known codes (check constraint)
             version=row.version,
             features=[
@@ -130,6 +134,7 @@ class AiSettingsPatch(BaseModel):
     enabled: bool | None = None
     disabled_features: list[str] | None = Field(default=None, max_length=50)
     mask_local: bool | None = None
+    store_text: bool | None = None
     log_retention_days: int | None = Field(
         default=None, ge=RETENTION_DAYS.start, le=RETENTION_DAYS.stop - 1
     )
@@ -141,7 +146,11 @@ class OutcomeIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    outcome: Literal["accepted", "edited", "discarded"]
+    outcome: Literal["accepted", "edited", "rejected", "ignored", "discarded"]
+    edit_ratio: int | None = Field(
+        default=None, ge=0, le=100, description="Edited: how much of the draft changed, in %."
+    )
+    rating: Literal[-1, 1] | None = Field(default=None, description="An answer's thumbs.")
 
 
 Gw = Annotated[Gateway, Depends(get_gateway)]
@@ -188,8 +197,82 @@ async def patch_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 async def post_outcome(
     call_id: uuid.UUID, body: OutcomeIn, session: TenantSession, subject: SignedIn
 ) -> None:
-    """Accepted, edited or discarded: for quality and usage reporting. Your own calls only."""
-    await calls.set_outcome(session, subject, call_id, body.outcome)
+    """What you did with an AI answer (REQ-AI-034); your own calls only.
+
+    Accepted, edited (how much), rejected or ignored, and a rating: for quality and usage
+    reporting. `discarded` is the old word for `rejected`.
+    """
+    await calls.set_outcome(
+        session, subject, call_id, body.outcome, edit_ratio=body.edit_ratio, rating=body.rating
+    )
+
+
+# --- the AI call log (REQ-AI-033, WP-059a S4) ----------------------------------------------------
+
+LogsView = Annotated[Subject, Depends(require_permission(LOGS_VIEW))]
+CallsQuery = Annotated[ListQuery, Depends(list_query(call_log.CALL_FIELDS))]
+
+
+class AiCallOut(BaseModel):
+    """One AI call as the log keeps it: masked text (none after retention), counts, outcome."""
+
+    id: uuid.UUID
+    created_at: datetime
+    feature: str
+    user_id: uuid.UUID | None
+    record_type: str | None
+    record_id: uuid.UUID | None
+    provider: str
+    model: str
+    status: str
+    error_code: str | None
+    masked: bool
+    masked_values: int
+    masked_input: str | None = Field(description="Masked; null after retention or kept none.")
+    output: str | None
+    input_tokens: int | None
+    output_tokens: int | None
+    latency_ms: int
+    guardrail_events: list[Any]
+    outcome: str | None
+    edit_ratio: int | None
+    rating: int | None
+
+    @classmethod
+    def of(cls, row: Any) -> "AiCallOut":  # noqa: ANN401 - an AiCall row
+        """From the row."""
+        return cls.model_validate(row, from_attributes=True)
+
+
+class AiCallPage(BaseModel):
+    """One page of the log, newest first."""
+
+    items: list[AiCallOut]
+    next_cursor: str | None
+    has_more: bool
+
+
+@router.get("/calls", summary="The AI call log")
+async def list_ai_calls(session: TenantSession, subject: LogsView, query: CallsQuery) -> AiCallPage:
+    """Needs `ai.view_logs`. Filter by feature, person, status, outcome, record and time."""
+    del subject
+    page = await call_log.list_calls(session, query)
+    return AiCallPage(
+        items=[AiCallOut.of(r) for r in page.rows],
+        next_cursor=page.next_cursor,
+        has_more=page.has_more,
+    )
+
+
+@router.get(
+    "/calls/{call_id}",
+    summary="One AI call log entry",
+    dependencies=[audited("ai.call_viewed", object_type="ai_call", object_param="call_id")],
+)
+async def get_ai_call(call_id: uuid.UUID, session: TenantSession, subject: LogsView) -> AiCallOut:
+    """Needs `ai.view_logs`; opening it is audited (who and when)."""
+    del subject
+    return AiCallOut.of(await call_log.get_call(session, call_id))
 
 
 # --- conversation summaries (WP-038, REQ-INC-137) -------------------------------------------------

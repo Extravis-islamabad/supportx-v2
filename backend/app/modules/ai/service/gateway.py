@@ -77,6 +77,9 @@ class _Prepared:
     # What the log keeps: always masked, whatever the model saw.
     log_input: str
     names: tuple[str, ...]
+    # Who the call is about, besides the caller (REQ-AI-032 AC2); and whether text is kept.
+    people: tuple[uuid.UUID, ...] = ()
+    store_text: bool = True
 
     def log_output(self, text: str) -> str:
         """The answer as the log keeps it: masked (an unmasked model may repeat personal data)."""
@@ -94,12 +97,20 @@ class Gateway:
         # The log's own transactions; without a database (unit tests) the caller's session.
         self.database = database
 
-    async def _write(self, session: AsyncSession, subject: Subject, **fields: object) -> uuid.UUID:
+    async def _write(
+        self,
+        session: AsyncSession,
+        subject: Subject,
+        people: Iterable[uuid.UUID] = (),
+        /,
+        **fields: object,
+    ) -> uuid.UUID:
+        about = {subject.user_id, *people}
         if self.database is None:
-            return (await calls.record_call(session, **fields)).id
+            return (await calls.record_call(session, about, **fields)).id
         context = TenantContext(subject.tenant_id, subject.user_id)
         async with self.database.tenant_session(context) as own:
-            return (await calls.record_call(own, **fields)).id
+            return (await calls.record_call(own, about, **fields)).id
 
     async def _refuse(  # noqa: PLR0913 - the log entry's facts
         self,
@@ -135,6 +146,7 @@ class Gateway:
         record: Record | None,
         names: Iterable[str],
         max_tokens: int,
+        people: Iterable[uuid.UUID] = (),
     ) -> _Prepared:
         spec = feature_spec(feature)
         if spec is None:
@@ -189,7 +201,15 @@ class Gateway:
         log_input = "\n\n".join(
             f"[{m.role}]\n{t}" for m, t in zip(messages, masked_texts, strict=True)
         )
-        return _Prepared(request, values if masked else {}, masked, log_input, names)
+        return _Prepared(
+            request,
+            values if masked else {},
+            masked,
+            log_input,
+            names,
+            tuple(people),
+            settings.store_text,
+        )
 
     async def _log(
         self,
@@ -200,9 +220,12 @@ class Gateway:
         started: float,
         **result: object,
     ) -> uuid.UUID:
+        if not prepared.store_text:  # REQ-AI-032 AC3: the facts only, never the text
+            result = {**result, "output": None}
         return await self._write(
             session,
             subject,
+            prepared.people,
             feature=prepared.request.feature,
             user_id=subject.user_id,
             record_type=None if record is None else record.type,
@@ -210,7 +233,7 @@ class Gateway:
             provider=self.provider.name,
             masked=prepared.masked,
             masked_values=len(prepared.values),
-            masked_input=prepared.log_input,
+            masked_input=prepared.log_input if prepared.store_text else None,
             latency_ms=int((time.monotonic() - started) * 1000),
             **result,
         )
@@ -225,6 +248,7 @@ class Gateway:
         record: Record | None = None,
         names: Iterable[str] = (),
         max_tokens: int = 800,
+        people: Iterable[uuid.UUID] = (),
     ) -> AiAnswer:
         """The whole answer, restored, after every check; logged whatever happens."""
         prepared = await self._prepare(
@@ -235,6 +259,7 @@ class Gateway:
             record=record,
             names=names,
             max_tokens=max_tokens,
+            people=people,
         )
         started = time.monotonic()
         try:
@@ -282,6 +307,7 @@ class Gateway:
         record: Record | None = None,
         names: Iterable[str] = (),
         max_tokens: int = 800,
+        people: Iterable[uuid.UUID] = (),
     ) -> AsyncIterator[str]:
         """The answer in pieces, restored as they come (REQ-AI-002 AC2); logged at the end.
 
@@ -296,6 +322,7 @@ class Gateway:
             record=record,
             names=names,
             max_tokens=max_tokens,
+            people=people,
         )
         started = time.monotonic()
         raw: list[str] = []
@@ -376,6 +403,7 @@ class Gateway:
             return None
         masked_texts, values = mask([query], names=())
         started = time.monotonic()
+        keep_text = (await settings_row(session)).store_text  # REQ-AI-032 AC3
         fields: dict[str, object] = {
             "feature": feature,
             "user_id": subject.user_id,
@@ -383,7 +411,7 @@ class Gateway:
             "model": self.provider.embedding_model,
             "masked": bool(values),
             "masked_values": len(values),
-            "masked_input": masked_texts[0],
+            "masked_input": masked_texts[0] if keep_text else None,
         }
         try:
             settings = await settings_row(session)

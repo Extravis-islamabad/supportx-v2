@@ -664,6 +664,7 @@ export const ur: LabelResource = {
   'audit.field.prefix': 'شناخت کا سابقہ',
   'audit.object.access_settings': 'رسائی کی ترتیبات',
   'audit.object.action_link': 'کارروائی کا لنک',
+  'audit.object.ai_call': 'AI کال',
   'audit.object.ai_calls': 'AI کا استعمال',
   'audit.object.ai_settings': 'AI کی ترتیبات',
   'audit.object.announcement': 'اعلان',
