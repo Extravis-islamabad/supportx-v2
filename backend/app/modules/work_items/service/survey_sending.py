@@ -150,6 +150,7 @@ async def on_closed(envelope: EventEnvelope, session: AsyncSession) -> uuid.UUID
             sent_at=now,
             expires_at=sending.expires_at(now, int(rules.get("expiry_days") or 7)),
             round=record.reopen_count,
+            record_type=record.type,
         )
         .on_conflict_do_nothing(
             index_elements=["tenant_id", "work_item_id", "round"],

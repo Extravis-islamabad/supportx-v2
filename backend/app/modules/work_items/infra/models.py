@@ -3247,6 +3247,9 @@ class SurveyInvite(TenantEntity):
     is_test: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # SV2 (0216): the record's closure round (its reopen count when it closed).
     round: Mapped[int] = mapped_column(Integer, server_default="0")
+    # SV2 (0216): the record's type when sent, for the report sources' type dimension (lane C,
+    # 0218) without the record's ID; None only on rows from before SV2.
+    record_type: Mapped[str | None] = mapped_column(String(40))
 
 
 class SurveyResponse(TenantEntity):
