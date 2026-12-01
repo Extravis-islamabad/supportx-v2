@@ -298,27 +298,56 @@ async def test_more_than_500_ids_is_refused(world: World) -> None:
 # --- published versions (citations) ---------------------------------------------------------------
 
 
-async def _version_ids(world: World, article_id: str) -> dict[str, uuid.UUID]:
-    """{status: version id} of the article's English versions (the newest per status)."""
+async def _version_ids(world: World, article_id: str, language: str = "en") -> dict[str, uuid.UUID]:
+    """{status: version id} of the article's versions in `language` (the newest per status)."""
     rows = await world.sql(
-        "SELECT id, status FROM kb_article_versions WHERE article_id = $1 ORDER BY number",
+        "SELECT id, status FROM kb_article_versions WHERE article_id = $1 AND language = $2"
+        " ORDER BY number",
         uuid.UUID(article_id),
+        language,
     )
     return {r["status"]: r["id"] for r in rows}
 
 
-async def test_published_versions_name_the_current_version_of_readable_articles(
+async def test_published_versions_name_every_published_language_of_readable_articles(
     world: World,
 ) -> None:
     a = world.a
     mix = await _mix(world, a)
+    # The same article in English and Arabic: both versions, ordered by language code.
+    bilingual = await _published(
+        world, a, a.tech_a, await _topic(world, a, "Bilingual"), title="VPN guide"
+    )
+    made = await world.call("POST", f"{ARTICLES}/{bilingual['id']}/drafts/ar", a, a.tech_a)
+    assert made.status_code == 201, made.text
+    await _submit(world, a, a.tech_a, bilingual, "ar")
+    approved = await _approve(world, a, a.admin, bilingual, "ar")
+    assert approved.status_code == 200, approved.text
+
     tech_a = await _subject(world, a, a.tech_a)
+    asked = [uuid.UUID(i) for i in [*mix.ids.values(), bilingual["id"]]]
     async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
-        found = await published_versions(session, tech_a, [uuid.UUID(i) for i in mix.ids.values()])
+        found = await published_versions(session, tech_a, asked)
     assert {str(k) for k in found} == await _port(world, a, a.tech_a)
-    for article_id, version in found.items():
-        current = (await _version_ids(world, str(article_id)))["published"]
-        assert version == PublishedVersion(version_id=current, language="en")
+    assert bilingual["id"] in {str(k) for k in found}
+    for article_id, versions in found.items():
+        expected = (
+            [
+                PublishedVersion(
+                    version_id=(await _version_ids(world, str(article_id), "ar"))["published"],
+                    language="ar",
+                )
+            ]
+            if str(article_id) == bilingual["id"]
+            else []
+        )
+        expected.append(
+            PublishedVersion(
+                version_id=(await _version_ids(world, str(article_id)))["published"],
+                language="en",
+            )
+        )
+        assert versions == expected, article_id
     with pytest.raises(ValidationFailed):
         async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
             await published_versions(

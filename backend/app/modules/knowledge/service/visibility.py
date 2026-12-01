@@ -6,8 +6,8 @@ WP-059b) and must never show one the subject could not open in the knowledge bas
 - `visible_article_ids`: a SELECT of the IDs, to compose into the caller's own query
   (`column.in_(...)`); never a materialised list, so it scales with the knowledge base.
 - `readable_article_ids`: the readable subset of a few IDs (citation checks), at most 500.
-- `published_versions`: for readable articles among a few IDs, the published version shown
-  (citation checks: is the cited version still the current one?), at most 500.
+- `published_versions`: for readable articles among a few IDs, every published version (one
+  per language), at most 500 article IDs.
 - `published_text`: index-time only, no subject: the title and plain text of an article's
   current published version, for the AI worker's embeddings.
 
@@ -133,12 +133,12 @@ class PublishedVersion:
 
 async def published_versions(
     session: AsyncSession, subject: Subject, ids: Collection[uuid.UUID]
-) -> dict[uuid.UUID, PublishedVersion]:
-    """For each article of `ids` that `subject` may read now, its published version.
+) -> dict[uuid.UUID, list[PublishedVersion]]:
+    """For each article of `ids` that `subject` may read now, every published version.
 
-    Same visibility and the same 500 cap as `readable_article_ids`; unreadable IDs are left out.
-    An article published in several languages gives the version in its default language, else
-    the first by language code (one published version per language, uq_kb_versions_published).
+    One per language (uq_kb_versions_published), ordered by language code: an article published
+    in English and Arabic gives both, so each is indexed in its own language. Same visibility
+    and the same 500 cap (on article IDs) as `readable_article_ids`; unreadable IDs are left out.
     """
     wanted = set(ids)
     _check_count(wanted)
@@ -148,28 +148,19 @@ async def published_versions(
     rows = (
         await session.execute(
             select(KbArticleVersion.article_id, KbArticleVersion.id, KbArticleVersion.language)
-            .join(
-                KbArticle,
-                and_(
-                    KbArticle.id == KbArticleVersion.article_id,
-                    KbArticle.tenant_id == KbArticleVersion.tenant_id,
-                ),
-            )
             .where(
                 KbArticleVersion.article_id.in_(readable.scalar_subquery()),
                 KbArticleVersion.deleted_at.is_(None),
                 KbArticleVersion.status == VersionStatus.PUBLISHED.value,
             )
-            .order_by(
-                KbArticleVersion.article_id,
-                (KbArticleVersion.language == KbArticle.default_language).desc(),
-                KbArticleVersion.language,
-            )
+            .order_by(KbArticleVersion.article_id, KbArticleVersion.language)
         )
     ).all()
-    found: dict[uuid.UUID, PublishedVersion] = {}
+    found: dict[uuid.UUID, list[PublishedVersion]] = {}
     for article_id, version_id, language in rows:
-        found.setdefault(article_id, PublishedVersion(version_id=version_id, language=language))
+        found.setdefault(article_id, []).append(
+            PublishedVersion(version_id=version_id, language=language)
+        )
     return found
 
 

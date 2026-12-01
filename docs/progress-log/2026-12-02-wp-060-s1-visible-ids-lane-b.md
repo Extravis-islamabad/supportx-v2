@@ -13,8 +13,10 @@ Lane C reviews (blocking, security-critical).
   subject's tenant named on top of RLS.
 - `readable_article_ids(session, subject, ids)`: the readable subset; more than 500 distinct IDs
   refused (422 `too_many_values`, existing label).
-- `published_versions(session, subject, ids)`: `{article: PublishedVersion(version_id,
-  language)}` for readable articles, same rules and cap; the default language's version first.
+- `published_versions(session, subject, ids)`: `{article: [PublishedVersion(version_id,
+  language), ...]}` for readable articles: every published language (an article in English and
+  Arabic gives both, for indexing each in its own language), ordered by language code; same
+  rules, cap on article IDs.
 - `published_text(session, article_id, version_id)`: index-time text (title, plain body via the
   module's `plain_text`), no subject; None unless the version is the article's current published
   one and the article is neither withdrawn nor deleted.
@@ -32,7 +34,8 @@ Lane C reviews (blocking, security-critical).
   technicians and two requesters over a mix (published, future expiry, expired, draft, in
   review, withdrawn, deleted, group topic, own GB audience, S2 requester site); the readable
   subset; two tenants through both functions, and a subject of another tenant in the session;
-  no view right; requesters switched off; no plan; the 500 cap; `published_versions`;
+  no view right; requesters switched off; no plan; the 500 cap; `published_versions` (an
+  article published in en and ar gives both);
   `published_text` (current, older, draft, withdrawn, deleted, other tenant); the approve event's
   `version_id`.
 

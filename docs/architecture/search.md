@@ -40,7 +40,7 @@ tables. Code: `backend/app/modules/knowledge/service/visibility.py`, exported fr
 |---|---|---|
 | `visible_article_ids(session, subject)` | a `Select` of article IDs, never a list | compose into your own query: `Chunk.article_id.in_(await visible_article_ids(...))` |
 | `readable_article_ids(session, subject, ids)` | the readable subset of `ids` | citation checks before showing a source; more than 500 distinct IDs is refused (422 `too_many_values`) |
-| `published_versions(session, subject, ids)` | `{article_id: PublishedVersion(version_id, language)}` for readable articles | is a cited version still the current one; same rules and cap; the default language's version where there are several |
+| `published_versions(session, subject, ids)` | `{article_id: [PublishedVersion(version_id, language), ...]}` for readable articles | every published language (en and ar both), ordered by language code, so each is indexed in its own language; same rules, cap on article IDs |
 | `published_text(session, article_id, version_id)` | `PublishedText(title, body_plain)` or None | **index time only**, no subject: the AI worker's embedding text; None unless it is the article's current published version (never a draft, an older version, a withdrawn or deleted article, another tenant's) |
 
 What the port promises:
