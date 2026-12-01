@@ -13,6 +13,8 @@ export const en = {
   'errors.action_link_sign_in_required': 'Sign in to approve or reject this request.',
   'errors.action_link_stale': 'The request changed since this link was sent. Open it in the app.',
   'errors.action_link_used': 'This link has already been used.',
+  'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
+  'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
   'errors.alias_not_found': 'No record you can open has this number now.',
   'errors.already_known_error': '{{display_id}} is already a known error.',
   'errors.already_major': '{{display_id}} is already a major incident.',
@@ -355,6 +357,19 @@ export const en = {
   'errors.field.action_not_offered': 'This kind of record cannot take this action.',
   'errors.field.address_not_allowed':
     "This server address can't be used. Use the mail server's public name.",
+  'errors.field.ai_mask_pattern_backreference': 'Back-references such as \\1 are not allowed.',
+  'errors.field.ai_mask_pattern_empty': 'Enter a pattern.',
+  'errors.field.ai_mask_pattern_invalid': 'This is not a valid regular expression.',
+  'errors.field.ai_mask_pattern_matches_empty': 'The pattern must not match empty text.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'A repeated part cannot hold another repeat, a choice (|) or a group, such as (a+)+ or (a|b)+: it can be very slow.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'A counted repeat can be at most 64, such as {1,64}.',
+  'errors.field.ai_mask_pattern_too_long': 'A pattern can be at most 200 characters.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'Use at most one open-ended repeat (*, + or {n,}); give the others a limit, such as {1,20}.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'Look-behind and inline flags such as (?i) are not allowed.',
   'errors.field.already_has_parent': 'That incident already has a parent; remove it there first.',
   'errors.field.already_linked': 'These records are already linked.',
   'errors.field.announcement_message_required': 'Write the message people will see.',
