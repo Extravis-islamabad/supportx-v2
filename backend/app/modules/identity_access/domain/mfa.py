@@ -113,8 +113,8 @@ def mfa_used(amr: Iterable[str]) -> bool:
 # Reproduced on Keycloak 26.8.1 (2026-12-01, plans/spikes/repro_659.py): on a fresh sign-in that
 # runs the enrol actions, `auth_time` is stamped when the flow ends, after the code generator it
 # made (otp created 03:57:55.462, auth_time 03:57:56); on a second round in the same browser
-# (SSO), `auth_time` keeps the first round's. So a factor made within this window of
-# `auth_time`, either side, belongs to this sign-in. The coordinator ruled the window (12-01).
+# (SSO), `auth_time` keeps the first round's. So a factor made after `auth_time`, or within
+# this window before it, belongs to this sign-in. The coordinator ruled the window (12-01).
 DURING_SIGN_IN_MS = 10 * 60 * 1000
 
 
@@ -122,8 +122,8 @@ def set_up_before(created_ms: Sequence[int | None], auth_time: int | None) -> bo
     """Whether any second factor plainly existed before this sign-in (`auth_time`, seconds).
 
     A factor set up during this sign-in (Keycloak's enrol action after the password) leaves no
-    `amr` entry, so it is not held against it; one made within `DURING_SIGN_IN_MS` of
-    `auth_time` (either side) counts as this sign-in's. An unknown time counts as before. The
+    `amr` entry, so it is not held against it; one made after `auth_time`, or within
+    `DURING_SIGN_IN_MS` before it, counts as this sign-in's. An unknown time counts as before. The
     caller also counts SupportX's own record from before this sign-in (`enrolled_before`), so a
     factor it already knew of is never excused by the window.
     """
