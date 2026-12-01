@@ -18,6 +18,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import select, text
 
+from app.core.errors import NotFound
 from app.core.tenancy import TenantContext
 from app.modules.identity_access import Subject
 from app.modules.monitoring_integrations.infra.models import MonitoringProblem
@@ -53,6 +54,7 @@ class FakeEntry:
     closed: set[str] = field(default_factory=set)
     touched: set[str] = field(default_factory=set)
     refuse: str | None = None
+    refuse_as_app_error: str | None = None  # an AppError narrowed at its raise site
     calls: list[tuple[str, str, int]] = field(default_factory=list)
     actors: list[uuid.UUID] = field(default_factory=list)
     made: dict[str, NewIncident] = field(default_factory=dict)
@@ -63,6 +65,8 @@ class FakeEntry:
         self.calls.append(("create", incident.external_id, incident.version))
         if self.refuse:
             raise IncidentRefused(self.refuse)
+        if self.refuse_as_app_error:
+            raise NotFound(code=self.refuse_as_app_error)
         key = incident.external_id
         self.made[key] = incident
         if key in self.records:
@@ -521,6 +525,20 @@ async def test_a_refusal_is_kept_as_the_decision(
         "template_unusable",
         None,
     )
+
+
+async def test_an_app_error_keeps_its_raise_site_code(
+    world: World, monetx: FakeMonetX, entry: FakeEntry
+) -> None:
+    """Lane A's #660 review: the specific code is stored, never the class's coarse default."""
+    del monetx
+    entry.refuse_as_app_error = "incident_template_not_found"
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    await _deliver(world, connection, secret, [_problem()])
+    row = (await _rows(world, world.a))["P-1"]
+    assert (row.decision, row.refusal_code) == ("refused", "incident_template_not_found")
 
 
 # --- catch-up -----------------------------------------------------------------------------------

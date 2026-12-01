@@ -322,7 +322,7 @@ async def _first_incident(  # noqa: PLR0913, PLR0917 - the session, who, the pol
     except IncidentRefused as refused:
         return Handled(Decision.REFUSED, refusal_code=refused.code)
     except AppError as error:  # the account's own rights, refused as for anyone
-        return Handled(Decision.REFUSED, refusal_code=str(error.code or "refused"))
+        return Handled(Decision.REFUSED, refusal_code=error.instance_code)  # the raise site's code
     if ref.created and problem.opened_at is not None:
         _delay.record(
             max(0.0, (now - problem.opened_at).total_seconds()),
@@ -367,7 +367,7 @@ async def _later_version(  # noqa: PLR0913, PLR0917 - the session, who, the poli
     except IncidentRefused as refused:
         return Handled(Decision.REFUSED, refusal_code=refused.code)
     except AppError as error:
-        return Handled(Decision.REFUSED, refusal_code=str(error.code or "refused"))
+        return Handled(Decision.REFUSED, refusal_code=error.instance_code)  # the raise site's code
     return Handled(_decision_of(ref), ref.record_id if ref is not None else None)
 
 

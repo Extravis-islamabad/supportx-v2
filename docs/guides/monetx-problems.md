@@ -3,6 +3,9 @@
 When MonetX opens a problem, SupportX opens an incident for it, keeps it up to date while MonetX
 updates the problem, and resolves it (or adds a note) when the problem recovers. MonetX decides
 what a problem is; every problem makes one incident, and your policy says how (D-194).
+SupportX keys each incident on MonetX's problem ID, so it's one incident per host and problem
+because MonetX gives each host's problem its own ID; a later update or recovery of that ID changes
+the same incident.
 
 ## Setting it up
 
