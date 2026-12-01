@@ -216,8 +216,20 @@ Life cycle: **draft → tested → on ⇄ off**, removable at any time.
 The identity step (`tooling/keycloak_identity.py`) prepares the realm on every deploy run, from
 lane C's step-0 capture of Keycloak 26.8.1:
 
-- **Registration:** `webauthn-register` and `webauthn-register-passwordless` stay enabled, so a
-  person can add a security key or a passkey.
+- **Registration:**
+  - `webauthn-register` stays enabled, so a person can add a security key as a second factor.
+  - `webauthn-register-passwordless` stays **disabled** until password-free sign-in works. This
+    is the coordinator's ruling (c), 2026-12-01, carried out in #658. While the username form
+    offers no passkey, such a key could only become a person's sole "factor", and Keycloak's
+    second step ignores it.
+  - The flag is `PASSWORDLESS_REGISTRATION` in `tooling/keycloak_identity.py`. Every deploy run
+    switches the action off again if someone enabled it by hand.
+  - The switch is realm-wide, not per MFA tenant: a password-free key has no use anywhere until
+    the form offers it.
+  - **Follow-up**, tied to item 30: turn the flag on with password-free sign-in, and from then
+    on refuse a password sign-in by a passkey-only holder on a tenant that requires MFA.
+  - People who registered a passkey before #658 follow the grace and enrol rules. When they add
+    a second factor, it is audited and they get a notice (ruling (b)).
 - **The bound browser flow only:** the step reads the realm's bound browser flow (`browserFlow`).
   If an operator bound a custom flow, SupportX leaves its steps alone and logs that it skipped
   it. Its arrangement, and offering security keys in it, is then theirs.

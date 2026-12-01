@@ -289,3 +289,40 @@ async def test_a_switch_into_a_tenant_wanting_mobile_mfa_is_refused_without_it(b
             403,
             "mobile_mfa_enrolment_required",
         )
+
+
+async def test_mobile_mfa_counts_only_a_second_factor_used_at_this_sign_in(bff: Bff) -> None:
+    """S6a with S6b: on mobile, where the tenant asks for a second factor, holding one is not
+    enough; this sign-in's token must show it (`amr` otp or hwk), as everywhere else."""
+    from dataclasses import replace  # noqa: PLC0415 - this test only
+
+    from app.modules.identity_access.infra.keycloak_admin import Credential  # noqa: PLC0415
+    from tests.db.test_identity_api import FakeAdmin  # noqa: PLC0415 - the shared fake
+
+    a, _b = bff.tenants
+    admin = FakeAdmin()
+    bff.app.state.auth.identity_admin = admin
+    # A requester: optional MFA in the tenant (Appendix A), so only the mobile rule asks.
+    person = bff.user("a", email=f"r-{uuid.uuid4().hex[:6]}@demo.test", roles=("requester",))
+    admin.credentials_of[person.subject] = [
+        Credential("otp", "otp", int((bff.idp.now() - 3600) * 1000))
+    ]
+    async with _policy(bff, a, mobile_mfa_required=True):
+        refused = await mobile_login(bff, person, new_verifier(), app="portal")
+        query = parse_qs(urlsplit(refused.headers["location"]).query)
+        assert query["auth_error"] == ["mfa_not_used"]
+        used = await mobile_login(bff, replace(person, amr=("otp",)), new_verifier(), app="portal")
+        target = urlsplit(used.headers["location"])
+        assert f"{target.scheme}://{target.netloc}{target.path}" == APP_RETURN
+        assert "auth_error" not in parse_qs(target.query)
+        # Lane B: a passkey-only holder has no second factor (S6a): enrolment, never mfa_not_used.
+        passkey = bff.user("a", email=f"p-{uuid.uuid4().hex[:6]}@demo.test", roles=("requester",))
+        admin.credentials_of[passkey.subject] = [
+            Credential("pk", "webauthn-passwordless", int((bff.idp.now() - 3600) * 1000))
+        ]
+        enrol = await mobile_login(bff, passkey, new_verifier(), app="portal")
+        assert "mfa_not_used" not in enrol.headers["location"]
+        assert admin.required[passkey.subject] == [
+            "CONFIGURE_TOTP",
+            "CONFIGURE_RECOVERY_AUTHN_CODES",
+        ]

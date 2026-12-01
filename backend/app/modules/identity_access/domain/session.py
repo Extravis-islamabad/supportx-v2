@@ -37,6 +37,7 @@ _OPTIONAL_FIELDS = (
     "device",
     "auth_time",
     "place",
+    "mfa_used",
 )
 
 
@@ -93,6 +94,13 @@ class Session:
     # WP-057 S2b (D-170): the approximate place of sign_in_ip in this tenant (domain/place.py's
     # stored form: a mapped site, the internal network, or a city and country), or None.
     place: dict[str, Any] | None = None
+    # WP-057 S6a: whether this session's sign-in token showed a second factor (`amr` otp or
+    # hwk), kept for the session as a tenant switch has no new token. None for sessions begun
+    # before S6a: judged not used, the strict side.
+    mfa_used: bool | None = None
+    # A second factor was set up at this sign-in beside a credential held before it (ruling (b)):
+    # the sign-in route audits it and sends the person a security notice. Set at sign-in only.
+    mfa_added_at_sign_in: bool = False
 
     def limits(self, *, idle: timedelta, absolute: timedelta) -> tuple[timedelta, timedelta]:
         """The (idle, absolute) limits of the session; `idle` and `absolute` when it has none."""
