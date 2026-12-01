@@ -39,7 +39,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
-from app.modules import cmdb, licensing, metadata, service_catalog, sla
+from app.modules import assets, cmdb, licensing, metadata, service_catalog, sla
 from app.modules.audit import WORKER as AUDIT_WORKER
 from app.modules.audit import AuditActorType, RequestFacts
 from app.modules.audit import record as record_audit
@@ -2802,6 +2802,65 @@ async def _subject_from_item(
     return values if filled is None else {**values, "subject": filled}
 
 
+NOT_VISIBLE = "not_visible"  # a lookup names a record the person may not see (REQ-CAT-009)
+
+
+async def lookup_answer_problems(
+    session: AsyncSession,
+    subject: Subject,
+    item: service_catalog.RequestItem | None,
+    values: Mapping[str, Any],
+) -> list[tuple[str, str]]:
+    """Each record a lookup answer names is one the person filling the form may see (REQ-CAT-009).
+
+    AC2: the server checks it, whatever the browser offered, through the owning modules' own
+    visibility (assets, cmdb) and organization's live sites and departments. An asset question
+    scoped to "mine" names only the requested-for person's own assets, and only those the
+    submitter may see (the coordinator's condition 1: nobody browses a colleague's assets by
+    naming them requested-for). Refused as `not_visible`, never saying whether the record exists.
+    """
+    if item is None or not item.lookups:
+        return []
+    answers = values.get("answers") or {}
+    person = values.get("on_behalf_of_id") or values.get("requester_id") or subject.user_id
+    found: list[tuple[str, str]] = []
+    for key, kind, scope in item.lookups:
+        value = answers.get(key)
+        given = value if isinstance(value, list) else [value]
+        try:
+            ids = [uuid.UUID(str(v)) for v in given if v not in (None, "")]
+        except ValueError:
+            continue  # the shape was refused by the form's own check
+        if ids and not await _lookups_visible(
+            session, subject, kind, scope=scope, ids=ids, person=person
+        ):
+            found.append((f"answers.{key}", NOT_VISIBLE))
+    return found
+
+
+async def _lookups_visible(  # noqa: PLR0913 - the lookup and who fills it, explicit
+    session: AsyncSession,
+    subject: Subject,
+    kind: str,
+    *,
+    scope: str | None,
+    ids: Sequence[uuid.UUID],
+    person: object,
+) -> bool:
+    if kind == "asset":
+        if not all([await assets.can_see(session, subject, a) for a in ids]):
+            return False
+        if scope == "mine":
+            held = {ref.id for ref in await assets.assets_of(session, uuid.UUID(str(person)))}
+            return set(ids) <= held
+        return True
+    if kind == "ci":
+        return all([await cmdb.can_see(session, subject, c) for c in ids])
+    if kind == "site":
+        return set(ids) <= await existing_unit_ids(session, "site", list(ids))
+    return set(ids) <= await existing_departments(session, list(ids))
+
+
 async def _person_answer_problems(
     session: AsyncSession, item: service_catalog.RequestItem | None, values: Mapping[str, Any]
 ) -> list[tuple[str, str]]:
@@ -3066,6 +3125,7 @@ async def create(  # noqa: C901, PLR0913, PLR0915 - the new record's inputs and 
     item_problems, missing = _answers_waiting(item, answers_later=answers_later)
     problems += item_problems
     problems += await _person_answer_problems(session, item, values)
+    problems += await lookup_answer_problems(session, subject, item, values)
     problems += [
         p
         for p in await templates.required_problems(
@@ -7180,6 +7240,7 @@ async def answers_completed(  # noqa: PLR0913 - the request, its answers and the
     item = await _request_item(session, subject, SERVICE_REQUEST, values)
     problems = [] if item is None else list(item.answer_problems)
     problems += await _person_answer_problems(session, item, values)
+    problems += await lookup_answer_problems(session, subject, item, values)
     if problems:
         raise await _value_errors(session, SERVICE_REQUEST, problems)
     cat = await config.load(session, SERVICE_REQUEST)

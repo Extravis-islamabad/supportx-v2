@@ -36,7 +36,7 @@ from app.modules.work_items.domain import service_requests as sr_rules
 from app.modules.work_items.domain.conversation import EntryKind
 from app.modules.work_items.domain.portal import PortalReach, PortalStatus
 from app.modules.work_items.domain.types import SERVICE_REQUEST
-from app.modules.work_items.service import parts
+from app.modules.work_items.service import form_links, parts
 from app.modules.work_items.service import portal as service
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -374,6 +374,8 @@ async def portal_complete_answers(  # noqa: PLR0913, PLR0917 - FastAPI dependenc
         source=source_of(request),
         holders=policy,
     )
+    # WP-047b S2c (REQ-CAT-009 AC3): the chosen assets and CIs, linked as on any raise.
+    await form_links.link_form_records(session, subject, found.record, source=source_of(request))
     set_etag(response, found.record.version)
     return _out(found)
 

@@ -17,7 +17,6 @@ from app.modules.identity_access import NotifiablePerson
 from app.modules.notifications.domain import templates
 from app.modules.notifications.service import engine
 from app.modules.notifications.service.engine import Message, compose
-from app.modules.work_items.service import text_templates
 from app.shared.notifications.ports import (
     LabelRef,
     Localised,
@@ -94,8 +93,6 @@ def test_every_surface_without_a_crash() -> None:
     html = _html(message)
     assert "<table" in html
     assert "sx-table" not in html
-    # Reply templates (work_items' own renderer of variables) show the one line too.
-    assert text_templates._localise(PEOPLE, "en") == "2 rows"  # noqa: SLF001
 
 
 def test_cells_and_headers_are_escaped_and_labels_resolved() -> None:

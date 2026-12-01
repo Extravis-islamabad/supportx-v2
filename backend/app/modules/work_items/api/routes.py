@@ -112,6 +112,7 @@ from app.modules.work_items.service import (
     ci_links,
     custom_values,
     drafts,
+    form_links,
     reads,
     record_copies,
     release_links,
@@ -3227,6 +3228,10 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
                 await ci_links.link_new(
                     session, subject, view.record, ci_ids, source=source_of(request)
                 )
+            # WP-047b S2c (REQ-CAT-009 AC3): a request's chosen assets and CIs, linked.
+            await form_links.link_form_records(
+                session, subject, view.record, source=source_of(request)
+            )
             # REQ-INC-019: the sender's own kept draft of the form goes with the save (lane B 8).
             await drafts.saved(session, subject.user_id, draft_form_key)
             out = WorkItemOut.of(view)

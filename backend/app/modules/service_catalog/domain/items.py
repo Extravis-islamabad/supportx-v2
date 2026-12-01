@@ -54,6 +54,18 @@ class QuestionKind(StrEnum):
     PERSON = "person"
     ATTACHMENT = "attachment"
     TABLE = "table"  # WP-047b S2b (REQ-CAT-010): repeating rows of columns
+    # WP-047b S2c (REQ-CAT-009, Professional): a record the person filling the form may see.
+    ASSET = "asset"
+    CI = "ci"
+    SITE = "site"
+    DEPARTMENT = "department"
+
+
+class AssetScope(StrEnum):
+    """Which assets an asset question offers (REQ-CAT-009 AC1)."""
+
+    MINE = "mine"  # the requested-for person's own assets
+    VISIBLE = "visible"  # any asset the person filling the form may see
 
 
 class QuestionAudience(StrEnum):
@@ -137,6 +149,10 @@ COLUMN_KINDS = frozenset(
     }
 )
 MAX_COLUMNS = 10
+LOOKUP_KINDS = frozenset(
+    {QuestionKind.ASSET, QuestionKind.CI, QuestionKind.SITE, QuestionKind.DEPARTMENT}
+)
+MAX_LOOKUPS = 10  # records one lookup answer may name
 MAX_ROWS = 50  # the spec's limit for rows in a repeating group (file 02, limits)
 
 
@@ -188,6 +204,9 @@ class Question:
     # WP-047b S2b (REQ-CAT-010): a table's columns and its most rows (table only).
     columns: Sequence[Column] = ()
     max_rows: int | None = None
+    # WP-047b S2c (REQ-CAT-009): a lookup may name several records; an asset lookup its scope.
+    multiple: bool = False
+    scope: AssetScope | None = None
 
     def as_json(self) -> dict[str, Any]:
         """For the item's JSON column."""
@@ -206,6 +225,8 @@ class Question:
             **({"section": self.section} if self.section else {}),
             **({"columns": [c.as_json() for c in self.columns]} if self.columns else {}),
             **({"max_rows": self.max_rows} if self.max_rows is not None else {}),
+            **({"multiple": True} if self.multiple else {}),
+            **({"scope": self.scope.value} if self.scope is not None else {}),
         }
 
 
@@ -418,6 +439,7 @@ def question_problems(questions: Sequence[Question]) -> list[Problem]:
         found += _help_problems(f"{at}.help", q.help)
         found += _option_problems(at, q)
         found += _table_problems(at, q)
+        found += _lookup_problems(at, q)
         if not q.shown_to:
             found.append((f"{at}.shown_to", "required"))
         elif q.required and QuestionAudience.REQUESTER not in q.shown_to:
@@ -425,6 +447,7 @@ def question_problems(questions: Sequence[Question]) -> list[Problem]:
             found.append((f"{at}.required", "not_allowed"))
         if q.default is not None and (
             q.kind in {QuestionKind.ATTACHMENT, QuestionKind.PERSON, QuestionKind.TABLE}
+            or q.kind in LOOKUP_KINDS
             or _value_problem(q, q.default) is not None
         ):
             found.append((f"{at}.default", "invalid_value"))
@@ -461,6 +484,36 @@ def _table_problems(at: str, q: Question) -> list[Problem]:
             found.append((f"{here}.kind", "invalid_choice"))
         found += _option_problems(here, _as_question(c))
     return found
+
+
+def _lookup_problems(at: str, q: Question) -> list[Problem]:
+    """Only a lookup names several records; only an asset lookup has a scope (and needs one)."""
+    found: list[Problem] = []
+    if q.multiple and q.kind not in LOOKUP_KINDS:
+        found.append((f"{at}.multiple", "not_allowed"))
+    if q.kind is QuestionKind.ASSET and q.scope is None:
+        found.append((f"{at}.scope", "required"))
+    if q.kind is not QuestionKind.ASSET and q.scope is not None:
+        found.append((f"{at}.scope", "not_allowed"))
+    return found
+
+
+def _lookup_value_problem(q: Question, value: Any) -> str | None:  # noqa: ANN401 - JSON
+    many = value if q.multiple and isinstance(value, list) else None
+    if many is None:
+        return None if isinstance(value, str) and _is_uuid(value) else "invalid_value"
+    if len(many) > MAX_LOOKUPS:
+        return "too_many_values"
+    ok = all(isinstance(v, str) and _is_uuid(v) for v in many) and len(set(many)) == len(many)
+    return None if ok else "invalid_value"
+
+
+def lookup_ids(q: Question, value: Any) -> list[uuid.UUID]:  # noqa: ANN401 - JSON
+    """The record IDs a lookup answer names (none for anything else or a malformed answer)."""
+    if q.kind not in LOOKUP_KINDS:
+        return []
+    given = value if isinstance(value, list) else [value]
+    return [uuid.UUID(v) for v in given if isinstance(v, str) and _is_uuid(v)]
 
 
 def _as_question(c: Column) -> Question:
@@ -790,7 +843,7 @@ def _single_stage_problems(
     ]
 
 
-def _value_problem(q: Question, value: Any) -> str | None:  # noqa: ANN401, C901, PLR0911 - JSON; one rule per kind
+def _value_problem(q: Question, value: Any) -> str | None:  # noqa: ANN401, C901, PLR0911, PLR0912 - JSON; one rule per kind
     """The problem code of one non-empty answer, or None."""
     kind = q.kind
     if kind in TEXT_KINDS:
@@ -819,6 +872,8 @@ def _value_problem(q: Question, value: Any) -> str | None:  # noqa: ANN401, C901
         return None if ok else "timezone_required"
     if kind is QuestionKind.PERSON:
         return None if isinstance(value, str) and _is_uuid(value) else "invalid_value"
+    if kind in LOOKUP_KINDS:  # an ID, or IDs when the question takes several (REQ-CAT-009)
+        return _lookup_value_problem(q, value)
     if kind is QuestionKind.ATTACHMENT:  # file IDs, stored and scanned by the files module
         ok = (
             isinstance(value, list)
@@ -937,6 +992,7 @@ def needs_approval(rules: ItemRules) -> bool:
 __all__ = [
     "ESTIMATED_COST",
     "LANGUAGES",
+    "LOOKUP_KINDS",
     "MAX_AUTO_RULES",
     "NOT_SHOWN",
     "QUANTITY",
@@ -945,6 +1001,7 @@ __all__ = [
     "ApprovalStage",
     "Approver",
     "ApproverKind",
+    "AssetScope",
     "AutoRule",
     "Column",
     "ItemAudience",
@@ -957,6 +1014,7 @@ __all__ = [
     "answer_problems",
     "approval_problems",
     "form_rule_problems",
+    "lookup_ids",
     "name_problems",
     "needs_approval",
     "plan_problems",
@@ -998,4 +1056,4 @@ def request_again(questions: Sequence[Question], answers: Mapping[str, Any]) -> 
 
 
 # The field-problem codes this module adds for item forms (tests/test_error_labels.py reads them).
-FIELD_PROBLEMS = frozenset({"not_shown", "unknown_section", "too_many_rows"})
+FIELD_PROBLEMS = frozenset({"not_shown", "unknown_section", "too_many_rows", "not_visible"})

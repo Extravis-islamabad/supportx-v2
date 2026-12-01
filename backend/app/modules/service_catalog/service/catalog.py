@@ -47,9 +47,11 @@ from app.modules.service_catalog.domain.catalog import (
 )
 from app.modules.service_catalog.domain.items import (
     LANGUAGES,
+    LOOKUP_KINDS,
     ApprovalStage,
     Approver,
     ApproverKind,
+    AssetScope,
     AutoRule,
     Column,
     EscalationTarget,
@@ -184,6 +186,8 @@ def _question(q: Mapping[str, Any]) -> Question:
         section=q.get("section") or None,
         columns=tuple(_column(c) for c in q.get("columns") or ()),
         max_rows=q.get("max_rows"),
+        multiple=bool(q.get("multiple", False)),
+        scope=AssetScope(q["scope"]) if q.get("scope") in set(AssetScope) else None,
     )
 
 
@@ -427,6 +431,9 @@ def _stored_question(q: Mapping[str, Any]) -> dict[str, Any]:
             else {}
         ),
         **({"max_rows": q["max_rows"]} if q.get("max_rows") is not None else {}),
+        # WP-047b S2c (REQ-CAT-009): a lookup's several records and an asset lookup's scope.
+        **({"multiple": True} if q.get("multiple") else {}),
+        **({"scope": q["scope"]} if q.get("scope") else {}),
     }
 
 
@@ -1039,6 +1046,13 @@ async def _quantity_licensed(subject: Subject, values: Mapping[str, Any]) -> Non
     # (REQ-CAT-020, -021); clearing them is always allowed.
     if _priced(values):
         await licensing.require_feature(subject.tenant_id, CATALOG_FEATURE)
+    # WP-047b S2c: lookup questions are Professional (REQ-CAT-009); removing them is allowed.
+    questions = values.get("questions")
+    if isinstance(questions, list) and any(
+        isinstance(q, Mapping) and q.get("kind") in {k.value for k in LOOKUP_KINDS}
+        for q in questions
+    ):
+        await licensing.require_feature(subject.tenant_id, CATALOG_FEATURE)
 
 
 def _professional_step(step: Any) -> bool:  # noqa: ANN401 - the API's plan JSON
@@ -1341,6 +1355,9 @@ class RequestItem:
     option_prices: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     charge_to: str = CHARGE_TO_DEPARTMENT
     charge_question_key: str | None = None
+    # WP-047b S2c (REQ-CAT-009): each lookup question as (key, kind, asset scope or None), so
+    # work_items checks the named records and links the chosen assets and CIs.
+    lookups: tuple[tuple[str, str, str | None], ...] = ()
     # WP-047b S2a (REQ-CAT-011): answers the form rules fill in because they were empty; the
     # request stores them with the given ones, as the browser shows them.
     set_answers: Mapping[str, Any] = field(default_factory=dict)
@@ -1404,6 +1421,11 @@ def _decides(
             )
         ),
         set_answers=dict(ruled.set_answers),
+        lookups=tuple(
+            (q.key, q.kind.value, q.scope.value if q.scope else None)
+            for q in rules.questions
+            if q.kind in LOOKUP_KINDS
+        ),
         approvers=tuple(
             (a.kind is ApproverKind.REQUESTED_FOR_MANAGER, a.person_id)
             for a in (stage.approvers if stage else ())

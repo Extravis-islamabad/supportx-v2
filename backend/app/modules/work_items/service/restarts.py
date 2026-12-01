@@ -245,6 +245,17 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
     if item is None:
         raise NotFound(code="catalog_item_not_found")
     problems = list(item.answer_problems) if answers is not None else []
+    if answers is not None:  # WP-047b S2c (REQ-CAT-009 AC2): a changed lookup is checked too
+        problems += await items.lookup_answer_problems(
+            session,
+            subject,
+            item,
+            {
+                "answers": merged,
+                "requester_id": record.requester_id,
+                "on_behalf_of_id": record.on_behalf_of_id,
+            },
+        )
     if quantity is not None:
         if item.max_quantity is None:
             problems.append(("quantity", "not_allowed"))
