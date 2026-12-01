@@ -42,6 +42,8 @@ export const ar: LabelResource = {
   'action_reason.relative.group_head': 'رئيس المجموعة',
   'action_reason.relative.requester': 'مقدّم الطلب',
   'action_reason.relative.requester_manager': 'مدير مقدّم الطلب',
+  'action_reason.sign_in_group_only':
+    'تأتي هذه الصلاحية من مجموعة تسجيل الدخول، لذا لا تنطبق إلا عند تسجيل الدخول عبر تسجيل الدخول الخاص بمؤسستك.',
   'action_reason.stage_access': 'يمكن لمجموعات أو أدوار معيّنة فقط القيام بذلك في هذه المرحلة.',
   'action_reason.stage_tasks_open': 'أنهِ مهام هذه المرحلة أولًا.',
   'action_reason.stage_tasks_open_named_few':
@@ -2009,7 +2011,9 @@ export const ar: LabelResource = {
   'portal.tasks.gone': 'لم تعد هذه المهمة لك، أو أنها مغلقة بالفعل.',
   'portal.tasks.handover_by_desk': 'يكمل مكتب الخدمة هذه المهمة عند تسليم الأصل.',
   'portal.tasks.intro': 'مهام يحتاجها منك طلب ما. تعرض كل مهمة ما تحتاجه فقط.',
+  'portal.tasks.load_failed': 'تعذّر تحميل هذه المهمة الآن.',
   'portal.tasks.none': 'لا توجد مهام لك الآن.',
+  'portal.tasks.retry': 'حاول مرة أخرى',
   'portal.tasks.start': 'ابدأ',
   'portal.tasks.title': 'مهامك',
   'portal_reach.all': 'الجميع',
@@ -3312,6 +3316,7 @@ export const ar: LabelResource = {
   'work_item.field.template_id': 'القالب',
   'work_item.field.urgency': 'الإلحاح',
   'work_item.field.workaround': 'الحل المؤقت',
+  'work_item.field.workflow_stopped': 'تم إيقاف سير العمل',
   'work_item.field.workflow_version': 'إصدار سير العمل',
   'work_item.field.worklog': 'سجل العمل',
   'work_item.history.changed': 'غيّر {{who}} {{field}} من {{old}} إلى {{new}}',

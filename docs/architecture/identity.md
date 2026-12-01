@@ -92,6 +92,33 @@ Life cycle: **draft → tested → on ⇄ off**, removable at any time.
   The DNS TXT proof that verifies them comes with the SaaS cell (WP-014d). Single-tenant
   installations are unaffected.
 
+## Groups from identity providers (REQ-SEC-014; WP-057 S5c, D-188)
+
+- **Mappings:** an external group, exactly as the source sends it, gives one role or one support
+  group (`/identity/group-mappings`). The sources are a directory connector (Entra ID or LDAP
+  sync) or an SSO set-up that follows groups (OIDC only; its claim is a plain name, never a
+  standard identity claim such as `email`, never `sx_…`). Tenant admin and the `never_via_idp`
+  rights need the tenant's opt-in. Removing a mapping people hold access through asks whether
+  they keep it (hand-made from then on) or lose it now.
+- **At each sign-in through the tenant's own provider:** under the person's lock, SupportX
+  reads and clears that provider's four attributes, then follows them in one transaction, whose
+  commit refreshes compiled permissions before the session exists:
+  - `seen` absent, an overage, `hasgroups`, or a list out of bounds: no change
+    (`idp_groups_unverified`);
+  - otherwise the groups as sent; none sent means in no group now;
+  - the admin API or the follow failing: the sign-in is refused (`idp_groups_unavailable`).
+- **Which access applies where (D-188, strict):** hand-made access in every session;
+  directory-managed access in every session but break-glass; SSO-managed access only in a session
+  through **this tenant's** provider that the mapping names (a password, LDAP or break-glass
+  sign-in, an API key, a job and an act without a session, such as a mail approval, never get it).
+  Routing still counts every membership; opening a record enforces the session's own access. The
+  compiled permissions are cached per source, so a password and an SSO session never share one.
+  A refusal of a right held only through a sign-in group says so (`sign_in_group_only`), and the
+  profile lists that access by name.
+- **Stopping:** turning following off removes the importers first, then clears what sign-ins left
+  on people (only on that change, not every save). Changing the claim while following clears
+  nothing: the next sign-in rewrites the attributes.
+
 ## Password policy (REQ-SEC-005; D-089 D1 c, D2)
 
 - One policy for the installation (a shared realm has one), edited by tenant admins in **Admin ›
@@ -158,6 +185,63 @@ Life cycle: **draft → tested → on ⇄ off**, removable at any time.
   sign-in makes them set it up first (Keycloak's required actions, added at sign-in and by the
   hourly `identity_access__mfa_enforce` schedule). A person in several tenants gets the strictest.
 - Reset: a person's drawer, `identity.manage`, never your own; audited; the person is e-mailed.
+
+### Passkeys and security keys: the realm part (WP-057 S6a, REQ-SEC-023)
+
+The identity step (`tooling/keycloak_identity.py`) prepares the realm on every deploy run, from
+lane C's step-0 capture of Keycloak 26.8.1:
+
+- **Registration:** `webauthn-register` and `webauthn-register-passwordless` stay enabled, so a
+  person can add a security key or a passkey.
+- **The bound browser flow only:** the step reads the realm's bound browser flow (`browserFlow`).
+  If an operator bound a custom flow, SupportX leaves its steps alone and logs that it skipped
+  it. Its arrangement, and offering security keys in it, is then theirs.
+- **Security key as the second step:** the browser flow's `webauthn-authenticator` (Keycloak
+  ships it DISABLED in "Browser - Conditional 2FA") becomes ALTERNATIVE beside the code
+  generator, and is put back if switched off. An operator's REQUIRED is kept (stronger, never
+  weakened). Which tenants and roles may use it stays SupportX's decision.
+- **Each step's `amr` value** (`default.reference.value` in its authenticator config, RFC 8176):
+  password form `pwd`, code generator `otp`, security key `hwk`. They're set, and put back if
+  changed; a step's other config settings are kept. Keycloak 26.8.1 lists these steps as
+  `configurable: false` but stores the configs (lane C's re-run, 2026-11-30: all three linked).
+  If it refuses one, the deploy logs that and goes on. The passwordless step's value comes with
+  passwordless sign-in itself (see below).
+- **The passwordless policy** is a security baseline, set again on every run:
+  - a discoverable credential (`webAuthnPolicyPasswordlessResidentKey` "required"; the older
+    `…RequireResidentKey` is deprecated in 26.x and never written);
+  - user verification required;
+  - attestation "none".
+- **How it's written:** Keycloak 26.8.1 answers 204 to a partial realm PUT of these keys but
+  keeps the old values (lane C's pair run, 2026-11-30). So the step sends the whole realm
+  representation back with only these keys changed, then reads it back. A key that didn't take
+  fails the deploy step loudly, naming the key, never its value.
+- **Its RP ID is set once, never again:** empty (the realm's own public host) when the realm has
+  none. Every sign-in page, tenant addresses included, serves Keycloak on that one host (S6a
+  point 2). A passkey is bound to its RP ID, so changing it would orphan every registered key.
+  If an operator set another value, it's kept, and the deploy logs a warning naming the setting
+  (never the value).
+- **`amr` in the ID token** of the console and portal clients (`oidc-amr-mapper`): never in the
+  access token or userinfo. It's put back exactly if changed. What 26.8.1 actually puts in it
+  (lane C's re-run, 2026-11-30):
+  - password plus a security key as the second step: `["hwk"]`;
+  - password alone: `[]`. **`pwd` never appears**, although its reference is stored (perhaps a
+    max-age is needed, or the identity-first form splits the step). It's not needed: what
+    SupportX asks of `amr` is whether a second factor happened.
+  - **The rule SupportX uses:** MFA happened only when `amr` holds `hwk` or `otp`. **Never** "the
+    person has a key": someone who holds only a passwordless credential signs in with a password
+    alone and is **not** asked for a second step (Conditional 2FA counts the `webauthn` type, not
+    `webauthn-passwordless`), and their `amr` is empty. A user-verified passkey counting as MFA
+    (S6a point 1, decided (a)) comes from a passwordless sign-in, which isn't offered yet.
+  - **`acr` is always "1"** (no level-of-assurance mapping): SupportX never reads `acr` for this.
+- **Passkeys on the existing sign-in form:** Keycloak 26.8.1 has the `PASSKEYS` feature on by
+  default, but the re-run found **no passkey offer on the page** and no realm key for it. It may
+  need the Organization identity-first form off, or a newer realm switch. That's the open
+  question for passwordless sign-in; SupportX sets nothing for it yet.
+- **Not yet in the realm:** the passwordless *browser* alternative. In 26.8.1 the `forms`
+  sub-flow has the username-and-password form as REQUIRED, and Keycloak ignores an ALTERNATIVE
+  beside a REQUIRED step at the same level. Offering passkeys at the first step needs a
+  restructured or new browser flow, which changes every person's sign-in pages. That's its own
+  decision (see the S6a realm PR).
 
 ## My account (REQ-SEC-028)
 

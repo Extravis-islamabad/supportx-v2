@@ -2912,6 +2912,14 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
 - [ ] Session 6: passkeys; the mobile access policy. REQ-SEC-015 (a dedicated realm per
   tenant) moved to LATER (D-165).
 
+- [~] **S6a's realm part (lane B, 2026-11-30; REQ-SEC-023, no migration):** the identity step keeps
+  the WebAuthn registration actions on, turns the bound flow's WebAuthn second step to ALTERNATIVE
+  (never weakening an operator's REQUIRED; a custom flow is skipped), sets each step's `amr` value
+  (pwd, otp, hwk), sets the passwordless policy (discoverable, user-verified, no attestation;
+  the RP ID set once, never re-set) and puts `amr` in the console and portal ID tokens. Unit tests
+  run against lane C's 26.8.1 capture. **Open:** the passwordless browser alternative needs a flow
+  restructure (its own decision); the AMR values are proven only by the private-Keycloak run.
+  Log: progress-log/2026-11-30-wp-057-s6a-realm-passkeys-lane-b.md.
 ### [~] WP-064 — Record lifecycle in the tamper-evident audit log (lane B; D-150; ADR-045, ADR-046; sessions 1-2 of 4 built 2026-11-10/11)
 
 - [x] S1: the audit sink port in `app/shared/history.record_changes` and the audit module's sink;
@@ -3258,6 +3266,14 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   - labels in en, ar and ur;
   - a DB test: the CI total is the reader's list total, and a link to a CI they may not see is
     not counted.
+- [~] **S6 — MonetX health, backend (lane B, migration 0207; REQ-INT-040..042, REQ-CMDB-031):**
+  the new `monitoring_integrations` module: connections (`monitoring.manage`), the GET-only
+  MonetX client through `shared/egress`, hourly topology import through cmdb's public
+  `monitored_*` functions (source `monetx`, stale then ended), and `GET /monitoring/health`
+  (visible-only, a 15 s single-flight cache, a breaker per connection, the state code only in
+  realtime). Built on the OpenAPI fixture plus FakeMonetX (D-172 d). Log:
+  progress-log/2026-11-25-wp-053-s6-monetx-health-lane-b.md. **Open:** the health chips (own
+  PR, lane C's design); the token's expiry once MonetX documents one.
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 
