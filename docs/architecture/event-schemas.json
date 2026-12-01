@@ -4663,6 +4663,19 @@
             "title": "Topic Id",
             "type": "string"
           },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version Id"
+          },
           "version_number": {
             "anyOf": [
               {
@@ -7891,6 +7904,42 @@
           "changed_fields"
         ],
         "title": "WorkItemSettingsChanged",
+        "type": "object"
+      }
+    },
+    "work_items.survey_definition.changed": {
+      "1": {
+        "description": "A survey definition changed (survey engine SV1): lists and open editors refetch.\n\nIDs and codes only: never the survey's texts. `change` says what happened.",
+        "properties": {
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "published",
+              "draft_opened",
+              "enabled",
+              "disabled",
+              "retired"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition_id",
+          "change",
+          "version"
+        ],
+        "title": "SurveyDefinitionChanged",
         "type": "object"
       }
     },

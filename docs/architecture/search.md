@@ -29,6 +29,48 @@ adds the match to it. It can therefore never show more than the list. `tests/db/
 checks the results equal the list for every visibility rule (D-052, D-068), for IDs too. RLS still
 applies underneath.
 
+## Knowledge visibility port (AI retrieval, WP-060 S1)
+
+Another module that keeps knowledge article IDs of its own (AI embeddings and citations,
+WP-059b) asks the knowledge module which of them the person may read; it never reads knowledge
+tables. Code: `backend/app/modules/knowledge/service/visibility.py`, exported from
+`app.modules.knowledge`.
+
+| Function | Returns | Use |
+|---|---|---|
+| `visible_article_ids(session, subject)` | a `Select` of article IDs, never a list | compose into your own query: `Chunk.article_id.in_(await visible_article_ids(...))` |
+| `readable_article_ids(session, subject, ids)` | the readable subset of `ids` | citation checks before showing a source; more than 500 distinct IDs is refused (422 `too_many_values`) |
+| `published_versions(session, subject, ids)` | `{article_id: [PublishedVersion(version_id, language), ...]}` for readable articles | every published language (en and ar both), ordered by language code, so each is indexed in its own language; same rules, cap on article IDs |
+| `published_text(session, article_id, version_id)` | `PublishedText(title, body_plain)` or None | **index time only**, no subject: the AI worker's embedding text; None unless it is the article's current published version (never a draft, an older version, a withdrawn or deleted article, another tenant's) |
+
+What the port promises:
+
+- **One rule.** Both are built on `reader_predicate`, the rule the knowledge API uses for
+  pages, lists, search and files, so they cannot drift from what the person sees there:
+  technician audience by group (or scope `all`), requester audience by group, site or
+  department, and nothing for requesters while requesters are switched off.
+- **Only live, published knowledge:** not deleted, not withdrawn, with a published version.
+  Drafts and versions in review never come out, whoever asks.
+- **Expired articles are left out for everyone, staff included** (plan Q1). The knowledge
+  base still shows them to staff, marked; an AI answer must not cite them.
+- **Tenant:** RLS on the session, and the subject's tenant is named in the query too.
+- **No right, no results:** without `knowledge.view`, or when the tenant's plan has no
+  knowledge (`has_feature`), the port gives an empty `Select` or an empty set, never an error.
+- **No side effects** beyond `reader_predicate`'s own: a requester's first read creates the
+  tenant's knowledge settings row with its defaults, as the API does.
+
+`published_text` applies no audience, rights or expiry: what it returns is never shown to a
+person without passing through the visibility Select first.
+
+The `knowledge.article.workflow` event carries `version_id` (optional, schema version still 1)
+on the steps about one version (submitted, approved, rejected), so the index fetches an
+approved version's text; article-wide steps (withdrawn, deleted, restored) leave it empty and
+mean every language's published version.
+
+`tests/db/test_knowledge_visibility.py` checks the port's IDs equal the API's published list
+minus expired articles for a technician, a requester and an admin, and that two tenants never
+see each other's IDs.
+
 ## Making a new record type searchable
 
 1. In a migration, add generated columns to the module's table:

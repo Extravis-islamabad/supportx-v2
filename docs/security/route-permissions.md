@@ -1524,6 +1524,18 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/sla/record-types/{record_type}/policies/order` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PATCH | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| GET | `/api/v1/surveys/definitions` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/validate` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}` | signed_in | - | - |
+| PATCH | `/api/v1/surveys/definitions/{definition_id}` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/disable` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/draft` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/enable` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}/preview` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/publish` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/retire` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}/versions/{number}` | signed_in | - | - |
 | GET | `/api/v1/users` | `users.view` | users.view: all/site/group/own | - |
 | POST | `/api/v1/users` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |
@@ -1797,6 +1809,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `sites.view` | all | all |
 | service_desk_manager | `sla.manage` | all | all |
 | service_desk_manager | `sla.view` | all | all |
+| service_desk_manager | `surveys.manage` | all | all |
+| service_desk_manager | `surveys.view_results` | all | all |
 | service_desk_manager | `users.view` | all | all |
 | service_desk_manager | `workflows.manage` | all | all |
 | service_desk_manager | `workflows.run` | all | all |
@@ -2230,6 +2244,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `sites.view` | all | all |
 | tenant_admin | `sla.manage` | all | all |
 | tenant_admin | `sla.view` | all | all |
+| tenant_admin | `surveys.manage` | all | all |
+| tenant_admin | `surveys.view_results` | all | all |
 | tenant_admin | `users.manage` | all | all |
 | tenant_admin | `users.manage_cost_rates` | all | all |
 | tenant_admin | `users.view` | all | all |

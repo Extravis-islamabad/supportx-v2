@@ -797,6 +797,23 @@ class WorkItemDraftChanged(DomainEvent):
     version: int
 
 
+class SurveyDefinitionChanged(DomainEvent):
+    """A survey definition changed (survey engine SV1): lists and open editors refetch.
+
+    IDs and codes only: never the survey's texts. `change` says what happened.
+    """
+
+    event_type: ClassVar[str] = "work_items.survey_definition.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "survey_definition"
+
+    definition_id: uuid.UUID
+    change: Literal[
+        "created", "updated", "published", "draft_opened", "enabled", "disabled", "retired"
+    ]
+    version: int
+
+
 class WorkItemSourceRecovered(DomainEvent):
     """An outside problem recovered but its incident stays open (WP-053 S7a, D-050).
 
@@ -822,6 +839,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     WorkItemAssigneeUnavailable,
     WorkItemCreated,
     WorkItemWorkflowNotice,
+    SurveyDefinitionChanged,
     WorkItemSourceRecovered,
     WorkItemMajorChanged,
     WorkItemUpdated,

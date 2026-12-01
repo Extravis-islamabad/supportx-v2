@@ -74,6 +74,7 @@ CONVERSATION_CHANGED = "work_items.conversation_changed"
 FOLLOWERS_CHANGED = "work_items.followers_changed"
 TYPING = "work_items.typing"
 TEMPLATES_CHANGED = "work_items.reply_templates_changed"
+SURVEYS_CHANGED = "work_items.surveys_changed"  # the survey definitions list and editors
 VIEWS_CHANGED = "work_items.views_changed"
 LIST_SETTINGS_CHANGED = "work_items.list_settings_changed"
 BULK_PROGRESS = "work_items.bulk_progress"
@@ -431,6 +432,26 @@ async def _templates_changed(envelope: EventEnvelope, session: AsyncSession) -> 
     del session
     return RealtimeEffects(
         publications=[Publication(broadcast(envelope.tenant_id), TEMPLATES_CHANGED)]
+    )
+
+
+async def _surveys_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """A survey definition changed: its list and any open editor refetch (no survey content).
+
+    The API then answers each reader by their own rights (surveys.manage).
+    """
+    del session
+    payload = envelope.payload
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                SURVEYS_CHANGED,
+                ids=(str(payload["definition_id"]),),
+                fields=(str(payload["change"]),),  # lane C's #654 ask 7: what happened
+                version=int(payload["version"]),
+            )
+        ]
     )
 
 
@@ -796,6 +817,7 @@ ROUTES = [
     ),
     RealtimeRoute(("work_items.follower.added", "work_items.follower.removed"), _followers_changed),
     RealtimeRoute(("work_items.reply_templates.changed",), _templates_changed),
+    RealtimeRoute(("work_items.survey_definition.changed",), _surveys_changed),
     RealtimeRoute(("work_items.view.changed",), _view_changed),
     RealtimeRoute(("work_items.list_settings.changed",), _list_settings_changed),
     RealtimeRoute(("work_items.bulk_job.progressed",), _bulk_progressed),
