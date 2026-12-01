@@ -888,7 +888,6 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/monitoring/connections/{connection_id}/policy` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | POST | `/api/v1/monitoring/connections/{connection_id}/policy` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | PUT | `/api/v1/monitoring/connections/{connection_id}/policy` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
-| POST | `/api/v1/monitoring/connections/{connection_id}/policy/simulate` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | POST | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/connections/{connection_id}/test` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |

@@ -21,7 +21,7 @@ from sqlalchemy import select, text
 from app.core.tenancy import TenantContext
 from app.modules.identity_access import Subject
 from app.modules.monitoring_integrations.infra.models import MonitoringProblem
-from app.modules.monitoring_integrations.service import connections, health, problems
+from app.modules.monitoring_integrations.service import connections, health, problems, topology
 from app.modules.monitoring_integrations.service.incident_port import (
     IncidentRef,
     IncidentRefused,
@@ -55,6 +55,7 @@ class FakeEntry:
     refuse: str | None = None
     calls: list[tuple[str, str, int]] = field(default_factory=list)
     actors: list[uuid.UUID] = field(default_factory=list)
+    made: dict[str, NewIncident] = field(default_factory=dict)
 
     async def create(self, session: Any, actor: Subject, incident: NewIncident) -> IncidentRef:  # noqa: ANN401 - unused
         del session
@@ -63,6 +64,7 @@ class FakeEntry:
         if self.refuse:
             raise IncidentRefused(self.refuse)
         key = incident.external_id
+        self.made[key] = incident
         if key in self.records:
             return IncidentRef(self.records[key], "INC-1", created=False, decision="exists")
         self.records[key] = uuid.uuid4()
@@ -352,8 +354,6 @@ async def test_a_delivery_for_tenant_as_connection_never_writes_for_tenant_b(
     theirs = await _connection(world, world.b)  # tenant B maps a device `b-dev` to its CI
     await world.call("POST", f"{BASE}/{theirs['id']}/runs", world.b, world.b.admin)
     async with world.app.state.db.tenant_session(TenantContext(world.b.tenant)) as session:
-        from app.modules.monitoring_integrations.service import topology  # noqa: PLC0415
-
         await topology.run_tenant(session, world.app.state.settings)
     mine = await _connection(world, world.a)
     secret = await _secret(world, world.a, mine)
@@ -411,18 +411,48 @@ async def test_another_tenants_connection_id_never_verifies(
 # --- the handler --------------------------------------------------------------------------------
 
 
-async def test_an_ignoring_policy_keeps_the_decision_code(
+async def test_every_problem_makes_an_incident_priced_and_routed_by_the_two_maps(
     world: World, monetx: FakeMonetX, entry: FakeEntry
 ) -> None:
-    del monetx
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
-    await _policy_by_sql(
-        world, world.a, connection["id"], {"min_severity": "critical"}, account=world.a.admin
+    # S6's import records each device's MonetX host group (0208's host_group).
+    monetx.devices = [{"id": "d9", "name": "core-sw-9", "kind": "switch", "group": "dc-1"}]
+    await world.call("POST", f"{BASE}/{connection['id']}/runs", world.a, world.a.admin)
+    async with world.app.state.db.tenant_session(TenantContext(world.a.tenant)) as session:
+        await topology.run_tenant(session, world.app.state.settings)
+    network, edge, fallback = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    rules = {
+        "priorities": {"warning": "p2"},
+        "group_map": {"dc-1": str(network), "edge": str(edge)},
+        "fallback_group_id": str(fallback),
+    }
+    await _policy_by_sql(world, world.a, connection["id"], rules, account=world.a.admin)
+    await _deliver(
+        world,
+        connection,
+        secret,
+        [
+            _problem(id="dev", severity="warning", device_ids=["d9"]),  # the device's host group
+            _problem(id="own", severity="critical", device_ids=[], groups=["edge"]),
+            _problem(id="none", severity="minor", device_ids=["unknown"]),
+        ],
     )
-    await _deliver(world, connection, secret, [_problem(severity="minor")])
-    assert (await _rows(world, world.a))["P-1"].decision == "ignored_severity"
-    assert entry.calls == []
+    made = entry.made
+    # D-194: no screening, every severity makes one; the map picks priority and group.
+    assert (made["dev"].priority, made["dev"].group_id, len(made["dev"].ci_ids)) == (
+        "p2",
+        network,
+        1,
+    )
+    assert (made["own"].priority, made["own"].group_id) == ("p1", edge)  # the default for critical
+    assert (made["none"].priority, made["none"].group_id) == ("p3", fallback)
+    rows = await _rows(world, world.a)
+    assert {k: r.decision for k, r in rows.items()} == {
+        "dev": "created",
+        "own": "created",
+        "none": "created",
+    }
 
 
 async def test_an_unmapped_device_still_makes_the_incident_without_cis(
@@ -437,29 +467,28 @@ async def test_an_unmapped_device_still_makes_the_incident_without_cis(
     assert (row.decision, row.device_ids) == ("created", ["not-mapped"])
 
 
-async def test_recovery_notes_by_default_and_resolves_only_when_asked_and_untouched(
+async def test_recovery_resolves_untouched_by_default_and_never_a_worked_one(
     world: World, monetx: FakeMonetX, entry: FakeEntry
 ) -> None:
     del monetx
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    await _deliver(world, connection, secret, [_problem(id="N")])
-    await _deliver(world, connection, secret, [_problem(id="N", version=2, state="recovered")])
-    assert (await _rows(world, world.a))["N"].decision == "noted"  # note only (the default)
+    await _deliver(world, connection, secret, [_problem(id="R"), _problem(id="T")])
+    entry.touched.add("T")  # a person worked on it (D-194, D-050: never auto-closed)
+    await _deliver(world, connection, secret, [_problem(id="R", version=2, state="recovered")])
+    await _deliver(world, connection, secret, [_problem(id="T", version=2, state="recovered")])
+    rows = await _rows(world, world.a)
+    assert (rows["R"].decision, rows["T"].decision) == ("resolved", "noted")
 
     other = await _connection(world, world.a)
     secret2 = await _secret(world, world.a, other)
     await _policy_by_sql(
-        world, world.a, other["id"], {"resolve_on_recovery": True}, account=world.a.admin
+        world, world.a, other["id"], {"resolve_on_recovery": False}, account=world.a.admin
     )
-    await _deliver(world, other, secret2, [_problem(id="R")])
-    await _deliver(world, other, secret2, [_problem(id="T")])
-    entry.touched.add("T")  # a person worked on it
-    await _deliver(world, other, secret2, [_problem(id="R", version=2, state="recovered")])
-    await _deliver(world, other, secret2, [_problem(id="T", version=2, state="recovered")])
-    rows = await _rows(world, world.a)
-    assert (rows["R"].decision, rows["T"].decision) == ("resolved", "noted")
+    await _deliver(world, other, secret2, [_problem(id="N")])
+    await _deliver(world, other, secret2, [_problem(id="N", version=2, state="recovered")])
+    assert (await _rows(world, world.a))["N"].decision == "noted"  # turned off: note only
 
 
 async def test_a_hand_closed_incident_is_never_recreated(
@@ -558,37 +587,56 @@ async def test_enabling_needs_a_service_account_with_every_right(
     assert off.status_code == 201, off.text  # saved disabled; enabling waits for the rights
 
 
-async def test_simulate_counts_and_writes_nothing(
-    world: World, monetx: FakeMonetX, entry: FakeEntry
+async def test_the_policy_holds_the_basic_scope_and_live_groups_of_this_tenant(
+    world: World, monetx: FakeMonetX
 ) -> None:
     del monetx
     connection = await _connection(world, world.a)
-    secret = await _secret(world, world.a, connection)
-    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    await _deliver(
-        world,
-        connection,
-        secret,
-        [_problem(id="a", severity="critical"), _problem(id="b", severity="warning")],
+    path = f"{BASE}/{connection['id']}/policy"
+
+    async def post(rules: dict[str, Any]) -> httpx.Response:
+        return await world.call(
+            "POST", path, world.a, world.a.admin,
+            json={"name": "Problems", "rules": rules},
+            headers={"Idempotency-Key": uuid.uuid4().hex},
+        )  # fmt: skip
+
+    # D-194: screening and simulation are out of the API.
+    screening: list[dict[str, Any]] = [
+        {"min_severity": "critical"},
+        {"kinds": ["hardware"]},
+        {"ci_type_ids": []},
+    ]
+    for extra in screening:
+        assert (await post(extra)).status_code == 422
+    assert (await post({"priorities": {"critical": "p9"}})).status_code == 422
+    simulate = await world.call("POST", f"{path}/simulate", world.a, world.a.admin, json={})
+    assert simulate.status_code in {404, 405}
+    # A group that isn't a live one of tenant A, including tenant B's, is refused by name.
+    for group in (uuid.uuid4(), world.b.ga):
+        refused = await post({"group_map": {"dc-1": str(group)}})
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["errors"][0]["code"] == "group_not_found"
+        fallback = await post({"fallback_group_id": str(group)})
+        assert fallback.json()["errors"][0]["code"] == "group_not_found"
+    made = await post(
+        {
+            "priorities": {"major": "p1"},
+            "group_map": {"dc-1": str(world.a.ga)},
+            "fallback_group_id": str(world.a.gb),
+        }
     )
-    before = await world.sql(
-        "SELECT count(*) AS n FROM monitoring_problems WHERE tenant_id = $1", world.a.tenant
-    )
-    found = await world.call(
-        "POST",
-        f"{BASE}/{connection['id']}/policy/simulate",
-        world.a,
-        world.a.admin,
-        json={"rules": {"min_severity": "critical"}},
-    )
-    assert found.status_code == 200, found.text
-    assert found.json()["counts"] == {"created": 1, "ignored_severity": 1}
-    after = await world.sql(
-        "SELECT count(*) AS n FROM monitoring_problems WHERE tenant_id = $1", world.a.tenant
-    )
-    assert before[0]["n"] == after[0]["n"]
-    # The delivery's own: the default policy (major and above) made only "a"; none from simulate.
-    assert [c[1] for c in entry.calls] == ["a"]
+    assert made.status_code == 201, made.text
+    rules = made.json()["rules"]
+    assert rules["resolve_on_recovery"] is True  # D-194: on by default
+    assert rules["group_map"] == {"dc-1": str(world.a.ga)}
+    assert set(rules) == {
+        "priorities",
+        "group_map",
+        "fallback_group_id",
+        "template_id",
+        "resolve_on_recovery",
+    }
 
 
 # --- tenant isolation (rule a) --------------------------------------------------------------------

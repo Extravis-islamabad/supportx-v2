@@ -158,6 +158,7 @@ async def _import_devices(
                 counts["updated"] += 1
         after = after_run(seen=True, missed_runs=row.missed_runs or 0, state=DeviceState.SEEN)
         row.state, row.missed_runs, row.last_seen_at = after.state.value, after.missed_runs, now
+        row.host_group = device.group[:200] if device.group else None  # S7a's group mapping
         seen[device.id] = row.ci_id
     for external, row in known.items():
         if external in seen:

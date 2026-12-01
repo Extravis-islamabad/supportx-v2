@@ -21,14 +21,14 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol
+from typing import Final, Protocol
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.identity_access import Subject
 
 NOT_AVAILABLE = "monitoring_incidents_not_available"  # labelled: no entry point yet
-SOURCE_KIND = "monetx"
+SOURCE_KIND: Final = "monetx"  # a literal: work items' closed source kinds (#647)
 NOTE_OPENED = "external_problem.opened"
 NOTE_UPDATED = "external_problem.updated"
 

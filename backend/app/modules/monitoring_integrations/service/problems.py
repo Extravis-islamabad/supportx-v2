@@ -44,7 +44,7 @@ from app.core.errors import AppError, ServiceUnavailable
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.core.valkey import client as valkey_client
-from app.modules import cmdb, integrations
+from app.modules import integrations
 from app.modules.audit import (
     SystemLogCode,
     SystemLogEntryIn,
@@ -210,24 +210,26 @@ def _decision_of(ref: IncidentRef | None) -> Decision:
 
 async def _mapped(
     session: AsyncSession, connection_id: uuid.UUID, device_ids: Sequence[str]
-) -> list[uuid.UUID]:
-    """The CIs of the problem's devices that the topology import mapped (unmapped: none)."""
+) -> tuple[list[uuid.UUID], list[str]]:
+    """The CIs of the problem's devices that the topology import mapped (unmapped: none).
+
+    And their MonetX host groups as S6's import last saw them (D-194's group mapping).
+    """
     if not device_ids:
-        return []
-    rows = await session.scalars(
-        select(MonitoredDevice.ci_id).where(
-            MonitoredDevice.connection_id == connection_id,
-            MonitoredDevice.external_id.in_(list(device_ids)),
+        return [], []
+    rows = (
+        await session.execute(
+            select(MonitoredDevice.ci_id, MonitoredDevice.host_group)
+            .where(
+                MonitoredDevice.connection_id == connection_id,
+                MonitoredDevice.external_id.in_(list(device_ids)),
+            )
+            .order_by(MonitoredDevice.external_id)
         )
-    )
-    return list(dict.fromkeys(rows))
-
-
-async def _types(
-    session: AsyncSession, actor: Subject, ci_ids: Sequence[uuid.UUID]
-) -> list[uuid.UUID]:
-    refs = await cmdb.ci_refs(session, actor, list(ci_ids))
-    return [r.type_id for r in refs.values() if r.type_id is not None]
+    ).all()
+    cis = list(dict.fromkeys(r.ci_id for r in rows))
+    groups = list(dict.fromkeys(r.host_group for r in rows if r.host_group))
+    return cis, groups
 
 
 async def _row(
@@ -292,10 +294,10 @@ async def _first_incident(  # noqa: PLR0913, PLR0917 - the session, who, the pol
     if problem.state is ProblemState.RECOVERED:
         return Handled(Decision.RECOVERED_UNSEEN)  # recovered before it ever made an incident
     rules_ = rules.policy_from(policy.rules or {})
-    ci_ids = await _mapped(session, connection.id, problem.device_ids)
-    why = rules.screen(rules_, problem, await _types(session, actor, ci_ids))
-    if why is not None:
-        return Handled(why)
+    ci_ids, host_groups = await _mapped(session, connection.id, problem.device_ids)
+    # D-194: every problem makes an incident; the devices' host groups (S6's data) pick the
+    # support group, then the problem's own, else the fallback.
+    group_id = rules_.group_of([*host_groups, *problem.groups])
     if rules_.template_id is None:
         return Handled(Decision.REFUSED, refusal_code="template_unusable")
     try:
@@ -308,12 +310,12 @@ async def _first_incident(  # noqa: PLR0913, PLR0917 - the session, who, the pol
                 version=problem.version,
                 template_id=rules_.template_id,
                 priority=rules_.priority_of(problem.severity),
-                group_id=rules_.group_id,
+                group_id=group_id,
                 ci_ids=ci_ids,
                 subject=problem.title,
                 opened_at=problem.opened_at or now,
                 requester_id=policy.default_requester_id,
-                problem_code=rules_.kind_of(problem).value,
+                problem_code=rules.kind_of(problem).value,
                 note_codes=(NOTE_OPENED,),
             ),
         )

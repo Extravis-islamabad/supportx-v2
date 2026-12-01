@@ -6,6 +6,8 @@
 - `monitoring_problems`: one row per (connection, MonetX problem) for life: the last version
   handled, MonetX's state and severity codes, the devices' IDs, the incident's ID and the
   decision code. **Never the problem's title** (MonetX's free text goes to the incident only).
+- `monitoring_devices` gains the device's MonetX host group (S6's import fills it), for D-194's
+  host group → support group mapping.
 - `monitoring_connections` gains the webhook's signing-secret references (current, and the one
   before it during a rotation, with its end), and the catch-up's cursor and last read.
 - No cross-tenant read: the webhook's URL names its tenant, whose own session is opened before
@@ -34,6 +36,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 CONNECTIONS = "monitoring_connections"
+DEVICES = "monitoring_devices"
 POLICIES = "monitoring_policies"
 PROBLEMS = "monitoring_problems"
 
@@ -80,6 +83,8 @@ def upgrade() -> None:
     op.add_column(
         CONNECTIONS, sa.Column("problems_read_at", sa.DateTime(timezone=True), nullable=True)
     )
+    # The device's MonetX host group (S6's import fills it): D-194's host group → support group.
+    op.add_column(DEVICES, sa.Column("host_group", sa.String(length=200), nullable=True))
 
     op.create_table(
         POLICIES,
@@ -195,6 +200,7 @@ def downgrade() -> None:
     op.execute(_REFUSE_IF_ANY)
     op.drop_table(PROBLEMS)
     op.drop_table(POLICIES)
+    op.drop_column(DEVICES, "host_group")
     for column in (
         "problems_read_at",
         "problems_cursor",

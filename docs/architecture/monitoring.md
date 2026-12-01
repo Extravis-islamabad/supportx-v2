@@ -38,9 +38,13 @@ POST /api/v1/monitoring/webhooks/{tenant_id}/{connection_id}
 
 One problem (connection, MonetX ID) is handled once per version, as the policy's **service
 account** (a real service account holding the incident and CMDB rights the entry point checks;
-enabling a policy refuses otherwise). The policy decides whether a problem makes an incident
-(severity, kind, MonetX groups, CI types) and at which priority. Every outcome is a code kept on
+enabling a policy refuses otherwise). Release 1's policy (D-194) has no screening: every problem
+makes an incident. It holds a severity → priority map, a MonetX host group → support group map
+with a fallback group (host groups from the devices S6 imported, then the problem's own; every
+group checked live on save), the template, the service account and the default requester.
+Screening and simulation stay in the domain as dormant code (`domain/problems.Screen`). Every outcome is a code kept on
 the problem's row: IDs and codes only, never MonetX's title, which goes to the incident's subject
 only. Once a problem has an incident, only that incident is ever updated or recovered: an incident
-a person closed or deleted is never made again. Recovery adds a note unless the connection opts in
-to resolving an untouched incident.
+a person closed or deleted is never made again. Recovery resolves an incident no person has worked on
+(on by default, approved by Haider 2026-12-01); a worked one stays open with the note and its
+assignee is told (D-050). A policy can turn resolving off.

@@ -22,10 +22,20 @@ TABLES = ("monitoring_policies", "monitoring_problems")
 async def _exist(url: str) -> set[bool]:
     conn = await asyncpg.connect(url)
     try:
-        return {
+        found = {
             bool(await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", table))
             for table in TABLES
         }
+        # D-194: the device's MonetX host group arrives and leaves with the tables.
+        found.add(
+            bool(
+                await conn.fetchval(
+                    "SELECT count(*) FROM information_schema.columns"
+                    " WHERE table_name = 'monitoring_devices' AND column_name = 'host_group'"
+                )
+            )
+        )
+        return found
     finally:
         await conn.close()
 

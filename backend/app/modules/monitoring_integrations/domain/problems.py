@@ -197,58 +197,45 @@ def is_newer(version: int, last: int | None) -> bool:
 
 @dataclass(frozen=True, slots=True)
 class Policy:
-    """A connection's rules: which problems make an incident, and how (codes and IDs only)."""
+    """A connection's rules (D-194, Release 1's basic scope): codes and IDs only.
 
-    min_severity: Severity = Severity.MAJOR
-    kinds: frozenset[ProblemKind] = frozenset()  # empty: every kind
-    groups: frozenset[str] = frozenset()  # MonetX groups; empty: every group
-    ci_type_ids: frozenset[uuid.UUID] = frozenset()  # empty: every CI type
-    category_kinds: Mapping[str, ProblemKind] = field(default_factory=dict)  # MonetX → ours
+    Every problem makes an incident (de-duplicated per connection and MonetX problem). The policy
+    says only **how**: the template, the priority for each severity, the support group for each
+    MonetX host group (else `fallback_group_id`), and whether recovery resolves an untouched
+    incident (**on by default**, D-194; a worked one stays open with a note, D-050).
+    """
+
     priorities: Mapping[Severity, str] = field(default_factory=lambda: dict(DEFAULT_PRIORITIES))
+    group_map: Mapping[str, uuid.UUID] = field(default_factory=dict)  # MonetX host group → ours
+    fallback_group_id: uuid.UUID | None = None
     template_id: uuid.UUID | None = None
-    group_id: uuid.UUID | None = None
-    resolve_on_recovery: bool = False  # the coordinator's Q2: note only unless opted in
-
-    def kind_of(self, problem: Problem) -> ProblemKind:
-        """The problem's kind by this policy's map; `other` when unmapped."""
-        if problem.category is None:
-            return ProblemKind.OTHER
-        return self.category_kinds.get(problem.category.lower(), ProblemKind.OTHER)
+    resolve_on_recovery: bool = True  # D-194: on by default
 
     def priority_of(self, severity: Severity) -> str:
         """The priority code for a severity (the policy's map, else the default)."""
         return self.priorities.get(severity, DEFAULT_PRIORITIES[severity])
 
+    def group_of(self, host_groups: Sequence[str]) -> uuid.UUID | None:
+        """The support group of the first host group the map names, else the fallback."""
+        for group in host_groups:
+            found = self.group_map.get(group)
+            if found is not None:
+                return found
+        return self.fallback_group_id
 
-def screen(
-    policy: Policy | None, problem: Problem, ci_type_ids: Iterable[uuid.UUID]
-) -> Decision | None:
-    """Why a new problem makes no incident (a decision code), or None when it does.
 
-    `ci_type_ids` are the types of the CIs its devices map to (none when none map).
+def kind_of(problem: Problem) -> ProblemKind:
+    """The problem's kind, for the incident's empty-title fallback.
+
+    MonetX's category if it names one of ours, else `other` (D-194's basic scope has no
+    per-policy category map).
     """
-    if policy is None:
-        return Decision.NO_POLICY
-    if RANK[problem.severity] < RANK[policy.min_severity]:
-        return Decision.IGNORED_SEVERITY
-    if policy.kinds and policy.kind_of(problem) not in policy.kinds:
-        return Decision.IGNORED_KIND
-    if policy.groups and policy.groups.isdisjoint(problem.groups):
-        return Decision.IGNORED_GROUP
-    if policy.ci_type_ids and policy.ci_type_ids.isdisjoint(ci_type_ids):
-        return Decision.IGNORED_CI_TYPE
-    return None
-
-
-def simulate(
-    policy: Policy, problems: Sequence[tuple[Problem, Sequence[uuid.UUID]]]
-) -> dict[str, int]:
-    """What a policy would decide for stored problems: counts by decision code; writes nothing."""
-    counts: Counter[str] = Counter()
-    for problem, types in problems[:SIMULATE_MAX]:
-        why = screen(policy, problem, types)
-        counts[(why or Decision.CREATED).value] += 1
-    return dict(counts)
+    if problem.category is None:
+        return ProblemKind.OTHER
+    try:
+        return ProblemKind(problem.category.lower())
+    except ValueError:
+        return ProblemKind.OTHER
 
 
 def missing_rights(held: Iterable[str]) -> list[str]:
@@ -257,95 +244,115 @@ def missing_rights(held: Iterable[str]) -> list[str]:
     return [right for right in REQUIRED_RIGHTS if right not in have]
 
 
+RULE_KEYS = frozenset(
+    {"priorities", "group_map", "fallback_group_id", "template_id", "resolve_on_recovery"}
+)
+GROUP_MAP_MAX = 200
+PRIORITY_CODES = frozenset({"p1", "p2", "p3", "p4"})  # work items' Priority (p1 is the highest)
+
+
 def policy_from(rules: Mapping[str, Any]) -> Policy:
-    """A stored policy's rules (codes and IDs, already checked on save) as a `Policy`."""
+    """A stored policy's rules (already checked on save) as a `Policy`."""
     return Policy(
-        min_severity=Severity(rules.get("min_severity", Severity.MAJOR.value)),
-        kinds=frozenset(ProblemKind(k) for k in rules.get("kinds", ())),
-        groups=frozenset(str(g) for g in rules.get("groups", ())),
-        ci_type_ids=frozenset(uuid.UUID(str(t)) for t in rules.get("ci_type_ids", ())),
-        category_kinds={
-            str(c).lower(): ProblemKind(k) for c, k in (rules.get("category_kinds") or {}).items()
-        },
         priorities={Severity(s): str(p) for s, p in (rules.get("priorities") or {}).items()},
+        group_map={str(g): uuid.UUID(str(t)) for g, t in (rules.get("group_map") or {}).items()},
+        fallback_group_id=(
+            uuid.UUID(str(rules["fallback_group_id"])) if rules.get("fallback_group_id") else None
+        ),
         template_id=uuid.UUID(str(rules["template_id"])) if rules.get("template_id") else None,
-        group_id=uuid.UUID(str(rules["group_id"])) if rules.get("group_id") else None,
-        resolve_on_recovery=bool(rules.get("resolve_on_recovery", False)),
+        resolve_on_recovery=bool(rules.get("resolve_on_recovery", True)),
     )
 
 
-RULE_KEYS = frozenset(
-    {
-        "min_severity",
-        "kinds",
-        "groups",
-        "ci_type_ids",
-        "category_kinds",
-        "priorities",
-        "template_id",
-        "group_id",
-        "resolve_on_recovery",
-    }
-)
-GROUPS_MAX, TYPES_MAX, CATEGORIES_MAX = 100, 100, 100
-PRIORITY_MAX = 40
+def _uuid_ok(value: object) -> bool:
+    try:
+        uuid.UUID(str(value))
+    except ValueError:
+        return False
+    return True
 
 
-def rule_problems(rules: Mapping[str, Any]) -> list[tuple[str, str]]:  # noqa: C901 - one check per key, flat
-    """(field, code) problems of submitted rules; empty when they may be saved."""
-    found: list[tuple[str, str]] = []
-    found += [(str(k), "not_allowed") for k in rules if k not in RULE_KEYS]
-    if "min_severity" in rules and rules["min_severity"] not in {s.value for s in Severity}:
-        found.append(("min_severity", "invalid_value"))
-    kinds = rules.get("kinds", [])
-    if not isinstance(kinds, list) or any(k not in {x.value for x in ProblemKind} for k in kinds):
-        found.append(("kinds", "invalid_value"))
-    groups = rules.get("groups", [])
-    if (
-        not isinstance(groups, list)
-        or len(groups) > GROUPS_MAX
-        or any(not isinstance(g, str) or not 0 < len(g) <= EXTERNAL_ID_MAX for g in groups)
-    ):
-        found.append(("groups", "invalid_value"))
-    for key, limit in (("ci_type_ids", TYPES_MAX),):
-        values = rules.get(key, [])
-        if not isinstance(values, list) or len(values) > limit:
-            found.append((key, "invalid_value"))
-            continue
-        try:
-            [uuid.UUID(str(v)) for v in values]
-        except ValueError:
-            found.append((key, "invalid_value"))
-    categories = rules.get("category_kinds", {})
-    if (
-        not isinstance(categories, Mapping)
-        or len(categories) > CATEGORIES_MAX
-        or any(
-            not isinstance(c, str) or not 0 < len(c) <= CATEGORY_MAX or k not in set(ProblemKind)
-            for c, k in categories.items()
-        )
-    ):
-        found.append(("category_kinds", "invalid_value"))
+def rule_problems(rules: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """(field, code) problems of submitted rules; empty when they may be saved.
+
+    The shape only: that every mapped group is a live support group of the tenant is checked by
+    the service (`group_ids`), as is the template.
+    """
+    found: list[tuple[str, str]] = [(str(k), "not_allowed") for k in rules if k not in RULE_KEYS]
     priorities = rules.get("priorities", {})
     if (
         not isinstance(priorities, Mapping)
         or any(s not in {x.value for x in Severity} for s in priorities)
-        or any(
-            not isinstance(p, str) or not 0 < len(p) <= PRIORITY_MAX for p in priorities.values()
-        )
+        or any(p not in PRIORITY_CODES for p in priorities.values())
     ):
         found.append(("priorities", "invalid_value"))
-    for key in ("template_id", "group_id"):
+    group_map = rules.get("group_map", {})
+    if (
+        not isinstance(group_map, Mapping)
+        or len(group_map) > GROUP_MAP_MAX
+        or any(not isinstance(g, str) or not 0 < len(g) <= EXTERNAL_ID_MAX for g in group_map)
+        or not all(_uuid_ok(t) for t in group_map.values())
+    ):
+        found.append(("group_map", "invalid_value"))
+    for key in ("fallback_group_id", "template_id"):
         value = rules.get(key)
-        if value is None:
-            continue
-        try:
-            uuid.UUID(str(value))
-        except ValueError:
+        if value is not None and not _uuid_ok(value):
             found.append((key, "invalid_value"))
     if "resolve_on_recovery" in rules and not isinstance(rules["resolve_on_recovery"], bool):
         found.append(("resolve_on_recovery", "invalid_value"))
     return found
+
+
+def group_ids(rules: Mapping[str, Any]) -> set[uuid.UUID]:
+    """Every support group the rules name (the map's and the fallback), for the service's check."""
+    named = {uuid.UUID(str(t)) for t in (rules.get("group_map") or {}).values()}
+    if rules.get("fallback_group_id"):
+        named.add(uuid.UUID(str(rules["fallback_group_id"])))
+    return named
+
+
+# --- dormant (D-194: outside Release 1's basic scope; kept, tested, unreachable) ---------------
+# Screening problems by severity, kind, group or CI type, and simulating a policy, were built
+# for the full S7a plan and are kept for a later release. Nothing in the API, the handler or the
+# schemas reaches them now; `screen` and `simulate` are referenced only by their own unit tests.
+
+
+@dataclass(frozen=True, slots=True)
+class Screen:
+    """Dormant: which problems a later policy would take (codes and IDs)."""
+
+    min_severity: Severity = Severity.MAJOR
+    kinds: frozenset[ProblemKind] = frozenset()
+    groups: frozenset[str] = frozenset()
+    ci_type_ids: frozenset[uuid.UUID] = frozenset()
+
+
+def screen(
+    rules: Screen | None, problem: Problem, ci_type_ids: Iterable[uuid.UUID]
+) -> Decision | None:
+    """Dormant: why a problem would make no incident under a later screening policy, or None."""
+    if rules is None:
+        return Decision.NO_POLICY
+    if RANK[problem.severity] < RANK[rules.min_severity]:
+        return Decision.IGNORED_SEVERITY
+    if rules.kinds and kind_of(problem) not in rules.kinds:
+        return Decision.IGNORED_KIND
+    if rules.groups and rules.groups.isdisjoint(problem.groups):
+        return Decision.IGNORED_GROUP
+    if rules.ci_type_ids and rules.ci_type_ids.isdisjoint(ci_type_ids):
+        return Decision.IGNORED_CI_TYPE
+    return None
+
+
+def simulate(
+    rules: Screen, problems: Sequence[tuple[Problem, Sequence[uuid.UUID]]]
+) -> dict[str, int]:
+    """Dormant: counts by decision a later screening policy would give; writes nothing."""
+    counts: Counter[str] = Counter()
+    for problem, types in problems[:SIMULATE_MAX]:
+        why = screen(rules, problem, types)
+        counts[(why or Decision.CREATED).value] += 1
+    return dict(counts)
 
 
 def kept(problem: Problem, decision: Decision) -> dict[str, Any]:
@@ -372,9 +379,12 @@ __all__ = [
     "ProblemInvalid",
     "ProblemKind",
     "ProblemState",
+    "Screen",
     "Severity",
+    "group_ids",
     "is_newer",
     "kept",
+    "kind_of",
     "missing_rights",
     "parse",
     "policy_from",

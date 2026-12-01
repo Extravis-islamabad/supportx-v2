@@ -9,14 +9,15 @@
   connection, no secret, a bad signature, an old timestamp) gets the **same** 401
   `monitoring_webhook_refused`, after the same HMAC work, so neither the answer nor its timing
   says which tenants or connections exist.
-- `/monitoring/connections/{id}/policy` (GET, POST, PUT, DELETE) and `…/policy/simulate`:
-  `monitoring.manage`, audited, Idempotency-Key on create and If-Match on change.
+- `/monitoring/connections/{id}/policy` (GET, POST, PUT, DELETE): `monitoring.manage`, audited,
+  Idempotency-Key on create and If-Match on change. The rules are D-194's basic scope only (two
+  mappings, the template, recovery); simulate and screening rules aren't in the API.
 - `POST /monitoring/connections/{id}/webhook-secret`: a new secret, shown once (RecentAuth,
   audited, If-Match).
 """
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -144,13 +145,45 @@ async def receive_problems(
     return WebhookAccepted(received=received)
 
 
+SeverityCode = Literal["critical", "major", "minor", "warning"]
+PriorityCode = Literal["p1", "p2", "p3", "p4"]
+
+
+class PolicyRules(BaseModel):
+    """D-194's basic scope: how every problem becomes an incident (codes and IDs only)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    priorities: dict[SeverityCode, PriorityCode] = Field(
+        default_factory=dict,
+        description="MonetX severity → incident priority; a severity left out takes the default "
+        "(critical p1, major p2, minor p3, warning p4).",
+    )
+    group_map: dict[Annotated[str, Field(min_length=1, max_length=200)], uuid.UUID] = Field(
+        default_factory=dict,
+        max_length=200,
+        description="MonetX host group → support group (live groups of this tenant only).",
+    )
+    fallback_group_id: uuid.UUID | None = Field(
+        default=None, description="The support group when no host group is mapped."
+    )
+    template_id: uuid.UUID | None = Field(
+        default=None, description="The incident template (required to enable the policy)."
+    )
+    resolve_on_recovery: bool = Field(
+        default=True,
+        description="On recovery, resolve the incident if no person has worked on it (D-194); "
+        "a worked incident stays open with a note and its assignee is told.",
+    )
+
+
 class PolicyIn(BaseModel):
-    """A connection's problem policy. `rules` holds codes and IDs only (see the rules' fields)."""
+    """A connection's problem policy."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=service.NAME_MAX)
-    rules: dict[str, Any] = Field(default_factory=dict)
+    rules: PolicyRules = Field(default_factory=PolicyRules)
     enabled: bool = False
     service_account_id: uuid.UUID | None = None
     default_requester_id: uuid.UUID | None = None
@@ -162,7 +195,7 @@ class PolicyOut(BaseModel):
     id: uuid.UUID
     connection_id: uuid.UUID
     name: str
-    rules: dict[str, Any]
+    rules: PolicyRules
     enabled: bool
     service_account_id: uuid.UUID | None
     default_requester_id: uuid.UUID | None
@@ -171,21 +204,11 @@ class PolicyOut(BaseModel):
     @classmethod
     def of(cls, view: service.PolicyView) -> "PolicyOut":
         """From the service's view."""
-        return cls(**view.__dict__)
-
-
-class SimulateIn(BaseModel):
-    """Rules to try against the last stored problems (nothing is written)."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    rules: dict[str, Any] = Field(default_factory=dict)
-
-
-class SimulateOut(BaseModel):
-    """Counts by decision code. A rule on CI types isn't re-tested on stored problems."""
-
-    counts: dict[str, int]
+        values = dict(view.__dict__)
+        values["rules"] = PolicyRules.model_validate(
+            {k: v for k, v in (view.rules or {}).items() if k in PolicyRules.model_fields}
+        )
+        return cls(**values)
 
 
 class WebhookSecretOut(BaseModel):
@@ -233,7 +256,7 @@ async def create_policy(
 
     async def run() -> Created:
         view = await service.save_policy(
-            session, connection_id, body.model_dump(), expected_version=None
+            session, connection_id, body.model_dump(mode="json"), expected_version=None
         )
         out = PolicyOut.of(view)
         return Created(body=out, headers={"ETag": f'"{out.version}"'})
@@ -263,7 +286,7 @@ async def update_policy(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     """If-Match: the version you read."""
     del subject
     view = await service.save_policy(
-        session, connection_id, body.model_dump(), expected_version=version
+        session, connection_id, body.model_dump(mode="json"), expected_version=version
     )
     set_etag(response, view.version)
     return PolicyOut.of(view)
@@ -288,17 +311,6 @@ async def remove_policy(
     del subject
     await service.remove_policy(session, connection_id, expected_version=version)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@policy_router.post(
-    "/{connection_id}/policy/simulate", summary="What rules would do with recent problems"
-)
-async def simulate_policy(
-    connection_id: uuid.UUID, body: SimulateIn, session: TenantSession, subject: Manage
-) -> SimulateOut:
-    """Counts by decision for the last stored problems; nothing is written."""
-    del subject
-    return SimulateOut(counts=await service.simulate(session, connection_id, body.rules))
 
 
 @policy_router.post(

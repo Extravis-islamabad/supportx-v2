@@ -13,6 +13,7 @@ from app.modules.monitoring_integrations.domain.problems import (
     Policy,
     ProblemKind,
     ProblemState,
+    Screen,
     Severity,
 )
 from app.modules.monitoring_integrations.service.problems import MemoryReplay
@@ -77,48 +78,49 @@ def test_only_a_strictly_newer_version_is_handled() -> None:
     assert rules.is_newer(0, None)
 
 
-def test_the_policy_screens_by_severity_kind_group_and_ci_type() -> None:
-    problem = rules.parse(_item())
+def test_the_dormant_screen_still_screens_by_severity_kind_group_and_ci_type() -> None:
+    # Outside D-194's basic scope: unreachable from the API and the handler, kept for later.
+    problem = rules.parse(_item(category="connectivity"))
     server = uuid.uuid4()
     assert rules.screen(None, problem, []) is Decision.NO_POLICY
-    assert rules.screen(Policy(min_severity=Severity.CRITICAL), problem, []) is (
+    assert rules.screen(Screen(min_severity=Severity.CRITICAL), problem, []) is (
         Decision.IGNORED_SEVERITY
     )
-    assert rules.screen(Policy(kinds=frozenset({ProblemKind.HARDWARE})), problem, []) is (
+    assert rules.screen(Screen(kinds=frozenset({ProblemKind.HARDWARE})), problem, []) is (
         Decision.IGNORED_KIND
     )
-    mapped = Policy(
-        kinds=frozenset({ProblemKind.CONNECTIVITY}),
-        category_kinds={"ping": ProblemKind.CONNECTIVITY},
-    )
-    assert rules.screen(mapped, problem, []) is None
-    assert rules.screen(Policy(groups=frozenset({"dc-2"})), problem, []) is Decision.IGNORED_GROUP
-    typed = Policy(ci_type_ids=frozenset({server}))
+    assert rules.screen(Screen(kinds=frozenset({ProblemKind.CONNECTIVITY})), problem, []) is None
+    assert rules.screen(Screen(groups=frozenset({"dc-2"})), problem, []) is Decision.IGNORED_GROUP
+    typed = Screen(ci_type_ids=frozenset({server}))
     assert rules.screen(typed, problem, [uuid.uuid4()]) is Decision.IGNORED_CI_TYPE
     assert rules.screen(typed, problem, [server]) is None
-    assert rules.screen(Policy(), problem, []) is None  # major meets the default minimum
+    stored: list[tuple[rules.Problem, list[uuid.UUID]]] = [
+        (rules.parse(_item(id=f"P{i}", severity=s)), [])
+        for i, s in enumerate(["critical", "major", "minor", "warning", "minor"])
+    ]
+    assert rules.simulate(Screen(), stored) == {"created": 2, "ignored_severity": 3}
 
 
-def test_an_unmapped_category_reads_other() -> None:
-    assert Policy().kind_of(rules.parse(_item(category="Weird"))) is ProblemKind.OTHER
-    assert Policy().kind_of(rules.parse(_item(category=None))) is ProblemKind.OTHER
+def test_a_category_names_a_kind_or_reads_other() -> None:
+    assert rules.kind_of(rules.parse(_item(category="Hardware"))) is ProblemKind.HARDWARE
+    assert rules.kind_of(rules.parse(_item(category="Weird"))) is ProblemKind.OTHER
+    assert rules.kind_of(rules.parse(_item(category=None))) is ProblemKind.OTHER
 
 
 def test_severity_maps_to_priority_by_policy_then_default() -> None:
     assert Policy().priority_of(Severity.CRITICAL) == "p1"
     assert Policy().priority_of(Severity.WARNING) == "p4"
     assert Policy(priorities={Severity.MAJOR: "p1"}).priority_of(Severity.MAJOR) == "p1"
+    assert Policy(priorities={Severity.MAJOR: "p1"}).priority_of(Severity.MINOR) == "p3"
 
 
-def test_simulate_counts_by_decision_and_writes_nothing() -> None:
-    stored: list[tuple[rules.Problem, list[uuid.UUID]]] = [
-        (rules.parse(_item(id=f"P{i}", severity=s)), [])
-        for i, s in enumerate(["critical", "major", "minor", "warning", "minor"])
-    ]
-    assert rules.simulate(Policy(min_severity=Severity.MAJOR), stored) == {
-        "created": 2,
-        "ignored_severity": 3,
-    }
+def test_the_first_mapped_host_group_picks_the_group_else_the_fallback() -> None:
+    network, servers, fallback = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    policy = Policy(group_map={"dc-1": network, "srv": servers}, fallback_group_id=fallback)
+    assert policy.group_of(["edge", "srv", "dc-1"]) == servers  # the first one the map names
+    assert policy.group_of(["edge"]) == fallback
+    assert policy.group_of([]) == fallback
+    assert Policy().group_of(["dc-1"]) is None  # no map, no fallback: the template's group
 
 
 def test_missing_rights_are_named_in_a_stable_order() -> None:
@@ -132,48 +134,53 @@ def test_missing_rights_are_named_in_a_stable_order() -> None:
     ]
 
 
-def test_rules_are_codes_and_ids_only() -> None:
+def test_rules_hold_exactly_the_basic_scope() -> None:
+    group, template = str(uuid.uuid4()), str(uuid.uuid4())
     good = {
-        "min_severity": "minor",
-        "kinds": ["hardware"],
-        "groups": ["dc-1"],
-        "ci_type_ids": [str(uuid.uuid4())],
-        "category_kinds": {"Ping": "connectivity"},
-        "priorities": {"critical": "p1"},
-        "template_id": str(uuid.uuid4()),
-        "resolve_on_recovery": True,
+        "priorities": {"critical": "p1", "warning": "p3"},
+        "group_map": {"dc-1": group},
+        "fallback_group_id": group,
+        "template_id": template,
+        "resolve_on_recovery": False,
     }
     assert rules.rule_problems(good) == []
     policy = rules.policy_from(good)
-    assert policy.resolve_on_recovery
-    assert policy.category_kinds == {"ping": ProblemKind.CONNECTIVITY}
-    bad = {
-        "min_severity": "huge",
-        "kinds": ["weather"],
-        "groups": "dc-1",
-        "ci_type_ids": ["nope"],
-        "category_kinds": {"x": "weather"},
-        "priorities": {"critical": ""},
-        "template_id": "nope",
-        "resolve_on_recovery": "yes",
-        "title": "free text",
-    }
-    assert {f for f, _ in rules.rule_problems(bad)} == {
-        "min_severity",
-        "kinds",
-        "groups",
-        "ci_type_ids",
-        "category_kinds",
-        "priorities",
-        "template_id",
-        "resolve_on_recovery",
-        "title",
-    }
+    assert policy.priorities == {Severity.CRITICAL: "p1", Severity.WARNING: "p3"}
+    assert policy.group_map == {"dc-1": uuid.UUID(group)}
+    assert policy.template_id == uuid.UUID(template)
+    assert not policy.resolve_on_recovery
+    assert rules.group_ids(good) == {uuid.UUID(group)}
 
 
-def test_the_default_is_note_only_on_recovery() -> None:
-    assert not Policy().resolve_on_recovery
-    assert not rules.policy_from({}).resolve_on_recovery
+@pytest.mark.parametrize(
+    ("rules_in", "field"),
+    [
+        ({"min_severity": "minor"}, "min_severity"),  # D-194: screening is out of scope
+        ({"kinds": ["hardware"]}, "kinds"),
+        ({"groups": ["dc-1"]}, "groups"),
+        ({"ci_type_ids": [str(uuid.uuid4())]}, "ci_type_ids"),
+        ({"category_kinds": {"Ping": "connectivity"}}, "category_kinds"),
+        ({"title": "free text"}, "title"),
+        ({"priorities": {"critical": "p9"}}, "priorities"),
+        ({"priorities": {"critical": "high"}}, "priorities"),
+        ({"priorities": {"apocalyptic": "p1"}}, "priorities"),
+        ({"priorities": ["p1"]}, "priorities"),
+        ({"group_map": {"dc-1": "nope"}}, "group_map"),
+        ({"group_map": {"": str(uuid.uuid4())}}, "group_map"),
+        ({"group_map": {f"g{i}": str(uuid.uuid4()) for i in range(201)}}, "group_map"),
+        ({"fallback_group_id": "nope"}, "fallback_group_id"),
+        ({"template_id": "nope"}, "template_id"),
+        ({"resolve_on_recovery": "yes"}, "resolve_on_recovery"),
+    ],
+)
+def test_anything_else_is_refused_by_field(rules_in: dict[str, Any], field: str) -> None:
+    assert [f for f, _ in rules.rule_problems(rules_in)] == [field]
+
+
+def test_recovery_resolves_an_untouched_incident_by_default() -> None:
+    # D-194: on by default; a worked incident stays open with a note (the entry point decides).
+    assert Policy().resolve_on_recovery
+    assert rules.policy_from({}).resolve_on_recovery
 
 
 def test_the_closed_lists() -> None:

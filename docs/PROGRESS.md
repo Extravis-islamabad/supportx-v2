@@ -3282,10 +3282,13 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   cursor catch-up (at most 7 days back), and one idempotent handler by (connection, problem,
   version) that makes the incident through work items' entry point as the policy's service
   account. Policies per connection (`monitoring.manage`; enabling checks the account's rights);
-  simulate writes nothing; recovery is note-only unless opted in. `monitoring_problems` keeps IDs
+  D-194 basic scope: no screening or simulate, a severity → priority map and a host group →
+  support group map with a fallback (devices' `host_group`, 0208), recovery resolves untouched
+  by default (Haider, 2026-12-01). `monitoring_problems` keeps IDs
   and codes, never the title. Log: progress-log/2026-12-01-wp-053-s7a-problems-lane-b.md.
-  **Open:** wiring the entry point once #647 lands (until then every path answers
-  `monitoring_incidents_not_available`); the admin screen (frontend); an "unmapped device" note
+  **Open:** wiring the entry point once #647 lands (the adapter is written, registered then;
+  until then every path answers `monitoring_incidents_not_available`); the admin screen
+  (built, staged with the labels); an "unmapped device" note
   (not in #647's closed note codes); a catch-up right after the breaker closes.
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)

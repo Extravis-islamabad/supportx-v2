@@ -124,6 +124,7 @@ class MonitoredDevice(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):
     last_seen_at: Mapped[datetime | None]
     health: Mapped[str | None] = mapped_column(String(20))
     health_since: Mapped[datetime | None]
+    host_group: Mapped[str | None] = mapped_column(String(200))  # MonetX's group (S7a, 0208)
 
 
 class MonitoredLink(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):

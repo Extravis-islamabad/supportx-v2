@@ -7,8 +7,11 @@
   and holds every right the entry point checks (`REQUIRED_RIGHTS`, lane A's #647 notes): a
   labelled refusal names the missing ones, so incidents are never refused one by one at run time.
   A template is required too (the incident is made from it).
-- **Simulate** replays the connection's last stored problems through submitted rules and returns
-  counts by decision; it writes nothing.
+- **The rules (D-194, Release 1's basic scope)** are exactly a severity → priority map, a MonetX
+  host group → support group map with a fallback group, the template and whether recovery
+  resolves an untouched incident (on by default). Every group named must be a live support group
+  of the tenant (`group_not_found` otherwise); priorities must be work items' codes. Simulating a
+  policy is outside the basic scope (the domain keeps it dormant).
 - **The webhook secret** is made here (32 random bytes), stored in integrations' secret store
   under this connection, and shown **once** in the answer. A new one keeps the previous valid for
   a day (two-secret rotation), so MonetX can be updated without a missed delivery.
@@ -27,14 +30,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
-from app.modules import integrations, licensing
+from app.modules import integrations, licensing, organization
 from app.modules.identity_access import service_account_ids, subject_for
 from app.modules.monitoring_integrations.domain import problems as rules
 from app.modules.monitoring_integrations.events import PolicyChange, PolicyChanged
 from app.modules.monitoring_integrations.infra.models import (
     MonitoringConnection,
     MonitoringPolicy,
-    MonitoringProblem,
 )
 from app.modules.monitoring_integrations.service.connections import (
     FEATURE,
@@ -111,6 +113,26 @@ def _checked_rules(raw: object) -> dict[str, Any]:
     return dict(raw)
 
 
+async def _check_groups(session: AsyncSession, checked: Mapping[str, Any]) -> None:
+    """Every support group the rules name is a live one of this tenant (RLS), or 422 naming where.
+
+    Checked on every save: a group disabled later makes the entry point refuse (`group_gone`),
+    kept on the problem's row, and the admin screen shows it.
+    """
+    named = rules.group_ids(checked)
+    live = await organization.active_groups(session, frozenset(named))
+    errors = [
+        _problem(f"rules.group_map.{host}", "group_not_found")
+        for host, target in (checked.get("group_map") or {}).items()
+        if uuid.UUID(str(target)) not in live
+    ]
+    fallback = checked.get("fallback_group_id")
+    if fallback and uuid.UUID(str(fallback)) not in live:
+        errors.append(_problem("rules.fallback_group_id", "group_not_found"))
+    if errors:
+        raise ValidationFailed(errors=errors)
+
+
 async def _connection(session: AsyncSession, connection_id: uuid.UUID) -> MonitoringConnection:
     row = await ConnectionRepository(session).get(connection_id)
     if row.deleted_at is not None:
@@ -178,6 +200,8 @@ async def save_policy(
     await licensing.require_feature(_tenant(session), FEATURE)
     await _connection(session, connection_id)
     fields = _fields(values)
+    if "rules" in fields:
+        await _check_groups(session, fields["rules"])
     existing = await _live(session, connection_id)
     change: PolicyChange
     if existing is None:
@@ -228,45 +252,6 @@ async def _event(session: AsyncSession, row: MonitoringPolicy, change: PolicyCha
         aggregate_id=row.id,
         aggregate_version=row.version,
     )
-
-
-async def simulate(
-    session: AsyncSession, connection_id: uuid.UUID, raw_rules: Mapping[str, Any]
-) -> dict[str, int]:
-    """Counts by decision if these rules had met the last stored problems. Writes nothing.
-
-    A problem's CI types aren't re-read here (the stored row has device IDs only): a rule on CI
-    types counts every stored problem as passing that test. Said in the answer's description.
-    """
-    await _connection(session, connection_id)
-    policy = rules.policy_from(_checked_rules(raw_rules))
-    rows = list(
-        await session.scalars(
-            select(MonitoringProblem)
-            .where(MonitoringProblem.connection_id == connection_id)
-            .order_by(MonitoringProblem.seen_at.desc())
-            .limit(rules.SIMULATE_MAX)
-        )
-    )
-    stored = [
-        (
-            rules.Problem(
-                external_id=r.external_id,
-                version=r.version,
-                state=rules.ProblemState(r.state),
-                severity=rules.Severity(r.severity),
-                category=r.category,
-                device_ids=tuple(r.device_ids or ()),
-                groups=tuple(r.groups or ()),
-                opened_at=r.opened_at,
-                recovered_at=None,
-                title="",
-            ),
-            list(policy.ci_type_ids),  # see the docstring: the type test isn't re-run
-        )
-        for r in rows
-    ]
-    return rules.simulate(policy, stored)
 
 
 @dataclass(frozen=True)
@@ -328,5 +313,4 @@ __all__ = [
     "remove_policy",
     "rotate_webhook_secret",
     "save_policy",
-    "simulate",
 ]

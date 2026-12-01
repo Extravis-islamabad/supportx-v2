@@ -38,3 +38,24 @@ decides what a problem is; SupportX only turns problems into incidents by the te
 **Tests:** domain unit tests (parse, versions, screening, simulate, rights, rules, the signer and
 replay); DB tests for the webhook, the handler with a contract-shaped stand-in, catch-up, policies,
 rate limits and RLS; the 0208 up/down/refuse test.
+
+## D-194: Release 1's basic scope (same day)
+
+The coordinator trimmed S7a to a basic scope; Haider approved the recovery rule (D-194).
+
+- **Policy = two maps.** `rules` now holds exactly `priorities` (severity → p1–p4),
+  `group_map` (MonetX host group → support group, ≤ 200), `fallback_group_id`, `template_id` and
+  `resolve_on_recovery` (**true by default**). The API takes a typed `PolicyRules` (extra keys
+  422); the service checks every group is a live support group of the tenant
+  (`organization.active_groups`, `group_not_found` by map key). Screening (severity, kind, group,
+  CI type) and simulate are out of the API and the handler; `domain/problems.Screen`, `screen`
+  and `simulate` stay dormant with their unit test. The simulate route is gone.
+- **Host groups from S6's data:** 0208 adds `monitoring_devices.host_group`, the topology import
+  fills it; the handler picks the first mapped host group of the problem's devices, then of the
+  problem's own groups, else the fallback.
+- **Recovery:** untouched → resolved; worked → open with the note, assignee told (#647 decides
+  "touched").
+- **The #647 adapter** (`service/incident_adapter.py` + a unit test) is written and checked
+  against #647 in a throwaway merge (mypy clean, 4 tests pass) but **not on the branch**: it
+  imports #647's exports, so it lands (and registers) once #647 is on main. Kept as a patch.
+- **The admin screen** is staged with its labels (frontend is heavy), backed up as a patch.
