@@ -20,14 +20,14 @@ Maps every remaining **V1** requirement in the parity files, plus the product ow
 | A | WP-031 | Catalog admin S2 (admin screens, portal wiring), #200 | 1 |
 | A | WP-032 | Portal home, catalog, approvals inbox and preview | 2 |
 | B | WP-014b | S2 backups, restore and upgrade (#206); S3 monitoring | 2 |
-| C | WP-038 | AI on incidents: S1 screens (#207), S2 writing help and eval | 2 |
+| C | WP-038 | Done: S1 screens (#207) and S2 writing help and eval (#213, 2026-11-05) | 0 |
 | B | WP-013, WP-014c | Licence core (private repo), offline installer. These stay in lane B's queue and never block feature work. | 5 |
 
 ## Lane split for the remaining modules
 
-- **Lane A:** Problems (file 04), then Changes (file 05: risk scoring, CAB, change calendar, freeze and maintenance windows), then the V1 items of files 01, 02 and 03 (incidents, service requests and catalog, SLA, assignment and rules); then integrations and ESM V1 (file 12, not §5) and notifications V1 (file 03 §16-19), moved from lane B (D-149).
+- **Lane A:** Problems (file 04), then Changes (file 05: risk scoring, CAB, change calendar, freeze and maintenance windows), then the V1 items of files 01, 02 and 03 (incidents, service requests and catalog, SLA, assignment and rules); then integrations and ESM V1 (file 12, not §5) and notifications V1 (file 03 §16-19), moved from lane B (D-149); then knowledge V1 (file 08), moved from lane C (D-193).
 - **Lane B:** Assets, CMDB, software, purchase and contracts (file 07), including asset discovery, the SupportX Agent and remote assistance, and the MonetX read-only connector; plus WP-013 and WP-014c. **Lane B reviews every PR, in any lane, that touches identity, sign-in, sessions, MFA, secrets or security; the review is blocking (D-149).**
-- **Lane C:** Releases (file 06; projects are LATER), the remaining AI (file 10), knowledge V1 (file 08), reports and dashboards V1 (file 09) with reports and dashboards for every new module, admin V1 (file 11 §1-13), and the visual workflow designer (file 03 §15), moved from lane A to balance the lanes; and sign-in, security and audit V1 (file 11 §14-21), moved from lane B (D-149), each PR reviewed and approved by lane B. UI pass 3 (D-147, about 7 sessions) also sits with lane C.
+- **Lane C:** Releases (file 06; projects are LATER), the remaining AI (file 10), reports and dashboards V1 (file 09) with reports and dashboards for every new module, admin V1 (file 11 §1-13), and the visual workflow designer (file 03 §15), moved from lane A to balance the lanes; and sign-in, security and audit V1 (file 11 §14-21), moved from lane B (D-149), each PR reviewed and approved by lane B. UI pass 3 (D-147, about 7 sessions) also sits with lane C.
 
 ## Asset discovery (lane B, WP-050; file 07 §16-18 plus the product owner's scope)
 
@@ -55,7 +55,7 @@ Maps every remaining **V1** requirement in the parity files, plus the product ow
 
 ## Work packages in order
 
-### Lane A (about 69 sessions; WP-055 and WP-056 added by D-149)
+### Lane A (about 69 sessions; WP-055 and WP-056 added by D-149; WP-060a and WP-060b added by D-193, after the service-request and survey work)
 
 | WP | Title | V1 requirements (file §) | Count | Sessions |
 |---|---|---|---|---|
@@ -73,6 +73,8 @@ Maps every remaining **V1** requirement in the parity files, plus the product ow
 | WP-048a | SLA, routing, business rules, triggers, custom actions and functions, automation safety, life cycles | 03 §1-14 (not NTF) | 41 | 9 |
 | WP-055 | Integrations and ESM V1: framework, REST API, webhooks, email, chat tools, calendars, DevOps, endpoint, relay, MCP | 12 (not §5) | 37 | 6 |
 | WP-056 | Notifications V1: engine, templates, preferences, digests, quiet hours, delivery | 03 §16-19 | 11 | 2 |
+| WP-060a | Knowledge V1: articles, authoring, versions, approval, review, known issues, visibility | 08 §1-7 | 24 | 4 |
+| WP-060b | Knowledge V1: languages, search and AI answers, on records, feedback, portal, import/export | 08 §8-14 | 26 | 4 |
 
 ### Lane B (about 51 sessions; WP-055, WP-056 and WP-057 moved out by D-149; WP-064 added by D-150)
 
@@ -88,7 +90,7 @@ Maps every remaining **V1** requirement in the parity files, plus the product ow
 | WP-064 | Record lifecycle in the tamper-evident audit log: one chained entry per save naming every event in it, a change-set fingerprint over record history, personal data outside the chain (erasure shows "erased on request"), legal hold, verified before/after in the audit viewer, retention per category, sealing to about 2,000/s with a 10M benchmark (D-150) | new (product owner) | — | 4 |
 | (WIP) | WP-014b S2-S3, WP-013, WP-014c | | | 7 |
 
-### Lane C (about 62 sessions; WP-057 added by D-149)
+### Lane C (about 62 sessions; WP-057 added by D-149; WP-060a and WP-060b moved to lane A by D-193)
 
 | WP | Title | V1 requirements (file §) | Count | Sessions |
 |---|---|---|---|---|
@@ -97,8 +99,6 @@ Maps every remaining **V1** requirement in the parity files, plus the product ow
 | WP-059a | AI V1: gateway and providers, guardrails, permissions, logging, quotas | 10 §1-5 | 30 | 5 |
 | WP-059b | AI V1: evaluation and human review, predictions, semantic search, generative | 10 §6-9 | 20 | 4 |
 | WP-059c | AI V1: technician assistant, requester assistant and channels, MCP server | 10 §10-14 | 18 | 4 |
-| WP-060a | Knowledge V1: articles, authoring, versions, approval, review, known issues, visibility | 08 §1-7 | 24 | 4 |
-| WP-060b | Knowledge V1: languages, search and AI answers, on records, feedback, portal, import/export | 08 §8-14 | 26 | 4 |
 | WP-061a | Reports V1: foundation, built-in, the visual query builder, viewer, scheduling, BI | 09 §1-6 | 38 | 6 |
 | WP-061b | Dashboards V1: home, widgets, builder, filters, sharing, wallboards, KPIs and scorecards | 09 §7-16 | 24 | 4 |
 | WP-063 | Reports and dashboards for every new module (problems, changes, releases, assets, CMDB, software, contracts) | new | — | 4 |
@@ -114,10 +114,10 @@ Maps every remaining **V1** requirement in the parity files, plus the product ow
 | V1 requirements mapped | **886** of 886, each exactly once (checked by script; list below) |
 | Extra scope | discovery probe and agent, remote assistance, reports for new modules |
 | Sessions, work in progress | about 12 |
-| Sessions, new work packages | Original split: A about 61, B about 59, C about 58, **about 178**. After D-149: A about 69, B about 47, C about 62. After D-150: B about 51 (WP-064) |
+| Sessions, new work packages | Original split: A about 61, B about 59, C about 58, **about 178**. After D-149: A about 69, B about 47, C about 62. After D-150: B about 51 (WP-064). **Remaining after D-193 (from the 2026-11-30 recount): A about 38 to 42, B about 36, C about 36** |
 | Pace observed (3 lanes, 24 h) | about 1.5 to 2 sessions per lane per day, plus about 15% for merge choreography, QA fixes and red nightlies |
-| **Calendar, all lanes in parallel** | Original: about 35 to 46 days, feature-complete about 10 to 21 December 2026. **Re-estimate 2026-11-09 (after D-147 and D-149, see below): feature-complete about 8 to 18 December 2026** |
-| Then | WP-043 (the full gate returns) and hardening: about 3 to 5 days, so **the first full release is about 13 to 23 December 2026** (re-estimate 2026-11-09; was 15 to 26 December) |
+| **Calendar, all lanes in parallel** | Original: about 35 to 46 days, feature-complete about 10 to 21 December 2026. Re-estimate 2026-11-09 (after D-147 and D-149): about 8 to 18 December 2026. **Re-estimate 2026-12-02 (after D-193): feature-complete about 23 to 31 December 2026** |
+| Then | WP-043 (the full gate returns) and hardening: about 3 to 5 days, so **the first full release is about 28 December 2026 to 5 January 2027** (re-estimate 2026-12-02, after D-193; was 13 to 23 December on 2026-11-09) |
 | Critical path | After D-149: lane A (Changes, incidents and SLA V1, then integrations) and lane C (UI pass 3, the workflow designer, security V1); lane B (discovery and agent) is no longer the longest |
 
 **Re-estimate, 2026-11-09:**
