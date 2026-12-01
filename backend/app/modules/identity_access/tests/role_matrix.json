@@ -1133,6 +1133,12 @@
   "sla.view": [
    "all"
   ],
+  "surveys.manage": [
+   "all"
+  ],
+  "surveys.view_results": [
+   "all"
+  ],
   "users.view": [
    "all"
   ],
@@ -1517,6 +1523,12 @@
    "all"
   ],
   "sla.view": [
+   "all"
+  ],
+  "surveys.manage": [
+   "all"
+  ],
+  "surveys.view_results": [
    "all"
   ],
   "users.view": [
