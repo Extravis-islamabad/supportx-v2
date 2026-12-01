@@ -54,6 +54,18 @@ makes the realm ready for that, on fresh and upgraded installations alike:
 - the user profile declares the attributes single sign-on brings (department and site, read by
   SupportX at a person's first sign-in, REQ-SEC-007 AC3): Keycloak 26 drops undeclared ones.
   Only admins see or change them; the realm's other attributes are kept as they are.
+- passkeys and security keys (WP-057 S6a, REQ-SEC-023; lane C's step-0 capture on 26.8.1):
+  security-key registration stays enabled and password-free passkey registration stays disabled
+  until password-free sign-in works (ruling (c), 2026-12-01); in the realm's bound browser flow (a
+  custom bound flow is skipped and logged) the WebAuthn second step is turned from Keycloak's
+  DISABLED to ALTERNATIVE beside the code generator (a REQUIRED one an operator chose is kept:
+  stronger, never weakened), and each step reports its `amr` value (password `pwd`, code `otp`,
+  security key `hwk`), put back if changed; the passwordless policy wants a discoverable credential
+  (resident key), user verification and no attestation, set again on every run as a security
+  baseline; its RP ID is set only when the realm has none (empty: the realm's own host) and is never
+  changed after, since a passkey is bound to it (one that differs is logged and kept); and the
+  console and portal clients put the sign-in's authentication methods in the ID token as `amr`
+  (never the access token or userinfo), set back when changed (S6a point 1);
 - undeclared attributes are kept for admins only (`unmanagedAttributePolicy` ADMIN_EDIT, D-187):
   an identity provider's groups arrive in per-alias attributes whose names can't be declared
   ahead. Set again on every run: ENABLED would let a person write their own groups;
@@ -73,6 +85,7 @@ SUPPORTX_KEYCLOAK_WAIT_SECONDS (default 300).
 """
 
 import asyncio
+import logging
 import os
 import sys
 import time
@@ -106,6 +119,46 @@ EVENTS_ROLES = ("view-events",)  # the sign-in log import (WP-057 S1b); nothing 
 # reopening time also reads (REQ-SEC-033 part 2).
 LOCKOUT = LOCKOUT_POLICY.realm()
 RECOVERY_CODE_STEP = "auth-recovery-authn-code-form"
+# WP-057 S6a (REQ-SEC-023), from lane C's step-0 capture on Keycloak 26.8.1.
+WEBAUTHN_STEP = "webauthn-authenticator"  # the second step, beside the OTP form
+WEBAUTHN_ACTIONS = ("webauthn-register", "webauthn-register-passwordless")
+# Registering a password-free passkey stays OFF until password-free sign-in works (the coordinator's
+# ruling (c), 2026-12-01): the username form offers no passkey yet, so such a key would be a
+# person's only "factor" while Keycloak's second step ignores it. Switched off on every run; the
+# follow-up turns it on with password-free sign-in (item 30). A security key (`webauthn-register`)
+# stays enabled.
+PASSWORDLESS_REGISTRATION = False
+PASSWORDLESS_POLICY = {  # a security baseline: set again on every run
+    # The current key (lane C's pair run): the old `…RequireResidentKey` is deprecated in 26.x.
+    # Allowed: "not specified", "required", "preferred", "discouraged".
+    "webAuthnPolicyPasswordlessResidentKey": "required",
+    "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+    "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
+}
+# Set once, never again (lane C's #653 review): a passkey is bound to its RP ID, so changing it
+# orphans every key people registered. Empty means the realm's own host (S6a point 2).
+RP_ID_KEY = "webAuthnPolicyPasswordlessRpId"
+RP_ID = ""
+DEFAULT_BROWSER_FLOW = "browser"
+# The `amr` value each step reports (`default.reference.value`, RFC 8176), restored if changed.
+# The passwordless step's value is pinned in the pair run (docs/architecture/identity.md).
+AMR_REFERENCES = {
+    "auth-username-password-form": "pwd",
+    "auth-otp-form": "otp",
+    WEBAUTHN_STEP: "hwk",
+}
+AMR_REFERENCE_KEY = "default.reference.value"
+log = logging.getLogger(__name__)
+
+
+class RealmSettingIgnoredError(RuntimeError):
+    """Keycloak answered a realm write but kept the old value: never pass silently (#653)."""
+
+    def __init__(self, key: str) -> None:
+        super().__init__(f"Keycloak ignored the realm setting {key}")
+        self.key = key  # the setting's name only, never its value
+
+
 # What the realm import shipped before WP-039 session 3.
 OLD_LOCKOUT = {"waitIncrementSeconds": 60, "maxFailureWaitSeconds": 900, "failureFactor": 5}
 # What the realm import shipped before WP-039 session 2 (Keycloak stores it this way).
@@ -322,12 +375,28 @@ IDP_CLAIM_MAPPER: dict[str, Any] = {
     },
 }
 APP_CLIENTS = ("supportx-console", "supportx-portal")
+AMR_MAPPER: dict[str, Any] = {
+    "name": "authentication-methods",
+    "protocol": "openid-connect",
+    "protocolMapper": "oidc-amr-mapper",
+    "consentRequired": False,
+    "config": {  # the ID token only (lane C's capture): the BFF reads it at sign-in
+        "id.token.claim": "true",
+        "access.token.claim": "false",
+        "introspection.token.claim": "false",
+        "userinfo.token.claim": "false",
+    },
+}
 
 
-async def _ensure_idp_claim(
-    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+async def _ensure_mapper(
+    client: httpx.AsyncClient,
+    headers: dict[str, str],
+    realm: str,
+    mapper: dict[str, Any],
+    what: str,
 ) -> list[str]:
-    """The `sx_idp` mapper on the app clients (the realm import has it; older realms get it)."""
+    """`mapper` on each app client: added when missing, put back exactly when changed."""
     changes: list[str] = []
     base = f"/admin/realms/{realm}/clients"
     for client_id in APP_CLIENTS:
@@ -338,28 +407,42 @@ async def _ensure_idp_claim(
         internal = str(found.json()[0]["id"])
         mappers = await client.get(f"{base}/{internal}/protocol-mappers/models", headers=headers)
         mappers.raise_for_status()
-        current = next(
-            (m for m in mappers.json() if m.get("name") == IDP_CLAIM_MAPPER["name"]), None
-        )
+        current = next((m for m in mappers.json() if m.get("name") == mapper["name"]), None)
         if current is None:
             made = await client.post(
-                f"{base}/{internal}/protocol-mappers/models", headers=headers, json=IDP_CLAIM_MAPPER
+                f"{base}/{internal}/protocol-mappers/models", headers=headers, json=mapper
             )
             made.raise_for_status()
-            changes.append(f"{client_id}: sign-in identity provider claim added")
+            changes.append(f"{client_id}: {what} added")
         elif (
-            current.get("config") != IDP_CLAIM_MAPPER["config"]
-            or current.get("protocolMapper") != IDP_CLAIM_MAPPER["protocolMapper"]
+            current.get("config") != mapper["config"]
+            or current.get("protocolMapper") != mapper["protocolMapper"]
         ):
             # Drifted (say userinfo turned on by hand): put back exactly what SupportX trusts.
             fixed = await client.put(
                 f"{base}/{internal}/protocol-mappers/models/{current['id']}",
                 headers=headers,
-                json={**IDP_CLAIM_MAPPER, "id": current["id"]},
+                json={**mapper, "id": current["id"]},
             )
             fixed.raise_for_status()
-            changes.append(f"{client_id}: sign-in identity provider claim set back")
+            changes.append(f"{client_id}: {what} set back")
     return changes
+
+
+async def _ensure_idp_claim(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The `sx_idp` mapper on the app clients (the realm import has it; older realms get it)."""
+    return await _ensure_mapper(
+        client, headers, realm, IDP_CLAIM_MAPPER, "sign-in identity provider claim"
+    )
+
+
+async def _ensure_amr_claim(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The `amr` mapper on the app clients (WP-057 S6a): how the person signed in, ID token only."""
+    return await _ensure_mapper(client, headers, realm, AMR_MAPPER, "authentication methods claim")
 
 
 async def _ensure_post_broker_flow(
@@ -667,6 +750,175 @@ async def _enable_recovery_codes(
     return ["recovery codes offered at sign-in"]
 
 
+async def _ensure_webauthn_actions(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """Security-key registration enabled; password-free passkey registration as ruled (S6a).
+
+    `webauthn-register` (a security key for the second step) stays enabled. The password-free
+    one follows `PASSWORDLESS_REGISTRATION`: off until password-free sign-in works, so no person
+    can make a passkey their only key while it is not a second factor.
+    """
+    wanted = {WEBAUTHN_ACTIONS[0]: True, WEBAUTHN_ACTIONS[1]: PASSWORDLESS_REGISTRATION}
+    changes: list[str] = []
+    for alias, enabled in wanted.items():
+        path = f"/admin/realms/{realm}/authentication/required-actions/{alias}"
+        found = await client.get(path, headers=headers)
+        if found.status_code == httpx.codes.NOT_FOUND:
+            continue  # not offered by this Keycloak: nothing to switch (logged by the caller)
+        found.raise_for_status()
+        action = found.json()
+        if action.get("enabled") is enabled:
+            continue
+        (
+            await client.put(path, headers=headers, json={**action, "enabled": enabled})
+        ).raise_for_status()
+        # Read back: Keycloak 26.8.1 has answered 204 and kept the old value (#655, #657), and
+        # ruling (c) rests on the password-free action really being off (lane B, #658).
+        kept = await client.get(path, headers=headers)
+        kept.raise_for_status()
+        if kept.json().get("enabled") is not enabled:
+            ignored = f"required action {alias}"
+            raise RealmSettingIgnoredError(ignored)
+        changes.append(f"{alias}: {'enabled' if enabled else 'disabled'}")
+    return changes
+
+
+async def _bound_browser_flow(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> str | None:
+    """The realm's bound browser flow, or None (logged) when it's a custom one SupportX skips."""
+    found = await client.get(f"/admin/realms/{realm}", headers=headers)
+    found.raise_for_status()
+    alias = str(found.json().get("browserFlow") or DEFAULT_BROWSER_FLOW)
+    if alias != DEFAULT_BROWSER_FLOW:
+        # An operator's own flow: its steps are theirs to arrange (lane C's #653 review).
+        log.warning("custom browser flow %s: SupportX's sign-in steps skipped", alias)
+        return None
+    return alias
+
+
+async def _flow_steps(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str, flow: str
+) -> list[dict[str, Any]] | None:
+    found = await client.get(
+        f"/admin/realms/{realm}/authentication/flows/{flow}/executions", headers=headers
+    )
+    if found.status_code == httpx.codes.NOT_FOUND:
+        return None
+    found.raise_for_status()
+    steps: list[dict[str, Any]] = found.json()
+    return steps
+
+
+async def _enable_webauthn_step(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The bound browser flow's WebAuthn second step from DISABLED to ALTERNATIVE, every run.
+
+    Unlike recovery codes, a switched-off step is turned back on: SupportX offers security keys
+    (REQ-SEC-023) and gates them per tenant itself. A REQUIRED step an operator chose is kept
+    (stronger, never weakened). A custom bound flow is skipped.
+    """
+    flow = await _bound_browser_flow(client, headers, realm)
+    steps = None if flow is None else await _flow_steps(client, headers, realm, flow)
+    if flow is None or steps is None:
+        return []
+    step = next((e for e in steps if e.get("providerId") == WEBAUTHN_STEP), None)
+    if step is None or step.get("requirement") != "DISABLED":
+        return []
+    update = {"id": step["id"], "requirement": "ALTERNATIVE"}
+    (
+        await client.put(
+            f"/admin/realms/{realm}/authentication/flows/{flow}/executions",
+            headers=headers,
+            json=update,
+        )
+    ).raise_for_status()
+    return ["security keys offered as a second step"]
+
+
+async def _ensure_amr_references(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """Each sign-in step's `amr` value (pwd, otp, hwk), added or put back (S6a).
+
+    A step Keycloak won't configure (it may report `configurable: false`) is logged and left;
+    the deploy goes on. A custom bound flow is skipped.
+    """
+    flow = await _bound_browser_flow(client, headers, realm)
+    steps = None if flow is None else await _flow_steps(client, headers, realm, flow)
+    if steps is None:
+        return []
+    changes: list[str] = []
+    auth = f"/admin/realms/{realm}/authentication"
+    for step in steps:
+        provider = step.get("providerId")
+        wanted = AMR_REFERENCES.get(str(provider))
+        if wanted is None:
+            continue
+        config_id = step.get("authenticationConfig")
+        if config_id is None:
+            made = await client.post(
+                f"{auth}/executions/{step['id']}/config",
+                headers=headers,
+                json={"alias": f"sx-amr-{provider}", "config": {AMR_REFERENCE_KEY: wanted}},
+            )
+            if made.is_client_error:
+                log.warning(
+                    "%s: Keycloak refused its amr reference (%s)", provider, made.status_code
+                )
+                continue
+            made.raise_for_status()
+            changes.append(f"{provider}: amr {wanted}")
+            continue
+        found = await client.get(f"{auth}/config/{config_id}", headers=headers)
+        found.raise_for_status()
+        current = found.json()
+        if (current.get("config") or {}).get(AMR_REFERENCE_KEY) == wanted:
+            continue
+        # Put back only the reference; any other setting on the step's config is kept.
+        update = {**current, "config": {**(current.get("config") or {}), AMR_REFERENCE_KEY: wanted}}
+        (
+            await client.put(f"{auth}/config/{config_id}", headers=headers, json=update)
+        ).raise_for_status()
+        changes.append(f"{provider}: amr {wanted} set back")
+    return changes
+
+
+async def _ensure_passwordless_policy(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> list[str]:
+    """The passwordless WebAuthn policy SupportX relies on (S6a).
+
+    Resident key, user verification and attestation are set again on every run. The RP ID is set
+    only when the realm has none; one that differs from SupportX's is logged and kept, since
+    changing it would orphan every registered passkey.
+
+    Keycloak 26.8.1 ignores a partial realm PUT of these keys (lane C's pair run), so the whole
+    realm representation goes back with only these keys changed, and is read back: a key that
+    didn't take fails the run with `RealmSettingIgnoredError` (its name, never its value).
+    """
+    path = f"/admin/realms/{realm}"
+    current = await client.get(path, headers=headers)
+    current.raise_for_status()
+    found: dict[str, Any] = current.json()
+    update = {key: value for key, value in PASSWORDLESS_POLICY.items() if found.get(key) != value}
+    if RP_ID_KEY not in found:
+        update[RP_ID_KEY] = RP_ID
+    elif found[RP_ID_KEY] != RP_ID:
+        log.warning("%s differs from SupportX's and is kept", RP_ID_KEY)
+    if not update:
+        return []
+    (await client.put(path, headers=headers, json={**found, **update})).raise_for_status()
+    after = await client.get(path, headers=headers)
+    after.raise_for_status()
+    for key, value in update.items():
+        if after.json().get(key) != value:
+            raise RealmSettingIgnoredError(key)
+    return ["passkey policy: discoverable, user-verified, no attestation"]
+
+
 async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Result:
     """Everything in the module docstring, idempotent."""
     token = await admin_token(client, target.user, target.password)
@@ -687,8 +939,13 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     changes += await _upgrade_password_policy(client, headers, target.realm)
     changes += await _upgrade_lockout(client, headers, target.realm)
     changes += await _enable_recovery_codes(client, headers, target.realm)
+    changes += await _ensure_webauthn_actions(client, headers, target.realm)
+    changes += await _enable_webauthn_step(client, headers, target.realm)
+    changes += await _ensure_passwordless_policy(client, headers, target.realm)
+    changes += await _ensure_amr_references(client, headers, target.realm)
     changes += await _ensure_events(client, headers, target.realm)
     changes += await _ensure_idp_claim(client, headers, target.realm)
+    changes += await _ensure_amr_claim(client, headers, target.realm)
     changes += await _ensure_post_broker_flow(client, headers, target.realm)
     changes += await _ensure_sso_session(client, headers, target.realm)
     changes += await _ensure_refresh_rotation(client, headers, target.realm)
@@ -748,6 +1005,9 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
         )
     except KeycloakUnavailableError as error:
         sys.stderr.write(f"keycloak identity: Keycloak unavailable: {error}\n")
+        return 1
+    except RealmSettingIgnoredError as error:
+        sys.stderr.write(f"keycloak identity: FAILED, {error} (it kept its old value)\n")
         return 1
     messages = {
         Outcome.READY: f"keycloak identity: realm {realm} ready, nothing changed",
