@@ -356,15 +356,13 @@ async def test_wp060_s2_requesters_get_reader_shaped_knowledge(world: World) -> 
     assert read["display_id"] == article["display_id"]
     assert read["published"]["en"]["body_html"] == "<p>Open the VPN app and sign in.</p>"
     assert read["published"]["en"]["published_at"] is not None
-    # The requester's own record's Knowledge card, when they may open it: reader-shaped too.
+    # A record's Knowledge card: the work-items records port answers staff visibility only, so a
+    # requester never opens it, even on their own incident (the reader shape is covered by
+    # test_reader_shapes.py). Pinned, so a future port change that lets requesters in is seen.
     card = await world.call(
         "GET", f"/knowledge/records/incident/{incident['id']}/articles", a, a.requester
     )
-    if card.status_code == 200:
-        assert not _keys(card.json()) & (STAFF_ONLY | {"source"})
-        assert [i["article"]["id"] for i in card.json()["items"]] == [article["id"]]
-    else:
-        assert card.status_code == 404, card.text
+    assert problem(card) == (404, "kb_record_not_found")
 
     # Staff still get the full answers.
     staff = (await world.call("GET", _url(article), a, a.tech_a)).json()
