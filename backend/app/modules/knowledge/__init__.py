@@ -5,7 +5,10 @@ review that needs no mail server, and audiences for technicians (by group) and r
 (by group, site or department). Session 1: topics, articles and drafts. Session 2: review,
 publishing, withdrawal, trash, requesters, notifications. Licensed with the `knowledge` feature.
 
-Public interface for other modules: none yet (session 4 adds links to records).
+Public interface for other modules: the visibility port (WP-060 S1), for AI retrieval and
+citations (docs/architecture/search.md): `visible_article_ids` (a SELECT to compose),
+`readable_article_ids` and `published_versions` (at most 500 IDs), and `published_text`
+(index-time only, no subject).
 """
 
 from fastapi import FastAPI
@@ -32,6 +35,15 @@ from app.modules.knowledge.service.access import (
 from app.modules.knowledge.service.file_access import FILE_ACCESS
 from app.modules.knowledge.service.owners import OWNER_DEACTIVATED
 from app.modules.knowledge.service.realtime import CHANNELS, ROUTES
+from app.modules.knowledge.service.visibility import (
+    MAX_READABLE_IDS,
+    PublishedText,
+    PublishedVersion,
+    published_text,
+    published_versions,
+    readable_article_ids,
+    visible_article_ids,
+)
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.schedules import ScheduleSpec
 
@@ -104,4 +116,13 @@ person_data.register()
 # GDPR erasure (ADR-052 S2): the mentions report searches the knowledge base too (required).
 person_mentions.register()
 
-__all__ = ["module"]
+__all__ = [
+    "MAX_READABLE_IDS",
+    "PublishedText",
+    "PublishedVersion",
+    "module",
+    "published_text",
+    "published_versions",
+    "readable_article_ids",
+    "visible_article_ids",
+]

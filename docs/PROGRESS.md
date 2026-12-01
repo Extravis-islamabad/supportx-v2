@@ -1822,6 +1822,11 @@ engine API note. The three survey report sources stay with lane C (reports), on 
 ### [ ] WP-061b — Dashboards V1 (lane A from D-195, 2026-12-02; about 3 sessions in Release 1)
 Moved from lane C, after lane A's survey work. Lane C's dashboard notes come before the plan.
 
+- [~] **S1, visibility port for AI retrieval (lane B, 2026-12-02; no migration; lane C blocks):**
+  `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
+  workflow event's `version_id`; DB tests wait for a slot
+  (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
+
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
 Plan approved by the coordinator 2026-11-23 (`~/Extravis/plans/wp-047a-plan-lane-a.md`):
