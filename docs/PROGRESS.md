@@ -1809,9 +1809,18 @@ with lane C's WP-034.
   - Gaps: an organization cost-centre list (lane B's module); the actual cost beside the charged
     amount in the export needs a stored figure (follow-up); what is charged awaits Haider.
 
-### [ ] WP-060a, WP-060b — Knowledge V1 (lane A from D-193, 2026-12-01; about 8 sessions)
-Moved from lane C (D-193). Lane A starts it after #656, WP-047b S2 and the survey engine
-SV1-SV3; lane C's knowledge notes come first (AI retrieval, WP-059b, reads knowledge).
+### [ ] WP-060a, WP-060b — Knowledge V1 (lane B from D-195, 2026-12-02; the basic part in Release 1)
+D-193 moved it to lane A; D-195 gives it to lane B instead. Lane A's notes from lane C
+(`~/Extravis/plans/knowledge-handover-to-lane-a.md`) pass to lane B. AI retrieval (WP-059b)
+reads knowledge, so the article model is shared ground with lane C.
+
+### [ ] WP-062b (surveys) — Survey admin screens (lane A from D-195, 2026-12-02; about 2 sessions)
+Moved from lane C: the designer and the ADM-073 sending rules, on lane A's own survey engine
+(SV1-SV3). Starting brief: the "What I'll build on it" section of lane C's answers to the survey
+engine API note. The three survey report sources stay with lane C (reports), on lane A's tables.
+
+### [ ] WP-061b — Dashboards V1 (lane A from D-195, 2026-12-02; about 3 sessions in Release 1)
+Moved from lane C, after lane A's survey work. Lane C's dashboard notes come before the plan.
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
