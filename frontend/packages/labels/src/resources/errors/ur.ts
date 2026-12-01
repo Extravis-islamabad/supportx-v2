@@ -610,6 +610,7 @@ export const ur: LabelResource = {
   'errors.field.invalid_choice': 'یہ اجازت یافتہ قدروں میں سے نہیں ہے۔',
   'errors.field.invalid_code': 'حروف، اعداد، نقطے یا ڈیش استعمال کریں (زیادہ سے زیادہ 50)۔',
   'errors.field.invalid_colour': '#1677ff جیسا رنگ منتخب کریں۔',
+  'errors.field.invalid_count': 'یہ تعداد بہت کم یا بہت زیادہ ہے۔',
   'errors.field.invalid_currency': 'تین حرفی کرنسی کوڈ استعمال کریں، جیسے USD یا PKR۔',
   'errors.field.invalid_date': 'تاریخ درج کریں۔',
   'errors.field.invalid_email': 'یہ پتے درست نہیں ہیں: {{addresses}}',
@@ -628,6 +629,7 @@ export const ur: LabelResource = {
   'errors.field.invalid_sort': 'ترتیب کے لیے ایک سے تین فیلڈز منتخب کریں۔',
   'errors.field.invalid_tag': 'ٹیگ میں حروف، ہندسے، خالی جگہ، نقطے اور ڈیش ہو سکتے ہیں (40 تک)۔',
   'errors.field.invalid_text': 'متن درج کریں۔',
+  'errors.field.invalid_type': 'یہ قدر غلط شکل میں ہے۔',
   'errors.field.invalid_value': 'یہ قدر درست نہیں۔',
   'errors.field.invalid_website': 'http:// یا https:// سے شروع ہونے والا ویب پتہ درج کریں۔',
   'errors.field.invitation_days_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',
@@ -643,10 +645,14 @@ export const ur: LabelResource = {
   'errors.field.kb_vote_reason_for_no_only': 'وجہ صرف «نہیں» کے ساتھ دی جاتی ہے۔',
   'errors.field.kb_vote_reason_unknown': 'پیش کردہ وجوہات میں سے ایک منتخب کریں۔',
   'errors.field.key_cannot_change': 'خانے کا API نام تبدیل نہیں ہو سکتا۔',
+  'errors.field.kind_changed':
+    'اس سوال کی قسم بدل گئی ہے۔ پرانے جوابات پرانی قسم کے لیے دیے گئے تھے۔',
   'errors.field.languages_invalid': 'انگریزی ہمیشہ دستیاب ہے؛ عربی اور اردو میں سے بھی چنیں۔',
   'errors.field.last_value': 'کم از کم ایک قدر استعمال میں رہنی چاہیے۔',
   'errors.field.level_does_nothing':
     'یہ درجہ نہ کسی کو بتاتا ہے نہ کچھ کرتا ہے۔ وصول کنندگان یا کوئی کارروائی شامل کریں۔',
+  'errors.field.level_dropped':
+    'یہ درجہ ہٹایا جا رہا ہے۔ پرانے جوابات میں یہ رہے گا، مگر نئے سروے اسے نہیں دیں گے۔',
   'errors.field.level_too_many_actions': 'ہر درجے کے لیے زیادہ سے زیادہ {{max}} کارروائیاں۔',
   'errors.field.level_too_many_recipients': 'ہر درجے کے لیے زیادہ سے زیادہ {{max}} وصول کنندگان۔',
   'errors.field.levels_same_moment': 'دو درجے ایک ہی وقت پر چلتے ہیں۔ ہر ایک کو اپنا وقت دیں۔',
@@ -716,6 +722,7 @@ export const ur: LabelResource = {
   'errors.field.offset_too_large':
     'کوئی درجہ اپنے نقطۂ آغاز سے زیادہ سے زیادہ 30 کاروباری دن دور ہو سکتا ہے۔',
   'errors.field.one_day_required': 'ہفتے کا ایک دن منتخب کریں۔',
+  'errors.field.one_rating_required': 'سروے میں ٹھیک ایک درجہ بندی کا سوال ہونا چاہیے۔',
   'errors.field.one_target_required': 'ایک کردار یا ایک سپورٹ گروپ منتخب کریں۔',
   'errors.field.operator_not_allowed': 'یہ موازنہ اس فیلڈ کے ساتھ استعمال نہیں ہو سکتا۔',
   'errors.field.order_incomplete': 'ترتیب بدلتے وقت فہرست بدل گئی۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
@@ -860,6 +867,8 @@ export const ur: LabelResource = {
     'ایک وقت میں زیادہ سے زیادہ تین سپورٹ رسائیاں کھلی رہ سکتی ہیں۔ پہلے ایک ختم کریں۔',
   'errors.field.support_ip_list_too_long': 'زیادہ سے زیادہ 20 پتے یا رینجز درج کریں۔',
   'errors.field.support_text_too_long': 'یہ بہت طویل ہے۔',
+  'errors.field.survey_definition_conflict':
+    'ایک اور فعال سروے پہلے ہی اس قسم کے ریکارڈ کے لیے ہے۔',
   'errors.field.system_calendar_fixed':
     'چوبیس گھنٹے ہمیشہ ہر گھنٹہ گنتا ہے۔ صرف اس کا نام بدلا جا سکتا ہے۔',
   'errors.field.target_amount_invalid': '1 سے 100,000 تک کا پورا عدد درج کریں۔',
@@ -1413,6 +1422,17 @@ export const ur: LabelResource = {
     'نیا لنک صرف انجینئر کے پہلے سائن اِن سے پہلے، اور ای میل سے تصدیق شدہ رسائی کے لیے بھیجا جا سکتا ہے۔',
   'errors.support_sign_in_brokered':
     'Extravis سپورٹ اکاؤنٹ صرف اپنے پاس ورڈ اور دوسرے مرحلے سے سائن اِن کرتا ہے، آپ کے ادارے کے سائن اِن فراہم کنندہ سے کبھی نہیں۔',
+  'errors.survey_anonymity_locked':
+    'اس سروے نے جواب دینے والوں سے گمنامی کا وعدہ کیا تھا، اس لیے یہ گمنام رہے گا۔',
+  'errors.survey_definition_conflict':
+    'ایک اور فعال سروے پہلے ہی اس قسم کے ریکارڈ کے لیے ہے۔ پہلے اسے غیر فعال کریں۔',
+  'errors.survey_definition_not_found': 'یہ سروے موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',
+  'errors.survey_draft_exists':
+    'اس سروے کا ایک مسودہ پہلے ہی کھلا ہے۔ اسی مسودے میں ترمیم جاری رکھیں۔',
+  'errors.survey_no_draft': 'اس سروے کا کوئی مسودہ کھلا نہیں ہے۔ تبدیلیوں کے لیے ایک کھولیں۔',
+  'errors.survey_not_published': 'فعال کرنے سے پہلے اس سروے کو شائع کریں۔',
+  'errors.survey_retired': 'یہ سروے ریٹائر ہو چکا ہے اور اب بدل نہیں سکتا۔',
+  'errors.survey_version_not_found': 'سروے کا یہ ورژن موجود نہیں۔',
   'errors.survivor_is_a_child':
     '{{display_id}} کسی اور واقعے کا ذیلی ہے، اس لیے یہ ذیلی واقعات نہیں لے سکتا۔',
   'errors.system_calendar_required':

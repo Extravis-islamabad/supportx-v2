@@ -1778,6 +1778,37 @@ declare major) default to the tenant admin and service desk manager, grantable, 
     requester may withdraw. Events, history, labels en/ar/ur; the portal, the record's strip
     and the admin card.
 
+### [~] Survey engine (lane A, 2026-11-30; work_items, no ADR; SV1-SV3)
+
+The API was agreed with lane C on 2026-11-25. The plan is ~/Extravis/plans/survey-engine-plan-lane-a.md,
+approved 2026-11-30 with conditions. Lane C builds the designer (ADM-069 onward) and RPT-018 on its
+public API; REQ-INC-103 moves here from WP-046b. D-191: the rating link stays valid while the survey
+is open, up to 14 days.
+
+- [~] **SV1, storage and definitions** (migration 0211):
+  - **Tables:** seven survey tables, each with RLS and a cross-tenant test.
+  - **`/api/v1/surveys/definitions`:** list (status and type filters), create, validate without
+    saving, save the draft (If-Match), publish an immutable version, edit a published survey as
+    one call, enable and disable (one enabled per type, 409), retire, and preview per language.
+  - **Rights:** `surveys.manage` and `surveys.view_results`; every change is audited and live.
+  - **Anonymous:** a flag stored per definition (Haider 2026-11-30; it takes effect in SV3).
+- [ ] **SV2, sending and answering:** on closure under the ADM-073 rules; invites, mail and the
+  portal (PRT-012); a one-click confirm page (GET shows, POST records; single use; D-191's 14
+  days); answering anywhere closes the invite everywhere.
+- [ ] **SV3, results, the alert, reports and privacy:**
+  - the low-rating alert (INC-103), IDs and score only, with a server-checked link to the
+    response;
+  - results;
+  - report sources (no free text);
+  - the CSAT figure;
+  - erasure (ADR-052 REQUIRED_PORTS);
+  - anonymous surveys, tested on every exposure path.
+
+Follow-ups:
+- **WP-053 S7a (#647):** switch `external_problems._touches` from `active_user_ids` to lane B's
+  `service_account_ids` (#651) once both have landed (lane B's #647 note: a technician deactivated
+  since still counts as a person).
+
 ### [~] WP-047b — Catalog and portal V1 (lane A, 2026-11-25; 22 REQs, sliced S1-S9)
 
 Plan approved 2026-11-25 (the coordinator): S1 price and charge-back (0205), then S2 forms, S3

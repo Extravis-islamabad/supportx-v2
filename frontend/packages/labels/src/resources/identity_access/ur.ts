@@ -1138,6 +1138,12 @@ export const ur: LabelResource = {
     'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں بنائیں اور بدلیں۔',
   'permission.sla.view': 'ایس ایل اے سیٹ اپ دیکھیں',
   'permission.sla.view.description': 'کام کے کیلنڈر، تعطیلات اور ایس ایل اے پالیسیاں دیکھیں۔',
+  'permission.surveys.manage': 'سروے ڈیزائن کریں',
+  'permission.surveys.manage.description':
+    'صارف سروے بنائیں، ترمیم کریں، شائع کریں، فعال کریں اور ریٹائر کریں۔',
+  'permission.surveys.view_results': 'سروے کے نتائج دیکھیں',
+  'permission.surveys.view_results.description':
+    'جن ریکارڈز کو آپ دیکھ سکتے ہیں ان کے سروے کی درجہ بندیاں اور جوابات دیکھیں۔',
   'permission.users.manage': 'صارفین کا انتظام کریں',
   'permission.users.manage.description': 'صارفین کو کردار، سائٹس اور گروپس تفویض کریں۔',
   'permission.users.manage_cost_rates': 'فی گھنٹہ لاگت کا انتظام',
@@ -1202,6 +1208,7 @@ export const ur: LabelResource = {
   'permission_module.settings': 'ترتیبات',
   'permission_module.sites': 'سائٹس',
   'permission_module.sla': 'ایس ایل اے',
+  'permission_module.surveys': 'سروے',
   'permission_module.users': 'صارفین',
   'permission_module.vendors': 'وینڈرز',
   'permission_module.work_items': 'تمام درخواستیں (واقعات اور سروس درخواستیں)',

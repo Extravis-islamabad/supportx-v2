@@ -3150,3 +3150,183 @@ class WorkItemFieldIndex(TenantKeyed, Base):
     digest: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+
+
+# --- surveys (survey engine SV1, 0211; ADM-069 to ADM-076, INC-103, PRT-012) --------------------
+# Agreed with lane C on 2026-11-25 (plans/survey-engine-api-note-lane-a.md): a definition with a
+# draft edited in place and immutable published versions (as ADR-049); invites, responses,
+# normalised answers, and free text kept apart (never granted to reports; cleared by erasure).
+
+
+class SurveyDefinition(TenantEntity):
+    """A survey an admin designs (lane C's designer): its draft, its published version, its state.
+
+    `draft` is the editable content (questions, scale, rules, messages, low level) or None when
+    there is no open draft; `published_version` the version new invites use. `anonymous`: results
+    never show who answered (Haider, 2026-11-30). One enabled definition per record type, checked
+    by the service on publish and enable (409 `survey_definition_conflict`).
+    """
+
+    __tablename__ = "survey_definitions"
+    __table_args__ = (
+        # Children point here with the tenant in the key.
+        UniqueConstraint("tenant_id", "id", name="uq_survey_definitions_tenant_id_id"),
+        Index("ix_survey_definitions_tenant_enabled", "tenant_id", "enabled"),
+        CheckConstraint(
+            "status IN ('draft', 'published', 'retired')", name="ck_survey_definitions_status_code"
+        ),
+    )
+
+    names: Mapped[dict[str, str]] = mapped_column(JSONB)
+    record_types: Mapped[list[str]] = mapped_column(ARRAY(String(40)))
+    status: Mapped[str] = mapped_column(String(20), server_default="draft")
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    anonymous: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    draft: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    published_version: Mapped[int | None] = mapped_column(Integer)
+    retired_at: Mapped[datetime | None]
+
+
+class SurveyVersion(TenantEntity):
+    """A published version, never changed again: what its invites were sent with (ADM-070 AC3)."""
+
+    __tablename__ = "survey_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "definition_id", "number", name="uq_survey_versions_definition_number"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "definition_id"],
+            ["survey_definitions.tenant_id", "survey_definitions.id"],
+            name="fk_survey_versions_definition",
+        ),
+    )
+
+    definition_id: Mapped[uuid.UUID]
+    number: Mapped[int] = mapped_column(Integer)
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    published_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class SurveyCounter(TenantEntity):
+    """The "every Nth" counters (ADM-073), locked FOR UPDATE in the closure's transaction.
+
+    One row per definition and, for the per-requester rule, one per requester (lane C's point 3).
+    """
+
+    __tablename__ = "survey_counters"
+    __table_args__ = (
+        Index(
+            "uq_survey_counters_definition_requester",
+            "tenant_id",
+            "definition_id",
+            text("coalesce(requester_id, '00000000-0000-0000-0000-000000000000'::uuid)"),
+            unique=True,
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "definition_id"],
+            ["survey_definitions.tenant_id", "survey_definitions.id"],
+            name="fk_survey_counters_definition",
+        ),
+    )
+
+    definition_id: Mapped[uuid.UUID]
+    requester_id: Mapped[uuid.UUID | None]
+    count: Mapped[int] = mapped_column(BigInteger, server_default="0")
+
+
+class SurveyInvite(TenantEntity):
+    """One sending of a survey for a record to its requester (SV2 fills these).
+
+    The requester's ID is kept even for an anonymous survey, never shown: erasure (ADR-052) finds
+    a person's responses by it. The mail token is stored only as its hash (D-191).
+    """
+
+    __tablename__ = "survey_invites"
+    __table_args__ = (
+        # Children point here with the tenant in the key.
+        UniqueConstraint("tenant_id", "id", name="uq_survey_invites_tenant_id_id"),
+        _work_item_fk("fk_survey_invites_work_item"),
+        ForeignKeyConstraint(
+            ["tenant_id", "definition_id"],
+            ["survey_definitions.tenant_id", "survey_definitions.id"],
+            name="fk_survey_invites_definition",
+        ),
+        Index(
+            "ix_survey_invites_tenant_requester_open", "tenant_id", "requester_id", "answered_at"
+        ),
+        Index("ix_survey_invites_tenant_item", "tenant_id", "work_item_id"),
+        Index("uq_survey_invites_token", "token_hash", unique=True),
+    )
+
+    definition_id: Mapped[uuid.UUID]
+    version_number: Mapped[int] = mapped_column(Integer)
+    work_item_id: Mapped[uuid.UUID]
+    requester_id: Mapped[uuid.UUID]
+    token_hash: Mapped[str | None] = mapped_column(String(64))
+    sent_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+    answered_at: Mapped[datetime | None]
+    is_test: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class SurveyResponse(TenantEntity):
+    """The answer to an invite: its level (a scale code) and how it came in."""
+
+    __tablename__ = "survey_responses"
+    __table_args__ = (
+        # Children point here with the tenant in the key.
+        UniqueConstraint("tenant_id", "id", name="uq_survey_responses_tenant_id_id"),
+        UniqueConstraint("tenant_id", "invite_id", name="uq_survey_responses_invite"),
+        ForeignKeyConstraint(
+            ["tenant_id", "invite_id"],
+            ["survey_invites.tenant_id", "survey_invites.id"],
+            name="fk_survey_responses_invite",
+        ),
+        Index("ix_survey_responses_tenant_definition", "tenant_id", "definition_id", "answered_at"),
+    )
+
+    invite_id: Mapped[uuid.UUID]
+    definition_id: Mapped[uuid.UUID]
+    work_item_id: Mapped[uuid.UUID]
+    level: Mapped[str | None] = mapped_column(String(40))
+    channel: Mapped[str] = mapped_column(String(20))
+    answered_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class SurveyAnswer(TenantEntity):
+    """One question's coded answer (an option, a level, yes or no), normalised for reports."""
+
+    __tablename__ = "survey_answers"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id", "response_id", "question_key", "value_code", name="uq_survey_answers_value"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "response_id"],
+            ["survey_responses.tenant_id", "survey_responses.id"],
+            name="fk_survey_answers_response",
+        ),
+    )
+
+    response_id: Mapped[uuid.UUID]
+    question_key: Mapped[str] = mapped_column(String(40))
+    value_code: Mapped[str] = mapped_column(String(40))
+
+
+class SurveyFreeText(TenantEntity):
+    """A text answer, kept apart: never granted to reports, cleared by erasure (lane C's Q3)."""
+
+    __tablename__ = "survey_free_text"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "response_id", "question_key", name="uq_survey_free_text"),
+        ForeignKeyConstraint(
+            ["tenant_id", "response_id"],
+            ["survey_responses.tenant_id", "survey_responses.id"],
+            name="fk_survey_free_text_response",
+        ),
+    )
+
+    response_id: Mapped[uuid.UUID]
+    question_key: Mapped[str] = mapped_column(String(40))
+    body: Mapped[str | None] = mapped_column(Text)  # None once erased
