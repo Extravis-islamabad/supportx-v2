@@ -16,6 +16,8 @@ export const ur: LabelResource = {
   'errors.action_link_sign_in_required': 'اس درخواست کو منظور یا مسترد کرنے کے لیے سائن ان کریں۔',
   'errors.action_link_stale': 'یہ لنک بھیجے جانے کے بعد درخواست بدل گئی۔ اسے ایپ میں کھولیں۔',
   'errors.action_link_used': 'یہ لنک پہلے ہی استعمال ہو چکا ہے۔',
+  'errors.ai_mask_pattern_name_taken': 'اس نام کا ایک اور پیٹرن پہلے سے موجود ہے۔',
+  'errors.ai_mask_patterns_too_many': 'آپ زیادہ سے زیادہ {{max}} چھپانے کے پیٹرن رکھ سکتے ہیں۔',
   'errors.alias_not_found': 'اس نمبر کا کوئی ریکارڈ نہیں جو آپ کھول سکیں۔',
   'errors.already_known_error': '{{display_id}} پہلے ہی معلوم خرابی ہے۔',
   'errors.already_major': '{{display_id}} پہلے ہی بڑا واقعہ ہے۔',
@@ -353,6 +355,15 @@ export const ur: LabelResource = {
   'errors.field.action_not_offered': 'اس قسم کے ریکارڈ پر یہ کارروائی نہیں ہو سکتی۔',
   'errors.field.address_not_allowed':
     'یہ سرور ایڈریس استعمال نہیں ہو سکتا۔ میل سرور کا عوامی نام استعمال کریں۔',
+  'errors.field.ai_mask_pattern_backreference': 'بیک ریفرنس جیسے \\1 کی اجازت نہیں۔',
+  'errors.field.ai_mask_pattern_empty': 'پیٹرن درج کریں۔',
+  'errors.field.ai_mask_pattern_invalid': 'یہ درست ریگولر ایکسپریشن نہیں۔',
+  'errors.field.ai_mask_pattern_matches_empty': 'پیٹرن خالی متن سے میل نہیں کھانا چاہیے۔',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'دہرایا جانے والا گروپ خود اپنے اندر دہراؤ نہیں رکھ سکتا، جیسے (a+)+: یہ بہت سست ہو سکتا ہے۔',
+  'errors.field.ai_mask_pattern_too_long': 'پیٹرن زیادہ سے زیادہ 200 حروف کا ہو سکتا ہے۔',
+  'errors.field.ai_mask_pattern_unsupported':
+    'لُک بی ہائنڈ اور اِن لائن فلیگ جیسے (?i) کی اجازت نہیں۔',
   'errors.field.already_has_parent':
     'اس واقعے کا پہلے سے ایک مرکزی واقعہ ہے؛ پہلے اسے وہاں سے ہٹائیں۔',
   'errors.field.already_linked': 'یہ ریکارڈ پہلے سے منسلک ہیں۔',

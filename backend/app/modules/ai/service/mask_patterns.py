@@ -198,13 +198,15 @@ async def report(session: AsyncSession, subject: Subject, days: int) -> list[Rep
     days = max(1, min(days, REPORT_DAYS_MAX))
     since = system_clock.now() - timedelta(days=days)
     entry = func.jsonb_each_text(AiCall.masked_counts).table_valued("key", "value")
-    day = cast(func.date_trunc("day", AiCall.created_at), Date).label("day")
+    # The UTC day, whatever the session's time zone; the screen shows it as a calendar day.
+    day = cast(func.timezone("UTC", AiCall.created_at), Date).label("day")
     total = func.sum(cast(entry.c.value, Integer)).label("total")
     rows = await session.execute(
         select(day, AiCall.feature, entry.c.key, total)
         .select_from(AiCall)
         .join(entry, literal_column("true"))
-        .where(AiCall.created_at >= since)
+        # An answer's safety check (S2a) masks the same text again: counted once, with its feature.
+        .where(AiCall.created_at >= since, AiCall.feature != "safety_check")
         .group_by(day, AiCall.feature, entry.c.key)
         .order_by(day.desc(), AiCall.feature, entry.c.key)
     )

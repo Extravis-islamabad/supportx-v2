@@ -30,6 +30,12 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/action-links/peek` | signed_in | - | - |
 | POST | `/api/v1/action-links/use` | signed_in | - | - |
 | POST | `/api/v1/ai/calls/{call_id}/outcome` | signed_in | - | - |
+| GET | `/api/v1/ai/mask-patterns` | signed_in | - | - |
+| POST | `/api/v1/ai/mask-patterns` | signed_in | - | - |
+| POST | `/api/v1/ai/mask-patterns/try` | signed_in | - | - |
+| DELETE | `/api/v1/ai/mask-patterns/{pattern_id}` | signed_in | - | - |
+| PATCH | `/api/v1/ai/mask-patterns/{pattern_id}` | signed_in | - | - |
+| GET | `/api/v1/ai/masking-report` | signed_in | - | - |
 | GET | `/api/v1/ai/settings` | signed_in | - | - |
 | PATCH | `/api/v1/ai/settings` | signed_in | - | - |
 | GET | `/api/v1/ai/summaries/{record_type}/{record_id}` | signed_in | - | - |

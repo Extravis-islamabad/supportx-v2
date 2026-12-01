@@ -15,6 +15,8 @@ export const ar: LabelResource = {
   'errors.action_link_sign_in_required': 'سجّل الدخول للموافقة على هذا الطلب أو رفضه.',
   'errors.action_link_stale': 'تغيّر الطلب منذ إرسال هذا الرابط. افتحه في التطبيق.',
   'errors.action_link_used': 'تم استخدام هذا الرابط من قبل.',
+  'errors.ai_mask_pattern_name_taken': 'يوجد نمط آخر بهذا الاسم.',
+  'errors.ai_mask_patterns_too_many': 'يمكنك إضافة {{max}} نمط إخفاء كحد أقصى.',
   'errors.alias_not_found': 'لا يوجد سجل يمكنك فتحه بهذا الرقم الآن.',
   'errors.already_known_error': '{{display_id}} خطأ معروف بالفعل.',
   'errors.already_major': '{{display_id}} حادثة كبرى بالفعل.',
@@ -322,6 +324,15 @@ export const ar: LabelResource = {
   'errors.field.action_not_offered': 'لا يمكن تطبيق هذا الإجراء على هذا النوع من السجلات.',
   'errors.field.address_not_allowed':
     'لا يمكن استخدام عنوان الخادم هذا. استخدم الاسم العام لخادم البريد.',
+  'errors.field.ai_mask_pattern_backreference': 'المراجع الخلفية مثل \\1 غير مسموح بها.',
+  'errors.field.ai_mask_pattern_empty': 'أدخل نمطًا.',
+  'errors.field.ai_mask_pattern_invalid': 'هذا ليس تعبيرًا نمطيًا صالحًا.',
+  'errors.field.ai_mask_pattern_matches_empty': 'يجب ألا يطابق النمط نصًا فارغًا.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'لا يمكن أن تحتوي مجموعة متكررة على تكرار داخلها، مثل (a+)+: قد يكون ذلك بطيئًا جدًا.',
+  'errors.field.ai_mask_pattern_too_long': 'يمكن أن يتكون النمط من 200 حرف كحد أقصى.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'النظر إلى الخلف والعلامات المضمّنة مثل (?i) غير مسموح بها.',
   'errors.field.already_has_parent': 'لهذا الحادث حادث رئيسي بالفعل؛ أزله من هناك أولًا.',
   'errors.field.already_linked': 'هذان السجلان مرتبطان بالفعل.',
   'errors.field.announcement_message_required': 'اكتب الرسالة التي سيراها الناس.',

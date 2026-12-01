@@ -15,6 +15,8 @@ import {
   useSettingsDraft,
 } from '@supportx/ui';
 
+import { AiMaskPatternsCard } from './AiMaskPatternsCard';
+
 // WP-037 (REQ-AI-027, 018, 031): Admin › AI. The master switch, a switch per feature grouped by
 // area (switching off says what happens, and takes effect for everyone at once), masking for the
 // local model, and how long AI call text is kept. Live: another admin's change shows at once.
@@ -273,6 +275,7 @@ export function AiSettingsPage() {
           />
         </Space>
       </SettingsCard>
+      <AiMaskPatternsCard />
       <StickySaveBar
         changes={changes}
         saving={save.isPending}

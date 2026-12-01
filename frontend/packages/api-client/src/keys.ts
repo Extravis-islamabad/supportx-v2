@@ -44,6 +44,8 @@ export const queryKeys = {
   ai: {
     settings: ['ai', 'settings'] as const,
     summary: (recordType: string, id: string) => ['ai', 'summary', recordType, id] as const,
+    maskPatterns: ['ai', 'mask-patterns'] as const,
+    maskingReport: (days: number) => ['ai', 'masking-report', days] as const,
   },
   apiKeys: {
     all: ['api-keys'] as const,

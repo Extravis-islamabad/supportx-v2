@@ -2,7 +2,12 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { AiSettings } from '@supportx/api-client';
-import { fakeEntitlements, fakeSession, type FakeRoute } from '@supportx/api-client/testing';
+import {
+  fakeEntitlements,
+  fakeSession,
+  type FakeRoute,
+  problem,
+} from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
 import { scriptedRealtime } from '@supportx/realtime/testing';
 
@@ -154,5 +159,58 @@ describe('Admin › AI', () => {
     const [call] = fake.find('PATCH', '/api/v1/ai/settings');
     expect(call?.body).toEqual({ mask_local: !SETTINGS.mask_local, log_retention_days: 60 });
     expect(call?.headers.get('If-Match')).toBe('"4"');
+  });
+
+  it('WP-059a S2b: a masking pattern is tried, refused with its reason, added, and reported', async () => {
+    window.history.pushState({}, '', '/admin/ai');
+    const fake = api({
+      'GET /api/v1/ai/masking-report': {
+        body: [{ day: '2026-11-30', feature: 'conversation_summary', kind: 'SENSITIVE', count: 3 }],
+      },
+      'POST /api/v1/ai/mask-patterns/try': {
+        body: { masked: 'Moved ⟦SENSITIVE_1⟧ today.', caught: 1 },
+      },
+      'POST /api/v1/ai/mask-patterns': {
+        status: 422,
+        body: problem(422, 'validation_failed', {
+          errors: [
+            {
+              field: 'body.pattern',
+              code: 'ai_mask_pattern_nested_quantifier',
+              message_key: 'errors.field.ai_mask_pattern_nested_quantifier',
+              params: {},
+            },
+          ],
+        }),
+      },
+    });
+    render(<App />);
+    const card = await screen.findByTestId('ai-card-mask-patterns');
+    expect(within(card).getByText('No patterns yet.')).toBeDefined();
+    await waitFor(() => {
+      expect(within(card).getByTestId('ai-mask-report').textContent).toContain('Your patterns');
+    });
+    // Counts by kind and feature in labels, never a code.
+    expect(card.textContent).not.toMatch(/SENSITIVE|conversation_summary/);
+    fireEvent.change(within(card).getByTestId('ai-mask-name'), {
+      target: { value: 'Account' },
+    });
+    fireEvent.change(within(card).getByTestId('ai-mask-pattern'), {
+      target: { value: '\\bACC-\\d{8}\\b' },
+    });
+    fireEvent.change(within(card).getByTestId('ai-mask-sample'), {
+      target: { value: 'Moved ACC-00112233 today.' },
+    });
+    fireEvent.click(within(card).getByTestId('ai-mask-try'));
+    expect((await within(card).findByTestId('ai-mask-tried')).textContent).toContain(
+      '1 value would be hidden:',
+    );
+    expect(fake.find('POST', '/api/v1/ai/mask-patterns')).toHaveLength(0); // trying saves nothing
+    fireEvent.click(within(card).getByTestId('ai-mask-add'));
+    expect((await within(card).findByRole('alert')).textContent).toContain(
+      'A repeated group cannot itself contain a repeat',
+    );
+    const [call] = fake.find('POST', '/api/v1/ai/mask-patterns');
+    expect(call?.headers.get('Idempotency-Key')).toBeTruthy();
   });
 });
