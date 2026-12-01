@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 import pytest
 
+from tooling import keycloak_identity
 from tooling.keycloak_identity import (
     AMR_MAPPER,
     AMR_REFERENCE_KEY,
@@ -47,6 +48,20 @@ class Keycloak:
     def __init__(self) -> None:
         self.actions = {a["alias"]: copy.deepcopy(a) for a in CAPTURE["required_actions"]}
         self.executions = copy.deepcopy(CAPTURE["browser_executions"])
+        # The direct-grant flow's steps as 26.8.1 lists them (lane C's spike, 2026-12-01).
+        self.direct_executions: list[dict[str, Any]] = [
+            {"id": f"dg-{n}", "providerId": p, "configurable": False}
+            for n, p in enumerate(
+                [
+                    "direct-grant-validate-username",
+                    "direct-grant-validate-password",
+                    None,
+                    "conditional-user-configured",
+                    "direct-grant-validate-otp",
+                ]
+            )
+        ]
+        self.direct_grant = True  # False: a Keycloak without the flow (answers 404)
         self.realm: dict[str, Any] = {
             "realm": "supportx",
             **copy.deepcopy(CAPTURE["webauthn_policy"]),
@@ -55,6 +70,7 @@ class Keycloak:
         self.configs: dict[str, dict[str, Any]] = {}  # authenticator configs (amr references)
         self.refuse_configs = False  # a Keycloak that won't configure these steps
         self.ignore_policy = False  # a Keycloak that drops even a whole write of the policy
+        self.ignore_actions = False  # a Keycloak that answers 204 to an action write, keeps it
         self.writes: list[tuple[str, str, Any]] = []
 
     def handle(self, request: httpx.Request) -> httpx.Response:
@@ -77,6 +93,9 @@ class Keycloak:
             return self._action(rest.removeprefix("required-actions/"), method, body)
         if rest == f"flows/{flow}/executions":
             return self._flow(method, body)
+        direct = self.realm.get("directGrantFlow", "direct grant")
+        if rest == f"flows/{direct}/executions" and self.direct_grant:
+            return httpx.Response(200, json=self.direct_executions)
         if rest.startswith("executions/"):
             return self._new_config(rest.split("/")[1], body)
         if rest.startswith("config/"):
@@ -102,7 +121,8 @@ class Keycloak:
         if alias not in self.actions:
             return httpx.Response(404)
         if method == "PUT":
-            self.actions[alias] = body
+            if not self.ignore_actions:
+                self.actions[alias] = body
             return httpx.Response(204)
         return httpx.Response(200, json=self.actions[alias])
 
@@ -116,7 +136,7 @@ class Keycloak:
     def _new_config(self, step_id: str, body: Any) -> httpx.Response:  # noqa: ANN401 - JSON
         if self.refuse_configs:
             return httpx.Response(400)
-        step = next(e for e in self.executions if e["id"] == step_id)
+        step = next(e for e in self.executions + self.direct_executions if e["id"] == step_id)
         step["authenticationConfig"] = f"c-{step_id}"
         self.configs[f"c-{step_id}"] = {**body, "id": f"c-{step_id}"}
         return httpx.Response(201)
@@ -142,7 +162,8 @@ class Keycloak:
         return httpx.Response(200, json=found)
 
     def step(self, provider: str) -> dict[str, Any]:
-        return next(e for e in self.executions if e.get("providerId") == provider)
+        steps = self.executions + self.direct_executions
+        return next(e for e in steps if e.get("providerId") == provider)
 
 
 async def _run(kc: Keycloak) -> list[str]:
@@ -179,8 +200,16 @@ async def test_a_fresh_26_8_1_realm_gets_everything_once() -> None:
     after = {e["id"]: e["requirement"] for e in kc.executions}
     moved = {i for i in before if before[i] != after[i]}
     assert moved == {kc.step(WEBAUTHN_STEP)["id"]}
-    # The registration actions were already on in 26.8.1: not written.
-    assert not [w for w in kc.writes if "required-actions" in w[1]]
+    # Security-key registration was already on in 26.8.1: not written. Password-free passkey
+    # registration was on too and is switched off (ruling (c): no passkey-only holder while the
+    # username form offers no passkey sign-in).
+    assert f"{WEBAUTHN_ACTIONS[1]}: disabled" in changes
+    assert kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is False
+    written = [w[1] for w in kc.writes if "required-actions" in w[1]]
+    assert written == [
+        f"/admin/realms/supportx/authentication/required-actions/{WEBAUTHN_ACTIONS[1]}"
+    ]
     kc.writes.clear()
     assert await _run(kc) == []  # idempotent
     assert kc.writes == []
@@ -189,7 +218,8 @@ async def test_a_fresh_26_8_1_realm_gets_everything_once() -> None:
 async def test_what_someone_switched_off_is_put_back() -> None:
     kc = Keycloak()
     await _run(kc)
-    kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] = False
+    kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] = False
+    kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] = True  # someone switched it on by hand
     kc.step(WEBAUTHN_STEP)["requirement"] = "DISABLED"
     kc.realm["webAuthnPolicyPasswordlessUserVerificationRequirement"] = "discouraged"
     kc.mappers["id-supportx-portal"][0]["config"] = {
@@ -197,10 +227,12 @@ async def test_what_someone_switched_off_is_put_back() -> None:
         "userinfo.token.claim": "true",
     }
     changes = await _run(kc)
-    assert f"{WEBAUTHN_ACTIONS[1]}: enabled" in changes
+    assert f"{WEBAUTHN_ACTIONS[0]}: enabled" in changes
+    assert f"{WEBAUTHN_ACTIONS[1]}: disabled" in changes
     assert "security keys offered as a second step" in changes
     assert "supportx-portal: authentication methods claim set back" in changes
-    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is False
     assert kc.realm["webAuthnPolicyPasswordlessUserVerificationRequirement"] == "required"
     assert kc.mappers["id-supportx-portal"][0]["config"] == AMR_MAPPER["config"]
 
@@ -247,6 +279,11 @@ async def test_each_steps_amr_reference_is_set_and_put_back() -> None:
     await _run(kc)
     for provider, value in AMR_REFERENCES.items():
         assert kc.reference(provider) == value
+    # #659's e2e: a recovery-code sign-in must say it used a second factor.
+    assert kc.reference("auth-recovery-authn-code-form") == "otp"
+    # Dev quick sign-in: a direct grant with password and code says so (else #658 refused it).
+    assert kc.reference("direct-grant-validate-password") == "pwd"
+    assert kc.reference("direct-grant-validate-otp") == "otp"
     otp = str(kc.step("auth-otp-form")["authenticationConfig"])
     kc.configs[otp]["config"] = {AMR_REFERENCE_KEY: "pwd", "default.reference.maxAge": "300"}
     kc.writes.clear()
@@ -280,8 +317,13 @@ async def test_a_custom_bound_browser_flow_is_skipped_and_logged(
     with caplog.at_level(logging.WARNING, logger="tooling.keycloak_identity"):
         changes = await _run(kc)
     assert "security keys offered as a second step" not in changes
+    # The direct-grant flow is its own: its amr references are still set.
     assert not [
-        w for w in kc.writes if "/authentication/" in w[1] and "required-actions" not in w[1]
+        w
+        for w in kc.writes
+        if "/authentication/" in w[1]
+        and "required-actions" not in w[1]
+        and "/executions/dg-" not in w[1]
     ]
     assert kc.step(WEBAUTHN_STEP)["requirement"] == "DISABLED"
     assert "custom browser flow corporate browser" in caplog.text
@@ -313,3 +355,49 @@ async def test_a_setting_keycloak_ignores_fails_the_run_naming_the_key_only() ->
             await _ensure_passwordless_policy(client, {}, "supportx")
     assert failed.value.key.startswith(PASSWORDLESS_PREFIX)
     assert "none" not in str(failed.value)  # the name, never the value
+
+
+async def test_a_registration_action_keycloak_keeps_on_fails_the_run_naming_it() -> None:
+    """Lane B (#658): ruling (c) rests on the password-free action being off; read it back."""
+    kc = Keycloak()
+    kc.ignore_actions = True
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(kc.handle), base_url="http://kc"
+    ) as client:
+        with pytest.raises(RealmSettingIgnoredError) as failed:
+            await _ensure_webauthn_actions(client, {}, "supportx")
+    assert failed.value.key == f"required action {WEBAUTHN_ACTIONS[1]}"
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is True  # still on: the run said so
+
+
+async def test_a_realm_set_up_before_the_recovery_reference_gets_it_on_the_next_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#661: realms #653's tooling set up (no recovery-code reference) get it at the next deploy."""
+    kc = Keycloak()
+    as_653 = {k: v for k, v in AMR_REFERENCES.items() if k != "auth-recovery-authn-code-form"}
+    monkeypatch.setattr(keycloak_identity, "AMR_REFERENCES", as_653)
+    await _run(kc)
+    assert kc.reference("auth-recovery-authn-code-form") is None  # as #653 left it
+    monkeypatch.undo()
+    kc.writes.clear()
+    assert "auth-recovery-authn-code-form: amr otp" in await _run(kc)
+    assert kc.reference("auth-recovery-authn-code-form") == "otp"
+    kc.writes.clear()
+    assert await _run(kc) == []  # then nothing more
+
+
+async def test_a_custom_or_missing_direct_grant_flow_is_left_alone(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    kc = Keycloak()
+    kc.realm["directGrantFlow"] = "operator grant"
+    with caplog.at_level(logging.WARNING, logger="tooling.keycloak_identity"):
+        await _run(kc)
+    assert kc.reference("direct-grant-validate-otp") is None
+    assert kc.reference("auth-otp-form") == "otp"  # the browser flow still done
+    assert "custom direct grant flow" in caplog.text
+    missing = Keycloak()
+    missing.direct_grant = False
+    await _run(missing)
+    assert missing.reference("auth-otp-form") == "otp"

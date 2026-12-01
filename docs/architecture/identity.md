@@ -40,6 +40,31 @@ console by hand.
   closes their live connection at once. Their Keycloak sessions stay, because one Keycloak user
   serves all of a person's tenants; signing in again here is refused.
 
+## The mobile app policy (REQ-SEC-047; WP-057 S6b, migration 0206)
+
+Set on Admin › Sign-in and security › Mobile app, saved on its own (If-Match on the settings'
+version, so a stale card gets 409 and never overwrites another card's save) and audited.
+
+**Enforced by the server:**
+- **Allowed** (on by default). Off: the app's sign-in is refused before anyone is provisioned or
+  any session exists, logged in the sign-in log (`mobile_not_allowed`), and the app is sent back
+  with `auth_error=mobile_not_allowed` plus `auth_message`, the organisation's own text in the
+  person's language (else the tenant's default; else none, and the app shows its label). The
+  text is plain, one line, at most 500 characters, cleaned on save and again on the way out.
+  Switching it off ends every mobile session of the tenant at once (a tenant marker checked for
+  mobile sessions only); web sessions carry on.
+- **Two-step sign-in on mobile:** someone without a second factor enrols before the app opens,
+  with no grace period.
+- **Session limits:** the mobile session's idle and absolute limits (idle 5 minutes to 24 hours,
+  absolute up to 30 days); none set, the person's web app's limits.
+
+**Enforced by the app, on the device (client-enforced):** the server states these through
+`GET /api/v1/auth/mobile/policy` (a mobile session only, policy only, no secrets) and cannot
+prove the device applied them:
+- asking for the phone's PIN or biometrics after the app was in the background longer than the
+  set time (1 to 60 minutes);
+- clearing the app's local data at sign-out (on by default).
+
 ## Single sign-on (REQ-SEC-007, REQ-SEC-008)
 
 Life cycle: **draft → tested → on ⇄ off**, removable at any time.
@@ -191,8 +216,20 @@ Life cycle: **draft → tested → on ⇄ off**, removable at any time.
 The identity step (`tooling/keycloak_identity.py`) prepares the realm on every deploy run, from
 lane C's step-0 capture of Keycloak 26.8.1:
 
-- **Registration:** `webauthn-register` and `webauthn-register-passwordless` stay enabled, so a
-  person can add a security key or a passkey.
+- **Registration:**
+  - `webauthn-register` stays enabled, so a person can add a security key as a second factor.
+  - `webauthn-register-passwordless` stays **disabled** until password-free sign-in works. This
+    is the coordinator's ruling (c), 2026-12-01, carried out in #658. While the username form
+    offers no passkey, such a key could only become a person's sole "factor", and Keycloak's
+    second step ignores it.
+  - The flag is `PASSWORDLESS_REGISTRATION` in `tooling/keycloak_identity.py`. Every deploy run
+    switches the action off again if someone enabled it by hand.
+  - The switch is realm-wide, not per MFA tenant: a password-free key has no use anywhere until
+    the form offers it.
+  - **Follow-up**, tied to item 30: turn the flag on with password-free sign-in, and from then
+    on refuse a password sign-in by a passkey-only holder on a tenant that requires MFA.
+  - People who registered a passkey before #658 follow the grace and enrol rules. When they add
+    a second factor, it is audited and they get a notice (ruling (b)).
 - **The bound browser flow only:** the step reads the realm's bound browser flow (`browserFlow`).
   If an operator bound a custom flow, SupportX leaves its steps alone and logs that it skipped
   it. Its arrangement, and offering security keys in it, is then theirs.
@@ -206,6 +243,11 @@ lane C's step-0 capture of Keycloak 26.8.1:
   `configurable: false` but stores the configs (lane C's re-run, 2026-11-30: all three linked).
   If it refuses one, the deploy logs that and goes on. The passwordless step's value comes with
   passwordless sign-in itself (see below).
+  The direct-grant flow's password and code steps get `pwd` and `otp` too. The dev quick
+  sign-in (D-151) is a direct grant with the persona's code, so without them its token had an
+  empty `amr` and the "second factor not used" rule refused every enrolled persona (lane C's
+  spike on 26.8.1, 2026-12-01: `[]` before, `["pwd", "otp"]` after). Production turns the
+  password grant off, so there it changes nothing. A custom bound direct-grant flow is skipped.
 - **The passwordless policy** is a security baseline, set again on every run:
   - a discoverable credential (`webAuthnPolicyPasswordlessResidentKey` "required"; the older
     `…RequireResidentKey` is deprecated in 26.x and never written);

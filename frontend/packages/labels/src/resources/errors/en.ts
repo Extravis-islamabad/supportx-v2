@@ -606,6 +606,7 @@ export const en = {
   'errors.field.invalid_choice': 'This is not one of the allowed values.',
   'errors.field.invalid_code': 'Use letters, digits, dots, dashes or underscores (up to 50).',
   'errors.field.invalid_colour': 'Choose a colour such as #1677ff.',
+  'errors.field.invalid_count': 'There are too few or too many of these.',
   'errors.field.invalid_currency': 'Use a three-letter currency code, such as USD or SAR.',
   'errors.field.invalid_date': 'Enter a date.',
   'errors.field.invalid_email': 'These addresses are not valid: {{addresses}}',
@@ -624,6 +625,7 @@ export const en = {
   'errors.field.invalid_sort': 'Choose between one and three sort fields.',
   'errors.field.invalid_tag': 'Tags may use letters, digits, spaces, dots and dashes (up to 40).',
   'errors.field.invalid_text': 'Enter text.',
+  'errors.field.invalid_type': 'This value has the wrong form.',
   'errors.field.invalid_value': 'This value is not valid for the field.',
   'errors.field.invalid_website': 'Enter a web address starting with http:// or https://.',
   'errors.field.invitation_days_out_of_range': 'Use between {{min}} and {{max}} days.',
@@ -639,10 +641,14 @@ export const en = {
   'errors.field.kb_vote_reason_for_no_only': 'A reason goes with "No" only.',
   'errors.field.kb_vote_reason_unknown': 'Choose one of the reasons offered.',
   'errors.field.key_cannot_change': "The field's API name cannot change.",
+  'errors.field.kind_changed':
+    "This question's kind changed. Past answers were given to the old kind.",
   'errors.field.languages_invalid': 'English is always offered; choose any of Arabic and Urdu too.',
   'errors.field.last_value': 'At least one value must stay in use.',
   'errors.field.level_does_nothing':
     'This level tells no one and does nothing. Add recipients or an action.',
+  'errors.field.level_dropped':
+    "This level is dropped. Past answers keep it, but new surveys can't give it.",
   'errors.field.level_too_many_actions': 'At most {{max}} actions per level.',
   'errors.field.level_too_many_recipients': 'At most {{max}} recipients per level.',
   'errors.field.levels_same_moment': 'Two levels run at the same moment. Give each its own time.',
@@ -672,6 +678,11 @@ export const en = {
   'errors.field.message_required': 'Write the message in English at least.',
   'errors.field.mfa_grace_out_of_range': 'Use between {{min}} and {{max}} days.',
   'errors.field.mfa_mode_invalid': 'Choose off, optional or required.',
+  'errors.field.mobile_invalid': 'Write the message in English, Arabic or Urdu.',
+  'errors.field.mobile_limits_both':
+    'Set both mobile session limits, or neither to use the web limits.',
+  'errors.field.mobile_out_of_range': 'Use between 1 and 60 minutes.',
+  'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
   'errors.field.month_out_of_range': 'Choose a month from the list.',
@@ -705,6 +716,7 @@ export const en = {
   'errors.field.offset_too_large':
     'A level can be at most 30 business days from its starting point.',
   'errors.field.one_day_required': 'Choose one day of the week.',
+  'errors.field.one_rating_required': 'A survey needs exactly one rating question.',
   'errors.field.one_target_required': 'Choose either a role or a support group.',
   'errors.field.operator_not_allowed': 'This comparison cannot be used with this field.',
   'errors.field.order_incomplete':
@@ -808,6 +820,8 @@ export const en = {
     'The certificate cannot be read: paste it in PEM format.',
   'errors.field.sso_client_id_required': 'Enter the client ID.',
   'errors.field.sso_client_rejected': 'The identity provider refused this client ID and secret.',
+  'errors.field.sso_client_secret_masked':
+    'That is the hidden form of the stored secret, not a new one. Leave the field empty to keep the stored secret, or enter the new secret.',
   'errors.field.sso_client_secret_required': 'Enter the client secret.',
   'errors.field.sso_discovery_invalid':
     'This address does not answer like an OpenID Connect issuer.',
@@ -844,6 +858,8 @@ export const en = {
     'At most three support accesses can be open at once. End one first.',
   'errors.field.support_ip_list_too_long': 'List at most 20 addresses or ranges.',
   'errors.field.support_text_too_long': 'This is too long.',
+  'errors.field.survey_definition_conflict':
+    'Another enabled survey already serves this record type.',
   'errors.field.system_calendar_fixed':
     'Around the clock always counts every hour. Only its name can change.',
   'errors.field.target_amount_invalid': 'Enter a whole number from 1 to 100,000.',
@@ -1081,6 +1097,8 @@ export const en = {
   'errors.ldap_dn_invalid': 'Enter a distinguished name such as OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable':
     'The identity service did not answer. The directory will be connected when it is back.',
+  'errors.ldap_federation_not_applied':
+    "The identity service didn't keep the directory settings. Your saved settings are unchanged; save them again.",
   'errors.ldap_federation_not_installed':
     'AD/LDAP is not turned on for this installation. Ask your administrator to enable it.',
   'errors.ldap_federation_refused':
@@ -1157,11 +1175,20 @@ export const en = {
     'Merging lets more people see these incidents: {{staff}} staff, {{requesters}} requesters of the incident you keep and {{followers}} requesters of the duplicate. Confirm to go ahead.',
   'errors.message_refused': 'The mail server refused the message.',
   'errors.method_not_allowed': 'This action is not supported here.',
+  'errors.mfa_enrolment_due':
+    'This organisation requires two-step sign-in and your time to set it up has ended. Sign out and sign in again to set it up.',
   'errors.mfa_enrolment_unavailable':
     'Two-step sign-in has to be set up first, but the sign-in service cannot be reached. Try again in a moment.',
+  'errors.mfa_not_used':
+    'This organisation requires two-step sign-in. Sign in again and use your authenticator app or security key when asked.',
   'errors.mfa_reset_not_signed_in':
     'This person has not signed in yet, so there is nothing to reset.',
   'errors.mfa_reset_own': 'You cannot reset your own two-step sign-in. Ask another administrator.',
+  'errors.mobile_mfa_enrolment_required':
+    'Your organisation requires two-step sign-in on the mobile app. Set it up in your account, then switch again.',
+  'errors.mobile_not_allowed':
+    'Your organisation does not allow the mobile app. Use SupportX in a web browser.',
+  'errors.mobile_session_required': 'Only the SupportX mobile app can read this.',
   'errors.monitoring_connection_name_taken': 'Another MonetX connection already has this name.',
   'errors.monitoring_connection_not_found': 'The MonetX connection was not found.',
   'errors.name_taken': 'This name is already used.',
@@ -1280,6 +1307,8 @@ export const en = {
   'errors.report_schedule_not_found': 'This schedule does not exist or is not yours.',
   'errors.report_timeout':
     'The report took longer than {{seconds}} seconds and was stopped. Narrow the date range or the filters and try again.',
+  'errors.request_in_fulfilment':
+    "This request is already being fulfilled, so this change can't be made. Fulfilment follows the approved request.",
   'errors.request_not_awaiting_answers': 'This request is no longer waiting for answers.',
   'errors.request_too_slow':
     'This took too long to finish, so it was stopped. Try a narrower search or filter, or try again later.',
@@ -1350,6 +1379,8 @@ export const en = {
     "Your organisation requires single sign-on. Sign in with your organisation's account instead of a password.",
   'errors.sso_required_needs_break_glass':
     'Name at least one emergency (break-glass) administrator with two-step sign-in before requiring single sign-on.',
+  'errors.sso_secret_not_kept':
+    "The sign-in service lost this set-up's client secret. Nothing was saved; enter the client secret again and save.",
   'errors.sso_switch_off_first':
     'Switch the set-up off before changing how it connects, so nobody is locked out.',
   'errors.sso_switched_off': 'Switch the set-up on, or change it, before testing it.',
@@ -1379,6 +1410,17 @@ export const en = {
     "A new link can only be sent before the engineer's first sign-in, for access confirmed by e-mail.",
   'errors.support_sign_in_brokered':
     "An Extravis support account signs in with its own password and second step, never through your organisation's sign-in provider.",
+  'errors.survey_anonymity_locked':
+    'This survey promised its respondents anonymity, so it stays anonymous.',
+  'errors.survey_definition_conflict':
+    'Another enabled survey already serves this record type. Disable it first.',
+  'errors.survey_definition_not_found': 'This survey does not exist or you cannot see it.',
+  'errors.survey_draft_exists':
+    'This survey already has a draft open. Continue editing that draft.',
+  'errors.survey_no_draft': 'This survey has no open draft. Open one to make changes.',
+  'errors.survey_not_published': 'Publish this survey before enabling it.',
+  'errors.survey_retired': 'This survey is retired and can no longer change.',
+  'errors.survey_version_not_found': 'This version of the survey does not exist.',
   'errors.survivor_is_a_child':
     '{{display_id}} is a child of another incident, so it cannot take children.',
   'errors.system_calendar_required':

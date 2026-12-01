@@ -556,6 +556,7 @@ export const ar: LabelResource = {
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',
   'errors.field.invalid_code': 'استخدم حروفًا أو أرقامًا أو نقاطًا أو شرطات (حتى 50).',
   'errors.field.invalid_colour': 'اختر لونًا مثل #1677ff.',
+  'errors.field.invalid_count': 'العدد أقل أو أكثر من المسموح.',
   'errors.field.invalid_currency': 'استخدم رمز عملة من ثلاثة أحرف، مثل USD أو SAR.',
   'errors.field.invalid_date': 'أدخل تاريخًا.',
   'errors.field.invalid_email': 'هذه العناوين غير صالحة: {{addresses}}',
@@ -574,6 +575,7 @@ export const ar: LabelResource = {
   'errors.field.invalid_sort': 'اختر من حقل إلى ثلاثة حقول للترتيب.',
   'errors.field.invalid_tag': 'يمكن أن تحتوي الوسوم على حروف وأرقام ومسافات ونقاط وشرطات (حتى 40).',
   'errors.field.invalid_text': 'أدخل نصًا.',
+  'errors.field.invalid_type': 'هذه القيمة بصيغة غير صحيحة.',
   'errors.field.invalid_value': 'هذه القيمة غير صالحة لهذا الحقل.',
   'errors.field.invalid_website': 'أدخل عنوان ويب يبدأ بـ http:// أو https://.',
   'errors.field.invitation_days_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',
@@ -589,10 +591,13 @@ export const ar: LabelResource = {
   'errors.field.kb_vote_reason_for_no_only': 'السبب يُذكر مع «لا» فقط.',
   'errors.field.kb_vote_reason_unknown': 'اختر أحد الأسباب المعروضة.',
   'errors.field.key_cannot_change': 'لا يمكن تغيير اسم الحقل في الواجهة البرمجية.',
+  'errors.field.kind_changed': 'تغيّر نوع هذا السؤال. أُعطيت الإجابات السابقة للنوع القديم.',
   'errors.field.languages_invalid': 'الإنجليزية متاحة دائمًا؛ اختر العربية أو الأردية أيضًا.',
   'errors.field.last_value': 'يجب أن تبقى قيمة واحدة على الأقل قيد الاستخدام.',
   'errors.field.level_does_nothing':
     'هذا المستوى لا يُبلغ أحدًا ولا ينفذ شيئًا. أضف مستلمين أو إجراءً.',
+  'errors.field.level_dropped':
+    'سيُحذف هذا المستوى. تحتفظ به الإجابات السابقة، لكن لن تمنحه الاستبيانات الجديدة.',
   'errors.field.level_too_many_actions': 'يُسمح بـ {{max}} إجراءات على الأكثر لكل مستوى.',
   'errors.field.level_too_many_recipients': 'يُسمح بـ {{max}} مستلمًا على الأكثر لكل مستوى.',
   'errors.field.levels_same_moment':
@@ -622,6 +627,11 @@ export const ar: LabelResource = {
   'errors.field.message_required': 'اكتب الرسالة بالإنجليزية على الأقل.',
   'errors.field.mfa_grace_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',
   'errors.field.mfa_mode_invalid': 'اختر معطّلة أو اختيارية أو مطلوبة.',
+  'errors.field.mobile_invalid': 'اكتب الرسالة بالإنجليزية أو العربية أو الأردية.',
+  'errors.field.mobile_limits_both':
+    'حدد حدّي جلسة الهاتف معًا، أو اتركهما فارغين لاستخدام حدود الويب.',
+  'errors.field.mobile_out_of_range': 'استخدم ما بين 1 و60 دقيقة.',
+  'errors.field.mobile_too_long': 'اجعل الرسالة في حدود 500 حرف.',
   'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
   'errors.field.month_out_of_range': 'اختر شهرًا من القائمة.',
   'errors.field.move_articles_first': 'لا يزال هذا الموضوع يحتوي على مقالات. اختر إلى أين تُنقل.',
@@ -652,6 +662,7 @@ export const ar: LabelResource = {
   'errors.field.oauth_certificate_invalid': 'الصق الشهادة ومفتاحها الخاص RSA، كلاهما بصيغة PEM.',
   'errors.field.offset_too_large': 'يمكن أن يبعد المستوى 30 يوم عمل على الأكثر عن نقطة بدايته.',
   'errors.field.one_day_required': 'اختر يومًا واحدًا من الأسبوع.',
+  'errors.field.one_rating_required': 'يحتاج الاستبيان إلى سؤال تقييم واحد بالضبط.',
   'errors.field.one_target_required': 'اختر دورًا أو مجموعة دعم.',
   'errors.field.operator_not_allowed': 'لا يمكن استخدام هذه المقارنة مع هذا الحقل.',
   'errors.field.order_incomplete':
@@ -748,6 +759,8 @@ export const ar: LabelResource = {
   'errors.field.sso_certificate_unreadable': 'تعذّرت قراءة الشهادة: الصقها بصيغة PEM.',
   'errors.field.sso_client_id_required': 'أدخل معرّف العميل.',
   'errors.field.sso_client_rejected': 'رفض مزوّد الهوية معرّف العميل وكلمة السر هذين.',
+  'errors.field.sso_client_secret_masked':
+    'هذه هي الصيغة المخفية للسر المخزّن، وليست سرًا جديدًا. اترك الحقل فارغًا للإبقاء على السر المخزّن، أو أدخل السر الجديد.',
   'errors.field.sso_client_secret_required': 'أدخل كلمة سر العميل.',
   'errors.field.sso_discovery_invalid': 'هذا العنوان لا يجيب كجهة إصدار OpenID Connect.',
   'errors.field.sso_discovery_unreachable':
@@ -784,6 +797,7 @@ export const ar: LabelResource = {
     'يمكن فتح ثلاثة وصولات دعم كحد أقصى في وقت واحد. أنهِ أحدها أولًا.',
   'errors.field.support_ip_list_too_long': 'اذكر 20 عنوانًا أو نطاقًا كحد أقصى.',
   'errors.field.support_text_too_long': 'هذا طويل جدًا.',
+  'errors.field.survey_definition_conflict': 'يخدم استبيان مفعَّل آخر هذا النوع من السجلات.',
   'errors.field.system_calendar_fixed':
     'على مدار الساعة يحتسب دائمًا كل ساعة. يمكن تغيير اسمه فقط.',
   'errors.field.target_amount_invalid': 'أدخل عددًا صحيحًا من 1 إلى 100000.',
@@ -1001,6 +1015,8 @@ export const ar: LabelResource = {
   'errors.ldap_bind_password_missing': 'لا توجد كلمة مرور ربط محفوظة. أدخلها مرة أخرى.',
   'errors.ldap_dn_invalid': 'أدخل اسمًا مميزًا مثل OU=People,DC=example,DC=com.',
   'errors.ldap_federation_keycloak_unavailable': 'لم تستجب خدمة الهوية. سيُربط الدليل عند عودتها.',
+  'errors.ldap_federation_not_applied':
+    'لم تحتفظ خدمة الهوية بإعدادات الدليل. إعداداتك المحفوظة لم تتغيّر؛ احفظها مرة أخرى.',
   'errors.ldap_federation_not_installed':
     'لم يتم تفعيل AD/LDAP في هذا التثبيت. اطلب من المسؤول تفعيله.',
   'errors.ldap_federation_refused':
@@ -1075,11 +1091,20 @@ export const ar: LabelResource = {
     'الدمج يسمح لعدد أكبر برؤية هذه الحوادث: {{staff}} من الموظفين و{{requesters}} من مقدمي طلب الحادث المُبقى و{{followers}} من مقدمي طلب الحادث المكرر. أكّد للمتابعة.',
   'errors.message_refused': 'رفض خادم البريد الرسالة.',
   'errors.method_not_allowed': 'هذا الإجراء غير مدعوم هنا.',
+  'errors.mfa_enrolment_due':
+    'تشترط هذه المؤسسة تسجيل الدخول بخطوتين وانتهت مهلة إعداده. سجّل الخروج ثم سجّل الدخول مجددًا لإعداده.',
   'errors.mfa_enrolment_unavailable':
     'يجب إعداد تسجيل الدخول بخطوتين أولًا، لكن تعذّر الوصول إلى خدمة تسجيل الدخول. حاول مجددًا بعد قليل.',
+  'errors.mfa_not_used':
+    'تشترط هذه المؤسسة تسجيل الدخول بخطوتين. سجّل الدخول مجددًا واستخدم تطبيق المصادقة أو مفتاح الأمان عند طلبه.',
   'errors.mfa_reset_not_signed_in': 'لم يسجّل هذا الشخص الدخول بعد، فلا يوجد ما يُعاد تعيينه.',
   'errors.mfa_reset_own':
     'لا يمكنك إعادة تعيين تسجيل الدخول بخطوتين الخاص بك. اطلب ذلك من مسؤول آخر.',
+  'errors.mobile_mfa_enrolment_required':
+    'تتطلب مؤسستك تسجيل الدخول بخطوتين في تطبيق الهاتف. أعدّه في حسابك، ثم بدّل مرة أخرى.',
+  'errors.mobile_not_allowed':
+    'لا تسمح مؤسستك باستخدام تطبيق الهاتف. استخدم SupportX في متصفح الويب.',
+  'errors.mobile_session_required': 'لا يمكن قراءة هذا إلا من تطبيق SupportX للهاتف.',
   'errors.monitoring_connection_name_taken': 'يوجد اتصال MonetX آخر بهذا الاسم.',
   'errors.monitoring_connection_not_found': 'لم يُعثر على اتصال MonetX.',
   'errors.name_taken': 'هذا الاسم مستخدم بالفعل.',
@@ -1187,6 +1212,8 @@ export const ar: LabelResource = {
   'errors.report_schedule_not_found': 'هذه الجدولة غير موجودة أو ليست لك.',
   'errors.report_timeout':
     'استغرق التقرير أكثر من {{seconds}} ثانية فتم إيقافه. ضيّق نطاق التاريخ أو عوامل التصفية ثم حاول مرة أخرى.',
+  'errors.request_in_fulfilment':
+    'يجري تنفيذ هذا الطلب بالفعل، لذا لا يمكن إجراء هذا التغيير. يتبع التنفيذ الطلب المعتمد.',
   'errors.request_not_awaiting_answers': 'لم يعد هذا الطلب بانتظار الإجابات.',
   'errors.request_too_slow':
     'استغرق هذا وقتًا طويلًا فأُوقف. جرّب بحثًا أو تصفية أضيق، أو حاول لاحقًا.',
@@ -1252,6 +1279,8 @@ export const ar: LabelResource = {
     'تشترط مؤسستك الدخول الموحد. سجّل الدخول بحساب مؤسستك بدلًا من كلمة المرور.',
   'errors.sso_required_needs_break_glass':
     'عيّن مسؤول طوارئ واحدًا على الأقل لديه تسجيل الدخول بخطوتين قبل اشتراط الدخول الموحد.',
+  'errors.sso_secret_not_kept':
+    'فقدت خدمة تسجيل الدخول السرّ الخاص بهذا الإعداد. لم يُحفظ أي شيء؛ أدخل السرّ مرة أخرى ثم احفظ.',
   'errors.sso_switch_off_first': 'أوقف الإعداد قبل تغيير طريقة اتصاله، حتى لا يُحرم أحد من الدخول.',
   'errors.sso_switched_off': 'شغّل الإعداد أو غيّره قبل اختباره.',
   'errors.sso_test_not_found': 'انتهى هذا الاختبار. ابدأ اختبارًا جديدًا.',
@@ -1277,6 +1306,15 @@ export const ar: LabelResource = {
     'لا يمكن إرسال رابط جديد إلا قبل أول تسجيل دخول للمهندس، وللوصول المؤكَّد بالبريد الإلكتروني.',
   'errors.support_sign_in_brokered':
     'يسجّل حساب دعم Extravis الدخول بكلمة مروره وخطوته الثانية فقط، ولا يستخدم أبدًا موفّر تسجيل الدخول لمؤسستك.',
+  'errors.survey_anonymity_locked':
+    'وعد هذا الاستبيان المجيبين بعدم الكشف عن هويتهم، لذا يبقى مجهول الهوية.',
+  'errors.survey_definition_conflict': 'يخدم استبيان مفعَّل آخر هذا النوع من السجلات. عطّله أولًا.',
+  'errors.survey_definition_not_found': 'هذا الاستبيان غير موجود أو لا يمكنك رؤيته.',
+  'errors.survey_draft_exists': 'لهذا الاستبيان مسودة مفتوحة. تابع تعديل تلك المسودة.',
+  'errors.survey_no_draft': 'لا توجد مسودة مفتوحة لهذا الاستبيان. افتح واحدة لإجراء التغييرات.',
+  'errors.survey_not_published': 'انشر هذا الاستبيان قبل تفعيله.',
+  'errors.survey_retired': 'هذا الاستبيان متقاعد ولم يعد يتغير.',
+  'errors.survey_version_not_found': 'هذا الإصدار من الاستبيان غير موجود.',
   'errors.survivor_is_a_child': '{{display_id}} حادث فرعي لحادث آخر، فلا يمكن أن يأخذ حوادث فرعية.',
   'errors.system_calendar_required': 'تحتفظ كل مؤسسة بهذا التقويم، لذا لا يمكن حذفه.',
   'errors.system_role_immutable': 'لا يمكن تغيير الأدوار المضمّنة أو حذفها.',

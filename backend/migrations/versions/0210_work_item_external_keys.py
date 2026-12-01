@@ -11,7 +11,7 @@ Expand only, no data step:
 The downgrade stops while any tenant has a key (rule 5h), then drops the table.
 
 Revision ID: 0210
-Revises: 0205
+Revises: 0206
 Created: 2026-11-25
 """
 
@@ -24,7 +24,7 @@ from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0210"
 # main's head when written; re-pointed onto main's head at its queue turn.
-down_revision: str | None = "0205"
+down_revision: str | None = "0206"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

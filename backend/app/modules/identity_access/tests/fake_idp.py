@@ -38,6 +38,9 @@ class FakeUser:
     organizations: dict[str, uuid.UUID] = field(default_factory=dict)  # alias -> tenant id
     # A sign-in through an identity provider (WP-057 S1b): Keycloak's `sx_idp` claim.
     identity_provider: str | None = None
+    # How the sign-in authenticated (the realm's AMR mapper, WP-057 S6a): ("hwk",) for a
+    # security key, ("otp",) for a code; empty for a password alone (Keycloak then sends none).
+    amr: tuple[str, ...] = ()
 
 
 @dataclass
@@ -99,6 +102,8 @@ class FakeIdp:
             claims["nonce"] = nonce
         if user.identity_provider is not None:
             claims["sx_idp"] = user.identity_provider
+        if user.amr:
+            claims["amr"] = list(user.amr)
         return {**claims, **self.token_overrides}
 
     def issue_code(self, authorize_url: str, user: FakeUser) -> tuple[str, str]:

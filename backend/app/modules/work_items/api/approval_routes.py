@@ -182,6 +182,13 @@ class ApprovalOut(BaseModel):
         description="Requests: the approval this one was escalated from (REQ-SR-034); the "
         "first of the two to decide settles it.",
     )
+    kept_from_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "Requests (D-192): kept into this round from the decision it names, after a change "
+            "that did not affect its stage; the system kept it, the approver decided nothing new."
+        ),
+    )
     clarification: ClarificationOut | None = Field(
         default=None, description="Requests: the latest question asked on it (REQ-SR-037)."
     )
@@ -224,6 +231,7 @@ class ApprovalOut(BaseModel):
             on_behalf_of_id=row.on_behalf_of_id,
             round=row.round,
             escalated_from_id=row.escalated_from_id,
+            kept_from_id=row.kept_from_id,
             clarification=ClarificationOut.of(clarification) if clarification else None,
             created_at=row.created_at,
             version=row.version,
