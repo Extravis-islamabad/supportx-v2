@@ -3,10 +3,16 @@ Local AI model servers (WP-037; REQ-AI-003, 004, 058; D-131). Each server is one
 own volume: `llm-cpu` (chat, llama.cpp server, CPU only), `llm-embed` (embeddings, bge-m3) and,
 optionally, `llm-gpu` (chat on a GPU node, vLLM), which then answers instead of `llm-cpu`.
 
-Before a server starts, its `weights` init container fetches any missing file from ai.mirror (when
-set) into the model's volume, then checks every file against the sha256 pinned in values. A missing
-file with no mirror, or a mismatch, stops the pod: it never serves unverified weights. Air-gapped
-installs leave ai.mirror empty, and the installer (WP-014c) fills the volume.
+Before a server starts, its `weights` init container puts any missing file into the model's volume,
+then checks every file against the sha256 pinned in values. A missing file it cannot get, or a
+mismatch, stops the pod: it never serves unverified weights. Where missing files come from
+(ai.weights.source):
+- `mirror`: downloaded from ai.mirror (a connected install); none with ai.mirror empty.
+- `bundle` (air-gapped, AI-005, D-197): copied from the offline bundle's volume, mounted read-only
+  at /bundle (ai/<repo>/resolve/<revision>/<path>, the mirror's own layout, from make ai-bundle).
+  Nothing is downloaded, and the model servers get no egress at all (networkpolicies.yaml).
+  Only the model volume is pruned, never the bundle: it keeps the previous release's revisions,
+  so a helm rollback copies them back offline.
 
 Only the API and the consumers worker (the gateway, the re-embed schedule) reach the servers
 (networkpolicies.yaml). One copy each, so no PDB: one would block every node drain.
@@ -24,19 +30,27 @@ Only the API and the consumers worker (the gateway, the re-embed schedule) reach
       fetch() {
         path="$1"; sum="$2"
         if [ ! -f "$dir/$path" ]; then
-          if [ -z "${MIRROR}" ]; then
-            echo "weights: $path is missing and no mirror is set (air-gapped: the installer fills this volume)" >&2
-            exit 1
-          fi
           mkdir -p "$(dirname "$dir/$path")"
-          curl -fsSL --retry 5 -o "$dir/$path.part" "${MIRROR}/{{ .model.repo }}/resolve/{{ .model.revision }}/$path"
+          if [ "${SOURCE}" = bundle ]; then
+            src="/bundle/ai/{{ .model.repo }}/resolve/{{ .model.revision }}/$path"
+            if [ ! -f "$src" ]; then
+              echo "weights: $path is not in the offline bundle ($src): install this release's bundle" >&2
+              exit 1
+            fi
+            cp "$src" "$dir/$path.part"
+          elif [ -z "${MIRROR}" ]; then
+            echo "weights: $path is missing and no mirror is set (air-gapped: set ai.weights.source=bundle)" >&2
+            exit 1
+          else
+            curl -fsSL --retry 5 -o "$dir/$path.part" "${MIRROR}/{{ .model.repo }}/resolve/{{ .model.revision }}/$path"
+          fi
           mv "$dir/$path.part" "$dir/$path"
         fi
         if ! echo "$sum  $dir/$path" | sha256sum -c --quiet -; then
           echo "weights: $path does not match its pinned sha256; refusing to start" >&2
-          # With a mirror, the bad copy goes, so the next start downloads it again; without one
-          # it stays for the installer or an administrator to replace.
-          if [ -n "${MIRROR}" ]; then rm -f "$dir/$path"; fi
+          # With a mirror or a bundle, the bad copy goes, so the next start gets it again;
+          # otherwise it stays for an administrator to replace.
+          if [ -n "${MIRROR}" ] || [ "${SOURCE}" = bundle ]; then rm -f "$dir/$path"; fi
           exit 1
         fi
       }
@@ -52,14 +66,20 @@ Only the API and the consumers worker (the gateway, the re-embed schedule) reach
         rm -rf "$old" 2>/dev/null || echo "weights: could not remove $old (left in place)" >&2
       done
       echo "weights: verified"
+  {{- $bundle := eq $root.Values.ai.weights.source "bundle" }}
   env:
-    - {name: MIRROR, value: {{ $root.Values.ai.mirror | trimSuffix "/" | quote }}}
+    - {name: SOURCE, value: {{ $root.Values.ai.weights.source | quote }}}
+    # A bundle install never downloads, whatever ai.mirror says.
+    - {name: MIRROR, value: {{ ternary "" ($root.Values.ai.mirror | trimSuffix "/") $bundle | quote }}}
   {{- include "supportx.containerSecurityContext" $root | nindent 2 }}
   resources:
     {{- toYaml $root.Values.ai.local.weightsResources | nindent 4 }}
   volumeMounts:
     - {name: models, mountPath: /models}
     - {name: tmp, mountPath: /tmp}
+    {{- if $bundle }}
+    - {name: bundle, mountPath: /bundle, readOnly: true}
+    {{- end }}
 {{- end -}}
 
 {{- define "supportx.aiServer" -}}
@@ -169,6 +189,12 @@ spec:
             claimName: {{ include "supportx.name" $c }}-models
         - name: tmp
           emptyDir: {}
+        {{- if eq $root.Values.ai.weights.source "bundle" }}
+        - name: bundle
+          persistentVolumeClaim:
+            claimName: {{ $root.Values.ai.weights.bundle.claimName }}
+            readOnly: true
+        {{- end }}
         {{- if .shm }}
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 2Gi}
@@ -176,6 +202,12 @@ spec:
 {{- end -}}
 
 {{- $ai := .Values.ai }}
+{{- if not (has $ai.weights.source (list "mirror" "bundle")) }}
+{{- fail "ai.weights.source must be mirror or bundle" }}
+{{- end }}
+{{- if and (eq $ai.weights.source "bundle") (not $ai.weights.bundle.claimName) }}
+{{- fail "ai.weights.source=bundle needs ai.weights.bundle.claimName: the volume holding the offline bundle's ai/ folder" }}
+{{- end }}
 {{- if and $ai.gpu.enabled (not $ai.local.enabled) }}
 {{- fail "ai.gpu needs ai.local: embeddings always run on the CPU server" }}
 {{- end }}
