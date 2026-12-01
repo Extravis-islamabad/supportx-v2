@@ -161,6 +161,9 @@ export function AiSettingsPage() {
                         key={feature.code}
                         id={`ai-feature-${feature.code}`}
                         label={t(`ai_feature.${feature.code}`)}
+                        help={t('ai.guard.input_limit', {
+                          count: feature.input_limit,
+                        })}
                         control={
                           <Switch
                             checked={!off}

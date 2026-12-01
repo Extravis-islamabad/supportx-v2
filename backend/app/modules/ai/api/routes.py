@@ -70,6 +70,7 @@ class FeatureOut(BaseModel):
     code: str
     area: AiArea
     enabled: bool
+    input_limit: int = Field(description="Characters read; over it, the newest part is used.")
 
 
 SummarySource = Literal["description", "replies", "public_notes", "private_notes"]
@@ -111,6 +112,7 @@ class AiSettingsOut(BaseModel):
                     code=f.code,
                     area=f.area,
                     enabled=row.enabled and f.code not in row.disabled_features,
+                    input_limit=f.input_limit,
                 )
                 for f in FEATURES
             ],
@@ -208,10 +210,20 @@ class SummaryOut(BaseModel):
     includes_private: bool
     call_id: uuid.UUID | None
     version: int | None
+    # REQ-AI-022 / 017, from the summary's logged call: the harmful-output check could not
+    # say (shown "not checked"), and only the newest part of a long conversation was read.
+    checked: bool = True
+    truncated: bool = False
 
     @classmethod
-    def of(cls, row: AiSummary | None, *, includes_private: bool) -> "SummaryOut":
-        """From the stored row (or none)."""
+    def of(
+        cls,
+        row: AiSummary | None,
+        *,
+        includes_private: bool,
+        flags: tuple[bool, bool] = (True, False),
+    ) -> "SummaryOut":
+        """From the stored row (or none); `flags` is (checked, truncated) from its call."""
         if row is None:
             return cls(
                 summary=None,
@@ -230,6 +242,8 @@ class SummaryOut(BaseModel):
             includes_private=row.level == summaries.WITH_PRIVATE,
             call_id=row.call_id,
             version=row.version,
+            checked=flags[0],
+            truncated=flags[1],
         )
 
 
@@ -249,7 +263,8 @@ async def get_summary(
     """The latest summary at your level (with private notes when the admin chose them)."""
     row = await summaries.current(session, subject, record_type, record_id)
     sources = summary_sources(await settings_row(session))
-    return SummaryOut.of(row, includes_private="private_notes" in sources)
+    flags = await calls.guardrail_flags(session, None if row is None else row.call_id)
+    return SummaryOut.of(row, includes_private="private_notes" in sources, flags=flags)
 
 
 @router.post(
@@ -270,7 +285,8 @@ async def refresh_summary(
 ) -> SummaryOut:
     """Through the gateway: your permission, the plan, the switches, masking and the log."""
     row = await summaries.refresh(session, subject, gateway, record_type, record_id)
-    return SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE)
+    flags = await calls.guardrail_flags(session, row.call_id)
+    return SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE, flags=flags)
 
 
 # --- writing help (WP-038, REQ-INC-136) -----------------------------------------------------------
@@ -299,6 +315,8 @@ class WritingOut(BaseModel):
     text: str
     model: str
     call_id: uuid.UUID
+    checked: bool = Field(description="False: the harmful-output check could not say.")
+    truncated: bool = Field(description="True: only the newest part of the record was read.")
 
 
 @router.post(
@@ -332,4 +350,10 @@ async def post_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         style=body.style,
         language=body.language,
     )
-    return WritingOut(text=answer.text, model=answer.model, call_id=answer.call_id)
+    return WritingOut(
+        text=answer.text,
+        model=answer.model,
+        call_id=answer.call_id,
+        checked=answer.checked,
+        truncated=answer.truncated,
+    )

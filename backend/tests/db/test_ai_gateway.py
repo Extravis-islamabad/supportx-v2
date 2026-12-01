@@ -124,7 +124,10 @@ class World:
 
     async def calls(self, tenant: uuid.UUID | None = None) -> Sequence[AiCall]:
         async with self.session(tenant) as session:
-            found = await session.scalars(select(AiCall).order_by(AiCall.created_at))
+            # The features' calls; each answer's own safety check (WP-059a S2a) is apart.
+            found = await session.scalars(
+                select(AiCall).where(AiCall.feature != "safety_check").order_by(AiCall.created_at)
+            )
             return list(found.all())
 
 
@@ -437,8 +440,9 @@ async def test_an_erased_person_s_call_text_goes_at_once(world: World) -> None:
         await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
         await gateway.chat(session, other, feature="conversation_summary", messages=SUMMARY)
     async with world.session() as session:
-        assert await erase_person(session, tech.user_id) == 1
-    assert await _audited(world, "ai.calls_erased") == [{"calls": 1}]  # D-131
+        # Their call and its answer's safety check (WP-059a S2a), both theirs.
+        assert await erase_person(session, tech.user_id) == 2
+    assert await _audited(world, "ai.calls_erased") == [{"calls": 2}]  # D-131
     by_user = {c.user_id: c for c in await world.calls()}
     assert by_user[tech.user_id].masked_input is None
     assert by_user[tech.user_id].output is None

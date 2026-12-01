@@ -9,7 +9,7 @@ import {
   type WritingAnswer,
   type WritingRequest,
 } from '@supportx/api-client';
-import { describeError, Drawer, lengthLimit, useLabel } from '@supportx/ui';
+import { describeError, Drawer, lengthLimit, ToneTag, useLabel } from '@supportx/ui';
 
 import { asParagraphs, plainText } from './writingText';
 
@@ -176,6 +176,20 @@ export function WritingHelp({
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {t('ai.writing.review', { model: answer.model })}
               </Typography.Text>
+              {(answer.truncated || !answer.checked) && (
+                <Flex gap={4} wrap>
+                  {answer.truncated && (
+                    <ToneTag tone="default" testId="writing-help-truncated">
+                      {t('ai.guard.truncated')}
+                    </ToneTag>
+                  )}
+                  {!answer.checked && (
+                    <ToneTag tone="warning" testId="writing-help-not-checked">
+                      {t('ai.guard.not_checked')}
+                    </ToneTag>
+                  )}
+                </Flex>
+              )}
               <Typography.Paragraph
                 dir="auto"
                 style={{ whiteSpace: 'pre-line', marginBottom: 0 }}

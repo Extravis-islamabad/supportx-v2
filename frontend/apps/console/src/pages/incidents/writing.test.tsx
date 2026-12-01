@@ -26,6 +26,7 @@ const settings = (off: string[] = []): AiSettings => ({
     code,
     area: 'writing' as const,
     enabled: !off.includes(code),
+    input_limit: 24000,
   })),
   provider: { name: 'fake', model: 'qwen3-4b', external: false },
 });
@@ -53,6 +54,8 @@ function api(off: string[] = []) {
           text: 'We are testing the fix.\n\nPlease try <again> tomorrow.',
           model: 'qwen3-4b',
           call_id: CALL,
+          checked: true,
+          truncated: false,
         },
       },
       [`POST /api/v1/ai/calls/${CALL}/outcome`]: { status: 204 },
