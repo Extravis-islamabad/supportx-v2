@@ -31,7 +31,11 @@ from app.modules.monitoring_integrations.service.incident_port import (
     clear_incident_entry,
     register_incident_entry,
 )
-from app.modules.monitoring_integrations.service.problems import ensure_replay, problems_schedule
+from app.modules.monitoring_integrations.service.problems import (
+    CATCH_UP_EVERY,
+    ensure_replay,
+    problems_schedule,
+)
 from app.modules.monitoring_integrations.service.realtime import ROUTES
 from app.modules.monitoring_integrations.service.topology import topology_schedule
 from app.shared.connectors.ports import ConnectorCategory
@@ -77,8 +81,12 @@ module = ModuleSpec(
         ScheduleSpec("monitoring_integrations__topology", 60, topology_schedule),
         # Every 15 s: the watched CIs' health, so a change reaches open screens live.
         ScheduleSpec("monitoring_integrations__health", 15, refresh_schedule),
-        # Every minute: each connection's due problem catch-up (every 5 minutes; S7a).
-        ScheduleSpec("monitoring_integrations__problems", 60, problems_schedule),
+        # Every 5 minutes: each connection's problem catch-up (S7a, as approved and documented).
+        ScheduleSpec(
+            "monitoring_integrations__problems",
+            CATCH_UP_EVERY.total_seconds(),
+            problems_schedule,
+        ),
     ],
     on_startup=[_startup],
     events=EVENTS,

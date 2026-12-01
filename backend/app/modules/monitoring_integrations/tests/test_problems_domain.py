@@ -360,3 +360,13 @@ async def _fail_if_read(_session: object) -> list[Any]:
     """A read-only tenant's run must stop before looking for due connections."""
     msg = "read-only tenant: nothing may be read or written"
     raise AssertionError(msg)
+
+
+def test_the_problems_catch_up_runs_every_five_minutes() -> None:
+    # The approved and documented period (docs/architecture/monitoring.md): pinned here.
+    from app.modules.monitoring_integrations import module  # noqa: PLC0415 - the wired spec
+    from app.shared.schedules import ScheduleSpec  # noqa: PLC0415 - beside the spec it reads
+
+    specs = [s for s in module.schedules if isinstance(s, ScheduleSpec)]
+    [spec] = [s for s in specs if s.name == "monitoring_integrations__problems"]
+    assert spec.every_seconds == 300

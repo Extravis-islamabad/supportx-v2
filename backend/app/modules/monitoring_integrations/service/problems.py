@@ -656,7 +656,7 @@ async def catch_up(
 
 
 async def problems_schedule(database: Database, settings: Settings) -> None:
-    """Every minute: each tenant's due catch-ups (only with the entry point wired)."""
+    """Every 5 minutes: each tenant's due catch-ups (only with the entry point wired)."""
     if incident_port.incident_entry() is None:
         return  # no incidents can be made yet: nothing is read or stored
     now = datetime.now(UTC)
