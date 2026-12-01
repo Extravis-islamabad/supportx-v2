@@ -1849,6 +1849,7 @@ export const en = {
   'sign_in_reason.mfa_enrolment_due': 'Two-step sign-in not set up in time',
   'sign_in_reason.mfa_enrolment_unavailable': 'Two-step sign-in set-up could not be started',
   'sign_in_reason.mfa_not_used': 'Two-step sign-in not used',
+  'sign_in_reason.mobile_mfa_enrolment_required': 'Two-step sign-in needed for the mobile app',
   'sign_in_reason.mobile_not_allowed': 'Mobile app not allowed',
   'sign_in_reason.other': 'Another reason',
   'sign_in_reason.reauth_failed': 'Could not confirm it was them',
