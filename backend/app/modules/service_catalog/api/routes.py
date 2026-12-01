@@ -100,8 +100,8 @@ class QuestionIO(BaseModel):
     max_rows: int | None = Field(
         default=None, ge=1, le=50, description="A table's most rows (REQ-CAT-010)."
     )
-    multiple: bool = Field(
-        default=False,
+    multiple: bool | None = Field(
+        default=None,
         description="A lookup (asset, ci, site, department) may name up to 10 records "
         "(REQ-CAT-009); the answer is then a list of IDs.",
     )
