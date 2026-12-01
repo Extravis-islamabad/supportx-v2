@@ -26,9 +26,11 @@ from app.modules.ai import (
     register_embedding_source,
     register_record_access,
     register_requested_records,
+    register_visible_ids,
     unregister_conversation_source,
     unregister_embedding_source,
     unregister_record_access,
+    unregister_visible_ids,
 )
 from app.modules.assets import register_linked_records, register_ticket_requesters
 from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
@@ -174,6 +176,7 @@ register_requested_records(_requested_records)
 def _register_ai() -> None:
     """What AI may read of an incident (WP-038): the record page's own rules, through here."""
     register_record_access(INCIDENT.code, ai_sources.may_view_incident)
+    register_visible_ids(INCIDENT.code, ai_sources.visible_incident_ids)  # WP-059a S3a
     register_conversation_source(INCIDENT.code, ai_sources.conversation_for)
     register_embedding_source(INCIDENT.code, ai_sources.incident_texts, ai_sources.incident_ids)
     # GDPR erasure (ADR-052, lane C's ai port): the records whose vectors go with the requester.
@@ -198,6 +201,7 @@ async def _shutdown(app: FastAPI) -> None:
     unregister_owner_access(FILE_ACCESS.owner_types)
     unregister_sources()
     unregister_record_access(INCIDENT.code)
+    unregister_visible_ids(INCIDENT.code)
     unregister_conversation_source(INCIDENT.code)
     unregister_embedding_source(INCIDENT.code)
     # The requested-records lister stays: it is registered at import, and a process that stops an
