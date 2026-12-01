@@ -318,6 +318,32 @@ async def test_every_unverified_delivery_gets_the_same_401(  # noqa: C901, PLR09
     assert await _rows(world, world.a) == {}
 
 
+async def test_a_read_only_tenants_signed_delivery_gets_the_same_401(
+    world: World, monetx: FakeMonetX, entry: FakeEntry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A suspended subscription is read-only: a correctly signed delivery makes no incident."""
+    del monetx
+    from app.modules import licensing  # noqa: PLC0415
+    from app.modules.licensing import EntitlementState, Status  # noqa: PLC0415
+
+    connection = await _connection(world, world.a)
+    secret = await _secret(world, world.a, connection)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    real = licensing.current_state
+
+    async def suspended(tenant: uuid.UUID) -> Status:
+        if tenant == world.a.tenant:
+            return Status(EntitlementState.READ_ONLY)
+        return await real(tenant)
+
+    monkeypatch.setattr(licensing, "current_state", suspended)
+    answered = await _deliver(world, connection, secret, [_problem()])
+    assert answered.status_code == 401, answered.text
+    assert answered.json()["code"] == "monitoring_webhook_refused"
+    assert entry.calls == []
+    assert await _rows(world, world.a) == {}
+
+
 async def test_a_delivery_for_tenant_as_connection_never_writes_for_tenant_b(
     world: World, monetx: FakeMonetX, entry: FakeEntry
 ) -> None:

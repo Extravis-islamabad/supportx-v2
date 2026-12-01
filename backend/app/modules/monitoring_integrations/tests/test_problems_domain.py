@@ -259,3 +259,73 @@ def test_a_malformed_id_still_reaches_the_hmac_and_gets_the_same_refusal(
             # No database is needed: a malformed ID never looks anything up (None would fail).
             asyncio.run(problems.receive(None, None, tenant, connection, {}, body, now=NOW))  # type: ignore[arg-type]  # see above
     assert asked == [[problems.DUMMY_KEY], [problems.DUMMY_KEY]]
+
+
+# --- a read-only (suspended) licence makes no incidents (the coordinator's #660 note) ----------
+
+
+def _read_only(monkeypatch: pytest.MonkeyPatch, state: str = "read_only") -> None:
+    from app.modules import licensing  # noqa: PLC0415
+    from app.modules.licensing import EntitlementState, Status  # noqa: PLC0415
+
+    async def licensed(_tenant: uuid.UUID, _feature: object) -> bool:
+        return True
+
+    async def status(_tenant: uuid.UUID) -> Status:
+        return Status(EntitlementState(state))
+
+    monkeypatch.setattr(licensing, "has_feature", licensed)
+    monkeypatch.setattr(licensing, "current_state", status)
+
+
+@pytest.mark.parametrize("state", ["read_only", "invalid"])
+def test_a_read_only_tenants_delivery_gets_the_same_refusal_after_the_hmac(
+    monkeypatch: pytest.MonkeyPatch, state: str
+) -> None:
+    from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
+
+    _read_only(monkeypatch, state)
+    asked: list[list[bytes]] = []
+
+    def spy(secrets: list[bytes], *args: object, **kwargs: object) -> bool:
+        del args, kwargs
+        asked.append(list(secrets))
+        return False
+
+    monkeypatch.setattr(signing, "verify", spy)
+    with pytest.raises(problems.WebhookRefused):
+        # The licence is read before any database: None proves nothing is looked up or written.
+        asyncio.run(
+            problems.receive(
+                None,  # type: ignore[arg-type]  # see above
+                None,  # type: ignore[arg-type]  # see above
+                str(uuid.uuid4()),
+                str(uuid.uuid4()),
+                {},
+                b"{}",
+                now=NOW,
+            )
+        )
+    assert asked == [[problems.DUMMY_KEY]]
+
+
+@pytest.mark.parametrize(
+    ("state", "writable"),
+    [("active", True), ("grace", True), ("read_only", False), ("invalid", False)],
+)
+def test_only_an_active_or_grace_licence_may_write(
+    monkeypatch: pytest.MonkeyPatch, state: str, *, writable: bool
+) -> None:
+    from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
+
+    _read_only(monkeypatch, state)
+    assert asyncio.run(problems.may_write(uuid.uuid4())) is writable
+
+
+def test_catch_up_skips_a_read_only_tenant_without_reading(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
+
+    _read_only(monkeypatch)
+    # No database (None): a skipped tenant reads nothing, writes nothing, raises nothing.
+    found = asyncio.run(problems.catch_up(None, None, uuid.uuid4(), uuid.uuid4()))  # type: ignore[arg-type]  # see above
+    assert found == {}

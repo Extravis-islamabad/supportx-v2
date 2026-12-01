@@ -52,6 +52,7 @@ from app.modules.audit import (
     record_system_coalesced,
 )
 from app.modules.identity_access import Subject, subject_for
+from app.modules.licensing import EntitlementState
 from app.modules.monitoring_integrations.domain import problems as rules
 from app.modules.monitoring_integrations.domain.problems import Decision, Problem, ProblemState
 from app.modules.monitoring_integrations.events import ProblemHandled
@@ -412,6 +413,20 @@ async def handle(  # noqa: PLR0913, PLR0917 - the session, who, the connection, 
 DUMMY_KEY = b"supportx-monitoring-webhook-no-secret"
 
 
+_WRITABLE = frozenset({EntitlementState.ACTIVE, EntitlementState.GRACE})
+
+
+async def may_write(tenant: uuid.UUID) -> bool:
+    """Whether problems may make incidents for this tenant now.
+
+    MonetX in its plan, and a licence that allows writes: active or grace. A suspended or invalid
+    one (`read_only` / `invalid`) never does.
+    """
+    if not await licensing.has_feature(tenant, FEATURE):
+        return False
+    return (await licensing.current_state(tenant)).state in _WRITABLE
+
+
 def _uuid(raw: str) -> uuid.UUID | None:
     try:
         return uuid.UUID(raw)
@@ -498,8 +513,8 @@ async def _known(
     The tenant comes only from the URL (parsed as a UUID): no secret is found for a connection
     of another tenant, a removed or disabled one, or a tenant without MonetX in its plan.
     """
-    if not await licensing.has_feature(tenant, FEATURE):
-        return [], None
+    if not await may_write(tenant):
+        return [], None  # unlicensed or read-only: the same refusal (the HMAC still runs)
     async with database.tenant_session(TenantContext(tenant)) as session:
         row = await session.scalar(
             select(MonitoringConnection).where(
@@ -613,7 +628,14 @@ def due(connection: MonitoringConnection, now: datetime) -> bool:
 async def catch_up(
     database: Database, settings: Settings, tenant: uuid.UUID, connection_id: uuid.UUID
 ) -> dict[str, int]:
-    """Read problems changed since the cursor and handle each; the cursor moves on success."""
+    """Read problems changed since the cursor and handle each; the cursor moves on success.
+
+    A tenant whose licence doesn't allow writes (read-only, invalid) or lacks MonetX is skipped:
+    logged, nothing read, the cursor left where it is (so nothing is lost once it's writable).
+    """
+    if not await may_write(tenant):
+        log.info("monitoring_problems_skipped_not_writable", tenant_id=str(tenant))
+        return {}
     now = datetime.now(UTC)
     async with database.tenant_session(TenantContext(tenant)) as session:
         connection = await session.get(MonitoringConnection, connection_id)
