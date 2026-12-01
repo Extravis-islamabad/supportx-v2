@@ -248,33 +248,41 @@ async def status_of(session: AsyncSession, user_id: uuid.UUID) -> rules.MfaStatu
     )
 
 
-async def _second_factors(admin: IdentityAdmin, subject: str) -> tuple[int | None, ...] | None:
-    """When each of the person's second factors was set up (Keycloak's `createdDate`, ms).
-
-    An authenticator app or a security key (`rules.SECOND_FACTORS`); a password-free passkey is
-    not one (S6a). Empty: none held. None when Keycloak cannot be asked.
-    """
+async def _credentials(
+    admin: IdentityAdmin, subject: str
+) -> tuple[tuple[str, int | None], ...] | None:
+    """The person's credentials as (Keycloak type, `createdDate` ms); None when not reachable."""
     try:
         found = await admin.credentials(subject)
     except (IdentityAdminUnavailable, IdentityAdminNotConfigured):
         log.warning("mfa_credentials_unavailable")
         return None
-    return tuple(c.created_ms for c in found if c.type in rules.SECOND_FACTORS)
+    return tuple((c.type, c.created_ms) for c in found)
 
 
 @dataclass(frozen=True)
 class Synced:
     """A person's status after `sync`, and whether Keycloak now holds their enrol actions.
 
-    `factors_created_ms` is when each second factor was set up (None: Keycloak not asked, then
-    `enrolled_before` is SupportX's record from before this sync): the sign-in uses them to tell
-    a factor held before it began from one set up during it (S6a, `rules.set_up_before`).
+    `credentials` are the person's Keycloak credentials (type, set-up time; None: Keycloak not
+    asked, then `enrolled_before` is SupportX's record from before this sync): the sign-in uses
+    them to tell a factor held before it began from one set up during it (S6a).
     """
 
     status: rules.MfaStatus
     enforced: bool
-    factors_created_ms: tuple[int | None, ...] | None = None
+    credentials: tuple[tuple[str, int | None], ...] | None = None
     enrolled_before: bool = False
+
+    @property
+    def factors_created_ms(self) -> tuple[int | None, ...] | None:
+        """When each second factor was set up; None when Keycloak was not asked.
+
+        An authenticator app or a security key; a password-free passkey is not one (S6a).
+        """
+        if self.credentials is None:
+            return None
+        return tuple(made for kind, made in self.credentials if kind in rules.SECOND_FACTORS)
 
 
 async def sync(session: AsyncSession, admin: IdentityAdmin | None, user_id: uuid.UUID) -> Synced:
@@ -287,19 +295,20 @@ async def sync(session: AsyncSession, admin: IdentityAdmin | None, user_id: uuid
     if person is None or person.external_subject is None:
         return Synced(await status_of(session, user_id), enforced=False)
     before = person.mfa_enrolled_at is not None
-    factors = None if admin is None else await _second_factors(admin, person.external_subject)
-    if factors is not None:
-        person.mfa_enrolled_at = (person.mfa_enrolled_at or datetime.now(UTC)) if factors else None
+    held = None if admin is None else await _credentials(admin, person.external_subject)
+    if held is not None:
+        factor = any(kind in rules.SECOND_FACTORS for kind, _made in held)
+        person.mfa_enrolled_at = (person.mfa_enrolled_at or datetime.now(UTC)) if factor else None
     await recompute(session, [user_id])
     found = await status_of(session, user_id)
     if not found.must_enrol(datetime.now(UTC)) or admin is None:
-        return Synced(found, enforced=False, factors_created_ms=factors, enrolled_before=before)
+        return Synced(found, enforced=False, credentials=held, enrolled_before=before)
     try:
         await admin.require_actions(person.external_subject, list(rules.ENROL_ACTIONS))
     except (IdentityAdminUnavailable, IdentityAdminNotConfigured):
         log.warning("mfa_enrol_actions_unavailable")
-        return Synced(found, enforced=False, factors_created_ms=factors, enrolled_before=before)
-    return Synced(found, enforced=True, factors_created_ms=factors, enrolled_before=before)
+        return Synced(found, enforced=False, credentials=held, enrolled_before=before)
+    return Synced(found, enforced=True, credentials=held, enrolled_before=before)
 
 
 async def on_sign_in(
@@ -409,6 +418,53 @@ async def notify_reset(session: AsyncSession, settings: Settings, person: User) 
         ),
     )
     return True
+
+
+ADDED_AT_SIGN_IN = "user.mfa_added_at_sign_in"  # its audit action (the sign-in route)
+
+
+async def notify_added_at_sign_in(
+    database: Database, settings: Settings, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> bool:
+    """Tell the person a second factor was added at their sign-in (ruling (b)); False if no mail.
+
+    Sent when it came beside a credential they already held, so a factor added by someone who
+    had only their password does not go unseen. The route audits it (`ADDED_AT_SIGN_IN`).
+    """
+    async with database.tenant_session(TenantContext(tenant_id, user_id)) as session:
+        person = await session.get(User, user_id)
+        if person is None:
+            return False
+        if not person.email or not mail_configured(settings):
+            reason = "no_mail" if person.email else "no_email"
+            log.warning("mfa_added_notice_not_sent", reason=reason)
+            return False
+        language = _language(person.ui_locale or person.locale)
+        brand = await email_branding(session, settings, tenant_id, language)
+        tenant = await get_current_tenant(session)
+        # Mail: no directional marks in the subject or plain text; <bdi> in the HTML part.
+        subject = plain_label("mail.mfa_added.subject", language)
+        body = plain_label("mail.mfa_added.body", language, organisation=tenant.name)
+        body_html = html_label("mail.mfa_added.body", language, organisation=tenant.name)
+        await queue_mail(
+            session,
+            settings,
+            OutgoingMail(
+                kind="mfa_added",
+                to=(person.email,),
+                language=language,
+                subject=subject,
+                text=body,
+                html=wrap_html(
+                    Markup("<p>{}</p>").format(body_html),
+                    brand=brand,
+                    language=language,
+                    title=subject,
+                ),
+                sender_name=tenant.name,
+            ),
+        )
+        return True
 
 
 def _language(locale: str | None) -> Language:

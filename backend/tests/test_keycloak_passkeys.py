@@ -179,8 +179,16 @@ async def test_a_fresh_26_8_1_realm_gets_everything_once() -> None:
     after = {e["id"]: e["requirement"] for e in kc.executions}
     moved = {i for i in before if before[i] != after[i]}
     assert moved == {kc.step(WEBAUTHN_STEP)["id"]}
-    # The registration actions were already on in 26.8.1: not written.
-    assert not [w for w in kc.writes if "required-actions" in w[1]]
+    # Security-key registration was already on in 26.8.1: not written. Password-free passkey
+    # registration was on too and is switched off (ruling (c): no passkey-only holder while the
+    # username form offers no passkey sign-in).
+    assert f"{WEBAUTHN_ACTIONS[1]}: disabled" in changes
+    assert kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is False
+    written = [w[1] for w in kc.writes if "required-actions" in w[1]]
+    assert written == [
+        f"/admin/realms/supportx/authentication/required-actions/{WEBAUTHN_ACTIONS[1]}"
+    ]
     kc.writes.clear()
     assert await _run(kc) == []  # idempotent
     assert kc.writes == []
@@ -189,7 +197,8 @@ async def test_a_fresh_26_8_1_realm_gets_everything_once() -> None:
 async def test_what_someone_switched_off_is_put_back() -> None:
     kc = Keycloak()
     await _run(kc)
-    kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] = False
+    kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] = False
+    kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] = True  # someone switched it on by hand
     kc.step(WEBAUTHN_STEP)["requirement"] = "DISABLED"
     kc.realm["webAuthnPolicyPasswordlessUserVerificationRequirement"] = "discouraged"
     kc.mappers["id-supportx-portal"][0]["config"] = {
@@ -197,10 +206,12 @@ async def test_what_someone_switched_off_is_put_back() -> None:
         "userinfo.token.claim": "true",
     }
     changes = await _run(kc)
-    assert f"{WEBAUTHN_ACTIONS[1]}: enabled" in changes
+    assert f"{WEBAUTHN_ACTIONS[0]}: enabled" in changes
+    assert f"{WEBAUTHN_ACTIONS[1]}: disabled" in changes
     assert "security keys offered as a second step" in changes
     assert "supportx-portal: authentication methods claim set back" in changes
-    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[0]]["enabled"] is True
+    assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is False
     assert kc.realm["webAuthnPolicyPasswordlessUserVerificationRequirement"] == "required"
     assert kc.mappers["id-supportx-portal"][0]["config"] == AMR_MAPPER["config"]
 

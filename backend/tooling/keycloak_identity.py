@@ -55,16 +55,17 @@ makes the realm ready for that, on fresh and upgraded installations alike:
   SupportX at a person's first sign-in, REQ-SEC-007 AC3): Keycloak 26 drops undeclared ones.
   Only admins see or change them; the realm's other attributes are kept as they are.
 - passkeys and security keys (WP-057 S6a, REQ-SEC-023; lane C's step-0 capture on 26.8.1):
-  the WebAuthn registration actions stay enabled; in the realm's bound browser flow (a custom
-  bound flow is skipped and logged) the WebAuthn second step is turned from Keycloak's DISABLED
-  to ALTERNATIVE beside the code generator (a REQUIRED one an operator chose is kept: stronger,
-  never weakened), and each step reports its `amr` value (password `pwd`, code `otp`, security
-  key `hwk`), put back if changed; the passwordless policy wants a discoverable credential
+  security-key registration stays enabled and password-free passkey registration stays disabled
+  until password-free sign-in works (ruling (c), 2026-12-01); in the realm's bound browser flow (a
+  custom bound flow is skipped and logged) the WebAuthn second step is turned from Keycloak's
+  DISABLED to ALTERNATIVE beside the code generator (a REQUIRED one an operator chose is kept:
+  stronger, never weakened), and each step reports its `amr` value (password `pwd`, code `otp`,
+  security key `hwk`), put back if changed; the passwordless policy wants a discoverable credential
   (resident key), user verification and no attestation, set again on every run as a security
-  baseline; its RP ID is set only when the realm has none (empty: the realm's own host) and is
-  never changed after, since a passkey is bound to it (one that differs is logged and kept); and
-  the console and portal clients put the sign-in's authentication methods in the ID token as
-  `amr` (never the access token or userinfo), set back when changed (S6a point 1);
+  baseline; its RP ID is set only when the realm has none (empty: the realm's own host) and is never
+  changed after, since a passkey is bound to it (one that differs is logged and kept); and the
+  console and portal clients put the sign-in's authentication methods in the ID token as `amr`
+  (never the access token or userinfo), set back when changed (S6a point 1);
 - undeclared attributes are kept for admins only (`unmanagedAttributePolicy` ADMIN_EDIT, D-187):
   an identity provider's groups arrive in per-alias attributes whose names can't be declared
   ahead. Set again on every run: ENABLED would let a person write their own groups;
@@ -121,6 +122,12 @@ RECOVERY_CODE_STEP = "auth-recovery-authn-code-form"
 # WP-057 S6a (REQ-SEC-023), from lane C's step-0 capture on Keycloak 26.8.1.
 WEBAUTHN_STEP = "webauthn-authenticator"  # the second step, beside the OTP form
 WEBAUTHN_ACTIONS = ("webauthn-register", "webauthn-register-passwordless")
+# Registering a password-free passkey stays OFF until password-free sign-in works (the coordinator's
+# ruling (c), 2026-12-01): the username form offers no passkey yet, so such a key would be a
+# person's only "factor" while Keycloak's second step ignores it. Switched off on every run; the
+# follow-up turns it on with password-free sign-in (item 30). A security key (`webauthn-register`)
+# stays enabled.
+PASSWORDLESS_REGISTRATION = False
 PASSWORDLESS_POLICY = {  # a security baseline: set again on every run
     # The current key (lane C's pair run): the old `…RequireResidentKey` is deprecated in 26.x.
     # Allowed: "not specified", "required", "preferred", "discouraged".
@@ -746,21 +753,27 @@ async def _enable_recovery_codes(
 async def _ensure_webauthn_actions(
     client: httpx.AsyncClient, headers: dict[str, str], realm: str
 ) -> list[str]:
-    """The two WebAuthn registration actions stay enabled (S6a: a person can add a passkey)."""
+    """Security-key registration enabled; password-free passkey registration as ruled (S6a).
+
+    `webauthn-register` (a security key for the second step) stays enabled. The password-free
+    one follows `PASSWORDLESS_REGISTRATION`: off until password-free sign-in works, so no person
+    can make a passkey their only key while it is not a second factor.
+    """
+    wanted = {WEBAUTHN_ACTIONS[0]: True, WEBAUTHN_ACTIONS[1]: PASSWORDLESS_REGISTRATION}
     changes: list[str] = []
-    for alias in WEBAUTHN_ACTIONS:
+    for alias, enabled in wanted.items():
         path = f"/admin/realms/{realm}/authentication/required-actions/{alias}"
         found = await client.get(path, headers=headers)
         if found.status_code == httpx.codes.NOT_FOUND:
-            continue  # not offered by this Keycloak: nothing to switch on (logged by the caller)
+            continue  # not offered by this Keycloak: nothing to switch (logged by the caller)
         found.raise_for_status()
         action = found.json()
-        if action.get("enabled") is True:
+        if action.get("enabled") is enabled:
             continue
         (
-            await client.put(path, headers=headers, json={**action, "enabled": True})
+            await client.put(path, headers=headers, json={**action, "enabled": enabled})
         ).raise_for_status()
-        changes.append(f"{alias}: enabled")
+        changes.append(f"{alias}: {'enabled' if enabled else 'disabled'}")
     return changes
 
 

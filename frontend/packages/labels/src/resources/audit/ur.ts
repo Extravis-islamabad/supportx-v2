@@ -602,6 +602,7 @@ export const ur: LabelResource = {
   'audit.action.user.cost_rate_viewed': 'کسی فرد کی فی گھنٹہ لاگت دیکھی',
   'audit.action.user.created': 'کسی فرد کو شامل کیا',
   'audit.action.user.deactivated': 'کسی فرد کا اکاؤنٹ غیر فعال کیا',
+  'audit.action.user.mfa_added_at_sign_in': 'سائن اِن کے دوران دو مرحلہ سائن اِن کا طریقہ شامل کیا',
   'audit.action.user.mfa_reset': 'کسی شخص کا دو مرحلہ سائن اِن ری سیٹ کیا',
   'audit.action.user.password_reset_forced': 'نیا پاس ورڈ لازمی کیا',
   'audit.action.user.preferences_changed': 'ترجیحات تبدیل کیں',

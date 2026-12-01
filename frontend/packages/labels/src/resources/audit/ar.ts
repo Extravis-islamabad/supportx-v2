@@ -589,6 +589,7 @@ export const ar: LabelResource = {
   'audit.action.user.cost_rate_viewed': 'اطّلع على تكلفة الساعة لشخص',
   'audit.action.user.created': 'أضاف شخصًا',
   'audit.action.user.deactivated': 'عطّل حساب شخص',
+  'audit.action.user.mfa_added_at_sign_in': 'أضاف طريقة لتسجيل الدخول بخطوتين أثناء تسجيل الدخول',
   'audit.action.user.mfa_reset': 'أعاد تعيين تسجيل الدخول بخطوتين لشخص',
   'audit.action.user.password_reset_forced': 'طلب كلمة مرور جديدة',
   'audit.action.user.preferences_changed': 'غيّر التفضيلات',

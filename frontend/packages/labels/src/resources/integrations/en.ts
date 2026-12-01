@@ -298,6 +298,9 @@ export const en = {
   'mail.intro':
     'Support mailboxes SupportX reads. Mail from a known person becomes an incident; a reply lands on the incident it answers. Messages that need a person wait here.',
   'mail.last_fetch': 'Last read {{when}}',
+  'mail.mfa_added.body':
+    'A new two-step sign-in method was added to your {{organisation}} account while you signed in. If this was not you, contact your service desk at once.',
+  'mail.mfa_added.subject': 'A two-step sign-in method was added to your account',
   'mail.mfa_reset.body':
     'An administrator of {{organisation}} reset your two-step sign-in. At your next sign-in you will set up your authenticator app again. If you did not expect this, contact your service desk.',
   'mail.mfa_reset.subject': 'Your two-step sign-in was reset',

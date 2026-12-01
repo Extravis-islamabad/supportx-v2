@@ -159,7 +159,13 @@ async def test_a_tenant_switch_judges_the_sessions_own_sign_in(bff: Bff) -> None
         b,
         person.email,
     )
-    assert await switch(b) == (403, "mfa_not_used")
+    assert await switch(b) == (403, "mfa_not_used")  # the label: sign in again with it
+    logged = await _sql(
+        bff.db,
+        "SELECT outcome, reason FROM sign_in_events WHERE tenant_id = $1 AND reason IS NOT NULL",
+        b,
+    )
+    assert [tuple(r) for r in logged] == [("failed", "mfa_not_used")]  # lane B's review 2
     # A session whose sign-in used the code goes through.
     await bff.client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": await bff.csrf()})
     assert (await bff.login(replace(person, amr=("otp",)))).status_code == 302
@@ -204,4 +210,71 @@ async def test_a_switch_into_a_tenant_past_its_mfa_grace_is_refused(bff: Bff) ->
         person.email,
     )
     assert await switch(b) == (403, "mfa_enrolment_due")
+    logged = await _sql(
+        bff.db,
+        "SELECT outcome, reason FROM sign_in_events WHERE tenant_id = $1 AND reason IS NOT NULL",
+        b,
+    )
+    assert [tuple(r) for r in logged] == [("failed", "mfa_enrolment_due")]
     assert admin.required[person.subject] == ["CONFIGURE_TOTP", "CONFIGURE_RECOVERY_AUTHN_CODES"]
+
+
+def _with_mail(bff: Bff) -> None:
+    auth = bff.app.state.auth
+    auth.settings = auth.settings.model_copy(
+        update={"mail_smtp_host": "mail.test", "mail_from_address": "support@acme.test"}
+    )
+
+
+async def _added_audits(db: ThrowawayDatabase, tenant: uuid.UUID) -> int:
+    rows = await _sql(
+        db,
+        "SELECT count(*) AS n FROM audit_entries WHERE tenant_id = $1 AND action = $2",
+        tenant,
+        "user.mfa_added_at_sign_in",
+    )
+    return int(rows[0]["n"])
+
+
+async def test_a_factor_added_beside_a_held_credential_is_audited_and_told(bff: Bff) -> None:
+    """Ruling (b): someone with only the password must not add a factor unseen."""
+    a, _b = bff.tenants
+    _with_mail(bff)
+    admin = _admin(bff)
+    person = bff.user("a", email=_email("beside"))
+    admin.credentials_of[person.subject] = [
+        Credential("pw", "password", _ms(bff, -86400)),
+        Credential("pk", "webauthn-passwordless", _ms(bff, -3600)),  # held before
+        Credential("otp", "otp", _ms(bff, 5)),  # set up at this sign-in
+    ]
+    assert (await bff.login(person)).status_code == 302
+    assert await _added_audits(bff.db, a) == 1
+    mail = await _sql(
+        bff.db,
+        "SELECT kind, recipients FROM mail_messages WHERE tenant_id = $1 AND kind = 'mfa_added'",
+        a,
+    )
+    assert [(m["kind"], m["recipients"]) for m in mail] == [("mfa_added", [person.email])]
+
+
+async def test_a_first_factor_with_only_a_password_is_not_a_notice(bff: Bff) -> None:
+    a, _b = bff.tenants
+    _with_mail(bff)
+    admin = _admin(bff)
+    person = bff.user("a", email=_email("first"))
+    admin.credentials_of[person.subject] = [
+        Credential("pw", "password", _ms(bff, -86400)),
+        Credential("otp", "otp", _ms(bff, 5)),
+    ]
+    assert (await bff.login(person)).status_code == 302
+    assert await _added_audits(bff.db, a) == 0
+
+
+async def test_my_account_offers_no_password_free_passkey_registration(bff: Bff) -> None:
+    """Ruling (c): no one can make a password-free passkey their only key from SupportX; the
+    realm keeps Keycloak's own registration action off (tests/test_keycloak_passkeys.py)."""
+    assert (await bff.login(bff.user("a", email=_email("acct")))).status_code == 302
+    refused = await bff.client.get(
+        "/api/v1/auth/account-action", params={"action": "passkey"}, follow_redirects=False
+    )
+    assert refused.status_code == 422

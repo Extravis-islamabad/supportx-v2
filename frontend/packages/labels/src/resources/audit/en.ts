@@ -605,6 +605,7 @@ export const en = {
   'audit.action.user.cost_rate_viewed': 'Viewed a person’s cost per hour',
   'audit.action.user.created': 'Added a person',
   'audit.action.user.deactivated': 'Deactivated a person',
+  'audit.action.user.mfa_added_at_sign_in': 'Added a two-step sign-in method while signing in',
   'audit.action.user.mfa_reset': "Reset a person's two-step sign-in",
   'audit.action.user.password_reset_forced': 'Required a new password',
   'audit.action.user.preferences_changed': 'Changed preferences',

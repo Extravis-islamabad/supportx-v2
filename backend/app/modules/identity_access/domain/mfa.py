@@ -132,3 +132,22 @@ def second_factor_refusal(*, required: bool, had_factor: bool, used: bool) -> st
     if required and had_factor and not used:
         return MFA_NOT_USED
     return None
+
+
+def added_beside_another(
+    credentials: Sequence[tuple[str, int | None]], auth_time: int | None
+) -> bool:
+    """Whether a second factor came at this sign-in beside another credential held before it.
+
+    Another credential is any but the password (the coordinator's ruling (b), 2026-12-01). The
+    person is then told by a security notice and it is audited: whoever had only the password
+    could otherwise choose a second factor unseen. `credentials` are (Keycloak type, createdDate).
+    """
+    new = any(
+        kind in SECOND_FACTORS and not set_up_before([made], auth_time)
+        for kind, made in credentials
+    )
+    other = any(
+        kind != "password" and set_up_before([made], auth_time) for kind, made in credentials
+    )
+    return new and other

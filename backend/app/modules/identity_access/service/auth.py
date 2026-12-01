@@ -1016,6 +1016,50 @@ class AuthService:
             target = admitted_choices[0]
         return choices, target
 
+    async def _second_factor(  # noqa: PLR0913 - the sign-in's facts, keyword-only
+        self,
+        identity: Identity,
+        synced: mfa_service.Synced,
+        now: datetime,
+        *,
+        attempt: "Attempt | None",
+        tenant_id: uuid.UUID,
+        required_here: bool,
+        break_glass: bool,
+    ) -> bool:
+        """The sign-in's MFA rules; True when a factor was added beside another (to notice).
+
+        The identity provider's MFA is trusted after a single sign-on unless the tenant also
+        requires SupportX's (REQ-SEC-026, `required_here`); then an SSO user enrols first too.
+        WP-057 S6a: MFA counts only when this sign-in's verified token shows a second factor
+        (`amr` otp or hwk), never because the person holds one; break-glass always needs it. A
+        factor set up during this very sign-in (Keycloak's enrol action) leaves no `amr` entry
+        and is not held against it.
+        """
+        mfa = synced.status
+        if required_here and mfa.must_enrol(now):
+            if not synced.enforced:
+                # Keycloak could not be told: never loop through sign-in, say so instead.
+                raise PermissionDenied(code="mfa_enrolment_unavailable")
+            raise MfaEnrolmentDue
+        had_factor = (
+            mfa_rules.set_up_before(synced.factors_created_ms, identity.auth_time)
+            if synced.factors_created_ms is not None
+            else synced.enrolled_before
+        )
+        refusal = mfa_rules.second_factor_refusal(
+            required=break_glass or (required_here and mfa.mode == "required"),
+            had_factor=had_factor,
+            used=mfa_rules.mfa_used(identity.amr),
+        )
+        if refusal is not None:
+            await self._log_policy_refusal(tenant_id, identity, attempt, refusal)
+            raise PermissionDenied(code=refusal)
+        # Ruling (b): the route audits it and tells the person (`mfa_added_at_sign_in`).
+        return synced.credentials is not None and mfa_rules.added_beside_another(
+            synced.credentials, identity.auth_time
+        )
+
     async def _new_session(
         self,
         identity: Identity,
@@ -1081,31 +1125,15 @@ class AuthService:
             self.database, self.identity_admin, uuid.UUID(target.tenant_id), user.user_id
         )
         mfa = synced.status
-        # The identity provider's MFA is trusted after a single sign-on, unless the tenant also
-        # requires SupportX's (REQ-SEC-026); then an SSO user must enrol before any session.
-        supportx_mfa = requires_supportx_mfa(method, also_require_mfa=also_mfa)
-        if supportx_mfa and mfa.must_enrol(now):
-            if not synced.enforced:
-                # Keycloak could not be told: never loop through sign-in, say so instead.
-                raise PermissionDenied(code="mfa_enrolment_unavailable")
-            raise MfaEnrolmentDue
-        # WP-057 S6a: MFA counts only when this sign-in's verified token shows a second factor
-        # (`amr` otp or hwk), never because the person holds one. A break-glass sign-in always
-        # needs it. A factor set up during this very sign-in (Keycloak's enrol action) is not
-        # held against it: it leaves no `amr` entry.
-        had_factor = (
-            mfa_rules.set_up_before(synced.factors_created_ms, identity.auth_time)
-            if synced.factors_created_ms is not None
-            else synced.enrolled_before
+        added = await self._second_factor(
+            identity,
+            synced,
+            now,
+            attempt=attempt,
+            tenant_id=uuid.UUID(target.tenant_id),
+            required_here=requires_supportx_mfa(method, also_require_mfa=also_mfa),
+            break_glass=verdict.break_glass,
         )
-        refusal = mfa_rules.second_factor_refusal(
-            required=verdict.break_glass or (supportx_mfa and mfa.mode == "required"),
-            had_factor=had_factor,
-            used=mfa_rules.mfa_used(identity.amr),
-        )
-        if refusal is not None:
-            await self._log_policy_refusal(uuid.UUID(target.tenant_id), identity, attempt, refusal)
-            raise PermissionDenied(code=refusal)
         built = Session(
             mfa_due_at=None if mfa.due_at is None else mfa.due_at.isoformat(),
             subject=identity.subject,
@@ -1133,6 +1161,7 @@ class AuthService:
             identity_provider=identity.identity_provider,
             break_glass=verdict.break_glass,
             mfa_used=mfa_rules.mfa_used(identity.amr),
+            mfa_added_at_sign_in=added,
             # Where and on what it signed in (REQ-SEC-030), and when the person last proved who
             # they are (REQ-SEC-027): the verified ID token's auth_time, at login only.
             sign_in_ip=attempt.ip if attempt is not None else None,
@@ -1808,16 +1837,20 @@ class AuthService:
         )
         status = synced.status
         supportx_mfa = requires_supportx_mfa(method, also_require_mfa=also_mfa)
+        refusal: str | None = None
         if supportx_mfa and status.must_enrol(self.clock.now()):
-            raise PermissionDenied(
-                code="mfa_enrolment_unavailable" if not synced.enforced else MFA_ENROLMENT_DUE
+            refusal = MFA_ENROLMENT_DUE if synced.enforced else "mfa_enrolment_unavailable"
+        else:
+            refusal = mfa_rules.second_factor_refusal(
+                required=verdict.break_glass or (supportx_mfa and status.mode == "required"),
+                had_factor=status.enrolled,
+                used=bool(session.mfa_used),
             )
-        refusal = mfa_rules.second_factor_refusal(
-            required=verdict.break_glass or (supportx_mfa and status.mode == "required"),
-            had_factor=status.enrolled,
-            used=bool(session.mfa_used),
-        )
         if refusal is not None:
+            # In the tenant's sign-in log, as a refused sign-in there (lane B, #658 review 2).
+            attempt = Attempt(_client_app(session), client_ip, None)
+            facts = attempt.facts(SignInOutcome.FAILED, user.user_id, reason=refusal, method=method)
+            await sign_in_log.record(self.database, tenant_id, facts)
             raise PermissionDenied(code=refusal)
         switched = replace(
             session,

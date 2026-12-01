@@ -259,6 +259,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("identity.password_policy_reapplied", AuditCategory.SECURITY, "identity_access"),
     ("identity.mfa_policy_changed", AuditCategory.SECURITY, "identity_access"),
     ("user.mfa_reset", AuditCategory.SECURITY, "identity_access"),
+    ("user.mfa_added_at_sign_in", AuditCategory.SECURITY, "identity_access"),
     ("sso.added", AuditCategory.SECURITY, "identity_access"),
     # REQ-SEC-010 (WP-057 S5d): verified e-mail domains.
     ("identity.domain_added", AuditCategory.SECURITY, "identity_access"),

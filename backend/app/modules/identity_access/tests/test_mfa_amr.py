@@ -8,6 +8,7 @@ from app.modules.identity_access.domain.identity import identity_from
 from app.modules.identity_access.domain.mfa import (
     MFA_NOT_USED,
     SECOND_FACTORS,
+    added_beside_another,
     mfa_used,
     second_factor_refusal,
     set_up_before,
@@ -68,3 +69,13 @@ def test_the_refusal(*, required: bool, had_factor: bool, used: bool, refusal: s
 def test_a_factor_held_before_is_not_excused_by_a_new_one() -> None:
     auth_time = 1_800_000_000
     assert set_up_before([auth_time * 1000 - 1, auth_time * 1000 + 5000], auth_time)
+
+
+def test_a_factor_added_beside_another_credential_is_noticed() -> None:
+    auth_time = 1_800_000_000
+    before, during = auth_time * 1000 - 1, (auth_time + 1) * 1000
+    assert added_beside_another(
+        [("password", before), ("webauthn-passwordless", before), ("otp", during)], auth_time
+    )
+    assert not added_beside_another([("password", before), ("otp", during)], auth_time)
+    assert not added_beside_another([("webauthn-passwordless", before)], auth_time)
