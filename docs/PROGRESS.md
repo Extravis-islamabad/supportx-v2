@@ -1813,6 +1813,11 @@ with lane C's WP-034.
 Moved from lane C (D-193). Lane A starts it after #656, WP-047b S2 and the survey engine
 SV1-SV3; lane C's knowledge notes come first (AI retrieval, WP-059b, reads knowledge).
 
+- [~] **S1, visibility port for AI retrieval (lane B, 2026-12-02; no migration; lane C blocks):**
+  `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
+  workflow event's `version_id`; DB tests wait for a slot
+  (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
+
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
 Plan approved by the coordinator 2026-11-23 (`~/Extravis/plans/wp-047a-plan-lane-a.md`):

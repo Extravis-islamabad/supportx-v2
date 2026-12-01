@@ -4663,6 +4663,19 @@
             "title": "Topic Id",
             "type": "string"
           },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version Id"
+          },
           "version_number": {
             "anyOf": [
               {
