@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 import pytest
 
+from tooling import keycloak_identity
 from tooling.keycloak_identity import (
     AMR_MAPPER,
     AMR_REFERENCE_KEY,
@@ -341,3 +342,20 @@ async def test_a_registration_action_keycloak_keeps_on_fails_the_run_naming_it()
             await _ensure_webauthn_actions(client, {}, "supportx")
     assert failed.value.key == f"required action {WEBAUTHN_ACTIONS[1]}"
     assert kc.actions[WEBAUTHN_ACTIONS[1]]["enabled"] is True  # still on: the run said so
+
+
+async def test_a_realm_set_up_before_the_recovery_reference_gets_it_on_the_next_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#661: realms #653's tooling set up (no recovery-code reference) get it at the next deploy."""
+    kc = Keycloak()
+    as_653 = {k: v for k, v in AMR_REFERENCES.items() if k != "auth-recovery-authn-code-form"}
+    monkeypatch.setattr(keycloak_identity, "AMR_REFERENCES", as_653)
+    await _run(kc)
+    assert kc.reference("auth-recovery-authn-code-form") is None  # as #653 left it
+    monkeypatch.undo()
+    kc.writes.clear()
+    assert "auth-recovery-authn-code-form: amr otp" in await _run(kc)
+    assert kc.reference("auth-recovery-authn-code-form") == "otp"
+    kc.writes.clear()
+    assert await _run(kc) == []  # then nothing more
