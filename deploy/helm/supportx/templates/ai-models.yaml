@@ -208,6 +208,18 @@ spec:
 {{- if and (eq $ai.weights.source "bundle") (not $ai.weights.bundle.claimName) }}
 {{- fail "ai.weights.source=bundle needs ai.weights.bundle.claimName: the volume holding the offline bundle's ai/ folder" }}
 {{- end }}
+{{- if eq $ai.weights.source "bundle" }}
+{{- /* D-197: no outbound calls from the AI. The deny-all needs the network policies, and no
+egress rule may name the model servers. */ -}}
+{{- if not .Values.networkPolicies.enabled }}
+{{- fail "ai.weights.source=bundle needs networkPolicies.enabled: the model servers' no-egress rule is a NetworkPolicy" }}
+{{- end }}
+{{- range $component := list "llm-cpu" "llm-embed" "llm-gpu" }}
+{{- if hasKey $.Values.networkPolicies.egress.components $component }}
+{{- fail (printf "ai.weights.source=bundle: networkPolicies.egress.components.%s would give a model server a route out (D-197)" $component) }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- if and $ai.gpu.enabled (not $ai.local.enabled) }}
 {{- fail "ai.gpu needs ai.local: embeddings always run on the CPU server" }}
 {{- end }}

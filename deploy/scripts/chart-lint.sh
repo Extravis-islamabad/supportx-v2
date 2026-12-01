@@ -342,7 +342,32 @@ fi
 if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set ai.weights.source=download >/dev/null 2>&1; then
   ai_fail "the chart must refuse an unknown ai.weights.source"
 fi
-echo "ai-bundle: weights only from the read-only bundle, no egress for the model servers, guards hold"
+# The egress allow-list on, with an `extra` rule for every pod: the model servers stay out of the
+# base rule, so `extra` never gives them a route out; every other pod keeps it (D-197).
+EGRESS_ON=(--set networkPolicies.egress.enabled=true --set "networkPolicies.egress.kubeApiCidrs={10.0.0.10/32}"
+  --set "networkPolicies.egress.extra[0].to[0].ipBlock.cidr=10.9.9.9/32"
+  --set "networkPolicies.egress.extra[0].ports[0].port=3128")
+# Rendered to files first: awk stopping early must not cut helm's pipe (pipefail).
+# shellcheck disable=SC2086
+helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS "${EGRESS_ON[@]}" > "$OUT/ai-bundle-egress.yaml"
+base_rule() { awk '/^  name: supportx-egress-base$/{p=1} p&&/^---/{exit} p' "$1"; }
+BASE=$(base_rule "$OUT/ai-bundle-egress.yaml")
+grep -q '{key: app.kubernetes.io/component, operator: NotIn, values: \[llm-cpu, llm-embed, llm-gpu\]}' <<<"$BASE" ||
+  ai_fail "with egress on, the base rule (and its extra) must leave the model servers out"
+grep -q '10.9.9.9/32' <<<"$BASE" || ai_fail "the extra rule still reaches every other pod"
+helm template supportx "$CHART" --namespace supportx -f "$CHART/values-dev.yaml" "${EGRESS_ON[@]}" > "$OUT/mirror-egress.yaml"
+grep -q '^  podSelector: {}$' <<<"$(base_rule "$OUT/mirror-egress.yaml")" ||
+  ai_fail "a mirror install keeps the base rule on every pod"
+# shellcheck disable=SC2086
+if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS "${EGRESS_ON[@]}" \
+  --set "networkPolicies.egress.components.llm-cpu[0].to[0].ipBlock.cidr=10.9.9.9/32" >/dev/null 2>&1; then
+  ai_fail "the chart must refuse an egress rule for a model server in bundle mode"
+fi
+# shellcheck disable=SC2086
+if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set networkPolicies.enabled=false >/dev/null 2>&1; then
+  ai_fail "the chart must refuse bundle mode without the network policies"
+fi
+echo "ai-bundle: weights only from the read-only bundle, no egress for the model servers (whatever egress.extra holds), guards hold"
 
 # The golden file is what an install creates: without `helm test` pods (those run on demand).
 GOLDEN="$CHART/tests/golden/single-node.yaml"

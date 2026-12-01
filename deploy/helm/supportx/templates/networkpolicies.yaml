@@ -259,11 +259,9 @@ spec:
 {{- if eq .Values.ai.weights.source "bundle" }}
 ---
 # Air-gapped AI (AI-005, D-197): with the weights from the offline bundle, the model servers and
-# their weights init containers need no network at all, so they get no egress. Policies add up:
-# with networkPolicies.egress off (the default) no other policy selects them for egress, so they
-# get none; with it on, its egress-base rule (every pod: DNS, this namespace, and
-# networkPolicies.egress.extra) still applies, which leaves the outside closed unless `extra`
-# opens it for every pod.
+# their weights init containers need no network at all, so they get no egress, whatever the egress
+# allow-list holds: its egress-base rule leaves them out in bundle mode (`extra` never reaches
+# them), and the chart refuses networkPolicies.egress.components for them (ai-models.yaml).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

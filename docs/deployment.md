@@ -651,10 +651,11 @@ connects outside the installation.
   bundle (mounted read-only at `/bundle`) into the model's own volume and checks it against the
   sha256 the chart pins. A file missing from the bundle, or a mismatch, stops the pod with the
   reason in its log: it never serves unverified weights. `ai.mirror` is ignored, nothing is
-  downloaded, and a NetworkPolicy gives the model servers no egress at all. With the egress
-  allow-list on, its `extra` rules apply to every pod, the model servers too: list outside
-  addresses (a proxy, a relay) under `networkPolicies.egress.components.<component>` for the
-  components that need them, never under `extra`, or the model servers get a route out.
+  downloaded, and a NetworkPolicy gives the model servers no egress at all, whatever the egress
+  allow-list holds: in bundle mode its base rule leaves them out (so `networkPolicies.egress.extra`
+  never reaches them), and the chart refuses `networkPolicies.egress.components` entries for
+  `llm-cpu`, `llm-embed` or `llm-gpu`, and refuses bundle mode with `networkPolicies.enabled`
+  off.
 - **Upgrading:** a new release's bundle carries the revisions its chart pins. The init container
   copies and verifies them, then removes the old revision from the model volume. No manual step.
 - **Rolling back:** the installer keeps the previous release's revisions on the bundle volume
