@@ -775,6 +775,19 @@ async def site_names(session: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uu
     return dict(rows.tuples().all())
 
 
+async def department_names(session: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """The names of these departments of the session's tenant (RLS), read only (WP-047b S2c).
+
+    As `site_names`: removed departments keep their name; unknown IDs are absent.
+    """
+    if not ids:
+        return {}
+    rows = await session.execute(
+        select(Department.id, Department.name).where(Department.id.in_(list(ids)))
+    )
+    return dict(rows.tuples().all())
+
+
 async def support_group_names(
     session: AsyncSession, ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, str]:

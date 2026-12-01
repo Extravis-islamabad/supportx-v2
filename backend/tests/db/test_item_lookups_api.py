@@ -153,3 +153,38 @@ async def test_two_questions_naming_one_asset_link_it_once(world: World) -> None
     assert made.status_code == 201, made.text
     linked = await world.call("GET", f"{SR}/{made.json()['id']}/assets", a, a.admin)
     assert [x["asset_id"] for x in linked.json()["items"]] == [mine["id"]]
+
+
+async def test_record_pages_name_only_what_the_reader_may_see(world: World) -> None:
+    """Lane C's #659 review and the coordinator's condition: a chosen record is named only for a
+    reader who may see it; anyone else gets null ("a record you can't view"), never its name."""
+    a = world.a
+    many = {**ASSET_Q, "key": "kit", "scope": "visible", "multiple": True}
+    item = await an_item(world, a, questions=[many])
+    own = await _asset(world, a, "Requester's own laptop")
+    await _hold(world, a, own, a.requester)
+    other = await _asset(world, a, "Someone else's monitor")
+    await _hold(world, a, other, a.requester2)
+    made = await _raise(
+        world, a, item, a.admin,
+        answers={"kit": [own["id"], other["id"]]},
+        on_behalf_of_id=str(a.requester), group_id=str(a.ga),
+    )  # fmt: skip
+    assert made.status_code == 201, made.text
+    record = made.json()["id"]
+    staff = await world.call("GET", f"{SR}/{record}/answer-names", a, a.admin)
+    assert staff.status_code == 200, staff.text
+    assert "Requester's own laptop" in (staff.json()["names"][own["id"]] or "")
+    assert "Someone else's monitor" in (staff.json()["names"][other["id"]] or "")
+    portal = await world.call(
+        "GET",
+        f"/portal/service-requests/{record}/answer-names",
+        a,
+        a.requester,
+        headers={"X-SupportX-Client": "portal"},
+    )
+    assert portal.status_code == 200, portal.text
+    names = portal.json()["names"]
+    assert "Requester's own laptop" in (names[own["id"]] or "")
+    assert names[other["id"]] is None
+    assert "monitor" not in portal.text

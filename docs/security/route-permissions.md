@@ -964,6 +964,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/portal/incidents/{record_id}/resolution/reject` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/portal/service-requests` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests/{record_id}` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/portal/service-requests/{record_id}/answer-names` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests/{record_id}/conversation` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests/{record_id}/missing-answers` | signed_in | - | `service_request` (module) |
 | PUT | `/api/v1/portal/service-requests/{record_id}/missing-answers` | signed_in | - | `service_request` (module) |
@@ -1428,6 +1429,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/service-requests/{record_id}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | PATCH | `/api/v1/service-requests/{record_id}` | `requests.edit` | requests.edit: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/actions/{action}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
+| GET | `/api/v1/service-requests/{record_id}/answer-names` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | PATCH | `/api/v1/service-requests/{record_id}/answers` | `requests.edit` | requests.edit: all/site/group/own | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/{record_id}/approvals` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/service-requests/{record_id}/approvals` | `requests.modify_approvers` | requests.modify_approvers: all/site/group/own | `service_request` (module, permission) |

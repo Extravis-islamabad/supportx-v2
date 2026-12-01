@@ -36,7 +36,7 @@ from app.modules.work_items.domain import service_requests as sr_rules
 from app.modules.work_items.domain.conversation import EntryKind
 from app.modules.work_items.domain.portal import PortalReach, PortalStatus
 from app.modules.work_items.domain.types import SERVICE_REQUEST
-from app.modules.work_items.service import form_links, parts
+from app.modules.work_items.service import answer_names, form_links, parts
 from app.modules.work_items.service import portal as service
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -172,6 +172,24 @@ async def get_portal_request(
     """Out of reach reads as not found (404), never forbidden."""
     found = await service.get_record(session, subject, record_id, SERVICE_REQUEST)
     return _out(found, prices_shown=await _prices_shown(session))
+
+
+class PortalAnswerNamesOut(BaseModel):
+    """The records your request's lookup answers chose (WP-047b S2c)."""
+
+    names: dict[str, str | None] = Field(
+        description="Each chosen record's name; null: you may not see it (or it is gone)."
+    )
+
+
+@router.get("/{record_id}/answer-names", summary="Names of the records your answers chose")
+async def portal_answer_names(
+    record_id: uuid.UUID, session: TenantSession, subject: SignedIn
+) -> PortalAnswerNamesOut:
+    """Out of reach reads as not found (404); a record you may not see has no name (null)."""
+    found = await service.get_record(session, subject, record_id, SERVICE_REQUEST)
+    names = await answer_names.answer_names(session, subject, found.record)
+    return PortalAnswerNamesOut(names={str(k): v for k, v in names.items()})
 
 
 class PortalRequestAgainOut(BaseModel):

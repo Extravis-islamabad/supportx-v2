@@ -107,6 +107,7 @@ from app.modules.work_items.domain.types import (
 )
 from app.modules.work_items.infra.models import WorkItem, WorkItemCategory, WorkItemDowntime
 from app.modules.work_items.service import (
+    answer_names,
     asset_links,
     change_links,
     ci_links,
@@ -666,6 +667,14 @@ class AnalysisChangeOut(BaseModel):
     field: str = Field(description="`root_cause` or `symptoms`.")
     changed_by: uuid.UUID | None = Field(description="Null when the system changed it.")
     changed_at: datetime
+
+
+class AnswerNamesOut(BaseModel):
+    """The records a request's lookup answers chose, by ID (WP-047b S2c)."""
+
+    names: dict[str, str | None] = Field(
+        description="Each chosen record's name; null: you may not see it (or it is gone)."
+    )
 
 
 class WorkItemOut(BaseModel):
@@ -3240,6 +3249,17 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
             )
 
         return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
+
+    if wtype.code is WorkItemTypeCode.SERVICE_REQUEST:
+
+        @router.get("/{record_id}/answer-names", summary="Names of the records the answers chose")
+        async def answer_names_route(
+            record_id: uuid.UUID, session: TenantSession, subject: View
+        ) -> AnswerNamesOut:
+            """WP-047b S2c (REQ-CAT-009): each chosen record's name, null when hidden from you."""
+            found = await service.get(session, subject, wtype, record_id)
+            names = await answer_names.answer_names(session, subject, found.record)
+            return AnswerNamesOut(names={str(k): v for k, v in names.items()})
 
     @router.get("/{record_id}", summary=f"Get {'an' if name[0] in 'aeiou' else 'a'} {name}")
     async def get(
