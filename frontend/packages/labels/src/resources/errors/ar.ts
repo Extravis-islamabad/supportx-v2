@@ -1220,6 +1220,8 @@ export const ar: LabelResource = {
   'errors.report_schedule_not_found': 'هذه الجدولة غير موجودة أو ليست لك.',
   'errors.report_timeout':
     'استغرق التقرير أكثر من {{seconds}} ثانية فتم إيقافه. ضيّق نطاق التاريخ أو عوامل التصفية ثم حاول مرة أخرى.',
+  'errors.request_in_fulfilment':
+    'يجري تنفيذ هذا الطلب بالفعل، لذا لا يمكن إجراء هذا التغيير. يتبع التنفيذ الطلب المعتمد.',
   'errors.request_not_awaiting_answers': 'لم يعد هذا الطلب بانتظار الإجابات.',
   'errors.request_too_slow':
     'استغرق هذا وقتًا طويلًا فأُوقف. جرّب بحثًا أو تصفية أضيق، أو حاول لاحقًا.',
