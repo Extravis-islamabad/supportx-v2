@@ -136,326 +136,326 @@
     },
     {
       "break": "GET /api/v1/knowledge/articles 200: response changed type",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.audience was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.can_approve was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.can_edit was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.can_withdraw was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.created_at was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.default_language was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.display_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.drafts was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.expired was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.expires_on was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.featured was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.my_vote was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.owner_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.owner_name was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.published was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.review_due was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.review_on was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.self_approval_blocked was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.topic_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.type_code was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.updated_at was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.version was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.withdrawn was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id} 200: response.withdrawn_reason was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/articles/{article_id}/versions 200: response changed type",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.featured[].author_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.featured[].author_name was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.featured[].expired was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.featured[].owner_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.featured[].review_due was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.featured[].review_on was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.featured[].status was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.featured[].withdrawn was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.popular[].author_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.popular[].author_name was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.popular[].expired was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.popular[].owner_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.popular[].review_due was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.popular[].review_on was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.popular[].status was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.popular[].withdrawn was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.recent[].author_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.recent[].author_name was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.recent[].expired was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.recent[].owner_id was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.recent[].review_due was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.recent[].review_on was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.recent[].status was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/portal/home 200: response.recent[].withdrawn was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/records/{record_type}/{record_id}/articles 200: response.items was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/records/{record_type}/{record_id}/articles 200: response.restricted was removed",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     },
     {
       "break": "GET /api/v1/knowledge/suggestions 200: response changed type",
-      "decision": "D-095",
-      "date": "2026-12-01",
+      "decision": "D-198",
+      "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
     }
   ]
