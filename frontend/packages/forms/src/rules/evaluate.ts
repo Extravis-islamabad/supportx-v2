@@ -1,5 +1,5 @@
 // Form rules in the browser (WP-046a S5b; REQ-INC-037): the twin of the server's
-// backend/app/modules/work_items/domain/form_rules.py. Both run the shared vectors in
+// backend/app/shared/form_rules.py. Both run the shared vectors in
 // docs/architecture/form-rule-vectors.json and must give the same answer (AC3), so every rule of
 // meaning here is the server's: read that module's docstring before changing anything.
 // The browser gives instant feedback only; the server enforces the same rules on save.

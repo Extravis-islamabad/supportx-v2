@@ -11,6 +11,7 @@ import {
   useRaiseServiceRequest,
   useSession,
 } from '@supportx/api-client';
+import { answersToSend, asFormRules, ruledItemForm } from '@supportx/forms';
 import {
   EmptyText,
   FormPage,
@@ -18,7 +19,7 @@ import {
   lengthLimit,
   LibraryPage,
   PageHeader,
-  QuestionField,
+  ItemQuestions,
   reportError,
   requesterQuestions,
   RichTextView,
@@ -167,10 +168,19 @@ export function NewRequestPage() {
   // The questions the requester answers (a technician raises it as them, WP-031 plan D6).
   const questions = requesterQuestions(chosen.questions);
   const shown = answers ?? startingAnswers(questions);
+  // WP-047b S2a (REQ-CAT-011): the item's form rules, live; the server enforces the same.
+  const ruled = ruledItemForm(
+    questions,
+    (chosen.form_sections ?? []).map((s) => s.key),
+    asFormRules(chosen.form_rules ?? []),
+    shown,
+    null,
+  );
   const missing = questions.some((q) => {
-    const value = shown[q.key];
+    const value = shown[q.key] ?? (ruled.setAnswers[q.key] as QuestionValue | undefined);
     return (
-      q.required && (value == null || value === '' || (Array.isArray(value) && value.length === 0))
+      ruled.required.has(q.key) &&
+      (value == null || value === '' || (Array.isArray(value) && value.length === 0))
     );
   });
   const ready = subject.trim() !== '' && requester !== null && !missing;
@@ -206,7 +216,7 @@ export function NewRequestPage() {
           subject: subject.trim(),
           requester_id: requester,
           catalog_item_id: chosen.id,
-          answers: sentAnswers(shown),
+          answers: answersToSend(ruled, sentAnswers(shown)),
           confirm_lose_access: false,
           ...(assetIds.length > 0 ? { asset_ids: assetIds } : {}),
           ...(knownCi === undefined ? {} : { ci_ids: [knownCi.id] }),
@@ -330,35 +340,32 @@ export function NewRequestPage() {
         </FormSection>
         {questions.length > 0 && (
           <FormSection title={t('requests.section.details')} testId="sr-section-details">
-            {questions.map((q) => (
-              <Form.Item
-                key={q.key}
-                label={textIn(q.label, locale) || q.key}
-                extra={textIn(q.help, locale) || undefined}
-                htmlFor={`sr-q-${q.key}`}
-                required={q.required}
-                style={{ maxWidth: 560 }}
-              >
-                <QuestionField
-                  question={q}
-                  value={shown[q.key] ?? null}
-                  onChange={(value) => {
-                    setAnswers({ ...shown, [q.key]: value });
-                  }}
-                  locale={locale}
-                  renderPerson={({ id, value, onChange, disabled }) => (
-                    <UserPicker
-                      id={id}
-                      value={value}
-                      onChange={onChange}
-                      disabled={disabled}
-                      testId={id}
-                      ariaLabel={textIn(q.label, locale) || q.key}
-                    />
-                  )}
-                />
-              </Form.Item>
-            ))}
+            <div style={{ maxWidth: 560 }}>
+              <ItemQuestions
+                questions={questions}
+                sections={chosen.form_sections ?? []}
+                shown={ruled.shown}
+                required={ruled.required}
+                answers={{ ...(ruled.setAnswers as Record<string, QuestionValue>), ...shown }}
+                onChange={(qKey, value) => {
+                  setAnswers({ ...shown, [qKey]: value });
+                }}
+                locale={locale}
+                testId="sr-questions"
+                renderPerson={({ id, value, onChange, disabled }) => (
+                  <UserPicker
+                    id={id}
+                    value={value}
+                    onChange={onChange}
+                    disabled={disabled}
+                    testId={id}
+                    ariaLabel={
+                      textIn(questions.find((q) => `sr-q-${q.key}` === id)?.label, locale) || id
+                    }
+                  />
+                )}
+              />
+            </div>
           </FormSection>
         )}
       </FormPage>

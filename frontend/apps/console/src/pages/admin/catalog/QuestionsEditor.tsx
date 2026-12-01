@@ -17,8 +17,12 @@ import {
   Typography,
 } from 'antd';
 
-import type { CatalogQuestion, CatalogQuestionKind } from '@supportx/api-client';
-import { lengthLimit, useLabel } from '@supportx/ui';
+import type {
+  CatalogFormSection,
+  CatalogQuestion,
+  CatalogQuestionKind,
+} from '@supportx/api-client';
+import { lengthLimit, textIn, useAppearance, useLabel } from '@supportx/ui';
 
 import { keyFrom } from './keys';
 
@@ -91,14 +95,18 @@ export function QuestionsEditor({
   onChange,
   disabled,
   priced = false,
+  sections = [],
 }: {
   value: CatalogQuestion[];
   onChange: (next: CatalogQuestion[]) => void;
   disabled: boolean;
   /** Options may carry a price (WP-047b S1; the catalog feature). */
   priced?: boolean;
+  /** The form's sections a question may sit in (WP-047b S2a; REQ-CAT-011). */
+  sections?: readonly CatalogFormSection[];
 }) {
   const t = useLabel();
+  const { locale } = useAppearance();
   const put = (index: number, next: Partial<CatalogQuestion>) => {
     onChange(value.map((q, i) => (i === index ? { ...q, ...next } : q)));
   };
@@ -218,6 +226,25 @@ export function QuestionsEditor({
                   aria-label={t('catalog_admin.form.required')}
                 />
               </Form.Item>
+              {sections.length > 0 && (
+                <Form.Item label={t('catalog_admin.form.section')}>
+                  <Select
+                    allowClear
+                    value={question.section ?? undefined}
+                    placeholder={t('catalog_admin.form.no_section')}
+                    onChange={(section?: string) => {
+                      put(index, { section: section ?? null });
+                    }}
+                    options={sections.map((s) => ({
+                      value: s.key,
+                      label: textIn(s.label, locale) || s.key,
+                    }))}
+                    aria-label={t('catalog_admin.form.section')}
+                    data-testid={`cat-question-${String(index)}-section`}
+                    disabled={disabled}
+                  />
+                </Form.Item>
+              )}
               {/* WP-047a S3b (REQ-SR-041, Essentials): a changed answer restarts the approval. */}
               <Form.Item label={t('catalog_admin.form.restarts_approval')}>
                 <Switch

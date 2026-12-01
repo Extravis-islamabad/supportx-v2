@@ -696,6 +696,7 @@ export const en = {
   'errors.field.not_for_this_status': 'This setting is only for statuses that wait on someone.',
   'errors.field.not_found': 'This no longer exists.',
   'errors.field.not_in_past': 'This time must be in the past.',
+  'errors.field.not_shown': "This question is hidden by the form's rules, so it can't be answered.",
   'errors.field.note_too_long': 'The note can be at most {{max}} characters.',
   'errors.field.number_already_used': 'That number is already used. Choose {{minimum}} or higher.',
   'errors.field.oauth_certificate_invalid':
@@ -910,6 +911,7 @@ export const en = {
   'errors.field.unknown_record_type': 'Choose what the rule applies to.',
   'errors.field.unknown_reference': 'A person or group named here no longer exists.',
   'errors.field.unknown_role': 'This role does not exist here. Choose one from the list.',
+  'errors.field.unknown_section': 'This form has no such section.',
   'errors.field.unknown_sort_field': 'The list cannot be sorted by this field.',
   'errors.field.unknown_stage': 'This type has no such stage.',
   'errors.field.unknown_time_zone': 'Choose a time zone from the list.',

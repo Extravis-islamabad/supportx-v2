@@ -12,6 +12,8 @@ import type { FilterExpression } from './users';
 export type CatalogItem = components['schemas']['CatalogItemOut'];
 export type CatalogCategory = components['schemas']['CategoryOut'];
 export type CatalogQuestion = components['schemas']['QuestionIO'];
+export type CatalogFormSection = components['schemas']['CatalogFormSectionIO'];
+export type CatalogFormRule = components['schemas']['CatalogFormRuleIO'];
 export type ServiceRequest = components['schemas']['WorkItemOut'];
 export type ServiceRequestInput = components['schemas']['WorkItemIn'];
 export type ApprovalStatus = components['schemas']['ApprovalStatus'];

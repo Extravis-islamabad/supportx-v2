@@ -65,6 +65,8 @@ import { blankStage, stageOf } from './stages';
 import { PerLanguage } from './PerLanguage';
 import { StagesEditor } from './StagesEditor';
 import { QuestionsEditor } from './QuestionsEditor';
+import { FormSectionsEditor } from './FormSectionsEditor';
+import { ItemFormRules } from './ItemFormRules';
 import { categoryPaths } from './tree';
 
 const LANGUAGES = ['en', 'ar', 'ur'] as const;
@@ -91,6 +93,8 @@ function draftOf(item: CatalogItem | undefined): Draft {
       descriptions: {},
       keywords: {},
       questions: [],
+      form_sections: [],
+      form_rules: [],
       plan: [],
       audience: 'everyone',
       kind: 'service',
@@ -115,6 +119,9 @@ function draftOf(item: CatalogItem | undefined): Draft {
     subject_template: item.subject_template,
     requesters_see_approval: item.requesters_see_approval,
     questions: item.questions,
+    // WP-047b S2a (REQ-CAT-011)
+    form_sections: item.form_sections ?? [],
+    form_rules: item.form_rules ?? [],
     approval: item.approval,
     plan: item.plan,
     default_priority: item.default_priority,
@@ -363,7 +370,37 @@ function ItemEditor({ id }: { id: string | undefined }) {
                     }}
                     disabled={draft.kind === 'incident_template'}
                     priced={licence.has('catalog')}
+                    sections={draft.form_sections ?? []}
                   />
+                  {draft.kind !== 'incident_template' && (
+                    <>
+                      <FormSectionsEditor
+                        value={draft.form_sections ?? []}
+                        onChange={(form_sections) => {
+                          // A removed section's questions leave it (the server refuses an
+                          // unknown section); a rule still naming it is shown as a problem.
+                          const keys = new Set(form_sections.map((s) => s.key));
+                          set({
+                            form_sections,
+                            questions: (draft.questions ?? []).map((q) =>
+                              q.section != null && !keys.has(q.section)
+                                ? { ...q, section: null }
+                                : q,
+                            ),
+                          });
+                        }}
+                        disabled={false}
+                      />
+                      <ItemFormRules
+                        value={draft.form_rules ?? []}
+                        onChange={(form_rules) => {
+                          set({ form_rules });
+                        }}
+                        questions={draft.questions ?? []}
+                        sections={draft.form_sections ?? []}
+                      />
+                    </>
+                  )}
                   <Form layout="vertical" component="div">
                     <Form.Item
                       label={t('catalog_admin.subject_template')}

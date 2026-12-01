@@ -19,10 +19,11 @@ import {
   useRaiseServiceRequest,
   useSession,
 } from '@supportx/api-client';
+import { answersToSend, asFormRules, ruledItemForm } from '@supportx/forms';
 import {
   DateTimeField,
   FormFooter,
-  QuestionField,
+  ItemQuestions,
   RichTextView,
   lengthLimit,
   markHandled,
@@ -106,10 +107,20 @@ export function CatalogItemPage() {
   const expectedAt = item.expected_delivery?.at ?? null;
   const neededEarlier = neededBy !== null && expectedAt !== null && neededBy < expectedAt;
   const description = textIn(item.descriptions, locale);
+  // WP-047b S2a (REQ-CAT-011): the item's form rules decide what is shown and required, live;
+  // the server enforces the same rules and refuses answers to hidden questions.
+  const ruled = ruledItemForm(
+    questions,
+    (item.form_sections ?? []).map((s) => s.key),
+    asFormRules(item.form_rules ?? []),
+    shown,
+    asksQuantity ? (quantity ?? 1) : null,
+  );
   const missing = questions.filter((q) => {
-    const value = shown[q.key];
+    const value = shown[q.key] ?? (ruled.setAnswers[q.key] as QuestionValue | undefined);
     return (
-      q.required && (value == null || value === '' || (Array.isArray(value) && value.length === 0))
+      ruled.required.has(q.key) &&
+      (value == null || value === '' || (Array.isArray(value) && value.length === 0))
     );
   });
   const ready = (templated || typed.trim() !== '') && missing.length === 0;
@@ -221,7 +232,7 @@ export function CatalogItemPage() {
                   ...(item.asks_needed_by && neededBy !== null ? { needed_by: neededBy } : {}),
                   requester_id: session.user.id,
                   catalog_item_id: item.id,
-                  answers: sentAnswers(shown),
+                  answers: answersToSend(ruled, sentAnswers(shown)),
                   confirm_lose_access: false,
                   ...(onBehalf !== null ? { on_behalf_of_id: onBehalf } : {}),
                   ...(assetIds.length > 0 ? { asset_ids: assetIds } : {}),
@@ -272,26 +283,19 @@ export function CatalogItemPage() {
               data-testid="portal-cat-subject"
             />
           </Form.Item>
-          {questions.map((q) => (
-            <Form.Item
-              key={q.key}
-              label={textIn(q.label, locale) || q.key}
-              required={q.required}
-              extra={textIn(q.help, locale) || undefined}
-              htmlFor={`sr-q-${q.key}`}
-              validateStatus={problems[q.key] !== undefined ? 'error' : undefined}
-              help={problems[q.key]}
-            >
-              <QuestionField
-                question={q}
-                value={shown[q.key] ?? null}
-                onChange={(value) => {
-                  setAnswers({ ...shown, [q.key]: value });
-                }}
-                locale={locale}
-              />
-            </Form.Item>
-          ))}
+          <ItemQuestions
+            questions={questions}
+            sections={item.form_sections ?? []}
+            shown={ruled.shown}
+            required={ruled.required}
+            answers={{ ...(ruled.setAnswers as Record<string, QuestionValue>), ...shown }}
+            onChange={(qKey, value) => {
+              setAnswers({ ...shown, [qKey]: value });
+            }}
+            problems={problems}
+            locale={locale}
+            testId="portal-cat-questions"
+          />
           {asksQuantity && (
             <Form.Item
               label={t('portal.catalog.quantity')}

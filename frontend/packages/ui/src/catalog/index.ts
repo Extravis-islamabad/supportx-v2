@@ -1,4 +1,5 @@
 export { CatalogIcon } from './CatalogIcon';
+export { ItemQuestions, type ItemQuestionsProps } from './ItemQuestions';
 export { QuestionField, type QuestionFieldProps } from './QuestionField';
 export {
   LONG_TEXT_MAX,

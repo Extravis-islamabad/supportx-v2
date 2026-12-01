@@ -1205,6 +1205,8 @@ export {
   type CatalogCategory,
   type CatalogItem,
   type CatalogQuestion,
+  type CatalogFormRule,
+  type CatalogFormSection,
   type ServiceRequest,
   type ServiceRequestInput,
   type ServiceRequestsQuery,
