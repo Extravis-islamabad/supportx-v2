@@ -29,6 +29,11 @@ const DEFAULTS: IdentitySettings = {
   key_max_lifetime_days: 366,
   keys_require_ip_range: false,
   key_unused_days: 90,
+  mobile_allowed: true,
+  mobile_mfa_required: false,
+  mobile_device_unlock_required: false,
+  mobile_unlock_after_minutes: 5,
+  mobile_clear_on_sign_out: true,
   invitation_valid_days: 7,
   password_min_length: 12,
   password_upper: true,
@@ -623,5 +628,106 @@ describe('single sign-on', () => {
     window.history.pushState({}, '', '/sso-test-done');
     render(<App />);
     expect(await screen.findByTestId('sso-test-done')).toBeTruthy();
+  });
+});
+
+describe('groups from single sign-on (WP-057 S5c-1b; REQ-SEC-014)', () => {
+  it('following groups is sent with its claim, and a new set-up asks to be saved before mapping', async () => {
+    const fake = api(
+      routes({
+        routes: {
+          'POST /api/v1/identity/sso': () => ({ status: 201, body: provider() }),
+        },
+      }),
+    );
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sso-add'));
+    const editor = await screen.findByTestId('sso-editor');
+    fireEvent.change(within(editor).getByTestId('sso-display_name'), {
+      target: { value: 'Acme Entra ID' },
+    });
+    fireEvent.change(within(editor).getByRole('combobox'), { target: { value: 'acme.test,' } });
+    fireEvent.change(within(editor).getByTestId('sso-issuer'), {
+      target: { value: 'https://login.example.test/acme/v2.0' },
+    });
+    fireEvent.change(within(editor).getByTestId('sso-client_id'), {
+      target: { value: 'supportx' },
+    });
+    fireEvent.change(within(editor).getByTestId('sso-client_secret'), {
+      target: { value: 'right' },
+    });
+    fireEvent.click(within(editor).getByText('Groups from this sign-in'));
+    fireEvent.click(await within(editor).findByTestId('sso-follow-groups'));
+    expect(within(editor).getByText('Save the set-up first, then map its groups.')).toBeTruthy();
+    fireEvent.change(within(editor).getByTestId('sso-groups-claim'), {
+      target: { value: 'roles' },
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('sso-save').hasAttribute('disabled')).toBe(false);
+    });
+    fireEvent.click(screen.getByTestId('sso-save'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/identity/sso')).toHaveLength(1);
+    });
+    expect(fake.find('POST', '/api/v1/identity/sso')[0]?.body).toMatchObject({
+      groups: { follow: true, claim: 'roles' },
+    });
+  });
+});
+
+describe('the mobile app (WP-057 S6b; REQ-SEC-047)', () => {
+  it('switching the app off asks for the message, and saves only the Mobile card', async () => {
+    const fake = api(
+      routes({
+        routes: {
+          'PUT /api/v1/identity/settings/mobile': () => ({
+            body: { ...DEFAULTS, mobile_allowed: false, version: 1 },
+            headers: { ETag: '"1"' },
+          }),
+        },
+      }),
+    );
+    render(<App />);
+    await screen.findByTestId('security-mobile-save'); // loaded, not the loading card
+    const card = screen.getByTestId('security-mobile');
+    // Named as the app's own, never a server guarantee (the coordinator's condition 4).
+    expect(within(card).getByTestId('security-mobile-on-device').textContent).toContain(
+      'SupportX cannot check that a phone did so',
+    );
+    expect(within(card).queryByTestId('security-mobile-message-en')).toBeNull();
+    fireEvent.click(within(card).getByTestId('security-mobile-allowed'));
+    fireEvent.change(within(card).getByTestId('security-mobile-message-en'), {
+      target: { value: 'Use the web console.' },
+    });
+    expect(within(card).getByTestId('security-mobile-message-ar').getAttribute('dir')).toBe('rtl');
+    fireEvent.click(within(card).getByTestId('security-mobile-save'));
+    await waitFor(() => {
+      expect(fake.find('PUT', '/api/v1/identity/settings/mobile')).toHaveLength(1);
+    });
+    const put = fake.find('PUT', '/api/v1/identity/settings/mobile')[0];
+    expect(put?.headers.get('If-Match')).toBe('"0"');
+    expect(put?.body).toMatchObject({
+      allowed: false,
+      refusal_message: { en: 'Use the web console.' },
+      idle_seconds: null,
+      absolute_seconds: null,
+    });
+    expect(fake.find('PUT', '/api/v1/identity/settings')).toHaveLength(0); // its own fields only
+  });
+
+  it('an unlock time out of bounds is refused at the field, before saving', async () => {
+    api(routes());
+    render(<App />);
+    await screen.findByTestId('security-mobile-save'); // loaded, not the loading card
+    const card = screen.getByTestId('security-mobile');
+    fireEvent.click(within(card).getByTestId('security-mobile-unlock'));
+    fireEvent.change(within(card).getByTestId('security-mobile-unlock-after'), {
+      target: { value: '90' },
+    });
+    expect(
+      within(screen.getByTestId('security-mobile-unlock-after-field')).getByRole('alert')
+        .textContent,
+    ).toBe('Use between 1 and 60 minutes.');
+    expect(within(card).getByTestId('security-mobile-save').hasAttribute('disabled')).toBe(true);
   });
 });

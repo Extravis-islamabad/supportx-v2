@@ -60,6 +60,7 @@ class FakeKeycloak:
                 "requirement": "DISABLED",
             },
         ]
+        self.configs: dict[str, dict[str, Any]] = {}  # authenticator configs (S6a amr references)
         self.password = "right"
         # D-177: the realm's identity providers by alias (tenants' single sign-on set-ups).
         self.providers: dict[str, dict[str, Any]] = {}
@@ -155,6 +156,17 @@ class FakeKeycloak:
                         execution["requirement"] = body["requirement"]
                 return httpx.Response(202)
             return httpx.Response(200, json=self.executions)
+        # WP-057 S6a: a step's `amr` reference lives in its authenticator config.
+        if parts[:2] == ["authentication", "executions"] and parts[3:4] == ["config"]:
+            step = next(e for e in self.executions if e["id"] == parts[2])
+            step["authenticationConfig"] = f"c-{parts[2]}"
+            self.configs[f"c-{parts[2]}"] = {**body, "id": f"c-{parts[2]}"}
+            return httpx.Response(201)
+        if parts[:2] == ["authentication", "config"]:
+            if method == "PUT":
+                self.configs[parts[2]] = body
+                return httpx.Response(204)
+            return httpx.Response(200, json=self.configs[parts[2]])
         if path == "/admin/realms/supportx/identity-provider/instances":
             return httpx.Response(200, json=list(self.providers.values()))
         if parts[0] == "identity-provider" and parts[1:2] == ["instances"] and len(parts) == 3:

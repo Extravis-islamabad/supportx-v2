@@ -33,6 +33,7 @@ from app.modules.identity_access.infra.fetch import FetchError
 from app.modules.identity_access.infra.keycloak_admin import (
     Credential,
     IdentityAdminRefused,
+    IdentityAdminUnavailable,
     KeycloakUser,
     LoginEvent,
     Organization,
@@ -40,7 +41,11 @@ from app.modules.identity_access.infra.keycloak_admin import (
 from app.modules.identity_access.infra.store import SessionStore
 from app.modules.identity_access.service import password_policy, password_reset
 from app.modules.identity_access.service import sso as sso_service
-from app.modules.identity_access.service.identity_settings import DEFAULTS, STATE_FIELDS
+from app.modules.identity_access.service.identity_settings import (
+    DEFAULTS,
+    MOBILE_FIELDS,
+    STATE_FIELDS,
+)
 from app.modules.identity_access.service.users import provision_user
 from app.modules.identity_access.tests.fake_idp import MemoryKeyValue
 from app.shared.egress import Allowance
@@ -66,8 +71,12 @@ class FakeAdmin:
     # S5c: the order of mapper changes, group clears and deletes (lane C's #632 review).
     steps: list[tuple[str, str, bool]] = field(default_factory=list)
     attributes: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    # S5c-1b: each sign-in's read-and-clear of a provider's group attributes (user, names).
+    took: list[tuple[str, tuple[str, ...]]] = field(default_factory=list)
+    fail_take: bool = False  # S5c-1b: the admin API failing at the read-and-clear
     events: list[LoginEvent] = field(default_factory=list)
     logged_out: list[str] = field(default_factory=list)
+    drops_secret: bool = False  # a Keycloak that loses the secret on an update (read-back test)
 
     accounts: dict[str, KeycloakUser] = field(default_factory=dict)  # by id
     enabled: dict[str, bool] = field(default_factory=dict)  # by id: the last set_enabled
@@ -204,10 +213,15 @@ class FakeAdmin:
         self.providers[representation["alias"]] = representation
 
     async def update_provider(self, alias: str, representation: dict[str, Any]) -> None:
+        # As Keycloak 26.8.1 does (#655 run 5): the masked secret keeps the stored one; a
+        # representation with no secret at all drops it. `drops_secret` simulates a Keycloak
+        # that loses it anyway, for the read-back.
         secret = self.providers[alias]["config"].get("clientSecret")
         config = dict(representation["config"])
-        if config.get("clientSecret") in (None, "**********"):
+        if config.get("clientSecret") == "**********":
             config["clientSecret"] = secret
+        if self.drops_secret:
+            config.pop("clientSecret", None)
         self.providers[alias] = {**representation, "config": config}
 
     async def delete_provider(self, alias: str) -> None:
@@ -246,6 +260,14 @@ class FakeAdmin:
 
     async def user_attributes(self, user_id: str) -> dict[str, list[str]]:
         return self.attributes.get(user_id, {})
+
+    async def take_attributes(self, user_id: str, names: tuple[str, ...]) -> dict[str, list[str]]:
+        if self.fail_take:
+            raise IdentityAdminUnavailable
+        mine = self.attributes.get(user_id, {})
+        held = {n: mine.pop(n) for n in names if n in mine}
+        self.took.append((user_id, names))
+        return held
 
     async def login_events(
         self, types: list[str], since_ms: int, user_id: str | None = None
@@ -418,7 +440,8 @@ async def test_new_tables_are_tenant_isolated(world: World) -> None:
 
 def _settings_body(**changes: Any) -> dict[str, Any]:  # noqa: ANN401
     body = {name: getattr(DEFAULTS, name) for name in DEFAULTS.__dataclass_fields__}
-    for name in STATE_FIELDS:
+    # The mobile app's fields have their own endpoint (S6b): the general save refuses them.
+    for name in (*STATE_FIELDS, *MOBILE_FIELDS):
         body.pop(name)
     return body | changes
 
@@ -430,6 +453,7 @@ async def test_settings_start_at_the_appendix_a_defaults_and_save_with_if_match(
     assert found.status_code == 200
     assert found.json() == {
         **_settings_body(),
+        **{name: getattr(DEFAULTS, name) for name in MOBILE_FIELDS},  # read here, saved apart
         "version": 0,
         "password_policy_editable": True,
         "password_policy_state": "default",
@@ -667,6 +691,55 @@ async def test_switch_on_needs_a_passed_test_and_a_connection_change_needs_a_new
     assert changed.status_code == 200, changed.text
     assert (changed.json()["state"], changed.json()["tested_at"]) == ("draft", None)
     assert world.admin.providers[alias]["config"]["clientSecret"] == "right-secret"  # kept
+
+
+# An edit of an OIDC set-up that leaves the secret as it is (the field isn't sent).
+_OIDC_EDIT = {
+    "preset": "entra",
+    "domains": ["acme.test"],
+    "issuer": ISSUER,
+    "client_id": "supportx",
+}
+
+
+async def test_editing_only_the_name_keeps_the_secret_as_keycloak_26_8_does(world: World) -> None:
+    """#655 run 5: Keycloak 26.8.1 drops a provider's secret on an update that leaves it out.
+
+    The fake now does the same, so sending no secret (the old code) fails here; the service
+    keeps the stored one server-side by sending Keycloak's masked form back.
+    """
+    added = await world.add_oidc(world.a, mapping=None)
+    assert added.status_code == 201, added.text
+    alias = next(iter(world.admin.providers))
+    path = f"/identity/sso/{added.json()['id']}"
+    body = {**_OIDC_EDIT, "display_name": "Renamed sign-in"}  # no client_secret: not re-entered
+    renamed = await world.call(
+        "PUT", path, world.a, json=body, headers={"If-Match": f'"{added.json()["version"]}"'}
+    )
+    assert renamed.status_code == 200, renamed.text
+    provider = world.admin.providers[alias]
+    assert provider["displayName"] == "Renamed sign-in"  # the negative control: the edit took
+    assert provider["config"]["clientSecret"] == "right-secret"  # and the secret is still there
+    assert "right-secret" not in renamed.text  # never sent back to the browser
+    assert "**********" not in renamed.text
+
+
+async def test_a_secret_keycloak_loses_on_update_is_refused_and_nothing_is_saved(
+    world: World,
+) -> None:
+    added = await world.add_oidc(world.a, mapping=None)
+    assert added.status_code == 201, added.text
+    path = f"/identity/sso/{added.json()['id']}"
+    before = await _admin_rows(world.db, "SELECT settings::text AS s, version FROM sso_providers")
+    world.admin.drops_secret = True
+    body = {**_OIDC_EDIT, "display_name": "Renamed sign-in"}
+    refused = await world.call(
+        "PUT", path, world.a, json=body, headers={"If-Match": f'"{added.json()["version"]}"'}
+    )
+    assert (refused.status_code, refused.json()["code"]) == (409, "sso_secret_not_kept")
+    assert "right-secret" not in refused.text
+    after = await _admin_rows(world.db, "SELECT settings::text AS s, version FROM sso_providers")
+    assert after == before  # SupportX's set-up unchanged: the admin enters the secret again
 
 
 async def _mark_tested(world: World, org: Org, provider: uuid.UUID) -> None:
@@ -1494,17 +1567,27 @@ async def test_mfa_policies_are_tenant_isolated(world: World) -> None:
 # --- S5c: group importers go before their attributes are cleared (lane C's #632 review) -------
 
 
-async def _follow_groups(world: World, provider: str, *, follow: bool) -> None:
-    conn = await asyncpg.connect(world.db.admin_url)
-    try:
-        await conn.execute(
-            "UPDATE sso_providers SET settings = jsonb_set(coalesce(settings, '{}'), '{groups}',"
-            " $2::jsonb) WHERE id = $1",
-            uuid.UUID(provider),
-            json.dumps({"follow": follow, "claim": "groups"}),
-        )
-    finally:
-        await conn.close()
+SSO_BODY = {
+    "preset": "entra",
+    "display_name": "Acme Entra ID",
+    "domains": ["acme.test"],
+    "issuer": ISSUER,
+    "client_id": "supportx",
+}
+
+
+async def _save_sso(
+    world: World,
+    provider: str,
+    version: int,
+    **groups: Any,  # noqa: ANN401 - JSON
+) -> httpx.Response:
+    """PUT the set-up, with `groups` when given (S5c-1b: the admin's switch)."""
+    body = {**SSO_BODY, **({"groups": groups} if groups else {})}
+    return await world.call(
+        "PUT", f"/identity/sso/{provider}", world.a, json=body,
+        headers={"If-Match": f'"{version}"'},
+    )  # fmt: skip
 
 
 async def test_turning_groups_off_or_removing_drops_the_importers_before_clearing(
@@ -1513,30 +1596,23 @@ async def test_turning_groups_off_or_removing_drops_the_importers_before_clearin
     """A sign-in between a clear and a mapper change would write the groups back."""
     added = (await world.add_oidc(world.a)).json()
     path = f"/identity/sso/{added['id']}"
-    body = {
-        "preset": "entra",
-        "display_name": "Acme Entra ID",
-        "domains": ["acme.test"],
-        "issuer": ISSUER,
-        "client_id": "supportx",
-    }
-    await _follow_groups(world, added["id"], follow=True)
-    on = await world.call(
-        "PUT", path, world.a, json=body, headers={"If-Match": f'"{added["version"]}"'}
-    )
+    on = await _save_sso(world, added["id"], added["version"], follow=True, claim="groups")
     assert on.status_code == 200, on.text
     alias = next(iter(world.admin.providers))
     assert world.admin.steps[-1] == ("mappers", alias, True)  # following: importers on
+    assert world.admin.cleared_groups == []  # turning on clears nothing
     world.admin.steps.clear()
-    await _follow_groups(world, added["id"], follow=False)
-    off = await world.call(
-        "PUT", path, world.a, json=body, headers={"If-Match": f'"{on.json()["version"]}"'}
-    )
+    off = await _save_sso(world, added["id"], on.json()["version"], follow=False, claim="groups")
     assert off.status_code == 200, off.text
     assert world.admin.steps == [("mappers", alias, False), ("clear", alias, False)]
     world.admin.steps.clear()
+    # Saving again while off: no second clear (only the true-to-false transition clears).
+    again = await _save_sso(world, added["id"], off.json()["version"])
+    assert again.status_code == 200, again.text
+    assert ("clear", alias, False) not in world.admin.steps
+    world.admin.steps.clear()
     gone = await world.call(
-        "DELETE", path, world.a, headers={"If-Match": f'"{off.json()["version"]}"'}
+        "DELETE", path, world.a, headers={"If-Match": f'"{again.json()["version"]}"'}
     )
     assert gone.status_code == 204, gone.text
     assert world.admin.steps == [
@@ -1544,3 +1620,46 @@ async def test_turning_groups_off_or_removing_drops_the_importers_before_clearin
         ("clear", alias, False),
         ("delete", alias, False),
     ]
+
+
+async def test_a_claim_change_while_following_rewrites_the_importers_and_clears_nothing(
+    world: World,
+) -> None:
+    """Lane B's S5c-1b note 2: the attributes are per alias; the next sign-in rewrites them."""
+    added = (await world.add_oidc(world.a)).json()
+    on = await _save_sso(world, added["id"], added["version"], follow=True, claim="groups")
+    assert on.status_code == 200, on.text
+    alias = next(iter(world.admin.providers))
+    changed = await _save_sso(world, added["id"], on.json()["version"], follow=True, claim="roles")
+    assert changed.status_code == 200, changed.text
+    claims = {m["config"].get("claim") for m in world.admin.mapper_sets[alias]}
+    assert "roles" in claims
+    assert "groups" not in claims
+    assert world.admin.cleared_groups == []
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        raw = await conn.fetchval(
+            "SELECT details FROM audit_entries WHERE tenant_id = $1 AND action = 'sso.updated'"
+            " ORDER BY occurred_at DESC LIMIT 1",
+            world.a.tenant,
+        )
+    finally:
+        await conn.close()
+    details = json.loads(raw) if isinstance(raw, str) else raw
+    assert (details["groups_claim.before"], details["groups_claim.after"]) == ("groups", "roles")
+    assert details["groups_follow.after"] is True
+
+
+async def test_following_is_oidc_only_and_never_a_reserved_or_our_own_claim(
+    world: World,
+) -> None:
+    added = (await world.add_oidc(world.a)).json()
+    for claim, code in (
+        ("email", "idp_groups_claim_reserved"),
+        ("sub", "idp_groups_claim_reserved"),
+        ("sx_groups_x", "idp_groups_claim_invalid"),
+        ("groups with space", "idp_groups_claim_invalid"),
+    ):
+        refused = await _save_sso(world, added["id"], added["version"], follow=True, claim=claim)
+        assert refused.status_code == 422, (claim, refused.text)
+        assert code in {e["code"] for e in refused.json()["errors"]}, refused.text
