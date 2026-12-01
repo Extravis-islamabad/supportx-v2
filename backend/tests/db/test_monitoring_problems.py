@@ -587,7 +587,8 @@ async def test_simulate_counts_and_writes_nothing(
         "SELECT count(*) AS n FROM monitoring_problems WHERE tenant_id = $1", world.a.tenant
     )
     assert before[0]["n"] == after[0]["n"]
-    assert len(entry.calls) == 2  # only the delivery's, none from the simulation
+    # The delivery's own: the default policy (major and above) made only "a"; none from simulate.
+    assert [c[1] for c in entry.calls] == ["a"]
 
 
 # --- tenant isolation (rule a) --------------------------------------------------------------------
