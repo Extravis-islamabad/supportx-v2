@@ -10,6 +10,8 @@ WP-059b) and must never show one the subject could not open in the knowledge bas
   per language), at most 500 article IDs.
 - `published_text`: index-time only, no subject: the title and plain text of an article's
   current published version, for the AI worker's embeddings.
+- `index_versions` / `index_article_ids`: index-time only, no subject, the tenant named: current
+  published versions for a few IDs, and keyset pages of live published IDs for a backfill.
 
 Both are built on `reader_predicate`, the one rule the knowledge API uses for pages, lists,
 search and files, so the port cannot drift from what a reader sees in the knowledge base. On
@@ -210,3 +212,86 @@ async def published_text(
     title, body_html = row
     # The stored body is already sanitised (nh3, on save); the module's own text helper reads it.
     return PublishedText(title=title, body_plain=" ".join(plain_text(body_html).split()))
+
+
+# --- index time (WP-059b's AI source; lane C, 2026-12-02) ---------------------------------------
+#
+# Subject-less, like `published_text`: the AI worker re-embeds and backfills from IDs alone, under
+# the tenant session. They name the tenant as well as relying on RLS, so a call from a context
+# without RLS (a definer, a maintenance job) still reads one tenant only. Never show their result
+# to a person without the visibility Select (`visible_article_ids` / `readable_article_ids`): they
+# apply no audience, rights or expiry.
+
+MAX_INDEX_PAGE = 500
+
+
+def _live_published(tenant_id: uuid.UUID) -> Select[uuid.UUID]:
+    """Live articles (not deleted, not withdrawn) of the tenant with a published version."""
+    return select(KbArticle.id).where(
+        KbArticle.tenant_id == tenant_id,
+        KbArticle.deleted_at.is_(None),
+        KbArticle.withdrawn_at.is_(None),
+        exists().where(
+            KbArticleVersion.tenant_id == KbArticle.tenant_id,
+            KbArticleVersion.article_id == KbArticle.id,
+            KbArticleVersion.deleted_at.is_(None),
+            KbArticleVersion.status == VersionStatus.PUBLISHED.value,
+        ),
+    )
+
+
+async def index_versions(
+    session: AsyncSession, tenant_id: uuid.UUID, ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, list[PublishedVersion]]:
+    """Index time: each live article's current published version per language (no subject).
+
+    For the AI worker's re-embedding. At most 500 distinct IDs (422 `too_many_values`); an article
+    that is deleted, withdrawn, unpublished or another tenant's is absent. Expiry is not applied:
+    search drops expired articles through `visible_article_ids`.
+    """
+    wanted = set(ids)
+    _check_count(wanted)
+    if not wanted:
+        return {}
+    live = _live_published(tenant_id).where(KbArticle.id.in_(wanted))
+    rows = (
+        await session.execute(
+            select(KbArticleVersion.article_id, KbArticleVersion.id, KbArticleVersion.language)
+            .where(
+                KbArticleVersion.tenant_id == tenant_id,
+                KbArticleVersion.article_id.in_(live.scalar_subquery()),
+                KbArticleVersion.deleted_at.is_(None),
+                KbArticleVersion.status == VersionStatus.PUBLISHED.value,
+            )
+            .order_by(KbArticleVersion.article_id, KbArticleVersion.language)
+        )
+    ).all()
+    found: dict[uuid.UUID, list[PublishedVersion]] = {}
+    for article_id, version_id, language in rows:
+        found.setdefault(article_id, []).append(
+            PublishedVersion(version_id=version_id, language=language)
+        )
+    return found
+
+
+async def index_article_ids(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    *,
+    after: uuid.UUID | None = None,
+    limit: int = MAX_INDEX_PAGE,
+) -> list[uuid.UUID]:
+    """Index time: a page of live, published article IDs for a backfill (no subject).
+
+    Ordered by ID (UUIDv7, so roughly by creation) and keyset-paged: pass the last ID back as
+    `after` until a page comes back shorter than `limit`. `limit` is 1 to 500.
+    """
+    if not 1 <= limit <= MAX_INDEX_PAGE:
+        # A caller's bug (no person can reach this), so a plain error, not a labelled problem.
+        message = f"limit must be 1 to {MAX_INDEX_PAGE}, got {limit}"
+        raise ValueError(message)
+    statement = _live_published(tenant_id)
+    if after is not None:
+        statement = statement.where(KbArticle.id > after)
+    rows = await session.scalars(statement.order_by(KbArticle.id).limit(limit))
+    return list(rows.all())
