@@ -20,6 +20,7 @@ from app.core.tenancy import TenantContext
 from app.modules import licensing
 from app.modules.work_items.service import survey_sending
 from app.shared.events import Actor, EventEnvelope, claim
+from conftest import make_settings
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_incidents_api import CONSOLE, Org, World, make_org
 
@@ -28,6 +29,7 @@ pytestmark = [pytest.mark.db, MODULE_LOOP]
 __all__ = ["module_world", "shared_world"]  # the fixtures, used by name
 
 SURVEYS = "/surveys/definitions"
+MAIL = make_settings(mail_smtp_host="mail.invalid", mail_from_address="support@supportx.test")
 
 
 async def _survey(world: World, org: Org, **changes: Any) -> dict[str, Any]:  # noqa: ANN401 - overrides
@@ -81,7 +83,7 @@ def _closed(org: Org, item: dict[str, Any], category: str = "resolved") -> Event
     )
 
 
-async def _deliver(world: World, envelope: EventEnvelope) -> bool:
+async def _deliver(world: World, envelope: EventEnvelope, settings: Any = None) -> bool:  # noqa: ANN401 - Settings
     """One delivery as the consumer worker makes it (False: already processed)."""
     database = Database(
         create_engine(world.db.app_url, application_name="tests", use_null_pool=True)
@@ -90,7 +92,7 @@ async def _deliver(world: World, envelope: EventEnvelope) -> bool:
         async with database.tenant_session(TenantContext(envelope.tenant_id)) as session:
             if not await claim(session, survey_sending.SURVEY_SENDING.name, envelope):
                 return False
-            await survey_sending.on_closed(envelope, session)
+            await survey_sending.on_closed(envelope, session, settings)
         return True
     finally:
         await database.dispose()
@@ -182,3 +184,43 @@ async def test_d201_a_read_only_licence_sends_nothing(
         "SELECT count(*) AS n FROM survey_counters WHERE tenant_id = $1", org.tenant
     )
     assert counters[0]["n"] == 0  # counts toward no Nth rule
+
+
+async def test_the_invite_mail_carries_level_links_with_the_token_only_in_the_fragment(
+    world: World,
+) -> None:
+    org = await make_org(world, f"Survey mail {uuid.uuid4().hex[:6]}")
+    await _survey(world, org)
+    item = await world.create(org, org.admin)
+    assert await _deliver(world, _closed(org, item), MAIL)
+    mails = await world.sql(
+        "SELECT recipients, subject, text_body FROM mail_messages"
+        " WHERE tenant_id = $1 AND kind = 'survey_invite'",
+        org.tenant,
+    )
+    assert len(mails) == 1
+    body = str(mails[0]["text_body"])
+    assert item["display_id"] in body
+    assert "&level=poor#" in body
+    assert "&level=good#" in body
+    hashes = await world.sql(
+        "SELECT token_hash FROM survey_invites WHERE tenant_id = $1", org.tenant
+    )
+    assert str(hashes[0]["token_hash"]) not in body  # the stored hash is never mailed
+    token = body.split("&level=good#", 1)[1].split(maxsplit=1)[0]
+    from app.modules.work_items.domain import survey_sending as sending  # noqa: PLC0415 - one use
+
+    assert sending.token_hash(token) == hashes[0]["token_hash"]  # the fragment holds the token
+
+
+async def test_no_mail_without_outgoing_mail_the_portal_list_stays(world: World) -> None:
+    org = await make_org(world, f"Survey nomail {uuid.uuid4().hex[:6]}")
+    await _survey(world, org)
+    item = await world.create(org, org.admin)
+    assert await _deliver(world, _closed(org, item))  # the default test settings: no mail
+    assert len(await _invites(world, org, item)) == 1
+    mails = await world.sql(
+        "SELECT count(*) AS n FROM mail_messages WHERE tenant_id = $1 AND kind = 'survey_invite'",
+        org.tenant,
+    )
+    assert mails[0]["n"] == 0
