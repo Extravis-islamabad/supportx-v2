@@ -39,7 +39,7 @@ CASES: list[tuple[str, list[str], Required]] = [
     ("root config", ["tsconfig.base.json"], SCAN_ONLY),
     ("frontend lockfile", ["frontend/pnpm-lock.yaml"], SCAN_ONLY),
     ("frontend package.json", ["frontend/packages/ui/package.json"], SCAN_ONLY),
-    ("mobile source", ["mobile/src/App.tsx"], NOTHING),
+    ("mobile source", ["mobile/src/App.tsx"], SCAN_ONLY),
     ("mobile lockfile", ["mobile/pnpm-lock.yaml"], SCAN_ONLY),
     ("mobile package.json", ["mobile/package.json"], SCAN_ONLY),
     ("backend module", ["backend/app/modules/knowledge/service/articles.py"], EVERYTHING),
@@ -291,14 +291,17 @@ def test_security_paths_need_the_scans(paths: list[str]) -> None:
     assert _security(paths=paths, scanned=False) != []
 
 
-@pytest.mark.parametrize("paths", [["frontend/apps/console/src/x.tsx"], ["mobile/x.md", "a.ts"]])
+@pytest.mark.parametrize(
+    "paths",
+    [["frontend/apps/console/src/x.tsx"], ["mobile/x.md", "a.ts"], ["mobile/src/App.tsx"]],
+)
 def test_frontend_source_needs_the_scans_but_not_the_shards(paths: list[str]) -> None:
     """.semgrep.yml has TS/JS rules (lane C's #693 review)."""
     assert _security(paths=paths, scanned=False) != []
     assert _backend(paths=paths, tests="skipped", shards="8", partial=False, tested=0) == []
 
 
-@pytest.mark.parametrize("paths", [["docs/a.md"], ["mobile/src/App.tsx"]])
+@pytest.mark.parametrize("paths", [["docs/a.md"], ["backend/README.md"]])
 def test_other_paths_do_not_need_the_scans(paths: list[str]) -> None:
     assert _security(paths=paths, scanned=False) == []
 
