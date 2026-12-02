@@ -13,7 +13,7 @@ from app.modules import metadata
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain import field_access as field_rules
 from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
-from app.modules.work_items.service import custom_values
+from app.modules.work_items.service import custom_values, survey_reporting
 from app.modules.work_items.service.access import (
     FIELDS,
     money_withheld,
@@ -172,12 +172,14 @@ class WorkItemSource:
 
 
 def register_sources() -> None:
-    """Make every built work item type reportable (module startup)."""
+    """Make every built work item type reportable, and survey results (module startup)."""
     for wtype in TYPES.values():
         register_source(WorkItemSource(wtype))
+    survey_reporting.register()
 
 
 def unregister_sources() -> None:
     """Undo `register_sources` (module shutdown)."""
     for wtype in TYPES.values():
         unregister_source(wtype.code.value)
+    survey_reporting.unregister()
