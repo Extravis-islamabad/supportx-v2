@@ -286,6 +286,11 @@ export const ur: LabelResource = {
   'measure.incident.count.help': 'ہر وہ واقعہ جو فلٹرز سے ملتا ہو اور جسے آپ دیکھ سکتے ہوں۔',
   'measure.incident.due_today_count': 'آج واجب',
   'measure.incident.due_today_count.help': 'کھلے ریکارڈ جن کا حل آج ہونا ہے۔',
+  'measure.incident.first_response_breached_count': 'پہلے جواب کا ہدف ٹوٹا',
+  'measure.incident.first_response_breached_count.help': 'وہ واقعات جن کا پہلے جواب کا ہدف ٹوٹا۔',
+  'measure.incident.first_response_compliance': 'پہلے جواب کے SLA کی پابندی',
+  'measure.incident.first_response_compliance.help':
+    'طے شدہ پہلے جواب کے ہدف والے واقعات کا تناسب جنہوں نے اسے پورا کیا۔',
   'measure.incident.flow_backlog': 'زیر التوا',
   'measure.incident.flow_backlog.help': 'مدت کے آخر تک کھلے رہنے والے ریکارڈ۔',
   'measure.incident.flow_created': 'درج شدہ',
@@ -313,6 +318,12 @@ export const ur: LabelResource = {
   'measure.incident.reopen_rate.help': 'ان واقعات کا تناسب جو کم از کم ایک بار دوبارہ کھولے گئے۔',
   'measure.incident.reopened_count': 'دوبارہ کھولے گئے',
   'measure.incident.reopened_count.help': 'کم از کم ایک بار دوبارہ کھولے گئے ریکارڈ۔',
+  'measure.incident.resolution_breached_count': 'حل کا ہدف ٹوٹا',
+  'measure.incident.resolution_breached_count.help':
+    'وہ واقعات جن کا حل کا ہدف ٹوٹا (ہر ایک ایک بار، چاہے دوبارہ کھولا گیا ہو)۔',
+  'measure.incident.resolution_compliance': 'حل کے SLA کی پابندی',
+  'measure.incident.resolution_compliance.help':
+    'طے شدہ حل کے ہدف والے واقعات کا تناسب جنہوں نے اسے پورا کیا۔',
   'measure.incident.resolved_count': 'حل شدہ واقعات',
   'measure.incident.resolved_count.help':
     'وہ واقعات جو حل ہو چکے ہیں، بشمول بعد میں بند ہونے والے۔',
@@ -424,6 +435,9 @@ export const ur: LabelResource = {
   'report.incidents_all.description': 'مدت میں بننے والا ہر واقعہ، حیثیت کے مطابق۔',
   'report.incidents_by_status': 'حیثیت کے مطابق واقعات',
   'report.incidents_by_status.description': 'مدت میں بننے والے واقعات، موجودہ حیثیت کے مطابق۔',
+  'report.incidents_first_response_sla_by_group': 'گروپ کے لحاظ سے پہلے جواب کا SLA',
+  'report.incidents_first_response_sla_by_group.description':
+    'پچھلے 30 دنوں میں درج واقعات کے لیے، گروپ کے لحاظ سے پہلے جواب کے SLA کی پابندی اور خلاف ورزیاں۔',
   'report.incidents_open_ageing': 'کھلے واقعات کی عمر',
   'report.incidents_open_ageing.description': 'کھلے اور انتظار والے واقعات کتنے عرصے سے کھلے ہیں۔',
   'report.incidents_open_by_category': 'زمرے کے مطابق کھلے واقعات',
@@ -462,6 +476,12 @@ export const ur: LabelResource = {
   'report.incidents_received_per_month.description': 'ایک سال میں ہر مہینے نئے واقعات۔',
   'report.incidents_received_per_week': 'ہفتہ وار موصول واقعات',
   'report.incidents_received_per_week.description': 'چھ ماہ میں ہر ہفتے نئے واقعات۔',
+  'report.incidents_resolution_sla_by_group': 'گروپ کے لحاظ سے حل کا SLA',
+  'report.incidents_resolution_sla_by_group.description':
+    'پچھلے 30 دنوں میں حل ہونے والے واقعات کے لیے، گروپ کے لحاظ سے حل کے SLA کی پابندی اور خلاف ورزیاں۔',
+  'report.incidents_resolution_sla_by_priority': 'ترجیح کے لحاظ سے حل کا SLA',
+  'report.incidents_resolution_sla_by_priority.description':
+    'پچھلے 30 دنوں میں حل ہونے والے واقعات کے لیے، ترجیح کے لحاظ سے حل کے SLA کی پابندی اور خلاف ورزیاں۔',
   'report.incidents_resolution_time_by_priority': 'ترجیح کے مطابق حل کا وقت',
   'report.incidents_resolution_time_by_priority.description':
     'مدت میں حل شدہ واقعات کا اوسط حل کا وقت، ترجیح کے مطابق۔',
@@ -472,6 +492,12 @@ export const ur: LabelResource = {
   'report.incidents_response_time_by_priority': 'ترجیح کے مطابق جواب کا وقت',
   'report.incidents_response_time_by_priority.description':
     'پہلے جواب تک اوسط وقت، ترجیح کے مطابق۔',
+  'report.incidents_sla_approaching_breach': 'خلاف ورزی کے قریب',
+  'report.incidents_sla_approaching_breach.description':
+    'کھلے واقعات جو ابھی اپنی SLA انتباہی حد سے آگے ہیں، تکنیکی ماہر کے لحاظ سے۔',
+  'report.incidents_sla_breached_open': 'خلاف ورزی ہوئی اور ابھی کھلے ہیں',
+  'report.incidents_sla_breached_open.description':
+    'کھلے واقعات جن کا پہلے جواب یا حل کا ہدف ٹوٹ چکا ہے، گروپ کے لحاظ سے۔',
   'report.incidents_unassigned_by_site': 'سائٹ کے مطابق غیر تفویض شدہ واقعات',
   'report.incidents_unassigned_by_site.description':
     'بغیر گروپ اور ٹیکنیشن کے کھلے واقعات، سائٹ کے مطابق: ہر سائٹ کی نئی ٹکٹوں کی قطار۔',
