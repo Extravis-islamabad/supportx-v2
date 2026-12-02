@@ -22,8 +22,9 @@ from pydantic import BaseModel, Field
 from app.core.authorization import public_route, require_signed_in
 from app.core.database import Database, TenantSession, get_database
 from app.core.entitlements import entitlement_exempt
-from app.core.errors import Conflict
+from app.core.errors import Conflict, ReadOnlyMode
 from app.core.tenancy import TenantContext
+from app.modules import licensing
 from app.modules.identity_access import Subject
 from app.modules.organization import link_tenant
 from app.modules.work_items.domain import surveys as survey_rules
@@ -146,9 +147,18 @@ async def peek(
 async def answer_by_link(
     payload: SurveyLinkAnswerIn, request: Request, response: Response, database: DatabaseDep
 ) -> None:
-    """Once: the link stops working; answering in the portal closes it too."""
+    """Once: the link stops working; answering in the portal closes it too.
+
+    Exempt from the request gate only because there is no session to gate (the token is the
+    credential); a read-only licence still refuses the answer here, as the portal's answer is
+    refused by the gate (ADR-055, D-201: a read-only tenant takes no new data).
+    """
     response.headers.update(NO_REFERRER)
     tenant_id = await GUARD.tenant(request, response, database, payload.tenant)
+    state = await licensing.current_state(tenant_id)
+    if not state.allows_writes:  # the gate's own refusal and reason (licensing's codes)
+        reason = state.reason.value if state.reason is not None else "no_entitlement"
+        raise ReadOnlyMode(params={"reason": reason})
     async with database.tenant_session(TenantContext(tenant_id)) as session:
         invite = await service.invite_for_token(session, payload.token)
         await service.answer(session, invite.id, payload.answers, channel="mail", requester_id=None)

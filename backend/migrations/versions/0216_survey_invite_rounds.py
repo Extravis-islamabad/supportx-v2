@@ -9,7 +9,8 @@ second concurrent closure a no-op. Existing rows (none are sent before SV2) take
 `work_item_survey_settings` (D-199): one row per tenant, forced RLS, tenant_id first. Its
 `anonymous_min_group` (default 5, 3 to 50) is the fewest responses an anonymous survey's report
 group may show; lane C's report sources read it and show smaller groups as "fewer than N".
-Reversible; the downgrade drops the settings table and the invite columns.
+Reversible: the downgrade drops the settings table and the invite columns, and refuses while
+any tenant has a settings row or an invite with a type or a later round (rule 5h).
 
 Revision ID: 0216
 Revises: 0219
@@ -31,6 +32,24 @@ depends_on: str | Sequence[str] | None = None
 
 TABLE = "survey_invites"
 SETTINGS = "work_item_survey_settings"
+
+# Business tables force RLS: the check runs once per tenant (D-113).
+GUARD = f"""
+DO $$
+DECLARE t uuid;
+BEGIN
+    FOR t IN SELECT id FROM tenants LOOP
+        PERFORM set_config('app.tenant_id', t::text, true);
+        IF EXISTS (SELECT 1 FROM {SETTINGS})
+            OR EXISTS (
+                SELECT 1 FROM {TABLE} WHERE record_type IS NOT NULL OR round > 0
+            ) THEN
+            RAISE EXCEPTION 'downgrade refused: tenant % has survey settings or rounds (rule 5h)', t;
+        END IF;
+    END LOOP;
+    PERFORM set_config('app.tenant_id', '', true);
+END $$;
+"""  # noqa: S608 - fixed table names, no input
 INDEX = "uq_survey_invites_tenant_item_round"
 
 
@@ -72,7 +91,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Back to before (the columns and the settings hold only what this added)."""
+    """Back to before; stops while any tenant has settings, a typed invite or a later round."""
+    op.execute(GUARD)
     op.drop_table(SETTINGS)
     op.drop_index(INDEX, table_name=TABLE)
     op.drop_constraint(op.f("ck_survey_invites_round_not_negative"), TABLE, type_="check")

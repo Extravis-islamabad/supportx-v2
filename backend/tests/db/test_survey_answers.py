@@ -9,12 +9,14 @@ carries the level and channel, and never the requester of an anonymous survey.
 
 import json
 import uuid
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
 
 from app.core.tenancy import TenantContext
+from app.modules import licensing
 from app.modules.work_items.domain import survey_sending as sending
 from app.modules.work_items.service import realtime
 from app.shared.events import EventEnvelope
@@ -169,3 +171,27 @@ async def test_the_live_update_reaches_results_and_only_the_requesters_own_chann
         ),
         (f"t:{org.tenant}:user:{org.requester}", realtime.MY_SURVEYS_CHANGED, (str(invite),)),
     }  # the anonymous event names no one; the requester still hears it on their own channel
+
+
+async def test_d201_a_read_only_licence_refuses_the_link_answer_as_the_portal_does(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    org = await make_org(world, f"Answer ro {uuid.uuid4().hex[:6]}")
+    invite = await _invite(world, org)
+    token, slug = await _token(world, org, invite), await slug_of(world, org)
+
+    async def read_only(_tenant: uuid.UUID) -> SimpleNamespace:
+        return SimpleNamespace(allows_writes=False, reason=None)
+
+    monkeypatch.setattr(licensing, "current_state", read_only)
+    refused = await world.client.post(
+        f"{PUBLIC}/answer",
+        json={"token": token, "tenant": slug, "answers": {"overall": "good"}},
+    )
+    assert problem(refused) == (403, "read_only_mode")
+    answered = await world.sql(
+        "SELECT answered_at FROM survey_invites WHERE tenant_id = $1 AND id = $2",
+        org.tenant,
+        invite,
+    )
+    assert answered[0]["answered_at"] is None  # nothing recorded; the link still works later
