@@ -1,6 +1,6 @@
 # SupportX v2 task runner. `make check` must be green before any task is reported done (CLAUDE.md).
 .DEFAULT_GOAL := help
-.PHONY: ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
+.PHONY: ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
 	backend-dev backend-env generated generated-backend generated-frontend openapi openapi-check openapi-diff \
 	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke \
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
@@ -426,6 +426,11 @@ chart-deps: ## Download the chart's pinned dependencies (NATS, Valkey) from Char
 
 chart-lint: chart-deps ## Lint and render the chart for every profile (kubeconform too, if installed)
 	@bash deploy/scripts/chart-lint.sh
+
+# AI-005 (D-197): run on a connected build machine; the installer (WP-014c) carries the result.
+AI_BUNDLE_OUT ?= build/bundle
+ai-bundle: ## The offline bundle's ai/ folder: the chart's pinned model weights, verified (GPU=1 adds the GPU model)
+	$(BACKEND) uv run python -m tooling.ai_bundle --out $(abspath $(AI_BUNDLE_OUT)) $(if $(GPU),--gpu,)
 
 images: generated ## Build the INTERNAL/DEV backend, worker (PDF) and web images for this machine's architecture
 	docker build -f deploy/images/backend.Dockerfile -t supportx-backend:$(IMAGE_TAG) \
