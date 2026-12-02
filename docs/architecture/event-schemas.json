@@ -4615,7 +4615,7 @@
     },
     "knowledge.article.workflow": {
       "1": {
-        "description": "A step of an article's review life (D-108 (5)), for notifications and live screens.\n\nSteps: submitted, approved, rejected, withdrawn, reviewed (\"still correct\"), deleted, restored.",
+        "description": "A step of an article's review life (D-108 (5)), for notifications and live screens.\n\nSteps: submitted, approved, rejected, withdrawn, reviewed (\"still correct\"), deleted, restored,\nreview due, and the advance reminders review soon and expiry soon (WP-060 S4, REQ-KB-036).",
         "properties": {
           "article_id": {
             "format": "uuid",
@@ -4772,6 +4772,45 @@
           "source"
         ],
         "title": "KbLinkSaved",
+        "type": "object"
+      }
+    },
+    "knowledge.reminder.digest": {
+      "1": {
+        "description": "One owner's advance reminders of one day, as one message (REQ-KB-036 AC2; WP-060 S4).\n\nSent instead of single reminders when an owner has more than five in a day, claimed once per\nowner and day. Counts per kind only, never titles or article IDs (rule c): the link opens the\nconsole list, which reads the articles with the owner's own rights.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "digest_id": {
+            "format": "uuid",
+            "title": "Digest Id",
+            "type": "string"
+          },
+          "expiry_soon": {
+            "title": "Expiry Soon",
+            "type": "integer"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "review_soon": {
+            "title": "Review Soon",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "digest_id",
+          "owner_id",
+          "day",
+          "review_soon",
+          "expiry_soon"
+        ],
+        "title": "KbReminderDigest",
         "type": "object"
       }
     },
