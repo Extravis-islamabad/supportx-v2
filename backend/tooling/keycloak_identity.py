@@ -1102,6 +1102,15 @@ async def _ensure_sign_in_clients(
     return changes
 
 
+# The platform audit chain (ADR-054) isn't migrated yet: the only append failures kept quiet.
+CHAIN_NOT_MIGRATED = (
+    asyncpg.UndefinedFunctionError,  # platform_audit_append comes with migration 0213
+    asyncpg.UndefinedTableError,
+    asyncpg.InvalidSchemaNameError,
+    asyncpg.InsufficientPrivilegeError,  # the role's EXECUTE grant comes with the migration too
+)
+
+
 async def _audit_drift(url: str, drift: list[dict[str, Any]]) -> None:
     """Each drift this run reset, into the platform audit chain (ADR-054), key names only."""
     for entry in drift:
@@ -1123,6 +1132,13 @@ async def _audit_drift(url: str, drift: list[dict[str, Any]]) -> None:
                 "SELECT platform_audit_append('identity.sign_in_client_drift', $1::jsonb)",
                 json.dumps(entry),
             )
+    except CHAIN_NOT_MIGRATED:
+        # Before `db-migrate` (a fresh dev or CI stack runs this step first, #655): the chain's
+        # function (migration 0213), table, schema or grant isn't there yet. Treated like no
+        # database; any other database error still fails the step.
+        sys.stderr.write(
+            "keycloak identity: drift not audited (the platform audit chain isn't migrated yet)\n"
+        )
     finally:
         await connection.close()
 

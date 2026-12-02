@@ -302,8 +302,17 @@ SHIPPED_CLIENT_KEYS: dict[str, object] = {
     "frontchannelLogout": False,
 }
 SHIPPED_CLIENT_ATTRIBUTES: dict[str, str] = {"pkce.code.challenge.method": "S256"}
-# Mappers put claims in tokens: any other mapper is drift (it could forge a claim).
-SHIPPED_MAPPERS = frozenset({"organization-membership", "realm-roles", "sign-in-identity-provider"})
+# Mappers put claims in tokens: any other mapper is drift (it could forge a claim). The realm
+# files' three, plus `authentication-methods`, which the realm Job itself adds (the `amr` claim,
+# WP-057 S6a); a test pins this to the realm files and the Job's own mappers (#655).
+SHIPPED_MAPPERS = frozenset(
+    {
+        "organization-membership",
+        "realm-roles",
+        "sign-in-identity-provider",
+        "authentication-methods",
+    }
+)
 
 
 def shipped_client_keys(*, password_grant: bool = False) -> dict[str, object]:
