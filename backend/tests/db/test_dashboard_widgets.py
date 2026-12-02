@@ -202,10 +202,12 @@ async def test_d114_catalogue_lists_every_builtin_report_and_widget(reports: Wor
     # Assets' money is only for those who may see it (assets.view_financials): a technician
     # gets every widget but those; the admin gets every one (lane C's WP-048b S4 bundle).
     money = {"report_assets_book_value_by_cost_centre", "report_assets_total_cost_of_ownership"}
+    # Survey results only for surveys.view_results (lane C, D-195): a technician has none.
+    surveys = {f"report_{code}" for code in BUILTIN if code.startswith("survey_")}
     catalogue = await _catalogue(world, a, a.tech_a)
     assert catalogue["sections"] == list(SECTIONS)
     codes = {e["code"] for e in catalogue["entries"]}
-    assert codes == set(CATALOGUE) - money
+    assert codes == set(CATALOGUE) - money - surveys
     everything = {e["code"] for e in (await _catalogue(world, a, a.admin))["entries"]}
     assert everything == set(CATALOGUE)
     assert {f"report_{code}" for code in BUILTIN} <= everything  # every built-in report
