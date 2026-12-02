@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { AiSettings, AiSummary } from '@supportx/api-client';
@@ -90,6 +90,10 @@ describe('the conversation summary card', () => {
     });
     expect(fake.find('POST', `/api/v1/ai/summaries/incident/${ITEM.id}/refresh`)).toHaveLength(1);
     expect(screen.getByTestId('ai-summary').textContent).toContain('Written by AI (qwen3-4b)');
+    // REQ-AI-047: the one shared notice, part of the answer's layout.
+    expect(within(screen.getByTestId('ai-summary')).getByTestId('ai-notice').textContent).toBe(
+      'AI can be wrong. Check it before you rely on it.',
+    );
     expect(screen.queryByTestId('ai-summary-stale')).toBeNull();
   });
 

@@ -7,8 +7,8 @@ publishing, withdrawal, trash, requesters, notifications. Licensed with the `kno
 
 Public interface for other modules: the visibility port (WP-060 S1), for AI retrieval and
 citations (docs/architecture/search.md): `visible_article_ids` (a SELECT to compose),
-`readable_article_ids` and `published_versions` (at most 500 IDs), and `published_text`
-(index-time only, no subject).
+`readable_article_ids` and `published_versions` (at most 500 IDs), and, index-time only with no
+subject, `published_text`, `index_versions` and `index_article_ids` (the tenant named).
 """
 
 from fastapi import FastAPI
@@ -36,9 +36,12 @@ from app.modules.knowledge.service.file_access import FILE_ACCESS
 from app.modules.knowledge.service.owners import OWNER_DEACTIVATED
 from app.modules.knowledge.service.realtime import CHANNELS, ROUTES
 from app.modules.knowledge.service.visibility import (
+    MAX_INDEX_PAGE,
     MAX_READABLE_IDS,
     PublishedText,
     PublishedVersion,
+    index_article_ids,
+    index_versions,
     published_text,
     published_versions,
     readable_article_ids,
@@ -117,9 +120,12 @@ person_data.register()
 person_mentions.register()
 
 __all__ = [
+    "MAX_INDEX_PAGE",
     "MAX_READABLE_IDS",
     "PublishedText",
     "PublishedVersion",
+    "index_article_ids",
+    "index_versions",
     "module",
     "published_text",
     "published_versions",

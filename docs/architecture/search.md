@@ -42,6 +42,8 @@ tables. Code: `backend/app/modules/knowledge/service/visibility.py`, exported fr
 | `readable_article_ids(session, subject, ids)` | the readable subset of `ids` | citation checks before showing a source; more than 500 distinct IDs is refused (422 `too_many_values`) |
 | `published_versions(session, subject, ids)` | `{article_id: [PublishedVersion(version_id, language), ...]}` for readable articles | every published language (en and ar both), ordered by language code, so each is indexed in its own language; same rules, cap on article IDs |
 | `published_text(session, article_id, version_id)` | `PublishedText(title, body_plain)` or None | **index time only**, no subject: the AI worker's embedding text; None unless it is the article's current published version (never a draft, an older version, a withdrawn or deleted article, another tenant's) |
+| `index_versions(session, tenant_id, ids)` | `dict[article_id, list[PublishedVersion]]` | **index time only**, no subject, the tenant named: each live (not deleted or withdrawn) article's current published version per language; at most 500 IDs; expiry is left to the visibility Select |
+| `index_article_ids(session, tenant_id, *, after=None, limit=500)` | `list[article_id]` | **index time only**, no subject, the tenant named: a keyset page (by ID) of live articles with a published version, for a backfill; loop with `after` until a page is shorter than `limit` |
 
 What the port promises:
 
@@ -59,7 +61,7 @@ What the port promises:
 - **No side effects** beyond `reader_predicate`'s own: a requester's first read creates the
   tenant's knowledge settings row with its defaults, as the API does.
 
-`published_text` applies no audience, rights or expiry: what it returns is never shown to a
+`published_text`, `index_versions` and `index_article_ids` apply no audience, rights or expiry: what it returns is never shown to a
 person without passing through the visibility Select first.
 
 The `knowledge.article.workflow` event carries `version_id` (optional, schema version still 1)
