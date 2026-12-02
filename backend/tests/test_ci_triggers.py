@@ -651,4 +651,6 @@ def test_the_changes_action_runs_everything_when_it_cannot_list_the_files() -> N
     assert 'echo "run=true"' in unreadable
     assert "exit 0" in unreadable
     assert "run=false" not in unreadable
-    assert text.count('unreadable "$(head -c 300 "$errors")"') == 2
+    # The error is flattened to one line before it reaches ::warning (lane C's #702 note).
+    flattened = "unreadable \"$(head -c 300 \"$errors\" | tr '\\n\\r' '  ')\""
+    assert text.count(flattened) == 2
