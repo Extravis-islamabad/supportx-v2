@@ -818,3 +818,32 @@ export function usePortalKbTopicArticles(topicId: string, language: KbLanguage) 
     meta: { silent: true },
   });
 }
+
+// --- from an article to a request (WP-060 S3, REQ-KB-083) ------------------------------------
+export type KbReadArticles = components['schemas']['ReadArticlesOut'];
+
+/**
+ * After the requester raised an incident: link the articles they read on this visit (at most
+ * 10). The server checks the record is theirs and drops articles they may not read; one key per
+ * form, so a retry links nothing twice. Silent: the record is saved either way.
+ */
+export function useLinkReadArticles() {
+  return useMutation({
+    mutationFn: ({
+      key,
+      recordId,
+      articleIds,
+    }: {
+      key: string;
+      recordId: string;
+      articleIds: string[];
+    }) =>
+      call(
+        api.POST('/api/v1/knowledge/portal/read-articles', {
+          params: { header: { 'Idempotency-Key': key } },
+          body: { record_type: 'incident', record_id: recordId, article_ids: articleIds },
+        }),
+      ),
+    meta: { silent: true },
+  });
+}

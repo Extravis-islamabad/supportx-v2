@@ -2,7 +2,12 @@ import { Button, Flex, Form, Input, Select, Skeleton, Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
-import { usePortalTemplates, useReportIssue, type PortalTemplate } from '@supportx/api-client';
+import {
+  useLinkReadArticles,
+  usePortalTemplates,
+  useReportIssue,
+  type PortalTemplate,
+} from '@supportx/api-client';
 import { asFormRules, evaluateRules } from '@supportx/forms';
 import {
   FormFooter,
@@ -20,6 +25,7 @@ import { useFilesToAttach } from './useFilesToAttach';
 import { FormCard } from '../FormCard';
 import { FORM_COLUMN } from '../formColumn';
 import { AssetsField } from './AssetsField';
+import { isArticleId, lastSearch, readArticles, searchAsHtml, withRead } from '../knowledge/visit';
 
 const SUBJECT_MAX = 250;
 
@@ -51,10 +57,17 @@ export function ReportPage() {
   );
   const [subject, setSubject] = useState(params.get('subject') ?? ''); // from search (WP-032 D2)
   const [onBehalf, setOnBehalf] = useState<string | null>(null);
-  const [description, setDescription] = useState('');
+  // From an article's "Still need help?" (REQ-KB-083): the last search starts the description
+  // (still editable, AC2) and the articles read on this visit are linked once it is raised.
+  const fromArticle = params.get('from_article');
+  const [description, setDescription] = useState(() =>
+    isArticleId(fromArticle) ? searchAsHtml(lastSearch()) : '',
+  );
+  const linkRead = useLinkReadArticles();
   const [assetIds, setAssetIds] = useState<string[]>([]);
   const hasAssets = useLicence().has('assets');
   const key = useMemo(() => crypto.randomUUID(), []);
+  const readKey = useMemo(() => crypto.randomUUID(), []);
   const files = useFilesToAttach();
 
   if (templates.isLoading) return <Skeleton active />;
@@ -113,6 +126,17 @@ export function ReportPage() {
                 onSuccess: (made) => {
                   void files
                     .attach(made.id)
+                    .then(() =>
+                      isArticleId(fromArticle)
+                        ? linkRead
+                            .mutateAsync({
+                              key: readKey,
+                              recordId: made.id,
+                              articleIds: withRead(readArticles(), fromArticle),
+                            })
+                            .catch(() => undefined) // the record is saved; the links are extra
+                        : undefined,
+                    )
                     .then(() => navigate(`/requests/${made.id}`, { replace: true }));
                 },
                 onError: reportError,
