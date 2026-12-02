@@ -79,12 +79,25 @@ const TYPE_REPORT_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'planned_downtime_seconds',
     'actual_downtime_seconds',
   ],
+  // Survey results (lane C, D-195): by survey, never by person or record.
+  survey_invite: ['survey', 'answered', 'sent_at', 'answered_at'],
+  survey_response: ['survey', 'survey_level', 'channel', 'answered_at'],
+  survey_answer: ['survey', 'survey_question', 'survey_answer_value', 'answered_at'],
 };
+
+/** Sources with no list to open: their results are not clickable (survey results, post-R1). */
+const NO_DRILL_LISTS: ReadonlySet<string> = new Set(['survey_results']);
+
+/** Whether a report's rows open the records they count. */
+export function drillable(listPath: string): boolean {
+  return !NO_DRILL_LISTS.has(listPath);
+}
 
 /** The fields a report on `entity` offers: the shared ones, the type's own, custom fields. */
 export function reportFieldOffered(entity: string | undefined, name: string): boolean {
   return (
-    (INCIDENT_REPORT_FIELDS as readonly string[]).includes(name) ||
+    (!(entity ?? '').startsWith('survey_') &&
+      (INCIDENT_REPORT_FIELDS as readonly string[]).includes(name)) ||
     (TYPE_REPORT_FIELDS[entity ?? ''] ?? []).includes(name) ||
     name.startsWith('custom.')
   );

@@ -112,6 +112,10 @@ def test_req_rpt_015_every_builtin_report_is_filed_under_its_module() -> None:
         # One module, two sources: CIs and their relationships (lane B's #606).
         "cmdb_ci": "cmdb",
         "cmdb_relationship": "cmdb",
+        # Survey results (lane C, D-195): three sources, one tab.
+        "survey_invite": "surveys",
+        "survey_response": "surveys",
+        "survey_answer": "surveys",
     }
     for report in BUILTIN_REPORTS:
         assert folders[report.definition.entity] == report.folder, report.code

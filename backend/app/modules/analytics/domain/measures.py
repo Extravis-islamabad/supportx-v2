@@ -316,7 +316,16 @@ MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
         **{
             entity: MappingProxyType({m.code: m for m in COUNT_ONLY})
             # The CMDB's two sources (lane B's #606): how many, by what; no measure of their own.
-            for entity in ("service_request", "problem", "cmdb_ci", "cmdb_relationship")
+            # Survey results (lane C, D-195): sendings, responses and answers, counted.
+            for entity in (
+                "service_request",
+                "problem",
+                "cmdb_ci",
+                "cmdb_relationship",
+                "survey_invite",
+                "survey_response",
+                "survey_answer",
+            )
         },
     }
 )

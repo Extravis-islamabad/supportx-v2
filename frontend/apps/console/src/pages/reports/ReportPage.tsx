@@ -82,7 +82,7 @@ import { DrillDrawer, type Drill } from './DrillDrawer';
 import { ExportButton, MyExportsButton } from './exports';
 import { useLiveReportRefresh } from './liveRefresh';
 import { ScheduleButton } from './schedules';
-import { reportFieldOffered, useReportWords, type ReportWords } from './names';
+import { drillable, reportFieldOffered, useReportWords, type ReportWords } from './names';
 
 const CHARTS: ChartType[] = [
   'bar',
@@ -475,22 +475,30 @@ function ReportView({ latest }: { latest: Base }) {
             definition={toRun}
             words={words}
             view={view}
-            onDrill={(row) => {
-              setDrill({
-                title: rowTitle(row),
-                filter: row.drill,
-                count: typeof row.values[0] === 'number' ? row.values[0] : null,
-                listPath: result.list_path,
-              });
-            }}
-            onDrillAll={() => {
-              setDrill({
-                title: t('reports.all_records'),
-                filter: result.drill_all,
-                count: null,
-                listPath: result.list_path,
-              });
-            }}
+            onDrill={
+              !drillable(result.list_path)
+                ? undefined
+                : (row) => {
+                    setDrill({
+                      title: rowTitle(row),
+                      filter: row.drill,
+                      count: typeof row.values[0] === 'number' ? row.values[0] : null,
+                      listPath: result.list_path,
+                    });
+                  }
+            }
+            onDrillAll={
+              !drillable(result.list_path)
+                ? undefined
+                : () => {
+                    setDrill({
+                      title: t('reports.all_records'),
+                      filter: result.drill_all,
+                      count: null,
+                      listPath: result.list_path,
+                    });
+                  }
+            }
           />
           <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
             {t('reports.scope_note')}
@@ -645,8 +653,9 @@ export function Results({
   definition: ReportDefinition;
   words: ReportWords;
   view: 'chart' | 'table';
-  onDrill: (row: ReportRow) => void;
-  onDrillAll: () => void;
+  /** Absent when the source has no list to open (survey results): nothing is clickable. */
+  onDrill?: (row: ReportRow) => void;
+  onDrillAll?: () => void;
   /** Dashboard widgets draw smaller charts than the report viewer. */
   chartHeight?: number;
   /** A narrow widget: names in the legend, not on the chart (QA WP-036 C1). */
@@ -671,11 +680,15 @@ export function Results({
                 </Tooltip>
               </Space>
             }
-            valueRender={() => (
-              <Typography.Link onClick={onDrillAll} data-testid={`report-kpi-${m.code}`}>
-                {words.value(m, result.totals[i])}
-              </Typography.Link>
-            )}
+            valueRender={() =>
+              onDrillAll === undefined ? (
+                <span data-testid={`report-kpi-${m.code}`}>{words.value(m, result.totals[i])}</span>
+              ) : (
+                <Typography.Link onClick={onDrillAll} data-testid={`report-kpi-${m.code}`}>
+                  {words.value(m, result.totals[i])}
+                </Typography.Link>
+              )
+            }
           />
         ))}
       </Flex>
@@ -688,16 +701,20 @@ export function Results({
       rowKey={(row) => JSON.stringify(row.keys)}
       dataSource={result.rows}
       pagination={{ pageSize: 50, hideOnSinglePage: true }}
-      onRow={(row) => ({
-        onClick: () => {
-          onDrill(row);
-        },
-        onKeyDown: (event) => {
-          if (event.key === 'Enter') onDrill(row);
-        },
-        tabIndex: 0,
-        style: { cursor: 'pointer' },
-      })}
+      onRow={(row) =>
+        onDrill === undefined
+          ? {}
+          : {
+              onClick: () => {
+                onDrill(row);
+              },
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') onDrill(row);
+              },
+              tabIndex: 0,
+              style: { cursor: 'pointer' },
+            }
+      }
       columns={[
         ...result.groups.map((g, gi) => ({
           key: `k${String(gi)}`,
@@ -802,7 +819,7 @@ export function Results({
         height={chartHeight}
         onSelect={(index) => {
           const rows = rowsByCategory[index];
-          if (rows?.length === 1 && rows[0]) onDrill(rows[0]);
+          if (onDrill !== undefined && rows?.length === 1 && rows[0]) onDrill(rows[0]);
         }}
       />
       <details>

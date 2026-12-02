@@ -55,6 +55,7 @@ const MODULES = [
   'releases',
   'assets',
   'cmdb',
+  'surveys',
 ] as const;
 const MODULE_OF_ENTITY: Record<string, string> = {
   incident: 'incidents',
@@ -66,6 +67,10 @@ const MODULE_OF_ENTITY: Record<string, string> = {
   // The CMDB's two sources (#606) share one tab.
   cmdb_ci: 'cmdb',
   cmdb_relationship: 'cmdb',
+  // Survey results (lane C, D-195): one tab for the three sources.
+  survey_invite: 'surveys',
+  survey_response: 'surveys',
+  survey_answer: 'surveys',
 };
 /** Modules whose reporting data has not arrived yet: their tab says so. */
 const COMING = new Set(['changes']);

@@ -38,6 +38,7 @@ from app.modules.work_items.infra.models import (
 )
 from app.modules.work_items.service.surveys import VIEW_RESULTS
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
+from app.shared.labels import label
 from app.shared.reporting import (
     Dimension,
     DimensionKind,
@@ -61,6 +62,8 @@ SURVEY_LEVEL = "survey_level"
 SURVEY_QUESTION = "survey_question"
 SURVEY_ANSWER = "survey_answer_value"
 SEP = ":"
+YES_NO = {"yes": "filter.yes", "no": "filter.no"}  # a yes/no answer's codes (SV2)
+CHANNELS = frozenset({"portal", "mail", "mobile"})  # where a survey was answered (SV2)
 SURVEY_AND_CODE = 2  # "<survey>:<code>"
 SURVEY_QUESTION_CODE = 3  # "<survey>:<question>:<code>"
 
@@ -110,7 +113,8 @@ RESPONSE_FIELDS = ResourceFields(
         SURVEY_LEVEL: FilterField(
             _composite(SurveyResponse.definition_id, SurveyResponse.level), FieldType.STRING
         ),
-        "channel": FilterField(SurveyResponse.channel, FieldType.STRING),
+        # SV2's closed set (survey_answers.py): portal, mail, mobile; labels survey_channel.*.
+        "channel": FilterField(SurveyResponse.channel, FieldType.ENUM, values=CHANNELS),
         "answered_at": FilterField(SurveyResponse.answered_at, FieldType.DATETIME, sortable=True),
     },
     id_column=SurveyResponse.id,
@@ -152,8 +156,14 @@ ANSWER_DIMENSIONS: Mapping[str, Dimension] = {
 
 
 def may_report(subject: Subject) -> bool:
-    """Results for those who see every survey's results (scope `all`), nobody else."""
-    return subject.broadest_scope(VIEW_RESULTS) == "all"
+    """Results for a plain scope-`all` grant only; narrower or rule-bound grants see nothing.
+
+    The same rule as the live list (`survey_results`) and lane A's results screen: results carry
+    no record, so a grant's condition (about records) can't be applied, and none is assumed.
+    """
+    return any(
+        g.scope == "all" and g.condition is None for g in subject.grants.get(VIEW_RESULTS, ())
+    )
 
 
 def invite_rows(subject: Subject) -> Select[Any]:
@@ -315,7 +325,13 @@ def _question_label(contents: list[dict[str, Any]], key: str, language: str) -> 
 
 
 def _option_label(contents: list[dict[str, Any]], key: str, code: str, language: str) -> str | None:
+    """An answer's wording: its option, a rating's scale level, or yes / no."""
     for q in _question(contents, key):
+        # A rating answers with the survey's scale.
+        if q.get("kind") == "rating" and (found := _level_label(contents, code, language)):
+            return found
+        if q.get("kind") == "yes_no" and code in YES_NO:
+            return label(YES_NO[code], language)
         for option in q.get("options") or []:
             if str(option.get("code")) == code:
                 return text_in(option.get("label"), language)

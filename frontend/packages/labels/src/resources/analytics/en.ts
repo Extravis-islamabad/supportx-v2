@@ -339,6 +339,15 @@ export const en = {
   'measure.service_request.count': 'Service requests',
   'measure.service_request.count.help':
     'Every service request that matches the filters and that you may see.',
+  'measure.survey_answer.count': 'Answers',
+  'measure.survey_answer.count.help':
+    'Every coded answer that matches the filters. Written comments are not counted.',
+  'measure.survey_invite.count': 'Surveys sent',
+  'measure.survey_invite.count.help':
+    'Every real survey sending that matches the filters (test sendings never count).',
+  'measure.survey_response.count': 'Survey responses',
+  'measure.survey_response.count.help':
+    'Every answered survey that matches the filters. Never who answered.',
   'report.assets_book_value_by_cost_centre': 'Book value by cost centre',
   'report.assets_book_value_by_cost_centre.description':
     'What the assets are worth today, per cost centre, largest first.',
@@ -542,6 +551,15 @@ export const en = {
   'report.requests_resolved_per_week': 'Service requests resolved per week',
   'report.requests_resolved_per_week.description':
     'Service requests resolved each week, over six months.',
+  'report.survey_answers_by_question': 'Survey answers by question',
+  'report.survey_answers_by_question.description':
+    'Answers of the last 30 days to each survey question, by option. Written comments are not included.',
+  'report.survey_response_rate': 'Survey response rate',
+  'report.survey_response_rate.description':
+    'Surveys sent in the last 30 days, answered and not answered, by survey. Test sendings are left out.',
+  'report.survey_responses_by_level': 'Satisfaction by level',
+  'report.survey_responses_by_level.description':
+    'Survey responses of the last 30 days by the level chosen, per survey. Never by person or record.',
   'report_bucket.age': 'By age',
   'report_bucket.day': 'By day',
   'report_bucket.month': 'By month',
@@ -576,6 +594,8 @@ export const en = {
   'report_export_status.ready': 'Ready',
   'report_export_status.running': 'Preparing',
   'report_field.acquired_on': 'Acquired on',
+  'report_field.answered': 'Answered',
+  'report_field.answered_at': 'Answered on',
   'report_field.approval_status': 'Approval status',
   'report_field.barcode': 'Barcode or QR value',
   'report_field.book_value': 'Book value',
@@ -601,11 +621,16 @@ export const en = {
   'report_field.resolution_breached': 'Resolution overdue',
   'report_field.resolution_due_at': 'Resolve by',
   'report_field.resolution_sla_state': 'Resolution SLA',
+  'report_field.sent_at': 'Sent',
   'report_field.serial_number': 'Serial number',
   'report_field.sla_policy_id': 'SLA policy',
   'report_field.state_id': 'State',
   'report_field.status_category': 'State',
   'report_field.status_changed_at': 'Status changed',
+  'report_field.survey': 'Survey',
+  'report_field.survey_answer_value': 'Answer',
+  'report_field.survey_level': 'Level',
+  'report_field.survey_question': 'Question',
   'report_field.tag': 'Asset tag',
   'report_field.total_cost': 'Total cost of ownership',
   'report_field.updated_at': 'Last updated',
@@ -619,6 +644,7 @@ export const en = {
   'report_folder.problems': 'Problems',
   'report_folder.releases': 'Releases',
   'report_folder.service_requests': 'Service requests',
+  'report_folder.surveys': 'Surveys',
   'report_frequency.daily': 'Daily',
   'report_frequency.monthly': 'Monthly',
   'report_frequency.weekly': 'Weekly',
@@ -782,6 +808,9 @@ export const en = {
   'reports.view_table': 'Table',
   'reports.week_of': 'Week of {{day}}',
   'reports.week_start': 'Weeks start on',
+  'survey_channel.mail': 'Mail link',
+  'survey_channel.mobile': 'Mobile app',
+  'survey_channel.portal': 'Portal',
   'widget_coming.approvals': 'Arrives with approvals',
   'widget_coming.sla': 'Arrives with SLA management',
   'widget_section.coming_later': 'Coming later',

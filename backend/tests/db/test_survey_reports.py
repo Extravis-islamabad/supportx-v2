@@ -1,0 +1,160 @@
+"""Survey results as report sources (lane C, D-195; on lane A's survey engine).
+
+- Response rate counts real sendings only (test sendings never), answered and not.
+- Levels and answers group within their survey and are named by the server, in the reader's
+  language, from the published survey (never shown as codes).
+- Results need `surveys.view_results` (granted at scope `all` only); without it, refused.
+- Tenant B's results never reach tenant A's report (the reporting role, under RLS).
+- No source offers a person or a record to group by, for any survey.
+
+Real PostgreSQL; every organisation is new (rule 5h). Invites, responses and answers are seeded
+by SQL, as sending and answering arrive with SV2.
+"""
+
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+
+from app.modules.work_items.service.survey_reporting import ANSWER, INVITE, RESPONSE, SOURCES
+from app.shared.reporting import provider_for
+from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
+from tests.db.test_incidents_api import CONSOLE, Org, World, role
+from tests.db.test_survey_definitions_api import _published
+
+pytestmark = [pytest.mark.db, MODULE_LOOP]
+__all__ = ["module_world", "shared_world"]  # the fixtures, re-used
+
+RUN = "/reports/run"
+
+
+async def _seed(world: World, org: Org) -> uuid.UUID:
+    """A published survey with two real sendings (one answered "good") and one test sending."""
+    survey = await _published(world, org)
+    definition = uuid.UUID(survey["id"])
+    item = await world.create(org, org.admin)
+    rows: list[tuple[uuid.UUID, bool, bool]] = [
+        (uuid.uuid4(), True, False),  # answered, real
+        (uuid.uuid4(), False, False),  # waiting, real
+        (uuid.uuid4(), True, True),  # answered, a test: never counted
+    ]
+    for invite, answered, test in rows:
+        await world.sql(
+            "INSERT INTO survey_invites (id, tenant_id, definition_id, version_number,"
+            " work_item_id, requester_id, expires_at, answered_at, is_test) VALUES"
+            " ($1, $2, $3, 1, $4, $5, now() + interval '1 day',"
+            " CASE WHEN $6 THEN now() END, $7)",
+            invite, org.tenant, definition, uuid.UUID(item["id"]), org.requester, answered, test,
+        )  # fmt: skip
+        if not answered:
+            continue
+        response = uuid.uuid4()
+        await world.sql(
+            "INSERT INTO survey_responses (id, tenant_id, invite_id, definition_id,"
+            " work_item_id, level, channel) VALUES ($1, $2, $3, $4, $5, 'good', 'portal')",
+            response, org.tenant, invite, definition, uuid.UUID(item["id"]),
+        )  # fmt: skip
+        await world.sql(
+            "INSERT INTO survey_answers (id, tenant_id, response_id, question_key, value_code)"
+            " VALUES ($1, $2, $3, 'overall', 'good')",
+            uuid.uuid4(), org.tenant, response,
+        )  # fmt: skip
+    return definition
+
+
+async def _viewer(world: World, org: Org, scope: str) -> uuid.UUID:
+    """A person who may run reports and see survey results at `scope`."""
+    made = await role(
+        world,
+        org,
+        f"Survey results {scope} {uuid.uuid4().hex[:6]}",
+        [("surveys.view_results", scope), ("reports.view", "all")],
+    )
+    given = await world.call("PUT", f"/users/{org.lead}/roles/{made}", org, org.admin)
+    assert given.status_code == 204, given.text
+    return org.lead
+
+
+async def _run(
+    world: World,
+    org: Org,
+    user: uuid.UUID,
+    entity: str,
+    **definition: Any,  # noqa: ANN401 - JSON
+) -> httpx.Response:
+    return await world.call(
+        "POST",
+        RUN,
+        org,
+        user,
+        json={"definition": {"entity": entity, **definition}},
+        headers=CONSOLE,
+    )
+
+
+async def test_the_sources_offer_no_person_or_record() -> None:
+    for source in SOURCES:
+        assert provider_for(source.entity) is source
+        names = set(source._fields.fields) | set(source._dimensions)  # noqa: SLF001 - the test reads the declared shape
+        assert not names & {
+            "requester_id",
+            "work_item_id",
+            "created_by",
+            "updated_by",
+            "requester",
+            "record",
+        }, source.entity
+
+
+async def test_response_rate_counts_real_sendings_named_by_survey(world: World) -> None:
+    a = world.a
+    definition = await _seed(world, a)
+    viewer = await _viewer(world, a, "all")
+    ran = await _run(
+        world, a, viewer, INVITE, group_by=[{"field": "survey"}, {"field": "answered"}]
+    )
+    assert ran.status_code == 200, ran.text
+    body = ran.json()
+    counts = {tuple(r["keys"]): r["values"][0] for r in body["rows"]}
+    assert counts == {(str(definition), True): 1, (str(definition), False): 1}
+    assert body["names"]["survey"][str(definition)].startswith("After closure")
+
+
+async def test_levels_and_answers_group_within_their_survey_and_are_named(world: World) -> None:
+    a = world.a
+    definition = await _seed(world, a)
+    viewer = await _viewer(world, a, "all")
+    levels = await _run(world, a, viewer, RESPONSE, group_by=[{"field": "survey_level"}])
+    assert levels.status_code == 200, levels.text
+    body = levels.json()
+    key = f"{definition}:good"
+    assert [r["keys"] for r in body["rows"]] == [[key]]
+    assert body["rows"][0]["values"] == [1]  # the test sending's response never counts
+    assert body["names"]["survey_level"][key].endswith(" · Good")
+    answers = await _run(world, a, viewer, ANSWER, group_by=[{"field": "survey_answer_value"}])
+    assert answers.status_code == 200, answers.text
+    named = answers.json()["names"]["survey_answer_value"]
+    assert named == {f"{definition}:overall:good": "How did we do? · Good"}
+
+
+async def test_without_the_results_right_survey_reports_are_refused(world: World) -> None:
+    """surveys.view_results is granted at scope all only; without it, nothing (rule-bound grants
+    get an empty query, covered by the unit test of `may_report`)."""
+    a = world.a
+    await _seed(world, a)
+    made = await role(world, a, f"Reports only {uuid.uuid4().hex[:6]}", [("reports.view", "all")])
+    given = await world.call("PUT", f"/users/{a.tech_c}/roles/{made}", a, a.admin)
+    assert given.status_code == 204, given.text
+    ran = await _run(world, a, a.tech_c, RESPONSE)
+    assert ran.status_code == 403, ran.text
+
+
+async def test_another_tenants_results_never_count(world: World) -> None:
+    a, b = world.a, world.b
+    await _seed(world, a)
+    viewer = await _viewer(world, b, "all")
+    before = (await _run(world, b, viewer, INVITE)).json()["totals"]
+    await _seed(world, b)
+    after = (await _run(world, b, viewer, INVITE)).json()["totals"]
+    assert after[0] - before[0] == 2  # B's own two real sendings, none of A's
