@@ -100,6 +100,7 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "DELETE /api/v1/integrations/directories/{directory_id}",
     # MonetX connections: their API token (WP-053 S6).
     "POST /api/v1/monitoring/connections",
+    "POST /api/v1/monitoring/connections/{connection_id}/webhook-secret",  # S7a: the signing secret
     "PUT /api/v1/monitoring/connections/{connection_id}",
     "DELETE /api/v1/monitoring/connections/{connection_id}",
     "POST /api/v1/integrations/ldap-directories",

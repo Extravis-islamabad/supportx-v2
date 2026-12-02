@@ -25,11 +25,19 @@ metadata:
   labels:
     {{- include "supportx.labels" (dict "root" . "component" "network") | nindent 4 }}
 spec:
-  # Every pod but the sign-in address job's, which has its own narrower policy (D-190): a policy
-  # selecting it here would add this namespace's every pod to what it may reach.
+  # Every pod but those with their own narrower egress rule, since a policy selecting them here
+  # would add this namespace and `extra` to what they may reach:
+  # - the sign-in address job (D-190), always;
+  # - air-gapped AI (AI-005, D-197), with weights from the bundle: the model servers, so only
+  #   llm-no-egress (deny all) applies to them.
+  # NotIn also matches the pods with no component label (CloudNativePG's), so nothing else changes.
   podSelector:
     matchExpressions:
+      {{- if eq .Values.ai.weights.source "bundle" }}
+      - {key: app.kubernetes.io/component, operator: NotIn, values: [sign-in-addresses, llm-cpu, llm-embed, llm-gpu]}
+      {{- else }}
       - {key: app.kubernetes.io/component, operator: NotIn, values: [sign-in-addresses]}
+      {{- end }}
   policyTypes: [Egress]
   egress:
     - to:

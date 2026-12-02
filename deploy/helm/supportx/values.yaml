@@ -350,6 +350,16 @@ clamav:
 # at the next start); earlier revisions are removed once the current one is verified.
 ai:
   mirror: https://huggingface.co
+  # Where missing weights come from (AI-005, D-197). `mirror`: downloaded from ai.mirror (above).
+  # `bundle`: air-gapped. They are copied from the offline bundle's volume (a PersistentVolumeClaim
+  # the installer creates and fills with the bundle's ai/ folder before helm upgrade), never
+  # downloaded: ai.mirror is ignored and the model servers get no egress at all. The bundle is
+  # mounted read-only; the installer keeps the previous release's revisions on it, so a
+  # helm rollback finds its weights offline (docs/deployment.md § Local AI models offline).
+  weights:
+    source: mirror                  # mirror | bundle
+    bundle:
+      claimName: ""                 # required with source: bundle
   # The fake provider's echo for unrecorded prompts: CI and dev clusters only (QA6-AI-01).
   fakeEcho: false
   # A CPU-only llama.cpp server for chat and another for embeddings (bge-m3), in every install.

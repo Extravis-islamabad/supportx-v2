@@ -5211,6 +5211,95 @@
         "type": "object"
       }
     },
+    "monitoring_integrations.policy.changed": {
+      "1": {
+        "description": "A connection's problem policy was added, changed or removed (never its rules' contents).",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connection_id",
+          "policy_id",
+          "change",
+          "enabled",
+          "version"
+        ],
+        "title": "PolicyChanged",
+        "type": "object"
+      }
+    },
+    "monitoring_integrations.problem.handled": {
+      "1": {
+        "description": "A MonetX problem's version was handled (WP-053 S7a): IDs and the decision code only.",
+        "properties": {
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "problem_id": {
+            "format": "uuid",
+            "title": "Problem Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Work Item Id"
+          }
+        },
+        "required": [
+          "connection_id",
+          "problem_id",
+          "version",
+          "decision"
+        ],
+        "title": "ProblemHandled",
+        "type": "object"
+      }
+    },
     "monitoring_integrations.topology_run.changed": {
       "1": {
         "description": "A topology import started or finished: its state and counts, never device names.",
