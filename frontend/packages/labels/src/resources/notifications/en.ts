@@ -153,6 +153,7 @@ export const en = {
   'notification_event.incident.status_changed': 'Status changed',
   'notification_event.incident.workflow_notice': 'A workflow’s message',
   'notification_event.kb_article.approved': 'Article approved',
+  'notification_event.kb_article.feedback': 'A reader said an article did not help, with a comment',
   'notification_event.kb_article.rejected': 'Article sent back',
   'notification_event.kb_article.review_due': 'Article review due',
   'notification_event.kb_article.submitted': 'Article sent for review',
@@ -670,6 +671,12 @@ export const en = {
     '{{ record.display_id }} is published: {{ record.title }}',
   'notification_template.kb_article.approved.subject':
     'Published: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.feedback.body':
+    'Hello {{ recipient.name }},\n\n{{ actor.name }} said the article {{ record.display_id }} "{{ record.title }}" did not help.\n\nTheir comment: {{ article.comment }}\n\nOpen the article’s Feedback tab to see every comment.',
+  'notification_template.kb_article.feedback.in_app':
+    '{{ actor.name }} said {{ record.display_id }} did not help: {{ article.comment }}',
+  'notification_template.kb_article.feedback.subject':
+    'Feedback: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'Hello {{ recipient.name }},\n\n{{ actor.name }} sent the article {{ record.display_id }} "{{ record.title }}" back as a draft.\n\nReason: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -998,6 +1005,7 @@ export const en = {
   'notification_variable.actor.name': 'Changed by › Name',
   'notification_variable.approval.comment': 'Approval › Comment',
   'notification_variable.approval_link': 'Approval › Link',
+  'notification_variable.article.comment': 'Article › Reader’s comment',
   'notification_variable.article.reason': 'Article › Reason',
   'notification_variable.article.review_on': 'Article › Review date',
   'notification_variable.assignee.name': 'Technician › Name',

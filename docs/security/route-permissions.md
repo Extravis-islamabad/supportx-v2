@@ -852,6 +852,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/knowledge/articles/{article_id}/drafts/{language}/approve` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/drafts/{language}/reject` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/drafts/{language}/submit` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
+| GET | `/api/v1/knowledge/articles/{article_id}/feedback` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/articles/{article_id}/history` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/articles/{article_id}/links` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/links` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
