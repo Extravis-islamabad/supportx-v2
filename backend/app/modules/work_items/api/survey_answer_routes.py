@@ -7,9 +7,10 @@
 
 The mail link opens a page that asks first: a GET of the page records nothing (scanners follow
 links), and the token travels in the POST body, never a URL a server logs. Unknown, used and
-another tenant's tokens get one answer (404); an expired one says so (D-191: valid while the
-survey is open, at most 14 days). Without a sign-in the page never names the record: it says
-"your request" (the coordinator's condition), as it cannot know who is reading.
+another tenant's tokens get one answer (404): answering clears the token, so a used link reads
+as unknown; an expired one says so (409, D-191: valid while the survey is open, at most 14
+days). Without a sign-in the page never names the record: it says "your request" (the
+coordinator's condition), as it cannot know who is reading.
 """
 
 import uuid
@@ -155,12 +156,13 @@ async def answer_by_link(
     """
     response.headers.update(NO_REFERRER)
     tenant_id = await GUARD.tenant(request, response, database, payload.tenant)
-    state = await licensing.current_state(tenant_id)
-    if not state.allows_writes:  # the gate's own refusal and reason (licensing's codes)
-        reason = state.reason.value if state.reason is not None else "no_entitlement"
-        raise ReadOnlyMode(params={"reason": reason})
     async with database.tenant_session(TenantContext(tenant_id)) as session:
+        # The token first: an invented one gets the same 404 whatever the licence (lane C).
         invite = await service.invite_for_token(session, payload.token)
+        state = await licensing.current_state(tenant_id)
+        if not state.allows_writes:  # the gate's own refusal and reason (licensing's codes)
+            reason = state.reason.value if state.reason is not None else "no_entitlement"
+            raise ReadOnlyMode(params={"reason": reason})
         await service.answer(session, invite.id, payload.answers, channel="mail", requester_id=None)
 
 

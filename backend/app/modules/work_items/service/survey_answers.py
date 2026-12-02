@@ -7,6 +7,11 @@ So answering anywhere closes the survey everywhere, and a link works once.
 
 The mail link carries only a token, stored as its hash: `invite_for_token` finds the invite;
 a GET of the link page records nothing (the route only shows it), a POST answers.
+
+Anonymous surveys (lane B's #705 note): a response stays linkable in the data, through its
+invite and `work_item_id`, to the requester (erasure needs it), and only the events and the
+reports leave the person out. Any later screen that shows responses per record must hide an
+anonymous survey's, never just its name.
 """
 
 import uuid
