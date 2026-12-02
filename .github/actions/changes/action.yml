@@ -59,15 +59,28 @@ runs:
         fi
         # Both names of a renamed file count. The APIs list at most so many files (pull request:
         # 3000; compare: 300): a change that big always runs.
+        # Fail-safe (the coordinator, 2026-12-02, after #655 was dropped): if the file list can't
+        # be read, for any reason including a 404, the work runs. Never a skip, never a failed
+        # step: a superseded group just does extra work, and a live one is never left untested.
+        unreadable() {
+          echo "run=true" >> "$GITHUB_OUTPUT"
+          echo "::warning title=${GITHUB_JOB}::could not list the changed files; running the work: $1"
+          exit 0
+        }
+        errors="$(mktemp)"
         case "$EVENT" in
           pull_request)
-            files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" \
-              --jq '.[] | .filename, (.previous_filename // empty)')
+            if ! files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)' 2>"$errors"); then
+              unreadable "$(head -c 300 "$errors")"
+            fi
             limit=3000
             ;;
           merge_group)
-            files=$(gh api "repos/$REPO/compare/$QUEUE_BASE...$QUEUE_HEAD" \
-              --jq '.files[] | .filename, (.previous_filename // empty)')
+            if ! files=$(gh api "repos/$REPO/compare/$QUEUE_BASE...$QUEUE_HEAD" \
+              --jq '.files[] | .filename, (.previous_filename // empty)' 2>"$errors"); then
+              unreadable "$(head -c 300 "$errors")"
+            fi
             limit=300
             ;;
           *)

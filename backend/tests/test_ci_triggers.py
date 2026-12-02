@@ -636,3 +636,19 @@ def test_the_signin_suite_tags_the_sign_in_journeys() -> None:
     for spec in ("login", "sign-in-security", "confirm-identity", "sso"):
         assert tagged.get(f"{spec}.spec.ts", 0) >= 1, spec
     assert sum(tagged.values()) <= 8, {n: c for n, c in tagged.items() if c}
+
+
+def test_the_changes_action_runs_everything_when_it_cannot_list_the_files() -> None:
+    """#655 was dropped from the queue by a failed compare call (2026-12-02). Fail-safe: any error
+    listing the files (a 404 included) runs the work; never a skip and never a failed step."""
+    text = (WORKFLOWS.parent / "actions" / "changes" / "action.yml").read_text(encoding="utf-8")
+    listing = [line for line in text.splitlines() if "files=$(gh api" in line]
+    assert len(listing) == 2, listing  # the pull request's files and the merge group's compare
+    for line in listing:
+        assert line.strip().startswith("if ! files=$(gh api"), line
+    body = text.split("unreadable() {", 1)[1]
+    unreadable = re.split(r"\n\s*}\n", body, maxsplit=1)[0]  # up to the function's closing line
+    assert 'echo "run=true"' in unreadable
+    assert "exit 0" in unreadable
+    assert "run=false" not in unreadable
+    assert text.count('unreadable "$(head -c 300 "$errors")"') == 2
