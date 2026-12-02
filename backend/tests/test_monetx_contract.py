@@ -6,6 +6,7 @@ the assumed OpenAPI fixture has GET operations only; and the stand-in serves the
 
 import ast
 import asyncio
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.modules.monitoring_integrations.infra.monetx_client import MonetXClient
@@ -68,15 +69,20 @@ def test_the_stand_in_serves_every_path_the_client_reads() -> None:
         devices=[{"id": f"d{i}", "name": f"Host {i}", "kind": "server"} for i in range(3)],
         links=[{"id": "l1", "from": "d0", "to": "d1"}],
         health={"d0": {"status": "up", "problem_count": 0}},
+        problems=[
+            {"id": f"p{i}", "version": 1, "state": "open", "severity": "major"} for i in range(3)
+        ],
         page_size=2,
     )
     client = MonetXClient(fake)
 
-    async def run() -> tuple[int, int, int]:
+    async def run() -> tuple[int, int, int, int]:
         devices = await client.devices()
         links = await client.links()
         health = await client.health(["d0", "d9"])
-        return len(devices), len(links), len(health)
+        problems = await client.problems(datetime(2026, 12, 1, tzinfo=UTC))
+        return len(devices), len(links), len(health), len(problems)
 
-    assert asyncio.run(run()) == (3, 1, 1)
+    assert asyncio.run(run()) == (3, 1, 1, 3)
+    assert fake.reads[-1][1]["since"] == "2026-12-01T00:00:00+00:00"  # the catch-up's cursor
     assert fake.reads_of("/api/v1/devices") == 2  # paged through the cursor
