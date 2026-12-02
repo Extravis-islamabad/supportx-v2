@@ -398,6 +398,25 @@ describe('Reports', () => {
       window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
     });
 
+    it('offers Email only with the scheduling right, and disables it while mail is not set up (REQ-RPT-057)', async () => {
+      api({ me: fakeSession(), routes: routes() });
+      const { unmount } = render(<App />);
+      await screen.findByTestId('report-table');
+      expect(screen.queryByTestId('report-email')).toBeNull(); // a technician cannot send it
+      unmount();
+      api({
+        me: fakeSession({ roles: ['tenant_admin', 'technician'] }),
+        routes: routes({
+          'GET /api/v1/reports/schedules': { body: { mail_configured: false, items: [] } },
+        }),
+      });
+      render(<App />);
+      const button = await screen.findByTestId('report-email');
+      await waitFor(() => {
+        expect(button.hasAttribute('disabled')).toBe(true);
+      });
+    });
+
     it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, 050)', async () => {
       const incident = fakeIncident({ display_id: 'INC-8', subject: 'Printer down' });
       const fake = api({

@@ -1092,6 +1092,7 @@ export const ar: LabelResource = {
   'event_type.analytics.dashboard_home.changed': 'تغيّرت لوحة البداية لدور',
   'event_type.analytics.report.deleted': 'تم حذف التقرير',
   'event_type.analytics.report.saved': 'تم حفظ التقرير',
+  'event_type.analytics.report_email.requested': 'إرسال تقرير بالبريد',
   'event_type.analytics.report_export.finished': 'اكتمل تصدير التقرير',
   'event_type.analytics.report_export.requested': 'تم طلب تصدير تقرير',
   'event_type.analytics.report_folder.deleted': 'تم حذف مجلد التقارير',
@@ -1184,6 +1185,7 @@ export const ar: LabelResource = {
   'event_type.identity_access.service_account.needs_owner': 'حساب خدمة يحتاج إلى مالك جديد',
   'event_type.identity_access.session.tenant_switched': 'تم تبديل المؤسسة',
   'event_type.identity_access.sign_in.recorded': 'سُجّل تسجيل دخول',
+  'event_type.identity_access.sign_in_addresses.changed': 'تغيّرت عناوين تسجيل الدخول',
   'event_type.identity_access.sign_in_secret.expiring':
     'شهادة أو سر لتسجيل الدخول على وشك الانتهاء',
   'event_type.identity_access.sso_provider.changed': 'تغيّر إعداد تسجيل الدخول الموحّد',

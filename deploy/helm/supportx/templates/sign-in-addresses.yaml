@@ -1,0 +1,203 @@
+{{- /*
+Tenant sign-in addresses (#579 part 2, D-190; docs/architecture/identity.md).
+
+Haider's D-190 (option 2): no long-running pod holds a Keycloak credential for this. A short job,
+`python -m workers.sign_in_addresses`, registers each tenant's addresses on the console and portal
+clients as `supportx-addresses` (one fine-grained permission on those two clients only):
+  - a post-install/post-upgrade hook Job (`deploy`: it also records the clients' settings
+    baseline that later runs check before writing);
+  - a CronJob every 2 minutes (`cron`), which exits at once when nothing is pending.
+Lane C's #579 Q3:
+  - the account signs a client assertion (`client-jwt`): its PRIVATE key is its own Secret
+    (`signInAddresses.secret`, key `private-key.pem`), mounted only here, as a 0400 read-only
+    file, never an environment variable. The realm bootstrap Job reads only the PUBLIC JWKS
+    (`signInAddresses.jwks`, a ConfigMap). tests/test_chart_sign_in_addresses.py fails on any
+    other reference to the private key's Secret;
+  - its own ServiceAccount with no token, no service links, non-root with a fixed UID/GID, a
+    read-only root, all capabilities dropped, RuntimeDefault seccomp, limits;
+  - a NetworkPolicy: no ingress; egress to Keycloak's Service, the database and DNS only. The
+    namespace-wide egress base leaves these pods out, so nothing widens it.
+Rotation needs no restart: every run is a fresh pod that reads the file again
+(deploy/scripts/secrets.sh --rotate-sign-in-key, --switch-sign-in-key, --retire-sign-in-key).
+*/ -}}
+{{- define "supportx.signInAddressesPod" -}}
+{{- $root := .root }}
+{{- $s := $root.Values.signInAddresses }}
+metadata:
+  labels:
+    {{- include "supportx.labels" (dict "root" $root "component" "sign-in-addresses") | nindent 4 }}
+spec:
+  restartPolicy: Never
+  serviceAccountName: {{ printf "%s-sign-in-addresses" $root.Release.Name }}
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  hostNetwork: false
+  hostPID: false
+  hostIPC: false
+  {{- include "supportx.pullSecrets" $root | nindent 2 }}
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: {{ $root.Values.podSecurity.runAsUser }}
+    runAsGroup: {{ $root.Values.podSecurity.runAsUser }}
+    fsGroup: {{ $root.Values.podSecurity.fsGroup }}
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: sign-in-addresses
+      image: {{ include "supportx.image" (dict "root" $root "name" "backend") }}
+      imagePullPolicy: {{ $root.Values.images.backend.pullPolicy }}
+      command: ["python", "-m", "workers.sign_in_addresses", {{ .mode | quote }}]
+      {{- include "supportx.backendEnvFrom" $root | nindent 6 }}
+      env:
+        # Its own role (D-190 condition 1): definers and its run table only, never the app role.
+        - name: SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD
+          valueFrom: {secretKeyRef: {name: {{ $root.Values.secrets.app }}, key: addresses-db-password}}
+        - name: SUPPORTX_DATABASE_URL
+          value: "postgresql://supportx_addresses:$(SUPPORTX_SECRET_ADDRESSES_DB_PASSWORD)@{{ include "supportx.dbPoolerHost" $root }}:{{ include "supportx.dbPort" $root }}/{{ $root.Values.postgresql.database }}"
+        - name: SUPPORTX_SERVICE_NAME
+          value: supportx-sign-in-addresses
+        - name: SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE
+          value: /run/secrets/sign-in-addresses/private-key.pem
+        # The two clients it reads and writes, by fixed internal ID only (#655): never a search.
+        - name: SUPPORTX_OIDC_CONSOLE_CLIENT_UUID
+          value: {{ include "supportx.signInClientId" (dict "root" $root "name" "console") | quote }}
+        - name: SUPPORTX_OIDC_PORTAL_CLIENT_UUID
+          value: {{ include "supportx.signInClientId" (dict "root" $root "name" "portal") | quote }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: {{ $root.Values.podSecurity.runAsUser }}
+        runAsGroup: {{ $root.Values.podSecurity.runAsUser }}
+        capabilities:
+          drop: ["ALL"]
+      resources:
+        {{- toYaml $s.resources | nindent 8 }}
+      volumeMounts:
+        - {name: private-key, mountPath: /run/secrets/sign-in-addresses, readOnly: true}
+        - {name: tmp, mountPath: /tmp}
+        {{- include "supportx.dbCaMount" $root | nindent 8 }}
+  volumes:
+    - name: private-key
+      secret:
+        secretName: {{ $s.secret }}
+        defaultMode: 0400
+        optional: true  # not yet created (an older install): the run says "not set up", visibly
+        items:
+          - {key: private-key.pem, path: private-key.pem}
+    - name: tmp
+      emptyDir: {medium: Memory, sizeLimit: 16Mi}
+    {{- include "supportx.dbCaVolume" $root | nindent 4 }}
+{{- end }}
+{{- $s := .Values.signInAddresses }}
+{{- if $s.enabled }}
+{{- $c := dict "root" . "component" "sign-in-addresses" }}
+{{- $name := include "supportx.name" $c }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}-deploy
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 600  # the deploy run waits for Keycloak and the realm Job's client
+  ttlSecondsAfterFinished: 86400
+  template:
+    {{- include "supportx.signInAddressesPod" (dict "root" . "mode" "deploy") | nindent 4 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+spec:
+  schedule: {{ $s.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 60
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "supportx.labels" $c | nindent 8 }}
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 90
+      ttlSecondsAfterFinished: 600
+      template:
+        {{- include "supportx.signInAddressesPod" (dict "root" . "mode" "cron") | nindent 8 }}
+{{- if .Values.networkPolicies.enabled }}
+---
+# The job's pods: no ingress at all; egress to DNS, Keycloak's in-cluster Service (never the
+# gateway, so the secret stays on the cluster network) and the database only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "supportx.labels" (dict "root" . "component" "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: sign-in-addresses
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+        {{- range .Values.networkPolicies.egress.dnsAddresses }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ .Release.Name }}
+              app.kubernetes.io/component: keycloak
+      ports:
+        - {protocol: TCP, port: 8080}
+    {{- if eq .Values.postgresql.mode "cnpg" }}
+    - to:
+        - podSelector:
+            matchExpressions:
+              - {key: cnpg.io/poolerName, operator: Exists}
+        - podSelector:
+            matchExpressions:
+              - {key: cnpg.io/cluster, operator: In, values: [{{ .Release.Name }}-pg]}
+      ports:
+        - {protocol: TCP, port: 5432}
+    {{- else }}
+    # An external database: its port, to the addresses in signInAddresses.databaseCidrs if given.
+    - {{- with $s.databaseCidrs }}
+      to:
+        {{- range . }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      {{- end }}
+      ports:
+        - {protocol: TCP, port: {{ .Values.postgresql.external.port }}}
+    {{- end }}
+{{- end }}
+{{- end }}

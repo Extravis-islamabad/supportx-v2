@@ -665,6 +665,8 @@ export const en = {
   'errors.field.managed_by_directory': 'Your directory keeps this field. Change it there.',
   'errors.field.manager_loop':
     'This person already manages that manager (directly or through others).',
+  'errors.field.manager_not_changed':
+    'This person already has a different manager, so the one in the file was not set.',
   'errors.field.mapping_exists': 'That group is already mapped to this role or support group.',
   'errors.field.mapping_grants_privileged_access':
     'This would give administrator-level access from outside SupportX. Allow it in the group mapping settings first.',
@@ -714,6 +716,8 @@ export const en = {
   'errors.field.not_for_this_status': 'This setting is only for statuses that wait on someone.',
   'errors.field.not_found': 'This no longer exists.',
   'errors.field.not_in_past': 'This time must be in the past.',
+  'errors.field.not_shown': "This question is hidden by the form's rules, so it can't be answered.",
+  'errors.field.not_visible': 'Choose one you can see.',
   'errors.field.note_too_long': 'The note can be at most {{max}} characters.',
   'errors.field.number_already_used': 'That number is already used. Choose {{minimum}} or higher.',
   'errors.field.oauth_certificate_invalid':
@@ -899,6 +903,7 @@ export const en = {
   'errors.field.too_many_questions': 'A form can have at most 30 questions.',
   'errors.field.too_many_recipients': 'Up to 50 people and 20 groups.',
   'errors.field.too_many_records': 'Choose at most {{max}} records.',
+  'errors.field.too_many_rows': 'There are more rows than this question allows.',
   'errors.field.too_many_rules': 'A stage can have at most 5 automatic approval rules.',
   'errors.field.too_many_stages': 'An approval can have at most 10 stages.',
   'errors.field.too_many_tasks': 'A plan can have at most 20 tasks.',
@@ -933,6 +938,7 @@ export const en = {
   'errors.field.unknown_record_type': 'Choose what the rule applies to.',
   'errors.field.unknown_reference': 'A person or group named here no longer exists.',
   'errors.field.unknown_role': 'This role does not exist here. Choose one from the list.',
+  'errors.field.unknown_section': 'This form has no such section.',
   'errors.field.unknown_sort_field': 'The list cannot be sorted by this field.',
   'errors.field.unknown_stage': 'This type has no such stage.',
   'errors.field.unknown_time_zone': 'Choose a time zone from the list.',

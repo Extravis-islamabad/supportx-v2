@@ -29,6 +29,7 @@ from app.modules.analytics.service import (
 )
 from app.modules.analytics.service.exports import EXPORT
 from app.modules.analytics.service.jobs import (
+    on_email_requested,
     on_export_requested,
     on_schedule_due,
     set_subject_loader,
@@ -118,6 +119,13 @@ module = ModuleSpec(
             name="analytics__report_schedule",
             event_types=("analytics.report_schedule.due",),
             handler=on_schedule_due,
+            ack_wait_seconds=900,
+        ),
+        # A report emailed now (REQ-RPT-057): the same per-recipient sending as a schedule's run.
+        ConsumerSpec(
+            name="analytics__report_email",
+            event_types=("analytics.report_email.requested",),
+            handler=on_email_requested,
             ack_wait_seconds=900,
         ),
     ],

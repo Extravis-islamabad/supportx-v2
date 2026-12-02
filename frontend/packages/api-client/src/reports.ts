@@ -302,6 +302,22 @@ export function useReportSchedules(enabled = true) {
   });
 }
 
+/** A report emailed now (REQ-RPT-057): each recipient gets their own result. */
+export type ReportEmailInput = components['schemas']['ReportEmailIn'];
+
+export function useEmailReport() {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ body, key }: { body: ReportEmailInput; key: string }) =>
+      call(
+        api.POST('/api/v1/reports/email', {
+          params: { header: { 'Idempotency-Key': key } },
+          body,
+        }),
+      ),
+  });
+}
+
 /** Create, replace, pause, resume or delete a schedule (If-Match on every change). */
 export function useScheduleChange() {
   const queryClient = useQueryClient();
