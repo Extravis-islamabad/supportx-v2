@@ -3319,9 +3319,12 @@ export const ar: LabelResource = {
   'work_item.field.workflow_stopped': 'تم إيقاف سير العمل',
   'work_item.field.workflow_version': 'إصدار سير العمل',
   'work_item.field.worklog': 'سجل العمل',
+  'work_item.history.approval_kept':
+    'أُبقيت موافقة المرحلة {{stages}} من الجولة {{round}}: لم يؤثر التغيير فيها',
   'work_item.history.changed': 'غيّر {{who}} {{field}} من {{old}} إلى {{new}}',
   'work_item.history.changed_only': 'غيّر {{who}} {{field}}',
   'work_item.history.cleared': 'أفرغ {{who}} {{field}}',
+  'work_item.history.edit_refused': 'رُفض تغيير: يجري تنفيذ الطلب بالفعل',
   'work_item.history.external_problem.opened': 'أُنشئ من مشكلة مراقبة',
   'work_item.history.external_problem.recovered': 'تعافى مصدر المراقبة: حُسم تلقائيًا',
   'work_item.history.external_problem.recovered_kept_open':

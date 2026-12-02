@@ -239,7 +239,7 @@ async def replan_conditions(session: AsyncSession, record: WorkItem, *, source: 
         if holds and task is None:
             await _add_step(session, record, step, source=source)
         elif not holds and task is not None:
-            await _drop_step(session, record, task, source=source)
+            await drop_step(session, record, task, source=source)
 
 
 STARTED_TASKS = frozenset({TaskStatus.IN_PROGRESS.value, TaskStatus.DONE.value})
@@ -274,7 +274,7 @@ async def _add_step(
     await parts.tell_owner(session, record, task)
 
 
-async def _drop_step(
+async def drop_step(
     session: AsyncSession, record: WorkItem, task: WorkItemTask, *, source: Source
 ) -> None:
     if task.field_values or await parts.has_worklogs(session, record.id, task.owner_id):
