@@ -18,9 +18,12 @@ from app.core.errors import ValidationFailed
 from app.core.tenancy import TenantContext
 from app.modules.identity_access import Subject, subject_for
 from app.modules.knowledge import (
+    MAX_INDEX_PAGE,
     MAX_READABLE_IDS,
     PublishedText,
     PublishedVersion,
+    index_article_ids,
+    index_versions,
     published_text,
     published_versions,
     readable_article_ids,
@@ -412,6 +415,100 @@ async def test_published_text_only_for_the_current_published_version(world: Worl
     )
     assert gone.status_code == 204, gone.text
     assert await _text(world, a, other["id"], other_version) is None
+
+
+# --- index time: versions and backfill pages (lane C's AI source, 2026-12-02) ---------------------
+
+
+async def _index_versions(
+    world: World, session_org: Org, tenant: uuid.UUID, ids: Iterable[str]
+) -> dict[str, list[PublishedVersion]]:
+    async with world.app.state.db.tenant_session(TenantContext(session_org.tenant)) as session:
+        found = await index_versions(session, tenant, [uuid.UUID(i) for i in ids])
+    return {str(k): v for k, v in found.items()}
+
+
+async def _index_pages(world: World, org: Org, limit: int) -> list[list[str]]:
+    pages: list[list[str]] = []
+    after: uuid.UUID | None = None
+    while True:
+        async with world.app.state.db.tenant_session(TenantContext(org.tenant)) as session:
+            page = await index_article_ids(session, org.tenant, after=after, limit=limit)
+        pages.append([str(i) for i in page])
+        if len(page) < limit:
+            return pages
+        after = page[-1]
+
+
+async def test_index_versions_give_current_published_versions_of_live_articles(
+    world: World,
+) -> None:
+    a, b = world.a, world.b
+    topic = await _topic(world, a, "Index", requesters="all")
+    live = await _published(world, a, a.tech_a, topic, title="Live guide")
+    draft_only = await _article(world, a, a.tech_a, topic, title="Draft only")
+    withdrawn = await _published(world, a, a.tech_a, topic, title="Withdrawn guide")
+    pulled = await world.call(
+        "POST",
+        f"{ARTICLES}/{withdrawn['id']}/withdraw",
+        a,
+        a.admin,
+        json={"reason": "Out of date"},
+        headers=_match(withdrawn["version"]),
+    )
+    assert pulled.status_code == 200, pulled.text
+    deleted = await _published(world, a, a.tech_a, topic, title="Deleted guide")
+    gone = await world.call(
+        "DELETE", f"{ARTICLES}/{deleted['id']}", a, a.admin, headers=_match(deleted["version"])
+    )
+    assert gone.status_code == 204, gone.text
+    # v2 over v1, and an Arabic version: the current one per language, ordered by language.
+    made = await world.call("POST", f"{ARTICLES}/{live['id']}/drafts/en", a, a.tech_a)
+    assert made.status_code == 201, made.text
+    await _submit(world, a, a.tech_a, live)
+    assert (await _approve(world, a, a.admin, live)).status_code == 200
+    made = await world.call("POST", f"{ARTICLES}/{live['id']}/drafts/ar", a, a.tech_a)
+    assert made.status_code == 201, made.text
+    await _submit(world, a, a.tech_a, live, "ar")
+    assert (await _approve(world, a, a.admin, live, "ar")).status_code == 200
+
+    asked = [live["id"], draft_only["id"], withdrawn["id"], deleted["id"], str(uuid.uuid4())]
+    found = await _index_versions(world, a, a.tenant, asked)
+    assert set(found) == {live["id"]}
+    assert found[live["id"]] == [
+        PublishedVersion(
+            version_id=(await _version_ids(world, live["id"], "ar"))["published"], language="ar"
+        ),
+        PublishedVersion(
+            version_id=(await _version_ids(world, live["id"]))["published"], language="en"
+        ),
+    ]
+    # The tenant is named: tenant B's ID in A's call, or A's article asked for as B, gives nothing.
+    assert await _index_versions(world, a, b.tenant, [live["id"]]) == {}
+    assert await _index_versions(world, b, b.tenant, [live["id"]]) == {}
+    with pytest.raises(ValidationFailed):
+        await _index_versions(world, a, a.tenant, [str(uuid.uuid4()) for _ in range(501)])
+
+
+async def test_index_article_ids_page_every_live_published_article_once(world: World) -> None:
+    a, b = world.a, world.b
+    topic = await _topic(world, a, "Backfill", requesters="all")
+    published = [
+        (await _published(world, a, a.tech_a, topic, title=f"Guide {n}"))["id"] for n in range(5)
+    ]
+    await _article(world, a, a.tech_a, topic, title="Never published")
+    pages = await _index_pages(world, a, limit=2)
+    seen = [i for page in pages for i in page]
+    assert len(seen) == len(set(seen))  # each once
+    assert seen == sorted(seen, key=uuid.UUID)  # keyset order
+    assert set(published) <= set(seen)
+    assert all(len(page) <= 2 for page in pages)
+    # Tenant B's pages never hold tenant A's articles.
+    b_seen = {i for page in await _index_pages(world, b, limit=MAX_INDEX_PAGE) for i in page}
+    assert not b_seen & set(published)
+    with pytest.raises(ValueError, match="limit"):
+        async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+            await index_article_ids(session, a.tenant, limit=MAX_INDEX_PAGE + 1)
 
 
 # --- the workflow event names the version ---------------------------------------------------------
