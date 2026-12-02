@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from tests.db import test_incidents_api
-from tests.db.test_incidents_api import Org, World, problem
+from tests.db.test_incidents_api import Org, World, problem, role
 from tests.db.test_knowledge_api import _topic
 from tests.db.test_knowledge_visibility import _published
 
@@ -117,6 +117,34 @@ async def test_an_author_previews_their_own_article_but_not_another(world: World
     assert problem(await _preview(world, a, a.tech_a, others, as_site=a.s1))[0] == 403
     # Author rights cover their article only, never the home lists.
     assert problem(await _preview(world, a, a.tech_a, as_site=a.s1))[0] == 403
+
+
+async def test_the_home_preview_never_names_an_article_the_previewer_cannot_see(
+    world: World,
+) -> None:
+    """Lane C's #687 review: the audience's view AND the previewer's own staff view."""
+    a = world.a
+    ga_only = await _topic(
+        world, a, "GA only", tech_all=False, tech_groups=[str(a.ga)], requesters="all"
+    )
+    article = await _published(world, a, a.tech_a, ga_only, title="GA printers")
+    # tech_b (group GB) approves within their groups: a previewer whose staff audience
+    # leaves out the GA-only topic, though every requester may read the article.
+    approver = await role(world, a, "GB approver", [("knowledge.approve", "group")])
+    assigned = await world.call("PUT", f"/users/{a.tech_b}/roles/{approver}", a, a.admin)
+    assert assigned.status_code == 204, assigned.text
+
+    assert article["id"] in _home_ids(await _preview(world, a, a.admin, as_site=a.s1))
+    assert article["id"] in _home_ids(
+        await world.call("GET", "/knowledge/portal/home", a, a.requester)
+    )
+    narrowed = await _preview(world, a, a.tech_b, as_site=a.s1)
+    assert article["id"] not in _home_ids(narrowed)
+    # The article preview agrees: not theirs to see as staff, so 404 before anything else.
+    assert problem(await _preview(world, a, a.tech_b, article, as_site=a.s1)) == (
+        404,
+        "kb_article_not_found",
+    )
 
 
 # --- audit (AC3) ----------------------------------------------------------------------------------

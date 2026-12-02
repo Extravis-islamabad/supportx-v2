@@ -741,6 +741,7 @@ async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
     updated_to: date | None = None,
     featured: bool | None = None,
     order: str = "recent",
+    within: ColumnElement[bool] | None = None,
 ) -> list[ArticleRow]:
     """Articles of one view (REQ-KB-013, 077), in the reader's audience; searchable (WP-027).
 
@@ -759,6 +760,7 @@ async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
     helpful votes or record links in the last 90 days, the most first).
 
     A `Reader` (the preview, WP-060 S6) lists as a requester there: `reader_rule`, `published`.
+    `within` narrows further (the preview: what the previewer may see as staff, lane C's #687).
     """
     if isinstance(subject, Reader):
         if view != "published":
@@ -798,6 +800,8 @@ async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
         )
         .where(deleted, reader)
     )
+    if within is not None:
+        statement = statement.where(within)
     statement = statement.where(*view_filters)
     statement = statement.where(
         *_narrowing(

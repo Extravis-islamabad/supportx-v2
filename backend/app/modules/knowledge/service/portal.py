@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
@@ -87,10 +87,12 @@ async def home(
     *,
     language: str,
     topic_id: uuid.UUID | None = None,
+    within: ColumnElement[bool] | None = None,
 ) -> PortalHome:
     """Recently updated, popular (D-125 Q1) and featured (Q3) articles this reader may read.
 
-    A `Reader` gets what a requester there gets (the preview, WP-060 S6).
+    A `Reader` gets what a requester there gets (the preview, WP-060 S6); `within` narrows every
+    list further (the preview: only what the previewer may see as staff).
     """
     await open_to(session, subject)
 
@@ -102,6 +104,7 @@ async def home(
             language=language,
             topic_id=topic_id,
             limit=HOME_LIST,
+            within=within,
             order=order,
             featured=featured,
         )

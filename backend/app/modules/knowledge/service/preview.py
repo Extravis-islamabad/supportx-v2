@@ -20,7 +20,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import FieldError, PermissionDenied, ValidationFailed
 from app.modules.identity_access import Subject
 from app.modules.knowledge.service import articles, portal
-from app.modules.knowledge.service.access import APPROVE, EDIT_ANY, MANAGE_SETTINGS, is_staff
+from app.modules.knowledge.service.access import (
+    APPROVE,
+    EDIT_ANY,
+    MANAGE_SETTINGS,
+    is_staff,
+    staff_sees,
+)
 from app.modules.organization import existing_departments, existing_unit_ids
 from app.shared.clock import system_clock
 
@@ -118,4 +124,12 @@ async def home(
     """The portal's knowledge lists as the audience gets them."""
     if not (is_staff(subject) and may_preview(subject)):
         raise _refuse()
-    return await portal.home(session, await _checked(session, audience), language=language)
+    # What the audience would see AND what the previewer may see as staff (lane C's #687 review):
+    # the home preview never names an article the previewer could not open themselves. The
+    # article preview gets the same from `load_article`; the requester rule is not forked.
+    return await portal.home(
+        session,
+        await _checked(session, audience),
+        language=language,
+        within=staff_sees(subject),
+    )

@@ -15,8 +15,8 @@ from sqlalchemy.dialects import postgresql
 
 from app.core.errors import PermissionDenied
 from app.modules.identity_access import Subject
-from app.modules.knowledge.service import articles, preview
-from app.modules.knowledge.service.access import requester_sees
+from app.modules.knowledge.service import articles, portal, preview
+from app.modules.knowledge.service.access import requester_sees, staff_sees
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -141,3 +141,27 @@ async def test_staff_without_a_previewer_right_may_not_preview_the_home() -> Non
     staff = _subject({"knowledge.view": "all", "knowledge.edit_own": "own"})
     with pytest.raises(PermissionDenied):
         await preview.home(NO_SESSION, staff, preview.Audience(), language="en")
+
+
+async def test_the_home_preview_is_narrowed_to_what_the_previewer_sees_as_staff(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Lane C's #687 review: the audience's lists AND the previewer's `staff_sees`."""
+    previewer = _subject({"knowledge.view": "group", "knowledge.approve": "group"})
+    seen: dict[str, Any] = {}
+
+    async def checked(_: object, audience: preview.Audience) -> articles.Reader:
+        return preview.reader_for(audience, TODAY)
+
+    async def home(_: object, reader: articles.Reader, **kw: Any) -> str:  # noqa: ANN401
+        seen.update(reader=reader, **kw)
+        return "lists"
+
+    monkeypatch.setattr(preview, "_checked", checked)
+    monkeypatch.setattr(portal, "home", home)
+    audience = preview.Audience(site_id=SITE)
+    found: object = await preview.home(NO_SESSION, previewer, audience, language="en")
+    assert found == "lists"
+    assert seen["reader"] == preview.reader_for(audience, TODAY)  # the one requester rule
+    assert _sql(seen["within"]) == _sql(staff_sees(previewer))
+    assert "tech_groups" in _sql(seen["within"])  # a group-scoped previewer is narrowed
