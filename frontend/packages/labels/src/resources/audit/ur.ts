@@ -1103,6 +1103,7 @@ export const ur: LabelResource = {
   'event_type.analytics.dashboard_home.changed': 'کردار کا ہوم ڈیش بورڈ تبدیل ہوا',
   'event_type.analytics.report.deleted': 'رپورٹ حذف ہو گئی',
   'event_type.analytics.report.saved': 'رپورٹ محفوظ ہو گئی',
+  'event_type.analytics.report_email.requested': 'رپورٹ ای میل کی گئی',
   'event_type.analytics.report_export.finished': 'رپورٹ ایکسپورٹ مکمل ہو گئی',
   'event_type.analytics.report_export.requested': 'رپورٹ ایکسپورٹ کی درخواست کی گئی',
   'event_type.analytics.report_folder.deleted': 'رپورٹ فولڈر حذف ہو گیا',
@@ -1194,6 +1195,7 @@ export const ur: LabelResource = {
   'event_type.identity_access.service_account.needs_owner': 'سروس اکاؤنٹ کو نئے مالک کی ضرورت ہے',
   'event_type.identity_access.session.tenant_switched': 'ادارہ تبدیل کیا',
   'event_type.identity_access.sign_in.recorded': 'سائن اِن درج ہوا',
+  'event_type.identity_access.sign_in_addresses.changed': 'سائن اِن کے پتے بدل گئے',
   'event_type.identity_access.sign_in_secret.expiring':
     'سائن اِن سرٹیفکیٹ یا خفیہ کلید ختم ہو رہی ہے',
   'event_type.identity_access.sso_provider.changed': 'سنگل سائن آن کا سیٹ اپ بدلا',
@@ -1223,6 +1225,7 @@ export const ur: LabelResource = {
   'event_type.knowledge.import.progressed': 'نالج درآمد آگے بڑھی',
   'event_type.knowledge.link.removed': 'نالج مضمون کا ریکارڈ سے ربط ہٹایا گیا',
   'event_type.knowledge.link.saved': 'نالج مضمون ریکارڈ سے جوڑا گیا',
+  'event_type.knowledge.reminder.digest': 'علمی ذخیرے کی یاد دہانیوں کا خلاصہ بھیجا گیا',
   'event_type.knowledge.settings.changed': 'نالج کی ترتیبات بدلیں',
   'event_type.knowledge.topic.deleted': 'نالج موضوع حذف ہوا',
   'event_type.knowledge.topic.saved': 'نالج موضوع محفوظ ہوا',

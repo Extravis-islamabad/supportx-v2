@@ -614,6 +614,8 @@ export const ar: LabelResource = {
     'صندوق Microsoft 365 وحده يمكنه الوثوق بنتيجة Microsoft.',
   'errors.field.managed_by_directory': 'يحتفظ الدليل بهذا الحقل. غيّره هناك.',
   'errors.field.manager_loop': 'هذا الشخص يدير ذلك المدير بالفعل (مباشرة أو عبر آخرين).',
+  'errors.field.manager_not_changed':
+    'لهذا الشخص مدير آخر بالفعل، لذلك لم يُعيَّن المدير الوارد في الملف.',
   'errors.field.mapping_exists': 'هذه المجموعة مرتبطة بالفعل بهذا الدور أو بمجموعة الدعم هذه.',
   'errors.field.mapping_grants_privileged_access':
     'سيمنح هذا صلاحيات بمستوى المسؤول من خارج SupportX. اسمح بذلك أولًا في إعدادات ربط المجموعات.',
@@ -660,6 +662,8 @@ export const ar: LabelResource = {
   'errors.field.not_for_this_status': 'هذا الإعداد للحالات التي تنتظر شخصًا ما فقط.',
   'errors.field.not_found': 'لم يعد هذا موجودًا.',
   'errors.field.not_in_past': 'يجب أن يكون هذا الوقت في الماضي.',
+  'errors.field.not_shown': 'قواعد النموذج تُخفي هذا السؤال، لذا لا يمكن الإجابة عنه.',
+  'errors.field.not_visible': 'اختر عنصرًا يمكنك رؤيته.',
   'errors.field.note_too_long': 'يمكن أن تحتوي الملاحظة على {{max}} حرفًا على الأكثر.',
   'errors.field.number_already_used': 'هذا الرقم مستخدم بالفعل. اختر {{minimum}} أو أعلى.',
   'errors.field.oauth_certificate_invalid': 'الصق الشهادة ومفتاحها الخاص RSA، كلاهما بصيغة PEM.',
@@ -834,6 +838,7 @@ export const ar: LabelResource = {
   'errors.field.too_many_questions': 'يمكن أن يحتوي النموذج على 30 سؤالًا على الأكثر.',
   'errors.field.too_many_recipients': 'حتى 50 شخصًا و20 مجموعة.',
   'errors.field.too_many_records': 'اختر {{max}} سجلًا على الأكثر.',
+  'errors.field.too_many_rows': 'عدد الصفوف أكبر مما يسمح به هذا السؤال.',
   'errors.field.too_many_rules': 'يمكن أن تحتوي المرحلة على 5 قواعد موافقة تلقائية كحد أقصى.',
   'errors.field.too_many_stages': 'يمكن أن تحتوي الموافقة على 10 مراحل كحد أقصى.',
   'errors.field.too_many_tasks': 'يمكن أن تضم الخطة 20 مهمة على الأكثر.',
@@ -866,6 +871,7 @@ export const ar: LabelResource = {
   'errors.field.unknown_record_type': 'اختر ما تنطبق عليه القاعدة.',
   'errors.field.unknown_reference': 'لم يعد أحد الأشخاص أو المجموعات المذكورة هنا موجودًا.',
   'errors.field.unknown_role': 'هذا الدور غير موجود هنا. اختر دورًا من القائمة.',
+  'errors.field.unknown_section': 'لا يحتوي هذا النموذج على هذا القسم.',
   'errors.field.unknown_sort_field': 'لا يمكن ترتيب القائمة حسب هذا الحقل.',
   'errors.field.unknown_stage': 'لا توجد مرحلة بهذا الاسم لهذا النوع.',
   'errors.field.unknown_time_zone': 'اختر منطقة زمنية من القائمة.',

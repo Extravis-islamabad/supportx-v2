@@ -6,6 +6,7 @@ Session 2 adds the workflow event: submitted, approved, rejected, withdrawn and 
 """
 
 import uuid
+from datetime import date
 from typing import ClassVar, Literal
 
 from app.shared.events import DomainEvent
@@ -52,7 +53,8 @@ class KbArticleSaved(DomainEvent):
 class KbArticleWorkflow(DomainEvent):
     """A step of an article's review life (D-108 (5)), for notifications and live screens.
 
-    Steps: submitted, approved, rejected, withdrawn, reviewed ("still correct"), deleted, restored.
+    Steps: submitted, approved, rejected, withdrawn, reviewed ("still correct"), deleted, restored,
+    review due, and the advance reminders review soon and expiry soon (WP-060 S4, REQ-KB-036).
     """
 
     event_type: ClassVar[str] = "knowledge.article.workflow"
@@ -163,6 +165,25 @@ class KbImportProgressed(DomainEvent):
     failed_count: int
 
 
+class KbReminderDigest(DomainEvent):
+    """One owner's advance reminders of one day, as one message (REQ-KB-036 AC2; WP-060 S4).
+
+    Sent instead of single reminders when an owner has more than five in a day, claimed once per
+    owner and day. Counts per kind only, never titles or article IDs (rule c): the link opens the
+    console list, which reads the articles with the owner's own rights.
+    """
+
+    event_type: ClassVar[str] = "knowledge.reminder.digest"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "kb_reminder_digest"
+
+    digest_id: uuid.UUID  # one per tenant, owner and day (the claim's key)
+    owner_id: uuid.UUID
+    day: date
+    review_soon: int
+    expiry_soon: int
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     KbTopicSaved,
     KbTopicDeleted,
@@ -174,4 +195,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     KbLinkRemoved,
     KbVoteSaved,
     KbImportProgressed,
+    KbReminderDigest,
 )

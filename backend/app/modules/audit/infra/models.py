@@ -582,3 +582,76 @@ class SiemDestination(TenantEntity):
     failing_since: Mapped[datetime | None]
     failures: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     next_attempt_at: Mapped[datetime | None]
+
+
+class PlatformAuditEntry(Base):
+    """One entry of the platform audit chain (ADR-054; 0213): what no tenant owns.
+
+    A platform table, not a business table: no tenant_id, RLS enabled with no policy and no grant
+    to any runtime role. Written only by `platform_audit_append()` and read only through the
+    integrity job's definers (domain/integrity.py's rules, the chain's reserved ID as tenant).
+    """
+
+    __tablename__ = "platform_audit_entries"
+    __table_args__ = (
+        CheckConstraint("chain_id = '00000000-0000-7000-8000-000000000a54'", name="chain"),
+        CheckConstraint("seq >= 1", name="seq"),
+        CheckConstraint(
+            "octet_length(entry_hash) = 32 AND octet_length(prev_hash) = 32"
+            " AND octet_length(chain_hash) = 32",
+            name="hashes",
+        ),
+    )
+
+    chain_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    seq: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    id: Mapped[uuid.UUID]
+    occurred_at: Mapped[datetime]
+    action: Mapped[str] = mapped_column(String(100))
+    category: Mapped[str] = mapped_column(String(32))
+    module: Mapped[str] = mapped_column(String(64))
+    outcome: Mapped[str] = mapped_column(String(16))
+    actor_type: Mapped[str] = mapped_column(String(16))
+    object_type: Mapped[str] = mapped_column(String(64))
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    entry_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    prev_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    chain_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
+
+
+class PlatformAuditAnchor(Base):
+    """A signed anchor of the platform chain (ADR-054; 0213), as a tenant chain's anchors."""
+
+    __tablename__ = "platform_audit_anchors"
+    __table_args__ = (
+        CheckConstraint("chain_id = '00000000-0000-7000-8000-000000000a54'", name="chain"),
+        CheckConstraint(
+            "octet_length(chain_hash) = 32 AND octet_length(public_key) = 32"
+            " AND octet_length(signature) = 64",
+            name="lengths",
+        ),
+    )
+
+    chain_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    seq: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    chain_hash: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime]
+    key_id: Mapped[str] = mapped_column(String(40))
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    signature: Mapped[bytes] = mapped_column(LargeBinary)
+
+
+class PlatformAuditSettings(Base):
+    """The configured platform retention (ADR-054; 0213): one row at most, migrator-owned.
+
+    No runtime role may read or write it; only the purge definer reads it, and keeps
+    max(400 days, this). No row, or a NULL, zero or negative value, means 400.
+    """
+
+    __tablename__ = "platform_audit_settings"
+    __table_args__ = (CheckConstraint("singleton", name="singleton"),)
+
+    singleton: Mapped[bool] = mapped_column(primary_key=True, server_default=text("true"))
+    retention_days: Mapped[int | None] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(server_default=text("now()"), onupdate=utc_now)

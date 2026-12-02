@@ -23,8 +23,11 @@ ENUM_PREFIXES: dict[str, str] = {
     "KbImportStatus": "kb_import_status",
     "KbImportOutcome": "kb_import_outcome",
     "KbImportOut.file_format": "people_import_format",
+    # #579 part 2 (D-190): a tenant's sign-in addresses' registration state.
+    "SignInAddressesOut.state": "sign_in_address_state",
     "ChargeTo": "catalog_charge_to",  # WP-047b S1
     "PricePeriod": "price_period",  # WP-047b S1
+    "AssetScope": "catalog_asset_scope",  # WP-047b S2c
     # WP-047a S5 (REQ-SR-049, -050, -056): fulfilment plan steps.
     "PlanStepKind": "plan_step_kind",
     "TaskFieldKind": "task_field_kind",
@@ -276,6 +279,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "ReportExportOut.status": "report_export_status",
     "ReportSettingsOut.week_start": "report_week_start",
     "ReportSettingsPatch.week_start": "report_week_start",
+    "ReportEmailIn.content": "report_export_content",
+    "ReportEmailIn.format": "report_export_format",
     "ReportScheduleIn.content": "report_export_content",
     "ReportScheduleIn.format": "report_export_format",
     "ReportScheduleIn.frequency": "report_frequency",

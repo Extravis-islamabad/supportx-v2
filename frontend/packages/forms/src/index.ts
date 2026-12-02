@@ -61,3 +61,12 @@ export {
   type LayoutPart,
   type LayoutSection,
 } from './rules/layout';
+export {
+  answersToSend,
+  QUANTITY_FIELD,
+  ruledItemForm,
+  SECTION_PREFIX,
+  type ItemFormQuestion,
+  type RuledItemForm,
+  withRuleValues,
+} from './rules/itemForm';

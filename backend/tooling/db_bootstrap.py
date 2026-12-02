@@ -135,6 +135,10 @@ class RolePasswords:
     app: str
     migrator: str
     relay: str
+    # The sign-in address job's role (D-190): empty leaves it NOLOGIN (it exists, holds nothing).
+    addresses: str = ""
+    # The realm Job's platform audit role (ADR-054); empty leaves it NOLOGIN.
+    platform_audit_writer: str = ""
 
 
 async def bootstrap(
@@ -158,6 +162,8 @@ async def bootstrap(
                 "app_password": passwords.app,
                 "migrator_password": passwords.migrator,
                 "relay_password": passwords.relay,
+                "addresses_password": passwords.addresses,
+                "platform_audit_writer_password": passwords.platform_audit_writer,
             },
         )
         existed = await admin.fetchval("SELECT 1 FROM pg_database WHERE datname = $1", database)

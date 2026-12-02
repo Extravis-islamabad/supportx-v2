@@ -32,7 +32,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
 revision: str = "0220"
-down_revision: str | None = "0218"  # main's head now; re-pointed again at its queue turn
+down_revision: str | None = "0219"  # main's head at its queue turn (after #684)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

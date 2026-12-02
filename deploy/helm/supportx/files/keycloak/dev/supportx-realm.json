@@ -51,6 +51,7 @@
   },
   "clients": [
     {
+      "id": "${SUPPORTX_KC_CONSOLE_ID:8de88900-7d39-4e6b-98e0-afcb031951dc}",
       "clientId": "supportx-console",
       "name": "SupportX Console",
       "enabled": true,
@@ -124,6 +125,7 @@
       ]
     },
     {
+      "id": "${SUPPORTX_KC_PORTAL_ID:b54a904d-5704-4fca-85ac-b41fa0814172}",
       "clientId": "supportx-portal",
       "name": "SupportX Portal",
       "enabled": true,
