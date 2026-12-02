@@ -1868,6 +1868,10 @@ Moved from lane C, after lane A's survey work. Lane C's dashboard notes come bef
   `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
   workflow event's `version_id`; DB tests wait for a slot
   (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
+- [~] **S7, article import CSV/XLSX (lane B, 2026-12-02; migration 0220; lane C blocks):**
+  fixed headers, dry run, sanitised HTML bodies, missing topics made, history with the file;
+  admin screen; DB tests wait for a slot; the zip package is post-R1
+  (progress-log/2026-12-02-wp-060-s7-knowledge-import-lane-b.md).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
