@@ -137,6 +137,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         **_never("tenant_decision", "knowledge.manage_settings"),
         **_never("speaks_for_tenant", "knowledge.approve", "knowledge.withdraw"),
         **_never("tenant_decision", "knowledge.delete"),
+        # WP-060 S7 (REQ-KB-088): a bulk write of the tenant's articles (and, with approve, straight
+        # to published); vendor support adds and edits articles one at a time only.
+        **_never("exports_bulk", "knowledge.import"),
         "cmdb.view": _V,
         "cmdb.add": _C,
         "cmdb.edit": _C,
