@@ -453,6 +453,29 @@ async def test_req_kb_048_lists_and_search_use_the_same_audience(world: World) -
     assert problem(await world.call("GET", url, a, a.tech_a)) == (404, "kb_article_not_found")
 
 
+async def test_d198_requesters_see_only_the_current_published_version(world: World) -> None:
+    """Lane C's #676 review: v2 published over v1 hides v1 from requesters; staff keep both."""
+    a = world.a
+    topic = await _topic(world, a, requesters="all")
+    article = await _article(world, a, a.tech_a, topic)
+    await _publish(world, article)
+    started = await world.call("POST", f"{ARTICLES}/{article['id']}/drafts/en", a, a.tech_a)
+    assert started.status_code == 201, started.text
+    # Stand-in for the approval of v2: v1 is superseded, the draft becomes the published version.
+    await world.sql(
+        "UPDATE kb_article_versions SET status = 'superseded'"
+        " WHERE article_id = $1 AND language = 'en' AND status = 'published'",
+        uuid.UUID(article["id"]),
+    )
+    await _publish(world, article)
+    versions = f"{ARTICLES}/{article['id']}/versions"
+    reader = await world.call("GET", versions, a, a.requester)
+    assert reader.status_code == 200, reader.text
+    assert [(v["language"], v["number"]) for v in reader.json()] == [("en", 2)]
+    staff = (await world.call("GET", versions, a, a.tech_a)).json()
+    assert sorted(v["number"] for v in staff) == [1, 2]
+
+
 async def test_d108_requesters_read_published_never_drafts(world: World) -> None:
     """Requesters read published articles addressed to them (session 2); never drafts."""
     a = world.a
@@ -463,8 +486,10 @@ async def test_d108_requesters_read_published_never_drafts(world: World) -> None
     assert problem(await world.call("GET", url, a, a.requester)) == (404, "kb_article_not_found")
     await _publish(world, article)
     read = (await world.call("GET", url, a, a.requester)).json()
-    assert read["published"]["en"]["internal_note"] is None
-    assert (read["drafts"], read["can_edit"]) == ({}, False)
+    # Reader-shaped (WP-060 S2): no notes, drafts or rights in the answer at all.
+    assert "internal_note" not in read["published"]["en"]
+    assert "drafts" not in read
+    assert "can_edit" not in read
     listed = await world.call("GET", ARTICLES, a, a.requester, params={"view": "my_drafts"})
     assert listed.json() == []
 
