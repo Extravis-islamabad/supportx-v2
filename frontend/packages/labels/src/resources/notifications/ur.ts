@@ -52,6 +52,7 @@ export const ur: LabelResource = {
   'notification_area.custom_field': 'اپنی مرضی کے خانے',
   'notification_area.incident': 'واقعات',
   'notification_area.kb_article': 'علمی ذخیرہ',
+  'notification_area.kb_reminder_digest': 'علمی ذخیرے کی یاد دہانیاں',
   'notification_area.mailbox': 'میل',
   'notification_area.outgoing_mail': 'جانے والی میل',
   'notification_area.problem': 'مسائل',
@@ -149,10 +150,13 @@ export const ur: LabelResource = {
   'notification_event.incident.status_changed': 'حالت بدلی',
   'notification_event.incident.workflow_notice': 'ورک فلو کا پیغام',
   'notification_event.kb_article.approved': 'مضمون منظور ہوا',
+  'notification_event.kb_article.expiry_soon': 'مضمون کی میعاد جلد ختم ہو رہی ہے',
   'notification_event.kb_article.rejected': 'مضمون واپس بھیجا گیا',
   'notification_event.kb_article.review_due': 'مضمون کے جائزے کا وقت',
+  'notification_event.kb_article.review_soon': 'مضمون کا جائزہ قریب ہے',
   'notification_event.kb_article.submitted': 'مضمون جائزے کے لیے بھیجا گیا',
   'notification_event.kb_article.withdrawn': 'مضمون واپس لیا گیا',
+  'notification_event.kb_reminder_digest.daily': 'مضامین کی یاد دہانیوں کا روزانہ خلاصہ',
   'notification_event.mailbox.credential_expiring':
     'میل باکس ایپ کا سیکرٹ یا سرٹیفکیٹ ختم ہونے والا ہے',
   'notification_event.mailbox.failing': 'میل باکس نے کام کرنا بند کر دیا',
@@ -668,6 +672,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }} شائع ہو گیا: {{ record.title }}',
   'notification_template.kb_article.approved.subject':
     'شائع شدہ: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.expiry_soon.body':
+    'السلام علیکم {{ recipient.name }}،\n\nمضمون {{ record.display_id }} "{{ record.title }}" کی میعاد {{ article.expires_on }} کو ختم ہو رہی ہے۔ دیکھیں کہ کیا اسے رہنا چاہیے، اور ضرورت ہو تو اس کی میعاد کی تاریخ بدلیں۔',
+  'notification_template.kb_article.expiry_soon.in_app':
+    '{{ record.display_id }} کی میعاد {{ article.expires_on }} کو ختم ہو رہی ہے: {{ record.title }}',
+  'notification_template.kb_article.expiry_soon.subject':
+    'میعاد جلد ختم: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے مضمون {{ record.display_id }} "{{ record.title }}" مسودے کے طور پر واپس بھیج دیا۔\n\nوجہ: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -680,6 +690,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }} کے جائزے کا وقت ہے: {{ record.title }}',
   'notification_template.kb_article.review_due.subject':
     'جائزے کا وقت: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.review_soon.body':
+    'السلام علیکم {{ recipient.name }}،\n\nمضمون {{ record.display_id }} "{{ record.title }}" کا جائزہ {{ article.review_on }} کو ہونا ہے۔ اس سے پہلے دیکھیں کہ یہ اب بھی درست ہے، یا اس میں ترمیم کریں۔',
+  'notification_template.kb_article.review_soon.in_app':
+    '{{ record.display_id }} کا جائزہ {{ article.review_on }} کو ہے: {{ record.title }}',
+  'notification_template.kb_article.review_soon.subject':
+    'جائزہ قریب ہے: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.submitted.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے مضمون {{ record.display_id }} "{{ record.title }}" جائزے کے لیے بھیجا ہے۔ اسے کھول کر منظور کریں یا واپس بھیجیں۔',
   'notification_template.kb_article.submitted.in_app':
@@ -692,6 +708,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }} واپس لیا گیا: {{ article.reason }}',
   'notification_template.kb_article.withdrawn.subject':
     'واپس لیا گیا: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_reminder_digest.daily.body':
+    'السلام علیکم {{ recipient.name }}،\n\nاگلے 14 دنوں میں آپ کے کئی مضامین توجہ چاہتے ہیں: {{ reminders.review_soon }} کا جائزہ اور {{ reminders.expiry_soon }} کی میعاد ختم ہو رہی ہے۔ انہیں دیکھنے کے لیے علمی ذخیرہ کھولیں۔',
+  'notification_template.kb_reminder_digest.daily.in_app':
+    'اگلے 14 دنوں میں آپ کے مضامین: {{ reminders.review_soon }} کا جائزہ، {{ reminders.expiry_soon }} کی میعاد ختم',
+  'notification_template.kb_reminder_digest.daily.subject':
+    'آپ کے علمی مضامین: قریب آتے جائزے اور میعادیں',
   'notification_template.mailbox.credential_expiring.body':
     'السلام علیکم {{ recipient.name }}،\n\nجو سیکرٹ یا سرٹیفکیٹ SupportX {{ record.title }} پڑھنے کے لیے استعمال کرتا ہے، وہ {{ mailbox.expires_at }} کو ختم ہو رہا ہے۔ اپنے Microsoft یا Google ایڈمن کنسول میں نیا بنائیں، پھر ایڈمن › میل میں درج کریں تاکہ میل آتی رہے۔',
   'notification_template.mailbox.credential_expiring.in_app':
@@ -995,6 +1017,7 @@ export const ur: LabelResource = {
   'notification_variable.actor.name': 'تبدیل کنندہ › نام',
   'notification_variable.approval.comment': 'منظوری دینے والے کا تبصرہ',
   'notification_variable.approval_link': 'منظوری › لنک',
+  'notification_variable.article.expires_on': 'مضمون › میعاد ختم ہونے کی تاریخ',
   'notification_variable.article.reason': 'مضمون › وجہ',
   'notification_variable.article.review_on': 'مضمون › جائزے کی تاریخ',
   'notification_variable.assignee.name': 'تکنیکی ماہر › نام',
@@ -1030,6 +1053,8 @@ export const ur: LabelResource = {
   'notification_variable.record.title': 'ریکارڈ › موضوع',
   'notification_variable.reminder.at': 'یاد دہانی کا وقت',
   'notification_variable.reminder.note': 'یاد دہانی کا نوٹ',
+  'notification_variable.reminders.expiry_soon': 'یاد دہانیاں › جلد ختم ہونے والی میعادیں',
+  'notification_variable.reminders.review_soon': 'یاد دہانیاں › قریب آتے جائزے',
   'notification_variable.report_schedule.fields': 'شیڈول › وہ فیلڈ جو وہ نہیں دیکھ سکتے',
   'notification_variable.report_schedule.name': 'شیڈول › نام',
   'notification_variable.report_schedule.skipped_count': 'شیڈول › چھوڑے گئے لوگ',

@@ -50,6 +50,7 @@ export const en = {
   'notification_area.custom_field': 'Custom fields',
   'notification_area.incident': 'Incidents',
   'notification_area.kb_article': 'Knowledge',
+  'notification_area.kb_reminder_digest': 'Knowledge reminders',
   'notification_area.mailbox': 'Mail',
   'notification_area.outgoing_mail': 'Outgoing mail',
   'notification_area.problem': 'Problems',
@@ -146,10 +147,13 @@ export const en = {
   'notification_event.incident.status_changed': 'Status changed',
   'notification_event.incident.workflow_notice': 'A workflow’s message',
   'notification_event.kb_article.approved': 'Article approved',
+  'notification_event.kb_article.expiry_soon': 'Article expiring soon',
   'notification_event.kb_article.rejected': 'Article sent back',
   'notification_event.kb_article.review_due': 'Article review due',
+  'notification_event.kb_article.review_soon': 'Article review coming up',
   'notification_event.kb_article.submitted': 'Article sent for review',
   'notification_event.kb_article.withdrawn': 'Article withdrawn',
+  'notification_event.kb_reminder_digest.daily': 'Daily digest of article reminders',
   'notification_event.mailbox.credential_expiring': 'Mailbox app secret or certificate expiring',
   'notification_event.mailbox.failing': 'Mailbox stopped working',
   'notification_event.mailbox.mail_held': 'A sender is flooding a mailbox',
@@ -663,6 +667,12 @@ export const en = {
     '{{ record.display_id }} is published: {{ record.title }}',
   'notification_template.kb_article.approved.subject':
     'Published: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.expiry_soon.body':
+    'Hello {{ recipient.name }},\n\nThe article {{ record.display_id }} "{{ record.title }}" expires on {{ article.expires_on }}. Check whether it should stay, and change its expiry date if so.',
+  'notification_template.kb_article.expiry_soon.in_app':
+    '{{ record.display_id }} expires on {{ article.expires_on }}: {{ record.title }}',
+  'notification_template.kb_article.expiry_soon.subject':
+    'Expiring soon: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'Hello {{ recipient.name }},\n\n{{ actor.name }} sent the article {{ record.display_id }} "{{ record.title }}" back as a draft.\n\nReason: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -675,6 +685,12 @@ export const en = {
     '{{ record.display_id }} is due for review: {{ record.title }}',
   'notification_template.kb_article.review_due.subject':
     'Review due: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.review_soon.body':
+    'Hello {{ recipient.name }},\n\nThe article {{ record.display_id }} "{{ record.title }}" is due for review on {{ article.review_on }}. Check it is still correct, or edit it, before then.',
+  'notification_template.kb_article.review_soon.in_app':
+    '{{ record.display_id }} is due for review on {{ article.review_on }}: {{ record.title }}',
+  'notification_template.kb_article.review_soon.subject':
+    'Review coming up: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.submitted.body':
     'Hello {{ recipient.name }},\n\n{{ actor.name }} sent the article {{ record.display_id }} "{{ record.title }}" for review. Open it to approve it or send it back.',
   'notification_template.kb_article.submitted.in_app':
@@ -687,6 +703,12 @@ export const en = {
     '{{ record.display_id }} was withdrawn: {{ article.reason }}',
   'notification_template.kb_article.withdrawn.subject':
     'Withdrawn: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_reminder_digest.daily.body':
+    'Hello {{ recipient.name }},\n\nSeveral of your articles need attention in the next 14 days: {{ reminders.review_soon }} due for review and {{ reminders.expiry_soon }} expiring. Open the knowledge base to see them.',
+  'notification_template.kb_reminder_digest.daily.in_app':
+    'Your articles in the next 14 days: {{ reminders.review_soon }} due for review, {{ reminders.expiry_soon }} expiring',
+  'notification_template.kb_reminder_digest.daily.subject':
+    'Your knowledge articles: reviews and expiries coming up',
   'notification_template.mailbox.credential_expiring.body':
     'Hello {{ recipient.name }},\n\nThe secret or certificate SupportX uses to read {{ record.title }} expires {{ mailbox.expires_at }}. Add a new one in your Microsoft or Google admin console, then enter it in Admin › Mail, so mail keeps arriving.',
   'notification_template.mailbox.credential_expiring.in_app':
@@ -991,6 +1013,7 @@ export const en = {
   'notification_variable.actor.name': 'Changed by › Name',
   'notification_variable.approval.comment': 'Approval › Comment',
   'notification_variable.approval_link': 'Approval › Link',
+  'notification_variable.article.expires_on': 'Article › Expiry date',
   'notification_variable.article.reason': 'Article › Reason',
   'notification_variable.article.review_on': 'Article › Review date',
   'notification_variable.assignee.name': 'Technician › Name',
@@ -1026,6 +1049,8 @@ export const en = {
   'notification_variable.record.title': 'Record › Subject',
   'notification_variable.reminder.at': 'Reminder time',
   'notification_variable.reminder.note': 'Reminder note',
+  'notification_variable.reminders.expiry_soon': 'Reminders › Expiring soon',
+  'notification_variable.reminders.review_soon': 'Reminders › Reviews coming up',
   'notification_variable.report_schedule.fields': 'Schedule › Fields they may not see',
   'notification_variable.report_schedule.name': 'Schedule › Name',
   'notification_variable.report_schedule.skipped_count': 'Schedule › People left out',
