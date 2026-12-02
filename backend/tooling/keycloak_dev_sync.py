@@ -54,7 +54,8 @@ class RefusedError(RuntimeError):
     """Not the local dev stack: nothing was changed."""
 
 
-def _local_host(host: str | None) -> bool:
+def local_host(host: str | None) -> bool:
+    """Loopback or a .localhost name (the local dev stack only)."""
     if not host:
         return False
     if host == "localhost" or host.endswith(".localhost"):
@@ -67,7 +68,7 @@ def _local_host(host: str | None) -> bool:
 
 def check_local(keycloak_url: str, quick_sign_in: str | None) -> None:
     """Refuse unless Keycloak is on this machine and the stack switched the quick sign-in on."""
-    if not _local_host(urlsplit(keycloak_url).hostname):
+    if not local_host(urlsplit(keycloak_url).hostname):
         msg = "Keycloak is not on this machine (its address is not loopback)"
         raise RefusedError(msg)
     if (quick_sign_in or "").strip().lower() != "true":
@@ -83,7 +84,7 @@ def check_clients(clients: Mapping[str, Mapping[str, Any]]) -> None:
             msg = f"the realm has no {client_id} client"
             raise RefusedError(msg)
         uris: Sequence[str] = client.get("redirectUris") or ()
-        if not uris or not all(_local_host(urlsplit(uri).hostname) for uri in uris):
+        if not uris or not all(local_host(urlsplit(uri).hostname) for uri in uris):
             msg = f"{client_id} redirects outside localhost: not the local dev realm"
             raise RefusedError(msg)
 
