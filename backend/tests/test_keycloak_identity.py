@@ -685,7 +685,6 @@ DRIFT = [{"source": "realm_job", "client_id": "supportx-console", "keys": ["publ
         asyncpg.UndefinedFunctionError("function platform_audit_append(unknown, jsonb)"),
         asyncpg.UndefinedTableError("relation does not exist"),
         asyncpg.InvalidSchemaNameError("schema does not exist"),
-        asyncpg.InsufficientPrivilegeError("permission denied for function"),
     ],
 )
 async def test_drift_before_the_audit_chain_is_migrated_is_said_once_not_fatal(
@@ -707,14 +706,24 @@ async def test_drift_before_the_audit_chain_is_migrated_is_said_once_not_fatal(
     assert connection.closed
 
 
-async def test_any_other_audit_failure_stays_loud(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    "error",
+    [
+        asyncpg.RaiseError("platform audit chain broken"),
+        # A migrated chain whose role lost EXECUTE: resets must never go unaudited (ADR-054).
+        asyncpg.InsufficientPrivilegeError("permission denied for function"),
+    ],
+)
+async def test_any_other_audit_failure_stays_loud(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Only a chain that isn't there yet is quiet: a real append failure fails the step."""
-    connection = _Connection(asyncpg.RaiseError("platform audit chain broken"))
+    connection = _Connection(error)
 
     async def connect(_: str) -> _Connection:
         return connection
 
     monkeypatch.setattr(asyncpg, "connect", connect)
-    with pytest.raises(asyncpg.RaiseError):
+    with pytest.raises(type(error)):
         await _audit_drift("postgresql://writer@127.0.0.1/supportx", DRIFT)
     assert connection.closed

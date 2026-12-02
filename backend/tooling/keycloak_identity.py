@@ -1109,8 +1109,10 @@ CHAIN_NOT_MIGRATED = (
     asyncpg.UndefinedFunctionError,  # platform_audit_append comes with migration 0213
     asyncpg.UndefinedTableError,
     asyncpg.InvalidSchemaNameError,
-    asyncpg.InsufficientPrivilegeError,  # the role's EXECUTE grant comes with the migration too
 )
+# Never a privilege error: before 0213 the function doesn't exist (UndefinedFunction), so a denied
+# EXECUTE means the chain is migrated but the role lost its grant, and drift resets would go
+# unaudited (ADR-054). That stays loud (lane C's #655 review).
 
 
 async def _audit_drift(url: str, drift: list[dict[str, Any]]) -> None:
@@ -1136,7 +1138,7 @@ async def _audit_drift(url: str, drift: list[dict[str, Any]]) -> None:
             )
     except CHAIN_NOT_MIGRATED:
         # Before `db-migrate` (a fresh dev or CI stack runs this step first, #655): the chain's
-        # function (migration 0213), table, schema or grant isn't there yet. Treated like no
+        # function (migration 0213), table or schema isn't there yet. Treated like no
         # database; any other database error still fails the step.
         sys.stderr.write(
             "keycloak identity: drift not audited (the platform audit chain isn't migrated yet)\n"
