@@ -6,7 +6,8 @@ module (import-linter). The settings screen is Admin > AI; the call text is clea
 tenant's retention period by a daily job.
 
 Public interface for other modules: `Gateway`, `Message`, `Record`, `GATEWAY_STATE`, and
-`register_record_access` (each module vouches for its record types; unregistered types are refused).
+`register_record_access` (each module vouches for its record types; unregistered types are refused)
+and `register_visible_ids` (the IDs a person may see, applied before ranking, REQ-AI-026).
 Meaning-based search goes through `Embeddings` (on `app.state.ai_embeddings`): a module indexes its
 records' text and registers `register_embedding_source` so a model change can re-embed them.
 """
@@ -47,7 +48,9 @@ from app.modules.ai.service.realtime import ROUTES
 from app.modules.ai.service.records import (
     RecordAccess,
     register_record_access,
+    register_visible_ids,
     unregister_record_access,
+    unregister_visible_ids,
 )
 from app.modules.ai.service.settings import MANAGE
 from app.modules.ai.service.summaries import on_conversation_changed
@@ -131,10 +134,12 @@ __all__ = [
     "register_embedding_source",
     "register_record_access",
     "register_requested_records",
+    "register_visible_ids",
     "unregister_conversation_source",
     "unregister_embedding_source",
     "unregister_record_access",
     "unregister_requested_records",
+    "unregister_visible_ids",
 ]
 
 # GDPR erasure (ADR-052): this module's port; the job refuses to run without it.

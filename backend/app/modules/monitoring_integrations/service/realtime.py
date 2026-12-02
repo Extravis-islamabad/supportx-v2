@@ -3,8 +3,8 @@
 - Health: the CI's own record channel and list audiences (cmdb's, so cmdb's permission checks
   decide who hears it) with `fields=["health"]` and nothing else: the client refetches
   `/monitoring/health`, which applies visibility (the coordinator's S6 condition 4).
-- Connections and topology runs: a tenant-wide signal with no IDs; the settings page refetches
-  under `monitoring.manage`.
+- Connections, topology runs and problem policies: a tenant-wide signal with no IDs; the
+  settings page refetches under `monitoring.manage`.
 """
 
 import uuid
@@ -40,6 +40,7 @@ ROUTES = [
         (
             "monitoring_integrations.connection.changed",
             "monitoring_integrations.topology_run.changed",
+            "monitoring_integrations.policy.changed",
         ),
         _connections_changed,
     ),

@@ -76,10 +76,12 @@ class ConnectionView:
     """A connection as the API shows it: never the token."""
 
     id: uuid.UUID
+    tenant_id: uuid.UUID
     name: str
     base_url: str
     enabled: bool
     has_secret: bool
+    has_webhook_secret: bool
     site_map: dict[str, str]
     last_run_at: datetime | None
     last_error_code: str | None
@@ -90,15 +92,27 @@ class ConnectionView:
         """The view of a row."""
         return cls(
             id=row.id,
+            tenant_id=row.tenant_id,
             name=row.name,
             base_url=row.base_url,
             enabled=row.enabled,
             has_secret=row.secret_ref is not None,
+            has_webhook_secret=row.webhook_secret_ref is not None,
             site_map={str(k): str(v) for k, v in (row.site_map or {}).items()},
             last_run_at=row.last_run_at,
             last_error_code=row.last_error_code,
             version=row.version,
         )
+
+
+def webhook_url(settings: Settings, tenant_id: uuid.UUID, connection_id: uuid.UUID) -> str:
+    """Where MonetX posts this connection's problems (S7a): the API on the console's origin.
+
+    Not a secret (it names the tenant and the connection); the signing secret is. Shown on the
+    connection for the MonetX admin to copy.
+    """
+    parts = urlsplit(settings.console_url)
+    return f"{parts.scheme}://{parts.netloc}/api/v1/monitoring/webhooks/{tenant_id}/{connection_id}"
 
 
 def _tenant(session: AsyncSession) -> uuid.UUID:

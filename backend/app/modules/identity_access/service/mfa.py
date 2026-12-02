@@ -311,6 +311,28 @@ async def sync(session: AsyncSession, admin: IdentityAdmin | None, user_id: uuid
     return Synced(found, enforced=True, credentials=held, enrolled_before=before)
 
 
+async def require_enrolment(
+    database: Database, admin: IdentityAdmin | None, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> bool:
+    """Add Keycloak's enrol actions now, grace or not; False when Keycloak cannot be told.
+
+    For a mobile sign-in where the tenant asks for a second factor on mobile (REQ-SEC-047).
+    """
+    if admin is None:
+        return False
+    async with database.tenant_session(TenantContext(tenant_id, user_id)) as session:
+        person = await session.get(User, user_id)
+        subject = None if person is None else person.external_subject
+    if subject is None:
+        return False
+    try:
+        await admin.require_actions(subject, list(rules.ENROL_ACTIONS))
+    except (IdentityAdminUnavailable, IdentityAdminNotConfigured):
+        log.warning("mfa_enrol_actions_unavailable")
+        return False
+    return True
+
+
 async def on_sign_in(
     database: Database,
     admin: IdentityAdmin | None,

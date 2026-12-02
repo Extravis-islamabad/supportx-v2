@@ -69,6 +69,11 @@ class KbArticleWorkflow(DomainEvent):
     # Whether the change touched what readers see (approve, withdraw, delete, restore): the
     # requester-facing broadcast is sent only then.
     readers_affected: bool
+    # The version the step is about (submitted, approved, rejected; WP-060 S1): the AI index
+    # fetches an approved version's text by it. None for article-wide steps (withdrawn, deleted,
+    # restored, reviewed, review due), which concern every language's published version at once.
+    # Additive and optional, so schema_version stays 1.
+    version_id: uuid.UUID | None = None
 
 
 class KbSettingsChanged(DomainEvent):

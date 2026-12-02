@@ -108,16 +108,28 @@ def mfa_used(amr: Iterable[str]) -> bool:
     return not MFA_AMR.isdisjoint(amr)
 
 
+# How long a sign-in's own steps may take: the password, Keycloak's enrol actions (a code
+# generator, recovery codes) and the browser round SupportX sends it on when enrolment is due.
+# Reproduced on Keycloak 26.8.1 (2026-12-01, plans/spikes/repro_659.py): on a fresh sign-in that
+# runs the enrol actions, `auth_time` is stamped when the flow ends, after the code generator it
+# made (otp created 03:57:55.462, auth_time 03:57:56); on a second round in the same browser
+# (SSO), `auth_time` keeps the first round's. So a factor made after `auth_time`, or within
+# this window before it, belongs to this sign-in. The coordinator ruled the window (12-01).
+DURING_SIGN_IN_MS = 10 * 60 * 1000
+
+
 def set_up_before(created_ms: Sequence[int | None], auth_time: int | None) -> bool:
-    """Whether any second factor existed before this sign-in began (`auth_time`, seconds).
+    """Whether any second factor plainly existed before this sign-in (`auth_time`, seconds).
 
     A factor set up during this sign-in (Keycloak's enrol action after the password) leaves no
-    `amr` entry, so it is not held against it. An unknown time counts as before: never lenient.
-    `auth_time` is whole seconds, rounded down: a factor made within that second counts as before
-    too, so the rounding never favours the person (lane B's check 3).
+    `amr` entry, so it is not held against it; one made after `auth_time`, or within
+    `DURING_SIGN_IN_MS` before it, counts as this sign-in's. An unknown time counts as before. The
+    caller also counts SupportX's own record from before this sign-in (`enrolled_before`), so a
+    factor it already knew of is never excused by the window.
     """
     return any(
-        made is None or auth_time is None or made < (auth_time + 1) * 1000 for made in created_ms
+        made is None or auth_time is None or made < auth_time * 1000 - DURING_SIGN_IN_MS
+        for made in created_ms
     )
 
 

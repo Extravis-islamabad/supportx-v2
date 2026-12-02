@@ -164,6 +164,11 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         "config.assets": _C,
         # Publishes catalog items straight to the portal: speaks for the tenant (D-178, #561).
         **_never("speaks_for_tenant", "catalog_items.manage"),
+        # Surveys go out to requesters in the tenant's name (as catalog items do, D-178); their
+        # results are named people's ratings and free text. Never, anonymous surveys included:
+        # free text can name people and small groups' figures identify them (lane B, #654).
+        **_never("speaks_for_tenant", "surveys.manage"),
+        **_never("people_and_roles", "surveys.view_results"),
         "reports.view": _V,
         "reports.create": _C,
         "reports.manage_folders": _C,

@@ -6,6 +6,7 @@ import pytest
 
 from app.modules.identity_access.domain.identity import identity_from
 from app.modules.identity_access.domain.mfa import (
+    DURING_SIGN_IN_MS,
     MFA_NOT_USED,
     SECOND_FACTORS,
     added_beside_another,
@@ -45,9 +46,12 @@ def test_a_password_free_passkey_is_not_a_second_factor() -> None:
 
 def test_a_factor_counts_as_held_before_the_sign_in_unless_made_during_it() -> None:
     auth_time = 1_800_000_000
-    assert set_up_before([auth_time * 1000 - 1], auth_time)
-    assert set_up_before([auth_time * 1000 + 999], auth_time)  # the rounded-down second
-    assert not set_up_before([(auth_time + 1) * 1000, auth_time * 1000 + 5000], auth_time)
+    window = DURING_SIGN_IN_MS
+    assert set_up_before([auth_time * 1000 - window - 1], auth_time)  # plainly older
+    # Made in this sign-in's flow: after auth_time, or just before it when Keycloak stamps
+    # auth_time at the flow's end, after the factor it enrolled (#659's e2e).
+    assert not set_up_before([auth_time * 1000 + 5000], auth_time)
+    assert not set_up_before([auth_time * 1000 - 3000], auth_time)
     assert set_up_before([None], auth_time)  # unknown: the strict side
     assert set_up_before([auth_time * 1000 + 5], None)
     assert not set_up_before([], auth_time)
@@ -68,12 +72,13 @@ def test_the_refusal(*, required: bool, had_factor: bool, used: bool, refusal: s
 
 def test_a_factor_held_before_is_not_excused_by_a_new_one() -> None:
     auth_time = 1_800_000_000
-    assert set_up_before([auth_time * 1000 - 1, auth_time * 1000 + 5000], auth_time)
+    old = auth_time * 1000 - DURING_SIGN_IN_MS - 1
+    assert set_up_before([old, auth_time * 1000 + 5000], auth_time)
 
 
 def test_a_factor_added_beside_another_credential_is_noticed() -> None:
     auth_time = 1_800_000_000
-    before, during = auth_time * 1000 - 1, (auth_time + 1) * 1000
+    before, during = auth_time * 1000 - DURING_SIGN_IN_MS - 1, (auth_time + 1) * 1000
     assert added_beside_another(
         [("password", before), ("webauthn-passwordless", before), ("otp", during)], auth_time
     )
