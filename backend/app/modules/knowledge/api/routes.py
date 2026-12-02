@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authorization import require_permission
 from app.core.database import TenantSession
 from app.core.errors import ProblemDetail
-from app.modules.audit import audited
+from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject, user_names
 from app.modules.knowledge.domain.knowledge import ID_PREFIX
 from app.modules.knowledge.infra.models import (
@@ -27,7 +27,16 @@ from app.modules.knowledge.infra.models import (
     KbType,
     KbVote,
 )
-from app.modules.knowledge.service import articles, portal, review, search, suggest, topics, votes
+from app.modules.knowledge.service import (
+    articles,
+    portal,
+    preview,
+    review,
+    search,
+    suggest,
+    topics,
+    votes,
+)
 from app.modules.knowledge.service import types as kb_types
 from app.modules.knowledge.service.access import VIEW, is_staff
 from app.shared.api.concurrency import ExpectedVersion, set_etag
@@ -961,6 +970,91 @@ async def portal_home(
 ) -> PortalHomeOut:
     """Recently updated, popular and featured articles you may read (REQ-KB-081)."""
     found = await portal.home(session, subject, language=language, topic_id=topic_id)
+    return PortalHomeOut(
+        recent=await _reader_rows_out(session, list(found.recent)),
+        popular=await _reader_rows_out(session, list(found.popular)),
+        featured=await _reader_rows_out(session, list(found.featured)),
+    )
+
+
+# --- preview as a reader (REQ-KB-047, WP-060 S6) ----------------------------------------------
+
+AsSite = Annotated[uuid.UUID | None, Query(description="Preview as a requester at this site.")]
+AsGroup = Annotated[uuid.UUID | None, Query(description="Preview as a requester in this group.")]
+AsDepartment = Annotated[
+    uuid.UUID | None, Query(description="Preview as a requester in this department.")
+]
+PREVIEW_RESPONSES: Responses = {
+    422: {"model": ProblemDetail, "description": "A site, group or department not found here."}
+}
+
+
+def _preview_note(note: AuditNote, audience: preview.Audience) -> None:
+    """The audience goes in the audit entry: IDs only.
+
+    Set before the service runs, so a refused or failed preview names them too (`requested`).
+    """
+    note.details.update(
+        {
+            name: str(value)
+            for name, value in (
+                ("as_site", audience.site_id),
+                ("as_group", audience.group_id),
+                ("as_department", audience.department_id),
+            )
+            if value is not None
+        }
+    )
+
+
+@router.get(
+    "/preview/articles/{article_id}",
+    summary="An article as an audience of requesters reads it",
+    responses=PREVIEW_RESPONSES,
+)
+async def preview_article(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and the audience
+    article_id: uuid.UUID,
+    session: TenantSession,
+    subject: Viewer,
+    note: Annotated[
+        AuditNote,
+        audited("knowledge.preview", object_type="kb_article", object_param="article_id"),
+    ],
+    as_site: AsSite = None,
+    as_group: AsGroup = None,
+    as_department: AsDepartment = None,
+) -> PortalArticleOut:
+    """For `knowledge.edit_any`, `approve` or `manage_settings`, or the article's author or owner.
+
+    What a requester (scope `own`) at that site, group and department would get, or 404
+    `kb_article_not_found` when they can't read it. Signs in as nobody; every call is audited.
+    """
+    audience = preview.Audience(site_id=as_site, group_id=as_group, department_id=as_department)
+    _preview_note(note, audience)
+    note.details["page"] = "article"
+    view = await preview.article(session, subject, article_id, audience)
+    return PortalArticleOut.of(view)
+
+
+@router.get(
+    "/preview/home",
+    summary="The portal's knowledge lists as an audience of requesters gets them",
+    responses=PREVIEW_RESPONSES,
+)
+async def preview_home(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and the audience
+    session: TenantSession,
+    subject: Viewer,
+    note: Annotated[AuditNote, audited("knowledge.preview")],
+    as_site: AsSite = None,
+    as_group: AsGroup = None,
+    as_department: AsDepartment = None,
+    language: Annotated[Language, Query()] = "en",
+) -> PortalHomeOut:
+    """For `knowledge.edit_any`, `approve` or `manage_settings`; signs in as nobody; audited."""
+    audience = preview.Audience(site_id=as_site, group_id=as_group, department_id=as_department)
+    _preview_note(note, audience)
+    note.details["page"] = "home"
+    found = await preview.home(session, subject, audience, language=language)
     return PortalHomeOut(
         recent=await _reader_rows_out(session, list(found.recent)),
         popular=await _reader_rows_out(session, list(found.popular)),
