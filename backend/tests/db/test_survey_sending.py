@@ -10,12 +10,14 @@ an anonymous survey in its event. A fresh tenant per test: one enabled survey pe
 import json
 import uuid
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from app.core.database import Database, create_engine
 from app.core.tenancy import TenantContext
+from app.modules import licensing
 from app.modules.work_items.service import survey_sending
 from app.shared.events import Actor, EventEnvelope, claim
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
@@ -161,3 +163,22 @@ async def test_no_serving_survey_and_another_type_send_nothing(world: World) -> 
     assert await _deliver(world, _closed(org, item))  # a survey, but not for incidents
     assert await _invites(world, org, item) == []
     assert await _sent_events(world, org) == []
+
+
+async def test_d201_a_read_only_licence_sends_nothing(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    org = await make_org(world, f"Survey ro {uuid.uuid4().hex[:6]}")
+    await _survey(world, org)
+    item = await world.create(org, org.admin)
+
+    async def read_only(_tenant: uuid.UUID) -> SimpleNamespace:
+        return SimpleNamespace(allows_writes=False)
+
+    monkeypatch.setattr(licensing, "current_state", read_only)
+    assert await _deliver(world, _closed(org, item))
+    assert await _invites(world, org, item) == []
+    counters = await world.sql(
+        "SELECT count(*) AS n FROM survey_counters WHERE tenant_id = $1", org.tenant
+    )
+    assert counters[0]["n"] == 0  # counts toward no Nth rule

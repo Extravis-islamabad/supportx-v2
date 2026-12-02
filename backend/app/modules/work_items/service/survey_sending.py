@@ -6,7 +6,9 @@ so a survey problem never blocks closing; idempotent by the round (the record's 
 the unique (tenant, record, round) index makes a resolve and a later close of the same round,
 or two deliveries of one event, one invite. The Nth counters are locked FOR UPDATE.
 
-Never sent to a service account, an inactive person, or anyone not a person.
+Never sent to a service account, an inactive person, or anyone not a person, and never while
+the tenant's licence is read-only (D-201): sending is a write, so a read-only closure sends
+nothing and counts toward no Nth rule.
 """
 
 import uuid
@@ -17,6 +19,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
+from app.modules import licensing
 from app.modules.identity_access import active_user_ids, service_account_ids
 from app.modules.work_items.domain import survey_sending as sending
 from app.modules.work_items.domain.lifecycle import StatusCategory
@@ -104,6 +107,9 @@ async def on_closed(envelope: EventEnvelope, session: AsyncSession) -> uuid.UUID
     """The invite this closure makes, or None (not a closure, no survey, a rule said no)."""
     payload = envelope.payload
     if payload.get("status_category") not in CLOSING or payload.get("type") not in RECORD_TYPES:
+        return None
+    # D-201 (ADR-055): no sending under a read-only licence, as scheduled reports pause.
+    if not (await licensing.current_state(envelope.tenant_id)).allows_writes:
         return None
     record = await session.get(WorkItem, uuid.UUID(str(payload["work_item_id"])))
     if record is None or record.deleted_at is not None:
