@@ -179,9 +179,11 @@ export const en = {
   'knowledge.feedback.for_editors':
     'Scores and feedback are shown to those who edit or approve this article.',
   'knowledge.feedback.no_comments': 'No reasons or comments yet.',
+  'knowledge.feedback.no_feedback': 'No reader has said “not helpful” with a comment yet.',
   'knowledge.feedback.none': 'No votes yet for the version readers see now.',
   'knowledge.feedback.said': 'What readers said',
   'knowledge.feedback.score': '{{helpful}} of {{total}} readers found the current version helpful.',
+  'knowledge.feedback.unknown_reader': 'A former reader',
   'knowledge.feedback.version': 'Version',
   'knowledge.feedback.version_row': 'Version {{number}} ({{language}})',
   'knowledge.feedback_later': 'Reader feedback ("Did this help?") comes with the portal.',

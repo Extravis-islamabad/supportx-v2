@@ -116,13 +116,13 @@ async def world(migrated_db: ThrowawayDatabase) -> AsyncIterator[World]:
         return {i: world.texts[i] for i in ids if i in world.texts}
 
     async with app.router.lifespan_context(app):
-        register_record_access("kb_article", access)
-        register_embedding_source("kb_article", source)
+        register_record_access("test_article", access)
+        register_embedding_source("test_article", source)
         try:
             yield world
         finally:
-            unregister_record_access("kb_article")
-            unregister_embedding_source("kb_article")
+            unregister_record_access("test_article")
+            unregister_embedding_source("test_article")
 
 
 async def _index_articles(world: World, service: Embeddings) -> dict[str, uuid.UUID]:
@@ -131,7 +131,7 @@ async def _index_articles(world: World, service: Embeddings) -> dict[str, uuid.U
         for key, body in ARTICLES.items():
             world.texts[ids[key]] = [body]
             await service.index(
-                session, source_type="kb_article", source_id=ids[key], pieces=[body]
+                session, source_type="test_article", source_id=ids[key], pieces=[body]
             )
     return ids
 
@@ -152,13 +152,13 @@ async def test_unchanged_text_is_not_embedded_again_and_extra_pieces_go(world: W
     record = uuid.uuid4()
     async with world.session() as session:
         first = await service.index(
-            session, source_type="kb_article", source_id=record, pieces=["One part", "Two part"]
+            session, source_type="test_article", source_id=record, pieces=["One part", "Two part"]
         )
         again = await service.index(
-            session, source_type="kb_article", source_id=record, pieces=["One part", "Two part"]
+            session, source_type="test_article", source_id=record, pieces=["One part", "Two part"]
         )
         edited = await service.index(
-            session, source_type="kb_article", source_id=record, pieces=["One part changed"]
+            session, source_type="test_article", source_id=record, pieces=["One part changed"]
         )
     assert (first, again, edited) == (2, 0, 1)
     assert provider.embedded == ["One part", "Two part", "One part changed"]
@@ -173,15 +173,15 @@ async def test_a_search_finds_the_nearest_records_the_person_may_see(world: Worl
     who = subject(world.tenant)
     async with world.session() as session:
         hits = await service.search(
-            session, who, source_type="kb_article", query="vpn drops", limit=2
+            session, who, source_type="test_article", query="vpn drops", limit=2
         )
         hidden = await service.search(
-            session, who, source_type="kb_article", query="Outlook password", limit=3
+            session, who, source_type="test_article", query="Outlook password", limit=3
         )
         excluded = await service.search(
             session,
             who,
-            source_type="kb_article",
+            source_type="test_article",
             query="vpn drops",
             limit=2,
             exclude=ids["vpn"],
@@ -195,7 +195,7 @@ async def test_a_search_finds_the_nearest_records_the_person_may_see(world: Worl
     async with world.session(world.other) as session:
         assert (
             await service.search(
-                session, subject(world.other), source_type="kb_article", query="vpn drops"
+                session, subject(world.other), source_type="test_article", query="vpn drops"
             )
             == []
         )
@@ -212,18 +212,18 @@ async def test_vectors_of_two_models_never_meet_and_the_sweep_reembeds(world: Wo
     new = Embeddings(provider)
     who = subject(world.tenant)
     async with world.session() as session:
-        assert await new.search(session, who, source_type="kb_article", query="vpn drops") == []
+        assert await new.search(session, who, source_type="test_article", query="vpn drops") == []
     provider.embedded.clear()  # the query above; count only what the sweep embeds
 
     await reembed_sweep(world.app.state.db, make_settings(), provider)
 
     rows = await world.rows()
     models = {(r.source_type, r.model) for r in rows}
-    assert models == {("kb_article", "new-model"), ("ticket", "old-model")}
+    assert models == {("test_article", "new-model"), ("ticket", "old-model")}
     # The sweep runs in every tenant: other tests' tenants in this database may be swept too.
     assert set(ARTICLES.values()) <= set(provider.embedded)
     async with world.session() as session:
-        hits = await new.search(session, who, source_type="kb_article", query="vpn drops")
+        hits = await new.search(session, who, source_type="test_article", query="vpn drops")
         stale_hits = await new.search(session, who, source_type="ticket", query="vpn drops")
     assert hits[0].source_id == ids["vpn"]
     assert stale_hits == []
@@ -245,7 +245,7 @@ async def test_a_model_of_another_width_is_refused_never_stored(world: World) ->
     async with world.session() as session:
         with pytest.raises(EmbeddingWidthError):
             await service.index(
-                session, source_type="kb_article", source_id=uuid.uuid4(), pieces=["vpn"]
+                session, source_type="test_article", source_id=uuid.uuid4(), pieces=["vpn"]
             )
     assert await world.rows() == []
 
@@ -255,12 +255,12 @@ async def test_text_is_masked_before_embedding_when_the_admin_asks(world: World)
     async with world.session() as session:
         await Embeddings(provider, mask_local=True).index(
             session,
-            source_type="kb_article",
+            source_type="test_article",
             source_id=uuid.uuid4(),
             pieces=["Mail ali@example.com about the VPN"],
         )
         await Embeddings(provider).index(
-            session, source_type="kb_article", source_id=uuid.uuid4(), pieces=["Plain VPN text"]
+            session, source_type="test_article", source_id=uuid.uuid4(), pieces=["Plain VPN text"]
         )
     masked, plain = provider.embedded
     assert "ali@example.com" not in masked

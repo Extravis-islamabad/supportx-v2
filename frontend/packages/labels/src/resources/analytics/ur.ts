@@ -339,6 +339,15 @@ export const ur: LabelResource = {
   'measure.service_request.count': 'سروس درخواستیں',
   'measure.service_request.count.help':
     'ہر وہ سروس درخواست جو فلٹرز سے ملتی ہو اور جسے آپ دیکھ سکتے ہوں۔',
+  'measure.survey_answer.count': 'جوابات',
+  'measure.survey_answer.count.help':
+    'ہر کوڈ شدہ جواب جو فلٹرز سے مطابقت رکھتا ہو۔ تحریری تبصرے شمار نہیں ہوتے۔',
+  'measure.survey_invite.count': 'بھیجے گئے سروے',
+  'measure.survey_invite.count.help':
+    'ہر حقیقی سروے ترسیل جو فلٹرز سے مطابقت رکھتی ہو (آزمائشی ترسیلات شمار نہیں ہوتیں)۔',
+  'measure.survey_response.count': 'سروے کے جوابات',
+  'measure.survey_response.count.help':
+    'ہر جواب دیا گیا سروے جو فلٹرز سے مطابقت رکھتا ہو۔ کبھی یہ نہیں کہ کس نے جواب دیا۔',
   'report.assets_book_value_by_cost_centre': 'لاگت مرکز کے لحاظ سے کتابی قیمت',
   'report.assets_book_value_by_cost_centre.description':
     'ہر لاگت مرکز کے اثاثوں کی آج کی قیمت، سب سے بڑی پہلے۔',
@@ -544,6 +553,15 @@ export const ur: LabelResource = {
   'report.requests_resolved_per_week': 'ہفتہ وار حل شدہ سروس درخواستیں',
   'report.requests_resolved_per_week.description':
     'چھ ماہ میں ہر ہفتے حل ہونے والی سروس درخواستیں۔',
+  'report.survey_answers_by_question': 'سوال کے لحاظ سے سروے کے جوابات',
+  'report.survey_answers_by_question.description':
+    'پچھلے 30 دنوں میں ہر سروے سوال کے جوابات، اختیار کے لحاظ سے۔ تحریری تبصرے شامل نہیں۔',
+  'report.survey_response_rate': 'سروے کے جواب کی شرح',
+  'report.survey_response_rate.description':
+    'پچھلے 30 دنوں میں بھیجے گئے سروے، جن کا جواب دیا گیا اور جن کا نہیں دیا گیا، سروے کے لحاظ سے۔ آزمائشی ترسیلات شامل نہیں۔',
+  'report.survey_responses_by_level': 'سطح کے لحاظ سے اطمینان',
+  'report.survey_responses_by_level.description':
+    'پچھلے 30 دنوں کے سروے جوابات، منتخب سطح کے لحاظ سے، ہر سروے کے لیے۔ کبھی بھی فرد یا ریکارڈ کے لحاظ سے نہیں۔',
   'report_bucket.age': 'عمر کے مطابق',
   'report_bucket.day': 'دن کے مطابق',
   'report_bucket.month': 'مہینے کے مطابق',
@@ -577,6 +595,8 @@ export const ur: LabelResource = {
   'report_export_status.ready': 'تیار',
   'report_export_status.running': 'تیار ہو رہی ہے',
   'report_field.acquired_on': 'حصول کی تاریخ',
+  'report_field.answered': 'جواب دیا گیا',
+  'report_field.answered_at': 'جواب کی تاریخ',
   'report_field.approval_status': 'منظوری کی حالت',
   'report_field.barcode': 'بارکوڈ یا QR قدر',
   'report_field.book_value': 'کتابی قدر',
@@ -602,11 +622,16 @@ export const ur: LabelResource = {
   'report_field.resolution_breached': 'حل میں تاخیر',
   'report_field.resolution_due_at': 'حل کرنے کی آخری تاریخ',
   'report_field.resolution_sla_state': 'حل کا ایس ایل اے',
+  'report_field.sent_at': 'بھیجنے کی تاریخ',
   'report_field.serial_number': 'سیریل نمبر',
   'report_field.sla_policy_id': 'SLA پالیسی',
   'report_field.state_id': 'حالت',
   'report_field.status_category': 'کیفیت',
   'report_field.status_changed_at': 'حالت تبدیل ہونے کی تاریخ',
+  'report_field.survey': 'سروے',
+  'report_field.survey_answer_value': 'جواب',
+  'report_field.survey_level': 'سطح',
+  'report_field.survey_question': 'سوال',
   'report_field.tag': 'اثاثے کا ٹیگ',
   'report_field.total_cost': 'ملکیت کی کل لاگت',
   'report_field.updated_at': 'آخری تبدیلی',
@@ -620,6 +645,7 @@ export const ur: LabelResource = {
   'report_folder.problems': 'مسائل',
   'report_folder.releases': 'ریلیزز',
   'report_folder.service_requests': 'سروس درخواستیں',
+  'report_folder.surveys': 'سروے',
   'report_frequency.daily': 'روزانہ',
   'report_frequency.monthly': 'ماہانہ',
   'report_frequency.weekly': 'ہفتہ وار',
@@ -783,6 +809,9 @@ export const ur: LabelResource = {
   'reports.view_table': 'جدول',
   'reports.week_of': '{{day}} کا ہفتہ',
   'reports.week_start': 'ہفتہ شروع ہوتا ہے',
+  'survey_channel.mail': 'ای میل لنک',
+  'survey_channel.mobile': 'موبائل ایپ',
+  'survey_channel.portal': 'پورٹل',
   'widget_coming.approvals': 'منظوریوں کے ساتھ آئے گا',
   'widget_coming.sla': 'ایس ایل اے انتظام کے ساتھ آئے گا',
   'widget_section.coming_later': 'جلد آ رہا ہے',

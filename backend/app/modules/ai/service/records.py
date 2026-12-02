@@ -17,9 +17,10 @@ from app.modules.identity_access import Subject
 
 # (session, subject, record ID) → may this subject see the record?
 RecordAccess = Callable[[AsyncSession, Subject, uuid.UUID], Awaitable[bool]]
-# subject → a query of the IDs of the records of one type the subject may see, as the owning
-# module's own list scopes them (REQ-AI-026: applied before ranking, WP-059a S3a).
-VisibleIds = Callable[[Subject], Select[Any]]
+# (session, subject) → a query of the IDs of the records of one type the subject may see, as the
+# owning module's own list scopes them (REQ-AI-026: applied before ranking, WP-059a S3a). Async
+# with the session: a module's rule may read its settings to build the query (knowledge's does).
+VisibleIds = Callable[[AsyncSession, Subject], Awaitable[Select[Any]]]
 
 _ACCESS: dict[str, RecordAccess] = {}
 _VISIBLE: dict[str, VisibleIds] = {}
@@ -53,7 +54,9 @@ def unregister_visible_ids(record_type: str) -> None:
     _VISIBLE.pop(record_type, None)
 
 
-def visible_ids(subject: Subject, record_type: str) -> Select[Any] | None:
+async def visible_ids(
+    session: AsyncSession, subject: Subject, record_type: str
+) -> Select[Any] | None:
     """The query of the record IDs the subject may see, or None when no module provides one."""
     query = _VISIBLE.get(record_type)
-    return None if query is None else query(subject)
+    return None if query is None else await query(session, subject)

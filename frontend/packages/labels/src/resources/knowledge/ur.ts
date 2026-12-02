@@ -180,9 +180,12 @@ export const ur: LabelResource = {
   'knowledge.feedback.for_editors':
     'اسکور اور آراء ان لوگوں کو دکھائی جاتی ہیں جو یہ مضمون ترمیم یا منظور کرتے ہیں۔',
   'knowledge.feedback.no_comments': 'ابھی کوئی وجہ یا تبصرہ نہیں۔',
+  'knowledge.feedback.no_feedback':
+    'ابھی تک کسی قاری نے تبصرے کے ساتھ «مددگار نہیں» کا انتخاب نہیں کیا۔',
   'knowledge.feedback.none': 'قارئین جو ورژن اب دیکھتے ہیں اس پر ابھی کوئی رائے نہیں۔',
   'knowledge.feedback.said': 'قارئین نے کیا کہا',
   'knowledge.feedback.score': '{{total}} میں سے {{helpful}} قارئین نے موجودہ ورژن کو مددگار پایا۔',
+  'knowledge.feedback.unknown_reader': 'سابق قاری',
   'knowledge.feedback.version': 'ورژن',
   'knowledge.feedback.version_row': 'ورژن {{number}} ({{language}})',
   'knowledge.feedback_later': 'قارئین کی رائے ("کیا اس سے مدد ملی؟") پورٹل کے ساتھ آئے گی۔',

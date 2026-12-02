@@ -4945,12 +4945,17 @@
     },
     "knowledge.vote.saved": {
       "1": {
-        "description": "Someone voted on whether an article helped, or changed their vote (REQ-KB-069).\n\nNo person, answer or comment: the article page refetches the counts with its reader's rights.",
+        "description": "Someone voted on whether an article helped, or changed their vote (REQ-KB-069).\n\nNo person, answer or comment: the article page refetches the counts with its reader's rights.\n`feedback` is true when this save is news for the article's owner (REQ-KB-070: a \"no\" with a\nnew or changed comment, `domain.feedback.tells_owner`); the voter is the envelope's actor.",
         "properties": {
           "article_id": {
             "format": "uuid",
             "title": "Article Id",
             "type": "string"
+          },
+          "feedback": {
+            "default": false,
+            "title": "Feedback",
+            "type": "boolean"
           },
           "version_id": {
             "format": "uuid",
