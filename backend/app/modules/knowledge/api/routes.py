@@ -40,7 +40,9 @@ from app.modules.knowledge.service import (
 from app.modules.knowledge.service import types as kb_types
 from app.modules.knowledge.service.access import VIEW, is_staff
 from app.shared.api.concurrency import ExpectedVersion, set_etag
+from app.shared.api.filters import FieldType
 from app.shared.api.idempotency import Created, Idempotency
+from app.shared.api.listing import CursorScope, SortKey, get_cursor_codec
 from app.shared.api.ratelimit import rate_limit
 from app.shared.clock import system_clock
 from app.shared.history import HistoryEntry, source_of
@@ -915,6 +917,88 @@ async def article_votes(
             )
             for f in feedback
         ],
+    )
+
+
+# --- feedback for the owner (REQ-KB-070, WP-060 S5) ----------------------------------------------
+
+_FEEDBACK_KEYS = (
+    SortKey("at", KbVote.updated_at, FieldType.DATETIME, descending=True),
+    SortKey("id", KbVote.id, FieldType.UUID, descending=True),
+)
+
+
+class OwnerFeedbackOut(BaseModel):
+    """A "not helpful" with a comment, and who said it (a name, never contact details)."""
+
+    id: uuid.UUID = Field(description="The vote's ID.")
+    version_number: int
+    language: str
+    reason: str | None = Field(description="Label code (`kb_vote_reason.*`), or none given.")
+    comment: str
+    at: datetime = Field(description="When the reader last saved it.")
+    voter_id: uuid.UUID
+    voter_name: str | None = Field(description="Display name; null when not known.")
+
+
+class OwnerFeedbackPage(BaseModel):
+    """One page of feedback, newest first."""
+
+    items: list[OwnerFeedbackOut]
+    next_cursor: str | None = Field(description="Pass as `cursor` for the next page.")
+    has_more: bool
+
+
+@router.get("/articles/{article_id}/feedback", summary="Readers' feedback on an article")
+async def article_feedback(  # noqa: PLR0913, PLR0917 - path, paging and dependencies
+    article_id: uuid.UUID,
+    request: Request,
+    session: TenantSession,
+    subject: Viewer,
+    cursor: Annotated[str | None, Query(max_length=2048)] = None,
+    limit: Annotated[int, Query(ge=1, le=votes.FEEDBACK_PAGE_MAX)] = 25,
+) -> OwnerFeedbackPage:
+    """The "not helpful" votes with a comment, newest first (REQ-KB-070).
+
+    For the article's owner and those who may edit it; anyone else gets 404, as for an article
+    that does not exist.
+    """
+    scope = CursorScope(
+        endpoint="knowledge.article_feedback",
+        tenant_id=subject.tenant_id,
+        user_id=subject.user_id,
+        sort="at.desc,id.desc",
+        filter_fingerprint=repr((article_id, limit)),
+    )
+    codec = get_cursor_codec(request)
+    after = None
+    if cursor is not None:
+        at, last = codec.decode(cursor, scope, _FEEDBACK_KEYS)
+        after = (at, last)
+    rows, more = await votes.feedback_for_owner(
+        session, subject, article_id, after=after, limit=limit
+    )
+    tail = rows[-1] if rows else None
+    return OwnerFeedbackPage(
+        items=[
+            OwnerFeedbackOut(
+                id=r.vote_id,
+                version_number=r.version_number,
+                language=r.language,
+                reason=r.reason,
+                comment=r.comment,
+                at=r.at,
+                voter_id=r.voter_id,
+                voter_name=r.voter_name,
+            )
+            for r in rows
+        ],
+        next_cursor=(
+            codec.encode(scope, _FEEDBACK_KEYS, [tail.at, tail.vote_id])
+            if more and tail is not None
+            else None
+        ),
+        has_more=more,
     )
 
 
