@@ -1447,6 +1447,8 @@ export const en = {
   'system_log_code.integrations.mailbox.recovered': 'A mailbox is working again',
   'system_log_code.integrations.mailbox.send_failed': 'Sending mail from a mailbox failed',
   'system_log_code.licensing.check_failed': 'The licence check failed',
+  'system_log_code.licensing.read_only.events_skipped':
+    'Background work was skipped while the licence was read-only',
   'system_log_code.monitoring_integrations.problems.read_failed': 'Reading MonetX problems failed',
   'system_log_code.monitoring_integrations.webhook.refused':
     'A MonetX delivery was refused (signature or time)',

@@ -1448,6 +1448,8 @@ export const ur: LabelResource = {
   'system_log_code.integrations.mailbox.recovered': 'میل باکس دوبارہ کام کر رہا ہے',
   'system_log_code.integrations.mailbox.send_failed': 'میل باکس سے ڈاک بھیجنا ناکام ہوا',
   'system_log_code.licensing.check_failed': 'لائسنس کی جانچ ناکام ہوئی',
+  'system_log_code.licensing.read_only.events_skipped':
+    'لائسنس صرف پڑھنے کی حالت میں تھا، اس لیے پس منظر کا کام چھوڑ دیا گیا',
   'system_log_code.monitoring_integrations.problems.read_failed': 'MonetX کے مسائل پڑھنا ناکام رہا',
   'system_log_code.monitoring_integrations.webhook.refused':
     'MonetX کی ایک ترسیل مسترد ہوئی (دستخط یا وقت)',
