@@ -25,7 +25,7 @@ import uuid
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 
 from sqlalchemy import and_, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -164,6 +164,26 @@ def digest_key(tenant: uuid.UUID, owner: uuid.UUID, today: date) -> uuid.UUID:
     """One key per tenant, owner and day: every run and retry of that day shares it."""
     return uuid.uuid5(
         uuid.NAMESPACE_URL, f"supportx:{DIGEST_CLAIM}:{tenant}:{owner}:{today:%Y%m%d}"
+    )
+
+
+# How far back a digest's owner is recognised: covers every later access check (e-mail waiting up
+# to 7 days, the delivery log) for the month the digest is about; older digests read as unknown.
+DIGEST_OWNER_DAYS = 31
+
+
+def digest_owned_by(
+    record_id: uuid.UUID, tenant: uuid.UUID, user_id: uuid.UUID, today: date
+) -> bool:
+    """Whether `record_id` is `user_id`'s own digest (the key names the owner; see `digest_key`).
+
+    The digest is a personal reminder: only its owner may see it. The key is derived from the
+    tenant, the owner and the day, so recomputing it for the person and the recent days proves
+    ownership without storing the owner anywhere else.
+    """
+    return any(
+        digest_key(tenant, user_id, today - timedelta(days=back)) == record_id
+        for back in range(DIGEST_OWNER_DAYS + 1)
     )
 
 

@@ -14,6 +14,7 @@ from app.modules.knowledge.domain.reminders import (
     wants_digest,
     window,
 )
+from app.modules.knowledge.service.reminders import DIGEST_OWNER_DAYS, digest_key, digest_owned_by
 
 TODAY = date(2026, 12, 2)
 
@@ -68,3 +69,14 @@ def test_earlier_runs_of_the_day_count_toward_the_digest() -> None:
     alone = plan(_dues(owner, 1), {owner: {ReminderKind.REVIEW_SOON: 4}})
     assert len(alone.singles) == 1  # 5 in the day: not above the threshold
     assert alone.digests == {}
+
+
+def test_only_the_owner_owns_their_digest() -> None:
+    tenant, owner, other = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    key = digest_key(tenant, owner, TODAY - timedelta(days=3))
+    assert digest_owned_by(key, tenant, owner, TODAY)
+    assert not digest_owned_by(key, tenant, other, TODAY)  # another person: as unknown
+    assert not digest_owned_by(key, uuid.uuid4(), owner, TODAY)  # another tenant
+    assert not digest_owned_by(uuid.uuid4(), tenant, owner, TODAY)  # an unknown ID
+    old = digest_key(tenant, owner, TODAY - timedelta(days=DIGEST_OWNER_DAYS + 1))
+    assert not digest_owned_by(old, tenant, owner, TODAY)

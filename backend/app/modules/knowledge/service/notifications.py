@@ -37,7 +37,7 @@ from app.modules.knowledge.infra.models import KbArticle, KbArticleVersion, KbTo
 from app.modules.knowledge.service.access import APPROVE, is_staff, may_approve
 from app.modules.knowledge.service.articles import RECORD_TYPE, get_article
 from app.modules.knowledge.service.realtime import RECORD_KIND
-from app.modules.knowledge.service.reminders import remind_soon
+from app.modules.knowledge.service.reminders import digest_owned_by, remind_soon
 from app.shared.clock import system_clock
 from app.shared.events import EventEnvelope, record_event
 from app.shared.notifications.ports import (
@@ -337,9 +337,14 @@ class ReminderDigestNotifications:
     async def access(
         self, session: AsyncSession, user_id: uuid.UUID, record_id: uuid.UUID
     ) -> RecordAccess:
-        """FULL for staff (counts only; the list it links to applies the reader rule)."""
-        del record_id
+        """FULL for the digest's own owner while they are staff; NONE for everyone else.
+
+        A personal reminder: another person, staff or not, gets the same not-found as an unknown
+        ID (lane B's review of #684).
+        """
         tenant = session.info[SESSION_TENANT_KEY].tenant_id
+        if not digest_owned_by(record_id, tenant, user_id, system_clock.now().date()):
+            return RecordAccess.NONE
         subject = await subject_for(session, tenant, user_id, source=ANY_SOURCE)
         return RecordAccess.FULL if is_staff(subject) else RecordAccess.NONE
 

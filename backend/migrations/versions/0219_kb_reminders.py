@@ -1,7 +1,4 @@
-"""Knowledge advance reminders (WP-060 S4, lane B; REQ-KB-036), 0299 (PLACEHOLDER number).
-
-**The number is a placeholder:** the real revision comes from the coordinator at its queue turn,
-when this file is renamed and `revision` / `down_revision` re-pointed onto main's head then.
+"""Knowledge advance reminders (WP-060 S4, lane B; REQ-KB-036), 0219.
 
 Expand only, no data step:
 
@@ -14,7 +11,7 @@ Expand only, no data step:
 The on-the-day reminder keeps its own column (`kb_articles.review_reminded_on`, unchanged).
 The downgrade stops while any tenant has a reminder row (rule 5h), then drops the table.
 
-Revision ID: 0299
+Revision ID: 0219
 Revises: 0208
 Created: 2026-12-02
 """
@@ -26,7 +23,7 @@ from alembic import op
 
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
-revision: str = "0299"  # PLACEHOLDER: the coordinator gives the real number
+revision: str = "0219"
 # main's head when written; re-pointed onto main's head at its queue turn.
 down_revision: str | None = "0208"
 branch_labels: str | Sequence[str] | None = None

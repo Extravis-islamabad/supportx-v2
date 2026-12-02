@@ -23,8 +23,9 @@ from app.modules.knowledge.service.notifications import (
 )
 from app.modules.knowledge.service.reminders import Sent, digest_key, remind_soon
 from app.shared.events import EventEnvelope
+from app.shared.notifications.ports import RecordAccess
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
-from tests.db.test_incidents_api import Org, World
+from tests.db.test_incidents_api import Org, World, problem
 from tests.db.test_knowledge_api import _article, _topic
 
 pytestmark = [pytest.mark.db, MODULE_LOOP]
@@ -259,3 +260,26 @@ async def test_kb_reminders_are_isolated_by_rls_and_append_only(world: World) ->
     async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
         mine = await session.execute(text("SELECT count(*) FROM kb_reminders"))
         assert mine.scalar_one() == 1
+
+
+async def test_req_kb_036_only_the_owner_sees_their_digest(world: World) -> None:
+    a = world.a
+    ids = await _articles(world, a, 6)
+    await _dates(world, ids, review=5)
+    assert (await _run(world, a)).digests == 1
+    (digest,) = await _events(world, a, DIGEST)
+    record_id = uuid.UUID(digest["payload"]["digest_id"])
+    owner = uuid.UUID(digest["payload"]["owner_id"])
+    assert owner == a.tech_a
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await DIGEST_SOURCE.access(session, owner, record_id) is RecordAccess.FULL
+        # Other staff, even the admin with every permission: the same as an unknown ID.
+        for other in (a.tech_c, a.admin):
+            assert await DIGEST_SOURCE.access(session, other, record_id) is RecordAccess.NONE
+        assert await DIGEST_SOURCE.access(session, owner, uuid.uuid4()) is RecordAccess.NONE
+    # Over HTTP, the record's delivery log: the owner reads it, another person gets not-found.
+    params = {"record_type": "kb_reminder_digest", "record_id": str(record_id)}
+    mine = await world.call("GET", "/notifications/deliveries", a, owner, params=params)
+    assert mine.status_code == 200, mine.text
+    theirs = await world.call("GET", "/notifications/deliveries", a, a.tech_c, params=params)
+    assert problem(theirs) == (404, "notification_record_not_found")

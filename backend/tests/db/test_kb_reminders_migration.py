@@ -1,4 +1,4 @@
-"""Migration 0299 (knowledge reminders; placeholder number) never loses data.
+"""Migration 0219 (knowledge reminders) never loses data.
 
 Up, down and up again while no tenant has a reminder row; refused once one does (rule 5h). The
 table forces RLS from the start. The behaviour: tests/db/test_kb_reminders.py.
@@ -14,7 +14,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-REVISION = "0299"  # PLACEHOLDER: renumbered with the coordinator's number
+REVISION = "0219"
 BEFORE = "0208"  # its down revision
 
 
@@ -77,7 +77,7 @@ async def _with_a_reminder(url: str) -> None:
         await conn.close()
 
 
-def test_0299_upgrades_downgrades_and_refuses_while_a_reminder_exists(
+def test_0219_upgrades_downgrades_and_refuses_while_a_reminder_exists(
     db_config: db_testing.DbTestConfig,
 ) -> None:
     database = db_testing.create(db_config, migrate_to=BEFORE)

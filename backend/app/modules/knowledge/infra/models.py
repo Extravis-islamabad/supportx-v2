@@ -361,7 +361,7 @@ REMINDER_KINDS = ("review_soon", "expiry_soon")
 
 
 class KbReminder(TenantEntity):
-    """An advance reminder that went (REQ-KB-036; WP-060 S4, migration 0299 placeholder).
+    """An advance reminder that went (REQ-KB-036; WP-060 S4, migration 0219).
 
     One row per article, kind and date reminded of: the unique key makes each date remind once,
     even when two sweeps race (the insert's ON CONFLICT decides who sends). Bookkeeping only: it
