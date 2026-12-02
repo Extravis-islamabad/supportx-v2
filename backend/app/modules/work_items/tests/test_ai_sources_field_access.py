@@ -16,7 +16,9 @@ from app.modules.work_items.domain import field_access
 SOURCES = Path(__file__).parents[1] / "service" / "ai_sources.py"
 RESTRICTABLE = frozenset(name for fields in field_access.BUILTIN.values() for name in fields) | {
     "custom",
+    "custom_text",  # the text projection of custom values (search)
     "answers",
+    "risk_answers",  # a change's risk answers (restrictable values too, lane A)
 }
 
 
