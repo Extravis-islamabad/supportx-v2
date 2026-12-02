@@ -1,0 +1,144 @@
+"""Answering surveys once, from the portal or the mail link (survey engine SV2; PRT-012, D-191).
+
+Real PostgreSQL. An invite is made the way the consumer makes it (a closure delivered to
+SURVEY_SENDING); the link's token is then set to a known one, as the mail step will (the token
+itself is never stored, only its hash). Once from any channel; another person's survey reads as
+not found; an expired one says so; the link page never names the record; the answered event
+carries the level and channel, and never the requester of an anonymous survey.
+"""
+
+import json
+import uuid
+from typing import Any
+
+import httpx
+import pytest
+
+from app.modules.work_items.domain import survey_sending as sending
+from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
+from tests.db.test_branding_api import slug_of
+from tests.db.test_incidents_api import Org, World, make_org, problem
+from tests.db.test_survey_sending import _closed, _deliver, _survey
+
+pytestmark = [pytest.mark.db, MODULE_LOOP]
+
+__all__ = ["module_world", "shared_world"]  # the fixtures, used by name
+
+PORTAL = {"X-SupportX-Client": "portal"}
+PUBLIC = "/api/v1/public/survey-links"
+
+
+async def _invite(world: World, org: Org, **survey: Any) -> uuid.UUID:  # noqa: ANN401 - overrides
+    """One sent invite for a closed incident of `org.requester`."""
+    await _survey(world, org, **survey)
+    item = await world.create(org, org.admin)
+    assert await _deliver(world, _closed(org, item))
+    rows = await world.sql(
+        "SELECT id FROM survey_invites WHERE tenant_id = $1 AND work_item_id = $2",
+        org.tenant,
+        uuid.UUID(item["id"]),
+    )
+    return uuid.UUID(str(rows[0]["id"]))
+
+
+async def _token(world: World, org: Org, invite: uuid.UUID) -> str:
+    token, hashed = sending.new_token()
+    await world.sql(
+        "UPDATE survey_invites SET token_hash = $1 WHERE tenant_id = $2 AND id = $3",
+        hashed,
+        org.tenant,
+        invite,
+    )
+    return token
+
+
+async def _answer(world: World, org: Org, user: uuid.UUID, invite: uuid.UUID) -> httpx.Response:
+    return await world.call(
+        "POST", f"/portal/surveys/{invite}/answer", org, user,
+        json={"answers": {"overall": "good"}}, headers=PORTAL,
+    )  # fmt: skip
+
+
+async def _answered_events(world: World, org: Org) -> list[dict[str, Any]]:
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1 AND event_type = $2 ORDER BY id",
+        org.tenant,
+        "work_items.survey.answered",
+    )
+    return [json.loads(r["envelope"])["payload"] for r in rows]
+
+
+async def test_the_portal_lists_and_answers_once_and_never_someone_elses(world: World) -> None:
+    org = await make_org(world, f"Answer portal {uuid.uuid4().hex[:6]}")
+    invite = await _invite(world, org)
+
+    listed = await world.call("GET", "/portal/surveys", org, org.requester, headers=PORTAL)
+    assert listed.status_code == 200, listed.text
+    assert [s["invite_id"] for s in listed.json()] == [str(invite)]
+    others = await world.call("GET", "/portal/surveys", org, org.requester2, headers=PORTAL)
+    assert others.json() == []
+
+    assert problem(await _answer(world, org, org.requester2, invite)) == (
+        404, "survey_invite_not_found",
+    )  # fmt: skip
+    done = await _answer(world, org, org.requester, invite)
+    assert done.status_code == 204, done.text
+    assert problem(await _answer(world, org, org.requester, invite)) == (
+        409, "survey_already_answered",
+    )  # fmt: skip
+    after = await world.call("GET", "/portal/surveys", org, org.requester, headers=PORTAL)
+    assert after.json() == []
+
+    responses = await world.sql(
+        "SELECT level, channel FROM survey_responses WHERE tenant_id = $1", org.tenant
+    )
+    assert [(r["level"], r["channel"]) for r in responses] == [("good", "portal")]
+    events = await _answered_events(world, org)
+    assert [(e["level"], e["channel"], e["requester_id"]) for e in events] == [
+        ("good", "portal", str(org.requester))
+    ]
+
+
+async def test_the_link_answers_once_names_no_record_and_an_anonymous_event_no_one(
+    world: World,
+) -> None:
+    org = await make_org(world, f"Answer link {uuid.uuid4().hex[:6]}")
+    invite = await _invite(world, org, anonymous=True)
+    token, slug = await _token(world, org, invite), await slug_of(world, org)
+
+    seen = await world.client.post(f"{PUBLIC}/peek", json={"token": token, "tenant": slug})
+    assert seen.status_code == 200, seen.text
+    assert seen.headers["Cache-Control"] == "no-store"
+    assert "work_item_id" not in seen.text  # no sign-in: never the record
+    assert "display_id" not in seen.text
+
+    done = await world.client.post(
+        f"{PUBLIC}/answer",
+        json={"token": token, "tenant": slug, "answers": {"overall": "poor"}},
+    )
+    assert done.status_code == 204, done.text
+    again = await world.client.post(f"{PUBLIC}/peek", json={"token": token, "tenant": slug})
+    assert again.status_code == 404  # the link works once: its token is cleared on answering
+    unknown = await world.client.post(
+        f"{PUBLIC}/peek", json={"token": sending.new_token()[0], "tenant": slug}
+    )
+    assert unknown.status_code == 404
+
+    events = await _answered_events(world, org)
+    assert [(e["level"], e["channel"], e["requester_id"]) for e in events] == [
+        ("poor", "mail", None)
+    ]
+
+
+async def test_an_expired_survey_says_so(world: World) -> None:
+    org = await make_org(world, f"Answer late {uuid.uuid4().hex[:6]}")
+    invite = await _invite(world, org)
+    await world.sql(
+        "UPDATE survey_invites SET expires_at = now() - interval '1 minute'"
+        " WHERE tenant_id = $1 AND id = $2",
+        org.tenant,
+        invite,
+    )
+    assert problem(await _answer(world, org, org.requester, invite)) == (409, "survey_expired")
+    listed = await world.call("GET", "/portal/surveys", org, org.requester, headers=PORTAL)
+    assert listed.json() == []
