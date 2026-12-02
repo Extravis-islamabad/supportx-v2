@@ -22,8 +22,13 @@ export const ar: LabelResource = {
   'kb_import_failure.file_not_readable': 'استخدم ملف {{csv}} أو {{xlsx}}.',
   'kb_import_failure.file_not_ready': 'تعذّر فتح الملف: منعه فحص الفيروسات أو لم يعد متاحًا.',
   'kb_import_failure.file_not_utf8': 'احفظ الملف بصيغة {{csv}}.',
+  'kb_import_failure.file_purged': 'حُذف الملف بعد 90 يومًا من انتهاء الاستيراد. ارفعه مرة أخرى.',
   'kb_import_failure.file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'kb_import_failure.file_unsafe': 'لا يمكن فتح ملف Excel هذا بأمان.',
+  'kb_import_failure.importer_inactive':
+    'لم يعد الشخص الذي بدأ هذا الاستيراد نشطًا، لذلك لم يُشغَّل.',
+  'kb_import_failure.importer_not_allowed':
+    'لم يعد بإمكان الشخص الذي بدأ هذا الاستيراد استيراد المقالات، لذلك لم يُشغَّل.',
   'kb_import_failure.missing_column': 'يحتاج الملف إلى العمود {{column}}.',
   'kb_import_failure.no_header': 'يجب أن يسمّي الصف الأول الأعمدة.',
   'kb_import_failure.too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',
@@ -234,6 +239,7 @@ export const ar: LabelResource = {
   'knowledge.import.download': 'تنزيل الملف',
   'knowledge.import.dry_run': 'تجربة',
   'knowledge.import.file': 'الملف',
+  'knowledge.import.file_purged': 'حُذف الملف بعد 90 يومًا',
   'knowledge.import.history': 'سجل الاستيراد',
   'knowledge.import.history_empty': 'لا توجد عمليات استيراد بعد.',
   'knowledge.import.importing': 'جارٍ استيراد الصف {{processed}} من {{total}}',

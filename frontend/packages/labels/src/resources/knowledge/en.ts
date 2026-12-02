@@ -21,8 +21,14 @@ export const en = {
   'kb_import_failure.file_not_ready':
     'The file could not be opened: the virus scan blocked it, or it is no longer available.',
   'kb_import_failure.file_not_utf8': 'Save the file as {{csv}}.',
+  'kb_import_failure.file_purged':
+    'The file was removed 90 days after the import finished. Upload it again.',
   'kb_import_failure.file_too_large': 'The file is larger than {{max_mb}} MB.',
   'kb_import_failure.file_unsafe': 'This Excel file cannot be opened safely.',
+  'kb_import_failure.importer_inactive':
+    'The person who started this import is no longer active, so it was not run.',
+  'kb_import_failure.importer_not_allowed':
+    'The person who started this import may no longer import articles, so it was not run.',
   'kb_import_failure.missing_column': 'The file needs the column {{column}}.',
   'kb_import_failure.no_header': 'The first row must name the columns.',
   'kb_import_failure.too_many_columns': 'The file has too many columns.',
@@ -234,6 +240,7 @@ export const en = {
   'knowledge.import.download': 'Download the file',
   'knowledge.import.dry_run': 'Dry run',
   'knowledge.import.file': 'File',
+  'knowledge.import.file_purged': 'File removed after 90 days',
   'knowledge.import.history': 'Import history',
   'knowledge.import.history_empty': 'No imports yet.',
   'knowledge.import.importing': 'Importing row {{processed}} of {{total}}',

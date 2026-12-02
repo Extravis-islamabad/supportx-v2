@@ -23,8 +23,14 @@ export const ur: LabelResource = {
   'kb_import_failure.file_not_ready':
     'فائل نہیں کھل سکی: وائرس اسکین نے اسے روک دیا یا وہ اب دستیاب نہیں۔',
   'kb_import_failure.file_not_utf8': 'فائل کو {{csv}} کے طور پر محفوظ کریں۔',
+  'kb_import_failure.file_purged':
+    'درآمد ختم ہونے کے 90 دن بعد فائل ہٹا دی گئی۔ اسے دوبارہ اپ لوڈ کریں۔',
   'kb_import_failure.file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'kb_import_failure.file_unsafe': 'یہ Excel فائل محفوظ طریقے سے نہیں کھل سکتی۔',
+  'kb_import_failure.importer_inactive':
+    'یہ درآمد شروع کرنے والا فرد اب فعال نہیں، اس لیے یہ نہیں چلی۔',
+  'kb_import_failure.importer_not_allowed':
+    'یہ درآمد شروع کرنے والا فرد اب مضامین درآمد نہیں کر سکتا، اس لیے یہ نہیں چلی۔',
   'kb_import_failure.missing_column': 'فائل میں کالم {{column}} ضروری ہے۔',
   'kb_import_failure.no_header': 'پہلی قطار میں کالموں کے نام ہونے چاہییں۔',
   'kb_import_failure.too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',
@@ -235,6 +241,7 @@ export const ur: LabelResource = {
   'knowledge.import.download': 'فائل ڈاؤن لوڈ کریں',
   'knowledge.import.dry_run': 'آزمائشی جانچ',
   'knowledge.import.file': 'فائل',
+  'knowledge.import.file_purged': '90 دن بعد فائل ہٹا دی گئی',
   'knowledge.import.history': 'درآمد کی تاریخ',
   'knowledge.import.history_empty': 'ابھی کوئی درآمد نہیں۔',
   'knowledge.import.importing': 'قطار {{processed}} از {{total}} درآمد ہو رہی ہے',

@@ -1088,6 +1088,7 @@ export const ur: LabelResource = {
   'errors.kb_draft_in_review': 'یہ نسخہ جائزے میں ہے اور ابھی بدلا نہیں جا سکتا۔',
   'errors.kb_draft_not_found': 'اس زبان میں اس مضمون کا کوئی مسودہ نہیں۔',
   'errors.kb_import_file_not_readable': '{{csv}} یا {{xlsx}} فائل استعمال کریں۔',
+  'errors.kb_import_file_purged': 'اس درآمد کی فائل 90 دن بعد ہٹا دی گئی۔ اسے دوبارہ اپ لوڈ کریں۔',
   'errors.kb_import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.kb_import_no_match': 'اس آئی ڈی کا کوئی مضمون نہیں۔',
   'errors.kb_import_not_checked': 'صرف مکمل آزمائشی جانچ چلائی جا سکتی ہے۔',

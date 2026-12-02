@@ -1079,6 +1079,8 @@ export const en = {
   'errors.kb_draft_in_review': 'This version is in review and cannot be changed now.',
   'errors.kb_draft_not_found': 'There is no draft of this article in that language.',
   'errors.kb_import_file_not_readable': 'Use a {{csv}} or {{xlsx}} file.',
+  'errors.kb_import_file_purged':
+    'The file of this import was removed after 90 days. Upload it again.',
   'errors.kb_import_file_too_large': 'The file is larger than {{max_mb}} MB.',
   'errors.kb_import_no_match': 'No article has this ID.',
   'errors.kb_import_not_checked': 'Only a finished dry run can be run.',

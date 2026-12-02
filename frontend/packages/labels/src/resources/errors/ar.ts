@@ -998,6 +998,7 @@ export const ar: LabelResource = {
   'errors.kb_draft_in_review': 'هذه النسخة قيد المراجعة ولا يمكن تغييرها الآن.',
   'errors.kb_draft_not_found': 'لا توجد مسودة لهذه المقالة بتلك اللغة.',
   'errors.kb_import_file_not_readable': 'استخدم ملف {{csv}} أو {{xlsx}}.',
+  'errors.kb_import_file_purged': 'حُذف ملف هذا الاستيراد بعد 90 يومًا. ارفعه مرة أخرى.',
   'errors.kb_import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'errors.kb_import_no_match': 'لا توجد مقالة بهذا المعرّف.',
   'errors.kb_import_not_checked': 'لا يمكن تشغيل إلا تجربة مكتملة.',

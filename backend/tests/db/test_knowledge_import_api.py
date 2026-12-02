@@ -22,11 +22,11 @@ from app.core.tenancy import TenantContext
 from app.modules.knowledge.service import imports
 from app.modules.system.service import files as system_files
 from app.shared.files.infra.scanner import NoScanner
-from app.shared.files.keyring import KeyRing
 from app.shared.files.service.core import FileServices
 from app.shared.storage import S3Storage
 from tests.db import test_incidents_api
 from tests.db.test_audit_exports import storage
+from tests.db.test_files_api import KEYRING  # one installation key for the whole DB suite
 from tests.db.test_incidents_api import CONSOLE, Org, World, problem, role
 from tests.db.test_knowledge_api import _match, _topic
 
@@ -37,7 +37,6 @@ world = test_incidents_api.world  # the incident world fixture, reused
 
 BASE = "/knowledge/imports"
 HEAD = "title,topic_path,body_html"
-KEYRING = KeyRing.parse(KeyRing.generate())
 
 
 @pytest.fixture

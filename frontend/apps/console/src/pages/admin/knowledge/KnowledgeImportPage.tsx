@@ -222,6 +222,11 @@ function History() {
                     data-testid={`kb-import-download-${job.id}`}
                   />
                 )}
+                {job.file_purged_at != null && (
+                  <Typography.Text type="secondary" data-testid={`kb-import-purged-${job.id}`}>
+                    {t('knowledge.import.file_purged')}
+                  </Typography.Text>
+                )}
               </Flex>
             ),
           },

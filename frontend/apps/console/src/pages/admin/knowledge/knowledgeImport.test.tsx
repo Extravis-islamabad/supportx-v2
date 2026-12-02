@@ -89,6 +89,9 @@ describe('console: knowledge article import (WP-060 S7)', () => {
     expect(failureText(t, { ...CHECKED, failure: 'missing_column', failure_detail: 'title' })).toBe(
       'The file needs the column Title.',
     );
+    expect(failureText(t, { ...CHECKED, failure: 'importer_inactive' })).toBe(
+      'The person who started this import is no longer active, so it was not run.',
+    );
     expect(failureText(t, { ...CHECKED, failure: 'too_many_rows' })).toBe(
       'The file has more than 10,000 rows.',
     );
@@ -193,6 +196,28 @@ describe('console: knowledge article import (WP-060 S7)', () => {
     expect(history.textContent).toContain('Created 2, updated 0, problems 1');
     expect(within(history).getByTestId(`kb-import-download-${CHECKED.id}`)).toBeDefined();
     expect(history.textContent).not.toContain('done');
+  });
+
+  it('a purged file shows as removed, with no download', async () => {
+    window.history.pushState({}, '', '/admin/knowledge-import');
+    importApi({
+      routes: {
+        'GET /api/v1/knowledge/imports': {
+          body: [
+            {
+              ...CHECKED,
+              status: 'done',
+              file_id: null,
+              file_purged_at: '2027-03-02T00:00:00Z',
+            },
+          ],
+        },
+      },
+    });
+    render(<App />);
+    const removed = await screen.findByTestId(`kb-import-purged-${CHECKED.id}`);
+    expect(removed.textContent).toBe('File removed after 90 days');
+    expect(screen.queryByTestId(`kb-import-download-${CHECKED.id}`)).toBeNull();
   });
 
   it('without knowledge.import the page says so', async () => {
