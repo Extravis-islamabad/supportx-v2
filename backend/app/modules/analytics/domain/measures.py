@@ -171,6 +171,39 @@ INCIDENT_MEASURES: tuple[MeasureSpec, ...] = (
         Better.DOWN,
         field="reassignment_count",
     ),
+    # SLA results (REQ-RPT-016, on REQ-SLA-039's fields): compliance is of the records whose
+    # target was decided (met or breached), so a group with none shows no rate, never 100%. A
+    # record breached and then reopened stays breached once (the flag is per record, AC3).
+    MeasureSpec(
+        "resolution_compliance",
+        MeasureKind.RATE,
+        Unit.PERCENT,
+        Better.UP,
+        where={"field": "resolution_breached", "op": "eq", "value": False},
+        of={"field": "resolution_sla_state", "op": "in", "value": ["met", "breached"]},
+    ),
+    MeasureSpec(
+        "resolution_breached_count",
+        MeasureKind.COUNT_WHERE,
+        Unit.COUNT,
+        Better.DOWN,
+        where={"field": "resolution_breached", "op": "eq", "value": True},
+    ),
+    MeasureSpec(
+        "first_response_compliance",
+        MeasureKind.RATE,
+        Unit.PERCENT,
+        Better.UP,
+        where={"field": "first_response_breached", "op": "eq", "value": False},
+        of={"field": "first_response_sla_state", "op": "in", "value": ["met", "breached"]},
+    ),
+    MeasureSpec(
+        "first_response_breached_count",
+        MeasureKind.COUNT_WHERE,
+        Unit.COUNT,
+        Better.DOWN,
+        where={"field": "first_response_breached", "op": "eq", "value": True},
+    ),
 )
 
 # Flow measures (D-114): only in a flow report, which counts per bucket over three timestamps.

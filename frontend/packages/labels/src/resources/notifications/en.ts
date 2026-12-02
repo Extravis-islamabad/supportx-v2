@@ -39,7 +39,14 @@ export const en = {
   'notice.sign_in_secret.expired': 'has run out',
   'notice.sign_in_secret.item_certificate': 'signing certificate',
   'notice.sign_in_secret.item_client_secret': 'client secret',
+  'notification.answers.answer': 'Answer',
+  'notification.answers.question': 'Question',
+  'notification.answers.someone': 'Someone',
   'notification.open_record': 'Open {{id}}',
+  'notification.table_more_rows_one': 'and 1 more row, not shown here',
+  'notification.table_more_rows_other': 'and {{count}} more rows, not shown here',
+  'notification.table_rows_one': '1 row',
+  'notification.table_rows_other': '{{count}} rows',
   'notification_area.announcement': 'Announcements',
   'notification_area.approval_delegation': 'Approval delegations',
   'notification_area.asset': 'Assets',
@@ -146,6 +153,7 @@ export const en = {
   'notification_event.incident.status_changed': 'Status changed',
   'notification_event.incident.workflow_notice': 'A workflow’s message',
   'notification_event.kb_article.approved': 'Article approved',
+  'notification_event.kb_article.feedback': 'A reader said an article did not help, with a comment',
   'notification_event.kb_article.rejected': 'Article sent back',
   'notification_event.kb_article.review_due': 'Article review due',
   'notification_event.kb_article.submitted': 'Article sent for review',
@@ -663,6 +671,12 @@ export const en = {
     '{{ record.display_id }} is published: {{ record.title }}',
   'notification_template.kb_article.approved.subject':
     'Published: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.feedback.body':
+    'Hello {{ recipient.name }},\n\n{{ actor.name }} said the article {{ record.display_id }} "{{ record.title }}" did not help.\n\nTheir comment: {{ article.comment }}\n\nOpen the article’s Feedback tab to see every comment.',
+  'notification_template.kb_article.feedback.in_app':
+    '{{ actor.name }} said {{ record.display_id }} did not help: {{ article.comment }}',
+  'notification_template.kb_article.feedback.subject':
+    'Feedback: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'Hello {{ recipient.name }},\n\n{{ actor.name }} sent the article {{ record.display_id }} "{{ record.title }}" back as a draft.\n\nReason: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -857,7 +871,7 @@ export const en = {
   'notification_template.service_request.approval_fallback.subject':
     'Approval waiting: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'Hello {{ recipient.name }},\n\n{{ requester.name }} asks for {{ record.display_id }} "{{ record.title }}", and it waits for your approval.\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
+    'Hello {{ recipient.name }},\n\n{{ requester.name }} asks for {{ record.display_id }} "{{ record.title }}", and it waits for your approval.\n\n{{ service_request.answers }}\n\nApprove or reject: {{ approval_link }}\n\nThe link works once, for you only, after you sign in.',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} waits for your approval: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -899,7 +913,7 @@ export const en = {
   'notification_template.service_request.ready_to_fulfil.subject':
     'Ready to fulfil: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.received.body':
-    'Hello {{ recipient.name }},\n\nWe received your request "{{ record.title }}" and logged it as {{ record.display_id }}. We will keep you updated.',
+    'Hello {{ recipient.name }},\n\nWe received your request "{{ record.title }}" and logged it as {{ record.display_id }}. We will keep you updated.\n\n{{ service_request.answers }}',
   'notification_template.service_request.received.in_app':
     'We received {{ record.display_id }}: {{ record.title }}',
   'notification_template.service_request.received.subject':
@@ -991,6 +1005,7 @@ export const en = {
   'notification_variable.actor.name': 'Changed by › Name',
   'notification_variable.approval.comment': 'Approval › Comment',
   'notification_variable.approval_link': 'Approval › Link',
+  'notification_variable.article.comment': 'Article › Reader’s comment',
   'notification_variable.article.reason': 'Article › Reason',
   'notification_variable.article.review_on': 'Article › Review date',
   'notification_variable.assignee.name': 'Technician › Name',
@@ -1038,6 +1053,7 @@ export const en = {
   'notification_variable.security.place': 'Sign-in › Approximate place',
   'notification_variable.security.when': 'Sign-in › Time',
   'notification_variable.service_account.name': 'Service account › Name',
+  'notification_variable.service_request.answers': 'Request › Answers',
   'notification_variable.sign_in_secret.expires': 'Single sign-on › Runs out on',
   'notification_variable.sign_in_secret.item': 'Single sign-on › What runs out',
   'notification_variable.sign_in_secret.left': 'Single sign-on › Time left',

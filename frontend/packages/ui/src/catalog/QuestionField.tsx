@@ -7,6 +7,8 @@ import type { CatalogQuestion } from '@supportx/api-client';
 import { useLabel } from '../appearance';
 import { lengthLimit } from '../lengthLimit';
 import { LONG_TEXT_MAX, TEXT_MAX, textIn, type QuestionValue } from './answers';
+import { TableInput } from './TableAnswer';
+import { LookupField } from './LookupField';
 
 // One catalog form question, by its kind (WP-030 REQ-SR-003, WP-031 plan D6), for the console's
 // raise page, the portal's request form and the admin preview. Values are what the API takes:
@@ -21,6 +23,8 @@ export interface QuestionFieldProps {
   locale: string;
   /** Read-only (the admin preview): shown as on the form, nothing can be typed. */
   disabled?: boolean;
+  /** The requested-for person, for an asset lookup scoped to "mine" (WP-047b S2c). */
+  forUser?: string | null;
   /** The app's own people picker (the console and the portal search people differently). */
   renderPerson?: (props: {
     id: string;
@@ -53,11 +57,14 @@ export function QuestionField({
   disabled = false,
   renderPerson,
   renderFiles,
+  forUser = null,
 }: QuestionFieldProps) {
   const t = useLabel();
   const id = `sr-q-${question.key}`;
   const label = textIn(question.label, locale) || question.key;
   const common = { id, 'aria-label': label, 'data-testid': id, disabled };
+  // A list of codes or file IDs (a table's rows are objects, never one of these).
+  const codes = Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
   const text = typeof value === 'string' ? value : '';
   switch (question.kind) {
     case 'choice':
@@ -86,11 +93,36 @@ export function QuestionField({
       return (
         <Checkbox.Group
           {...common}
-          value={Array.isArray(value) ? value : []}
+          value={codes}
           onChange={(next) => {
             onChange(next);
           }}
           options={optionWords(question, locale)}
+        />
+      );
+    case 'asset':
+    case 'ci':
+    case 'site':
+    case 'department':
+      return (
+        <LookupField
+          question={question}
+          value={value}
+          onChange={onChange}
+          forUser={forUser}
+          disabled={disabled}
+          id={id}
+          label={label}
+        />
+      );
+    case 'table':
+      return (
+        <TableInput
+          question={question}
+          value={value}
+          onChange={onChange}
+          locale={locale}
+          disabled={disabled}
         />
       );
     case 'yes_no':
@@ -174,7 +206,7 @@ export function QuestionField({
       ) : (
         renderFiles({
           id,
-          value: Array.isArray(value) ? value : [],
+          value: codes,
           onChange: (next) => {
             onChange(next);
           },

@@ -41,7 +41,14 @@ export const ur: LabelResource = {
   'notice.sign_in_secret.expired': 'ختم ہو چکی ہے',
   'notice.sign_in_secret.item_certificate': 'دستخطی سرٹیفکیٹ',
   'notice.sign_in_secret.item_client_secret': 'کلائنٹ کی خفیہ کلید',
+  'notification.answers.answer': 'جواب',
+  'notification.answers.question': 'سوال',
+  'notification.answers.someone': 'کوئی شخص',
   'notification.open_record': '{{id}} کھولیں',
+  'notification.table_more_rows_one': 'اور 1 قطار جو یہاں نہیں دکھائی گئی',
+  'notification.table_more_rows_other': 'اور {{count}} قطاریں جو یہاں نہیں دکھائی گئیں',
+  'notification.table_rows_one': '1 قطار',
+  'notification.table_rows_other': '{{count}} قطاریں',
   'notification_area.announcement': 'اعلانات',
   'notification_area.approval_delegation': 'منظوری کی تفویضات',
   'notification_area.asset': 'اثاثے',
@@ -149,6 +156,8 @@ export const ur: LabelResource = {
   'notification_event.incident.status_changed': 'حالت بدلی',
   'notification_event.incident.workflow_notice': 'ورک فلو کا پیغام',
   'notification_event.kb_article.approved': 'مضمون منظور ہوا',
+  'notification_event.kb_article.feedback':
+    'ایک قاری نے تبصرے کے ساتھ کہا کہ مضمون مددگار نہیں تھا',
   'notification_event.kb_article.rejected': 'مضمون واپس بھیجا گیا',
   'notification_event.kb_article.review_due': 'مضمون کے جائزے کا وقت',
   'notification_event.kb_article.submitted': 'مضمون جائزے کے لیے بھیجا گیا',
@@ -668,6 +677,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }} شائع ہو گیا: {{ record.title }}',
   'notification_template.kb_article.approved.subject':
     'شائع شدہ: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.feedback.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے کہا کہ مضمون {{ record.display_id }} "{{ record.title }}" مددگار نہیں تھا۔\n\nان کا تبصرہ: {{ article.comment }}\n\nتمام تبصرے دیکھنے کے لیے مضمون کا رائے والا ٹیب کھولیں۔',
+  'notification_template.kb_article.feedback.in_app':
+    '{{ actor.name }} نے کہا کہ {{ record.display_id }} مددگار نہیں تھا: {{ article.comment }}',
+  'notification_template.kb_article.feedback.subject':
+    'رائے: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے مضمون {{ record.display_id }} "{{ record.title }}" مسودے کے طور پر واپس بھیج دیا۔\n\nوجہ: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -862,7 +877,7 @@ export const ur: LabelResource = {
   'notification_template.service_request.approval_fallback.subject':
     'منظوری منتظر: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ requester.name }} نے {{ record.display_id }} «{{ record.title }}» کی درخواست کی ہے، اور یہ آپ کی منظوری کی منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ requester.name }} نے {{ record.display_id }} «{{ record.title }}» کی درخواست کی ہے، اور یہ آپ کی منظوری کی منتظر ہے۔\n\n{{ service_request.answers }}\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} آپ کی منظوری کا منتظر ہے: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -904,7 +919,7 @@ export const ur: LabelResource = {
   'notification_template.service_request.ready_to_fulfil.subject':
     'تکمیل کے لیے تیار: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.received.body':
-    'السلام علیکم {{ recipient.name }}،\n\nہمیں آپ کی درخواست «{{ record.title }}» موصول ہوئی اور اسے {{ record.display_id }} کے طور پر درج کر لیا گیا۔ ہم آپ کو باخبر رکھیں گے۔',
+    'السلام علیکم {{ recipient.name }}،\n\nہمیں آپ کی درخواست «{{ record.title }}» موصول ہوئی اور اسے {{ record.display_id }} کے طور پر درج کر لیا گیا۔ ہم آپ کو باخبر رکھیں گے۔\n\n{{ service_request.answers }}',
   'notification_template.service_request.received.in_app':
     '{{ record.display_id }} موصول ہوئی: {{ record.title }}',
   'notification_template.service_request.received.subject':
@@ -995,6 +1010,7 @@ export const ur: LabelResource = {
   'notification_variable.actor.name': 'تبدیل کنندہ › نام',
   'notification_variable.approval.comment': 'منظوری دینے والے کا تبصرہ',
   'notification_variable.approval_link': 'منظوری › لنک',
+  'notification_variable.article.comment': 'مضمون › قاری کا تبصرہ',
   'notification_variable.article.reason': 'مضمون › وجہ',
   'notification_variable.article.review_on': 'مضمون › جائزے کی تاریخ',
   'notification_variable.assignee.name': 'تکنیکی ماہر › نام',
@@ -1042,6 +1058,7 @@ export const ur: LabelResource = {
   'notification_variable.security.place': 'سائن اِن › تقریبی مقام',
   'notification_variable.security.when': 'سائن اِن › وقت',
   'notification_variable.service_account.name': 'سروس اکاؤنٹ › نام',
+  'notification_variable.service_request.answers': 'درخواست › جوابات',
   'notification_variable.sign_in_secret.expires': 'سنگل سائن آن › ختم ہونے کی تاریخ',
   'notification_variable.sign_in_secret.item': 'سنگل سائن آن › کیا ختم ہو رہا ہے',
   'notification_variable.sign_in_secret.left': 'سنگل سائن آن › باقی وقت',
