@@ -121,3 +121,46 @@ def test_an_emergency_release_always_needs_its_review() -> None:
     assert not closing.review_open(
         WorkItem(type="change", status="x", stage_path="emergency"), none, listed
     )
+
+
+async def _offer(world: World, item: dict[str, Any], to: str) -> list[tuple[str, str]]:
+    panel = await world.call("GET", f"{REL}/{item['id']}/stages", world.a, world.a.admin)
+    assert panel.status_code == 200, panel.text
+    move = next(m for m in panel.json()["moves"] if m["to_status"] == to)
+    return [(m["field"], m["code"]) for m in move["missing"]]
+
+
+async def test_the_offer_lists_what_a_resolving_or_closing_move_enforces(world: World) -> None:
+    """QA 2026-12-02: "Training completed" resolves, so its offer asks for the resolution.
+
+    Before, the offer said nothing was missing and the move was then refused (422 resolution):
+    no release could leave Training in the console. The offer and the move now share the rule.
+    """
+    a = world.a
+    rules = await _rules(
+        world, a, REL, resolve_requires=["resolution"], close_requires=["closure_code"]
+    )
+    assert rules.status_code == 200, rules.text
+    training = await _at(world, await a_release(world, a), "training_in_progress", "training")
+    assert await _offer(world, training, "training_completed") == [("resolution", "required")]
+    # A move that does not resolve or close asks for none of them.
+    assert ("resolution", "required") not in await _offer(world, training, "closure_canceled")
+    bare = await world.call(
+        "POST",
+        f"{REL}/{training['id']}/moves",
+        a,
+        a.admin,
+        json={"to_status": "training_completed"},
+        headers={"If-Match": f'"{training["version"]}"', **CONSOLE},
+    )
+    assert bare.status_code == 422, bare.text
+    assert [(e["field"], e["code"]) for e in bare.json()["errors"]] == [
+        ("body.resolution", "required")
+    ]
+    assert (await _move(world, training, "training_completed")).status_code == 200
+
+    # Closing asks for the closure code once, never the review condition (not a field).
+    listed = await _rules(world, a, REL, close_requires=["closure_code", "review_completed"])
+    assert listed.status_code == 200, listed.text
+    reviewing = await _at(world, await a_release(world, a), "review_in_progress", "review")
+    assert await _offer(world, reviewing, "review_completed") == [("closure_code", "required")]

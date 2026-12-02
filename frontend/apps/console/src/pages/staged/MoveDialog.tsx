@@ -31,6 +31,10 @@ const CUSTOM = 'custom.';
 // A plan section a stage needs (`plan.backout`): written on the Plan tab, with its own version
 // and history, never in the move's request. The dialog says so and waits for it.
 const PLAN = 'plan.';
+// The closing rules' own move fields: the dialog asks for each once, whatever else is missing.
+const RESOLUTION = 'resolution';
+const CLOSURE_CODE = 'closure_code';
+const MOVE_OWN: ReadonlySet<string> = new Set([RESOLUTION, CLOSURE_CODE]);
 const isDate = (field: string) => /_(start|end)$/.test(field);
 const filled = (v: unknown) =>
   v !== undefined && v !== null && v !== '' && !(Array.isArray(v) && v.length === 0);
@@ -234,7 +238,12 @@ export function StagedMoveDialog({
   const closing = move.lands_in === 'closure_closed';
   const all = move.missing ?? [];
   const plans = all.filter((m) => m.field.startsWith(PLAN));
-  const missing = all.filter((m) => !m.field.startsWith(PLAN));
+  // The move's own fields (the closure rules, as the server offers them): asked once each,
+  // below, never as record fields (a release's "Training completed" resolves, QA 2026-12-02).
+  const asksResolution = all.some((m) => m.field === RESOLUTION);
+  const asksCode = closing || all.some((m) => m.field === CLOSURE_CODE);
+  const showsText = asksResolution || (closing && path === 'changes');
+  const missing = all.filter((m) => !m.field.startsWith(PLAN) && !MOVE_OWN.has(m.field));
   const wantsCustom = missing.some((m) => m.field.startsWith(CUSTOM));
   const customFields = useCustomFields(KINDS[path].entity, false, wantsCustom);
   const customByName = new Map<string, CustomField>(
@@ -254,7 +263,8 @@ export function StagedMoveDialog({
     plans.length === 0 &&
     (!needsReason || reason.trim() !== '') &&
     missing.every((m) => filled(fields[m.field])) &&
-    (!closing || closureCode !== undefined);
+    (!asksCode || closureCode !== undefined) &&
+    (!asksResolution || closingText.trim() !== '');
   const submit = () => {
     moving.mutate(
       {
@@ -265,10 +275,8 @@ export function StagedMoveDialog({
           reason_text: reason.trim() === '' ? null : reason.trim(),
           fields: missing.length > 0 ? fields : null,
           confirm_open_work: openWork !== null,
-          closure_code: closing ? (closureCode ?? null) : null,
-          ...(closing && path === 'changes' && closingText.trim() !== ''
-            ? { resolution: closingText.trim() }
-            : {}),
+          closure_code: asksCode ? (closureCode ?? null) : null,
+          ...(showsText && closingText.trim() !== '' ? { resolution: closingText.trim() } : {}),
         },
       },
       {
@@ -355,7 +363,7 @@ export function StagedMoveDialog({
             />
           </Form.Item>
         ))}
-        {closing && (
+        {asksCode && (
           <Form.Item label={t('work_item.field.closure_code')} required htmlFor="move-closure-code">
             <Select
               id="move-closure-code"
@@ -371,8 +379,16 @@ export function StagedMoveDialog({
             />
           </Form.Item>
         )}
-        {closing && path === 'changes' && (
-          <Form.Item label={t('staged.move.closing_description')} htmlFor="move-closing-text">
+        {showsText && (
+          <Form.Item
+            label={
+              closing && path === 'changes'
+                ? t('staged.move.closing_description')
+                : t('work_item.field.resolution')
+            }
+            required={asksResolution}
+            htmlFor="move-closing-text"
+          >
             <Input.TextArea
               id="move-closing-text"
               rows={3}
