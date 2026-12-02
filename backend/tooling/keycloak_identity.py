@@ -1007,6 +1007,8 @@ async def _permission_moved(
     return [k for k, v in held.items() if v != permission[k]]
 
 
+# Follow-up (pending Haider, the coordinator recommends it): a dev-only quick-sign-in client, so the
+# console and portal never carry the password grant and this env-based baseline goes (D-151).
 def password_grant_shipped(keycloak_url: str, quick_sign_in: str | None) -> bool:
     """The dev realm's password grant is shipped only with the quick sign-in on, on loopback."""
     on = (quick_sign_in or "").strip().lower() == "true"
