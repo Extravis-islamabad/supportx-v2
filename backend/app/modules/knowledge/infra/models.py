@@ -386,6 +386,8 @@ class KbImport(TenantEntity):
     file_name: Mapped[str] = mapped_column(String(255))
     file_format: Mapped[str] = mapped_column(String(10))
     file_id: Mapped[uuid.UUID | None]
+    # When the kept file was deleted after FILE_RETENTION_DAYS (file_id is then empty).
+    file_purged_at: Mapped[datetime | None]
     status: Mapped[str] = mapped_column(String(20), server_default="queued")
     total: Mapped[int] = mapped_column(Integer, server_default="0")
     processed: Mapped[int] = mapped_column(Integer, server_default="0")

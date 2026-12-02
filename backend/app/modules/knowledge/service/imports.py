@@ -32,7 +32,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
 from sqlalchemy import func, select, text
@@ -53,7 +53,11 @@ from app.core.tenancy import TenantContext
 from app.modules.identity_access import Subject, person_by_email, subject_for
 from app.modules.knowledge.domain.imports import (
     FILE_NOT_READY,
+    FILE_PURGED,
+    FILE_RETENTION_DAYS,
     IMPORT_LIMITS,
+    IMPORTER_INACTIVE,
+    IMPORTER_NOT_ALLOWED,
     MAX_IMPORT_PROBLEMS,
     MAX_IMPORT_ROWS,
     ArticleRow,
@@ -80,6 +84,7 @@ from app.modules.knowledge.service.articles import (
     settings_row,
     update_article,
 )
+from app.modules.knowledge.service.import_files import RECORD_TYPE
 from app.modules.knowledge.service.topics import AUDIENCE_FIELDS, create_topic
 from app.shared import sheets
 from app.shared.clock import system_clock
@@ -87,6 +92,7 @@ from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.files.ports import OwnerType
 from app.shared.files.service.access import read_file
+from app.shared.files.service.cleanup import purge_record
 from app.shared.files.service.core import FileServices
 from app.shared.files.service.uploads import Target, upload
 from app.shared.history.conflicts import stale_version
@@ -98,6 +104,7 @@ BATCH_SECONDS = 5.0  # and at most about this long: the ID counter's row lock en
 SOURCE: Literal["import"] = "import"
 FILE_SOURCE = "knowledge"  # the files service's source for knowledge uploads
 PENDING_PER_TICK = 20
+PURGE_PER_TICK = 50  # finished imports whose file is purged per tenant and tick
 # File format names and caps, sent as values so labels isolate them (the people import's rule).
 FORMAT_WORDS = {
     "csv": "CSV (UTF-8)",
@@ -226,6 +233,8 @@ async def start_run(
         )  # fmt: skip
     if job.status != KbImportStatus.CHECKED or not job.dry_run:
         raise Conflict(code="kb_import_not_checked", params={"status": job.status})
+    if job.file_id is None:  # past FILE_RETENTION_DAYS: the file is gone, upload it again
+        raise Conflict(code="kb_import_file_purged")
     job.dry_run = False
     job.publish = job.publish and may_publish(subject)
     job.status = KbImportStatus.QUEUED.value
@@ -274,6 +283,53 @@ async def run_kb_imports(database: Database, settings: Settings) -> None:
             except Exception:  # one broken import must not stop the others; it is logged
                 log.exception("kb_import_failed", import_id=str(ref[0]))
                 await _finish(database, tenant, ref, failure="unexpected")
+        try:
+            await purge_old_files(database, services, tenant)
+        except Exception:  # storage down: the files wait for a later tick; logged
+            log.exception("kb_import_purge_failed", tenant_id=str(tenant))
+
+
+async def purge_old_files(
+    database: Database, services: FileServices, tenant: uuid.UUID, *, now: datetime | None = None
+) -> int:
+    """Delete the kept file of imports finished more than FILE_RETENTION_DAYS ago.
+
+    Through the files service's own record purge (`purge_record`: the object, the row, the
+    tenant's usage), as other owners purge theirs; never SQL on the files tables. The import
+    keeps its counts, results and problems; `file_purged_at` says the file is gone. A file
+    storage refused to delete stays linked and is tried again on a later tick. Returns how many
+    imports lost their file.
+    """
+    moment = now or datetime.now(UTC)
+    cutoff = moment - timedelta(days=FILE_RETENTION_DAYS)
+    finished = func.coalesce(KbImport.finished_at, KbImport.checked_at, KbImport.created_at)
+    done = 0
+    async with database.tenant_session(TenantContext(tenant)) as session:
+        jobs = list(
+            await session.scalars(
+                select(KbImport)
+                .where(
+                    KbImport.status.in_(
+                        (KbImportStatus.DONE, KbImportStatus.FAILED, KbImportStatus.CHECKED)
+                    ),
+                    KbImport.file_id.is_not(None),
+                    finished < cutoff,
+                )
+                .order_by(KbImport.created_at, KbImport.id)
+                .limit(PURGE_PER_TICK)
+                .with_for_update(skip_locked=True)
+            )
+        )
+        for job in jobs:
+            purged = await purge_record(session, services, RECORD_TYPE, job.id)
+            if purged.left:
+                continue  # storage refused: keep the link, try again later
+            job.file_id, job.file_purged_at = None, moment
+            job.version += 1
+            done += 1
+    if done:
+        log.info("kb_import_files_purged", imports=done)
+    return done
 
 
 async def _pending(database: Database, tenant: uuid.UUID) -> list[tuple[uuid.UUID, uuid.UUID]]:
@@ -293,12 +349,20 @@ async def _pending(database: Database, tenant: uuid.UUID) -> list[tuple[uuid.UUI
     return [(row.id, row.created_by) for row in rows]
 
 
+def _check_importer(subject: Subject) -> None:
+    """ImportRefused unless the importer may still import (labelled failure codes)."""
+    if not subject.grants and not subject.is_tenant_admin:
+        raise ImportRefused(IMPORTER_INACTIVE)
+    if not subject.holds(IMPORT):
+        raise ImportRefused(IMPORTER_NOT_ALLOWED)
+
+
 async def _read(
     session: AsyncSession, services: FileServices, subject: Subject, job: KbImport
 ) -> list[tuple[int, dict[str, str]]] | None:
     """The file's rows; None while the scan has not cleared it. ImportRefused: never readable."""
     if job.file_id is None:
-        raise ImportRefused(FILE_NOT_READY)
+        raise ImportRefused(FILE_PURGED if job.file_purged_at is not None else FILE_NOT_READY)
     try:
         content = await read_file(
             session, services, subject, job.file_id, max_bytes=IMPORT_LIMITS.max_file_bytes
@@ -326,6 +390,9 @@ async def _run(
             return
         subject = await subject_for(session, tenant, importer)
         try:
+            # Re-checked at run time, before the file is opened: a deactivated or erased
+            # importer compiles to a subject that holds nothing; one who lost the right too.
+            _check_importer(subject)
             rows = await _read(session, services, subject, job)
         except ImportRefused as refused:
             job.status, job.failure = KbImportStatus.FAILED.value, refused.code

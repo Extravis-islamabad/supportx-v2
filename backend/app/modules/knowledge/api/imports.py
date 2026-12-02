@@ -68,6 +68,8 @@ class KbImportOut(BaseModel):
     file_name: str
     file_format: Literal["csv", "xlsx"]
     file_id: uuid.UUID | None
+    # Set once the kept file was deleted (90 days after the import finished); file_id is null.
+    file_purged_at: datetime | None = None
     status: KbImportStatus
     total: int
     processed: int

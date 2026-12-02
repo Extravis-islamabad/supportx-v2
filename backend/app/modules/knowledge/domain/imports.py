@@ -59,6 +59,12 @@ UNKNOWN_COLUMN = "unknown_column"
 MISSING_COLUMN = "missing_column"
 DUPLICATE_COLUMN = "duplicate_column"
 FILE_NOT_READY = "file_not_ready"  # the stored file is blocked by the virus scan, or gone
+FILE_PURGED = "file_purged"  # the kept file passed FILE_RETENTION_DAYS and was deleted
+IMPORTER_INACTIVE = "importer_inactive"  # deactivated or erased since the upload
+IMPORTER_NOT_ALLOWED = "importer_not_allowed"  # no longer holds knowledge.import
+# How long a finished import keeps its uploaded file (lane C's pre-review, 2026-12-02). The
+# job's row, counts and problems stay; only the stored file goes.
+FILE_RETENTION_DAYS = 90
 
 
 class KbImportMode(StrEnum):

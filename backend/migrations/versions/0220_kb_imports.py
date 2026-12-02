@@ -4,7 +4,8 @@
   of the shared files service, never a column), progress, per-row outcomes and problems (codes
   only), the topics the run made. Tenant-scoped with RLS forced, actor audit, and no DELETE
   grant (history is kept, AC4).
-- `file_links.owner_type` gains `kb_import` (the uploaded file, kept for the history).
+- `file_links.owner_type` gains `kb_import` (the uploaded file, kept for the history until a
+  finished import is 90 days old; then the file goes and `file_purged_at` says when).
 
 The new permission `knowledge.import` needs no rows: built-in roles' grants are computed from
 the module's PermissionSpec (knowledge_manager and the tenant admin); custom roles get it only
@@ -89,6 +90,7 @@ def upgrade() -> None:
         sa.Column("file_name", sa.String(255), nullable=False),
         sa.Column("file_format", sa.String(10), nullable=False),
         sa.Column("file_id", sa.Uuid(), nullable=True),
+        sa.Column("file_purged_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("status", sa.String(20), server_default="queued", nullable=False),
         _count("total"),
         _count("processed"),

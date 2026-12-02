@@ -419,3 +419,171 @@ async def test_kb_imports_are_isolated_by_rls_and_tenant_b_sees_nothing_of_a(
             )
             == 0
         )
+
+
+# --- lane C's pre-review (2026-12-02): retention, the importer at run time, the dry run ---------
+
+
+async def _importer(world: World, user: uuid.UUID) -> uuid.UUID:
+    """Give `user` a role that may import (not approve); returns the role."""
+    a = world.a
+    made = await role(
+        world, a, f"Importer {uuid.uuid4().hex[:4]}",
+        [
+            ("knowledge.import", "all"),
+            ("knowledge.view", "all"),
+            ("knowledge.create", "all"),
+            ("knowledge.edit_own", "own"),
+            ("knowledge.submit", "own"),
+            ("knowledge.manage_topics", "all"),
+        ],
+    )  # fmt: skip
+    granted = await world.call("PUT", f"/users/{user}/roles/{made}", a, a.admin)
+    assert granted.status_code == 204, granted.text
+    return made
+
+
+async def test_a_deactivated_importer_is_refused_before_the_file_is_read(
+    world: World, files: FileServices
+) -> None:
+    a = world.a
+    del files
+    await _importer(world, a.tech_b)
+    started = await _upload(world, a, _csv(["Inactive,Importer,<p>x</p>"]), user=a.tech_b)
+    assert started.status_code == 201, started.text
+    person = await world.call("GET", f"/users/{a.tech_b}", a, a.admin)
+    left = await world.call(
+        "POST", f"/users/{a.tech_b}/deactivate", a, a.admin,
+        headers={"If-Match": person.headers["ETag"], **CONSOLE},
+    )  # fmt: skip
+    assert left.status_code == 200, left.text
+    await _run_jobs(world)
+    job = await _job(world, a, started.json()["id"])
+    assert (job["status"], job["failure"]) == ("failed", "importer_inactive")
+    assert (job["total"], job["processed"]) == (0, 0)  # refused before the file was read
+
+
+async def test_an_importer_who_lost_the_right_is_refused_at_run_time(
+    world: World, files: FileServices
+) -> None:
+    a = world.a
+    del files
+    importer = await _importer(world, a.tech_c)
+    title = f"Lost right {uuid.uuid4().hex[:6]}"
+    started = await _upload(world, a, _csv([f"{title},Rights,<p>x</p>"]), user=a.tech_c)
+    assert started.status_code == 201, started.text
+    await _run_jobs(world)
+    checked = await _job(world, a, started.json()["id"], a.tech_c)
+    assert checked["status"] == "checked"
+    ran = await world.call(
+        "POST", f"{BASE}/{checked['id']}/run", a, a.tech_c, headers=_match(checked["version"])
+    )
+    assert ran.status_code == 200, ran.text
+    # The right goes between the run being queued and the job reading the file.
+    removed = await world.call("DELETE", f"/users/{a.tech_c}/roles/{importer}", a, a.admin)
+    assert removed.status_code in {200, 204}, removed.text
+    await _run_jobs(world)
+    job = await _job(world, a, checked["id"])
+    assert (job["status"], job["failure"]) == ("failed", "importer_not_allowed")
+    made = await world.sql(
+        "SELECT count(*) AS n FROM kb_article_versions WHERE tenant_id = $1 AND title = $2",
+        a.tenant,
+        title,
+    )
+    assert made[0]["n"] == 0
+
+
+async def test_finished_imports_lose_their_file_after_90_days_and_keep_their_results(
+    world: World, files: FileServices
+) -> None:
+    a = world.a
+    old = await _checked(world, a, _csv([f"Old {uuid.uuid4().hex[:6]},Retention,<p>o</p>"]))
+    recent = await _checked(world, a, _csv([f"New {uuid.uuid4().hex[:6]},Retention,<p>n</p>"]))
+    assert old["status"] == recent["status"] == "checked"
+    await world.sql(
+        "UPDATE kb_imports SET checked_at = now() - interval '91 days'"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(old["id"]),
+    )
+    database = Database(
+        create_engine(world.db.app_url, application_name="test", use_null_pool=True)
+    )
+    try:
+        assert await imports.purge_old_files(database, files, a.tenant) == 1
+        # Nothing else is due, and the next tick does nothing more.
+        assert await imports.purge_old_files(database, files, a.tenant) == 0
+    finally:
+        await database.dispose()
+    purged = await _job(world, a, old["id"])
+    assert purged["file_id"] is None
+    assert purged["file_purged_at"] is not None
+    assert (purged["created_count"], purged["results"]) == (old["created_count"], old["results"])
+    links = await world.sql(
+        "SELECT count(*) AS n FROM file_links WHERE tenant_id = $1 AND file_id = $2",
+        a.tenant,
+        uuid.UUID(old["file_id"]),
+    )
+    assert links[0]["n"] == 0
+    gone = await world.call(
+        "POST", f"/files/{old['file_id']}/link", a, a.admin,
+        json={"disposition": "attachment"}, headers=CONSOLE,
+    )  # fmt: skip
+    assert gone.status_code == 404
+    assert problem(
+        await world.call(
+            "POST", f"{BASE}/{old['id']}/run", a, a.admin, headers=_match(purged["version"])
+        )
+    ) == (409, "kb_import_file_purged")
+    kept = await _job(world, a, recent["id"])
+    assert kept["file_id"] == recent["file_id"]
+    assert kept["file_purged_at"] is None
+    link = await world.call(
+        "POST", f"/files/{recent['file_id']}/link", a, a.admin,
+        json={"disposition": "attachment"}, headers=CONSOLE,
+    )  # fmt: skip
+    assert link.status_code == 200, link.text
+
+
+async def test_a_dry_run_writes_no_article_events_and_problems_hold_no_values(
+    world: World, files: FileServices
+) -> None:
+    a = world.a
+    del files
+    secret = f"value-{uuid.uuid4().hex}"
+    events = (
+        "SELECT count(*) AS n FROM outbox_events WHERE envelope->>'tenant_id' = $1"
+        " AND envelope->>'event_type' IN"
+        " ('knowledge.article.saved', 'knowledge.topic.saved', 'knowledge.article.workflow')"
+    )
+    before = await world.sql(events, str(a.tenant))
+    content = (
+        "title,topic_path,body_html,owner_email,review_on\n"
+        f"Good {secret},Events {secret},<p>{secret}</p>,,\n"
+        f"Bad,Events,<p>x</p>,{secret},\n"
+        f"Bad date,Events,<p>x</p>,,{secret}\n"
+    ).encode()
+    job = await _checked(world, a, content)
+    assert job["status"] == "checked"
+    assert (job["created_count"], job["failed_count"]) == (1, 2)
+    after = await world.sql(events, str(a.tenant))
+    assert after[0]["n"] == before[0]["n"]  # rolled back with each row's savepoint
+    assert {(p["field"], p["code"]) for p in job["problems"]} == {
+        ("owner_email", "invalid_email"),
+        ("review_on", "invalid_date"),
+    }
+    stored = await world.sql(
+        "SELECT problems::text AS problems, results::text AS results FROM kb_imports"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(job["id"]),
+    )
+    assert secret not in stored[0]["problems"]
+    assert secret not in stored[0]["results"]
+    progress = await world.sql(
+        "SELECT envelope::text AS envelope FROM outbox_events WHERE envelope->>'tenant_id' = $1"
+        " AND envelope->>'event_type' = 'knowledge.import.progressed'",
+        str(a.tenant),
+    )
+    assert progress
+    assert all(secret not in row["envelope"] for row in progress)
