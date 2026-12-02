@@ -3011,6 +3011,9 @@ export const ar: LabelResource = {
   'status_category.open': 'مفتوحة',
   'status_category.paused': 'قيد الانتظار',
   'status_category.resolved': 'محلولة',
+  'survey.mail.body':
+    'مرحبًا {{name}}،\n\nكيف كان أداؤنا في {{id}}: {{subject}}؟ اختر إجابة واحدة:\n{{levels}}\n\nأو افتح الاستبيان: {{open}}\n\nيبقى الاستبيان مفتوحًا حتى {{expires}}.',
+  'survey.mail.subject': 'كيف كان أداؤنا؟ ({{survey}})',
   'task.field.actual_end': 'الانتهاء الفعلي',
   'task.field.actual_start': 'البدء الفعلي',
   'task.field.depends_on': 'تنتظر',

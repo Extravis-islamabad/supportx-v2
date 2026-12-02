@@ -2695,6 +2695,9 @@ export const ur: LabelResource = {
   'status_category.open': 'کھلا',
   'status_category.paused': 'انتظار میں',
   'status_category.resolved': 'حل شدہ',
+  'survey.mail.body':
+    'السلام علیکم {{name}}،\n\n{{id}}: {{subject}} میں ہماری کارکردگی کیسی رہی؟ جواب کے لیے ایک چنیں:\n{{levels}}\n\nیا سروے کھولیں: {{open}}\n\nسروے {{expires}} تک کھلا رہے گا۔',
+  'survey.mail.subject': 'ہماری کارکردگی کیسی رہی؟ ({{survey}})',
   'task.field.actual_end': 'اصل اختتام',
   'task.field.actual_start': 'اصل آغاز',
   'task.field.depends_on': 'انتظار کرتا ہے',
