@@ -16,8 +16,8 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
 
 import {
   ApiError,
@@ -81,6 +81,8 @@ import { PRIORITY_COLOURS } from '../incidents/priorityColours';
 import { DrillDrawer, type Drill } from './DrillDrawer';
 import { ExportButton, MyExportsButton } from './exports';
 import { useLiveReportRefresh } from './liveRefresh';
+import { useLeaveGuard } from '../admin/useLeaveGuard';
+import { AddToDashboardButton } from './addToDashboard';
 import { ScheduleButton } from './schedules';
 import { drillable, reportFieldOffered, useReportWords, type ReportWords } from './names';
 
@@ -209,6 +211,19 @@ function ReportView({ latest }: { latest: Base }) {
     setView(next.definition.chart === 'table' ? 'table' : 'chart');
   };
   const edited = JSON.stringify(definition) !== JSON.stringify(base.definition);
+  // REQ-RPT-040 AC2: leaving a report with unsaved changes asks first. The page's own moves
+  // (to the copy just saved, back to the list after deleting) go without asking.
+  const ownMove = useRef(false);
+  useLeaveGuard(edited, () => ownMove.current);
+  const goOwn = (to: string) => {
+    ownMove.current = true;
+    void navigate(to);
+  };
+  // The same page may show the next report: guard its own edits again.
+  const { pathname } = useLocation();
+  useEffect(() => {
+    ownMove.current = false;
+  }, [pathname]);
   // A newer save made elsewhere is taken while nothing is edited here; with edits, saving
   // meets it in the conflict dialog.
   if (latest.saved?.version !== base.saved?.version && !edited) load(latest);
@@ -271,6 +286,11 @@ function ReportView({ latest }: { latest: Base }) {
               title={base.name}
               changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
             />
+            <AddToDashboardButton
+              reportRef={base.ref}
+              title={base.name}
+              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
+            />
             <MyExportsButton />
             <Actions
               copying={copying}
@@ -280,8 +300,12 @@ function ReportView({ latest }: { latest: Base }) {
               onLoad={load}
               definition={definition}
               canSave={problems.size === 0 && can('reports.create')}
-              onSaved={(id) => void navigate(`/reports/${id}`)}
-              onDeleted={() => void navigate('/reports')}
+              onSaved={(id) => {
+                goOwn(`/reports/${id}`);
+              }}
+              onDeleted={() => {
+                goOwn('/reports');
+              }}
             />
           </>
         }

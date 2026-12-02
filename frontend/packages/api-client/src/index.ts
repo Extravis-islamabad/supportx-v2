@@ -846,6 +846,7 @@ export {
 export {
   DASHBOARD_ME,
   DASHBOARD_MY_GROUPS,
+  useAppendWidget,
   useCreateDashboard,
   useDashboard,
   useDashboards,
@@ -866,6 +867,7 @@ export {
   type DashboardRecords,
   type DashboardWidget,
   type WidgetCatalogue,
+  type WidgetAppendInput,
   type WidgetCatalogueEntry,
 } from './dashboards';
 export {

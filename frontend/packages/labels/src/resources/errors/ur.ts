@@ -483,6 +483,8 @@ export const ur: LabelResource = {
     'اس قسم کے ریکارڈ کی کوئی اقسام نہیں جن تک فیلڈ محدود کی جا سکے۔',
   'errors.field.custom_field_sensitive_unsupported':
     'اس قسم کے ریکارڈ کی فیلڈز کو حساس نشان زد نہیں کیا جا سکتا۔',
+  'errors.field.dashboard_full':
+    'یہ ڈیش بورڈ بھر چکا ہے ({{max}} ویجٹ)۔ ایک ہٹائیں یا دوسرا ڈیش بورڈ منتخب کریں۔',
   'errors.field.dashboard_not_shared':
     'کسی کردار کا ہوم صرف بلٹ اِن یا شیئر شدہ ڈیش بورڈ ہو سکتا ہے۔',
   'errors.field.date_format_unknown': 'فہرست میں سے تاریخ کی شکل چنیں۔',

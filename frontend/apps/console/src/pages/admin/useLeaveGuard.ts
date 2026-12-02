@@ -7,13 +7,14 @@ import { useLabel } from '@supportx/ui';
 /**
  * Leaving a settings page with unsaved changes asks first (QA6S-SHELL-05): a link, the menu or
  * the back button inside the app. Closing or reloading the tab is asked by `StickySaveBar`.
+ * `allow`, read when a move starts: true lets the page's own moves through (after saving a copy).
  */
-export function useLeaveGuard(dirty: boolean): void {
+export function useLeaveGuard(dirty: boolean, allow?: () => boolean): void {
   const t = useLabel();
   const { modal } = App.useApp();
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      dirty && currentLocation.pathname !== nextLocation.pathname,
+      dirty && currentLocation.pathname !== nextLocation.pathname && !(allow?.() ?? false),
   );
   // One question per attempt: the effect runs again while the blocker stays blocked.
   const asking = useRef(false);

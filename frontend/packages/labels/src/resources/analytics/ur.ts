@@ -676,6 +676,16 @@ export const ur: LabelResource = {
   'report_schedule_status.paused': 'روکا ہوا',
   'report_week_start.monday': 'پیر',
   'report_week_start.sunday': 'اتوار',
+  'reports.add_to_dashboard': 'ڈیش بورڈ میں شامل کریں',
+  'reports.add_to_dashboard_none':
+    'کوئی ایسا ڈیش بورڈ نہیں جسے آپ بدل سکیں۔ پہلے ڈیش بورڈز میں ایک بنائیں۔',
+  'reports.add_to_dashboard_ok': 'شامل کریں',
+  'reports.add_to_dashboard_save_first': 'پہلے رپورٹ محفوظ کریں: ڈیش بورڈ محفوظ رپورٹ دکھاتا ہے۔',
+  'reports.add_to_dashboard_size': 'سائز',
+  'reports.add_to_dashboard_title': 'یہ رپورٹ کسی ڈیش بورڈ میں شامل کریں',
+  'reports.add_to_dashboard_which': 'ڈیش بورڈ',
+  'reports.add_to_dashboard_widget_title': 'ویجٹ کا عنوان',
+  'reports.added_to_dashboard': '{{name}} میں شامل کر دیا گیا۔',
   'reports.all_records': 'اس رپورٹ کے تمام ریکارڈز',
   'reports.applied_filters': 'لاگو فلٹرز',
   'reports.as_of': '{{time}} تک کا ڈیٹا',
@@ -758,6 +768,7 @@ export const ur: LabelResource = {
   'reports.not_editable_hint':
     'اس رپورٹ کو صرف اس کا مالک بدل سکتا ہے۔ تبدیلی کے لیے اسے اپنی رپورٹ کے طور پر محفوظ کریں۔',
   'reports.not_set': 'مقرر نہیں',
+  'reports.open_dashboard': 'ڈیش بورڈ کھولیں',
   'reports.or': 'یا',
   'reports.pause': 'روکیں',
   'reports.pdf_records_cut':
@@ -821,4 +832,7 @@ export const ur: LabelResource = {
   'widget_section.reports': 'تیار رپورٹس',
   'widget_section.time': 'وقت',
   'widget_section.trends': 'رجحانات',
+  'widget_size.l': 'پوری چوڑائی',
+  'widget_size.m': 'درمیانہ',
+  'widget_size.s': 'چھوٹا',
 };
