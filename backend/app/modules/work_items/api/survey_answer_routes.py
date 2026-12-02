@@ -107,6 +107,7 @@ async def pending_surveys(
             survey=dict(s.survey),
         )
         for s in found
+        if s.invite.work_item_id is not None  # never a test send (open_for leaves them out)
     ]
 
 

@@ -3288,11 +3288,13 @@ class SurveyInvite(TenantEntity):
             postgresql_where=text("NOT is_test"),
         ),
         CheckConstraint("round >= 0", name="round_not_negative"),
+        # REQ-ADM-074 (0216): a test send has no record; nothing else may leave it empty.
+        CheckConstraint("is_test OR work_item_id IS NOT NULL", name="record_unless_test"),
     )
 
     definition_id: Mapped[uuid.UUID]
     version_number: Mapped[int] = mapped_column(Integer)
-    work_item_id: Mapped[uuid.UUID]
+    work_item_id: Mapped[uuid.UUID | None]  # None only for a test send (REQ-ADM-074)
     requester_id: Mapped[uuid.UUID]
     token_hash: Mapped[str | None] = mapped_column(String(64))
     sent_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -3342,7 +3344,7 @@ class SurveyResponse(TenantEntity):
 
     invite_id: Mapped[uuid.UUID]
     definition_id: Mapped[uuid.UUID]
-    work_item_id: Mapped[uuid.UUID]
+    work_item_id: Mapped[uuid.UUID | None]  # None only for a test send's answer (REQ-ADM-074)
     level: Mapped[str | None] = mapped_column(String(40))
     channel: Mapped[str] = mapped_column(String(20))
     answered_at: Mapped[datetime] = mapped_column(server_default=func.now())

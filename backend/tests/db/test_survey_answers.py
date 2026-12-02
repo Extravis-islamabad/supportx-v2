@@ -12,6 +12,7 @@ import uuid
 from types import SimpleNamespace
 from typing import Any
 
+import asyncpg
 import httpx
 import pytest
 
@@ -195,3 +196,52 @@ async def test_d201_a_read_only_licence_refuses_the_link_answer_as_the_portal_do
         invite,
     )
     assert answered[0]["answered_at"] is None  # nothing recorded; the link still works later
+
+
+async def test_adm074_a_test_send_has_no_record_and_reaches_no_record_scoped_place(
+    world: World,
+) -> None:
+    org = await make_org(world, f"Answer test {uuid.uuid4().hex[:6]}")
+    invite = await _invite(world, org)  # a real one, to borrow its definition and version
+    rows = await world.sql(
+        "SELECT definition_id, version_number FROM survey_invites WHERE tenant_id = $1 AND id = $2",
+        org.tenant,
+        invite,
+    )
+    token, hashed = sending.new_token()
+    test = uuid.uuid4()
+    await world.sql(
+        "INSERT INTO survey_invites (id, tenant_id, definition_id, version_number, work_item_id,"
+        " requester_id, token_hash, expires_at, is_test)"
+        " VALUES ($1, $2, $3, $4, NULL, $5, $6, now() + interval '1 day', true)",
+        test, org.tenant, rows[0]["definition_id"], rows[0]["version_number"], org.admin, hashed,
+    )  # fmt: skip
+    with pytest.raises(asyncpg.CheckViolationError):  # only a test may have no record
+        await world.sql(
+            "INSERT INTO survey_invites (id, tenant_id, definition_id, version_number,"
+            " work_item_id, requester_id, expires_at)"
+            " VALUES ($1, $2, $3, $4, NULL, $5, now() + interval '1 day')",
+            uuid.uuid4(), org.tenant, rows[0]["definition_id"], rows[0]["version_number"],
+            org.admin,
+        )  # fmt: skip
+
+    # Not in the portal's pending list (record-scoped), even for its own sender.
+    listed = await world.call("GET", "/portal/surveys", org, org.admin, headers=PORTAL)
+    assert str(test) not in listed.text
+
+    before = len(await _answered_events(world, org))
+    slug = await slug_of(world, org)
+    done = await world.client.post(
+        f"{PUBLIC}/answer",
+        json={"token": token, "tenant": slug, "answers": {"overall": "good"}},
+    )
+    assert done.status_code == 204, done.text
+    kept = await world.sql(
+        "SELECT r.work_item_id, i.is_test FROM survey_responses r JOIN survey_invites i"
+        " ON i.tenant_id = r.tenant_id AND i.id = r.invite_id WHERE r.tenant_id = $1"
+        " AND r.invite_id = $2",
+        org.tenant,
+        test,
+    )
+    assert [(k["work_item_id"], k["is_test"]) for k in kept] == [(None, True)]  # marked a test
+    assert len(await _answered_events(world, org)) == before  # announced nowhere (no record)

@@ -67,7 +67,11 @@ async def _version(session: AsyncSession, invite: SurveyInvite) -> SurveyVersion
 async def open_for(
     session: AsyncSession, requester_id: uuid.UUID, language: str
 ) -> list[OpenSurvey]:
-    """The person's pending surveys (PRT-012): not answered, not expired, newest first."""
+    """The person's pending surveys (PRT-012): not answered, not expired, newest first.
+
+    Never a test send (REQ-ADM-074): it has no record, so it stays out of every record-scoped
+    place; its sender answers it through its mail link.
+    """
     now = datetime.now(UTC)
     invites = await session.scalars(
         select(SurveyInvite)
@@ -76,6 +80,8 @@ async def open_for(
             SurveyInvite.answered_at.is_(None),
             SurveyInvite.expires_at > now,
             SurveyInvite.deleted_at.is_(None),
+            SurveyInvite.is_test.is_(False),
+            SurveyInvite.work_item_id.is_not(None),
         )
         .order_by(SurveyInvite.sent_at.desc(), SurveyInvite.id)
     )
@@ -171,6 +177,11 @@ async def answer(
     anonymous = bool(
         (definition is not None and definition.anonymous) or version.content.get("anonymous")
     )
+    if invite.is_test or invite.work_item_id is None:
+        # A test answer (REQ-ADM-074 AC2) is kept as a test and announced nowhere: no record to
+        # notify, never in results or reports (they leave test invites out).
+        await session.flush()
+        return response
     await record_event(
         session,
         SurveyAnswered(
