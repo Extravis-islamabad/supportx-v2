@@ -75,6 +75,9 @@ FOLLOWERS_CHANGED = "work_items.followers_changed"
 TYPING = "work_items.typing"
 TEMPLATES_CHANGED = "work_items.reply_templates_changed"
 SURVEYS_CHANGED = "work_items.surveys_changed"  # the survey definitions list and editors
+# SV2: survey results moved (an invite sent, a response recorded); lane C's report sources name it
+# in list_path. Definition IDs only: never the record, the requester or an answer.
+SURVEY_RESULTS_CHANGED = "work_items.survey_results_changed"
 VIEWS_CHANGED = "work_items.views_changed"
 LIST_SETTINGS_CHANGED = "work_items.list_settings_changed"
 BULK_PROGRESS = "work_items.bulk_progress"
@@ -455,6 +458,28 @@ async def _surveys_changed(envelope: EventEnvelope, session: AsyncSession) -> Re
     )
 
 
+async def _survey_results_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """An invite sent or a response recorded: results and reports on that survey refetch.
+
+    Only the definition's ID and which of the two happened travel; the API then answers each
+    reader by their own rights (surveys.view_results at scope all, lane C's report sources).
+    """
+    del session
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                SURVEY_RESULTS_CHANGED,
+                ids=(str(envelope.payload["definition_id"]),),
+                fields=(envelope.event_type.rsplit(".", 1)[-1],),  # "sent" or "answered"
+                coalesce=True,  # a bulk close sends many at once: one refetch per window
+            )
+        ]
+    )
+
+
 async def _repeats_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
     """A repeat rule or set changed: the problems list and the rules screen refetch (no data)."""
     del session
@@ -818,6 +843,9 @@ ROUTES = [
     RealtimeRoute(("work_items.follower.added", "work_items.follower.removed"), _followers_changed),
     RealtimeRoute(("work_items.reply_templates.changed",), _templates_changed),
     RealtimeRoute(("work_items.survey_definition.changed",), _surveys_changed),
+    RealtimeRoute(
+        ("work_items.survey.sent", "work_items.survey.answered"), _survey_results_changed
+    ),
     RealtimeRoute(("work_items.view.changed",), _view_changed),
     RealtimeRoute(("work_items.list_settings.changed",), _list_settings_changed),
     RealtimeRoute(("work_items.bulk_job.progressed",), _bulk_progressed),
