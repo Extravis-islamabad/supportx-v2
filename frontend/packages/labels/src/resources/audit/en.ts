@@ -1103,6 +1103,7 @@ export const en = {
   'event_type.analytics.dashboard_home.changed': 'Role home dashboard changed',
   'event_type.analytics.report.deleted': 'Report deleted',
   'event_type.analytics.report.saved': 'Report saved',
+  'event_type.analytics.report_email.requested': 'Report emailed',
   'event_type.analytics.report_export.finished': 'Report export finished',
   'event_type.analytics.report_export.requested': 'Report export requested',
   'event_type.analytics.report_folder.deleted': 'Report folder deleted',

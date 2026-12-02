@@ -1,5 +1,5 @@
 {
-  "about": "Form rule test vectors (WP-046a S5b; REQ-INC-037 AC3). The server evaluator (backend/app/modules/work_items/domain/form_rules.py) and the browser one (frontend/packages/forms/src/rules/) both run every case and must give these exact results. Add a case here, never in only one of them.",
+  "about": "Form rule test vectors (WP-046a S5b; REQ-INC-037 AC3). The server evaluator (backend/app/shared/form_rules.py) and the browser one (frontend/packages/forms/src/rules/) both run every case and must give these exact results. Add a case here, never in only one of them.",
   "base": {
     "subject": [true, true],
     "requester_id": [true, true],

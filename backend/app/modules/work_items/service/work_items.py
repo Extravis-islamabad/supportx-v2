@@ -39,7 +39,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
-from app.modules import cmdb, licensing, metadata, service_catalog, sla
+from app.modules import assets, cmdb, licensing, metadata, service_catalog, sla
 from app.modules.audit import WORKER as AUDIT_WORKER
 from app.modules.audit import AuditActorType, RequestFacts
 from app.modules.audit import record as record_audit
@@ -2677,7 +2677,11 @@ async def _request_item(
         )
     try:
         return await service_catalog.request_item(
-            session, subject, uuid.UUID(str(given)), values.get("answers") or {}
+            session,
+            subject,
+            uuid.UUID(str(given)),
+            values.get("answers") or {},
+            quantity=_quantity(values),
         )
     except NotFound as error:
         raise ValidationFailed(
@@ -2743,6 +2747,23 @@ def _answers_waiting(
     return [p for p in found if p not in missing], missing
 
 
+def _quantity(values: Mapping[str, Any]) -> int | None:
+    """The quantity as the item's form rules read it (a malformed one is refused elsewhere)."""
+    quantity = values.get("quantity")
+    return quantity if isinstance(quantity, int) and not isinstance(quantity, bool) else None
+
+
+def ruled_answers(
+    item: service_catalog.RequestItem | None, answers: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """The answers as stored: those given, plus what the item's form rules fill in when empty.
+
+    WP-047b S2a (REQ-CAT-011): the browser shows a rule's value in the empty field; the server
+    fills the same one, so an API or mail request is stored as the portal's would be.
+    """
+    return {**dict(answers or {}), **(dict(item.set_answers) if item is not None else {})}
+
+
 def _item_columns(
     item: service_catalog.RequestItem | None, values: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -2764,7 +2785,7 @@ def _item_columns(
         }
     return {
         "catalog_item_id": item.item_id,
-        "answers": dict(values.get("answers") or {}),
+        "answers": ruled_answers(item, values.get("answers")),
         "approval_status": status.value,
         "sla_counts_approval": item.needs_approval and item.count_approval_time,
         "item_sla_policy_id": item.sla_policy_id,
@@ -2796,6 +2817,81 @@ async def _subject_from_item(
         person=names.get(str(person), ""),
     )
     return values if filled is None else {**values, "subject": filled}
+
+
+NOT_VISIBLE = "not_visible"  # a lookup names a record the person may not see (REQ-CAT-009)
+
+
+async def lookup_answer_problems(
+    session: AsyncSession,
+    subject: Subject,
+    item: service_catalog.RequestItem | None,
+    values: Mapping[str, Any],
+) -> list[tuple[str, str]]:
+    """Each record a lookup answer names is one the person filling the form may see (REQ-CAT-009).
+
+    AC2: the server checks it, whatever the browser offered, through the owning modules' own
+    visibility (assets, cmdb) and organization's live sites and departments. An asset question
+    scoped to "mine" names only the requested-for person's own assets, and only those the
+    submitter may see (the coordinator's condition 1: nobody browses a colleague's assets by
+    naming them requested-for). Refused as `not_visible`, never saying whether the record exists.
+    """
+    if item is None or not item.lookups:
+        return []
+    answers = values.get("answers") or {}
+    person = values.get("on_behalf_of_id") or values.get("requester_id") or subject.user_id
+    found: list[tuple[str, str]] = []
+    for key, kind, scope in item.lookups:
+        value = answers.get(key)
+        given = value if isinstance(value, list) else [value]
+        try:
+            ids = [uuid.UUID(str(v)) for v in given if v not in (None, "")]
+        except ValueError:
+            continue  # the shape was refused by the form's own check
+        if ids and not await _lookups_visible(
+            session, subject, kind, scope=scope, ids=ids, person=person
+        ):
+            found.append((f"answers.{key}", NOT_VISIBLE))
+    return found
+
+
+async def _mine_offered(
+    session: AsyncSession, subject: Subject, person: uuid.UUID
+) -> set[uuid.UUID]:
+    """The assets a "mine" question offers (the coordinator's condition 1).
+
+    The requested-for person's own that the submitter may see; when the submitter may see none
+    of them (a requester naming a colleague), the submitter's own instead, never an empty choice.
+    """
+    held = [ref.id for ref in await assets.assets_of(session, person)]
+    seen = {a for a in held if await assets.can_see(session, subject, a)}
+    if person == subject.user_id or seen:
+        return seen
+    return {ref.id for ref in await assets.assets_of(session, subject.user_id)}
+
+
+async def _lookups_visible(  # noqa: PLR0913 - the lookup and who fills it, explicit
+    session: AsyncSession,
+    subject: Subject,
+    kind: str,
+    *,
+    scope: str | None,
+    ids: Sequence[uuid.UUID],
+    person: object,
+) -> bool:
+    if kind == "asset":
+        if not all([await assets.can_see(session, subject, a) for a in ids]):
+            return False
+        if scope == "mine":
+            return set(ids) <= await _mine_offered(session, subject, uuid.UUID(str(person)))
+        return True
+    if kind == "ci":
+        # can_link: can_see plus the tenant's "no end-of-life CIs in pickers" rule (lane B's
+        # #659 review), so the answer itself is refused, never the link after it.
+        return all([await cmdb.can_link(session, subject, c) for c in ids])
+    if kind == "site":
+        return set(ids) <= await existing_unit_ids(session, "site", list(ids))
+    return set(ids) <= await existing_departments(session, list(ids))
 
 
 async def _person_answer_problems(
@@ -2895,7 +2991,9 @@ async def _delivery_columns(  # noqa: PLR0913 - the request, its moment and its 
     return {
         "quantity": values.get("quantity"),
         "needed_by": values.get("needed_by"),
-        **estimate_columns(item, values.get("answers") or {}, values.get("quantity")),
+        **estimate_columns(
+            item, ruled_answers(item, values.get("answers")), values.get("quantity")
+        ),
         "expected_delivery_at": await sla.delivery_at(
             session,
             WorkItemTypeCode.SERVICE_REQUEST.value,
@@ -3060,6 +3158,7 @@ async def create(  # noqa: C901, PLR0913, PLR0915 - the new record's inputs and 
     item_problems, missing = _answers_waiting(item, answers_later=answers_later)
     problems += item_problems
     problems += await _person_answer_problems(session, item, values)
+    problems += await lookup_answer_problems(session, subject, item, values)
     problems += [
         p
         for p in await templates.required_problems(
@@ -7200,16 +7299,23 @@ async def answers_completed(  # noqa: PLR0913 - the request, its answers and the
     if record.catalog_item_id is None:  # pragma: no cover - awaiting answers implies an item
         raise Conflict(code="request_not_awaiting_answers")
     merged = {**dict(record.answers or {}), **dict(answers)}
-    values = {"catalog_item_id": str(record.catalog_item_id), "answers": merged}
+    values = {
+        "catalog_item_id": str(record.catalog_item_id),
+        "answers": merged,
+        "quantity": record.quantity,  # the item's form rules may read it (REQ-CAT-011)
+    }
     item = await _request_item(session, subject, SERVICE_REQUEST, values)
     problems = [] if item is None else list(item.answer_problems)
     problems += await _person_answer_problems(session, item, values)
+    problems += await lookup_answer_problems(session, subject, item, values)
     if problems:
         raise await _value_errors(session, SERVICE_REQUEST, problems)
     cat = await config.load(session, SERVICE_REQUEST)
     started = _started(item, cat)
     columns = {k: v for k, v in _item_columns(item, values).items() if k == "approval_status"}
-    updated = await _update(session, record, expected_version, {"answers": merged, **columns})
+    updated = await _update(
+        session, record, expected_version, {"answers": ruled_answers(item, merged), **columns}
+    )
     await record_changes(
         session,
         record_type=RECORD_TYPE,
