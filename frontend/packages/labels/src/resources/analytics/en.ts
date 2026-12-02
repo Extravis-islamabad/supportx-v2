@@ -286,6 +286,12 @@ export const en = {
   'measure.incident.count.help': 'Every incident that matches the filters and that you may see.',
   'measure.incident.due_today_count': 'Due today',
   'measure.incident.due_today_count.help': 'Open records due to be resolved today.',
+  'measure.incident.first_response_breached_count': 'First response breached',
+  'measure.incident.first_response_breached_count.help':
+    'Incidents whose first-response target was breached.',
+  'measure.incident.first_response_compliance': 'First response SLA compliance',
+  'measure.incident.first_response_compliance.help':
+    'Share of incidents with a decided first-response target that met it.',
   'measure.incident.flow_backlog': 'Backlog',
   'measure.incident.flow_backlog.help': 'Records still open at the end of the period.',
   'measure.incident.flow_created': 'Created',
@@ -313,6 +319,12 @@ export const en = {
   'measure.incident.reopen_rate.help': 'Share of incidents reopened at least once.',
   'measure.incident.reopened_count': 'Reopened',
   'measure.incident.reopened_count.help': 'Records reopened at least once.',
+  'measure.incident.resolution_breached_count': 'Resolution breached',
+  'measure.incident.resolution_breached_count.help':
+    'Incidents whose resolution target was breached (once each, even if reopened).',
+  'measure.incident.resolution_compliance': 'Resolution SLA compliance',
+  'measure.incident.resolution_compliance.help':
+    'Share of incidents with a decided resolution target that met it.',
   'measure.incident.resolved_count': 'Resolved incidents',
   'measure.incident.resolved_count.help':
     'Incidents that have been resolved, including those closed since.',
@@ -421,6 +433,9 @@ export const en = {
   'report.incidents_by_status': 'Incidents by status',
   'report.incidents_by_status.description':
     'Incidents created in the period, by their current status.',
+  'report.incidents_first_response_sla_by_group': 'First response SLA by group',
+  'report.incidents_first_response_sla_by_group.description':
+    'First-response SLA compliance and breaches by group, for incidents raised in the last 30 days.',
   'report.incidents_open_ageing': 'Ageing of open incidents',
   'report.incidents_open_ageing.description': 'How long open and waiting incidents have been open.',
   'report.incidents_open_by_category': 'Open incidents by category',
@@ -458,6 +473,12 @@ export const en = {
   'report.incidents_received_per_month.description': 'New incidents each month, over a year.',
   'report.incidents_received_per_week': 'Incidents received per week',
   'report.incidents_received_per_week.description': 'New incidents each week, over six months.',
+  'report.incidents_resolution_sla_by_group': 'Resolution SLA by group',
+  'report.incidents_resolution_sla_by_group.description':
+    'Resolution SLA compliance and breaches by group, for incidents resolved in the last 30 days.',
+  'report.incidents_resolution_sla_by_priority': 'Resolution SLA by priority',
+  'report.incidents_resolution_sla_by_priority.description':
+    'Resolution SLA compliance and breaches by priority, for incidents resolved in the last 30 days.',
   'report.incidents_resolution_time_by_priority': 'Resolution time by priority',
   'report.incidents_resolution_time_by_priority.description':
     'Mean time to resolve, by priority, for incidents resolved in the period.',
@@ -469,6 +490,12 @@ export const en = {
   'report.incidents_response_time_by_priority': 'Response time by priority',
   'report.incidents_response_time_by_priority.description':
     'Mean time to the first response, by priority.',
+  'report.incidents_sla_approaching_breach': 'Approaching breach',
+  'report.incidents_sla_approaching_breach.description':
+    'Open incidents past their SLA warning threshold now, by technician.',
+  'report.incidents_sla_breached_open': 'Breached and still open',
+  'report.incidents_sla_breached_open.description':
+    'Open incidents that have breached a first-response or resolution target, by group.',
   'report.incidents_unassigned_by_site': 'Unassigned incidents by site',
   'report.incidents_unassigned_by_site.description':
     'Open incidents with no group and no technician, by site: each site’s new-ticket queue.',
@@ -717,6 +744,11 @@ export const en = {
   'reports.duration_days': '{{days}} d {{hours}} h',
   'reports.duration_hours': '{{hours}} h {{minutes}} min',
   'reports.duration_minutes': '{{minutes}} min',
+  'reports.email': 'Email',
+  'reports.email_save_first': 'Save your changes first: the email sends the saved report.',
+  'reports.email_send': 'Send',
+  'reports.email_sending': 'Sending: each person gets their own copy by email.',
+  'reports.email_title': 'Email this report now',
   'reports.export': 'Export',
   'reports.export_content': 'Contents',
   'reports.export_format': 'File type',

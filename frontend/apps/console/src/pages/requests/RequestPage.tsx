@@ -14,6 +14,7 @@ import {
   useTakeServiceRequest,
   useRequestTasks,
   useServiceRequest,
+  useServiceRequestAnswerNames,
   useSession,
   useStructure,
   useUnits,
@@ -31,6 +32,11 @@ import {
   RecordPage,
   reportError,
   useAccess,
+  LookupAnswer,
+  LOOKUP_KINDS,
+  lookupIds,
+  TableAnswer,
+  tableRows,
   useAnswerWords,
   useAppearance,
   useDateTime,
@@ -145,6 +151,8 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const answerWords = useAnswerWords();
+  // WP-047b S2c: the chosen records by name, for this reader only (null: hidden from them).
+  const answerNames = useServiceRequestAnswerNames(r.id).data?.names;
   const { locale } = useAppearance();
   const dates = useDateTime();
   const item = useCatalogItem(r.catalog_item_id ?? undefined);
@@ -501,10 +509,16 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                   )}
                   {questions.map((q) => (
                     <Descriptions.Item key={q.key} label={q.label[locale] ?? q.label.en ?? q.key}>
-                      {answerWords(q, r.answers?.[q.key]) || (
-                        <Typography.Text type="secondary">
-                          {t('catalog.answer.not_given')}
-                        </Typography.Text>
+                      {LOOKUP_KINDS.has(q.kind) && lookupIds(r.answers?.[q.key]).length > 0 ? (
+                        <LookupAnswer question={q} value={r.answers?.[q.key]} names={answerNames} />
+                      ) : q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
+                        <TableAnswer question={q} value={r.answers?.[q.key]} locale={locale} />
+                      ) : (
+                        answerWords(q, r.answers?.[q.key]) || (
+                          <Typography.Text type="secondary">
+                            {t('catalog.answer.not_given')}
+                          </Typography.Text>
+                        )
                       )}
                     </Descriptions.Item>
                   ))}

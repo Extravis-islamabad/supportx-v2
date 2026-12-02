@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CatalogItem } from '@supportx/api-client';
@@ -133,6 +133,172 @@ function api(routes: Record<string, unknown> = {}) {
 }
 
 describe('portal catalog', () => {
+  it("lane C's #659 review: typing narrows a site lookup", async () => {
+    const where: CatalogItem = {
+      ...reset,
+      questions: [
+        {
+          key: 'where',
+          restarts_approval: false,
+          label: { en: 'Site' },
+          kind: 'site',
+          required: false,
+          options: [],
+          option_labels: {},
+          help: {},
+          default: null,
+          shown_to: ['requester'],
+        },
+      ],
+    };
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: where },
+      'GET /api/v1/organization/sites': {
+        body: [
+          { id: 's1', name: 'Lahore office', kind: 'site' },
+          { id: 's2', name: 'Karachi office', kind: 'site' },
+        ],
+      },
+    });
+    render(<App />);
+    const field = await screen.findByTestId('sr-q-where');
+    const input = within(field).getByRole('combobox');
+    fireEvent.mouseDown(input);
+    expect(await screen.findByTitle('Karachi office')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'lah' } });
+    await waitFor(() => {
+      expect(screen.queryByTitle('Karachi office')).toBeNull();
+    });
+    expect(screen.getByTitle('Lahore office')).toBeTruthy();
+  });
+
+  it('WP-047b S2b (REQ-CAT-010 AC1): rows are added up to the maximum and sent as rows', async () => {
+    const access: CatalogItem = {
+      ...reset,
+      questions: [
+        {
+          key: 'people',
+          restarts_approval: false,
+          label: { en: 'People' },
+          kind: 'table',
+          required: true,
+          options: [],
+          option_labels: {},
+          help: {},
+          default: null,
+          shown_to: ['requester'],
+          max_rows: 2,
+          columns: [
+            {
+              key: 'name',
+              label: { en: 'Name' },
+              kind: 'text',
+              required: true,
+              options: [],
+              option_labels: {},
+            },
+          ],
+        },
+      ],
+    };
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: access },
+      'POST /api/v1/service-requests': {
+        status: 201,
+        body: { id: SR, display_id: 'SR-9', version: 1 },
+      },
+    });
+    render(<App />);
+    const add = await screen.findByTestId('sr-q-people-add');
+    fireEvent.click(add);
+    fireEvent.change(await screen.findByTestId('sr-q-people-0-name'), {
+      target: { value: 'Sara' },
+    });
+    fireEvent.click(add);
+    fireEvent.change(await screen.findByTestId('sr-q-people-1-name'), {
+      target: { value: 'Ali' },
+    });
+    expect(add).toHaveProperty('disabled', true); // two is the most
+    fireEvent.click(screen.getByTestId('portal-cat-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
+    });
+    const [sent] = fake.find('POST', '/api/v1/service-requests');
+    expect((sent?.body as { answers: Record<string, unknown> }).answers).toEqual({
+      people: [{ name: 'Sara' }, { name: 'Ali' }],
+    });
+  });
+
+  it('WP-047b S2a (REQ-CAT-011 AC1): a rule shows the laptop section only for a laptop; hidden answers are not sent', async () => {
+    const q = (key: string, extra: Partial<CatalogItem['questions'][number]>) => ({
+      key,
+      restarts_approval: false,
+      label: { en: key },
+      kind: 'text' as const,
+      required: false,
+      options: [],
+      option_labels: {},
+      help: {},
+      default: null,
+      shown_to: ['requester' as const],
+      ...extra,
+    });
+    const laptop: CatalogItem = {
+      ...reset,
+      questions: [
+        q('device', {
+          kind: 'choice',
+          required: true,
+          options: ['laptop', 'desktop'],
+          option_labels: { laptop: { en: 'Laptop' }, desktop: { en: 'Desktop' } },
+          label: { en: 'Device' },
+        }),
+        q('ram', { section: 'laptop_options', required: true, label: { en: 'Memory' } }),
+      ],
+      form_sections: [{ key: 'laptop_options', label: { en: 'Laptop options' }, help: {} }],
+      form_rules: [
+        {
+          id: 'only_laptop',
+          when: { field: 'device', op: 'ne', value: 'laptop' },
+          then: [{ do: 'hide', field: 'section.laptop_options' }],
+        },
+      ],
+    };
+    window.history.pushState({}, '', `/catalog/items/${ITEM}`);
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: { body: laptop },
+      'POST /api/v1/service-requests': {
+        status: 201,
+        body: { id: SR, display_id: 'SR-9', version: 1 },
+      },
+    });
+    render(<App />);
+    // Nothing chosen yet: "not a laptop" holds, so the section is hidden.
+    await screen.findByTestId('portal-cat-questions');
+    expect(screen.queryByTestId('portal-cat-questions-section-laptop_options')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Laptop'));
+    const section = await screen.findByTestId('portal-cat-questions-section-laptop_options');
+    expect(section.textContent).toContain('Laptop options');
+    expect(screen.getByTestId('portal-cat-send')).toHaveProperty('disabled', true); // Memory
+    fireEvent.change(screen.getByTestId('sr-q-ram'), { target: { value: '16 GB' } });
+    // A desktop after all: the section goes, its answer is not required and not sent.
+    fireEvent.click(screen.getByLabelText('Desktop'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('portal-cat-questions-section-laptop_options')).toBeNull();
+    });
+    expect(screen.getByTestId('portal-cat-send')).toHaveProperty('disabled', false);
+    fireEvent.click(screen.getByTestId('portal-cat-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
+    });
+    const [sent] = fake.find('POST', '/api/v1/service-requests');
+    expect((sent?.body as { answers: Record<string, unknown> }).answers).toEqual({
+      device: 'desktop',
+    });
+  });
+
   it('WP-047b S1: a shown price per month, and the estimate follows the chosen option', async () => {
     window.history.pushState({}, '', `/catalog/items/${ITEM}`);
     const priced: CatalogItem = {

@@ -279,6 +279,11 @@ export const ar: LabelResource = {
   'measure.incident.count.help': 'كل حادثة تطابق عوامل التصفية ويمكنك رؤيتها.',
   'measure.incident.due_today_count': 'مستحقة اليوم',
   'measure.incident.due_today_count.help': 'سجلات مفتوحة يجب حلها اليوم.',
+  'measure.incident.first_response_breached_count': 'تجاوز هدف الرد الأول',
+  'measure.incident.first_response_breached_count.help': 'الحوادث التي تجاوزت هدف الرد الأول.',
+  'measure.incident.first_response_compliance': 'الالتزام باتفاقية مستوى الخدمة للرد الأول',
+  'measure.incident.first_response_compliance.help':
+    'نسبة الحوادث ذات هدف رد أول محسوم التي حققته.',
   'measure.incident.flow_backlog': 'المتراكمة',
   'measure.incident.flow_backlog.help': 'السجلات التي بقيت مفتوحة في نهاية الفترة.',
   'measure.incident.flow_created': 'المسجلة',
@@ -306,6 +311,11 @@ export const ar: LabelResource = {
   'measure.incident.reopen_rate.help': 'نسبة الحوادث التي أُعيد فتحها مرة واحدة على الأقل.',
   'measure.incident.reopened_count': 'أعيد فتحها',
   'measure.incident.reopened_count.help': 'سجلات أعيد فتحها مرة على الأقل.',
+  'measure.incident.resolution_breached_count': 'تجاوز هدف الحل',
+  'measure.incident.resolution_breached_count.help':
+    'الحوادث التي تجاوزت هدف الحل (مرة واحدة لكل حادثة حتى لو أُعيد فتحها).',
+  'measure.incident.resolution_compliance': 'الالتزام باتفاقية مستوى الخدمة للحل',
+  'measure.incident.resolution_compliance.help': 'نسبة الحوادث ذات هدف حل محسوم التي حققته.',
   'measure.incident.resolved_count': 'الحوادث المحلولة',
   'measure.incident.resolved_count.help': 'الحوادث التي تم حلها، بما فيها التي أُغلقت لاحقًا.',
   'measure.incident.unassigned_open_count': 'الحوادث المفتوحة غير المسندة',
@@ -409,6 +419,9 @@ export const ar: LabelResource = {
   'report.incidents_all.description': 'كل حادثة أُنشئت في الفترة، حسب الحالة.',
   'report.incidents_by_status': 'الحوادث حسب الحالة',
   'report.incidents_by_status.description': 'الحوادث المنشأة في الفترة حسب حالتها الحالية.',
+  'report.incidents_first_response_sla_by_group': 'اتفاقية مستوى الخدمة للرد الأول حسب المجموعة',
+  'report.incidents_first_response_sla_by_group.description':
+    'الالتزام باتفاقية مستوى الخدمة للرد الأول والتجاوزات حسب المجموعة، للحوادث المسجلة خلال آخر 30 يومًا.',
   'report.incidents_open_ageing': 'أعمار الحوادث المفتوحة',
   'report.incidents_open_ageing.description': 'منذ متى والحوادث المفتوحة وقيد الانتظار مفتوحة.',
   'report.incidents_open_by_category': 'الحوادث المفتوحة حسب الفئة',
@@ -447,6 +460,12 @@ export const ar: LabelResource = {
   'report.incidents_received_per_month.description': 'الحوادث الجديدة كل شهر على مدى سنة.',
   'report.incidents_received_per_week': 'الحوادث المستلمة أسبوعيًا',
   'report.incidents_received_per_week.description': 'الحوادث الجديدة كل أسبوع على مدى ستة أشهر.',
+  'report.incidents_resolution_sla_by_group': 'اتفاقية مستوى الخدمة للحل حسب المجموعة',
+  'report.incidents_resolution_sla_by_group.description':
+    'الالتزام باتفاقية مستوى الخدمة للحل والتجاوزات حسب المجموعة، للحوادث المحلولة خلال آخر 30 يومًا.',
+  'report.incidents_resolution_sla_by_priority': 'اتفاقية مستوى الخدمة للحل حسب الأولوية',
+  'report.incidents_resolution_sla_by_priority.description':
+    'الالتزام باتفاقية مستوى الخدمة للحل والتجاوزات حسب الأولوية، للحوادث المحلولة خلال آخر 30 يومًا.',
   'report.incidents_resolution_time_by_priority': 'وقت الحل حسب الأولوية',
   'report.incidents_resolution_time_by_priority.description':
     'متوسط وقت الحل حسب الأولوية للحوادث المحلولة في الفترة.',
@@ -458,6 +477,12 @@ export const ar: LabelResource = {
   'report.incidents_response_time_by_priority': 'وقت الاستجابة حسب الأولوية',
   'report.incidents_response_time_by_priority.description':
     'متوسط الوقت حتى أول استجابة حسب الأولوية.',
+  'report.incidents_sla_approaching_breach': 'على وشك التجاوز',
+  'report.incidents_sla_approaching_breach.description':
+    'الحوادث المفتوحة التي تخطت عتبة التحذير لاتفاقية مستوى الخدمة الآن، حسب الفني.',
+  'report.incidents_sla_breached_open': 'متجاوزة وما زالت مفتوحة',
+  'report.incidents_sla_breached_open.description':
+    'الحوادث المفتوحة التي تجاوزت هدف الرد الأول أو الحل، حسب المجموعة.',
   'report.incidents_unassigned_by_site': 'الحوادث غير المسندة حسب الموقع',
   'report.incidents_unassigned_by_site.description':
     'الحوادث المفتوحة بلا مجموعة ولا فني حسب الموقع: قائمة التذاكر الجديدة لكل موقع.',
@@ -708,6 +733,11 @@ export const ar: LabelResource = {
   'reports.duration_days': '{{days}} ي {{hours}} س',
   'reports.duration_hours': '{{hours}} س {{minutes}} د',
   'reports.duration_minutes': '{{minutes}} د',
+  'reports.email': 'بريد إلكتروني',
+  'reports.email_save_first': 'احفظ تغييراتك أولًا: يرسل البريد التقرير المحفوظ.',
+  'reports.email_send': 'إرسال',
+  'reports.email_sending': 'جارٍ الإرسال: يتلقى كل شخص نسخته الخاصة بالبريد.',
+  'reports.email_title': 'إرسال هذا التقرير بالبريد الآن',
   'reports.export': 'تصدير',
   'reports.export_content': 'المحتوى',
   'reports.export_format': 'نوع الملف',

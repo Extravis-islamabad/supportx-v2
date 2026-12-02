@@ -13,6 +13,8 @@ relies on, two-space indents with `on:` and `jobs:` at the top level.
 import re
 from pathlib import Path
 
+from tooling import ci_required
+
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 REQUIRED = {
     "backend",
@@ -271,37 +273,51 @@ def test_a_mobile_only_change_skips_the_backend_and_frontend_jobs() -> None:
 
 
 # Drafts run the fast set only (coordinator, 2026-11-06: runners were starved). These skip on a
-# draft and run again at ready_for_review; the queue always runs them.
+# draft and run again at ready_for_review; the queue always runs them. The gating jobs judge a
+# draft by the PR's LIVE state (.github/actions/pr-state, through backend-paths' `draft`
+# output), never the event payload: a stale payload skipped the shards and every scan on
+# #673 and #687-#689 (tests/test_ci_required_jobs.py).
 DRAFT = "github.event.pull_request.draft"
-SKIPPED_ON_DRAFTS = {
-    "shard weights",
-    SHARD_JOB,
-    "valkey failover",
-    "k3d HA smoke (Valkey failover)",
+LIVE_DRAFT = "needs.backend-paths.outputs.draft != 'true'"
+SKIPPED_ON_DRAFTS = {"shard weights", SHARD_JOB}
+# Not gating (no required check carries them): they may still read the payload.
+PAYLOAD_DRAFT_OK = {"valkey failover", "k3d HA smoke (Valkey failover)"}
+# Report on drafts (never skipped as a whole) but skip every scan step while the PR is a draft.
+STEPS_SKIPPED_ON_DRAFTS = {
+    "dependency audit (pip-audit, pnpm audit)",
+    "filesystem scan (Trivy)",
+    "static analysis (Semgrep)",
 }
-# Required checks report on drafts (never skipped as a whole) but skip every step.
-STEPS_SKIPPED_ON_DRAFTS = {"dependency audit (pip-audit, pnpm audit)", "filesystem scan (Trivy)"}
 
 
 def test_drafts_skip_the_heavy_jobs() -> None:
     jobs = _all_jobs()
     for name in SKIPPED_ON_DRAFTS:
+        assert LIVE_DRAFT in _job_if(jobs[name]), name
+    for name in PAYLOAD_DRAFT_OK:
         assert DRAFT in _job_if(jobs[name]), name
     for name in STEPS_SKIPPED_ON_DRAFTS:
         job = jobs[name]
-        assert any(DRAFT in line for line in job), name
-        steps = [line for line in job if re.match(r"^      - (uses|name): ", line)]
-        guarded = [line for line in job if "env.DRAFT != 'true'" in line]
-        assert len(guarded) == len(steps), f"{name}: every step skips on a draft"
+        assert _job_if(job) == "", f"{name}: never skipped as a whole"
+        steps = _steps(job)
+        assert "uses: actions/checkout@" in steps[0][0], name
+        assert steps[1][0].strip() == "- name: The PR as it is now (draft?)", name
+        assert "uses: ./.github/actions/pr-state" in "\n".join(steps[1]), name
+        unguarded = [
+            step[0].strip()
+            for step in steps[2:]
+            if not any("steps.pr.outputs.draft == 'false'" in line for line in step)
+        ]
+        assert unguarded == [], f"{name}: steps run on a draft: {unguarded}"
+        assert "scanned: ${{ steps.scanned.outputs.scanned == 'true' }}" in "\n".join(job), name
 
 
-def test_the_backend_check_allows_skipped_shards_on_drafts_only() -> None:
-    backend = "\n".join(_all_jobs()["backend"])
-    assert f"DRAFT: ${{{{ (github.event_name == 'pull_request' && {DRAFT}) }}}}" in backend
-    # A draft, or a PR with no backend change (option A, tested below), and nothing else.
-    assert '[ "$DRAFT" = "true" ] || [ "$NO_BACKEND" = "true" ]; } && [ "$TESTS" = "skipped" ]' in (
-        backend
-    )
+def test_no_gating_job_decides_on_the_payloads_draft_flag() -> None:
+    """Only the non-gating HA jobs may read `github.event.pull_request.draft`."""
+    for name, job in _all_jobs().items():
+        if name in PAYLOAD_DRAFT_OK:
+            continue
+        assert not any(DRAFT in line for line in job), name
 
 
 def test_marking_a_draft_ready_runs_every_pr_workflow_again() -> None:
@@ -344,29 +360,31 @@ def test_the_merge_queue_and_nightly_never_skip_the_shards() -> None:
     manual) and the full-ci label always run all eight, so every merge is tested in full."""
     paths = "\n".join(_all_jobs()["backend paths"])
     tests = next(x for x in paths.splitlines() if x.strip().startswith("tests: "))
-    assert tests.split("tests: ", 1)[1].startswith(
+    assert tests.split("tests: ", 1)[1] == (
         "${{ github.event_name != 'pull_request' && 'true' || "
-        "contains(github.event.pull_request.labels.*.name, 'full-ci') && 'true' || "
+        "steps.pr.outputs.full == 'true' && 'true' || steps.paths.outputs.backend_tests }}"
     ), tests
     # The path decision itself only runs on pull requests.
     assert "if: ${{ github.event_name == 'pull_request' }}" in paths
+    assert "python3 backend/tooling/ci_required.py paths" in paths
     for name in ("shard weights", SHARD_JOB):
         assert "needs.backend-paths.outputs.tests == 'true'" in _job_if(_all_jobs()[name]), name
 
 
-def test_the_backend_check_accepts_skipped_shards_only_on_a_draft_or_a_clean_no_backend_pr() -> (
-    None
-):
-    """A failed paths job, or any non-PR run, never lets skipped shards pass the required check."""
+def test_the_backend_check_decides_through_the_shared_rules() -> None:
+    """Skipped shards pass only on a PR that is a draft now or whose paths need no backend test,
+    and a failed paths job never does (tooling/ci_required.py, tests/test_ci_required_jobs.py)."""
     backend = "\n".join(_all_jobs()["backend"])
-    assert (
-        "NO_BACKEND: ${{ github.event_name == 'pull_request' && "
-        "needs.backend-paths.result == 'success' && "
-        "needs.backend-paths.outputs.tests == 'false' }}"
-    ) in backend
-    assert (
-        '{ { [ "$DRAFT" = "true" ] || [ "$NO_BACKEND" = "true" ]; } && [ "$TESTS" = "skipped" ]; }'
-    ) in backend
+    assert "uses: ./.github/actions/pr-state" in backend
+    assert "python3 backend/tooling/ci_required.py backend-gate" in backend
+    for passed in (
+        "DRAFT_LIVE: ${{ steps.pr.outputs.draft }}",
+        "FULL_LIVE: ${{ steps.pr.outputs.full }}",
+        "PATHS_JOB: ${{ needs.backend-paths.result }}",
+        "TESTS: ${{ needs.backend-tests.result }}",
+    ):
+        assert passed in backend, passed
+    assert "pull-requests: read" in backend
 
 
 def test_the_label_tests_run_whenever_the_shards_do_not() -> None:
@@ -374,17 +392,14 @@ def test_the_label_tests_run_whenever_the_shards_do_not() -> None:
     backend change, backend checks runs them instead, so a label slip shows before ready."""
     checks = "\n".join(_all_jobs()["backend checks"])
     step = checks.split("- name: Label and CI guard tests", 1)[1].split("\n      - ", 1)[0]
-    assert DRAFT in step
+    assert "needs.backend-paths.outputs.draft == 'true'" in step
     assert "needs.backend-paths.outputs.tests != 'true'" in step
     assert "uv run pytest tests/test_*.py" in step
 
 
 # --- test selection (product owner, 2026-11-12): PR runs run only the tests a change reaches ---
 
-SELECTING = (
-    "github.event_name == 'pull_request' && "
-    "!contains(github.event.pull_request.labels.*.name, 'full-ci') && "
-)
+SELECTING = "github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && "
 
 
 def _output(job: list[str], key: str) -> str:
@@ -435,20 +450,14 @@ def test_the_backend_check_requires_all_eight_shards_on_a_full_run() -> None:
     fewer than 8 shards, or a selection, fails it too."""
     backend = "\n".join(_all_jobs()["backend"])
     assert "needs: [backend-checks, backend-tests, pdf, backend-paths]" in backend
-    assert (
-        "FULL: ${{ github.event_name != 'pull_request' || "
-        "contains(github.event.pull_request.labels.*.name, 'full-ci') }}"
-    ) in backend
-    assert '[ "$FULL" = "true" ] && { [ "$SHARDS" != "8" ] || [ "$PARTIAL" != "false" ]; }' in (
-        backend
-    )
+    assert "SHARDS: ${{ needs.backend-paths.outputs.count }}" in backend
+    assert '--shards "$SHARDS" --partial "$PARTIAL"' in backend
     assert (
         "PARTIAL: ${{ github.event_name == 'pull_request' && "
         "needs.backend-paths.outputs.partial == 'true' }}"
     ) in backend
-    # Only a draft or a PR without a backend change may skip the shards (tested above): the
-    # TESTS result must be success everywhere else, so a failed or cancelled shard fails here.
-    assert '{ [ "$TESTS" = "success" ] || {' in backend
+    # The rule itself (all 8, no selection on a full run; a failed or cancelled shard fails) is
+    # tested on the decision function in tests/test_ci_required_jobs.py.
 
 
 def test_a_full_run_keeps_the_combined_coverage_threshold() -> None:
@@ -465,8 +474,7 @@ def test_a_full_run_keeps_the_combined_coverage_threshold() -> None:
 def test_deployment_files_alone_never_start_the_backend_shards() -> None:
     """The Helm chart, k3s and k3d files and other workflows have their own jobs; the dev
     compose stack, the Makefile, the composite actions, ci.yml and pre-commit still count."""
-    paths = _all_jobs()["backend paths"]
-    needs = re.compile(next(x for x in paths if x.strip().startswith("needs: '")).split("'")[1])
+    needs = ci_required.BACKEND
     for path in (
         "backend/app/main.py",
         "deploy/compose/docker-compose.yml",
@@ -601,3 +609,30 @@ def test_a_manual_stack_smoke_run_can_name_one_spec_and_only_a_spec() -> None:
     assert "ONE_SPEC: ${{ inputs.spec }}" in step  # through the environment, never inlined
     assert "${{ inputs.spec }}" not in step.split("run: |", 1)[1]
     assert r'[[ "$ONE_SPEC" =~ ^tests/[a-z0-9-]+\.spec\.ts$ ]] && [ -f "e2e/$ONE_SPEC" ]' in step
+
+
+SIGNIN = "sign-in journeys (@signin)"
+
+
+def test_the_signin_journeys_run_on_every_pr_and_in_the_queue_never_skipped() -> None:
+    """Haider's item 37: short enough to become a required check, so it must always report."""
+    text = (WORKFLOWS / "signin.yml").read_text(encoding="utf-8")
+    on = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+    assert "pull_request:" in on
+    assert "merge_group:" in on
+    job = _all_jobs()[SIGNIN]
+    assert _job_if(job) == ""  # never skipped as a whole: a docs-only PR skips its steps
+    body = "\n".join(job)
+    assert "@signin" in body
+    assert "timeout-minutes: 8" in body  # the journeys' own limit, inside the 10-minute target
+
+
+def test_the_signin_suite_tags_the_sign_in_journeys() -> None:
+    """Each sign-in journey keeps its @signin tag; the suite stays short."""
+    tagged = {
+        path.name: len(re.findall(r"""\btest\(\s*(['"`])(?:(?!\1).)*?@signin""", path.read_text()))
+        for path in sorted(E2E_TESTS.glob("*.spec.ts"))
+    }
+    for spec in ("login", "sign-in-security", "confirm-identity", "sso"):
+        assert tagged.get(f"{spec}.spec.ts", 0) >= 1, spec
+    assert sum(tagged.values()) <= 8, {n: c for n, c in tagged.items() if c}

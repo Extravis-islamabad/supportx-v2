@@ -25,6 +25,15 @@ and never runs on a pull request or in the merge queue. Its summary lists the to
 test's time. Tag a test only in place of the one covering the same journey:
 `backend/tests/test_ci_triggers.py` keeps the suite between 12 and 16 tests.
 
+**Sign-in suite (`@signin`, target under 10 minutes with setup).** The sign-in journeys carry
+`@signin`: sign-in and out (`login.spec.ts`), required MFA with codes and recovery and an admin's
+reset, an admin never resetting their own MFA (`sign-in-security.spec.ts`), confirming identity
+for a sensitive change (`confirm-identity.spec.ts`) and single sign-on (`sso.spec.ts`). The
+`Sign-in journeys` workflow (`.github/workflows/signin.yml`) runs only these on every PR and in
+the merge queue (Haider's item 37, 2026-12-02), so a sign-in regression can't merge green as #658
+did. `make e2e-signin` runs them locally. Making the check required is a repository setting
+(Haider's). Keep the suite short: tag only a journey that signs in a new way.
+
 | Spec                        | Journey                                                                                                                                                                                                                                                                                                                                      |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `login.spec.ts`             | Keycloak login, HttpOnly session cookie, logout ends both sessions                                                                                                                                                                                                                                                                           |

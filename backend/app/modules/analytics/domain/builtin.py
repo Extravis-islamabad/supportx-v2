@@ -469,6 +469,71 @@ BUILTIN_REPORTS += (
     ),
 )
 
+# SLA reports (REQ-RPT-016): compliance and breaches, and the work at risk now, on the SLA result
+# fields the record's own SLA panel shows (REQ-SLA-039). Compliance is of the records whose target
+# was decided, last 30 days by when they were resolved (or, for first response, created).
+_RESOLVED_30 = {"field": "resolved_at", "op": "last_n_days", "value": 30}
+BUILTIN_REPORTS += (
+    _report(
+        "incidents_resolution_sla_by_group",
+        filter=_RESOLVED_30,
+        group_by=[{"field": "group_id"}],
+        measures=["resolution_compliance", "resolution_breached_count", "count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _report(
+        "incidents_resolution_sla_by_priority",
+        filter=_RESOLVED_30,
+        group_by=[{"field": "priority"}],
+        measures=["resolution_compliance", "resolution_breached_count", "count"],
+        chart="bar",
+    ),
+    _report(
+        "incidents_first_response_sla_by_group",
+        filter=_LAST_30,
+        group_by=[{"field": "group_id"}],
+        measures=["first_response_compliance", "first_response_breached_count", "count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    # Open work past its warning threshold now (AC2): the list behind it is the drill-down.
+    _report(
+        "incidents_sla_approaching_breach",
+        filter={
+            "and": [
+                _OPEN,
+                {
+                    "or": [
+                        {"field": "resolution_sla_state", "op": "eq", "value": "warning"},
+                        {"field": "first_response_sla_state", "op": "eq", "value": "warning"},
+                    ]
+                },
+            ]
+        },
+        group_by=[{"field": "technician_id"}],
+        order="value_desc",
+        chart="table",
+    ),
+    _report(
+        "incidents_sla_breached_open",
+        filter={
+            "and": [
+                _OPEN,
+                {
+                    "or": [
+                        {"field": "resolution_breached", "op": "eq", "value": True},
+                        {"field": "first_response_breached", "op": "eq", "value": True},
+                    ]
+                },
+            ]
+        },
+        group_by=[{"field": "group_id"}],
+        order="value_desc",
+        chart="bar",
+    ),
+)
+
 BUILTIN: Mapping[str, BuiltinReport] = MappingProxyType({r.code: r for r in BUILTIN_REPORTS})
 BUILTIN_PREFIX = "builtin:"
 
