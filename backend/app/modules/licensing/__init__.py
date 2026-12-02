@@ -62,7 +62,9 @@ from app.modules.licensing.service.subscriptions import (
     apply_subscription,
     current_subscription,
 )
+from app.modules.licensing.service.warnings import warning_sweep
 from app.shared.api.ratelimit import RATE_LIMITER_STATE, RateLimiter
+from app.shared.schedules import ScheduleSpec
 
 if TYPE_CHECKING:
     import valkey.asyncio
@@ -282,7 +284,10 @@ module = ModuleSpec(
     realtime=REALTIME_ROUTES,
     # Who sees licence warnings (and, later, imports licences).
     permissions=[PermissionSpec("licence.manage")],
+    # REQ-ADM-110: limit and expiry warnings, hourly (D-201: kept in read-only mode).
+    schedules=[ScheduleSpec("licensing__warnings", 3600, warning_sweep)],
 )
+
 
 __all__ = [
     "Edition",

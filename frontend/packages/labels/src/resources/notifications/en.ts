@@ -50,6 +50,7 @@ export const en = {
   'notification_area.custom_field': 'Custom fields',
   'notification_area.incident': 'Incidents',
   'notification_area.kb_article': 'Knowledge',
+  'notification_area.licence': 'Licence',
   'notification_area.mailbox': 'Mail',
   'notification_area.outgoing_mail': 'Outgoing mail',
   'notification_area.problem': 'Problems',
@@ -151,6 +152,8 @@ export const en = {
   'notification_event.kb_article.review_due': 'Article review due',
   'notification_event.kb_article.submitted': 'Article sent for review',
   'notification_event.kb_article.withdrawn': 'Article withdrawn',
+  'notification_event.licence.expiry_warning': 'The licence ends soon',
+  'notification_event.licence.limit_warning': 'A plan limit is nearly used up',
   'notification_event.mailbox.credential_expiring': 'Mailbox app secret or certificate expiring',
   'notification_event.mailbox.failing': 'Mailbox stopped working',
   'notification_event.mailbox.mail_held': 'A sender is flooding a mailbox',
@@ -241,6 +244,7 @@ export const en = {
   'notification_recipient.group_head': 'Group lead and department head',
   'notification_recipient.holder': 'The person who holds it',
   'notification_recipient.implementer': 'Implementer',
+  'notification_recipient.licence_admins': 'People who manage the licence',
   'notification_recipient.line_manager': 'Line manager',
   'notification_recipient.linked_incident_technicians': 'Technicians of the linked incidents',
   'notification_recipient.loan_creator': 'The person who made the loan',
@@ -694,6 +698,18 @@ export const en = {
     '{{ record.display_id }} was withdrawn: {{ article.reason }}',
   'notification_template.kb_article.withdrawn.subject':
     'Withdrawn: {{ record.display_id }} {{ record.title }}',
+  'notification_template.licence.expiry_warning.body':
+    'Hello {{ recipient.name }},\n\nThe licence ends on {{ licence.expires_at }} (days left: {{ licence.days_left }}).\n\nRenew it before then. After it ends there is a grace period, then read-only mode, where people can still view and export their data. Open Admin › Licence for the details.',
+  'notification_template.licence.expiry_warning.in_app':
+    'The licence ends on {{ licence.expires_at }} (days left: {{ licence.days_left }}). Renew it before then.',
+  'notification_template.licence.expiry_warning.subject':
+    'The licence ends on {{ licence.expires_at }}',
+  'notification_template.licence.limit_warning.body':
+    'Hello {{ recipient.name }},\n\n{{ licence.limit }}: {{ licence.used }} of {{ licence.total }} are in use. When all are used, adding more is refused.\n\nFree some up, or ask Extravis to raise the limit. Open Admin › Licence to see every limit.',
+  'notification_template.licence.limit_warning.in_app':
+    '{{ licence.limit }}: {{ licence.used }} of {{ licence.total }} used. When all are used, adding more is refused.',
+  'notification_template.licence.limit_warning.subject':
+    '{{ licence.limit }}: {{ licence.used }} of {{ licence.total }} used',
   'notification_template.mailbox.credential_expiring.body':
     'Hello {{ recipient.name }},\n\nThe secret or certificate SupportX uses to read {{ record.title }} expires {{ mailbox.expires_at }}. Add a new one in your Microsoft or Google admin console, then enter it in Admin › Mail, so mail keeps arriving.',
   'notification_template.mailbox.credential_expiring.in_app':
@@ -1019,6 +1035,11 @@ export const en = {
   'notification_variable.holdings.assets': 'Holdings › Assets',
   'notification_variable.holdings.count': 'Holdings › Count',
   'notification_variable.incident.count': 'Number of incidents',
+  'notification_variable.licence.days_left': 'Licence › Days left',
+  'notification_variable.licence.expires_at': 'Licence › Ends',
+  'notification_variable.licence.limit': 'Licence › Limit',
+  'notification_variable.licence.total': 'Licence › Allowed',
+  'notification_variable.licence.used': 'Licence › Used',
   'notification_variable.mail.count': 'Mail › E-mails not sent',
   'notification_variable.mail.oldest_at': 'Mail › Oldest',
   'notification_variable.mailbox.address': 'Mailbox › Address',

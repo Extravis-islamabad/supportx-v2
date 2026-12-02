@@ -4939,6 +4939,66 @@
         "type": "object"
       }
     },
+    "licensing.expiry_warning.raised": {
+      "1": {
+        "description": "The licence ends within 30, 7 or 1 days (REQ-ADM-110): tenant admins are told once.\n\nThe day count and the end date only. `claim_id`: domain.warnings.expiry_claim_key.",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "days_left",
+          "expires_at"
+        ],
+        "title": "LicenceExpiryWarning",
+        "type": "object"
+      }
+    },
+    "licensing.limit_warning.raised": {
+      "1": {
+        "description": "A counted limit reached 90 % use (REQ-ADM-110 AC1): tenant admins are told once.\n\nCounts only. `claim_id` is the once-only key (domain.warnings.limit_claim_key).",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "limit_key": {
+            "title": "Limit Key",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "claim_id",
+          "limit_key",
+          "used",
+          "limit"
+        ],
+        "title": "LicenceLimitWarning",
+        "type": "object"
+      }
+    },
     "metadata.custom_field.changed": {
       "1": {
         "description": "A custom field was added, changed, retired, brought back, removed or reordered.",

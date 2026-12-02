@@ -1225,6 +1225,8 @@ export const ur: LabelResource = {
   'event_type.knowledge.type.saved': 'نالج مضمون کی قسم محفوظ ہوئی',
   'event_type.knowledge.vote.saved': 'علمی مضمون کی رائے محفوظ ہوئی',
   'event_type.licensing.entitlement.changed': 'پلان یا لائسنس تبدیل ہوا',
+  'event_type.licensing.expiry_warning.raised': 'لائسنس جلد ختم ہو رہا ہے',
+  'event_type.licensing.limit_warning.raised': 'پلان کی حد تقریباً پوری',
   'event_type.metadata.custom_field.changed': 'اپنی مرضی کا خانہ تبدیل ہوا',
   'event_type.metadata.custom_field.seal_changed':
     'اپنی مرضی کے خانے کی مہر بندی شروع یا مکمل ہوئی',
