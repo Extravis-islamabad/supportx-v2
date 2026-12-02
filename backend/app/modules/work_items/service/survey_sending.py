@@ -23,7 +23,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import quote
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -241,7 +241,9 @@ async def on_closed(
         )
         .on_conflict_do_nothing(
             index_elements=["tenant_id", "work_item_id", "round"],
-            index_where=SurveyInvite.is_test.is_(False),
+            # The index's own predicate, word for word: PostgreSQL proves the match from it,
+            # and `is_test IS false` (what `.is_(False)` renders) is not proved to imply it.
+            index_where=text("NOT is_test"),
         )
         .returning(SurveyInvite.id)
     )
