@@ -669,6 +669,8 @@ export const ur: LabelResource = {
   'errors.field.managed_by_directory': 'یہ فیلڈ آپ کی ڈائریکٹری رکھتی ہے۔ اسے وہیں تبدیل کریں۔',
   'errors.field.manager_loop':
     'یہ فرد پہلے ہی اس مینیجر کا مینیجر ہے (براہِ راست یا دوسروں کے ذریعے)۔',
+  'errors.field.manager_not_changed':
+    'اس فرد کا پہلے سے کوئی اور مینیجر ہے، اس لیے فائل والا مینیجر مقرر نہیں کیا گیا۔',
   'errors.field.mapping_exists': 'یہ گروپ پہلے ہی اس کردار یا سپورٹ گروپ سے منسلک ہے۔',
   'errors.field.mapping_grants_privileged_access':
     'اس سے SupportX کے باہر سے منتظم سطح کی رسائی ملے گی۔ پہلے گروپ میپنگ کی ترتیبات میں اس کی اجازت دیں۔',
