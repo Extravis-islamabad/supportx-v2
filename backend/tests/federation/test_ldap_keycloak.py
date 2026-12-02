@@ -130,6 +130,10 @@ async def settings(stack: Stack) -> Settings:
             password=stack.admin_password,
             secret=stack.identity_secret,
             federation_secret=stack.federation_secret,
+            # This stack imports the dev realm and signs in by password (below), so its password
+            # grant is shipped. Interim (Option A): goes with the dedicated quick-sign-in client
+            # follow-up (coordinator's parked item 40, D-151).
+            password_grant=True,
         ),
         wait_seconds=240,
     )
