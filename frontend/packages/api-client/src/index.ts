@@ -805,6 +805,7 @@ export {
 export {
   exportFileUrl,
   useCreateReport,
+  useEmailReport,
   useDeleteReport,
   useMyExports,
   useReportSchedules,
@@ -828,6 +829,7 @@ export {
   type ReportExport,
   type ReportExportInput,
   type ReportSchedule,
+  type ReportEmailInput,
   type ReportScheduleInput,
   type ReportSettings,
   type ReportSettingsPatch,

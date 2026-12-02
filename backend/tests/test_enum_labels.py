@@ -271,6 +271,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "ReportExportOut.status": "report_export_status",
     "ReportSettingsOut.week_start": "report_week_start",
     "ReportSettingsPatch.week_start": "report_week_start",
+    "ReportEmailIn.content": "report_export_content",
+    "ReportEmailIn.format": "report_export_format",
     "ReportScheduleIn.content": "report_export_content",
     "ReportScheduleIn.format": "report_export_format",
     "ReportScheduleIn.frequency": "report_frequency",

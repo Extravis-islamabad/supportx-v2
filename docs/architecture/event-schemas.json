@@ -392,6 +392,91 @@
         "type": "object"
       }
     },
+    "analytics.report_email.requested": {
+      "1": {
+        "description": "Someone emailed a report now (REQ-RPT-057); the worker sends each recipient their copy.\n\nCodes and IDs, and the sender's optional note (it goes into the mails as written).",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "recipient_groups": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Recipient Groups",
+            "type": "array"
+          },
+          "recipient_users": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Recipient Users",
+            "type": "array"
+          },
+          "report_ref": {
+            "title": "Report Ref",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "email_id",
+          "owner_id",
+          "report_ref",
+          "title",
+          "format",
+          "content",
+          "time_zone",
+          "message",
+          "recipient_users",
+          "recipient_groups"
+        ],
+        "title": "ReportEmailRequested",
+        "type": "object"
+      }
+    },
     "analytics.report_export.finished": {
       "1": {
         "description": "An export is ready or failed (`problem` says why).",
