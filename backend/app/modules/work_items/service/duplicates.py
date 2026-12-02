@@ -116,6 +116,9 @@ async def possible_duplicates(  # noqa: PLR0913 - the draft's parts and the cloc
             query=text,
             limit=LIMIT * 2,
             exclude=exclude,
+            # Open incidents only, ranked as such: a merged or resolved one never takes a
+            # place among the nearest only to be dropped (lane A's S3a review).
+            within=_open(subject).with_only_columns(WorkItem.id),
         )
         if hits is not None:
             method = "meaning"

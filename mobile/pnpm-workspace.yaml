@@ -14,3 +14,12 @@ nodeLinker: hoisted
 allowBuilds:
   '@parcel/watcher': false
   protobufjs: false
+
+# Item 38 (Haider, 2026-12-01): the same cross-spawn patch as frontend/ (mobile has its own
+# lockfile, so frontend's override doesn't reach it). GHSA-ghv9-86vm-4v8m and CVE-2026-137199
+# are fixed in 7.1.x; the two-week age rule is waived for this patch release.
+overrides:
+  # minimatch 9.x and 10.x (GHSA-c859-jr93-m5j4, moderate) lifted to 11.0.9, as in frontend/:
+  # eslint, typescript-eslint, glob, test-exclude and Expo's fingerprint (dev tooling only).
+  'minimatch@>=7.0.0 <11.0.9': 11.0.9
+  'cross-spawn@<7.1.2': 7.1.2

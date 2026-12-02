@@ -259,6 +259,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("identity.password_policy_reapplied", AuditCategory.SECURITY, "identity_access"),
     ("identity.mfa_policy_changed", AuditCategory.SECURITY, "identity_access"),
     ("user.mfa_reset", AuditCategory.SECURITY, "identity_access"),
+    ("user.mfa_added_at_sign_in", AuditCategory.SECURITY, "identity_access"),
     ("sso.added", AuditCategory.SECURITY, "identity_access"),
     # REQ-SEC-010 (WP-057 S5d): verified e-mail domains.
     ("identity.domain_added", AuditCategory.SECURITY, "identity_access"),
@@ -355,6 +356,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("directory.federation_failed", AuditCategory.CONFIGURATION, "integrations"),
     ("directory.federation_removed", AuditCategory.CONFIGURATION, "integrations"),
     ("connector_settings.changed", AuditCategory.CONFIGURATION, "integrations"),  # D-041
+    # MonetX connections and topology imports (WP-053 S6).
+    ("monitoring.connection_created", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.connection_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.connection_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.topology_requested", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     # record actions (REQ-WI-021)
     ("incident.deleted", AuditCategory.RECORDS, "work_items"),
     ("incident.restored", AuditCategory.RECORDS, "work_items"),
@@ -368,6 +374,13 @@ ACTIONS: dict[str, Action] = _actions(
     ("service_request.settings_changed", AuditCategory.CONFIGURATION, "work_items"),
     ("portal.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # WP-032 D8
     ("approvals.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # D-146 chair
+    ("surveys.definition_created", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_updated", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_published", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.draft_opened", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_enabled", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_disabled", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_retired", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.category_created", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.category_changed", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.template_created", AuditCategory.CONFIGURATION, "work_items"),
@@ -432,6 +445,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("service_request.clarification_answered", AuditCategory.RECORDS, "work_items"),
     # WP-047a S3b (REQ-SR-035, -041)
     ("service_request.approval_restarted", AuditCategory.RECORDS, "work_items"),
+    ("service_request.approval_kept", AuditCategory.RECORDS, "work_items"),  # D-192
     ("approval_delegation.created", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.changed", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.ended", AuditCategory.RECORDS, "work_items"),

@@ -170,7 +170,7 @@ test.describe('vendor support', () => {
         user: { id: string };
       };
       const incident = await call(page, 'POST', '/incidents', {
-        subject: `QA-2026-11-20 E2E vendor support ${RUN}`,
+        subject: `E2E vendor support QA-2026-11-20 ${RUN}`,
         requester_id: admin.user.id,
       });
       expect(incident.status(), await incident.text()).toBe(201);

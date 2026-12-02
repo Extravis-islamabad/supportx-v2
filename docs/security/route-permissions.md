@@ -224,6 +224,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/auth/logout` | session (BFF) | - | - |
 | GET | `/api/v1/auth/me` | session (BFF) | - | - |
 | POST | `/api/v1/auth/mobile/exchange` | public | - | - |
+| GET | `/api/v1/auth/mobile/policy` | session (BFF) | - | - |
 | POST | `/api/v1/auth/password-reset` | public | - | - |
 | GET | `/api/v1/auth/sessions` | session (BFF) | - | - |
 | POST | `/api/v1/auth/sessions/end-others` | session (BFF) | - | - |
@@ -615,6 +616,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/identity/invitations/{invitation_id}/revoke` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/identity/mfa` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/mfa/roles/{role_id}` | `identity.manage` | identity.manage: all | - |
+| GET | `/api/v1/identity/my-access/elsewhere` | signed_in | - | - |
 | GET | `/api/v1/identity/network-rules` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/network-rules` | `identity.manage` | identity.manage: all | - |
 | POST | `/api/v1/identity/people/{user_id}/require-new-password` | `users.manage` | users.manage: all | - |
@@ -624,6 +626,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/identity/security-overview` | `identity.manage` | identity.manage: all | - |
 | GET | `/api/v1/identity/settings` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/settings` | `identity.manage` | identity.manage: all | - |
+| PUT | `/api/v1/identity/settings/mobile` | `identity.manage` | identity.manage: all | - |
 | POST | `/api/v1/identity/settings/password-policy/apply` | `identity.manage` | identity.manage: all | - |
 | GET | `/api/v1/identity/sign-in-addresses` | `branding.manage` | branding.manage: all | - |
 | GET | `/api/v1/identity/sign-ins` | `identity.view_sign_ins` | identity.view_sign_ins: all | - |
@@ -879,6 +882,15 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/list-settings/{list_key}/saved-views/{view_id}` | signed_in | - | - |
 | GET | `/api/v1/list-settings/{list_key}/views/{view_key}` | signed_in | - | - |
 | PUT | `/api/v1/list-settings/{list_key}/views/{view_key}` | signed_in | - | - |
+| GET | `/api/v1/monitoring/connections` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| POST | `/api/v1/monitoring/connections` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| DELETE | `/api/v1/monitoring/connections/{connection_id}` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| GET | `/api/v1/monitoring/connections/{connection_id}` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| PUT | `/api/v1/monitoring/connections/{connection_id}` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| GET | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| POST | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| GET | `/api/v1/monitoring/connections/{connection_id}/test` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| GET | `/api/v1/monitoring/health` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (permission) |
 | GET | `/api/v1/my-reminders` | signed_in | - | - |
 | DELETE | `/api/v1/my-reminders/{reminder_id}` | signed_in | - | - |
 | PATCH | `/api/v1/my-reminders/{reminder_id}` | signed_in | - | - |
@@ -1513,6 +1525,18 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/sla/record-types/{record_type}/policies/order` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PATCH | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| GET | `/api/v1/surveys/definitions` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/validate` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}` | signed_in | - | - |
+| PATCH | `/api/v1/surveys/definitions/{definition_id}` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/disable` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/draft` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/enable` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}/preview` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/publish` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/retire` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}/versions/{number}` | signed_in | - | - |
 | GET | `/api/v1/users` | `users.view` | users.view: all/site/group/own | - |
 | POST | `/api/v1/users` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |
@@ -1786,6 +1810,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `sites.view` | all | all |
 | service_desk_manager | `sla.manage` | all | all |
 | service_desk_manager | `sla.view` | all | all |
+| service_desk_manager | `surveys.manage` | all | all |
+| service_desk_manager | `surveys.view_results` | all | all |
 | service_desk_manager | `users.view` | all | all |
 | service_desk_manager | `workflows.manage` | all | all |
 | service_desk_manager | `workflows.run` | all | all |
@@ -2138,6 +2164,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `knowledge.withdraw` | all | all |
 | tenant_admin | `licence.manage` | all | all |
 | tenant_admin | `mailboxes.manage` | all | all |
+| tenant_admin | `monitoring.manage` | all | all |
 | tenant_admin | `notifications.manage` | all | all |
 | tenant_admin | `people.erase` | all | all |
 | tenant_admin | `people.export` | all | all |
@@ -2218,6 +2245,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `sites.view` | all | all |
 | tenant_admin | `sla.manage` | all | all |
 | tenant_admin | `sla.view` | all | all |
+| tenant_admin | `surveys.manage` | all | all |
+| tenant_admin | `surveys.view_results` | all | all |
 | tenant_admin | `users.manage` | all | all |
 | tenant_admin | `users.manage_cost_rates` | all | all |
 | tenant_admin | `users.view` | all | all |

@@ -1947,7 +1947,10 @@ def require_writable(subject: Subject, wtype: WorkItemType, changed: Sequence[st
         raise PermissionDenied(code="field_read_only", params={"field": locked[0]})
 
 
-ESTIMATE_FIELDS = frozenset({"estimated_cost", "estimate_period"})
+# D-189: the approved estimate shows exactly as the estimate does (the coordinator's condition 2).
+ESTIMATE_FIELDS = frozenset(
+    {"estimated_cost", "estimate_period", "approved_estimate", "approved_estimate_period"}
+)
 CHARGE_FIELDS = frozenset(
     {"charged_amount", "charge_department_id", "charge_cost_centre", "charged_at"}
 )
@@ -2746,12 +2749,21 @@ def _item_columns(
         if item.needs_approval
         else sr_rules.ApprovalStatus.NOT_NEEDED
     )
+    # D-189: with no approval to wait for, the estimate is approved as it is submitted.
+    approved: dict[str, Any] = {}
+    if not item.needs_approval:
+        estimate = estimate_columns(item, values.get("answers") or {}, values.get("quantity"))
+        approved = {
+            "approved_estimate": estimate["estimated_cost"],
+            "approved_estimate_period": estimate["estimate_period"],
+        }
     return {
         "catalog_item_id": item.item_id,
         "answers": dict(values.get("answers") or {}),
         "approval_status": status.value,
         "sla_counts_approval": item.needs_approval and item.count_approval_time,
         "item_sla_policy_id": item.sla_policy_id,
+        **approved,
     }
 
 

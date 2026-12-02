@@ -59,7 +59,7 @@ from migrations.helpers import (
 )
 
 revision: str = "0213"
-down_revision: str | None = "0205"  # main's head; re-pointed at its queue turn
+down_revision: str | None = "0212"  # main's head now; re-pointed again at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -62,6 +62,7 @@ from app.modules.knowledge.service.access import (
     SUBMIT,
     article_audience,
     awaiting_approval,
+    is_staff,
     require,
     staff_sees,
 )
@@ -136,6 +137,7 @@ async def _step(
             version_number=version.number if version is not None else None,
             author_id=version.created_by if version is not None else None,
             readers_affected=readers_affected,
+            version_id=version.id if version is not None else None,
         ),
         aggregate_id=article.id,
         aggregate_version=article.version,
@@ -472,9 +474,17 @@ async def restore_article(
 async def list_versions(
     session: AsyncSession, subject: Subject, article_id: uuid.UUID
 ) -> list[KbArticleVersion]:
-    """Every published and earlier version; drafts and reviews for those who may see them."""
+    """The versions this subject may list: all published ones for staff, current ones for readers.
+
+    Staff get every published and earlier version, plus drafts and reviews when they may see
+    them. A requester gets only the current published version per language (D-198, lane C's #676
+    review): an earlier body was replaced for a reason, and a reader can't tell it isn't current.
+    """
     view = await get_article(session, subject, article_id)
-    shown = {VersionStatus.PUBLISHED.value, VersionStatus.SUPERSEDED.value}
+    if not is_staff(subject):
+        shown = {VersionStatus.PUBLISHED.value}
+    else:
+        shown = {VersionStatus.PUBLISHED.value, VersionStatus.SUPERSEDED.value}
     if view.can_edit or view.can_approve or view.drafts:
         shown |= {VersionStatus.DRAFT.value, VersionStatus.IN_REVIEW.value}
     rows = await session.scalars(

@@ -4711,6 +4711,19 @@
             "title": "Topic Id",
             "type": "string"
           },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version Id"
+          },
           "version_number": {
             "anyOf": [
               {
@@ -5141,6 +5154,108 @@
           "seal_state"
         ],
         "title": "CustomFieldSealPaused",
+        "type": "object"
+      }
+    },
+    "monitoring_integrations.connection.changed": {
+      "1": {
+        "description": "A MonetX connection was added, changed or removed (never its token).",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connection_id",
+          "change",
+          "version"
+        ],
+        "title": "ConnectionChanged",
+        "type": "object"
+      }
+    },
+    "monitoring_integrations.health.changed": {
+      "1": {
+        "description": "A watched CI's health changed: the state code only (the coordinator's S6 condition 4).",
+        "properties": {
+          "ci_id": {
+            "format": "uuid",
+            "title": "Ci Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ci_id",
+          "state"
+        ],
+        "title": "HealthChanged",
+        "type": "object"
+      }
+    },
+    "monitoring_integrations.topology_run.changed": {
+      "1": {
+        "description": "A topology import started or finished: its state and counts, never device names.",
+        "properties": {
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "created": {
+            "default": 0,
+            "title": "Created",
+            "type": "integer"
+          },
+          "ended": {
+            "default": 0,
+            "title": "Ended",
+            "type": "integer"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "stale": {
+            "default": 0,
+            "title": "Stale",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "updated": {
+            "default": 0,
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connection_id",
+          "run_id",
+          "state"
+        ],
+        "title": "TopologyRunChanged",
         "type": "object"
       }
     },
@@ -7840,6 +7955,42 @@
         "type": "object"
       }
     },
+    "work_items.survey_definition.changed": {
+      "1": {
+        "description": "A survey definition changed (survey engine SV1): lists and open editors refetch.\n\nIDs and codes only: never the survey's texts. `change` says what happened.",
+        "properties": {
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "published",
+              "draft_opened",
+              "enabled",
+              "disabled",
+              "retired"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition_id",
+          "change",
+          "version"
+        ],
+        "title": "SurveyDefinitionChanged",
+        "type": "object"
+      }
+    },
     "work_items.task.assigned": {
       "1": {
         "description": "A task was given to someone (WP-046a S1; REQ-INC-076 AC1): its owner is told.\n\nRaised when a task is made with an owner or its owner changes to another person. IDs only;\nthe notification source reads the task and its record at send time.",
@@ -8372,6 +8523,43 @@
           "groups_after"
         ],
         "title": "WorkItemRolesChanged",
+        "type": "object"
+      }
+    },
+    "work_items.work_item.source_recovered": {
+      "1": {
+        "description": "An outside problem recovered but its incident stays open (WP-053 S7a, D-050).\n\nA person has worked on it (or the tenant's closure rules held it open), so it is not resolved:\nits assignee is told (`incident.source_recovered`). IDs and codes only.",
+        "properties": {
+          "source_kind": {
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "touched",
+              "not_asked",
+              "closure_rules"
+            ],
+            "title": "Why",
+            "type": "string"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_item_id",
+          "type",
+          "source_kind",
+          "why"
+        ],
+        "title": "WorkItemSourceRecovered",
         "type": "object"
       }
     },

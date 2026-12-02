@@ -14,6 +14,7 @@ SupportX decides is who must enrol, and when:
   tenant that requires MFA makes the person enrol.
 """
 
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal
@@ -52,6 +53,16 @@ GRACE_DAYS_DEFAULT, MAX_GRACE_DAYS = 7, 30
 ENROL_ACTIONS = ("CONFIGURE_TOTP", "CONFIGURE_RECOVERY_AUTHN_CODES")
 # Keycloak's credential types SupportX looks for and an admin reset removes.
 MFA_CREDENTIALS = frozenset({"otp", "recovery-authn-codes"})
+# The credentials that are a second factor (WP-057 S6a): an authenticator app, or a security key
+# registered for the second step (`webauthn`). Never a passkey for password-free sign-in
+# (`webauthn-passwordless`): Keycloak 26.8.1's conditional second step does not count it, so its
+# holder signs in with a password alone (the #653 pair runs, 2026-11-30). Holding one is not MFA.
+SECOND_FACTORS = frozenset({"otp", "webauthn"})
+# What the verified ID token's `amr` says when a second factor was used at this sign-in (the
+# realm's AMR mapper, #653): a code (`otp`) or a security key (`hwk`). Holding a factor proves
+# nothing; only the token of this sign-in does.
+MFA_AMR = frozenset({"otp", "hwk"})
+MFA_NOT_USED = "mfa_not_used"  # the refusal's code (labelled)
 
 
 def default_mode(role_key: str | None) -> Mode:
@@ -90,3 +101,65 @@ def status(
     if mode != "required" or enrolled or required_since is None:
         return MfaStatus(mode, enrolled, None)
     return MfaStatus(mode, enrolled, required_since + timedelta(days=grace_days))
+
+
+def mfa_used(amr: Iterable[str]) -> bool:
+    """Whether this sign-in's verified token shows a second factor (`otp` or `hwk` in `amr`)."""
+    return not MFA_AMR.isdisjoint(amr)
+
+
+# How long a sign-in's own steps may take: the password, Keycloak's enrol actions (a code
+# generator, recovery codes) and the browser round SupportX sends it on when enrolment is due.
+# Reproduced on Keycloak 26.8.1 (2026-12-01, plans/spikes/repro_659.py): on a fresh sign-in that
+# runs the enrol actions, `auth_time` is stamped when the flow ends, after the code generator it
+# made (otp created 03:57:55.462, auth_time 03:57:56); on a second round in the same browser
+# (SSO), `auth_time` keeps the first round's. So a factor made after `auth_time`, or within
+# this window before it, belongs to this sign-in. The coordinator ruled the window (12-01).
+DURING_SIGN_IN_MS = 10 * 60 * 1000
+
+
+def set_up_before(created_ms: Sequence[int | None], auth_time: int | None) -> bool:
+    """Whether any second factor plainly existed before this sign-in (`auth_time`, seconds).
+
+    A factor set up during this sign-in (Keycloak's enrol action after the password) leaves no
+    `amr` entry, so it is not held against it; one made after `auth_time`, or within
+    `DURING_SIGN_IN_MS` before it, counts as this sign-in's. An unknown time counts as before. The
+    caller also counts SupportX's own record from before this sign-in (`enrolled_before`), so a
+    factor it already knew of is never excused by the window.
+    """
+    return any(
+        made is None or auth_time is None or made < auth_time * 1000 - DURING_SIGN_IN_MS
+        for made in created_ms
+    )
+
+
+def second_factor_refusal(*, required: bool, had_factor: bool, used: bool) -> str | None:
+    """Why this sign-in may not go on (`mfa_not_used`), or None.
+
+    MFA is required here and the person held a second factor before this sign-in, yet the
+    verified token shows none was used (`used`, from `mfa_used`): Keycloak's second step was
+    skipped (a flow changed, a password-free passkey). Someone with no factor yet follows the
+    grace and enrol rules instead.
+    """
+    if required and had_factor and not used:
+        return MFA_NOT_USED
+    return None
+
+
+def added_beside_another(
+    credentials: Sequence[tuple[str, int | None]], auth_time: int | None
+) -> bool:
+    """Whether a second factor came at this sign-in beside another credential held before it.
+
+    Another credential is any but the password (the coordinator's ruling (b), 2026-12-01). The
+    person is then told by a security notice and it is audited: whoever had only the password
+    could otherwise choose a second factor unseen. `credentials` are (Keycloak type, createdDate).
+    """
+    new = any(
+        kind in SECOND_FACTORS and not set_up_before([made], auth_time)
+        for kind, made in credentials
+    )
+    other = any(
+        kind != "password" and set_up_before([made], auth_time) for kind, made in credentials
+    )
+    return new and other

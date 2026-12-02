@@ -26,12 +26,14 @@ from app.modules.ai import (
     register_embedding_source,
     register_record_access,
     register_requested_records,
+    register_visible_ids,
     unregister_conversation_source,
     unregister_embedding_source,
     unregister_record_access,
+    unregister_visible_ids,
 )
 from app.modules.assets import register_linked_records, register_ticket_requesters
-from app.modules.cmdb import register_ci_links, register_open_counts
+from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
 from app.modules.identity_access import SERVICE_DESK_MANAGER
 from app.modules.work_items.api.approval_settings_routes import router as approval_settings_router
 from app.modules.work_items.api.change_board_routes import router as change_board_router
@@ -61,7 +63,13 @@ from app.modules.work_items.api.portal_routes import router as portal_router
 from app.modules.work_items.api.portal_task_routes import router as portal_task_router
 from app.modules.work_items.api.repeat_routes import router as repeat_router
 from app.modules.work_items.api.routes import build_router
+from app.modules.work_items.api.survey_routes import router as survey_router
 from app.modules.work_items.domain.closure import OpenItem, OpenWorkKind
+from app.modules.work_items.domain.external_problems import (
+    ExternalProblemRefused,
+    ExternalRecordRef,
+    ExternalSource,
+)
 from app.modules.work_items.domain.types import (
     CHANGE,
     INCIDENT,
@@ -81,6 +89,7 @@ from app.modules.work_items.service import (
     change_notifications,
     change_reminders,
     checklists,
+    ci_linked_port,
     ci_links,
     clarifications,
     delegation_notifications,
@@ -128,6 +137,13 @@ from app.modules.work_items.service.closing import (
 from app.modules.work_items.service.conversations import RequesterReply, add_requester_reply
 from app.modules.work_items.service.custom_values import HIDDEN_LINE as SEALED_HIDDEN_LINE
 from app.modules.work_items.service.custom_values import open_sealed_changes
+from app.modules.work_items.service.external_problems import (
+    clear_problem_kind_labels,
+    create_from_external_problem,
+    external_problem_recovered,
+    register_problem_kind_labels,
+    update_from_external_problem,
+)
 from app.modules.work_items.service.file_access import FILE_ACCESS
 from app.modules.work_items.service.kept_informed import KEPT_INFORMED
 from app.modules.work_items.service.person_records import records_requested_by
@@ -135,6 +151,7 @@ from app.modules.work_items.service.realtime import CHANNELS, ROUTES
 from app.modules.work_items.service.reporting import register_sources, unregister_sources
 from app.modules.work_items.service.sla import register_sla
 from app.modules.work_items.service.stage_approvals import register as register_stage_approvals
+from app.modules.work_items.service.surveys import PERMISSIONS as SURVEY_PERMISSIONS
 from app.modules.work_items.service.usage import register_record_usage
 from app.modules.work_items.service.work_items import labels_of
 from app.shared.files.ports import register_owner_access, unregister_owner_access
@@ -173,6 +190,7 @@ register_requested_records(_requested_records)
 def _register_ai() -> None:
     """What AI may read of an incident (WP-038): the record page's own rules, through here."""
     register_record_access(INCIDENT.code, ai_sources.may_view_incident)
+    register_visible_ids(INCIDENT.code, ai_sources.visible_incident_ids)  # WP-059a S3a
     register_conversation_source(INCIDENT.code, ai_sources.conversation_for)
     register_embedding_source(INCIDENT.code, ai_sources.incident_texts, ai_sources.incident_ids)
     # GDPR erasure (ADR-052, lane C's ai port): the records whose vectors go with the requester.
@@ -197,6 +215,7 @@ async def _shutdown(app: FastAPI) -> None:
     unregister_owner_access(FILE_ACCESS.owner_types)
     unregister_sources()
     unregister_record_access(INCIDENT.code)
+    unregister_visible_ids(INCIDENT.code)
     unregister_conversation_source(INCIDENT.code)
     unregister_embedding_source(INCIDENT.code)
     # The requested-records lister stays: it is registered at import, and a process that stops an
@@ -211,6 +230,8 @@ register_linked_records(ASSET_LINK_PORT)
 register_ci_links(ci_links.repoint_ci_links)
 # WP-053 S5 (REQ-CMDB-009, -019): open and total linked records per CI, each type's own view.
 register_open_counts(ci_links.COUNTS_PORT)
+# A CI's Associations tab (WP-053 S5c, lane B's #635 port): its linked work items, visible only.
+register_ci_linked_records(ci_linked_port.PORT)
 _register_ai()  # at import too: the consumers worker runs the re-embed sweep without startup
 register_types()
 register_triggers()
@@ -267,6 +288,7 @@ module = ModuleSpec(
         portal_task_router,  # WP-047a S5: task-only owners' own tasks
         portal_home_router,  # WP-032 D1
         approval_settings_router,  # D-146: the approval chair (WP-048b S2)
+        survey_router,  # the survey engine SV1: definitions for lane C's designer
         delegation_router,  # WP-047a S3b (REQ-SR-035): approval delegations
         change_board_router,  # WP-045b S2
         repeat_router,  # WP-044c D16: the problem module's
@@ -290,6 +312,7 @@ module = ModuleSpec(
         SERVICE_REQUEST.feature,  # task-only owners' own plan tasks (WP-047a S5)
         INCIDENT.feature,  # the portal home's summary: the portal is the incident feature's
         None,  # approval settings: the engine is core, every type with approvals uses them
+        None,  # surveys: incidents and requests are both Essentials; rights decide
         SERVICE_REQUEST.feature,  # approval delegations (WP-047a S3b): request approvals
         CHANGE.feature,  # change advisory boards
         PROBLEM.feature,  # repeat incident rules (D-140 item 5: not in Essentials)
@@ -313,6 +336,7 @@ module = ModuleSpec(
             "config.service_desk", "incident", defaults=((SERVICE_DESK_MANAGER, "all"),)
         ),
         *portal.PERMISSIONS,  # WP-028 D2 (pending the product owner)
+        *SURVEY_PERMISSIONS,  # the survey engine: surveys.manage, surveys.view_results
     ),
     channels=CHANNELS,
     realtime=ROUTES,
@@ -375,10 +399,17 @@ module = ModuleSpec(
 # Ports for other modules (WP-020f): open work on a record, and channels that tell requesters.
 __all__ = [
     "SEALED_HIDDEN_LINE",
+    # WP-053 S7a (D-050): incidents from an outside system's problems, for monitoring_integrations.
+    "ExternalProblemRefused",
+    "ExternalRecordRef",
+    "ExternalSource",
     "OpenItem",
     "OpenWorkKind",
     "RequesterReply",
     "add_requester_reply",
+    "clear_problem_kind_labels",
+    "create_from_external_problem",
+    "external_problem_recovered",
     # Display IDs and subjects of records another module already checked (lane B's asset history,
     # WP-049b S4a; the workflow overview).
     "labels_of",
@@ -386,8 +417,10 @@ __all__ = [
     "open_sealed_changes",
     "records_requested_by",
     "register_open_work",
+    "register_problem_kind_labels",
     "register_requester_channel",
     "resolution_notified",
     "unregister_open_work",
     "unregister_requester_channel",
+    "update_from_external_problem",
 ]
