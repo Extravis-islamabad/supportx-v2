@@ -1,5 +1,8 @@
 """Form rules: the same answer in the browser and on the server (WP-046a S5b; REQ-INC-037).
 
+Shared (WP-047b S2): incident templates (work_items) and catalogue item forms
+(service_catalog, REQ-CAT-011) run the same engine, and modules never import each other.
+
 A template's rules show, hide, require, lock or set fields when a condition over the form's
 values holds ("if category is network, require site"). The browser evaluates them for instant
 feedback; the server evaluates the same rules on every save, so an API or e-mail path cannot

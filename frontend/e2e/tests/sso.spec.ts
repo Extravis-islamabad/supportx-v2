@@ -117,7 +117,7 @@ async function privateWindow(browser: Browser): Promise<Page> {
   return (await browser.newContext()).newPage();
 }
 
-test('single sign-on: set up, tested in a private window, switched on, used', async ({
+test('single sign-on: set up, tested in a private window, switched on, used @signin', async ({
   browser,
   page,
 }) => {

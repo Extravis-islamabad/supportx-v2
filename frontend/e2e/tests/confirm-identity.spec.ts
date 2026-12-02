@@ -26,7 +26,7 @@ async function confirmAtKeycloak(popup: Page, email: string, password: string): 
   await popup.locator('#kc-login').click();
 }
 
-test('a refused sensitive change goes ahead once you confirm it is you (REQ-SEC-027 AC1)', async ({
+test('a refused sensitive change goes ahead once you confirm it is you (REQ-SEC-027 AC1) @signin', async ({
   page,
   context,
 }) => {
