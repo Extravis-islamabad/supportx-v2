@@ -49,6 +49,7 @@ from app.modules.work_items.infra.models import (
     WorkItemTimer,
 )
 from app.modules.work_items.service.access import MANAGE_DELEGATIONS, RESOURCE
+from app.modules.work_items.service.surveys import VIEW_RESULTS
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
     ChannelAccess,
@@ -62,6 +63,8 @@ from app.shared.realtime import (
     personal,
     record,
 )
+from app.shared.realtime.channels import Channel, queue
+from app.shared.realtime.lists import ScopedSubject
 
 RECORD_KIND = "wi"
 PORTAL_KIND = "portal_wi"
@@ -75,8 +78,9 @@ FOLLOWERS_CHANGED = "work_items.followers_changed"
 TYPING = "work_items.typing"
 TEMPLATES_CHANGED = "work_items.reply_templates_changed"
 SURVEYS_CHANGED = "work_items.surveys_changed"  # the survey definitions list and editors
-# SV2: survey results moved (an invite sent, a response recorded); lane C's report sources name it
-# in list_path. Definition IDs only: never the record, the requester or an answer.
+# SV2: survey results moved (an invite sent, a response recorded), on the `survey_results` list
+# that lane C's report sources name in list_path. Definition IDs only: never the record, the
+# requester or an answer.
 SURVEY_RESULTS_CHANGED = "work_items.survey_results_changed"
 VIEWS_CHANGED = "work_items.views_changed"
 LIST_SETTINGS_CHANGED = "work_items.list_settings_changed"
@@ -139,9 +143,28 @@ async def _portal_channel(request: ChannelRequest) -> ChannelAccess | None:
 # manage them (they are on neither person's own channel). IDs only.
 DELEGATIONS_LIST = LiveList("delegations", MANAGE_DELEGATIONS)
 
+
+class _AllScopeList(LiveList):
+    """A list only holders at scope `all` follow, with no attribute rule (survey results).
+
+    Results carry no record to scope by, so a narrower or rule-bound grant follows nothing,
+    as the results screen (SV3) and lane C's report sources answer nothing to it.
+    """
+
+    def channels_for(self, subject: ScopedSubject, tenant_id: uuid.UUID) -> list[Channel]:
+        """The list's one channel for a plain `all` grant, else none."""
+        grants = subject.grants.get(self.permission, ())
+        if any(g.scope == "all" and g.condition is None for g in grants):
+            return [queue(tenant_id, self.name)]
+        return []
+
+
+SURVEY_RESULTS_LIST = _AllScopeList("survey_results", VIEW_RESULTS)
+
 CHANNELS = [
     *(lst.spec() for lst in LISTS.values()),
     DELEGATIONS_LIST.spec(),
+    SURVEY_RESULTS_LIST.spec(),
     ChannelSpec(kind=RECORD_KIND, authorize=_record_channel),
     ChannelSpec(kind=PORTAL_KIND, authorize=_portal_channel),
 ]
@@ -463,14 +486,14 @@ async def _survey_results_changed(
 ) -> RealtimeEffects:
     """An invite sent or a response recorded: results and reports on that survey refetch.
 
-    Only the definition's ID and which of the two happened travel; the API then answers each
-    reader by their own rights (surveys.view_results at scope all, lane C's report sources).
+    Only the definition's ID and which of the two happened travel, and only to the
+    `survey_results` list (surveys.view_results at scope all); readers refetch through the API.
     """
     del session
     return RealtimeEffects(
         publications=[
             Publication(
-                broadcast(envelope.tenant_id),
+                queue(envelope.tenant_id, SURVEY_RESULTS_LIST.name),
                 SURVEY_RESULTS_CHANGED,
                 ids=(str(envelope.payload["definition_id"]),),
                 fields=(envelope.event_type.rsplit(".", 1)[-1],),  # "sent" or "answered"
