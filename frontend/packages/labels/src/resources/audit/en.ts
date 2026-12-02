@@ -1222,6 +1222,7 @@ export const en = {
   'event_type.knowledge.article.workflow': 'Knowledge article review step',
   'event_type.knowledge.link.removed': 'Knowledge article unlinked from a record',
   'event_type.knowledge.link.saved': 'Knowledge article linked to a record',
+  'event_type.knowledge.reminder.digest': 'Knowledge reminder digest sent',
   'event_type.knowledge.settings.changed': 'Knowledge settings changed',
   'event_type.knowledge.topic.deleted': 'Knowledge topic deleted',
   'event_type.knowledge.topic.saved': 'Knowledge topic saved',

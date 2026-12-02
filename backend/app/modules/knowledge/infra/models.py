@@ -355,3 +355,42 @@ class KbVote(TenantEntity):
     helpful: Mapped[bool] = mapped_column(Boolean)
     reason: Mapped[str | None] = mapped_column(String(30))
     comment: Mapped[str | None] = mapped_column(Text)
+
+
+REMINDER_KINDS = ("review_soon", "expiry_soon")
+
+
+class KbReminder(TenantEntity):
+    """An advance reminder that went (REQ-KB-036; WP-060 S4, migration 0219).
+
+    One row per article, kind and date reminded of: the unique key makes each date remind once,
+    even when two sweeps race (the insert's ON CONFLICT decides who sends). Bookkeeping only: it
+    never touches the article, so the article's `version` does not move. Append-only for the
+    application role (SELECT and INSERT).
+    """
+
+    __tablename__ = "kb_reminders"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN (" + ", ".join(f"'{k}'" for k in REMINDER_KINDS) + ")", name="kind_code"
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "article_id"],
+            ["kb_articles.tenant_id", "kb_articles.id"],
+            name="fk_kb_reminders_article",
+        ),
+        Index(
+            "uq_kb_reminders_article_kind_date",
+            "tenant_id",
+            "article_id",
+            "kind",
+            "for_date",
+            unique=True,
+        ),
+        Index("ix_kb_reminders_tenant_sent_on", "tenant_id", "sent_on"),
+    )
+
+    article_id: Mapped[uuid.UUID]
+    kind: Mapped[str] = mapped_column(String(20))
+    for_date: Mapped[date]  # the review or expiry date reminded of
+    sent_on: Mapped[date]  # the day (UTC) the reminder went, digested or not

@@ -1221,6 +1221,7 @@ export const ur: LabelResource = {
   'event_type.knowledge.article.workflow': 'علمی مضمون کے جائزے کا مرحلہ',
   'event_type.knowledge.link.removed': 'نالج مضمون کا ریکارڈ سے ربط ہٹایا گیا',
   'event_type.knowledge.link.saved': 'نالج مضمون ریکارڈ سے جوڑا گیا',
+  'event_type.knowledge.reminder.digest': 'علمی ذخیرے کی یاد دہانیوں کا خلاصہ بھیجا گیا',
   'event_type.knowledge.settings.changed': 'نالج کی ترتیبات بدلیں',
   'event_type.knowledge.topic.deleted': 'نالج موضوع حذف ہوا',
   'event_type.knowledge.topic.saved': 'نالج موضوع محفوظ ہوا',
