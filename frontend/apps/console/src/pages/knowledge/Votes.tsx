@@ -3,13 +3,16 @@ import { Button, Card, Flex, Input, List, Radio, Space, Table, Typography } from
 import { useState } from 'react';
 
 import {
+  useKbFeedback,
   useKbScores,
   useKbVote,
+  useSession,
   type KbArticle,
+  type KbScores,
   type KbVersion,
   type KbVoteReason,
 } from '@supportx/api-client';
-import { useIsolate } from '@supportx/labels';
+import { useIsolate, useJoinParts } from '@supportx/labels';
 import {
   EmptyText,
   FormProblem,
@@ -20,7 +23,9 @@ import {
 } from '@supportx/ui';
 
 // "Did this help?" (REQ-KB-069, D-125): one vote per reader and published version, changed in
-// place; scores and feedback (never who) for those who edit or approve the article.
+// place; scores for those who edit or approve the article. Readers' "not helpful" with a comment,
+// with who said it (REQ-KB-070, D-180: names, never contact details), for its owner and editors;
+// an approver who may not edit sees what was said, never who.
 
 const REASONS: readonly KbVoteReason[] = [
   'steps_did_not_work',
@@ -164,19 +169,42 @@ export function HelpfulPrompt({ article, version }: { article: KbArticle; versio
   );
 }
 
-/** The Feedback tab: the score now, every version's, and what readers said (never who). */
+/** Who may read readers' feedback with their names: the article's owner and its editors. */
+function mayReadFeedback(article: KbArticle, me: string | null): boolean {
+  return article.can_edit || (me !== null && article.owner_id === me);
+}
+
+/**
+ * The Feedback tab: the score now and every version's (editors and approvers), then what readers
+ * said: with who said it for the owner and editors (REQ-KB-070), without for approvers only.
+ */
 export function FeedbackPanel({ article }: { article: KbArticle }) {
   const t = useLabel();
-  const isolate = useIsolate();
-  const { intlLocale } = useAppearance();
-  const allowed = article.can_edit || article.can_approve;
-  const scores = useKbScores(article.id, allowed);
-  if (!allowed) return <EmptyText>{t('knowledge.feedback.for_editors')}</EmptyText>;
-  if (scores.data === undefined) return null;
-  const { helpful, not_helpful: notHelpful, versions, feedback } = scores.data;
-  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
+  const me = useSession().data?.user.id ?? null;
+  const scored = article.can_edit || article.can_approve;
+  const named = mayReadFeedback(article, me);
+  const scores = useKbScores(article.id, scored);
+  if (!scored && !named) return <EmptyText>{t('knowledge.feedback.for_editors')}</EmptyText>;
+  if (scored && scores.data === undefined) return null;
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }} data-testid="kb-feedback">
+      {scores.data !== undefined && <Scores scores={scores.data} />}
+      <Typography.Text strong>{t('knowledge.feedback.said')}</Typography.Text>
+      {named ? (
+        <OwnerFeedbackList articleId={article.id} />
+      ) : (
+        <Unnamed feedback={scores.data?.feedback ?? []} />
+      )}
+    </Space>
+  );
+}
+
+function Scores({ scores }: { scores: KbScores }) {
+  const t = useLabel();
+  const isolate = useIsolate();
+  const { helpful, not_helpful: notHelpful, versions } = scores;
+  return (
+    <>
       <Typography.Text data-testid="kb-feedback-score">
         {helpful + notHelpful === 0
           ? t('knowledge.feedback.none')
@@ -212,35 +240,99 @@ export function FeedbackPanel({ article }: { article: KbArticle }) {
           ]}
         />
       )}
-      <Typography.Text strong>{t('knowledge.feedback.said')}</Typography.Text>
+    </>
+  );
+}
+
+/** Readers' "not helpful" with a comment, newest first, with who said it (REQ-KB-070). */
+function OwnerFeedbackList({ articleId }: { articleId: string }) {
+  const t = useLabel();
+  const isolate = useIsolate();
+  const joinParts = useJoinParts();
+  const { intlLocale } = useAppearance();
+  const feedback = useKbFeedback(articleId);
+  if (feedback.data === undefined) return null;
+  const items = feedback.data.pages.flatMap((page) => page.items);
+  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
       <List
         size="small"
-        dataSource={feedback}
-        locale={{ emptyText: <EmptyText>{t('knowledge.feedback.no_comments')}</EmptyText> }}
+        data-testid="kb-owner-feedback"
+        dataSource={items}
+        locale={{ emptyText: <EmptyText>{t('knowledge.feedback.no_feedback')}</EmptyText> }}
         renderItem={(item) => (
-          <List.Item data-testid="kb-feedback-item">
+          <List.Item data-testid="kb-owner-feedback-item">
             <Space direction="vertical" size={2}>
-              <Typography.Text type="secondary">
-                {[
-                  item.reason === null ? null : t(`kb_vote_reason.${item.reason}`),
-                  t('knowledge.feedback.version_row', {
-                    number: isolate(String(item.version_number)),
-                    language: t(`locale.${item.language}`),
-                  }),
-                  dateFormat.format(new Date(item.at)),
-                ]
-                  .filter((part) => part !== null)
-                  .join(' · ')}
+              <Typography.Text strong>
+                <bdi>{item.voter_name ?? t('knowledge.feedback.unknown_reader')}</bdi>
               </Typography.Text>
-              {item.comment !== null && (
-                <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
-                  <bdi>{item.comment}</bdi>
-                </Typography.Paragraph>
-              )}
+              <Typography.Text type="secondary">
+                {joinParts(
+                  [
+                    item.reason === null ? null : t(`kb_vote_reason.${item.reason}`),
+                    t('knowledge.feedback.version_row', {
+                      number: isolate(String(item.version_number)),
+                      language: t(`locale.${item.language}`),
+                    }),
+                    dateFormat.format(new Date(item.at)),
+                  ].filter((part): part is string => part !== null),
+                )}
+              </Typography.Text>
+              <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+                <bdi>{item.comment}</bdi>
+              </Typography.Paragraph>
             </Space>
           </List.Item>
         )}
       />
+      {feedback.hasNextPage && (
+        <Button
+          onClick={() => void feedback.fetchNextPage()}
+          loading={feedback.isFetchingNextPage}
+          data-testid="kb-owner-feedback-more"
+        >
+          {t('knowledge.show_more')}
+        </Button>
+      )}
     </Space>
+  );
+}
+
+/** What readers said, never who: for an approver who may not edit the article. */
+function Unnamed({ feedback }: { feedback: KbScores['feedback'] }) {
+  const t = useLabel();
+  const isolate = useIsolate();
+  const { intlLocale } = useAppearance();
+  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
+  return (
+    <List
+      size="small"
+      dataSource={feedback}
+      locale={{ emptyText: <EmptyText>{t('knowledge.feedback.no_comments')}</EmptyText> }}
+      renderItem={(item) => (
+        <List.Item data-testid="kb-feedback-item">
+          <Space direction="vertical" size={2}>
+            <Typography.Text type="secondary">
+              {[
+                item.reason === null ? null : t(`kb_vote_reason.${item.reason}`),
+                t('knowledge.feedback.version_row', {
+                  number: isolate(String(item.version_number)),
+                  language: t(`locale.${item.language}`),
+                }),
+                dateFormat.format(new Date(item.at)),
+              ]
+                .filter((part) => part !== null)
+                .join(' · ')}
+            </Typography.Text>
+            {item.comment !== null && (
+              <Typography.Paragraph style={{ margin: 0, whiteSpace: 'pre-wrap' }}>
+                <bdi>{item.comment}</bdi>
+              </Typography.Paragraph>
+            )}
+          </Space>
+        </List.Item>
+      )}
+    />
   );
 }
