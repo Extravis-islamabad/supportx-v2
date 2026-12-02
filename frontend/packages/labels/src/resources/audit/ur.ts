@@ -1100,6 +1100,7 @@ export const ur: LabelResource = {
   'event_type.analytics.dashboard_home.changed': 'کردار کا ہوم ڈیش بورڈ تبدیل ہوا',
   'event_type.analytics.report.deleted': 'رپورٹ حذف ہو گئی',
   'event_type.analytics.report.saved': 'رپورٹ محفوظ ہو گئی',
+  'event_type.analytics.report_email.requested': 'رپورٹ ای میل کی گئی',
   'event_type.analytics.report_export.finished': 'رپورٹ ایکسپورٹ مکمل ہو گئی',
   'event_type.analytics.report_export.requested': 'رپورٹ ایکسپورٹ کی درخواست کی گئی',
   'event_type.analytics.report_folder.deleted': 'رپورٹ فولڈر حذف ہو گیا',

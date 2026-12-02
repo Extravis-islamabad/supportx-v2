@@ -197,6 +197,28 @@ class DashboardHomeChanged(DomainEvent):
     role_key: str
 
 
+class ReportEmailRequested(DomainEvent):
+    """Someone emailed a report now (REQ-RPT-057); the worker sends each recipient their copy.
+
+    Codes and IDs, and the sender's optional note (it goes into the mails as written).
+    """
+
+    event_type: ClassVar[str] = "analytics.report_email.requested"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "report_email"
+
+    email_id: uuid.UUID
+    owner_id: uuid.UUID
+    report_ref: str
+    title: str | None
+    format: str
+    content: str
+    time_zone: str
+    message: str | None
+    recipient_users: list[uuid.UUID]
+    recipient_groups: list[uuid.UUID]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     ReportSaved,
     ReportDeleted,
@@ -209,6 +231,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     ReportScheduleDue,
     ReportScheduleRan,
     ReportScheduleRecipientsSkipped,
+    ReportEmailRequested,
     DashboardSaved,
     DashboardDeleted,
     DashboardHomeChanged,

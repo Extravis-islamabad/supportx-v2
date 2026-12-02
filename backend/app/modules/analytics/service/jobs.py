@@ -20,7 +20,7 @@ from app.modules.analytics.service.exports import (
     build_export,
     expire_exports,
 )
-from app.modules.analytics.service.schedules import run_schedule
+from app.modules.analytics.service.schedules import run_schedule, send_email
 from app.modules.analytics.service.settings import limits_of, tenant_settings
 from app.shared.events import EventEnvelope
 from app.shared.storage import ObjectStorage, StorageNotConfigured, storage_from
@@ -104,4 +104,15 @@ async def on_schedule_due(envelope: EventEnvelope, session: AsyncSession | None)
         uuid.UUID(str(envelope.payload["schedule_id"])),
         await _worker(session, settings),
         settings,
+    )
+
+
+async def on_email_requested(envelope: EventEnvelope, session: AsyncSession | None) -> None:
+    """Consumer: mail a report someone emailed now (REQ-RPT-057), each recipient their copy."""
+    assert session is not None  # noqa: S101 - transactional consumer
+    from app.core.config import get_settings  # noqa: PLC0415 - the worker's own settings
+
+    settings = get_settings()
+    await send_email(
+        session, envelope.tenant_id, envelope.payload, await _worker(session, settings), settings
     )

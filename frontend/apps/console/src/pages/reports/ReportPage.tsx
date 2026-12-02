@@ -81,7 +81,7 @@ import { PRIORITY_COLOURS } from '../incidents/priorityColours';
 import { DrillDrawer, type Drill } from './DrillDrawer';
 import { ExportButton, MyExportsButton } from './exports';
 import { useLiveReportRefresh } from './liveRefresh';
-import { ScheduleButton } from './schedules';
+import { EmailButton, ScheduleButton } from './schedules';
 import { drillable, reportFieldOffered, useReportWords, type ReportWords } from './names';
 
 const CHARTS: ChartType[] = [
@@ -267,6 +267,11 @@ function ReportView({ latest }: { latest: Base }) {
           <>
             <ExportButton title={base.name} definition={definition} canRun={problems.size === 0} />
             <ScheduleButton
+              reportRef={base.ref}
+              title={base.name}
+              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
+            />
+            <EmailButton
               reportRef={base.ref}
               title={base.name}
               changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}

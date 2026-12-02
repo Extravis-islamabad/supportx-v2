@@ -755,6 +755,67 @@ async def create_schedule(
     return await idempotency.run(body, go, status_code=status.HTTP_201_CREATED)
 
 
+class ReportEmailIn(BaseModel):
+    """A report emailed now (REQ-RPT-057): what, to whom, as which file, with a note."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    report_ref: str = Field(
+        min_length=1, max_length=100, description="builtin:<code> or a saved report id"
+    )
+    title: str | None = Field(default=None, max_length=200)
+    time_zone: str = Field(min_length=1, max_length=64)
+    recipient_users: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    recipient_groups: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    format: Literal["csv", "xlsx", "pdf"] = "xlsx"
+    content: Literal["summary", "records"] = "summary"
+    message: str | None = Field(default=None, max_length=2000)
+
+    def values(self) -> schedules.EmailInput:
+        """For the service."""
+        return schedules.EmailInput(
+            report_ref=self.report_ref,
+            title=self.title,
+            recipient_users=tuple(self.recipient_users),
+            recipient_groups=tuple(self.recipient_groups),
+            format=self.format,
+            content=self.content,
+            time_zone=self.time_zone,
+            message=self.message,
+        )
+
+
+class ReportEmailOut(BaseModel):
+    """The email was accepted; the worker sends each recipient their own copy."""
+
+    id: uuid.UUID
+
+
+@router.post(
+    "/email",
+    summary="Email a report now",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ReportEmailOut,
+    responses={409: {"model": ProblemDetail, "description": "mail_not_configured"}},
+)
+async def email_report(
+    body: ReportEmailIn,
+    session: TenantSession,
+    subject: View,
+    idempotency: Idempotency,
+    request: Request,
+) -> Response:
+    """Needs `reports.schedule` and outgoing mail; each recipient gets their own result."""
+
+    async def go() -> Created:
+        email_id = await schedules.request_email(
+            session, subject, request.app.state.settings, body.values()
+        )
+        return Created(body=ReportEmailOut(id=email_id))
+
+    return await idempotency.run(body, go, status_code=status.HTTP_202_ACCEPTED)
+
+
 @router.put("/schedules/{schedule_id}", summary="Change a scheduled report", responses=CONFLICT)
 async def update_schedule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     schedule_id: uuid.UUID,
