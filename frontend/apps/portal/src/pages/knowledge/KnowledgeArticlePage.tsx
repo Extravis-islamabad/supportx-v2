@@ -1,0 +1,161 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Breadcrumb, Flex, Segmented, Skeleton, Typography } from 'antd';
+import { useState } from 'react';
+import { Link, useParams } from 'react-router';
+
+import {
+  ApiError,
+  queryKeys,
+  usePortalKbArticle,
+  usePortalKbTopics,
+  useRecordFiles,
+  type KbPortalArticle,
+  type KbLanguage,
+} from '@supportx/api-client';
+import { refreshQueries, useRecordEvents } from '@supportx/realtime';
+import { Attachments, RichTextView, useAppearance, useDateTime, useLabel } from '@supportx/ui';
+
+import { NotFoundPage } from '../NotFoundPage';
+import { HelpfulVote } from './HelpfulVote';
+import { readingLanguage, topicName } from './model';
+import { KnowledgeUnavailable } from './shared';
+
+const LANGUAGES: readonly KbLanguage[] = ['en', 'ar'];
+const FILES_OF = 'kb_article';
+
+/**
+ * The version to show: the reading language's, else the article's own default, else any. The
+ * API returns every published version this reader may read; the screen picks (D-108).
+ */
+function shownLanguage(article: KbPortalArticle, wanted: KbLanguage): KbLanguage | null {
+  const has = (language: string) => article.published[language] !== undefined;
+  if (has(wanted)) return wanted;
+  if (has(article.default_language)) return article.default_language as KbLanguage;
+  return LANGUAGES.find(has) ?? null;
+}
+
+/**
+ * One article for a requester (WP-060 S2, REQ-KB-081): its published text in the reader's
+ * language, its files, when it was last updated, and "did this help". Live on the article's own
+ * channel (`kb`, joined only by those who may read it): an update shows at once, and a withdrawn
+ * or no-longer-shared article turns into the portal's not-found page with no refresh.
+ */
+export function KnowledgeArticlePage() {
+  const { id = '' } = useParams();
+  const queryClient = useQueryClient();
+  const article = usePortalKbArticle(id);
+  const readable = article.error === null && article.data !== undefined;
+  const files = useRecordFiles(FILES_OF, readable ? id : undefined);
+  const covers = [queryKeys.knowledge.detail(id), queryKeys.files.record(FILES_OF, id)];
+  useRecordEvents(
+    'kb',
+    id,
+    (message) => {
+      if (message.covered === true) return; // the hook refetched both
+      for (const key of covers) refreshQueries(queryClient, key);
+    },
+    { covers },
+  );
+
+  // A failed refetch keeps the old data: the error decides first, so a withdrawn article goes.
+  if (article.error !== null) {
+    return article.error instanceof ApiError &&
+      article.error.status === 404 &&
+      article.error.code !== 'kb_requesters_off' ? (
+      <NotFoundPage />
+    ) : (
+      <KnowledgeUnavailable error={article.error} />
+    );
+  }
+  if (article.data === undefined) return <Skeleton active />;
+  return (
+    <ArticleView
+      article={article.data}
+      files={(files.data ?? []).filter((f) => f.owner_type === FILES_OF && !f.inline)}
+    />
+  );
+}
+
+function ArticleView({
+  article,
+  files,
+}: {
+  article: KbPortalArticle;
+  files: NonNullable<ReturnType<typeof useRecordFiles>['data']>;
+}) {
+  const t = useLabel();
+  const { locale } = useAppearance();
+  const { format } = useDateTime();
+  const [wanted, setWanted] = useState<KbLanguage>(readingLanguage(locale));
+  const topics = usePortalKbTopics();
+  const language = shownLanguage(article, wanted);
+  const shown = language === null ? undefined : article.published[language];
+  if (language === null || shown === undefined) return <NotFoundPage />;
+  const topic = (topics.data ?? []).find((row) => row.id === article.topic_id);
+  const offered = LANGUAGES.filter((code) => article.published[code] !== undefined);
+  const updated = shown.published_at ?? shown.updated_at;
+  const dir = language === 'ar' ? 'rtl' : 'ltr';
+
+  return (
+    <Flex vertical gap={16} data-testid="portal-kb-article">
+      <Breadcrumb
+        items={[
+          { title: <Link to="/knowledge">{t('nav.knowledge')}</Link> },
+          ...(topic === undefined
+            ? []
+            : [
+                {
+                  title: (
+                    <Link to={`/knowledge/topics/${topic.id}`}>
+                      <bdi dir="auto">{topicName(topic.names, readingLanguage(locale))}</bdi>
+                    </Link>
+                  ),
+                },
+              ]),
+        ]}
+      />
+      <Flex vertical gap={4}>
+        <Typography.Title level={1} style={{ margin: 0 }} data-testid="portal-kb-title">
+          <span dir={dir} lang={language}>
+            {shown.title}
+          </span>
+        </Typography.Title>
+        <Flex gap={12} align="center" wrap>
+          <Typography.Text type="secondary">
+            <span dir="ltr">{article.display_id}</span>
+            {' · '}
+            {t('knowledge.portal.updated')}{' '}
+            <time dateTime={updated} data-testid="portal-kb-updated">
+              {format(updated)}
+            </time>
+          </Typography.Text>
+          {offered.length > 1 && (
+            <Segmented<KbLanguage>
+              aria-label={t('knowledge.portal.read_in')}
+              value={language}
+              onChange={setWanted}
+              options={offered.map((code) => ({
+                value: code,
+                label: t(`knowledge.language.${code}`),
+              }))}
+              data-testid="portal-kb-language"
+            />
+          )}
+        </Flex>
+      </Flex>
+      <div dir={dir} lang={language}>
+        <RichTextView html={shown.body_html} testId="portal-kb-body" />
+      </div>
+      {files.length > 0 && (
+        <section aria-labelledby="portal-kb-files">
+          <Typography.Title level={2} id="portal-kb-files" style={{ fontSize: 18 }}>
+            {t('files.title')}
+          </Typography.Title>
+          <Attachments files={files} testId="portal-kb-attachments" />
+        </section>
+      )}
+      <HelpfulVote article={article} version={shown} />
+      <Link to="/knowledge">{t('knowledge.back')}</Link>
+    </Flex>
+  );
+}

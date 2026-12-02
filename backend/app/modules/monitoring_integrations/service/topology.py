@@ -45,6 +45,7 @@ from app.modules.monitoring_integrations.infra.monetx_client import (
     MonitoringUnavailableError,
 )
 from app.modules.monitoring_integrations.service.connections import FEATURE, client_for
+from app.modules.monitoring_integrations.service.writable import may_write
 from app.shared.clock import system_clock
 from app.shared.events import record_event
 from app.shared.history import Source
@@ -157,6 +158,7 @@ async def _import_devices(
                 counts["updated"] += 1
         after = after_run(seen=True, missed_runs=row.missed_runs or 0, state=DeviceState.SEEN)
         row.state, row.missed_runs, row.last_seen_at = after.state.value, after.missed_runs, now
+        row.host_group = device.group[:200] if device.group else None  # S7a's group mapping
         seen[device.id] = row.ci_id
     for external, row in known.items():
         if external in seen:
@@ -270,8 +272,12 @@ async def _due(session: AsyncSession) -> list[tuple[MonitoringConnection, Topolo
 
 
 async def run_tenant(session: AsyncSession, settings: Settings) -> int:
-    """Every due connection of the tenant; how many ran. Nothing without the licence feature."""
-    if not await licensing.has_feature(_tenant(session), FEATURE):
+    """Every due connection of the tenant; how many ran.
+
+    Nothing unless the tenant may write: MonetX in its plan and a licence that allows writes. A
+    read-only (suspended, past grace) or invalid tenant gets no CI changes (architecture.md §13).
+    """
+    if not await may_write(_tenant(session)):
         return 0
     ran = 0
     for connection, waiting in await _due(session):

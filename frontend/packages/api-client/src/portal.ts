@@ -8,6 +8,7 @@ import {
 
 import { api, call } from './client';
 import { useSingleFlight } from './incidents';
+import type { KbPortalArticleRow } from './knowledge';
 import type { components } from './schema';
 
 // The portal's incidents for requesters (WP-028): their own records (and any wider reach they
@@ -401,7 +402,8 @@ export function usePortalArticleSearch(q: string, language: string) {
   const text = q.trim();
   return useQuery({
     queryKey: ['portal', 'search', 'articles', text, language],
-    queryFn: () =>
+    // Reader lines for requesters (WP-060 S2); a staff answer has every reader field too.
+    queryFn: (): Promise<KbPortalArticleRow[]> =>
       call(
         api.GET('/api/v1/knowledge/articles', {
           params: {

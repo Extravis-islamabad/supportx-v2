@@ -367,6 +367,11 @@ export const queryKeys = {
     votes: (id: string) => ['knowledge', 'votes', id] as const,
     suggestions: (text: string, language: string) =>
       ['knowledge', 'suggestions', language, text] as const,
+    // The portal's knowledge area (WP-060 S2): refetched together on "knowledge changed".
+    portal: ['knowledge', 'portal'] as const,
+    portalTopics: ['knowledge', 'portal', 'topics'] as const,
+    portalHome: (language: string, topicId: string | undefined) =>
+      ['knowledge', 'portal', 'home', language, topicId ?? null] as const,
   },
   organization: {
     all: ['organization'] as const,

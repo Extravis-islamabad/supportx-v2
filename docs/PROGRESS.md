@@ -3372,6 +3372,23 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   realtime). Built on the OpenAPI fixture plus FakeMonetX (D-172 d). Log:
   progress-log/2026-11-25-wp-053-s6-monetx-health-lane-b.md. **Open:** the health chips (own
   PR, lane C's design); the token's expiry once MonetX documents one.
+- [~] **S7a — MonetX problems into incidents, backend (lane B, migration 0208; REQ-INT-043,
+  -044):** a signed webhook at `/monitoring/webhooks/{tenant_id}/{connection_id}` (the tenant from
+  the URL only, no cross-tenant read; the shared signer, two-secret rotation, ±5 min, delivery IDs
+  kept a day, one fixed 401 with the same HMAC work for anything unverified, limits per address
+  and per connection; the URL isn't a secret, the signing secret is), a 5-minute
+  cursor catch-up (at most 7 days back), and one idempotent handler by (connection, problem,
+  version) that makes the incident through work items' entry point as the policy's service
+  account. Policies per connection (`monitoring.manage`; enabling checks the account's rights);
+  D-194 basic scope: no screening or simulate, a severity → priority map and a host group →
+  support group map with a fallback (devices' `host_group`, 0208), recovery resolves untouched
+  by default (Haider, 2026-12-01). `monitoring_problems` keeps IDs
+  and codes, never the title. Log: progress-log/2026-12-01-wp-053-s7a-problems-lane-b.md.
+  The adapter over #647's entry point is registered at startup (0208 now follows #647's 0210).
+  The admin screen (connections, webhook, D-194 mappings) is in. **Open:** an "unmapped device"
+  note (not in #647's closed note codes); a catch-up right after the breaker closes.
+  **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
+  can't arrive under a fresh delivery ID inside the five-minute window.
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 

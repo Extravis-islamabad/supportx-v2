@@ -47,4 +47,41 @@ class HealthChanged(DomainEvent):
     state: str
 
 
-EVENTS: tuple[type[DomainEvent], ...] = (ConnectionChanged, TopologyRunChanged, HealthChanged)
+class ProblemHandled(DomainEvent):
+    """A MonetX problem's version was handled (WP-053 S7a): IDs and the decision code only."""
+
+    event_type: ClassVar[str] = "monitoring_integrations.problem.handled"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "monitoring_problem"
+
+    connection_id: uuid.UUID
+    problem_id: uuid.UUID
+    version: int
+    decision: str
+    work_item_id: uuid.UUID | None = None
+
+
+PolicyChange = Literal["added", "changed", "removed"]
+
+
+class PolicyChanged(DomainEvent):
+    """A connection's problem policy was added, changed or removed (never its rules' contents)."""
+
+    event_type: ClassVar[str] = "monitoring_integrations.policy.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "monitoring_policy"
+
+    connection_id: uuid.UUID
+    policy_id: uuid.UUID
+    change: PolicyChange
+    enabled: bool
+    version: int
+
+
+EVENTS: tuple[type[DomainEvent], ...] = (
+    ConnectionChanged,
+    TopologyRunChanged,
+    HealthChanged,
+    ProblemHandled,
+    PolicyChanged,
+)

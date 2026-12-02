@@ -23,3 +23,8 @@ overrides:
   # eslint, typescript-eslint, glob, test-exclude and Expo's fingerprint (dev tooling only).
   'minimatch@>=7.0.0 <11.0.9': 11.0.9
   'cross-spawn@<7.1.2': 7.1.2
+  # ws (GHSA-37g9-w4hg-h9qr / CVE-2026-140009, high: memory exhaustion via unbounded automatic
+  # pongs): 7.x via react-native's dev-middleware, 8.x via @expo/cli; both 12 Nov, past the
+  # two-week age rule (8.23.1 is not yet). Dev tooling only, never in the app bundle.
+  'ws@>=7.0.0 <7.5.14': 7.5.14
+  'ws@>=8.0.0 <8.23.0': 8.23.0

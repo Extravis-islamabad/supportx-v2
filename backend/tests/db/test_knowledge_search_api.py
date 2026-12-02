@@ -287,6 +287,98 @@ async def test_req_kb_081_portal_topics_and_home_follow_the_reader_rule(world: W
     assert (await world.call("GET", "/knowledge/portal/topics", a, a.tech_a)).status_code == 200
 
 
+# Nothing of an article's upkeep reaches a requester (WP-060 S2): their own schemas, not nulls.
+STAFF_ONLY = {
+    "owner_id",
+    "owner_name",
+    "audience",
+    "review_on",
+    "expires_on",
+    "drafts",
+    "can_edit",
+    "can_approve",
+    "can_withdraw",
+    "self_approval_blocked",
+    "withdrawn_reason",
+    "author_id",
+    "author_name",
+    "status",
+    "internal_note",
+    "reject_reason",
+    "change_note",
+}
+
+
+def _keys(value: Any) -> set[str]:  # noqa: ANN401 - any JSON
+    """Every key anywhere in a JSON value."""
+    if isinstance(value, dict):
+        return set(value) | {k for v in value.values() for k in _keys(v)}
+    if isinstance(value, list):
+        return {k for v in value for k in _keys(v)}
+    return set()
+
+
+async def test_wp060_s2_requesters_get_reader_shaped_knowledge(world: World) -> None:
+    a = world.a
+    topic = await _topic(world, a, "Remote access", requesters="all")
+    article = await _published(
+        world,
+        a,
+        topic,
+        title="Connect to the VPN",
+        body_html="<p>Open the VPN app and sign in.</p>",
+        internal_note="Ask the network team first",
+    )
+    incident = await world.create(a, a.admin, group_id=str(a.ga), requester_id=str(a.requester))
+    linked = await world.call(
+        "POST",
+        _url(article, "/links"),
+        a,
+        a.tech_a,
+        json={"record_type": "incident", "record_id": incident["id"]},
+        headers=_new(),
+    )
+    assert linked.status_code == 201, linked.text
+    reads = {
+        "article": (_url(article), {}),
+        "search": (ARTICLES, {"q": "vpn"}),
+        "suggestions": (SUGGEST, {"text": "vpn sign in"}),
+        "home": ("/knowledge/portal/home", {}),
+        "versions": (_url(article, "/versions"), {}),
+    }
+    for name, (path, params) in reads.items():
+        got = await world.call("GET", path, a, a.requester, params=params)
+        assert got.status_code == 200, (name, got.text)
+        body = got.json()
+        assert not _keys(body) & STAFF_ONLY, (name, _keys(body) & STAFF_ONLY)
+        assert "Connect to the VPN" in got.text, name
+    read = (await world.call("GET", _url(article), a, a.requester)).json()
+    assert read["display_id"] == article["display_id"]
+    assert read["published"]["en"]["body_html"] == "<p>Open the VPN app and sign in.</p>"
+    assert read["published"]["en"]["published_at"] is not None
+    # A record's Knowledge card: the work-items records port answers staff visibility only, so a
+    # requester never opens it, even on their own incident (the reader shape is covered by
+    # test_reader_shapes.py). Pinned, so a future port change that lets requesters in is seen.
+    card = await world.call(
+        "GET", f"/knowledge/records/incident/{incident['id']}/articles", a, a.requester
+    )
+    assert problem(card) == (404, "kb_record_not_found")
+
+    # Staff still get the full answers.
+    staff = (await world.call("GET", _url(article), a, a.tech_a)).json()
+    assert {"owner_id", "audience", "can_edit", "drafts", "review_on"} <= set(staff)
+    rows = await _rows(world, a, a.tech_a, ARTICLES, q="vpn")
+    assert {"owner_id", "status", "author_id"} <= set(rows[0])
+    versions = await _rows(world, a, a.tech_a, _url(article, "/versions"))
+    assert "status" in versions[0]
+    staff_card = (
+        await world.call(
+            "GET", f"/knowledge/records/incident/{incident['id']}/articles", a, a.tech_a
+        )
+    ).json()
+    assert "owner_id" in staff_card["items"][0]["article"]
+
+
 async def test_req_kb_062_ac3_the_setting_and_a_link_chosen_from_suggestions(world: World) -> None:
     a = world.a
     settings = (await world.call("GET", SETTINGS, a, a.admin)).json()
