@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the event schema check compares with the target branch
+          fetch-depth: 0 # the schema checks compare with the PR's merge base (needs the history)
       - name: Changes (docs-only PRs skip)
         id: changes
         uses: ./.github/actions/changes
@@ -75,27 +75,48 @@ jobs:
       - name: Lint (ruff check, ruff format --check, import-linter, OpenAPI + event schema drift)
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: make backend-lint
-      - name: Event schemas have no breaking change against the target branch
+      # The schema checks compare with the commit this code was built on, never main's later tip:
+      # on a PR, the merge base with main (an event or API field main added meanwhile is not
+      # "removed" by a PR that never touched it); in the merge queue, the group's own base, so the
+      # real gate still catches a removal or a clash with what main added. No silent fallback: a
+      # merge base that cannot be found fails the step (lane B's review).
+      - name: Schema comparison base (merge base on PRs, the group's base in the queue)
+        id: schema_base
         if: ${{ steps.changes.outputs.run == 'true' }}
+        env:
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
-          base_ref="${GITHUB_BASE_REF:-main}"
+          if [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then
+            base="$QUEUE_BASE"
+          else
+            base=$(git merge-base HEAD "origin/${GITHUB_BASE_REF:-main}")
+          fi
+          git cat-file -e "${base}^{commit}"
+          echo "Comparing schemas with $base"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
+      - name: Event schemas have no breaking change against the comparison base
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        env:
+          BASE_SHA: ${{ steps.schema_base.outputs.sha }}
+        run: |
           base_file="$RUNNER_TEMP/event-schemas.base.json"
-          if git show "origin/${base_ref}:docs/architecture/event-schemas.json" > "$base_file" 2>/dev/null; then
+          if git show "${BASE_SHA}:docs/architecture/event-schemas.json" > "$base_file" 2>/dev/null; then
             make events-check base="$base_file"
           else
-            echo "origin/${base_ref} has no event-schemas.json yet: nothing to compare against."
+            echo "The base has no event-schemas.json yet: nothing to compare against."
           fi
-      - name: OpenAPI has no breaking change against the target branch
+      - name: OpenAPI has no breaking change against the comparison base
         if: ${{ steps.changes.outputs.run == 'true' }}
+        env:
+          BASE_SHA: ${{ steps.schema_base.outputs.sha }}
         run: |
-          base_ref="${GITHUB_BASE_REF:-main}"
           base_file="$RUNNER_TEMP/openapi.base.json"
-          committed="origin/${base_ref}:frontend/packages/api-client/openapi.json"
+          committed="${BASE_SHA}:frontend/packages/api-client/openapi.json"
           if git cat-file -e "$committed" 2>/dev/null; then
             git show "$committed" > "$base_file"  # a target branch from before D-127
           else
             # Generated, never committed (D-127): export the target branch's contract from its code.
-            git worktree add --detach "$RUNNER_TEMP/base" "origin/${base_ref}"
+            git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
             (cd "$RUNNER_TEMP/base/backend" && uv sync --frozen \
               && uv run python -m tooling.export_openapi "$base_file")
           fi
