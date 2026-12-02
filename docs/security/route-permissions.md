@@ -1321,6 +1321,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/releases/{record_id}/worklogs/{worklog_id}` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | PATCH | `/api/v1/releases/{record_id}/worklogs/{worklog_id}` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | POST | `/api/v1/reports` | `reports.view` | reports.view: all/site/group | - |
+| POST | `/api/v1/reports/email` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/entities/{entity}` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/export-formats` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/exports` | `reports.view` | reports.view: all/site/group | - |
