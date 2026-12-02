@@ -286,11 +286,9 @@ def plan_client(  # noqa: PLR0913 - the client, what it holds, and who wants wha
     return _Plan(client, representation, target, frozenset(added), frozenset(removed))
 
 
-def check_shipped(
-    client_id: str, representation: Mapping[str, Any], *, password_grant: bool = False
-) -> None:
+def check_shipped(client_id: str, representation: Mapping[str, Any]) -> None:
     """Refuse a client whose shipped settings changed (lane C: the realm Job's own baseline)."""
-    drifted = rules.drifted_keys(representation, password_grant=password_grant)
+    drifted = rules.drifted_keys(representation)
     if drifted:
         raise _Refused(rules.RUN_DRIFT, rules.REASON_DRIFT, client_id=client_id, keys=drifted)
 
@@ -304,12 +302,10 @@ class _WriteNotTaken(Exception):
     code = "keycloak_write_not_taken"  # -> keycloak_invalid_answer (failure_reason)
 
 
-async def write_client(
-    admin: ClientRepresentations, plan: _Plan, *, password_grant: bool = False
-) -> None:
+async def write_client(admin: ClientRepresentations, plan: _Plan) -> None:
     """Re-read, check nothing else moved, then replace only the two lists (D-190 condition b)."""
     fresh = await admin.read(plan.client.client_id)
-    check_shipped(plan.client.client_id, fresh, password_grant=password_grant)
+    check_shipped(plan.client.client_id, fresh)
     new = rules.with_addresses(fresh, plan.target)
     # Against what was checked, not just the fresh copy: a key changed between the two reads
     # (a tampered `publicClient`, say) refuses the write rather than being PUT back.
@@ -572,10 +568,10 @@ async def _apply(  # noqa: PLR0913, PLR0917 - the run's inputs, explicit
 ) -> list[_Plan]:
     """Read, check the shipped settings, validate, pre-register, then write each changed client."""
     reps = {c.client_id: await admin.read(c.client_id) for c in clients(settings)}
-    # The dev stack's quick sign-in ships the password grant (D-151; dev profile only).
-    password_grant = settings.dev_quick_sign_in
+    # The same baseline on every install (D-200): never the dev quick-sign-in client, never
+    # a password grant on the console or portal.
     for client_id, rep in reps.items():
-        check_shipped(client_id, rep, password_grant=password_grant)
+        check_shipped(client_id, rep)
     plans = [
         plan_client(
             client,
@@ -590,7 +586,7 @@ async def _apply(  # noqa: PLR0913, PLR0917 - the run's inputs, explicit
     await _preregister(database, tenants, plans, wanted_by, settings.tenant_base_domain)
     for plan in plans:
         if plan.added or plan.removed:
-            await write_client(admin, plan, password_grant=password_grant)
+            await write_client(admin, plan)
     return plans
 
 

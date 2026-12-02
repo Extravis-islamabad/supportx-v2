@@ -38,6 +38,8 @@ class PrivateKeycloak:
     portal_secret: str
     admin_user: str
     admin_password: str
+    # The dev-only quick-sign-in client's (D-200): the only client allowing the password grant.
+    quick_sign_in_secret: str = ""
 
     @property
     def base_url(self) -> str:
@@ -81,6 +83,7 @@ def start() -> PrivateKeycloak | None:
         portal_secret=secrets.token_hex(16),
         admin_user="admin",
         admin_password=secrets.token_hex(16),
+        quick_sign_in_secret=secrets.token_hex(16),
     )
     env = {
         "KC_BOOTSTRAP_ADMIN_USERNAME": keycloak.admin_user,
@@ -88,6 +91,7 @@ def start() -> PrivateKeycloak | None:
         "JAVA_OPTS_KC_HEAP": "-XX:MaxRAMPercentage=65",
         "SUPPORTX_KC_CONSOLE_SECRET": keycloak.console_secret,
         "SUPPORTX_KC_PORTAL_SECRET": keycloak.portal_secret,
+        "SUPPORTX_KC_QUICK_SIGN_IN_SECRET": keycloak.quick_sign_in_secret,
         "SUPPORTX_KC_CONSOLE_ORIGIN": CONSOLE_ORIGIN,
         "SUPPORTX_KC_PORTAL_ORIGIN": PORTAL_ORIGIN,
         "SUPPORTX_BRANDING_URL": f"{CONSOLE_ORIGIN}/api/v1/public/branding",

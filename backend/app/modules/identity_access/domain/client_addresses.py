@@ -315,21 +315,19 @@ SHIPPED_MAPPERS = frozenset(
 )
 
 
-def shipped_client_keys(*, password_grant: bool = False) -> dict[str, object]:
+def shipped_client_keys() -> dict[str, object]:
     """The settings the realm Job ships and resets, the address job's drift baseline.
 
-    `password_grant`: the local dev stack's quick sign-in (D-151) is on, so the dev realm file's
-    password grant (`directAccessGrantsEnabled`) is shipped there. Never on elsewhere: the
-    setting is dev-only (the API refuses it outside the dev profile, the chart refuses it).
+    The same on every install (D-200): the console and portal never allow the password grant,
+    the dev stack included (the quick sign-in has its own dev-only client, which neither the
+    realm Job nor the address job owns or touches).
     """
-    return {**SHIPPED_CLIENT_KEYS, "directAccessGrantsEnabled": password_grant}
+    return dict(SHIPPED_CLIENT_KEYS)
 
 
-def drifted_keys(
-    representation: Mapping[str, object], *, password_grant: bool = False
-) -> list[str]:
+def drifted_keys(representation: Mapping[str, object]) -> list[str]:
     """The shipped settings this client no longer has (key names only, never values)."""
-    shipped = shipped_client_keys(password_grant=password_grant)
+    shipped = shipped_client_keys()
     found = [k for k, v in shipped.items() if representation.get(k) != v]
     attributes = representation.get("attributes")
     held = attributes if isinstance(attributes, Mapping) else {}

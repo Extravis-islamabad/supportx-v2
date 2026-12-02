@@ -326,8 +326,7 @@ def test_the_mismatch_message_names_both_ids_and_the_key_paths_and_no_secret() -
 
 def test_every_shipped_reset_value_is_explicit_never_null() -> None:
     """A null would be ignored by Keycloak and the reset reported as done: none is shipped."""
-    for password_grant in (False, True):
-        assert None not in shipped_client_keys(password_grant=password_grant).values()
+    assert None not in shipped_client_keys().values()
     assert None not in SHIPPED_CLIENT_ATTRIBUTES.values()
     body = _addresses_body(JWKS)
     assert None not in body.values()
