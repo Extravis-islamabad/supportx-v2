@@ -149,6 +149,7 @@ export const ar: LabelResource = {
   'notification_event.incident.workflow_notice': 'رسالة من سير عمل',
   'notification_event.kb_article.approved': 'اعتُمدت المقالة',
   'notification_event.kb_article.expiry_soon': 'اقتراب انتهاء صلاحية المقالة',
+  'notification_event.kb_article.feedback': 'قال قارئ إن مقالة لم تساعده، مع تعليق',
   'notification_event.kb_article.rejected': 'أُعيدت المقالة',
   'notification_event.kb_article.review_due': 'حان موعد مراجعة المقالة',
   'notification_event.kb_article.review_soon': 'اقتراب موعد مراجعة المقالة',
@@ -673,6 +674,12 @@ export const ar: LabelResource = {
     'تنتهي صلاحية {{ record.display_id }} في {{ article.expires_on }}: {{ record.title }}',
   'notification_template.kb_article.expiry_soon.subject':
     'تنتهي قريباً: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.feedback.body':
+    'مرحباً {{ recipient.name }}،\n\nقال {{ actor.name }} إن المقالة {{ record.display_id }} "{{ record.title }}" لم تساعده.\n\nتعليقه: {{ article.comment }}\n\nافتح تبويب الملاحظات في المقالة لترى كل التعليقات.',
+  'notification_template.kb_article.feedback.in_app':
+    'قال {{ actor.name }} إن {{ record.display_id }} لم تساعده: {{ article.comment }}',
+  'notification_template.kb_article.feedback.subject':
+    'ملاحظات: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'مرحباً {{ recipient.name }}،\n\nأعاد {{ actor.name }} المقالة {{ record.display_id }} "{{ record.title }}" كمسودة.\n\nالسبب: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -1005,6 +1012,7 @@ export const ar: LabelResource = {
   'notification_variable.actor.name': 'غيّره › الاسم',
   'notification_variable.approval.comment': 'تعليق الموافِق',
   'notification_variable.approval_link': 'الموافقة › الرابط',
+  'notification_variable.article.comment': 'المقالة › تعليق القارئ',
   'notification_variable.article.expires_on': 'المقالة › تاريخ انتهاء الصلاحية',
   'notification_variable.article.reason': 'المقالة › السبب',
   'notification_variable.article.review_on': 'المقالة › تاريخ المراجعة',

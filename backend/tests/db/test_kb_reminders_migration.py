@@ -15,7 +15,7 @@ from tooling import db_testing
 pytestmark = pytest.mark.db
 
 REVISION = "0219"
-BEFORE = "0208"  # its down revision
+BEFORE = "0218"  # its down revision
 
 
 async def _state(url: str) -> tuple[bool, bool]:

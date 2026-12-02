@@ -40,12 +40,14 @@ async def may_view_incident(session: AsyncSession, subject: Subject, record_id: 
     return True
 
 
-def visible_incident_ids(subject: Subject) -> Select[Any]:
+async def visible_incident_ids(session: AsyncSession, subject: Subject) -> Select[Any]:
     """The live incidents the subject may see, as the list scopes them (REQ-AI-026, S3a).
 
     Applied by the AI search before ranking, so an incident outside the person's scope never
-    takes a place among "similar incidents". Without the view permission: none.
+    takes a place among "similar incidents". Without the view permission: none. The session is
+    the AI registry's (other modules' rules read settings); incidents need none.
     """
+    del session
     if not subject.holds(INCIDENT.permission("view")):
         return select(WorkItem.id).where(false())
     return items.staff_rows(subject, INCIDENT).with_only_columns(WorkItem.id)

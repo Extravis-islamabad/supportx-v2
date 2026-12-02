@@ -6,6 +6,8 @@ knowledge module's own rules:
 
 - which steps notify (file 08, REQ-KB-086): submitted → the approvers; approved, rejected and
   withdrawn → the author and the owner; review due → the owner;
+- a reader's "not helpful" with a new or changed comment → the owner (REQ-KB-070, WP-060 S5;
+  Appendix A "negative feedback with a comment"), from `KbVoteSaved` when it says `feedback`;
 - who may see what, at send time: `get_article`, the same reader rule as the article's page,
   list and search (REQ-KB-048). Review notifications are for staff: a requester never sees a
   draft, so they get nothing (`RecordAccess.NONE`), not even word that it happened.
@@ -32,8 +34,8 @@ from app.core.tenancy import ANY_SOURCE, TenantContext
 from app.modules.identity_access import subject_for, user_names, worker_policy
 from app.modules.knowledge.domain.knowledge import VersionStatus, WorkflowStep
 from app.modules.knowledge.domain.reminders import SWEEP_CAP
-from app.modules.knowledge.events import KbArticleWorkflow, KbReminderDigest
-from app.modules.knowledge.infra.models import KbArticle, KbArticleVersion, KbTopic
+from app.modules.knowledge.events import KbArticleWorkflow, KbReminderDigest, KbVoteSaved
+from app.modules.knowledge.infra.models import KbArticle, KbArticleVersion, KbTopic, KbVote
 from app.modules.knowledge.service.access import APPROVE, is_staff, may_approve
 from app.modules.knowledge.service.articles import RECORD_TYPE, get_article
 from app.modules.knowledge.service.realtime import RECORD_KIND
@@ -59,6 +61,8 @@ APPROVER_LIMIT = 500
 _REASON = Variable("article.reason", "notification_variable.article.reason")
 _REVIEW_ON = Variable("article.review_on", "notification_variable.article.review_on")
 _EXPIRES_ON = Variable("article.expires_on", "notification_variable.article.expires_on")
+_COMMENT = Variable("article.comment", "notification_variable.article.comment")
+FEEDBACK = "kb_article.feedback"
 
 EVENTS: tuple[NotificationEvent, ...] = (
     NotificationEvent(
@@ -103,6 +107,12 @@ EVENTS: tuple[NotificationEvent, ...] = (
         EventDefault(enabled=True, recipients=("owner",)),
         variables=(_EXPIRES_ON,),
     ),
+    NotificationEvent(
+        FEEDBACK,
+        NotificationCategory.ASSIGNMENT,
+        EventDefault(enabled=True, recipients=("owner",)),
+        variables=(_COMMENT,),
+    ),
 )
 _CODES: Mapping[str, str] = {
     WorkflowStep.SUBMITTED: "kb_article.submitted",
@@ -141,10 +151,16 @@ def _actor(envelope: EventEnvelope) -> uuid.UUID | None:
 async def _version(
     session: AsyncSession, article: KbArticle, payload: Mapping[str, object]
 ) -> KbArticleVersion | None:
-    """The version the step is about, else the published one in the article's language."""
+    """The version the step or vote is about, else the published one in the article's language."""
     query = select(KbArticleVersion).where(
         KbArticleVersion.article_id == article.id, KbArticleVersion.deleted_at.is_(None)
     )
+    if payload.get("version_id"):
+        found = await session.scalar(
+            query.where(KbArticleVersion.id == uuid.UUID(str(payload["version_id"])))
+        )
+        if found is not None:
+            return found
     if payload.get("language") and payload.get("version_number"):
         found = await session.scalar(
             query.where(
@@ -160,6 +176,21 @@ async def _version(
     preferred = [v for v in published if v.language == article.default_language]
     candidates = preferred or published
     return candidates[0] if candidates else None
+
+
+async def _comment(
+    session: AsyncSession, payload: Mapping[str, object], voter: uuid.UUID | None
+) -> str | None:
+    """The voter's comment as it is now (a later change is the newer word), else None."""
+    if voter is None or not payload.get("version_id"):
+        return None
+    return await session.scalar(
+        select(KbVote.comment).where(
+            KbVote.version_id == uuid.UUID(str(payload["version_id"])),
+            KbVote.person_id == voter,
+            KbVote.helpful.is_(False),
+        )
+    )
 
 
 async def _approvers(session: AsyncSession, article: KbArticle, topic: KbTopic) -> set[uuid.UUID]:
@@ -184,10 +215,15 @@ class ArticleNotifications:
     recipient_kinds = RECIPIENT_KINDS
     variables = VARIABLES
     conditions: tuple[str, ...] = ()  # no rule conditions yet (the rules screen tests priority)
-    event_types = (KbArticleWorkflow.event_type,)
+    event_types = (KbArticleWorkflow.event_type, KbVoteSaved.event_type)
 
     def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:
-        """The notification event of one workflow step (trash and "still correct" notify nobody)."""
+        """The notification event of one workflow step, or of a vote that is news for the owner.
+
+        Trash and "still correct" notify nobody; nor does any other vote.
+        """
+        if envelope.event_type == KbVoteSaved.event_type:
+            return (FEEDBACK,) if envelope.payload.get("feedback") is True else ()
         code = _CODES.get(str(envelope.payload.get("step")))
         return (code,) if code else ()
 
@@ -224,6 +260,9 @@ class ArticleNotifications:
         if event_code == "kb_article.submitted":
             relatives["approvers"] = frozenset(await _approvers(session, article, topic))
         actor = _actor(envelope)
+        comment = await _comment(session, payload, actor) if event_code == FEEDBACK else None
+        if event_code == FEEDBACK and not comment:
+            return None  # taken back before the engine ran: nothing left to tell
         names = await user_names(session, [str(actor)] if actor else [])
         link = f"/knowledge/articles/{article.id}"
         variables: dict[str, VariableValue] = {
@@ -244,14 +283,18 @@ class ArticleNotifications:
             variables["article.expires_on"] = (
                 article.expires_on.isoformat() if article.expires_on else None
             )
+        if event_code == FEEDBACK:
+            variables["article.comment"] = comment
         return RecordContext(
             record_id=article.id,
             display_id=article.display_id,
             link=link,
             variables=variables,
-            # Nobody reads review notifications with public access (see `access`); kept empty
-            # of reasons all the same.
-            public_variables={k: v for k, v in variables.items() if k != "article.reason"},
+            # Nobody reads knowledge notifications with public access (see `access`); kept empty
+            # of reasons and readers' comments all the same.
+            public_variables={
+                k: v for k, v in variables.items() if k not in {"article.reason", "article.comment"}
+            },
             relatives=relatives,
             conditions={},
         )

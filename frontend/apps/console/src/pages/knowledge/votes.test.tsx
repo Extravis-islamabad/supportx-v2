@@ -14,20 +14,49 @@ afterEach(() => {
   restore();
 });
 
+const SOMEONE_ELSE = '01900000-0000-7000-8000-000000000999';
 const READER = fakeArticle(false);
 const EDITOR = fakeArticle(true);
 const VERSION = (READER.published.en ?? {}) as KbVersion;
 const VOTE = `/api/v1/knowledge/articles/${READER.id}/vote`;
 const SCORES = `/api/v1/knowledge/articles/${READER.id}/votes`;
+const FEEDBACK = `/api/v1/knowledge/articles/${READER.id}/feedback`;
 
 function fakeArticle(canEdit: boolean) {
-  return fakeKbArticle({ can_edit: canEdit, can_approve: false, drafts: {} });
+  // Owned by someone else: the signed-in technician is no owner unless a test says so.
+  return fakeKbArticle({
+    can_edit: canEdit,
+    can_approve: false,
+    drafts: {},
+    owner_id: SOMEONE_ELSE,
+  });
 }
 
-function open(article: ReturnType<typeof fakeKbArticle>, routes: Record<string, FakeRoute> = {}) {
+const NO_SCORES = { helpful: 0, not_helpful: 0, versions: [], feedback: [] };
+
+function feedbackPage(items: unknown[], next: string | null = null) {
+  return { body: { items, next_cursor: next, has_more: next !== null } };
+}
+
+const AISHA = {
+  id: '01900000-0000-7000-8000-000000000501',
+  version_number: 1,
+  language: 'en',
+  reason: 'steps_did_not_work',
+  comment: 'Step 3 fails.',
+  at: '2026-11-03T08:00:00Z',
+  voter_id: '01900000-0000-7000-8000-000000000301',
+  voter_name: 'Aisha Requester',
+};
+
+function open(
+  article: ReturnType<typeof fakeKbArticle>,
+  routes: Record<string, FakeRoute> = {},
+  me = fakeSession(),
+) {
   window.history.pushState({}, '', `/knowledge/articles/${article.id}`);
   const fake = consoleApi({
-    me: fakeSession(),
+    me,
     routes: {
       'GET /api/v1/knowledge/topics': { body: [] },
       'GET /api/v1/knowledge/types': { body: [] },
@@ -110,27 +139,30 @@ describe('Did this help? (REQ-KB-069)', () => {
 });
 
 describe('The Feedback tab', () => {
-  it('editors see the score, each version and what readers said, never who', async () => {
-    open(EDITOR, {
-      [`GET ${SCORES}`]: {
-        body: {
-          helpful: 3,
-          not_helpful: 1,
-          versions: [
-            { version_id: VERSION.id, language: 'en', number: 1, helpful: 3, not_helpful: 1 },
-          ],
-          feedback: [
-            {
-              version_number: 1,
-              language: 'en',
-              reason: 'steps_did_not_work',
-              comment: 'Step 3 fails.',
-              at: '2026-11-03T08:00:00Z',
-            },
-          ],
+  it('approvers who may not edit see the score and what readers said, never who', async () => {
+    const fake = open(
+      { ...READER, can_approve: true },
+      {
+        [`GET ${SCORES}`]: {
+          body: {
+            helpful: 3,
+            not_helpful: 1,
+            versions: [
+              { version_id: VERSION.id, language: 'en', number: 1, helpful: 3, not_helpful: 1 },
+            ],
+            feedback: [
+              {
+                version_number: 1,
+                language: 'en',
+                reason: 'steps_did_not_work',
+                comment: 'Step 3 fails.',
+                at: '2026-11-03T08:00:00Z',
+              },
+            ],
+          },
         },
       },
-    });
+    );
     render(<App />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Feedback' }));
     expect((await screen.findByTestId('kb-feedback-score')).textContent).toBe(
@@ -139,6 +171,68 @@ describe('The Feedback tab', () => {
     const item = screen.getByTestId('kb-feedback-item');
     expect(item.textContent).toContain('The steps did not work');
     expect(item.textContent).toContain('Step 3 fails.');
+    expect(fake.find('GET', FEEDBACK)).toHaveLength(0);
+  });
+
+  it("editors see readers' feedback with who said it, newest first (REQ-KB-070)", async () => {
+    open(EDITOR, {
+      [`GET ${SCORES}`]: { body: NO_SCORES },
+      [`GET ${FEEDBACK}`]: feedbackPage([AISHA]),
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Feedback' }));
+    const item = await screen.findByTestId('kb-owner-feedback-item');
+    expect(item.textContent).toContain('Aisha Requester');
+    expect(item.textContent).toContain('The steps did not work');
+    expect(item.textContent).toContain('Version 1');
+    expect(item.textContent).toContain('Step 3 fails.');
+    expect(item.textContent).not.toContain('@');
+  });
+
+  it('the owner sees the list even without edit rights, and an empty list says so', async () => {
+    const fake = open(
+      { ...READER, owner_id: '01900000-0000-7000-8000-000000000101' },
+      { [`GET ${FEEDBACK}`]: feedbackPage([]) },
+    );
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Feedback' }));
+    expect(
+      await screen.findByText('No reader has said “not helpful” with a comment yet.'),
+    ).toBeDefined();
+    expect(fake.find('GET', SCORES)).toHaveLength(0); // scores stay with editors and approvers
+  });
+
+  it('reads right to left in Arabic, the name and comment kept whole', async () => {
+    open(
+      EDITOR,
+      {
+        [`GET ${SCORES}`]: { body: NO_SCORES },
+        [`GET ${FEEDBACK}`]: feedbackPage([AISHA]),
+      },
+      fakeSession({ locale: 'ar' }),
+    );
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'الملاحظات' }));
+    const item = await screen.findByTestId('kb-owner-feedback-item');
+    await waitFor(() => {
+      expect(document.documentElement.dir).toBe('rtl');
+    });
+    expect(item.textContent).toContain('Aisha Requester');
+    expect(item.textContent).toContain('Step 3 fails.');
+    expect(item.querySelectorAll('bdi')).toHaveLength(2); // name and comment isolated
+  });
+
+  it('pages on with Show more', async () => {
+    const fake = open(EDITOR, {
+      [`GET ${SCORES}`]: { body: NO_SCORES },
+      [`GET ${FEEDBACK}`]: feedbackPage([AISHA], 'next-page'),
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Feedback' }));
+    fireEvent.click(await screen.findByTestId('kb-owner-feedback-more'));
+    await waitFor(() => {
+      expect(fake.find('GET', FEEDBACK)).toHaveLength(2);
+    });
   });
 
   it('readers who may not edit are told who sees scores, and nothing is fetched', async () => {

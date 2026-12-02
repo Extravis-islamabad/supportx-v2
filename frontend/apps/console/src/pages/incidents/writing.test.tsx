@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -89,6 +89,8 @@ describe('writing help', () => {
     expect((await screen.findByTestId('writing-help-text')).textContent).toContain(
       'We are testing the fix.',
     );
+    // REQ-AI-047: the draft's review area carries the shared notice.
+    expect(within(screen.getByTestId('writing-help-answer')).getByTestId('ai-notice')).toBeTruthy();
     const [call] = fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}`);
     expect(call?.body).toEqual({
       mode: 'draft',

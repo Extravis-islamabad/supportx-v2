@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { isApiError, useAiSettings, useAiSummary, useRefreshAiSummary } from '@supportx/api-client';
 import {
+  AiNotice,
   describeError,
   markHandled,
   reportError,
@@ -128,9 +129,7 @@ export function SummaryCard({ recordId }: { recordId: string }) {
           >
             {t('ai.summary.made_by', { model: data.model ?? '', when: relative(data.made_at) })}
           </Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {t('ai.summary.check')}
-          </Typography.Text>
+          <AiNotice />
         </Flex>
       ) : (
         <Typography.Text type="secondary" data-testid="ai-summary-empty">

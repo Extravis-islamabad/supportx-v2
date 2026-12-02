@@ -151,6 +151,8 @@ export const ur: LabelResource = {
   'notification_event.incident.workflow_notice': 'ورک فلو کا پیغام',
   'notification_event.kb_article.approved': 'مضمون منظور ہوا',
   'notification_event.kb_article.expiry_soon': 'مضمون کی میعاد جلد ختم ہو رہی ہے',
+  'notification_event.kb_article.feedback':
+    'ایک قاری نے تبصرے کے ساتھ کہا کہ مضمون مددگار نہیں تھا',
   'notification_event.kb_article.rejected': 'مضمون واپس بھیجا گیا',
   'notification_event.kb_article.review_due': 'مضمون کے جائزے کا وقت',
   'notification_event.kb_article.review_soon': 'مضمون کا جائزہ قریب ہے',
@@ -678,6 +680,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }} کی میعاد {{ article.expires_on }} کو ختم ہو رہی ہے: {{ record.title }}',
   'notification_template.kb_article.expiry_soon.subject':
     'میعاد جلد ختم: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.feedback.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے کہا کہ مضمون {{ record.display_id }} "{{ record.title }}" مددگار نہیں تھا۔\n\nان کا تبصرہ: {{ article.comment }}\n\nتمام تبصرے دیکھنے کے لیے مضمون کا رائے والا ٹیب کھولیں۔',
+  'notification_template.kb_article.feedback.in_app':
+    '{{ actor.name }} نے کہا کہ {{ record.display_id }} مددگار نہیں تھا: {{ article.comment }}',
+  'notification_template.kb_article.feedback.subject':
+    'رائے: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے مضمون {{ record.display_id }} "{{ record.title }}" مسودے کے طور پر واپس بھیج دیا۔\n\nوجہ: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -1017,6 +1025,7 @@ export const ur: LabelResource = {
   'notification_variable.actor.name': 'تبدیل کنندہ › نام',
   'notification_variable.approval.comment': 'منظوری دینے والے کا تبصرہ',
   'notification_variable.approval_link': 'منظوری › لنک',
+  'notification_variable.article.comment': 'مضمون › قاری کا تبصرہ',
   'notification_variable.article.expires_on': 'مضمون › میعاد ختم ہونے کی تاریخ',
   'notification_variable.article.reason': 'مضمون › وجہ',
   'notification_variable.article.review_on': 'مضمون › جائزے کی تاریخ',

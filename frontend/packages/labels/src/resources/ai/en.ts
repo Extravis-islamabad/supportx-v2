@@ -1,6 +1,6 @@
 // ai labels (see ../README.md). English is the reference.
 export const en = {
-  'ai.summary.check': 'Check it against the conversation before relying on it.',
+  'ai.notice.can_be_wrong': 'AI can be wrong. Check it before you rely on it.',
   'ai.summary.empty': 'No summary yet. Summarise the conversation with AI.',
   'ai.summary.includes_private': 'Includes private notes',
   'ai.summary.made_by': 'Written by AI ({{model}}), {{when}}',
