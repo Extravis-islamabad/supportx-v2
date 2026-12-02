@@ -14,7 +14,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0208"  # 0220's down revision (re-pointed with it at its queue turn)
+BEFORE = "0218"  # 0220's down revision (re-pointed with it at its queue turn)
 AFTER = "0220"
 
 
