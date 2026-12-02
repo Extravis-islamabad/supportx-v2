@@ -85,7 +85,7 @@ class ProcessedEvent(TenantScoped, Base):
     consumer: Mapped[str] = mapped_column(String(100))
     event_id: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
-    # ADR-055 (0296): `skipped_read_only` = acknowledged without the handler, never replayed.
+    # ADR-055 (0221): `skipped_read_only` = acknowledged without the handler, never replayed.
     outcome: Mapped[str] = mapped_column(String(30), server_default=text("'applied'"))
     event_type: Mapped[str | None] = mapped_column(String(200))  # kept for skipped events only
 

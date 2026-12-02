@@ -1,4 +1,4 @@
-"""Consumer claims say whether the event was applied or skipped (ADR-055, D-201; lane B), 0296.
+"""Consumer claims say whether the event was applied or skipped (ADR-055, D-201; lane B), 0221.
 
 Expand only:
 
@@ -13,9 +13,8 @@ The downgrade stops while any tenant holds a skipped claim (rule 5h: dropping th
 turn it into an "applied" one), then drops both. Business tables force RLS, so the check runs
 once per tenant with `app.tenant_id` set (0023).
 
-The number is a placeholder (lane numbering comes from the coordinator).
 
-Revision ID: 0296
+Revision ID: 0221
 Revises: 0208
 Created: 2026-12-02
 """
@@ -25,7 +24,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0296"
+revision: str = "0221"
 # main's head when written; re-pointed onto main's head at its queue turn.
 down_revision: str | None = "0208"
 branch_labels: str | Sequence[str] | None = None

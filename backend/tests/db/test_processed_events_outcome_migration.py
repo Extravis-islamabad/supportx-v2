@@ -1,4 +1,4 @@
-"""Migration 0296 (ADR-055: skipped claims) never loses data (rule 5h).
+"""Migration 0221 (ADR-055: skipped claims) never loses data (rule 5h).
 
 Up, down and up again while no claim is skipped; existing claims read `applied`; the CHECK
 refuses an unknown outcome; the downgrade is refused once a tenant holds a skipped claim.
@@ -15,8 +15,8 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0208"  # 0296's down revision (placeholder number; re-pointed at its queue turn)
-AFTER = "0296"
+BEFORE = "0208"  # 0221's down revision (re-pointed at its queue turn)
+AFTER = "0221"
 
 
 async def _columns(url: str) -> set[str]:
@@ -76,7 +76,7 @@ async def _claim(url: str, tenant: uuid.UUID, outcome: str | None = None) -> str
         await conn.close()
 
 
-def test_0296_upgrades_downgrades_and_refuses_while_a_claim_is_skipped(
+def test_0221_upgrades_downgrades_and_refuses_while_a_claim_is_skipped(
     db_config: db_testing.DbTestConfig,
 ) -> None:
     database = db_testing.create(db_config, migrate_to=BEFORE)
