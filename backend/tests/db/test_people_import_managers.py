@@ -4,7 +4,8 @@
 - A manager neither in the tenant nor in the file is the row's `user_not_found`, as before.
 - A manager whose own row failed: the person is in, without a manager, and the row says
   `user_not_found` on `manager_id`.
-- Never overwrites: a person who already has a manager keeps them.
+- Never overwrites: a person who already has a different manager keeps them, and the row says
+  `manager_not_changed`; the same manager again is no problem (a resumed import).
 - Only this import's own rows: a refused row's person is never touched.
 
 The people world of test_people_api.py; imports run as the consumers worker runs them.
@@ -12,8 +13,10 @@ The people world of test_people_api.py; imports run as the consumers worker runs
 
 from typing import Any
 
+from app.core.tenancy import TenantContext
+from app.modules.identity_access.service.people_import import _link_one
 from tests.db import test_people_api
-from tests.db.test_people_api import World, _run_imports
+from tests.db.test_people_api import World, _database, _run_imports
 
 world = test_people_api.world  # the people world fixture, reused
 
@@ -50,6 +53,7 @@ async def test_req_adm_013_ac2_a_manager_in_a_later_row_is_linked(world: World) 
     job = await _import(world, csv)
     assert job["status"] == "done", job
     assert {(p["row"], p["field"], p["code"]) for p in job["problems"]} == {
+        (3, "manager_id", "manager_not_changed"),
         (5, "manager_id", "user_not_found"),
         (6, "manager_id", "user_not_found"),
         (7, "first_name", "required"),
@@ -63,3 +67,13 @@ async def test_req_adm_013_ac2_a_manager_in_a_later_row_is_linked(world: World) 
     assert still.json()["manager_id"] == keeper["id"]  # never overwritten
     lone = await world.call("GET", "/users", org, params={"q": "lone@a.test"})
     assert lone.json()["items"] == []  # the refused row created nobody
+
+    # A resumed import links again: the manager already set is the file's, so no problem.
+    database = _database(world)
+    try:
+        async with database.tenant_session(TenantContext(org.tenant, org.admin)) as session:
+            again = await _link_one(session, {"email": "rana@a.test", "manager": "boss@a.test"})
+            other = await _link_one(session, {"email": "rana@a.test", "manager": "kid@a.test"})
+    finally:
+        await database.dispose()
+    assert (again, other) == (None, "manager_not_changed")

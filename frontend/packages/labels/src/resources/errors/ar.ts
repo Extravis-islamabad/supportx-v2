@@ -614,6 +614,8 @@ export const ar: LabelResource = {
     'صندوق Microsoft 365 وحده يمكنه الوثوق بنتيجة Microsoft.',
   'errors.field.managed_by_directory': 'يحتفظ الدليل بهذا الحقل. غيّره هناك.',
   'errors.field.manager_loop': 'هذا الشخص يدير ذلك المدير بالفعل (مباشرة أو عبر آخرين).',
+  'errors.field.manager_not_changed':
+    'لهذا الشخص مدير آخر بالفعل، لذلك لم يُعيَّن المدير الوارد في الملف.',
   'errors.field.mapping_exists': 'هذه المجموعة مرتبطة بالفعل بهذا الدور أو بمجموعة الدعم هذه.',
   'errors.field.mapping_grants_privileged_access':
     'سيمنح هذا صلاحيات بمستوى المسؤول من خارج SupportX. اسمح بذلك أولًا في إعدادات ربط المجموعات.',

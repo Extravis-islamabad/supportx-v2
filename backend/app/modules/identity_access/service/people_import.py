@@ -253,17 +253,22 @@ async def _by_email(session: AsyncSession, email: str) -> User | None:
     )
 
 
-async def _link_one(session: AsyncSession, values: Mapping[str, str]) -> str | None:
+async def _link_one(  # noqa: PLR0911 - one outcome per case, flat
+    session: AsyncSession, values: Mapping[str, str]
+) -> str | None:
     """Link one row's later-row manager; the row's problem code, or None."""
     email, manager_email = values.get("email"), values.get("manager")
     if not email or not manager_email:
         return None
     person = await _by_email(session, email)
-    if person is None or person.manager_id is not None or person.directory_source:
-        return None  # not in, already has one (kept), or kept by a directory
+    if person is None or person.directory_source:
+        return None  # not in, or kept by a directory
     manager = await _by_email(session, manager_email)
     if manager is None:
         return "user_not_found"
+    if person.manager_id is not None:
+        # Never overwritten (set meanwhile or before); said when it differs from the file's.
+        return None if person.manager_id == manager.id else "manager_not_changed"
     if manager.id == person.id:
         return "manager_loop"
     try:

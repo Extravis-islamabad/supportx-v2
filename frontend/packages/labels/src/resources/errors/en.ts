@@ -665,6 +665,8 @@ export const en = {
   'errors.field.managed_by_directory': 'Your directory keeps this field. Change it there.',
   'errors.field.manager_loop':
     'This person already manages that manager (directly or through others).',
+  'errors.field.manager_not_changed':
+    'This person already has a different manager, so the one in the file was not set.',
   'errors.field.mapping_exists': 'That group is already mapped to this role or support group.',
   'errors.field.mapping_grants_privileged_access':
     'This would give administrator-level access from outside SupportX. Allow it in the group mapping settings first.',
