@@ -38,6 +38,7 @@ from app.modules.service_catalog.service.catalog import (
     item_requestable,
     request_item,
     requester_question_keys,
+    requester_questions,
     rules_of,
     templated_subject,
 )
@@ -103,6 +104,7 @@ __all__ = [
     "register_workflow_check",
     "request_item",
     "requester_question_keys",
+    "requester_questions",
     "rules_of",
     "templated_subject",
 ]

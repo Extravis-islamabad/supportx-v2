@@ -124,7 +124,7 @@ test('every sign-in setting is set in SupportX screens (REQ-SEC-017)', async ({ 
   }
 });
 
-test('required MFA: set up at the next sign-in, codes and recovery, reset by an admin', async ({
+test('required MFA: set up at the next sign-in, codes and recovery, reset by an admin @signin', async ({
   browser,
   page,
 }) => {
@@ -275,7 +275,7 @@ test('required MFA: set up at the next sign-in, codes and recovery, reset by an 
   }
 });
 
-test('an admin is never offered a reset of their own MFA', async ({ page }) => {
+test('an admin is never offered a reset of their own MFA @signin', async ({ page }) => {
   await signInAs(page, 'admin', '/admin/users');
   await page.getByTestId('users-search').fill(USERS.admin.email);
   await page.getByTestId('users-table').getByText(USERS.admin.email).click();
