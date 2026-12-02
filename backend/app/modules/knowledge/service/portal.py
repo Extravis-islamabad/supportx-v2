@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
@@ -19,6 +19,7 @@ from app.modules.knowledge.infra.models import KbArticle, KbArticleVersion, KbTo
 from app.modules.knowledge.service.access import is_staff
 from app.modules.knowledge.service.articles import (
     ArticleRow,
+    Reader,
     list_articles,
     reader_predicate,
     settings_row,
@@ -27,9 +28,13 @@ from app.modules.knowledge.service.articles import (
 HOME_LIST = 5
 
 
-async def open_to(session: AsyncSession, subject: Subject) -> None:
-    """404 for requesters while requester knowledge is off (REQ-KB-081 AC2)."""
-    if not is_staff(subject) and not (await settings_row(session)).requesters_enabled:
+async def open_to(session: AsyncSession, subject: Subject | Reader) -> None:
+    """404 for requesters while requester knowledge is off (REQ-KB-081 AC2).
+
+    A `Reader` is always a requester: the preview of an audience (WP-060 S6) is refused alike.
+    """
+    staff = not isinstance(subject, Reader) and is_staff(subject)
+    if not staff and not (await settings_row(session)).requesters_enabled:
         raise NotFound(code="kb_requesters_off")
 
 
@@ -77,9 +82,18 @@ class PortalHome:
 
 
 async def home(
-    session: AsyncSession, subject: Subject, *, language: str, topic_id: uuid.UUID | None = None
+    session: AsyncSession,
+    subject: Subject | Reader,
+    *,
+    language: str,
+    topic_id: uuid.UUID | None = None,
+    within: ColumnElement[bool] | None = None,
 ) -> PortalHome:
-    """Recently updated, popular (D-125 Q1) and featured (Q3) articles this reader may read."""
+    """Recently updated, popular (D-125 Q1) and featured (Q3) articles this reader may read.
+
+    A `Reader` gets what a requester there gets (the preview, WP-060 S6); `within` narrows every
+    list further (the preview: only what the previewer may see as staff).
+    """
     await open_to(session, subject)
 
     async def one(*, order: str = "recent", featured: bool | None = None) -> list[ArticleRow]:
@@ -90,6 +104,7 @@ async def home(
             language=language,
             topic_id=topic_id,
             limit=HOME_LIST,
+            within=within,
             order=order,
             featured=featured,
         )

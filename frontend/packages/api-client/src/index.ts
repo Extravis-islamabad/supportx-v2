@@ -1180,6 +1180,8 @@ export {
   usePortalKbTopics,
   usePortalKbHome,
   usePortalKbArticle,
+  useKbPreview,
+  type KbPreviewAudience,
   type KbPortalTopic,
   type KbPortalHome,
   usePortalKbTopicArticles,
