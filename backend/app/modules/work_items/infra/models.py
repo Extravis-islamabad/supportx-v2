@@ -3306,6 +3306,24 @@ class SurveyInvite(TenantEntity):
     record_type: Mapped[str | None] = mapped_column(String(40))
 
 
+class WorkItemSurveySettings(Timestamps, Actors, Versioned, Base):
+    """The tenant's survey settings (0216; one row, RLS; D-199).
+
+    `anonymous_min_group`: the fewest responses an anonymous survey's report group may show;
+    lane C's report sources show a smaller group as "fewer than N". Read as 5 until saved.
+    """
+
+    __tablename__ = "work_item_survey_settings"
+    __table_args__ = (
+        CheckConstraint("anonymous_min_group BETWEEN 3 AND 50", name="anonymous_min_group_range"),
+    )
+
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("tenants.id", ondelete="RESTRICT"), primary_key=True
+    )
+    anonymous_min_group: Mapped[int] = mapped_column(Integer, server_default="5")
+
+
 class SurveyResponse(TenantEntity):
     """The answer to an invite: its level (a scale code) and how it came in."""
 

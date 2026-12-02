@@ -6,7 +6,10 @@ index (tenant_id, work_item_id, round) for real invites (test sends are never co
 second concurrent closure a no-op. Existing rows (none are sent before SV2) take round 0.
 `survey_invites.record_type`: the record's type when it was sent, so the survey report sources
 (lane C, 0218) can split by type without the record's ID; empty on rows from before SV2.
-Reversible; RLS unchanged (an existing table).
+`work_item_survey_settings` (D-199): one row per tenant, forced RLS, tenant_id first. Its
+`anonymous_min_group` (default 5, 3 to 50) is the fewest responses an anonymous survey's report
+group may show; lane C's report sources read it and show smaller groups as "fewer than N".
+Reversible; the downgrade drops the settings table and the invite columns.
 
 Revision ID: 0216
 Revises: 0215
@@ -18,6 +21,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
+from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
+
 revision: str = "0216"
 # Re-pointed onto main's head (#659's 0215); again at its queue turn if main moves.
 down_revision: str | None = "0215"
@@ -25,6 +30,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 TABLE = "survey_invites"
+SETTINGS = "work_item_survey_settings"
 INDEX = "uq_survey_invites_tenant_item_round"
 
 
@@ -40,10 +46,34 @@ def upgrade() -> None:
         unique=True,
         postgresql_where=sa.text("NOT is_test"),
     )
+    op.create_table(
+        SETTINGS,
+        sa.Column("tenant_id", sa.Uuid(), nullable=False),
+        sa.Column("anonymous_min_group", sa.Integer(), server_default="5", nullable=False),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
+        ),
+        sa.Column("created_by", sa.Uuid(), nullable=True),
+        sa.Column("updated_by", sa.Uuid(), nullable=True),
+        sa.Column("version", sa.BigInteger(), server_default="1", nullable=False),
+        sa.ForeignKeyConstraint(["tenant_id"], ["tenants.id"], ondelete="RESTRICT"),
+        sa.CheckConstraint(
+            "anonymous_min_group BETWEEN 3 AND 50",
+            name=op.f(f"ck_{SETTINGS}_anonymous_min_group_range"),
+        ),
+        sa.PrimaryKeyConstraint("tenant_id", name=op.f(f"pk_{SETTINGS}")),
+    )
+    enable_tenant_rls(SETTINGS)
+    enable_actor_audit(SETTINGS)
+    grant_app(SETTINGS, ("SELECT", "INSERT", "UPDATE"))
 
 
 def downgrade() -> None:
-    """Back to before (the column holds only what this added)."""
+    """Back to before (the columns and the settings hold only what this added)."""
+    op.drop_table(SETTINGS)
     op.drop_index(INDEX, table_name=TABLE)
     op.drop_constraint(op.f("ck_survey_invites_round_not_negative"), TABLE, type_="check")
     op.drop_column(TABLE, "record_type")

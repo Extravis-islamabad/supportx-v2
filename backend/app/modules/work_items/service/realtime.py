@@ -599,6 +599,19 @@ async def _approval_settings_changed(
     )
 
 
+SURVEY_SETTINGS_CHANGED = "work_items.survey_settings_changed"
+
+
+async def _survey_settings_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """Survey settings changed (D-199): the open settings page reloads them (no value here)."""
+    del session
+    return RealtimeEffects(
+        publications=[Publication(broadcast(envelope.tenant_id), SURVEY_SETTINGS_CHANGED)]
+    )
+
+
 DELEGATIONS_CHANGED = "work_items.delegations_changed"
 
 
@@ -850,6 +863,7 @@ ROUTES = [
     RealtimeRoute(("work_items.settings.changed",), _settings_changed),
     RealtimeRoute(("work_items.portal_settings.changed",), _portal_settings_changed),
     RealtimeRoute(("work_items.approval_settings.changed",), _approval_settings_changed),
+    RealtimeRoute(("work_items.survey_settings.changed",), _survey_settings_changed),
     # WP-047a S3b (REQ-SR-035): the Delegations page, live for both people.
     RealtimeRoute(("work_items.approval_delegation.changed",), _delegation_changed),
     RealtimeRoute(("work_items.change_board.changed",), _change_board_changed),

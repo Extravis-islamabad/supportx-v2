@@ -8233,6 +8233,25 @@
         "type": "object"
       }
     },
+    "work_items.survey_settings.changed": {
+      "1": {
+        "description": "The tenant's survey settings changed (D-199): open settings pages reload. Names only.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed_fields"
+        ],
+        "title": "WorkItemSurveySettingsChanged",
+        "type": "object"
+      }
+    },
     "work_items.task.assigned": {
       "1": {
         "description": "A task was given to someone (WP-046a S1; REQ-INC-076 AC1): its owner is told.\n\nRaised when a task is made with an owner or its owner changes to another person. IDs only;\nthe notification source reads the task and its record at send time.",

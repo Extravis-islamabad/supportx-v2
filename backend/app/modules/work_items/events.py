@@ -188,6 +188,16 @@ class WorkItemApprovalSettingsChanged(DomainEvent):
     changed_fields: list[str]
 
 
+class WorkItemSurveySettingsChanged(DomainEvent):
+    """The tenant's survey settings changed (D-199): open settings pages reload. Names only."""
+
+    event_type: ClassVar[str] = "work_items.survey_settings.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item_survey_settings"
+
+    changed_fields: list[str]
+
+
 class _ConversationEvent(DomainEvent):
     aggregate_type: ClassVar[str] = "work_item_conversation"
 
@@ -887,6 +897,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     WorkItemSettingsChanged,
     WorkItemPortalSettingsChanged,
     WorkItemApprovalSettingsChanged,
+    WorkItemSurveySettingsChanged,
     WorkItemConversationAdded,
     WorkItemConversationRedacted,
     WorkItemConversationVisibilityChanged,

@@ -986,6 +986,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/portal/settings` | signed_in | - | `incident` (module) |
 | PATCH | `/api/v1/portal/settings` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/portal/summary` | signed_in | - | `incident` (module) |
+| GET | `/api/v1/portal/surveys` | signed_in | - | - |
+| POST | `/api/v1/portal/surveys/{invite_id}/answer` | signed_in | - | - |
 | GET | `/api/v1/portal/tasks` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/tasks/{task_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/portal/tasks/{task_id}` | signed_in | - | `service_request` (module) |
@@ -1162,6 +1164,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/public/invite-links/peek` | public | - | - |
 | POST | `/api/v1/public/notify-links/peek` | public | - | `incident` (module) |
 | POST | `/api/v1/public/notify-links/stop` | public | - | `incident` (module) |
+| POST | `/api/v1/public/survey-links/answer` | public | - | - |
+| POST | `/api/v1/public/survey-links/peek` | public | - | - |
 | POST | `/api/v1/public/vendor-support/open` | public | - | - |
 | GET | `/api/v1/ready` | public | - | - |
 | POST | `/api/v1/realtime/connection-token` | signed_in | - | - |
@@ -1547,6 +1551,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/surveys/definitions/{definition_id}/publish` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/{definition_id}/retire` | signed_in | - | - |
 | GET | `/api/v1/surveys/definitions/{definition_id}/versions/{number}` | signed_in | - | - |
+| GET | `/api/v1/surveys/settings` | signed_in | - | - |
+| PATCH | `/api/v1/surveys/settings` | signed_in | - | - |
 | GET | `/api/v1/users` | `users.view` | users.view: all/site/group/own | - |
 | POST | `/api/v1/users` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |
