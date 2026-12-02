@@ -14,7 +14,10 @@ from typing import Any
 import httpx
 import pytest
 
+from app.core.tenancy import TenantContext
 from app.modules.work_items.domain import survey_sending as sending
+from app.modules.work_items.service import realtime
+from app.shared.events import EventEnvelope
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_branding_api import slug_of
 from tests.db.test_incidents_api import Org, World, make_org, problem
@@ -142,3 +145,27 @@ async def test_an_expired_survey_says_so(world: World) -> None:
     assert problem(await _answer(world, org, org.requester, invite)) == (409, "survey_expired")
     listed = await world.call("GET", "/portal/surveys", org, org.requester, headers=PORTAL)
     assert listed.json() == []
+
+
+async def test_the_live_update_reaches_results_and_only_the_requesters_own_channel(
+    world: World,
+) -> None:
+    org = await make_org(world, f"Answer live {uuid.uuid4().hex[:6]}")
+    invite = await _invite(world, org, anonymous=True)
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1 AND event_type = $2",
+        org.tenant,
+        "work_items.survey.sent",
+    )
+    envelope = EventEnvelope.model_validate(json.loads(rows[0]["envelope"]))
+    async with world.app.state.db.tenant_session(TenantContext(org.tenant)) as session:
+        effects = await realtime._survey_results_changed(envelope, session)  # noqa: SLF001 - the route itself
+    sent = {(p.channel.name, p.type, p.ids) for p in effects.publications}
+    assert sent == {
+        (
+            f"t:{org.tenant}:queue:survey_results",
+            realtime.SURVEY_RESULTS_CHANGED,
+            (envelope.payload["definition_id"],),
+        ),
+        (f"t:{org.tenant}:user:{org.requester}", realtime.MY_SURVEYS_CHANGED, (str(invite),)),
+    }  # the anonymous event names no one; the requester still hears it on their own channel

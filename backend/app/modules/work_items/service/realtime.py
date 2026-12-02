@@ -40,6 +40,7 @@ from app.modules.work_items.domain.types import (
     WorkItemTypeCode,
 )
 from app.modules.work_items.infra.models import (
+    SurveyInvite,
     WorkItem,
     WorkItemFollower,
     WorkItemLink,
@@ -82,6 +83,8 @@ SURVEYS_CHANGED = "work_items.surveys_changed"  # the survey definitions list an
 # that lane C's report sources name in list_path. Definition IDs only: never the record, the
 # requester or an answer.
 SURVEY_RESULTS_CHANGED = "work_items.survey_results_changed"
+# SV2 (PRT-012): the requester's own pending surveys moved (one sent to them, or answered).
+MY_SURVEYS_CHANGED = "work_items.my_surveys_changed"
 VIEWS_CHANGED = "work_items.views_changed"
 LIST_SETTINGS_CHANGED = "work_items.list_settings_changed"
 BULK_PROGRESS = "work_items.bulk_progress"
@@ -484,23 +487,38 @@ async def _surveys_changed(envelope: EventEnvelope, session: AsyncSession) -> Re
 async def _survey_results_changed(
     envelope: EventEnvelope, session: AsyncSession
 ) -> RealtimeEffects:
-    """An invite sent or a response recorded: results and reports on that survey refetch.
+    """An invite sent or a response recorded: results, reports and the person's own list refetch.
 
-    Only the definition's ID and which of the two happened travel, and only to the
-    `survey_results` list (surveys.view_results at scope all); readers refetch through the API.
+    Only the definition's ID and which of the two happened travel to the `survey_results` list
+    (surveys.view_results at scope all). The requester's own pending list (the portal, PRT-012)
+    hears the invite's ID on their personal channel: read from the invite here, as an anonymous
+    survey's event names no one. Readers refetch through the API.
     """
-    del session
-    return RealtimeEffects(
-        publications=[
-            Publication(
-                queue(envelope.tenant_id, SURVEY_RESULTS_LIST.name),
-                SURVEY_RESULTS_CHANGED,
-                ids=(str(envelope.payload["definition_id"]),),
-                fields=(envelope.event_type.rsplit(".", 1)[-1],),  # "sent" or "answered"
-                coalesce=True,  # a bulk close sends many at once: one refetch per window
-            )
-        ]
+    payload = envelope.payload
+    found = [
+        Publication(
+            queue(envelope.tenant_id, SURVEY_RESULTS_LIST.name),
+            SURVEY_RESULTS_CHANGED,
+            ids=(str(payload["definition_id"]),),
+            fields=(envelope.event_type.rsplit(".", 1)[-1],),  # "sent" or "answered"
+            coalesce=True,  # a bulk close sends many at once: one refetch per window
+        )
+    ]
+    requester = await session.scalar(
+        select(SurveyInvite.requester_id).where(
+            SurveyInvite.id == uuid.UUID(str(payload["invite_id"]))
+        )
     )
+    if requester is not None:
+        found.append(
+            Publication(
+                personal(envelope.tenant_id, requester),
+                MY_SURVEYS_CHANGED,
+                ids=(str(payload["invite_id"]),),
+                coalesce=True,
+            )
+        )
+    return RealtimeEffects(publications=found)
 
 
 async def _repeats_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
