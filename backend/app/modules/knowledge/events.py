@@ -129,6 +129,8 @@ class KbVoteSaved(DomainEvent):
     """Someone voted on whether an article helped, or changed their vote (REQ-KB-069).
 
     No person, answer or comment: the article page refetches the counts with its reader's rights.
+    `feedback` is true when this save is news for the article's owner (REQ-KB-070: a "no" with a
+    new or changed comment, `domain.feedback.tells_owner`); the voter is the envelope's actor.
     """
 
     event_type: ClassVar[str] = "knowledge.vote.saved"
@@ -137,6 +139,7 @@ class KbVoteSaved(DomainEvent):
 
     article_id: uuid.UUID
     version_id: uuid.UUID
+    feedback: bool = False  # optional: added in WP-060 S5, older events read as False
 
 
 EVENTS: tuple[type[DomainEvent], ...] = (
