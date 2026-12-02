@@ -669,6 +669,8 @@ export const ur: LabelResource = {
   'errors.field.managed_by_directory': 'یہ فیلڈ آپ کی ڈائریکٹری رکھتی ہے۔ اسے وہیں تبدیل کریں۔',
   'errors.field.manager_loop':
     'یہ فرد پہلے ہی اس مینیجر کا مینیجر ہے (براہِ راست یا دوسروں کے ذریعے)۔',
+  'errors.field.manager_not_changed':
+    'اس فرد کا پہلے سے کوئی اور مینیجر ہے، اس لیے فائل والا مینیجر مقرر نہیں کیا گیا۔',
   'errors.field.mapping_exists': 'یہ گروپ پہلے ہی اس کردار یا سپورٹ گروپ سے منسلک ہے۔',
   'errors.field.mapping_grants_privileged_access':
     'اس سے SupportX کے باہر سے منتظم سطح کی رسائی ملے گی۔ پہلے گروپ میپنگ کی ترتیبات میں اس کی اجازت دیں۔',
@@ -719,6 +721,9 @@ export const ur: LabelResource = {
   'errors.field.not_for_this_status': 'یہ ترتیب صرف ان حالتوں کے لیے ہے جو کسی کا انتظار کرتی ہیں۔',
   'errors.field.not_found': 'یہ اب موجود نہیں۔',
   'errors.field.not_in_past': 'یہ وقت ماضی کا ہونا چاہیے۔',
+  'errors.field.not_shown':
+    'فارم کے اصول اس سوال کو چھپاتے ہیں، اس لیے اس کا جواب نہیں دیا جا سکتا۔',
+  'errors.field.not_visible': 'ایسا منتخب کریں جو آپ دیکھ سکیں۔',
   'errors.field.note_too_long': 'نوٹ زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
   'errors.field.number_already_used':
     'یہ نمبر پہلے ہی استعمال ہو چکا ہے۔ {{minimum}} یا اس سے زیادہ منتخب کریں۔',
@@ -908,6 +913,7 @@ export const ur: LabelResource = {
   'errors.field.too_many_questions': 'فارم میں زیادہ سے زیادہ 30 سوال ہو سکتے ہیں۔',
   'errors.field.too_many_recipients': 'زیادہ سے زیادہ 50 افراد اور 20 گروپ۔',
   'errors.field.too_many_records': 'زیادہ سے زیادہ {{max}} ریکارڈ منتخب کریں۔',
+  'errors.field.too_many_rows': 'قطاریں اس سوال کی حد سے زیادہ ہیں۔',
   'errors.field.too_many_rules':
     'ایک مرحلے میں زیادہ سے زیادہ 5 خودکار منظوری کے قواعد ہو سکتے ہیں۔',
   'errors.field.too_many_stages': 'ایک منظوری میں زیادہ سے زیادہ 10 مراحل ہو سکتے ہیں۔',
@@ -943,6 +949,7 @@ export const ur: LabelResource = {
   'errors.field.unknown_record_type': 'منتخب کریں کہ قاعدہ کس پر لاگو ہو۔',
   'errors.field.unknown_reference': 'یہاں بتایا گیا کوئی شخص یا گروپ اب موجود نہیں۔',
   'errors.field.unknown_role': 'یہ کردار یہاں موجود نہیں۔ فہرست میں سے کوئی منتخب کریں۔',
+  'errors.field.unknown_section': 'اس فارم میں یہ حصہ نہیں ہے۔',
   'errors.field.unknown_sort_field': 'فہرست کو اس فیلڈ کے لحاظ سے ترتیب نہیں دیا جا سکتا۔',
   'errors.field.unknown_stage': 'اس قسم میں ایسا کوئی مرحلہ نہیں۔',
   'errors.field.unknown_time_zone': 'فہرست سے ٹائم زون منتخب کریں۔',
