@@ -3014,6 +3014,9 @@ export const ar: LabelResource = {
   'survey.mail.body':
     'مرحبًا {{name}}،\n\nكيف كان أداؤنا في {{id}}: {{subject}}؟ اختر إجابة واحدة:\n{{levels}}\n\nأو افتح الاستبيان: {{open}}\n\nيبقى الاستبيان مفتوحًا حتى {{expires}}.',
   'survey.mail.subject': 'كيف كان أداؤنا؟ ({{survey}})',
+  'survey.mail.test_body':
+    'مرحبًا {{name}}،\n\nهذه تجربة للاستبيان "{{survey}}". تُعلَّم الإجابات عليها كتجربة ولا تُحتسب في النتائج أبدًا.\n\nاختر إجابة واحدة:\n{{levels}}\n\nأو افتح الاستبيان: {{open}}\n\nتبقى التجربة مفتوحة حتى {{expires}}.',
+  'survey.mail.test_subject': '[تجربة] كيف كان أداؤنا؟ ({{survey}})',
   'task.field.actual_end': 'الانتهاء الفعلي',
   'task.field.actual_start': 'البدء الفعلي',
   'task.field.depends_on': 'تنتظر',

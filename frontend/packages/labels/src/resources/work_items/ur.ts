@@ -2698,6 +2698,9 @@ export const ur: LabelResource = {
   'survey.mail.body':
     'السلام علیکم {{name}}،\n\n{{id}}: {{subject}} میں ہماری کارکردگی کیسی رہی؟ جواب کے لیے ایک چنیں:\n{{levels}}\n\nیا سروے کھولیں: {{open}}\n\nسروے {{expires}} تک کھلا رہے گا۔',
   'survey.mail.subject': 'ہماری کارکردگی کیسی رہی؟ ({{survey}})',
+  'survey.mail.test_body':
+    'السلام علیکم {{name}}،\n\nیہ سروے "{{survey}}" کی آزمائش ہے۔ اس کے جوابات آزمائش کے طور پر نشان زد ہوتے ہیں اور نتائج میں کبھی شمار نہیں ہوتے۔\n\nجواب کے لیے ایک چنیں:\n{{levels}}\n\nیا سروے کھولیں: {{open}}\n\nآزمائش {{expires}} تک کھلی رہے گی۔',
+  'survey.mail.test_subject': '[آزمائش] ہماری کارکردگی کیسی رہی؟ ({{survey}})',
   'task.field.actual_end': 'اصل اختتام',
   'task.field.actual_start': 'اصل آغاز',
   'task.field.depends_on': 'انتظار کرتا ہے',

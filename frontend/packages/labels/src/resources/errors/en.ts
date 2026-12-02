@@ -1436,6 +1436,9 @@ export const en = {
   'errors.survey_no_draft': 'This survey has no open draft. Open one to make changes.',
   'errors.survey_not_published': 'Publish this survey before enabling it.',
   'errors.survey_retired': 'This survey is retired and can no longer change.',
+  'errors.survey_test_mail_off': 'Outgoing mail is not set up, so a test cannot be sent.',
+  'errors.survey_test_no_address': 'Your account has no email address to send the test to.',
+  'errors.survey_test_not_published': 'Publish this survey before sending a test.',
   'errors.survey_version_not_found': 'This version of the survey does not exist.',
   'errors.survivor_is_a_child':
     '{{display_id}} is a child of another incident, so it cannot take children.',

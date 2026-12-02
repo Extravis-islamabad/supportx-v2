@@ -2690,6 +2690,9 @@ export const en = {
   'survey.mail.body':
     'Hello {{name}},\n\nHow did we do with {{id}}: {{subject}}? Choose one to answer:\n{{levels}}\n\nOr open the survey: {{open}}\n\nThe survey stays open until {{expires}}.',
   'survey.mail.subject': 'How did we do? ({{survey}})',
+  'survey.mail.test_body':
+    'Hello {{name}},\n\nThis is a test of the survey "{{survey}}". Answers to it are marked as a test and never count in results.\n\nChoose one to answer:\n{{levels}}\n\nOr open the survey: {{open}}\n\nThe test stays open until {{expires}}.',
+  'survey.mail.test_subject': '[Test] How did we do? ({{survey}})',
   'task.field.actual_end': 'Actual end',
   'task.field.actual_start': 'Actual start',
   'task.field.depends_on': 'Waits for',

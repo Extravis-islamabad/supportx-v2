@@ -19,7 +19,7 @@ nothing and counts toward no Nth rule.
 
 import uuid
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote
 
@@ -29,9 +29,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
 from app.core.database import SESSION_TENANT_KEY
+from app.core.errors import Conflict, RateLimited
 from app.core.logging import get_logger
 from app.modules import licensing
-from app.modules.identity_access import active_user_ids, mail_recipients, service_account_ids
+from app.modules.identity_access import (
+    Subject,
+    active_user_ids,
+    mail_recipients,
+    service_account_ids,
+)
 from app.modules.organization import email_branding
 from app.modules.work_items.domain import survey_sending as sending
 from app.modules.work_items.domain.lifecycle import StatusCategory
@@ -44,6 +50,7 @@ from app.modules.work_items.infra.models import (
     SurveyVersion,
     WorkItem,
 )
+from app.modules.work_items.service import surveys
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.labels import plain_label
 from app.shared.mail import MailRefused, OutgoingMail, mail_configured, queue_mail
@@ -134,14 +141,17 @@ def _levels(content: Mapping[str, Any], language: str) -> list[tuple[str, str]]:
 async def _mail(  # noqa: PLR0913 - the invite's parts, explicit
     session: AsyncSession,
     settings: Settings,
-    record: WorkItem,
+    record: WorkItem | None,
     content: Mapping[str, Any],
     *,
     requester: uuid.UUID,
     token: str,
     expires: datetime,
 ) -> bool:
-    """The invite's mail, in the requester's language; False when none can go."""
+    """The invite's mail, in the requester's language; False when none can go.
+
+    Without a record it is a test send (ADM-074): the test labels, which name no record.
+    """
     if not mail_configured(settings):
         return False  # the portal's pending list stays the channel (ADM-076)
     found = (await mail_recipients(session, [requester])).get(requester)
@@ -154,6 +164,8 @@ async def _mail(  # noqa: PLR0913 - the invite's parts, explicit
         f"{label}: {base}&level={quote(code)}#{token}" for code, label in _levels(content, language)
     )
     name = text_in(content.get("names"), language)
+    about = {} if record is None else {"id": record.display_id, "subject": record.subject}
+    kind = "test_" if record is None else ""
     try:
         await queue_mail(
             session,
@@ -162,14 +174,13 @@ async def _mail(  # noqa: PLR0913 - the invite's parts, explicit
                 kind=MAIL_KIND,
                 to=(found.email,),
                 language=language,
-                subject=plain_label("survey.mail.subject", language, survey=name),
+                subject=plain_label(f"survey.mail.{kind}subject", language, survey=name),
                 text=plain_label(
-                    "survey.mail.body",
+                    f"survey.mail.{kind}body",
                     language,
                     name=found.name,
                     survey=name,
-                    id=record.display_id,
-                    subject=record.subject,
+                    **about,
                     levels=links,
                     open=f"{base}#{token}",
                     expires=expires.date().isoformat(),
@@ -177,7 +188,11 @@ async def _mail(  # noqa: PLR0913 - the invite's parts, explicit
             ),
         )
     except MailRefused as refused:
-        log.warning("survey_mail_refused", code=refused.code, record_id=str(record.id))
+        log.warning(
+            "survey_mail_refused",
+            code=refused.code,
+            record_id=None if record is None else str(record.id),
+        )
         return False
     return True
 
@@ -272,6 +287,94 @@ async def on_closed(
             expires=sending.expires_at(now, int(rules.get("expiry_days") or 7)),
         )
     return made
+
+
+# --- a test send (REQ-ADM-074) --------------------------------------------------------------------
+
+TEST_SENDS_PER_HOUR = 5  # per sender: a test mail goes only to the sender, but still costs mail
+TEST_WINDOW = timedelta(hours=1)
+TEST_NOT_PUBLISHED = "survey_test_not_published"
+TEST_MAIL_OFF = "survey_test_mail_off"
+TEST_NO_ADDRESS = "survey_test_no_address"
+
+
+async def send_test(
+    session: AsyncSession, settings: Settings, subject: Subject, definition_id: uuid.UUID
+) -> uuid.UUID:
+    """A test of the published survey, mailed to the signed-in sender only; the invite's ID.
+
+    Lane B's conditions: the address is the sender's own, from `mail_recipients` (the request
+    names no address or person), and the sender has a budget per hour, counted from the invites
+    themselves under a per-sender lock, so it holds with or without Valkey. The invite is a test
+    with no record (0216's `record_unless_test`): its answer is marked a test and counts nowhere
+    (ADM-074 AC2), and it never shows in anyone's pending list. No domain event: nothing anyone
+    is shown changes; the route's audit row records the send.
+    """
+    definition = await surveys.definition(session, subject, definition_id)  # surveys.manage
+    if definition.published_version is None:
+        raise Conflict(code=TEST_NOT_PUBLISHED)
+    version = await session.scalar(
+        select(SurveyVersion).where(
+            SurveyVersion.definition_id == definition.id,
+            SurveyVersion.number == definition.published_version,
+        )
+    )
+    if version is None:  # pragma: no cover - a published number always has its version
+        raise Conflict(code=TEST_NOT_PUBLISHED)
+    if not mail_configured(settings):
+        raise Conflict(code=TEST_MAIL_OFF)
+    sender = subject.user_id
+    if (await mail_recipients(session, [sender])).get(sender) is None:
+        raise Conflict(code=TEST_NO_ADDRESS)
+    now = datetime.now(UTC)
+    await _within_test_budget(session, sender, now)
+    rules = dict(version.content.get("rules") or {})
+    expires = sending.expires_at(now, int(rules.get("expiry_days") or 7))
+    token, hashed = sending.new_token()
+    made: uuid.UUID = (
+        await session.execute(
+            insert(SurveyInvite)
+            .values(
+                tenant_id=_tenant(session),
+                definition_id=definition.id,
+                version_number=version.number,
+                work_item_id=None,
+                requester_id=sender,
+                token_hash=hashed,
+                sent_at=now,
+                expires_at=expires,
+                is_test=True,
+            )
+            .returning(SurveyInvite.id)
+        )
+    ).scalar_one()
+    content = dict(version.content or {})
+    content.setdefault("names", definition.names)
+    await _mail(session, settings, None, content, requester=sender, token=token, expires=expires)
+    return made
+
+
+async def _within_test_budget(session: AsyncSession, sender: uuid.UUID, now: datetime) -> None:
+    """Refuse past the sender's hourly budget; the lock makes two clicks count one by one."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtext('survey_test:' || :sender))"),
+        {"sender": str(sender)},
+    )
+    sent = list(
+        await session.scalars(
+            select(SurveyInvite.sent_at)
+            .where(
+                SurveyInvite.requester_id == sender,
+                SurveyInvite.is_test.is_(True),
+                SurveyInvite.work_item_id.is_(None),
+                SurveyInvite.sent_at > now - TEST_WINDOW,
+            )
+            .order_by(SurveyInvite.sent_at)
+        )
+    )
+    if len(sent) >= TEST_SENDS_PER_HOUR:
+        wait = int((sent[0] + TEST_WINDOW - now).total_seconds()) + 1
+        raise RateLimited(params={"retry_after_seconds": max(wait, 1)})
 
 
 async def _handle(envelope: EventEnvelope, session: AsyncSession | None) -> None:

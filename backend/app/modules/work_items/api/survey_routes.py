@@ -11,6 +11,7 @@
     POST  /api/v1/surveys/definitions/{id}/disable       stop sending (If-Match)
     POST  /api/v1/surveys/definitions/{id}/retire        no new invites (If-Match)
     GET   /api/v1/surveys/definitions/{id}/preview       as the requester sees it (?language=)
+    POST  /api/v1/surveys/definitions/{id}/send-test     mail yourself a test (ADM-074)
 
 Every call needs `surveys.manage` (the service checks it); every change is audited and raises
 `work_items.survey_definition.changed`. Lane C's designer is a screen on these (P2).
@@ -30,7 +31,7 @@ from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain import surveys as rules
 from app.modules.work_items.infra.models import SurveyDefinition, WorkItemSurveySettings
-from app.modules.work_items.service import survey_settings
+from app.modules.work_items.service import survey_sending, survey_settings
 from app.modules.work_items.service import surveys as service
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -403,6 +404,36 @@ async def preview_definition(
     return await service.preview(
         session, subject, definition_id, language=language, version_number=version
     )
+
+
+class SurveyTestOut(BaseModel):
+    """The test invite just mailed to you."""
+
+    invite_id: uuid.UUID
+
+
+@router.post(
+    "/definitions/{definition_id}/send-test",
+    summary="Send yourself a test of a survey",
+    status_code=status.HTTP_201_CREATED,
+)
+async def send_test(
+    definition_id: uuid.UUID,
+    request: Request,
+    session: TenantSession,
+    subject: SignedIn,
+    note: Annotated[AuditNote, _note("test_sent")],
+) -> SurveyTestOut:
+    """The published version, mailed only to your own address (no address is taken here).
+
+    Its answer is marked a test and counts in no result (ADM-074 AC2); a few per hour (429).
+    """
+    note.object_id = str(definition_id)
+    made = await survey_sending.send_test(
+        session, request.app.state.settings, subject, definition_id
+    )
+    note.details = {"invite_id": str(made)}
+    return SurveyTestOut(invite_id=made)
 
 
 class SurveySettingsOut(BaseModel):

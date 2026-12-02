@@ -1451,6 +1451,10 @@ export const ur: LabelResource = {
   'errors.survey_no_draft': 'اس سروے کا کوئی مسودہ کھلا نہیں ہے۔ تبدیلیوں کے لیے ایک کھولیں۔',
   'errors.survey_not_published': 'فعال کرنے سے پہلے اس سروے کو شائع کریں۔',
   'errors.survey_retired': 'یہ سروے ریٹائر ہو چکا ہے اور اب بدل نہیں سکتا۔',
+  'errors.survey_test_mail_off':
+    'باہر جانے والی ای میل ترتیب نہیں دی گئی، اس لیے آزمائش نہیں بھیجی جا سکتی۔',
+  'errors.survey_test_no_address': 'آپ کے اکاؤنٹ میں آزمائش بھیجنے کے لیے کوئی ای میل پتہ نہیں ہے۔',
+  'errors.survey_test_not_published': 'آزمائش بھیجنے سے پہلے اس سروے کو شائع کریں۔',
   'errors.survey_version_not_found': 'سروے کا یہ ورژن موجود نہیں۔',
   'errors.survivor_is_a_child':
     '{{display_id}} کسی اور واقعے کا ذیلی ہے، اس لیے یہ ذیلی واقعات نہیں لے سکتا۔',
