@@ -28,7 +28,6 @@ from app.modules.work_items.api.settings_routes import FormRuleIO
 from app.modules.work_items.domain.classification import Impact, Urgency
 from app.modules.work_items.domain.conversation import EntryKind
 from app.modules.work_items.domain.form_layout import LabelPosition, LayoutAudience, arrange
-from app.modules.work_items.domain.form_rules import limited_to
 from app.modules.work_items.domain.portal import (
     KnownProblem,
     PortalReach,
@@ -49,6 +48,7 @@ from app.shared.api.concurrency import ExpectedVersion
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, list_query
 from app.shared.api.ratelimit import rate_limit
+from app.shared.form_rules import limited_to
 from app.shared.history import source_of
 
 SignedIn = Annotated[Subject, Depends(require_signed_in())]

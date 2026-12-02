@@ -355,6 +355,38 @@ async def _open(
         )
 
 
+async def _check_change(  # noqa: PLR0913 - the change and its context, explicit
+    session: AsyncSession,
+    subject: Subject,
+    item: service_catalog.RequestItem,
+    record: WorkItem,
+    merged: Mapping[str, Any],
+    *,
+    answers: Mapping[str, Any] | None,
+    quantity: int | None,
+) -> None:
+    """422 when the changed answers or quantity break the item's form (as `change_answers` says)."""
+    problems = list(item.answer_problems) if answers is not None else []
+    if answers is not None:  # WP-047b S2c (REQ-CAT-009 AC2): a changed lookup is checked too
+        problems += await items.lookup_answer_problems(
+            session,
+            subject,
+            item,
+            {
+                "answers": merged,
+                "requester_id": record.requester_id,
+                "on_behalf_of_id": record.on_behalf_of_id,
+            },
+        )
+    if quantity is not None:
+        if item.max_quantity is None:
+            problems.append(("quantity", "not_allowed"))
+        elif not 1 <= quantity <= item.max_quantity:
+            problems.append(("quantity", "quantity_over_max"))
+    if problems:
+        raise items.field_errors(problems, quantity={"max": item.max_quantity})
+
+
 async def change_answers(  # noqa: PLR0913 - the request, its new values and context, explicit
     session: AsyncSession,
     subject: Subject,
@@ -379,17 +411,15 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
     if record.catalog_item_id is None:
         raise items.field_errors([("answers", "not_allowed")])
     merged = {**(record.answers or {}), **(answers or {})}
-    item = await service_catalog.item_decides_with(session, record.catalog_item_id, merged)
+    item = await service_catalog.item_decides_with(
+        session,
+        record.catalog_item_id,
+        merged,
+        quantity=quantity if quantity is not None else record.quantity,
+    )
     if item is None:
         raise NotFound(code="catalog_item_not_found")
-    problems = list(item.answer_problems) if answers is not None else []
-    if quantity is not None:
-        if item.max_quantity is None:
-            problems.append(("quantity", "not_allowed"))
-        elif not 1 <= quantity <= item.max_quantity:
-            problems.append(("quantity", "quantity_over_max"))
-    if problems:
-        raise items.field_errors(problems, quantity={"max": item.max_quantity})
+    await _check_change(session, subject, item, record, merged, answers=answers, quantity=quantity)
     before_answers, before_quantity = dict(record.answers or {}), record.quantity
     # D-192: once fulfilment has started, a material change is refused (fulfilment follows the
     # approved version); the audited route records the refusal and why.
@@ -408,7 +438,7 @@ async def change_answers(  # noqa: PLR0913 - the request, its new values and con
         session,
         record,
         expected_version=expected_version,
-        answers=merged,
+        answers=items.ruled_answers(item, merged),
         quantity=quantity,
         source=source,
         item=item,  # WP-047b S1: the estimate follows the new answers (D-184)
