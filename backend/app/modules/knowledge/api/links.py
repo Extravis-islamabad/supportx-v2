@@ -378,3 +378,49 @@ async def create_from_record(
         )
 
     return await idempotency.run(body, go, status_code=status.HTTP_201_CREATED)
+
+
+class ReadArticlesIn(BaseModel):
+    """The articles the requester read before reporting, for the record they just raised."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Release 1: incidents only (Q5); a type is added here when its owner answers `is_own`.
+    record_type: Literal["incident"]
+    record_id: uuid.UUID
+    article_ids: list[uuid.UUID] = Field(max_length=links.READ_ARTICLES_MAX)
+
+
+class ReadArticlesOut(BaseModel):
+    """The articles now linked to the record (ones you may not read are left out)."""
+
+    article_ids: list[uuid.UUID]
+
+
+@router.post(
+    "/portal/read-articles",
+    summary="Link the articles read before reporting",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ReadArticlesOut,
+)
+async def link_read_articles(
+    body: ReadArticlesIn,
+    session: TenantSession,
+    subject: Viewer,
+    request: Request,
+    idempotency: Idempotency,
+) -> Response:
+    """REQ-KB-083: only on your own record (404 otherwise); repeating it changes nothing."""
+
+    async def go() -> Created:
+        linked = await links.read_before_reporting(
+            session,
+            subject,
+            body.record_type,
+            body.record_id,
+            body.article_ids,
+            source=source_of(request),
+        )
+        return Created(body=ReadArticlesOut(article_ids=linked))
+
+    return await idempotency.run(body, go, status_code=status.HTTP_201_CREATED)

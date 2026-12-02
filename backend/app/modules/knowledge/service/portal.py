@@ -27,7 +27,7 @@ from app.modules.knowledge.service.articles import (
 HOME_LIST = 5
 
 
-async def _open_to(session: AsyncSession, subject: Subject) -> None:
+async def open_to(session: AsyncSession, subject: Subject) -> None:
     """404 for requesters while requester knowledge is off (REQ-KB-081 AC2)."""
     if not is_staff(subject) and not (await settings_row(session)).requesters_enabled:
         raise NotFound(code="kb_requesters_off")
@@ -43,7 +43,7 @@ class PortalTopic:
 
 async def topics(session: AsyncSession, subject: Subject) -> list[PortalTopic]:
     """Only topics with something this reader may open (AC1), in tree order."""
-    await _open_to(session, subject)
+    await open_to(session, subject)
     reader = await reader_predicate(session, subject)
     counted = (
         select(KbTopic, func.count(func.distinct(KbArticle.id)))
@@ -80,7 +80,7 @@ async def home(
     session: AsyncSession, subject: Subject, *, language: str, topic_id: uuid.UUID | None = None
 ) -> PortalHome:
     """Recently updated, popular (D-125 Q1) and featured (Q3) articles this reader may read."""
-    await _open_to(session, subject)
+    await open_to(session, subject)
 
     async def one(*, order: str = "recent", featured: bool | None = None) -> list[ArticleRow]:
         return await list_articles(

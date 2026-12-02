@@ -863,6 +863,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/knowledge/articles/{article_id}/votes` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/withdraw` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/portal/home` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
+| POST | `/api/v1/knowledge/portal/read-articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/portal/topics` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/records/{record_type}/{record_id}/articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/settings` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
