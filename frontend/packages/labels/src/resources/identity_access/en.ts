@@ -913,6 +913,9 @@ export const en = {
   'permission.knowledge.edit_any.description': 'Edit any article in their scope.',
   'permission.knowledge.edit_own': 'Edit own articles',
   'permission.knowledge.edit_own.description': 'Edit articles they wrote or own.',
+  'permission.knowledge.import': 'Import articles',
+  'permission.knowledge.import.description':
+    'Import knowledge articles from a CSV or Excel file, and see the import history.',
   'permission.knowledge.manage_settings': 'Manage knowledge settings',
   'permission.knowledge.manage_settings.description':
     'Change the knowledge settings of the organisation.',
