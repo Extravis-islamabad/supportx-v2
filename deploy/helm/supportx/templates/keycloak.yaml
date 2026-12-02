@@ -12,8 +12,17 @@ data:
   {{- if eq .Values.keycloak.realmImport "dev" }}
   supportx-realm.json: |
     {{- /* The password grant and the week-long "remember me" sessions are the local Compose stack's
-    quick sign-in only (D-151): never in a realm this chart renders, the dev profile included. */}}
-    {{- .Files.Get "files/keycloak/dev/supportx-realm.json"
+    quick sign-in only (D-151): never in a realm this chart renders, the dev profile included.
+    Its own client, supportx-quick-sign-in (D-200), is left out of the realm entirely. */}}
+    {{- $realm := .Files.Get "files/keycloak/dev/supportx-realm.json" | fromJson }}
+    {{- $clients := list }}
+    {{- range $client := $realm.clients }}
+    {{- if ne $client.clientId "supportx-quick-sign-in" }}
+    {{- $clients = append $clients $client }}
+    {{- end }}
+    {{- end }}
+    {{- $_ := set $realm "clients" $clients }}
+    {{- $realm | toPrettyJson
       | replace "\"directAccessGrantsEnabled\": true" "\"directAccessGrantsEnabled\": false"
       | replace "\"rememberMe\": true" "\"rememberMe\": false"
       | replace "\"ssoSessionIdleTimeout\": 604800" "\"ssoSessionIdleTimeout\": 1800"

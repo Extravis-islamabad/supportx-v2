@@ -19,9 +19,11 @@ KEYCLOAK_FILES = Path(__file__).resolve().parents[2] / "deploy/helm/supportx/fil
 DEV_REALM = KEYCLOAK_FILES / "dev/supportx-realm.json"
 BASE_REALM = KEYCLOAK_FILES / "base/supportx-realm.json"
 DEV_ONLY = ("users", "organizations")
-# The dev stack's quick sign-in (D-151) only: 7-day SSO sessions with "remember me", and the
-# password grant on the console and portal clients. The production realm keeps its own values,
-# and never allows the password grant.
+# The dev stack's quick sign-in's own client (D-200): the only client allowing the password grant,
+# and only in the dev file. The console and portal never allow it, in either file.
+DEV_ONLY_CLIENTS = frozenset({"supportx-quick-sign-in"})
+# The dev stack's quick sign-in (D-151) only: 7-day SSO sessions with "remember me". The
+# production realm keeps its own values, and never allows the password grant on any client.
 PRODUCTION_SESSIONS: dict[str, Any] = {
     "rememberMe": False,
     "ssoSessionIdleTimeout": 1800,
@@ -45,6 +47,7 @@ def base_realm(dev: dict[str, Any]) -> dict[str, Any]:
         if "directAccessGrantsEnabled" in client
         else client
         for client in dev.get("clients", [])
+        if client.get("clientId") not in DEV_ONLY_CLIENTS
     ]
     return base
 

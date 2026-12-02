@@ -246,8 +246,9 @@ lane C's step-0 capture of Keycloak 26.8.1:
   The direct-grant flow's password and code steps get `pwd` and `otp` too. The dev quick
   sign-in (D-151) is a direct grant with the persona's code, so without them its token had an
   empty `amr` and the "second factor not used" rule refused every enrolled persona (lane C's
-  spike on 26.8.1, 2026-12-01: `[]` before, `["pwd", "otp"]` after). Production turns the
-  password grant off, so there it changes nothing. A custom bound direct-grant flow is skipped.
+  spike on 26.8.1, 2026-12-01: `[]` before, `["pwd", "otp"]` after). Only the dev realm's
+  quick-sign-in client allows the password grant (D-200), so elsewhere it changes nothing. A custom
+  bound direct-grant flow is skipped.
 - **The passwordless policy** is a security baseline, set again on every run:
   - a discoverable credential (`webAuthnPolicyPasswordlessResidentKey` "required"; the older
     `…RequireResidentKey` is deprecated in 26.x and never written);
@@ -284,6 +285,48 @@ lane C's step-0 capture of Keycloak 26.8.1:
   beside a REQUIRED step at the same level. Offering passkeys at the first step needs a
   restructured or new browser flow, which changes every person's sign-in pages. That's its own
   decision (see the S6a realm PR).
+
+## Dev quick sign-in's own client (D-200)
+
+The dev quick sign-in (D-151) signs a showcase persona in with Keycloak's password grant. Since
+D-200 that grant goes to its **own client**, never the console's or portal's:
+
+- **`supportx-quick-sign-in`** is in the dev realm file only, with a fixed internal ID. It is
+  confidential, allows the password grant only (no browser flow, no redirect address), and has the
+  console's mappers (`organization-membership`, `realm-roles`, `sign-in-identity-provider`) plus
+  `authentication-methods` (`amr`, ID token only). The realm's direct-grant flow gives `amr` its
+  `pwd` and `otp` (#671). Its secret is `${SUPPORTX_KC_QUICK_SIGN_IN_SECRET}`, from the dev
+  `.env`'s `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET`.
+- **Never in a cluster:** the base realm leaves it out (`tooling/keycloak_realm.py`), the chart's
+  dev import removes it (`templates/keycloak.yaml`), and the chart refuses
+  `SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID`/`_SECRET`.
+- **The console and portal never allow the password grant**, the dev realm included. The realm
+  Job's baseline (`shipped_client_keys()`) and the address job's drift check are the same on every
+  install: turning it on is drift, reset and audited. Neither the realm Job nor the address job
+  reads, resets or creates the quick-sign-in client. The #655 interim (a baseline following
+  `SUPPORTX_DEV_QUICK_SIGN_IN`) is gone.
+- **Settings:** `SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID` (default `supportx-quick-sign-in`) and
+  `SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET`, refused outside the dev profile; the ID may never be
+  the console's or portal's. Without the secret a button answers `quick_sign_in_not_configured`.
+- **How its tokens are accepted:** the ID token is checked as for any sign-in (signature, issuer,
+  expiry), with `aud`/`azp` required to name the quick-sign-in client. No audience mapper adds the
+  console. The session records `oidc_client = "quick_sign_in"`, and
+  `domain/quick_sign_in.accepted_client_id` decides which client a session's tokens must name: the
+  app's own client for every other session; the quick-sign-in client **only while
+  `dev_quick_sign_in` is on**; otherwise none. Refresh and Keycloak sign-out go to the client that
+  issued the tokens (Keycloak refuses another client's refresh token). With the setting off, such
+  a session is never refreshed and ends at its next refresh; its Keycloak session ends on its own
+  expiry. A confirmation (REQ-SEC-027) replaces its tokens with the app client's own, and ends the
+  old Keycloak session through the quick client.
+- **An existing dev realm** (the shared stack, older stacks) gets the client through `make
+  keycloak-dev-sync` (`tooling/keycloak_dev_sync.py`): it adds the client (or puts back its
+  settings, mappers and secret), turns the console and portal password grant off, and raises the
+  dev session lifespans. Whole representations, every write read back; loopback Keycloak, the
+  quick sign-in on and localhost-only redirect addresses, or it refuses. Idempotent.
+  **One-time steps on a running stack:** `make dev-init` (adds the secret to an older
+  `deploy/compose/.env`), `make dev-quick-sign-in` (copies it into `backend/.env` as
+  `SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET` and runs `make keycloak-dev-sync`), restart the API.
+  By hand: `make keycloak-dev-sync`, put the secret in `backend/.env`, restart the API.
 
 ## My account (REQ-SEC-028)
 

@@ -93,7 +93,6 @@ import time
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any
-from urllib.parse import urlsplit
 
 import asyncpg
 import httpx
@@ -108,7 +107,6 @@ from app.modules.identity_access.domain.password_policy import PasswordPolicy, t
 from app.modules.identity_access.domain.security_notice_import import LOCKOUT as LOCKOUT_POLICY
 from app.modules.identity_access.domain.security_notice_import import NOTICE_TYPES
 from app.modules.identity_access.domain.sso import POST_BROKER_FLOW
-from tooling.keycloak_dev_sync import local_host
 from tooling.keycloak_theme import KeycloakUnavailableError, admin_token
 
 CLIENT_ID = "supportx-identity"
@@ -290,9 +288,6 @@ class Target:
     smtp: dict[str, str] | None = field(repr=False, default=None)  # Keycloak's smtpServer
     # The sign-in clients' configured internal IDs (clientId -> ID, #655); empty = not checked.
     client_ids: dict[str, str] = field(default_factory=dict)
-    # The local dev stack's quick sign-in (D-151) is on: the dev realm's password grant is then
-    # shipped, not drift. Honoured only for a loopback Keycloak (see `password_grant_shipped`).
-    password_grant: bool = False
 
 
 CLIENT_TEXTS = {
@@ -1007,14 +1002,6 @@ async def _permission_moved(
     return [k for k, v in held.items() if v != permission[k]]
 
 
-# Follow-up (pending Haider, the coordinator recommends it): a dev-only quick-sign-in client, so the
-# console and portal never carry the password grant and this env-based baseline goes (D-151).
-def password_grant_shipped(keycloak_url: str, quick_sign_in: str | None) -> bool:
-    """The dev realm's password grant is shipped only with the quick sign-in on, on loopback."""
-    on = (quick_sign_in or "").strip().lower() == "true"
-    return on and local_host(urlsplit(keycloak_url).hostname)
-
-
 def mismatch_message(found: dict[str, str], configured: dict[str, str]) -> str:
     """The operator's one-step fix: each client's current ID and the chart value to set (#655)."""
     lines = [
@@ -1058,10 +1045,12 @@ async def _ensure_sign_in_clients(
     headers: dict[str, str],
     realm: str,
     drift: list[dict[str, Any]],
-    *,
-    password_grant: bool = False,
 ) -> list[str]:
     """The console and portal clients' shipped settings, reset on every run (lane C, #655).
+
+    The same baseline on every install (D-200): the password grant is off on both, the dev stack
+    included. Only these two clients, by clientId: the dev realm's `supportx-quick-sign-in` is not
+    a sign-in client this step owns, so it is never read, reset or created here.
 
     The keys the address job judges drift by (`SHIPPED_CLIENT_KEYS`, the PKCE attribute); a reset
     is logged and audited by key name. Extra protocol mappers are reported, never deleted here
@@ -1079,7 +1068,7 @@ async def _ensure_sign_in_clients(
         held = found.json()[0]
         shipped_attributes: dict[str, str] = dict(SHIPPED_CLIENT_ATTRIBUTES)
         body: dict[str, Any] = {
-            **shipped_client_keys(password_grant=password_grant),
+            **shipped_client_keys(),
             "attributes": shipped_attributes,
         }
         moved = _changed_keys(held, body)
@@ -1453,9 +1442,7 @@ async def ensure_identity_admin(client: httpx.AsyncClient, target: Target) -> Re
     changes += await _ensure_smtp(client, headers, target.realm, target.smtp)
     changes += await _ensure_email_theme(client, headers, target.realm)
     # After the mappers above: the sign-in clients' shipped settings (the address job's baseline).
-    changes += await _ensure_sign_in_clients(
-        client, headers, target.realm, drift, password_grant=target.password_grant
-    )
+    changes += await _ensure_sign_in_clients(client, headers, target.realm, drift)
     await _audit_drift(target.platform_audit_url, drift)
     return Result(Outcome.UPDATED if changes else Outcome.READY, tuple(changes))
 
@@ -1512,9 +1499,6 @@ def main() -> int:  # pragma: no cover - thin CLI over tested functions
                 ("supportx-portal", PORTAL_CLIENT_UUID),
             )
         },
-        password_grant=password_grant_shipped(
-            env["SUPPORTX_KEYCLOAK_URL"], env.get("SUPPORTX_DEV_QUICK_SIGN_IN")
-        ),
     )
     try:
         result = asyncio.run(

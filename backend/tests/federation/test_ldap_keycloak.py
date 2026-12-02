@@ -69,6 +69,9 @@ class Stack:
     federation_secret: str
     ldap_password: str
     console_secret: str = ""
+    # The dev realm's quick-sign-in client (D-200): the only one allowing the password grant,
+    # which these tests sign in with (the console never allows it).
+    quick_secret: str = ""
     slapd: str = ""
 
 
@@ -83,6 +86,7 @@ def stack() -> Iterator[Stack]:
         federation_secret=secrets.token_urlsafe(24),
         ldap_password=secrets.token_urlsafe(18),
         console_secret=secrets.token_urlsafe(24),
+        quick_secret=secrets.token_urlsafe(24),
         slapd=slapd,
     )
     _docker("build", "-q", "-t", SLAPD_IMAGE, str(SLAPD))
@@ -104,6 +108,7 @@ def stack() -> Iterator[Stack]:
             "-e", "SUPPORTX_KC_PORTAL_ORIGIN=http://localhost:5174",
             "-e", f"SUPPORTX_KC_CONSOLE_SECRET={made.console_secret}",
             "-e", f"SUPPORTX_KC_PORTAL_SECRET={secrets.token_urlsafe(24)}",
+            "-e", f"SUPPORTX_KC_QUICK_SIGN_IN_SECRET={made.quick_secret}",
             KEYCLOAK_IMAGE, "start-dev", "--import-realm",
         )  # fmt: skip
         port = _docker("port", keycloak, "8080/tcp").rsplit(":", 1)[-1]
@@ -130,10 +135,6 @@ async def settings(stack: Stack) -> Settings:
             password=stack.admin_password,
             secret=stack.identity_secret,
             federation_secret=stack.federation_secret,
-            # This stack imports the dev realm and signs in by password (below), so its password
-            # grant is shipped. Interim (Option A): goes with the dedicated quick-sign-in client
-            # follow-up (coordinator's parked item 40, D-151).
-            password_grant=True,
         ),
         wait_seconds=240,
     )
@@ -236,8 +237,8 @@ async def test_a_directory_password_token_never_carries_the_sso_claim(
                 f"{stack.base_url}/realms/supportx/protocol/openid-connect/token",
                 data={
                     "grant_type": "password",
-                    "client_id": "supportx-console",
-                    "client_secret": stack.console_secret,
+                    "client_id": "supportx-quick-sign-in",
+                    "client_secret": stack.quick_secret,
                     "username": "sam.lee",
                     "password": password,
                     "scope": "openid",
@@ -359,8 +360,8 @@ async def test_a_name_never_imported_is_not_checked_against_a_directory(
                 f"{stack.base_url}/realms/supportx/protocol/openid-connect/token",
                 data={
                     "grant_type": "password",
-                    "client_id": "supportx-console",
-                    "client_secret": stack.console_secret,
+                    "client_id": "supportx-quick-sign-in",
+                    "client_secret": stack.quick_secret,
                     "username": "noor.khan",
                     "password": password,
                     "scope": "openid",
