@@ -99,7 +99,12 @@ from app.modules.work_items.domain.classification import (
     Urgency,
     compute_priority,
 )
-from app.modules.work_items.domain.closure import MOVE_FIELDS, missing_fields, within_reopen_window
+from app.modules.work_items.domain.closure import (
+    MOVE_FIELDS,
+    RELEASE_CONDITIONS,
+    missing_fields,
+    within_reopen_window,
+)
 from app.modules.work_items.domain.conversation import FollowReason
 from app.modules.work_items.domain.lifecycle import (
     DONE_CATEGORIES,
@@ -3905,6 +3910,7 @@ async def stage_panel(
     record = await _visible(session, subject, wtype, record_id)
     model = await stage_service.load_model(session, wtype, record.lifecycle_version)
     may_edit = await _reason_for(session, subject, wtype, "edit", record.id)
+    cat = await config.load(session, wtype)
     moves: list[StageOffer] = []
     for t in model.moves_from(record.status, str(record.stage_path)):
         target = model.status(t.to_status)
@@ -3920,7 +3926,13 @@ async def stage_panel(
             session, subject, wtype, record, planned
         ):
             refused = STAGE_ACCESS
-        missing = tuple(await _move_missing(session, record, planned))
+        own = await _move_missing(session, record, planned)
+        missing = (
+            *own,
+            *await _closing_missing(
+                session, cat, record, planned, listed=frozenset(n for n, _ in own)
+            ),
+        )
         # Missing values do not disable the move: the dialog asks for them (REQ-REL-018 AC1).
         moves.append(
             StageOffer(t, target.stage, refused is None, refused, missing, planned.landed.code)
@@ -4098,6 +4110,33 @@ def _closing_action(record: WorkItem, move: Move) -> WorkItemAction:
     if new == StatusCategory.RESOLVED and old != StatusCategory.RESOLVED:
         return WorkItemAction.RESOLVE
     return WorkItemAction.START_WORK  # no closing rules
+
+
+async def _closing_missing(
+    session: AsyncSession,
+    cat: Catalogue,
+    record: WorkItem,
+    move: Move,
+    *,
+    listed: frozenset[str],
+) -> list[tuple[str, str]]:
+    """The closure-rule fields a move into a resolved or closed status still lacks.
+
+    The same rules the move enforces (closing.before_move), so the offer never says "nothing
+    missing" for a move that is then refused: a release's "Training completed" lands in a
+    resolved status, and resolving asks for the resolution by default (QA 2026-12-02). The
+    resolution and the closure code are the move's own fields (`required`); the others are the
+    record's. A release's review condition is not a field, so it is never listed.
+    """
+    action = _closing_action(record, move)
+    if action not in closing.DONE_MOVES:
+        return []
+    code = "required_to_resolve" if action == WorkItemAction.RESOLVE else "required_to_close"
+    return [
+        (name, "required" if name in MOVE_FIELDS else code)
+        for name in dict.fromkeys(await closing.missing_for(session, cat, record, action))
+        if name not in listed and name not in RELEASE_CONDITIONS
+    ]
 
 
 async def _stage_access_refused(

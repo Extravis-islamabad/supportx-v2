@@ -361,6 +361,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("monitoring.connection_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.connection_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.topology_requested", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    # MonetX problems into incidents (WP-053 S7a).
+    ("monitoring.policy_created", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.policy_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.policy_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.webhook_secret_rotated", AuditCategory.SECURITY, "monitoring_integrations"),
     # record actions (REQ-WI-021)
     ("incident.deleted", AuditCategory.RECORDS, "work_items"),
     ("incident.restored", AuditCategory.RECORDS, "work_items"),

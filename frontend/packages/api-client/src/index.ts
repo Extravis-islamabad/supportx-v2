@@ -399,6 +399,23 @@ export {
   type CustomFieldValidation,
 } from './customFields';
 export {
+  monitoringKeys,
+  useCreateMonitoringConnection,
+  useMonitoringConnections,
+  useTestMonitoringConnection,
+  useUpdateMonitoringConnection,
+  useProblemPolicy,
+  useRotateWebhookSecret,
+  useSaveProblemPolicy,
+  type MonitoringConnection,
+  type MonitoringConnectionInput,
+  type MonitoringConnectionTest,
+  type NewWebhookSecret,
+  type ProblemPolicy,
+  type ProblemPolicyInput,
+  type ProblemPolicyRules,
+} from './monitoring';
+export {
   serviceAccountKeys,
   useCreateServiceAccount,
   useKeyPolicyImpact,

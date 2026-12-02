@@ -96,15 +96,20 @@ class MonitoringConnectionOut(BaseModel):
     base_url: str
     enabled: bool
     has_secret: bool
+    has_webhook_secret: bool = Field(description="Whether a problem webhook secret is set.")
+    webhook_url: str = Field(
+        description="Where MonetX posts problems (S7a). Not a secret; the signing secret is."
+    )
     site_map: dict[str, str]
     last_run_at: datetime | None
     last_error_code: str | None
     version: int
 
     @classmethod
-    def of(cls, view: service.ConnectionView) -> "MonitoringConnectionOut":
-        """From the service's view."""
-        return cls(**view.__dict__)
+    def of(cls, view: service.ConnectionView, settings: Settings) -> "MonitoringConnectionOut":
+        """From the service's view, with the webhook's address."""
+        fields = {k: v for k, v in view.__dict__.items() if k != "tenant_id"}
+        return cls(**fields, webhook_url=service.webhook_url(settings, view.tenant_id, view.id))
 
 
 class MonitoringConnectionTestOut(BaseModel):
@@ -155,11 +160,13 @@ class CiHealthList(BaseModel):
 
 @connections_router.get("", summary="List MonetX connections")
 async def list_connections(
-    session: TenantSession, subject: Manage
+    session: TenantSession, subject: Manage, settings: AppSettings
 ) -> list[MonitoringConnectionOut]:
     """Every connection of the tenant."""
     del subject
-    return [MonitoringConnectionOut.of(v) for v in await service.list_connections(session)]
+    return [
+        MonitoringConnectionOut.of(v, settings) for v in await service.list_connections(session)
+    ]
 
 
 @connections_router.post(
@@ -185,7 +192,7 @@ async def create_connection(
 
     async def run() -> Created:
         view = await service.create_connection(session, settings, body.values(), token=body.token)
-        out = MonitoringConnectionOut.of(view)
+        out = MonitoringConnectionOut.of(view, settings)
         return Created(body=out, headers={"ETag": f'"{out.version}"'})
 
     return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
@@ -193,11 +200,15 @@ async def create_connection(
 
 @connections_router.get("/{connection_id}", summary="Get a MonetX connection", responses=NOT_FOUND)
 async def get_connection(
-    connection_id: uuid.UUID, session: TenantSession, subject: Manage, response: Response
+    connection_id: uuid.UUID,
+    session: TenantSession,
+    subject: Manage,
+    response: Response,
+    settings: AppSettings,
 ) -> MonitoringConnectionOut:
     """One connection, with its version as ETag."""
     del subject
-    out = MonitoringConnectionOut.of(await service.get_connection(session, connection_id))
+    out = MonitoringConnectionOut.of(await service.get_connection(session, connection_id), settings)
     set_etag(response, out.version)
     return out
 
@@ -234,7 +245,7 @@ async def update_connection(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         token=body.token,
         expected_version=version,
     )
-    out = MonitoringConnectionOut.of(view)
+    out = MonitoringConnectionOut.of(view, settings)
     set_etag(response, out.version)
     return out
 
