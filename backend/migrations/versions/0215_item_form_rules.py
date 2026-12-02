@@ -10,7 +10,7 @@ Both default to an empty array, so every item keeps its form unchanged. Reversib
 unchanged (an existing table).
 
 Revision ID: 0215
-Revises: 0208
+Revises: 0218
 Created: 2026-12-01
 """
 
@@ -21,8 +21,8 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0215"
-# Re-pointed onto main's head 0208 (#660); again at its queue turn if main moves on.
-down_revision: str | None = "0208"
+# main's head at its queue turn (#679's 0218).
+down_revision: str | None = "0218"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
