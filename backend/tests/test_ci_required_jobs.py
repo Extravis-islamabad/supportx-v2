@@ -18,8 +18,10 @@ from tooling.ci_required import (
     MAX_FILES,
     SECURITY,
     BackendRun,
+    Expected,
     Required,
     backend_gate,
+    expected_work,
     main,
     required_jobs,
     security_gate,
@@ -72,7 +74,12 @@ CASES: list[tuple[str, list[str], Required]] = [
 
 @pytest.mark.parametrize(("paths", "needed"), [c[1:] for c in CASES], ids=[c[0] for c in CASES])
 def test_the_path_rules(paths: list[str], needed: Required) -> None:
-    assert required_jobs(paths) == needed
+    found = required_jobs(paths)
+    # The required checks' decision only (the optional jobs have their own table below).
+    assert (found.backend_tests, found.security_scan) == (
+        needed.backend_tests,
+        needed.security_scan,
+    )
 
 
 def test_an_unknown_or_huge_file_list_needs_everything() -> None:
@@ -336,7 +343,20 @@ def test_the_cli_paths_command(tmp_path: Path, capsys: pytest.CaptureFixture[str
     changed = tmp_path / "changed.txt"
     changed.write_text("docs/a.md\nfrontend/pnpm-lock.yaml\n", encoding="utf-8")
     assert main(["paths", "--changed", str(changed)]) == 0
-    assert capsys.readouterr().out == "backend_tests=false\nsecurity_scan=true\n"
+    assert capsys.readouterr().out == (
+        "backend_tests=false\nsecurity_scan=true\n"
+        "deployment=true\nvalkey=true\nsign_in=false\n"  # a lockfile changes the web image
+    )
+
+
+def test_the_decide_step_runs_everything_when_it_cannot_read_the_files(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Fail-safe (lane B's review): no file list is an unknown list, which needs everything."""
+    assert main(["paths", "--changed", str(tmp_path / "never-written.txt")]) == 0
+    out = capsys.readouterr().out
+    for key in ("backend_tests", "security_scan", "deployment", "valkey", "sign_in"):
+        assert f"{key}=true\n" in out, key
 
 
 def test_the_cli_backend_gate_fails_a_stale_draft_run(tmp_path: Path) -> None:
@@ -420,3 +440,148 @@ def test_scan_jobs_report_scanned_only_from_a_step_after_the_scans() -> None:
         assert "scanned: ${{ steps.scanned.outputs.scanned == 'true' }}" in job, key
         last = job.rstrip().split("\n      - ")[-1]
         assert last.startswith("name: Every scan ran\n        id: scanned"), key
+
+
+# --- the CI-load fix (Haider, 2026-12-03): the table of expected work ------------------------
+#
+# Haider's condition: the merge queue still runs every required check, so nothing reaches main
+# untested; #693's gate keeps working on PRs (its smaller expected set) and in the queue (full).
+# Lane B's: a PR's subset is never the only test before a merge (every merge goes through the
+# queue), and an unknown file list means everything.
+
+DOCS = ["docs/PROGRESS.md"]
+BACKEND_CHANGE = ["backend/app/modules/knowledge/service/articles.py"]
+FRONTEND_CHANGE = ["frontend/apps/console/src/pages/reports/ReportPage.tsx"]
+DEPLOY_CHANGE = ["deploy/helm/supportx/values.yaml"]
+IMAGE_DEPENDENCY = ["backend/uv.lock"]
+IDENTITY_CHANGE = ["backend/app/modules/identity_access/service/auth.py"]
+SESSION_FRONT_END = ["frontend/packages/api-client/src/session.ts"]
+VALKEY_CODE = ["backend/app/core/valkey.py"]
+
+
+def _ex(shards: str, *jobs: str) -> Expected:
+    """The expected work: the shards, and the names of the other work that must run."""
+    return Expected(
+        shards,
+        security_scan="scan" in jobs,
+        deployment="deployment" in jobs,
+        valkey="valkey" in jobs,
+        sign_in="sign_in" in jobs,
+    )
+
+
+FULL = _ex("all", "scan", "deployment", "valkey", "sign_in")
+
+# (event, paths, full-ci label) -> what the run must do.
+WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
+    # The queue (and nightly, manual): always everything, whatever changed.
+    ("queue, docs", "merge_group", DOCS, False, FULL),
+    ("queue, frontend", "merge_group", FRONTEND_CHANGE, False, FULL),
+    ("queue, unknown files", "merge_group", None, False, FULL),
+    ("nightly", "schedule", None, False, FULL),
+    ("manual", "workflow_dispatch", DOCS, False, FULL),
+    # PRs: the selection, and the optional jobs only where the paths need them.
+    ("pr, docs", "pull_request", DOCS, False, _ex("none")),
+    (
+        "pr, backend",
+        "pull_request",
+        BACKEND_CHANGE,
+        False,
+        _ex("selection", "scan"),
+    ),
+    (
+        "pr, frontend",
+        "pull_request",
+        FRONTEND_CHANGE,
+        False,
+        _ex("none", "scan"),
+    ),
+    (
+        "pr, chart",
+        "pull_request",
+        DEPLOY_CHANGE,
+        False,
+        _ex("none", "scan", "deployment", "valkey"),
+    ),
+    (
+        "pr, a new backend dependency",
+        "pull_request",
+        IMAGE_DEPENDENCY,
+        False,
+        _ex("selection", "scan", "deployment", "valkey"),
+    ),
+    (
+        "pr, identity",
+        "pull_request",
+        IDENTITY_CHANGE,
+        False,
+        _ex("selection", "scan", "sign_in"),
+    ),
+    (
+        "pr, the front end's session",
+        "pull_request",
+        SESSION_FRONT_END,
+        False,
+        _ex("none", "scan", "sign_in"),
+    ),
+    (
+        "pr, valkey code",
+        "pull_request",
+        VALKEY_CODE,
+        False,
+        _ex("selection", "scan", "valkey"),
+    ),
+    (
+        "pr, unknown files",
+        "pull_request",
+        None,
+        False,
+        _ex("selection", "scan", "deployment", "valkey", "sign_in"),
+    ),
+    # full-ci on a PR: everything (mandatory for migration-turn and CI PRs, lane B's review).
+    (
+        "pr, full-ci, docs",
+        "pull_request",
+        DOCS,
+        True,
+        _ex("all", "deployment", "valkey", "sign_in"),
+    ),
+    (
+        "pr, full-ci, backend",
+        "pull_request",
+        BACKEND_CHANGE,
+        True,
+        _ex("all", "scan", "deployment", "valkey", "sign_in"),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("event", "paths", "label", "expected"), [w[1:] for w in WORK], ids=[w[0] for w in WORK]
+)
+def test_the_expected_work_by_event_and_change(
+    event: str, paths: list[str] | None, label: bool, expected: Expected
+) -> None:
+    assert expected_work(event, paths, full_label=label) == expected
+
+
+def test_the_queue_is_always_the_full_gate_and_a_pr_subset_is_never_the_last_test() -> None:
+    """Whatever a PR ran, its merge needs the queue, and the queue expects everything."""
+    for _name, event, paths, _label, _expected in WORK:
+        if event == "pull_request":
+            assert expected_work("merge_group", paths, full_label=False) == FULL
+    # #693's gate still fails a queue run with fewer than all 8 tested shards.
+    short = BackendRun(
+        event="merge_group", draft_live=False, full_live=False, paths=BACKEND_CHANGE,
+        paths_job="success", checks="success", tests="success", pdf="skipped",
+        shards="8", partial=False, tested=7,
+    )  # fmt: skip
+    assert backend_gate(short)
+
+
+def test_the_optional_job_paths_live_in_one_place() -> None:
+    """The decide jobs and these tests read ci_required.py's lists; no workflow repeats them."""
+    for name in ("cluster.yml", "stack-smoke.yml"):
+        text = (WORKFLOWS / name).read_text(encoding="utf-8")
+        assert "python3 backend/tooling/ci_required.py paths" in text, name
+        assert "needs: '^(deploy/" not in text, name  # the old per-job path patterns are gone
