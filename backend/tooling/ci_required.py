@@ -45,6 +45,9 @@ SECURITY = re.compile(
     r"|mobile/pnpm-lock\.yaml$)"
     r"|(^|/)bff/|(^|/)package\.json$"
 )
+# The mobile app's own source: no Semgrep rule or audit covers it beyond its lockfile and
+# package.json (SECURITY above), so alone it needs no scan.
+MOBILE_SOURCE = re.compile(r"^mobile/")
 # The pull request files API lists at most 3000 files (the compare API 300): a change that big,
 # or an unknown list, needs everything.
 MAX_FILES = 3000
@@ -68,7 +71,10 @@ def required_jobs(paths: Sequence[str] | None) -> Required:
         return EVERYTHING
     heavy = [p for p in paths if p and not LIGHT.match(p)]
     backend = any(BACKEND.match(p) for p in heavy)
-    security = backend or any(SECURITY.search(p) for p in heavy)
+    # .semgrep.yml has TS/JS rules too (sx.inner-html, sx.ts-eval), and Semgrep ran on every
+    # ready PR before this gate (lane C's #693 review): any heavy path but the mobile app's own
+    # source needs the scans.
+    security = any(SECURITY.search(p) or not MOBILE_SOURCE.match(p) for p in heavy)
     return Required(backend_tests=backend, security_scan=security)
 
 

@@ -34,7 +34,9 @@ SCAN_ONLY = Required(backend_tests=False, security_scan=True)
 CASES: list[tuple[str, list[str], Required]] = [
     ("docs only", ["docs/PROGRESS.md", "docs/progress-log/2026-12-02-x.md"], NOTHING),
     ("markdown anywhere", ["backend/README.md", "deploy/README.md", ".github/x.md"], NOTHING),
-    ("frontend source", ["frontend/apps/console/src/main.tsx"], NOTHING),
+    ("frontend source alone", ["frontend/apps/console/src/main.tsx"], SCAN_ONLY),
+    ("frontend test alone", ["frontend/packages/ui/src/x.test.ts"], SCAN_ONLY),
+    ("root config", ["tsconfig.base.json"], SCAN_ONLY),
     ("frontend lockfile", ["frontend/pnpm-lock.yaml"], SCAN_ONLY),
     ("frontend package.json", ["frontend/packages/ui/package.json"], SCAN_ONLY),
     ("mobile source", ["mobile/src/App.tsx"], NOTHING),
@@ -289,7 +291,14 @@ def test_security_paths_need_the_scans(paths: list[str]) -> None:
     assert _security(paths=paths, scanned=False) != []
 
 
-@pytest.mark.parametrize("paths", [["docs/a.md"], ["frontend/apps/console/src/x.tsx"]])
+@pytest.mark.parametrize("paths", [["frontend/apps/console/src/x.tsx"], ["mobile/x.md", "a.ts"]])
+def test_frontend_source_needs_the_scans_but_not_the_shards(paths: list[str]) -> None:
+    """.semgrep.yml has TS/JS rules (lane C's #693 review)."""
+    assert _security(paths=paths, scanned=False) != []
+    assert _backend(paths=paths, tests="skipped", shards="8", partial=False, tested=0) == []
+
+
+@pytest.mark.parametrize("paths", [["docs/a.md"], ["mobile/src/App.tsx"]])
 def test_other_paths_do_not_need_the_scans(paths: list[str]) -> None:
     assert _security(paths=paths, scanned=False) == []
 
@@ -395,6 +404,7 @@ def test_each_shard_leaves_a_marker_only_after_its_tests_passed() -> None:
     mark = ci.split("- name: Mark this shard tested", 1)[1].split("- name: Keep this shard", 1)[0]
     assert mark.count("if: ${{ steps.test.outcome == 'success' }}") == 2  # marker + upload
     assert "name: backend-tested-${{ matrix.shard }}" in mark
+    assert "overwrite: true" in mark
     assert "id: test\n" in ci.split("- name: Test this shard", 1)[1].split("run: ", 1)[0]
     backend = _job("ci.yml", "backend")
     assert "pattern: backend-tested-*" in backend

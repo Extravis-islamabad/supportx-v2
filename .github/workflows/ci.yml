@@ -529,6 +529,7 @@ jobs:
           path: ${{ runner.temp }}/tested/shard-${{ matrix.shard }}
           retention-days: 1
           if-no-files-found: error
+          overwrite: true # "Re-run all jobs" must not turn an already-passed shard red
       - name: Keep this shard's coverage for the backend job
         if: ${{ steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
