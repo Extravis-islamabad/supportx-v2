@@ -33,12 +33,14 @@ _Note = Literal[
     "external_problem.updated",
     "external_problem.recovered",
     "external_problem.recovered_kept_open",
+    "external_problem.unmapped_device",  # #680: a device with no matching CI (no count, no names)
 ]
 _NOTE_CODES: dict[str, _Note] = {
     "external_problem.opened": "external_problem.opened",
     "external_problem.updated": "external_problem.updated",
     "external_problem.recovered": "external_problem.recovered",
     "external_problem.recovered_kept_open": "external_problem.recovered_kept_open",
+    "external_problem.unmapped_device": "external_problem.unmapped_device",
 }
 
 
