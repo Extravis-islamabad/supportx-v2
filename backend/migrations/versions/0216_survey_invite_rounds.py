@@ -9,7 +9,7 @@ second concurrent closure a no-op. Existing rows (none are sent before SV2) take
 Reversible; RLS unchanged (an existing table).
 
 Revision ID: 0216
-Revises: 0211
+Revises: 0208
 Created: 2026-12-01
 """
 
@@ -19,8 +19,8 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0216"
-# On #654's 0211; re-pointed onto main's head at its queue turn.
-down_revision: str | None = "0211"
+# Re-pointed onto main's head (#660's 0208); again at its queue turn if main moves.
+down_revision: str | None = "0208"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
