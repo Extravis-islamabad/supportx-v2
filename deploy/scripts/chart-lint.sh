@@ -32,6 +32,7 @@ PROFILES=(
   "ldap|-f $CHART/values-single-node.yaml --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls --set directory.ldap.enabled=true"
   "ai-models|-f $CHART/values-single-node.yaml --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls --set ai.local.enabled=true"
   "ai-gpu|-f $CHART/values-single-node.yaml --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls --set ai.local.enabled=true --set ai.gpu.enabled=true --set ai.gpu.resourceName=nvidia.com/gpu"
+  "ai-bundle|-f $CHART/values-single-node.yaml --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls --set ai.local.enabled=true --set ai.gpu.enabled=true --set ai.gpu.resourceName=nvidia.com/gpu --set ai.weights.source=bundle --set ai.weights.bundle.claimName=supportx-ai-bundle"
 )
 
 for entry in "${PROFILES[@]}"; do
@@ -314,6 +315,59 @@ OWN="$(helm template supportx "$CHART" --namespace supportx $HA_ARGS --set inter
 grep -q "selfSigned" <<<"$OWN" && { echo "internalTls: with your own issuer the chart makes no CA" >&2; exit 1; }
 grep -q "secretName: corp-ca, items" <<<"$OWN" || { echo "internalTls: pods must trust caSecret" >&2; exit 1; }
 echo "transport: Valkey and NATS TLS in the HA profiles, the internal CA's key in no pod; own issuer works"
+
+# Air-gapped AI (AI-005, D-197): with ai.weights.source=bundle every model server's weights come
+# from the read-only bundle volume, never a download, and the model servers get no egress; the
+# chart refuses a bundle source without its volume, and an unknown source.
+ai_fail() { echo "ai-bundle: $*" >&2; exit 1; }
+AIB="$OUT/ai-bundle.yaml"
+servers=$(grep -c '^  name: supportx-llm-\(cpu\|embed\|gpu\)$' "$AIB" || true)
+[ "$(grep -c '{name: SOURCE, value: "bundle"}' "$AIB" || true)" -ge 2 ] || ai_fail "every weights container reads the bundle"
+[ "$(grep -c '{name: MIRROR, value: ""}' "$AIB" || true)" = "$(grep -c '{name: SOURCE, value: "bundle"}' "$AIB")" ] ||
+  ai_fail "a bundle install never has a mirror"
+[ "$(grep -c '{name: bundle, mountPath: /bundle, readOnly: true}' "$AIB" || true)" = "$(grep -c '{name: SOURCE, value: "bundle"}' "$AIB")" ] ||
+  ai_fail "the bundle is mounted read-only in every weights container"
+grep -q 'claimName: supportx-ai-bundle' "$AIB" || ai_fail "the bundle volume is the named claim"
+grep -A16 'name: supportx-llm-no-egress$' "$AIB" | grep -q 'egress: \[\]' || ai_fail "the model servers get no egress"
+grep -A16 'name: supportx-llm-no-egress$' "$AIB" | grep -q 'values: \[llm-cpu, llm-embed, llm-gpu\]' ||
+  ai_fail "the no-egress rule covers every model server"
+grep -q 'llm-no-egress' "$OUT/ai-models.yaml" && ai_fail "a mirror install keeps its egress (the download)"
+[ "$servers" -ge 1 ] || ai_fail "the profile renders the model servers"
+BUNDLE_ARGS="${PROFILES[12]#*|}"
+# shellcheck disable=SC2086 # the flags are meant to be split
+if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set ai.weights.bundle.claimName= >/dev/null 2>&1; then
+  ai_fail "the chart must refuse a bundle source without ai.weights.bundle.claimName"
+fi
+# shellcheck disable=SC2086
+if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set ai.weights.source=download >/dev/null 2>&1; then
+  ai_fail "the chart must refuse an unknown ai.weights.source"
+fi
+# The egress allow-list on, with an `extra` rule for every pod: the model servers stay out of the
+# base rule, so `extra` never gives them a route out; every other pod keeps it (D-197).
+EGRESS_ON=(--set networkPolicies.egress.enabled=true --set "networkPolicies.egress.kubeApiCidrs={10.0.0.10/32}"
+  --set "networkPolicies.egress.extra[0].to[0].ipBlock.cidr=10.9.9.9/32"
+  --set "networkPolicies.egress.extra[0].ports[0].port=3128")
+# Rendered to files first: awk stopping early must not cut helm's pipe (pipefail).
+# shellcheck disable=SC2086
+helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS "${EGRESS_ON[@]}" > "$OUT/ai-bundle-egress.yaml"
+base_rule() { awk '/^  name: supportx-egress-base$/{p=1} p&&/^---/{exit} p' "$1"; }
+BASE=$(base_rule "$OUT/ai-bundle-egress.yaml")
+grep -q '{key: app.kubernetes.io/component, operator: NotIn, values: \[llm-cpu, llm-embed, llm-gpu\]}' <<<"$BASE" ||
+  ai_fail "with egress on, the base rule (and its extra) must leave the model servers out"
+grep -q '10.9.9.9/32' <<<"$BASE" || ai_fail "the extra rule still reaches every other pod"
+helm template supportx "$CHART" --namespace supportx -f "$CHART/values-dev.yaml" "${EGRESS_ON[@]}" > "$OUT/mirror-egress.yaml"
+grep -q '^  podSelector: {}$' <<<"$(base_rule "$OUT/mirror-egress.yaml")" ||
+  ai_fail "a mirror install keeps the base rule on every pod"
+# shellcheck disable=SC2086
+if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS "${EGRESS_ON[@]}" \
+  --set "networkPolicies.egress.components.llm-cpu[0].to[0].ipBlock.cidr=10.9.9.9/32" >/dev/null 2>&1; then
+  ai_fail "the chart must refuse an egress rule for a model server in bundle mode"
+fi
+# shellcheck disable=SC2086
+if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set networkPolicies.enabled=false >/dev/null 2>&1; then
+  ai_fail "the chart must refuse bundle mode without the network policies"
+fi
+echo "ai-bundle: weights only from the read-only bundle, no egress for the model servers (whatever egress.extra holds), guards hold"
 
 # The golden file is what an install creates: without `helm test` pods (those run on demand).
 GOLDEN="$CHART/tests/golden/single-node.yaml"

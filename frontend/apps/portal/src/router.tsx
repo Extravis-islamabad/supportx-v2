@@ -139,6 +139,29 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        // WP-060 S2 (REQ-KB-081, 082): knowledge for requesters; the article page is deep-linked
+        // from mails and catalogue items.
+        path: 'knowledge',
+        handle: { titleKey: 'nav.knowledge' },
+        lazy: async () => ({
+          Component: (await import('./pages/knowledge/KnowledgeHomePage')).KnowledgeHomePage,
+        }),
+      },
+      {
+        path: 'knowledge/topics/:id',
+        handle: { titleKey: 'nav.knowledge' },
+        lazy: async () => ({
+          Component: (await import('./pages/knowledge/KnowledgeTopicPage')).KnowledgeTopicPage,
+        }),
+      },
+      {
+        path: 'knowledge/articles/:id',
+        handle: { titleKey: 'nav.knowledge' },
+        lazy: async () => ({
+          Component: (await import('./pages/knowledge/KnowledgeArticlePage')).KnowledgeArticlePage,
+        }),
+      },
+      {
         // WP-032 D2: one search box for everything (REQ-PRT-003).
         path: 'search',
         handle: { titleKey: 'portal.search.title' },

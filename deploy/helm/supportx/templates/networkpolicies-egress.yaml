@@ -25,7 +25,16 @@ metadata:
   labels:
     {{- include "supportx.labels" (dict "root" . "component" "network") | nindent 4 }}
 spec:
+  {{- if eq .Values.ai.weights.source "bundle" }}
+  # Air-gapped AI (AI-005, D-197): every pod but the model servers, so `extra` never gives them a
+  # route out; only llm-no-egress (deny all) applies to them. NotIn also matches the pods with no
+  # component label (CloudNativePG's), so nothing else changes.
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/component, operator: NotIn, values: [llm-cpu, llm-embed, llm-gpu]}
+  {{- else }}
   podSelector: {}
+  {{- end }}
   policyTypes: [Egress]
   egress:
     - to:
