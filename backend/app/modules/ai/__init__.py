@@ -19,6 +19,7 @@ from app.core.config import get_settings
 from app.core.modules import ModuleSpec
 from app.modules.ai.api.routes import GATEWAY_STATE, router
 from app.modules.ai.events import EVENTS
+from app.modules.ai.service import knowledge_source
 from app.modules.ai.service.calls import purge_sweep
 from app.modules.ai.service.conversations import (
     ConversationEntry,
@@ -31,6 +32,7 @@ from app.modules.ai.service.embeddings import (
     Embeddings,
     Hit,
     TextSource,
+    on_article_workflow,
     on_work_item_changed,
     reembed_job,
     register_embedding_source,
@@ -68,9 +70,21 @@ async def _startup(app: FastAPI) -> None:
     provider = provider_from(settings)
     setattr(app.state, GATEWAY_STATE, Gateway(provider, app.state.db))
     setattr(app.state, EMBEDDINGS_STATE, Embeddings(provider))
+    # Knowledge articles in the index (REQ-AI-059), through the knowledge module's public port:
+    # registered here, as the knowledge module knows nothing of AI.
+    kb = knowledge_source.SOURCE_TYPE
+    register_record_access(kb, knowledge_source.may_read_article)
+    register_visible_ids(kb, knowledge_source.visible_article_ids)
+    register_embedding_source(
+        kb, knowledge_source.article_texts, knowledge_source.unindexed_article_ids
+    )
 
 
 async def _shutdown(app: FastAPI) -> None:
+    kb = knowledge_source.SOURCE_TYPE
+    unregister_record_access(kb)
+    unregister_visible_ids(kb)
+    unregister_embedding_source(kb)
     gateway: Gateway | None = getattr(app.state, GATEWAY_STATE, None)
     if gateway is not None:
         await gateway.provider.aclose()
@@ -95,6 +109,13 @@ module = ModuleSpec(
                 "work_items.work_item.restored",
             ),
             handler=on_work_item_changed,
+        ),
+        # Knowledge articles indexed as they are published, withdrawn, deleted or restored
+        # (REQ-AI-059), while AI and the index are on.
+        ConsumerSpec(
+            name="ai__knowledge_embeddings",
+            event_types=("knowledge.article.workflow",),
+            handler=on_article_workflow,
         ),
         # A newer reply or note makes a record's summary stale (WP-038).
         ConsumerSpec(
