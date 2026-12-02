@@ -27,6 +27,7 @@ RELEASES = "releases"
 CHANGES = "changes"
 ASSETS = "assets"
 CMDB = "cmdb"
+SURVEYS = "surveys"
 
 _OPEN = {"field": "status_category", "op": "in", "value": ["open", "paused"]}
 _LAST_30 = {"field": "created_at", "op": "last_n_days", "value": 30}
@@ -434,6 +435,37 @@ BUILTIN_REPORTS += (
         group_by=[{"field": "type_id"}],
         order="value_desc",
         chart="bar",
+    ),
+)
+
+# Survey results (lane C, D-195; lane A's survey engine): who answered, how satisfied, what they
+# said, by survey. Never by person or record: the sources have no such field (migration 0218).
+_SENT_30 = {"field": "sent_at", "op": "last_n_days", "value": 30}
+_ANSWERED_30 = {"field": "answered_at", "op": "last_n_days", "value": 30}
+BUILTIN_REPORTS += (
+    _of(
+        "survey_invite",
+        SURVEYS,
+        "survey_response_rate",
+        filter=_SENT_30,
+        group_by=[{"field": "survey"}, {"field": "answered"}],
+        chart="stacked_bar",
+    ),
+    _of(
+        "survey_response",
+        SURVEYS,
+        "survey_responses_by_level",
+        filter=_ANSWERED_30,
+        group_by=[{"field": "survey_level"}],
+        chart="bar",
+    ),
+    _of(
+        "survey_answer",
+        SURVEYS,
+        "survey_answers_by_question",
+        filter=_ANSWERED_30,
+        group_by=[{"field": "survey_question"}, {"field": "survey_answer_value"}],
+        chart="stacked_bar",
     ),
 )
 
