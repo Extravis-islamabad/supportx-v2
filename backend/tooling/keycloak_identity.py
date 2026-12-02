@@ -149,7 +149,13 @@ AMR_REFERENCES = {
     # A recovery code is a one-time password (RFC 8176 `otp`): without a reference, a sign-in
     # with one carried no `amr` and S6a refused it as no second factor (#659's e2e, 2026-12-01).
     RECOVERY_CODE_STEP: "otp",
+    # The direct-grant flow (dev quick sign-in, D-151): password plus a TOTP code. Without these,
+    # its token carried an empty `amr`, so #658's rule refused every persona holding a factor
+    # (lane C's spike on 26.8.1, 2026-12-01: `[]` before, `["pwd", "otp"]` after).
+    "direct-grant-validate-password": "pwd",
+    "direct-grant-validate-otp": "otp",
 }
+DEFAULT_DIRECT_GRANT_FLOW = "direct grant"
 AMR_REFERENCE_KEY = "default.reference.value"
 log = logging.getLogger(__name__)
 
@@ -801,6 +807,19 @@ async def _bound_browser_flow(
     return alias
 
 
+async def _bound_direct_grant_flow(
+    client: httpx.AsyncClient, headers: dict[str, str], realm: str
+) -> str | None:
+    """The realm's bound direct-grant flow, or None (logged) when it's a custom one."""
+    found = await client.get(f"/admin/realms/{realm}", headers=headers)
+    found.raise_for_status()
+    alias = str(found.json().get("directGrantFlow") or DEFAULT_DIRECT_GRANT_FLOW)
+    if alias != DEFAULT_DIRECT_GRANT_FLOW:
+        log.warning("custom direct grant flow %s: its amr references skipped", alias)
+        return None
+    return alias
+
+
 async def _flow_steps(
     client: httpx.AsyncClient, headers: dict[str, str], realm: str, flow: str
 ) -> list[dict[str, Any]] | None:
@@ -846,13 +865,19 @@ async def _ensure_amr_references(
 ) -> list[str]:
     """Each sign-in step's `amr` value (pwd, otp, hwk), added or put back (S6a).
 
+    The bound browser flow's steps, and the direct-grant flow's (dev quick sign-in): a token
+    from either says truthfully which factors were checked.
+
     A step Keycloak won't configure (it may report `configurable: false`) is logged and left;
     the deploy goes on. A custom bound flow is skipped.
     """
-    flow = await _bound_browser_flow(client, headers, realm)
-    steps = None if flow is None else await _flow_steps(client, headers, realm, flow)
-    if steps is None:
-        return []
+    steps: list[dict[str, Any]] = []
+    for flow in (
+        await _bound_browser_flow(client, headers, realm),
+        await _bound_direct_grant_flow(client, headers, realm),
+    ):
+        listed = None if flow is None else await _flow_steps(client, headers, realm, flow)
+        steps += listed or []
     changes: list[str] = []
     auth = f"/admin/realms/{realm}/authentication"
     for step in steps:

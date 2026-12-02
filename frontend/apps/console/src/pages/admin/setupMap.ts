@@ -220,8 +220,13 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     group: 'channels',
     labelKey: 'nav.admin_integrations',
     permission: 'integrations.view',
+    // MonetX is set up through monitoring's own right (WP-053 S6/S7a): it opens the page too.
+    also: 'monitoring.manage',
     // Each connector category's own set-up right lists it (REQ-INT-013).
-    listedBy: INTEGRATION_CATEGORIES.map((category) => `integrations.manage_${category}`),
+    listedBy: [
+      ...INTEGRATION_CATEGORIES.map((category) => `integrations.manage_${category}`),
+      'monitoring.manage',
+    ],
   },
   {
     key: 'branding',

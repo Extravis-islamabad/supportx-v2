@@ -645,6 +645,12 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'integrations/monitoring',
+            lazy: async () => ({
+              Component: (await import('./pages/admin/integrations/MonitoringPage')).MonitoringPage,
+            }),
+          },
+          {
             path: 'integrations/directories',
             lazy: async () => ({
               Component: (await import('./pages/admin/integrations/DirectoriesPage'))

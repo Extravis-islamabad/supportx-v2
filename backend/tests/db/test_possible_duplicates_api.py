@@ -243,3 +243,47 @@ async def test_the_same_requester_window_is_one_hour_by_the_clock(world: World) 
         )
     assert [str(c.record.id) for c in now] == [recent["id"]]
     assert later == []
+
+
+async def test_req_ai_026_hidden_incidents_never_take_the_places_of_visible_ones(
+    world: World,
+) -> None:
+    """WP-059a S3a: permissions apply before ranking. Many nearer incidents outside the
+    person's scope used to fill the candidates (the nearest few times the limit) and were then
+    dropped, leaving the visible ones unseen; now only what the person may see is ranked."""
+    a = world.a
+    hidden = [
+        await world.create(
+            a, a.admin, group_id=str(a.gb), subject=MAIL, requester_id=str(a.requester2)
+        )
+        for _ in range(31)  # more than the 30 candidates once fetched (3 x the search's 10)
+    ]
+    visible = [
+        await world.create(a, a.tech_a, group_id=str(a.ga), subject=f"{MAIL} again, {n}")
+        for n in ("first", "second")
+    ]
+    await index_all(world, a)
+    found = await duplicates(world, a, a.tech_a, title=MAIL)
+    assert found["method"] == "meaning"
+    ids = {d["item"]["id"] for d in found["items"]}
+    assert {v["id"] for v in visible} <= ids  # both found, though 31 nearer ones are hidden
+    assert not ids & {h["id"] for h in hidden}
+
+
+async def test_closed_incidents_never_take_the_places_of_open_ones(world: World) -> None:
+    """Lane A's S3a review: resolved (or merged) incidents are in the person's scope but never
+    duplicates; ranked first and dropped after, they used to hide the open ones. Now only
+    open incidents are ranked."""
+    a = world.a
+    closed = []
+    for _ in range(31):  # more than the 30 candidates once fetched
+        item = await world.create(a, a.tech_a, group_id=str(a.ga), subject=MAIL)
+        moved = await world.act(a, a.tech_a, await world.fresh(a, item), "resolve")
+        assert moved.status_code == 200, moved.text
+        closed.append(item)
+    open_one = await world.create(a, a.tech_a, group_id=str(a.ga), subject=f"{MAIL} still")
+    await index_all(world, a)
+    found = await duplicates(world, a, a.tech_a, title=MAIL)
+    ids = {d["item"]["id"] for d in found["items"]}
+    assert open_one["id"] in ids
+    assert not ids & {c["id"] for c in closed}

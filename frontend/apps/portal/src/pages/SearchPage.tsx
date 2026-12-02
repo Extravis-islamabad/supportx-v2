@@ -95,11 +95,11 @@ export function SearchPage() {
       detail: textIn(item.summaries, locale),
       to: `/catalog/items/${item.id}`,
     })),
-    // The portal's article page comes with WP-034 (lane C): titles and summaries until then.
     articles: (articles.data ?? []).map((row) => ({
       key: row.id,
       title: <bdi dir="auto">{row.title}</bdi>,
       detail: <span dir="ltr">{row.display_id}</span>,
+      to: `/knowledge/articles/${row.id}`, // WP-060 S2: the portal's article page
     })),
     announcements:
       q === ''

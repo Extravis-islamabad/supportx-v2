@@ -29,7 +29,7 @@ from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0211"
 # main's head when written; re-pointed onto main's head at its queue turn.
-down_revision: str | None = "0205"
+down_revision: str | None = "0210"  # main's head at its queue turn (#647)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

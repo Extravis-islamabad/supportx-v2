@@ -243,6 +243,11 @@ lane C's step-0 capture of Keycloak 26.8.1:
   `configurable: false` but stores the configs (lane C's re-run, 2026-11-30: all three linked).
   If it refuses one, the deploy logs that and goes on. The passwordless step's value comes with
   passwordless sign-in itself (see below).
+  The direct-grant flow's password and code steps get `pwd` and `otp` too. The dev quick
+  sign-in (D-151) is a direct grant with the persona's code, so without them its token had an
+  empty `amr` and the "second factor not used" rule refused every enrolled persona (lane C's
+  spike on 26.8.1, 2026-12-01: `[]` before, `["pwd", "otp"]` after). Production turns the
+  password grant off, so there it changes nothing. A custom bound direct-grant flow is skipped.
 - **The passwordless policy** is a security baseline, set again on every run:
   - a discoverable credential (`webAuthnPolicyPasswordlessResidentKey` "required"; the older
     `…RequireResidentKey` is deprecated in 26.x and never written);

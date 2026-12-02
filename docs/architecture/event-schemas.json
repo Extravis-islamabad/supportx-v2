@@ -4663,6 +4663,19 @@
             "title": "Topic Id",
             "type": "string"
           },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version Id"
+          },
           "version_number": {
             "anyOf": [
               {
@@ -5147,6 +5160,95 @@
           "state"
         ],
         "title": "HealthChanged",
+        "type": "object"
+      }
+    },
+    "monitoring_integrations.policy.changed": {
+      "1": {
+        "description": "A connection's problem policy was added, changed or removed (never its rules' contents).",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connection_id",
+          "policy_id",
+          "change",
+          "enabled",
+          "version"
+        ],
+        "title": "PolicyChanged",
+        "type": "object"
+      }
+    },
+    "monitoring_integrations.problem.handled": {
+      "1": {
+        "description": "A MonetX problem's version was handled (WP-053 S7a): IDs and the decision code only.",
+        "properties": {
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "problem_id": {
+            "format": "uuid",
+            "title": "Problem Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Work Item Id"
+          }
+        },
+        "required": [
+          "connection_id",
+          "problem_id",
+          "version",
+          "decision"
+        ],
+        "title": "ProblemHandled",
         "type": "object"
       }
     },
@@ -8573,6 +8675,43 @@
           "groups_after"
         ],
         "title": "WorkItemRolesChanged",
+        "type": "object"
+      }
+    },
+    "work_items.work_item.source_recovered": {
+      "1": {
+        "description": "An outside problem recovered but its incident stays open (WP-053 S7a, D-050).\n\nA person has worked on it (or the tenant's closure rules held it open), so it is not resolved:\nits assignee is told (`incident.source_recovered`). IDs and codes only.",
+        "properties": {
+          "source_kind": {
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "touched",
+              "not_asked",
+              "closure_rules"
+            ],
+            "title": "Why",
+            "type": "string"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_item_id",
+          "type",
+          "source_kind",
+          "why"
+        ],
+        "title": "WorkItemSourceRecovered",
         "type": "object"
       }
     },

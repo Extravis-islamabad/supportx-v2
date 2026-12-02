@@ -1935,15 +1935,21 @@ class AuthService:
                 had_factor=status.enrolled,
                 used=bool(session.mfa_used),
             )
+        # REQ-SEC-047 there too: a tenant asking for a second factor on mobile needs it held.
+        if (
+            refusal is None
+            and mobile is not None
+            and mobile.mobile_mfa_required
+            and not status.enrolled
+        ):
+            refusal = MOBILE_MFA_ENROLMENT_REQUIRED
         if refusal is not None:
-            # In the tenant's sign-in log, as a refused sign-in there (lane B, #658 review 2).
+            # In the tenant's sign-in log, as a refused sign-in there (lane B, #658 review 2; the
+            # mobile one too, lane B's #642 note).
             attempt = Attempt(_client_app(session), client_ip, None)
             facts = attempt.facts(SignInOutcome.FAILED, user.user_id, reason=refusal, method=method)
             await sign_in_log.record(self.database, tenant_id, facts)
             raise PermissionDenied(code=refusal)
-        # REQ-SEC-047 there too: a tenant asking for a second factor on mobile needs it held.
-        if mobile is not None and mobile.mobile_mfa_required and not status.enrolled:
-            raise PermissionDenied(code=MOBILE_MFA_ENROLMENT_REQUIRED)
         switched = replace(
             session,
             tenant_id=str(tenant_id),

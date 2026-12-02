@@ -379,6 +379,44 @@ describe('console: releases', () => {
     });
   });
 
+  it('asks for the resolution a resolving move needs, once, as the move itself (QA 2026-12-02)', async () => {
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    const toResolved = {
+      to_status: 'build_completed',
+      to_stage: 'build',
+      reason_mode: 'none',
+      reason_list: null,
+      required_fields: [],
+      allowed: true,
+      reason: null,
+      // The server's offer lists the closure rules' fields (training_completed resolves).
+      missing: [{ field: 'resolution', code: 'required' }],
+    };
+    const fake = api({
+      [`GET /api/v1/releases/${REL_ID}/stages`]: { body: { ...panel, moves: [toResolved] } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('move-build_completed')); // the one move: the button
+    const text = await screen.findByTestId('move-closing-text');
+    expect(screen.queryByTestId('move-field-resolution')).toBeNull(); // never as a record field
+    expect(screen.queryByTestId('move-closure-code')).toBeNull(); // not a closing move
+    expect(screen.getByText('Resolution')).toBeTruthy();
+    const ok = screen.getByTestId<HTMLButtonElement>('move-ok');
+    expect(ok.disabled).toBe(true);
+    fireEvent.change(text, { target: { value: 'Trained the desk' } });
+    fireEvent.click(ok);
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/releases/${REL_ID}/moves`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('POST', `/api/v1/releases/${REL_ID}/moves`);
+    expect(sent?.body).toMatchObject({
+      to_status: 'build_completed',
+      resolution: 'Trained the desk',
+      closure_code: null,
+      fields: null,
+    });
+  });
+
   it('REQ-REL-052 AC1: open work is named, and the move goes on only once confirmed', async () => {
     window.history.pushState({}, '', `/releases/${REL_ID}`);
     let tries = 0;

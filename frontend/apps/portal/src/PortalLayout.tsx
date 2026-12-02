@@ -43,6 +43,7 @@ const NAV: { path: string; labelKey: LabelKey; feature?: Feature }[] = [
   // WP-045d S4a: the changes a requester raised (REQ-CHG-109).
   { path: '/changes', labelKey: 'portal.changes.title', feature: 'change' },
   { path: '/catalog', labelKey: 'nav.catalog' },
+  { path: '/knowledge', labelKey: 'nav.knowledge', feature: 'knowledge' },
   { path: '/my-assets', labelKey: 'my_assets.title', feature: 'assets' },
 ];
 

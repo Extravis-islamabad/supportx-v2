@@ -404,6 +404,7 @@ INCIDENT_FIELDS: Mapping[str, FilterField] = {
 # report by department and item (money: withheld from reports without view_costs, D-184).
 SERVICE_REQUEST_FIELDS: Mapping[str, FilterField] = {
     "estimated_cost": FilterField(WorkItem.estimated_cost, FieldType.DECIMAL, simple=False),
+    "approved_estimate": FilterField(WorkItem.approved_estimate, FieldType.DECIMAL, simple=False),
     "charged_amount": FilterField(WorkItem.charged_amount, FieldType.DECIMAL, simple=False),
     "charge_department_id": FilterField(
         WorkItem.charge_department_id, FieldType.UUID, simple=False
@@ -414,7 +415,14 @@ SERVICE_REQUEST_FIELDS: Mapping[str, FilterField] = {
 # A request's money (D-184): never filtered, sorted, shown or reported without the type's cost
 # right (lane C's #633 review: a filter `estimated_cost gt N` would reveal the value).
 MONEY_FIELDS = frozenset(
-    {"estimated_cost", "charged_amount", "charge_department_id", "charge_cost_centre", "charged_at"}
+    {
+        "estimated_cost",
+        "approved_estimate",
+        "charged_amount",
+        "charge_department_id",
+        "charge_cost_centre",
+        "charged_at",
+    }
 )
 
 

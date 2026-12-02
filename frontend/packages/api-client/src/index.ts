@@ -399,6 +399,23 @@ export {
   type CustomFieldValidation,
 } from './customFields';
 export {
+  monitoringKeys,
+  useCreateMonitoringConnection,
+  useMonitoringConnections,
+  useTestMonitoringConnection,
+  useUpdateMonitoringConnection,
+  useProblemPolicy,
+  useRotateWebhookSecret,
+  useSaveProblemPolicy,
+  type MonitoringConnection,
+  type MonitoringConnectionInput,
+  type MonitoringConnectionTest,
+  type NewWebhookSecret,
+  type ProblemPolicy,
+  type ProblemPolicyInput,
+  type ProblemPolicyRules,
+} from './monitoring';
+export {
   serviceAccountKeys,
   useCreateServiceAccount,
   useKeyPolicyImpact,
@@ -1154,6 +1171,15 @@ export {
   type KbVoteReason,
   type KbScores,
   type KbSnippetPart,
+  usePortalKbTopics,
+  usePortalKbHome,
+  usePortalKbArticle,
+  type KbPortalTopic,
+  type KbPortalHome,
+  usePortalKbTopicArticles,
+  type KbPortalArticle,
+  type KbPortalArticleRow,
+  type KbReaderVersion,
 } from './knowledge';
 export {
   serviceRequestKeys,

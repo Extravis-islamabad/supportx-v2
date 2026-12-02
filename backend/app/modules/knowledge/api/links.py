@@ -13,7 +13,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.database import TenantSession
 from app.modules.identity_access import user_names
-from app.modules.knowledge.api.routes import ArticleOut, Viewer, router
+from app.modules.knowledge.api.routes import (
+    ArticleOut,
+    PortalArticleOut,
+    Viewer,
+    reader_shaped,
+    router,
+)
 from app.modules.knowledge.service import apply, articles, links
 from app.modules.knowledge.service.articles import ArticleView
 from app.shared.api.idempotency import Created, Idempotency
@@ -89,6 +95,21 @@ class RecordArticlesOut(BaseModel):
     """A record's linked articles that you may read, and how many others."""
 
     items: list[LinkedArticleOut]
+    restricted: int
+
+
+class PortalLinkedArticleOut(BaseModel):
+    """An article linked to the requester's record, as a reader sees it (WP-060 S2)."""
+
+    link_id: uuid.UUID
+    linked_at: datetime
+    article: PortalArticleOut
+
+
+class PortalRecordArticlesOut(BaseModel):
+    """A record's linked articles for a requester: reader-shaped, and how many others."""
+
+    items: list[PortalLinkedArticleOut]
     restricted: int
 
 
@@ -185,9 +206,22 @@ async def _article_out(session: TenantSession, views: list[ArticleView]) -> list
 @router.get("/records/{record_type}/{record_id}/articles", summary="A record's linked articles")
 async def list_record_articles(
     record_type: RecordType, record_id: uuid.UUID, session: TenantSession, subject: Viewer
-) -> RecordArticlesOut:
-    """The articles you may read; the others are only counted. 404 without sight of the record."""
+) -> RecordArticlesOut | PortalRecordArticlesOut:
+    """The articles you may read; the others are only counted. 404 without sight of the record.
+
+    Requesters get the reader shape: no owner, audience, dates or rights (WP-060 S2).
+    """
     found = await links.record_articles(session, subject, record_type, record_id)
+    if reader_shaped(subject):
+        return PortalRecordArticlesOut(
+            items=[
+                PortalLinkedArticleOut(
+                    link_id=row.id, linked_at=row.created_at, article=PortalArticleOut.of(view)
+                )
+                for row, view in found.shown
+            ],
+            restricted=found.restricted,
+        )
     shown = await _article_out(session, [view for _, view in found.shown])
     return RecordArticlesOut(
         items=[

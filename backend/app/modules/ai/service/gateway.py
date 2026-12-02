@@ -27,7 +27,9 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Iterable, Sequence
 from dataclasses import dataclass, replace
+from typing import Any
 
+from sqlalchemy import Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
@@ -366,8 +368,12 @@ class Gateway:
         query: str,
         limit: int = 5,
         exclude: uuid.UUID | None = None,
+        within: Select[Any] | None = None,
     ) -> list[Hit] | None:
         """Records near `query` by meaning that the person may see, or None when AI may not run.
+
+        `within`: the caller's own narrowing, as a query of IDs (open incidents only, say),
+        applied before ranking like the person's visibility (REQ-AI-026), never after.
 
         None (AI off, no plan, a failing model) tells the caller to use its non-AI fallback. A
         search that runs is logged like every AI call: the masked query and how many it found.
@@ -388,7 +394,13 @@ class Gateway:
         try:
             settings = await settings_row(session)
             hits = await Embeddings(self.provider, mask_local=settings.mask_local).search(
-                session, subject, source_type=source_type, query=query, limit=limit, exclude=exclude
+                session,
+                subject,
+                source_type=source_type,
+                query=query,
+                limit=limit,
+                exclude=exclude,
+                within=within,
             )
         except (ProviderError, EmbeddingWidthError):
             await self._write(

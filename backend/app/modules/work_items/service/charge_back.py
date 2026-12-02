@@ -26,8 +26,15 @@ COST_CENTRE_MAX = 100  # the column's length
 
 
 def charge_basis(record: WorkItem) -> Decimal | None:
-    """What a fulfilled request charges: today the estimate it was raised with (one place)."""
-    return record.estimated_cost
+    """What a fulfilled request charges: the estimate as approved (D-189, one place).
+
+    Fixed when the approval completed (at submission without one) and again on a re-approval
+    (D-192), so a later edit or catalogue price change never moves the charge. The estimate is
+    the fallback only for a request approved before 0212 that its backfill did not reach.
+    """
+    return (
+        record.approved_estimate if record.approved_estimate is not None else record.estimated_cost
+    )
 
 
 def _cost_centre(answer: Any) -> str | None:  # noqa: ANN401 - a stored form answer

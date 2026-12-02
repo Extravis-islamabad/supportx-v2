@@ -699,6 +699,13 @@ class WorkItem(TenantEntity):
             "estimate_period IS NULL OR estimate_period IN ('once', 'month', 'year')",
             name="estimate_period_code",
         ),
+        # D-189 (0212): the approved estimate, never negative, with the estimate's periods.
+        CheckConstraint(
+            "(approved_estimate IS NULL OR approved_estimate >= 0)"
+            " AND (approved_estimate_period IS NULL"
+            " OR approved_estimate_period IN ('once', 'month', 'year'))",
+            name="approved_estimate_valid",
+        ),
         Index(
             "ix_work_items_charged",
             "tenant_id",
@@ -938,6 +945,10 @@ class WorkItem(TenantEntity):
     # request charged, frozen then (REQ-CAT-021 AC1). Base currency (D-164).
     estimated_cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     estimate_period: Mapped[str | None] = mapped_column(String(10))
+    # D-189 (0212): the estimate as approved: fixed when the approval completes (at submission
+    # when no approval is needed) and again on a re-approval (D-192); what fulfilment charges.
+    approved_estimate: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    approved_estimate_period: Mapped[str | None] = mapped_column(String(10))
     charge_department_id: Mapped[uuid.UUID | None]
     charge_cost_centre: Mapped[str | None] = mapped_column(String(100))
     charged_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
@@ -1128,6 +1139,39 @@ class WorkItemCi(TenantEntity):
     ci_id: Mapped[uuid.UUID]
     source: Mapped[str] = mapped_column(String(20), server_default="ui")
     at_creation: Mapped[bool] = mapped_column(Boolean, server_default="false")
+
+
+class WorkItemExternalKey(TenantEntity):
+    """An outside problem's one incident for life (WP-053 S7a, D-050; 0210).
+
+    `(source_kind, source_id, external_id)` names the problem (a MonetX connection's problem ID);
+    `work_item_id` is the incident it made and `last_version` the newest version applied. Never
+    deleted or repointed: a merged incident is followed along `merged_into` when read, so the
+    loser's key can never make a new incident (the coordinator's condition 3).
+    """
+
+    __tablename__ = "work_item_external_keys"
+    __table_args__ = (
+        _work_item_fk("fk_work_item_external_keys_work_item"),
+        Index(
+            "uq_wiek_tenant_source_external",
+            "tenant_id",
+            "source_kind",
+            "source_id",
+            "external_id",
+            unique=True,
+        ),
+        Index("ix_wiek_tenant_item", "tenant_id", "work_item_id"),
+        CheckConstraint(
+            "source_kind IN ('monetx', 'alert_webhook')", name="ck_wiek_source_kind_code"
+        ),
+    )
+
+    source_kind: Mapped[str] = mapped_column(String(20))
+    source_id: Mapped[uuid.UUID]
+    external_id: Mapped[str] = mapped_column(String(200))
+    work_item_id: Mapped[uuid.UUID]
+    last_version: Mapped[int] = mapped_column(BigInteger)
 
 
 class WorkItemAnnouncement(TenantEntity):
@@ -2057,6 +2101,14 @@ class WorkItemApproval(TenantEntity):
         ),
         CheckConstraint("round >= 1", name="round_positive"),
         Index("ix_wia_tenant_item_round", "tenant_id", "work_item_id", "round"),
+        # D-192 (0212): a decision kept into a new round after a material change that did not
+        # affect its stage; it points at the original row, within the tenant (condition 1).
+        ForeignKeyConstraint(
+            ["tenant_id", "kept_from_id"],
+            ["work_item_approvals.tenant_id", "work_item_approvals.id"],
+            name="fk_wia_kept_from",
+            ondelete="RESTRICT",
+        ),
         CheckConstraint(
             "escalated_from_id IS NULL OR origin IN ('escalated', 'administrators')",
             name="escalated_origin",
@@ -2114,6 +2166,8 @@ class WorkItemApproval(TenantEntity):
     # primary stays open; the two count as one vote), and the time spent waiting on a
     # clarification (REQ-SR-037), which pushes the reminder plan back.
     escalated_from_id: Mapped[uuid.UUID | None]
+    # D-192 (0212): kept from this row of an earlier round (a system action, never a new decision).
+    kept_from_id: Mapped[uuid.UUID | None]
     paused_seconds: Mapped[int] = mapped_column(Integer, server_default="0")
     # WP-047a S3b (REQ-SR-035): the approver it was routed away from by a delegation (they may
     # still decide it); (REQ-SR-041) the round it belongs to: a restart opens the next one and
