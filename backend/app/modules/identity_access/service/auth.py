@@ -490,6 +490,33 @@ class AuthService:
             client_id, secret.get_secret_value(), (origin or self.origin(app)) + CALLBACK_PATH
         )
 
+    def _quick_credentials(self) -> ClientCredentials | None:
+        """The dev-only quick-sign-in client (D-200), or None: off, or not set up here."""
+        secret = self.settings.dev_quick_sign_in_client_secret
+        if not self.settings.dev_quick_sign_in or secret is None:
+            return None
+        # A password grant has no browser callback: the client has no redirect URI at all.
+        return ClientCredentials(
+            self.settings.dev_quick_sign_in_client_id, secret.get_secret_value(), ""
+        )
+
+    def session_client(self, session: Session) -> ClientCredentials | None:
+        """The client that issued this session's tokens, to refresh and end them with (D-200).
+
+        The console's or portal's own client, or the dev-only quick-sign-in client while the dev
+        setting is on. None: the session's tokens are never accepted here (a quick sign-in's with
+        the setting off), so it is refreshed and ended by nobody but its own expiry.
+        """
+        if session.oidc_client is None:
+            return self.client(_client_app(session))
+        accepted = quick.accepted_client_id(
+            session.oidc_client,
+            app_client_id=self.client(_client_app(session)).client_id,
+            quick_client_id=self.settings.dev_quick_sign_in_client_id,
+            dev_quick_sign_in=self.settings.dev_quick_sign_in,
+        )
+        return None if accepted is None else self._quick_credentials()
+
     @property
     def allowed_origins(self) -> frozenset[str]:
         """Origins allowed to send state-changing requests with the session cookie."""
@@ -796,7 +823,10 @@ class AuthService:
         key = self.settings.showcase_totp_key
         if password is None or key is None:
             raise ServiceUnavailable(code="quick_sign_in_not_configured")
-        client = self.client(who.app)
+        # Its own dev-only client (D-200): the console and portal never allow the password grant.
+        client = self._quick_credentials()
+        if client is None:
+            raise ServiceUnavailable(code="quick_sign_in_not_configured")
         code: str | None = None
         if who.enrolled:
             step = await self._claim_step(who.email)
@@ -823,6 +853,8 @@ class AuthService:
         if session.tenant_id != str(tenant_id):
             await self._end_keycloak_session(client, tokens.refresh_token)
             raise PermissionDenied(code="quick_sign_in_refused", params={"reason": "not_showcase"})
+        # Refreshed and ended through the client that issued its tokens (D-200).
+        session = replace(session, oidc_client=quick.QUICK_SIGN_IN_CLIENT)
         session_id = await self._save_new(session)
         log.info("quick_sign_in", persona=who.code, tenant_id=session.tenant_id, client=who.app)
         return LoginResult(session_id, session, self.landing(who.app, "/", None))
@@ -903,10 +935,14 @@ class AuthService:
         """Replace a session only if it still exists (never bring back a signed-out one)."""
         return await self._save(session_id, session, only_if_present=True)
 
-    async def end_keycloak_session_quietly(self, app: AppName, session: Session) -> None:
-        """End a session's Keycloak session through its refresh token; a failure is logged."""
+    async def end_keycloak_session_quietly(self, session: Session) -> None:
+        """End a session's Keycloak session through its refresh token; a failure is logged.
+
+        Through the client that issued its tokens (D-200): a confirmed quick sign-in's old
+        tokens are the dev quick-sign-in client's.
+        """
         try:
-            await self._end_keycloak_session(self.client(app), session.refresh_token)
+            await self._end_keycloak_session_of(session)
         except IdentityProviderUnavailable:
             log.warning("keycloak_logout_failed", subject=session.subject)
 
@@ -1549,7 +1585,7 @@ class AuthService:
         if keep_keycloak_session is not None and ended.keycloak_session_id == keep_keycloak_session:
             return True  # this browser's own Keycloak session: ended here only
         try:
-            await self._end_keycloak_session(self.client(_client_app(ended)), ended.refresh_token)
+            await self._end_keycloak_session_of(ended)
         except IdentityProviderUnavailable:
             log.warning("keycloak_logout_failed", subject=ended.subject)
         return True
@@ -1729,10 +1765,15 @@ class AuthService:
         (revokeRefreshToken, refreshTokenMaxReuse 0; audit row 26): every refresh stores the new
         token, and a spent one is never sent again.
         """
+        client = self.session_client(session)
+        if client is None:
+            # Tokens from a client this API no longer accepts (D-200): the session ends.
+            await self.store.delete_session(session_id)
+            log.info("session_ended_by_refresh", subject=session.subject)
+            raise Unauthenticated(code="session_expired")
         held = await self.store.lock(session_id, REFRESH_LOCK_TTL)
         if held is None:
             return None
-        client = self.client(_client_app(session))
         try:
             stored = await self.store.get_session(session_id)
             if stored is None:
@@ -1791,11 +1832,10 @@ class AuthService:
             await sign_in_log.record(self.database, session.tenant_uuid, facts)
         await self.store.delete_session(session_id)
         await self._sessions_changed(session.tenant_uuid, session.user_uuid)
-        client = self.client(_client_app(session))
         pending: str | None = None
         unreachable = False
         try:
-            await self._end_keycloak_session(client, session.refresh_token)
+            await self._end_keycloak_session_of(session)
         except IdentityProviderUnavailable:
             log.warning("keycloak_logout_failed", subject=session.subject)
             unreachable = True
@@ -1840,11 +1880,17 @@ class AuthService:
         """
         await self.store.delete_session(session_id)
         try:
-            await self._end_keycloak_session(
-                self.client(_client_app(session)), session.refresh_token
-            )
+            await self._end_keycloak_session_of(session)
         except IdentityProviderUnavailable:
             log.warning("keycloak_logout_failed", subject=session.subject)
+
+    async def _end_keycloak_session_of(self, session: Session) -> None:
+        """End a session's Keycloak session through the client that issued its tokens (D-200)."""
+        client = self.session_client(session)
+        if client is None:  # tokens this API no longer accepts: Keycloak's expiry ends them
+            log.warning("keycloak_logout_skipped", subject=session.subject)
+            return
+        await self._end_keycloak_session(client, session.refresh_token)
 
     async def _end_keycloak_session(self, client: ClientCredentials, refresh_token: str) -> None:
         if not await self.oidc.end_session(client, refresh_token):

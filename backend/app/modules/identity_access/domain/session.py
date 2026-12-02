@@ -38,6 +38,7 @@ _OPTIONAL_FIELDS = (
     "auth_time",
     "place",
     "mfa_used",
+    "oidc_client",
 )
 
 
@@ -101,6 +102,10 @@ class Session:
     # A second factor was set up at this sign-in beside a credential held before it (ruling (b)):
     # the sign-in route audits it and sends the person a security notice. Set at sign-in only.
     mfa_added_at_sign_in: bool = False
+    # D-200: which Keycloak client issued this session's tokens. None: the console's or portal's
+    # own; "quick_sign_in": the dev-only quick-sign-in client (domain/quick_sign_in.py), whose
+    # tokens are refreshed and ended there, and accepted only while the dev setting is on.
+    oidc_client: str | None = None
 
     def limits(self, *, idle: timedelta, absolute: timedelta) -> tuple[timedelta, timedelta]:
         """The (idle, absolute) limits of the session; `idle` and `absolute` when it has none."""

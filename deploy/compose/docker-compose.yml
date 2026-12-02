@@ -153,6 +153,9 @@ services:
       # Placeholders in the realm file; secrets stay in .env, never in git.
       SUPPORTX_KC_CONSOLE_SECRET: ${KEYCLOAK_CONSOLE_CLIENT_SECRET:?run make dev-init}
       SUPPORTX_KC_PORTAL_SECRET: ${KEYCLOAK_PORTAL_CLIENT_SECRET:?run make dev-init}
+      # The dev quick sign-in's own client (D-200). Empty until `make dev-init` adds it to an older
+      # .env, so the other services still start; `make keycloak-dev-sync` sets it on the realm.
+      SUPPORTX_KC_QUICK_SIGN_IN_SECRET: ${KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET:-}
       # Where the console and portal dev servers run (OIDC redirect and logout URIs).
       SUPPORTX_KC_CONSOLE_ORIGIN: http://localhost:5173
       SUPPORTX_KC_PORTAL_ORIGIN: http://localhost:5174

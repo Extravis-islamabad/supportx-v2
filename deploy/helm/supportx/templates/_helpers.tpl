@@ -24,7 +24,7 @@ app.kubernetes.io/component: {{ .component }}
 {{- if hasKey .Values "devQuickSignIn" }}
 {{- fail "devQuickSignIn is the local dev stack's quick sign-in (D-151): it is never set in the chart" }}
 {{- end }}
-{{- range $name := list "SUPPORTX_DEV_QUICK_SIGN_IN" "SUPPORTX_SHOWCASE_PASSWORD" "SUPPORTX_SHOWCASE_TOTP_KEY" }}
+{{- range $name := list "SUPPORTX_DEV_QUICK_SIGN_IN" "SUPPORTX_SHOWCASE_PASSWORD" "SUPPORTX_SHOWCASE_TOTP_KEY" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID" "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET" }}
 {{- if hasKey $.Values.app.extraEnv $name }}
 {{- fail (printf "%s is for the local dev stack only (D-151): never set it in the chart" $name) }}
 {{- end }}

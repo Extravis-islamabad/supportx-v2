@@ -339,6 +339,7 @@ export const ar: LabelResource = {
   'audit.action.knowledge.article_withdrawn': 'سحب مقالة',
   'audit.action.knowledge.import_run': 'شغّل استيراد معرفة بعد فحصه',
   'audit.action.knowledge.import_started': 'رفع ملف مقالات معرفة للاستيراد',
+  'audit.action.knowledge.preview': 'عاين المعرفة بصفة جمهور',
   'audit.action.knowledge.settings_changed': 'غيّر إعدادات المعرفة',
   'audit.action.knowledge.type_changed': 'غيّر نوع مقالة معرفة',
   'audit.action.knowledge.type_created': 'أضاف نوع مقالة معرفة',

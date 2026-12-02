@@ -224,19 +224,23 @@ def _audience_overlap(
 
 
 def requester_sees(
-    subject: Subject, department_id: uuid.UUID | None, today: date
+    group_ids: frozenset[uuid.UUID],
+    site_ids: frozenset[uuid.UUID],
+    department_id: uuid.UUID | None,
+    today: date,
 ) -> ColumnElement[bool]:
     """SQL: a requester may read the article (REQ-KB-045, 048; D-108 (1)).
 
     Inside its requester audience (all, or one of the requester's groups, sites or department),
     not withdrawn and not expired. The published version is chosen by the caller; drafts and
-    versions in review never reach a requester.
+    versions in review never reach a requester. Takes the reader's placement, not a subject, so
+    the preview (WP-060 S6) runs it for a chosen audience (`articles.reader_rule`).
     """
     own = KbArticle.own_audience
     audience = case((own.is_(True), KbArticle.requesters), else_=KbTopic.requesters)
     selected = or_(
-        _audience_overlap(KbArticle.req_groups, KbTopic.req_groups, list(subject.group_ids)),
-        _audience_overlap(KbArticle.req_sites, KbTopic.req_sites, list(subject.site_ids)),
+        _audience_overlap(KbArticle.req_groups, KbTopic.req_groups, list(group_ids)),
+        _audience_overlap(KbArticle.req_sites, KbTopic.req_sites, list(site_ids)),
         _audience_overlap(
             KbArticle.req_departments,
             KbTopic.req_departments,

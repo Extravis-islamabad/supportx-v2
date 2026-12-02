@@ -339,6 +339,7 @@ export const ur: LabelResource = {
   'audit.action.knowledge.article_withdrawn': 'مضمون واپس لیا',
   'audit.action.knowledge.import_run': 'جانچی ہوئی نالج درآمد چلائی',
   'audit.action.knowledge.import_started': 'درآمد کے لیے نالج مضامین کی فائل اپ لوڈ کی',
+  'audit.action.knowledge.preview': 'نالج کا پیش منظر بطور ناظرین دیکھا',
   'audit.action.knowledge.settings_changed': 'علمی ذخیرے کی ترتیبات بدلیں',
   'audit.action.knowledge.type_changed': 'نالج مضمون کی قسم بدلی',
   'audit.action.knowledge.type_created': 'نالج مضمون کی قسم شامل کی',

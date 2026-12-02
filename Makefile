@@ -106,12 +106,13 @@ dev-quick-sign-in: $(DEV_ENV) ## DEV ONLY: one-click sign-in per showcase person
 	@bash $(DEV_DIR)/scripts/dev-quick-sign-in.sh
 	@$(MAKE) --no-print-directory keycloak-dev-sync
 
-keycloak-dev-sync: $(DEV_ENV) ## DEV ONLY: give an existing local dev realm the quick sign-in's settings, keeping its data (idempotent)
+keycloak-dev-sync: $(DEV_ENV) ## DEV ONLY: give an existing local dev realm the quick sign-in's own client (D-200), keeping its data (idempotent)
 	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
 	cd backend && SUPPORTX_KEYCLOAK_URL="http://localhost:$$(env_value KEYCLOAK_PORT || echo 28080)" \
 	SUPPORTX_KEYCLOAK_ADMIN_USER="$$(env_value KEYCLOAK_ADMIN_USER)" \
 	SUPPORTX_KEYCLOAK_ADMIN_PASSWORD="$$(env_value KEYCLOAK_ADMIN_PASSWORD)" \
 	SUPPORTX_DEV_QUICK_SIGN_IN="$$(env_value DEV_QUICK_SIGN_IN)" \
+	SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET="$$(env_value KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET)" \
 	uv run python -m tooling.keycloak_dev_sync
 	@$(MAKE) --no-print-directory showcase-seed
 	@echo "Restart the API (make backend-dev), then open http://localhost:5173/dev/sign-in"
@@ -421,7 +422,6 @@ keycloak-identity: $(DEV_ENV) ## Set up the service account SupportX manages SSO
 	SUPPORTX_KEYCLOAK_IDENTITY_CLIENT_SECRET="$$(env_value KEYCLOAK_IDENTITY_CLIENT_SECRET)" \
 	SUPPORTX_KEYCLOAK_REALM_CLIENT_SECRET="$$(env_value KEYCLOAK_REALM_CLIENT_SECRET)" \
 	SUPPORTX_KEYCLOAK_ADDRESSES_JWKS="$$jwks" \
-	SUPPORTX_DEV_QUICK_SIGN_IN="$$(env_value DEV_QUICK_SIGN_IN)" \
 	SUPPORTX_KEYCLOAK_CONSOLE_CLIENT_UUID="$$(grep '^SUPPORTX_OIDC_CONSOLE_CLIENT_UUID=' $(CURDIR)/backend/.env 2>/dev/null | cut -d= -f2-)" \
 	SUPPORTX_KEYCLOAK_PORTAL_CLIENT_UUID="$$(grep '^SUPPORTX_OIDC_PORTAL_CLIENT_UUID=' $(CURDIR)/backend/.env 2>/dev/null | cut -d= -f2-)" \
 	SUPPORTX_PLATFORM_AUDIT_DATABASE_URL="postgresql://supportx_platform_audit_writer:$$(env_value SUPPORTX_PLATFORM_AUDIT_WRITER_PASSWORD)@127.0.0.1:$$(env_value POSTGRES_PORT)/supportx" \

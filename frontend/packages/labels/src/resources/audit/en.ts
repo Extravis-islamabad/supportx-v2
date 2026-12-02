@@ -343,6 +343,7 @@ export const en = {
   'audit.action.knowledge.article_withdrawn': 'Withdrew an article',
   'audit.action.knowledge.import_run': 'Ran a checked knowledge import',
   'audit.action.knowledge.import_started': 'Uploaded a file of knowledge articles to import',
+  'audit.action.knowledge.preview': 'Previewed knowledge as an audience',
   'audit.action.knowledge.settings_changed': 'Changed knowledge settings',
   'audit.action.knowledge.type_changed': 'Changed a knowledge article type',
   'audit.action.knowledge.type_created': 'Added a knowledge article type',
