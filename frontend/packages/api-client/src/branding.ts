@@ -101,6 +101,19 @@ export type DomainsResult = components['schemas']['DomainsOut'];
 export type CustomDomain = components['schemas']['DomainOut'];
 
 /** The tenant's subdomain and custom domains (`branding.manage`). */
+/** The tenant's sign-in addresses: registered on Keycloak's sign-in clients yet? (D-190). */
+export type SignInAddresses = components['schemas']['SignInAddressesOut'];
+
+export function useSignInAddresses(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.identity.signInAddresses,
+    queryFn: () => call(api.GET('/api/v1/identity/sign-in-addresses')),
+    enabled,
+    // The tenant channel refreshes it; while it waits for the job, ask again now and then too.
+    refetchInterval: (query) => (query.state.data?.state === 'pending' ? 30_000 : false),
+  });
+}
+
 export function useDomains(enabled = true) {
   return useQuery({
     queryKey: queryKeys.branding.domains,

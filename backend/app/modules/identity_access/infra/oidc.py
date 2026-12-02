@@ -312,8 +312,8 @@ class OidcClient:
     ) -> TokenSet:
         """Username, password and (if the account has one) a TOTP code -> tokens.
 
-        Dev-only quick sign-in only (D-151): the password grant is on in the dev realm file and
-        forced off in the base realm the chart ships for production.
+        Dev-only quick sign-in only (D-151), through its own client (D-200): only the dev realm
+        file's `supportx-quick-sign-in` allows the password grant; the console and portal never do.
         """
         form = {"grant_type": "password", "username": username, "password": password}
         if totp is not None:

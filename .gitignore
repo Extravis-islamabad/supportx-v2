@@ -71,3 +71,5 @@ docs/_build/
 backend/app/shared/labels/resources.json
 frontend/packages/api-client/openapi.json
 frontend/packages/api-client/src/schema.ts
+# The dev sign-in address job's key pair (make keycloak-identity; D-190): never committed.
+deploy/compose/.sign-in-key/

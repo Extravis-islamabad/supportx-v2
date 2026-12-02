@@ -17,8 +17,9 @@ removed; an entry of any other shape (added by hand by an operator) is left alon
 """
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from typing import Literal
 from urllib.parse import urlsplit
 
 CALLBACK_PATH = "/api/v1/auth/callback"  # as identity_access/service/auth.py CALLBACK_PATH
@@ -187,3 +188,156 @@ def change(
         web_origins=gone(current.web_origins, want.web_origins),
     )
     return Change(client.client_id, add, remove)
+
+
+# --- the registration job's rules (#579 part 2, D-190) -------------------------------------------
+
+# The only keys the job may change on a client (D-190 condition b).
+ADDRESS_KEYS = frozenset({"redirectUris", "webOrigins"})
+
+# Job outcomes: the run's record (`sign_in_address_runs.outcome`) and the tenant's state.
+RUN_UNCHANGED, RUN_APPLIED, RUN_REFUSED, RUN_DRIFT, RUN_FAILED = (
+    "unchanged",
+    "applied",
+    "refused",
+    "drift",
+    "failed",
+)
+State = Literal["pending", "registered", "failed", "refused", "drift"]
+STATE_PENDING: State = "pending"
+STATE_REGISTERED: State = "registered"
+STATE_FAILED: State = "failed"
+STATE_REFUSED: State = "refused"
+STATE_DRIFT: State = "drift"
+# Why a run ended as it did: a closed list (the run record, and the platform audit chain whose
+# append definer accepts only these). Never an exception's class name or message (lane B, #655).
+REASON_NOT_CONFIGURED = "not_configured"  # no key mounted yet
+REASON_ANOTHER_RUN = "another_run"  # another run held the lock
+REASON_DRIFT = "drift"  # a sign-in client's shipped settings changed
+REASON_INVALID_VALUE = "invalid_value"  # a value to add isn't SupportX's shape
+REASON_REFUSED_CHANGE = "refused_change"  # another key moved between the check and the write
+REASON_KEYCLOAK_UNREACHABLE = "keycloak_unreachable"
+REASON_KEYCLOAK_REFUSED = "keycloak_refused"  # sign-in refused, or 401/403
+REASON_KEYCLOAK_INVALID_ANSWER = "keycloak_invalid_answer"  # any other status or shape
+REASON_DB_ERROR = "db_error"
+REASON_INTERNAL_ERROR = "internal_error"  # anything unexpected
+RUN_REASONS = frozenset({
+    REASON_NOT_CONFIGURED, REASON_ANOTHER_RUN, REASON_DRIFT, REASON_INVALID_VALUE,
+    REASON_REFUSED_CHANGE, REASON_KEYCLOAK_UNREACHABLE, REASON_KEYCLOAK_REFUSED,
+    REASON_KEYCLOAK_INVALID_ANSWER, REASON_DB_ERROR, REASON_INTERNAL_ERROR,
+})  # fmt: skip
+_REFUSED_STATUSES = frozenset({"keycloak_status_401", "keycloak_status_403"})
+
+
+def failure_reason(code: str | None, *, database: bool = False) -> str:
+    """A failure's reason from the closed list (never an exception's name or text).
+
+    The Keycloak client's code, a database error, or `internal_error` for anything else.
+    """
+    if database:
+        return REASON_DB_ERROR
+    if code == "keycloak_unreachable":
+        return REASON_KEYCLOAK_UNREACHABLE
+    if code == "keycloak_refused_sign_in" or code in _REFUSED_STATUSES:
+        return REASON_KEYCLOAK_REFUSED
+    if code is not None and code.startswith("keycloak_"):
+        return REASON_KEYCLOAK_INVALID_ANSWER
+    return REASON_INTERNAL_ERROR
+
+
+# Consecutive failed runs before a tenant's state raises the failing event (D-190 condition 3).
+FAILING_AFTER = 3
+
+
+def valid_entry(client: ClientBase, entry: str, *, allow_http: bool) -> bool:
+    """Whether the job may write `entry` on `client` (lane C's #579 points, checked before a PUT).
+
+    Exactly SupportX's shape (`managed_host`: the callback or the bare origin on a plain host
+    name, no wildcard, query, fragment, credentials or IP literal), and https unless this
+    installation is the local dev one.
+    """
+    if managed_host(client, entry) is None:
+        return False
+    return urlsplit(entry).scheme == "https" or allow_http
+
+
+def addresses_of(representation: Mapping[str, object]) -> Addresses:
+    """A client representation's redirect URIs and web origins."""
+
+    def strings(key: str) -> frozenset[str]:
+        found = representation.get(key)
+        if not isinstance(found, list):
+            return frozenset()
+        return frozenset(e for e in found if isinstance(e, str))
+
+    return Addresses(redirect_uris=strings("redirectUris"), web_origins=strings("webOrigins"))
+
+
+def with_addresses(representation: Mapping[str, object], addresses: Addresses) -> dict[str, object]:
+    """The representation with only its two address lists replaced (sorted, so stable)."""
+    out = dict(representation)
+    out["redirectUris"] = sorted(addresses.redirect_uris)
+    out["webOrigins"] = sorted(addresses.web_origins)
+    return out
+
+
+def other_keys_changed(before: Mapping[str, object], after: Mapping[str, object]) -> list[str]:
+    """Keys outside the two address lists whose value differs: anything here refuses the write."""
+    keys = (set(before) | set(after)) - ADDRESS_KEYS
+    return sorted(k for k in keys if before.get(k) != after.get(k))
+
+
+# The sign-in clients' settings SupportX ships and the realm Job resets on every deploy
+# (deploy/helm/supportx/files/keycloak/base/supportx-realm.json): the drift baseline (lane C,
+# #655). Never read back from the client: a tampered client can't become the baseline.
+SHIPPED_CLIENT_KEYS: dict[str, object] = {
+    "enabled": True,
+    "protocol": "openid-connect",
+    "publicClient": False,
+    "clientAuthenticatorType": "client-secret",
+    "standardFlowEnabled": True,
+    "implicitFlowEnabled": False,
+    "directAccessGrantsEnabled": False,
+    "serviceAccountsEnabled": False,
+    "frontchannelLogout": False,
+}
+SHIPPED_CLIENT_ATTRIBUTES: dict[str, str] = {"pkce.code.challenge.method": "S256"}
+# Mappers put claims in tokens: any other mapper is drift (it could forge a claim). The realm
+# files' three, plus `authentication-methods`, which the realm Job itself adds (the `amr` claim,
+# WP-057 S6a); a test pins this to the realm files and the Job's own mappers (#655).
+SHIPPED_MAPPERS = frozenset(
+    {
+        "organization-membership",
+        "realm-roles",
+        "sign-in-identity-provider",
+        "authentication-methods",
+    }
+)
+
+
+def shipped_client_keys() -> dict[str, object]:
+    """The settings the realm Job ships and resets, the address job's drift baseline.
+
+    The same on every install (D-200): the console and portal never allow the password grant,
+    the dev stack included (the quick sign-in has its own dev-only client, which neither the
+    realm Job nor the address job owns or touches).
+    """
+    return dict(SHIPPED_CLIENT_KEYS)
+
+
+def drifted_keys(representation: Mapping[str, object]) -> list[str]:
+    """The shipped settings this client no longer has (key names only, never values)."""
+    shipped = shipped_client_keys()
+    found = [k for k, v in shipped.items() if representation.get(k) != v]
+    attributes = representation.get("attributes")
+    held = attributes if isinstance(attributes, Mapping) else {}
+    found += [f"attributes.{k}" for k, v in SHIPPED_CLIENT_ATTRIBUTES.items() if held.get(k) != v]
+    mappers = representation.get("protocolMappers")
+    names = (
+        {str(m.get("name")) for m in mappers if isinstance(m, Mapping)}
+        if isinstance(mappers, list)
+        else set()
+    )
+    if names - SHIPPED_MAPPERS:
+        found.append("protocolMappers")
+    return sorted(found)

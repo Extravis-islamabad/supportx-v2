@@ -18,6 +18,8 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # #579 part 2 (D-190): a tenant's sign-in addresses' registration state.
+    "SignInAddressesOut.state": "sign_in_address_state",
     "ChargeTo": "catalog_charge_to",  # WP-047b S1
     "PricePeriod": "price_period",  # WP-047b S1
     "AssetScope": "catalog_asset_scope",  # WP-047b S2c

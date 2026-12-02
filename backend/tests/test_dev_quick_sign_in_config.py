@@ -35,3 +35,40 @@ def test_the_dev_profile_with_everything_starts() -> None:
     settings = make_settings(profile="dev", **ON)
     assert settings.dev_quick_sign_in
     create_app(settings)  # starts; the routes still answer 404 off the local address
+
+
+# --- its own client (D-200) ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("profile", ["test", "production"])
+@pytest.mark.parametrize(
+    "field",
+    [
+        {"dev_quick_sign_in_client_secret": "quick-secret-" + "q" * 20},
+        {"dev_quick_sign_in_client_id": "another-client"},
+    ],
+)
+def test_the_quick_sign_in_client_is_refused_outside_dev(
+    profile: str, field: dict[str, str]
+) -> None:
+    with pytest.raises((ValidationError, ValueError), match="D-200"):
+        Settings(profile=profile, **field)  # type: ignore[arg-type]  # pydantic-settings init kwargs
+
+
+@pytest.mark.parametrize("client_id", ["supportx-console", "supportx-portal"])
+def test_the_quick_sign_in_client_is_never_the_console_or_portal(client_id: str) -> None:
+    with pytest.raises((ValidationError, ValueError), match="D-200"):
+        Settings(profile="dev", dev_quick_sign_in_client_id=client_id)
+
+
+def test_the_quick_sign_in_client_has_its_own_id_by_default() -> None:
+    settings = make_settings(
+        profile="dev", **ON, dev_quick_sign_in_client_secret="quick-secret-" + "q" * 20
+    )
+    assert settings.dev_quick_sign_in_client_id == "supportx-quick-sign-in"
+    assert settings.dev_quick_sign_in_client_id not in {
+        settings.oidc_console_client_id,
+        settings.oidc_portal_client_id,
+    }
+    production_default = Settings(profile="test")
+    assert production_default.dev_quick_sign_in_client_secret is None
