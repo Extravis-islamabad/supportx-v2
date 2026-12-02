@@ -16,7 +16,7 @@ them names a person or a record (Haider, 2026-11-30: results never say who answe
 RLS still filters by tenant (the role has no BYPASSRLS). No data step.
 
 Revision ID: 0218
-Revises: 0211
+Revises: 0208
 Created: 2026-12-02
 """
 
@@ -25,8 +25,8 @@ from collections.abc import Sequence
 from migrations.helpers import grant_report_columns, revoke_report
 
 revision: str = "0218"
-# main's head when written; re-pointed onto main's head at its queue turn.
-down_revision: str | None = "0211"
+# main's head at its queue turn (after #660).
+down_revision: str | None = "0208"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
