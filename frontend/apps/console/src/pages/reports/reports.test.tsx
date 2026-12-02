@@ -217,7 +217,7 @@ describe('Reports', () => {
     expect(document.body.textContent).not.toMatch(/cmdb_ci|cmdb_relationship/);
   });
 
-  it('lists schedules with their next run and last result, and pauses one (REQ-RPT-052, 056)', async () => {
+  it('lists schedules with their next run and last result, and pauses one (REQ-RPT-052, REQ-RPT-056)', async () => {
     window.history.pushState({}, '', '/reports');
     const schedule = {
       id: '01900000-0000-7000-8000-00000000s001',
@@ -398,7 +398,7 @@ describe('Reports', () => {
       window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
     });
 
-    it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, 050)', async () => {
+    it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, REQ-RPT-050)', async () => {
       const incident = fakeIncident({ display_id: 'INC-8', subject: 'Printer down' });
       const fake = api({
         me: fakeSession(),
