@@ -47,12 +47,19 @@ export const ur: LabelResource = {
   'feature.sla': 'سروس لیول معاہدے',
   'feature.workflows': 'بصری ورک فلوز',
   'licence.ask_admin': 'پلان اپ گریڈ کرنے کے بارے میں اپنے منتظم سے پوچھیں۔',
+  'licence.expiry_warning_next':
+    'اس سے پہلے اس کی تجدید کریں۔ ختم ہونے کے بعد رعایتی مدت ہوتی ہے، پھر صرف پڑھنے کا موڈ، جس میں لوگ اپنا ڈیٹا دیکھ اور ایکسپورٹ کر سکتے ہیں۔',
+  'licence.expiry_warning_one': 'آپ کا لائسنس {{count}} دن میں ختم ہو جائے گا۔',
+  'licence.expiry_warning_other': 'آپ کا لائسنس {{count}} دن میں ختم ہو جائے گا۔',
   'licence.grace_banner_one':
     'آپ کے لائسنس پر توجہ درکار ہے: صرف پڑھنے کے موڈ سے پہلے {{count}} دن باقی ہے۔',
   'licence.grace_banner_other':
     'آپ کے لائسنس پر توجہ درکار ہے: صرف پڑھنے کے موڈ سے پہلے {{count}} دن باقی ہیں۔',
   'licence.grace_warning':
     'لائسنس انتباہ: صرف پڑھنے کی حالت سے بچنے کے لیے رعایتی مدت ختم ہونے سے پہلے تجدید کریں۔',
+  'licence.limit_warning': '{{limit}}: {{total}} میں سے {{used}} استعمال ہو چکے۔',
+  'licence.limit_warning_next':
+    'سب استعمال ہونے پر مزید شامل کرنا رد ہو جائے گا۔ کچھ خالی کریں یا Extravis سے حد بڑھانے کو کہیں۔',
   'licence.locked': 'آپ کے پلان میں شامل نہیں',
   'licence.read_only_action':
     'صرف پڑھنے کی حالت میں دستیاب نہیں۔ دیکھنا اور برآمد کرنا اب بھی ممکن ہے۔',

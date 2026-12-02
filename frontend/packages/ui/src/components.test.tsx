@@ -53,6 +53,81 @@ describe('licence banners', () => {
     expect(screen.getByTestId('grace-banner').textContent).toContain('تبقّى يومان');
   });
 
+  it('REQ-ADM-110 AC1: at 9 of 10 technicians admins see a warning; others never do', () => {
+    const entitlements = fakeEntitlements({
+      limits: [
+        { key: 'technicians', limit: 10, used: 9, remaining: 1 },
+        { key: 'assets', limit: 100, used: 89, remaining: 11 },
+        { key: 'desks', limit: null, used: 40, remaining: null },
+      ],
+    });
+    const { unmount } = renderUi(<LicenceBanners />, { licence: { entitlements, isAdmin: true } });
+    expect(screen.getByTestId('limit-warning-technicians').textContent).toContain(
+      'Technicians: 9 of 10 used.',
+    );
+    expect(screen.queryByTestId('limit-warning-assets')).toBeNull(); // 89 %
+    expect(screen.queryByTestId('limit-warning-desks')).toBeNull(); // unlimited
+    fireEvent.click(screen.getByRole('button', { name: /close/i }));
+    expect(screen.queryByTestId('limit-warning-technicians')).toBeNull();
+    unmount();
+
+    // One more used is a new warning, even after dismissing the last one.
+    const more = fakeEntitlements({
+      limits: [{ key: 'technicians', limit: 10, used: 10, remaining: 0 }],
+    });
+    const again = renderUi(<LicenceBanners />, { licence: { entitlements: more, isAdmin: true } });
+    expect(screen.getByTestId('limit-warning-technicians').textContent).toContain('10 of 10');
+    again.unmount();
+
+    renderUi(<LicenceBanners />, { licence: { entitlements, isAdmin: false } });
+    expect(screen.queryByTestId('limit-warning-technicians')).toBeNull();
+  });
+
+  it('REQ-ADM-110: expiry warns admins 30, 7 and 1 days ahead, not earlier', () => {
+    const inDays = (days: number) =>
+      fakeEntitlements({
+        state: 'active',
+        term: {
+          starts_at: '2026-01-01T00:00:00Z',
+          expires_at: new Date(Date.now() + days * 86_400_000 - 60_000).toISOString(),
+          maintenance_until: null,
+          grace_days: 14,
+        },
+      });
+    const early = renderUi(<LicenceBanners />, {
+      licence: { entitlements: inDays(31), isAdmin: true },
+    });
+    expect(screen.queryByTestId('expiry-warning')).toBeNull();
+    early.unmount();
+
+    const month = renderUi(<LicenceBanners />, {
+      licence: { entitlements: inDays(30), isAdmin: true },
+    });
+    expect(screen.getByTestId('expiry-warning').textContent).toContain(
+      'Your licence ends in 30 days.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /close/i }));
+    month.unmount();
+
+    // Dismissed at 30 days; the 7-day step shows again.
+    renderUi(<LicenceBanners />, { licence: { entitlements: inDays(7), isAdmin: true } });
+    expect(screen.getByTestId('expiry-warning').textContent).toContain('7 days');
+  });
+
+  it('REQ-ADM-110 in Arabic: the expiry warning uses the right plural form', () => {
+    const entitlements = fakeEntitlements({
+      state: 'active',
+      term: {
+        starts_at: '2026-01-01T00:00:00Z',
+        expires_at: new Date(Date.now() + 2 * 86_400_000 - 60_000).toISOString(),
+        maintenance_until: null,
+        grace_days: 14,
+      },
+    });
+    renderUi(<LicenceBanners />, { locale: 'ar', licence: { entitlements, isAdmin: true } });
+    expect(screen.getByTestId('expiry-warning').textContent).toContain('بعد يومين');
+  });
+
   it('write buttons are disabled with an explanation in read-only mode', async () => {
     renderUi(<WriteButton>Save</WriteButton>, { licence: { writable: false } });
     expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true);
