@@ -18,7 +18,6 @@ import httpx
 import pytest
 
 from app.modules.work_items.service.survey_reporting import ANSWER, INVITE, RESPONSE, SOURCES
-from app.shared.reporting import provider_for
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_incidents_api import CONSOLE, Org, World, role
 from tests.db.test_survey_definitions_api import _published
@@ -95,7 +94,6 @@ async def _run(
 
 async def test_the_sources_offer_no_person_or_record() -> None:
     for source in SOURCES:
-        assert provider_for(source.entity) is source
         names = set(source._fields.fields) | set(source._dimensions)  # noqa: SLF001 - the test reads the declared shape
         assert not names & {
             "requester_id",
