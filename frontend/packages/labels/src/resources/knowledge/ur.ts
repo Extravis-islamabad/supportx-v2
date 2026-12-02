@@ -9,7 +9,7 @@ export const ur: LabelResource = {
   'kb_link_source.created_from': 'اس ریکارڈ سے بنا',
   'kb_link_source.insert': 'جواب میں استعمال ہوا',
   'kb_link_source.link': 'جڑا ہوا',
-  'kb_link_source.report': 'مضمون سے رپورٹ کیا گیا',
+  'kb_link_source.report': 'رپورٹ کرنے سے پہلے درخواست گزار نے پڑھا',
   'kb_link_source.suggestion': 'تجاویز سے منتخب',
   'kb_personal_data.account_number': 'اکاؤنٹ نمبر',
   'kb_personal_data.email': 'ای میل پتہ',
@@ -122,9 +122,12 @@ export const ur: LabelResource = {
   'knowledge.feedback.for_editors':
     'اسکور اور آراء ان لوگوں کو دکھائی جاتی ہیں جو یہ مضمون ترمیم یا منظور کرتے ہیں۔',
   'knowledge.feedback.no_comments': 'ابھی کوئی وجہ یا تبصرہ نہیں۔',
+  'knowledge.feedback.no_feedback':
+    'ابھی تک کسی قاری نے تبصرے کے ساتھ «مددگار نہیں» کا انتخاب نہیں کیا۔',
   'knowledge.feedback.none': 'قارئین جو ورژن اب دیکھتے ہیں اس پر ابھی کوئی رائے نہیں۔',
   'knowledge.feedback.said': 'قارئین نے کیا کہا',
   'knowledge.feedback.score': '{{total}} میں سے {{helpful}} قارئین نے موجودہ ورژن کو مددگار پایا۔',
+  'knowledge.feedback.unknown_reader': 'سابق قاری',
   'knowledge.feedback.version': 'ورژن',
   'knowledge.feedback.version_row': 'ورژن {{number}} ({{language}})',
   'knowledge.feedback_later': 'قارئین کی رائے ("کیا اس سے مدد ملی؟") پورٹل کے ساتھ آئے گی۔',
@@ -236,6 +239,10 @@ export const ur: LabelResource = {
   'knowledge.portal.results': 'ملتے جلتے مضامین',
   'knowledge.portal.search_label': 'علمی ذخیرے میں تلاش کریں',
   'knowledge.portal.search_placeholder': 'بتائیں کہ آپ کو کس چیز میں مدد چاہیے',
+  'knowledge.portal.still_need_help': 'کیا اب بھی مدد درکار ہے؟',
+  'knowledge.portal.still_need_help_action': 'مسئلہ رپورٹ کریں',
+  'knowledge.portal.still_need_help_body':
+    'اگر اس مضمون سے مسئلہ حل نہیں ہوا تو مسئلہ رپورٹ کریں۔ ہم سپورٹ ٹیم کو بتائیں گے کہ آپ نے کون سے مضامین پڑھے۔',
   'knowledge.portal.topic_empty': 'اس موضوع میں آپ کے لیے کوئی مضمون نہیں ہے۔',
   'knowledge.portal.topics': 'موضوعات',
   'knowledge.portal.updated': 'آخری تازہ کاری',

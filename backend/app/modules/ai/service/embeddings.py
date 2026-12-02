@@ -229,7 +229,7 @@ class Embeddings:
         # hidden one never takes a place among the nearest (it used to be dropped afterwards,
         # leaving fewer results than there were). The distances stay exact: the grouping never
         # used the vector index, so no index setting is involved.
-        allowed = visible_ids(subject, source_type)
+        allowed = await visible_ids(session, subject, source_type)
         if allowed is not None:
             nearest = nearest.where(AiEmbedding.source_id.in_(allowed))
         if within is not None:  # the caller's narrowing (open only, say), before ranking too
@@ -374,8 +374,45 @@ async def on_work_item_changed(envelope: EventEnvelope, session: AsyncSession | 
         payload.get("changed_fields") or ()
     ):
         return
+    await _reindex(session, envelope.tenant_id, source_type, record_id)
+
+
+# Knowledge workflow steps that change what readers see: the published text, or whether there is
+# any (REQ-AI-059). Submitted, rejected, reviewed and review-due leave the published text alone.
+KNOWLEDGE_STEPS = {"approved", "withdrawn", "deleted", "restored"}
+
+
+async def on_article_workflow(envelope: EventEnvelope, session: AsyncSession | None) -> None:
+    """Consumer: a knowledge article was published, withdrawn, deleted or restored.
+
+    Deleted: its vectors go, whatever the switches. Otherwise it is indexed again from its
+    current published text through the knowledge port; an article with nothing published any
+    more (withdrawn) has no text, so its vectors go too. Same switches as incidents.
+    """
+    assert session is not None  # noqa: S101 - transactional consumer
+    from app.modules.ai.service.knowledge_source import SOURCE_TYPE  # noqa: PLC0415 - cycle
+
+    payload = envelope.payload
+    step = str(payload.get("step"))
+    if step not in KNOWLEDGE_STEPS:
+        return
+    article_id = uuid.UUID(str(payload["article_id"]))
+    if step == "deleted":
+        await remove_record(session, source_type=SOURCE_TYPE, source_id=article_id)
+        return
+    await _reindex(session, envelope.tenant_id, SOURCE_TYPE, article_id)
+
+
+async def _reindex(
+    session: AsyncSession, tenant_id: uuid.UUID, source_type: str, record_id: uuid.UUID
+) -> None:
+    """Embed one record again from its module's text source, or forget it when it has none.
+
+    Only while AI and the index feature are on for the tenant and its plan includes AI.
+    Indexing is the system's work, not a person's call, so it is not in the AI call log.
+    """
     source = _SOURCES.get(source_type)
-    if source is None or not await _indexing_on(session, envelope.tenant_id):
+    if source is None or not await _indexing_on(session, tenant_id):
         return
     from app.core.config import get_settings  # noqa: PLC0415 - consumers have no app state
     from app.modules.ai.service.providers import provider_from  # noqa: PLC0415 - one place

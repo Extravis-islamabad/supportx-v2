@@ -286,6 +286,12 @@ export const en = {
   'measure.incident.count.help': 'Every incident that matches the filters and that you may see.',
   'measure.incident.due_today_count': 'Due today',
   'measure.incident.due_today_count.help': 'Open records due to be resolved today.',
+  'measure.incident.first_response_breached_count': 'First response breached',
+  'measure.incident.first_response_breached_count.help':
+    'Incidents whose first-response target was breached.',
+  'measure.incident.first_response_compliance': 'First response SLA compliance',
+  'measure.incident.first_response_compliance.help':
+    'Share of incidents with a decided first-response target that met it.',
   'measure.incident.flow_backlog': 'Backlog',
   'measure.incident.flow_backlog.help': 'Records still open at the end of the period.',
   'measure.incident.flow_created': 'Created',
@@ -313,6 +319,12 @@ export const en = {
   'measure.incident.reopen_rate.help': 'Share of incidents reopened at least once.',
   'measure.incident.reopened_count': 'Reopened',
   'measure.incident.reopened_count.help': 'Records reopened at least once.',
+  'measure.incident.resolution_breached_count': 'Resolution breached',
+  'measure.incident.resolution_breached_count.help':
+    'Incidents whose resolution target was breached (once each, even if reopened).',
+  'measure.incident.resolution_compliance': 'Resolution SLA compliance',
+  'measure.incident.resolution_compliance.help':
+    'Share of incidents with a decided resolution target that met it.',
   'measure.incident.resolved_count': 'Resolved incidents',
   'measure.incident.resolved_count.help':
     'Incidents that have been resolved, including those closed since.',
@@ -339,6 +351,15 @@ export const en = {
   'measure.service_request.count': 'Service requests',
   'measure.service_request.count.help':
     'Every service request that matches the filters and that you may see.',
+  'measure.survey_answer.count': 'Answers',
+  'measure.survey_answer.count.help':
+    'Every coded answer that matches the filters. Written comments are not counted.',
+  'measure.survey_invite.count': 'Surveys sent',
+  'measure.survey_invite.count.help':
+    'Every real survey sending that matches the filters (test sendings never count).',
+  'measure.survey_response.count': 'Survey responses',
+  'measure.survey_response.count.help':
+    'Every answered survey that matches the filters. Never who answered.',
   'report.assets_book_value_by_cost_centre': 'Book value by cost centre',
   'report.assets_book_value_by_cost_centre.description':
     'What the assets are worth today, per cost centre, largest first.',
@@ -412,6 +433,9 @@ export const en = {
   'report.incidents_by_status': 'Incidents by status',
   'report.incidents_by_status.description':
     'Incidents created in the period, by their current status.',
+  'report.incidents_first_response_sla_by_group': 'First response SLA by group',
+  'report.incidents_first_response_sla_by_group.description':
+    'First-response SLA compliance and breaches by group, for incidents raised in the last 30 days.',
   'report.incidents_open_ageing': 'Ageing of open incidents',
   'report.incidents_open_ageing.description': 'How long open and waiting incidents have been open.',
   'report.incidents_open_by_category': 'Open incidents by category',
@@ -449,6 +473,12 @@ export const en = {
   'report.incidents_received_per_month.description': 'New incidents each month, over a year.',
   'report.incidents_received_per_week': 'Incidents received per week',
   'report.incidents_received_per_week.description': 'New incidents each week, over six months.',
+  'report.incidents_resolution_sla_by_group': 'Resolution SLA by group',
+  'report.incidents_resolution_sla_by_group.description':
+    'Resolution SLA compliance and breaches by group, for incidents resolved in the last 30 days.',
+  'report.incidents_resolution_sla_by_priority': 'Resolution SLA by priority',
+  'report.incidents_resolution_sla_by_priority.description':
+    'Resolution SLA compliance and breaches by priority, for incidents resolved in the last 30 days.',
   'report.incidents_resolution_time_by_priority': 'Resolution time by priority',
   'report.incidents_resolution_time_by_priority.description':
     'Mean time to resolve, by priority, for incidents resolved in the period.',
@@ -460,6 +490,12 @@ export const en = {
   'report.incidents_response_time_by_priority': 'Response time by priority',
   'report.incidents_response_time_by_priority.description':
     'Mean time to the first response, by priority.',
+  'report.incidents_sla_approaching_breach': 'Approaching breach',
+  'report.incidents_sla_approaching_breach.description':
+    'Open incidents past their SLA warning threshold now, by technician.',
+  'report.incidents_sla_breached_open': 'Breached and still open',
+  'report.incidents_sla_breached_open.description':
+    'Open incidents that have breached a first-response or resolution target, by group.',
   'report.incidents_unassigned_by_site': 'Unassigned incidents by site',
   'report.incidents_unassigned_by_site.description':
     'Open incidents with no group and no technician, by site: each site’s new-ticket queue.',
@@ -542,6 +578,15 @@ export const en = {
   'report.requests_resolved_per_week': 'Service requests resolved per week',
   'report.requests_resolved_per_week.description':
     'Service requests resolved each week, over six months.',
+  'report.survey_answers_by_question': 'Survey answers by question',
+  'report.survey_answers_by_question.description':
+    'Answers of the last 30 days to each survey question, by option. Written comments are not included.',
+  'report.survey_response_rate': 'Survey response rate',
+  'report.survey_response_rate.description':
+    'Surveys sent in the last 30 days, answered and not answered, by survey. Test sendings are left out.',
+  'report.survey_responses_by_level': 'Satisfaction by level',
+  'report.survey_responses_by_level.description':
+    'Survey responses of the last 30 days by the level chosen, per survey. Never by person or record.',
   'report_bucket.age': 'By age',
   'report_bucket.day': 'By day',
   'report_bucket.month': 'By month',
@@ -576,6 +621,8 @@ export const en = {
   'report_export_status.ready': 'Ready',
   'report_export_status.running': 'Preparing',
   'report_field.acquired_on': 'Acquired on',
+  'report_field.answered': 'Answered',
+  'report_field.answered_at': 'Answered on',
   'report_field.approval_status': 'Approval status',
   'report_field.barcode': 'Barcode or QR value',
   'report_field.book_value': 'Book value',
@@ -601,11 +648,16 @@ export const en = {
   'report_field.resolution_breached': 'Resolution overdue',
   'report_field.resolution_due_at': 'Resolve by',
   'report_field.resolution_sla_state': 'Resolution SLA',
+  'report_field.sent_at': 'Sent',
   'report_field.serial_number': 'Serial number',
   'report_field.sla_policy_id': 'SLA policy',
   'report_field.state_id': 'State',
   'report_field.status_category': 'State',
   'report_field.status_changed_at': 'Status changed',
+  'report_field.survey': 'Survey',
+  'report_field.survey_answer_value': 'Answer',
+  'report_field.survey_level': 'Level',
+  'report_field.survey_question': 'Question',
   'report_field.tag': 'Asset tag',
   'report_field.total_cost': 'Total cost of ownership',
   'report_field.updated_at': 'Last updated',
@@ -619,6 +671,7 @@ export const en = {
   'report_folder.problems': 'Problems',
   'report_folder.releases': 'Releases',
   'report_folder.service_requests': 'Service requests',
+  'report_folder.surveys': 'Surveys',
   'report_frequency.daily': 'Daily',
   'report_frequency.monthly': 'Monthly',
   'report_frequency.weekly': 'Weekly',
@@ -680,6 +733,11 @@ export const en = {
   'reports.duration_days': '{{days}} d {{hours}} h',
   'reports.duration_hours': '{{hours}} h {{minutes}} min',
   'reports.duration_minutes': '{{minutes}} min',
+  'reports.email': 'Email',
+  'reports.email_save_first': 'Save your changes first: the email sends the saved report.',
+  'reports.email_send': 'Send',
+  'reports.email_sending': 'Sending: each person gets their own copy by email.',
+  'reports.email_title': 'Email this report now',
   'reports.export': 'Export',
   'reports.export_content': 'Contents',
   'reports.export_format': 'File type',
@@ -782,6 +840,9 @@ export const en = {
   'reports.view_table': 'Table',
   'reports.week_of': 'Week of {{day}}',
   'reports.week_start': 'Weeks start on',
+  'survey_channel.mail': 'Mail link',
+  'survey_channel.mobile': 'Mobile app',
+  'survey_channel.portal': 'Portal',
   'widget_coming.approvals': 'Arrives with approvals',
   'widget_coming.sla': 'Arrives with SLA management',
   'widget_section.coming_later': 'Coming later',

@@ -601,3 +601,30 @@ def test_a_manual_stack_smoke_run_can_name_one_spec_and_only_a_spec() -> None:
     assert "ONE_SPEC: ${{ inputs.spec }}" in step  # through the environment, never inlined
     assert "${{ inputs.spec }}" not in step.split("run: |", 1)[1]
     assert r'[[ "$ONE_SPEC" =~ ^tests/[a-z0-9-]+\.spec\.ts$ ]] && [ -f "e2e/$ONE_SPEC" ]' in step
+
+
+SIGNIN = "sign-in journeys (@signin)"
+
+
+def test_the_signin_journeys_run_on_every_pr_and_in_the_queue_never_skipped() -> None:
+    """Haider's item 37: short enough to become a required check, so it must always report."""
+    text = (WORKFLOWS / "signin.yml").read_text(encoding="utf-8")
+    on = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+    assert "pull_request:" in on
+    assert "merge_group:" in on
+    job = _all_jobs()[SIGNIN]
+    assert _job_if(job) == ""  # never skipped as a whole: a docs-only PR skips its steps
+    body = "\n".join(job)
+    assert "@signin" in body
+    assert "timeout-minutes: 8" in body  # the journeys' own limit, inside the 10-minute target
+
+
+def test_the_signin_suite_tags_the_sign_in_journeys() -> None:
+    """Each sign-in journey keeps its @signin tag; the suite stays short."""
+    tagged = {
+        path.name: len(re.findall(r"""\btest\(\s*(['"`])(?:(?!\1).)*?@signin""", path.read_text()))
+        for path in sorted(E2E_TESTS.glob("*.spec.ts"))
+    }
+    for spec in ("login", "sign-in-security", "confirm-identity", "sso"):
+        assert tagged.get(f"{spec}.spec.ts", 0) >= 1, spec
+    assert sum(tagged.values()) <= 8, {n: c for n, c in tagged.items() if c}

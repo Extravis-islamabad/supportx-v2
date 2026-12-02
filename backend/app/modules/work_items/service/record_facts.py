@@ -1,16 +1,20 @@
 """What other modules may ask about incidents and problems (D-121; lane C wrote, lane A reviewed).
 
-Every answer uses the read rule of `GET /incidents/{id}`: the subject's view scope
-(`staff_rows`, the same `scope_filter` the list and `_may` apply, requesters included: their own
-incidents and those on behalf of them), live records only (trash never). Nothing about a record
-the subject could not open is ever returned, not even that it exists.
+`visible`, `summaries`, `requester_of` and `resolution_of` use the staff read rule of
+`GET /incidents/{id}`: the type's `view` permission and the subject's view scope (`staff_rows`,
+the same `scope_filter` the list and `_may` apply), live records only (trash never). Requesters
+hold no `incident.view`, so these answer nothing for them, even for their own records. Nothing
+about a record the subject could not open is ever returned, not even that it exists.
+
+`is_own` is the requester's question: the portal's own rule (`domain.portal.is_own`: the
+requester or the on-behalf-of person), ownership only, no rights and no other record data.
 """
 
 import re
 import uuid
 from collections.abc import Iterable
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.identity_access import Subject
@@ -83,6 +87,27 @@ class WorkItemFacts:
         if record is None:
             return None
         return RecordPeople(record.requester_id, record.on_behalf_of_id)
+
+    async def is_own(self, session: AsyncSession, subject: Actor, record_id: uuid.UUID) -> bool:
+        """Whether the live record is the subject's own (the portal's rule); never raises.
+
+        Ownership only: not whether the portal or the record type is enabled for them, nor any
+        staff right. Followers, people kept informed and the assignee never count.
+        """
+        found = await session.scalar(
+            select(WorkItem.id).where(
+                WorkItem.id == record_id,
+                # Named on top of RLS: a definer or a cross-tenant session never widens it.
+                WorkItem.tenant_id == subject.tenant_id,
+                WorkItem.type == self.wtype.code,
+                WorkItem.deleted_at.is_(None),
+                or_(
+                    WorkItem.requester_id == subject.user_id,
+                    WorkItem.on_behalf_of_id == subject.user_id,
+                ),
+            )
+        )
+        return found is not None
 
     async def resolution_of(
         self, session: AsyncSession, subject: Actor, record_id: uuid.UUID

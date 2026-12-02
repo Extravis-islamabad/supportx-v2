@@ -29,6 +29,7 @@ export type KbFromRecord = components['schemas']['FromRecordOut'];
 export type KbVote = components['schemas']['VoteOut'];
 export type KbVoteInput = components['schemas']['VoteIn'];
 export type KbScores = components['schemas']['ScoresOut'];
+export type KbOwnerFeedback = components['schemas']['OwnerFeedbackOut'];
 export type KbVoteReason = NonNullable<KbVoteInput['reason']>;
 export type KbSnippetPart = components['schemas']['SnippetOut'];
 /** Where knowledge goes into: a reply or note everyone on the record reads, or staff only. */
@@ -737,6 +738,25 @@ export function useKbScores(id: string, enabled = true) {
   });
 }
 
+/**
+ * Readers' "not helpful" with a comment, newest first, with who said it (REQ-KB-070): for the
+ * article's owner and those who may edit it (404 for anyone else). Refreshed live by realtime.
+ */
+export function useKbFeedback(id: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.knowledge.feedback(id),
+    queryFn: ({ pageParam }) =>
+      call(
+        api.GET('/api/v1/knowledge/articles/{article_id}/feedback', {
+          params: { path: { article_id: id }, query: { cursor: pageParam ?? undefined } },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.next_cursor,
+    enabled,
+  });
+}
+
 /** Say whether the version you read helped; voting again changes your vote. */
 export function useKbVote(id: string) {
   const queryClient = useQueryClient();
@@ -751,6 +771,7 @@ export function useKbVote(id: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.detail(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.votes(id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.feedback(id) });
     },
   });
 }
@@ -815,6 +836,35 @@ export function usePortalKbTopicArticles(topicId: string, language: KbLanguage) 
         }),
       ),
     retry: false,
+    meta: { silent: true },
+  });
+}
+
+// --- from an article to a request (WP-060 S3, REQ-KB-083) ------------------------------------
+export type KbReadArticles = components['schemas']['ReadArticlesOut'];
+
+/**
+ * After the requester raised an incident: link the articles they read on this visit (at most
+ * 10). The server checks the record is theirs and drops articles they may not read; one key per
+ * form, so a retry links nothing twice. Silent: the record is saved either way.
+ */
+export function useLinkReadArticles() {
+  return useMutation({
+    mutationFn: ({
+      key,
+      recordId,
+      articleIds,
+    }: {
+      key: string;
+      recordId: string;
+      articleIds: string[];
+    }) =>
+      call(
+        api.POST('/api/v1/knowledge/portal/read-articles', {
+          params: { header: { 'Idempotency-Key': key } },
+          body: { record_type: 'incident', record_id: recordId, article_ids: articleIds },
+        }),
+      ),
     meta: { silent: true },
   });
 }

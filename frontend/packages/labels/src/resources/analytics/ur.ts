@@ -286,6 +286,11 @@ export const ur: LabelResource = {
   'measure.incident.count.help': 'ہر وہ واقعہ جو فلٹرز سے ملتا ہو اور جسے آپ دیکھ سکتے ہوں۔',
   'measure.incident.due_today_count': 'آج واجب',
   'measure.incident.due_today_count.help': 'کھلے ریکارڈ جن کا حل آج ہونا ہے۔',
+  'measure.incident.first_response_breached_count': 'پہلے جواب کا ہدف ٹوٹا',
+  'measure.incident.first_response_breached_count.help': 'وہ واقعات جن کا پہلے جواب کا ہدف ٹوٹا۔',
+  'measure.incident.first_response_compliance': 'پہلے جواب کے SLA کی پابندی',
+  'measure.incident.first_response_compliance.help':
+    'طے شدہ پہلے جواب کے ہدف والے واقعات کا تناسب جنہوں نے اسے پورا کیا۔',
   'measure.incident.flow_backlog': 'زیر التوا',
   'measure.incident.flow_backlog.help': 'مدت کے آخر تک کھلے رہنے والے ریکارڈ۔',
   'measure.incident.flow_created': 'درج شدہ',
@@ -313,6 +318,12 @@ export const ur: LabelResource = {
   'measure.incident.reopen_rate.help': 'ان واقعات کا تناسب جو کم از کم ایک بار دوبارہ کھولے گئے۔',
   'measure.incident.reopened_count': 'دوبارہ کھولے گئے',
   'measure.incident.reopened_count.help': 'کم از کم ایک بار دوبارہ کھولے گئے ریکارڈ۔',
+  'measure.incident.resolution_breached_count': 'حل کا ہدف ٹوٹا',
+  'measure.incident.resolution_breached_count.help':
+    'وہ واقعات جن کا حل کا ہدف ٹوٹا (ہر ایک ایک بار، چاہے دوبارہ کھولا گیا ہو)۔',
+  'measure.incident.resolution_compliance': 'حل کے SLA کی پابندی',
+  'measure.incident.resolution_compliance.help':
+    'طے شدہ حل کے ہدف والے واقعات کا تناسب جنہوں نے اسے پورا کیا۔',
   'measure.incident.resolved_count': 'حل شدہ واقعات',
   'measure.incident.resolved_count.help':
     'وہ واقعات جو حل ہو چکے ہیں، بشمول بعد میں بند ہونے والے۔',
@@ -339,6 +350,15 @@ export const ur: LabelResource = {
   'measure.service_request.count': 'سروس درخواستیں',
   'measure.service_request.count.help':
     'ہر وہ سروس درخواست جو فلٹرز سے ملتی ہو اور جسے آپ دیکھ سکتے ہوں۔',
+  'measure.survey_answer.count': 'جوابات',
+  'measure.survey_answer.count.help':
+    'ہر کوڈ شدہ جواب جو فلٹرز سے مطابقت رکھتا ہو۔ تحریری تبصرے شمار نہیں ہوتے۔',
+  'measure.survey_invite.count': 'بھیجے گئے سروے',
+  'measure.survey_invite.count.help':
+    'ہر حقیقی سروے ترسیل جو فلٹرز سے مطابقت رکھتی ہو (آزمائشی ترسیلات شمار نہیں ہوتیں)۔',
+  'measure.survey_response.count': 'سروے کے جوابات',
+  'measure.survey_response.count.help':
+    'ہر جواب دیا گیا سروے جو فلٹرز سے مطابقت رکھتا ہو۔ کبھی یہ نہیں کہ کس نے جواب دیا۔',
   'report.assets_book_value_by_cost_centre': 'لاگت مرکز کے لحاظ سے کتابی قیمت',
   'report.assets_book_value_by_cost_centre.description':
     'ہر لاگت مرکز کے اثاثوں کی آج کی قیمت، سب سے بڑی پہلے۔',
@@ -415,6 +435,9 @@ export const ur: LabelResource = {
   'report.incidents_all.description': 'مدت میں بننے والا ہر واقعہ، حیثیت کے مطابق۔',
   'report.incidents_by_status': 'حیثیت کے مطابق واقعات',
   'report.incidents_by_status.description': 'مدت میں بننے والے واقعات، موجودہ حیثیت کے مطابق۔',
+  'report.incidents_first_response_sla_by_group': 'گروپ کے لحاظ سے پہلے جواب کا SLA',
+  'report.incidents_first_response_sla_by_group.description':
+    'پچھلے 30 دنوں میں درج واقعات کے لیے، گروپ کے لحاظ سے پہلے جواب کے SLA کی پابندی اور خلاف ورزیاں۔',
   'report.incidents_open_ageing': 'کھلے واقعات کی عمر',
   'report.incidents_open_ageing.description': 'کھلے اور انتظار والے واقعات کتنے عرصے سے کھلے ہیں۔',
   'report.incidents_open_by_category': 'زمرے کے مطابق کھلے واقعات',
@@ -453,6 +476,12 @@ export const ur: LabelResource = {
   'report.incidents_received_per_month.description': 'ایک سال میں ہر مہینے نئے واقعات۔',
   'report.incidents_received_per_week': 'ہفتہ وار موصول واقعات',
   'report.incidents_received_per_week.description': 'چھ ماہ میں ہر ہفتے نئے واقعات۔',
+  'report.incidents_resolution_sla_by_group': 'گروپ کے لحاظ سے حل کا SLA',
+  'report.incidents_resolution_sla_by_group.description':
+    'پچھلے 30 دنوں میں حل ہونے والے واقعات کے لیے، گروپ کے لحاظ سے حل کے SLA کی پابندی اور خلاف ورزیاں۔',
+  'report.incidents_resolution_sla_by_priority': 'ترجیح کے لحاظ سے حل کا SLA',
+  'report.incidents_resolution_sla_by_priority.description':
+    'پچھلے 30 دنوں میں حل ہونے والے واقعات کے لیے، ترجیح کے لحاظ سے حل کے SLA کی پابندی اور خلاف ورزیاں۔',
   'report.incidents_resolution_time_by_priority': 'ترجیح کے مطابق حل کا وقت',
   'report.incidents_resolution_time_by_priority.description':
     'مدت میں حل شدہ واقعات کا اوسط حل کا وقت، ترجیح کے مطابق۔',
@@ -463,6 +492,12 @@ export const ur: LabelResource = {
   'report.incidents_response_time_by_priority': 'ترجیح کے مطابق جواب کا وقت',
   'report.incidents_response_time_by_priority.description':
     'پہلے جواب تک اوسط وقت، ترجیح کے مطابق۔',
+  'report.incidents_sla_approaching_breach': 'خلاف ورزی کے قریب',
+  'report.incidents_sla_approaching_breach.description':
+    'کھلے واقعات جو ابھی اپنی SLA انتباہی حد سے آگے ہیں، تکنیکی ماہر کے لحاظ سے۔',
+  'report.incidents_sla_breached_open': 'خلاف ورزی ہوئی اور ابھی کھلے ہیں',
+  'report.incidents_sla_breached_open.description':
+    'کھلے واقعات جن کا پہلے جواب یا حل کا ہدف ٹوٹ چکا ہے، گروپ کے لحاظ سے۔',
   'report.incidents_unassigned_by_site': 'سائٹ کے مطابق غیر تفویض شدہ واقعات',
   'report.incidents_unassigned_by_site.description':
     'بغیر گروپ اور ٹیکنیشن کے کھلے واقعات، سائٹ کے مطابق: ہر سائٹ کی نئی ٹکٹوں کی قطار۔',
@@ -544,6 +579,15 @@ export const ur: LabelResource = {
   'report.requests_resolved_per_week': 'ہفتہ وار حل شدہ سروس درخواستیں',
   'report.requests_resolved_per_week.description':
     'چھ ماہ میں ہر ہفتے حل ہونے والی سروس درخواستیں۔',
+  'report.survey_answers_by_question': 'سوال کے لحاظ سے سروے کے جوابات',
+  'report.survey_answers_by_question.description':
+    'پچھلے 30 دنوں میں ہر سروے سوال کے جوابات، اختیار کے لحاظ سے۔ تحریری تبصرے شامل نہیں۔',
+  'report.survey_response_rate': 'سروے کے جواب کی شرح',
+  'report.survey_response_rate.description':
+    'پچھلے 30 دنوں میں بھیجے گئے سروے، جن کا جواب دیا گیا اور جن کا نہیں دیا گیا، سروے کے لحاظ سے۔ آزمائشی ترسیلات شامل نہیں۔',
+  'report.survey_responses_by_level': 'سطح کے لحاظ سے اطمینان',
+  'report.survey_responses_by_level.description':
+    'پچھلے 30 دنوں کے سروے جوابات، منتخب سطح کے لحاظ سے، ہر سروے کے لیے۔ کبھی بھی فرد یا ریکارڈ کے لحاظ سے نہیں۔',
   'report_bucket.age': 'عمر کے مطابق',
   'report_bucket.day': 'دن کے مطابق',
   'report_bucket.month': 'مہینے کے مطابق',
@@ -577,6 +621,8 @@ export const ur: LabelResource = {
   'report_export_status.ready': 'تیار',
   'report_export_status.running': 'تیار ہو رہی ہے',
   'report_field.acquired_on': 'حصول کی تاریخ',
+  'report_field.answered': 'جواب دیا گیا',
+  'report_field.answered_at': 'جواب کی تاریخ',
   'report_field.approval_status': 'منظوری کی حالت',
   'report_field.barcode': 'بارکوڈ یا QR قدر',
   'report_field.book_value': 'کتابی قدر',
@@ -602,11 +648,16 @@ export const ur: LabelResource = {
   'report_field.resolution_breached': 'حل میں تاخیر',
   'report_field.resolution_due_at': 'حل کرنے کی آخری تاریخ',
   'report_field.resolution_sla_state': 'حل کا ایس ایل اے',
+  'report_field.sent_at': 'بھیجنے کی تاریخ',
   'report_field.serial_number': 'سیریل نمبر',
   'report_field.sla_policy_id': 'SLA پالیسی',
   'report_field.state_id': 'حالت',
   'report_field.status_category': 'کیفیت',
   'report_field.status_changed_at': 'حالت تبدیل ہونے کی تاریخ',
+  'report_field.survey': 'سروے',
+  'report_field.survey_answer_value': 'جواب',
+  'report_field.survey_level': 'سطح',
+  'report_field.survey_question': 'سوال',
   'report_field.tag': 'اثاثے کا ٹیگ',
   'report_field.total_cost': 'ملکیت کی کل لاگت',
   'report_field.updated_at': 'آخری تبدیلی',
@@ -620,6 +671,7 @@ export const ur: LabelResource = {
   'report_folder.problems': 'مسائل',
   'report_folder.releases': 'ریلیزز',
   'report_folder.service_requests': 'سروس درخواستیں',
+  'report_folder.surveys': 'سروے',
   'report_frequency.daily': 'روزانہ',
   'report_frequency.monthly': 'ماہانہ',
   'report_frequency.weekly': 'ہفتہ وار',
@@ -681,6 +733,11 @@ export const ur: LabelResource = {
   'reports.duration_days': '{{days}} دن {{hours}} گھنٹے',
   'reports.duration_hours': '{{hours}} گھنٹے {{minutes}} منٹ',
   'reports.duration_minutes': '{{minutes}} منٹ',
+  'reports.email': 'ای میل',
+  'reports.email_save_first': 'پہلے اپنی تبدیلیاں محفوظ کریں: ای میل محفوظ رپورٹ بھیجتی ہے۔',
+  'reports.email_send': 'بھیجیں',
+  'reports.email_sending': 'بھیجی جا رہی ہے: ہر شخص کو ای میل سے اپنی نقل ملے گی۔',
+  'reports.email_title': 'یہ رپورٹ ابھی ای میل کریں',
   'reports.export': 'ایکسپورٹ',
   'reports.export_content': 'مواد',
   'reports.export_format': 'فائل کی قسم',
@@ -783,6 +840,9 @@ export const ur: LabelResource = {
   'reports.view_table': 'جدول',
   'reports.week_of': '{{day}} کا ہفتہ',
   'reports.week_start': 'ہفتہ شروع ہوتا ہے',
+  'survey_channel.mail': 'ای میل لنک',
+  'survey_channel.mobile': 'موبائل ایپ',
+  'survey_channel.portal': 'پورٹل',
   'widget_coming.approvals': 'منظوریوں کے ساتھ آئے گا',
   'widget_coming.sla': 'ایس ایل اے انتظام کے ساتھ آئے گا',
   'widget_section.coming_later': 'جلد آ رہا ہے',

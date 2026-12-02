@@ -1,0 +1,137 @@
+{
+  "about": "Item form vectors (WP-047b S2a; REQ-CAT-011 AC2). A catalogue item's form after its rules: which questions are shown and required, which hidden answers a rule keeps, and which answers rules fill in. The server (backend/app/modules/service_catalog/domain/items.py ruled_form) and the browser (frontend/packages/forms/src/rules/itemForm.ts ruledItemForm) both run every case and must give these exact results. Rules are the shared engine's (form-rule-vectors.json); a section is the field `section.<key>`, and `quantity` is the request's quantity. A question in a hidden section is hidden; a hidden question is never required. Add a case here, never in only one of them.",
+  "cases": [
+    {
+      "name": "no rules: every question shown, required as set",
+      "questions": [
+        { "key": "device", "required": true },
+        { "key": "ram", "section": "laptop" }
+      ],
+      "sections": ["laptop"],
+      "rules": [],
+      "answers": {},
+      "quantity": null,
+      "expect": { "shown": ["device", "ram"], "required": ["device"], "keep": [], "set_answers": {} }
+    },
+    {
+      "name": "AC1: a hidden section hides its questions, so they are not required",
+      "questions": [
+        { "key": "device", "required": true },
+        { "key": "ram", "section": "laptop", "required": true },
+        { "key": "dock", "section": "laptop" }
+      ],
+      "sections": ["laptop"],
+      "rules": [
+        {
+          "id": "not_laptop",
+          "when": { "field": "device", "op": "ne", "value": "laptop" },
+          "then": [{ "do": "hide", "field": "section.laptop" }]
+        }
+      ],
+      "answers": { "device": "desktop" },
+      "quantity": null,
+      "expect": { "shown": ["device"], "required": ["device"], "keep": [], "set_answers": {} }
+    },
+    {
+      "name": "AC1: the section shows when the condition no longer holds",
+      "questions": [
+        { "key": "device", "required": true },
+        { "key": "ram", "section": "laptop", "required": true }
+      ],
+      "sections": ["laptop"],
+      "rules": [
+        {
+          "id": "not_laptop",
+          "when": { "field": "device", "op": "ne", "value": "laptop" },
+          "then": [{ "do": "hide", "field": "section.laptop" }]
+        }
+      ],
+      "answers": { "device": "laptop" },
+      "quantity": null,
+      "expect": { "shown": ["device", "ram"], "required": ["device", "ram"], "keep": [], "set_answers": {} }
+    },
+    {
+      "name": "a question's hide with keep_value keeps its answer; a hidden section's answers are not kept",
+      "questions": [
+        { "key": "device" },
+        { "key": "note" },
+        { "key": "ram", "section": "laptop" }
+      ],
+      "sections": ["laptop"],
+      "rules": [
+        {
+          "id": "quiet",
+          "when": { "field": "device", "op": "eq", "value": "phone" },
+          "then": [
+            { "do": "hide", "field": "note", "keep_value": true },
+            { "do": "hide", "field": "section.laptop" }
+          ]
+        }
+      ],
+      "answers": { "device": "phone", "note": "x", "ram": "8" },
+      "quantity": null,
+      "expect": { "shown": ["device"], "required": [], "keep": ["note"], "set_answers": {} }
+    },
+    {
+      "name": "the quantity is read: above 5 requires a reason",
+      "questions": [{ "key": "reason" }],
+      "sections": [],
+      "rules": [
+        {
+          "id": "many",
+          "when": { "field": "quantity", "op": "gt", "value": 5 },
+          "then": [{ "do": "require", "field": "reason" }]
+        }
+      ],
+      "answers": {},
+      "quantity": 6,
+      "expect": { "shown": ["reason"], "required": ["reason"], "keep": [], "set_answers": {} }
+    },
+    {
+      "name": "no quantity never compares",
+      "questions": [{ "key": "reason" }],
+      "sections": [],
+      "rules": [
+        {
+          "id": "many",
+          "when": { "field": "quantity", "op": "gt", "value": 5 },
+          "then": [{ "do": "require", "field": "reason" }]
+        }
+      ],
+      "answers": {},
+      "quantity": null,
+      "expect": { "shown": ["reason"], "required": [], "keep": [], "set_answers": {} }
+    },
+    {
+      "name": "set fills an empty shown answer only",
+      "questions": [{ "key": "site" }, { "key": "floor" }, { "key": "desk", "section": "office" }],
+      "sections": ["office"],
+      "rules": [
+        {
+          "id": "hq",
+          "when": { "field": "site", "op": "eq", "value": "hq" },
+          "then": [
+            { "do": "set", "field": "floor", "value": "3" },
+            { "do": "set", "field": "desk", "value": "d1" },
+            { "do": "hide", "field": "section.office" }
+          ]
+        }
+      ],
+      "answers": { "site": "hq" },
+      "quantity": null,
+      "expect": { "shown": ["floor", "site"], "required": [], "keep": [], "set_answers": { "floor": "3" } }
+    },
+    {
+      "name": "a later rule shows a section an earlier one hid",
+      "questions": [{ "key": "device" }, { "key": "ram", "section": "laptop" }],
+      "sections": ["laptop"],
+      "rules": [
+        { "id": "hide_all", "when": { "field": "device", "op": "is_not_null" }, "then": [{ "do": "hide", "field": "section.laptop" }] },
+        { "id": "laptop", "when": { "field": "device", "op": "eq", "value": "laptop" }, "then": [{ "do": "show", "field": "section.laptop" }] }
+      ],
+      "answers": { "device": "laptop" },
+      "quantity": null,
+      "expect": { "shown": ["device", "ram"], "required": [], "keep": [], "set_answers": {} }
+    }
+  ]
+}
