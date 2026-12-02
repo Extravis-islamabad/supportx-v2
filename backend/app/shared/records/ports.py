@@ -3,6 +3,7 @@
 A module that owns records (work_items for incidents) registers a `RecordFacts` at import. Other
 modules (knowledge) ask through it and never read the owner's tables. Every answer applies the
 owner's own read rule for the person asking: what they could open themselves, nothing more.
+`is_own` is the exception: ownership only (the requester or the on-behalf-of person), no rights.
 """
 
 import uuid
@@ -88,6 +89,15 @@ class RecordFacts(Protocol):
         self, session: AsyncSession, subject: Actor, record_id: uuid.UUID
     ) -> RecordResolution | None:
         """Subject and resolution, when `subject` may open it and it has one; else None."""
+        ...
+
+    async def is_own(self, session: AsyncSession, subject: Actor, record_id: uuid.UUID) -> bool:
+        """Whether the live record was raised by `subject` or is on behalf of them.
+
+        Ownership only: not whether the portal or the record type is enabled for them, nor any
+        staff right. `visible` and the other answers apply the staff read rule, which requesters
+        never pass; this is the one question a requester gets a yes to. An unknown id is False.
+        """
         ...
 
 

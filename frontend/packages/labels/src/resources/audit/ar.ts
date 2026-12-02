@@ -1092,6 +1092,7 @@ export const ar: LabelResource = {
   'event_type.analytics.dashboard_home.changed': 'تغيّرت لوحة البداية لدور',
   'event_type.analytics.report.deleted': 'تم حذف التقرير',
   'event_type.analytics.report.saved': 'تم حفظ التقرير',
+  'event_type.analytics.report_email.requested': 'إرسال تقرير بالبريد',
   'event_type.analytics.report_export.finished': 'اكتمل تصدير التقرير',
   'event_type.analytics.report_export.requested': 'تم طلب تصدير تقرير',
   'event_type.analytics.report_folder.deleted': 'تم حذف مجلد التقارير',

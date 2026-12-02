@@ -111,8 +111,10 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
       refreshQueries(queryClient, queryKeys.knowledge.versions(article.id));
       refreshQueries(queryClient, queryKeys.knowledge.links(article.id));
       refreshQueries(queryClient, queryKeys.knowledge.history(article.id));
-      // A vote anywhere refreshes the score here (REQ-KB-069 AC4).
+      // A vote anywhere refreshes the score here (REQ-KB-069 AC4), and the owner's feedback list
+      // (`knowledge.vote.saved`, REQ-KB-070).
       refreshQueries(queryClient, queryKeys.knowledge.votes(article.id));
+      refreshQueries(queryClient, queryKeys.knowledge.feedback(article.id));
     },
     {
       covers: [
@@ -120,6 +122,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
         queryKeys.knowledge.links(article.id),
         queryKeys.knowledge.history(article.id),
         queryKeys.knowledge.votes(article.id),
+        queryKeys.knowledge.feedback(article.id),
       ],
     },
   );
