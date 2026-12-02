@@ -567,6 +567,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | PUT | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/entitlements` | signed_in | - | - |
+| GET | `/api/v1/entitlements/paused` | `licence.manage` | licence.manage: all | - |
 | GET | `/api/v1/erasures` | `people.erase` | people.erase: all | - |
 | GET | `/api/v1/erasures/{erasure_id}` | `people.erase` | people.erase: all | - |
 | POST | `/api/v1/erasures/{erasure_id}/approve` | `people.erase` | people.erase: all | - |

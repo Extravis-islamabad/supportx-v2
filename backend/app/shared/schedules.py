@@ -13,9 +13,17 @@ from dataclasses import dataclass
 
 from app.core.config import Settings
 from app.core.database import Database
+from app.shared.tenants import Keep, ReadOnly
 
 ScheduleHandler = Callable[[Database, Settings], Awaitable[None]]
 _NAME = re.compile(r"^[a-z][a-z0-9_]*__[a-z][a-z0-9_]*$")
+
+
+# ADR-055 trim (the coordinator, 2026-12-02): schedules that existed before D-201 keep running
+# for read-only tenants unless converted. A NEW schedule states its policy (the guard test treats
+# this exact object as "not declared" outside its allow-list) and its handler walks tenants with
+# `each_tenant(database, purpose=<name>, when_read_only=<the same policy>)`.
+EXISTING_SCHEDULE = Keep("D-201: existing schedule (default)")
 
 
 class ScheduleRegistrationError(RuntimeError):
@@ -29,6 +37,9 @@ class ScheduleSpec:
     name: str
     every_seconds: float
     handler: ScheduleHandler
+    # What the handler does for a read-only tenant (ADR-055): declared here for review and the
+    # guard test, applied by the handler's `each_tenant` walk.
+    when_read_only: ReadOnly = EXISTING_SCHEDULE
 
     def __post_init__(self) -> None:
         """Reject bad names and periods at declaration time."""

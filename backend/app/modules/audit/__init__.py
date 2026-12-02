@@ -73,6 +73,7 @@ from app.modules.audit.service.queries import (
     actor_entries,
     entries_for_changes,
 )
+from app.modules.audit.service.read_only_skips import record_skipped
 from app.modules.audit.service.realtime import CHANNELS, ROUTES
 from app.modules.audit.service.recording import (
     WORKER,
@@ -96,6 +97,7 @@ from app.modules.audit.service.system_log import (
 from app.shared.events import ConsumerSpec
 from app.shared.history import register_audit_sink
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import register_skip_recorder
 
 AUDITOR = "auditor"
 MANAGE_HOLDS = "audit.manage_holds"
@@ -103,6 +105,8 @@ MANAGE_HOLDS = "audit.manage_holds"
 # Every save of a lifecycle record type gets its audit entry (WP-064). Set on import, like the
 # identity module's people names, so the API and every worker that loads the modules have it.
 register_audit_sink(LifecycleSink())
+# Events skipped while a licence is read-only reach the system log (ADR-055 §7), set on import too.
+register_skip_recorder(record_skipped)
 
 # Separation of duties (D-076): auditors read, search, export and verify, and change nothing;
 # settings stay with tenant administrators. Nobody can change or delete an entry.

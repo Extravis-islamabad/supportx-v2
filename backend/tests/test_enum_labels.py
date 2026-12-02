@@ -324,6 +324,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "ReadinessResponse.status": "readiness_status",
     "ReadinessResponse.event_delivery": "event_delivery_state",
     "StateReason": "entitlement_reason",
+    "PausedCategory": "read_only_paused",  # ADR-055 (D-201): the read-only banner's list
     "TenantStatus": "tenant_status",
     "UserDetail.locale": "locale",
     "UserDetail.status": "user_status",
