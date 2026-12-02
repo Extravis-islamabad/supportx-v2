@@ -1,4 +1,4 @@
-import { ReadOutlined } from '@ant-design/icons';
+import { PrinterOutlined, ReadOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, Button, Flex, List, Result, Segmented, Space, Timeline, Typography } from 'antd';
 import { useMemo, useRef, useState } from 'react';
@@ -150,10 +150,15 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
   };
 
   const dir = language === 'ar' ? 'rtl' : 'ltr';
+  // The printed copy says which version it is and when (REQ-KB-068 AC2): a draft its last save.
+  const printedAt = shown?.published_at ?? shown?.updated_at;
   // Template A (D-147): the header and actions in one card, the alerts, then the article and its
   // tabs on the start side and its properties in the panel on the end side.
+  // Printing (WP-060 S8, REQ-KB-068): the browser's own print, which also saves as PDF. The
+  // page's print rules (AppearanceProvider) keep only the article: its header, the version line
+  // and the body; the panel, tabs, actions and votes are marked not for print.
   return (
-    <>
+    <div data-sx-print-article>
       <RecordPage
         testId="kb-article"
         header={
@@ -184,7 +189,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
               </span>,
             ]}
             extra={
-              <Flex gap={8} align="center" wrap>
+              <Flex gap={8} align="center" wrap data-sx-no-print>
                 <PresenceAvatars viewers={viewers} selfUserId={me} />
                 <Segmented<KbLanguage>
                   value={language}
@@ -202,35 +207,44 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
           />
         }
         actions={
-          work || mayPreview ? (
-            <Space wrap>
-              {work && (
-                <ArticleActions
-                  article={article}
-                  language={language}
-                  onEdit={() => {
-                    void navigate(`/knowledge/articles/${article.id}/edit/${language}`);
-                  }}
-                />
-              )}
-              {article.can_edit && (
-                <Button
-                  onClick={() => {
-                    setSettings(true);
-                  }}
-                  data-testid="kb-settings"
-                >
-                  {t('knowledge.article_settings')}
-                </Button>
-              )}
-              {mayPreview && <ArticlePreview articleId={article.id} language={language} />}
-            </Space>
-          ) : undefined
+          <Space wrap data-sx-no-print>
+            {work && (
+              <ArticleActions
+                article={article}
+                language={language}
+                onEdit={() => {
+                  void navigate(`/knowledge/articles/${article.id}/edit/${language}`);
+                }}
+              />
+            )}
+            {article.can_edit && (
+              <Button
+                onClick={() => {
+                  setSettings(true);
+                }}
+                data-testid="kb-settings"
+              >
+                {t('knowledge.article_settings')}
+              </Button>
+            )}
+            {mayPreview && <ArticlePreview articleId={article.id} language={language} />}
+            {/* Every reader may print (WP-060 S8), so the bar always shows. */}
+            <Button
+              icon={<PrinterOutlined aria-hidden />}
+              onClick={() => {
+                window.print();
+              }}
+              data-testid="kb-print"
+            >
+              {t('knowledge.print_action')}
+            </Button>
+          </Space>
         }
         alerts={
           <>
             {language !== wanted && (
               <Alert
+                data-sx-no-print
                 type="info"
                 showIcon
                 message={t('knowledge.no_translation')}
@@ -338,7 +352,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
       >
         <Flex vertical gap={16} style={{ padding: '16px 8px' }}>
           {contents.length > 1 && (
-            <nav aria-label={t('knowledge.contents')} data-testid="kb-toc">
+            <nav aria-label={t('knowledge.contents')} data-testid="kb-toc" data-sx-no-print>
               <Typography.Text strong>{t('knowledge.contents')}</Typography.Text>
               <List
                 size="small"
@@ -359,12 +373,30 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
               />
             </nav>
           )}
+          {shown !== undefined && printedAt !== undefined && (
+            <Typography.Text data-sx-print-only data-testid="kb-print-meta">
+              {t(
+                shown.published_at === null
+                  ? 'knowledge.print_updated'
+                  : 'knowledge.print_published',
+                {
+                  number: String(shown.number),
+                  date: dateFormat.format(new Date(printedAt)),
+                },
+              )}
+            </Typography.Text>
+          )}
           <div ref={body} dir={dir} lang={language}>
             <RichTextView html={shown?.body_html ?? null} testId="kb-body" />
           </div>
-          {shown?.status === 'published' && <HelpfulPrompt article={article} version={shown} />}
+          {shown?.status === 'published' && (
+            <div data-sx-no-print>
+              <HelpfulPrompt article={article} version={shown} />
+            </div>
+          )}
           <Tabs
             data-testid="kb-tabs"
+            data-sx-no-print
             items={[
               {
                 key: 'versions',
@@ -408,7 +440,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
           }}
         />
       )}
-    </>
+    </div>
   );
 }
 
