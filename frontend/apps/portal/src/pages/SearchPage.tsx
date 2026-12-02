@@ -12,6 +12,7 @@ import {
 import { textIn, useAppearance, useLabel, useLicence, useLiveAnnouncementFeed } from '@supportx/ui';
 
 import { useDebounced } from '../useDebounced';
+import { useRememberSearch } from './knowledge/visit';
 
 // The groups in their default order (D-143); the portal settings choose which and in what order.
 const GROUPS = ['items', 'articles', 'announcements', 'requests'] as const;
@@ -81,6 +82,7 @@ export function SearchPage() {
   const on = (g: Group) => order.includes(g);
   const items = useCatalogSearch(catalog && on('items') ? q : '');
   const articles = usePortalArticleSearch(on('articles') ? q : '', locale);
+  useRememberSearch(on('articles') ? q : ''); // for "Still need help?" (REQ-KB-083)
   const feed = useLiveAnnouncementFeed(licence.has('incident'));
   const incidents = usePortalIncidents({ q: q === '' ? undefined : q });
   const requests = usePortalRequests(undefined);

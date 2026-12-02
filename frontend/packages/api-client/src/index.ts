@@ -1180,6 +1180,8 @@ export {
   type KbPortalArticle,
   type KbPortalArticleRow,
   type KbReaderVersion,
+  useLinkReadArticles,
+  type KbReadArticles,
 } from './knowledge';
 export {
   serviceRequestKeys,

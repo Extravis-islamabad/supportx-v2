@@ -9,7 +9,7 @@ import {
   type WritingAnswer,
   type WritingRequest,
 } from '@supportx/api-client';
-import { describeError, Drawer, lengthLimit, useLabel } from '@supportx/ui';
+import { AiNotice, describeError, Drawer, lengthLimit, useLabel } from '@supportx/ui';
 
 import { asParagraphs, plainText } from './writingText';
 
@@ -176,6 +176,7 @@ export function WritingHelp({
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {t('ai.writing.review', { model: answer.model })}
               </Typography.Text>
+              <AiNotice />
               <Typography.Paragraph
                 dir="auto"
                 style={{ whiteSpace: 'pre-line', marginBottom: 0 }}
