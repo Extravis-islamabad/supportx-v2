@@ -337,6 +337,7 @@ export const ur: LabelResource = {
   'audit.action.knowledge.article_deleted': 'مضمون ردی میں ڈالا',
   'audit.action.knowledge.article_restored': 'مضمون بحال کیا',
   'audit.action.knowledge.article_withdrawn': 'مضمون واپس لیا',
+  'audit.action.knowledge.preview': 'نالج کا پیش منظر بطور ناظرین دیکھا',
   'audit.action.knowledge.settings_changed': 'علمی ذخیرے کی ترتیبات بدلیں',
   'audit.action.knowledge.type_changed': 'نالج مضمون کی قسم بدلی',
   'audit.action.knowledge.type_created': 'نالج مضمون کی قسم شامل کی',
