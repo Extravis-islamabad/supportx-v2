@@ -9,8 +9,12 @@ second concurrent closure a no-op. Existing rows (none are sent before SV2) take
 `work_item_survey_settings` (D-199): one row per tenant, forced RLS, tenant_id first. Its
 `anonymous_min_group` (default 5, 3 to 50) is the fewest responses an anonymous survey's report
 group may show; lane C's report sources read it and show smaller groups as "fewer than N".
+A test send (REQ-ADM-074, `is_test`) has no record: `survey_invites.work_item_id` and
+`survey_responses.work_item_id` may be empty, and a CHECK keeps an invite's empty only when it is
+a test (results and reports never count tests).
 Reversible: the downgrade drops the settings table and the invite columns, and refuses while
-any tenant has a settings row or an invite with a type or a later round (rule 5h).
+any tenant has a settings row, an invite with a type or a later round, or a test without a
+record (rule 5h).
 
 Revision ID: 0216
 Revises: 0219
@@ -42,8 +46,10 @@ BEGIN
         PERFORM set_config('app.tenant_id', t::text, true);
         IF EXISTS (SELECT 1 FROM {SETTINGS})
             OR EXISTS (
-                SELECT 1 FROM {TABLE} WHERE record_type IS NOT NULL OR round > 0
-            ) THEN
+                SELECT 1 FROM {TABLE}
+                WHERE record_type IS NOT NULL OR round > 0 OR work_item_id IS NULL
+            )
+            OR EXISTS (SELECT 1 FROM survey_responses WHERE work_item_id IS NULL) THEN
             RAISE EXCEPTION 'downgrade refused: tenant % has survey settings or rounds (rule 5h)', t;
         END IF;
     END LOOP;
@@ -65,6 +71,12 @@ def upgrade() -> None:
         unique=True,
         postgresql_where=sa.text("NOT is_test"),
     )
+    # A test send has no record (REQ-ADM-074): only a test invite may leave it empty.
+    op.alter_column(TABLE, "work_item_id", existing_type=sa.Uuid(), nullable=True)
+    op.create_check_constraint(
+        op.f("ck_survey_invites_record_unless_test"), TABLE, "is_test OR work_item_id IS NOT NULL"
+    )
+    op.alter_column("survey_responses", "work_item_id", existing_type=sa.Uuid(), nullable=True)
     op.create_table(
         SETTINGS,
         sa.Column("tenant_id", sa.Uuid(), nullable=False),
@@ -94,6 +106,9 @@ def downgrade() -> None:
     """Back to before; stops while any tenant has settings, a typed invite or a later round."""
     op.execute(GUARD)
     op.drop_table(SETTINGS)
+    op.alter_column("survey_responses", "work_item_id", existing_type=sa.Uuid(), nullable=False)
+    op.drop_constraint(op.f("ck_survey_invites_record_unless_test"), TABLE, type_="check")
+    op.alter_column(TABLE, "work_item_id", existing_type=sa.Uuid(), nullable=False)
     op.drop_index(INDEX, table_name=TABLE)
     op.drop_constraint(op.f("ck_survey_invites_round_not_negative"), TABLE, type_="check")
     op.drop_column(TABLE, "record_type")
