@@ -4702,6 +4702,66 @@
         "type": "object"
       }
     },
+    "knowledge.import.progressed": {
+      "1": {
+        "description": "An article import moved on (REQ-KB-088): its importer's screen updates live.\n\nSent when it is queued, after each batch and when it ends (a dry run ends `checked`).\nIDs and counts only.",
+        "properties": {
+          "created_count": {
+            "title": "Created Count",
+            "type": "integer"
+          },
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "import_id": {
+            "format": "uuid",
+            "title": "Import Id",
+            "type": "string"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "checked",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "updated_count": {
+            "title": "Updated Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "import_id",
+          "requested_by",
+          "status",
+          "processed",
+          "total",
+          "created_count",
+          "updated_count",
+          "failed_count"
+        ],
+        "title": "KbImportProgressed",
+        "type": "object"
+      }
+    },
     "knowledge.link.removed": {
       "1": {
         "description": "An article's link to a record was removed (D-121).",

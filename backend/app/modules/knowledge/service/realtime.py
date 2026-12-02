@@ -39,6 +39,7 @@ from app.shared.realtime import (
     RealtimeEffects,
     RealtimeRoute,
     broadcast,
+    personal,
     record,
 )
 
@@ -179,11 +180,31 @@ async def _vote_saved(envelope: EventEnvelope, session: AsyncSession) -> Realtim
     )
 
 
+# WP-060 S7: an import's progress, to the person who started it (IDs and counts only).
+IMPORT_PROGRESS = "knowledge.import_progress"
+
+
+async def _import_progressed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """An article import moved on: its importer's import screen refetches it."""
+    del session
+    person = uuid.UUID(str(envelope.payload["requested_by"]))
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                personal(envelope.tenant_id, person),
+                IMPORT_PROGRESS,
+                ids=(str(envelope.payload["import_id"]),),
+            )
+        ]
+    )
+
+
 CHANNELS = [LIST.spec(), ChannelSpec(kind=RECORD_KIND, authorize=_record_channel)]
 ROUTES = [
     RealtimeRoute(("knowledge.article.saved", "knowledge.article.workflow"), _article_changed),
     RealtimeRoute(("knowledge.link.saved", "knowledge.link.removed"), _link_changed),
     RealtimeRoute(("knowledge.vote.saved",), _vote_saved),
+    RealtimeRoute(("knowledge.import.progressed",), _import_progressed),
     # Topics, types and settings: every knowledge screen refetches (no IDs; D-120).
     RealtimeRoute(
         (

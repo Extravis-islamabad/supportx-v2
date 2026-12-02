@@ -15,6 +15,7 @@ from fastapi import FastAPI
 
 from app.core.authorization import PermissionSpec, Scope
 from app.core.modules import ModuleSpec
+from app.modules.knowledge.api import imports as _imports  # noqa: F401 - mounts its routes
 from app.modules.knowledge.api import links as _links  # noqa: F401 - mounts its routes
 from app.modules.knowledge.api.routes import router
 from app.modules.knowledge.events import EVENTS
@@ -25,6 +26,7 @@ from app.modules.knowledge.service.access import (
     DELETE,
     EDIT_ANY,
     EDIT_OWN,
+    IMPORT,
     MANAGE_SETTINGS,
     MANAGE_TOPICS,
     MANAGE_TYPES,
@@ -33,6 +35,8 @@ from app.modules.knowledge.service.access import (
     WITHDRAW,
 )
 from app.modules.knowledge.service.file_access import FILE_ACCESS
+from app.modules.knowledge.service.import_files import IMPORT_FILE_ACCESS
+from app.modules.knowledge.service.imports import run_kb_imports
 from app.modules.knowledge.service.owners import OWNER_DEACTIVATED
 from app.modules.knowledge.service.realtime import CHANNELS, ROUTES
 from app.modules.knowledge.service.visibility import (
@@ -81,17 +85,21 @@ PERMISSIONS = (
     PermissionSpec(MANAGE_TOPICS, FEATURE, ("all",), defaults=((_KM, "all"),)),
     PermissionSpec(MANAGE_TYPES, FEATURE, ("all",), defaults=((_KM, "all"),)),
     PermissionSpec(MANAGE_SETTINGS, FEATURE, ("all",), defaults=((_KM, "all"),)),
+    # WP-060 S7 (REQ-KB-088): importing articles from a file; admins hold it as they hold all.
+    PermissionSpec(IMPORT, FEATURE, ("all",), defaults=((_KM, "all"),)),
 )
 
 
 async def _startup(app: FastAPI) -> None:
     del app
     register_owner_access(FILE_ACCESS)
+    register_owner_access(IMPORT_FILE_ACCESS)
 
 
 async def _shutdown(app: FastAPI) -> None:
     del app
     unregister_owner_access(FILE_ACCESS.owner_types)
+    unregister_owner_access(IMPORT_FILE_ACCESS.owner_types)
 
 
 module = ModuleSpec(
@@ -105,7 +113,11 @@ module = ModuleSpec(
     consumers=[OWNER_DEACTIVATED],
     on_startup=[_startup],
     on_shutdown=[_shutdown],
-    schedules=[ScheduleSpec("knowledge__review_due", 3600, notifications.review_due_sweep)],
+    schedules=[
+        ScheduleSpec("knowledge__review_due", 3600, notifications.review_due_sweep),
+        # WP-060 S7: queued article imports, on the assets__imports pattern.
+        ScheduleSpec("knowledge__imports", 5, run_kb_imports),
+    ],
 )
 
 # Knowledge notifications (REQ-KB-086) and article files: at import, for the workers too (they
@@ -113,6 +125,7 @@ module = ModuleSpec(
 # shutdown (tests start and stop the app).
 notifications.register()
 register_owner_access(FILE_ACCESS)
+register_owner_access(IMPORT_FILE_ACCESS)
 # GDPR erasure (ADR-052): the knowledge base's port; the job refuses to run without it.
 person_data.register()
 

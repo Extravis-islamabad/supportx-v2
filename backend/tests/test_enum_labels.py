@@ -18,6 +18,11 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # WP-060 S7 (REQ-KB-088): article imports.
+    "KbImportMode": "kb_import_mode",
+    "KbImportStatus": "kb_import_status",
+    "KbImportOutcome": "kb_import_outcome",
+    "KbImportOut.file_format": "people_import_format",
     "ChargeTo": "catalog_charge_to",  # WP-047b S1
     "PricePeriod": "price_period",  # WP-047b S1
     # WP-047a S5 (REQ-SR-049, -050, -056): fulfilment plan steps.

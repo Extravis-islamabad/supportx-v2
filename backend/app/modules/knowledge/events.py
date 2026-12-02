@@ -6,7 +6,7 @@ Session 2 adds the workflow event: submitted, approved, rejected, withdrawn and 
 """
 
 import uuid
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from app.shared.events import DomainEvent
 
@@ -139,6 +139,27 @@ class KbVoteSaved(DomainEvent):
     version_id: uuid.UUID
 
 
+class KbImportProgressed(DomainEvent):
+    """An article import moved on (REQ-KB-088): its importer's screen updates live.
+
+    Sent when it is queued, after each batch and when it ends (a dry run ends `checked`).
+    IDs and counts only.
+    """
+
+    event_type: ClassVar[str] = "knowledge.import.progressed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "kb_import"
+
+    import_id: uuid.UUID
+    requested_by: uuid.UUID
+    status: Literal["queued", "running", "checked", "done", "failed"]
+    processed: int
+    total: int
+    created_count: int
+    updated_count: int
+    failed_count: int
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     KbTopicSaved,
     KbTopicDeleted,
@@ -149,4 +170,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     KbLinkSaved,
     KbLinkRemoved,
     KbVoteSaved,
+    KbImportProgressed,
 )

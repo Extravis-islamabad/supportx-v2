@@ -862,6 +862,10 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/knowledge/articles/{article_id}/vote` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/articles/{article_id}/votes` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/withdraw` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
+| GET | `/api/v1/knowledge/imports` | `knowledge.import` | knowledge.import: all | `knowledge` (module, permission) |
+| POST | `/api/v1/knowledge/imports` | `knowledge.import` | knowledge.import: all | `knowledge` (module, permission) |
+| GET | `/api/v1/knowledge/imports/{import_id}` | `knowledge.import` | knowledge.import: all | `knowledge` (module, permission) |
+| POST | `/api/v1/knowledge/imports/{import_id}/run` | `knowledge.import` | knowledge.import: all | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/portal/home` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/portal/read-articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/portal/topics` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
@@ -1614,6 +1618,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | knowledge_manager | `knowledge.delete` | all | all |
 | knowledge_manager | `knowledge.edit_any` | all | all |
 | knowledge_manager | `knowledge.edit_own` | own | own |
+| knowledge_manager | `knowledge.import` | all | all |
 | knowledge_manager | `knowledge.manage_settings` | all | all |
 | knowledge_manager | `knowledge.manage_topics` | all | all |
 | knowledge_manager | `knowledge.manage_types` | all | all |
@@ -2162,6 +2167,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `knowledge.delete` | all | all |
 | tenant_admin | `knowledge.edit_any` | all | all |
 | tenant_admin | `knowledge.edit_own` | own | own |
+| tenant_admin | `knowledge.import` | all | all |
 | tenant_admin | `knowledge.manage_settings` | all | all |
 | tenant_admin | `knowledge.manage_topics` | all | all |
 | tenant_admin | `knowledge.manage_types` | all | all |

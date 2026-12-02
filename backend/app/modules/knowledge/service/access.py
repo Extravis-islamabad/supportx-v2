@@ -1,7 +1,7 @@
 """Who may do what with knowledge (WP-033; D-108 (1), (4), (7); REQ-KB-043, 044, 048).
 
 Permissions (D-108 (7)): `knowledge.view`, `create`, `edit_own`, `edit_any`, `delete`, `submit`,
-`approve`, `withdraw`, `manage_topics`, `manage_types`, `manage_settings`.
+`approve`, `withdraw`, `manage_topics`, `manage_types`, `manage_settings`, `import`.
 
 `knowledge.view` scopes:
 - `all`: every article (knowledge managers, admins);
@@ -35,6 +35,7 @@ WITHDRAW = "knowledge.withdraw"
 MANAGE_TOPICS = "knowledge.manage_topics"
 MANAGE_TYPES = "knowledge.manage_types"
 MANAGE_SETTINGS = "knowledge.manage_settings"
+IMPORT = "knowledge.import"  # WP-060 S7 (REQ-KB-088): article imports, scope `all` only
 
 
 def require(subject: Subject, permission: str) -> None:
