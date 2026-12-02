@@ -14,6 +14,7 @@ import { useAppearance, useLabel } from '@supportx/ui';
 import { useDebounced } from '../../useDebounced';
 import { isKnowledgeOff, readingLanguage, topicName, useKnowledgeLists } from './model';
 import { ArticleList, KnowledgeUnavailable } from './shared';
+import { useRememberSearch } from './visit';
 
 /** One titled list of the area (featured, recent, popular); hidden while it has nothing. */
 function Section({
@@ -57,6 +58,7 @@ export function KnowledgeHomePage() {
   const topics = usePortalKbTopics();
   const home = usePortalKbHome(language);
   const found = usePortalArticleSearch(q, locale);
+  useRememberSearch(q); // for "Still need help?" (REQ-KB-083)
   useKnowledgeLists();
 
   const failed = topics.error ?? home.error;

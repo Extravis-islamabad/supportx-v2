@@ -9,7 +9,11 @@ import { expectAccessible, signInAs } from './helpers';
  * menu, finds the article by searching, opens it and says it helped. axe on the area and the
  * article page.
  *
- * Suite-owned data only: an "E2E" topic and article, moved to the trash at the end.
+ * WP-060 S3 (REQ-KB-083): from the article, "Still need help?" raises an incident with the
+ * article's title and the last search; staff see the article on it as read by the requester.
+ *
+ * Suite-owned data only: an "E2E" topic and article, moved to the trash at the end; incidents
+ * are named "E2E …", so the fixture teardown removes them.
  */
 
 const LIVE = { timeout: 5_000 };
@@ -26,6 +30,26 @@ async function call(page: Page, method: string, path: string, body?: unknown, ve
   if (version !== undefined) headers['If-Match'] = `"${String(version)}"`;
   if (method === 'POST') headers['Idempotency-Key'] = crypto.randomUUID();
   return page.request.fetch(`${base}/api/v1${path}`, { method, data: body, headers });
+}
+
+/** Move the suite's article and topic to the trash (whatever the test got to). */
+async function cleanUp(admin: Page, topic: string | undefined, article: string | undefined) {
+  if (article !== undefined) {
+    const found = await call(admin, 'GET', `/knowledge/articles/${article}`);
+    if (found.status() === 200) {
+      const { version } = (await found.json()) as { version: number };
+      await call(admin, 'DELETE', `/knowledge/articles/${article}`, undefined, version);
+    }
+  }
+  if (topic !== undefined) {
+    const topics = await call(admin, 'GET', '/knowledge/topics');
+    const row = ((await topics.json()) as { id: string; version: number }[]).find(
+      (t) => t.id === topic,
+    );
+    if (row !== undefined) {
+      await call(admin, 'DELETE', `/knowledge/topics/${topic}`, undefined, row.version);
+    }
+  }
 }
 
 async function open(browser: Browser, user: 'admin' | 'tech' | 'limited', path: string) {
@@ -110,22 +134,57 @@ test('a requester opens Knowledge, searches, reads an article and votes (REQ-KB-
       LIVE,
     );
   } finally {
-    if (article !== undefined) {
-      const found = await call(admin.page, 'GET', `/knowledge/articles/${article}`);
-      if (found.status() === 200) {
-        const { version } = (await found.json()) as { version: number };
-        await call(admin.page, 'DELETE', `/knowledge/articles/${article}`, undefined, version);
-      }
-    }
-    if (topic !== undefined) {
-      const topics = await call(admin.page, 'GET', '/knowledge/topics');
-      const row = ((await topics.json()) as { id: string; version: number }[]).find(
-        (t) => t.id === topic,
-      );
-      if (row !== undefined) {
-        await call(admin.page, 'DELETE', `/knowledge/topics/${topic}`, undefined, row.version);
-      }
-    }
+    await cleanUp(admin.page, topic, article);
+    for (const one of [admin, tech, requester]) await one.context.close();
+  }
+});
+
+test('still need help: the incident raised from an article shows it as read (REQ-KB-083)', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const tag = Date.now().toString(36);
+  // The article's title becomes the incident's subject: "E2E …", so the teardown removes it.
+  const title = `E2E Still need help ${tag}`;
+  const admin = await open(browser, 'admin', '/knowledge');
+  const tech = await open(browser, 'tech', '/knowledge');
+  const requester = await open(browser, 'limited', `${PORTAL_URL}/`);
+  let topic: string | undefined;
+  let article: string | undefined;
+  try {
+    const made = await call(admin.page, 'POST', '/knowledge/topics', {
+      names: { en: `E2E Portal help ${tag}`, ar: `مساعدة البوابة E2E ${tag}` },
+      requesters: 'all',
+    });
+    expect(made.status(), await made.text()).toBe(201);
+    topic = ((await made.json()) as { id: string }).id;
+    article = await publish(admin.page, tech.page, topic, title);
+
+    // The requester searches, opens the article, and still needs help.
+    const page = requester.page;
+    await page.goto(`${PORTAL_URL}/knowledge`);
+    await page.getByLabel('Search knowledge').fill(title);
+    const results = page.getByTestId('portal-kb-results');
+    await results.getByText(title).click(LIVE);
+    await expect(page.getByTestId('portal-kb-title')).toHaveText(title);
+    await expect(page.getByTestId('portal-kb-still-need-help')).toContainText('Still need help?');
+    await page.getByTestId('portal-kb-report').click();
+
+    // The form: the article's title as the subject, the search as the description (AC2).
+    await expect(page).toHaveURL(/\/requests\/new\?/);
+    await expect(page.getByTestId('portal-report-subject')).toHaveValue(title);
+    await expect(page.getByTestId('portal-report-description')).toContainText(title);
+    await page.getByTestId('portal-report-send').click();
+    await expect(page).toHaveURL(/\/requests\/[0-9a-f-]{36}$/, LIVE);
+    const incident = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+
+    // Staff see the article on the incident, as read by the requester before reporting (AC1).
+    await admin.page.goto(`/incidents/${incident}`);
+    const card = admin.page.getByTestId('kb-card');
+    await expect(card).toContainText(title, LIVE);
+    await expect(card).toContainText('Read by the requester before reporting');
+  } finally {
+    await cleanUp(admin.page, topic, article);
     for (const one of [admin, tech, requester]) await one.context.close();
   }
 });
