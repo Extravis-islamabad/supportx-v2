@@ -432,7 +432,8 @@ async def update_dashboard(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 class WidgetAppendIn(BaseModel):
     """A report to add at the bottom of a dashboard (REQ-RPT-040)."""
 
-    model_config = ConfigDict(extra="forbid")
+    # Stripped first: a title of spaces is refused here (422), never an empty widget title.
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     report_ref: str = Field(max_length=100, description="A saved report's ID, or `builtin:<code>`.")
     title: str = Field(min_length=1, max_length=120)
