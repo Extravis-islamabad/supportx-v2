@@ -372,6 +372,10 @@ export const queryKeys = {
     portalTopics: ['knowledge', 'portal', 'topics'] as const,
     portalHome: (language: string, topicId: string | undefined) =>
       ['knowledge', 'portal', 'home', language, topicId ?? null] as const,
+    // The preview (WP-060 S6): its own root, so no knowledge refresh refetches it (each fetch
+    // is audited; a preview is a snapshot taken when asked).
+    preview: (id: string, site: string | null, group: string | null, department: string | null) =>
+      ['knowledge-preview', id, site, group, department] as const,
   },
   organization: {
     all: ['organization'] as const,

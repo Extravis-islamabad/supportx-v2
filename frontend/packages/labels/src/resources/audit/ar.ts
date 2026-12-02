@@ -337,6 +337,7 @@ export const ar: LabelResource = {
   'audit.action.knowledge.article_deleted': 'نقل مقالة إلى سلة المحذوفات',
   'audit.action.knowledge.article_restored': 'استعاد مقالة',
   'audit.action.knowledge.article_withdrawn': 'سحب مقالة',
+  'audit.action.knowledge.preview': 'عاين المعرفة بصفة جمهور',
   'audit.action.knowledge.settings_changed': 'غيّر إعدادات المعرفة',
   'audit.action.knowledge.type_changed': 'غيّر نوع مقالة معرفة',
   'audit.action.knowledge.type_created': 'أضاف نوع مقالة معرفة',

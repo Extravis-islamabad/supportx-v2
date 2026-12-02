@@ -341,6 +341,7 @@ export const en = {
   'audit.action.knowledge.article_deleted': 'Moved an article to the trash',
   'audit.action.knowledge.article_restored': 'Restored an article',
   'audit.action.knowledge.article_withdrawn': 'Withdrew an article',
+  'audit.action.knowledge.preview': 'Previewed knowledge as an audience',
   'audit.action.knowledge.settings_changed': 'Changed knowledge settings',
   'audit.action.knowledge.type_changed': 'Changed a knowledge article type',
   'audit.action.knowledge.type_created': 'Added a knowledge article type',

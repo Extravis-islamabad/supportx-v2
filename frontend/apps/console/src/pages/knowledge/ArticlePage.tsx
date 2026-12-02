@@ -35,6 +35,7 @@ import {
 
 import { ArticleActions } from './ArticleActions';
 import { ArticleLinks } from './ArticleLinks';
+import { ArticlePreview } from './ArticlePreview';
 import { ArticleSettings } from './ArticleSettings';
 import { AudienceSummary } from './AudienceFields';
 import { useKnowledgeLive } from './live';
@@ -131,6 +132,15 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
   const contents = useMemo(() => headings(shown?.body_html ?? ''), [shown?.body_html]);
   const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
   const work = article.can_edit || article.can_approve || article.can_withdraw;
+  // Preview as a reader (WP-060 S6): the previewers' rights, or the article's author or owner.
+  // The server decides and audits; this only hides a button that would be refused.
+  const { can } = useAccess();
+  const mayPreview =
+    can('knowledge.edit_any') ||
+    can('knowledge.approve') ||
+    can('knowledge.manage_settings') ||
+    article.can_edit ||
+    (me !== null && me === article.owner_id);
 
   const jump = (index: number) => {
     body.current?.querySelectorAll('h2, h3, h4')[index]?.scrollIntoView({ block: 'start' });
@@ -189,15 +199,17 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
           />
         }
         actions={
-          work ? (
+          work || mayPreview ? (
             <Space wrap>
-              <ArticleActions
-                article={article}
-                language={language}
-                onEdit={() => {
-                  void navigate(`/knowledge/articles/${article.id}/edit/${language}`);
-                }}
-              />
+              {work && (
+                <ArticleActions
+                  article={article}
+                  language={language}
+                  onEdit={() => {
+                    void navigate(`/knowledge/articles/${article.id}/edit/${language}`);
+                  }}
+                />
+              )}
               {article.can_edit && (
                 <Button
                   onClick={() => {
@@ -208,6 +220,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
                   {t('knowledge.article_settings')}
                 </Button>
               )}
+              {mayPreview && <ArticlePreview articleId={article.id} language={language} />}
             </Space>
           ) : undefined
         }

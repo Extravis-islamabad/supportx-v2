@@ -847,3 +847,48 @@ export function useLinkReadArticles() {
     meta: { silent: true },
   });
 }
+
+// --- preview as a reader (WP-060 S6, REQ-KB-047) ---------------------------------------------
+
+/** The chosen audience: a requester at this site, in this group and department (each optional). */
+export interface KbPreviewAudience {
+  site: string | null;
+  group: string | null;
+  department: string | null;
+}
+
+/**
+ * The article as requesters of `audience` read it, or a 404 `kb_article_not_found` when they
+ * can't (an answer the panel shows). The server audits every fetch, so it is a snapshot: fetched
+ * when the audience is chosen (null: not yet), never refetched by itself.
+ */
+export function useKbPreview(id: string, audience: KbPreviewAudience | null) {
+  return useQuery({
+    queryKey: queryKeys.knowledge.preview(
+      id,
+      audience?.site ?? null,
+      audience?.group ?? null,
+      audience?.department ?? null,
+    ),
+    queryFn: (): Promise<KbPortalArticle> =>
+      call(
+        api.GET('/api/v1/knowledge/preview/articles/{article_id}', {
+          params: {
+            path: { article_id: id },
+            query: {
+              as_site: audience?.site ?? undefined,
+              as_group: audience?.group ?? undefined,
+              as_department: audience?.department ?? undefined,
+            },
+          },
+        }),
+      ),
+    enabled: audience !== null,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    meta: { silent: true },
+  });
+}
