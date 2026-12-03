@@ -96,6 +96,19 @@ async def test_a_test_goes_only_to_the_sender_and_is_a_record_less_test(mailing:
     assert pending.json() == []
 
 
+async def test_a_retried_click_with_the_same_key_mails_once(mailing: World) -> None:
+    world = mailing
+    org = await make_org(world, f"Survey retry {uuid.uuid4().hex[:6]}")
+    survey = await _survey(world, org)
+    key = {"Idempotency-Key": uuid.uuid4().hex, **CONSOLE}
+    path = f"{SURVEYS}/{survey['id']}/send-test"
+    first = await world.call("POST", path, org, org.admin, headers=key)
+    again = await world.call("POST", path, org, org.admin, headers=key)
+    assert first.status_code == again.status_code == 201, again.text
+    assert first.json() == again.json()
+    assert len(await _mails(world, org)) == 1
+
+
 async def test_a_sender_has_a_few_tests_per_hour(mailing: World) -> None:
     world = mailing
     org = await make_org(world, f"Survey budget {uuid.uuid4().hex[:6]}")

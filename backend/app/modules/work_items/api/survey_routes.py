@@ -416,24 +416,33 @@ class SurveyTestOut(BaseModel):
     "/definitions/{definition_id}/send-test",
     summary="Send yourself a test of a survey",
     status_code=status.HTTP_201_CREATED,
+    response_model=SurveyTestOut,
 )
-async def send_test(
+async def send_test(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     definition_id: uuid.UUID,
     request: Request,
     session: TenantSession,
     subject: SignedIn,
+    idempotency: Idempotency,
     note: Annotated[AuditNote, _note("test_sent")],
-) -> SurveyTestOut:
+) -> Response:
     """The published version, mailed only to your own address (no address is taken here).
 
     Its answer is marked a test and counts in no result (ADM-074 AC2); a few per hour (429).
+    With an Idempotency-Key a retried click replays the first answer and mails nothing more.
     """
     note.object_id = str(definition_id)
-    made = await survey_sending.send_test(
-        session, request.app.state.settings, subject, definition_id
+
+    async def run() -> Created:
+        made = await survey_sending.send_test(
+            session, request.app.state.settings, subject, definition_id
+        )
+        note.details = {"invite_id": str(made)}
+        return Created(body=SurveyTestOut(invite_id=made))
+
+    return await idempotency.run(
+        {"definition_id": str(definition_id)}, run, status_code=status.HTTP_201_CREATED
     )
-    note.details = {"invite_id": str(made)}
-    return SurveyTestOut(invite_id=made)
 
 
 class SurveySettingsOut(BaseModel):

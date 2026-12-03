@@ -180,3 +180,35 @@ describe('portal: a survey from its mail link', () => {
     expect(screen.queryByTestId('public-survey-form')).toBeNull();
   });
 });
+
+describe('portal: a survey link in Arabic', () => {
+  it('reads right to left, asks for the Arabic survey and labels its button in Arabic', async () => {
+    window.localStorage.setItem('supportx.locale', 'ar');
+    window.history.pushState({}, '', '/survey?t=acme&level=good#tok-ar');
+    const arabic = {
+      ...SURVEY,
+      language: 'ar',
+      name: 'بعد الإغلاق',
+      scale: [
+        { code: 'poor', label: 'ضعيف' },
+        { code: 'good', label: 'جيد' },
+      ],
+    };
+    const fake = fakeApi({
+      'POST /api/v1/public/survey-links/peek': {
+        body: { survey: arabic, expires_at: INVITE.expires_at },
+      },
+    });
+    restore = () => {
+      fake.restore();
+      window.localStorage.removeItem('supportx.locale');
+    };
+    render(<App />);
+    expect(await screen.findByText('بعد الإغلاق')).toBeTruthy();
+    expect(document.documentElement.dir).toBe('rtl');
+    const [peek] = fake.find('POST', '/api/v1/public/survey-links/peek');
+    expect(peek?.body).toEqual({ token: 'tok-ar', tenant: 'acme', language: 'ar' });
+    expect(screen.getByTestId('public-survey-form-send').textContent).toContain('إرسال الإجابات');
+    expect(screen.getByText('جيد').closest('label')?.className).toContain('checked');
+  });
+});
