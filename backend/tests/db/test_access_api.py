@@ -522,6 +522,59 @@ async def test_the_share_ports_name_only_live_roles_and_console_people(world: Wo
         assert await existing_role_ids(session, []) == frozenset()
 
 
+async def test_an_audience_profile_is_the_person_s_department_sites_groups_and_roles(
+    world: World,
+) -> None:
+    """CAT-015 AC2: a request made on someone's behalf is judged on their profile, from the same
+    compile as their sign-in (strict side); nobody who is not a live person here has one."""
+    from app.modules.identity_access import audience_profile  # noqa: PLC0415 - this test only
+
+    a, b = world.a, world.b
+    department = await world.call(
+        "POST", "/organization/departments", a, a.admin, json={"name": "Finance"}
+    )
+    assert department.status_code == 201, department.text
+    site = await world.call("POST", "/organization/sites", a, a.admin, json={"name": "Lahore"})
+    assert site.status_code == 201, site.text
+    joined = await world.call(
+        "PUT", f"/organization/sites/{site.json()['id']}/members/{a.requester}", a, a.admin
+    )
+    assert joined.status_code == 204, joined.text
+    role = (await world.create_role(a, a.admin, "Finance staff", [])).json()
+    given = await world.call("PUT", f"/users/{a.requester}/roles/{role['id']}", a, a.admin)
+    assert given.status_code == 204, given.text
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        await conn.execute(
+            "UPDATE users SET department_id = $1 WHERE tenant_id = $2 AND id = $3",
+            uuid.UUID(department.json()["id"]),
+            a.tenant,
+            a.requester,
+        )
+    finally:
+        await conn.close()
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        found = await audience_profile(session, a.tenant, a.requester)
+        assert found is not None
+        assert found.department_id == uuid.UUID(department.json()["id"])
+        assert uuid.UUID(site.json()["id"]) in found.site_ids
+        assert uuid.UUID(role["id"]) in found.role_ids
+        # Another tenant's person, or nobody at all: no profile.
+        assert await audience_profile(session, a.tenant, b.requester) is None
+        assert await audience_profile(session, a.tenant, uuid.uuid4()) is None
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:  # deactivated: no profile either
+        await conn.execute(
+            "UPDATE users SET status = 'disabled' WHERE tenant_id = $1 AND id = $2",
+            a.tenant,
+            a.requester,
+        )
+    finally:
+        await conn.close()
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await audience_profile(session, a.tenant, a.requester) is None
+
+
 async def test_site_membership_widens_a_site_scope(world: World) -> None:
     a = world.a
     site = await world.call(
