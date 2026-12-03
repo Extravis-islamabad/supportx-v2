@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
-from tests.db import test_report_schedules, test_reports_api
+from tests.db import test_report_exports, test_report_schedules, test_reports_api
 from tests.db.test_incidents_api import CONSOLE, Org, World, role
 from tests.db.test_report_schedules import _body, _run_due
 from tooling.db_testing import ThrowawayDatabase
@@ -20,6 +20,7 @@ pytestmark = pytest.mark.db
 world = test_reports_api.world
 reports = test_reports_api.reports
 mailing = test_report_schedules.mailing  # the schedules' fixture, reused
+exporting = test_report_exports.exporting  # storage for exports, reused
 
 BY_TECHNICIAN = {"group_by": [{"field": "technician_id"}]}
 BREACHES = {**BY_TECHNICIAN, "measures": ["count", "resolution_breached_count"]}
@@ -154,3 +155,27 @@ async def test_a_schedule_skips_recipients_without_the_right_and_pauses_for_its_
         "SELECT count(*) AS n FROM mail_messages WHERE tenant_id = $1 AND kind = 'report'", a.tenant
     )
     assert after[0]["n"] == before[0]["n"] + 1  # the admin's schedule again, never tech B's
+
+
+async def _export(world: World, org: Org, user: uuid.UUID, definition: dict[str, Any]) -> Any:  # noqa: ANN401 - httpx response
+    return await world.call(
+        "POST",
+        "/reports/exports",
+        org,
+        user,
+        json={"title": "Breaches", "format": "csv", "content": "records", "definition": definition},
+        headers=CONSOLE,
+    )
+
+
+async def test_a_records_export_of_figures_about_people_is_refused_too(
+    exporting: tuple[World, Any],
+) -> None:
+    """Lane B's list, lane C's ask: the export path is checked as the run is."""
+    world, _storage = exporting
+    a = world.a
+    refused = await _export(world, a, a.tech_a, {"entity": "incident", **BREACHES})
+    assert (refused.status_code, refused.json()["code"]) == (403, "people_measures_not_permitted")
+    mine = {"field": "technician_id", "op": "eq", "value": str(a.tech_a)}
+    own = await _export(world, a, a.tech_a, {"entity": "incident", **BREACHES, "filter": mine})
+    assert own.status_code == 202, own.text

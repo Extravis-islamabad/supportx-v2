@@ -15,6 +15,8 @@ Who may see a per-person report (`reports.view_people_measures`):
 - at "group": the records of their own support groups (`group_id IN` their groups). The rule
   reads the record's group, not the person's: a manager sees an outside technician's figures on
   their own groups' records, and nothing of other groups' records (lane C's note);
+  A source with no `group_id` (releases, CIs) cannot be narrowed that way, so "group" is
+  refused there like no right at all (safe; lane C's note);
 - otherwise: only their own figures, a report pinned to themselves by an AND-ed
   `<person field> eq <their id>` (never an OR, `in`, `ne` or empty test).
 """
@@ -90,6 +92,18 @@ PROTECTED: Mapping[str, Protected] = MappingProxyType(
             ),
             fields=frozenset({"deployed_on_time", "stage_overdue", "approval_turnaround_seconds"}),
         ),
+    }
+)
+
+
+# Entities with no figure about how someone performed: their person fields (an asset's user, a
+# CI's owner) give holdings, not scorecards. Every reportable entity is in PROTECTED or here, and
+# a test fails for a new one in neither (lane B), so none is open by accident.
+NOT_ABOUT_PEOPLE: Mapping[str, str] = MappingProxyType(
+    {
+        "asset": "holdings per person, not performance",
+        "cmdb_ci": "CIs per owner, not performance",
+        "cmdb_relationship": "no person field",
     }
 )
 

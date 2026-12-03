@@ -3,8 +3,9 @@
 import uuid
 from typing import Any
 
-from app.modules.analytics.domain.people import Verdict, verdict
-from app.shared.reporting import Dimension, DimensionKind
+from app.core.modules import discover_modules
+from app.modules.analytics.domain.people import NOT_ABOUT_PEOPLE, PROTECTED, Verdict, verdict
+from app.shared.reporting import Dimension, DimensionKind, registered_entities
 
 ME = uuid.uuid4()
 OTHER = uuid.uuid4()
@@ -86,3 +87,11 @@ def test_survey_scores_by_person_are_always_protected() -> None:
     for entity in ("survey_invite", "survey_response", "survey_answer"):
         assert _verdict(entity=entity, measures=("count",)) is Verdict.REFUSED, entity
         assert _verdict(entity=entity, measures=("count",), group=()) is Verdict.ALLOWED, entity
+
+
+def test_every_reportable_entity_is_decided() -> None:
+    """Lane B: a new entity is protected or named as not about people, never open by accident."""
+    discover_modules()
+    undecided = set(registered_entities()) - set(PROTECTED) - set(NOT_ABOUT_PEOPLE)
+    assert undecided == set(), "add it to PROTECTED or NOT_ABOUT_PEOPLE in domain/people.py"
+    assert not set(PROTECTED) & set(NOT_ABOUT_PEOPLE)
