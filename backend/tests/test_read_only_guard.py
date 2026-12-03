@@ -6,7 +6,7 @@ consumer added after them must pass `when_read_only=` explicitly: Keep("D-201: .
 reason, Skip(PausedCategory...) or, for schedules running queued jobs, Refuse(...). There is no
 ratchet: a converted entry may stay listed (it is simply declared now).
 
-How to declare: docs/architecture/entitlements.md.
+How to declare: architecture/entitlements.md in the docs folder.
 """
 
 import ast
@@ -175,7 +175,7 @@ def test_a_new_schedule_declares_its_read_only_policy() -> None:
     assert undeclared == [], (
         "these schedules must pass when_read_only=Keep('D-201: ...'), Skip(...) or Refuse(...) "
         "and walk tenants with app.shared.tenants.each_tenant (ADR-055; "
-        "docs/architecture/entitlements.md)"
+        "architecture/entitlements.md in the docs folder)"
     )
 
 
@@ -187,7 +187,7 @@ def test_a_new_consumer_declares_its_read_only_policy() -> None:
     )
     assert undeclared == [], (
         "these consumers must pass when_read_only=Keep('D-201: ...') or Skip(...) (ADR-055; "
-        "docs/architecture/entitlements.md)"
+        "architecture/entitlements.md in the docs folder)"
     )
 
 
