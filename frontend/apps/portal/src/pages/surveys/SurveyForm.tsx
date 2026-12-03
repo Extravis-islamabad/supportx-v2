@@ -143,14 +143,27 @@ export function SurveyForm({
             />
           );
         }
+        // A label's `for` names only the text box; a group of choices is named on the group
+        // itself, so a screen reader reads the question with its options (lane C).
+        const isText = question.kind === 'text';
         return (
           <Form.Item
             key={question.key}
             label={question.label}
-            htmlFor={id}
+            htmlFor={isText ? id : undefined}
             required={needed(question)}
           >
-            {control}
+            {isText ? (
+              control
+            ) : (
+              <div
+                role={question.kind === 'multi' ? 'group' : 'radiogroup'}
+                aria-label={question.label}
+                aria-required={needed(question)}
+              >
+                {control}
+              </div>
+            )}
           </Form.Item>
         );
       })}

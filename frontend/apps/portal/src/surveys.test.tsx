@@ -96,6 +96,8 @@ describe('portal: your surveys', () => {
       });
     });
     expect(await screen.findByText('After closure')).toBeTruthy();
+    // The choices are named by their question for screen readers (lane C).
+    expect(screen.getByRole('radiogroup', { name: 'How did we do?' })).toBeTruthy();
     const form = `portal-survey-form-${INVITE.invite_id}`;
     expect(screen.getByTestId(`${form}-send`).hasAttribute('disabled')).toBe(true);
     expect(screen.queryByText('What went wrong?')).toBeNull();
