@@ -1701,6 +1701,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | report_viewer | `reports.export` | all | all |
 | report_viewer | `reports.view` | all | all |
 | report_viewer | `requests.view` | all | all |
+| report_viewer | `surveys.view_results` | all | all |
 | requester | `knowledge.view` | own | own |
 | requester | `profile.edit` | own | own |
 | requester | `requests.approve` | all | all |
