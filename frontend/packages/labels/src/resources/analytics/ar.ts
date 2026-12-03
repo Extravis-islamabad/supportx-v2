@@ -54,7 +54,7 @@ export const ar: LabelResource = {
     'متوسط الوقت حتى أول رد حسب المجموعة خلال آخر 30 يومًا.',
   'dashboard_widget.first_response_sla': 'أول رد في الوقت',
   'dashboard_widget.first_response_sla.description':
-    'نسبة الحوادث التي رُد عليها ضمن مستوى الخدمة.',
+    'نسبة حوادث آخر 30 يومًا التي رُد عليها ضمن مستوى الخدمة.',
   'dashboard_widget.my_groups_queue': 'طابور مجموعاتي',
   'dashboard_widget.my_groups_queue.description':
     'الحوادث المفتوحة لمجموعاتك حسب المجموعة والأولوية.',
@@ -126,11 +126,12 @@ export const ar: LabelResource = {
   'dashboard_widget.resolved_today': 'المحلولة اليوم',
   'dashboard_widget.resolved_today.description': 'الحوادث المحلولة في آخر 24 ساعة.',
   'dashboard_widget.sla_at_risk': 'اتفاقية الخدمة معرضة للخطر',
-  'dashboard_widget.sla_at_risk.description': 'حوادث على وشك تجاوز مستوى الخدمة.',
+  'dashboard_widget.sla_at_risk.description': 'حوادث مفتوحة على وشك تجاوز مستوى الخدمة.',
   'dashboard_widget.sla_breached': 'تجاوز اتفاقية الخدمة',
-  'dashboard_widget.sla_breached.description': 'حوادث تجاوزت مستوى الخدمة.',
+  'dashboard_widget.sla_breached.description': 'حوادث مفتوحة تجاوزت مستوى الخدمة.',
   'dashboard_widget.sla_breaches_by_technician': 'تجاوزات الخدمة حسب الفني',
-  'dashboard_widget.sla_breaches_by_technician.description': 'مستويات الخدمة المتجاوزة حسب الفني.',
+  'dashboard_widget.sla_breaches_by_technician.description':
+    'الحوادث المحلولة في آخر 30 يومًا التي تجاوزت مستوى الخدمة، حسب الفني.',
   'dashboard_widget.time_to_resolve_30_days': 'زمن الحل (30 يومًا)',
   'dashboard_widget.time_to_resolve_30_days.description': 'متوسط زمن الحل دون وقت الإيقاف المؤقت.',
   'dashboard_widget.unassigned_by_site': 'غير المسندة حسب الموقع',

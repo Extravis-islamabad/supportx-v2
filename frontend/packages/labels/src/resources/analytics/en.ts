@@ -53,7 +53,7 @@ export const en = {
     'Average time to the first answer, by group, the last 30 days.',
   'dashboard_widget.first_response_sla': 'First response on time',
   'dashboard_widget.first_response_sla.description':
-    'Share of incidents answered within their service level.',
+    'Share of incidents in the last 30 days answered within their service level.',
   'dashboard_widget.my_groups_queue': "My groups' queue",
   'dashboard_widget.my_groups_queue.description':
     'Open incidents of your groups, by group and priority.',
@@ -129,12 +129,14 @@ export const en = {
   'dashboard_widget.resolved_today': 'Resolved today',
   'dashboard_widget.resolved_today.description': 'Incidents resolved in the last 24 hours.',
   'dashboard_widget.sla_at_risk': 'SLA at risk',
-  'dashboard_widget.sla_at_risk.description': 'Incidents close to missing their service level.',
+  'dashboard_widget.sla_at_risk.description':
+    'Open incidents close to missing their service level.',
   'dashboard_widget.sla_breached': 'SLA breached',
-  'dashboard_widget.sla_breached.description': 'Incidents that missed their service level.',
+  'dashboard_widget.sla_breached.description':
+    'Open incidents that have missed their service level.',
   'dashboard_widget.sla_breaches_by_technician': 'SLA breaches by technician',
   'dashboard_widget.sla_breaches_by_technician.description':
-    'Missed service levels, by technician.',
+    'Incidents resolved in the last 30 days that missed their service level, by technician.',
   'dashboard_widget.time_to_resolve_30_days': 'Time to resolve (30 days)',
   'dashboard_widget.time_to_resolve_30_days.description':
     'Average time to resolve, paused time left out.',

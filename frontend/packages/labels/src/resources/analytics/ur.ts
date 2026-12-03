@@ -54,7 +54,7 @@ export const ur: LabelResource = {
     'پچھلے 30 دن میں پہلے جواب تک اوسط وقت، بلحاظ گروپ۔',
   'dashboard_widget.first_response_sla': 'بروقت پہلا جواب',
   'dashboard_widget.first_response_sla.description':
-    'سروس لیول کے اندر جواب پانے والے واقعات کا تناسب۔',
+    'پچھلے 30 دنوں کے واقعات میں سے سروس لیول کے اندر جواب پانے والوں کا تناسب۔',
   'dashboard_widget.my_groups_queue': 'میرے گروپوں کی قطار',
   'dashboard_widget.my_groups_queue.description':
     'آپ کے گروپوں کے کھلے واقعات، بلحاظ گروپ اور ترجیح۔',
@@ -130,12 +130,12 @@ export const ur: LabelResource = {
   'dashboard_widget.resolved_today': 'آج حل شدہ',
   'dashboard_widget.resolved_today.description': 'پچھلے 24 گھنٹوں میں حل شدہ واقعات۔',
   'dashboard_widget.sla_at_risk': 'ایس ایل اے خطرے میں',
-  'dashboard_widget.sla_at_risk.description': 'وہ واقعات جو سروس لیول سے چوکنے کے قریب ہیں۔',
+  'dashboard_widget.sla_at_risk.description': 'کھلے واقعات جو سروس لیول سے چوکنے کے قریب ہیں۔',
   'dashboard_widget.sla_breached': 'ایس ایل اے کی خلاف ورزی',
-  'dashboard_widget.sla_breached.description': 'وہ واقعات جو سروس لیول پورا نہ کر سکے۔',
+  'dashboard_widget.sla_breached.description': 'کھلے واقعات جو سروس لیول پورا نہ کر سکے۔',
   'dashboard_widget.sla_breaches_by_technician': 'ایس ایل اے خلاف ورزیاں بلحاظ تکنیکی ماہر',
   'dashboard_widget.sla_breaches_by_technician.description':
-    'چوکے گئے سروس لیول، بلحاظ تکنیکی ماہر۔',
+    'پچھلے 30 دنوں میں حل ہونے والے وہ واقعات جو سروس لیول سے چوک گئے، بلحاظ تکنیکی ماہر۔',
   'dashboard_widget.time_to_resolve_30_days': 'حل کا وقت (30 دن)',
   'dashboard_widget.time_to_resolve_30_days.description': 'حل کا اوسط وقت، رکے ہوئے وقت کے بغیر۔',
   'dashboard_widget.unassigned_by_site': 'سائٹ کے لحاظ سے غیر تفویض شدہ',
