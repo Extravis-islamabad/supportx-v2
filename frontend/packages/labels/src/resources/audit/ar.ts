@@ -1229,6 +1229,8 @@ export const ar: LabelResource = {
   'event_type.knowledge.type.saved': 'حُفظ نوع مقالة معرفة',
   'event_type.knowledge.vote.saved': 'حُفظ تقييم مقالة معرفة',
   'event_type.licensing.entitlement.changed': 'تم تغيير الخطة أو الترخيص',
+  'event_type.licensing.expiry_warning.raised': 'الترخيص ينتهي قريبًا',
+  'event_type.licensing.limit_warning.raised': 'حدّ في الخطة يكاد يُستنفد',
   'event_type.metadata.custom_field.changed': 'تغيّر حقل مخصص',
   'event_type.metadata.custom_field.seal_changed': 'بدأ ختم حقل مخصص أو انتهى',
   'event_type.metadata.custom_field.seal_paused': 'توقف ختم حقل مخصص',

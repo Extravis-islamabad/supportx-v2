@@ -1237,6 +1237,8 @@ export const en = {
   'event_type.knowledge.type.saved': 'Knowledge article type saved',
   'event_type.knowledge.vote.saved': 'Knowledge article vote saved',
   'event_type.licensing.entitlement.changed': 'Plan or licence changed',
+  'event_type.licensing.expiry_warning.raised': 'Licence ends soon',
+  'event_type.licensing.limit_warning.raised': 'Plan limit nearly used up',
   'event_type.metadata.custom_field.changed': 'Custom field changed',
   'event_type.metadata.custom_field.seal_changed': 'Custom field sealing started or finished',
   'event_type.metadata.custom_field.seal_paused': 'Custom field sealing paused',

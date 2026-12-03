@@ -174,6 +174,32 @@ During the grace period, responses to tenant admins carry `SupportX-Licence-Stat
 returns `admin_warning: true`, so the console can show a banner ("Licence warning: renew before the
 grace period ends to avoid read-only mode.").
 
+## Warnings before limits and expiry (REQ-ADM-110)
+
+Tenant admins hear about a problem before it happens:
+
+- **In the console** (`packages/ui` `LicenceBanners`), admins only, each dismissible for the
+  browser session until it changes. It shows a counted limit at 90 % use (9 of 10 technicians)
+  and the licence ending 30, 7 and 1 days ahead. It only displays what `GET /api/v1/entitlements`
+  says (rule 5f).
+- **As a notification** (`licensing__warnings`, hourly), to the holders of `licence.manage` only,
+  with counts and dates only. The events are `licensing.limit_warning.raised` and
+  `licensing.expiry_warning.raised`, and the notifications are `licence.limit_warning` and
+  `licence.expiry_warning`. It runs in read-only mode too (D-201: licence notices are kept).
+
+Each notice is claimed once in `processed_events` (no table of its own), keyed in
+`licensing/domain/warnings.py`:
+
+- **Limit:** tenant, limit, the limit's value, the term and the UTC month. A raised limit or a
+  new or renewed term warns again at once. While use stays at 90 % or more, admins are told **at
+  most once a month**.
+- **Expiry:** tenant, term and step (30, 7, 1). Each step is told once per term.
+
+Claims live as long as `processed_events_retention_days` (30 by default, 7 at least). **If
+retention is set below 31 days, the limit notice can repeat about once per retention period**
+while use stays at 90 % or more, because the month's claim is pruned before the month ends. The
+console banner shows the ongoing state in between.
+
 ## GET /api/v1/entitlements
 
 For the UI to hide menus it cannot use and show notices. The server stays the real enforcement.

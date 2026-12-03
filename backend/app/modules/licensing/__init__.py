@@ -64,7 +64,11 @@ from app.modules.licensing.service.subscriptions import (
     apply_subscription,
     current_subscription,
 )
+from app.modules.licensing.service.warnings import SCHEDULE as WARNINGS_SCHEDULE
+from app.modules.licensing.service.warnings import WHEN_READ_ONLY as WARNINGS_WHEN_READ_ONLY
+from app.modules.licensing.service.warnings import warning_sweep
 from app.shared.api.ratelimit import RATE_LIMITER_STATE, RateLimiter
+from app.shared.schedules import ScheduleSpec
 from app.shared.tenants import WriteState, register_write_state
 
 if TYPE_CHECKING:
@@ -326,7 +330,19 @@ module = ModuleSpec(
     realtime=REALTIME_ROUTES,
     # Who sees licence warnings (and, later, imports licences).
     permissions=[PermissionSpec("licence.manage")],
+    # REQ-ADM-110: limit and expiry warnings, hourly (D-201: kept in read-only mode).
+    # D-201: licence warnings keep running under a read-only licence (an admin most needs them
+    # then); the sweep walks each_tenant with this declaration.
+    schedules=[
+        ScheduleSpec(
+            WARNINGS_SCHEDULE,
+            3600,
+            warning_sweep,
+            when_read_only=WARNINGS_WHEN_READ_ONLY,
+        )
+    ],
 )
+
 
 __all__ = [
     "Edition",
