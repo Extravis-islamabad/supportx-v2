@@ -51,6 +51,7 @@ from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.history import Change, Source
 from app.shared.history.conflicts import stale_version
 from app.shared.ids import new_id
+from app.shared.tenants import Keep
 
 NOT_A_COMPONENT = "asset_not_a_component"  # D-157: the narrow path fits components only
 _HOLDER = "holder"  # how a refused holder change names the field (D-157)
@@ -329,4 +330,5 @@ OWNER_SITE_CHANGED = ConsumerSpec(
     name="assets__owner_site_changed",
     event_types=("identity_access.user.updated",),
     handler=_on_user_updated,
+    when_read_only=Keep("D-201: consistency, assets follow their owner"),
 )

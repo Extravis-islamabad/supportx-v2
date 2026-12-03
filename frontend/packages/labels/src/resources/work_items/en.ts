@@ -3035,6 +3035,7 @@ export const en = {
   'work_item.field.scheduled_end': 'Scheduled end',
   'work_item.field.scheduled_start': 'Scheduled start',
   'work_item.field.site_id': 'Site',
+  'work_item.field.sla_actions_skipped': 'SLA actions skipped',
   'work_item.field.sla_escalation': 'SLA escalation',
   'work_item.field.sla_on_restore': 'Service level at restore',
   'work_item.field.sla_policy_id': 'SLA policy',

@@ -534,6 +534,8 @@ export const en = {
   'cmdb_skip_reason.hidden': 'You cannot see this asset',
   'cmdb_state_category.active': 'Active',
   'cmdb_state_category.end_of_life': 'End of life',
+  'cmdb_sync_failure.read_only_mode':
+    'The licence is read-only, so queued sync runs do not run. Run the sync again once the licence is restored.',
   'cmdb_sync_failure.unexpected':
     'The run stopped unexpectedly. It will run again at its next turn.',
   'cmdb_sync_outcome.created': 'Created',

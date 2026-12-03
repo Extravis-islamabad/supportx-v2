@@ -535,6 +535,8 @@ export const ur: LabelResource = {
   'cmdb_skip_reason.hidden': 'آپ یہ اثاثہ نہیں دیکھ سکتے',
   'cmdb_state_category.active': 'فعال',
   'cmdb_state_category.end_of_life': 'عمر ختم',
+  'cmdb_sync_failure.read_only_mode':
+    'لائسنس صرف پڑھنے کے لیے ہے، اس لیے قطار میں موجود ہم آہنگی نہیں چلتی۔ لائسنس بحال ہونے کے بعد ہم آہنگی دوبارہ چلائیں۔',
   'cmdb_sync_failure.unexpected': 'عمل غیر متوقع طور پر رک گیا۔ یہ اپنی اگلی باری پر پھر چلے گا۔',
   'cmdb_sync_outcome.created': 'بنایا گیا',
   'cmdb_sync_outcome.failed': 'ناکام',

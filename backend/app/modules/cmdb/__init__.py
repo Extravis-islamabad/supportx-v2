@@ -56,6 +56,7 @@ from app.modules.cmdb.service.catalogue import (
     RECORD_DOWNTIME,
     VIEW,
 )
+from app.modules.cmdb.service.downtimes import WHEN_READ_ONLY as DOWNTIME_STATES_READ_ONLY
 from app.modules.cmdb.service.downtimes import on_downtime_changed, run_downtime_states
 from app.modules.cmdb.service.impact import (
     AffectedUsers,
@@ -64,6 +65,7 @@ from app.modules.cmdb.service.impact import (
     ImpactService,
     impact_of,
 )
+from app.modules.cmdb.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.cmdb.service.imports import run_cmdb_imports
 from app.modules.cmdb.service.linked import (
     CiLinkedRecord,
@@ -89,9 +91,11 @@ from app.modules.cmdb.service.open_counts import (
 )
 from app.modules.cmdb.service.realtime import CHANNELS, ROUTES, ci_field_publications
 from app.modules.cmdb.service.refs import CiRef, can_link, can_see, ci_refs, visible_ci_ids
+from app.modules.cmdb.service.sync import WHEN_READ_ONLY as SYNC_RUNS_READ_ONLY
 from app.modules.cmdb.service.sync import on_asset_changed, run_sync_rules
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 FEATURE = "cmdb"
 _ASSET_MANAGER: tuple[tuple[str, Scope], ...] = (("asset_manager", "all"),)
@@ -136,20 +140,27 @@ module = ModuleSpec(
             name="cmdb__asset_sync",
             event_types=("assets.asset.changed",),
             handler=on_asset_changed,
+            when_read_only=Keep("D-201: consistency, CIs follow their assets"),
         ),
         # S5b: a work item's downtime onto each CI it names (REQ-CMDB-020; lane A's event).
         ConsumerSpec(
             name="cmdb__downtimes",
             event_types=("work_items.downtime.changed",),
             handler=on_downtime_changed,
+            when_read_only=Keep("D-201: consistency, downtimes onto their CIs"),
         ),
     ],
     # Queued, hourly and incremental sync runs, claimed once per tenant (S4a); queued imports (S4b).
     schedules=[
-        ScheduleSpec("cmdb__sync_runs", 30, run_sync_rules),
-        ScheduleSpec("cmdb__imports", 5, run_cmdb_imports),
+        ScheduleSpec("cmdb__sync_runs", 30, run_sync_rules, when_read_only=SYNC_RUNS_READ_ONLY),
+        ScheduleSpec("cmdb__imports", 5, run_cmdb_imports, when_read_only=IMPORTS_READ_ONLY),
         # S5b: downtimes become active and completed as time passes (REQ-CMDB-020 AC1).
-        ScheduleSpec("cmdb__downtime_states", 60, run_downtime_states),
+        ScheduleSpec(
+            "cmdb__downtime_states",
+            60,
+            run_downtime_states,
+            when_read_only=DOWNTIME_STATES_READ_ONLY,
+        ),
     ],
 )
 

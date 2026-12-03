@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +35,7 @@ from app.modules.work_items.infra.models import WorkItemDraft
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.fields import Binding, field_cipher_for, purpose
 from app.shared.ids import new_id
+from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
 DRAFT = purpose(module="work_items", what="draft")
@@ -211,13 +212,17 @@ async def purge_old(session: AsyncSession, now: datetime) -> int:
     return int(getattr(result, "rowcount", 0) or 0)
 
 
+# ADR-055 (D-201): housekeeping keeps running.
+WHEN_READ_ONLY = Keep("D-201: housekeeping, old drafts go")
+
+
 async def purge_schedule(database: Database, settings: Settings) -> None:
     """Daily, every tenant: drafts older than 30 days go."""
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
     now = datetime.now(UTC)
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="work_items__drafts_purge", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             await purge_old(session, now)
 
@@ -233,6 +238,7 @@ OWNER_LEFT = ConsumerSpec(
     name="work_items__drafts_owner_left",
     event_types=("identity_access.user.status_changed",),
     handler=on_user_status_changed,
+    when_read_only=Keep("D-201: housekeeping, a leaver's drafts"),
 )
 
 

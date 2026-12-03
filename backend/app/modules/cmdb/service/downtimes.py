@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -45,6 +45,7 @@ from app.modules.identity_access import Subject
 from app.shared.events import record_event
 from app.shared.history import Change, Source, record_changes
 from app.shared.ids import new_id
+from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
 
@@ -494,12 +495,16 @@ async def sweep_tenant(session: AsyncSession, now: datetime | None = None) -> in
     return moved
 
 
+# ADR-055 (D-201): a downtime's state is time, not an automation.
+WHEN_READ_ONLY = Keep("D-201: downtime windows follow the clock; intake reads them")
+
+
 async def run_downtime_states(database: Database, settings: Settings) -> None:
     """Schedule: every tenant's due downtimes move state (REQ-CMDB-020 AC1)."""
     del settings
-    async with database.platform_session() as session:
-        tenants = list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="cmdb__downtime_states", when_read_only=WHEN_READ_ONLY
+    ):
         try:
             async with database.tenant_session(TenantContext(tenant)) as session:
                 await sweep_tenant(session)

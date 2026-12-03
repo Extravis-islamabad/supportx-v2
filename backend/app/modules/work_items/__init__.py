@@ -125,10 +125,15 @@ from app.modules.work_items.service import (
 )
 from app.modules.work_items.service.access import permissions
 from app.modules.work_items.service.approvals import APPROVER_LEFT, inactive_approvers_schedule
+from app.modules.work_items.service.approvals import WHEN_READ_ONLY as INACTIVE_APPROVERS_READ_ONLY
 from app.modules.work_items.service.asset_link_port import PORT as ASSET_LINK_PORT
 from app.modules.work_items.service.automated import register_triggers
 from app.modules.work_items.service.automation import register_types
+from app.modules.work_items.service.bulk import WHEN_READ_ONLY as BULK_JOBS_READ_ONLY
 from app.modules.work_items.service.change_guard import register as register_change_guard
+from app.modules.work_items.service.change_reminders import (
+    WHEN_READ_ONLY as CHANGE_REMINDERS_READ_ONLY,
+)
 from app.modules.work_items.service.closing import (
     register_open_work,
     register_requester_channel,
@@ -139,6 +144,7 @@ from app.modules.work_items.service.closing import (
 from app.modules.work_items.service.conversations import RequesterReply, add_requester_reply
 from app.modules.work_items.service.custom_values import HIDDEN_LINE as SEALED_HIDDEN_LINE
 from app.modules.work_items.service.custom_values import open_sealed_changes
+from app.modules.work_items.service.drafts import WHEN_READ_ONLY as DRAFTS_PURGE_READ_ONLY
 from app.modules.work_items.service.external_problems import (
     clear_problem_kind_labels,
     create_from_external_problem,
@@ -150,12 +156,24 @@ from app.modules.work_items.service.file_access import FILE_ACCESS
 from app.modules.work_items.service.kept_informed import KEPT_INFORMED
 from app.modules.work_items.service.person_records import records_requested_by
 from app.modules.work_items.service.realtime import CHANNELS, ROUTES
+from app.modules.work_items.service.reminders import WHEN_READ_ONLY as PERSONAL_REMINDERS_READ_ONLY
+from app.modules.work_items.service.repeat_rules import WHEN_READ_ONLY as REPEAT_INCIDENTS_READ_ONLY
 from app.modules.work_items.service.reporting import register_sources, unregister_sources
+from app.modules.work_items.service.request_approval_reminders import (
+    WHEN_READ_ONLY as REQUEST_APPROVAL_REMINDERS_READ_ONLY,
+)
+from app.modules.work_items.service.resolution import WHEN_READ_ONLY as AUTO_CLOSE_READ_ONLY
+from app.modules.work_items.service.sealing_job import WHEN_READ_ONLY as CUSTOM_FIELD_SEAL_READ_ONLY
+from app.modules.work_items.service.search_rebuild import (
+    WHEN_READ_ONLY as SEARCH_TEXT_REBUILD_READ_ONLY,
+)
 from app.modules.work_items.service.sla import register_sla
 from app.modules.work_items.service.stage_approvals import register as register_stage_approvals
 from app.modules.work_items.service.survey_sending import SURVEY_SENDING
 from app.modules.work_items.service.surveys import PERMISSIONS as SURVEY_PERMISSIONS
+from app.modules.work_items.service.task_reminders import WHEN_READ_ONLY as TASK_REMINDERS_READ_ONLY
 from app.modules.work_items.service.usage import register_record_usage
+from app.modules.work_items.service.view_audit import WHEN_READ_ONLY as VIEW_AUDIT_READ_ONLY
 from app.modules.work_items.service.work_items import labels_of
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.schedules import ScheduleSpec
@@ -363,43 +381,84 @@ module = ModuleSpec(
     # REQ-INC-096: resolved records the requester was told about close after N business days.
     schedules=[
         # REQ-INC-019: kept drafts untouched for 30 days go (lane B).
-        ScheduleSpec("work_items__drafts_purge", 86400, drafts.purge_schedule),
+        ScheduleSpec(
+            "work_items__drafts_purge",
+            86400,
+            drafts.purge_schedule,
+            when_read_only=DRAFTS_PURGE_READ_ONLY,
+        ),
         # D-176: shared views whose filter names a restricted or sealed field go private.
         ScheduleSpec(
-            "work_items__view_audit", view_audit.AUDIT_EVERY_SECONDS, view_audit.audit_schedule
+            "work_items__view_audit",
+            view_audit.AUDIT_EVERY_SECONDS,
+            view_audit.audit_schedule,
+            when_read_only=VIEW_AUDIT_READ_ONLY,
         ),
         # ADR-047 §6: types marked by a custom field's rule change get their search text rebuilt.
-        ScheduleSpec("work_items__search_text_rebuild", 60, search_rebuild.rebuild_schedule),
+        ScheduleSpec(
+            "work_items__search_text_rebuild",
+            60,
+            search_rebuild.rebuild_schedule,
+            when_read_only=SEARCH_TEXT_REBUILD_READ_ONLY,
+        ),
         # Sensitive custom fields: stored values follow the mark (WP-057 S3b-2b).
-        ScheduleSpec("work_items__custom_field_seal", 30, sealing_job.seal_schedule),
-        ScheduleSpec("work_items__auto_close", 900, resolution.auto_close_schedule),
+        ScheduleSpec(
+            "work_items__custom_field_seal",
+            30,
+            sealing_job.seal_schedule,
+            when_read_only=CUSTOM_FIELD_SEAL_READ_ONLY,
+        ),
+        ScheduleSpec(
+            "work_items__auto_close",
+            900,
+            resolution.auto_close_schedule,
+            when_read_only=AUTO_CLOSE_READ_ONLY,
+        ),
         # REQ-SR-023 AC3: daily, no approval waits on someone no longer active.
-        ScheduleSpec("work_items__inactive_approvers", 86400, inactive_approvers_schedule),
+        ScheduleSpec(
+            "work_items__inactive_approvers",
+            86400,
+            inactive_approvers_schedule,
+            when_read_only=INACTIVE_APPROVERS_READ_ONLY,
+        ),
         # Bulk jobs (WP-020d): picked up within seconds of being asked for, like people imports.
-        ScheduleSpec("work_items__bulk_jobs", 5, bulk.run_bulk_jobs),
+        ScheduleSpec(
+            "work_items__bulk_jobs", 5, bulk.run_bulk_jobs, when_read_only=BULK_JOBS_READ_ONLY
+        ),
         # WP-044c D16 (REQ-PRB-068): repeat incident rules, every 15 minutes, without AI.
-        ScheduleSpec("work_items__repeat_incidents", 900, repeat_rules.repeat_schedule),
+        ScheduleSpec(
+            "work_items__repeat_incidents",
+            900,
+            repeat_rules.repeat_schedule,
+            when_read_only=REPEAT_INCIDENTS_READ_ONLY,
+        ),
         # WP-045d S3 (REQ-CHG-091, -105): change reminders, each raised once.
         ScheduleSpec(
             "work_items__change_reminders",
             change_reminders.EVERY_SECONDS,
             change_reminders.reminders_schedule,
+            when_read_only=CHANGE_REMINDERS_READ_ONLY,
         ),
         # WP-047a S3a (REQ-SR-034): request approval reminders and escalation, each slot once.
         ScheduleSpec(
             "work_items__request_approval_reminders",
             request_approval_reminders.EVERY_SECONDS,
             request_approval_reminders.reminders_schedule,
+            when_read_only=REQUEST_APPROVAL_REMINDERS_READ_ONLY,
         ),
         # WP-046a S1 (REQ-INC-073 AC2, -076): task reminders and overdue tasks, each raised once.
         ScheduleSpec(
             "work_items__task_reminders",
             task_reminders.EVERY_SECONDS,
             task_reminders.reminders_schedule,
+            when_read_only=TASK_REMINDERS_READ_ONLY,
         ),
         # WP-046a S2 (REQ-INC-082 AC1): personal reminders, each alert raised once.
         ScheduleSpec(
-            "work_items__personal_reminders", reminders.EVERY_SECONDS, reminders.reminders_schedule
+            "work_items__personal_reminders",
+            reminders.EVERY_SECONDS,
+            reminders.reminders_schedule,
+            when_read_only=PERSONAL_REMINDERS_READ_ONLY,
         ),
     ],
 )
