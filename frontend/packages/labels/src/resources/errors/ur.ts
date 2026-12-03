@@ -442,7 +442,7 @@ export const ur: LabelResource = {
   'errors.field.catalog_item_limit_reached':
     'آپ اس کی حد کے اندر پہلے ہی درخواست کر چکے ہیں ({{days}} دنوں میں {{limit}}): {{earlier}} دیکھیں۔',
   'errors.field.catalog_item_limit_reached_unnamed':
-    'اس کی حد کے اندر یہ پہلے ہی مانگا جا چکا ہے ({{days}} دنوں میں {{limit}})۔',
+    'یہ چیز اس وقت اس شخص کے لیے طلب نہیں کی جا سکتی۔',
   'errors.field.catalog_item_not_found': 'کیٹلاگ سے ایسا آئٹم منتخب کریں جو آپ کے لیے دستیاب ہو۔',
   'errors.field.catalog_item_not_requestable':
     'ایسی شائع شدہ سروس آئٹم منتخب کریں جس کی لوگ درخواست کر سکیں۔',

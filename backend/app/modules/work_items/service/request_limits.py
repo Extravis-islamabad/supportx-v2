@@ -4,7 +4,8 @@ An item may allow at most N requests per person within D days (the person the re
 on behalf of someone, else the requester). Requests cancelled or rejected do not count. Over the
 limit the item says what happens:
 
-- "refuse": the request is refused, naming the person's most recent one (AC1);
+- "refuse": the request is refused, naming the person's most recent one when the asker may see
+  it, else with a generic message (AC1);
 - "extra_approval": it is accepted with one more approval stage, by the requested-for person's
   manager (AC2). An item with stages gets that stage last; a single-stage item runs on the
   stages engine with its own stage first; an item with no approval gets the manager's.
@@ -84,7 +85,9 @@ def _with_extra_stage(item: service_catalog.RequestItem) -> service_catalog.Requ
             comments_required=item.comments_required,
         )
         return replace(item, stages=(first, extra), uses_stages=True)
-    return replace(item, needs_approval=True, approvers=((True, None),))
+    # On the stages engine even here: the extra stage never takes the item's self-approval, so a
+    # manager asking for their own report cannot approve it themselves (lane B, #735).
+    return replace(item, needs_approval=True, uses_stages=True, stages=(extra,))
 
 
 async def apply(
@@ -93,13 +96,18 @@ async def apply(
     """The item as this request takes it: as is, with an extra stage, or refused (422)."""
     if item.request_limit is None or item.request_limit_days is None:
         return item
+    # Two submits at the limit would both count below it: one at a time per tenant, item and person,
+    # until the transaction ends (lane B, #735).
+    key = f"cat022:{subject.tenant_id}:{item.item_id}:{person}"  # tenant too: no cross-tenant clash
+    await session.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0))))
     count, latest = await _earlier(session, item.item_id, person, item.request_limit_days)
     if count < item.request_limit:
         return item
     if item.over_limit == EXTRA_APPROVAL:
         return _with_extra_stage(item)
-    # Named only when the asker may see it: asking on behalf of someone never reveals their
-    # other requests (the coordinator); the code stays the same either way.
+    # Detailed only when the asker may see the earlier request; otherwise fully generic (no
+    # number, count or period), so asking on behalf never reveals someone's requests (the
+    # coordinator's ruling on #735). The code is the same either way.
     named = await _seen_by(session, subject, latest)
     raise ValidationFailed(
         errors=[
@@ -107,11 +115,11 @@ async def apply(
                 field="body.catalog_item_id",
                 code=REACHED,
                 message_key=f"errors.field.{REACHED}" + ("" if named else "_unnamed"),
-                params={
-                    **({"earlier": named} if named else {}),
-                    "limit": item.request_limit,
-                    "days": item.request_limit_days,
-                },
+                params=(
+                    {"earlier": named, "limit": item.request_limit, "days": item.request_limit_days}
+                    if named
+                    else {}
+                ),
             )
         ]
     )

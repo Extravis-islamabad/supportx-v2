@@ -445,7 +445,7 @@ export const en = {
   'errors.field.catalog_item_limit_reached':
     'You already asked for this within its limit ({{limit}} in {{days}} days): see {{earlier}}.',
   'errors.field.catalog_item_limit_reached_unnamed':
-    'This was already asked for within its limit ({{limit}} in {{days}} days).',
+    "This item can't be requested for this person right now.",
   'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',
