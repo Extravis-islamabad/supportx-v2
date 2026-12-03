@@ -348,8 +348,8 @@ async def post_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 # model fails mid-way. Every check runs before the first byte (the first piece is read before
 # the response starts), so a refusal is the usual problem response, never half a stream. Stop: the
 # browser aborts, the server cancels the body, the gateway closes the model's stream and logs the
-# call as stopped. The stream's own transaction: a request's session ends before a streaming
-# body runs.
+# call as stopped. The checks run in a short transaction of their own, committed before the answer
+# streams: no pooled connection is held while the model writes (lane B's #723 review).
 
 STREAM_MEDIA = "application/x-ndjson"
 
@@ -419,9 +419,11 @@ async def stream_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         names=call.names, max_tokens=call.max_tokens, outcome=outcome,
     )  # fmt: skip
     first = await _first(pieces, close)
+    # Committed and the connection back in the pool before the answer streams (lane B, #723): a
+    # long local answer must never hold a pooled connection; the gateway logs in its own.
+    await close(None)
 
     async def lines() -> AsyncIterator[bytes]:
-        error: BaseException | None = None
         try:
             if first is not None:
                 yield _line({"t": first})
@@ -430,11 +432,6 @@ async def stream_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
             yield _line({"done": True, "call_id": outcome.call_id, "model": outcome.model})
         except ServiceUnavailable as failed:  # the model stopped answering mid-way
             yield _line({"error": failed.instance_code})
-        except BaseException as stopped:  # Stop: the gateway logged it; nothing to keep
-            error = stopped
-            raise
-        finally:
-            await close(error)
 
     return _streaming(lines())
 
@@ -471,9 +468,9 @@ async def stream_summary(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         names=call.conversation.names, max_tokens=400, outcome=outcome,
     )  # fmt: skip
     first = await _first(pieces, close)
+    await close(None)  # no pooled connection held while the model writes (lane B, #723)
 
     async def lines() -> AsyncIterator[bytes]:
-        error: BaseException | None = None
         try:
             if first is not None:
                 yield _line({"t": first})
@@ -482,18 +479,16 @@ async def stream_summary(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
             if outcome.call_id is None:  # no answer at all: nothing to keep
                 yield _line({"error": "ai_unavailable"})
                 return
-            row = await summaries.store(
-                session, subject, call, text=outcome.text, model=outcome.model,
-                call_id=outcome.call_id,
-            )  # fmt: skip
-            out = SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE)
+            # A short transaction of its own, only for a complete answer: a stopped stream
+            # never gets here, so it opens nothing and keeps nothing.
+            async with database.tenant_session(tenant) as kept:
+                row = await summaries.store(
+                    kept, subject, call, text=outcome.text, model=outcome.model,
+                    call_id=outcome.call_id,
+                )  # fmt: skip
+                out = SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE)
             yield _line({"done": True, "summary": out.model_dump(mode="json")})
         except ServiceUnavailable as failed:
             yield _line({"error": failed.instance_code})
-        except BaseException as stopped:  # Stop: rolled back, nothing stored
-            error = stopped
-            raise
-        finally:
-            await close(error)
 
     return _streaming(lines())

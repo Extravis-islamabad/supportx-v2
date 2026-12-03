@@ -8,13 +8,14 @@
 - The call log is isolated per tenant (RLS), and its text is cleared after the retention period.
 """
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import timedelta
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import asyncpg
 import pytest
@@ -679,3 +680,72 @@ async def test_an_opening_bracket_never_closed_holds_back_no_more_than_a_placeho
     assert first == "Start "
     assert tail in second  # released once past HOLD_MAX, not at the end
     assert "⟦" not in "".join([first, second, *rest])
+
+
+# --- lane B's #723 review: no pooled connection held while the model writes ---------------------
+
+
+class Waiting(FakeProvider):
+    """Streams one piece, then waits until released (a long local answer)."""
+
+    def __init__(self) -> None:
+        super().__init__("waiting")
+        self.release = asyncio.Event()
+
+    async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
+        del request
+        yield "First words "
+        await self.release.wait()
+        yield "and the rest."
+
+
+async def test_a_streamed_answer_holds_no_pooled_connection_while_the_model_writes(
+    world: World,
+) -> None:
+    """With a pool of one connection, a plain request still gets it while a stream is open."""
+    from app.core.database import Database, create_engine  # noqa: PLC0415 - this test only
+    from app.modules.ai import (  # noqa: PLC0415
+        ConversationText,
+        register_conversation_source,
+        unregister_conversation_source,
+    )
+    from app.modules.ai.api.routes import WritingIn, stream_writing  # noqa: PLC0415
+
+    record = uuid.uuid4()
+    world.visible.add(record)
+
+    async def conversation(*_args: object) -> ConversationText:
+        return ConversationText(
+            record_id=record, display_id="INC-1", title="Printer jams", description="It jams.",
+            entries=(), last_entry_id=None, names=(), private_included=False,
+        )  # fmt: skip
+
+    one = Database(
+        create_engine(world.db.app_url, application_name="t", pool_size=1, max_overflow=0,
+                      pool_timeout=3.0)
+    )  # fmt: skip
+    provider = Waiting()
+    register_conversation_source("incident", conversation)
+    try:
+        response = await stream_writing(
+            record_type="incident",
+            record_id=record,
+            body=WritingIn(mode="draft", kind="note", instruction="Help"),
+            subject=subject(world.tenant, "incidents.view", "incidents.reply", USE_WRITING),
+            gateway=Gateway(provider, one),
+            database=one,
+            tenant=TenantContext(world.tenant),
+        )
+        # Our route yields bytes only (NDJSON lines).
+        body = cast("AsyncIterator[bytes]", aiter(response.body_iterator))
+        assert b"First words" in await anext(body)  # the stream is open, the model still writing
+        # The one connection is free: a plain request gets it at once (pool_timeout is 3 s).
+        async with one.tenant_session(TenantContext(world.tenant)) as session:
+            assert (await session.execute(text("SELECT 1"))).scalar() == 1
+        provider.release.set()
+        rest = b"".join([piece async for piece in body])
+        assert b"and the rest." in rest
+        assert b'"done": true' in rest
+    finally:
+        unregister_conversation_source("incident")
+        await one.dispose()

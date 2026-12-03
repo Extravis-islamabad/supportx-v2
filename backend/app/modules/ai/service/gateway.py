@@ -115,6 +115,8 @@ class Gateway:
         self.database = database
 
     async def _write(self, session: AsyncSession, subject: Subject, **fields: object) -> uuid.UUID:
+        # Its own transaction whenever the app has a database: a streamed answer's caller has
+        # closed its session by the time the call is logged (the streaming routes, #723).
         if self.database is None:
             return (await calls.record_call(session, **fields)).id
         context = TenantContext(subject.tenant_id, subject.user_id)
