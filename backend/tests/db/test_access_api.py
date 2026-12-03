@@ -481,6 +481,47 @@ async def test_custom_role_permissions_and_conditions_apply_to_lists(world: Worl
     assert all(u["last_login_at"] is None for u in listed)
 
 
+async def test_the_compiled_subject_names_every_role_it_holds_by_id(world: World) -> None:
+    """DSH-027: a dashboard shared with a role matches `Subject.role_ids`, custom roles too
+    (they have no key); a role taken away is gone from the next compile."""
+    from app.modules.identity_access import subject_for  # noqa: PLC0415 - this test only
+
+    a = world.a
+    role = (await world.create_role(a, a.admin, "Dashboard readers", [])).json()
+    added = await world.call("PUT", f"/users/{a.tech}/roles/{role['id']}", a, a.admin)
+    assert added.status_code == 204, added.text
+
+    async def role_ids() -> frozenset[uuid.UUID]:
+        async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+            return (await subject_for(session, a.tenant, a.tech)).role_ids
+
+    held = await role_ids()
+    assert uuid.UUID(role["id"]) in held
+    assert len(held) >= 2  # the system technician role is there by its ID too
+    removed = await world.call("DELETE", f"/users/{a.tech}/roles/{role['id']}", a, a.admin)
+    assert removed.status_code == 204, removed.text
+    assert uuid.UUID(role["id"]) not in await role_ids()
+
+
+async def test_the_share_ports_name_only_live_roles_and_console_people(world: World) -> None:
+    """DSH-027's principal checks: a live role of this tenant; an active console person, never a
+    requester-only account and never another tenant's."""
+    from app.modules.identity_access import (  # noqa: PLC0415 - this test only
+        active_staff_user_ids,
+        existing_role_ids,
+    )
+
+    a, b = world.a, world.b
+    role = uuid.UUID((await world.create_role(a, a.admin, "Viewers", [])).json()["id"])
+    theirs = uuid.UUID((await world.create_role(b, b.admin, "Theirs", [])).json()["id"])
+    unknown = uuid.uuid4()
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await existing_role_ids(session, [role, theirs, unknown]) == {role}
+        staff = await active_staff_user_ids(session, [a.tech, a.requester, b.tech, unknown])
+        assert staff == {a.tech}
+        assert await existing_role_ids(session, []) == frozenset()
+
+
 async def test_site_membership_widens_a_site_scope(world: World) -> None:
     a = world.a
     site = await world.call(
