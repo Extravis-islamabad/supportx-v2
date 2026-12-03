@@ -1737,6 +1737,7 @@ class AuthService:
         except ValueError:
             raise PermissionDenied(code=previews.ENDED) from None
         now = self.clock.now()
+        hidden = False
         async with self.database.tenant_session(admin) as db:
             preview = await previews.live(db, preview_id, admin.user_id, session_id, now)
             if preview is not None:
@@ -1744,17 +1745,20 @@ class AuthService:
                     admin.tenant_id, admin.user_id, db, source=admin.access_source
                 )
                 person_subject = await policy.subject(admin.tenant_id, preview.person_id, db)
-                if previews.allowed(admin_subject, person_subject):
-                    if request.method in PREVIEW_METHODS:  # a refused write was never seen
-                        route = request.scope.get("route")
-                        seen = getattr(route, "path", None) or request.url.path
-                        await previews.note_route(db, preview.id, seen)
-                else:
+                route = request.scope.get("route")
+                seen = getattr(route, "path", None) or previews.UNROUTED
+                if not previews.allowed(admin_subject, person_subject):
                     await previews.end(db, admin.user_id, preview.id, "refused_later", now)
                     preview = None
+                elif previews.personal(seen):
+                    hidden = True  # condition 5: the person's private things, even as GETs
+                elif request.method in PREVIEW_METHODS:  # a refused write was never seen
+                    await previews.note_route(db, preview.id, seen)
         # Refused only now, so an end written above (expired, refused_later) is committed.
         if preview is None:
             raise PermissionDenied(code=previews.ENDED)
+        if hidden:
+            raise PermissionDenied(code=previews.NOT_AVAILABLE)
         return TenantContext(
             tenant_id=admin.tenant_id,
             user_id=preview.person_id,

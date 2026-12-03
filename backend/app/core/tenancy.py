@@ -161,13 +161,12 @@ def with_support(context: TenantContext) -> TenantContext:
     if support is None or context.tenant_id != support.tenant_id:
         return context
     if support.previewed_by is not None:
-        # PRT-032: a session the request opens as the previewed person is read-only and names the
-        # admin too; one the code opens as someone else (the admin's own audit) is unchanged.
-        if context.user_id == support.user_id and context.previewed_by is None:
-            return replace(
-                context, previewed_by=support.previewed_by, preview_id=support.preview_id
-            )
-        return context
+        # PRT-032 (lane B's #739 review): every session the request opens is read-only and names
+        # the admin, whoever it is opened as (the person, or no one for side work), except the
+        # admin's own: the routes-seen note and the preview audit.
+        if context.user_id == support.previewed_by or context.previewed_by is not None:
+            return context
+        return replace(context, previewed_by=support.previewed_by, preview_id=support.preview_id)
     if context.support_grant_id is not None:
         return context
     return replace(

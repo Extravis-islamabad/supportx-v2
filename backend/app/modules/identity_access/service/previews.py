@@ -37,9 +37,42 @@ HANDOFF_SECONDS = 60
 DEFAULT_MINUTES = 15
 ROUTES_SEEN_CAP = 500
 
+NOT_AVAILABLE = "preview_not_available"
 NOT_ALLOWED = "preview_not_allowed"
 ENDED = "preview_ended"
 HANDOFF_INVALID = "preview_handoff_invalid"
+
+# The person's private things, refused in a preview even as a GET (lane B's condition 5): a
+# preview shows what the person is offered, never their drafts, inbox, account, security, MFA,
+# API keys, reminders or saved filters. The session layer's own routes (/auth/*: me, sessions)
+# read the admin's session, never the person's, so the header changes nothing there. Templates
+# as routers declare them (no /api/v1); a prefix covers everything under it, a "*" part matches
+# any one segment.
+# tests/test_preview_personal_areas.py checks each still names real routes.
+API_PREFIX = "/api/v1"
+UNROUTED = "(unrouted)"  # never a raw path: it can carry record ids (lane B)
+PERSONAL_AREAS: tuple[str, ...] = (
+    "/account",  # profile, MFA, security activity, preferences
+    "/api-keys",
+    "/drafts",
+    "/my-reminders",
+    "/notifications",
+    "/*/saved-views",  # saved filters, per record type
+    "/*/list-settings",
+)
+
+
+def personal(template: str) -> bool:
+    """Whether a route template is one of the person's private areas."""
+    parts = template.removeprefix(API_PREFIX).strip("/").split("/")
+    for area in PERSONAL_AREAS:
+        wanted = area.strip("/").split("/")
+        if len(parts) >= len(wanted) and all(
+            w in ("*", p) for w, p in zip(wanted, parts, strict=False)
+        ):
+            return True
+    return False
+
 
 # Compiles a person's subject on the strict side (condition 4): (session, tenant, user) -> Subject.
 Compile = Callable[[AsyncSession, uuid.UUID, uuid.UUID], Awaitable[Subject]]
@@ -200,3 +233,31 @@ async def note_route(session: AsyncSession, preview_id: uuid.UUID, seen: str) ->
         )
         .values(routes_seen=UserPreview.routes_seen.op("||")(func.jsonb_build_array(seen)))
     )
+
+
+NOTICE_DAYS = 30
+NOTICE_LIMIT = 10
+
+
+async def of_person(
+    session: AsyncSession, person_id: uuid.UUID, now: datetime
+) -> list[UserPreview]:
+    """The person's recent previews, newest first: "An admin previewed your view" (D-143).
+
+    Empty when the tenant turned the notice off (`preview_notice`, on by default). Only previews
+    that were opened in the portal (claimed) count: a started one never shown showed nothing.
+    """
+    notice = await session.scalar(select(IdentitySettings.preview_notice))
+    if notice is False:
+        return []
+    rows = await session.scalars(
+        select(UserPreview)
+        .where(
+            UserPreview.person_id == person_id,
+            UserPreview.claimed_at.is_not(None),
+            UserPreview.started_at >= now - timedelta(days=NOTICE_DAYS),
+        )
+        .order_by(UserPreview.started_at.desc())
+        .limit(NOTICE_LIMIT)
+    )
+    return list(rows)

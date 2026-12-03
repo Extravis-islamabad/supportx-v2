@@ -8,13 +8,28 @@ the preview header then runs as the person, read-only, audited as the admin.
 import json
 import uuid
 from datetime import timedelta
+from typing import TYPE_CHECKING
 
 import asyncpg
 import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
+from app.core.tenancy import (
+    _SUPPORT_REQUEST,
+    TenantContext,
+    close_support_scope,
+    open_support_scope,
+)
 from app.modules.identity_access.bff.cookies import DEV_COOKIE_NAME
+from app.modules.identity_access.service import previews as previews_service
 from app.modules.identity_access.tests.fake_idp import FakeUser
 from tests.db.test_auth_bff import Bff, bff
+from tooling import route_permissions
+
+if TYPE_CHECKING:
+    from app.core.database import Database
 
 __all__ = ["bff"]  # the fixture, re-used
 
@@ -184,3 +199,52 @@ async def test_previews_stay_in_their_tenant(bff: Bff) -> None:
             assert changed == "UPDATE 0"
     finally:
         await conn.close()
+
+
+async def _count(bff: Bff, table: str) -> int:
+    rows = await _sql(bff, f"SELECT count(*) AS n FROM {table}")  # noqa: S608 - constant names
+    return int(rows[0]["n"])
+
+
+async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff) -> None:
+    """Lane B's condition 6: every GET a preview can reach answers without a 5xx, and nothing
+    is written for the person (no outbox events, no notifications)."""
+    _, _, preview_id, _ = await _claimed(bff)
+    header = {"X-SupportX-Preview": preview_id}
+    gets = sorted(
+        path
+        for method, path, _, _ in route_permissions.api_routes(bff.app)
+        # /auth/*: the session layer answers from the admin's own session (never the person's)
+        if method == "GET" and "{" not in path and not path.startswith("/api/v1/auth/")
+    )
+    before = (await _count(bff, "outbox_events"), await _count(bff, "notifications"))
+    failed: dict[str, int] = {}
+    for path in gets:
+        answer = await bff.client.get(path, headers=header)
+        if answer.status_code >= 500:
+            failed[path] = answer.status_code
+        elif previews_service.personal(path):
+            assert answer.status_code == 403, (path, answer.text)  # condition 5
+    assert failed == {}, sorted(failed)
+    assert (await _count(bff, "outbox_events"), await _count(bff, "notifications")) == before
+
+
+async def test_a_session_opened_without_a_user_cannot_write_in_a_preview(bff: Bff) -> None:
+    """Lane B's #739 blocker: side work in a session opened for no one is read-only too."""
+    _, person_id, preview_id, _ = await _claimed(bff)
+    context = TenantContext(
+        bff.tenants[0], person_id, previewed_by=uuid.uuid4(), preview_id=uuid.UUID(preview_id)
+    )
+    token = open_support_scope()
+    try:
+        _SUPPORT_REQUEST.set(context)
+        database = bff.app.state.db
+        with pytest.raises(DBAPIError, match="read-only transaction"):
+            await _side_write(database, bff.tenants[0])
+    finally:
+        close_support_scope(token)
+
+
+async def _side_write(database: "Database", tenant_id: uuid.UUID) -> None:
+    async with database.tenant_session(TenantContext(tenant_id)) as session:
+        await session.execute(text("UPDATE user_previews SET version = version WHERE true"))
