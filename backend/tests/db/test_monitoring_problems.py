@@ -270,6 +270,14 @@ UNVERIFIED = [
 ]
 
 
+# Well outside the window (|now - timestamp| <= 300 is accepted). Not 301: `now` is floored here
+# and floored again by the server after the setup and the request, so crossing one second boundary
+# made the server's now t+1 and a "301 s ahead" delivery exactly 300 s ahead, accepted (#712 and
+# #713's queue groups, 2026-12-03). The 301/299 edges are pinned in test_problems_domain.py with a
+# fixed now.
+OUTSIDE = signing.TOLERANCE_SECONDS + 120
+
+
 @pytest.mark.parametrize("case", UNVERIFIED)
 async def test_every_unverified_delivery_gets_the_same_401(  # noqa: C901, PLR0912 - one branch per case, flat
     world: World, monetx: FakeMonetX, entry: FakeEntry, case: str
@@ -291,9 +299,9 @@ async def test_every_unverified_delivery_gets_the_same_401(  # noqa: C901, PLR09
     elif case == "another_connections_secret":
         headers = signing.sign([other_secret.encode()], now, body)
     elif case == "stale":
-        headers = signing.sign([used.encode()], now - 301, body)
+        headers = signing.sign([used.encode()], now - OUTSIDE, body)
     elif case == "future":
-        headers = signing.sign([used.encode()], now + 301, body)
+        headers = signing.sign([used.encode()], now + OUTSIDE, body)
     elif case == "altered_body":
         body = json.dumps({"problems": [_problem(severity="critical")]}).encode()
     elif case == "no_signature":
