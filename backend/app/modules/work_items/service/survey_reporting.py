@@ -24,7 +24,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import Select, String, and_, cast, false, func, select
+from sqlalchemy import Select, String, and_, case, cast, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.identity_access import Subject
@@ -36,13 +36,14 @@ from app.modules.work_items.infra.models import (
     SurveyResponse,
     SurveyVersion,
 )
-from app.modules.work_items.service.surveys import VIEW_RESULTS
+from app.modules.work_items.service.surveys import VIEW_RESULTS, anonymous_min_group
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.labels import label
 from app.shared.reporting import (
     Dimension,
     DimensionKind,
     ReportingSource,
+    SmallGroups,
     register_names,
     register_source,
     unregister_names,
@@ -64,6 +65,10 @@ SURVEY_ANSWER = "survey_answer_value"
 SEP = ":"
 YES_NO = {"yes": "filter.yes", "no": "filter.no"}  # a yes/no answer's codes (SV2)
 CHANNELS = frozenset({"portal", "mail", "mobile"})  # where a survey was answered (SV2)
+# The record's type when the survey was sent (SV2's survey_invites.record_type, granted by
+# 0222); NULL on sendings before SV2. Labels work_item_type.*.
+RECORD_TYPE = "record_type"
+RECORD_TYPES = frozenset({"incident", "service_request"})
 SURVEY_AND_CODE = 2  # "<survey>:<code>"
 SURVEY_QUESTION_CODE = 3  # "<survey>:<question>:<code>"
 
@@ -84,6 +89,23 @@ def _live_invites() -> Any:  # noqa: ANN401 - SQL condition
     return and_(SurveyInvite.deleted_at.is_(None), SurveyInvite.is_test.is_(False))
 
 
+def _of_survey(table: Any) -> Any:  # noqa: ANN401 - SQL join condition
+    """The row's survey, for whether it is anonymous (D-199)."""
+    return and_(
+        SurveyDefinition.id == table.definition_id,
+        SurveyDefinition.tenant_id == table.tenant_id,
+    )
+
+
+def _protected(identity: Any, *also: Any) -> Any:  # noqa: ANN401 - SQL expressions
+    """D-199: `identity` when the row is an anonymous survey's answer, else NULL."""
+    return case((and_(SurveyDefinition.anonymous.is_(True), *also), identity))
+
+
+_RECORD_TYPE_FIELD = FilterField(SurveyInvite.record_type, FieldType.ENUM, values=RECORD_TYPES)
+_RECORD_TYPE_DIMENSION = Dimension(_D.CODE, label_prefix="work_item_type")
+
+
 # --- invites -------------------------------------------------------------------------------------
 
 INVITE_FIELDS = ResourceFields(
@@ -93,6 +115,7 @@ INVITE_FIELDS = ResourceFields(
         "sent_at": FilterField(SurveyInvite.sent_at, FieldType.DATETIME, sortable=True),
         "answered_at": FilterField(SurveyInvite.answered_at, FieldType.DATETIME),
         "answered": FilterField(SurveyInvite.answered_at.is_not(None), FieldType.BOOLEAN),
+        RECORD_TYPE: _RECORD_TYPE_FIELD,
     },
     id_column=SurveyInvite.id,
     default_sort=("-sent_at",),
@@ -102,6 +125,7 @@ INVITE_DIMENSIONS: Mapping[str, Dimension] = {
     "sent_at": Dimension(_D.DATETIME),
     "answered_at": Dimension(_D.DATETIME),
     "answered": Dimension(_D.BOOLEAN),
+    RECORD_TYPE: _RECORD_TYPE_DIMENSION,
 }
 
 # --- responses -----------------------------------------------------------------------------------
@@ -116,6 +140,7 @@ RESPONSE_FIELDS = ResourceFields(
         # SV2's closed set (survey_answers.py): portal, mail, mobile; labels survey_channel.*.
         "channel": FilterField(SurveyResponse.channel, FieldType.ENUM, values=CHANNELS),
         "answered_at": FilterField(SurveyResponse.answered_at, FieldType.DATETIME, sortable=True),
+        RECORD_TYPE: _RECORD_TYPE_FIELD,
     },
     id_column=SurveyResponse.id,
     default_sort=("-answered_at",),
@@ -125,6 +150,7 @@ RESPONSE_DIMENSIONS: Mapping[str, Dimension] = {
     SURVEY_LEVEL: Dimension(_D.REFERENCE, reference=SURVEY_LEVEL),
     "channel": Dimension(_D.CODE, label_prefix="survey_channel"),
     "answered_at": Dimension(_D.DATETIME),
+    RECORD_TYPE: _RECORD_TYPE_DIMENSION,
 }
 
 # --- answers -------------------------------------------------------------------------------------
@@ -143,6 +169,7 @@ ANSWER_FIELDS = ResourceFields(
             FieldType.STRING,
         ),
         "answered_at": FilterField(SurveyResponse.answered_at, FieldType.DATETIME, sortable=True),
+        RECORD_TYPE: _RECORD_TYPE_FIELD,
     },
     id_column=SurveyAnswer.id,
     default_sort=("-answered_at",),
@@ -152,6 +179,7 @@ ANSWER_DIMENSIONS: Mapping[str, Dimension] = {
     SURVEY_QUESTION: Dimension(_D.REFERENCE, reference=SURVEY_QUESTION),
     SURVEY_ANSWER: Dimension(_D.REFERENCE, reference=SURVEY_ANSWER),
     "answered_at": Dimension(_D.DATETIME),
+    RECORD_TYPE: _RECORD_TYPE_DIMENSION,
 }
 
 
@@ -168,7 +196,11 @@ def may_report(subject: Subject) -> bool:
 
 def invite_rows(subject: Subject) -> Select[Any]:
     """Live, real sendings (never test ones), or nothing without the right at scope all."""
-    rows = select(SurveyInvite.id).where(_live_invites())
+    rows = (
+        select(SurveyInvite.id)
+        .join(SurveyDefinition, _of_survey(SurveyInvite))
+        .where(_live_invites())
+    )
     return rows if may_report(subject) else rows.where(false())
 
 
@@ -183,6 +215,7 @@ def response_rows(subject: Subject) -> Select[Any]:
                 SurveyInvite.tenant_id == SurveyResponse.tenant_id,
             ),
         )
+        .join(SurveyDefinition, _of_survey(SurveyResponse))
         .where(SurveyResponse.deleted_at.is_(None), _live_invites())
     )
     return rows if may_report(subject) else rows.where(false())
@@ -206,6 +239,7 @@ def answer_rows(subject: Subject) -> Select[Any]:
                 SurveyInvite.tenant_id == SurveyResponse.tenant_id,
             ),
         )
+        .join(SurveyDefinition, _of_survey(SurveyResponse))
         .where(
             SurveyAnswer.deleted_at.is_(None),
             SurveyResponse.deleted_at.is_(None),
@@ -224,11 +258,13 @@ class _SurveySource:
         rows: Any,  # noqa: ANN401 - Callable[[Subject], Select[Any]]
         fields: ResourceFields,
         dimensions: Mapping[str, Dimension],
+        protected: Any,  # noqa: ANN401 - SQL expression: an anonymous survey's response, or NULL
     ) -> None:
         self._entity = entity
         self._rows = rows
         self._fields = fields
         self._dimensions = dimensions
+        self._protected = protected
 
     @property
     def entity(self) -> str:
@@ -246,8 +282,11 @@ class _SurveySource:
         return VIEW_RESULTS
 
     async def source(self, session: AsyncSession, subject: Any) -> ReportingSource:  # noqa: ANN401 - Subject; the port is typed for shared code
-        """The entity as `subject` may report on it (all of it at scope all, else nothing)."""
-        del session
+        """The entity as `subject` may report on it (all of it at scope all, else nothing).
+
+        D-199: a group holding fewer than the tenant's minimum of anonymous surveys' responses
+        (default 5, never below 3; lane A's survey settings) is withheld.
+        """
         if not isinstance(subject, Subject):
             raise TypeError(subject)
         return ReportingSource(
@@ -256,13 +295,26 @@ class _SurveySource:
             fields=self._fields,
             dimensions=self._dimensions,
             list_path=LIST_PATH,
+            small_groups=SmallGroups(self._protected, await anonymous_min_group(session)),
         )
 
 
 SOURCES = (
-    _SurveySource(INVITE, invite_rows, INVITE_FIELDS, INVITE_DIMENSIONS),
-    _SurveySource(RESPONSE, response_rows, RESPONSE_FIELDS, RESPONSE_DIMENSIONS),
-    _SurveySource(ANSWER, answer_rows, ANSWER_FIELDS, ANSWER_DIMENSIONS),
+    # An invite is protected once answered: "answered" is what the anonymous person did.
+    _SurveySource(
+        INVITE,
+        invite_rows,
+        INVITE_FIELDS,
+        INVITE_DIMENSIONS,
+        _protected(SurveyInvite.id, SurveyInvite.answered_at.is_not(None)),
+    ),
+    _SurveySource(
+        RESPONSE, response_rows, RESPONSE_FIELDS, RESPONSE_DIMENSIONS, _protected(SurveyResponse.id)
+    ),
+    # Answers count their responses: one person's answers to several questions are one.
+    _SurveySource(
+        ANSWER, answer_rows, ANSWER_FIELDS, ANSWER_DIMENSIONS, _protected(SurveyResponse.id)
+    ),
 )
 
 

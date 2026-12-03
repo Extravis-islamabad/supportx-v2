@@ -23,11 +23,12 @@ from app.modules.analytics.service.compiler import (
     compile_report,
     drill_all,
     drill_filter,
+    withhold_small_groups,
 )
 from app.modules.analytics.service.runner import age_bounds, bucket_bounds
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.labels import missing_labels
-from app.shared.reporting import Dimension, DimensionKind, ReportingSource
+from app.shared.reporting import Dimension, DimensionKind, ReportingSource, SmallGroups
 
 _T = Table(
     "items",
@@ -304,3 +305,79 @@ def test_a_definition_without_withheld_fields_compiles_as_before() -> None:
         now=NOW,
         zone="UTC",
     )
+
+
+# --- D-199: small groups of protected contributions (anonymous survey results) --------------
+
+
+def _guarded(minimum: int) -> ReportingSource:
+    return replace(_source(), small_groups=SmallGroups(_T.c.technician_id, minimum))
+
+
+def test_a_guarded_source_counts_its_protected_rows_last_and_never_orders_by_them() -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"], order="value_desc"),
+        _guarded(5),
+        now=NOW,
+        zone="UTC",
+    )
+    grouped, totals = _sql(compiled.grouped), _sql(compiled.totals)
+    assert compiled.minimum_group == 5
+    for sql in (grouped, totals):
+        assert (
+            sql.split("\nFROM ")[0]
+            .rstrip()
+            .endswith("count(DISTINCT items.technician_id) AS protected")
+        ), sql
+    assert "ORDER BY protected" not in grouped
+    assert compile_report(_definition(), _source(), now=NOW, zone="UTC").minimum_group is None
+
+
+# minimum, groups as (key, value, protected), totals -> rows shown, totals, groups withheld
+SMALL: list[tuple[str, int, list[tuple[str, int, int]], tuple[int, int], list[Any], Any, int]] = [
+    ("four of five is withheld", 5, [("a", 4, 4), ("b", 9, 5)], (13, 9), [("b", 9)], None, 1),
+    ("exactly the minimum shows", 5, [("b", 5, 5)], (5, 5), [("b", 5)], 5, 0),
+    ("a raised minimum hides five", 6, [("b", 5, 5)], (5, 5), [], None, 1),
+    ("three shows at the lowest minimum", 3, [("c", 3, 3)], (3, 3), [("c", 3)], 3, 0),
+    ("two never shows", 3, [("c", 2, 2)], (2, 2), [], None, 1),
+    ("nothing protected is never withheld", 5, [("n", 1, 0)], (1, 0), [("n", 1)], 1, 0),
+    ("one protected answer hides a big group", 5, [("m", 40, 1)], (40, 1), [], None, 1),
+    ("small totals alone are withheld", 5, [], (4, 4), [], None, 0),
+]
+
+
+@pytest.mark.parametrize(
+    ("minimum", "groups", "totals", "rows", "total", "withheld"),
+    [c[1:] for c in SMALL],
+    ids=[c[0] for c in SMALL],
+)
+def test_small_groups_and_the_totals_that_would_reveal_them_are_withheld(
+    minimum: int,
+    groups: list[tuple[str, int, int]],
+    totals: tuple[int, int],
+    rows: list[Any],
+    total: Any,  # noqa: ANN401 - a count or None
+    withheld: int,
+) -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"]),
+        _guarded(minimum),
+        now=NOW,
+        zone="UTC",
+    )
+    shown = withhold_small_groups(compiled, groups, totals)
+    assert shown.rows == rows
+    assert shown.totals == (total,)
+    assert shown.groups == withheld
+    assert shown.totals_withheld is (total is None)
+
+
+def test_without_the_rule_nothing_is_withheld_or_dropped() -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"]),
+        _source(),
+        now=NOW,
+        zone="UTC",
+    )
+    shown = withhold_small_groups(compiled, [("a", 1)], (1,))
+    assert (shown.rows, shown.totals, shown.groups) == ([("a", 1)], (1,), 0)

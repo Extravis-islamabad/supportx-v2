@@ -632,6 +632,7 @@ export const ar: LabelResource = {
   'report_field.product_type_id': 'نوع المنتج',
   'report_field.purchase_price': 'سعر الشراء',
   'report_field.purchase_tax': 'ضريبة الشراء',
+  'report_field.record_type': 'نوع السجل',
   'report_field.resolution_breached': 'تأخر الحل',
   'report_field.resolution_due_at': 'موعد الحل',
   'report_field.resolution_sla_state': 'اتفاقية الحل',
@@ -832,6 +833,8 @@ export const ar: LabelResource = {
   'reports.sheet_records': 'السجلات',
   'reports.sheet_summary': 'الملخص',
   'reports.show_more': 'عرض المزيد',
+  'reports.small_groups_withheld':
+    'أُخفيت بعض النتائج لحماية إجابات الاستبيانات المجهولة: لا تظهر المجموعة إلا إذا ضمّت {{minimum}} ردود على الأقل، وتُخفى المجاميع إذا كانت ستكشف مجموعة مخفية.',
   'reports.star': 'إضافة إلى المفضلة',
   'reports.then_by': 'ثم حسب',
   'reports.timeout_seconds': 'الحد الزمني للتقرير على الشاشة (ثوانٍ)',

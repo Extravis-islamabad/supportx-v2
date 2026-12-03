@@ -21,6 +21,7 @@ from sqlalchemy import (
     case,
     cast,
     column,
+    distinct,
     func,
     literal,
     or_,
@@ -61,6 +62,39 @@ class CompiledReport:
     totals: Select[Any]  # one row: measures over every visible record
     groups: tuple[CompiledGroup, ...]
     measures: tuple[MeasureSpec, ...]
+    # D-199: grouped and totals end with one more column, the protected contributions counted;
+    # `withhold_small_groups` reads and drops it. None: the source has no such rule.
+    minimum_group: int | None = None
+
+
+@dataclass(frozen=True)
+class Withheld:
+    """A run's rows and totals after D-199's rule, and how many groups it withheld."""
+
+    rows: list[Any]
+    totals: tuple[Any, ...]
+    groups: int
+    totals_withheld: bool
+
+
+def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals: Any) -> Withheld:  # noqa: ANN401 - a result row
+    """Drop each group counting 1 to minimum - 1 protected contributions, and the guard column.
+
+    The totals are withheld (None) when they count too few themselves, or when any group was
+    withheld: the totals less the groups shown would give that group away.
+    """
+    minimum = compiled.minimum_group
+    if minimum is None:
+        return Withheld(list(rows), tuple(totals), 0, totals_withheld=False)
+
+    def small(count: Any) -> bool:  # noqa: ANN401 - a COUNT result
+        return 0 < int(count or 0) < minimum
+
+    kept = [tuple(r)[:-1] for r in rows if not small(r[-1])]
+    withheld = len(rows) - len(kept)
+    hide_totals = withheld > 0 or small(totals[-1])
+    shown = tuple(None for _ in compiled.measures) if hide_totals else tuple(totals)[:-1]
+    return Withheld(kept, shown, withheld, totals_withheld=hide_totals)
 
 
 def _invalid(field: str, code: str) -> NoReturn:
@@ -388,18 +422,28 @@ def compile_report(
         _measure_sql(spec, source, now, f"measures[{i}]").label(f"m{i}")
         for i, spec in enumerate(specs)
     ]
+    small = source.small_groups
+    # D-199: the protected contributions, counted last and dropped by withhold_small_groups.
+    guard = [] if small is None else [func.count(distinct(small.counted)).label("protected")]
     base = source.rows.where(where)
-    totals = base.with_only_columns(*values, maintain_column_froms=True)
+    totals = base.with_only_columns(*values, *guard, maintain_column_froms=True)
     grouped = totals
     if keys:
-        grouped = base.with_only_columns(*keys, *values, maintain_column_froms=True).group_by(
-            *[k.element for k in keys]
-        )
+        grouped = base.with_only_columns(
+            *keys, *values, *guard, maintain_column_froms=True
+        ).group_by(*[k.element for k in keys])
         grouped = grouped.order_by(*_order(definition.order, keys, values))
         limit = definition.limit
         if limit is not None:
             grouped = grouped.limit(limit + 1)  # one extra row tells the caller it was cut
-    return CompiledReport(grouped, where, totals, tuple(groups), tuple(specs))
+    return CompiledReport(
+        grouped,
+        where,
+        totals,
+        tuple(groups),
+        tuple(specs),
+        minimum_group=small.minimum if small is not None else None,
+    )
 
 
 def _order(
