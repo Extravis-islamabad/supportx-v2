@@ -31,12 +31,18 @@ describe('charts by keyboard (REQ-DSH-047)', () => {
         option={BARS}
         ariaLabel="Open by priority"
         points={POINTS}
+        roleDescription="Chart"
         onSelect={(i) => picked.push(i)}
       />,
     );
     const chart = screen.getByTestId('chart');
     expect(chart.getAttribute('tabindex')).toBe('0');
+    // An application region, so screen readers pass it the arrows (lane C's #726 review).
+    expect(chart.getAttribute('role')).toBe('application');
+    expect(chart.getAttribute('aria-roledescription')).toBe('Chart');
+    fireEvent.focus(chart);
     fireEvent.keyDown(chart, { key: 'ArrowRight' });
+    expect(chart.style.outline).not.toBe(''); // a visible ring when used by keyboard (WCAG 2.4.7)
     fireEvent.keyDown(chart, { key: 'ArrowRight' });
     expect(screen.getByTestId('chart-point').textContent).toBe('P2: 7');
     expect(screen.getByTestId('chart-point').getAttribute('aria-live')).toBe('polite');
@@ -47,6 +53,7 @@ describe('charts by keyboard (REQ-DSH-047)', () => {
     expect(screen.getByTestId('chart-point').textContent).toBe('P3: 1');
     fireEvent.blur(chart);
     expect(screen.getByTestId('chart-point').textContent).toBe('');
+    expect(chart.style.outline).toBe('');
   });
 
   it('right to left: the right arrow goes back, as the axis is mirrored', () => {
@@ -71,7 +78,9 @@ describe('charts by keyboard (REQ-DSH-047)', () => {
     options.length = 0;
     render(<Chart option={BARS} ariaLabel="y" />);
     expect((options.at(-1) as { aria: { decal: { show: boolean } } }).aria.decal.show).toBe(false);
-    // Without points, a chart is not a keyboard stop (its table view is).
-    expect(screen.getAllByTestId('chart').at(-1)?.getAttribute('tabindex')).toBeNull();
+    // Without points, a chart is not a keyboard stop (its table view is) and stays an image.
+    const still = screen.getAllByTestId('chart').at(-1);
+    expect(still?.getAttribute('tabindex')).toBeNull();
+    expect(still?.getAttribute('role')).toBe('img');
   });
 });

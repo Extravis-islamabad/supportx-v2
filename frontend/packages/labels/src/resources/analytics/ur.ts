@@ -730,6 +730,7 @@ export const ur: LabelResource = {
   'reports.changed_from_hint':
     'یہ تبدیلیاں محفوظ نہیں ہیں۔ واپس جانے کے لیے ری سیٹ کریں، یا انہیں اپنی رپورٹ کے طور پر محفوظ کریں۔',
   'reports.chart': 'چارٹ',
+  'reports.chart_role': 'چارٹ',
   'reports.chart_summary_one':
     '{{field}} کے مطابق {{count}} گروپ کا چارٹ؛ نیچے جدول میں وہی اعداد ہیں۔',
   'reports.chart_summary_other':

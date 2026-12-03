@@ -733,6 +733,7 @@ export const en = {
   'reports.changed_from_hint':
     'These changes are not saved. Reset to go back, or save them as your own report.',
   'reports.chart': 'Chart',
+  'reports.chart_role': 'Chart',
   'reports.chart_summary_one':
     'Chart of {{count}} group by {{field}}; the table below has the same numbers.',
   'reports.chart_summary_other':

@@ -14,7 +14,15 @@ import {
   type EChartsType,
 } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
-import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+} from 'react';
 
 import { needsPatterns, nextPoint } from './a11y';
 import { withTokenColours } from './themeColours';
@@ -50,6 +58,17 @@ export interface ChartProps {
    * points with the tooltip shown, Enter drills down like a click, and the point is announced.
    */
   points?: string[];
+  /** What a keyboard chart is called by screen readers ("chart"), already translated. */
+  roleDescription?: string;
+}
+
+/** Whether the element has keyboard focus; a browser without `:focus-visible` says yes. */
+function focusVisible(element: Element): boolean {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return true;
+  }
 }
 
 // Read by screen readers, never seen (the tooltip shows the same).
@@ -67,7 +86,14 @@ const HIDDEN = {
  * and grid lines from the theme tokens), so it follows light, dark and high contrast, and
  * mirrors for right-to-left.
  */
-export function Chart({ option, ariaLabel, height = 320, onSelect, points }: ChartProps) {
+export function Chart({
+  option,
+  ariaLabel,
+  height = 320,
+  onSelect,
+  points,
+  roleDescription,
+}: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
   const select = useRef(onSelect);
@@ -77,6 +103,7 @@ export function Chart({ option, ariaLabel, height = 320, onSelect, points }: Cha
   const { token } = theme.useToken();
   const { direction } = useContext(ConfigProvider.ConfigContext);
   const [active, setActive] = useState(-1);
+  const [ring, setRing] = useState(false);
 
   // ECharts draws axis labels, axis lines and legends in its own fixed greys, which read dim on
   // dark surfaces (QA9-V-03): they take the theme's colours unless the chart set its own.
@@ -150,10 +177,17 @@ export function Chart({ option, ariaLabel, height = 320, onSelect, points }: Cha
     const next = nextPoint(event.key, active, count, direction === 'rtl');
     if (next === null) return;
     event.preventDefault();
+    setRing(true);
     setActive(next);
     point(next);
   };
+  const onFocus = (event: FocusEvent<HTMLDivElement>) => {
+    // A visible ring for keyboard focus (WCAG 2.4.7), not for a mouse click; moving through the
+    // points always shows it.
+    setRing(focusVisible(event.currentTarget));
+  };
   const onBlur = () => {
+    setRing(false);
     setActive(-1);
     chart.current?.dispatchAction({ type: 'downplay' });
     chart.current?.dispatchAction({ type: 'hideTip' });
@@ -163,15 +197,25 @@ export function Chart({ option, ariaLabel, height = 320, onSelect, points }: Cha
     <div style={{ position: 'relative' }}>
       <div
         ref={ref}
-        role="img"
+        // A keyboard chart is an application region, so screen readers in browse mode pass it the
+        // arrow keys (lane C's #726 review); a chart with nothing to reach stays an image.
+        role={count > 0 ? 'application' : 'img'}
+        aria-roledescription={count > 0 ? roleDescription : undefined}
         aria-label={ariaLabel}
         tabIndex={count > 0 ? 0 : undefined}
         onKeyDown={count > 0 ? onKeyDown : undefined}
+        onFocus={count > 0 ? onFocus : undefined}
         onBlur={count > 0 ? onBlur : undefined}
         // Canvas text and tooltips take their direction from here, stated, not inherited by
         // chance (QA WP-035 BUG-02).
         dir={direction === 'rtl' ? 'rtl' : 'ltr'}
-        style={{ width: '100%', height, cursor: onSelect ? 'pointer' : undefined }}
+        style={{
+          width: '100%',
+          height,
+          cursor: onSelect ? 'pointer' : undefined,
+          outline: ring ? `2px solid ${token.colorPrimary}` : undefined,
+          outlineOffset: ring ? 2 : undefined,
+        }}
         data-testid="chart"
       />
       {count > 0 && (

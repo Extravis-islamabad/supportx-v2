@@ -874,6 +874,7 @@ export function Results({
         option={option}
         ariaLabel={summary}
         points={points}
+        roleDescription={t('reports.chart_role')}
         height={chartHeight}
         onSelect={(index) => {
           const rows = rowsByCategory[index];
