@@ -1,17 +1,6 @@
 import { CopyOutlined, HomeOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  Button,
-  Input,
-  Modal,
-  Result,
-  Select,
-  Space,
-  Switch,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
+import { Button, Input, Modal, Result, Select, Space, Tag } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -44,13 +33,13 @@ import {
   useAccess,
   useAppearance,
   useConflict,
-  useConflictRetry,
   useFormProblem,
   WriteButton,
   usePageCrumbs,
 } from '@supportx/ui';
 
 import { DashboardView } from './DashboardView';
+import { ShareDialog } from './ShareDialog';
 import { dashboardName } from './names';
 
 /** Dashboards on screen follow changes made elsewhere (rule c; REQ-DSH-028 AC2 for un-sharing). */
@@ -299,7 +288,7 @@ export function DashboardPage({ dashboardRef, home }: { dashboardRef: string; ho
   const problem = useFormProblem();
   const conflict = useConflict();
   // Sharing is a one-step change: "Keep my changes" makes it again on the saved version.
-  const shareConflict = useConflictRetry();
+  const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(
     () => new URLSearchParams(window.location.search).get('edit') === '1',
   );
@@ -490,31 +479,15 @@ export function DashboardPage({ dashboardRef, home }: { dashboardRef: string; ho
               </Link>
             )}
             {dashboard.can_edit && (
-              <Tooltip title={can('dashboards.share') ? undefined : t('dashboards.cannot_share')}>
-                <Space size={SPACE.xs}>
-                  <Switch
-                    size="small"
-                    checked={dashboard.shared}
-                    disabled={!can('dashboards.share')}
-                    aria-label={t('dashboards.share_everyone')}
-                    onChange={(shared) => {
-                      const share = (version: number) => {
-                        update.mutate(
-                          { changes: { shared }, version },
-                          {
-                            onError: (error) => {
-                              if (!shareConflict.take(error, share)) problem.show(error);
-                            },
-                          },
-                        );
-                      };
-                      share(dashboard.version);
-                    }}
-                    data-testid="dashboard-share"
-                  />
-                  <Typography.Text>{t('dashboards.share_everyone')}</Typography.Text>
-                </Space>
-              </Tooltip>
+              // REQ-DSH-027: share with everyone, roles, groups or people, each to view or edit.
+              <Button
+                onClick={() => {
+                  setSharing(true);
+                }}
+                data-testid="dashboard-share"
+              >
+                {t('dashboards.share')}
+              </Button>
             )}
             {actions.length > 0 && (
               <ActionBar testId="dashboard-actions" actions={actions} max={2} />
@@ -535,7 +508,18 @@ export function DashboardPage({ dashboardRef, home }: { dashboardRef: string; ho
           setEditing(false);
         }}
       />
-      <ConflictDialog {...shareConflict.dialog} fieldLabel={() => t('dashboards.share_everyone')} />
+      {sharing && (
+        <ShareDialog
+          dashboard={dashboard}
+          open={sharing}
+          onClose={() => {
+            setSharing(false);
+          }}
+          onProblem={(error) => {
+            problem.show(error);
+          }}
+        />
+      )}
       <ConflictDialog
         open={conflict.open}
         error={conflict.error}

@@ -55,7 +55,13 @@ from app.modules.analytics.domain.widgets import (
     ROLE_HOMES,
 )
 from app.modules.analytics.events import DashboardDeleted, DashboardHomeChanged, DashboardSaved
-from app.modules.analytics.infra.models import Dashboard, DashboardPreference, DashboardRoleDefault
+from app.modules.analytics.infra.models import (
+    Dashboard,
+    DashboardPreference,
+    DashboardRoleDefault,
+    DashboardShare,
+)
+from app.modules.analytics.service import dashboard_shares as shares
 from app.modules.analytics.service.library import VIEW, get_report
 from app.modules.identity_access import Subject, role_names
 from app.modules.organization import (
@@ -98,6 +104,8 @@ class DashboardView:
     can_edit: bool
     # D-152: its group was deleted, so it is its owner's private dashboard again.
     group_removed: bool = False
+    # REQ-DSH-027: who it is shared with (the API shows them to those who may edit it).
+    shares: tuple[DashboardShare, ...] = ()
 
     @property
     def shared(self) -> bool:
@@ -111,11 +119,10 @@ def _require(subject: Subject, permission: str) -> None:
 
 
 def _visible(subject: Subject) -> Any:  # noqa: ANN401 - SQLAlchemy condition
-    seen = [Dashboard.shared.is_(True), Dashboard.owner_id == subject.user_id]
-    if subject.group_ids:
-        seen.append(Dashboard.group_id.in_(sorted(subject.group_ids)))
+    # REQ-DSH-027: the shares say who sees it (everyone, a role, a group, a person); one EXISTS.
+    seen = [Dashboard.owner_id == subject.user_id, shares.shared_with(subject)]
     if subject.holds(MANAGE_DEFAULTS):
-        seen.append(Dashboard.group_id.is_not(None))  # including a removed group's (D-152)
+        seen.append(shares.any_group_share())  # including a removed group's (D-152)
     return or_(*seen)
 
 
@@ -142,11 +149,21 @@ class _Groups:
         return self._manages[group_id]
 
 
-async def _can_edit(subject: Subject, record: Dashboard, groups: _Groups) -> bool:
+async def _can_edit(
+    subject: Subject,
+    record: Dashboard,
+    groups: _Groups,
+    shared: Sequence[DashboardShare] = (),
+) -> bool:
     owner = record.owner_id == subject.user_id and subject.holds(CREATE)
     if record.group_id is None:
-        return owner or (record.shared and subject.holds(MANAGE_DEFAULTS))
-    if subject.holds(MANAGE_DEFAULTS):
+        # REQ-DSH-027 AC2: an edit share lets its people change the layout (never the shares).
+        return (
+            owner
+            or (bool(shared) and subject.holds(MANAGE_DEFAULTS))
+            or shares.may_edit_by_share(subject, shared)
+        )
+    if subject.holds(MANAGE_DEFAULTS) or shares.may_edit_by_share(subject, shared):
         return True
     if groups.removed(record):
         return owner  # the group is gone: its owner's private dashboard again
@@ -154,14 +171,17 @@ async def _can_edit(subject: Subject, record: Dashboard, groups: _Groups) -> boo
     return await groups.manages(record.group_id)
 
 
-async def _row_view(subject: Subject, record: Dashboard, groups: _Groups) -> DashboardView:
+async def _row_view(
+    subject: Subject, record: Dashboard, groups: _Groups, shared: Sequence[DashboardShare]
+) -> DashboardView:
     return DashboardView(
         ref=str(record.id),
         builtin=None,
         record=record,
         body=DashboardBody.model_validate(record.body),
-        can_edit=await _can_edit(subject, record, groups),
+        can_edit=await _can_edit(subject, record, groups, shared),
         group_removed=groups.removed(record),
+        shares=tuple(shared),
     )
 
 
@@ -169,7 +189,8 @@ async def _row_views(
     session: AsyncSession, subject: Subject, records: Sequence[Dashboard]
 ) -> list[DashboardView]:
     groups = await _Groups(session, subject).load(records)
-    return [await _row_view(subject, r, groups) for r in records]
+    found = await shares.shares_of(session, [r.id for r in records])
+    return [await _row_view(subject, r, groups, found[r.id]) for r in records]
 
 
 def _group_and_shared() -> ValidationFailed:
@@ -387,6 +408,7 @@ async def create_dashboard(  # noqa: PLR0913 - the new dashboard's parts, explic
         copied_from=copied_from,
     )
     await DashboardRepository(session).add(record)
+    await shares.sync_from_legacy(session, record, [])  # REQ-DSH-027: the table says who sees it
     await record_changes(
         session,
         record_type=RECORD_TYPE,
@@ -420,6 +442,35 @@ async def _editable(session: AsyncSession, subject: Subject, ref: str) -> Dashbo
     return found.record
 
 
+async def _check_legacy_share(
+    session: AsyncSession, subject: Subject, record: Dashboard, columns: Mapping[str, Any]
+) -> None:
+    """The old `shared`/`group_id` fields follow the share rules too (lane B's #733 review).
+
+    They can only say "everyone" and one group: on a dashboard shared in ways they cannot
+    express (roles, people, edit rights, several groups) they are refused (409), so nothing is
+    silently replaced; otherwise the change must be one the subject may make through the shares,
+    so an edit share alone never changes who sees it (403).
+    """
+    current = (await shares.shares_of(session, [record.id]))[record.id]
+    expressible = (
+        all(
+            s.principal_kind in (shares.EVERYONE, shares.GROUP) and s.access == shares.VIEW
+            for s in current
+        )
+        and sum(1 for s in current if s.principal_kind == shares.GROUP) <= 1
+    )
+    if not expressible:
+        raise Conflict(code="dashboard_shares_use_shares_endpoint")
+    wanted: list[shares.ShareSpec] = []
+    if columns.get("shared", record.shared):
+        wanted.append(shares.ShareSpec(shares.EVERYONE, None, shares.VIEW))
+    group = columns.get("group_id", record.group_id)
+    if group is not None:
+        wanted.append(shares.ShareSpec(shares.GROUP, group, shares.VIEW))
+    shares.check_may_share(subject, record, current, wanted)
+
+
 async def update_dashboard(  # noqa: PLR0913, C901 - the change, explicit; one branch per field
     session: AsyncSession,
     subject: Subject,
@@ -450,6 +501,8 @@ async def update_dashboard(  # noqa: PLR0913, C901 - the change, explicit; one b
         columns["shared"] = values["shared"]
     if columns.get("shared", record.shared) and columns.get("group_id", record.group_id):
         raise _group_and_shared()
+    if "shared" in columns or "group_id" in columns:
+        await _check_legacy_share(session, subject, record, columns)
     if "body" in values:
         body: DashboardBody = values["body"]
         await _check_body(session, subject, body, validate)
@@ -489,6 +542,10 @@ async def _save(  # noqa: PLR0913 - the record, its old state and the change, ex
     updated = await DashboardRepository(session).update(
         record.id, expected_version=expected_version, changes=columns
     )
+    if "shared" in columns or "group_id" in columns:
+        # The old fields changed (a PATCH as before 0223): the shares follow them.
+        current = (await shares.shares_of(session, [updated.id]))[updated.id]
+        await shares.sync_from_legacy(session, updated, current)
     after = _snapshot(updated)
     changes = [Change(k, before[k], v) for k, v in after.items() if before[k] != v]
     await record_changes(
@@ -511,6 +568,69 @@ async def _save(  # noqa: PLR0913 - the record, its old state and the change, ex
             changed_fields=[c.field for c in changes],
             group_id=updated.group_id,
             was_group=was_group,
+        ),
+        aggregate_id=updated.id,
+        aggregate_version=updated.version,
+    )
+    return (await _row_views(session, subject, [updated]))[0]
+
+
+async def set_shares(  # noqa: PLR0913 - the dashboard, its version and the new list, explicit
+    session: AsyncSession,
+    subject: Subject,
+    ref: str,
+    *,
+    expected_version: int,
+    wanted: Sequence[shares.ShareSpec],
+    source: Source,
+) -> DashboardView:
+    """Replace who the dashboard is shared with (REQ-DSH-027), with If-Match on the dashboard.
+
+    Only those who may share (owner, `dashboards.share`, `dashboards.manage_defaults`); an edit
+    share is not enough (403 `dashboard_not_shareable`). Every principal must exist (422). The
+    old `shared` and `group_id` columns are kept in step (lane B's condition 8).
+    """
+    found = await get_dashboard(session, subject, ref)
+    record = found.record
+    if record is None:
+        raise PermissionDenied(code="dashboard_not_editable")  # a built-in is never shared
+    if record.version != expected_version:
+        raise Conflict(
+            code="version_conflict",
+            params={"expected_version": expected_version, "current_version": record.version},
+        )
+    before = list(found.shares)
+    shares.check_may_share(subject, record, before, wanted)
+    await shares.validate(session, wanted, before)
+    old, new = await shares.replace(session, record, before, wanted)
+    if old == new:
+        return found
+    was_shared = bool(before)
+    updated = await DashboardRepository(session).update(
+        record.id,
+        expected_version=expected_version,
+        changes=shares.legacy_columns(wanted),
+    )
+    await record_changes(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=updated.id,
+        version=updated.version,
+        kind="updated",
+        changes=[Change("shares", old, new)],
+        source=source,
+    )
+    await record_event(
+        session,
+        DashboardSaved(
+            dashboard_id=updated.id,
+            owner_id=updated.owner_id,
+            shared=bool(wanted),
+            was_shared=was_shared,
+            created=False,
+            changed_fields=["shares"],
+            group_id=updated.group_id,
+            was_group=record.group_id is not None,
         ),
         aggregate_id=updated.id,
         aggregate_version=updated.version,

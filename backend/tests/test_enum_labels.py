@@ -18,6 +18,11 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # REQ-DSH-027: who a dashboard is shared with, and with which right.
+    "DashboardShareIn.kind": "dashboard_share_kind",
+    "DashboardShareOut.kind": "dashboard_share_kind",
+    "DashboardShareIn.access": "dashboard_share_access",
+    "DashboardShareOut.access": "dashboard_share_access",
     # WP-060 S7 (REQ-KB-088): article imports.
     "KbImportMode": "kb_import_mode",
     "KbImportStatus": "kb_import_status",

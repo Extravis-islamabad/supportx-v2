@@ -246,6 +246,10 @@ export const ar: LabelResource = {
   'errors.dashboard_not_editable':
     'يمكن لمالكها فقط تغيير لوحة المعلومات هذه. انسخها لإنشاء نسختك.',
   'errors.dashboard_not_found': 'لوحة المعلومات هذه غير موجودة أو غير مشتركة معك.',
+  'errors.dashboard_not_shareable':
+    'يمكنك تغيير تخطيط لوحة المعلومات هذه، لكن لا يمكنك تغيير من تُشارك معهم.',
+  'errors.dashboard_shares_use_shares_endpoint':
+    'هذه اللوحة مشاركة بطرق لا تعرضها هذه الإعدادات. استخدم «مشاركة» لتغيير من يراها.',
   'errors.database_not_configured': 'لم تكتمل تهيئة الخدمة بعد. يرجى التواصل مع المسؤول.',
   'errors.database_unavailable': 'قاعدة البيانات لا تستجيب الآن. يرجى المحاولة مرة أخرى بعد لحظات.',
   'errors.default_board_kept':
@@ -750,6 +754,11 @@ export const ar: LabelResource = {
   'errors.field.session_absolute_out_of_range':
     'استخدم مدة لا تقل عن مهلة عدم النشاط ولا تزيد على {{max}} ساعة.',
   'errors.field.session_idle_out_of_range': 'استخدم ما بين {{min}} و{{max}} دقيقة.',
+  'errors.field.share_duplicate': 'تمت المشاركة معهم بالفعل.',
+  'errors.field.share_everyone_view_only': 'يمكن للجميع عرض لوحة المعلومات فقط، دون تعديلها.',
+  'errors.field.share_principal_mismatch': 'اختر من تريد المشاركة معه.',
+  'errors.field.share_principal_unknown':
+    'هذا الدور أو المجموعة أو الشخص لم يعد موجودًا، أو لا يمكنه فتح وحدة التحكم.',
   'errors.field.siem_cert_and_key_together': 'قدّم شهادة العميل ومفتاحها معًا.',
   'errors.field.siem_kind_fixed': 'لا يمكن تغيير طريقة الإرسال؛ أضف وجهة جديدة بدلًا من ذلك.',
   'errors.field.siem_pem_invalid': 'هذه ليست شهادة أو مفتاحًا صالحًا للاستخدام (PEM).',
@@ -842,6 +851,8 @@ export const ar: LabelResource = {
   'errors.field.too_many_records': 'اختر {{max}} سجلًا على الأكثر.',
   'errors.field.too_many_rows': 'عدد الصفوف أكبر مما يسمح به هذا السؤال.',
   'errors.field.too_many_rules': 'يمكن أن تحتوي المرحلة على 5 قواعد موافقة تلقائية كحد أقصى.',
+  'errors.field.too_many_shares':
+    'يمكن مشاركة لوحة المعلومات مع {{max}} من الأدوار والمجموعات والأشخاص على الأكثر.',
   'errors.field.too_many_stages': 'يمكن أن تحتوي الموافقة على 10 مراحل كحد أقصى.',
   'errors.field.too_many_tasks': 'يمكن أن تضم الخطة 20 مهمة على الأكثر.',
   'errors.field.too_many_values': 'اختر {{max}} على الأكثر.',
