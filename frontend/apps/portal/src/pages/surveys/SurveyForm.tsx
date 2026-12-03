@@ -159,7 +159,8 @@ export function SurveyForm({
               <div
                 role={question.kind === 'multi' ? 'group' : 'radiogroup'}
                 aria-label={question.label}
-                aria-required={needed(question)}
+                // ARIA 1.2 allows aria-required on a radiogroup, not on a plain group (lane C).
+                aria-required={question.kind === 'multi' ? undefined : needed(question)}
               >
                 {control}
               </div>
