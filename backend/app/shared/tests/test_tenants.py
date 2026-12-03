@@ -51,7 +51,8 @@ async def _all[T](walk: AsyncIterator[T]) -> list[T]:
     return [item async for item in walk]
 
 
-def _walk(policy: Any, purpose: str = "analytics__report_schedules") -> list[Any]:  # noqa: ANN401 - any policy's items
+# A purpose that is no schedule, so each_tenant never checks it against a declared policy.
+def _walk(policy: Any, purpose: str = "probe__walk") -> list[Any]:  # noqa: ANN401 - any policy's items
     return asyncio.run(_all(each_tenant(None, purpose=purpose, when_read_only=policy)))  # type: ignore[call-overload]  # no database: tenant_ids is faked
 
 

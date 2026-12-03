@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 from app.core.config import Settings
 from app.core.database import Database
-from app.shared.tenants import Keep, ReadOnly
+from app.shared.tenants import Keep, ReadOnly, declare
 
 ScheduleHandler = Callable[[Database, Settings], Awaitable[None]]
 _NAME = re.compile(r"^[a-z][a-z0-9_]*__[a-z][a-z0-9_]*$")
@@ -49,3 +49,4 @@ class ScheduleSpec:
         if self.every_seconds <= 0:
             msg = f"schedule {self.name!r} needs a positive period"
             raise ScheduleRegistrationError(msg)
+        declare(self.name, self.when_read_only)  # each_tenant checks its walks against it

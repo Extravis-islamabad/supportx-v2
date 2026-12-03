@@ -235,6 +235,17 @@ def _note(purpose: str, tenant: uuid.UUID, state: WriteState, policy: Skip | Ref
         _skipped_runs.add(1, {"purpose": purpose, "category": policy.category.value})
 
 
+# A schedule's declared policy by name (ScheduleSpec records it): each_tenant refuses a walk whose
+# policy differs from its schedule's, so the declaration and the handler can't drift (lane C's
+# #692 review). A purpose that is no schedule (tests, one-off jobs) is not checked here.
+_declared: dict[str, ReadOnly] = {}
+
+
+def declare(purpose: str, policy: ReadOnly) -> None:
+    """Record schedule `purpose`'s policy (ScheduleSpec, at declaration)."""
+    _declared[purpose] = policy
+
+
 async def tenant_ids(database: Database) -> list[uuid.UUID]:
     """Every tenant, from the platform list; the session is closed before this returns."""
     async with database.platform_session() as session:
@@ -265,6 +276,10 @@ async def each_tenant(
     A tenant whose state can't be read right now is left out of this run (logged), never
     refused: the next run asks again.
     """
+    declared = _declared.get(purpose)
+    if declared is not None and declared != when_read_only:
+        msg = f"{purpose!r} walks with {when_read_only!r} but its schedule declares {declared!r}"
+        raise ReadOnlyPolicyError(msg)
     tenants = await tenant_ids(database)
     for tenant in tenants:
         if isinstance(when_read_only, Keep):
