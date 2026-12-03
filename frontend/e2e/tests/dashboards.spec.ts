@@ -178,9 +178,11 @@ test('the widget library: lists and trends on the service desk; the catalogue ad
     await page.getByTestId('dashboard-catalogue-search').fill('recently');
     await page.getByRole('radio', { name: /Recently updated/ }).check();
     await expect(page.getByTestId('dashboard-add-preview')).toBeVisible();
-    await expect(page.getByRole('radio', { name: /SLA breached/ })).toHaveCount(0); // filtered out
+    await expect(page.getByRole('radio', { name: /Pending approvals/ })).toHaveCount(0); // filtered out
     await page.getByTestId('dashboard-catalogue-search').fill('');
-    await expect(page.getByRole('radio', { name: /SLA breached/ })).toBeDisabled();
+    // Still "coming later" (approvals); SLA breached became a real widget with #711.
+    await expect(page.getByRole('radio', { name: /Pending approvals/ })).toBeDisabled();
+    await expect(page.getByRole('radio', { name: /SLA breached/ })).toBeEnabled();
     await expectAccessible(page, 'widget catalogue');
     await page.getByTestId('dashboard-catalogue-search').fill('recently');
     await page.getByRole('radio', { name: /Recently updated/ }).check();
