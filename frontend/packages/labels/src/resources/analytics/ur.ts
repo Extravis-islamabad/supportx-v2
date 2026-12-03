@@ -10,6 +10,9 @@ export const ur: LabelResource = {
   'dashboard.changes': 'تبدیلیاں',
   'dashboard.changes.description':
     'تبدیلیاں کیسی جا رہی ہیں اور کہاں کھڑی ہیں: کامیابی کی شرح، ہنگامی تبدیلیاں، نتائج، خطرہ اور وجوہات۔',
+  'dashboard.executive': 'ایگزیکٹو',
+  'dashboard.executive.description':
+    'سروس کی حالت ایک نظر میں: ایس ایل اے کے نتائج اور رجحان، اطمینان، بڑے واقعات اور تبدیلیوں کی کارکردگی۔ صرف اعداد، کوئی ریکارڈ نہیں۔',
   'dashboard.my_work': 'میرا کام',
   'dashboard.my_work.description': 'آپ کے کھلے واقعات، اس ہفتے آپ نے کیا حل کیا اور قطار۔',
   'dashboard.releases': 'ریلیزیں',
@@ -61,6 +64,8 @@ export const ur: LabelResource = {
   'dashboard_widget.first_response_sla': 'بروقت پہلا جواب',
   'dashboard_widget.first_response_sla.description':
     'پچھلے 30 دنوں کے واقعات میں سے سروس لیول کے اندر جواب پانے والوں کا تناسب۔',
+  'dashboard_widget.major_open': 'کھلے بڑے واقعات',
+  'dashboard_widget.major_open.description': 'بڑے واقعات جو ابھی حل نہیں ہوئے۔',
   'dashboard_widget.my_groups_queue': 'میرے گروپوں کی قطار',
   'dashboard_widget.my_groups_queue.description':
     'آپ کے گروپوں کے کھلے واقعات، بلحاظ گروپ اور ترجیح۔',
@@ -105,7 +110,8 @@ export const ur: LabelResource = {
   'dashboard_widget.overdue_list.description':
     'مقررہ وقت سے گزرے کھلے واقعات، سب سے زیادہ تاخیر والے پہلے۔',
   'dashboard_widget.pending_approvals': 'زیر التوا منظوریاں',
-  'dashboard_widget.pending_approvals.description': 'فیصلے کی منتظر منظوریاں۔',
+  'dashboard_widget.pending_approvals.description':
+    'سروس کی درخواستیں جو منظوری کے فیصلے کی منتظر ہیں۔',
   'dashboard_widget.received_per_day': 'روزانہ موصول',
   'dashboard_widget.received_per_day.description': 'پچھلے 20 دن میں ہر روز درج واقعات۔',
   'dashboard_widget.received_today': 'آج موصول',
@@ -131,6 +137,12 @@ export const ur: LabelResource = {
   'dashboard_widget.resolution_by_priority': 'حل کا وقت بلحاظ ترجیح',
   'dashboard_widget.resolution_by_priority.description':
     'پچھلے 30 دن میں حل کا اوسط وقت، بلحاظ ترجیح۔',
+  'dashboard_widget.resolution_sla': 'وقت پر حل',
+  'dashboard_widget.resolution_sla.description':
+    'پچھلے 30 دنوں میں حل ہونے والے واقعات کا وہ حصہ جو حل کے ایس ایل اے کے اندر تھا۔',
+  'dashboard_widget.resolution_sla_per_month': 'ماہانہ حل کا ایس ایل اے',
+  'dashboard_widget.resolution_sla_per_month.description':
+    'وقت پر حل ہونے والے واقعات کا حصہ، ماہ بہ ماہ، پچھلے سال میں۔',
   'dashboard_widget.resolved_per_day': 'روزانہ حل شدہ',
   'dashboard_widget.resolved_per_day.description': 'پچھلے 20 دن میں ہر روز حل شدہ واقعات۔',
   'dashboard_widget.resolved_today': 'آج حل شدہ',

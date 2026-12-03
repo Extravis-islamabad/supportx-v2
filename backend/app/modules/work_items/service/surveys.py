@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authorization import PermissionSpec
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
-from app.modules.identity_access import SERVICE_DESK_MANAGER, Subject
+from app.modules.identity_access import REPORT_VIEWER, SERVICE_DESK_MANAGER, Subject
 from app.modules.work_items.domain import surveys as rules
 from app.modules.work_items.events import SurveyDefinitionChanged
 from app.modules.work_items.infra.models import (
@@ -40,7 +40,13 @@ MANAGE = "surveys.manage"
 VIEW_RESULTS = "surveys.view_results"
 PERMISSIONS = (
     PermissionSpec(MANAGE, "incident", defaults=((SERVICE_DESK_MANAGER, "all"),)),
-    PermissionSpec(VIEW_RESULTS, "incident", defaults=((SERVICE_DESK_MANAGER, "all"),)),
+    # Report viewers read results too (REQ-DSH-004: satisfaction on the executive dashboard; the
+    # coordinator, 2026-12-04): aggregates only, small groups withheld (D-199), no free text.
+    PermissionSpec(
+        VIEW_RESULTS,
+        "incident",
+        defaults=((SERVICE_DESK_MANAGER, "all"), (REPORT_VIEWER, "all")),
+    ),
 )
 NOT_FOUND = "survey_definition_not_found"
 CONFLICT = "survey_definition_conflict"

@@ -23,9 +23,10 @@ The log always holds a masked copy, even when the model itself saw the text unma
 model with local masking off): personal data never sits in the call log.
 """
 
+import asyncio
 import time
 import uuid
-from collections.abc import AsyncIterator, Iterable, Sequence
+from collections.abc import AsyncGenerator, Iterable, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -89,6 +90,22 @@ class _Prepared:
         return masked
 
 
+@dataclass
+class StreamOutcome:
+    """Filled in when a stream completes: what was shown, as a chat answer's parts."""
+
+    call_id: uuid.UUID | None = None
+    model: str = ""
+    text: str = ""
+
+
+# A stopped call (the person pressed Stop) is logged as failed with calls.STOPPED: ai_calls.status
+# allows ok, failed and refused only (0060), and a "stopped" status would need a migration
+# (post-R1). Anything that counts failures leaves it out (calls.is_failure).
+# The longest a placeholder is (⟦PERSON_12⟧ is 12): an opening bracket held back longer is not one.
+HOLD_MAX = 48
+
+
 class Gateway:
     """The gateway over one provider (the installation's)."""
 
@@ -98,6 +115,8 @@ class Gateway:
         self.database = database
 
     async def _write(self, session: AsyncSession, subject: Subject, **fields: object) -> uuid.UUID:
+        # Its own transaction whenever the app has a database: a streamed answer's caller has
+        # closed its session by the time the call is logged (the streaming routes, #723).
         if self.database is None:
             return (await calls.record_call(session, **fields)).id
         context = TenantContext(subject.tenant_id, subject.user_id)
@@ -288,7 +307,8 @@ class Gateway:
         record: Record | None = None,
         names: Iterable[str] = (),
         max_tokens: int = 800,
-    ) -> AsyncIterator[str]:
+        outcome: StreamOutcome | None = None,
+    ) -> AsyncGenerator[str]:
         """The answer in pieces, restored as they come (REQ-AI-002 AC2); logged at the end.
 
         A placeholder split across two pieces is held back until it is whole, so a person never
@@ -311,12 +331,33 @@ class Gateway:
                 raw.append(piece)
                 held += piece
                 cut = held.rfind(OPEN)
-                if cut != -1 and CLOSE not in held[cut:]:
+                # A placeholder is short: an opening bracket never closed within HOLD_MAX is not
+                # one, so the rest of the answer is not held back behind it (lane B, #713).
+                if cut != -1 and CLOSE not in held[cut:] and len(held) - cut <= HOLD_MAX:
                     ready, held = held[:cut], held[cut:]
                 else:
                     ready, held = held, ""
                 if ready:
                     yield scrub(restore(ready, prepared.values))
+        except (asyncio.CancelledError, GeneratorExit):
+            # The person pressed Stop (the browser aborted, the server cancelled the response):
+            # leaving the provider's `async with` above closed its stream, so the model stops. The
+            # log says so (the coordinator: failed + ai_stopped, no migration).
+            # Shielded: a second cancellation never loses the log line (it finishes on its own).
+            await asyncio.shield(
+                self._log(
+                    session,
+                    subject,
+                    prepared,
+                    record,
+                    started,
+                    model=self.provider.model,
+                    output=prepared.log_output("".join(raw)) or None,
+                    status="failed",
+                    error_code=calls.STOPPED,
+                )
+            )
+            raise
         except ProviderError as error:
             await self._log(
                 session,
@@ -338,7 +379,7 @@ class Gateway:
             raise ServiceUnavailable(code=code) from error
         if held:
             yield scrub(restore(held, prepared.values))
-        await self._log(
+        call_id = await self._log(
             session,
             subject,
             prepared,
@@ -348,6 +389,10 @@ class Gateway:
             output=prepared.log_output("".join(raw)),
             status="ok",
         )
+        if outcome is not None:  # the whole answer, as chat() would have returned it
+            outcome.call_id = call_id
+            outcome.model = self.provider.model
+            outcome.text = scrub(restore("".join(raw), prepared.values))
 
     async def available(self, session: AsyncSession, subject: Subject, feature: str) -> bool:
         """Whether a feature would run for this person now: permission, plan and switches.
