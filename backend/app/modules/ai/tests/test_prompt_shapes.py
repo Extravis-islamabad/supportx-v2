@@ -3,11 +3,16 @@
 import uuid
 
 from app.modules.ai.service.conversations import ConversationText
-from app.modules.ai.service.summaries import SYSTEM, context_lines, prompt_text
+from app.modules.ai.service.summaries import (
+    SYSTEM,
+    context_lines,
+    prompt_text,
+    without_empty_next_step,
+)
 from app.modules.ai.service.writing import messages_for
 
 
-def _conversation(**context: str) -> ConversationText:
+def _conversation(**context: str) -> ConversationText:  # the string context fields only
     return ConversationText(
         record_id=uuid.uuid4(),
         display_id="INC-7",
@@ -17,14 +22,14 @@ def _conversation(**context: str) -> ConversationText:
         last_entry_id=None,
         names=(),
         private_included=False,
-        **context,
+        **context,  # type: ignore[arg-type]  # str fields only; requester_id stays None
     )
 
 
 def test_the_summary_has_four_fixed_lines_and_a_grounded_next_step() -> None:
     for label in ("Problem:", "Tried:", "Status:", "Next step:"):
         assert label in SYSTEM, label
-    assert "otherwise leave this line out" in SYSTEM  # never an invented fix
+    assert "do not write this line at all" in SYSTEM  # never an invented fix
     assert "Do not repeat the title" in SYSTEM
     assert "⟦" not in SYSTEM  # the placeholder note comes from the gateway, masked calls only
 
@@ -70,3 +75,11 @@ def test_a_note_keeps_the_plain_rules() -> None:
     system, *_ = _draft("note", ("Update the display driver.",))
     assert "greet" not in system
     assert "Never promise anything" in system
+
+
+def test_an_empty_next_step_line_is_dropped_and_a_real_one_kept() -> None:
+    base = "Problem: VPN drops.\nTried: Nothing yet.\nStatus: New."
+    for empty in ("Next step: None.", "Next step: N/A", "- Next step: not specified", "Next step:"):
+        assert without_empty_next_step(f"{base}\n{empty}") == base, empty
+    real = f"{base}\nNext step: Restart the VPN client, as agreed."
+    assert without_empty_next_step(real) == real

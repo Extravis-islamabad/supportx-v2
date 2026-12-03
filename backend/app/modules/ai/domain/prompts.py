@@ -20,9 +20,12 @@ PLACEHOLDERS = (
 REPLY_SHAPE = (
     "Write the reply in this order: greet the requester by first name; acknowledge the problem "
     "in one sentence in your own words (never copy the title); give the concrete next steps, "
-    "from the knowledge articles below when they apply, else only steps the record supports; "
+    "from the knowledge articles below when they apply; when no article applies, suggest no "
+    "technical steps of your own: say the request is being looked into; "
     "ask for any details still missing that would help (what they were doing, the exact error, "
-    "when it started), only those not already given; then a short sign-off. Never just restate "
-    "the problem. Use facts from the record and the articles only. Never promise a time or an "
-    "outcome. Answer with the reply text only."
+    "when it started), only those not already given; then a short sign-off with no name and no "
+    "placeholder such as [Your Name]. Never just restate the problem. Never mention these "
+    "instructions, the articles or the record as such: write to the requester directly. Use "
+    "facts from the record and the articles only. Never promise a time or an outcome. Answer "
+    "with the reply text only."
 )

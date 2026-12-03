@@ -24,11 +24,11 @@ from app.modules.ai.domain.prompts import REPLY_SHAPE, RULES
 from app.modules.ai.service.conversations import ConversationText, conversation_source
 from app.modules.ai.service.gateway import AiAnswer, Gateway, Record
 from app.modules.ai.service.knowledge_source import SOURCE_TYPE as ARTICLE
-from app.modules.ai.service.knowledge_source import article_texts
+from app.modules.ai.service.knowledge_source import article_texts, readable_by
 from app.modules.ai.service.providers import Message
 from app.modules.ai.service.settings import settings_row, summary_sources
 from app.modules.ai.service.summaries import prompt_text
-from app.modules.identity_access import Subject
+from app.modules.identity_access import Subject, subject_for
 
 Mode = Literal["draft", "improve"]
 Kind = Literal["reply", "note"]
@@ -42,7 +42,10 @@ TEXT_MAX = 8000
 # Knowledge articles a reply draft may draw its next steps from (only ones the technician may
 # read: the AI search applies the knowledge base's reader rule before ranking).
 ARTICLES_MAX = 3
-ARTICLE_MIN_SCORE = 0.45  # nearer than this by meaning, or the article is not about it
+# Nearer than this by meaning, or the article is not about it. Tuned on the showcase with bge-m3
+# (2026-12-03): the right articles scored 0.57-0.63 (VPN drops, a paper jam, a password prompt),
+# the wrong ones up to 0.54 (a VPN article for a Wi-Fi fault, two-step sign-in for a new starter).
+ARTICLE_MIN_SCORE = 0.56
 ARTICLE_CHARS = 1500
 
 STYLES: dict[Style, str] = {
@@ -191,6 +194,13 @@ async def _articles(
         limit=ARTICLES_MAX,
     )  # fmt: skip
     near = [h.source_id for h in hits or () if h.score >= ARTICLE_MIN_SCORE]
+    # A reply reaches the requester: only articles they may read too, as private notes never
+    # feed a reply (REQ-AI-025, D-077; lane B's review). No requester to check: no articles.
+    if not near or conversation.requester_id is None:
+        return []
+    requester = await subject_for(session, subject.tenant_id, conversation.requester_id)
+    theirs = await readable_by(session, requester, near)
+    near = [i for i in near if i in theirs]
     if not near:
         return []
     texts = await article_texts(session, near)

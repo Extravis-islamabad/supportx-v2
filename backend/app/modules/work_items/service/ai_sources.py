@@ -97,6 +97,7 @@ async def conversation_for(
         names=tuple(sorted({n for n in (*names.values(), context.owner) if n})),
         private_included="private_notes" in sources,
         requester=context.requester,
+        requester_id=record.requester_id,
         requester_language=context.requester_language,
         category=context.category,
         priority=context.priority,

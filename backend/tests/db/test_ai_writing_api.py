@@ -222,9 +222,11 @@ async def test_the_record_context_never_says_what_the_persons_field_rules_withho
     assert hidden.status == seen.status  # what no rule withholds stays
 
 
-async def test_a_reply_draft_draws_on_knowledge_articles_the_technician_may_read(
+async def test_a_reply_draft_draws_only_on_articles_the_requester_may_read_too(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A reply reaches the requester: a technician-only article never feeds it (lane B's review,
+    as private notes never do; REQ-AI-025, D-077), an article for all requesters does."""
     from app.modules.ai.service import writing  # noqa: PLC0415 - this test only
     from tests.db.test_ai_knowledge_index import _index  # noqa: PLC0415
     from tests.db.test_knowledge_api import _topic  # noqa: PLC0415
@@ -233,12 +235,17 @@ async def test_a_reply_draft_draws_on_knowledge_articles_the_technician_may_read
     # The fake model's vectors are not about meaning: take any article the search returns.
     monkeypatch.setattr(writing, "ARTICLE_MIN_SCORE", -1.0)
     a = world.a
-    topic = await _topic(world, a, f"Remote {uuid.uuid4().hex[:6]}")
-    article = await _published(world, a, a.tech_a, topic)
-    assert await _index(world, a, uuid.UUID(article["id"])) >= 1
+    mark = uuid.uuid4().hex[:6]
+    staff = await _topic(world, a, f"Internal {mark}")
+    everyone = await _topic(world, a, f"Remote {mark}", requesters="all")
+    internal = await _published(world, a, a.tech_a, staff, title=f"Staff only {mark}")
+    public = await _published(world, a, a.tech_a, everyone, title=f"For everyone {mark}")
+    for article in (internal, public):
+        assert await _index(world, a, uuid.UUID(article["id"])) >= 1
     item = await incident_with_talk(world, a)
     made = await write(world, a, a.tech_a, item, mode="draft", kind="reply", instruction="Help")
     assert made.status_code == 200, made.text
     sent = (await prompts(world, a, "reply_draft"))[-1]
     assert "Knowledge articles that may help" in sent
-    assert "Reset your VPN token" in sent  # the article's title and text
+    assert f"For everyone {mark}" in sent
+    assert f"Staff only {mark}" not in sent  # the technician may read it; the requester may not

@@ -48,6 +48,8 @@ class ConversationText:
     # The record's context for writing help and summaries (Haider, 2026-12-03): names and labels
     # only, never a contact detail. Empty when the owning module does not give it.
     requester: str = ""
+    # Who the record is for (never sent to a model): a reply's articles must be theirs to read.
+    requester_id: uuid.UUID | None = None
     requester_language: str | None = None  # "en", "ar" or "ur": a reply's default language
     category: str = ""
     priority: str = ""

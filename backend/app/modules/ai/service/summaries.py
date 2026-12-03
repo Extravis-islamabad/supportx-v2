@@ -11,6 +11,7 @@
   are not in it (the eval set checks this, `make ai-eval`).
 """
 
+import re
 import uuid
 
 import structlog
@@ -46,9 +47,10 @@ SYSTEM = (
     "into it, each on its own line, in this order, each at most one short sentence:\n"
     "Problem: what is wrong, in your own words (do not copy the title).\n"
     'Tried: what has been done so far, or "Nothing yet".\n'
-    "Status: where it stands now and who has it.\n"
-    "Next step: only when the conversation states or clearly implies one; otherwise leave "
-    "this line out.\n"
+    "Status: where it stands now and who it is assigned to (the Assigned to line; when there "
+    "is none, say it is not assigned yet). Never name the requester here.\n"
+    "Next step: only when the conversation itself names one. When it does not, do not write "
+    'this line at all: not "None", not a guess such as "investigate the issue".\n'
     "Say each fact once. Do not repeat the title, the status or anything already said. Use only "
     "facts written in the record. Never add promises, dates, names, numbers or fixes that are "
     "not in it. No other text before or after."
@@ -82,6 +84,19 @@ def prompt_text(conversation: ConversationText) -> str:
         used += len(line)
     body = "\n\n".join(reversed(lines))
     return f"{head}\n\nConversation, oldest first:\n\n{body}" if body else head
+
+
+# A "Next step" line the model writes although nothing names one ("Next step: None."): small
+# models do, whatever the prompt says. English labels and words only (the prompt's own).
+_EMPTY_NEXT = re.compile(
+    r"(?im)^[ \t]*[-*•]?[ \t]*next step[ \t]*:[ \t]*"
+    r"(none|n/?a|not specified|none specified|not stated|unknown|-+)?[ \t]*\.?[ \t]*\n?$"
+)
+
+
+def without_empty_next_step(text: str) -> str:
+    """The summary without a "Next step" line that names none."""
+    return _EMPTY_NEXT.sub("", text).rstrip()
 
 
 def context_lines(conversation: ConversationText) -> str:
@@ -165,7 +180,7 @@ async def refresh(
             record_type=record_type,
             record_id=record_id,
             level=level,
-            text=answer.text,
+            text=without_empty_next_step(answer.text),
             model=answer.model,
             last_entry_id=conversation.last_entry_id,
             stale=False,
@@ -176,7 +191,7 @@ async def refresh(
         )
         session.add(row)
     else:
-        row.text = answer.text
+        row.text = without_empty_next_step(answer.text)
         row.model = answer.model
         row.last_entry_id = conversation.last_entry_id
         row.stale = False
