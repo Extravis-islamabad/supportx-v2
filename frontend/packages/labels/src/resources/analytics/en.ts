@@ -243,6 +243,7 @@ export const en = {
   'dashboards.widget_report_deleted': 'The report behind this widget has been deleted.',
   'dashboards.widget_title': 'Title',
   'dashboards.widget_unavailable': 'The report behind this widget is not available to you.',
+  'dashboards.widget_updated': '{{title}} updated',
   'dashboards.your_home': 'Your home',
   'errors.pdf_not_available': 'PDF export is not available on this server.',
   'measure.asset.book_value_total': 'Book value',

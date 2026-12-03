@@ -238,6 +238,7 @@ export const ar: LabelResource = {
   'dashboards.widget_report_deleted': 'تم حذف التقرير الذي يعرضه هذا العنصر.',
   'dashboards.widget_title': 'العنوان',
   'dashboards.widget_unavailable': 'التقرير الذي يعتمد عليه هذا العنصر غير متاح لك.',
+  'dashboards.widget_updated': 'تم تحديث {{title}}',
   'dashboards.your_home': 'صفحتك الرئيسية',
   'errors.pdf_not_available': 'تصدير PDF غير متاح على هذا الخادم.',
   'measure.asset.book_value_total': 'القيمة الدفترية',

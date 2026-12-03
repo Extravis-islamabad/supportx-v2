@@ -26,7 +26,7 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import {
@@ -90,6 +90,16 @@ export interface WidgetProps {
 // A field or figure the viewer's roles withhold (ADR-047 §5): said as such, never blank or zero.
 const NOT_PERMITTED = new Set(['field_not_permitted', 'measure_not_permitted']);
 
+// Read by screen readers, never seen.
+const HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+} as const;
+
 function notPermitted(error: unknown): boolean {
   return isApiError(error) && NOT_PERMITTED.has(error.code);
 }
@@ -121,8 +131,20 @@ export function Widget({
   }, [definition, type]);
   const run = useReportRun(shown ?? undefined, shown !== null);
   const result = run.data;
+  // A live update is announced politely, never by moving focus (REQ-DSH-047): when the figures
+  // change after the first load, not on every refetch that brings the same ones.
+  const [announced, setAnnounced] = useState('');
+  const seen = useRef<string | null>(null);
+  const figures = result === undefined ? null : JSON.stringify([result.totals, result.rows]);
   const words = useReportWords(result);
   const title = widgetTitle(widget, t);
+  useEffect(() => {
+    if (figures === null) return;
+    if (seen.current !== null && seen.current !== figures) {
+      setAnnounced(t('dashboards.widget_updated', { title }));
+    }
+    seen.current = figures;
+  }, [figures, t, title]);
   // No groupings means one number, except a created-vs-resolved report (its own buckets).
   const kpi =
     shown?.chart === 'kpi' || (shown !== null && shown.group_by?.length === 0 && !shown.flow);
@@ -286,6 +308,9 @@ export function Widget({
           </Tag>
         )}
         {body}
+        <span aria-live="polite" style={HIDDEN} data-testid={`widget-announce-${widget.id}`}>
+          {announced}
+        </span>
       </div>
       <Modal
         open={expanded}

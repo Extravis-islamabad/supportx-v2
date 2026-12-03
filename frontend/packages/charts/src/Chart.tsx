@@ -14,8 +14,9 @@ import {
   type EChartsType,
 } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
-import { useContext, useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
+import { needsPatterns, nextPoint } from './a11y';
 import { withTokenColours } from './themeColours';
 import { mirrorForRtl } from './rtl';
 
@@ -43,14 +44,30 @@ export interface ChartProps {
    * The same records stay reachable by keyboard through the caller's table view.
    */
   onSelect?: (index: number) => void;
+  /**
+   * What each category says when reached by keyboard, already translated ("P1: 4 open"), one per
+   * category in order (REQ-DSH-047). Given, the chart takes focus: arrows move between its
+   * points with the tooltip shown, Enter drills down like a click, and the point is announced.
+   */
+  points?: string[];
 }
+
+// Read by screen readers, never seen (the tooltip shows the same).
+const HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+} as const;
 
 /**
  * An ECharts chart that takes its colours from the Ant Design theme (brand primary first, text
  * and grid lines from the theme tokens), so it follows light, dark and high contrast, and
  * mirrors for right-to-left.
  */
-export function Chart({ option, ariaLabel, height = 320, onSelect }: ChartProps) {
+export function Chart({ option, ariaLabel, height = 320, onSelect, points }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
   const select = useRef(onSelect);
@@ -59,6 +76,7 @@ export function Chart({ option, ariaLabel, height = 320, onSelect }: ChartProps)
   }, [onSelect]);
   const { token } = theme.useToken();
   const { direction } = useContext(ConfigProvider.ConfigContext);
+  const [active, setActive] = useState(-1);
 
   // ECharts draws axis labels, axis lines and legends in its own fixed greys, which read dim on
   // dark surfaces (QA9-V-03): they take the theme's colours unless the chart set its own.
@@ -74,7 +92,12 @@ export function Chart({ option, ariaLabel, height = 320, onSelect }: ChartProps)
             token.colorError,
           ],
           textStyle: { color: token.colorText, fontFamily: token.fontFamily },
-          aria: { enabled: true, label: { description: ariaLabel } },
+          // Patterns as well as colours where colour alone would tell series apart (REQ-DSH-047).
+          aria: {
+            enabled: true,
+            label: { description: ariaLabel },
+            decal: { show: needsPatterns(option) },
+          },
           tooltip: { trigger: 'axis' },
           ...withTokenColours(option, {
             text: token.colorText,
@@ -110,15 +133,52 @@ export function Chart({ option, ariaLabel, height = 320, onSelect }: ChartProps)
     chart.current?.setOption(themed, { notMerge: true });
   }, [themed]);
 
+  const count = points?.length ?? 0;
+  const point = (index: number) => {
+    const instance = chart.current;
+    if (instance === null) return;
+    instance.dispatchAction({ type: 'downplay' });
+    instance.dispatchAction({ type: 'highlight', dataIndex: index });
+    instance.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: index });
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if ((event.key === 'Enter' || event.key === ' ') && active >= 0 && onSelect) {
+      event.preventDefault();
+      onSelect(active);
+      return;
+    }
+    const next = nextPoint(event.key, active, count, direction === 'rtl');
+    if (next === null) return;
+    event.preventDefault();
+    setActive(next);
+    point(next);
+  };
+  const onBlur = () => {
+    setActive(-1);
+    chart.current?.dispatchAction({ type: 'downplay' });
+    chart.current?.dispatchAction({ type: 'hideTip' });
+  };
+
   return (
-    <div
-      ref={ref}
-      role="img"
-      aria-label={ariaLabel}
-      // Canvas text and tooltips take their direction from here, stated, not inherited by
-      // chance (QA WP-035 BUG-02).
-      dir={direction === 'rtl' ? 'rtl' : 'ltr'}
-      style={{ width: '100%', height, cursor: onSelect ? 'pointer' : undefined }}
-    />
+    <div style={{ position: 'relative' }}>
+      <div
+        ref={ref}
+        role="img"
+        aria-label={ariaLabel}
+        tabIndex={count > 0 ? 0 : undefined}
+        onKeyDown={count > 0 ? onKeyDown : undefined}
+        onBlur={count > 0 ? onBlur : undefined}
+        // Canvas text and tooltips take their direction from here, stated, not inherited by
+        // chance (QA WP-035 BUG-02).
+        dir={direction === 'rtl' ? 'rtl' : 'ltr'}
+        style={{ width: '100%', height, cursor: onSelect ? 'pointer' : undefined }}
+        data-testid="chart"
+      />
+      {count > 0 && (
+        <span aria-live="polite" style={HIDDEN} data-testid="chart-point">
+          {active >= 0 ? (points?.[active] ?? '') : ''}
+        </span>
+      )}
+    </div>
   );
 }

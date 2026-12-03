@@ -102,7 +102,7 @@ const problem = (code: string) => ({
   },
 });
 
-function start(saved: () => unknown = () => ({ body: SAVED })) {
+function start(saved: () => unknown = () => ({ body: SAVED }), run: unknown = { body: RESULT }) {
   const realtime = scriptedRealtime();
   setDefaultClientFactory(realtime.factory);
   window.history.pushState({}, '', `/dashboards/${BOARD.ref}`);
@@ -116,7 +116,7 @@ function start(saved: () => unknown = () => ({ body: SAVED })) {
       [`GET /api/v1/reports/${LIVE}`]: saved,
       [`GET /api/v1/reports/${DELETED}`]: problem('report_deleted'),
       [`GET /api/v1/reports/${HIDDEN}`]: problem('report_not_found'),
-      'POST /api/v1/reports/run': { body: RESULT },
+      'POST /api/v1/reports/run': run,
       'GET /api/v1/reports/library': {
         body: { builtin: [], folders: [], reports: [], favourites: [] },
       },
@@ -188,5 +188,27 @@ describe('a widget as chart and table (DSH-015)', () => {
     expect(within(type).getByRole('img', { name: 'Chart and table' })).toBeDefined();
     expect(fake.find('PATCH', `/api/v1/dashboards/${BOARD.ref}`)).toHaveLength(0);
     expect(fake.find('PUT', `/api/v1/dashboards/${BOARD.ref}`)).toHaveLength(0);
+  });
+});
+
+describe('a live update is announced politely (REQ-DSH-047)', () => {
+  it('says the widget was updated when its figures change, never on the first load', async () => {
+    let total = 4;
+    const { fake } = start(undefined, () => ({
+      body: { ...RESULT, rows: [{ ...RESULT.rows[0], values: [total] }], totals: [total] },
+    }));
+    const live = await screen.findByTestId('widget-live');
+    await within(live).findByTestId('widget-type-live');
+    const said = screen.getByTestId('widget-announce-live');
+    expect(said.getAttribute('aria-live')).toBe('polite');
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/reports/run').length).toBeGreaterThan(0);
+    });
+    expect(said.textContent).toBe('');
+    total = 5;
+    fireEvent.click(within(live).getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => {
+      expect(said.textContent).toBe('Saved live updated');
+    });
   });
 });

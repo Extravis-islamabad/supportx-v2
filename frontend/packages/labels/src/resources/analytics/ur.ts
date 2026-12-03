@@ -242,6 +242,7 @@ export const ur: LabelResource = {
   'dashboards.widget_report_deleted': 'اس ویجیٹ کے پیچھے والی رپورٹ حذف کر دی گئی ہے۔',
   'dashboards.widget_title': 'عنوان',
   'dashboards.widget_unavailable': 'اس وجیٹ کے پیچھے کی رپورٹ آپ کے لیے دستیاب نہیں۔',
+  'dashboards.widget_updated': '{{title}} اپ ڈیٹ ہو گیا',
   'dashboards.your_home': 'آپ کا ہوم',
   'errors.pdf_not_available': 'اس سرور پر PDF ایکسپورٹ دستیاب نہیں۔',
   'measure.asset.book_value_total': 'کتابی قیمت',

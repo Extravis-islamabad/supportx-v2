@@ -857,11 +857,23 @@ export function Results({
     count: result.rows.length,
     field: words.field(first.field),
   });
+  // What each point says by keyboard (REQ-DSH-047): its name, then each series' value.
+  const said = (value: number | null) =>
+    value === null ? t('reports.no_value') : words.value({ unit }, value);
+  const points =
+    chart === 'gauge'
+      ? undefined
+      : categories.map((name, i) =>
+          series.length === 1
+            ? `${name}: ${said(series[0]?.values[i] ?? null)}`
+            : `${name}: ${series.map((s) => `${s.name} ${said(s.values[i] ?? null)}`).join(', ')}`,
+        );
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <Chart
         option={option}
         ariaLabel={summary}
+        points={points}
         height={chartHeight}
         onSelect={(index) => {
           const rows = rowsByCategory[index];
