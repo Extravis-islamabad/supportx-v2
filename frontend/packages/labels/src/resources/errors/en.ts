@@ -1272,6 +1272,8 @@ export const en = {
   'errors.people_import_file_too_large': 'The file is larger than 5 MB.',
   'errors.people_import_file_unsafe':
     'The workbook was not opened: it unpacks to far more than its size.',
+  'errors.people_measures_not_permitted':
+    'This report shows figures about individual people, which are not available to you.',
   'errors.permission_denied': 'You do not have permission to do this.',
   'errors.person_already_erased': 'This person has been erased.',
   'errors.person_erasure_in_progress':

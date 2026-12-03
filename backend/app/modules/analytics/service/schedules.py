@@ -52,10 +52,11 @@ from app.modules.analytics.events import (
 )
 from app.modules.analytics.infra.models import ReportSchedule
 from app.modules.analytics.service import library
-from app.modules.analytics.service.compiler import check_withheld, named_fields
+from app.modules.analytics.service.compiler import check_people, check_withheld, named_fields
 from app.modules.analytics.service.exports import (
     CONTENT_TYPES,
     FIELD_NOT_PERMITTED,
+    PEOPLE_NOT_PERMITTED,
     Worker,
     fail_stalled_exports,
     render_file,
@@ -664,10 +665,17 @@ async def _report_problem(
         provider = resolve_provider(definition.entity, owner)
     except (NotFound, PermissionDenied):
         return None  # the entity itself: each recipient's own run says so
+    source = await provider.source(session, owner)
     try:
-        check_withheld(definition, await provider.source(session, owner))
+        check_withheld(definition, source)
     except PermissionDenied:
         return FIELD_NOT_PERMITTED
+    try:
+        # REQ-DSH-040: an owner who lost the right to per-person measures stops their schedule
+        # with that reason, never mailing what they may no longer see (lane B's condition 4).
+        check_people(definition, source)
+    except PermissionDenied:
+        return PEOPLE_NOT_PERMITTED
     return None
 
 

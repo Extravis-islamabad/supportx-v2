@@ -1072,6 +1072,9 @@ export const ur: LabelResource = {
     'رپورٹس شیڈول کے مطابق افراد اور گروپس کو ای میل کریں؛ ہر ایک کو صرف وہی ملتا ہے جو وہ دیکھ سکتا ہے۔',
   'permission.reports.view': 'رپورٹس دیکھیں',
   'permission.reports.view.description': 'رپورٹس اور ڈیش بورڈز کھولیں۔',
+  'permission.reports.view_people_measures': 'فرداً فرداً پیمائشیں دیکھیں',
+  'permission.reports.view_people_measures.description':
+    'ہر نامزد شخص کے ایس ایل اے، جواب اور حل کے اعداد دیکھیں (ٹیکنیشن اسکور کارڈ)۔ گروپ دائرہ: صرف صارف کے اپنے گروپس کے ریکارڈز۔ ہر شخص اپنے اعداد ہمیشہ دیکھتا ہے۔',
   'permission.requests.add_note': 'درخواستوں پر نجی نوٹس شامل کریں',
   'permission.requests.add_note.description': 'سروس درخواستوں پر صرف عملے کے لیے نوٹس لکھیں۔',
   'permission.requests.approve': 'سروس درخواستیں منظور کریں',

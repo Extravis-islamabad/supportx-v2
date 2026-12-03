@@ -1179,6 +1179,8 @@ export const ar: LabelResource = {
   'errors.people_import_file_not_readable': 'استخدم ملف CSV أو مصنف Excel بصيغة {{xlsx}}.',
   'errors.people_import_file_too_large': 'حجم الملف أكبر من 5 ميغابايت.',
   'errors.people_import_file_unsafe': 'لم يُفتح المصنف: يتضخم إلى حجم يفوق حجمه بكثير.',
+  'errors.people_measures_not_permitted':
+    'يعرض هذا التقرير أرقامًا عن أشخاص بأعينهم، وهي غير متاحة لك.',
   'errors.permission_denied': 'ليست لديك صلاحية للقيام بذلك.',
   'errors.person_already_erased': 'تم محو بيانات هذا الشخص.',
   'errors.person_erasure_in_progress': 'يجري محو هذا الشخص؛ لا يمكن إعادة تفعيله أو تغييره.',

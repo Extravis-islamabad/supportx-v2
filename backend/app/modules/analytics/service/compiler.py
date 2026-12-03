@@ -7,7 +7,7 @@ SQL text. PostgreSQL dialect only for now; ClickHouse comes as a second dialect 
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any, NoReturn
 
@@ -32,6 +32,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from app.core.errors import FieldError, PermissionDenied, ValidationFailed
+from app.modules.analytics.domain import people
 from app.modules.analytics.domain.definition import (
     AGE_BUCKETS,
     DateBucket,
@@ -134,6 +135,34 @@ def check_withheld(definition: ReportDefinition, source: ReportingSource) -> Non
     """
     if source.withheld and any(name in source.withheld for name in named_fields(definition)):
         raise PermissionDenied(code="field_not_permitted")
+
+
+def check_people(definition: ReportDefinition, source: ReportingSource) -> ReportingSource:
+    """REQ-DSH-040: measures about one person only for those who may see them.
+
+    Returns the source to compile against: as it is, or narrowed to the viewer's own support
+    groups' records (`reports.view_people_measures` at "group"; none when they have no group).
+    Raises 403 `people_measures_not_permitted` otherwise, which the report library and the
+    widget catalogue read as "not available to you" and leave the report out.
+    """
+    persons = frozenset(name for name, dim in source.dimensions.items() if dim.is_person)
+    access = source.people
+    found = people.verdict(
+        entity=source.entity,
+        persons=persons,
+        measures=list(definition.measures),
+        group_fields=[group.field for group in definition.group_by],
+        filter_tree=definition.filter_json() if definition.filter is not None else None,
+        viewer=access.viewer_id if access is not None else None,
+        scope=access.scope if access is not None else None,
+    )
+    if found is people.Verdict.ALLOWED:
+        return source
+    group = source.fields.fields.get("group_id")
+    if found is people.Verdict.OWN_GROUPS and access is not None and group is not None:
+        # The record's group, not the person's (see domain/people.py).
+        return replace(source, rows=source.rows.where(group.column.in_(list(access.group_ids))))
+    raise PermissionDenied(code=people.NOT_PERMITTED)
 
 
 def _filter_fields(tree: Any) -> list[str]:  # noqa: ANN401 - filter DSL JSON tree
@@ -397,6 +426,7 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
+    source = check_people(definition, source)
     if definition.flow is not None:
         return compile_flow(definition, source, now=now, week_start=week_start)
     specs = _specs(definition, source)

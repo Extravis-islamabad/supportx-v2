@@ -20,6 +20,7 @@ from app.core.database import Database
 from app.core.modules import ModuleSpec
 from app.modules.analytics.api.dashboards import router as dashboards_router
 from app.modules.analytics.api.routes import REPORTING_DB_STATE, SLOTS_STATE, router
+from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
 from app.modules.analytics.events import EVENTS
 from app.modules.analytics.service import (
     capabilities,
@@ -84,6 +85,14 @@ PERMISSIONS = (
     PermissionSpec(dashboards.SHARE, None, ("all",), defaults=(("service_desk_manager", "all"),)),
     PermissionSpec(dashboards.MANAGE_DEFAULTS, None, ("all",)),
     PermissionSpec("config.reports", None, ("all",)),
+    # REQ-DSH-040: measures about one named person (SLA, times, outcomes per technician).
+    # Group managers for their own groups' records by default; everyone sees their own.
+    PermissionSpec(
+        VIEW_PEOPLE_MEASURES,
+        None,
+        ("all", "group"),
+        defaults=(("service_desk_manager", "group"),),
+    ),
 )
 
 

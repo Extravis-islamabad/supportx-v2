@@ -80,6 +80,10 @@ async def _home(world: World, org: Org, user: uuid.UUID) -> str:
 # --- REQ-DSH-003: ready-made dashboards work with no set-up --------------------------------------
 
 
+# Built-in dashboard widgets of figures about one person (REQ-DSH-040): the admin's only.
+PEOPLE_WIDGETS = {"report_releases_overdue_by_manager"}
+
+
 async def test_req_dsh_003_ac1_builtin_dashboards_run_for_every_viewer(reports: World) -> None:
     world = reports
     a = world.a
@@ -114,6 +118,11 @@ async def test_req_dsh_003_ac1_builtin_dashboards_run_for_every_viewer(reports: 
                     json={"definition": definition},
                     headers=CONSOLE,
                 )
+                if user == a.tech_a and widget["id"] in PEOPLE_WIDGETS:
+                    # REQ-DSH-040 AC2: a figure about people says "not available to you".
+                    assert run.status_code == 403, (dashboard["builtin"], widget["id"])
+                    assert run.json()["code"] == "people_measures_not_permitted"
+                    continue
                 assert run.status_code == 200, (dashboard["builtin"], widget["id"], run.text)
     # The service desk's "open" KPI counts what each viewer may list (REQ-DSH-028 AC1).
     kpi = with_viewer(_kpi()["report"], a.tech_a)

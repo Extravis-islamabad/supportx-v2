@@ -1815,6 +1815,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `reports.export` | all | all |
 | service_desk_manager | `reports.schedule` | all | all |
 | service_desk_manager | `reports.view` | all | all |
+| service_desk_manager | `reports.view_people_measures` | group | group |
 | service_desk_manager | `requests.add_note` | all | all |
 | service_desk_manager | `requests.assign` | all | all |
 | service_desk_manager | `requests.cancel` | all | all |
@@ -2249,6 +2250,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `reports.manage_folders` | all | all |
 | tenant_admin | `reports.schedule` | all | all |
 | tenant_admin | `reports.view` | all | all |
+| tenant_admin | `reports.view_people_measures` | all | all |
 | tenant_admin | `requests.add_note` | all | all |
 | tenant_admin | `requests.approve` | all | all |
 | tenant_admin | `requests.assign` | all | all |

@@ -696,6 +696,8 @@ export const en = {
   'report_schedule_result.owner_not_allowed': 'Its owner may no longer schedule reports.',
   'report_schedule_result.paused_by_owner': 'Paused by its owner.',
   'report_schedule_result.pdf_not_available': 'PDF is not available on this server.',
+  'report_schedule_result.people_measures_not_permitted':
+    'Paused: the report shows figures about individual people, which its owner may no longer see.',
   'report_schedule_result.report_failed': 'The report could not be built.',
   'report_schedule_result.report_not_allowed': 'The recipient may not run this report.',
   'report_schedule_result.report_removed':

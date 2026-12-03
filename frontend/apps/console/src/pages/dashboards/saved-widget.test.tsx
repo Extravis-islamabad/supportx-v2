@@ -102,7 +102,7 @@ const problem = (code: string) => ({
   },
 });
 
-function start(saved: () => unknown = () => ({ body: SAVED })) {
+function start(saved: () => unknown = () => ({ body: SAVED }), run: unknown = { body: RESULT }) {
   const realtime = scriptedRealtime();
   setDefaultClientFactory(realtime.factory);
   window.history.pushState({}, '', `/dashboards/${BOARD.ref}`);
@@ -116,7 +116,7 @@ function start(saved: () => unknown = () => ({ body: SAVED })) {
       [`GET /api/v1/reports/${LIVE}`]: saved,
       [`GET /api/v1/reports/${DELETED}`]: problem('report_deleted'),
       [`GET /api/v1/reports/${HIDDEN}`]: problem('report_not_found'),
-      'POST /api/v1/reports/run': { body: RESULT },
+      'POST /api/v1/reports/run': run,
       'GET /api/v1/reports/library': {
         body: { builtin: [], folders: [], reports: [], favourites: [] },
       },
@@ -188,5 +188,28 @@ describe('a widget as chart and table (DSH-015)', () => {
     expect(within(type).getByRole('img', { name: 'Chart and table' })).toBeDefined();
     expect(fake.find('PATCH', `/api/v1/dashboards/${BOARD.ref}`)).toHaveLength(0);
     expect(fake.find('PUT', `/api/v1/dashboards/${BOARD.ref}`)).toHaveLength(0);
+  });
+});
+
+describe('a per-person widget for a viewer without the right (REQ-DSH-040)', () => {
+  it('says it is not available to them, never blank or zero', async () => {
+    start(undefined, {
+      status: 403,
+      body: {
+        type: 'about:blank',
+        title: 'Forbidden',
+        status: 403,
+        code: 'people_measures_not_permitted',
+        message_key: 'errors.people_measures_not_permitted',
+        params: {},
+        errors: [],
+      },
+    });
+    const live = await screen.findByTestId('widget-live');
+    expect(
+      await within(live).findByText(
+        'Not available to you: this widget uses data your role does not show.',
+      ),
+    ).toBeTruthy();
   });
 });

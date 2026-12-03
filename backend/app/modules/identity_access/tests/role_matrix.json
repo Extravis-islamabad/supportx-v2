@@ -1073,6 +1073,9 @@
   "reports.view": [
    "all"
   ],
+  "reports.view_people_measures": [
+   "group"
+  ],
   "requests.add_note": [
    "all"
   ],
@@ -1467,6 +1470,9 @@
   ],
   "reports.view": [
    "all"
+  ],
+  "reports.view_people_measures": [
+   "group"
   ],
   "requests.add_note": [
    "all"
