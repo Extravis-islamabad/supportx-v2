@@ -7,7 +7,10 @@
   someone who may not open the record gets 404, and someone who may not reply is refused.
 """
 
+import uuid
 from typing import Any
+
+import pytest
 
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_ai_summaries_api import (
@@ -37,7 +40,8 @@ async def write(world: World, org: Org, user: Any, item: dict[str, Any], **body:
 async def prompts(world: World, org: Org, feature: str) -> list[str]:
     rows = await world.sql(
         "SELECT masked_input FROM ai_calls WHERE tenant_id = $1 AND feature = $2"
-        " ORDER BY created_at",
+        # The prompts only: a reply draft's knowledge search is logged under its feature too.
+        " AND masked_input LIKE '[system]%' ORDER BY created_at",
         org.tenant,
         feature,
     )
@@ -153,3 +157,95 @@ async def test_req_ai_028_writing_help_needs_the_roles_ai_access(world: World) -
     assert (await world.call("PUT", f"/users/{person}/roles/{ai}", a, a.admin)).status_code == 204
     drafted = await write(world, a, person, item, mode="draft", kind="reply", instruction="Hi")
     assert drafted.status_code == 200, drafted.text
+
+
+# --- Haider, 2026-12-03: a reply draft greets, uses the record's context and the articles ------
+
+
+async def test_a_reply_draft_greets_by_name_in_the_requesters_language_with_context(
+    world: World,
+) -> None:
+    a = world.a
+    item = await incident_with_talk(world, a)
+    (before,) = await world.sql(
+        "SELECT ui_locale FROM users WHERE tenant_id = $1 AND id = $2", a.tenant, a.requester
+    )
+    await world.sql(
+        "UPDATE users SET ui_locale = 'ar' WHERE tenant_id = $1 AND id = $2", a.tenant, a.requester
+    )
+    try:
+        made = await write(world, a, a.tech_a, item, mode="draft", kind="reply", instruction="Help")
+        assert made.status_code == 200, made.text
+    finally:
+        await world.sql(
+            "UPDATE users SET ui_locale = $3 WHERE tenant_id = $1 AND id = $2",
+            a.tenant, a.requester, before["ui_locale"],
+        )  # fmt: skip
+    sent = (await prompts(world, a, "reply_draft"))[-1]
+    assert "Write in Arabic." in sent  # no language chosen: the requester's
+    assert "The requester's first name is ⟦PERSON_" in sent  # the log keeps it masked
+    assert "greet the requester by first name" in sent
+    assert "Never just restate the problem" in sent
+    for line in ("Priority: ", "Status: ", "Group: "):
+        assert line in sent, line
+    note = await write(world, a, a.tech_a, item, mode="draft", kind="note", instruction="Help")
+    assert note.status_code == 200, note.text
+    assert "greet the requester" not in (await prompts(world, a, "reply_draft"))[-1]
+
+
+async def test_the_record_context_never_says_what_the_persons_field_rules_withhold(
+    world: World,
+) -> None:
+    """ADR-047 (lane A's condition): a hidden or masked field is left out of the context."""
+    from dataclasses import replace  # noqa: PLC0415 - this test only
+    from types import MappingProxyType  # noqa: PLC0415
+
+    from app.core.tenancy import TenantContext  # noqa: PLC0415
+    from app.modules.identity_access import subject_for  # noqa: PLC0415
+    from app.modules.work_items.service.ai_sources import conversation_for  # noqa: PLC0415
+
+    a = world.a
+    item = await world.create(a, a.tech_a, group_id=str(a.ga), technician_id=str(a.tech_a))
+    record = uuid.UUID(item["id"])
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant, a.tech_a)) as session:
+        tech = await subject_for(session, a.tenant, a.tech_a)
+        seen = await conversation_for(session, tech, record, ALL_SOURCES)
+        rules = {
+            "incident": {"technician_id": "hidden", "group_id": "masked", "priority": "hidden"}
+        }
+        narrowed = replace(tech, field_access=MappingProxyType(rules))
+        hidden = await conversation_for(session, narrowed, record, ALL_SOURCES)
+    assert seen.owner
+    assert seen.group
+    assert seen.priority
+    assert (hidden.owner, hidden.group, hidden.priority) == ("", "", "")
+    assert hidden.status == seen.status  # what no rule withholds stays
+
+
+async def test_a_reply_draft_draws_only_on_articles_the_requester_may_read_too(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reply reaches the requester: a technician-only article never feeds it (lane B's review,
+    as private notes never do; REQ-AI-025, D-077), an article for all requesters does."""
+    from app.modules.ai.service import writing  # noqa: PLC0415 - this test only
+    from tests.db.test_ai_knowledge_index import _index  # noqa: PLC0415
+    from tests.db.test_knowledge_api import _topic  # noqa: PLC0415
+    from tests.db.test_knowledge_visibility import _published  # noqa: PLC0415
+
+    # The fake model's vectors are not about meaning: take any article the search returns.
+    monkeypatch.setattr(writing, "ARTICLE_MIN_SCORE", -1.0)
+    a = world.a
+    mark = uuid.uuid4().hex[:6]
+    staff = await _topic(world, a, f"Internal {mark}")
+    everyone = await _topic(world, a, f"Remote {mark}", requesters="all")
+    internal = await _published(world, a, a.tech_a, staff, title=f"Staff only {mark}")
+    public = await _published(world, a, a.tech_a, everyone, title=f"For everyone {mark}")
+    for article in (internal, public):
+        assert await _index(world, a, uuid.UUID(article["id"])) >= 1
+    item = await incident_with_talk(world, a)
+    made = await write(world, a, a.tech_a, item, mode="draft", kind="reply", instruction="Help")
+    assert made.status_code == 200, made.text
+    sent = (await prompts(world, a, "reply_draft"))[-1]
+    assert "Knowledge articles that may help" in sent
+    assert f"For everyone {mark}" in sent
+    assert f"Staff only {mark}" not in sent  # the technician may read it; the requester may not

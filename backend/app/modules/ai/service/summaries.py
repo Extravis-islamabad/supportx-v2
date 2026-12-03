@@ -11,6 +11,7 @@
   are not in it (the eval set checks this, `make ai-eval`).
 """
 
+import re
 import uuid
 
 import structlog
@@ -36,12 +37,23 @@ WITH_PRIVATE = "with_private"
 PUBLIC = "public"
 # The conversation text sent, newest entries kept first when it is longer (about 6k tokens).
 TEXT_BUDGET = 24_000
+# A fixed shape, at most about five short lines (Haider, 2026-12-03: the first prompt repeated
+# the status and restated the subject). The next step only when the record grounds it (D: the
+# coordinator for Haider): a small model must never invent a fix. Never knowledge articles here: a
+# stored summary is shown to everyone who may open the record, who may not read every article.
 SYSTEM = (
-    "You summarise an IT service desk conversation for a technician who has not read it. "
-    "Write 3 to 6 short bullet points in the language most of the conversation is written in: "
-    "the problem, what has been tried, where it stands now, and what is still open. "
-    "State only facts written in the conversation. Never add promises, dates, names, numbers "
-    "or next steps that are not in it."
+    "You summarise an IT service desk record for a technician who has not read it. Write in "
+    "the language most of the conversation is written in, with these four labels translated "
+    "into it, each on its own line, in this order, each at most one short sentence:\n"
+    "Problem: what is wrong, in your own words (do not copy the title).\n"
+    'Tried: what has been done so far, or "Nothing yet".\n'
+    "Status: where it stands now and who it is assigned to (the Assigned to line; when there "
+    "is none, say it is not assigned yet). Never name the requester here.\n"
+    "Next step: only when the conversation itself names one. When it does not, do not write "
+    'this line at all: not "None", not a guess such as "investigate the issue".\n'
+    "Say each fact once. Do not repeat the title, the status or anything already said. Use only "
+    "facts written in the record. Never add promises, dates, names, numbers or fixes that are "
+    "not in it. No other text before or after."
 )
 
 
@@ -53,6 +65,9 @@ def level_of(sources: tuple[str, ...]) -> str:
 def prompt_text(conversation: ConversationText) -> str:
     """The conversation as the prompt's text: the newest entries kept within the budget."""
     head = f"Record {conversation.display_id}: {conversation.title}"
+    facts = context_lines(conversation)
+    if facts:
+        head += "\n" + facts
     if conversation.description:
         head += f"\n\nDescription:\n{conversation.description}"
     lines: list[str] = []
@@ -69,6 +84,32 @@ def prompt_text(conversation: ConversationText) -> str:
         used += len(line)
     body = "\n\n".join(reversed(lines))
     return f"{head}\n\nConversation, oldest first:\n\n{body}" if body else head
+
+
+# A "Next step" line the model writes although nothing names one ("Next step: None."): small
+# models do, whatever the prompt says. English labels and words only (the prompt's own).
+_EMPTY_NEXT = re.compile(
+    r"(?im)^[ \t]*[-*•]?[ \t]*next step[ \t]*:[ \t]*"
+    r"(none|n/?a|not specified|none specified|not stated|unknown|-+)?[ \t]*\.?[ \t]*\n?$"
+)
+
+
+def without_empty_next_step(text: str) -> str:
+    """The summary without a "Next step" line that names none."""
+    return _EMPTY_NEXT.sub("", text).rstrip()
+
+
+def context_lines(conversation: ConversationText) -> str:
+    """The record's context as lines of `Label: value` (the ones its owner gave)."""
+    pairs = (
+        ("Requester", conversation.requester),
+        ("Category", conversation.category),
+        ("Priority", conversation.priority),
+        ("Status", conversation.status),
+        ("Assigned to", conversation.owner),
+        ("Group", conversation.group),
+    )
+    return "\n".join(f"{name}: {value}" for name, value in pairs if value)
 
 
 async def _visible(
@@ -139,7 +180,7 @@ async def refresh(
             record_type=record_type,
             record_id=record_id,
             level=level,
-            text=answer.text,
+            text=without_empty_next_step(answer.text),
             model=answer.model,
             last_entry_id=conversation.last_entry_id,
             stale=False,
@@ -150,7 +191,7 @@ async def refresh(
         )
         session.add(row)
     else:
-        row.text = answer.text
+        row.text = without_empty_next_step(answer.text)
         row.model = answer.model
         row.last_entry_id = conversation.last_entry_id
         row.stale = False
