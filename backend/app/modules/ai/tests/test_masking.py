@@ -81,7 +81,21 @@ def test_a_planted_placeholder_is_neutralised_and_never_filled() -> None:
         ("Ask ⟦PERSON_1⟧ and ⟦EMAIL_2⟧ today.", "Ask and today."),
         ("Broken ⟦EMA", "Broken EMA"),
         ("Plain text stays.", "Plain text stays."),
+        ("Done ⟦PERSON_1⟧.", "Done."),
+        ("Two  spaces stay; ⟦PERSON_1⟧ goes.", "Two  spaces stay; goes."),
+        ("Line one  \nline two ⟦X_1⟧", "Line one  \nline two"),
     ],
 )
 def test_scrub_leaves_no_placeholder_or_bracket(text: str, shown: str) -> None:
     assert scrub(text) == shown
+
+
+def test_a_stopped_call_is_never_counted_as_a_failure() -> None:
+    """The coordinator's condition (2026-12-03): pressing Stop is not a failure rate."""
+    from app.modules.ai.service.calls import STOPPED, is_failure  # noqa: PLC0415 - one test
+
+    assert is_failure("failed", "ai_provider_unavailable")
+    assert is_failure("failed", None)
+    assert not is_failure("failed", STOPPED)
+    assert not is_failure("ok", None)
+    assert not is_failure("refused", "ai_feature_off")

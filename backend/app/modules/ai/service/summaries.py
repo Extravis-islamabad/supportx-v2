@@ -13,6 +13,7 @@
 
 import re
 import uuid
+from dataclasses import dataclass
 
 import structlog
 from sqlalchemy import delete, select, update
@@ -141,14 +142,20 @@ async def current(
     return found
 
 
-async def refresh(
-    session: AsyncSession,
-    subject: Subject,
-    gateway: Gateway,
-    record_type: str,
-    record_id: uuid.UUID,
-) -> AiSummary:
-    """Summarise the conversation now (the gateway's checks first) and keep the result."""
+@dataclass(frozen=True)
+class SummaryCall:
+    """One summary's prompt, and what storing its answer needs."""
+
+    conversation: ConversationText
+    level: str
+    messages: list[Message]
+    record: Record
+
+
+async def prepare(
+    session: AsyncSession, subject: Subject, record_type: str, record_id: uuid.UUID
+) -> SummaryCall:
+    """The summary's prompt from what the person may see (404 when nothing is visible)."""
     source = conversation_source(record_type)
     if source is None:
         raise NotFound(code="ai_record_not_visible")
@@ -156,46 +163,59 @@ async def refresh(
     conversation = await source(session, subject, record_id, sources)
     if not conversation.description and not conversation.entries:
         raise ValidationFailed(code="ai_summary_nothing")
-    answer = await gateway.chat(
-        session,
-        subject,
-        feature=FEATURE,
+    return SummaryCall(
+        conversation=conversation,
+        level=level_of(sources),
         messages=[Message("system", SYSTEM), Message("user", prompt_text(conversation))],
-        record=Record(record_type, record_id),
-        names=conversation.names,
-        max_tokens=400,
+        record=Record(record_type, conversation.record_id),
     )
-    level = level_of(sources)
+
+
+async def store(  # noqa: PLR0913 - the summary and where it came from, explicit
+    session: AsyncSession,
+    subject: Subject,
+    call: SummaryCall,
+    *,
+    text: str,
+    model: str,
+    call_id: uuid.UUID,
+) -> AiSummary:
+    """Keep a complete answer as the record's summary, and say so on the record's channel.
+
+    Never a partial one: a stopped stream stores nothing.
+    """
+    record_type, record_id = call.record.type, call.record.id
     row: AiSummary | None = await session.scalar(
         select(AiSummary).where(
             AiSummary.record_type == record_type,
             AiSummary.record_id == record_id,
-            AiSummary.level == level,
+            AiSummary.level == call.level,
         )
     )
+    kept = without_empty_next_step(text)
     if row is None:
         row = AiSummary(
             id=uuid.uuid4(),
             tenant_id=session_tenant(session),
             record_type=record_type,
             record_id=record_id,
-            level=level,
-            text=without_empty_next_step(answer.text),
-            model=answer.model,
-            last_entry_id=conversation.last_entry_id,
+            level=call.level,
+            text=kept,
+            model=model,
+            last_entry_id=call.conversation.last_entry_id,
             stale=False,
-            call_id=answer.call_id,
+            call_id=call_id,
             version=1,
             created_by=subject.user_id,
             updated_by=subject.user_id,
         )
         session.add(row)
     else:
-        row.text = without_empty_next_step(answer.text)
-        row.model = answer.model
-        row.last_entry_id = conversation.last_entry_id
+        row.text = kept
+        row.model = model
+        row.last_entry_id = call.conversation.last_entry_id
         row.stale = False
-        row.call_id = answer.call_id
+        row.call_id = call_id
         row.version += 1
         row.updated_by = subject.user_id
     await session.flush()
@@ -206,6 +226,29 @@ async def refresh(
         aggregate_version=row.version,
     )
     return row
+
+
+async def refresh(
+    session: AsyncSession,
+    subject: Subject,
+    gateway: Gateway,
+    record_type: str,
+    record_id: uuid.UUID,
+) -> AiSummary:
+    """Summarise the conversation now (the gateway's checks first) and keep the result."""
+    call = await prepare(session, subject, record_type, record_id)
+    answer = await gateway.chat(
+        session,
+        subject,
+        feature=FEATURE,
+        messages=call.messages,
+        record=call.record,
+        names=call.conversation.names,
+        max_tokens=400,
+    )
+    return await store(
+        session, subject, call, text=answer.text, model=answer.model, call_id=answer.call_id
+    )
 
 
 async def mark_stale(session: AsyncSession, record_id: uuid.UUID) -> int:

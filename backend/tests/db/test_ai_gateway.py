@@ -619,3 +619,63 @@ async def test_a_stream_never_shows_a_placeholder_it_cannot_fill(
         )
     assert "⟦" not in shown
     assert "⟧" not in shown
+
+
+# --- AI-quality PR 2: Stop, and the hold-back cap ------------------------------------------------
+
+
+class Endless(FakeProvider):
+    """Streams until told to stop, and records whether its stream was closed."""
+
+    def __init__(self) -> None:
+        super().__init__("endless")
+        self.closed = False
+
+    async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
+        del request
+        try:
+            while True:
+                yield "word "
+        finally:
+            self.closed = True  # the provider's `async with` exits: the model stops
+
+
+async def test_stop_closes_the_model_stream_and_logs_a_stopped_call_not_a_failure(
+    world: World,
+) -> None:
+    from app.modules.ai.service.calls import STOPPED, is_failure  # noqa: PLC0415 - this test
+
+    provider = Endless()
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        pieces = world.gateway(provider).stream(
+            session, tech, feature="reply_draft", messages=[Message("user", "Help")]
+        )
+        shown = [await anext(pieces) for _ in range(3)]
+        await pieces.aclose()  # what the server does when the browser aborts (Stop)
+    assert shown == ["word "] * 3
+    assert provider.closed
+    [call] = await world.calls()
+    assert (call.status, call.error_code) == ("failed", STOPPED)
+    assert not is_failure(call.status, call.error_code)
+
+
+async def test_an_opening_bracket_never_closed_holds_back_no_more_than_a_placeholder(
+    world: World,
+) -> None:
+    """Lane B's #713 note: a stray ⟦ must not hold the rest of the answer until the end."""
+    tail = "x" * 60
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        stream = world.gateway(Pieces(["Start ⟦ never closed ", tail, " end."])).stream(
+            session,
+            tech,
+            feature="reply_draft",
+            messages=[Message("user", "Help")],
+        )
+        first = await anext(stream)
+        second = await anext(stream)
+        rest = [piece async for piece in stream]
+    assert first == "Start "
+    assert tail in second  # released once past HOLD_MAX, not at the end
+    assert "⟦" not in "".join([first, second, *rest])

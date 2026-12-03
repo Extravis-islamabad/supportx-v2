@@ -646,6 +646,13 @@ export {
   type SummaryRecordType,
 } from './ai';
 export {
+  streamAi,
+  useStreamedSummary,
+  useStreamedWriting,
+  type AiStreamEnd,
+  type StreamedAnswer,
+} from './aiStream';
+export {
   useSaveTenantSettings,
   useTenantSettings,
   type TenantSettings,
