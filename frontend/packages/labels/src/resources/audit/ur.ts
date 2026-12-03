@@ -616,6 +616,7 @@ export const ur: LabelResource = {
   'audit.action.surveys.definition_updated': 'سروے کا مسودہ بدلا',
   'audit.action.surveys.draft_opened': 'شائع شدہ سروے کا مسودہ کھولا',
   'audit.action.surveys.settings_changed': 'سروے کی ترتیبات تبدیل کیں',
+  'audit.action.surveys.test_sent': 'خود کو آزمائشی سروے بھیجا',
   'audit.action.user.changed': 'کسی فرد کی تفصیلات میں ترمیم کی',
   'audit.action.user.contact_changed': 'اپنی رابطے کی تفصیلات تبدیل کیں',
   'audit.action.user.cost_rate_changed': 'کسی فرد کی فی گھنٹہ لاگت بدلی',

@@ -619,6 +619,7 @@ export const en = {
   'audit.action.surveys.definition_updated': "Changed a survey's draft",
   'audit.action.surveys.draft_opened': 'Opened a draft of a published survey',
   'audit.action.surveys.settings_changed': 'Changed the survey settings',
+  'audit.action.surveys.test_sent': 'Sent themselves a test survey',
   'audit.action.user.changed': 'Edited a person',
   'audit.action.user.contact_changed': 'Changed their contact details',
   'audit.action.user.cost_rate_changed': 'Changed a person’s cost per hour',

@@ -1440,6 +1440,7 @@ export const en = {
     "A new link can only be sent before the engineer's first sign-in, for access confirmed by e-mail.",
   'errors.support_sign_in_brokered':
     "An Extravis support account signs in with its own password and second step, never through your organisation's sign-in provider.",
+  'errors.survey_already_answered': 'This survey has already been answered. Thank you.',
   'errors.survey_anonymity_locked':
     'This survey promised its respondents anonymity, so it stays anonymous.',
   'errors.survey_definition_conflict':
@@ -1447,9 +1448,15 @@ export const en = {
   'errors.survey_definition_not_found': 'This survey does not exist or you cannot see it.',
   'errors.survey_draft_exists':
     'This survey already has a draft open. Continue editing that draft.',
+  'errors.survey_expired': 'This survey has closed.',
+  'errors.survey_invite_not_found':
+    'This survey link does not work. It may have been answered already.',
   'errors.survey_no_draft': 'This survey has no open draft. Open one to make changes.',
   'errors.survey_not_published': 'Publish this survey before enabling it.',
   'errors.survey_retired': 'This survey is retired and can no longer change.',
+  'errors.survey_test_mail_off': 'Outgoing mail is not set up, so a test cannot be sent.',
+  'errors.survey_test_no_address': 'Your account has no email address to send the test to.',
+  'errors.survey_test_not_published': 'Publish this survey before sending a test.',
   'errors.survey_version_not_found': 'This version of the survey does not exist.',
   'errors.survivor_is_a_child':
     '{{display_id}} is a child of another incident, so it cannot take children.',

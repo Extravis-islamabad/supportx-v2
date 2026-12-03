@@ -1558,6 +1558,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/surveys/definitions/{definition_id}/preview` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/{definition_id}/publish` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/{definition_id}/retire` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/send-test` | signed_in | - | - |
 | GET | `/api/v1/surveys/definitions/{definition_id}/versions/{number}` | signed_in | - | - |
 | GET | `/api/v1/surveys/settings` | signed_in | - | - |
 | PATCH | `/api/v1/surveys/settings` | signed_in | - | - |

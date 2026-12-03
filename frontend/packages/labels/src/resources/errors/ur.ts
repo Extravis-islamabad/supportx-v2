@@ -1454,6 +1454,7 @@ export const ur: LabelResource = {
     'نیا لنک صرف انجینئر کے پہلے سائن اِن سے پہلے، اور ای میل سے تصدیق شدہ رسائی کے لیے بھیجا جا سکتا ہے۔',
   'errors.support_sign_in_brokered':
     'Extravis سپورٹ اکاؤنٹ صرف اپنے پاس ورڈ اور دوسرے مرحلے سے سائن اِن کرتا ہے، آپ کے ادارے کے سائن اِن فراہم کنندہ سے کبھی نہیں۔',
+  'errors.survey_already_answered': 'اس سروے کا جواب پہلے ہی دیا جا چکا ہے۔ شکریہ۔',
   'errors.survey_anonymity_locked':
     'اس سروے نے جواب دینے والوں سے گمنامی کا وعدہ کیا تھا، اس لیے یہ گمنام رہے گا۔',
   'errors.survey_definition_conflict':
@@ -1461,9 +1462,16 @@ export const ur: LabelResource = {
   'errors.survey_definition_not_found': 'یہ سروے موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',
   'errors.survey_draft_exists':
     'اس سروے کا ایک مسودہ پہلے ہی کھلا ہے۔ اسی مسودے میں ترمیم جاری رکھیں۔',
+  'errors.survey_expired': 'یہ سروے بند ہو چکا ہے۔',
+  'errors.survey_invite_not_found':
+    'اس سروے کا لنک کام نہیں کرتا۔ ہو سکتا ہے اس کا جواب پہلے ہی دیا جا چکا ہو۔',
   'errors.survey_no_draft': 'اس سروے کا کوئی مسودہ کھلا نہیں ہے۔ تبدیلیوں کے لیے ایک کھولیں۔',
   'errors.survey_not_published': 'فعال کرنے سے پہلے اس سروے کو شائع کریں۔',
   'errors.survey_retired': 'یہ سروے ریٹائر ہو چکا ہے اور اب بدل نہیں سکتا۔',
+  'errors.survey_test_mail_off':
+    'باہر جانے والی ای میل ترتیب نہیں دی گئی، اس لیے آزمائش نہیں بھیجی جا سکتی۔',
+  'errors.survey_test_no_address': 'آپ کے اکاؤنٹ میں آزمائش بھیجنے کے لیے کوئی ای میل پتہ نہیں ہے۔',
+  'errors.survey_test_not_published': 'آزمائش بھیجنے سے پہلے اس سروے کو شائع کریں۔',
   'errors.survey_version_not_found': 'سروے کا یہ ورژن موجود نہیں۔',
   'errors.survivor_is_a_child':
     '{{display_id}} کسی اور واقعے کا ذیلی ہے، اس لیے یہ ذیلی واقعات نہیں لے سکتا۔',

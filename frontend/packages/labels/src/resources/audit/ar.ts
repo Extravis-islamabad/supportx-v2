@@ -603,6 +603,7 @@ export const ar: LabelResource = {
   'audit.action.surveys.definition_updated': 'غيّر مسودة استبيان',
   'audit.action.surveys.draft_opened': 'فتح مسودة لاستبيان منشور',
   'audit.action.surveys.settings_changed': 'غيّر إعدادات الاستبيانات',
+  'audit.action.surveys.test_sent': 'أرسل لنفسه استبيانًا تجريبيًا',
   'audit.action.user.changed': 'عدّل بيانات شخص',
   'audit.action.user.contact_changed': 'غيّر بيانات الاتصال الخاصة به',
   'audit.action.user.cost_rate_changed': 'غيّر تكلفة الساعة لشخص',
