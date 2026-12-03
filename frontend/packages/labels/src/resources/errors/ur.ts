@@ -439,6 +439,10 @@ export const ur: LabelResource = {
   'errors.field.cannot_merge_itself': 'کسی مسئلے کو خود میں ضم نہیں کیا جا سکتا۔',
   'errors.field.cannot_see_record':
     'یہ شخص یہ ریکارڈ نہیں دیکھ سکتا، اس لیے اسے فالو نہیں کر سکتا۔',
+  'errors.field.catalog_item_limit_reached':
+    'آپ اس کی حد کے اندر پہلے ہی درخواست کر چکے ہیں ({{days}} دنوں میں {{limit}}): {{earlier}} دیکھیں۔',
+  'errors.field.catalog_item_limit_reached_unnamed':
+    'اس کی حد کے اندر یہ پہلے ہی مانگا جا چکا ہے ({{days}} دنوں میں {{limit}})۔',
   'errors.field.catalog_item_not_found': 'کیٹلاگ سے ایسا آئٹم منتخب کریں جو آپ کے لیے دستیاب ہو۔',
   'errors.field.catalog_item_not_requestable':
     'ایسی شائع شدہ سروس آئٹم منتخب کریں جس کی لوگ درخواست کر سکیں۔',
