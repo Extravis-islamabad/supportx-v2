@@ -62,13 +62,45 @@ class SurveyAnswerIn(BaseModel):
     answers: dict[str, Any] = Field(max_length=30)
 
 
+class SurveyChoiceOut(BaseModel):
+    """A scale level or an option: its code and its text in the reader's language."""
+
+    code: str
+    label: str
+
+
+class SurveyQuestionOut(BaseModel):
+    """One question as the reader sees it."""
+
+    key: str
+    kind: str = Field(description="rating, single, multi, yes_no or text")
+    label: str
+    required: bool
+    options: list[SurveyChoiceOut]
+    conditional: bool
+    # Any: the shared condition DSL (app/shared/conditions.py) over `answers.<key>`, codes only.
+    show_when: dict[str, Any] | None = Field(
+        default=None, description="Shown only when this holds over the earlier answers."
+    )
+
+
+class SurveyShownOut(BaseModel):
+    """The survey in one language (never the record, never the sending rule)."""
+
+    language: str
+    name: str
+    intro: str
+    scale: list[SurveyChoiceOut]
+    questions: list[SurveyQuestionOut]
+
+
 class PendingSurveyOut(BaseModel):
     """One open survey: the invite and the survey as it reads in your language."""
 
     invite_id: uuid.UUID
     work_item_id: uuid.UUID
     expires_at: datetime
-    survey: dict[str, Any]
+    survey: SurveyShownOut
 
 
 class SurveyLinkIn(BaseModel):
@@ -88,7 +120,7 @@ class SurveyLinkAnswerIn(SurveyLinkIn):
 class SurveyLinkOut(BaseModel):
     """What the link page shows before asking: the survey only, never the record (no sign-in)."""
 
-    survey: dict[str, Any]
+    survey: SurveyShownOut
     expires_at: datetime
 
 
@@ -105,7 +137,7 @@ async def pending_surveys(
             invite_id=s.invite.id,
             work_item_id=s.invite.work_item_id,
             expires_at=s.invite.expires_at,
-            survey=dict(s.survey),
+            survey=SurveyShownOut.model_validate(s.survey),
         )
         for s in found
         if s.invite.work_item_id is not None  # never a test send (open_for leaves them out)
@@ -140,7 +172,9 @@ async def peek(
         if invite.answered_at is not None:
             raise Conflict(code=service.ANSWERED)
         found = await service.render_invite(session, invite, _language(payload.language))
-        return SurveyLinkOut(survey=dict(found.survey), expires_at=invite.expires_at)
+        return SurveyLinkOut(
+            survey=SurveyShownOut.model_validate(found.survey), expires_at=invite.expires_at
+        )
 
 
 @public_router.post("/answer", summary="Answer through a survey link (no sign-in)", status_code=204)

@@ -115,11 +115,17 @@ def test_sending_rules_and_the_low_level() -> None:
     assert any(f.startswith("rules.condition") for f, _ in problems(_draft(rules=cond)))
 
 
-def test_render_falls_back_to_english_and_never_shows_conditions() -> None:
-    shown = render(_draft(), "ur")
+def test_render_falls_back_to_english_and_shows_only_answer_conditions() -> None:
+    sent_when = {"field": "priority", "op": "eq", "value": "high"}
+    shown = render(_draft(rules={"mode": "every", "condition": sent_when}), "ur")
     assert shown["name"] == "After closure"  # no Urdu: English
     assert [lvl["label"] for lvl in shown["scale"]] == ["Poor", "OK", "Great"]
     assert render(_draft(), "ar")["scale"][2]["label"] == "ممتاز"
     assert shown["questions"][1]["conditional"] is True
-    assert "show_when" not in shown["questions"][1]
+    # A question's condition reads earlier answers' codes only: the answering page needs it.
+    assert shown["questions"][1]["show_when"] == _draft()["questions"][1]["show_when"]
+    assert shown["questions"][0]["show_when"] is None
+    # The sending rule reads the record's facts: never shown to whoever answers.
+    assert "rules" not in shown
+    assert "priority" not in str(shown)
     assert text_in(None, "ar") == ""
