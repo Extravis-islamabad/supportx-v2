@@ -1236,6 +1236,8 @@ export const ur: LabelResource = {
   'event_type.knowledge.type.saved': 'نالج مضمون کی قسم محفوظ ہوئی',
   'event_type.knowledge.vote.saved': 'علمی مضمون کی رائے محفوظ ہوئی',
   'event_type.licensing.entitlement.changed': 'پلان یا لائسنس تبدیل ہوا',
+  'event_type.licensing.expiry_warning.raised': 'لائسنس جلد ختم ہو رہا ہے',
+  'event_type.licensing.limit_warning.raised': 'پلان کی حد تقریباً پوری',
   'event_type.metadata.custom_field.changed': 'اپنی مرضی کا خانہ تبدیل ہوا',
   'event_type.metadata.custom_field.seal_changed':
     'اپنی مرضی کے خانے کی مہر بندی شروع یا مکمل ہوئی',
@@ -1350,6 +1352,8 @@ export const ur: LabelResource = {
   'history.no': 'نہیں',
   'history.none': 'ابھی تک کوئی تبدیلی نہیں۔',
   'history.reason': 'وجہ: {{reason}}',
+  'history.sla_actions_skipped':
+    '{{target}}: درجہ {{level}} کے اقدامات چھوڑ دیے گئے کیونکہ لائسنس صرف پڑھنے کے لیے ہے',
   'history.sla_escalation': '{{target}}: درجہ {{level}} چلا',
   'history.sla_on_restore.left': '{{target}}: {{time}} باقی',
   'history.sla_on_restore.overdue': '{{target}} میں {{time}} کی تاخیر',
@@ -1462,6 +1466,8 @@ export const ur: LabelResource = {
   'system_log_code.integrations.mailbox.recovered': 'میل باکس دوبارہ کام کر رہا ہے',
   'system_log_code.integrations.mailbox.send_failed': 'میل باکس سے ڈاک بھیجنا ناکام ہوا',
   'system_log_code.licensing.check_failed': 'لائسنس کی جانچ ناکام ہوئی',
+  'system_log_code.licensing.read_only.events_skipped':
+    'لائسنس صرف پڑھنے کی حالت میں تھا، اس لیے پس منظر کا کام چھوڑ دیا گیا',
   'system_log_code.monitoring_integrations.problems.read_failed': 'MonetX کے مسائل پڑھنا ناکام رہا',
   'system_log_code.monitoring_integrations.webhook.refused':
     'MonetX کی ایک ترسیل مسترد ہوئی (دستخط یا وقت)',

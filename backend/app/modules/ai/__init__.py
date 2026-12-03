@@ -59,6 +59,7 @@ from app.modules.ai.service.settings import MANAGE
 from app.modules.ai.service.summaries import on_conversation_changed
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import PausedCategory, Skip
 
 PERMISSIONS = (
     PermissionSpec(MANAGE, AI_FEATURE),
@@ -75,19 +76,25 @@ PERMISSIONS = (
 EMBEDDINGS_STATE = "ai_embeddings"
 
 
-async def _startup(app: FastAPI) -> None:
-    settings = getattr(app.state, "settings", None) or get_settings()
-    provider = provider_from(settings)
-    setattr(app.state, GATEWAY_STATE, Gateway(provider, app.state.db))
-    setattr(app.state, EMBEDDINGS_STATE, Embeddings(provider))
-    # Knowledge articles in the index (REQ-AI-059), through the knowledge module's public port:
-    # registered here, as the knowledge module knows nothing of AI.
+def _register_knowledge() -> None:
+    """Knowledge articles in the index (REQ-AI-059), through the knowledge module's public port.
+
+    Registered here, as the knowledge module knows nothing of AI.
+    """
     kb = knowledge_source.SOURCE_TYPE
     register_record_access(kb, knowledge_source.may_read_article)
     register_visible_ids(kb, knowledge_source.visible_article_ids)
     register_embedding_source(
         kb, knowledge_source.article_texts, knowledge_source.unindexed_article_ids
     )
+
+
+async def _startup(app: FastAPI) -> None:
+    settings = getattr(app.state, "settings", None) or get_settings()
+    provider = provider_from(settings)
+    setattr(app.state, GATEWAY_STATE, Gateway(provider, app.state.db))
+    setattr(app.state, EMBEDDINGS_STATE, Embeddings(provider))
+    _register_knowledge()
 
 
 async def _shutdown(app: FastAPI) -> None:
@@ -98,6 +105,13 @@ async def _shutdown(app: FastAPI) -> None:
     gateway: Gateway | None = getattr(app.state, GATEWAY_STATE, None)
     if gateway is not None:
         await gateway.provider.aclose()
+
+
+# At import too, not only at start (as work_items does for incidents): the consumers worker runs
+# the hourly re-embed sweep without the API's startup hooks, so it never knew the knowledge
+# source, and articles published before the index existed (or seeded, or imported without an
+# event) were never backfilled (the shared stack: 67 incident rows, 0 article rows, 2026-12-03).
+_register_knowledge()
 
 
 module = ModuleSpec(
@@ -126,6 +140,7 @@ module = ModuleSpec(
             name="ai__knowledge_embeddings",
             event_types=("knowledge.article.workflow",),
             handler=on_article_workflow,
+            when_read_only=Skip(PausedCategory.AI),  # D-201: AI pauses
         ),
         # A newer reply or note makes a record's summary stale (WP-038).
         ConsumerSpec(

@@ -33,6 +33,7 @@ from app.core.config import Settings
 from app.shared.events.envelope import EVENT_TYPE_PATTERN, EventEnvelope
 from app.shared.events.outbox import ProcessedEvent
 from app.shared.events.registry import EventRegistry
+from app.shared.tenants import Keep, ReadOnly, Refuse, Skip
 
 if TYPE_CHECKING:
     from app.core.modules import ModuleSpec
@@ -53,6 +54,14 @@ def _always(_settings: Settings) -> bool:
     return True
 
 
+# The trim of ADR-055 (the coordinator, 2026-12-02): every consumer that existed before D-201
+# keeps running for a read-only tenant unless converted. tests/test_read_only_guard.py makes a
+# NEW consumer state its policy (this exact object counts as "not declared" outside its
+# allow-list).
+EXISTING_CONSUMER = Keep("D-201: existing consumer (default)")
+Outcome = Literal["applied", "skipped_read_only"]
+
+
 @dataclass(frozen=True)
 class ConsumerSpec:
     """One durable consumer of domain events."""
@@ -71,6 +80,9 @@ class ConsumerSpec:
     # (a broad subscription such as ">" whose handler wants only some events, e.g. the
     # notification engine, which learns the event types from modules at run time).
     accepts: Callable[[EventEnvelope], bool] | None = None
+    # ADR-055 (D-201): what happens to a read-only tenant's events. Skip(category): acknowledged
+    # and recorded as skipped, never replayed, the handler never called (transactional only).
+    when_read_only: ReadOnly = EXISTING_CONSUMER
 
 
 def validate_consumer(spec: ConsumerSpec, *, module: str | None, registry: EventRegistry) -> None:
@@ -84,6 +96,7 @@ def validate_consumer(spec: ConsumerSpec, *, module: str | None, registry: Event
     if not spec.event_types:
         msg = f"consumer {spec.name!r} subscribes to nothing"
         raise ConsumerRegistrationError(msg)
+    _check_read_only(spec)
     known = registry.event_types()
     for pattern in spec.event_types:
         if _WILDCARD.fullmatch(pattern):
@@ -91,6 +104,17 @@ def validate_consumer(spec: ConsumerSpec, *, module: str | None, registry: Event
         if not EVENT_TYPE_PATTERN.fullmatch(pattern) or pattern not in known:
             msg = f"consumer {spec.name!r}: {pattern!r} is not a registered event type"
             raise ConsumerRegistrationError(msg)
+
+
+def _check_read_only(spec: ConsumerSpec) -> None:
+    policy = spec.when_read_only
+    if isinstance(policy, Refuse):
+        msg = f"consumer {spec.name!r}: Refuse is for queued-job runners; use Keep or Skip"
+        raise ConsumerRegistrationError(msg)
+    if isinstance(policy, Skip) and not spec.transactional:
+        # A skip is recorded as a claim in processed_events: no session, nowhere to record it.
+        msg = f"consumer {spec.name!r}: only a transactional consumer can Skip"
+        raise ConsumerRegistrationError(msg)
 
 
 def consumers_from_modules(
@@ -113,15 +137,25 @@ def consumers_from_modules(
     return found
 
 
-async def claim(session: AsyncSession, consumer: str, envelope: EventEnvelope) -> bool:
+async def claim(
+    session: AsyncSession,
+    consumer: str,
+    envelope: EventEnvelope,
+    *,
+    outcome: Outcome = "applied",
+) -> bool:
     """Record that `consumer` processes this event; False if it already did (skip it).
 
     A concurrent duplicate blocks on the primary key until the first transaction ends, then
-    sees the row: two deliveries can never both apply their effects.
+    sees the row: two deliveries can never both apply their effects. `skipped_read_only`
+    (ADR-055) also keeps the event type, so a skipped event stays findable.
     """
-    result = await session.execute(
-        insert(ProcessedEvent)
-        .values(tenant_id=envelope.tenant_id, consumer=consumer, event_id=envelope.event_id)
-        .on_conflict_do_nothing()
-    )
+    values: dict[str, object] = {
+        "tenant_id": envelope.tenant_id,
+        "consumer": consumer,
+        "event_id": envelope.event_id,
+    }
+    if outcome != "applied":
+        values |= {"outcome": outcome, "event_type": envelope.event_type}
+    result = await session.execute(insert(ProcessedEvent).values(**values).on_conflict_do_nothing())
     return bool(getattr(result, "rowcount", 0))

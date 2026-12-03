@@ -37,6 +37,7 @@ from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_incidents_api import Org, World
 from tests.db.test_users_api import seed_users
 from tests.monetx_fake import FakeMonetX
+from tests.read_only import make_read_only
 
 __all__ = ["module_world", "shared_world"]  # the fixtures, re-used
 pytestmark = [pytest.mark.db, MODULE_LOOP]
@@ -269,6 +270,14 @@ UNVERIFIED = [
 ]
 
 
+# Well outside the window (|now - timestamp| <= 300 is accepted). Not 301: `now` is floored here
+# and floored again by the server after the setup and the request, so crossing one second boundary
+# made the server's now t+1 and a "301 s ahead" delivery exactly 300 s ahead, accepted (#712 and
+# #713's queue groups, 2026-12-03). The 301/299 edges are pinned in test_problems_domain.py with a
+# fixed now.
+OUTSIDE = signing.TOLERANCE_SECONDS + 120
+
+
 @pytest.mark.parametrize("case", UNVERIFIED)
 async def test_every_unverified_delivery_gets_the_same_401(  # noqa: C901, PLR0912 - one branch per case, flat
     world: World, monetx: FakeMonetX, entry: FakeEntry, case: str
@@ -290,9 +299,9 @@ async def test_every_unverified_delivery_gets_the_same_401(  # noqa: C901, PLR09
     elif case == "another_connections_secret":
         headers = signing.sign([other_secret.encode()], now, body)
     elif case == "stale":
-        headers = signing.sign([used.encode()], now - 301, body)
+        headers = signing.sign([used.encode()], now - OUTSIDE, body)
     elif case == "future":
-        headers = signing.sign([used.encode()], now + 301, body)
+        headers = signing.sign([used.encode()], now + OUTSIDE, body)
     elif case == "altered_body":
         body = json.dumps({"problems": [_problem(severity="critical")]}).encode()
     elif case == "no_signature":
@@ -324,30 +333,33 @@ async def test_every_unverified_delivery_gets_the_same_401(  # noqa: C901, PLR09
     assert await _rows(world, world.a) == {}
 
 
-async def test_a_read_only_tenants_signed_delivery_gets_the_same_401(
+async def test_a_read_only_tenants_signed_delivery_still_creates_the_incident(
     world: World, monetx: FakeMonetX, entry: FakeEntry, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A suspended subscription is read-only: a correctly signed delivery makes no incident."""
+    """D-201: MonetX alerts are intake, so a suspended (read-only) tenant still gets incidents."""
     del monetx
-    from app.modules import licensing  # noqa: PLC0415
-    from app.modules.licensing import EntitlementState, Status  # noqa: PLC0415
-
     connection = await _connection(world, world.a)
     secret = await _secret(world, world.a, connection)
     await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
-    real = licensing.current_state
-
-    async def suspended(tenant: uuid.UUID) -> Status:
-        if tenant == world.a.tenant:
-            return Status(EntitlementState.READ_ONLY)
-        return await real(tenant)
-
-    monkeypatch.setattr(licensing, "current_state", suspended)
+    make_read_only(monkeypatch, world.app.state.entitlements, world.a.tenant)
     answered = await _deliver(world, connection, secret, [_problem()])
-    assert answered.status_code == 401, answered.text
-    assert answered.json()["code"] == "monitoring_webhook_refused"
-    assert entry.calls == []
-    assert await _rows(world, world.a) == {}
+    assert (answered.status_code, answered.json()["received"]) == (200, 1), answered.text
+    assert [c[0] for c in entry.calls] == ["create"]
+    assert (await _rows(world, world.a))["P-1"].decision == "created"
+
+
+async def test_a_read_only_tenants_catch_up_still_creates_the_incident(
+    world: World, monetx: FakeMonetX, entry: FakeEntry, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    connection = await _connection(world, world.a)
+    await _policy_by_sql(world, world.a, connection["id"], {}, account=world.a.admin)
+    make_read_only(monkeypatch, world.app.state.entitlements, world.a.tenant)
+    monetx.problems = [_problem(id="while-read-only")]
+    counts = await problems.catch_up(
+        world.app.state.db, world.app.state.settings, world.a.tenant, uuid.UUID(connection["id"])
+    )
+    assert counts == {"created": 1}
+    assert [c[1] for c in entry.calls] == ["while-read-only"]
 
 
 async def test_a_delivery_for_tenant_as_connection_never_writes_for_tenant_b(

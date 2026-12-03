@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeIncident, fakeIncidentCatalogue } from '@supportx/api-client/testing';
@@ -779,6 +779,34 @@ describe('Reports', () => {
       expect(text).toContain(' أو '); // "is one of": A or B
       expect(text).toContain('Desktop');
       expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
+    });
+
+    it('D-199: says when anonymous survey groups or the totals are withheld, never otherwise', async () => {
+      const withheld = {
+        ...RESULT,
+        rows: [RESULT.rows[0]],
+        totals: [null],
+        minimum_group: 5,
+        withheld_groups: 1,
+        totals_withheld: true,
+      };
+      api({ routes: routes({ 'POST /api/v1/reports/run': { body: withheld } }) });
+      render(<App />);
+      const note = await screen.findByTestId('report-withheld');
+      expect(note.textContent).toContain('at least');
+      expect(note.textContent).toContain('5');
+      restore();
+      cleanup();
+      api({ me: ARABIC, routes: routes({ 'POST /api/v1/reports/run': { body: withheld } }) });
+      render(<App />);
+      const arabic = await screen.findByTestId('report-withheld');
+      expect(arabic.textContent).toContain('\u20685\u2069'); // the number isolated in RTL text
+      restore();
+      cleanup();
+      api({ routes: routes() });
+      render(<App />);
+      await screen.findByTestId('report-total');
+      expect(screen.queryByTestId('report-withheld')).toBeNull();
     });
 
     it('BUG-04: values inside Arabic text are isolated, so numbers keep their place', async () => {

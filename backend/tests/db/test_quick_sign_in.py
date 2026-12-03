@@ -13,10 +13,12 @@ from datetime import UTC, datetime, timedelta
 import asyncpg
 import pytest
 import pytest_asyncio
+import structlog
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 
 from app.core.config import Settings
+from app.core.errors import PermissionDenied
 from app.modules.identity_access.bff.cookies import cookie_name
 from app.modules.identity_access.domain.quick_sign_in import time_step, totp, totp_value
 from app.modules.identity_access.infra.crypto import SessionCipher
@@ -285,6 +287,33 @@ async def test_keycloak_refusing_is_a_named_reason_never_a_500(quick: Quick) -> 
     assert refused.json()["params"] == {"reason": "credentials_refused"}
     assert PASSWORD not in refused.text
     assert TOTP_KEY not in refused.text
+
+
+async def test_a_policy_refusal_after_keycloak_said_yes_is_logged_and_its_session_ended(
+    quick: Quick, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared stack's lone `mfa_not_used` (2026-12-03) left no reason anywhere: a quick
+    sign-in has no sign-in attempt to log against. Now the code, the token's methods and the roles
+    are logged, and the Keycloak session Keycloak opened is ended, not left behind."""
+
+    async def refuse(*_args: object, **_kwargs: object) -> None:
+        raise PermissionDenied(code="mfa_not_used")
+
+    monkeypatch.setattr(AuthService, "_new_session", refuse)
+    quick.enrol("lead@showcase.test")
+    with structlog.testing.capture_logs() as logs:
+        async with quick.client() as client:
+            refused = await _sign_in(quick, client, "lead")
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "mfa_not_used"
+    [line] = [entry for entry in logs if entry["event"] == "quick_sign_in_refused"]
+    assert (line["persona"], line["reason"]) == ("lead", "mfa_not_used")
+    assert line["roles"] == ["technician"]
+    assert "amr" in line
+    assert PASSWORD not in json.dumps(logs, default=str)
+    assert TOTP_KEY not in json.dumps(logs, default=str)
+    assert quick.idp.ended_sessions  # Keycloak's session too
+    assert quick.idp.ended_by == [QUICK_CLIENT]
 
 
 async def test_only_the_showcase_tenant(quick: Quick) -> None:

@@ -661,6 +661,8 @@ export const ur: LabelResource = {
     'ورک بُک کھلنے پر اپنے سائز سے کہیں بڑی ہو جاتی ہے، اس لیے نہیں کھولی گئی۔',
   'people_import_failure.no_header': 'پہلی قطار میں کالموں کے نام ہونے چاہئیں۔',
   'people_import_failure.no_name_column': '"پہلا نام" کالم ضروری ہے۔',
+  'people_import_failure.read_only_mode':
+    'لائسنس صرف پڑھنے کے لیے ہے، اس لیے قطار میں موجود درآمدات نہیں چلتیں۔ لائسنس بحال ہونے کے بعد فائل دوبارہ درآمد کریں۔',
   'people_import_failure.too_many_columns': '40 سے زیادہ کالم۔',
   'people_import_failure.too_many_rows': '5,000 سے زیادہ قطاریں۔ فائل تقسیم کریں۔',
   'people_import_failure.unexpected': 'درآمد غیر متوقع طور پر رک گئی۔ دوبارہ کوشش کریں۔',

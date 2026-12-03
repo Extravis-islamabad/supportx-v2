@@ -14,7 +14,7 @@ from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.notifications.api.routes import router
 from app.modules.notifications.events import EVENTS
-from app.modules.notifications.service import mail_summary, person_data
+from app.modules.notifications.service import licence_warnings, mail_summary, person_data
 from app.modules.notifications.service.admin import MANAGE
 from app.modules.notifications.service.engine import DISPATCH, waiting_schedule
 from app.modules.notifications.service.erasure import ERASED
@@ -22,10 +22,12 @@ from app.modules.notifications.service.realtime import ROUTES
 from app.modules.notifications.service.resend import resend_entry
 from app.modules.notifications.service.threads import mail_recipients_for, records_for_mail
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 # D-157: the "e-mails given up" summary for the people who set mail up; at import, for the
 # workers too (the waiting schedule and the dispatch consumer run there).
 mail_summary.register()
+licence_warnings.register()  # REQ-ADM-110: licensing's warnings, to licence.manage holders
 # Notifications' slice of a person's erasure (ADR-052): at import.
 person_data.register()
 
@@ -37,7 +39,14 @@ module = ModuleSpec(
     permissions=(PermissionSpec(MANAGE),),
     realtime=ROUTES,
     consumers=[DISPATCH, ERASED],
-    schedules=[ScheduleSpec("notifications__mail_waiting", 60, waiting_schedule)],
+    schedules=[
+        ScheduleSpec(
+            "notifications__mail_waiting",
+            60,
+            waiting_schedule,
+            when_read_only=Keep("D-201: mail already queued is delivered"),
+        )
+    ],
 )
 
 __all__ = ["mail_recipients_for", "module", "records_for_mail", "resend_entry"]

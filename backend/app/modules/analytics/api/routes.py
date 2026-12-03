@@ -23,6 +23,7 @@ from app.core.entitlements import ENTITLEMENT_GATE_STATE, EntitlementGate, read_
 from app.core.errors import (
     AppError,
     FieldError,
+    NotFound,
     PermissionDenied,
     ProblemDetail,
     ServiceUnavailable,
@@ -122,6 +123,20 @@ class ReportResultOut(BaseModel):
     totals: list[float | int | None]
     truncated: bool
     drill_all: Any = Field(description="Filter DSL behind the totals.")
+    minimum_group: int | None = Field(
+        default=None,
+        description=(
+            "Anonymous survey results (D-199): the fewest responses a shown group holds. Null "
+            "when the entity has no such rule."
+        ),
+    )
+    withheld_groups: int = Field(
+        default=0, description="Groups left out for holding fewer than minimum_group responses."
+    )
+    totals_withheld: bool = Field(
+        default=False,
+        description="The totals are null because they, or a left-out group, hold too few.",
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -158,6 +173,9 @@ class ReportResultOut(BaseModel):
             totals=list(result.totals),
             truncated=result.truncated,
             drill_all=result.drill_all,
+            minimum_group=result.minimum_group,
+            withheld_groups=result.withheld_groups,
+            totals_withheld=result.totals_withheld,
         )
 
 
@@ -1097,8 +1115,16 @@ async def create_report(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 async def get_report(
     report_id: uuid.UUID, session: TenantSession, subject: View, response: Response
 ) -> SavedReportOut:
-    """Yours, or one in a shared folder; 404 otherwise."""
-    found = await library.get_report(session, subject, report_id)
+    """Yours, or one in a shared folder; 404 otherwise.
+
+    The 404 says `report_deleted` for a report you could open before it was deleted (DSH-010).
+    """
+    try:
+        found = await library.get_report(session, subject, report_id)
+    except NotFound:
+        if await library.deleted_for(session, subject, report_id):
+            raise NotFound(code="report_deleted") from None
+        raise
     set_etag(response, found.record.version)
     return SavedReportOut.of(found)
 

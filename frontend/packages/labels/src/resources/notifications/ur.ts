@@ -60,6 +60,7 @@ export const ur: LabelResource = {
   'notification_area.incident': 'واقعات',
   'notification_area.kb_article': 'علمی ذخیرہ',
   'notification_area.kb_reminder_digest': 'علمی ذخیرے کی یاد دہانیاں',
+  'notification_area.licence': 'لائسنس',
   'notification_area.mailbox': 'میل',
   'notification_area.outgoing_mail': 'جانے والی میل',
   'notification_area.problem': 'مسائل',
@@ -166,6 +167,8 @@ export const ur: LabelResource = {
   'notification_event.kb_article.submitted': 'مضمون جائزے کے لیے بھیجا گیا',
   'notification_event.kb_article.withdrawn': 'مضمون واپس لیا گیا',
   'notification_event.kb_reminder_digest.daily': 'مضامین کی یاد دہانیوں کا روزانہ خلاصہ',
+  'notification_event.licence.expiry_warning': 'لائسنس جلد ختم ہو رہا ہے',
+  'notification_event.licence.limit_warning': 'پلان کی کوئی حد تقریباً پوری ہو چکی ہے',
   'notification_event.mailbox.credential_expiring':
     'میل باکس ایپ کا سیکرٹ یا سرٹیفکیٹ ختم ہونے والا ہے',
   'notification_event.mailbox.failing': 'میل باکس نے کام کرنا بند کر دیا',
@@ -259,6 +262,7 @@ export const ur: LabelResource = {
   'notification_recipient.group_head': 'گروپ لیڈ اور شعبے کا سربراہ',
   'notification_recipient.holder': 'جس کے پاس یہ ہے',
   'notification_recipient.implementer': 'نافذ کنندہ',
+  'notification_recipient.licence_admins': 'لائسنس سنبھالنے والے افراد',
   'notification_recipient.line_manager': 'براہِ راست مینیجر',
   'notification_recipient.linked_incident_technicians': 'منسلک واقعات کے تکنیکی ماہرین',
   'notification_recipient.loan_creator': 'جس نے ادھار دیا',
@@ -729,6 +733,18 @@ export const ur: LabelResource = {
     'اگلے 14 دنوں میں آپ کے مضامین: {{ reminders.review_soon }} کا جائزہ، {{ reminders.expiry_soon }} کی میعاد ختم',
   'notification_template.kb_reminder_digest.daily.subject':
     'آپ کے علمی مضامین: قریب آتے جائزے اور میعادیں',
+  'notification_template.licence.expiry_warning.body':
+    'السلام علیکم {{ recipient.name }}،\n\nلائسنس {{ licence.expires_at }} کو ختم ہو جائے گا (باقی دن: {{ licence.days_left }})۔\n\nاس سے پہلے تجدید کریں۔ ختم ہونے کے بعد رعایتی مدت ہوتی ہے، پھر صرف پڑھنے کا موڈ، جس میں لوگ اپنا ڈیٹا دیکھ اور ایکسپورٹ کر سکتے ہیں۔ تفصیل کے لیے ایڈمن › لائسنس کھولیں۔',
+  'notification_template.licence.expiry_warning.in_app':
+    'لائسنس {{ licence.expires_at }} کو ختم ہو جائے گا (باقی دن: {{ licence.days_left }})۔ اس سے پہلے تجدید کریں۔',
+  'notification_template.licence.expiry_warning.subject':
+    'لائسنس {{ licence.expires_at }} کو ختم ہو جائے گا',
+  'notification_template.licence.limit_warning.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ licence.limit }}: {{ licence.total }} میں سے {{ licence.used }} استعمال ہو چکے۔ سب استعمال ہونے پر مزید شامل کرنا رد ہو جائے گا۔\n\nکچھ خالی کریں یا Extravis سے حد بڑھانے کو کہیں۔ تمام حدیں دیکھنے کے لیے ایڈمن › لائسنس کھولیں۔',
+  'notification_template.licence.limit_warning.in_app':
+    '{{ licence.limit }}: {{ licence.total }} میں سے {{ licence.used }} استعمال ہو چکے۔ سب استعمال ہونے پر مزید شامل کرنا رد ہو جائے گا۔',
+  'notification_template.licence.limit_warning.subject':
+    '{{ licence.limit }}: {{ licence.total }} میں سے {{ licence.used }} استعمال ہو چکے',
   'notification_template.mailbox.credential_expiring.body':
     'السلام علیکم {{ recipient.name }}،\n\nجو سیکرٹ یا سرٹیفکیٹ SupportX {{ record.title }} پڑھنے کے لیے استعمال کرتا ہے، وہ {{ mailbox.expires_at }} کو ختم ہو رہا ہے۔ اپنے Microsoft یا Google ایڈمن کنسول میں نیا بنائیں، پھر ایڈمن › میل میں درج کریں تاکہ میل آتی رہے۔',
   'notification_template.mailbox.credential_expiring.in_app':
@@ -1054,6 +1070,11 @@ export const ur: LabelResource = {
   'notification_variable.holdings.assets': 'ہولڈنگز › اثاثے',
   'notification_variable.holdings.count': 'ہولڈنگز › تعداد',
   'notification_variable.incident.count': 'واقعات کی تعداد',
+  'notification_variable.licence.days_left': 'لائسنس › باقی دن',
+  'notification_variable.licence.expires_at': 'لائسنس › ختم ہونے کی تاریخ',
+  'notification_variable.licence.limit': 'لائسنس › حد',
+  'notification_variable.licence.total': 'لائسنس › اجازت',
+  'notification_variable.licence.used': 'لائسنس › استعمال شدہ',
   'notification_variable.mail.count': 'میل › نہ بھیجی گئی ای میلز',
   'notification_variable.mail.oldest_at': 'میل › سب سے پرانی',
   'notification_variable.mailbox.address': 'میل باکس › پتہ',

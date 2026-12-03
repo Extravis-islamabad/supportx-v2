@@ -55,7 +55,7 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -110,6 +110,7 @@ from app.shared.db.deferred import deferred_writes
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history.conflicts import stale_version
+from app.shared.tenants import PausedCategory, Refuse, each_tenant
 
 log = get_logger(__name__)
 
@@ -290,12 +291,22 @@ async def _progress(session: AsyncSession, job: AssetImport) -> None:
 # --- the worker -----------------------------------------------------------------------------------
 
 
+# ADR-055 (D-201): an import asked for while the licence is read-only fails with `read_only_mode`
+# (labelled); the admin uploads it again after a restore, as knowledge imports do.
+WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
+
+
 async def run_asset_imports(database: Database, settings: Settings) -> None:
     """Schedule: every tenant's queued imports (and any a stopped run left running), in order."""
     del settings
-    async with database.platform_session() as session:
-        tenants = list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for turn in each_tenant(
+        database, purpose="assets__imports", when_read_only=WHEN_READ_ONLY
+    ):
+        tenant = turn.tenant_id
+        if not turn.writable:
+            while (ref := await _next(database, tenant)) is not None:
+                await _finish(database, tenant, ref, failure=turn.refusal().code)
+            continue
         while (ref := await _next(database, tenant)) is not None:
             try:
                 await _run(database, tenant, ref)

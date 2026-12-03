@@ -41,6 +41,7 @@ from app.modules.analytics.service.schedules import SCHEDULE, due_sweep
 from app.modules.identity_access import subject_for
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import PausedCategory, Skip
 
 _NOT_OWN: tuple[Scope, ...] = ("all", "site", "group")
 _OWN: tuple[Scope, ...] = ("own",)
@@ -127,6 +128,7 @@ module = ModuleSpec(
             event_types=("analytics.report_email.requested",),
             handler=on_email_requested,
             ack_wait_seconds=900,
+            when_read_only=Skip(PausedCategory.REPORTS),  # D-201: reports pause
         ),
     ],
     schedules=[

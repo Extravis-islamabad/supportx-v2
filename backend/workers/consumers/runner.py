@@ -10,6 +10,12 @@ For every message:
 3. Success → ack. Failure → nak with exponential backoff; on attempt `max_attempts` → publish the
    message with the error to the dead-letter stream, then terminate it here.
 
+Read-only licences (ADR-055, D-201): a consumer declared `when_read_only=Skip(category)` does not
+run its handler for a tenant whose licence does not allow writes. The event is claimed with the
+outcome `skipped_read_only`, recorded in the system log (coalesced), acknowledged and never
+replayed: replaying a days-old "ticket updated" after restore would act on a world that moved on.
+A redelivery finds the claim and is a duplicate, as for an applied event. Grace still runs.
+
 A crash between commit and ack is harmless: the redelivery finds the claim and is acked without
 running the handler again. A crash before commit rolls back the claim and the effects together,
 and the redelivery (after ack_wait) runs the handler again from scratch.
@@ -22,18 +28,21 @@ assume order across retries (docs/architecture/events.md, "Ordering").
 import asyncio
 import contextlib
 from datetime import UTC, datetime
+from typing import Literal
 
 import nats.errors
 from nats.aio.msg import Msg
 from nats.js import JetStreamContext, api
 from opentelemetry import propagate, trace
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.shared.events import BusNames, ConsumerSpec, EventEnvelope, claim
+from app.shared.tenants import Skip, SkippedEvent, record_skipped_event, write_state
 from workers.event_lag import note_lag
 from workers.metrics import ConsumerMetrics
 from workers.resilience import Connectivity, Dependency, database_reachable, unavailable
@@ -45,6 +54,7 @@ FETCH_BATCH = 64
 FETCH_TIMEOUT_SECONDS = 1.0
 MAX_ACK_PENDING = 1000
 ERROR_HEADER_LIMIT = 500
+Handled = Literal["applied", "duplicate", "skipped_read_only"]
 
 
 class RetryPolicy:
@@ -199,7 +209,7 @@ class ConsumerRunner:
                     "supportx.event_id": str(envelope.event_id),
                 },
             ):
-                applied = await self._process_through_outages(message, envelope)
+                handled = await self._process_through_outages(message, envelope)
         except Exception as exc:  # noqa: BLE001 - any handler failure is retried, then dead-lettered
             if self.retry.exhausted(attempt):
                 await self.dead_letter(message, envelope, exc, attempt)
@@ -219,7 +229,11 @@ class ConsumerRunner:
             return
         await self.before_ack(envelope)
         await message.ack()
-        counter = self.metrics.processed if applied else self.metrics.duplicates
+        counter = {
+            "applied": self.metrics.processed,
+            "duplicate": self.metrics.duplicates,
+            "skipped_read_only": self.metrics.skipped_read_only,
+        }[handled]
         ConsumerMetrics.bump(counter, self.name)
 
     async def _away(self, error: BaseException) -> Dependency | None:
@@ -233,7 +247,7 @@ class ConsumerRunner:
             return "database"
         return None
 
-    async def _process_through_outages(self, message: Msg, envelope: EventEnvelope) -> bool:
+    async def _process_through_outages(self, message: Msg, envelope: EventEnvelope) -> Handled:
         """`process`, retried while the database or the bus is away (never counted as attempts).
 
         The message is held meanwhile ("in progress" keeps JetStream from redelivering it), so
@@ -242,7 +256,7 @@ class ConsumerRunner:
         """
         while True:
             try:
-                applied = await self.process(envelope)
+                handled = await self.outcome(envelope)
             except Exception as exc:
                 dependency = await self._away(exc)
                 if dependency is None or self._stop.is_set():
@@ -253,20 +267,47 @@ class ConsumerRunner:
                 await self.connectivity.wait(dependency, self._stop)
                 continue
             self.connectivity.up("database")
-            return applied
+            return handled
 
     async def process(self, envelope: EventEnvelope) -> bool:
         """Run the handler once in effect. False when the event was already processed."""
+        return await self.outcome(envelope) != "duplicate"
+
+    async def outcome(self, envelope: EventEnvelope) -> Handled:
+        """`process`, saying whether the event was applied, a duplicate or skipped (read-only)."""
         if self.spec.accepts is not None and not self.spec.accepts(envelope):
-            return True
+            return "applied"
         if not self.spec.transactional or self.database is None:
             await self.spec.handler(envelope, None)
-            return True
+            return "applied"
+        policy = self.spec.when_read_only
         async with self.database.tenant_session(TenantContext(envelope.tenant_id)) as session:
+            if isinstance(policy, Skip):
+                state = await write_state(envelope.tenant_id, session)
+                if not state.writable:
+                    return await self._skip(session, envelope, policy, state.state)
             if not await claim(session, self.name, envelope):
-                return False
+                return "duplicate"
             await self.spec.handler(envelope, session)
-        return True
+        return "applied"
+
+    async def _skip(
+        self, session: AsyncSession, envelope: EventEnvelope, policy: Skip, state: str | None
+    ) -> Handled:
+        """Claim as skipped and record it, in one transaction; the handler is never called."""
+        if not await claim(session, self.name, envelope, outcome="skipped_read_only"):
+            return "duplicate"
+        await record_skipped_event(
+            session,
+            SkippedEvent(
+                consumer=self.name,
+                event_id=envelope.event_id,
+                event_type=envelope.event_type,
+                category=policy.category,
+                state=state,
+            ),
+        )
+        return "skipped_read_only"
 
     async def before_ack(self, envelope: EventEnvelope) -> None:
         """Hook between commit and ack. Tests crash here."""

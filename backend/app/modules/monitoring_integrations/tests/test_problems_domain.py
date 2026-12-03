@@ -269,30 +269,24 @@ def test_a_malformed_id_still_reaches_the_hmac_and_gets_the_same_refusal(
     assert asked == [[problems.DUMMY_KEY], [problems.DUMMY_KEY]]
 
 
-# --- a read-only (suspended) licence makes no incidents (the coordinator's #660 note) ----------
+# --- the licence (D-201, ADR-055): problems are intake, topology pauses --------------------------
 
 
-def _read_only(monkeypatch: pytest.MonkeyPatch, state: str = "read_only") -> None:
+def _licensed(monkeypatch: pytest.MonkeyPatch, *, licensed: bool) -> None:
     from app.modules import licensing  # noqa: PLC0415
-    from app.modules.licensing import EntitlementState, Status  # noqa: PLC0415
 
-    async def licensed(_tenant: uuid.UUID, _feature: object) -> bool:
-        return True
+    async def has_feature(_tenant: uuid.UUID, _feature: object) -> bool:
+        return licensed
 
-    async def status(_tenant: uuid.UUID) -> Status:
-        return Status(EntitlementState(state))
-
-    monkeypatch.setattr(licensing, "has_feature", licensed)
-    monkeypatch.setattr(licensing, "current_state", status)
+    monkeypatch.setattr(licensing, "has_feature", has_feature)
 
 
-@pytest.mark.parametrize("state", ["read_only", "invalid"])
-def test_a_read_only_tenants_delivery_gets_the_same_refusal_after_the_hmac(
-    monkeypatch: pytest.MonkeyPatch, state: str
+def test_an_unlicensed_tenants_delivery_gets_the_same_refusal_after_the_hmac(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
 
-    _read_only(monkeypatch, state)
+    _licensed(monkeypatch, licensed=False)
     asked: list[list[bytes]] = []
 
     def spy(secrets: list[bytes], *args: object, **kwargs: object) -> bool:
@@ -302,7 +296,7 @@ def test_a_read_only_tenants_delivery_gets_the_same_refusal_after_the_hmac(
 
     monkeypatch.setattr(signing, "verify", spy)
     with pytest.raises(problems.WebhookRefused):
-        # The licence is read before any database: None proves nothing is looked up or written.
+        # The plan is read before any database: None proves nothing is looked up or written.
         asyncio.run(
             problems.receive(
                 None,  # type: ignore[arg-type]  # see above
@@ -317,27 +311,34 @@ def test_a_read_only_tenants_delivery_gets_the_same_refusal_after_the_hmac(
     assert asked == [[problems.DUMMY_KEY]]
 
 
-@pytest.mark.parametrize(
-    ("state", "writable"),
-    [("active", True), ("grace", True), ("read_only", False), ("invalid", False)],
-)
-def test_only_an_active_or_grace_licence_may_write(
-    monkeypatch: pytest.MonkeyPatch, state: str, *, writable: bool
-) -> None:
-    from app.modules.monitoring_integrations.service import writable as w  # noqa: PLC0415
-
-    _read_only(monkeypatch, state)
-    assert asyncio.run(w.may_write(uuid.uuid4())) is writable
+class _Reached(Exception):
+    """The catch-up got past the licence and opened its tenant session."""
 
 
-@pytest.mark.parametrize("state", ["read_only", "invalid"])
-def test_a_read_only_tenant_gets_no_topology_import(
-    monkeypatch: pytest.MonkeyPatch, state: str
-) -> None:
-    """S6's import writes CIs: never for a tenant whose licence refuses writes (§13)."""
+def test_a_read_only_licence_still_catches_up_problems(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D-201: MonetX alerts are intake: the catch-up never asks the read-only state."""
+    from app.modules import licensing  # noqa: PLC0415
+    from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
+
+    async def never(*_args: object, **_kwargs: object) -> object:
+        msg = "problems must not depend on the read-only state (D-201: intake keeps running)"
+        raise AssertionError(msg)
+
+    class _Database:
+        def tenant_session(self, _context: object) -> object:
+            raise _Reached
+
+    _licensed(monkeypatch, licensed=True)
+    for name in ("current_state", "writable_state", "may_write", "require_writable"):
+        monkeypatch.setattr(licensing, name, never)
+    with pytest.raises(_Reached):
+        asyncio.run(problems.catch_up(_Database(), None, uuid.uuid4(), uuid.uuid4()))  # type: ignore[arg-type]  # stand-ins
+
+
+def test_an_unlicensed_tenant_gets_no_topology_import(monkeypatch: pytest.MonkeyPatch) -> None:
     from app.modules.monitoring_integrations.service import topology  # noqa: PLC0415
 
-    _read_only(monkeypatch, state)
+    _licensed(monkeypatch, licensed=False)
 
     class _Session:
         info: ClassVar[dict[str, Any]] = {}
@@ -347,18 +348,58 @@ def test_a_read_only_tenant_gets_no_topology_import(
     assert asyncio.run(topology.run_tenant(_Session(), None)) == 0  # type: ignore[arg-type]  # a stand-in session
 
 
-def test_catch_up_skips_a_read_only_tenant_without_reading(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.modules.monitoring_integrations.service import problems  # noqa: PLC0415
+def test_a_read_only_tenants_topology_is_skipped_by_the_walk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Topology changes CIs in the background: paused while read-only (the coordinator)."""
+    from app.modules.monitoring_integrations import module  # noqa: PLC0415 - the wired spec
+    from app.modules.monitoring_integrations.service import topology  # noqa: PLC0415
+    from app.shared import tenants  # noqa: PLC0415
+    from app.shared.schedules import ScheduleSpec  # noqa: PLC0415
 
-    _read_only(monkeypatch)
-    # No database (None): a skipped tenant reads nothing, writes nothing, raises nothing.
-    found = asyncio.run(problems.catch_up(None, None, uuid.uuid4(), uuid.uuid4()))  # type: ignore[arg-type]  # see above
-    assert found == {}
+    writable, read_only = uuid.uuid4(), uuid.uuid4()
+
+    async def all_tenants(_database: object) -> list[uuid.UUID]:
+        return [writable, read_only]
+
+    async def state(tenant: uuid.UUID, _session: object) -> tenants.WriteState:
+        return tenants.WriteState(
+            tenant == writable, "active" if tenant == writable else "read_only"
+        )
+
+    ran: list[uuid.UUID] = []
+
+    class _Database:
+        def tenant_session(self, context: Any) -> Any:  # noqa: ANN401 - a stand-in
+            ran.append(context.tenant_id)
+            return _NoSession()
+
+    class _NoSession:
+        async def __aenter__(self) -> object:
+            return object()
+
+        async def __aexit__(self, *_exc: object) -> None:
+            return None
+
+    async def run_tenant(_session: object, _settings: object) -> int:
+        return 0
+
+    monkeypatch.setattr(tenants, "tenant_ids", all_tenants)
+    monkeypatch.setattr(topology, "run_tenant", run_tenant)
+    monkeypatch.setattr(tenants, "_write_state", [state])
+    asyncio.run(topology.topology_schedule(_Database(), None))  # type: ignore[arg-type]  # stand-ins
+    assert ran == [writable]
+    [spec] = [
+        s
+        for s in module.schedules
+        if isinstance(s, ScheduleSpec) and s.name == "monitoring_integrations__topology"
+    ]
+    assert spec.when_read_only == tenants.Skip(tenants.PausedCategory.TOPOLOGY_IMPORT)
 
 
 async def _fail_if_read(_session: object) -> list[Any]:
-    """A read-only tenant's run must stop before looking for due connections."""
-    msg = "read-only tenant: nothing may be read or written"
+    """An unlicensed tenant's run must stop before looking for due connections."""
+    msg = "unlicensed tenant: nothing may be read or written"
     raise AssertionError(msg)
 
 

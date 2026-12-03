@@ -53,7 +53,7 @@ export const en = {
     'Average time to the first answer, by group, the last 30 days.',
   'dashboard_widget.first_response_sla': 'First response on time',
   'dashboard_widget.first_response_sla.description':
-    'Share of incidents answered within their service level.',
+    'Share of incidents in the last 30 days answered within their service level.',
   'dashboard_widget.my_groups_queue': "My groups' queue",
   'dashboard_widget.my_groups_queue.description':
     'Open incidents of your groups, by group and priority.',
@@ -129,12 +129,14 @@ export const en = {
   'dashboard_widget.resolved_today': 'Resolved today',
   'dashboard_widget.resolved_today.description': 'Incidents resolved in the last 24 hours.',
   'dashboard_widget.sla_at_risk': 'SLA at risk',
-  'dashboard_widget.sla_at_risk.description': 'Incidents close to missing their service level.',
+  'dashboard_widget.sla_at_risk.description':
+    'Open incidents close to missing their service level.',
   'dashboard_widget.sla_breached': 'SLA breached',
-  'dashboard_widget.sla_breached.description': 'Incidents that missed their service level.',
+  'dashboard_widget.sla_breached.description':
+    'Open incidents that have missed their service level.',
   'dashboard_widget.sla_breaches_by_technician': 'SLA breaches by technician',
   'dashboard_widget.sla_breaches_by_technician.description':
-    'Missed service levels, by technician.',
+    'Incidents resolved in the last 30 days that missed their service level, by technician.',
   'dashboard_widget.time_to_resolve_30_days': 'Time to resolve (30 days)',
   'dashboard_widget.time_to_resolve_30_days.description':
     'Average time to resolve, paused time left out.',
@@ -232,11 +234,13 @@ export const en = {
   'dashboards.trend_same': '{{delta}} from the period before',
   'dashboards.undo': 'Undo',
   'dashboards.unstar': 'Remove from favourites',
+  'dashboards.view_both': 'Chart and table',
   'dashboards.wider': 'Wider',
   'dashboards.wider_named': 'Wider: {{name}}',
   'dashboards.widget_failed': 'This widget could not be loaded.',
   'dashboards.widget_not_permitted':
     'Not available to you: this widget uses data your role does not show.',
+  'dashboards.widget_report_deleted': 'The report behind this widget has been deleted.',
   'dashboards.widget_title': 'Title',
   'dashboards.widget_unavailable': 'The report behind this widget is not available to you.',
   'dashboards.your_home': 'Your home',
@@ -645,6 +649,7 @@ export const en = {
   'report_field.product_type_id': 'Product type',
   'report_field.purchase_price': 'Purchase price',
   'report_field.purchase_tax': 'Purchase tax',
+  'report_field.record_type': 'Record type',
   'report_field.resolution_breached': 'Resolution overdue',
   'report_field.resolution_due_at': 'Resolve by',
   'report_field.resolution_sla_state': 'Resolution SLA',
@@ -839,6 +844,8 @@ export const en = {
   'reports.sheet_records': 'Records',
   'reports.sheet_summary': 'Summary',
   'reports.show_more': 'Show more',
+  'reports.small_groups_withheld':
+    'Some results are hidden to protect anonymous survey answers: a group shows only with at least {{minimum}} responses, and totals are hidden when they would reveal a hidden group.',
   'reports.star': 'Add to favourites',
   'reports.then_by': 'Then by',
   'reports.timeout_seconds': 'Time limit for a report on screen (seconds)',

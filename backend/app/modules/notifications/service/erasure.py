@@ -24,6 +24,7 @@ from app.modules.notifications.infra.models import (
     NotificationRule,
 )
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 ERASURE = "erasure"
@@ -77,6 +78,7 @@ async def on_user_status_changed(envelope: EventEnvelope, session: AsyncSession 
 
 ERASED = ConsumerSpec(
     name="notifications__erasure",
+    when_read_only=Keep("D-201: erasure and privacy keep running"),
     event_types=("identity_access.user.status_changed",),
     handler=on_user_status_changed,
 )

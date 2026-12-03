@@ -1229,6 +1229,8 @@ export const ar: LabelResource = {
   'event_type.knowledge.type.saved': 'حُفظ نوع مقالة معرفة',
   'event_type.knowledge.vote.saved': 'حُفظ تقييم مقالة معرفة',
   'event_type.licensing.entitlement.changed': 'تم تغيير الخطة أو الترخيص',
+  'event_type.licensing.expiry_warning.raised': 'الترخيص ينتهي قريبًا',
+  'event_type.licensing.limit_warning.raised': 'حدّ في الخطة يكاد يُستنفد',
   'event_type.metadata.custom_field.changed': 'تغيّر حقل مخصص',
   'event_type.metadata.custom_field.seal_changed': 'بدأ ختم حقل مخصص أو انتهى',
   'event_type.metadata.custom_field.seal_paused': 'توقف ختم حقل مخصص',
@@ -1342,6 +1344,8 @@ export const ar: LabelResource = {
   'history.no': 'لا',
   'history.none': 'لا توجد تغييرات بعد.',
   'history.reason': 'السبب: {{reason}}',
+  'history.sla_actions_skipped':
+    '{{target}}: تم تخطي إجراءات المستوى {{level}} لأن الترخيص في وضع القراءة فقط',
   'history.sla_escalation': '{{target}}: نُفِّذ المستوى {{level}}',
   'history.sla_on_restore.left': '{{target}}: يتبقى {{time}}',
   'history.sla_on_restore.overdue': '{{target}} متأخر بمقدار {{time}}',
@@ -1456,6 +1460,8 @@ export const ar: LabelResource = {
   'system_log_code.integrations.mailbox.recovered': 'عاد صندوق البريد إلى العمل',
   'system_log_code.integrations.mailbox.send_failed': 'فشل إرسال البريد من صندوق بريد',
   'system_log_code.licensing.check_failed': 'فشل التحقق من الترخيص',
+  'system_log_code.licensing.read_only.events_skipped':
+    'تم تخطي عمل في الخلفية أثناء وضع القراءة فقط للترخيص',
   'system_log_code.monitoring_integrations.problems.read_failed': 'فشلت قراءة مشكلات MonetX',
   'system_log_code.monitoring_integrations.webhook.refused':
     'رُفض تسليم من MonetX (التوقيع أو الوقت)',

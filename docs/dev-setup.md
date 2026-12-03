@@ -193,6 +193,11 @@ How it works:
   `SHOWCASE_TOTP_KEY`.
 - Every quick sign-in is in the audit log ("Signed in with the dev quick sign-in").
 - It works only from `localhost` and only for the showcase tenant.
+- **Every persona refused with `mfa_not_used`?** The realm has no `amr` references yet: a freshly
+  imported or reset dev realm gets them only from `make keycloak-identity` (the sign-in steps'
+  `amr` values and the app clients' `amr` mapper). Run it after any realm import or reset. A
+  refusal after Keycloak said yes is logged as `quick_sign_in_refused` with the code, the token's
+  `amr` and the roles.
 
 **A dev stack made before D-200** has a realm without the quick sign-in's own client (and, from
 D-151, the console and portal allowing the password grant): Keycloak imports the realm file only

@@ -114,6 +114,20 @@ async def get_report(session: AsyncSession, subject: Subject, report_id: uuid.UU
     return SavedReport(record, _can_edit(subject, record))
 
 
+async def deleted_for(session: AsyncSession, subject: Subject, report_id: uuid.UUID) -> bool:
+    """Whether the report was deleted and the subject could see it before (DSH-010).
+
+    The same `_visible` rule as `get_report`, never a copy, so "deleted" is only ever said about a
+    report the person could open: someone else's private report stays an unknown one.
+    """
+    found = await session.scalar(
+        select(Report.id).where(
+            Report.id == report_id, Report.deleted_at.is_not(None), _visible(subject)
+        )
+    )
+    return found is not None
+
+
 async def _folder_exists(session: AsyncSession, folder_id: uuid.UUID | None) -> None:
     if folder_id is None:
         return

@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import IO, Any, Protocol
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,7 +40,11 @@ from app.modules.analytics.domain.tables import CellKind, ChartData, Column, Pdf
 from app.modules.analytics.events import ReportExportFinished, ReportExportRequested
 from app.modules.analytics.infra.models import ReportExport
 from app.modules.analytics.infra.writers import CsvSink, XlsxSink
-from app.modules.analytics.service.compiler import CompiledReport, compile_report
+from app.modules.analytics.service.compiler import (
+    CompiledReport,
+    compile_report,
+    withhold_small_groups,
+)
 from app.modules.analytics.service.naming import Namer, field_label, measure_label
 from app.modules.analytics.service.runner import resolve_provider
 from app.modules.audit import WORKER, AuditActorType, record
@@ -244,8 +248,12 @@ class _Job:
     async def summary(self) -> tuple[list[Column], list[list[Value]], list[Value]]:
         """The report's groups and measures as on screen, with the totals row."""
         groups = self.compiled.groups
-        records = (await self.rs.execute(self.compiled.grouped)).all() if groups else []
-        totals = (await self.rs.execute(self.compiled.totals)).one()
+        found = (await self.rs.execute(self.compiled.grouped)).all() if groups else []
+        # D-199: an export never shows what the screen withholds.
+        shown = withhold_small_groups(
+            self.compiled, found, (await self.rs.execute(self.compiled.totals)).one()
+        )
+        records, totals = shown.rows, shown.totals
         for index, group in enumerate(groups):
             await self.namer.prepare(group.field, group.dimension, [r[index] for r in records])
         entity = self.source.entity
@@ -300,8 +308,12 @@ class _Job:
         """One row per record behind the report, in grouping order, at most `limit`."""
         names = self.record_names()
         fields = self.source.fields.fields
+        where = self.compiled.where
+        if self.source.small_groups is not None:
+            # D-199: one row is one person's answer; protected answers are never listed.
+            where = and_(where, self.source.small_groups.counted.is_(None))
         statement = (
-            self.source.rows.where(self.compiled.where)
+            self.source.rows.where(where)
             .with_only_columns(*[fields[n].column for n in names], maintain_column_froms=True)
             .order_by(*self._record_order(names))
             .limit(limit)

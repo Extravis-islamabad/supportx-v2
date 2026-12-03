@@ -35,6 +35,16 @@ POST /api/v1/monitoring/webhooks/{tenant_id}/{connection_id}
 - **A missed delivery isn't a missed incident:** every 5 minutes each connection with an enabled
   policy reads problems changed since its cursor (never more than 7 days back).
 
+## A read-only licence (D-201, ADR-055)
+
+- **Problems keep coming in.** MonetX alerts are intake, so the webhook and the catch-up need only
+  MonetX in the plan (`has_feature`). A read-only (suspended or lapsed) tenant still gets its
+  incidents created and updated.
+- **The topology import pauses.** It changes CI records in the background, so its schedule
+  declares `Skip(PausedCategory.TOPOLOGY_IMPORT)` and walks tenants with `each_tenant`. A
+  read-only tenant is left out, and its waiting or due runs go ahead at the normal hourly rate on
+  restore. The admin banner lists it as paused.
+
 ## Handling a problem
 
 One problem (connection, MonetX ID) is handled once per version, as the policy's **service

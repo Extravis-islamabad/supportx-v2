@@ -34,6 +34,7 @@ from app.modules.identity_access.service.worker_sessions import (
 )
 from app.shared.clock import Clock, system_clock
 from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -135,6 +136,7 @@ async def _audit(
 
 KEYCLOAK_SESSION_END = ConsumerSpec(
     name="identity_access__keycloak_session_end",
+    when_read_only=Keep("D-201: security and audit keep running"),
     event_types=(KeycloakSessionEndPending.event_type,),
     handler=on_end_pending,
     max_attempts=MAX_ATTEMPTS,

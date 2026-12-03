@@ -5,6 +5,7 @@ The ONLY place that knows where licence data comes from. Everything else asks th
     has_feature(tenant_id, feature)          require_feature(tenant_id, feature)
     check_limit(session, limit, adding)      remaining(session, limit)
     reserve_capacity(session, limit, ...)    current_state(tenant_id)      summary(session)
+    may_write(tenant_id)                     writable_state(tenant_id)     require_writable(...)
 
 and modules declare their feature in their ModuleSpec (`feature="change"`), which gates all
 their routes automatically (app/core/entitlements.py). See docs/architecture/entitlements.md.
@@ -33,6 +34,7 @@ from app.modules.licensing.domain.entitlement import (
     Entitlement,
     EntitlementState,
     LimitCheck,
+    StateReason,
     Status,
     Term,
 )
@@ -62,7 +64,12 @@ from app.modules.licensing.service.subscriptions import (
     apply_subscription,
     current_subscription,
 )
+from app.modules.licensing.service.warnings import SCHEDULE as WARNINGS_SCHEDULE
+from app.modules.licensing.service.warnings import WHEN_READ_ONLY as WARNINGS_WHEN_READ_ONLY
+from app.modules.licensing.service.warnings import warning_sweep
 from app.shared.api.ratelimit import RATE_LIMITER_STATE, RateLimiter
+from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import WriteState, register_write_state
 
 if TYPE_CHECKING:
     import valkey.asyncio
@@ -237,6 +244,47 @@ async def current_state(tenant_id: uuid.UUID) -> Status:
     return await _service().current_state(tenant_id)
 
 
+async def writable_state(tenant_id: uuid.UUID, session: AsyncSession | None = None) -> Status:
+    """Licence state now, for deciding whether to write (ADR-055); `allows_writes` says it."""
+    return await _service().writable_state(tenant_id, session)
+
+
+async def may_write(tenant_id: uuid.UUID, session: AsyncSession | None = None) -> bool:
+    """Whether the tenant may change data now: active or grace (architecture.md §13.6).
+
+    The one check for background work (ADR-055): module code never re-derives it from the state.
+    """
+    return (await writable_state(tenant_id, session)).allows_writes
+
+
+async def require_writable(tenant_id: uuid.UUID, session: AsyncSession | None = None) -> Status:
+    """403 `read_only_mode` (params: reason, labelled `entitlement_reason.*`) unless writable."""
+    return await _service().require_writable(tenant_id, session)
+
+
+async def _write_state_port(
+    tenant_id: uuid.UUID, session: AsyncSession | None
+) -> WriteState | None:
+    """The check app/shared/tenants.py asks (None: no entitlement service in this process)."""
+    service = installed()
+    if service is None:
+        return None
+    status = await service.writable_state(tenant_id, session)
+    return WriteState(
+        writable=status.allows_writes,
+        state=status.state.value,
+        reason=None if status.allows_writes else _reason_of(status),
+    )
+
+
+def _reason_of(status: Status) -> str:
+    return (status.reason or StateReason.NO_ENTITLEMENT).value
+
+
+# Workers run discover_modules() without the startup hooks, so the port is registered at import.
+register_write_state(_write_state_port)
+
+
 async def check_limit(session: AsyncSession, limit: LimitKey, adding: int = 1) -> LimitCheck:
     """Whether `adding` more fit (advisory only; use `reserve_capacity` before adding)."""
     return await _service().check_limit(session, limit, adding)
@@ -282,7 +330,19 @@ module = ModuleSpec(
     realtime=REALTIME_ROUTES,
     # Who sees licence warnings (and, later, imports licences).
     permissions=[PermissionSpec("licence.manage")],
+    # REQ-ADM-110: limit and expiry warnings, hourly (D-201: kept in read-only mode).
+    # D-201: licence warnings keep running under a read-only licence (an admin most needs them
+    # then); the sweep walks each_tenant with this declaration.
+    schedules=[
+        ScheduleSpec(
+            WARNINGS_SCHEDULE,
+            3600,
+            warning_sweep,
+            when_read_only=WARNINGS_WHEN_READ_ONLY,
+        )
+    ],
 )
+
 
 __all__ = [
     "Edition",
@@ -303,11 +363,14 @@ __all__ = [
     "entitled_features",
     "has_feature",
     "hold_limit",
+    "may_write",
     "module",
     "remaining",
     "require_feature",
+    "require_writable",
     "reserve_capacity",
     "start_service",
     "start_worker_service",
     "summary",
+    "writable_state",
 ]

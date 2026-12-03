@@ -6,6 +6,9 @@
 - Results need `surveys.view_results` (granted at scope `all` only); without it, refused.
 - Tenant B's results never reach tenant A's report (the reporting role, under RLS).
 - No source offers a person or a record to group by, for any survey.
+- D-199: an anonymous survey's group holding fewer responses than the tenant's minimum (default
+  5, raised or lowered to 3 in the survey settings) is withheld, and so are the totals then;
+  non-anonymous surveys are never withheld. The record type (0222) groups response rates.
 
 Real PostgreSQL; every organisation is new (rule 5h). Invites, responses and answers are seeded
 by SQL, as sending and answering arrive with SV2.
@@ -157,3 +160,126 @@ async def test_another_tenants_results_never_count(world: World) -> None:
     await _seed(world, b)
     after = (await _run(world, b, viewer, INVITE)).json()["totals"]
     assert after[0] - before[0] == 2  # B's own two real sendings, none of A's
+
+
+# --- D-199: anonymous surveys' small groups --------------------------------------------------
+
+SETTINGS = "/surveys/settings"
+
+
+async def _anonymous(world: World, org: Org, channels: list[str]) -> uuid.UUID:
+    """An anonymous published survey answered once per entry of `channels`, about incidents."""
+    survey = await _published(world, org, anonymous=True)
+    definition = uuid.UUID(survey["id"])
+    item = await world.create(org, org.admin)
+    for sent, channel in enumerate(channels):
+        invite, response = uuid.uuid4(), uuid.uuid4()
+        await world.sql(
+            "INSERT INTO survey_invites (id, tenant_id, definition_id, version_number,"
+            " work_item_id, requester_id, expires_at, answered_at, is_test, round, record_type)"
+            " VALUES ($1, $2, $3, 1, $4, $5, now() + interval '1 day', now(), false, $6,"
+            " 'incident')",
+            invite, org.tenant, definition, uuid.UUID(item["id"]), org.requester, sent,
+        )  # fmt: skip
+        await world.sql(
+            "INSERT INTO survey_responses (id, tenant_id, invite_id, definition_id,"
+            " work_item_id, level, channel) VALUES ($1, $2, $3, $4, $5, 'good', $6)",
+            response, org.tenant, invite, definition, uuid.UUID(item["id"]), channel,
+        )  # fmt: skip
+        for question in ("overall", "speed"):  # two answers, still one person
+            await world.sql(
+                "INSERT INTO survey_answers (id, tenant_id, response_id, question_key,"
+                " value_code) VALUES ($1, $2, $3, $4, 'good')",
+                uuid.uuid4(), org.tenant, response, question,
+            )  # fmt: skip
+    return definition
+
+
+async def _of(
+    world: World,
+    org: Org,
+    user: uuid.UUID,
+    entity: str,
+    survey: uuid.UUID,
+    group: str = "survey",
+) -> dict[str, Any]:
+    ran = await _run(
+        world, org, user, entity,
+        filter={"field": "survey", "op": "eq", "value": str(survey)},
+        group_by=[{"field": group}],
+    )  # fmt: skip
+    assert ran.status_code == 200, ran.text
+    return dict(ran.json())
+
+
+async def _minimum(world: World, org: Org, value: int) -> None:
+    got = await world.call("GET", SETTINGS, org, org.admin, headers=CONSOLE)
+    assert got.status_code == 200, got.text
+    changed = await world.call(
+        "PATCH", SETTINGS, org, org.admin, json={"anonymous_min_group": value},
+        headers={"If-Match": f'"{got.json()["version"]}"', **CONSOLE},
+    )  # fmt: skip
+    assert changed.status_code == 200, changed.text
+
+
+async def test_d199_an_anonymous_group_below_five_is_withheld_with_the_totals(
+    world: World,
+) -> None:
+    a = world.a
+    viewer = await _viewer(world, a, "all")
+    four = await _anonymous(world, a, ["portal"] * 4)
+    five = await _anonymous(world, a, ["portal"] * 3 + ["mail"] * 2)
+    named = await _seed(world, a)  # not anonymous: one response, always shown
+
+    for entity in (RESPONSE, ANSWER, INVITE):
+        hidden = await _of(world, a, viewer, entity, four)
+        assert hidden["rows"] == [], entity
+        assert (hidden["withheld_groups"], hidden["totals_withheld"]) == (1, True), entity
+        assert hidden["totals"] == [None], entity
+        assert hidden["minimum_group"] == 5, entity
+        shown = await _of(world, a, viewer, entity, five)
+        assert shown["withheld_groups"] == 0, entity
+        assert not shown["totals_withheld"], entity
+    assert (await _of(world, a, viewer, RESPONSE, five))["rows"][0]["values"] == [5]
+    # Answers count their people: ten answers from five responses is a group of five.
+    assert (await _of(world, a, viewer, ANSWER, five))["rows"][0]["values"] == [10]
+
+    # Five in all, but 3 by portal and 2 by mail: both groups go, and the totals with them
+    # (5 less the groups shown would name the rest).
+    split = await _of(world, a, viewer, RESPONSE, five, group="channel")
+    assert split["rows"] == []
+    assert split["withheld_groups"] == 2
+    assert split["totals"] == [None]
+
+    one = await _of(world, a, viewer, RESPONSE, named)
+    assert one["rows"][0]["values"] == [1]
+    assert one["withheld_groups"] == 0
+
+
+async def test_d199_the_tenants_minimum_moves_the_boundary_both_ways(world: World) -> None:
+    a = world.a
+    viewer = await _viewer(world, a, "all")
+    three = await _anonymous(world, a, ["portal"] * 3)
+    five = await _anonymous(world, a, ["portal"] * 5)
+    try:
+        await _minimum(world, a, 6)  # raised: five is now too few
+        raised = await _of(world, a, viewer, RESPONSE, five)
+        assert raised["rows"] == []
+        assert raised["minimum_group"] == 6
+        await _minimum(world, a, 3)  # the lowest allowed: three shows, two would not
+        lowered = await _of(world, a, viewer, RESPONSE, three)
+        assert lowered["rows"][0]["values"] == [3]
+        assert lowered["minimum_group"] == 3
+        assert not lowered["totals_withheld"]
+    finally:
+        await _minimum(world, a, 5)
+
+
+async def test_d199_response_rates_group_by_record_type(world: World) -> None:
+    """0222 grants survey_invites.record_type to the reporting role: it groups and is labelled."""
+    a = world.a
+    viewer = await _viewer(world, a, "all")
+    five = await _anonymous(world, a, ["portal"] * 5)
+    body = await _of(world, a, viewer, INVITE, five, group="record_type")
+    assert [(r["keys"], r["values"]) for r in body["rows"]] == [(["incident"], [5])]
+    assert body["groups"][0]["label_prefix"] == "work_item_type"

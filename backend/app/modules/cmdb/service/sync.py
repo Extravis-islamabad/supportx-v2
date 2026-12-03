@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import exists, func, select, text
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -68,6 +68,7 @@ from app.shared.clock import system_clock
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Source, automated, in_batch, stale_version
+from app.shared.tenants import PausedCategory, Refuse, each_tenant
 
 log = get_logger(__name__)
 
@@ -742,13 +743,28 @@ async def run_tenant(database: Database, tenant: uuid.UUID) -> None:
             await _finish(database, tenant, run_id, _Tally(), failure="unexpected")
 
 
+async def _refuse_queued(database: Database, tenant: uuid.UUID, code: str) -> None:
+    """A read-only tenant: no due run is queued, and each queued one fails with the refusal."""
+    while (run_id := await _claim(database, tenant)) is not None:
+        await _finish(database, tenant, run_id, _Tally(), failure=code)
+
+
+# ADR-055 (D-201): a run someone queued is refused with `read_only_mode` (labelled) and can be
+# asked for again after a restore; the hourly and incremental runs are simply not queued.
+WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
+
+
 async def run_sync_rules(database: Database, settings: Settings) -> None:
     """Schedule: every tenant's due and queued sync runs."""
     del settings
-    async with database.platform_session() as session:
-        tenants = list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for turn in each_tenant(
+        database, purpose="cmdb__sync_runs", when_read_only=WHEN_READ_ONLY
+    ):
+        tenant = turn.tenant_id
         try:
+            if not turn.writable:
+                await _refuse_queued(database, tenant, turn.refusal().code)
+                continue
             await run_tenant(database, tenant)
         except Exception:  # pragma: no cover - one tenant's failure must not stop the others
             log.exception("cmdb_sync_tenant_failed", tenant_id=str(tenant))

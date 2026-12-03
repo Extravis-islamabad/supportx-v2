@@ -463,6 +463,40 @@ async def test_csv_import_creates_updates_and_reports_rows(world: World) -> None
         await conn.close()
 
 
+async def test_a_read_only_tenant_s_queued_people_import_is_refused_and_another_runs(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-201, ADR-055: a queued import is refused while the licence is read-only (Refuse), with
+    the labelled code, and nobody is created; a writable tenant's import in the same run goes."""
+    from app.shared import tenants  # noqa: PLC0415 - patched for this test only
+
+    a, b = world.a, world.b
+
+    async def state(tenant: uuid.UUID, _session: object) -> tenants.WriteState:
+        if tenant == a.tenant:
+            return tenants.WriteState(writable=False, state="read_only", reason="suspended")
+        return tenants.WriteState(writable=True, state="active")
+
+    monkeypatch.setattr(tenants, "_write_state", [state])
+    monkeypatch.setattr(tenants, "_last_seen", {})
+    mark = uuid.uuid4().hex[:6]
+    started = {}
+    for org in (a, b):
+        csv = f"First name,Email\nPaused,p{mark}@{'a' if org is a else 'b'}.test\n".encode()
+        made = await world.call(
+            "POST", "/people-imports", org, params={"name": "people.csv"}, content=csv
+        )
+        assert made.status_code == 201, made.text
+        started[org.tenant] = made.json()["id"]
+    await _run_imports(world)
+    refused = (await world.call("GET", f"/people-imports/{started[a.tenant]}", a)).json()
+    assert (refused["status"], refused["failure"]) == ("failed", "read_only_mode")
+    nobody = await world.call("GET", "/users", a, params={"q": f"p{mark}@a.test"})
+    assert nobody.json()["items"] == []
+    ran = (await world.call("GET", f"/people-imports/{started[b.tenant]}", b)).json()
+    assert (ran["status"], ran["created_count"]) == ("done", 1)
+
+
 async def test_excel_import_and_rows_beyond_the_seats_are_refused(world: World) -> None:
     org = world.a
     conn = await asyncpg.connect(world.db.migrator_url)

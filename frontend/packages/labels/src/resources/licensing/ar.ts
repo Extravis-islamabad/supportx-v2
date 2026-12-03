@@ -71,6 +71,9 @@ export const ar: LabelResource = {
   'licence.read_only_action': 'غير متاح في وضع القراءة فقط. لا يزال العرض والتصدير متاحين.',
   'licence.read_only_banner':
     'وضع القراءة فقط: يمكنك عرض البيانات وتصديرها. التغييرات متوقفة حتى يتم تجديد الترخيص.',
+  'licence.read_only_paused': 'متوقف حتى تجديد الترخيص:',
+  'licence.read_only_paused_note':
+    'يستمر استلام البريد الوارد وتنبيهات MonetX ومؤقتات اتفاقيات مستوى الخدمة ومهام الأمان.',
   'licence.upgrade_hint': 'غير مشمول في خطتك. تواصل مع Extravis للترقية.',
   'licence_page.days_few': '{{count}} أيام',
   'licence_page.days_many': '{{count}} يومًا',
@@ -103,4 +106,14 @@ export const ar: LabelResource = {
   'limit.msp_customers': 'عملاء مزوّد الخدمات المُدارة',
   'limit.storage_gb': 'تخزين الملفات (غيغابايت)',
   'limit.technicians': 'الفنيون',
+  'read_only_paused.ai': 'ملخصات الذكاء الاصطناعي واقتراحاته وفهرسته',
+  'read_only_paused.automations': 'الأتمتة وسير العمل',
+  'read_only_paused.queued_jobs':
+    'عمليات الاستيراد والمهام المجمّعة (تُرفض، ويمكن إعادة تشغيلها بعد التجديد)',
+  'read_only_paused.reminders': 'التذكيرات والإشعارات',
+  'read_only_paused.reports': 'التقارير المجدولة',
+  'read_only_paused.sla_actions':
+    'إجراءات اتفاقية مستوى الخدمة التلقائية (تستمر المؤقتات والتنبيهات)',
+  'read_only_paused.surveys': 'إرسال الاستبيانات',
+  'read_only_paused.topology_import': 'استيراد مخطط الشبكة من MonetX',
 };

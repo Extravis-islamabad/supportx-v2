@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -44,6 +44,7 @@ from app.modules.identity_access.service.people import (
 from app.modules.organization import department_site, find_department, find_site
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
+from app.shared.tenants import PausedCategory, Refuse, each_tenant
 
 log = get_logger(__name__)
 
@@ -111,16 +112,25 @@ async def _progress(session: AsyncSession, job: PeopleImport) -> None:
     )
 
 
+# Read-only licence (ADR-055, D-201): a queued import is refused, never left waiting unanswered.
+WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
+
+
 async def run_people_imports(database: Database, settings: Settings) -> None:
     """Schedule: every tenant's queued imports (and any a stopped run left running), in order."""
     del settings
-    async with database.platform_session() as session:
-        tenants = list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for turn in each_tenant(
+        database, purpose="identity_access__people_imports", when_read_only=WHEN_READ_ONLY
+    ):
+        tenant = turn.tenant_id
         while True:
             job = await _next(database, tenant)
             if job is None:
                 break
+            if not turn.writable:
+                # Refused with a labelled reason; the admin imports the file again once restored.
+                await _finish(database, tenant, job[0], failure=turn.refusal().code)
+                continue
             try:
                 await _run(database, tenant, job)
             except Exception:  # one broken import must not stop the others; it is logged
