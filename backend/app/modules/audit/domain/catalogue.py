@@ -386,6 +386,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("surveys.definition_enabled", AuditCategory.CONFIGURATION, "work_items"),
     ("surveys.definition_disabled", AuditCategory.CONFIGURATION, "work_items"),
     ("surveys.definition_retired", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # D-199 threshold
     ("service_request.category_created", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.category_changed", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.template_created", AuditCategory.CONFIGURATION, "work_items"),

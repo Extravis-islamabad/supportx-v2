@@ -38,6 +38,9 @@ LEVELS_MIN, LEVELS_MAX = 2, 10
 EXPIRY_MAX_DAYS = 60
 COOLDOWN_MAX_DAYS = 365
 NTH_MAX = 1000
+# D-199: the fewest responses an anonymous survey's report group shows (the tenant may raise it).
+ANONYMOUS_MIN_GROUP_DEFAULT = 5
+ANONYMOUS_MIN_GROUP_MIN, ANONYMOUS_MIN_GROUP_MAX = 3, 50
 
 # What a sending condition may read about the closed record.
 RECORD_FACTS = frozenset(
@@ -242,6 +245,9 @@ def render(definition: Mapping[str, Any], language: str) -> dict[str, Any]:
 
 
 __all__ = [
+    "ANONYMOUS_MIN_GROUP_DEFAULT",
+    "ANONYMOUS_MIN_GROUP_MAX",
+    "ANONYMOUS_MIN_GROUP_MIN",
     "LANGUAGES",
     "MESSAGE_KEYS",
     "QUESTION_KINDS",
