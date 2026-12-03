@@ -90,12 +90,22 @@ async def test_unknown_report_and_another_tenant_s_deleted_report_are_not_found(
     world = reports
     a, b = world.a, world.b
     assert await _code(world, a.tech_a, str(uuid.uuid4())) == (404, "report_not_found")
+    # In a shared folder of tenant B: `_visible` would let anyone see it, so only row-level
+    # security keeps it from tenant A (lane B's review: owner_id alone would hide a private one).
+    folder = await world.call(
+        "POST", "/reports/folders", b, b.admin, json={"name": "B shared"}, headers=CONSOLE
+    )
+    assert folder.status_code == 201, folder.text
     theirs = await world.call(
         "POST",
         "/reports",
         b,
         b.admin,
-        json={"name": "Theirs", "definition": {"entity": "incident"}},
+        json={
+            "name": "Theirs",
+            "folder_id": folder.json()["id"],
+            "definition": {"entity": "incident"},
+        },
         headers=CONSOLE,
     )
     assert theirs.status_code == 201, theirs.text
@@ -108,3 +118,4 @@ async def test_unknown_report_and_another_tenant_s_deleted_report_are_not_found(
     )
     assert gone.status_code == 204, gone.text
     assert await _code(world, a.admin, theirs.json()["id"]) == (404, "report_not_found")
+    assert await _deleted_for(world, a.admin, theirs.json()["id"]) is False

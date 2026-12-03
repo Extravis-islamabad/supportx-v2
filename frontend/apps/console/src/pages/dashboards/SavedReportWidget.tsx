@@ -10,7 +10,7 @@ import {
   type DashboardWidget,
   type ReportField,
 } from '@supportx/api-client';
-import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
+import { refreshQueries, usePersonalChannel, useTenantChannel } from '@supportx/realtime';
 
 import type { Drill } from '../reports/DrillDrawer';
 import { Widget } from './Widget';
@@ -50,7 +50,8 @@ export function SavedReportWidget({
   // owner only, a shared one's to everyone).
   const refresh = (message: { type: string }) => {
     if (message.type === 'reports.changed') {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.reports.detail(reportId) });
+      // Coalesced: every saved-report widget hears every report change (lane C's review).
+      refreshQueries(queryClient, queryKeys.reports.detail(reportId));
     }
   };
   const covers = { covers: [queryKeys.reports.detail(reportId)] };

@@ -136,7 +136,7 @@ export function Widget({
   const body =
     shown === null ? (
       loading ? (
-        <Spin />
+        <Spin aria-label={t('shell.loading')} />
       ) : (
         <Typography.Text type="secondary" data-testid={`widget-missing-${widget.id}`}>
           {t(deleted ? 'dashboards.widget_report_deleted' : 'dashboards.widget_unavailable')}
