@@ -41,8 +41,7 @@ SYSTEM = (
     "Write 3 to 6 short bullet points in the language most of the conversation is written in: "
     "the problem, what has been tried, where it stands now, and what is still open. "
     "State only facts written in the conversation. Never add promises, dates, names, numbers "
-    "or next steps that are not in it. Placeholders such as ⟦PERSON_1⟧ stand for real values: "
-    "keep them exactly as they are."
+    "or next steps that are not in it."
 )
 
 
