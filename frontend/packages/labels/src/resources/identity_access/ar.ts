@@ -665,6 +665,8 @@ export const ar: LabelResource = {
   'people_import_failure.file_unsafe': 'يتضخم المصنف إلى حجم يفوق حجمه بكثير، لذا لم يُفتح.',
   'people_import_failure.no_header': 'يجب أن يسمي الصف الأول الأعمدة.',
   'people_import_failure.no_name_column': 'يلزم عمود "الاسم الأول".',
+  'people_import_failure.read_only_mode':
+    'الترخيص في وضع القراءة فقط، لذلك لا تُشغَّل عمليات الاستيراد المنتظرة. استورد الملف مرة أخرى بعد استعادة الترخيص.',
   'people_import_failure.too_many_columns': 'أكثر من 40 عمودًا.',
   'people_import_failure.too_many_rows': 'أكثر من 5000 صف. قسّم الملف.',
   'people_import_failure.unexpected': 'توقف الاستيراد بشكل غير متوقع. حاول مجددًا.',

@@ -41,13 +41,8 @@ import { DrillDrawer, type Drill } from '../reports/DrillDrawer';
 import { useLiveReportRefresh } from '../reports/liveRefresh';
 import { AddWidget } from './AddWidget';
 import { RecordsWidget } from './RecordsWidget';
-import {
-  appliedFilters,
-  isOpenNow,
-  nowFilters,
-  unusableFilters,
-  widgetDefinition,
-} from './widgetDefinition';
+import { SavedReportWidget } from './SavedReportWidget';
+import { savedReportRef, widgetDefinition, widgetNotes } from './widgetDefinition';
 import {
   adjust,
   COLUMNS,
@@ -141,19 +136,29 @@ export function DashboardView({
         />
       );
     }
+    const reportId = savedReportRef(widget);
+    if (reportId !== null) {
+      return (
+        <SavedReportWidget
+          widget={widget}
+          reportId={reportId}
+          userId={userId}
+          filters={filters}
+          builtin={library.data?.builtin}
+          fields={fields}
+          onDrill={setDrill}
+          toolbar={editing ? toolbar(widget) : undefined}
+          dragHandle={handle}
+        />
+      );
+    }
     const definition = definitions.get(widget.id) ?? null;
-    const now = isOpenNow(definition);
-    const notes = nowFilters(
-      now,
-      filters,
-      appliedFilters(filters, fields),
-      unusableFilters(filters, fields),
-    );
+    const notes = widgetNotes(definition, filters, fields);
     return (
       <Widget
         widget={widget}
         definition={definition}
-        now={now}
+        now={notes.now}
         unfiltered={notes.unfiltered}
         filtered={notes.filtered}
         onDrill={setDrill}

@@ -29,6 +29,7 @@ from app.modules.analytics.service.exports import (
     fail_stalled_exports,
 )
 from app.modules.identity_access import subject_for
+from app.modules.work_items.service.survey_reporting import RESPONSE
 from app.shared.labels import label
 from tests.db import test_reports_api
 from tests.db.test_custom_fields_api import add_field, choices
@@ -533,3 +534,37 @@ async def test_chosen_columns_and_sort_are_checked(
     )
     assert refused.status_code == 422
     assert {(e["field"], e["code"]) for e in refused.json()["errors"]} == {(field, code)}
+
+
+async def test_d199_exports_never_reach_a_withheld_anonymous_group(
+    exporting: tuple[World, MemoryStorage], migrated_db: ThrowawayDatabase
+) -> None:
+    """A records export lists no anonymous survey's response, and a summary export leaves out
+    what the screen withholds (the coordinator's check on the D-199 follow-up)."""
+    from tests.db import test_survey_reports as surveys  # noqa: PLC0415 - its seeding helpers
+
+    world, storage = exporting
+    a = world.a
+    viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
+    four = await surveys._anonymous(world, a, ["portal"] * 4)  # noqa: SLF001
+    named = await surveys._seed(world, a)  # noqa: SLF001 - not anonymous: one response
+
+    async def exported(survey: uuid.UUID, content: str) -> int:
+        requested = await _request(
+            world, a, viewer, format="csv", content=content,
+            definition={
+                "entity": RESPONSE,
+                "filter": {"field": "survey", "op": "eq", "value": str(survey)},
+                "group_by": [{"field": "survey"}],
+            },
+        )  # fmt: skip
+        assert requested.status_code == 202, requested.text
+        await _build(migrated_db, storage, a, requested.json()["id"])
+        listed = await world.call("GET", "/reports/exports", a, viewer)
+        mine = next(e for e in listed.json() if e["id"] == requested.json()["id"])
+        assert mine["status"] == "ready", mine
+        return int(mine["row_count"])
+
+    assert await exported(four, "records") == 0  # one row is one person's anonymous answer
+    assert await exported(four, "summary") == 0  # the group of four is withheld
+    assert await exported(named, "records") == 1  # not anonymous: listed as before

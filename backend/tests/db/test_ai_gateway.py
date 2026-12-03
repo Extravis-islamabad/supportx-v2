@@ -457,3 +457,165 @@ async def test_another_configured_model_is_the_one_answering_and_logged(world: W
     assert answer.model == "mistral-small-3.1-24b-instruct"
     [call] = await world.calls()
     assert call.model == "mistral-small-3.1-24b-instruct"
+
+
+# --- Haider's ⟦PERSON_1⟧ (2026-12-03): the setting holds both ways; no placeholder ever shows ---
+
+
+class Recorder(FakeProvider):
+    """A model that records what it was sent and answers as told (local unless set external)."""
+
+    def __init__(self, answer: str, *, external: bool = False) -> None:
+        super().__init__("recorder")
+        self.answer, self.external = answer, external
+        self.seen: list[ChatRequest] = []
+
+    async def chat(self, request: ChatRequest) -> ChatResult:
+        self.seen.append(request)
+        return ChatResult(self.answer, self.model)
+
+
+class Pieces(FakeProvider):
+    """Streams the pieces given, as a model would."""
+
+    external = True
+
+    def __init__(self, pieces: Sequence[str]) -> None:
+        super().__init__("pieces")
+        self.pieces = pieces
+
+    async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
+        del request
+        for piece in self.pieces:
+            yield piece
+
+
+async def _mask_local(world: World, on: bool) -> None:
+    async with world.session() as session:
+        row = await settings_row(session)
+        row.mask_local = on
+        await session.flush()
+
+
+PROMPTS = {
+    "conversation_summary": [
+        Message("system", "You summarise an IT service desk conversation."),
+        Message("user", "Reply by Ali Raza: printer jams. Mail ali@example.com."),
+    ],
+    "reply_draft": [
+        Message("system", "You help an IT service desk technician write a reply."),
+        Message("user", "Ali Raza (ali@example.com) cannot print."),
+    ],
+}
+
+
+@pytest.mark.parametrize("feature", sorted(PROMPTS))
+async def test_local_masking_off_sends_real_values_and_never_mentions_placeholders(
+    world: World, feature: str
+) -> None:
+    """Haider's stack: mask_local off, and a small model copied the prompt's ⟦PERSON_1⟧."""
+    await _mask_local(world, on=False)
+    provider = Recorder("⟦PERSON_1⟧ says the printer jams; Ali Raza was told.")
+    tech = subject(world.tenant, "incidents.view", "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        answer = await world.gateway(provider).chat(
+            session, tech, feature=feature, messages=PROMPTS[feature], names=["Ali Raza"]
+        )
+    sent = " ".join(m.content for m in provider.seen[0].messages)
+    assert "Ali Raza" in sent
+    assert "ali@example.com" in sent
+    assert "⟦" not in sent  # nothing masked, so nothing said about placeholders
+    assert "⟦" not in answer.text
+    assert "⟧" not in answer.text
+    assert answer.text == "says the printer jams; Ali Raza was told."
+    [call] = await world.calls()
+    assert call.masked is False
+
+
+@pytest.mark.parametrize("feature", sorted(PROMPTS))
+async def test_local_masking_on_masks_tells_the_model_and_restores(
+    world: World, feature: str
+) -> None:
+    await _mask_local(world, on=True)
+    provider = Recorder("Write to ⟦EMAIL_1⟧ for ⟦PERSON_1⟧.")
+    tech = subject(world.tenant, "incidents.view", "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        answer = await world.gateway(provider).chat(
+            session, tech, feature=feature, messages=PROMPTS[feature], names=["Ali Raza"]
+        )
+    system, user = provider.seen[0].messages
+    assert "Placeholders such as ⟦PERSON_1⟧" in system.content
+    assert "Ali Raza" not in user.content
+    assert "ali@example.com" not in user.content
+    assert answer.text == "Write to ali@example.com for Ali Raza."
+    [call] = await world.calls()
+    assert call.masked is True
+
+
+async def test_an_external_model_always_masks_whatever_the_setting(world: World) -> None:
+    """REQ-AI-018: local masking off never reaches a provider outside the installation."""
+    await _mask_local(world, on=False)
+    provider = Recorder("Mail ⟦EMAIL_1⟧.", external=True)
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        answer = await world.gateway(provider).chat(
+            session,
+            tech,
+            feature="reply_draft",
+            messages=PROMPTS["reply_draft"],
+            names=["Ali Raza"],
+        )
+    sent = " ".join(m.content for m in provider.seen[0].messages)
+    assert "Ali Raza" not in sent
+    assert "ali@example.com" not in sent
+    assert answer.text == "Mail ali@example.com."
+
+
+WHOLE = "Mail ⟦EMAIL_1⟧ now."
+SPLITS = [[WHOLE[:i], WHOLE[i:]] for i in range(1, len(WHOLE))] + [
+    [WHOLE[:i], WHOLE[i:j], WHOLE[j:]] for i in range(5, 14) for j in range(i + 1, 15)
+]
+
+
+@pytest.mark.parametrize("pieces", SPLITS)
+async def test_a_placeholder_split_anywhere_is_never_shown_and_comes_back_whole(
+    world: World, pieces: list[str]
+) -> None:
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        shown = [
+            piece
+            async for piece in world.gateway(Pieces(pieces)).stream(
+                session,
+                tech,
+                feature="reply_draft",
+                messages=[Message("user", "Mail sara@example.com now.")],
+            )
+        ]
+    assert "".join(shown) == "Mail sara@example.com now."
+    assert all("⟦" not in piece and "⟧" not in piece for piece in shown)
+
+
+@pytest.mark.parametrize(
+    "pieces",
+    [["Mail ", "⟦EMA"], ["Mail ⟦"], ["Ask ⟦PERSON_9⟧ again."], ["Done ⟧ here."]],
+    ids=["ends mid-placeholder", "ends on the bracket", "invented", "stray close"],
+)
+async def test_a_stream_never_shows_a_placeholder_it_cannot_fill(
+    world: World, pieces: list[str]
+) -> None:
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        shown = "".join(
+            [
+                piece
+                async for piece in world.gateway(Pieces(pieces)).stream(
+                    session,
+                    tech,
+                    feature="reply_draft",
+                    messages=[Message("user", "Mail sara@example.com now.")],
+                )
+            ]
+        )
+    assert "⟦" not in shown
+    assert "⟧" not in shown

@@ -18,6 +18,7 @@ from app.modules.knowledge.service.articles import RECORD_TYPE, saved_event
 from app.modules.knowledge.service.repos import ArticleRepository
 from app.shared.events import ConsumerSpec, EventEnvelope
 from app.shared.history import Change, record_changes
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -69,6 +70,7 @@ async def on_status_changed(envelope: EventEnvelope, session: AsyncSession | Non
 
 OWNER_DEACTIVATED = ConsumerSpec(
     name="knowledge__owner_deactivated",
+    when_read_only=Keep("D-201: housekeeping keeps running"),
     event_types=("identity_access.user.status_changed",),
     handler=on_status_changed,
 )

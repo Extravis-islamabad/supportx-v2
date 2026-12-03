@@ -42,6 +42,7 @@ from app.modules.identity_access.infra.models import SignInEvent
 from app.modules.identity_access.service import known_devices, security_notice_import
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.ids import new_id
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -248,6 +249,7 @@ async def on_person_erased(envelope: EventEnvelope, session: AsyncSession | None
 
 PERSON_ERASED = ConsumerSpec(
     name="identity_access__sign_ins_erased",
+    when_read_only=Keep("D-201: erasure and privacy keep running"),
     event_types=("identity_access.user.status_changed",),
     handler=on_person_erased,
 )

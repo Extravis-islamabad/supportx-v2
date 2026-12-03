@@ -233,3 +233,21 @@ async def test_req_ai_028_reading_a_summary_needs_the_roles_ai_access(world: Wor
     refused = await world.call("GET", summary_path(item), a, person)
     assert problem(refused) == (403, "permission_denied"), refused.text
     assert refused.json()["params"]["permission"] == "ai.use_writing"
+
+
+async def test_a_summary_stored_with_a_placeholder_never_shows_it(world: World) -> None:
+    """Haider's incident: a summary stored before the fix held "⟦PERSON_1⟧"; it is never shown."""
+    a = world.a
+    item = await incident_with_talk(world, a)
+    made = await world.call("POST", f"{summary_path(item)}/refresh", a, a.tech_a, headers=CONSOLE)
+    assert made.status_code == 200, made.text
+    assert "⟦" not in made.json()["summary"]
+    await world.sql(
+        "UPDATE ai_summaries SET text = '- ⟦PERSON_1⟧ has tried restarting the laptop.'"
+        " WHERE tenant_id = $1 AND record_id = $2",
+        a.tenant,
+        uuid.UUID(item["id"]),
+    )
+    shown = await world.call("GET", summary_path(item), a, a.tech_a)
+    assert shown.status_code == 200, shown.text
+    assert shown.json()["summary"] == "- has tried restarting the laptop."

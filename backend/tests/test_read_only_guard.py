@@ -39,37 +39,8 @@ EXISTING_SCHEDULES = frozenset(
         "ai__reembed",
         "analytics__pdf_heartbeat",
         "analytics__report_schedules",
-        "audit__anchor",
-        "audit__exports_expire",
-        "audit__partitions",
-        "audit__restored_expire",
-        "audit__retention",
-        "audit__seal_sweep",
-        "audit__siem_delivery",
-        "audit__verify",
-        "identity_access__client_addresses",
-        "identity_access__expiry_alerts",
-        "identity_access__mfa_enforce",
-        "identity_access__people_imports",
-        "identity_access__person_erasures",
-        "identity_access__session_key_announce",
-        "identity_access__sign_in_import",
-        "identity_access__sign_in_log_purge",
-        "identity_access__support_grants",
-        "identity_access__verified_domains",
-        "integrations__connector_purge",
-        "integrations__directory_sync",
-        "integrations__ldap_people",
-        "integrations__mail_fetch",
-        "knowledge__review_due",
         "monitoring_integrations__health",
         "monitoring_integrations__problems",
-        "notifications__mail_waiting",
-        "system__files_purge",
-        "system__files_scan_sweep",
-        "system__files_scanner_check",
-        "system__mail_purge",
-        "system__mail_retry",
     }
 )
 
@@ -81,27 +52,6 @@ EXISTING_CONSUMERS = frozenset(
         "ai__summary_stale",
         "analytics__export",
         "analytics__report_schedule",
-        "audit__export",
-        "audit__restore",
-        "audit__seal",
-        "audit__verify_on_demand",
-        "identity_access__client_addresses",
-        "identity_access__invalidate_authz",
-        "identity_access__keycloak_session_end",
-        "identity_access__mfa_roles",
-        "identity_access__password_policy_apply",
-        "identity_access__service_account_handover",
-        "identity_access__sign_ins_erased",
-        "identity_access__verified_domain_sync",
-        "integrations__ldap_federation_apply",
-        "knowledge__owner_deactivated",
-        "licensing__invalidate_cache",
-        "notifications__dispatch",
-        "notifications__erasure",
-        "realtime__fanout",
-        "system__dev_event_logger",
-        "system__file_scan",
-        "system__mail_send",
     }
 )
 
@@ -198,10 +148,15 @@ def test_a_declared_schedule_walks_with_its_own_policy() -> None:
     `each_tenant(purpose="<the schedule's name>", when_read_only=<the same policy>)` and never
     lists the tenants itself (`tenant_ids` / `audit_tenant_ids()`), which would skip the policy.
     each_tenant also refuses a mismatch at run time (`tenants.declare`).
+
+    A Keep schedule is exempt: it runs for every tenant as before, so a walk would change nothing,
+    and many are not per tenant at all (audit partitions, the session-key announcement).
     """
     problems: list[str] = []
     for schedule in _schedules():
-        if schedule.when_read_only is EXISTING_SCHEDULE:
+        if schedule.when_read_only is EXISTING_SCHEDULE or isinstance(
+            schedule.when_read_only, Keep
+        ):
             continue
         module = inspect.getmodule(schedule.handler)
         assert module is not None, schedule.name

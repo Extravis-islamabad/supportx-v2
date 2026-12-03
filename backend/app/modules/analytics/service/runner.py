@@ -32,6 +32,7 @@ from app.modules.analytics.service.compiler import (
     compile_report,
     drill_all,
     drill_filter,
+    withhold_small_groups,
 )
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType
@@ -71,6 +72,11 @@ class ReportResult:
     totals: tuple[float | int | None, ...]
     truncated: bool
     drill_all: Any  # the list filter behind the totals
+    # D-199: the fewest protected contributions a shown group holds (None: no such rule), and
+    # how many groups, and whether the totals, were withheld for holding fewer.
+    minimum_group: int | None = None
+    withheld_groups: int = 0
+    totals_withheld: bool = False
 
 
 class TenantSlots:
@@ -240,6 +246,7 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
     truncated = definition.limit is not None and len(grouped) > definition.limit
     if truncated:
         grouped = grouped[: definition.limit]
+    shown = withhold_small_groups(compiled, grouped, totals)
     return ReportResult(
         entity=source.entity,
         list_path=source.list_path,
@@ -251,13 +258,16 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
             _rows(
                 definition,
                 compiled.groups,
-                grouped,
+                shown.rows,
                 zone,
                 now,
                 date_fields=_date_fields(source),
             )
         ),
-        totals=tuple(_number(v) for v in totals),
+        totals=tuple(_number(v) for v in shown.totals),
         truncated=truncated,
         drill_all=drill_all(definition),
+        minimum_group=compiled.minimum_group,
+        withheld_groups=shown.groups,
+        totals_withheld=shown.totals_withheld,
     )

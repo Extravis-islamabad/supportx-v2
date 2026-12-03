@@ -23,7 +23,7 @@ import uuid
 from collections.abc import Mapping
 from typing import ClassVar
 
-from sqlalchemy import and_, select, text, update
+from sqlalchemy import and_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -52,6 +52,7 @@ from app.shared.notifications.ports import (
     VariableValue,
     register_record_source,
 )
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 
@@ -447,6 +448,9 @@ async def remind_due_reviews(session: AsyncSession) -> int:
     return len(due)
 
 
+REVIEW_DUE_WHEN_READ_ONLY = Skip(PausedCategory.REMINDERS)
+
+
 async def review_due_sweep(database: Database, settings: Settings) -> None:
     """Hourly, in every tenant: owners hear of reviews that came due, and of dates coming up.
 
@@ -454,10 +458,10 @@ async def review_due_sweep(database: Database, settings: Settings) -> None:
     or expiry date (REQ-KB-036, `service.reminders`).
     """
     del settings
-    # ADR-055: writes; SKIP read-only tenants when each_tenant lands
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    # Read-only licence (ADR-055, D-201): reminders pause, so a read-only tenant never comes up.
+    async for tenant in each_tenant(
+        database, purpose="knowledge__review_due", when_read_only=REVIEW_DUE_WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             count = await remind_due_reviews(session)
             # Rows and outbox events in this one transaction (rule b).

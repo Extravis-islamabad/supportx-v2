@@ -69,6 +69,11 @@ async def report_schedule(database: Database, settings: Settings) -> None:
 ScheduleSpec("analytics__report_schedules", 60, report_schedule, when_read_only=WHEN_READ_ONLY)
 ```
 
+A `Keep` schedule only declares its policy (`ScheduleSpec(..., when_read_only=Keep("D-201: ..."))`):
+it runs for every tenant as before, so it may keep its own tenant loop, and many are not per
+tenant at all (audit partitions, the session-key announcement). The guard checks the walk for
+`Skip` and `Refuse` schedules only.
+
 **A new consumer** passes `ConsumerSpec(..., when_read_only=Skip(...))` or `Keep("D-201: ...")`.
 With `Skip` the handler is never called for a read-only tenant. The event is claimed in
 `processed_events` with the outcome `skipped_read_only` and its type, one coalesced line goes to

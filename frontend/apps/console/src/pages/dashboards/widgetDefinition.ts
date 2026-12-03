@@ -165,6 +165,26 @@ export function appliedFilters(
   );
 }
 
+/** A saved report's ID (not `builtin:<code>`) that the widget runs, with no copy of its own. */
+export function savedReportRef(widget: DashboardWidget): string | null {
+  const ref = widget.report_ref;
+  if (widget.records || widget.report || !ref || ref.startsWith('builtin:')) return null;
+  return ref;
+}
+
+/** What a widget says about itself: open now, and which filters of the bar it does and cannot use. */
+export function widgetNotes(
+  definition: ReportDefinition | null,
+  filters: DashboardFilters,
+  fields: ReportField[] | undefined,
+): { now: boolean; filtered: DashboardFilterKey[]; unfiltered: DashboardFilterKey[] } {
+  const now = isOpenNow(definition);
+  return {
+    now,
+    ...nowFilters(now, filters, appliedFilters(filters, fields), unusableFilters(filters, fields)),
+  };
+}
+
 // The list's sort for each records-widget order (D-114).
 const RECORD_SORTS: Record<NonNullable<DashboardRecords['sort']>, string> = {
   updated: '-updated_at',
