@@ -47,6 +47,7 @@ from app.modules.work_items.infra.models import (
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.labels import plain_label
 from app.shared.mail import MailRefused, OutgoingMail, mail_configured, queue_mail
+from app.shared.tenants import PausedCategory, Skip
 
 log = get_logger(__name__)
 MAIL_KIND = "survey_invite"  # the mail sender's kind for these mails
@@ -283,4 +284,5 @@ SURVEY_SENDING = ConsumerSpec(
     name="work_items__survey_sending",
     event_types=("work_items.work_item.status_changed",),
     handler=_handle,
+    when_read_only=Skip(PausedCategory.SURVEYS),  # D-201: survey sending pauses
 )

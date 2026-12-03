@@ -31,6 +31,8 @@ export const ar: LabelResource = {
     'لم يعد بإمكان الشخص الذي بدأ هذا الاستيراد استيراد المقالات، لذلك لم يُشغَّل.',
   'kb_import_failure.missing_column': 'يحتاج الملف إلى العمود {{column}}.',
   'kb_import_failure.no_header': 'يجب أن يسمّي الصف الأول الأعمدة.',
+  'kb_import_failure.read_only_mode':
+    'الترخيص في وضع القراءة فقط، لذلك لا تُشغَّل عمليات الاستيراد المنتظرة. استورد الملف مرة أخرى بعد استعادة الترخيص.',
   'kb_import_failure.too_many_columns': 'يحتوي الملف على أعمدة كثيرة جدًا.',
   'kb_import_failure.too_many_rows': 'يحتوي الملف على أكثر من {{max_rows}} صف.',
   'kb_import_failure.unexpected': 'توقف الاستيراد على نحو غير متوقع. حاول مرة أخرى.',

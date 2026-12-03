@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -96,6 +96,7 @@ from app.shared.files.service.cleanup import purge_record
 from app.shared.files.service.core import FileServices
 from app.shared.files.service.uploads import Target, upload
 from app.shared.history.conflicts import stale_version
+from app.shared.tenants import PausedCategory, Refuse, each_tenant
 
 log = get_logger(__name__)
 
@@ -270,13 +271,22 @@ async def _progress(session: AsyncSession, job: KbImport) -> None:
 # --- the worker -----------------------------------------------------------------------------------
 
 
+# D-201: queued jobs are refused while the licence is read-only (ADR-055); the admin uploads the
+# file again after a restore. Purging old files is a write too, so it waits for the restore.
+WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
+
+
 async def run_kb_imports(database: Database, settings: Settings) -> None:
     """Schedule: every tenant's queued imports (and any a stopped run left running), in order."""
     services = file_services(settings)
-    async with database.platform_session() as session:
-        # ADR-055: SKIP read-only tenants when each_tenant lands (this schedule writes).
-        tenants = list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for turn in each_tenant(
+        database, purpose="knowledge__imports", when_read_only=WHEN_READ_ONLY
+    ):
+        tenant = turn.tenant_id
+        if not turn.writable:
+            for ref in await _pending(database, tenant):
+                await _finish(database, tenant, ref, failure=turn.refusal().code)
+            continue
         for ref in await _pending(database, tenant):
             try:
                 await _run(database, services, tenant, ref)

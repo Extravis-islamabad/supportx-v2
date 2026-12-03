@@ -57,6 +57,7 @@ from app.modules.identity_access.infra.keycloak_addresses import KeycloakClientR
 from app.modules.identity_access.infra.models import SignInAddressRun, SignInAddressState
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.ids import new_id
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -153,6 +154,7 @@ ADDRESSES_AUDIT = ConsumerSpec(
     name="identity_access__sign_in_addresses_audit",
     event_types=(ADDRESSES_CHANGED,),
     handler=on_addresses_changed,
+    when_read_only=Keep("D-201: security and audit keep running"),
 )
 
 

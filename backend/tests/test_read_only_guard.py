@@ -73,7 +73,6 @@ EXISTING_SCHEDULES = frozenset(
         "integrations__directory_sync",
         "integrations__ldap_people",
         "integrations__mail_fetch",
-        "knowledge__imports",
         "knowledge__review_due",
         "monitoring_integrations__health",
         "monitoring_integrations__problems",
@@ -103,12 +102,10 @@ EXISTING_SCHEDULES = frozenset(
 # The same snapshot for consumers, the realtime fan-out (workers) included.
 EXISTING_CONSUMERS = frozenset(
     {
-        "ai__knowledge_embeddings",
         "ai__person_erased",
         "ai__record_embeddings",
         "ai__summary_stale",
         "analytics__export",
-        "analytics__report_email",
         "analytics__report_schedule",
         "assets__labels",
         "assets__owner_site_changed",
@@ -131,7 +128,6 @@ EXISTING_CONSUMERS = frozenset(
         "identity_access__mfa_roles",
         "identity_access__password_policy_apply",
         "identity_access__service_account_handover",
-        "identity_access__sign_in_addresses_audit",
         "identity_access__sign_ins_erased",
         "identity_access__verified_domain_sync",
         "integrations__ldap_federation_apply",
@@ -150,7 +146,6 @@ EXISTING_CONSUMERS = frozenset(
         "work_items__drafts_owner_left",
         "work_items__kept_informed",
         "work_items__search_text_rebuild",
-        "work_items__survey_sending",
         "work_items__view_audit",
         "work_items__workflow_waits",
     }

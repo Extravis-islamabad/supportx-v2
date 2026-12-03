@@ -586,3 +586,30 @@ async def test_a_dry_run_writes_no_article_events_and_problems_hold_no_values(
     )
     assert progress
     assert all(secret not in row["envelope"] for row in progress)
+
+
+async def test_a_read_only_tenant_s_queued_import_is_refused_and_another_tenant_s_runs(
+    world: World, files: FileServices, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-201, ADR-055: queued jobs are refused while the licence is read-only (Refuse), with the
+    labelled code; a writable tenant's import in the same run goes ahead."""
+    from app.shared import tenants  # noqa: PLC0415 - patched for this test only
+
+    del files
+    a, b = world.a, world.b
+
+    async def state(tenant: uuid.UUID, _session: object) -> tenants.WriteState:
+        if tenant == a.tenant:
+            return tenants.WriteState(writable=False, state="read_only", reason="suspended")
+        return tenants.WriteState(writable=True, state="active")
+
+    monkeypatch.setattr(tenants, "_write_state", [state])
+    monkeypatch.setattr(tenants, "_last_seen", {})
+    refused = await _upload(world, a, _csv([f"Paused {uuid.uuid4().hex[:6]},T,<p>x</p>"]))
+    runs = await _upload(world, b, _csv([f"Runs {uuid.uuid4().hex[:6]},T,<p>x</p>"]))
+    assert refused.status_code == 201, refused.text
+    assert runs.status_code == 201, runs.text
+    await _run_jobs(world)
+    job = await _job(world, a, refused.json()["id"])
+    assert (job["status"], job["failure"]) == ("failed", "read_only_mode")
+    assert (await _job(world, b, runs.json()["id"]))["status"] == "checked"
