@@ -24,7 +24,9 @@ export function AssetsField({
 }) {
   const t = useLabel();
   const [opened, setOpened] = useState(false);
-  const picker = useAssetPicker('', forUser, opened);
+  // Loaded when opened, or at once when an asset is already chosen (from My assets, REQ-PRT-011),
+  // so a chosen asset reads as its tag and name, never as an ID (rule 5d).
+  const picker = useAssetPicker('', forUser, opened || value.length > 0);
   return (
     <Select
       id={id}
