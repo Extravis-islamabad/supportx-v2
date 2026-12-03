@@ -912,6 +912,9 @@ export const ur: LabelResource = {
   'permission.knowledge.edit_own': 'اپنے مضامین میں ترمیم',
   'permission.knowledge.edit_own.description':
     'وہ مضامین بدلنا جو انہوں نے لکھے یا جن کے وہ مالک ہیں۔',
+  'permission.knowledge.import': 'مضامین درآمد کریں',
+  'permission.knowledge.import.description':
+    'CSV یا Excel فائل سے نالج کے مضامین درآمد کرنا اور درآمد کی تاریخ دیکھنا۔',
   'permission.knowledge.manage_settings': 'نالج کی ترتیبات کا انتظام',
   'permission.knowledge.manage_settings.description': 'تنظیم کی نالج ترتیبات بدلنا۔',
   'permission.knowledge.manage_topics': 'موضوعات کا انتظام',

@@ -1,0 +1,3 @@
+display_id,title,language,topic_path,type,keywords,body_html,owner_email,review_on,expires_on
+,Reset your VPN token,en,Network / Remote access,how_to,vpn;token,"<p>Open the self-service portal and choose <strong>Reset token</strong>.</p>",,,
+,Printer shows offline,en,Devices / Printers,troubleshooting,printer;offline,"<p>Check the cable, then restart the print spooler.</p>",,,

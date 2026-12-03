@@ -170,26 +170,68 @@ async def _versions(session: AsyncSession, article_id: uuid.UUID) -> list[KbArti
     )
 
 
+@dataclass(frozen=True)
+class Reader:
+    """Where a requester reads from: what `reader_rule` decides on (WP-060 S6, REQ-KB-047).
+
+    Built from a signed-in requester (`reader_of`) or from a chosen audience (the preview), so a
+    preview runs the very rule a real requester's request runs and can't drift from it.
+    """
+
+    scope: str | None  # their `knowledge.view` scope (`own` for a requester); None: no reading
+    group_ids: frozenset[uuid.UUID]
+    site_ids: frozenset[uuid.UUID]
+    department_id: uuid.UUID | None
+    today: date
+
+
+async def reader_of(session: AsyncSession, subject: Subject) -> Reader:
+    """A signed-in requester's reading position: their groups, sites and department, today."""
+    placement = await person_placement(session, subject.user_id)
+    return Reader(
+        scope=subject.broadest_scope(VIEW),
+        group_ids=subject.group_ids,
+        site_ids=subject.site_ids,
+        department_id=placement.department_id,
+        today=_today(),
+    )
+
+
+async def reader_rule(session: AsyncSession, reader: Reader) -> ColumnElement[bool]:
+    """Which articles a requester may read, as SQL (REQ-KB-045, 048, 090).
+
+    By requester audience, never withdrawn or expired ones, and none while requesters are
+    switched off. The one requester rule: real requests and previews both come here.
+    """
+    if reader.scope is None:
+        return false()
+    settings = await settings_row(session)
+    if not settings.requesters_enabled:
+        return false()
+    return requester_sees(reader.group_ids, reader.site_ids, reader.department_id, reader.today)
+
+
 async def reader_predicate(session: AsyncSession, subject: Subject) -> ColumnElement[bool]:
     """Who may read which articles, as SQL: one rule for pages, lists, search and files.
 
-    Staff by technician audience (D-108 (4)); requesters by requester audience, never withdrawn
-    or expired ones, and none while requesters are switched off (REQ-KB-045, 048, 090).
+    Staff by technician audience (D-108 (4)); requesters by `reader_rule` from where they are.
     """
     require(subject, VIEW)
     if is_staff(subject):
         return staff_sees(subject)
-    settings = await settings_row(session)
-    if not settings.requesters_enabled:
-        return false()
-    placement = await person_placement(session, subject.user_id)
-    return requester_sees(subject, placement.department_id, _today())
+    return await reader_rule(session, await reader_of(session, subject))
 
 
 async def _load(
     session: AsyncSession, subject: Subject, article_id: uuid.UUID
 ) -> tuple[KbArticle, KbTopic]:
     """The article and its topic, if the subject may read it; 404 otherwise."""
+    return await _load_where(session, article_id, await reader_predicate(session, subject))
+
+
+async def _load_where(
+    session: AsyncSession, article_id: uuid.UUID, reader: ColumnElement[bool]
+) -> tuple[KbArticle, KbTopic]:
     row = (
         await session.execute(
             select(KbArticle, KbTopic)
@@ -197,16 +239,42 @@ async def _load(
                 KbTopic,
                 and_(KbTopic.id == KbArticle.topic_id, KbTopic.tenant_id == KbArticle.tenant_id),
             )
-            .where(
-                KbArticle.id == article_id,
-                KbArticle.deleted_at.is_(None),
-                await reader_predicate(session, subject),
-            )
+            .where(KbArticle.id == article_id, KbArticle.deleted_at.is_(None), reader)
         )
     ).first()
     if row is None:
         raise NotFound(code="kb_article_not_found")
     return row[0], row[1]
+
+
+async def load_article(session: AsyncSession, subject: Subject, article_id: uuid.UUID) -> KbArticle:
+    """The article, if the subject may read it (staff: by technician audience); 404 otherwise."""
+    return (await _load(session, subject, article_id))[0]
+
+
+async def read_as(session: AsyncSession, reader: Reader, article_id: uuid.UUID) -> ArticleView:
+    """The article as a requester at `reader` gets it: published versions only (the preview).
+
+    What `get_article` returns a requester: `reader_rule` already leaves out withdrawn and
+    expired articles, and a requester never sees drafts.
+    """
+    article, topic = await _load_where(session, article_id, await reader_rule(session, reader))
+    published = {
+        v.language: v
+        for v in await _versions(session, article.id)
+        if v.status == VersionStatus.PUBLISHED
+    }
+    if not published:
+        raise NotFound(code="kb_article_not_found")
+    return ArticleView(
+        article=article,
+        topic=topic,
+        published=published,
+        drafts={},
+        can_edit=False,
+        expired=article.expires_on is not None and article.expires_on <= reader.today,
+        review_due=article.review_on is not None and article.review_on <= reader.today,
+    )
 
 
 async def get_article(
@@ -657,7 +725,7 @@ class ArticleRow:
 
 async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
     session: AsyncSession,
-    subject: Subject,
+    subject: Subject | Reader,
     *,
     view: str,
     language: str,
@@ -673,6 +741,7 @@ async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
     updated_to: date | None = None,
     featured: bool | None = None,
     order: str = "recent",
+    within: ColumnElement[bool] | None = None,
 ) -> list[ArticleRow]:
     """Articles of one view (REQ-KB-013, 077), in the reader's audience; searchable (WP-027).
 
@@ -689,11 +758,22 @@ async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
     how many). `audience`: `requesters` (some requesters may read it) or `staff_only`; updated
     between two dates; `featured`. `order`: `recent` or `popular` (D-125 Q1: only articles with
     helpful votes or record links in the last 90 days, the most first).
+
+    A `Reader` (the preview, WP-060 S6) lists as a requester there: `reader_rule`, `published`.
+    `within` narrows further (the preview: what the previewer may see as staff, lane C's #687).
     """
-    reader = await reader_predicate(session, subject)
-    staff = is_staff(subject)
-    if (not staff and view != "published") or (view == "trash" and not subject.holds(DELETE)):
-        return []
+    if isinstance(subject, Reader):
+        if view != "published":
+            return []
+        reader = await reader_rule(session, subject)
+        # `_view_filters`' "published" (it needs a subject for the staff views)
+        view_filters: list[ColumnElement[bool]] = [KbArticle.withdrawn_at.is_(None)]
+    else:
+        reader = await reader_predicate(session, subject)
+        staff = is_staff(subject)
+        if (not staff and view != "published") or (view == "trash" and not subject.holds(DELETE)):
+            return []
+        view_filters = _view_filters(view, subject, _today())
     statuses = {
         "my_drafts": [s.value for s in OPEN],
         "in_review": [VersionStatus.IN_REVIEW.value],
@@ -720,7 +800,9 @@ async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
         )
         .where(deleted, reader)
     )
-    statement = statement.where(*_view_filters(view, subject, _today()))
+    if within is not None:
+        statement = statement.where(within)
+    statement = statement.where(*view_filters)
     statement = statement.where(
         *_narrowing(
             ListFilters(

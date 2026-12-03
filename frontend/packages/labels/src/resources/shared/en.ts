@@ -335,6 +335,7 @@ export const en = {
   // WP-040: the connector catalogue.
   'nav.admin_integrations': 'Integrations',
   'nav.admin_knowledge': 'Knowledge',
+  'nav.admin_knowledge_import': 'Import articles',
   'nav.admin_licence': 'Licence and plan',
   'nav.admin_mail': 'Mail',
   'nav.admin_notifications': 'Notifications',
@@ -834,6 +835,10 @@ export const en = {
   'setup.page.integrations.description': 'Connectors and directories such as Entra ID and LDAP.',
   'setup.page.integrations.keywords':
     'integrations, connectors, directory, entra, azure ad, ldap, active directory, sync',
+  'setup.page.knowledge-import.description':
+    'Import knowledge articles from a CSV or Excel file, with a dry run first.',
+  'setup.page.knowledge-import.keywords':
+    'knowledge, articles, import, CSV, Excel, upload, dry run',
   'setup.page.knowledge.description': 'Article numbering, approvals and article types.',
   'setup.page.knowledge.keywords':
     'knowledge, articles, kb, approvals, article types, numbering, prefix',

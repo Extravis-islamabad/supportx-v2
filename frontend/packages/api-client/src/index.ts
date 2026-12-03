@@ -1180,6 +1180,8 @@ export {
   usePortalKbTopics,
   usePortalKbHome,
   usePortalKbArticle,
+  useKbPreview,
+  type KbPreviewAudience,
   type KbPortalTopic,
   type KbPortalHome,
   usePortalKbTopicArticles,
@@ -1749,6 +1751,19 @@ export {
   type PickedAsset,
   type RecordAsset,
 } from './recordAssets';
+export {
+  KB_IMPORT_PROGRESS,
+  kbImportKeys,
+  useKbImport,
+  useKbImports,
+  useRunKbImport,
+  useStartKbImport,
+  type KbImport,
+  type KbImportMode,
+  type KbImportProblem,
+  type KbImportResult,
+  type KbImportStatus,
+} from './knowledgeImports';
 export {
   ASSET_BULK_MAX,
   ASSET_BULK_PROGRESS,
