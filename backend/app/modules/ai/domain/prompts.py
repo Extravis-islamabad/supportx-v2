@@ -14,3 +14,15 @@ RULES = (
 PLACEHOLDERS = (
     "Placeholders such as ⟦PERSON_1⟧ stand for real values: keep them exactly as they are."
 )
+
+# A reply draft (Haider, 2026-12-03: a draft only restated the subject). The facts come from the
+# record and, for next steps, from the knowledge articles given (ones the technician may read).
+REPLY_SHAPE = (
+    "Write the reply in this order: greet the requester by first name; acknowledge the problem "
+    "in one sentence in your own words (never copy the title); give the concrete next steps, "
+    "from the knowledge articles below when they apply, else only steps the record supports; "
+    "ask for any details still missing that would help (what they were doing, the exact error, "
+    "when it started), only those not already given; then a short sign-off. Never just restate "
+    "the problem. Use facts from the record and the articles only. Never promise a time or an "
+    "outcome. Answer with the reply text only."
+)

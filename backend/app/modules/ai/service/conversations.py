@@ -45,6 +45,15 @@ class ConversationText:
     # Everyone named in it, for masking.
     names: tuple[str, ...]
     private_included: bool
+    # The record's context for writing help and summaries (Haider, 2026-12-03): names and labels
+    # only, never a contact detail. Empty when the owning module does not give it.
+    requester: str = ""
+    requester_language: str | None = None  # "en", "ar" or "ur": a reply's default language
+    category: str = ""
+    priority: str = ""
+    status: str = ""
+    owner: str = ""  # the assigned technician
+    group: str = ""
 
 
 # (session, subject, record ID, sources) → the text; raises NotFound when the record is not visible.
