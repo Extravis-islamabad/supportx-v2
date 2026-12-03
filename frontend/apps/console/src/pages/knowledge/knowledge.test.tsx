@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { KbVersion } from '@supportx/api-client';
 import { fakeKbArticle } from '@supportx/api-client/testing';
@@ -206,6 +206,74 @@ describe('The article page', () => {
         'This article is no longer available.',
       );
     });
+  });
+});
+
+describe('Printing an article (WP-060 S8, REQ-KB-068)', () => {
+  const page = (article: ReturnType<typeof fakeKbArticle>) => {
+    window.history.pushState({}, '', `/knowledge/articles/${article.id}`);
+    return {
+      [`GET /api/v1/knowledge/articles/${article.id}`]: { body: article },
+      [`GET /api/v1/knowledge/articles/${article.id}/versions`]: {
+        body: Object.values(article.published),
+      },
+      [`GET /api/v1/knowledge/articles/${article.id}/history`]: {
+        body: { items: [], next_cursor: null },
+      },
+    };
+  };
+  // The labels isolate their values with direction marks; compare the words.
+  const words = (text: string | null) => (text ?? '').replace(/[\u2066-\u2069]/g, '');
+
+  it('Print opens the browser print; the copy carries the version and date, not the controls', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    try {
+      api(fakeSession(), page(ARTICLE));
+      render(<App />);
+      const button = await screen.findByTestId('kb-print');
+      expect(button.textContent).toBe('Print or save as PDF');
+      fireEvent.click(button);
+      expect(print).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId('kb-article').closest('[data-sx-print-article]')).not.toBeNull();
+      // AC2: which version, and when it was published, in the printed copy only.
+      const meta = screen.getByTestId('kb-print-meta');
+      expect(meta.hasAttribute('data-sx-print-only')).toBe(true);
+      expect(words(meta.textContent)).toMatch(/^Version 1, published .*2026$/);
+      // Left out of the print: the actions, the contents, the tabs and the panel's column.
+      expect(button.closest('[data-sx-no-print]')).not.toBeNull();
+      expect(screen.getByTestId('kb-toc').closest('[data-sx-no-print]')).not.toBeNull();
+      expect(screen.getByTestId('kb-tabs').closest('[data-sx-no-print]')).not.toBeNull();
+      expect(screen.getByTestId('kb-language').closest('[data-sx-no-print]')).not.toBeNull();
+      expect(screen.getByTestId('kb-body').closest('[data-sx-no-print]')).toBeNull();
+      expect(screen.getByTestId('kb-heading').closest('[data-sx-no-print]')).toBeNull();
+    } finally {
+      print.mockRestore();
+    }
+  });
+
+  it('AC1: an Arabic article prints right to left, with Arabic print text', async () => {
+    const arabic = fakeKbArticle({
+      default_language: 'ar',
+      published: {
+        ar: {
+          ...EN,
+          language: 'ar',
+          title: 'إعادة تعيين رمز VPN',
+          body_html: '<p>افتح البوابة.</p>',
+        },
+      },
+    });
+    api(fakeSession({ locale: 'ar' }), page(arabic));
+    render(<App />);
+    await screen.findByTestId('kb-heading');
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+    });
+    const body = screen.getByTestId('kb-body').parentElement;
+    expect(body?.getAttribute('dir')).toBe('rtl');
+    expect(body?.getAttribute('lang')).toBe('ar');
+    expect(screen.getByTestId('kb-print').textContent).toBe('طباعة أو حفظ بصيغة PDF');
+    expect(words(screen.getByTestId('kb-print-meta').textContent)).toContain('الإصدار 1، نُشر في');
   });
 });
 

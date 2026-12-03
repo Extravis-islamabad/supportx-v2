@@ -61,7 +61,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # the event schema check compares with the target branch
+          fetch-depth: 0 # the schema checks compare with the PR's merge base (needs the history)
       - name: Changes (docs-only PRs skip)
         id: changes
         uses: ./.github/actions/changes
@@ -75,27 +75,48 @@ jobs:
       - name: Lint (ruff check, ruff format --check, import-linter, OpenAPI + event schema drift)
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: make backend-lint
-      - name: Event schemas have no breaking change against the target branch
+      # The schema checks compare with the commit this code was built on, never main's later tip:
+      # on a PR, the merge base with main (an event or API field main added meanwhile is not
+      # "removed" by a PR that never touched it); in the merge queue, the group's own base, so the
+      # real gate still catches a removal or a clash with what main added. No silent fallback: a
+      # merge base that cannot be found fails the step (lane B's review).
+      - name: Schema comparison base (merge base on PRs, the group's base in the queue)
+        id: schema_base
         if: ${{ steps.changes.outputs.run == 'true' }}
+        env:
+          QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
         run: |
-          base_ref="${GITHUB_BASE_REF:-main}"
+          if [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then
+            base="$QUEUE_BASE"
+          else
+            base=$(git merge-base HEAD "origin/${GITHUB_BASE_REF:-main}")
+          fi
+          git cat-file -e "${base}^{commit}"
+          echo "Comparing schemas with $base"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
+      - name: Event schemas have no breaking change against the comparison base
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        env:
+          BASE_SHA: ${{ steps.schema_base.outputs.sha }}
+        run: |
           base_file="$RUNNER_TEMP/event-schemas.base.json"
-          if git show "origin/${base_ref}:docs/architecture/event-schemas.json" > "$base_file" 2>/dev/null; then
+          if git show "${BASE_SHA}:docs/architecture/event-schemas.json" > "$base_file" 2>/dev/null; then
             make events-check base="$base_file"
           else
-            echo "origin/${base_ref} has no event-schemas.json yet: nothing to compare against."
+            echo "The base has no event-schemas.json yet: nothing to compare against."
           fi
-      - name: OpenAPI has no breaking change against the target branch
+      - name: OpenAPI has no breaking change against the comparison base
         if: ${{ steps.changes.outputs.run == 'true' }}
+        env:
+          BASE_SHA: ${{ steps.schema_base.outputs.sha }}
         run: |
-          base_ref="${GITHUB_BASE_REF:-main}"
           base_file="$RUNNER_TEMP/openapi.base.json"
-          committed="origin/${base_ref}:frontend/packages/api-client/openapi.json"
+          committed="${BASE_SHA}:frontend/packages/api-client/openapi.json"
           if git cat-file -e "$committed" 2>/dev/null; then
             git show "$committed" > "$base_file"  # a target branch from before D-127
           else
             # Generated, never committed (D-127): export the target branch's contract from its code.
-            git worktree add --detach "$RUNNER_TEMP/base" "origin/${base_ref}"
+            git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
             (cd "$RUNNER_TEMP/base/backend" && uv sync --frozen \
               && uv run python -m tooling.export_openapi "$base_file")
           fi
@@ -115,7 +136,7 @@ jobs:
       # skipped (a draft, or a PR with no backend change) they run here, so a label mistake shows
       # before "ready" (coordinator, 2026-11-11). A frontend label change can break them.
       - name: Label and CI guard tests (the shards are skipped on this run)
-        if: ${{ steps.changes.outputs.run == 'true' && ((github.event_name == 'pull_request' && github.event.pull_request.draft) || needs.backend-paths.outputs.tests != 'true') }}
+        if: ${{ steps.changes.outputs.run == 'true' && (needs.backend-paths.outputs.draft == 'true' || needs.backend-paths.outputs.tests != 'true') }}
         working-directory: backend
         run: uv run pytest tests/test_*.py --no-cov -q -p no:cacheprovider
 
@@ -229,49 +250,55 @@ jobs:
     # they need (product owner, 2026-11-12).
     # The merge queue, nightly, manual runs and the full-ci label ALWAYS run all 8 shards with
     # no selection, so every merge is still tested in full (tests/test_ci_triggers.py guards it).
+    # Draft and full-ci come from the PR as it is NOW (.github/actions/pr-state), never from the
+    # event payload: a run carrying a stale `draft: true` skipped the shards on PRs #673 and
+    # #687-#689 although the PR was ready (backend/tooling/ci_required.py).
     name: backend paths
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read # the PR's live draft state, labels and files
       actions: read # the newest nightly's shard weights, to size the selection
     outputs:
-      tests: ${{ github.event_name != 'pull_request' && 'true' || contains(github.event.pull_request.labels.*.name, 'full-ci') && 'true' || steps.changes.outputs.run }}
+      # "true" only for a PR that is a draft now (the fast set); "false" anywhere else.
+      draft: ${{ steps.pr.outputs.draft }}
+      tests: ${{ github.event_name != 'pull_request' && 'true' || steps.pr.outputs.full == 'true' && 'true' || steps.paths.outputs.backend_tests }}
       # Only a PR run without the label may run fewer shards; anything else gets all eight.
-      shards: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && steps.select.outputs.shards || '[1, 2, 3, 4, 5, 6, 7, 8]' }}
-      count: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && steps.select.outputs.count || '8' }}
-      partial: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && steps.select.outputs.partial || 'false' }}
+      shards: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.select.outputs.shards || '[1, 2, 3, 4, 5, 6, 7, 8]' }}
+      count: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.select.outputs.count || '8' }}
+      partial: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.select.outputs.partial || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ github.event_name == 'pull_request' }}
         with:
           persist-credentials: false
-      - name: Changes (does this PR touch what the shards test?)
-        if: ${{ github.event_name == 'pull_request' }}
-        id: changes
-        uses: ./.github/actions/changes
+      - name: The PR as it is now (draft, full-ci, changed files)
+        id: pr
+        uses: ./.github/actions/pr-state
         with:
-          light: '^(docs/|mobile/|.*\.(md|mdx)$)'
-          # The backend, the dev stack it is tested against, the build and the CI files the
-          # shards use; frontend/, the Helm chart, k3s/k3d files and other workflows alone do not.
-          needs: '^(backend/|deploy/compose/|Makefile$|\.github/actions/|\.github/workflows/ci\.yml$|\.pre-commit-config\.yaml$)'
-          skipped: "skipped: no backend change (the 8 shards run in the merge queue)"
+          changed: ${{ github.event_name == 'pull_request' && format('{0}/changed.txt', runner.temp) || '' }}
+      - name: Does this PR touch what the shards test? (backend/tooling/ci_required.py)
+        id: paths
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          set -euo pipefail
+          python3 backend/tooling/ci_required.py paths --changed "$RUNNER_TEMP/changed.txt" \
+            | tee -a "$GITHUB_OUTPUT"
+          grep -q '^backend_tests=true$' "$GITHUB_OUTPUT" \
+            || echo "::notice title=backend paths::skipped: no backend change (the 8 shards run in the merge queue)"
       - uses: ./.github/actions/setup-backend
-        if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && !github.event.pull_request.draft && steps.changes.outputs.run == 'true' }}
+        if: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.pr.outputs.draft != 'true' && steps.paths.outputs.backend_tests == 'true' }}
       - name: Select the tests this PR's changes can affect
         id: select
-        if: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && !github.event.pull_request.draft && steps.changes.outputs.run == 'true' }}
+        if: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.pr.outputs.draft != 'true' && steps.paths.outputs.backend_tests == 'true' }}
         working-directory: backend
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Both names of a renamed file count, as in .github/actions/changes. Any failure here
-          # fails the job, and a failed paths job never lets skipped shards pass `backend`.
-          gh api --paginate "repos/$REPO/pulls/$PR/files" \
-            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed.txt"
+          # The changed files (both names of a rename) come from the PR state step. Any failure
+          # here fails the job, and a failed paths job never lets skipped shards pass `backend`.
           # The newest nightly's file seconds size the selection (none: the committed ones).
           weights=()
           run=$(gh run list --repo "$REPO" --workflow ci.yml --event schedule --status success \
@@ -285,7 +312,7 @@ jobs:
           all=$(jq -r '.all' "$RUNNER_TEMP/selection/selection.json")
           count=$(jq -r '.shards' "$RUNNER_TEMP/selection/selection.json")
           # More than 3000 changed files (the API's limit), or nothing selected although the
-          # changes step found a backend change: run everything (never a run of nothing).
+          # paths step found a backend change: run everything (never a run of nothing).
           if [ "$all" = "true" ] || [ "$count" -lt 1 ] || [ "$(grep -c . "$RUNNER_TEMP/changed.txt")" -ge 3000 ]; then
             { echo "shards=[1, 2, 3, 4, 5, 6, 7, 8]"; echo "count=8"; echo "partial=false"; } >> "$GITHUB_OUTPUT"
           else
@@ -314,7 +341,7 @@ jobs:
     # and queue entry fanning out ~15 jobs): lint, type checks, migrations, Vitest, build, secret
     # scan. The DB shards wait for ready_for_review, and the queue always runs them.
     needs: [backend-paths]
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.backend-paths.outputs.tests == 'true' }}
+    if: ${{ needs.backend-paths.outputs.draft != 'true' && needs.backend-paths.outputs.tests == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -347,7 +374,7 @@ jobs:
     name: backend tests ${{ matrix.shard }}/${{ needs.backend-paths.outputs.count }}
     needs: [shard-weights, backend-paths]
     # Drafts: the fast set only (see shard-weights); PRs without a backend change: see backend-paths.
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) && needs.backend-paths.outputs.tests == 'true' }}
+    if: ${{ needs.backend-paths.outputs.draft != 'true' && needs.backend-paths.outputs.tests == 'true' }}
     runs-on: ubuntu-24.04
     # Eight shards since 2026-11-10 (Haider, via the coordinator): six had grown to 20-25 min on
     # slow runners and cancelled #307 three times. The backstop only stops a hung shard; the aim
@@ -486,6 +513,7 @@ jobs:
           name: test-selection
           path: ${{ runner.temp }}/test-selection
       - name: Test this shard (4 workers; coverage combined and checked by the backend job)
+        id: test
         if: ${{ steps.changes.outputs.run == 'true' }}
         working-directory: backend
         env:
@@ -508,6 +536,21 @@ jobs:
             { echo '### Event bus performance'; echo '```json'; cat "$RUNNER_TEMP/event-perf.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             cat "$RUNNER_TEMP/event-perf.json"
           fi
+      # Proof that this shard TESTED: a shard whose changes step skipped the work still ends
+      # `success` (superseded queue runs 46546651061, 46739606822, 46793311568 tested 0/8 and
+      # 46790996272 4/8, yet `backend` passed). The marker exists only when the test step ran
+      # and passed; `backend` counts them (backend/tooling/ci_required.py).
+      - name: Mark this shard tested
+        if: ${{ steps.test.outcome == 'success' }}
+        run: mkdir -p "$RUNNER_TEMP/tested" && echo "${{ matrix.shard }}" > "$RUNNER_TEMP/tested/shard-${{ matrix.shard }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.test.outcome == 'success' }}
+        with:
+          name: backend-tested-${{ matrix.shard }}
+          path: ${{ runner.temp }}/tested/shard-${{ matrix.shard }}
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true # "Re-run all jobs" must not turn an already-passed shard red
       - name: Keep this shard's coverage for the backend job
         if: ${{ steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -540,37 +583,50 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      pull-requests: read # the PR's live draft state, labels and files
       actions: read # the newest nightly's coverage baseline (a PR run that selected tests)
     env:
       # A PR run that ran only the selected tests (backend-paths); never true anywhere else.
       PARTIAL: ${{ github.event_name == 'pull_request' && needs.backend-paths.outputs.partial == 'true' }}
     steps:
-      - name: Every backend job passed
-        env:
-          CHECKS: ${{ needs.backend-checks.result }}
-          TESTS: ${{ needs.backend-tests.result }}
-          PDF: ${{ needs.pdf.result }}
-          DRAFT: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) }}
-          # "false" only for a PR run whose paths job succeeded and found no backend change.
-          NO_BACKEND: ${{ github.event_name == 'pull_request' && needs.backend-paths.result == 'success' && needs.backend-paths.outputs.tests == 'false' }}
-          # The merge queue, nightly, manual runs and full-ci must have run all eight shards.
-          FULL: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-ci') }}
-          SHARDS: ${{ needs.backend-paths.outputs.count }}
-        run: |
-          echo "backend checks: $CHECKS, backend tests: $TESTS, pdf: $PDF, draft: $DRAFT, no backend change: $NO_BACKEND, shards: $SHARDS, selected only: $PARTIAL"
-          # pdf is skipped outside nightly, manual and full-ci runs (speed mode, D-122).
-          # The shards are skipped only on a draft or a PR with no backend change; anywhere else
-          # (the merge queue, nightly) a skipped shard fails here.
-          if [ "$FULL" = "true" ] && { [ "$SHARDS" != "8" ] || [ "$PARTIAL" != "false" ]; }; then
-            echo "::error title=backend::a full run must run all 8 shards with no test selection"
-            exit 1
-          fi
-          [ "$CHECKS" = "success" ] &&
-            { [ "$TESTS" = "success" ] || { { [ "$DRAFT" = "true" ] || [ "$NO_BACKEND" = "true" ]; } && [ "$TESTS" = "skipped" ]; }; } &&
-            { [ "$PDF" = "success" ] || [ "$PDF" = "skipped" ]; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Decided on the PR as it is NOW, never the event payload's draft flag or labels: skipped
+      # shards pass only while the PR is a draft at this moment, or when its paths need no
+      # backend test (backend/tooling/ci_required.py; tests/test_ci_required_jobs.py).
+      - name: The PR as it is now (draft, full-ci, changed files)
+        id: pr
+        uses: ./.github/actions/pr-state
+        with:
+          changed: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && format('{0}/changed.txt', runner.temp) || '' }}
+      # How many shards proved they tested (their marker artifacts); none when none ran. A
+      # failed or empty download only counts fewer markers, which can never pass more.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ needs.backend-tests.result == 'success' }}
+        continue-on-error: true
+        with:
+          pattern: backend-tested-*
+          path: ${{ runner.temp }}/tested
+          merge-multiple: true
+      - name: Every backend job the change needs ran, tested and passed
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT_LIVE: ${{ steps.pr.outputs.draft }}
+          FULL_LIVE: ${{ steps.pr.outputs.full }}
+          CHANGED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && format('{0}/changed.txt', runner.temp) || '' }}
+          PATHS_JOB: ${{ needs.backend-paths.result }}
+          CHECKS: ${{ needs.backend-checks.result }}
+          TESTS: ${{ needs.backend-tests.result }}
+          PDF: ${{ needs.pdf.result }}
+          SHARDS: ${{ needs.backend-paths.outputs.count }}
+        run: |
+          tested=$(find "$RUNNER_TEMP/tested" -name 'shard-*' -type f 2>/dev/null | wc -l | tr -d ' ')
+          echo "backend checks: $CHECKS, backend tests: $TESTS ($tested of $SHARDS shards tested), pdf: $PDF, paths: $PATHS_JOB, draft now: $DRAFT_LIVE, full now: $FULL_LIVE, selected only: $PARTIAL"
+          python3 backend/tooling/ci_required.py backend-gate --event "$EVENT" \
+            --draft-live "$DRAFT_LIVE" --full-live "$FULL_LIVE" --changed "$CHANGED" \
+            --paths-job "$PATHS_JOB" --checks "$CHECKS" --tests "$TESTS" --pdf "$PDF" \
+            --shards "$SHARDS" --partial "$PARTIAL" --tested "$tested"
       - name: Changes (docs-only PRs skip)
         id: changes
         uses: ./.github/actions/changes

@@ -43,6 +43,9 @@ def _render(*values: str) -> subprocess.CompletedProcess[str]:
         "app.extraEnv.SUPPORTX_DEV_QUICK_SIGN_IN=true",
         "app.extraEnv.SUPPORTX_SHOWCASE_PASSWORD=x",
         "app.extraEnv.SUPPORTX_SHOWCASE_TOTP_KEY=x",
+        # Its own client's settings (D-200).
+        "app.extraEnv.SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID=x",
+        "app.extraEnv.SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET=x",
     ],
 )
 def test_the_chart_refuses_to_render_it(value: str) -> None:
@@ -64,6 +67,8 @@ def test_no_realm_the_chart_ships_allows_the_password_grant(profile: str) -> Non
         body.append(line[4:])
     realm = json.loads("\n".join(body))
     assert all(c.get("directAccessGrantsEnabled") is not True for c in realm["clients"])
+    # The quick sign-in's own client (D-200) is the local Compose stack's: never rendered.
+    assert "supportx-quick-sign-in" not in {c["clientId"] for c in realm["clients"]}
     # The production session limits, never the Compose stack's week with "remember me".
     assert (
         realm["rememberMe"],

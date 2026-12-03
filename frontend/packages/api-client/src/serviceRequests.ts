@@ -12,6 +12,8 @@ import type { FilterExpression } from './users';
 export type CatalogItem = components['schemas']['CatalogItemOut'];
 export type CatalogCategory = components['schemas']['CategoryOut'];
 export type CatalogQuestion = components['schemas']['QuestionIO'];
+export type CatalogFormSection = components['schemas']['CatalogFormSectionIO'];
+export type CatalogFormRule = components['schemas']['CatalogFormRuleIO'];
 export type ServiceRequest = components['schemas']['WorkItemOut'];
 export type ServiceRequestInput = components['schemas']['WorkItemIn'];
 export type ApprovalStatus = components['schemas']['ApprovalStatus'];
@@ -121,6 +123,24 @@ export function useServiceRequest(id: string) {
       call(
         api.GET('/api/v1/service-requests/{record_id}', { params: { path: { record_id: id } } }),
       ),
+  });
+}
+
+/**
+ * The names of the records a request's lookup answers chose (WP-047b S2c): null for one the
+ * reader may not see. Under the record's key, so the record's live refresh refreshes it too.
+ */
+export function useServiceRequestAnswerNames(id: string, enabled = true) {
+  return useQuery({
+    queryKey: [...serviceRequestKeys.detail(id), 'answer-names'] as const,
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/service-requests/{record_id}/answer-names', {
+          params: { path: { record_id: id } },
+        }),
+      ),
+    enabled: enabled && id !== '',
+    meta: { silent: true },
   });
 }
 

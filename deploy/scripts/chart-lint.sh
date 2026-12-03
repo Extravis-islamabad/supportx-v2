@@ -352,12 +352,12 @@ EGRESS_ON=(--set networkPolicies.egress.enabled=true --set "networkPolicies.egre
 helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS "${EGRESS_ON[@]}" > "$OUT/ai-bundle-egress.yaml"
 base_rule() { awk '/^  name: supportx-egress-base$/{p=1} p&&/^---/{exit} p' "$1"; }
 BASE=$(base_rule "$OUT/ai-bundle-egress.yaml")
-grep -q '{key: app.kubernetes.io/component, operator: NotIn, values: \[llm-cpu, llm-embed, llm-gpu\]}' <<<"$BASE" ||
+grep -q '{key: app.kubernetes.io/component, operator: NotIn, values: \[sign-in-addresses, llm-cpu, llm-embed, llm-gpu\]}' <<<"$BASE" ||
   ai_fail "with egress on, the base rule (and its extra) must leave the model servers out"
 grep -q '10.9.9.9/32' <<<"$BASE" || ai_fail "the extra rule still reaches every other pod"
 helm template supportx "$CHART" --namespace supportx -f "$CHART/values-dev.yaml" "${EGRESS_ON[@]}" > "$OUT/mirror-egress.yaml"
-grep -q '^  podSelector: {}$' <<<"$(base_rule "$OUT/mirror-egress.yaml")" ||
-  ai_fail "a mirror install keeps the base rule on every pod"
+grep -q '{key: app.kubernetes.io/component, operator: NotIn, values: \[sign-in-addresses\]}' <<<"$(base_rule "$OUT/mirror-egress.yaml")" ||
+  ai_fail "a mirror install keeps the base rule on every pod but the sign-in address job (D-190)"
 # shellcheck disable=SC2086
 if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS "${EGRESS_ON[@]}" \
   --set "networkPolicies.egress.components.llm-cpu[0].to[0].ipBlock.cidr=10.9.9.9/32" >/dev/null 2>&1; then

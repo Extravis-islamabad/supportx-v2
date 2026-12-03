@@ -45,12 +45,19 @@ export const en = {
   'feature.sla': 'Service Level Agreements',
   'feature.workflows': 'Visual Workflows',
   'licence.ask_admin': 'Ask your administrator about upgrading the plan.',
+  'licence.expiry_warning_next':
+    'Renew it before then. After it ends there is a grace period, then read-only mode, where people can still view and export their data.',
+  'licence.expiry_warning_one': 'Your licence ends in {{count}} day.',
+  'licence.expiry_warning_other': 'Your licence ends in {{count}} days.',
   'licence.grace_banner_one':
     'Your licence needs attention: {{count}} day left before read-only mode.',
   'licence.grace_banner_other':
     'Your licence needs attention: {{count}} days left before read-only mode.',
   'licence.grace_warning':
     'Licence warning: renew before the grace period ends to avoid read-only mode.',
+  'licence.limit_warning': '{{limit}}: {{used}} of {{total}} used.',
+  'licence.limit_warning_next':
+    'When all are used, adding more is refused. Free some up or ask Extravis to raise the limit.',
   'licence.locked': 'Not in your plan',
   'licence.read_only_action': 'Not available in read-only mode. Viewing and export still work.',
   'licence.read_only_banner':

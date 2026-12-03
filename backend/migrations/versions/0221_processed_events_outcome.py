@@ -15,7 +15,7 @@ once per tenant with `app.tenant_id` set (0023).
 
 
 Revision ID: 0221
-Revises: 0208
+Revises: 0216
 Created: 2026-12-02
 """
 
@@ -26,7 +26,7 @@ from alembic import op
 
 revision: str = "0221"
 # main's head when written; re-pointed onto main's head at its queue turn.
-down_revision: str | None = "0208"
+down_revision: str | None = "0216"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

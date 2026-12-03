@@ -392,6 +392,91 @@
         "type": "object"
       }
     },
+    "analytics.report_email.requested": {
+      "1": {
+        "description": "Someone emailed a report now (REQ-RPT-057); the worker sends each recipient their copy.\n\nCodes and IDs, and the sender's optional note (it goes into the mails as written).",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "recipient_groups": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Recipient Groups",
+            "type": "array"
+          },
+          "recipient_users": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Recipient Users",
+            "type": "array"
+          },
+          "report_ref": {
+            "title": "Report Ref",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "email_id",
+          "owner_id",
+          "report_ref",
+          "title",
+          "format",
+          "content",
+          "time_zone",
+          "message",
+          "recipient_users",
+          "recipient_groups"
+        ],
+        "title": "ReportEmailRequested",
+        "type": "object"
+      }
+    },
     "analytics.report_export.finished": {
       "1": {
         "description": "An export is ready or failed (`problem` says why).",
@@ -3751,6 +3836,54 @@
         "type": "object"
       }
     },
+    "identity_access.sign_in_addresses.changed": {
+      "1": {
+        "description": "A tenant's sign-in addresses changed state (#579 part 2, D-190): codes only, no hosts.\n\n`pending` when its wanted addresses moved; then the registration job's outcome. `failing`\nafter `FAILING_AFTER` consecutive failed runs (D-190 condition 3).",
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "failing": {
+            "title": "Failing",
+            "type": "boolean"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "registered",
+              "failed",
+              "refused",
+              "drift"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "state",
+          "failing"
+        ],
+        "title": "SignInAddressesChanged",
+        "type": "object"
+      }
+    },
     "identity_access.sign_in_secret.expiring": {
       "1": {
         "description": "A sign-in certificate or client secret is about to run out, or has (REQ-SEC-011).\n\nWP-057 S2b-2: the tenant's admins are told, once per threshold (30, 7, 1 days; 0 = run out).\nIDs and codes only: the provider, which kind of item, the threshold and the date.",
@@ -4615,7 +4748,7 @@
     },
     "knowledge.article.workflow": {
       "1": {
-        "description": "A step of an article's review life (D-108 (5)), for notifications and live screens.\n\nSteps: submitted, approved, rejected, withdrawn, reviewed (\"still correct\"), deleted, restored.",
+        "description": "A step of an article's review life (D-108 (5)), for notifications and live screens.\n\nSteps: submitted, approved, rejected, withdrawn, reviewed (\"still correct\"), deleted, restored,\nreview due, and the advance reminders review soon and expiry soon (WP-060 S4, REQ-KB-036).",
         "properties": {
           "article_id": {
             "format": "uuid",
@@ -4702,6 +4835,66 @@
         "type": "object"
       }
     },
+    "knowledge.import.progressed": {
+      "1": {
+        "description": "An article import moved on (REQ-KB-088): its importer's screen updates live.\n\nSent when it is queued, after each batch and when it ends (a dry run ends `checked`).\nIDs and counts only.",
+        "properties": {
+          "created_count": {
+            "title": "Created Count",
+            "type": "integer"
+          },
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "import_id": {
+            "format": "uuid",
+            "title": "Import Id",
+            "type": "string"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "checked",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "updated_count": {
+            "title": "Updated Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "import_id",
+          "requested_by",
+          "status",
+          "processed",
+          "total",
+          "created_count",
+          "updated_count",
+          "failed_count"
+        ],
+        "title": "KbImportProgressed",
+        "type": "object"
+      }
+    },
     "knowledge.link.removed": {
       "1": {
         "description": "An article's link to a record was removed (D-121).",
@@ -4772,6 +4965,45 @@
           "source"
         ],
         "title": "KbLinkSaved",
+        "type": "object"
+      }
+    },
+    "knowledge.reminder.digest": {
+      "1": {
+        "description": "One owner's advance reminders of one day, as one message (REQ-KB-036 AC2; WP-060 S4).\n\nSent instead of single reminders when an owner has more than five in a day, claimed once per\nowner and day. Counts per kind only, never titles or article IDs (rule c): the link opens the\nconsole list, which reads the articles with the owner's own rights.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "digest_id": {
+            "format": "uuid",
+            "title": "Digest Id",
+            "type": "string"
+          },
+          "expiry_soon": {
+            "title": "Expiry Soon",
+            "type": "integer"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "review_soon": {
+            "title": "Review Soon",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "digest_id",
+          "owner_id",
+          "day",
+          "review_soon",
+          "expiry_soon"
+        ],
+        "title": "KbReminderDigest",
         "type": "object"
       }
     },
@@ -4885,12 +5117,17 @@
     },
     "knowledge.vote.saved": {
       "1": {
-        "description": "Someone voted on whether an article helped, or changed their vote (REQ-KB-069).\n\nNo person, answer or comment: the article page refetches the counts with its reader's rights.",
+        "description": "Someone voted on whether an article helped, or changed their vote (REQ-KB-069).\n\nNo person, answer or comment: the article page refetches the counts with its reader's rights.\n`feedback` is true when this save is news for the article's owner (REQ-KB-070: a \"no\" with a\nnew or changed comment, `domain.feedback.tells_owner`); the voter is the envelope's actor.",
         "properties": {
           "article_id": {
             "format": "uuid",
             "title": "Article Id",
             "type": "string"
+          },
+          "feedback": {
+            "default": false,
+            "title": "Feedback",
+            "type": "boolean"
           },
           "version_id": {
             "format": "uuid",
@@ -7996,6 +8233,117 @@
         "type": "object"
       }
     },
+    "work_items.survey.answered": {
+      "1": {
+        "description": "A survey was answered (SV2): the level's code only, never free text or a name.",
+        "properties": {
+          "channel": {
+            "enum": [
+              "portal",
+              "mail",
+              "mobile"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "requester_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Id"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "definition_id",
+          "work_item_id",
+          "level",
+          "channel",
+          "requester_id"
+        ],
+        "title": "SurveyAnswered",
+        "type": "object"
+      }
+    },
+    "work_items.survey.sent": {
+      "1": {
+        "description": "A survey invite was made for a closed record (survey engine SV2).\n\nIDs only. `requester_id` is None for an anonymous survey: the invite keeps the person\ninternally (erasure finds by it), never in an event (Haider, 2026-11-30).",
+        "properties": {
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "requester_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Id"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "definition_id",
+          "version_number",
+          "work_item_id",
+          "requester_id"
+        ],
+        "title": "SurveySent",
+        "type": "object"
+      }
+    },
     "work_items.survey_definition.changed": {
       "1": {
         "description": "A survey definition changed (survey engine SV1): lists and open editors refetch.\n\nIDs and codes only: never the survey's texts. `change` says what happened.",
@@ -8029,6 +8377,25 @@
           "version"
         ],
         "title": "SurveyDefinitionChanged",
+        "type": "object"
+      }
+    },
+    "work_items.survey_settings.changed": {
+      "1": {
+        "description": "The tenant's survey settings changed (D-199): open settings pages reload. Names only.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed_fields"
+        ],
+        "title": "WorkItemSurveySettingsChanged",
         "type": "object"
       }
     },

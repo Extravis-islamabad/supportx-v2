@@ -1,7 +1,8 @@
 """The showcase personas' authenticators against a real Keycloak (D-151), in a private container.
 
 The seed's Keycloak step pre-enrols a TOTP authenticator for every persona but the new starter.
-Then the password grant the quick sign-in uses needs the persona's code, and gets real tokens.
+Then the password grant the quick sign-in uses needs the persona's code, and gets real tokens,
+through the quick sign-in's own dev-only client (D-200): the console refuses the grant.
 """
 
 import asyncio
@@ -18,6 +19,7 @@ from tooling import showcase_seed as seed
 pytestmark = pytest.mark.integration
 
 PASSWORD = "Showcase-Dev-2026!q"
+QUICK_CLIENT = "supportx-quick-sign-in"
 KEY = "integration-totp-key-" + "z" * 24
 
 
@@ -39,8 +41,8 @@ async def _ensure(keycloak: PrivateKeycloak, key: str) -> seed.KeycloakResult:
 def _grant(keycloak: PrivateKeycloak, email: str, code: str | None) -> httpx.Response:
     form = {
         "grant_type": "password",
-        "client_id": "supportx-console",
-        "client_secret": keycloak.console_secret,
+        "client_id": QUICK_CLIENT,
+        "client_secret": keycloak.quick_sign_in_secret,
         "username": email,
         "password": PASSWORD,
         "scope": "openid",
@@ -92,6 +94,21 @@ def test_personas_are_pre_enrolled_and_the_password_grant_takes_their_code(
     granted = _grant(private_keycloak, "admin@showcase.test", _code(KEY, "admin@showcase.test"))
     assert granted.status_code == 200, granted.text
     assert "id_token" in granted.json()
+    # D-200: the console never allows the password grant, the dev realm included.
+    console = httpx.post(
+        f"{private_keycloak.issuer}/protocol/openid-connect/token",
+        data={
+            "grant_type": "password",
+            "client_id": "supportx-console",
+            "client_secret": private_keycloak.console_secret,
+            "username": "tech@showcase.test",
+            "password": PASSWORD,
+            "scope": "openid",
+        },
+        timeout=30,
+    )
+    assert console.status_code in {400, 401}, console.text
+    assert console.json()["error"] == "unauthorized_client"
     # The import replaced the user; the seed put its roles and organization back.
     roles, member = _roles_and_membership(private_keycloak, first.subjects["admin@showcase.test"])
     assert {"tenant_admin", "technician"} <= roles

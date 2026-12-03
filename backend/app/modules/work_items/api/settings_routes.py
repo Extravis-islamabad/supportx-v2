@@ -25,7 +25,6 @@ from app.modules.identity_access import PolicyService, Subject, get_policy
 from app.modules.work_items.domain.approvals import LevelRule
 from app.modules.work_items.domain.classification import Impact, Priority, Scale, Urgency
 from app.modules.work_items.domain.form_layout import LabelPosition
-from app.modules.work_items.domain.form_rules import RuleAction
 from app.modules.work_items.domain.lifecycle import ReasonMode, WorkItemAction
 from app.modules.work_items.domain.parts import TaskPriority
 from app.modules.work_items.domain.templates import (
@@ -47,6 +46,7 @@ from app.modules.work_items.service import work_items as items_service
 from app.modules.work_items.service.catalogue import Catalogue
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
+from app.shared.form_rules import RuleAction
 from app.shared.history import source_of
 
 CONFLICT: dict[int | str, dict[str, Any]] = {

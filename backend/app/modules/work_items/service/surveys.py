@@ -28,7 +28,11 @@ from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, Va
 from app.modules.identity_access import SERVICE_DESK_MANAGER, Subject
 from app.modules.work_items.domain import surveys as rules
 from app.modules.work_items.events import SurveyDefinitionChanged
-from app.modules.work_items.infra.models import SurveyDefinition, SurveyVersion
+from app.modules.work_items.infra.models import (
+    SurveyDefinition,
+    SurveyVersion,
+    WorkItemSurveySettings,
+)
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 
@@ -440,12 +444,22 @@ async def retire(
     return updated
 
 
+async def anonymous_min_group(session: AsyncSession) -> int:
+    """D-199: the fewest responses an anonymous survey's report group shows (5 until saved).
+
+    Lane C's survey report sources call it; the settings live in `survey_settings`.
+    """
+    found: int | None = await session.scalar(select(WorkItemSurveySettings.anonymous_min_group))
+    return rules.ANONYMOUS_MIN_GROUP_DEFAULT if found is None else int(found)
+
+
 __all__ = [
     "CONFLICT",
     "DRAFT_OPEN",
     "MANAGE",
     "PERMISSIONS",
     "VIEW_RESULTS",
+    "anonymous_min_group",
     "content",
     "create",
     "definition",

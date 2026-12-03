@@ -665,6 +665,8 @@ export const en = {
   'errors.field.managed_by_directory': 'Your directory keeps this field. Change it there.',
   'errors.field.manager_loop':
     'This person already manages that manager (directly or through others).',
+  'errors.field.manager_not_changed':
+    'This person already has a different manager, so the one in the file was not set.',
   'errors.field.mapping_exists': 'That group is already mapped to this role or support group.',
   'errors.field.mapping_grants_privileged_access':
     'This would give administrator-level access from outside SupportX. Allow it in the group mapping settings first.',
@@ -714,6 +716,8 @@ export const en = {
   'errors.field.not_for_this_status': 'This setting is only for statuses that wait on someone.',
   'errors.field.not_found': 'This no longer exists.',
   'errors.field.not_in_past': 'This time must be in the past.',
+  'errors.field.not_shown': "This question is hidden by the form's rules, so it can't be answered.",
+  'errors.field.not_visible': 'Choose one you can see.',
   'errors.field.note_too_long': 'The note can be at most {{max}} characters.',
   'errors.field.number_already_used': 'That number is already used. Choose {{minimum}} or higher.',
   'errors.field.oauth_certificate_invalid':
@@ -899,6 +903,7 @@ export const en = {
   'errors.field.too_many_questions': 'A form can have at most 30 questions.',
   'errors.field.too_many_recipients': 'Up to 50 people and 20 groups.',
   'errors.field.too_many_records': 'Choose at most {{max}} records.',
+  'errors.field.too_many_rows': 'There are more rows than this question allows.',
   'errors.field.too_many_rules': 'A stage can have at most 5 automatic approval rules.',
   'errors.field.too_many_stages': 'An approval can have at most 10 stages.',
   'errors.field.too_many_tasks': 'A plan can have at most 20 tasks.',
@@ -933,6 +938,7 @@ export const en = {
   'errors.field.unknown_record_type': 'Choose what the rule applies to.',
   'errors.field.unknown_reference': 'A person or group named here no longer exists.',
   'errors.field.unknown_role': 'This role does not exist here. Choose one from the list.',
+  'errors.field.unknown_section': 'This form has no such section.',
   'errors.field.unknown_sort_field': 'The list cannot be sorted by this field.',
   'errors.field.unknown_stage': 'This type has no such stage.',
   'errors.field.unknown_time_zone': 'Choose a time zone from the list.',
@@ -1029,6 +1035,8 @@ export const en = {
   'errors.invalid_choice': 'This value is not one of the choices.',
   'errors.invalid_cursor': 'This page link is no longer valid. Please reload the list.',
   'errors.invalid_date': 'Enter a date such as 2026-11-30.',
+  'errors.invalid_display_id': 'This is not an article ID such as KB-12.',
+  'errors.invalid_email': 'This is not an e-mail address.',
   'errors.invalid_etag':
     'The item version sent with this change is not valid. Reload and try again.',
   'errors.invalid_filter': 'The filter could not be applied. Check the highlighted condition.',
@@ -1076,6 +1084,16 @@ export const en = {
   'errors.kb_draft_exists': 'A draft in this language is already open. Continue that one.',
   'errors.kb_draft_in_review': 'This version is in review and cannot be changed now.',
   'errors.kb_draft_not_found': 'There is no draft of this article in that language.',
+  'errors.kb_import_file_not_readable': 'Use a {{csv}} or {{xlsx}} file.',
+  'errors.kb_import_file_purged':
+    'The file of this import was removed after 90 days. Upload it again.',
+  'errors.kb_import_file_too_large': 'The file is larger than {{max_mb}} MB.',
+  'errors.kb_import_no_match': 'No article has this ID.',
+  'errors.kb_import_not_checked': 'Only a finished dry run can be run.',
+  'errors.kb_import_not_found': 'This import does not exist.',
+  'errors.kb_import_not_yours': 'Only the person who checked this file can run it.',
+  'errors.kb_import_update_not_allowed':
+    'Updating is off for this import: leave the article ID empty.',
   'errors.kb_link_not_found': 'This link no longer exists.',
   'errors.kb_not_a_draft': 'Only a draft can be sent for review.',
   'errors.kb_not_in_review': 'This version is not waiting for review.',
@@ -1457,15 +1475,20 @@ export const en = {
   'errors.timer_running': 'Your timer is already running on this record.',
   'errors.too_many_favourites': 'You can star up to {{max}} reports.',
   'errors.too_many_files': 'Too many files at once: at most {{max}}.',
+  'errors.too_many_keywords': 'Use at most 30 keywords.',
   'errors.too_many_moves': 'A life cycle can have at most {{max}} moves.',
   'errors.too_many_reminders':
     'The approvers of this request have already been reminded {{max}} times.',
   'errors.too_many_rules': 'At most {{max}} rules per record type.',
+  'errors.topic_name_too_long': 'A topic name is longer than 120 characters.',
+  'errors.topic_path_empty_part': 'The topic path has an empty part between slashes.',
+  'errors.topic_too_deep': 'Topics can be at most 6 levels deep.',
   'errors.transition_condition_not_met':
     'This status change is not available to you on this record now.',
   'errors.transition_not_allowed': 'This status change is not available to you on this record.',
   'errors.transition_not_found': 'That status change is not part of the life cycle.',
   'errors.unauthenticated': 'Please sign in to continue.',
+  'errors.unknown_article_type': 'This article type does not exist or is retired.',
   'errors.unknown_record_type': 'Automation is not available for this kind of record.',
   'errors.unsupported_media_type': 'This file or content type is not supported.',
   'errors.user_disabled': 'Your account has been disabled. Please contact your administrator.',
@@ -1473,6 +1496,7 @@ export const en = {
     'Another account in your organisation already uses this email address.',
   'errors.user_not_found': 'The user was not found.',
   'errors.validation_failed': 'Some fields need your attention.',
+  'errors.value_too_long': 'This value is too long.',
   'errors.vendor_in_use': 'Records still name this vendor ({{used}}). Make it inactive instead.',
   'errors.vendor_not_found': 'This vendor no longer exists.',
   'errors.vendor_support_drafts_only':

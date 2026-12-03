@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   Entitlements,
@@ -351,5 +351,58 @@ describe('portal knowledge (WP-060 S2)', () => {
     const plain = await screen.findByRole('navigation', { name: 'Main navigation' });
     expect(await within(plain).findByText('My requests')).toBeDefined();
     expect(within(plain).queryByText('Knowledge')).toBeNull();
+  });
+});
+
+describe('printing an article (WP-060 S8, REQ-KB-068)', () => {
+  it('Print opens the browser print; the copy carries the version and date, not the controls', async () => {
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    try {
+      window.history.pushState({}, '', `/knowledge/articles/${VPN}`);
+      portal();
+      render(<App />);
+      const button = await screen.findByTestId('portal-kb-print');
+      expect(button.textContent).toBe('Print or save as PDF');
+      fireEvent.click(button);
+      expect(print).toHaveBeenCalledTimes(1);
+      // The page's print rules keep only the article (AppearanceProvider).
+      const article = screen.getByTestId('portal-kb-article');
+      expect(article.hasAttribute('data-sx-print-article')).toBe(true);
+      // AC2: which version, and when it was published, in the printed copy only.
+      const meta = screen.getByTestId('portal-kb-print-meta');
+      expect(meta.hasAttribute('data-sx-print-only')).toBe(true);
+      expect(meta.textContent).toMatch(/Version 1, published .*2026/);
+      // Left out of the print: the button, the vote, "Still need help?" and the screen's date.
+      expect(button.closest('[data-sx-no-print]')).not.toBeNull();
+      expect(screen.getByTestId('portal-kb-vote-yes').closest('[data-sx-no-print]')).not.toBeNull();
+      expect(
+        screen.getByTestId('portal-kb-still-need-help').closest('[data-sx-no-print]'),
+      ).not.toBeNull();
+      expect(screen.getByTestId('portal-kb-updated').closest('[data-sx-no-print]')).not.toBeNull();
+      // The title and the body print.
+      expect(screen.getByTestId('portal-kb-title').closest('[data-sx-no-print]')).toBeNull();
+      expect(screen.getByTestId('portal-kb-body').closest('[data-sx-no-print]')).toBeNull();
+    } finally {
+      print.mockRestore();
+    }
+  });
+
+  it('AC1: an Arabic article prints right to left, with Arabic print text', async () => {
+    window.history.pushState({}, '', `/knowledge/articles/${VPN}`);
+    portal({}, { ...REQUESTER, user: { ...REQUESTER.user, locale: 'ar' } });
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId('portal-kb-title').textContent).toBe('الاتصال بالشبكة الخاصة');
+    });
+    await waitFor(() => {
+      expect(document.documentElement.dir).toBe('rtl');
+    });
+    const body = screen.getByTestId('portal-kb-body').parentElement;
+    expect(body?.getAttribute('dir')).toBe('rtl');
+    expect(body?.getAttribute('lang')).toBe('ar');
+    expect(screen.getByTestId('portal-kb-print').textContent).toBe('طباعة أو حفظ بصيغة PDF');
+    // The label isolates its values (direction marks); the words read in Arabic.
+    const meta = screen.getByTestId('portal-kb-print-meta').textContent;
+    expect(meta.replace(/[\u2066-\u2069]/g, '')).toContain('الإصدار 1، نُشر في');
   });
 });

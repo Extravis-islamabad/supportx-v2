@@ -47,6 +47,14 @@ export const ar: LabelResource = {
   'feature.sla': 'اتفاقيات مستوى الخدمة',
   'feature.workflows': 'سير العمل المرئي',
   'licence.ask_admin': 'اسأل المسؤول عن ترقية الخطة.',
+  'licence.expiry_warning_few': 'ينتهي ترخيصك بعد {{count}} أيام.',
+  'licence.expiry_warning_many': 'ينتهي ترخيصك بعد {{count}} يومًا.',
+  'licence.expiry_warning_next':
+    'جدّده قبل ذلك. بعد انتهائه تبدأ فترة سماح، ثم وضع القراءة فقط حيث يستطيع الجميع عرض بياناتهم وتصديرها.',
+  'licence.expiry_warning_one': 'ينتهي ترخيصك بعد يوم واحد.',
+  'licence.expiry_warning_other': 'ينتهي ترخيصك بعد {{count}} يوم.',
+  'licence.expiry_warning_two': 'ينتهي ترخيصك بعد يومين.',
+  'licence.expiry_warning_zero': 'ينتهي ترخيصك اليوم.',
   'licence.grace_banner_few': 'ترخيصك يحتاج إلى انتباه: تبقّت {{count}} أيام قبل وضع القراءة فقط.',
   'licence.grace_banner_many':
     'ترخيصك يحتاج إلى انتباه: تبقّى {{count}} يومًا قبل وضع القراءة فقط.',
@@ -56,6 +64,9 @@ export const ar: LabelResource = {
   'licence.grace_banner_zero': 'ترخيصك يحتاج إلى انتباه: لم يتبقَّ أي يوم قبل وضع القراءة فقط.',
   'licence.grace_warning':
     'تنبيه الترخيص: جدّد الترخيص قبل انتهاء فترة السماح لتجنّب وضع القراءة فقط.',
+  'licence.limit_warning': '{{limit}}: استُخدم {{used}} من {{total}}.',
+  'licence.limit_warning_next':
+    'عند استخدام الكل تُرفض أي إضافة جديدة. حرّر بعضها أو اطلب من Extravis رفع الحد.',
   'licence.locked': 'غير مشمول في خطتك',
   'licence.read_only_action': 'غير متاح في وضع القراءة فقط. لا يزال العرض والتصدير متاحين.',
   'licence.read_only_banner':

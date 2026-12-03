@@ -40,6 +40,7 @@ from app.modules.work_items.domain.types import (
     WorkItemTypeCode,
 )
 from app.modules.work_items.infra.models import (
+    SurveyInvite,
     WorkItem,
     WorkItemFollower,
     WorkItemLink,
@@ -49,6 +50,7 @@ from app.modules.work_items.infra.models import (
     WorkItemTimer,
 )
 from app.modules.work_items.service.access import MANAGE_DELEGATIONS, RESOURCE
+from app.modules.work_items.service.surveys import VIEW_RESULTS
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
     ChannelAccess,
@@ -62,6 +64,8 @@ from app.shared.realtime import (
     personal,
     record,
 )
+from app.shared.realtime.channels import Channel, queue
+from app.shared.realtime.lists import ScopedSubject
 
 RECORD_KIND = "wi"
 PORTAL_KIND = "portal_wi"
@@ -75,6 +79,12 @@ FOLLOWERS_CHANGED = "work_items.followers_changed"
 TYPING = "work_items.typing"
 TEMPLATES_CHANGED = "work_items.reply_templates_changed"
 SURVEYS_CHANGED = "work_items.surveys_changed"  # the survey definitions list and editors
+# SV2: survey results moved (an invite sent, a response recorded), on the `survey_results` list
+# that lane C's report sources name in list_path. Definition IDs only: never the record, the
+# requester or an answer.
+SURVEY_RESULTS_CHANGED = "work_items.survey_results_changed"
+# SV2 (PRT-012): the requester's own pending surveys moved (one sent to them, or answered).
+MY_SURVEYS_CHANGED = "work_items.my_surveys_changed"
 VIEWS_CHANGED = "work_items.views_changed"
 LIST_SETTINGS_CHANGED = "work_items.list_settings_changed"
 BULK_PROGRESS = "work_items.bulk_progress"
@@ -136,9 +146,28 @@ async def _portal_channel(request: ChannelRequest) -> ChannelAccess | None:
 # manage them (they are on neither person's own channel). IDs only.
 DELEGATIONS_LIST = LiveList("delegations", MANAGE_DELEGATIONS)
 
+
+class _AllScopeList(LiveList):
+    """A list only holders at scope `all` follow, with no attribute rule (survey results).
+
+    Results carry no record to scope by, so a narrower or rule-bound grant follows nothing,
+    as the results screen (SV3) and lane C's report sources answer nothing to it.
+    """
+
+    def channels_for(self, subject: ScopedSubject, tenant_id: uuid.UUID) -> list[Channel]:
+        """The list's one channel for a plain `all` grant, else none."""
+        grants = subject.grants.get(self.permission, ())
+        if any(g.scope == "all" and g.condition is None for g in grants):
+            return [queue(tenant_id, self.name)]
+        return []
+
+
+SURVEY_RESULTS_LIST = _AllScopeList("survey_results", VIEW_RESULTS)
+
 CHANNELS = [
     *(lst.spec() for lst in LISTS.values()),
     DELEGATIONS_LIST.spec(),
+    SURVEY_RESULTS_LIST.spec(),
     ChannelSpec(kind=RECORD_KIND, authorize=_record_channel),
     ChannelSpec(kind=PORTAL_KIND, authorize=_portal_channel),
 ]
@@ -455,6 +484,43 @@ async def _surveys_changed(envelope: EventEnvelope, session: AsyncSession) -> Re
     )
 
 
+async def _survey_results_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """An invite sent or a response recorded: results, reports and the person's own list refetch.
+
+    Only the definition's ID and which of the two happened travel to the `survey_results` list
+    (surveys.view_results at scope all). The requester's own pending list (the portal, PRT-012)
+    hears the invite's ID on their personal channel: read from the invite here, as an anonymous
+    survey's event names no one. Readers refetch through the API.
+    """
+    payload = envelope.payload
+    found = [
+        Publication(
+            queue(envelope.tenant_id, SURVEY_RESULTS_LIST.name),
+            SURVEY_RESULTS_CHANGED,
+            ids=(str(payload["definition_id"]),),
+            fields=(envelope.event_type.rsplit(".", 1)[-1],),  # "sent" or "answered"
+            coalesce=True,  # a bulk close sends many at once: one refetch per window
+        )
+    ]
+    requester = await session.scalar(
+        select(SurveyInvite.requester_id).where(
+            SurveyInvite.id == uuid.UUID(str(payload["invite_id"]))
+        )
+    )
+    if requester is not None:
+        found.append(
+            Publication(
+                personal(envelope.tenant_id, requester),
+                MY_SURVEYS_CHANGED,
+                ids=(str(payload["invite_id"]),),
+                coalesce=True,
+            )
+        )
+    return RealtimeEffects(publications=found)
+
+
 async def _repeats_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
     """A repeat rule or set changed: the problems list and the rules screen refetch (no data)."""
     del session
@@ -548,6 +614,19 @@ async def _approval_settings_changed(
     del session
     return RealtimeEffects(
         publications=[Publication(broadcast(envelope.tenant_id), APPROVAL_SETTINGS_CHANGED)]
+    )
+
+
+SURVEY_SETTINGS_CHANGED = "work_items.survey_settings_changed"
+
+
+async def _survey_settings_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """Survey settings changed (D-199): the open settings page reloads them (no value here)."""
+    del session
+    return RealtimeEffects(
+        publications=[Publication(broadcast(envelope.tenant_id), SURVEY_SETTINGS_CHANGED)]
     )
 
 
@@ -802,6 +881,7 @@ ROUTES = [
     RealtimeRoute(("work_items.settings.changed",), _settings_changed),
     RealtimeRoute(("work_items.portal_settings.changed",), _portal_settings_changed),
     RealtimeRoute(("work_items.approval_settings.changed",), _approval_settings_changed),
+    RealtimeRoute(("work_items.survey_settings.changed",), _survey_settings_changed),
     # WP-047a S3b (REQ-SR-035): the Delegations page, live for both people.
     RealtimeRoute(("work_items.approval_delegation.changed",), _delegation_changed),
     RealtimeRoute(("work_items.change_board.changed",), _change_board_changed),
@@ -818,6 +898,9 @@ ROUTES = [
     RealtimeRoute(("work_items.follower.added", "work_items.follower.removed"), _followers_changed),
     RealtimeRoute(("work_items.reply_templates.changed",), _templates_changed),
     RealtimeRoute(("work_items.survey_definition.changed",), _surveys_changed),
+    RealtimeRoute(
+        ("work_items.survey.sent", "work_items.survey.answered"), _survey_results_changed
+    ),
     RealtimeRoute(("work_items.view.changed",), _view_changed),
     RealtimeRoute(("work_items.list_settings.changed",), _list_settings_changed),
     RealtimeRoute(("work_items.bulk_job.progressed",), _bulk_progressed),

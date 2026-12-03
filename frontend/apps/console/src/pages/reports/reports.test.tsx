@@ -146,6 +146,7 @@ describe('Reports', () => {
       'Releases',
       'Assets',
       'CMDB',
+      'Surveys',
     ]);
     expect(
       within(screen.getByTestId('reports-group-changes')).getByText(
@@ -397,6 +398,25 @@ describe('Reports', () => {
       window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
     });
 
+    it('offers Email only with the scheduling right, and disables it while mail is not set up (REQ-RPT-057)', async () => {
+      api({ me: fakeSession(), routes: routes() });
+      const { unmount } = render(<App />);
+      await screen.findByTestId('report-table');
+      expect(screen.queryByTestId('report-email')).toBeNull(); // a technician cannot send it
+      unmount();
+      api({
+        me: fakeSession({ roles: ['tenant_admin', 'technician'] }),
+        routes: routes({
+          'GET /api/v1/reports/schedules': { body: { mail_configured: false, items: [] } },
+        }),
+      });
+      render(<App />);
+      const button = await screen.findByTestId('report-email');
+      await waitFor(() => {
+        expect(button.hasAttribute('disabled')).toBe(true);
+      });
+    });
+
     it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, 050)', async () => {
       const incident = fakeIncident({ display_id: 'INC-8', subject: 'Printer down' });
       const fake = api({
@@ -487,6 +507,46 @@ describe('Reports', () => {
         expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0);
       },
     );
+
+    it('survey results name their values from the server and open nothing (lane C, D-195)', async () => {
+      // Survey results carry no record: no row, chart or total is clickable, and nothing lists.
+      const level = {
+        field: 'survey_level',
+        kind: 'reference',
+        label_prefix: null,
+        reference: 'survey_level',
+        bucket: null,
+      };
+      const survey = {
+        ...RESULT,
+        entity: 'survey_response',
+        list_path: 'survey_results',
+        groups: [level],
+        rows: [
+          {
+            keys: ['s1:5'],
+            values: [8],
+            drill: { field: 'survey_level', op: 'eq', value: 's1:5' },
+          },
+        ],
+        totals: [8],
+        names: { survey_level: { 's1:5': 'After-visit survey · Very satisfied' } },
+      };
+      const fake = api({
+        me: fakeSession(),
+        routes: routes({
+          'POST /api/v1/reports/run': { body: survey },
+          'GET /api/v1/realtime/lists/survey_results': { body: { channels: [] } },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      const cell = within(table).getByText('After-visit survey · Very satisfied');
+      expect(cell.closest('tr')?.getAttribute('tabindex')).toBeNull();
+      fireEvent.click(cell);
+      expect(screen.queryByTestId('report-drill-count')).toBeNull();
+      expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0);
+    });
 
     it('an asset money bucket says it cannot list yet, never a failed request', async () => {
       const money = {

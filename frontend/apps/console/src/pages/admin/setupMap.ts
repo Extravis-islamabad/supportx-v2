@@ -168,6 +168,13 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     permission: 'knowledge.manage_settings',
     also: 'knowledge.manage_types',
   },
+  // Importing articles from a file (WP-060 S7, REQ-KB-088).
+  {
+    key: 'knowledge-import',
+    group: 'service_desk',
+    labelKey: 'nav.admin_knowledge_import',
+    permission: 'knowledge.import',
+  },
   // The asset catalogue (WP-049a): its configure right, or settings.manage for every area.
   {
     key: 'assets',

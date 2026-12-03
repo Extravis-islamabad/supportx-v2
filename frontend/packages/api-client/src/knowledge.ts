@@ -29,6 +29,7 @@ export type KbFromRecord = components['schemas']['FromRecordOut'];
 export type KbVote = components['schemas']['VoteOut'];
 export type KbVoteInput = components['schemas']['VoteIn'];
 export type KbScores = components['schemas']['ScoresOut'];
+export type KbOwnerFeedback = components['schemas']['OwnerFeedbackOut'];
 export type KbVoteReason = NonNullable<KbVoteInput['reason']>;
 export type KbSnippetPart = components['schemas']['SnippetOut'];
 /** Where knowledge goes into: a reply or note everyone on the record reads, or staff only. */
@@ -737,6 +738,25 @@ export function useKbScores(id: string, enabled = true) {
   });
 }
 
+/**
+ * Readers' "not helpful" with a comment, newest first, with who said it (REQ-KB-070): for the
+ * article's owner and those who may edit it (404 for anyone else). Refreshed live by realtime.
+ */
+export function useKbFeedback(id: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.knowledge.feedback(id),
+    queryFn: ({ pageParam }) =>
+      call(
+        api.GET('/api/v1/knowledge/articles/{article_id}/feedback', {
+          params: { path: { article_id: id }, query: { cursor: pageParam ?? undefined } },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.next_cursor,
+    enabled,
+  });
+}
+
 /** Say whether the version you read helped; voting again changes your vote. */
 export function useKbVote(id: string) {
   const queryClient = useQueryClient();
@@ -751,6 +771,7 @@ export function useKbVote(id: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.detail(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.votes(id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.feedback(id) });
     },
   });
 }
@@ -844,6 +865,51 @@ export function useLinkReadArticles() {
           body: { record_type: 'incident', record_id: recordId, article_ids: articleIds },
         }),
       ),
+    meta: { silent: true },
+  });
+}
+
+// --- preview as a reader (WP-060 S6, REQ-KB-047) ---------------------------------------------
+
+/** The chosen audience: a requester at this site, in this group and department (each optional). */
+export interface KbPreviewAudience {
+  site: string | null;
+  group: string | null;
+  department: string | null;
+}
+
+/**
+ * The article as requesters of `audience` read it, or a 404 `kb_article_not_found` when they
+ * can't (an answer the panel shows). The server audits every fetch, so it is a snapshot: fetched
+ * when the audience is chosen (null: not yet), never refetched by itself.
+ */
+export function useKbPreview(id: string, audience: KbPreviewAudience | null) {
+  return useQuery({
+    queryKey: queryKeys.knowledge.preview(
+      id,
+      audience?.site ?? null,
+      audience?.group ?? null,
+      audience?.department ?? null,
+    ),
+    queryFn: (): Promise<KbPortalArticle> =>
+      call(
+        api.GET('/api/v1/knowledge/preview/articles/{article_id}', {
+          params: {
+            path: { article_id: id },
+            query: {
+              as_site: audience?.site ?? undefined,
+              as_group: audience?.group ?? undefined,
+              as_department: audience?.department ?? undefined,
+            },
+          },
+        }),
+      ),
+    enabled: audience !== null,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     meta: { silent: true },
   });
 }

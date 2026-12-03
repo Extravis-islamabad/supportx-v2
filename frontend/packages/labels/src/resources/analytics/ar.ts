@@ -279,6 +279,11 @@ export const ar: LabelResource = {
   'measure.incident.count.help': 'كل حادثة تطابق عوامل التصفية ويمكنك رؤيتها.',
   'measure.incident.due_today_count': 'مستحقة اليوم',
   'measure.incident.due_today_count.help': 'سجلات مفتوحة يجب حلها اليوم.',
+  'measure.incident.first_response_breached_count': 'تجاوز هدف الرد الأول',
+  'measure.incident.first_response_breached_count.help': 'الحوادث التي تجاوزت هدف الرد الأول.',
+  'measure.incident.first_response_compliance': 'الالتزام باتفاقية مستوى الخدمة للرد الأول',
+  'measure.incident.first_response_compliance.help':
+    'نسبة الحوادث ذات هدف رد أول محسوم التي حققته.',
   'measure.incident.flow_backlog': 'المتراكمة',
   'measure.incident.flow_backlog.help': 'السجلات التي بقيت مفتوحة في نهاية الفترة.',
   'measure.incident.flow_created': 'المسجلة',
@@ -306,6 +311,11 @@ export const ar: LabelResource = {
   'measure.incident.reopen_rate.help': 'نسبة الحوادث التي أُعيد فتحها مرة واحدة على الأقل.',
   'measure.incident.reopened_count': 'أعيد فتحها',
   'measure.incident.reopened_count.help': 'سجلات أعيد فتحها مرة على الأقل.',
+  'measure.incident.resolution_breached_count': 'تجاوز هدف الحل',
+  'measure.incident.resolution_breached_count.help':
+    'الحوادث التي تجاوزت هدف الحل (مرة واحدة لكل حادثة حتى لو أُعيد فتحها).',
+  'measure.incident.resolution_compliance': 'الالتزام باتفاقية مستوى الخدمة للحل',
+  'measure.incident.resolution_compliance.help': 'نسبة الحوادث ذات هدف حل محسوم التي حققته.',
   'measure.incident.resolved_count': 'الحوادث المحلولة',
   'measure.incident.resolved_count.help': 'الحوادث التي تم حلها، بما فيها التي أُغلقت لاحقًا.',
   'measure.incident.unassigned_open_count': 'الحوادث المفتوحة غير المسندة',
@@ -329,6 +339,15 @@ export const ar: LabelResource = {
     'إصدارات مفتوحة لها مرحلة تجاوزت نهايتها المجدولة ولم تكتمل بعد.',
   'measure.service_request.count': 'طلبات الخدمة',
   'measure.service_request.count.help': 'كل طلب خدمة يطابق عوامل التصفية ويمكنك رؤيته.',
+  'measure.survey_answer.count': 'الإجابات',
+  'measure.survey_answer.count.help':
+    'كل إجابة مرمّزة تطابق عوامل التصفية. لا تُحتسب التعليقات المكتوبة.',
+  'measure.survey_invite.count': 'الاستبيانات المرسلة',
+  'measure.survey_invite.count.help':
+    'كل إرسال فعلي لاستبيان يطابق عوامل التصفية (لا تُحتسب الإرسالات التجريبية).',
+  'measure.survey_response.count': 'ردود الاستبيانات',
+  'measure.survey_response.count.help':
+    'كل استبيان تمت الإجابة عنه ويطابق عوامل التصفية. دون ذكر من أجاب.',
   'report.assets_book_value_by_cost_centre': 'القيمة الدفترية حسب مركز التكلفة',
   'report.assets_book_value_by_cost_centre.description':
     'قيمة الأصول اليوم لكل مركز تكلفة، الأكبر أولًا.',
@@ -400,6 +419,9 @@ export const ar: LabelResource = {
   'report.incidents_all.description': 'كل حادثة أُنشئت في الفترة، حسب الحالة.',
   'report.incidents_by_status': 'الحوادث حسب الحالة',
   'report.incidents_by_status.description': 'الحوادث المنشأة في الفترة حسب حالتها الحالية.',
+  'report.incidents_first_response_sla_by_group': 'اتفاقية مستوى الخدمة للرد الأول حسب المجموعة',
+  'report.incidents_first_response_sla_by_group.description':
+    'الالتزام باتفاقية مستوى الخدمة للرد الأول والتجاوزات حسب المجموعة، للحوادث المسجلة خلال آخر 30 يومًا.',
   'report.incidents_open_ageing': 'أعمار الحوادث المفتوحة',
   'report.incidents_open_ageing.description': 'منذ متى والحوادث المفتوحة وقيد الانتظار مفتوحة.',
   'report.incidents_open_by_category': 'الحوادث المفتوحة حسب الفئة',
@@ -438,6 +460,12 @@ export const ar: LabelResource = {
   'report.incidents_received_per_month.description': 'الحوادث الجديدة كل شهر على مدى سنة.',
   'report.incidents_received_per_week': 'الحوادث المستلمة أسبوعيًا',
   'report.incidents_received_per_week.description': 'الحوادث الجديدة كل أسبوع على مدى ستة أشهر.',
+  'report.incidents_resolution_sla_by_group': 'اتفاقية مستوى الخدمة للحل حسب المجموعة',
+  'report.incidents_resolution_sla_by_group.description':
+    'الالتزام باتفاقية مستوى الخدمة للحل والتجاوزات حسب المجموعة، للحوادث المحلولة خلال آخر 30 يومًا.',
+  'report.incidents_resolution_sla_by_priority': 'اتفاقية مستوى الخدمة للحل حسب الأولوية',
+  'report.incidents_resolution_sla_by_priority.description':
+    'الالتزام باتفاقية مستوى الخدمة للحل والتجاوزات حسب الأولوية، للحوادث المحلولة خلال آخر 30 يومًا.',
   'report.incidents_resolution_time_by_priority': 'وقت الحل حسب الأولوية',
   'report.incidents_resolution_time_by_priority.description':
     'متوسط وقت الحل حسب الأولوية للحوادث المحلولة في الفترة.',
@@ -449,6 +477,12 @@ export const ar: LabelResource = {
   'report.incidents_response_time_by_priority': 'وقت الاستجابة حسب الأولوية',
   'report.incidents_response_time_by_priority.description':
     'متوسط الوقت حتى أول استجابة حسب الأولوية.',
+  'report.incidents_sla_approaching_breach': 'على وشك التجاوز',
+  'report.incidents_sla_approaching_breach.description':
+    'الحوادث المفتوحة التي تخطت عتبة التحذير لاتفاقية مستوى الخدمة الآن، حسب الفني.',
+  'report.incidents_sla_breached_open': 'متجاوزة وما زالت مفتوحة',
+  'report.incidents_sla_breached_open.description':
+    'الحوادث المفتوحة التي تجاوزت هدف الرد الأول أو الحل، حسب المجموعة.',
   'report.incidents_unassigned_by_site': 'الحوادث غير المسندة حسب الموقع',
   'report.incidents_unassigned_by_site.description':
     'الحوادث المفتوحة بلا مجموعة ولا فني حسب الموقع: قائمة التذاكر الجديدة لكل موقع.',
@@ -529,6 +563,15 @@ export const ar: LabelResource = {
   'report.requests_resolved_per_week': 'طلبات الخدمة المحلولة أسبوعيًا',
   'report.requests_resolved_per_week.description':
     'طلبات الخدمة التي حُلّت كل أسبوع على مدى ستة أشهر.',
+  'report.survey_answers_by_question': 'إجابات الاستبيان حسب السؤال',
+  'report.survey_answers_by_question.description':
+    'الإجابات خلال آخر 30 يومًا على كل سؤال في الاستبيان، حسب الخيار. لا تُضمَّن التعليقات المكتوبة.',
+  'report.survey_response_rate': 'معدل الاستجابة للاستبيانات',
+  'report.survey_response_rate.description':
+    'الاستبيانات المرسلة خلال آخر 30 يومًا، المُجاب عنها وغير المُجاب عنها، حسب الاستبيان. لا تُحتسب الإرسالات التجريبية.',
+  'report.survey_responses_by_level': 'الرضا حسب المستوى',
+  'report.survey_responses_by_level.description':
+    'ردود الاستبيانات خلال آخر 30 يومًا حسب المستوى المختار، لكل استبيان. لا تُعرض أبدًا حسب الشخص أو السجل.',
   'report_bucket.age': 'حسب العمر',
   'report_bucket.day': 'حسب اليوم',
   'report_bucket.month': 'حسب الشهر',
@@ -562,6 +605,8 @@ export const ar: LabelResource = {
   'report_export_status.ready': 'جاهز',
   'report_export_status.running': 'قيد التحضير',
   'report_field.acquired_on': 'تاريخ الاقتناء',
+  'report_field.answered': 'تمت الإجابة',
+  'report_field.answered_at': 'تاريخ الإجابة',
   'report_field.approval_status': 'حالة الموافقة',
   'report_field.barcode': 'قيمة الباركود أو QR',
   'report_field.book_value': 'القيمة الدفترية',
@@ -587,11 +632,16 @@ export const ar: LabelResource = {
   'report_field.resolution_breached': 'تأخر الحل',
   'report_field.resolution_due_at': 'موعد الحل',
   'report_field.resolution_sla_state': 'اتفاقية الحل',
+  'report_field.sent_at': 'تاريخ الإرسال',
   'report_field.serial_number': 'الرقم التسلسلي',
   'report_field.sla_policy_id': 'سياسة اتفاقية مستوى الخدمة',
   'report_field.state_id': 'الحالة',
   'report_field.status_category': 'الوضع',
   'report_field.status_changed_at': 'تاريخ تغيير الحالة',
+  'report_field.survey': 'الاستبيان',
+  'report_field.survey_answer_value': 'الإجابة',
+  'report_field.survey_level': 'المستوى',
+  'report_field.survey_question': 'السؤال',
   'report_field.tag': 'وسم الأصل',
   'report_field.total_cost': 'إجمالي تكلفة الملكية',
   'report_field.updated_at': 'آخر تحديث',
@@ -605,6 +655,7 @@ export const ar: LabelResource = {
   'report_folder.problems': 'المشكلات',
   'report_folder.releases': 'الإصدارات',
   'report_folder.service_requests': 'طلبات الخدمة',
+  'report_folder.surveys': 'الاستبيانات',
   'report_frequency.daily': 'يوميًا',
   'report_frequency.monthly': 'شهريًا',
   'report_frequency.weekly': 'أسبوعيًا',
@@ -672,6 +723,11 @@ export const ar: LabelResource = {
   'reports.duration_days': '{{days}} ي {{hours}} س',
   'reports.duration_hours': '{{hours}} س {{minutes}} د',
   'reports.duration_minutes': '{{minutes}} د',
+  'reports.email': 'بريد إلكتروني',
+  'reports.email_save_first': 'احفظ تغييراتك أولًا: يرسل البريد التقرير المحفوظ.',
+  'reports.email_send': 'إرسال',
+  'reports.email_sending': 'جارٍ الإرسال: يتلقى كل شخص نسخته الخاصة بالبريد.',
+  'reports.email_title': 'إرسال هذا التقرير بالبريد الآن',
   'reports.export': 'تصدير',
   'reports.export_content': 'المحتوى',
   'reports.export_format': 'نوع الملف',
@@ -775,6 +831,9 @@ export const ar: LabelResource = {
   'reports.view_table': 'جدول',
   'reports.week_of': 'أسبوع {{day}}',
   'reports.week_start': 'يبدأ الأسبوع يوم',
+  'survey_channel.mail': 'رابط البريد',
+  'survey_channel.mobile': 'تطبيق الجوال',
+  'survey_channel.portal': 'البوابة',
   'widget_coming.approvals': 'يصل مع الموافقات',
   'widget_coming.sla': 'يصل مع إدارة اتفاقيات الخدمة',
   'widget_section.coming_later': 'قريبًا',
