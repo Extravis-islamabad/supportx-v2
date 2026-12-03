@@ -703,6 +703,17 @@ export const en = {
   'report_schedule_status.paused': 'Paused',
   'report_week_start.monday': 'Monday',
   'report_week_start.sunday': 'Sunday',
+  'reports.add_to_dashboard': 'Add to dashboard',
+  'reports.add_to_dashboard_none':
+    'There is no dashboard you can change. Create one under Dashboards first.',
+  'reports.add_to_dashboard_ok': 'Add',
+  'reports.add_to_dashboard_save_first':
+    'Save the report first: a dashboard shows the saved report.',
+  'reports.add_to_dashboard_size': 'Size',
+  'reports.add_to_dashboard_title': 'Add this report to a dashboard',
+  'reports.add_to_dashboard_which': 'Dashboard',
+  'reports.add_to_dashboard_widget_title': 'Widget title',
+  'reports.added_to_dashboard': 'Added to {{name}}.',
   'reports.all_records': 'All records in this report',
   'reports.applied_filters': 'Filters applied',
   'reports.as_of': 'Data as of {{time}}',
@@ -789,6 +800,7 @@ export const en = {
   'reports.not_editable_hint':
     'Only its owner can change this report. Save it as your own to adjust it.',
   'reports.not_set': 'Not set',
+  'reports.open_dashboard': 'Open the dashboard',
   'reports.or': 'or',
   'reports.pause': 'Pause',
   'reports.pdf_records_cut':
@@ -852,4 +864,7 @@ export const en = {
   'widget_section.reports': 'Built-in reports',
   'widget_section.time': 'Time',
   'widget_section.trends': 'Trends',
+  'widget_size.l': 'Full width',
+  'widget_size.m': 'Medium',
+  'widget_size.s': 'Small',
 } as const;

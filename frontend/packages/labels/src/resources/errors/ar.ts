@@ -441,6 +441,8 @@ export const ar: LabelResource = {
     'لا توجد أنواع لهذا النوع من السجلات لقصر الحقل عليها.',
   'errors.field.custom_field_sensitive_unsupported':
     'لا يمكن وسم حقول هذا النوع من السجلات بأنها حساسة.',
+  'errors.field.dashboard_full':
+    'لوحة المعلومات هذه ممتلئة ({{max}} عنصرًا). احذف عنصرًا أو اختر لوحة أخرى.',
   'errors.field.dashboard_not_shared': 'يمكن أن تكون لوحة البداية لدور لوحة مدمجة أو مشتركة فقط.',
   'errors.field.date_format_unknown': 'اختر تنسيق تاريخ من القائمة.',
   'errors.field.date_in_future': 'اختر تاريخ اليوم أو تاريخًا سابقًا.',

@@ -272,6 +272,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "ResultOrder": "report_order",
     "ReportExportIn.content": "report_export_content",
     "ReportExportIn.format": "report_export_format",
+    "WidgetAppendIn.size": "widget_size",
     "ExportFormatsOut.formats[]": "report_export_format",
     "ReportExportIn.language": "locale",
     "ReportRunIn.language": "locale",

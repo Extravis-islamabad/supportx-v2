@@ -563,6 +563,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | PATCH | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
+| POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
 | DELETE | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | PUT | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |

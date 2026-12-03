@@ -485,6 +485,8 @@ export const en = {
     'This kind of record has no types to limit a field to.',
   'errors.field.custom_field_sensitive_unsupported':
     'Fields of this kind of record cannot be marked sensitive.',
+  'errors.field.dashboard_full':
+    'This dashboard is full ({{max}} widgets). Remove one or choose another dashboard.',
   'errors.field.dashboard_not_shared': "Only a built-in or shared dashboard can be a role's home.",
   'errors.field.date_format_unknown': 'Choose a date format from the list.',
   'errors.field.date_in_future': 'Choose today or an earlier date.',
