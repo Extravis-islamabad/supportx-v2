@@ -90,6 +90,16 @@ export interface WidgetProps {
 // A field or figure the viewer's roles withhold (ADR-047 §5): said as such, never blank or zero.
 const NOT_PERMITTED = new Set(['field_not_permitted', 'measure_not_permitted']);
 
+// Read by screen readers, never seen.
+const HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+} as const;
+
 function notPermitted(error: unknown): boolean {
   return isApiError(error) && NOT_PERMITTED.has(error.code);
 }
@@ -121,8 +131,24 @@ export function Widget({
   }, [definition, type]);
   const run = useReportRun(shown ?? undefined, shown !== null);
   const result = run.data;
+  // A live update is announced politely, never by moving focus (REQ-DSH-047): when the figures
+  // change after the first load, not on every refetch that brings the same ones. Worked out while
+  // rendering (React's "previous value" pattern), never set from an effect.
+  const figures = result === undefined ? null : JSON.stringify([result.totals, result.rows]);
+  const [seen, setSeen] = useState<string | null>(null);
+  const [updates, setUpdates] = useState(0);
+  if (figures !== null && figures !== seen) {
+    setSeen(figures);
+    if (seen !== null) setUpdates((n) => n + 1);
+  }
   const words = useReportWords(result);
   const title = widgetTitle(widget, t);
+  // The same words twice in a row are not read again by some screen readers: every other update
+  // ends with an invisible mark, so each one is a change (lane C's #726 note).
+  const announced =
+    updates === 0
+      ? ''
+      : t('dashboards.widget_updated', { title }) + (updates % 2 === 0 ? '\u200b' : '');
   // No groupings means one number, except a created-vs-resolved report (its own buckets).
   const kpi =
     shown?.chart === 'kpi' || (shown !== null && shown.group_by?.length === 0 && !shown.flow);
@@ -286,6 +312,9 @@ export function Widget({
           </Tag>
         )}
         {body}
+        <span aria-live="polite" style={HIDDEN} data-testid={`widget-announce-${widget.id}`}>
+          {announced}
+        </span>
       </div>
       <Modal
         open={expanded}

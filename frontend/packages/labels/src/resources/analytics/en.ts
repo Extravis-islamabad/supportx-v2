@@ -255,6 +255,7 @@ export const en = {
   'dashboards.widget_report_deleted': 'The report behind this widget has been deleted.',
   'dashboards.widget_title': 'Title',
   'dashboards.widget_unavailable': 'The report behind this widget is not available to you.',
+  'dashboards.widget_updated': '{{title}} updated',
   'dashboards.your_home': 'Your home',
   'errors.pdf_not_available': 'PDF export is not available on this server.',
   'measure.asset.book_value_total': 'Book value',
@@ -744,6 +745,7 @@ export const en = {
   'reports.changed_from_hint':
     'These changes are not saved. Reset to go back, or save them as your own report.',
   'reports.chart': 'Chart',
+  'reports.chart_role': 'Chart',
   'reports.chart_summary_one':
     'Chart of {{count}} group by {{field}}; the table below has the same numbers.',
   'reports.chart_summary_other':
