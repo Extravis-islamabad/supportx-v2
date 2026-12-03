@@ -53,6 +53,31 @@ _DUE_TODAY = {
     ]
 }
 
+# Open work whose SLA is breached now, or past its warning threshold (not yet breached): the same
+# filters as the built-in SLA reports, so a tile and its report agree (REQ-RPT-016 AC2).
+_SLA_BREACHED_OPEN = {
+    "and": [
+        _OPEN,
+        {
+            "or": [
+                {"field": "resolution_breached", "op": "eq", "value": True},
+                {"field": "first_response_breached", "op": "eq", "value": True},
+            ]
+        },
+    ]
+}
+_SLA_AT_RISK = {
+    "and": [
+        _OPEN,
+        {
+            "or": [
+                {"field": "resolution_sla_state", "op": "eq", "value": "warning"},
+                {"field": "first_response_sla_state", "op": "eq", "value": "warning"},
+            ]
+        },
+    ]
+}
+
 
 @dataclass(frozen=True)
 class WidgetTemplate:
@@ -284,11 +309,24 @@ CURATED: tuple[WidgetTemplate, ...] = (
         measures=["mean_time_to_resolve"],
         chart="bar",
     ),
+    # SLA (REQ-RPT-016's measures on REQ-SLA-039's fields; D-114's planned entries made real).
+    _kpi("sla_breached", "count", filter=_SLA_BREACHED_OPEN),
+    _kpi("sla_at_risk", "count", filter=_SLA_AT_RISK),
+    _kpi(
+        "first_response_sla",
+        "first_response_compliance",
+        filter={"field": "created_at", "op": "last_n_days", "value": 30},
+    ),
+    _chart(
+        "sla_breaches_by_technician",
+        TIME,
+        filter={"field": "resolved_at", "op": "last_n_days", "value": 30},
+        group_by=[{"field": "technician_id"}],
+        measures=["resolution_breached_count"],
+        order="value_desc",
+        chart="bar",
+    ),
     # Coming later: shown so people looking for them see they are planned (D-114).
-    _later("sla_breached", "sla"),
-    _later("sla_at_risk", "sla"),
-    _later("sla_breaches_by_technician", "sla"),
-    _later("first_response_sla", "sla"),
     _later("pending_approvals", "approvals"),
 )
 

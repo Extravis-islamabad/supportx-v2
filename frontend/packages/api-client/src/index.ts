@@ -248,9 +248,12 @@ export {
 } from './errors';
 export {
   useEntitlements,
+  useReadOnlyPaused,
   type EntitlementState,
   type Entitlements,
   type Feature,
+  type PausedCategory,
+  type ReadOnlyPaused,
 } from './entitlements';
 export {
   usePermissionCatalogue,
@@ -850,6 +853,7 @@ export {
 export {
   DASHBOARD_ME,
   DASHBOARD_MY_GROUPS,
+  useAppendWidget,
   useCreateDashboard,
   useDashboard,
   useDashboards,
@@ -870,6 +874,7 @@ export {
   type DashboardRecords,
   type DashboardWidget,
   type WidgetCatalogue,
+  type WidgetAppendInput,
   type WidgetCatalogueEntry,
 } from './dashboards';
 export {
@@ -1912,3 +1917,14 @@ export {
   type CiMergeResult,
   type CiMergeSide,
 } from './cmdbMerge';
+export {
+  surveyKeys,
+  useAnswerSurvey,
+  usePendingSurveys,
+  usePublicAnswerSurvey,
+  usePublicPeekSurvey,
+  type PendingSurvey,
+  type ShownSurvey,
+  type ShownSurveyQuestion,
+  type SurveyAnswers,
+} from './surveys';

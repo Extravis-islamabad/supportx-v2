@@ -18,6 +18,7 @@ from app.core.authorization import PermissionSpec
 from app.core.config import get_settings
 from app.core.modules import ModuleSpec
 from app.modules.ai.api.routes import GATEWAY_STATE, router
+from app.modules.ai.domain.features import USE_WRITING
 from app.modules.ai.events import EVENTS
 from app.modules.ai.service import knowledge_source
 from app.modules.ai.service.calls import purge_sweep
@@ -58,8 +59,18 @@ from app.modules.ai.service.settings import MANAGE
 from app.modules.ai.service.summaries import on_conversation_changed
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import PausedCategory, Skip
 
-PERMISSIONS = (PermissionSpec(MANAGE, AI_FEATURE),)
+PERMISSIONS = (
+    PermissionSpec(MANAGE, AI_FEATURE),
+    # AI access per role (REQ-AI-028, REQ-ADM-029): writing help and summaries. The built-in
+    # staff roles hold it; a custom role only when an admin gives it in the role editor.
+    PermissionSpec(
+        USE_WRITING,
+        AI_FEATURE,
+        defaults=(("technician", "all"), ("service_desk_manager", "all")),
+    ),
+)
 
 
 EMBEDDINGS_STATE = "ai_embeddings"
@@ -116,6 +127,7 @@ module = ModuleSpec(
             name="ai__knowledge_embeddings",
             event_types=("knowledge.article.workflow",),
             handler=on_article_workflow,
+            when_read_only=Skip(PausedCategory.AI),  # D-201: AI pauses
         ),
         # A newer reply or note makes a record's summary stale (WP-038).
         ConsumerSpec(

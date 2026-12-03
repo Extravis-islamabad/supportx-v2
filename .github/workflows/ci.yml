@@ -199,10 +199,11 @@ jobs:
     # master rejoins as a replica (no split brain). The test runs its own containers.
     name: valkey failover
     # Not a required check. Runs nightly, manually, and on a PR that touches deployment or
-    # Valkey (the changes step below decides; other PRs finish at once), never in the merge
+    # Valkey (backend paths decides; other PRs skip it and take no runner), never in the merge
     # queue. Not tied to the full-ci label (coordinator, 2026-11-05): a migration PR needs the
     # core profile and e2e, not the HA cluster.
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
+    needs: [backend-paths]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.backend-paths.outputs.draft != 'true' && (needs.backend-paths.result != 'success' || needs.backend-paths.outputs.valkey == 'true'))) }}
     runs-on: ubuntu-24.04
     # Ten container drills, about 8 min on a Mac (2026-11-11, the readiness tests): room for slow runners.
     timeout-minutes: 25
@@ -210,12 +211,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Changes (only deployment and Valkey changes need this job)
+      - name: Changes (decided once by backend paths, the CI-load fix)
         id: changes
-        uses: ./.github/actions/changes
-        with:
-          needs: '^(deploy/|Makefile$|\.github/workflows/(ci|cluster)\.yml$|\.github/actions/|backend/app/core/valkey\.py$|backend/tests/ha/)'
-          skipped: "skipped: no deployment or Valkey change"
+        run: echo "run=true" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-backend
         if: ${{ steps.changes.outputs.run == 'true' }}
       - uses: ./.github/actions/generated
@@ -268,6 +266,10 @@ jobs:
       shards: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.select.outputs.shards || '[1, 2, 3, 4, 5, 6, 7, 8]' }}
       count: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.select.outputs.count || '8' }}
       partial: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.select.outputs.partial || 'false' }}
+      # The CI-load fix: what this PR's changes need beyond the shards (ci_required.py's lists).
+      full: ${{ steps.pr.outputs.full }}
+      deployment: ${{ github.event_name != 'pull_request' && 'true' || steps.paths.outputs.deployment }}
+      valkey: ${{ github.event_name != 'pull_request' && 'true' || steps.paths.outputs.valkey }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -286,8 +288,36 @@ jobs:
             | tee -a "$GITHUB_OUTPUT"
           grep -q '^backend_tests=true$' "$GITHUB_OUTPUT" \
             || echo "::notice title=backend paths::skipped: no backend change (the 8 shards run in the merge queue)"
+      # Docs-only changes skip the shards, on a PR and in a docs-only queue group alike, so the
+      # tests that validate committed docs run here, in a job every run has and the required
+      # `backend` check needs (after #707's malformed progress-log entry reached main). A PR runs
+      # the ones its docs changes reach; the queue, nightly and manual runs run all of them. An
+      # unreadable changed-files list means all of them too (backend/tooling/ci_required.py).
+      - name: Which docs checks this run needs
+        id: docs
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            tests=$(python3 backend/tooling/ci_required.py docs-tests --changed "$RUNNER_TEMP/changed.txt")
+          else
+            tests=$(python3 backend/tooling/ci_required.py docs-tests)
+          fi
+          echo "tests=$tests" | tee -a "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-backend
-        if: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.pr.outputs.draft != 'true' && steps.paths.outputs.backend_tests == 'true' }}
+        if: ${{ steps.docs.outputs.tests != '' || (github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.pr.outputs.draft != 'true' && steps.paths.outputs.backend_tests == 'true') }}
+      - uses: ./.github/actions/generated # the label dictionary test_qa_wp035 reads
+        if: ${{ steps.docs.outputs.tests != '' }}
+      - name: Docs checks (the tests that validate committed files under docs/)
+        if: ${{ steps.docs.outputs.tests != '' }}
+        working-directory: backend
+        env:
+          TESTS: ${{ steps.docs.outputs.tests }}
+        run: |
+          set -euo pipefail
+          read -ra files <<< "$TESTS"
+          uv run pytest -q --no-cov -p no:cacheprovider -n 4 "${files[@]}"
       - name: Select the tests this PR's changes can affect
         id: select
         if: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.pr.outputs.draft != 'true' && steps.paths.outputs.backend_tests == 'true' }}
@@ -329,25 +359,9 @@ jobs:
           path: ${{ runner.temp }}/selection/selection.json
           retention-days: 3
           if-no-files-found: error
-
-  shard-weights:
-    # The newest nightly's file timings (its `backend-shard-weights` artifact), resolved once per
-    # run so all shards balance on the same numbers and split the files the same way. The
-    # weights refresh every night without a commit; when none can be fetched the shards fall
-    # back to backend/tests/shard_weights.json. Never fails: a missing artifact only means the
-    # committed weights are used.
-    name: shard weights
-    # Drafts run the fast set only (coordinator, 2026-11-06: runners were starved by every draft
-    # and queue entry fanning out ~15 jobs): lint, type checks, migrations, Vitest, build, secret
-    # scan. The DB shards wait for ready_for_review, and the queue always runs them.
-    needs: [backend-paths]
-    if: ${{ needs.backend-paths.outputs.draft != 'true' && needs.backend-paths.outputs.tests == 'true' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      actions: read # list the nightly runs and download their artifact
-    steps:
-      - name: The newest nightly's shard weights
+      # Folded in from the former `shard weights` job (the CI-load fix: one job fewer per run).
+      - name: The newest nightly's shard weights (once per run, for every shard)
+        if: ${{ steps.pr.outputs.draft != 'true' && (github.event_name != 'pull_request' || steps.pr.outputs.full == 'true' || steps.paths.outputs.backend_tests == 'true') }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -364,6 +378,7 @@ jobs:
           rm -rf weights
           echo "No nightly shard weights: the shards use backend/tests/shard_weights.json" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.pr.outputs.draft != 'true' && (github.event_name != 'pull_request' || steps.pr.outputs.full == 'true' || steps.paths.outputs.backend_tests == 'true') }}
         with:
           name: shard-weights
           path: weights/shard_weights.json
@@ -372,8 +387,8 @@ jobs:
 
   backend-tests:
     name: backend tests ${{ matrix.shard }}/${{ needs.backend-paths.outputs.count }}
-    needs: [shard-weights, backend-paths]
-    # Drafts: the fast set only (see shard-weights); PRs without a backend change: see backend-paths.
+    needs: [backend-paths]
+    # Drafts: the fast set only; PRs without a backend change: see backend-paths.
     if: ${{ needs.backend-paths.outputs.draft != 'true' && needs.backend-paths.outputs.tests == 'true' }}
     runs-on: ubuntu-24.04
     # Eight shards since 2026-11-10 (Haider, via the coordinator): six had grown to 20-25 min on
@@ -880,9 +895,11 @@ jobs:
   # tests skip them (no Pango there); here SUPPORTX_REQUIRE_PDF_TESTS=1 makes a skip a failure.
   pdf:
     name: pdf (worker image)
-    # Speed mode (D-122): heavy, not a required check. Runs nightly, manually, and on a PR
-    # labelled full-ci; never in the merge queue. Skipped here, it takes no runner.
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
+    # Heavy, not a required check. Runs nightly, manually, and on a ready PR whose changes touch
+    # the deployment or its images (backend paths decides), or labelled full-ci; never in the
+    # merge queue. Skipped here, it takes no runner.
+    needs: [backend-paths]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.backend-paths.outputs.draft != 'true' && (needs.backend-paths.result != 'success' || needs.backend-paths.outputs.full == 'true' || needs.backend-paths.outputs.deployment == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

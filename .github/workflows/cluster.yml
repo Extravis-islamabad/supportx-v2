@@ -21,7 +21,7 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read # the changes step reads the PR's file list
+  pull-requests: read # the decide job reads the PR's state and file list
 
 # One group per PR: a new push cancels that PR's outdated run, freeing runners for every lane.
 # A queue group gets one group per temporary branch (a re-run replaces the old one); a group the
@@ -38,23 +38,53 @@ env:
   K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
 
 jobs:
+  decide:
+    # The CI-load fix (Haider, 2026-12-03): one small job reads this PR's files once, through
+    # backend/tooling/ci_required.py (the one path list the guard tests read too), and the heavy
+    # jobs below run only when it says so; a job skipped by its `if:` takes no runner. Fail-safe
+    # (lane B's review): when this job fails or cannot read the files, they run.
+    name: decide (what this PR changed)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      draft: ${{ steps.pr.outputs.draft }}
+      full: ${{ steps.pr.outputs.full }}
+      deployment: ${{ steps.paths.outputs.deployment }}
+      valkey: ${{ steps.paths.outputs.valkey }}
+      sign_in: ${{ steps.paths.outputs.sign_in }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            backend/tooling/ci_required.py
+      - name: The PR as it is now (draft, full-ci, changed files)
+        id: pr
+        uses: ./.github/actions/pr-state
+        with:
+          changed: ${{ format('{0}/changed.txt', runner.temp) }}
+      - name: What the changes need (backend/tooling/ci_required.py; unknown files need everything)
+        id: paths
+        run: python3 backend/tooling/ci_required.py paths --changed "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+
   images:
     name: images (build, Trivy, SBOM)
-    # Speed mode (D-122): heavy, not a required check. Runs nightly, manually, and on a PR
-    # labelled full-ci; never in the merge queue. Skipped here, it takes no runner.
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
+    # Heavy, not a required check. Runs nightly, manually, and on a ready PR whose changes touch
+    # the deployment or its images (the decide job), or labelled full-ci; never in the merge
+    # queue. Skipped here, it takes no runner.
+    needs: [decide]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Changes (only deployment changes need this job)
+      - name: Changes (decided once by the decide job, the CI-load fix)
         id: changes
-        uses: ./.github/actions/changes
-        with:
-          needs: '^(deploy/|Makefile$|\.github/workflows/cluster\.yml$|\.github/actions/)'
-          skipped: "skipped: no deployment change"
+        run: echo "run=true" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-backend
         if: ${{ steps.changes.outputs.run == 'true' }}
       - uses: ./.github/actions/setup-frontend
@@ -131,21 +161,20 @@ jobs:
 
   smoke:
     name: k3d install and smoke test
-    # Speed mode (D-122): heavy, not a required check. Runs nightly, manually, and on a PR
-    # labelled full-ci; never in the merge queue. Skipped here, it takes no runner.
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
+    # Heavy, not a required check. Runs nightly, manually, and on a ready PR whose changes touch
+    # the deployment or its images (the decide job), or labelled full-ci; never in the merge
+    # queue. Skipped here, it takes no runner.
+    needs: [decide]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Changes (only deployment changes need this job)
+      - name: Changes (decided once by the decide job, the CI-load fix)
         id: changes
-        uses: ./.github/actions/changes
-        with:
-          needs: '^(deploy/|Makefile$|\.github/workflows/cluster\.yml$|\.github/actions/)'
-          skipped: "skipped: no deployment change"
+        run: echo "run=true" >> "$GITHUB_OUTPUT"
       # deploy-dev builds the images, which need the generated files (D-127).
       - uses: ./.github/actions/setup-backend
         if: ${{ steps.changes.outputs.run != 'false' }}
@@ -246,22 +275,20 @@ jobs:
     # person's session keeps working, and the restarted pod comes back as a replica (one master).
     name: k3d HA smoke (Valkey failover)
     # Not a required check. Runs nightly, manually, and on a PR that touches deployment or
-    # Valkey (the changes step below decides; other PRs finish at once), never in the merge
+    # Valkey (the decide job; other PRs skip it and take no runner), never in the merge
     # queue. Not tied to the full-ci label (coordinator, 2026-11-05): a migration PR needs the
     # core profile and e2e, not the HA cluster.
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && !github.event.pull_request.draft) }}
+    needs: [decide]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.valkey == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Changes (only deployment changes need this job)
+      - name: Changes (decided once by the decide job, the CI-load fix)
         id: changes
-        uses: ./.github/actions/changes
-        with:
-          needs: '^(deploy/|Makefile$|\.github/workflows/(ci|cluster)\.yml$|\.github/actions/|backend/app/core/valkey\.py$|backend/tests/ha/)'
-          skipped: "skipped: no deployment change"
+        run: echo "run=true" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-backend
         if: ${{ steps.changes.outputs.run != 'false' }}
       - uses: ./.github/actions/setup-frontend

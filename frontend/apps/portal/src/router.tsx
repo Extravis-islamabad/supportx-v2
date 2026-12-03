@@ -70,6 +70,14 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        // Survey engine SV2c (REQ-PRT-012): your open surveys.
+        path: 'surveys',
+        handle: { titleKey: 'portal.surveys.title' },
+        lazy: async () => ({
+          Component: (await import('./pages/surveys/SurveysPage')).SurveysPage,
+        }),
+      },
+      {
         path: 'tasks/:id',
         handle: { titleKey: 'portal.tasks.title' },
         lazy: async () => ({

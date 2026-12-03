@@ -107,5 +107,8 @@ export const ar: LabelResource = {
   'permission.ai.manage': 'إدارة الذكاء الاصطناعي',
   'permission.ai.manage.description':
     'تشغيل الذكاء الاصطناعي وميزاته أو إيقافها، واختيار الإخفاء ومدة الاحتفاظ بنصوص طلبات الذكاء الاصطناعي.',
+  'permission.ai.use_writing': 'استخدام مساعدة الكتابة والملخصات',
+  'permission.ai.use_writing.description':
+    'صياغة الردود وتحسينها وتلخيص المحادثات بالذكاء الاصطناعي في السجلات التي يمكن لهذا الدور الرد عليها أو قراءتها.',
   'permission_module.ai': 'الذكاء الاصطناعي',
 };

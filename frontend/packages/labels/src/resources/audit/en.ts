@@ -619,6 +619,7 @@ export const en = {
   'audit.action.surveys.definition_updated': "Changed a survey's draft",
   'audit.action.surveys.draft_opened': 'Opened a draft of a published survey',
   'audit.action.surveys.settings_changed': 'Changed the survey settings',
+  'audit.action.surveys.test_sent': 'Sent themselves a test survey',
   'audit.action.user.changed': 'Edited a person',
   'audit.action.user.contact_changed': 'Changed their contact details',
   'audit.action.user.cost_rate_changed': 'Changed a person’s cost per hour',
@@ -1460,6 +1461,8 @@ export const en = {
   'system_log_code.integrations.mailbox.recovered': 'A mailbox is working again',
   'system_log_code.integrations.mailbox.send_failed': 'Sending mail from a mailbox failed',
   'system_log_code.licensing.check_failed': 'The licence check failed',
+  'system_log_code.licensing.read_only.events_skipped':
+    'Background work was skipped while the licence was read-only',
   'system_log_code.monitoring_integrations.problems.read_failed': 'Reading MonetX problems failed',
   'system_log_code.monitoring_integrations.webhook.refused':
     'A MonetX delivery was refused (signature or time)',

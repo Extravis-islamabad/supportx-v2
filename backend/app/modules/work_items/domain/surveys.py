@@ -238,6 +238,9 @@ def render(definition: Mapping[str, Any], language: str) -> dict[str, Any]:
                 "required": bool(q.get("required", False)),
                 "options": [option(o) for o in q.get("options") or []],
                 "conditional": q.get("show_when") is not None,
+                # The condition itself (over `answers.<key>`, codes only): the answering page
+                # shows the question only when it holds, as the server checks (`not_shown`).
+                "show_when": q.get("show_when"),
             }
             for q in definition.get("questions") or []
         ],

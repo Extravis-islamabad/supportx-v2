@@ -1876,6 +1876,16 @@ export const ur: LabelResource = {
   'portal.service_requests.step': 'مرحلہ {{n}} از {{total}}',
   'portal.service_requests.step_done': 'مکمل',
   'portal.service_requests.title': 'میری سروس درخواستیں',
+  'portal.surveys.answer_required': 'بھیجنے کے لیے لازمی سوالات کے جواب دیں۔',
+  'portal.surveys.intro':
+    'ہمیں بتائیں کہ آپ کی درخواستوں میں ہماری کارکردگی کیسی رہی۔ ہر سروے میں ایک منٹ لگتا ہے۔',
+  'portal.surveys.no': 'نہیں',
+  'portal.surveys.none': 'اس وقت آپ کے لیے کوئی سروے نہیں ہے۔',
+  'portal.surveys.open_until': '{{date}} تک کھلا',
+  'portal.surveys.send': 'جوابات بھیجیں',
+  'portal.surveys.thanks': 'شکریہ۔ آپ کے جوابات بھیج دیے گئے۔',
+  'portal.surveys.title': 'آپ کے سروے',
+  'portal.surveys.yes': 'ہاں',
   'portal.tasks.back': 'اپنے کاموں پر واپس جائیں',
   'portal.tasks.complete': 'مکمل کریں',
   'portal.tasks.fill_required': 'مکمل کرنے کے لیے لازمی فیلڈز بھریں۔',
@@ -2698,6 +2708,9 @@ export const ur: LabelResource = {
   'survey.mail.body':
     'السلام علیکم {{name}}،\n\n{{id}}: {{subject}} میں ہماری کارکردگی کیسی رہی؟ جواب کے لیے ایک چنیں:\n{{levels}}\n\nیا سروے کھولیں: {{open}}\n\nسروے {{expires}} تک کھلا رہے گا۔',
   'survey.mail.subject': 'ہماری کارکردگی کیسی رہی؟ ({{survey}})',
+  'survey.mail.test_body':
+    'السلام علیکم {{name}}،\n\nیہ سروے "{{survey}}" کی آزمائش ہے۔ اس کے جوابات آزمائش کے طور پر نشان زد ہوتے ہیں اور نتائج میں کبھی شمار نہیں ہوتے۔\n\nجواب کے لیے ایک چنیں:\n{{levels}}\n\nیا سروے کھولیں: {{open}}\n\nآزمائش {{expires}} تک کھلی رہے گی۔',
+  'survey.mail.test_subject': '[آزمائش] ہماری کارکردگی کیسی رہی؟ ({{survey}})',
   'task.field.actual_end': 'اصل اختتام',
   'task.field.actual_start': 'اصل آغاز',
   'task.field.depends_on': 'انتظار کرتا ہے',

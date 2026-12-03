@@ -528,6 +528,37 @@ at most 1 point below the newest nightly's (`backend-coverage-baseline`), 90% fo
 queue runs, merged pull requests, merge-group size and the PR shard minutes.
 `backend/tests/test_ci_triggers.py` guards that only an unlabelled pull request run selects.
 
+## Heavy optional jobs on pull requests: by what changed (the CI-load fix)
+
+GitHub Free runs about 20 jobs at once for the whole organisation, so a pull request starts only
+the heavy jobs its changes need. A small `decide` job (Cluster, Stack smoke) or `backend paths`
+(CI) reads the pull request's files once and asks `backend/tooling/ci_required.py`; the lists
+live only there, and the tests read the same lists.
+
+| Job | On a ready pull request, runs when it changed |
+|---|---|
+| Cluster `images`, `k3d install and smoke test`; CI `pdf (worker image)` | the deployment or its images: `deploy/`, Dockerfiles, `Makefile`, `licence-core/`, the backend's and frontend's dependency files, the API and worker entrypoints |
+| Cluster `k3d HA smoke`; CI `valkey failover` | the deployment, or the backend's Valkey and session code (`core/valkey.py`, the session store and key ring, `tests/ha/`) |
+| Stack smoke `core profile, integration and e2e` | sign-in, sessions or tenancy, front to back: `identity_access/`, the BFF, `core/recent_auth.py`, `core/tenancy.py`, the Keycloak realm and tooling, the console's, portal's and mobile app's sign-in and session code, the sign-in journeys |
+
+When the decide step fails or cannot read the files, these jobs run (never a skip). Drafts never
+run them. Nightly and manual runs always run them, and the merge queue is the full gate: every
+required check and all 8 backend shards, whatever a pull request ran before.
+
+**Docs checks.** A change of documentation only (`docs/`, Markdown) skips the shards' tests, on a
+pull request and in a docs-only queue group alike. The tests that validate committed docs
+(session-log and decision entries, the event schemas, the route-permission map, the accepted
+OpenAPI breaks, the brand files, `docs/api/keys.md`, this page) therefore run in `backend paths`,
+which every run has and the required `backend` check needs: on a pull request the ones its docs
+changes reach, in the queue, nightly and manual runs all of them (about 20 seconds). The list is
+`DOCS_TESTS` in `backend/tooling/ci_required.py`; a new top-level test that reads `docs/` must be
+added there (a test fails otherwise). #707's malformed session-log entry is why.
+
+**The `full-ci` label** runs everything on a pull request (all 8 shards and these jobs, except the
+HA jobs, which follow paths only). It is mandatory for a pull request that holds the migration
+turn (a dropped queue group costs the turn) and for changes to the CI gate or the workflows;
+otherwise add it when a reviewer asks, or when a change spans many modules.
+
 ## Merging
 
 `main` takes changes only through GitHub's merge queue (the `main` ruleset: pull request required,

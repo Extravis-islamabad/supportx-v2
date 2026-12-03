@@ -214,3 +214,44 @@ async def test_limit_functions_need_a_tenant_session() -> None:
     bare: Any = type("Bare", (), {"info": {}})()
     with pytest.raises(TypeError):
         await service.check_limit(bare, LimitKey.TECHNICIANS)
+
+
+# --- ADR-055: the exported write check and the port background work asks -------------------------
+
+
+@pytest.mark.parametrize(
+    ("days_past", "state", "writable"),
+    [(None, "active", True), (3, "grace", True), (30, "read_only", False)],
+)
+async def test_may_write_and_the_port_follow_active_or_grace(
+    days_past: int | None, state: str, *, writable: bool
+) -> None:
+    from app.shared import tenants  # noqa: PLC0415 - beside the port it checks
+
+    term: dict[str, Any] = {"grace_days": 14}
+    if days_past is not None:
+        term["expires_at"] = NOW - timedelta(days=days_past)
+    service = EntitlementService(
+        StaticProvider({TENANT: plan(Edition.ENTERPRISE, **term)}), clock=lambda: NOW
+    )
+    install(service)
+    try:
+        assert (await licensing.writable_state(TENANT)).state is EntitlementState(state)
+        assert await licensing.may_write(TENANT) is writable
+        found = await tenants.write_state(TENANT)  # the port licensing registered at import
+        assert (found.writable, found.state) == (writable, state)
+        assert found.reason == (None if writable else "expired")
+        if writable:
+            await licensing.require_writable(TENANT)
+        else:
+            with pytest.raises(ReadOnlyMode) as caught:
+                await licensing.require_writable(TENANT)
+            assert caught.value.params == {"reason": "expired"}
+    finally:
+        uninstall(service)
+
+
+async def test_the_port_answers_none_without_a_service() -> None:
+    from app.modules.licensing import _write_state_port  # noqa: PLC0415 - the registered port
+
+    assert await _write_state_port(TENANT, None) is None

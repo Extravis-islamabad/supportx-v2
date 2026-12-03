@@ -603,6 +603,7 @@ export const ar: LabelResource = {
   'audit.action.surveys.definition_updated': 'غيّر مسودة استبيان',
   'audit.action.surveys.draft_opened': 'فتح مسودة لاستبيان منشور',
   'audit.action.surveys.settings_changed': 'غيّر إعدادات الاستبيانات',
+  'audit.action.surveys.test_sent': 'أرسل لنفسه استبيانًا تجريبيًا',
   'audit.action.user.changed': 'عدّل بيانات شخص',
   'audit.action.user.contact_changed': 'غيّر بيانات الاتصال الخاصة به',
   'audit.action.user.cost_rate_changed': 'غيّر تكلفة الساعة لشخص',
@@ -1455,6 +1456,8 @@ export const ar: LabelResource = {
   'system_log_code.integrations.mailbox.recovered': 'عاد صندوق البريد إلى العمل',
   'system_log_code.integrations.mailbox.send_failed': 'فشل إرسال البريد من صندوق بريد',
   'system_log_code.licensing.check_failed': 'فشل التحقق من الترخيص',
+  'system_log_code.licensing.read_only.events_skipped':
+    'تم تخطي عمل في الخلفية أثناء وضع القراءة فقط للترخيص',
   'system_log_code.monitoring_integrations.problems.read_failed': 'فشلت قراءة مشكلات MonetX',
   'system_log_code.monitoring_integrations.webhook.refused':
     'رُفض تسليم من MonetX (التوقيع أو الوقت)',

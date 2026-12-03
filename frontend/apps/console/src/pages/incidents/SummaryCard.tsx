@@ -11,6 +11,7 @@ import {
   ToneTag,
   useDateTime,
   useLabel,
+  useAccess,
 } from '@supportx/ui';
 
 // The conversation summary at the top of the record's panel (WP-038, REQ-INC-137): made on
@@ -25,7 +26,11 @@ export function SummaryCard({ recordId }: { recordId: string }) {
   const t = useLabel();
   const { relative, formatExact } = useDateTime();
   const settings = useAiSettings(true, true); // unreadable: the card stays hidden, no toast
-  const on = settings.data?.features.find((f) => f.code === SUMMARY_FEATURE)?.enabled === true;
+  // AI access per role (REQ-AI-028): summaries are part of "use writing help".
+  const { can } = useAccess();
+  const on =
+    can('ai.use_writing') &&
+    settings.data?.features.find((f) => f.code === SUMMARY_FEATURE)?.enabled === true;
   const summary = useAiSummary('incident', recordId, on);
   const refresh = useRefreshAiSummary('incident', recordId);
   const [refused, setRefused] = useState<string | null>(null);

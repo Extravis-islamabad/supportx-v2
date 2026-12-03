@@ -441,6 +441,7 @@ async def test_validation(world: World, values: dict[str, Any], field_name: str,
 
 
 async def test_transitions_with_reasons_and_history(world: World) -> None:
+    """REQ-ADM-078 AC2: archiving with a reason records the reason in history."""
     a = world.a
     item = await world.create(a, a.admin)
     published = await world.act(a, a.admin, item, "publish", headers=CONSOLE)
@@ -514,6 +515,10 @@ async def test_publish_rules_are_explained(world: World) -> None:
 
 
 async def test_four_eyes_off_by_default_and_on_when_set(world: World) -> None:
+    """REQ-ADM-079 AC1 and AC2: with the setting on, the author's own publish is refused.
+
+    The refusal gives the reason `four_eyes`; another person with publish can publish it.
+    """
     a = world.a
     settings = await world.call("GET", f"{BASE}/settings", a, a.admin)
     assert settings.json() == {"require_second_publisher": False, "version": 0}
@@ -720,6 +725,7 @@ async def test_requester_and_technician_audiences(world: World) -> None:
 
 
 async def test_site_scoped_technician_sees_and_writes_only_their_sites(world: World) -> None:
+    """REQ-ADM-084 AC1: a technician gets 404 for an announcement outside their scope."""
     a = world.a
     for_s1 = await world.published(a, title="S1 only", audience="sites", site_ids=[str(a.s1)])
     for_s2 = await world.published(a, title="S2 only", audience="sites", site_ids=[str(a.s2)])
@@ -763,6 +769,10 @@ async def test_site_scoped_technician_sees_and_writes_only_their_sites(world: Wo
 
 
 async def test_built_in_technician_reads_all_and_writes_own(world: World) -> None:
+    """REQ-ADM-084 AC1 and AC2: a technician edits their own draft, never another's.
+
+    Without the publish permission, publish is offered as disabled with its reason.
+    """
     a = world.a
     theirs = await world.create(a, a.admin)
     assert theirs["id"] in await ids(world, a, a.tech)
@@ -832,6 +842,7 @@ async def test_licence_gates_the_whole_module(world: World) -> None:
 
 
 async def test_list_filters_sort_and_next_change(world: World) -> None:
+    """REQ-ADM-078 AC1 (server half): a scheduled window reports when it next changes."""
     a = world.a
     soon = datetime.now(UTC) + timedelta(minutes=10)
     crit = await world.published(a, title="ZZ critical", severity="critical")
