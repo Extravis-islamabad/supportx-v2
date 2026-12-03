@@ -115,7 +115,12 @@ module = ModuleSpec(
     on_startup=[_startup],
     on_shutdown=[_shutdown],
     schedules=[
-        ScheduleSpec("knowledge__review_due", 3600, notifications.review_due_sweep),
+        ScheduleSpec(
+            "knowledge__review_due",
+            3600,
+            notifications.review_due_sweep,
+            when_read_only=notifications.REVIEW_DUE_WHEN_READ_ONLY,
+        ),
         # WP-060 S7: queued article imports, on the assets__imports pattern.
         ScheduleSpec(
             "knowledge__imports", 5, run_kb_imports, when_read_only=IMPORTS_WHEN_READ_ONLY

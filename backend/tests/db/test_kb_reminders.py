@@ -234,6 +234,30 @@ async def test_the_hourly_sweep_sends_the_advance_reminders(world: World) -> Non
     assert await _steps(world, a, ids) == [(str(ids[0]), "review_soon")]
 
 
+async def test_the_sweep_skips_a_read_only_tenant_and_reminds_another(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-201, ADR-055: reminders pause while the licence is read-only (Skip); a writable tenant
+    in the same run is still reminded."""
+    from app.shared import tenants  # noqa: PLC0415 - patched for this test only
+
+    a, b = world.a, world.b
+
+    async def state(tenant: uuid.UUID, _session: object) -> tenants.WriteState:
+        if tenant == a.tenant:
+            return tenants.WriteState(writable=False, state="read_only", reason="suspended")
+        return tenants.WriteState(writable=True, state="active")
+
+    monkeypatch.setattr(tenants, "_write_state", [state])
+    monkeypatch.setattr(tenants, "_last_seen", {})
+    paused = await _articles(world, a, 1)
+    reminded = await _articles(world, b, 1)
+    await _dates(world, [*paused, *reminded], review=9)
+    await review_due_sweep(world.app.state.db, world.app.state.settings)
+    assert await _steps(world, a, paused) == []
+    assert await _steps(world, b, reminded) == [(str(reminded[0]), "review_soon")]
+
+
 async def test_kb_reminders_are_isolated_by_rls_and_append_only(world: World) -> None:
     a, b = world.a, world.b
     (article,) = await _articles(world, a, 1)

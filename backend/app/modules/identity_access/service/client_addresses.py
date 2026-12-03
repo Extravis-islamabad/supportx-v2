@@ -130,6 +130,7 @@ async def on_address_event(envelope: EventEnvelope, session: AsyncSession | None
 
 CLIENT_ADDRESSES = ConsumerSpec(
     name="identity_access__client_addresses",
+    when_read_only=Keep("D-201: security and audit keep running"),
     event_types=(DOMAIN_CHANGED, TENANT_PROVISIONED),
     handler=on_address_event,
 )
