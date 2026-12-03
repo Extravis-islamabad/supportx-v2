@@ -304,6 +304,24 @@ describe('report an issue from My assets (REQ-PRT-011 AC1)', () => {
   });
 });
 
+describe("an asset link that is not the person's (lane C, rule 5d)", () => {
+  it('shows no ID and preselects nothing', async () => {
+    const UNKNOWN = '01a1a2b3-0000-7000-8000-00000000ab99';
+    window.history.pushState({}, '', `/requests/new?asset=${UNKNOWN}`);
+    api({
+      'GET /api/v1/assets/picker': {
+        body: [{ id: '01a1a2b3-0000-7000-8000-00000000ab01', tag: 'AST-9', name: 'Laptop' }],
+      },
+    });
+    render(<App />);
+    const field = await screen.findByTestId('portal-report-assets');
+    await waitFor(() => {
+      expect(field.querySelector('.ant-select-selection-item')).toBeNull();
+    });
+    expect(document.body.textContent).not.toContain(UNKNOWN);
+  });
+});
+
 describe('the announcements page (REQ-PRT-009)', () => {
   it('lists what is live for the person, on its own page', async () => {
     window.history.pushState({}, '', '/announcements');
