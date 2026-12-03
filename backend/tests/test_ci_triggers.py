@@ -636,3 +636,65 @@ def test_the_signin_suite_tags_the_sign_in_journeys() -> None:
     for spec in ("login", "sign-in-security", "confirm-identity", "sso"):
         assert tagged.get(f"{spec}.spec.ts", 0) >= 1, spec
     assert sum(tagged.values()) <= 8, {n: c for n, c in tagged.items() if c}
+
+
+def test_the_changes_action_runs_everything_when_it_cannot_list_the_files() -> None:
+    """#655 was dropped from the queue by a failed compare call (2026-12-02). Fail-safe: any error
+    listing the files (a 404 included) runs the work; never a skip and never a failed step."""
+    text = (WORKFLOWS.parent / "actions" / "changes" / "action.yml").read_text(encoding="utf-8")
+    listing = [line for line in text.splitlines() if "files=$(gh api" in line]
+    assert len(listing) == 2, listing  # the pull request's files and the merge group's compare
+    for line in listing:
+        assert line.strip().startswith("if ! files=$(gh api"), line
+    body = text.split("unreadable() {", 1)[1]
+    unreadable = re.split(r"\n\s*}\n", body, maxsplit=1)[0]  # up to the function's closing line
+    assert 'echo "run=true"' in unreadable
+    assert "exit 0" in unreadable
+    assert "run=false" not in unreadable
+    # The error is flattened to one line before it reaches ::warning (lane C's #702 note).
+    flattened = "unreadable \"$(head -c 300 \"$errors\" | tr '\\n\\r' '  ')\""
+    assert text.count(flattened) == 2
+
+
+def _named_step(job: list[str], name: str) -> list[str]:
+    found = [s for s in _steps(job) if any(x.strip() == f"- name: {name}" for x in s)]
+    assert len(found) == 1, name
+    return found[0]
+
+
+def test_the_schema_checks_compare_with_the_merge_base_on_prs_and_the_group_base_in_the_queue() -> (
+    None
+):
+    """Event schemas and the OpenAPI contract compare with the commit the code was built on.
+
+    On a PR, `git merge-base HEAD origin/main`: an event or API field main added after the PR
+    branched is never read as "removed" by a PR that did not touch it (#697, #700 and #701 failed
+    on #684's event). In the merge queue, the group's own base: the real gate still catches a
+    removal, or a clash with what main added. No silent fallback to main's tip (lane B, #704).
+    """
+    text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    job = next(
+        j for j in _jobs(text.splitlines()).values() if any("make events-check" in x for x in j)
+    )
+    checkout = "\n".join(_steps(job)[0])
+    assert "fetch-depth: 0" in checkout  # the merge base needs the history
+    base = "\n".join(
+        _named_step(
+            job, "Schema comparison base (merge base on PRs, the group's base in the queue)"
+        )
+    )
+    assert 'if [ "$GITHUB_EVENT_NAME" = "merge_group" ]; then' in base
+    assert 'base="$QUEUE_BASE"' in base
+    assert "QUEUE_BASE: ${{ github.event.merge_group.base_sha }}" in base
+    assert 'base=$(git merge-base HEAD "origin/${GITHUB_BASE_REF:-main}")' in base
+    assert 'git cat-file -e "${base}^{commit}"' in base  # a missing base fails, never falls back
+    assert "|| true" not in base
+    for name, use in (
+        ("Event schemas have no breaking change against the comparison base", "make events-check"),
+        ("OpenAPI has no breaking change against the comparison base", "make openapi-diff"),
+    ):
+        step = "\n".join(_named_step(job, name))
+        assert "BASE_SHA: ${{ steps.schema_base.outputs.sha }}" in step, name
+        assert use in step, name
+        assert "origin/${base_ref}" not in step, name
+        assert "base_ref=" not in step, name

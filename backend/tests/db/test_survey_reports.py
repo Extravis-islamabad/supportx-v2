@@ -38,13 +38,14 @@ async def _seed(world: World, org: Org) -> uuid.UUID:
         (uuid.uuid4(), False, False),  # waiting, real
         (uuid.uuid4(), True, True),  # answered, a test: never counted
     ]
-    for invite, answered, test in rows:
+    for sent, (invite, answered, test) in enumerate(rows):  # one real sending per round (0216)
         await world.sql(
             "INSERT INTO survey_invites (id, tenant_id, definition_id, version_number,"
-            " work_item_id, requester_id, expires_at, answered_at, is_test) VALUES"
+            " work_item_id, requester_id, expires_at, answered_at, is_test, round) VALUES"
             " ($1, $2, $3, 1, $4, $5, now() + interval '1 day',"
-            " CASE WHEN $6 THEN now() END, $7)",
+            " CASE WHEN $6 THEN now() END, $7, $8)",
             invite, org.tenant, definition, uuid.UUID(item["id"]), org.requester, answered, test,
+            sent,
         )  # fmt: skip
         if not answered:
             continue

@@ -664,6 +664,13 @@ export const routes: RouteObject[] = [
                 .KnowledgeSettingsPage,
             }),
           },
+          {
+            path: 'knowledge-import',
+            lazy: async () => ({
+              Component: (await import('./pages/admin/knowledge/KnowledgeImportPage'))
+                .KnowledgeImportPage,
+            }),
+          },
         ],
       },
       {

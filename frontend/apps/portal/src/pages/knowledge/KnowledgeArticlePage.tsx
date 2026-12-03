@@ -1,5 +1,6 @@
+import { PrinterOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Breadcrumb, Flex, Segmented, Skeleton, Typography } from 'antd';
+import { Breadcrumb, Button, Flex, Segmented, Skeleton, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -109,24 +110,29 @@ function ArticleView({
   const updated = shown.published_at ?? shown.updated_at;
   const dir = language === 'ar' ? 'rtl' : 'ltr';
 
+  // Printing (WP-060 S8, REQ-KB-068): the browser's own print, which also saves as PDF. The
+  // page's print rules (AppearanceProvider) keep only this article: the shell and everything
+  // marked not for print are left out, and the copy says which version it is and when (AC2).
   return (
-    <Flex vertical gap={16} data-testid="portal-kb-article">
-      <Breadcrumb
-        items={[
-          { title: <Link to="/knowledge">{t('nav.knowledge')}</Link> },
-          ...(topic === undefined
-            ? []
-            : [
-                {
-                  title: (
-                    <Link to={`/knowledge/topics/${topic.id}`}>
-                      <bdi dir="auto">{topicName(topic.names, readingLanguage(locale))}</bdi>
-                    </Link>
-                  ),
-                },
-              ]),
-        ]}
-      />
+    <Flex vertical gap={16} data-testid="portal-kb-article" data-sx-print-article>
+      <div data-sx-no-print>
+        <Breadcrumb
+          items={[
+            { title: <Link to="/knowledge">{t('nav.knowledge')}</Link> },
+            ...(topic === undefined
+              ? []
+              : [
+                  {
+                    title: (
+                      <Link to={`/knowledge/topics/${topic.id}`}>
+                        <bdi dir="auto">{topicName(topic.names, readingLanguage(locale))}</bdi>
+                      </Link>
+                    ),
+                  },
+                ]),
+          ]}
+        />
+      </div>
       <Flex vertical gap={4}>
         <Typography.Title level={1} style={{ margin: 0 }} data-testid="portal-kb-title">
           <span dir={dir} lang={language}>
@@ -136,12 +142,33 @@ function ArticleView({
         <Flex gap={12} align="center" wrap>
           <Typography.Text type="secondary">
             <span dir="ltr">{article.display_id}</span>
-            {' · '}
-            {t('knowledge.portal.updated')}{' '}
-            <time dateTime={updated} data-testid="portal-kb-updated">
-              {format(updated)}
-            </time>
+            <span data-sx-no-print>
+              {' · '}
+              {t('knowledge.portal.updated')}{' '}
+              <time dateTime={updated} data-testid="portal-kb-updated">
+                {format(updated)}
+              </time>
+            </span>
+            <span data-sx-print-only data-testid="portal-kb-print-meta">
+              {' · '}
+              {t(
+                shown.published_at === null
+                  ? 'knowledge.print_updated'
+                  : 'knowledge.print_published',
+                { number: String(shown.number), date: format(updated) },
+              )}
+            </span>
           </Typography.Text>
+          <Button
+            icon={<PrinterOutlined aria-hidden />}
+            onClick={() => {
+              window.print();
+            }}
+            data-sx-no-print
+            data-testid="portal-kb-print"
+          >
+            {t('knowledge.print_action')}
+          </Button>
           {offered.length > 1 && (
             <Segmented<KbLanguage>
               aria-label={t('knowledge.portal.read_in')}
@@ -152,6 +179,7 @@ function ArticleView({
                 label: t(`knowledge.language.${code}`),
               }))}
               data-testid="portal-kb-language"
+              data-sx-no-print
             />
           )}
         </Flex>
@@ -167,9 +195,13 @@ function ArticleView({
           <Attachments files={files} testId="portal-kb-attachments" />
         </section>
       )}
-      <HelpfulVote article={article} version={shown} />
-      <StillNeedHelp articleId={article.id} title={shown.title} />
-      <Link to="/knowledge">{t('knowledge.back')}</Link>
+      <div data-sx-no-print>
+        <Flex vertical gap={16}>
+          <HelpfulVote article={article} version={shown} />
+          <StillNeedHelp articleId={article.id} title={shown.title} />
+          <Link to="/knowledge">{t('knowledge.back')}</Link>
+        </Flex>
+      </div>
     </Flex>
   );
 }

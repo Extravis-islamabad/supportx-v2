@@ -2687,6 +2687,9 @@ export const en = {
   'status_category.open': 'Open',
   'status_category.paused': 'Waiting',
   'status_category.resolved': 'Resolved',
+  'survey.mail.body':
+    'Hello {{name}},\n\nHow did we do with {{id}}: {{subject}}? Choose one to answer:\n{{levels}}\n\nOr open the survey: {{open}}\n\nThe survey stays open until {{expires}}.',
+  'survey.mail.subject': 'How did we do? ({{survey}})',
   'task.field.actual_end': 'Actual end',
   'task.field.actual_start': 'Actual start',
   'task.field.depends_on': 'Waits for',

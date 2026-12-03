@@ -176,30 +176,40 @@ button per Showcase Company persona, so a browser-driving QA run signs in with o
 | New starter | newstarter@showcase.test: **sets up two-step sign-in**. The button e-mails Keycloak's own set-up link; open it in Mailpit within 15 minutes | Portal |
 
 1. Set `SHOWCASE_PASSWORD` in `deploy/compose/.env` (see Showcase Company above).
-2. `make dev-quick-sign-in`. This puts a random `SHOWCASE_TOTP_KEY` in `deploy/compose/.env` (only
-   if it has none; it is never shown), switches the quick sign-in on in `backend/.env`, and runs
+2. `make dev-quick-sign-in`. This puts a random `SHOWCASE_TOTP_KEY` and
+   `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET` in `deploy/compose/.env` (only if it has none; never
+   shown), switches the quick sign-in on in `backend/.env` with that client secret, and runs
    `make keycloak-dev-sync` (below).
 3. `make showcase-seed`: adds the personas and enrols their authenticators.
 4. Restart the API (`make backend-dev`) and open `/dev/sign-in`.
 
 How it works:
-- Each button signs the persona in through Keycloak (the password grant, on in the dev realm
-  only) and then the normal session path, so the session, MFA policy, revocation and logout are
-  the real ones.
+- Each button signs the persona in through Keycloak (the password grant) and then the normal
+  session path, so the session, MFA policy, revocation and logout are the real ones.
+- The password grant goes to the quick sign-in's **own client**, `supportx-quick-sign-in` (D-200),
+  which only the dev realm has. The console and portal clients never allow the password grant,
+  here or anywhere; the session refreshes and signs out through the client that signed it in.
 - The second step's code comes from the persona's authenticator secret, derived from
   `SHOWCASE_TOTP_KEY`.
 - Every quick sign-in is in the audit log ("Signed in with the dev quick sign-in").
 - It works only from `localhost` and only for the showcase tenant.
 
-**A dev stack made before D-151** has a realm without the quick sign-in's settings: Keycloak
-imports the realm file only when the realm does not exist yet, so a button says Keycloak doesn't
-allow this sign-in here. `make keycloak-dev-sync` (run by `make dev-quick-sign-in`) fixes it in
-place, with no reset and no data lost. Through the admin API it sets only:
-- the password grant on the console and portal clients;
+**A dev stack made before D-200** has a realm without the quick sign-in's own client (and, from
+D-151, the console and portal allowing the password grant): Keycloak imports the realm file only
+when the realm does not exist yet. `make keycloak-dev-sync` (run by `make dev-quick-sign-in`)
+fixes it in place, with no reset and no data lost. Through the admin API it sets only:
+- the `supportx-quick-sign-in` client, added with the realm file's settings, mappers and fixed ID,
+  and its secret from `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET`;
+- the password grant **off** on the console and portal clients;
 - remember-me, and SSO idle and max lifespans of at least 7 days.
-It never touches users or data and prints no secret. It refuses unless Keycloak is on this machine,
-the quick sign-in is switched on, and both clients redirect only to localhost. Running it again
-changes nothing.
+It never touches users or data and prints no secret, and reads every change back. It refuses
+unless Keycloak is on this machine, the quick sign-in is switched on, and both clients redirect
+only to localhost. Running it again changes nothing.
+
+On an existing stack, once: `make dev-init` (adds `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET` to an
+older `deploy/compose/.env`), `make dev-quick-sign-in` (copies it into `backend/.env` as
+`SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET` and runs `make keycloak-dev-sync`), then restart the
+API. Until then a button says the quick sign-in isn't set up here.
 
 If a button says the password or key doesn't match, run `make showcase-seed` again; a changed key
 re-enrols the personas. A persona Keycloak locked after failed attempts unlocks after a few

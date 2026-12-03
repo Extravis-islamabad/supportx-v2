@@ -170,6 +170,9 @@ async def _run(
             await _progress(session, job)
             return
         rows = sheet.rows
+        # REQ-ADM-013 AC2: a manager may be a later row of the same file; such a manager is
+        # linked after every row is in (`_link_later_managers`), never refused up front.
+        in_file = frozenset(e.lower() for _n, v in rows if (e := v.get("email")))
         start = job.processed
         match_on: MatchOn = "employee_id" if job.match_on == "employee_id" else "email"
         if job.status != "running":
@@ -177,16 +180,22 @@ async def _run(
             await _progress(session, job)
     for offset in range(start, len(rows), BATCH):
         async with database.tenant_session(context) as session:
-            await _batch(session, job_id, importer, rows[offset : offset + BATCH], match_on)
+            await _batch(
+                session, job_id, importer, rows[offset : offset + BATCH], match_on, in_file=in_file
+            )
+    async with database.tenant_session(context) as session:
+        await _link_later_managers(session, job_id, rows)
     await _finish(database, tenant, job_id)
 
 
-async def _batch(
+async def _batch(  # noqa: PLR0913 - the batch, the job and the file's e-mails, explicit
     session: AsyncSession,
     job_id: uuid.UUID,
     importer: uuid.UUID | None,
     rows: list[tuple[int, dict[str, str]]],
     match_on: MatchOn,
+    *,
+    in_file: frozenset[str] = frozenset(),
 ) -> None:
     job = await session.get(PeopleImport, job_id, with_for_update=True)
     if job is None:
@@ -195,7 +204,7 @@ async def _batch(
     for number, values in rows:
         try:
             async with session.begin_nested():
-                outcome = await apply_row(session, importer, values, match_on)
+                outcome = await apply_row(session, importer, values, match_on, in_file=in_file)
         except RowProblem as problem:
             job.failed_count += 1
             if len(problems) < MAX_PROBLEMS:
@@ -208,6 +217,73 @@ async def _batch(
     job.processed += len(rows)
     job.problems = problems
     await _progress(session, job)
+
+
+async def _link_later_managers(
+    session: AsyncSession, job_id: uuid.UUID, rows: list[tuple[int, dict[str, str]]]
+) -> None:
+    """Set each row's manager that was a later row of the same file (REQ-ADM-013 AC2).
+
+    Stateless, so a resumed import does it too, and only for this import's own rows: a row that
+    had a problem (refused, nothing applied) is never touched, so a person merely matching its
+    e-mail is never changed. "No manager yet" is checked now, so one set meanwhile is kept. The
+    change goes through `update_person` in the importer's session, like the rows (history says
+    "import"), which refuses a manager loop over the whole chain; that row then gets
+    `manager_loop`. A manager still missing is the row's `user_not_found`, as before; a
+    directory-kept person is left alone.
+    """
+    job = await session.get(PeopleImport, job_id, with_for_update=True)
+    if job is None:
+        return
+    problems = list(job.problems)
+    refused = {p["row"] for p in problems if p.get("row") is not None}
+    for number, values in rows:
+        if number in refused:
+            continue
+        code = await _link_one(session, values)
+        if code is not None and len(problems) < MAX_PROBLEMS:
+            problems.append({"row": number, "field": "manager_id", "code": code})
+    job.problems = problems
+    await _progress(session, job)
+
+
+async def _by_email(session: AsyncSession, email: str) -> User | None:
+    return await session.scalar(
+        select(User).where(func.lower(User.email) == email.lower(), User.deleted_at.is_(None))
+    )
+
+
+async def _link_one(  # noqa: PLR0911 - one outcome per case, flat
+    session: AsyncSession, values: Mapping[str, str]
+) -> str | None:
+    """Link one row's later-row manager; the row's problem code, or None."""
+    email, manager_email = values.get("email"), values.get("manager")
+    if not email or not manager_email:
+        return None
+    person = await _by_email(session, email)
+    if person is None or person.directory_source:
+        return None  # not in, or kept by a directory
+    manager = await _by_email(session, manager_email)
+    if manager is None:
+        return "user_not_found"
+    if person.manager_id is not None:
+        # Never overwritten (set meanwhile or before); said when it differs from the file's.
+        return None if person.manager_id == manager.id else "manager_not_changed"
+    if manager.id == person.id:
+        return "manager_loop"
+    try:
+        async with session.begin_nested():
+            await update_person(
+                session,
+                person.id,
+                expected_version=person.version,
+                changes={"manager_id": manager.id},
+                source="import",
+            )
+    except ValidationFailed as invalid:
+        first = invalid.errors[0] if invalid.errors else None
+        return first.code if first else invalid.instance_code
+    return None
 
 
 async def _finish(
@@ -225,10 +301,18 @@ async def _finish(
 
 
 async def apply_row(
-    session: AsyncSession, importer: uuid.UUID | None, values: Mapping[str, str], match_on: MatchOn
+    session: AsyncSession,
+    importer: uuid.UUID | None,
+    values: Mapping[str, str],
+    match_on: MatchOn,
+    *,
+    in_file: frozenset[str] = frozenset(),
 ) -> Literal["created", "updated"]:
-    """Create or update one person from a row; RowProblem when the row cannot be applied."""
-    fields, user_type, can_sign_in = await _row_values(session, values)
+    """Create or update one person from a row; RowProblem when the row cannot be applied.
+
+    `in_file`: the file's e-mails; a manager among them who is not in yet is linked later.
+    """
+    fields, user_type, can_sign_in = await _row_values(session, values, in_file)
     key = fields.get(match_on)
     existing = None
     if key:
@@ -287,7 +371,7 @@ async def _suggest_site(
 
 
 async def _row_values(  # noqa: C901, PLR0912 - one rule per column, flat
-    session: AsyncSession, values: Mapping[str, str]
+    session: AsyncSession, values: Mapping[str, str], in_file: frozenset[str] = frozenset()
 ) -> tuple[dict[str, Any], UserType | None, bool | None]:
     fields: dict[str, Any] = {}
     for name in (
@@ -318,9 +402,11 @@ async def _row_values(  # noqa: C901, PLR0912 - one rule per column, flat
                 func.lower(User.email) == values["manager"].lower(), User.deleted_at.is_(None)
             )
         )
-        if manager_id is None:
+        if manager_id is not None:
+            fields["manager_id"] = manager_id
+        elif values["manager"].lower() not in in_file:
             raise RowProblem(field="manager_id", code="user_not_found")
-        fields["manager_id"] = manager_id
+        # else: a later row of this file; `_link_later_managers` sets it once that row is in.
     if values.get("vip"):
         vip = flag(values["vip"])
         if vip is None:

@@ -1871,10 +1871,34 @@ with lane C's WP-034.
   - Follow-up: show "Approved: X" beside the estimate on the console's request page (lane C's
     #656 note 1).
 
-### [ ] WP-060a, WP-060b — Knowledge V1 (lane B from D-195, 2026-12-02; the basic part in Release 1)
+### [~] WP-060a, WP-060b — Knowledge V1 (lane B from D-195, 2026-12-02; the basic part in Release 1)
 D-193 moved it to lane A; D-195 gives it to lane B instead. Lane A's notes from lane C
 (`~/Extravis/plans/knowledge-handover-to-lane-a.md`) pass to lane B. AI retrieval (WP-059b)
 reads knowledge, so the article model is shared ground with lane C.
+
+**Release 1 part done (2026-12-03):** all eight slices merged. S1 the `visible_ids` port, S2 the
+portal, S3 "still need help", S4 review and expiry reminders (0219, #684), S5 feedback (#686), S6
+preview as a requester (#687), S7 CSV and Excel import (0220, #688), S8 print (#689). Log:
+progress-log/2026-12-03-wp-060-r1-done-lane-b.md. The rest of WP-060a/b stays after Release 1.
+
+**Post-R1 (lane B):**
+- The record's knowledge card for requesters (#676, #681): `GET
+  /knowledge/records/{type}/{id}/articles` still filters with the staff-only `visible`; use
+  `is_own` for requesters.
+- KB-081 AC2: hide the portal's Knowledge entry while requester reading is off (needs
+  `PortalSettingsOut.knowledge_for_requesters`, lane A's).
+- KB-036 AC3 (#684): the review reminder opens the article's "still correct" confirm directly
+  (`?action=still_correct`).
+- The reminder digest's list (#684): an owner filter (`owner=me`) and an expiry-soon view on
+  the console knowledge list; the digest links to `view=review_due` today.
+- Overdue review reminders with weekly repeats (#684: the plan's `review_overdue` and settings
+  for the windows).
+- A hard purge of articles (e.g. GDPR erasure) must delete their `kb_reminders` rows (#684, lane
+  C's note): the foreign key has no ON DELETE and the app role no DELETE grant, so it goes
+  through a definer or the erasure job.
+- Import (#688): one owner code instead of `owner_not_found` / `owner_not_staff`, which lets an
+  importer tell whether an address belongs to a requester (lane C's note); and prefetching
+  (rows call the service one by one, and topic lookups repeat per row).
 
 ### [ ] WP-062b (surveys) — Survey admin screens (lane A from D-195, 2026-12-02; about 2 sessions)
 Moved from lane C: the designer and the ADM-073 sending rules, on lane A's own survey engine
@@ -1888,6 +1912,10 @@ Moved from lane C, after lane A's survey work. Lane C's dashboard notes come bef
   `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
   workflow event's `version_id`; DB tests wait for a slot
   (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
+- [~] **S7, article import CSV/XLSX (lane B, 2026-12-02; migration 0220; lane C blocks):**
+  fixed headers, dry run, sanitised HTML bodies, missing topics made, history with the file;
+  admin screen; DB tests wait for a slot; the zip package is post-R1
+  (progress-log/2026-12-02-wp-060-s7-knowledge-import-lane-b.md).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
@@ -3693,6 +3721,28 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   there is internet, never from an air-gapped install; registering custom domains as Keycloak
   redirect URIs comes with it. Offering only the sign-in methods a tenant enabled (REQ-SEC-003
   AC2) needs WP-039 SSO.
+- [~] **Tenant addresses as sign-in callbacks (ADR-031 plan A; lane B; #579):** part 1 (the
+  domain, the consumer, a fake port) merged as #579. **Part 2 (D-190, ADR-054, migration 0213):**
+  - a short job (`workers/sign_in_addresses.py`: a Helm hook Job plus a CronJob every 2 minutes)
+    registers every tenant's addresses as `supportx-addresses` (signed-JWT client auth, FGAP v2 on
+    the console and portal clients only); the worker only marks tenants pending;
+  - the job's own DB role `supportx_addresses` (two definers and its run table only);
+  - the drift check against the shipped settings; every run in the platform audit chain (ADR-054).
+  Log: progress-log/2026-11-30-579-part2-address-job-lane-b.md.
+  **Open:**
+  - the Security overview tile and the domain screen's state tag (frontend, staged for a heavy-slot
+    commit);
+  - the private-Keycloak integration run (client-jwt and FGAP v2 JSON, a verified domain's
+    sign-in accepted);
+  - the DB tests.
+- [ ] **Follow-up (WP-014b S3, the monitoring bundle):** a Prometheus alert rule for the sign-in
+  address job (failed Job runs, and `failing` tenants), beside the screens and the event that carry
+  it today (D-190 condition 3; lane C).
+- [ ] **Follow-up (ADR-054):** a platform-operator screen for the platform audit chain; until then
+  it is read with `python -m tooling.platform_audit verify|export` only.
+- [ ] **Follow-up (ADR-054, the coordinator 2026-12-01):** an operator setting for the platform
+  audit retention (a `deploy_migrate` value, never lower than 400 days). Until then the purge's
+  floor is 400 days, and only migrator SQL can lengthen it (`platform_audit_settings`).
 - **Depends on:** WP-010, WP-014, WP-016
 
 ### [x] WP-039 — Identity: SSO, MFA, invitations, sessions, my account (lane B; D-089, D-094; ADR-036; sessions 1-3 done 2026-10-27/28)

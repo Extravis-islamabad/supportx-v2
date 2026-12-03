@@ -52,11 +52,15 @@ const OVERVIEW: SecurityOverview = {
   tiles_hidden: [],
 };
 
-function api(overview: SecurityOverview = OVERVIEW) {
+function api(
+  overview: SecurityOverview = OVERVIEW,
+  signIn: { state: string; failing: boolean } = { state: 'registered', failing: false },
+) {
   const fake = consoleApi({
     me: ADMIN,
     routes: {
       'GET /api/v1/identity/security-overview': { body: overview },
+      'GET /api/v1/identity/sign-in-addresses': { body: { ...signIn, last_run_at: null } },
       'GET /api/v1/identity/settings': { body: {} },
       'GET /api/v1/identity/sso': { body: { items: [] } },
       'GET /api/v1/identity/invitations': { body: { items: [] } },
@@ -143,5 +147,24 @@ describe('Admin › Sign-in and security › Security at a glance', () => {
     expect(screen.queryByTestId('security-tile-keys')).toBeNull();
     expect(screen.queryByTestId('security-tile-service_accounts')).toBeNull();
     expect(screen.queryByTestId('security-tile-sign_in_events')).toBeNull();
+  });
+
+  it('D-190: sign-in addresses that keep failing show here too, by label', async () => {
+    window.history.pushState({}, '', '/admin/security');
+    api(OVERVIEW, { state: 'failed', failing: true });
+    render(<App />);
+    const card = await screen.findByTestId('security-overview');
+    const row = await within(card).findByTestId('security-sign-in-addresses');
+    expect(row.textContent).toContain('Failing');
+    expect(row.textContent).toContain('Tenant sign-in addresses: Not registered yet: will retry');
+  });
+
+  it('D-190: nothing is shown while they are registered', async () => {
+    window.history.pushState({}, '', '/admin/security');
+    api();
+    render(<App />);
+    const card = await screen.findByTestId('security-overview');
+    await within(card).findByTestId('security-tile-mfa');
+    expect(within(card).queryByTestId('security-sign-in-addresses')).toBeNull();
   });
 });
