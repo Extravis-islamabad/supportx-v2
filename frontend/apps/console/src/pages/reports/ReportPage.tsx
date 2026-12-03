@@ -708,6 +708,7 @@ export function Results({
   compact?: boolean;
 }) {
   const t = useLabels();
+  const joinParts = useJoinParts();
   const catalogue = useIncidentCatalogue();
   const chart = definition.chart;
   const measures = result.measures;
@@ -857,7 +858,8 @@ export function Results({
     count: result.rows.length,
     field: words.field(first.field),
   });
-  // What each point says by keyboard (REQ-DSH-047): its name, then each series' value.
+  // What each point says by keyboard (REQ-DSH-047): its name, then each series' value, listed
+  // in the language's own way (never a hand join).
   const said = (value: number | null) =>
     value === null ? t('reports.no_value') : words.value({ unit }, value);
   const points =
@@ -866,7 +868,7 @@ export function Results({
       : categories.map((name, i) =>
           series.length === 1
             ? `${name}: ${said(series[0]?.values[i] ?? null)}`
-            : `${name}: ${series.map((s) => `${s.name} ${said(s.values[i] ?? null)}`).join(', ')}`,
+            : `${name}: ${joinParts(series.map((s) => `${s.name} ${said(s.values[i] ?? null)}`))}`,
         );
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
