@@ -224,7 +224,11 @@ async def test_a_stale_edit_gets_an_explained_conflict(world: World) -> None:
 
 
 async def test_technicians_take_seats(world: World) -> None:
-    """A technician added beyond the licence is refused (D-092; REQ-ADM-002)."""
+    """A technician added beyond the licence is refused (D-092; REQ-ADM-002).
+
+    REQ-ADM-009: AC1, technician access beyond the seats is refused (new or promoted), and
+    requesters are not counted; AC2, deactivating a technician frees the seat at once.
+    """
     conn = await asyncpg.connect(world.db.migrator_url)
     try:
         await conn.execute(
@@ -246,12 +250,27 @@ async def test_technicians_take_seats(world: World) -> None:
         headers={"If-Match": f'"{requester["version"]}"'},
     )
     assert problem(promoted) == (403, "technician_limit_reached")
+    # AC2: deactivating a technician frees the seat at once; the new technician then fits.
+    current = await world.call("GET", f"/users/{world.a.tech}", world.a)
+    freed = await world.call(
+        "POST",
+        f"/users/{world.a.tech}/deactivate",
+        world.a,
+        headers={"If-Match": f'"{current.json()["version"]}"'},
+    )
+    assert freed.status_code == 200, freed.text
+    fits = await world.person(world.a, email="t2@a.test", user_type="technician")
+    assert fits.status_code == 201, fits.text
 
 
 async def test_deactivate_ends_sessions_and_keeps_roles_reactivate_keeps_what_is_confirmed(
     world: World,
 ) -> None:
-    """REQ-ADM-005: deactivation removes nothing; reactivation keeps only confirmed access."""
+    """REQ-ADM-005: deactivation removes nothing; reactivation keeps only confirmed access.
+
+    REQ-ADM-010: AC1, the deactivated technician's sessions are ended at once; AC3,
+    reactivating lists the roles they had and restores only those confirmed.
+    """
     org = world.a
     me = await world.call("GET", f"/users/{org.tech}", org)
     version = me.json()["version"]

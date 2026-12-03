@@ -53,7 +53,7 @@ export const en = {
     'Average time to the first answer, by group, the last 30 days.',
   'dashboard_widget.first_response_sla': 'First response on time',
   'dashboard_widget.first_response_sla.description':
-    'Share of incidents answered within their service level.',
+    'Share of incidents in the last 30 days answered within their service level.',
   'dashboard_widget.my_groups_queue': "My groups' queue",
   'dashboard_widget.my_groups_queue.description':
     'Open incidents of your groups, by group and priority.',
@@ -129,12 +129,14 @@ export const en = {
   'dashboard_widget.resolved_today': 'Resolved today',
   'dashboard_widget.resolved_today.description': 'Incidents resolved in the last 24 hours.',
   'dashboard_widget.sla_at_risk': 'SLA at risk',
-  'dashboard_widget.sla_at_risk.description': 'Incidents close to missing their service level.',
+  'dashboard_widget.sla_at_risk.description':
+    'Open incidents close to missing their service level.',
   'dashboard_widget.sla_breached': 'SLA breached',
-  'dashboard_widget.sla_breached.description': 'Incidents that missed their service level.',
+  'dashboard_widget.sla_breached.description':
+    'Open incidents that have missed their service level.',
   'dashboard_widget.sla_breaches_by_technician': 'SLA breaches by technician',
   'dashboard_widget.sla_breaches_by_technician.description':
-    'Missed service levels, by technician.',
+    'Incidents resolved in the last 30 days that missed their service level, by technician.',
   'dashboard_widget.time_to_resolve_30_days': 'Time to resolve (30 days)',
   'dashboard_widget.time_to_resolve_30_days.description':
     'Average time to resolve, paused time left out.',
@@ -703,6 +705,17 @@ export const en = {
   'report_schedule_status.paused': 'Paused',
   'report_week_start.monday': 'Monday',
   'report_week_start.sunday': 'Sunday',
+  'reports.add_to_dashboard': 'Add to dashboard',
+  'reports.add_to_dashboard_none':
+    'There is no dashboard you can change. Create one under Dashboards first.',
+  'reports.add_to_dashboard_ok': 'Add',
+  'reports.add_to_dashboard_save_first':
+    'Save the report first: a dashboard shows the saved report.',
+  'reports.add_to_dashboard_size': 'Size',
+  'reports.add_to_dashboard_title': 'Add this report to a dashboard',
+  'reports.add_to_dashboard_which': 'Dashboard',
+  'reports.add_to_dashboard_widget_title': 'Widget title',
+  'reports.added_to_dashboard': 'Added to {{name}}.',
   'reports.all_records': 'All records in this report',
   'reports.applied_filters': 'Filters applied',
   'reports.as_of': 'Data as of {{time}}',
@@ -789,6 +802,7 @@ export const en = {
   'reports.not_editable_hint':
     'Only its owner can change this report. Save it as your own to adjust it.',
   'reports.not_set': 'Not set',
+  'reports.open_dashboard': 'Open the dashboard',
   'reports.or': 'or',
   'reports.pause': 'Pause',
   'reports.pdf_records_cut':
@@ -852,4 +866,7 @@ export const en = {
   'widget_section.reports': 'Built-in reports',
   'widget_section.time': 'Time',
   'widget_section.trends': 'Trends',
+  'widget_size.l': 'Full width',
+  'widget_size.m': 'Medium',
+  'widget_size.s': 'Small',
 } as const;

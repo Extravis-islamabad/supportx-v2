@@ -22,6 +22,7 @@ type Grant = [
 ];
 
 const TECHNICIAN: Grant[] = [
+  ['ai.use_writing', 'all'], // REQ-AI-028: the built-in technician role's AI access
   ['integrations.view', 'all'],
   ['profile.edit', 'own'],
   ['users.view', 'all'],

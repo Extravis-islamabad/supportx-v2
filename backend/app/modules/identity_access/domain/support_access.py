@@ -226,6 +226,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         **_never("exports_bulk", "people.export"),
         **_never("branding", "branding.manage"),
         **_never("ai_admin", "ai.manage"),
+        # REQ-AI-028: writing help drafts the tenant's replies (and summaries feed them); vendor
+        # support is view-only and never speaks for the tenant.
+        **_never("speaks_for_tenant", "ai.use_writing"),
         **_never(
             "speaks_for_tenant",
             "announcements.view",

@@ -2,6 +2,8 @@ import { Alert, Space } from 'antd';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 
+import { useReadOnlyPaused, type PausedCategory } from '@supportx/api-client';
+
 import { useLabel } from '../appearance';
 import { useLicence } from './context';
 import { expiryWarning, limitWarnings } from './warnings';
@@ -28,6 +30,7 @@ function dismissedWarnings(): string[] {
 /**
  * Licence notices (architecture.md §13.6, REQ-ADM-110):
  * - read-only: for everyone, cannot be dismissed, explains that viewing and export still work;
+ *   licence admins also see what background work is paused (ADR-055, D-201);
  * - grace: for tenant admins only, dismissible for this browser session, with the days left;
  * - a counted limit at 90 % use, and expiry 30, 7 and 1 days ahead: tenant admins only, each
  *   dismissible for this browser session until it changes (one more used, the next step).
@@ -37,6 +40,8 @@ export function LicenceBanners() {
   const t = useLabel();
   const { entitlements, isAdmin } = useLicence();
   const [dismissed, setDismissed] = useState(dismissedFor);
+  const readOnly = entitlements !== null && !entitlements.writable;
+  const { data: paused } = useReadOnlyPaused(readOnly && isAdmin);
   const [hidden, setHidden] = useState(dismissedWarnings);
   const hide = (key: string) => {
     const next = [...hidden, key];
@@ -49,8 +54,9 @@ export function LicenceBanners() {
   };
 
   if (entitlements === null) return null;
-  if (!entitlements.writable) {
+  if (readOnly) {
     const reason = entitlements.state_reason ?? 'no_entitlement';
+    const categories = isAdmin ? (paused?.paused ?? []) : [];
     return (
       <Alert
         data-testid="read-only-banner"
@@ -58,7 +64,12 @@ export function LicenceBanners() {
         banner
         showIcon
         message={t('licence.read_only_banner')}
-        description={t(`entitlement_reason.${reason}`)}
+        description={
+          <>
+            <div>{t(`entitlement_reason.${reason}`)}</div>
+            {categories.length > 0 && <PausedList categories={categories} />}
+          </>
+        }
       />
     );
   }
@@ -142,5 +153,21 @@ export function LicenceBanners() {
     <Space direction="vertical" size={0} style={{ width: '100%' }}>
       {shown}
     </Space>
+  );
+}
+
+/** What pauses while read-only, for licence admins (the server lists it; labels name it). */
+function PausedList({ categories }: { categories: PausedCategory[] }) {
+  const t = useLabel();
+  return (
+    <div data-testid="read-only-paused">
+      <div>{t('licence.read_only_paused')}</div>
+      <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+        {categories.map((category) => (
+          <li key={category}>{t(`read_only_paused.${category}`)}</li>
+        ))}
+      </ul>
+      <div>{t('licence.read_only_paused_note')}</div>
+    </div>
   );
 }

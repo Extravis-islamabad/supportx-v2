@@ -307,6 +307,7 @@ async def test_non_admin_cannot_make_themselves_admin(world: World) -> None:
 
 
 async def test_non_admin_cannot_grant_more_than_they_hold(world: World) -> None:
+    """REQ-ADM-021 AC1: giving a grant one does not hold is 403, naming the grant."""
     a = world.a
     for grants in (
         [{"permission": "settings.manage", "scope": "all"}],  # not held at all
@@ -315,6 +316,11 @@ async def test_non_admin_cannot_grant_more_than_they_hold(world: World) -> None:
     ):
         attempt = await world.create_role(a, a.manager, "Sneaky", grants)
         assert problem(attempt) == (403, "privilege_escalation"), grants
+        named = attempt.json()["params"]
+        assert (named["permission"], named["scope"]) == (
+            grants[0]["permission"],
+            grants[0]["scope"],
+        )
     within = await world.create_role(
         a, a.manager, "Site viewer", [{"permission": "requests.view", "scope": "site"}]
     )
@@ -384,6 +390,7 @@ async def test_system_roles_cannot_be_changed_or_deleted(world: World) -> None:
 
 
 async def test_the_last_tenant_admin_keeps_the_role(world: World) -> None:
+    """REQ-ADM-021 AC2: the only tenant administrator can't lose the role (no lock-out)."""
     a = world.a
     admin_role = await world.role_id(a, "tenant_admin")
     attempt = await world.call("DELETE", f"/users/{a.admin}/roles/{admin_role}", a, a.admin)

@@ -616,6 +616,7 @@ export const ur: LabelResource = {
   'audit.action.surveys.definition_updated': 'سروے کا مسودہ بدلا',
   'audit.action.surveys.draft_opened': 'شائع شدہ سروے کا مسودہ کھولا',
   'audit.action.surveys.settings_changed': 'سروے کی ترتیبات تبدیل کیں',
+  'audit.action.surveys.test_sent': 'خود کو آزمائشی سروے بھیجا',
   'audit.action.user.changed': 'کسی فرد کی تفصیلات میں ترمیم کی',
   'audit.action.user.contact_changed': 'اپنی رابطے کی تفصیلات تبدیل کیں',
   'audit.action.user.cost_rate_changed': 'کسی فرد کی فی گھنٹہ لاگت بدلی',
@@ -1463,6 +1464,8 @@ export const ur: LabelResource = {
   'system_log_code.integrations.mailbox.recovered': 'میل باکس دوبارہ کام کر رہا ہے',
   'system_log_code.integrations.mailbox.send_failed': 'میل باکس سے ڈاک بھیجنا ناکام ہوا',
   'system_log_code.licensing.check_failed': 'لائسنس کی جانچ ناکام ہوئی',
+  'system_log_code.licensing.read_only.events_skipped':
+    'لائسنس صرف پڑھنے کی حالت میں تھا، اس لیے پس منظر کا کام چھوڑ دیا گیا',
   'system_log_code.monitoring_integrations.problems.read_failed': 'MonetX کے مسائل پڑھنا ناکام رہا',
   'system_log_code.monitoring_integrations.webhook.refused':
     'MonetX کی ایک ترسیل مسترد ہوئی (دستخط یا وقت)',

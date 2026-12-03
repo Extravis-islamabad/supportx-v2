@@ -9,7 +9,7 @@ import {
   type WritingAnswer,
   type WritingRequest,
 } from '@supportx/api-client';
-import { AiNotice, describeError, Drawer, lengthLimit, useLabel } from '@supportx/ui';
+import { AiNotice, describeError, Drawer, lengthLimit, useAccess, useLabel } from '@supportx/ui';
 
 import { asParagraphs, plainText } from './writingText';
 
@@ -39,8 +39,10 @@ export function WritingHelp({
 }) {
   const t = useLabel();
   const settings = useAiSettings(true, true);
+  // AI access per role (REQ-AI-028): only for a role given "use writing help", live as roles change.
+  const { can } = useAccess();
   const on = (code: string) =>
-    settings.data?.features.find((f) => f.code === code)?.enabled === true;
+    can('ai.use_writing') && settings.data?.features.find((f) => f.code === code)?.enabled === true;
   const draftOn = on('reply_draft');
   const improveOn = on('text_improve');
   const [open, setOpen] = useState(false);

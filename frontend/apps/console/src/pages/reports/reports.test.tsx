@@ -217,7 +217,7 @@ describe('Reports', () => {
     expect(document.body.textContent).not.toMatch(/cmdb_ci|cmdb_relationship/);
   });
 
-  it('lists schedules with their next run and last result, and pauses one (REQ-RPT-052, 056)', async () => {
+  it('lists schedules with their next run and last result, and pauses one (REQ-RPT-052, REQ-RPT-056)', async () => {
     window.history.pushState({}, '', '/reports');
     const schedule = {
       id: '01900000-0000-7000-8000-00000000s001',
@@ -417,7 +417,7 @@ describe('Reports', () => {
       });
     });
 
-    it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, 050)', async () => {
+    it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, REQ-RPT-050)', async () => {
       const incident = fakeIncident({ display_id: 'INC-8', subject: 'Printer down' });
       const fake = api({
         me: fakeSession(),
@@ -818,6 +818,72 @@ describe('Reports', () => {
       expect(getComputedStyle(content).overflowWrap).toBe('normal');
       expect(getComputedStyle(content).textOverflow).toBe('ellipsis');
       expect(option.getAttribute('title')).toBe('Stacked bar');
+    });
+
+    it('REQ-RPT-040 AC1: adds the report to a chosen dashboard, at the bottom', async () => {
+      const board = { ref: 'b0000000-0000-7000-8000-000000000001', name: 'Team board' };
+      const fake = api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/dashboards': {
+            body: {
+              items: [
+                { ...board, can_edit: true },
+                { ref: 'builtin:service_desk', name: 'Service desk', can_edit: false },
+                { ref: 'b0000000-0000-7000-8000-000000000002', name: 'Theirs', can_edit: false },
+              ],
+              favourites: [],
+              home: 'builtin:service_desk',
+            },
+          },
+          [`POST /api/v1/dashboards/${board.ref}/widgets`]: {
+            status: 201,
+            body: { dashboard: { ...board, version: 4 }, widget: { id: 'report-1' } },
+          },
+        }),
+      });
+      render(<App />);
+      await screen.findByTestId('report-table');
+      fireEvent.click(screen.getByTestId('report-add-to-dashboard'));
+      const target = await screen.findByTestId('add-to-dashboard-target');
+      fireEvent.mouseDown(target.querySelector('.ant-select-selector') ?? target);
+      // Only dashboards you may change are offered: never a built-in or someone else's.
+      expect(await screen.findAllByTitle('Team board')).not.toHaveLength(0);
+      expect(screen.queryByTitle('Service desk')).toBeNull();
+      expect(screen.queryByTitle('Theirs')).toBeNull();
+      fireEvent.click(screen.getAllByTitle('Team board').at(-1) ?? target);
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect(await screen.findByTestId('added-to-dashboard')).toBeDefined();
+      const sent = fake.find('POST', `/api/v1/dashboards/${board.ref}/widgets`)[0];
+      expect(sent?.body).toEqual({
+        report_ref: 'builtin:incidents_open_by_priority',
+        title: 'Open incidents by priority',
+        size: 'm',
+      });
+    });
+
+    it('REQ-RPT-040: unsaved changes block adding to a dashboard, and AC2 leaving asks first', async () => {
+      api({ me: fakeSession(), routes: routes() });
+      render(<App />);
+      await screen.findByTestId('report-table');
+      expect(screen.getByTestId('report-add-to-dashboard').hasAttribute('disabled')).toBe(false);
+      const grouping = screen.getByTestId('report-group');
+      fireEvent.mouseDown(grouping.querySelector('.ant-select-selector') ?? grouping);
+      const options = await screen.findAllByTitle('State');
+      fireEvent.click(options[options.length - 1] ?? grouping);
+      await screen.findByTestId('report-modified');
+      // A dashboard shows the saved report: changes on screen must be saved first.
+      expect(screen.getByTestId('report-add-to-dashboard').hasAttribute('disabled')).toBe(true);
+
+      // Back to the reports list, inside the app (the breadcrumb).
+      const away = document.querySelector<HTMLAnchorElement>('a[href="/reports"]');
+      expect(away).not.toBeNull();
+      fireEvent.click(away ?? document.body);
+      expect(await screen.findAllByText('Leave without saving?')).not.toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+      // Stayed: the report and its changes are still on screen.
+      expect(window.location.pathname).toBe('/reports/builtin/incidents_open_by_priority');
+      expect(screen.getByTestId('report-modified')).toBeDefined();
     });
 
     it('BUG-08: a changed built-in report says so, with Reset and Save as my report', async () => {

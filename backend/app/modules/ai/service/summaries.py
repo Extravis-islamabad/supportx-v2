@@ -17,7 +17,8 @@ import structlog
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import NotFound, ValidationFailed
+from app.core.errors import NotFound, PermissionDenied, ValidationFailed
+from app.modules.ai.domain.features import USE_WRITING
 from app.modules.ai.events import AiSummaryChanged
 from app.modules.ai.infra.models import AiSummary
 from app.modules.ai.service.conversations import ConversationText, conversation_source
@@ -81,7 +82,13 @@ async def _visible(
 async def current(
     session: AsyncSession, subject: Subject, record_type: str, record_id: uuid.UUID
 ) -> AiSummary | None:
-    """The record's summary at the level the admin's sources give, if one was made."""
+    """The record's summary at the level the admin's sources give, if one was made.
+
+    Reading one is using AI output (REQ-AI-028): a role without "use writing help and summaries"
+    never gets one another person made, as it could not make one itself.
+    """
+    if not subject.holds(USE_WRITING):
+        raise PermissionDenied(params={"permission": USE_WRITING})
     await _visible(session, subject, record_type, record_id)
     level = level_of(summary_sources(await settings_row(session)))
     found: AiSummary | None = await session.scalar(

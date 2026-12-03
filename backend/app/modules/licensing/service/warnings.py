@@ -15,7 +15,6 @@ admins most need them. (#692's schedule policy declares this when it lands.)
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +34,7 @@ from app.modules.licensing.domain.warnings import (
 from app.modules.licensing.events import LicenceExpiryWarning, LicenceLimitWarning
 from app.modules.licensing.service.entitlements import EntitlementService, installed
 from app.shared.events import ProcessedEvent, record_event
+from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
 
@@ -92,15 +92,20 @@ async def notify_due(
     return raised
 
 
+SCHEDULE = "licensing__warnings"
+# D-201: licence warnings keep running under a read-only licence; an admin needs them most then.
+WHEN_READ_ONLY = Keep("D-201: licence warnings keep running")
+
+
 async def warning_sweep(database: Database, settings: Settings) -> None:
     """Every hour, in every tenant with app.tenant_id set (RLS): the warnings above."""
     del settings
     service = installed()
     if service is None:
         return  # no entitlement service in this process: nothing to say
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="licensing__warnings", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             count = await notify_due(session, service)
         if count:

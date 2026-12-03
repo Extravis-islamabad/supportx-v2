@@ -106,5 +106,8 @@ export const en = {
   'permission.ai.manage': 'Manage AI',
   'permission.ai.manage.description':
     'Switch AI and its features on or off, choose masking and how long AI call text is kept.',
+  'permission.ai.use_writing': 'Use writing help and summaries',
+  'permission.ai.use_writing.description':
+    'Draft and improve replies, and summarise conversations, with AI on the records this role may already reply to or read.',
   'permission_module.ai': 'AI',
 } as const;

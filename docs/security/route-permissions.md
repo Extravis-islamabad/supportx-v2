@@ -563,10 +563,12 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | PATCH | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
+| POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
 | DELETE | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | PUT | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/entitlements` | signed_in | - | - |
+| GET | `/api/v1/entitlements/paused` | `licence.manage` | licence.manage: all | - |
 | GET | `/api/v1/erasures` | `people.erase` | people.erase: all | - |
 | GET | `/api/v1/erasures/{erasure_id}` | `people.erase` | people.erase: all | - |
 | POST | `/api/v1/erasures/{erasure_id}/approve` | `people.erase` | people.erase: all | - |
@@ -1557,6 +1559,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/surveys/definitions/{definition_id}/preview` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/{definition_id}/publish` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/{definition_id}/retire` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/send-test` | signed_in | - | - |
 | GET | `/api/v1/surveys/definitions/{definition_id}/versions/{number}` | signed_in | - | - |
 | GET | `/api/v1/surveys/settings` | signed_in | - | - |
 | PATCH | `/api/v1/surveys/settings` | signed_in | - | - |
@@ -1709,6 +1712,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | security_admin | `profile.edit` | own | own |
 | security_admin | `roles.view` | all | all |
 | security_admin | `users.view` | all | all |
+| service_desk_manager | `ai.use_writing` | all | all |
 | service_desk_manager | `announcements.manage` | all | all |
 | service_desk_manager | `announcements.publish` | all | all |
 | service_desk_manager | `announcements.view` | all | all |
@@ -1908,6 +1912,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | site_admin | `requests.view` | site | site |
 | site_admin | `sites.view` | all | all |
 | site_admin | `users.view` | site | site |
+| team_lead | `ai.use_writing` | all | all |
 | team_lead | `announcements.manage` | own | own |
 | team_lead | `announcements.view` | all | all |
 | team_lead | `assets.view` | all | all |
@@ -1998,6 +2003,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | team_lead | `users.view` | all | all |
 | team_lead | `vendors.view` | all | all |
 | team_lead | `workflows.run` | all | all |
+| technician | `ai.use_writing` | all | all |
 | technician | `announcements.manage` | own | own |
 | technician | `announcements.view` | all | all |
 | technician | `assets.view` | all | all |
@@ -2084,6 +2090,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | technician | `vendors.view` | all | all |
 | technician | `workflows.run` | all | all |
 | tenant_admin | `ai.manage` | all | all |
+| tenant_admin | `ai.use_writing` | all | all |
 | tenant_admin | `announcements.manage` | all | all |
 | tenant_admin | `announcements.publish` | all | all |
 | tenant_admin | `announcements.view` | all | all |

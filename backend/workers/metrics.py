@@ -107,6 +107,8 @@ class ConsumerMetrics:
     duplicates: dict[str, int] = field(default_factory=dict)
     retried: dict[str, int] = field(default_factory=dict)
     dead_lettered: dict[str, int] = field(default_factory=dict)
+    # ADR-055: events acknowledged without the handler because the tenant was read-only.
+    skipped_read_only: dict[str, int] = field(default_factory=dict)
     lag: dict[str, int] = field(default_factory=dict)
     dlq_messages: int = 0
     _event_lag: Histogram | None = field(default=None, init=False, repr=False)
@@ -136,6 +138,12 @@ class ConsumerMetrics:
             callbacks=[self._observe_processed],
             unit="{event}",
         )
+        meter.create_observable_counter(
+            "supportx.consumer.skipped_read_only_events",
+            callbacks=[self._observe_skipped],
+            unit="{event}",
+            description="Events acknowledged without the handler: the tenant was read-only",
+        )
 
     def event_lag(self, stage: str, consumer: str, seconds: float) -> None:
         """Record one first delivery's lag (no-op until bound to a meter)."""
@@ -153,6 +161,10 @@ class ConsumerMetrics:
         for name, value in self.processed.items():
             yield Observation(value, {"consumer": name})
 
+    def _observe_skipped(self, _options: CallbackOptions) -> Iterable[Observation]:
+        for name, value in self.skipped_read_only.items():
+            yield Observation(value, {"consumer": name})
+
     @staticmethod
     def bump(counter: dict[str, int], consumer: str) -> None:
         """Add one to a per-consumer counter."""
@@ -165,6 +177,7 @@ class ConsumerMetrics:
             "duplicates_skipped": dict(self.duplicates),
             "retried": dict(self.retried),
             "dead_lettered": dict(self.dead_lettered),
+            "skipped_read_only": dict(self.skipped_read_only),
             "lag": dict(self.lag),
             "dlq_messages": self.dlq_messages,
         }

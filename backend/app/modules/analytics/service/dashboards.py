@@ -38,8 +38,12 @@ from app.modules.analytics.domain.builtin import BUILTIN as BUILTIN_REPORTS
 from app.modules.analytics.domain.builtin import BUILTIN_PREFIX as REPORT_BUILTIN_PREFIX
 from app.modules.analytics.domain.dashboard import (
     BUILTIN_PREFIX,
+    GRID_COLUMNS,
+    MAX_WIDGETS,
     MY_GROUPS,
     DashboardBody,
+    Placement,
+    Widget,
     builtin_ref,
     with_viewer,
 )
@@ -286,46 +290,53 @@ async def _check_body(
 ) -> None:
     """Every widget's report must work for the saver (`@me` as the saver, REQ-DSH-009)."""
     for index, widget in enumerate(body.widgets):
-        path = f"body.body.widgets.{index}"
-        if widget.report is not None:
-            await validate(for_viewer(widget.report, subject))
-            continue
-        if widget.records is not None:
-            # The list's own filter fields and scope: checked as a report over the same filter.
-            if MY_GROUPS in json.dumps(widget.records.filter_json()):
-                raise ValidationFailed(
-                    errors=[
-                        FieldError(
-                            field=f"{path}.records.filter",
-                            code="my_groups_in_records",
-                            message_key="errors.field.my_groups_in_records",
-                        )
-                    ]
-                )
-            records = ReportDefinition.model_validate(
-                {"entity": widget.records.entity, "filter": widget.records.filter_json()}
+        await _check_widget(session, subject, widget, f"body.body.widgets.{index}", validate)
+
+
+async def _check_widget(
+    session: AsyncSession, subject: Subject, widget: Widget, path: str, validate: Validator
+) -> None:
+    """One widget's report must work for the saver: shared by a whole save and an append."""
+    if widget.report is not None:
+        await validate(for_viewer(widget.report, subject))
+        return
+    if widget.records is not None:
+        # The list's own filter fields and scope: checked as a report over the same filter.
+        if MY_GROUPS in json.dumps(widget.records.filter_json()):
+            raise ValidationFailed(
+                errors=[
+                    FieldError(
+                        field=f"{path}.records.filter",
+                        code="my_groups_in_records",
+                        message_key="errors.field.my_groups_in_records",
+                    )
+                ]
             )
-            await validate(for_viewer(records, subject))
-            continue
-        ref = widget.report_ref or ""
-        if ref.startswith(REPORT_BUILTIN_PREFIX):
-            if ref.removeprefix(REPORT_BUILTIN_PREFIX) in BUILTIN_REPORTS:
-                continue
-        else:
-            try:
-                await get_report(session, subject, uuid.UUID(ref))
-                continue
-            except (ValueError, NotFound):
-                pass
-        raise ValidationFailed(
-            errors=[
-                FieldError(
-                    field=f"{path}.report_ref",
-                    code="report_not_found",
-                    message_key="errors.field.report_not_found",
-                )
-            ]
+        records = ReportDefinition.model_validate(
+            {"entity": widget.records.entity, "filter": widget.records.filter_json()}
         )
+        await validate(for_viewer(records, subject))
+        return
+    ref = widget.report_ref or ""
+    if ref.startswith(REPORT_BUILTIN_PREFIX):
+        if ref.removeprefix(REPORT_BUILTIN_PREFIX) in BUILTIN_REPORTS:
+            return
+    else:
+        try:
+            await get_report(session, subject, uuid.UUID(ref))
+        except (ValueError, NotFound):
+            pass
+        else:
+            return
+    raise ValidationFailed(
+        errors=[
+            FieldError(
+                field=f"{path}.report_ref",
+                code="report_not_found",
+                message_key="errors.field.report_not_found",
+            )
+        ]
+    )
 
 
 def _snapshot(record: Dashboard) -> dict[str, Any]:
@@ -451,6 +462,28 @@ async def update_dashboard(  # noqa: PLR0913, C901 - the change, explicit; one b
                 params={"expected_version": expected_version, "current_version": record.version},
             )
         return (await _row_views(session, subject, [record]))[0]
+    return await _save(
+        session,
+        subject,
+        record,
+        before=before,
+        expected_version=expected_version,
+        columns=columns,
+        source=source,
+    )
+
+
+async def _save(  # noqa: PLR0913 - the record, its old state and the change, explicit
+    session: AsyncSession,
+    subject: Subject,
+    record: Dashboard,
+    *,
+    before: dict[str, Any],
+    expected_version: int,
+    columns: dict[str, Any],
+    source: Source,
+) -> DashboardView:
+    """Write a change with its history and event: shared by a change and a widget append."""
     was_shared = record.shared
     was_group = record.group_id is not None
     updated = await DashboardRepository(session).update(
@@ -483,6 +516,69 @@ async def update_dashboard(  # noqa: PLR0913, C901 - the change, explicit; one b
         aggregate_version=updated.version,
     )
     return (await _row_views(session, subject, [updated]))[0]
+
+
+# REQ-RPT-040: an added report's size on the 12-column grid (width, height).
+WIDGET_SIZES: Mapping[str, tuple[int, int]] = {"s": (4, 4), "m": (6, 4), "l": (12, 6)}
+_MAX_Y = 500  # Placement.y's limit
+
+
+async def append_widget(  # noqa: PLR0913 - the dashboard, the widget's parts, explicit
+    session: AsyncSession,
+    subject: Subject,
+    ref: str,
+    *,
+    report_ref: str,
+    title: str,
+    size: str,
+    validate: Validator,
+    source: Source,
+) -> tuple[DashboardView, Widget]:
+    """Add a report as a widget at the bottom of a dashboard (REQ-RPT-040 AC1).
+
+    The same edit rule as a change (built-in dashboards are never changed). Only the new
+    widget's report is checked for the saver: a shared dashboard may hold widgets this editor
+    cannot open (another manager's private report), which a whole-body save would refuse, so
+    adding never depends on them (lane A's review). No If-Match: the dashboard row is locked
+    for the append, so two appends at once both land, one below the other, without a
+    lost update; the version still moves and the history and event are a change's.
+    """
+    found = await _editable(session, subject, ref)
+    record = await session.get(Dashboard, found.id, with_for_update=True, populate_existing=True)
+    if record is None:
+        raise NotFound(code="dashboard_not_found")
+    body = DashboardBody.model_validate(record.body)
+    width, height = WIDGET_SIZES[size]
+    y = max((w.place.y + w.place.h for w in body.widgets), default=0)
+    if len(body.widgets) >= MAX_WIDGETS or y > _MAX_Y:
+        raise ValidationFailed(
+            errors=[
+                FieldError(
+                    field="body.report_ref",
+                    code="dashboard_full",
+                    message_key="errors.field.dashboard_full",
+                    params={"max": MAX_WIDGETS},
+                )
+            ]
+        )
+    widget = Widget(
+        id=f"report-{uuid.uuid4().hex[:12]}",
+        title=title.strip(),
+        report_ref=report_ref,
+        place=Placement(x=0, y=y, w=min(width, GRID_COLUMNS), h=height),
+    )
+    await _check_widget(session, subject, widget, "body", validate)
+    grown = DashboardBody(widgets=[*body.widgets, widget], filters=body.filters)
+    saved = await _save(
+        session,
+        subject,
+        record,
+        before=_snapshot(record),
+        expected_version=record.version,
+        columns={"body": grown.model_dump(mode="json", by_alias=True)},
+        source=source,
+    )
+    return saved, widget
 
 
 async def delete_dashboard(

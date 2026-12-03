@@ -104,10 +104,24 @@ async def record_system_coalesced(
     *,
     window: timedelta = COALESCE_WINDOW,
     now: datetime | None = None,
+    same_on: Collection[str] | None = None,
 ) -> uuid.UUID | None:
-    """Write `entry` unless the same code and params were logged within `window`; never raises."""
+    """Write `entry` unless the same code and params were logged within `window`; never raises.
+
+    `same_on` names the params that make two entries "the same" (default: all of them), so an
+    entry can carry a param that differs every time, such as the first skipped event's ID
+    (ADR-055), and still be coalesced on the others.
+    """
     at = now or datetime.now(UTC)
     params = check_params(entry.params)
+    if same_on is None:
+        same = [
+            SystemLogEntry.params.op("@>")(cast(params, JSONB)),
+            SystemLogEntry.params.op("<@")(cast(params, JSONB)),
+        ]
+    else:
+        key = {k: v for k, v in params.items() if k in same_on}
+        same = [SystemLogEntry.params.op("@>")(cast(key, JSONB))]
     try:
         async with session.begin_nested():
             seen = await session.scalar(
@@ -115,8 +129,7 @@ async def record_system_coalesced(
                     exists().where(
                         SystemLogEntry.code == entry.code.value,
                         SystemLogEntry.occurred_at >= at - window,
-                        SystemLogEntry.params.op("@>")(cast(params, JSONB)),
-                        SystemLogEntry.params.op("<@")(cast(params, JSONB)),
+                        *same,
                     )
                 )
             )

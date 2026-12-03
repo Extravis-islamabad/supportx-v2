@@ -43,9 +43,12 @@ function wrap(node: ReactNode) {
   );
 }
 
-function api(off: string[] = []) {
+function api(off: string[] = [], { aiAccess = true }: { aiAccess?: boolean } = {}) {
+  const me = fakeSession({ roles: ['technician'] });
   const fake = consoleApi({
-    me: fakeSession({ roles: ['technician'] }),
+    me: aiAccess
+      ? me
+      : { ...me, permissions: (me.permissions ?? []).filter((p) => p.key !== 'ai.use_writing') },
     routes: {
       'GET /api/v1/ai/settings': { body: settings(off) },
       [`POST /api/v1/ai/writing/incident/${RECORD}`]: {
@@ -139,6 +142,17 @@ describe('writing help', () => {
       });
     });
     expect(screen.queryByTestId('writing-help-answer')).toBeNull();
+  });
+
+  it('REQ-AI-028: is absent for a role without "use writing help", the features being on', async () => {
+    api([], { aiAccess: false });
+    render(
+      wrap(
+        <WritingHelp recordId={RECORD} kind="reply" html="" insert={vi.fn()} replace={vi.fn()} />,
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId('writing-help-open')).toBeNull();
   });
 
   it('is absent while both writing features are off', async () => {
