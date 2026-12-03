@@ -59,6 +59,7 @@ from app.modules.ai.service.settings import MANAGE
 from app.modules.ai.service.summaries import on_conversation_changed
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import PausedCategory, Skip
 
 PERMISSIONS = (
     PermissionSpec(MANAGE, AI_FEATURE),
@@ -126,6 +127,7 @@ module = ModuleSpec(
             name="ai__knowledge_embeddings",
             event_types=("knowledge.article.workflow",),
             handler=on_article_workflow,
+            when_read_only=Skip(PausedCategory.AI),  # D-201: AI pauses
         ),
         # A newer reply or note makes a record's summary stale (WP-038).
         ConsumerSpec(

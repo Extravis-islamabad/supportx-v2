@@ -16,7 +16,7 @@ from collections import Counter
 from datetime import timedelta
 from typing import Final
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -45,10 +45,10 @@ from app.modules.monitoring_integrations.infra.monetx_client import (
     MonitoringUnavailableError,
 )
 from app.modules.monitoring_integrations.service.connections import FEATURE, client_for
-from app.modules.monitoring_integrations.service.writable import may_write
 from app.shared.clock import system_clock
 from app.shared.events import record_event
 from app.shared.history import Source
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 EVERY = timedelta(hours=1)
@@ -274,10 +274,10 @@ async def _due(session: AsyncSession) -> list[tuple[MonitoringConnection, Topolo
 async def run_tenant(session: AsyncSession, settings: Settings) -> int:
     """Every due connection of the tenant; how many ran.
 
-    Nothing unless the tenant may write: MonetX in its plan and a licence that allows writes. A
-    read-only (suspended, past grace) or invalid tenant gets no CI changes (architecture.md §13).
+    Nothing without MonetX in the tenant's plan. A read-only tenant never gets here: the
+    schedule's walk skips it (`each_tenant`, `Skip(topology_import)`; ADR-055, D-201).
     """
-    if not await may_write(_tenant(session)):
+    if not await licensing.has_feature(_tenant(session), FEATURE):
         return 0
     ran = 0
     for connection, waiting in await _due(session):
@@ -297,11 +297,17 @@ async def run_tenant(session: AsyncSession, settings: Settings) -> int:
     return ran
 
 
+# Topology changes CI records in the background: record-changing automation, not intake, so it
+# pauses while the licence is read-only and catches up on restore at its normal hourly rate
+# (the coordinator's ruling, 2026-12-02; D-201).
+WHEN_READ_ONLY = Skip(PausedCategory.TOPOLOGY_IMPORT)
+
+
 async def topology_schedule(database: Database, settings: Settings) -> None:
-    """Every minute: each tenant's due imports (RLS: app.tenant_id set per tenant)."""
-    async with database.platform_session() as session:
-        tenants = list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    """Every minute: each writable tenant's due imports (RLS: app.tenant_id set per tenant)."""
+    async for tenant in each_tenant(
+        database, purpose="monitoring_integrations__topology", when_read_only=WHEN_READ_ONLY
+    ):
         try:
             async with database.tenant_session(TenantContext(tenant)) as session:
                 await run_tenant(session, settings)

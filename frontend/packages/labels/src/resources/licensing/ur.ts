@@ -65,6 +65,9 @@ export const ur: LabelResource = {
     'صرف پڑھنے کی حالت میں دستیاب نہیں۔ دیکھنا اور برآمد کرنا اب بھی ممکن ہے۔',
   'licence.read_only_banner':
     'صرف پڑھنے کا موڈ: آپ ڈیٹا دیکھ اور ایکسپورٹ کر سکتے ہیں۔ لائسنس کی تجدید تک تبدیلیاں روک دی گئی ہیں۔',
+  'licence.read_only_paused': 'لائسنس کی تجدید تک موقوف:',
+  'licence.read_only_paused_note':
+    'آنے والی میل، MonetX الرٹس، SLA ٹائمرز اور سیکیورٹی کے کام جاری رہتے ہیں۔',
   'licence.upgrade_hint': 'آپ کے پلان میں شامل نہیں۔ اپ گریڈ کے لیے Extravis سے رابطہ کریں۔',
   'licence_page.days_one': '{{count}} دن',
   'licence_page.days_other': '{{count}} دن',
@@ -94,4 +97,12 @@ export const ur: LabelResource = {
   'limit.msp_customers': 'MSP صارفین',
   'limit.storage_gb': 'فائل اسٹوریج (GB)',
   'limit.technicians': 'ٹیکنیشن',
+  'read_only_paused.ai': 'AI خلاصے، تجاویز اور انڈیکسنگ',
+  'read_only_paused.automations': 'آٹومیشنز اور ورک فلوز',
+  'read_only_paused.queued_jobs': 'امپورٹس اور بلک کام (مسترد؛ تجدید کے بعد دوبارہ چلائیں)',
+  'read_only_paused.reminders': 'یاد دہانیاں اور نوٹس',
+  'read_only_paused.reports': 'شیڈول شدہ رپورٹس',
+  'read_only_paused.sla_actions': 'خودکار SLA اقدامات (SLA ٹائمرز اور الرٹس جاری رہتے ہیں)',
+  'read_only_paused.surveys': 'سروے بھیجنا',
+  'read_only_paused.topology_import': 'MonetX ٹوپولوجی امپورٹ',
 };

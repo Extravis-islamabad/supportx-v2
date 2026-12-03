@@ -248,9 +248,12 @@ export {
 } from './errors';
 export {
   useEntitlements,
+  useReadOnlyPaused,
   type EntitlementState,
   type Entitlements,
   type Feature,
+  type PausedCategory,
+  type ReadOnlyPaused,
 } from './entitlements';
 export {
   usePermissionCatalogue,
