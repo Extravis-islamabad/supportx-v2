@@ -55,6 +55,12 @@ from app.shared.list_settings.events import EVENTS as LIST_SETTINGS_EVENTS
 from app.shared.mail.events import EVENTS as MAIL_EVENTS
 from app.shared.mail.events import MailQueued
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
+
+# Read-only licences (ADR-055, D-201): what this module keeps running.
+_KEEP_SECURITY = Keep("D-201: security and audit keep running")
+_KEEP_HOUSEKEEPING = Keep("D-201: housekeeping keeps running")
+_KEEP_QUEUED_MAIL = Keep("D-201: mail already queued is delivered")
 
 
 def build_readiness_service(settings: Settings) -> ReadinessService:
@@ -163,6 +169,7 @@ async def _startup(app: FastAPI) -> None:
 
 FILE_SCAN = ConsumerSpec(
     name="system__file_scan",
+    when_read_only=_KEEP_SECURITY,
     event_types=(FileUploaded.event_type,),
     handler=files.on_file_uploaded,
     # A 100 MB file through clamd can take a while; redeliveries must not overlap a running scan.
@@ -171,6 +178,7 @@ FILE_SCAN = ConsumerSpec(
 
 MAIL_SEND = ConsumerSpec(
     name="system__mail_send",
+    when_read_only=_KEEP_QUEUED_MAIL,
     event_types=(MailQueued.event_type,),
     handler=mail.on_mail_queued,
     ack_wait_seconds=120,  # a slow mail server, a 10 MB attachment
@@ -185,11 +193,15 @@ module = ModuleSpec(
     permissions=[PermissionSpec(FILES_MANAGE)],
     realtime=[*files.REALTIME, *list_settings.REALTIME],
     schedules=[
-        ScheduleSpec("system__files_scan_sweep", 300, files.scan_sweep),
-        ScheduleSpec("system__files_purge", 3600, files.purge),
-        ScheduleSpec("system__files_scanner_check", 3600, files.check_scanner),
-        ScheduleSpec("system__mail_retry", 60, mail.retry),
-        ScheduleSpec("system__mail_purge", 3600, mail.purge),
+        ScheduleSpec(
+            "system__files_scan_sweep", 300, files.scan_sweep, when_read_only=_KEEP_SECURITY
+        ),
+        ScheduleSpec("system__files_purge", 3600, files.purge, when_read_only=_KEEP_HOUSEKEEPING),
+        ScheduleSpec(
+            "system__files_scanner_check", 3600, files.check_scanner, when_read_only=_KEEP_SECURITY
+        ),
+        ScheduleSpec("system__mail_retry", 60, mail.retry, when_read_only=_KEEP_QUEUED_MAIL),
+        ScheduleSpec("system__mail_purge", 3600, mail.purge, when_read_only=_KEEP_HOUSEKEEPING),
     ],
     usage_counters={"storage_gb": files.storage_gb_used},
 )

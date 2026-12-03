@@ -122,6 +122,7 @@ from app.shared.notifications.ports import (
     record_source,
     record_sources,
 )
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 LANGUAGES: tuple[Language, ...] = ("en", "ar", "ur")
@@ -923,6 +924,7 @@ def handler(settings: Callable[[], Settings] = get_settings) -> Handler:
 
 DISPATCH = ConsumerSpec(
     name="notifications__dispatch",
+    when_read_only=Keep("D-201: notices of work that still runs are sent"),
     # Every module's events: record sources say at run time which they read (REQ-NTF-001 AC1).
     event_types=(">",),
     handler=handler(),

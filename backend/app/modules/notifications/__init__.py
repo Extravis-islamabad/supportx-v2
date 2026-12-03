@@ -22,6 +22,7 @@ from app.modules.notifications.service.realtime import ROUTES
 from app.modules.notifications.service.resend import resend_entry
 from app.modules.notifications.service.threads import mail_recipients_for, records_for_mail
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 # D-157: the "e-mails given up" summary for the people who set mail up; at import, for the
 # workers too (the waiting schedule and the dispatch consumer run there).
@@ -37,7 +38,14 @@ module = ModuleSpec(
     permissions=(PermissionSpec(MANAGE),),
     realtime=ROUTES,
     consumers=[DISPATCH, ERASED],
-    schedules=[ScheduleSpec("notifications__mail_waiting", 60, waiting_schedule)],
+    schedules=[
+        ScheduleSpec(
+            "notifications__mail_waiting",
+            60,
+            waiting_schedule,
+            when_read_only=Keep("D-201: mail already queued is delivered"),
+        )
+    ],
 )
 
 __all__ = ["mail_recipients_for", "module", "records_for_mail", "resend_entry"]

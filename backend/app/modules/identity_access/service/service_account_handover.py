@@ -26,6 +26,7 @@ from app.shared.notifications.ports import (
     VariableValue,
     register_record_source,
 )
+from app.shared.tenants import Keep
 
 RECORD_TYPE = "service_account"
 TENANT_ADMINS = "tenant_admins"
@@ -52,6 +53,7 @@ async def on_status_changed(envelope: EventEnvelope, session: AsyncSession | Non
 
 OWNER_LEFT = ConsumerSpec(
     name="identity_access__service_account_handover",
+    when_read_only=Keep("D-201: security and audit keep running"),
     event_types=(UserStatusChanged.event_type,),
     handler=on_status_changed,
 )
