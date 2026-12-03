@@ -124,3 +124,30 @@ async def test_backfill_reaches_past_the_first_page_and_stays_in_the_tenant(
     assert done >= len(made)
     assert set(made) <= indexed
     assert theirs not in indexed
+
+
+async def test_the_sweep_backfills_an_article_published_before_it_was_indexed(
+    world: World,
+) -> None:
+    """The shared stack's gap (2026-12-03): articles that existed before the index, or were seeded
+    or imported without an event, were never indexed, as the worker never knew the source."""
+    from app.modules import ai  # noqa: PLC0415 - the import-time registration under test
+    from app.modules.ai.service import embeddings  # noqa: PLC0415
+
+    a = world.a
+    article = await _published(world, a, a.tech_a, await _topic(world, a, requesters="all"))
+    article_id = uuid.UUID(article["id"])
+    await world.sql(
+        "DELETE FROM ai_embeddings WHERE tenant_id = $1 AND source_id = $2", a.tenant, article_id
+    )
+    embeddings.unregister_embedding_source(SOURCE_TYPE)  # as the worker was: no API startup
+    ai._register_knowledge()  # noqa: SLF001 - what importing the module does
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        done = await backfill(Embeddings(FakeProvider()), session, limit=500)
+    assert done >= 1
+    (row,) = await world.sql(
+        "SELECT count(*) AS n FROM ai_embeddings WHERE tenant_id = $1 AND source_id = $2",
+        a.tenant,
+        article_id,
+    )
+    assert row["n"] >= 1
