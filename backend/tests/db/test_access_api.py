@@ -575,6 +575,39 @@ async def test_an_audience_profile_is_the_person_s_department_sites_groups_and_r
         assert await audience_profile(session, a.tenant, a.requester) is None
 
 
+async def test_a_department_change_tells_the_person_their_access_changed(world: World) -> None:
+    """CAT-015 AC3: a department decides which catalog items a requester is offered, so moving
+    someone sends their personal `access.changed` (the portal catalog refetches on it). Other
+    edits don't; status and type changes end their sessions instead, as before."""
+    from datetime import UTC, datetime  # noqa: PLC0415 - this test only
+
+    from app.modules.identity_access.service import realtime  # noqa: PLC0415
+    from app.shared.events import Actor, EventEnvelope  # noqa: PLC0415
+
+    a = world.a
+
+    def updated(fields: list[str]) -> EventEnvelope:
+        return EventEnvelope(
+            event_id=uuid.uuid4(),
+            event_type="identity_access.user.updated",
+            schema_version=1,
+            tenant_id=a.tenant,
+            actor=Actor.system("test"),
+            occurred_at=datetime.now(UTC),
+            aggregate_type="user",
+            aggregate_id=str(a.requester),
+            payload={"user_id": str(a.requester), "changed_fields": fields},
+        )
+
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        moved = await realtime._user_changed(updated(["department_id"]), session)  # noqa: SLF001
+        renamed = await realtime._user_changed(updated(["job_title"]), session)  # noqa: SLF001
+    told = [p for p in moved.publications if p.type == "access.changed"]
+    assert [p.ids for p in told] == [(str(a.requester),)]
+    assert moved.revoke_users == []  # nothing about their permissions changed
+    assert not [p for p in renamed.publications if p.type == "access.changed"]
+
+
 async def test_site_membership_widens_a_site_scope(world: World) -> None:
     a = world.a
     site = await world.call(
