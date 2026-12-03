@@ -13,6 +13,7 @@ export type DashboardWidget = components['schemas']['Widget-Input'];
 export type DashboardFilters = components['schemas']['DashboardFilters'];
 export type DashboardInput = components['schemas']['DashboardIn'];
 export type DashboardPatch = components['schemas']['DashboardPatch'];
+export type DashboardShare = components['schemas']['DashboardShareIn'];
 export type DashboardHome = components['schemas']['HomeOut'];
 export type DashboardRecords = components['schemas']['RecordsSpec-Input'];
 export type WidgetCatalogue = components['schemas']['WidgetCatalogueOut'];
@@ -88,6 +89,29 @@ export function useUpdateDashboard(ref: string) {
         api.PATCH('/api/v1/dashboards/{ref}', {
           params: { path: { ref }, header: ifMatch(version) },
           body: changes,
+        }),
+      ),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKeys.dashboards.detail(ref), saved);
+      changed();
+    },
+  });
+}
+
+/**
+ * Replace who a dashboard is shared with (If-Match, REQ-DSH-027): everyone (view only), roles,
+ * groups and people, each with view or edit. The detail takes the saved dashboard.
+ */
+export function useSetDashboardShares(ref: string) {
+  const queryClient = useQueryClient();
+  const changed = useListChanged();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ shares, version }: { shares: DashboardShare[]; version: number }) =>
+      call(
+        api.PUT('/api/v1/dashboards/{ref}/shares', {
+          params: { path: { ref }, header: ifMatch(version) },
+          body: { shares },
         }),
       ),
     onSuccess: (saved) => {

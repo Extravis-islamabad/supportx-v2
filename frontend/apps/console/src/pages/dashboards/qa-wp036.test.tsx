@@ -97,6 +97,7 @@ const MINE = {
   group_removed: false,
   version: 3,
   can_edit: true,
+  shares: [],
 };
 const RESULT = {
   entity: 'incident',
@@ -206,35 +207,47 @@ describe('WP-036 QA fixes', () => {
     expect(dialog.textContent).toContain('Sara Admin');
   });
 
-  it('BUG-01 sweep: a sharing change that meets a conflict is sent again by "Keep my changes"', async () => {
+  it('REQ-DSH-027: sharing is one list of roles, groups and people, each to view or edit', async () => {
     window.history.pushState({}, '', `/dashboards/${MINE.ref}`);
-    let calls = 0;
+    const GA = '01900000-0000-7000-8000-0000000000a1';
+    const GONE = '01900000-0000-7000-8000-0000000000a9';
+    const kept = { kind: 'group', principal_id: GONE, access: 'view' };
     const fake = api({
       me: fakeSession({ roles: ['tenant_admin', 'technician'] }), // may share
       routes: routes({
-        [`PATCH /api/v1/dashboards/${MINE.ref}`]: () => {
-          calls += 1;
-          return calls === 1
-            ? {
-                status: 409,
-                body: problem(409, 'version_conflict', {
-                  params: { expected_version: 3, current_version: 4, changed_by: 'Sara Admin' },
-                }),
-              }
-            : { body: { ...MINE, shared: true, version: 5 } };
+        [`GET /api/v1/dashboards/${MINE.ref}`]: { body: { ...MINE, shares: [kept] } },
+        'GET /api/v1/organization/groups': {
+          body: [{ id: GA, name: 'Network team', version: 1 }],
+        },
+        'GET /api/v1/roles': { body: [] },
+        [`PUT /api/v1/dashboards/${MINE.ref}/shares`]: {
+          body: { ...MINE, version: 4, shares: [] },
         },
       }),
     });
     render(<App />);
     fireEvent.click(await screen.findByTestId('dashboard-share'));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep my changes' }));
+    const dialog = await screen.findByTestId('dashboard-share-dialog');
+    // A group deleted since: said so, never its ID, so it can be removed (lane C's note).
+    expect(await within(dialog).findByTestId('share-gone-0')).toBeDefined();
+    expect(dialog.textContent).not.toContain(GONE);
+    // View or edit is a labelled choice per row, never colour alone (lane C).
+    expect(within(dialog).getByRole('combobox', { name: 'Access' })).toBeDefined();
+    fireEvent.click(within(dialog).getByTestId('share-remove-0'));
+    fireEvent.click(within(dialog).getByTestId('share-add'));
+    fireEvent.mouseDown(
+      within(dialog).getByTestId('share-kind-0').querySelector('.ant-select-selector') ?? dialog,
+    );
+    fireEvent.click(await screen.findByTitle('Everyone'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save sharing' }));
     await waitFor(() => {
-      expect(fake.find('PATCH', `/api/v1/dashboards/${MINE.ref}`)).toHaveLength(2);
+      expect(fake.find('PUT', `/api/v1/dashboards/${MINE.ref}/shares`)).toHaveLength(1);
     });
-    const again = fake.find('PATCH', `/api/v1/dashboards/${MINE.ref}`)[1];
-    expect(again?.body).toEqual({ shared: true });
-    expect(again?.headers.get('If-Match')).toBe('"4"'); // over the version they saved
+    const sent = fake.find('PUT', `/api/v1/dashboards/${MINE.ref}/shares`)[0];
+    expect(sent?.body).toEqual({
+      shares: [{ kind: 'everyone', principal_id: null, access: 'view' }],
+    });
+    expect(sent?.headers.get('If-Match')).toBe('"3"');
   });
 
   it('BUG-02: a keyboard move never leaves widgets on top of each other (same rules as dragging)', () => {

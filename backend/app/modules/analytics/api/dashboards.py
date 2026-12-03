@@ -25,7 +25,7 @@ from app.modules.analytics.domain.widgets import (
     SECTIONS,
     WidgetTemplate,
 )
-from app.modules.analytics.service import dashboards
+from app.modules.analytics.service import dashboard_shares, dashboards
 from app.modules.analytics.service.compiler import compile_report
 from app.modules.analytics.service.library import VIEW
 from app.modules.analytics.service.runner import resolve_provider
@@ -54,6 +54,32 @@ NAME_LANGUAGES = ("en", "ar", "ur")
 # --- schemas ------------------------------------------------------------------------------------
 
 
+ShareKind = Literal["everyone", "role", "group", "user"]
+ShareAccess = Literal["view", "edit"]
+
+
+class DashboardShareOut(BaseModel):
+    """Who a dashboard is shared with (REQ-DSH-027); IDs only, the screen names them."""
+
+    kind: ShareKind
+    principal_id: str | None = Field(description="The role, group or user; None for everyone.")
+    access: ShareAccess
+
+
+class DashboardShareIn(BaseModel):
+    """One share: everyone (view only), a role, a support group or a person."""
+
+    kind: ShareKind
+    principal_id: uuid.UUID | None = None
+    access: ShareAccess = "view"
+
+
+class DashboardSharesIn(BaseModel):
+    """The whole list of shares, replacing the current one (at most 200)."""
+
+    shares: list[DashboardShareIn] = Field(max_length=200)
+
+
 class DashboardOut(BaseModel):
     """A dashboard as you see it: built-in (`builtin` set) or user-made."""
 
@@ -73,6 +99,12 @@ class DashboardOut(BaseModel):
     version: int
     updated_at: datetime | None
     can_edit: bool
+    shares: list[DashboardShareOut] = Field(
+        description=(
+            "Who it is shared with, for those who may edit it (empty otherwise). A share gives "
+            "the layout only: every widget runs as its viewer, with their own scope and rights."
+        )
+    )
 
     @classmethod
     def of(cls, found: dashboards.DashboardView) -> "DashboardOut":
@@ -93,6 +125,16 @@ class DashboardOut(BaseModel):
             version=record.version if record else 1,
             updated_at=record.updated_at if record else None,
             can_edit=found.can_edit,
+            shares=[
+                DashboardShareOut(
+                    kind=s.principal_kind,  # type: ignore[arg-type]  # checked by the table's code check
+                    principal_id=str(s.principal_id) if s.principal_id else None,
+                    access=s.access,  # type: ignore[arg-type]  # checked by the table's code check
+                )
+                for s in found.shares
+            ]
+            if found.can_edit
+            else [],
         )
 
 
@@ -422,6 +464,35 @@ async def update_dashboard(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         expected_version=version,
         values=values,
         validate=_validator(request, session, context, subject),
+        source=source_of(request),
+    )
+    out = DashboardOut.of(saved)
+    set_etag(response, out.version)
+    return out
+
+
+@router.put("/{ref}/shares", summary="Share a dashboard", responses=CONFLICT)
+async def set_dashboard_shares(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    ref: str,
+    body: DashboardSharesIn,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: Viewer,
+    response: Response,
+    request: Request,
+) -> DashboardOut:
+    """Replace who it is shared with, with If-Match (REQ-DSH-027).
+
+    Everyone (view only), roles (`dashboards.share`), groups and people (the owner, or
+    `dashboards.share`). An edit right lets someone change the layout, not the shares. A share
+    never gives anyone the owner's data: each widget runs with its viewer's own rights.
+    """
+    saved = await dashboards.set_shares(
+        session,
+        subject,
+        ref,
+        expected_version=version,
+        wanted=[dashboard_shares.ShareSpec(s.kind, s.principal_id, s.access) for s in body.shares],
         source=source_of(request),
     )
     out = DashboardOut.of(saved)
