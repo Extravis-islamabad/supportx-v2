@@ -40,6 +40,7 @@ from app.modules.analytics.domain.tables import CellKind, ChartData, Column, Pdf
 from app.modules.analytics.events import ReportExportFinished, ReportExportRequested
 from app.modules.analytics.infra.models import ReportExport
 from app.modules.analytics.infra.writers import CsvSink, XlsxSink
+from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import (
     CompiledReport,
     compile_report,
@@ -490,6 +491,15 @@ async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | 
             if error.instance_code == FIELD_NOT_PERMITTED
             else "report_not_allowed"
         )
+    # D-202: every file over anonymous survey results is audited, as the person it is built for.
+    await audit_anonymous_run(
+        session,
+        definition=definition,
+        source=source,
+        facts=WORKER,
+        via="file",
+        actor=(AuditActorType.PERSON, row.requested_by),
+    )
     namer = Namer(session, source.entity, row.language, zone)
     header = _header_lines(row, now, zone)
     # The reporting transaction is opened by build_export; rs is set there.

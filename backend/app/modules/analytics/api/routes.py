@@ -35,6 +35,7 @@ from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.schedule import Frequency
 from app.modules.analytics.infra.models import ReportExport, ReportSchedule, ReportSettings
 from app.modules.analytics.service import capabilities, exports, library, schedules
+from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import available_measures, compile_report
 from app.modules.analytics.service.dashboards import for_viewer
 from app.modules.analytics.service.jobs import storage_or_none
@@ -46,7 +47,7 @@ from app.modules.analytics.service.runner import (
     run_report,
 )
 from app.modules.analytics.service.settings import limits_of, tenant_settings, update_settings
-from app.modules.audit import audited
+from app.modules.audit import RequestFacts, audited
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -364,17 +365,22 @@ async def run(
     limits = limits_of(await tenant_settings(session), request.app.state.settings)
     slots: TenantSlots = getattr(request.app.state, SLOTS_STATE)
     source = await _source(request, session, context, subject, body.definition.entity)
+    definition = for_viewer(body.definition, subject)
     result = await run_report(
         session,
         _reporting_db(request),
         context,
         subject,
-        for_viewer(body.definition, subject),
+        definition,
         source=source,
         zone=_zone(request),
         timeout_seconds=limits.interactive_timeout_seconds,
         week_start=limits.week_start,
         slots=slots,
+    )
+    # D-202: a run over anonymous survey results is audited (IDs and codes only).
+    await audit_anonymous_run(
+        session, definition=definition, source=source, facts=RequestFacts.of(request), via="screen"
     )
     out = ReportResultOut.of(result)
     out.names = await _server_names(session, result, body.language)

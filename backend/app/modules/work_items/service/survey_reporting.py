@@ -285,7 +285,8 @@ class _SurveySource:
         """The entity as `subject` may report on it (all of it at scope all, else nothing).
 
         D-199: a group holding fewer than the tenant's minimum of anonymous surveys' responses
-        (default 5, never below 3; lane A's survey settings) is withheld.
+        (default 5, never below 3; lane A's survey settings) is withheld. D-202: dates only in
+        whole calendar weeks or wider, unless the report keeps to surveys that are not anonymous.
         """
         if not isinstance(subject, Subject):
             raise TypeError(subject)
@@ -295,7 +296,25 @@ class _SurveySource:
             fields=self._fields,
             dimensions=self._dimensions,
             list_path=LIST_PATH,
-            small_groups=SmallGroups(self._protected, await anonymous_min_group(session)),
+            small_groups=await self._small_groups(session),
+        )
+
+    async def _small_groups(self, session: AsyncSession) -> SmallGroups | None:
+        """D-199 and D-202 while the tenant has an anonymous survey, else None.
+
+        Deleted surveys count too: their results stay protected.
+        """
+        rows = (
+            await session.execute(select(SurveyDefinition.id, SurveyDefinition.anonymous))
+        ).all()
+        if not any(anonymous for _, anonymous in rows):
+            return None
+        named = frozenset(str(survey) for survey, anonymous in rows if not anonymous)
+        return SmallGroups(
+            self._protected,
+            await anonymous_min_group(session),
+            whole_weeks=True,
+            exempt=(SURVEY, named),
         )
 
 

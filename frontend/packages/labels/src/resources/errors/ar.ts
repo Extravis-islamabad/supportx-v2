@@ -806,6 +806,8 @@ export const ar: LabelResource = {
     'يمكن فتح ثلاثة وصولات دعم كحد أقصى في وقت واحد. أنهِ أحدها أولًا.',
   'errors.field.support_ip_list_too_long': 'اذكر 20 عنوانًا أو نطاقًا كحد أقصى.',
   'errors.field.support_text_too_long': 'هذا طويل جدًا.',
+  'errors.field.survey_dates_whole_weeks':
+    'تقبل نتائج الاستبيانات المجهولة أسابيع كاملة أو أطول فقط: صفِّ التواريخ بهذا الأسبوع أو الماضي أو بهذا الشهر أو الماضي، وجمِّع التواريخ حسب الأسبوع أو الشهر أو الربع أو السنة.',
   'errors.field.survey_definition_conflict': 'يخدم استبيان مفعَّل آخر هذا النوع من السجلات.',
   'errors.field.system_calendar_fixed':
     'على مدار الساعة يحتسب دائمًا كل ساعة. يمكن تغيير اسمه فقط.',

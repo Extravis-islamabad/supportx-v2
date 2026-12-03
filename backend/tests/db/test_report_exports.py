@@ -568,3 +568,11 @@ async def test_d199_exports_never_reach_a_withheld_anonymous_group(
     assert await exported(four, "records") == 0  # one row is one person's anonymous answer
     assert await exported(four, "summary") == 0  # the group of four is withheld
     assert await exported(named, "records") == 1  # not anonymous: listed as before
+    # D-202: each file over anonymous results is audited when it is built, as its requester.
+    files = await world.sql(
+        "SELECT actor_id, details FROM audit_entries WHERE tenant_id = $1"
+        " AND action = 'report.anonymous_survey_run' AND details->>'via' = 'file'",
+        a.tenant,
+    )
+    assert len(files) == 2  # the two runs over the anonymous survey; the named one is free
+    assert {r["actor_id"] for r in files} == {viewer}

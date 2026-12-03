@@ -14,6 +14,7 @@ Real PostgreSQL; every organisation is new (rule 5h). Invites, responses and ans
 by SQL, as sending and answering arrive with SV2.
 """
 
+import json
 import uuid
 from typing import Any
 
@@ -283,3 +284,81 @@ async def test_d199_response_rates_group_by_record_type(world: World) -> None:
     body = await _of(world, a, viewer, INVITE, five, group="record_type")
     assert [(r["keys"], r["values"]) for r in body["rows"]] == [(["incident"], [5])]
     assert body["groups"][0]["label_prefix"] == "work_item_type"
+
+
+# --- D-202: whole weeks or wider, and every run audited ----------------------------------------
+
+
+async def _audits(world: World, org: Org) -> list[dict[str, Any]]:
+    rows = await world.sql(
+        "SELECT details FROM audit_entries WHERE tenant_id = $1"
+        " AND action = 'report.anonymous_survey_run' ORDER BY occurred_at",
+        org.tenant,
+    )
+    # asyncpg gives jsonb back as text.
+    return [
+        json.loads(r["details"]) if isinstance(r["details"], str) else r["details"] for r in rows
+    ]
+
+
+async def test_d202_anonymous_results_refuse_day_dates_and_every_run_is_audited(
+    world: World,
+) -> None:
+    a = world.a
+    viewer = await _viewer(world, a, "all")
+    five = await _anonymous(world, a, ["portal"] * 5)
+    named = await _seed(world, a)  # not anonymous
+    days = {"field": "answered_at", "op": "last_n_days", "value": 30}
+
+    refused = await _run(world, a, viewer, RESPONSE, filter=days)
+    assert refused.status_code == 422, refused.text
+    assert {(e["field"], e["code"]) for e in refused.json()["errors"]} == {
+        ("filter", "survey_dates_whole_weeks")
+    }
+    by_day = await _run(
+        world, a, viewer, RESPONSE, group_by=[{"field": "answered_at", "bucket": "day"}]
+    )
+    assert by_day.status_code == 422, by_day.text
+
+    before = len(await _audits(world, a))
+    month = {
+        "and": [
+            {"field": "survey", "op": "eq", "value": str(five)},
+            {"field": "answered_at", "op": "this_month"},
+        ]
+    }
+    ran = await _run(
+        world, a, viewer, RESPONSE, filter=month,
+        group_by=[{"field": "answered_at", "bucket": "week"}],
+    )  # fmt: skip
+    assert ran.status_code == 200, ran.text
+    audits = await _audits(world, a)
+    assert len(audits) == before + 1
+    entry = audits[-1]
+    assert entry["via"] == "screen"
+    assert entry["entity"] == RESPONSE
+    assert entry["surveys"] == [str(five)]
+    assert entry["group_by"] == ["answered_at"]
+    assert "good" not in str(entry["filter"])  # IDs and codes of the run, never an answer
+
+    # A report kept to a survey that is not anonymous: days allowed, and nothing to audit.
+    pinned = {"and": [{"field": "survey", "op": "eq", "value": str(named)}, days]}
+    free = await _run(world, a, viewer, RESPONSE, filter=pinned)
+    assert free.status_code == 200, free.text
+    assert len(await _audits(world, a)) == before + 1
+
+
+async def test_d202_the_builtin_survey_reports_run_this_month(world: World) -> None:
+    a = world.a
+    viewer = await _viewer(world, a, "all")
+    await _anonymous(world, a, ["portal"] * 5)
+    library = await world.call("GET", "/reports/library", a, viewer, headers=CONSOLE)
+    assert library.status_code == 200, library.text
+    offered = {r["code"]: r["definition"] for r in library.json()["builtin"]}
+    for code in ("survey_response_rate", "survey_responses_by_level", "survey_answers_by_question"):
+        assert code in offered, code  # still offered with an anonymous survey present
+        assert offered[code]["filter"]["op"] == "this_month", code
+        ran = await world.call(
+            "POST", RUN, a, viewer, json={"definition": offered[code]}, headers=CONSOLE
+        )
+        assert ran.status_code == 200, (code, ran.text)

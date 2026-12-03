@@ -879,6 +879,8 @@ export const ur: LabelResource = {
     'ایک وقت میں زیادہ سے زیادہ تین سپورٹ رسائیاں کھلی رہ سکتی ہیں۔ پہلے ایک ختم کریں۔',
   'errors.field.support_ip_list_too_long': 'زیادہ سے زیادہ 20 پتے یا رینجز درج کریں۔',
   'errors.field.support_text_too_long': 'یہ بہت طویل ہے۔',
+  'errors.field.survey_dates_whole_weeks':
+    'گمنام سروے کے نتائج صرف پورے ہفتے یا اس سے لمبی مدت قبول کرتے ہیں: تاریخوں کو اس یا پچھلے ہفتے یا مہینے سے فلٹر کریں، اور ہفتے، مہینے، سہ ماہی یا سال کے لحاظ سے گروپ کریں۔',
   'errors.field.survey_definition_conflict':
     'ایک اور فعال سروے پہلے ہی اس قسم کے ریکارڈ کے لیے ہے۔',
   'errors.field.system_calendar_fixed':

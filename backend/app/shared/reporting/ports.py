@@ -50,6 +50,11 @@ class SmallGroups:
 
     counted: ColumnElement[Any]
     minimum: int
+    # D-202: dates only in whole calendar weeks or wider (this or last week or month; grouped by
+    # week, month, quarter or year), so two runs never differ by a day. Unless the filter pins
+    # `exempt[0]` to values in `exempt[1]` (a survey that is not anonymous).
+    whole_weeks: bool = False
+    exempt: tuple[str, frozenset[str]] | None = None
 
 
 @dataclass(frozen=True)

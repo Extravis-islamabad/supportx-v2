@@ -97,6 +97,66 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     return Withheld(kept, shown, withheld, totals_withheld=hide_totals)
 
 
+# D-202: the date conditions and groupings a whole-weeks source allows.
+WHOLE_WEEK_OPS = frozenset({"this_week", "last_week", "this_month", "last_month"})
+NOT_A_RANGE = frozenset({"is_null", "is_not_null"})
+WHOLE_WEEK_BUCKETS = frozenset(
+    {DateBucket.WEEK, DateBucket.MONTH, DateBucket.QUARTER, DateBucket.YEAR}
+)
+WHOLE_WEEKS = "survey_dates_whole_weeks"
+
+
+def filter_conditions(node: Any) -> list[dict[str, Any]]:  # noqa: ANN401 - filter DSL JSON tree
+    """Every `{field, op, value}` condition in a filter tree."""
+    if not isinstance(node, dict):
+        return []
+    for key in ("and", "or"):
+        if key in node:
+            return [c for child in node[key] for c in filter_conditions(child)]
+    return [node]
+
+
+def pinned_to(node: Any, exempt: tuple[str, frozenset[str]] | None) -> bool:  # noqa: ANN401 - filter DSL JSON tree
+    """Whether the filter as a whole keeps only `exempt`'s values (its top level, or an AND)."""
+    if exempt is None or not isinstance(node, dict):
+        return False
+    field, values = exempt
+    if "and" in node:
+        return any(pinned_to(child, exempt) for child in node["and"])
+    if node.get("field") != field:
+        return False
+    op, value = node.get("op"), node.get("value")
+    if op == "eq":
+        return str(value) in values
+    if op == "in" and isinstance(value, list) and value:
+        return all(str(v) in values for v in value)
+    return False
+
+
+def check_whole_weeks(definition: ReportDefinition, source: ReportingSource) -> None:
+    """D-202: on a whole-weeks source, dates only in whole calendar weeks or wider (422)."""
+    small = source.small_groups
+    if small is None or not small.whole_weeks:
+        return
+    tree = definition.filter_json()
+    if pinned_to(tree, small.exempt):
+        return
+    if definition.flow is not None:  # a created-vs-resolved flow counts by day
+        _invalid("flow", WHOLE_WEEKS)
+    dated = {FieldType.DATETIME, FieldType.DATE}
+    for condition in filter_conditions(tree):
+        found = source.fields.fields.get(str(condition.get("field")))
+        if found is None or found.type not in dated:
+            continue
+        if condition.get("op") not in WHOLE_WEEK_OPS | NOT_A_RANGE:
+            _invalid("filter", WHOLE_WEEKS)
+    for index, group in enumerate(definition.group_by):
+        dimension = source.dimensions.get(group.field)
+        dated_group = dimension is not None and dimension.kind == DimensionKind.DATETIME
+        if dated_group and group.bucket not in WHOLE_WEEK_BUCKETS:
+            _invalid(f"group_by[{index}]", WHOLE_WEEKS)
+
+
 def _invalid(field: str, code: str) -> NoReturn:
     raise ValidationFailed(
         code="invalid_report",
@@ -397,6 +457,7 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
+    check_whole_weeks(definition, source)
     if definition.flow is not None:
         return compile_flow(definition, source, now=now, week_start=week_start)
     specs = _specs(definition, source)

@@ -20,6 +20,7 @@ from app.modules.analytics.domain.measures import MEASURES, measure_problems
 from app.modules.analytics.domain.widgets import BUILTIN_DASHBOARDS
 from app.modules.analytics.service.compiler import (
     available_measures,
+    check_whole_weeks,
     compile_report,
     drill_all,
     drill_filter,
@@ -381,3 +382,75 @@ def test_without_the_rule_nothing_is_withheld_or_dropped() -> None:
     )
     shown = withhold_small_groups(compiled, [("a", 1)], (1,))
     assert (shown.rows, shown.totals, shown.groups) == ([("a", 1)], (1,), 0)
+
+
+# --- D-202: whole weeks or wider on anonymous survey sources --------------------------------
+
+
+def _weeks(*, exempt: frozenset[str] = frozenset({"p2"})) -> ReportingSource:
+    return replace(
+        _source(),
+        small_groups=SmallGroups(
+            _T.c.technician_id, 5, whole_weeks=True, exempt=("priority", exempt)
+        ),
+    )
+
+
+def _on(field: str, op: str, value: object = None) -> dict[str, object]:
+    return {"field": field, "op": op} | ({} if value is None else {"value": value})
+
+
+TODAY = _on("created_at", "today")
+# The report, then the field refused (None: allowed).
+WEEKS: list[tuple[str, dict[str, Any], str | None]] = [
+    ("this week", {"filter": _on("created_at", "this_week")}, None),
+    ("last month", {"filter": _on("resolved_at", "last_month")}, None),
+    ("whether a date is set", {"filter": _on("resolved_at", "is_null")}, None),
+    ("the last 30 days", {"filter": _on("created_at", "last_n_days", 30)}, "filter"),
+    ("the last 7 days", {"filter": _on("created_at", "last_n_days", 7)}, "filter"),
+    ("chosen dates", {"filter": _on("created_at", "gte", "2026-11-02T00:00:00Z")}, "filter"),
+    ("today, inside an OR", {"filter": {"or": [_on("priority", "eq", "p1"), TODAY]}}, "filter"),
+    ("not a date", {"filter": _on("priority", "eq", "p1")}, None),
+    ("by week", {"group_by": [{"field": "created_at", "bucket": "week"}]}, None),
+    ("by year", {"group_by": [{"field": "created_at", "bucket": "year"}]}, None),
+    ("by day", {"group_by": [{"field": "created_at", "bucket": "day"}]}, "group_by[0]"),
+    ("by age", {"group_by": [{"field": "created_at", "bucket": "age"}]}, "group_by[0]"),
+    (
+        "a date with no bucket",
+        {"group_by": [{"field": "priority"}, {"field": "created_at"}]},
+        "group_by[1]",
+    ),
+    (
+        "pinned to a survey that is not anonymous",
+        {"filter": {"and": [_on("priority", "eq", "p2"), TODAY]}},
+        None,
+    ),
+    ("pinned with in", {"filter": {"and": [_on("priority", "in", ["p2"]), TODAY]}}, None),
+    (
+        "an anonymous one among them",
+        {"filter": {"and": [_on("priority", "in", ["p1", "p2"]), TODAY]}},
+        "filter",
+    ),
+    ("an OR never pins", {"filter": {"or": [_on("priority", "eq", "p2"), TODAY]}}, "filter"),
+]
+
+
+@pytest.mark.parametrize(("values", "refused"), [c[1:] for c in WEEKS], ids=[c[0] for c in WEEKS])
+def test_d202_anonymous_results_take_only_whole_weeks_or_wider(
+    values: dict[str, Any], refused: str | None
+) -> None:
+    definition = _definition(measures=["count"], **values)
+    if refused is None:
+        check_whole_weeks(definition, _weeks())
+        return
+    with pytest.raises(ValidationFailed) as error:
+        check_whole_weeks(definition, _weeks())
+    assert _codes(error.value) == {refused: "survey_dates_whole_weeks"}
+
+
+def test_d202_only_a_whole_weeks_source_is_limited() -> None:
+    days = _definition(measures=["count"], filter=_on("created_at", "last_n_days", 30))
+    check_whole_weeks(days, _source())  # no rule
+    check_whole_weeks(days, _guarded(5))  # D-199 alone
+    with pytest.raises(ValidationFailed):
+        compile_report(days, _weeks(), now=NOW, zone="UTC")  # the compiler applies it

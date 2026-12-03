@@ -869,6 +869,8 @@ export const en = {
     'At most three support accesses can be open at once. End one first.',
   'errors.field.support_ip_list_too_long': 'List at most 20 addresses or ranges.',
   'errors.field.support_text_too_long': 'This is too long.',
+  'errors.field.survey_dates_whole_weeks':
+    'Anonymous survey results take only whole weeks or longer: filter dates by this or last week or month, and group dates by week, month, quarter or year.',
   'errors.field.survey_definition_conflict':
     'Another enabled survey already serves this record type.',
   'errors.field.system_calendar_fixed':
