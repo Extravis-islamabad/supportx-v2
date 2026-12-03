@@ -56,6 +56,7 @@ import {
 import { UserPicker } from '../../incidents/pickers';
 import { fieldMessages, refusalMessages } from '../incidents/helpers';
 import { LabelsFields, Problems } from '../incidents/shared';
+import { AudienceEditor } from './AudienceEditor';
 import { StatusTag } from './CatalogAdminPage';
 import { ICONS } from './icons';
 import { PlanEditor } from './PlanEditor';
@@ -71,7 +72,16 @@ import { categoryPaths } from './tree';
 
 const LANGUAGES = ['en', 'ar', 'ur'] as const;
 const PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
-const TABS = ['details', 'form', 'approval', 'assignment', 'fulfilment', 'life'] as const;
+// REQ-CAT-015: who may see and request it.
+const TABS = [
+  'details',
+  'form',
+  'approval',
+  'assignment',
+  'fulfilment',
+  'audience',
+  'life',
+] as const;
 type Tab = (typeof TABS)[number];
 // The fields publishing needs, by their name on the form and the tab they are on: a refusal
 // names the field and opens its tab, never a bare "This field is required." (QA10-P3-08).
@@ -445,6 +455,9 @@ function ItemEditor({ id }: { id: string | undefined }) {
                   <RequestOptions draft={draft} set={set} />
                   <PriceOptions draft={draft} set={set} />
                 </Flex>
+              )}
+              {key === 'audience' && item !== undefined && (
+                <AudienceEditor kind="item" id={item.id} />
               )}
               {key === 'life' && (
                 <LifeTab

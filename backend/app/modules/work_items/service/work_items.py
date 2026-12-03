@@ -2676,12 +2676,16 @@ async def _request_item(
             ]
         )
     try:
+        # REQ-CAT-015 AC2: the item must be open to whoever the request is for (on behalf of
+        # someone, or raised by staff as someone), judged now, at submit.
+        meant = values.get("on_behalf_of_id") or values.get("requester_id")
         return await service_catalog.request_item(
             session,
             subject,
             uuid.UUID(str(given)),
             values.get("answers") or {},
             quantity=_quantity(values),
+            for_person=uuid.UUID(str(meant)) if meant else None,
         )
     except NotFound as error:
         raise ValidationFailed(

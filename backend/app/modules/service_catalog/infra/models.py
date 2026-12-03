@@ -243,4 +243,48 @@ class CatalogSettings(Timestamps, Actors, Versioned, Base):
     )  # REQ-CAT-014
 
 
-__all__ = ["CatalogItem", "CatalogSettings", "ServiceCategory"]
+class CatalogAudienceRule(TenantEntity):
+    """Who may see and request an item or a category's items (REQ-CAT-015, 0224).
+
+    An include rule names a site, department, group, role or person; an exclude rule takes them
+    out again, and any exclude wins. A target with no include rule is open to everyone (as
+    before 0224). A category's rules hold for every item under it, at any depth. A rule naming a
+    principal that is gone since matches nobody.
+    """
+
+    __tablename__ = "catalog_audience_rules"
+    __table_args__ = (
+        CheckConstraint("target_kind IN ('item', 'category')", name="target_kind_code"),
+        CheckConstraint("effect IN ('include', 'exclude')", name="effect_code"),
+        CheckConstraint(
+            "principal_kind IN ('site', 'department', 'group', 'role', 'user')",
+            name="principal_kind_code",
+        ),
+        Index(
+            "uq_catalog_audience_rules_rule",
+            "tenant_id",
+            "target_kind",
+            "target_id",
+            "effect",
+            "principal_kind",
+            "principal_id",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        Index(
+            "ix_catalog_audience_rules_target",
+            "tenant_id",
+            "target_kind",
+            "target_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    target_kind: Mapped[str] = mapped_column(String(10))
+    target_id: Mapped[uuid.UUID]
+    effect: Mapped[str] = mapped_column(String(10))
+    principal_kind: Mapped[str] = mapped_column(String(12))
+    principal_id: Mapped[uuid.UUID]
+
+
+__all__ = ["CatalogAudienceRule", "CatalogItem", "CatalogSettings", "ServiceCategory"]

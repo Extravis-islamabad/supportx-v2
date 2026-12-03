@@ -23,7 +23,7 @@ from typing import Any
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Conflict, NotFound
+from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules import licensing, sla
 from app.modules.identity_access import Subject, user_contacts
 from app.modules.organization import existing_unit_ids
@@ -78,7 +78,7 @@ from app.modules.service_catalog.domain.items import (
 )
 from app.modules.service_catalog.events import CatalogItemChanged
 from app.modules.service_catalog.infra.models import CatalogItem
-from app.modules.service_catalog.service import categories, ports
+from app.modules.service_catalog.service import audiences, categories, ports
 from app.modules.service_catalog.service.common import (
     MANAGE,
     invalid,
@@ -685,14 +685,24 @@ class ItemView:
 
 
 async def offered(session: AsyncSession, subject: Subject) -> Select[CatalogItem]:
-    """The items a viewer may see: staff all live ones, others what is offered to them."""
+    """The items a viewer may see: staff all live ones, others what is offered to them.
+
+    For a requester, also only the items whose audience (and every category above them) lets
+    them in (REQ-CAT-015): the one check every path that shows an item goes through.
+    """
     query = select(CatalogItem).where(CatalogItem.deleted_at.is_(None))
     if is_staff(subject):
         return query
-    hidden = sorted(await categories.hidden_ids(session), key=str)
+    viewer = await audiences.viewer_of(session, subject)
+    hidden = sorted(
+        set(await categories.hidden_ids(session))
+        | set(await audiences.hidden_categories(session, viewer)),
+        key=str,
+    )
     query = query.where(
         CatalogItem.status == ItemStatus.PUBLISHED.value,
         CatalogItem.audience == ItemAudience.EVERYONE.value,
+        audiences.item_open(viewer),
     )
     if hidden:
         query = query.where(
@@ -1363,22 +1373,47 @@ class RequestItem:
     set_answers: Mapping[str, Any] = field(default_factory=dict)
 
 
-async def request_item(
+async def request_item(  # noqa: PLR0913 - the item, answers and who it is for, explicit
     session: AsyncSession,
     subject: Subject,
     item_id: uuid.UUID,
     answers: Mapping[str, Any],
     *,
     quantity: int | None = None,
+    for_person: uuid.UUID | None = None,
 ) -> RequestItem:
     """The item a person raises a request from, if they may (published, open to them); else 404.
 
-    A "report a problem" entry is not a service request item (it raises an incident).
+    A "report a problem" entry is not a service request item (it raises an incident). A request
+    for someone else needs the item open to *them* (REQ-CAT-015 AC2), whoever asks, staff
+    included; it is checked when the request is submitted, as the rules may have changed since
+    the form opened. Refused as an unseen item (the same 404).
     """
     view = await get_item(session, subject, item_id)
     item = view.item
     if item.status != ItemStatus.PUBLISHED.value or item.kind != ItemKind.SERVICE.value:
         raise NotFound(code="catalog_item_not_found")
+    if for_person is not None and for_person != subject.user_id:
+        # The requester sees the item (get_item passed), so saying why leaks nothing; and the
+        # person's audience is judged on the strict side, which may look narrower than when
+        # they sign in (lane C's note): a labelled 422, not a bare 404.
+        someone = await audiences.person_viewer(session, subject.tenant_id, for_person)
+        hidden = await categories.hidden_ids(session)
+        if (
+            someone is None
+            or not await audiences.open_to(session, item, someone)
+            or item.audience != ItemAudience.EVERYONE.value
+            or item.category_id in hidden
+        ):
+            raise ValidationFailed(
+                errors=[
+                    FieldError(
+                        field="body.for_person",
+                        code="catalog_item_not_for_person",
+                        message_key="errors.field.catalog_item_not_for_person",
+                    )
+                ]
+            )
     return _decides(item, answers, quantity)
 
 
