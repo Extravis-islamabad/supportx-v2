@@ -6,7 +6,7 @@ update live) and audit. An item no longer complete at its publish time stays a d
 `publish_at` is cleared and the refusal is audited, so the admin sees why.
 """
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -24,6 +24,7 @@ from app.modules.service_catalog.service.catalog import (
 )
 from app.shared.clock import Clock, SystemClock
 from app.shared.history import Change
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 SCHEDULE_EVERY = 60  # seconds
@@ -94,13 +95,17 @@ async def apply_due(session: AsyncSession, clock: Clock) -> int:
     return changed
 
 
+# ADR-055 (D-201): scheduled publish and retire change records on the tenant's behalf.
+WHEN_READ_ONLY = Skip(PausedCategory.AUTOMATIONS)
+
+
 async def run_schedule(database: Database, settings: Settings) -> None:
     """Every minute: due publishes and retires in every tenant."""
     del settings
     clock = SystemClock()
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="service_catalog__lifecycle", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             count = await apply_due(session, clock)
         if count:

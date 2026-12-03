@@ -59,6 +59,7 @@ from app.modules.sla.service.registry import (
     register_record_type,
 )
 from app.modules.sla.service.scheduler import SCHEDULER
+from app.modules.sla.service.timers import WHEN_READ_ONLY as SAFETY_NET_READ_ONLY
 from app.modules.sla.service.timers import (
     OpenClock,
     escalation_run,
@@ -93,7 +94,9 @@ module = ModuleSpec(
     permissions=PERMISSIONS,
     realtime=ROUTES,
     # The safety net behind the Temporal waker (D-115 D5): anything over two minutes late.
-    schedules=[ScheduleSpec("sla__safety_net", 60, safety_net)],
+    schedules=[
+        ScheduleSpec("sla__safety_net", 60, safety_net, when_read_only=SAFETY_NET_READ_ONLY)
+    ],
     # Saves that move clocks wake the record's Temporal workflow (off without Temporal).
     consumers=[SCHEDULER],
 )

@@ -40,6 +40,8 @@ class Fired:
     position: int | None = None  # the level, for "escalated"
     run_id: uuid.UUID | None = None
     skipped: bool = False
+    # D-201: the level ran and notified, but its actions were skipped (licence read-only).
+    actions_skipped: bool = False
 
 
 class FiredHook(Protocol):
