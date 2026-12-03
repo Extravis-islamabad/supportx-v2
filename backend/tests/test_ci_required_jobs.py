@@ -13,6 +13,7 @@ import pytest
 
 from tooling.ci_required import (
     BACKEND,
+    DOCS_TESTS,
     EVERYTHING,
     LIGHT,
     MAX_FILES,
@@ -21,6 +22,7 @@ from tooling.ci_required import (
     Expected,
     Required,
     backend_gate,
+    docs_tests,
     expected_work,
     main,
     required_jobs,
@@ -347,6 +349,78 @@ def test_the_cli_paths_command(tmp_path: Path, capsys: pytest.CaptureFixture[str
         "backend_tests=false\nsecurity_scan=true\n"
         "deployment=true\nvalkey=true\nsign_in=false\n"  # a lockfile changes the web image
     )
+
+
+# --- docs checks (after #707): the shards skip docs-only changes, so `backend paths` runs the
+# tests that validate committed docs, on a PR the ones its changes reach, elsewhere all of them.
+ENTRIES = "tests/test_docs_entries.py"
+ALL_DOCS = sorted({test for _, test in DOCS_TESTS})
+DOCS_CASES: list[tuple[str, list[str] | None, list[str]]] = [
+    ("a session-log entry (#707)", ["docs/progress-log/2026-12-03-x.md"], [ENTRIES]),
+    (
+        "decisions, lanes and the shared pages",
+        ["docs/PROGRESS.md", "docs/decisions/D-201.md", "docs/lanes/c.md", "docs/LANES.md"],
+        [ENTRIES],
+    ),
+    (
+        "generated and checked docs",
+        ["docs/architecture/event-schemas.json", "docs/brand/preview.png", "docs/dev-setup.md"],
+        ["tests/test_brand_assets.py", "tests/test_event_schemas.py", "tests/test_qa_wp035.py"],
+    ),
+    (
+        "lists the tests hold to their rules",
+        ["docs/architecture/openapi-accepted-breaks.json", "docs/security/route-permissions.md"],
+        ["tests/test_openapi_diff.py", "tests/test_route_permission_map.py"],
+    ),
+    ("docs no test reads", ["docs/specs/architecture.md", "README.md", "docs/adr/x.md"], []),
+    ("no docs at all", ["backend/app/main.py", "frontend/apps/console/src/main.tsx"], []),
+    ("an unknown list", None, ALL_DOCS),
+    ("too many files to list", [f"docs/specs/{n}.md" for n in range(MAX_FILES)], ALL_DOCS),
+]
+
+
+@pytest.mark.parametrize(
+    ("paths", "tests"), [c[1:] for c in DOCS_CASES], ids=[c[0] for c in DOCS_CASES]
+)
+def test_docs_changes_run_the_tests_that_validate_them(
+    paths: list[str] | None, tests: list[str]
+) -> None:
+    assert docs_tests(paths) == tests
+
+
+# Top-level tests that name docs/ paths only as examples for the CI path rules.
+NOT_DOCS_CHECKS = {
+    "tests/test_ci_required_jobs.py",
+    "tests/test_ci_triggers.py",
+    "tests/test_test_select.py",
+}
+READS_DOCS = re.compile(r"""docs/|["']docs["']""")
+
+
+def test_every_top_level_test_that_reads_docs_is_in_the_docs_checks() -> None:
+    """A new test reading a committed file under docs/ must be listed in DOCS_TESTS, or a
+    docs-only change that breaks it reaches main untested again (#707)."""
+    readers = {
+        f"tests/{path.name}"
+        for path in sorted((ROOT / "backend" / "tests").glob("test_*.py"))
+        if READS_DOCS.search(path.read_text(encoding="utf-8"))
+    }
+    assert readers - NOT_DOCS_CHECKS == set(ALL_DOCS)
+    assert all((ROOT / "backend" / test).is_file() for test in ALL_DOCS)
+
+
+def test_the_cli_docs_tests_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    changed = tmp_path / "changed.txt"
+    changed.write_text("docs/progress-log/2026-12-03-x.md\nfrontend/x.ts\n", encoding="utf-8")
+    assert main(["docs-tests", "--changed", str(changed)]) == 0
+    assert capsys.readouterr().out == f"{ENTRIES}\n"
+    assert main(["docs-tests"]) == 0  # the queue, nightly and manual runs: all of them
+    assert capsys.readouterr().out == " ".join(ALL_DOCS) + "\n"
+    assert main(["docs-tests", "--changed", str(changed.with_name("missing.txt"))]) == 0
+    assert capsys.readouterr().out == " ".join(ALL_DOCS) + "\n"  # unreadable: all (fail-safe)
+    changed.write_text("docs/specs/architecture.md\n", encoding="utf-8")
+    assert main(["docs-tests", "--changed", str(changed)]) == 0
+    assert capsys.readouterr().out == "\n"  # nothing to run: the step skips
 
 
 def test_the_decide_step_runs_everything_when_it_cannot_read_the_files(

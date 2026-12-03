@@ -80,6 +80,35 @@ SIGN_IN = re.compile(
     r"|mobile/src/(auth|session)\.ts$|mobile/app/signin\.tsx$|mobile/src/screens/SignInScreen\.tsx$)"
     r"|(^|/)bff/"
 )
+# The tests that validate committed files under docs/, by the paths each one reads. Docs-only
+# changes skip the backend shards, on a PR and in a docs-only queue group alike, so `backend
+# paths` runs these itself: on a PR the ones its docs changes reach, everywhere else all of them
+# (#707 merged a malformed progress-log entry and every later queue group failed on main).
+# tests/test_ci_required_jobs.py fails when a top-level test reading docs/ is missing here.
+DOCS_TESTS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(r"^docs/(decisions/|progress-log/|lanes/|(DECISIONS|PROGRESS|LANES)\.md$)"),
+        "tests/test_docs_entries.py",
+    ),
+    (re.compile(r"^docs/architecture/event-schemas\.json$"), "tests/test_event_schemas.py"),
+    (
+        re.compile(r"^docs/architecture/openapi-accepted-breaks\.json$"),
+        "tests/test_openapi_diff.py",
+    ),
+    (re.compile(r"^docs/security/route-permissions\.md$"), "tests/test_route_permission_map.py"),
+    (re.compile(r"^docs/api/keys\.md$"), "tests/test_gitleaks_rules.py"),
+    (re.compile(r"^docs/brand/"), "tests/test_brand_assets.py"),
+    (re.compile(r"^docs/dev-setup\.md$"), "tests/test_qa_wp035.py"),
+)
+
+
+def docs_tests(paths: Sequence[str] | None) -> list[str]:
+    """The docs-validating test files `paths` reach (None: unknown, which means all of them)."""
+    if paths is None or len(paths) >= MAX_FILES:
+        return sorted({test for _, test in DOCS_TESTS})
+    return sorted({test for rule, test in DOCS_TESTS if any(rule.match(p) for p in paths)})
+
+
 # The pull request files API lists at most 3000 files (the compare API 300): a change that big,
 # or an unknown list, needs everything.
 MAX_FILES = 3000
@@ -127,7 +156,9 @@ class Expected:
 
     `shards`: "all" (every one of the 8), "selection" (the PR's test selection) or "none".
     The merge queue, nightly and manual runs are always full: whatever the paths, every shard
-    and every scan. A PR runs its selection; its subset is never the last test before a merge,
+    and every scan. (A docs-only queue group's shards skip their test steps; its docs are
+    tested by the docs checks in `backend paths` instead, DOCS_TESTS.)
+    A PR runs its selection; its subset is never the last test before a merge,
     because a merge only happens through the queue.
     """
 
@@ -187,7 +218,10 @@ def backend_gate(run: BackendRun) -> list[str]:
     if run.pdf not in ("success", "skipped"):  # pdf runs nightly, manually and with full-ci
         errors.append(f"pdf (worker image): {run.pdf}")
     if run.paths_job != "success":
-        errors.append(f"backend paths: {run.paths_job} (the shards' decision is unknown)")
+        errors.append(
+            f"backend paths: {run.paths_job} "
+            "(the shards' decision is unknown, or the docs checks failed)"
+        )
     full = run.event != "pull_request" or run.full_live
     if full and (run.shards != str(ALL_SHARDS) or run.partial):
         errors.append(
@@ -282,6 +316,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     paths = commands.add_parser("paths", help="print the needed work as key=value lines")
     paths.add_argument("--changed", required=True, help="file with one changed path a line")
 
+    docs = commands.add_parser(
+        "docs-tests", help="print the docs-validating test files (no --changed: all of them)"
+    )
+    docs.add_argument("--changed", default="", help="file with one changed path a line")
+
     backend = commands.add_parser("backend-gate", help="decide the required backend check")
     backend.add_argument("--event", required=True)
     backend.add_argument("--draft-live", required=True)
@@ -315,6 +354,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(f"deployment={str(needed.deployment).lower()}\n")
         sys.stdout.write(f"valkey={str(needed.valkey).lower()}\n")
         sys.stdout.write(f"sign_in={str(needed.sign_in).lower()}\n")
+        return 0
+    if args.command == "docs-tests":
+        sys.stdout.write(" ".join(docs_tests(_read_paths(args.changed))) + "\n")
         return 0
     if args.command == "backend-gate":
         return _report(

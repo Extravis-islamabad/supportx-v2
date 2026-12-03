@@ -267,8 +267,36 @@ jobs:
             | tee -a "$GITHUB_OUTPUT"
           grep -q '^backend_tests=true$' "$GITHUB_OUTPUT" \
             || echo "::notice title=backend paths::skipped: no backend change (the 8 shards run in the merge queue)"
+      # Docs-only changes skip the shards, on a PR and in a docs-only queue group alike, so the
+      # tests that validate committed docs run here, in a job every run has and the required
+      # `backend` check needs (after #707's malformed progress-log entry reached main). A PR runs
+      # the ones its docs changes reach; the queue, nightly and manual runs run all of them. An
+      # unreadable changed-files list means all of them too (backend/tooling/ci_required.py).
+      - name: Which docs checks this run needs
+        id: docs
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "pull_request" ]; then
+            tests=$(python3 backend/tooling/ci_required.py docs-tests --changed "$RUNNER_TEMP/changed.txt")
+          else
+            tests=$(python3 backend/tooling/ci_required.py docs-tests)
+          fi
+          echo "tests=$tests" | tee -a "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-backend
-        if: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.pr.outputs.draft != 'true' && steps.paths.outputs.backend_tests == 'true' }}
+        if: ${{ steps.docs.outputs.tests != '' || (github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.pr.outputs.draft != 'true' && steps.paths.outputs.backend_tests == 'true') }}
+      - uses: ./.github/actions/generated # the label dictionary test_qa_wp035 reads
+        if: ${{ steps.docs.outputs.tests != '' }}
+      - name: Docs checks (the tests that validate committed files under docs/)
+        if: ${{ steps.docs.outputs.tests != '' }}
+        working-directory: backend
+        env:
+          TESTS: ${{ steps.docs.outputs.tests }}
+        run: |
+          set -euo pipefail
+          read -ra files <<< "$TESTS"
+          uv run pytest -q --no-cov -p no:cacheprovider -n 4 "${files[@]}"
       - name: Select the tests this PR's changes can affect
         id: select
         if: ${{ github.event_name == 'pull_request' && steps.pr.outputs.full != 'true' && steps.pr.outputs.draft != 'true' && steps.paths.outputs.backend_tests == 'true' }}

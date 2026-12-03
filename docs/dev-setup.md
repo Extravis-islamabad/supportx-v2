@@ -545,6 +545,15 @@ When the decide step fails or cannot read the files, these jobs run (never a ski
 run them. Nightly and manual runs always run them, and the merge queue is the full gate: every
 required check and all 8 backend shards, whatever a pull request ran before.
 
+**Docs checks.** A change of documentation only (`docs/`, Markdown) skips the shards' tests, on a
+pull request and in a docs-only queue group alike. The tests that validate committed docs
+(session-log and decision entries, the event schemas, the route-permission map, the accepted
+OpenAPI breaks, the brand files, `docs/api/keys.md`, this page) therefore run in `backend paths`,
+which every run has and the required `backend` check needs: on a pull request the ones its docs
+changes reach, in the queue, nightly and manual runs all of them (about 20 seconds). The list is
+`DOCS_TESTS` in `backend/tooling/ci_required.py`; a new top-level test that reads `docs/` must be
+added there (a test fails otherwise). #707's malformed session-log entry is why.
+
 **The `full-ci` label** runs everything on a pull request (all 8 shards and these jobs, except the
 HA jobs, which follow paths only). It is mandatory for a pull request that holds the migration
 turn (a dropped queue group costs the turn) and for changes to the CI gate or the workflows;

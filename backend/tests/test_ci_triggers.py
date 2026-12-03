@@ -433,6 +433,31 @@ def test_the_backend_check_decides_through_the_shared_rules() -> None:
     assert "pull-requests: read" in backend
 
 
+def test_the_docs_checks_run_in_backend_paths_on_every_event() -> None:
+    """Docs-only changes skip the shards and `backend checks` (their changes steps treat docs as
+    light), on a PR and in the queue, so #707's malformed log entry reached main. `backend paths`
+    runs in every run and the required `backend` check fails when it fails: its docs step decides
+    on every event, from the shared rules, and the test step runs whatever that step chose."""
+    steps = _steps(_all_jobs()["backend paths"])
+
+    def step(name: str) -> str:
+        return "\n".join(next(s for s in steps if name in s[0]))
+
+    which = step("Which docs checks this run needs")
+    assert "\n        if: " not in which  # every event, drafts too: it is cheap
+    assert "ci_required.py docs-tests --changed" in which  # a PR: what its changes reach
+    assert "tests=$(python3 backend/tooling/ci_required.py docs-tests)" in which  # else: all
+    run = step("Docs checks (the tests that validate committed files under docs/)")
+    assert "if: ${{ steps.docs.outputs.tests != '' }}" in run
+    assert "uv run pytest" in run
+    setup = next("\n".join(s) for s in steps if "uses: ./.github/actions/setup-backend" in s[0])
+    assert "steps.docs.outputs.tests != ''" in setup
+    generated = next("\n".join(s) for s in steps if "uses: ./.github/actions/generated" in s[0])
+    assert "if: ${{ steps.docs.outputs.tests != '' }}" in generated
+    backend = "\n".join(_all_jobs()["backend"])
+    assert "PATHS_JOB: ${{ needs.backend-paths.result }}" in backend
+
+
 def test_the_label_tests_run_whenever_the_shards_do_not() -> None:
     """tests/test_*.py (labels, CI guards) run inside the shards; on a draft or a PR with no
     backend change, backend checks runs them instead, so a label slip shows before ready."""
