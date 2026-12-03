@@ -6,6 +6,7 @@ skipped the backend shards, Semgrep and every audit step, and the required check
 rules below decide from the changed paths and the PR's LIVE draft state, never the payload.
 """
 
+import ast
 import re
 from pathlib import Path
 
@@ -388,25 +389,77 @@ def test_docs_changes_run_the_tests_that_validate_them(
     assert docs_tests(paths) == tests
 
 
-# Top-level tests that name docs/ paths only as examples for the CI path rules.
-NOT_DOCS_CHECKS = {
-    "tests/test_ci_required_jobs.py",
-    "tests/test_ci_triggers.py",
-    "tests/test_test_select.py",
+# What reads a committed file under docs/: a "docs..." string used to build a path (an operand of
+# `/`, or an argument of Path(), open() or joinpath()). Never a mere mention in a docstring or an
+# assertion message (#692 was dropped from the queue when this matched test_read_only_guard's).
+DOCS_PATH = re.compile(r"^docs(/|$)")
+PATH_CALLS = frozenset({"Path", "open", "joinpath"})
+
+
+def _docs_paths(source: Path) -> set[str]:
+    """The docs/ paths `source` builds to read (see DOCS_PATH)."""
+    found: set[str] = set()
+
+    def docs(node: ast.AST) -> str | None:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value if DOCS_PATH.match(node.value) else None
+        return None
+
+    for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+            found |= {d for side in (node.left, node.right) if (d := docs(side))}
+        elif isinstance(node, ast.Call):
+            name = getattr(node.func, "id", None) or getattr(node.func, "attr", "")
+            if name in PATH_CALLS:
+                found |= {d for arg in node.args if (d := docs(arg))}
+    return found
+
+
+# A tooling module that reads docs/ -> the top-level test that validates what it reads (tests
+# usually read docs through these). None: it writes only generated, uncommitted docs/_build/.
+TOOLING_READERS: dict[str, str | None] = {
+    "tooling/api_errors.py": None,  # renders docs/_build/api/errors.md (D-127, not committed)
+    "tooling/brand_assets.py": "tests/test_brand_assets.py",
+    "tooling/docs_entries.py": "tests/test_docs_entries.py",
+    "tooling/openapi_diff.py": "tests/test_openapi_diff.py",
+    "tooling/route_permissions.py": "tests/test_route_permission_map.py",
 }
-READS_DOCS = re.compile(r"""docs/|["']docs["']""")
 
 
-def test_every_top_level_test_that_reads_docs_is_in_the_docs_checks() -> None:
-    """A new test reading a committed file under docs/ must be listed in DOCS_TESTS, or a
-    docs-only change that breaks it reaches main untested again (#707)."""
-    readers = {
+def test_the_docs_read_detector_ignores_mentions_and_finds_reads(tmp_path: Path) -> None:
+    source = tmp_path / "test_x.py"
+    source.write_text(
+        '"""Reads docs/api/keys.md."""\n'
+        "from pathlib import Path\n"
+        "ROOT = Path(__file__)\n"
+        "def test_a() -> None:\n"
+        '    assert True, "add docs/decisions/D-NNN.md"\n'
+        '    x = "docs/lanes/"\n'
+        '    (ROOT / "docs" / "dev-setup.md").read_text()\n'
+        '    Path("docs/brand/x.png")\n',
+        encoding="utf-8",
+    )
+    assert _docs_paths(source) == {"docs", "docs/brand/x.png"}
+
+
+def test_every_test_that_reads_docs_is_in_the_docs_checks() -> None:
+    """A new test reading a committed file under docs/, directly or through a tooling module,
+    must be in DOCS_TESTS, or a docs-only change that breaks it reaches main untested (#707)."""
+    backend = ROOT / "backend"
+    direct = {
         f"tests/{path.name}"
-        for path in sorted((ROOT / "backend" / "tests").glob("test_*.py"))
-        if READS_DOCS.search(path.read_text(encoding="utf-8"))
+        for path in sorted((backend / "tests").glob("test_*.py"))
+        if _docs_paths(path)
     }
-    assert readers - NOT_DOCS_CHECKS == set(ALL_DOCS)
-    assert all((ROOT / "backend" / test).is_file() for test in ALL_DOCS)
+    tooling = {
+        f"tooling/{path.name}"
+        for path in sorted((backend / "tooling").glob("*.py"))
+        if _docs_paths(path)
+    }
+    assert tooling == set(TOOLING_READERS), "name the test that validates what it reads"
+    through = {test for test in TOOLING_READERS.values() if test is not None}
+    assert direct | through == set(ALL_DOCS)
+    assert all((backend / test).is_file() for test in ALL_DOCS)
 
 
 def test_the_cli_docs_tests_command(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
