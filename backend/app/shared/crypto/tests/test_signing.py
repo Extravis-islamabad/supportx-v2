@@ -51,6 +51,18 @@ def test_verify_refuses_a_changed_body_a_wrong_secret_or_a_stale_time() -> None:
     assert not verify([KEY_1], headers, BODY, now=AT - 301)
 
 
+def test_the_window_is_five_minutes_either_way_inclusive() -> None:
+    """Exactly 300 s off is accepted, either way; 301 s is not (a timestamp ahead included).
+
+    A DB test that floored `time.time()` and signed 301 s ahead could land on exactly 300 once a
+    second boundary passed before the server's check (2026-12-03 queue drops): the window held.
+    """
+    headers = sign([KEY_1], AT, BODY)
+    assert verify([KEY_1], headers, BODY, now=AT + 300)
+    assert verify([KEY_1], headers, BODY, now=AT - 300)  # signed 300 s in the server's future
+    assert not verify([KEY_1], headers, BODY, now=AT - 301)  # 301 s in the future
+
+
 def test_verify_refuses_another_version_or_missing_headers() -> None:
     assert not verify(
         [KEY_1], {TIMESTAMP_HEADER: str(AT), SIGNATURE_HEADER: f"v0={SIGNED_WITH_1}"}, BODY, now=AT
