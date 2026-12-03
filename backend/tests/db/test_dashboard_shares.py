@@ -199,3 +199,39 @@ async def test_dashboard_shares_are_isolated_by_tenant(reports: World) -> None:
         ).all()
     assert rows == []
     assert (await world.call("GET", f"{BASE}/{board['ref']}", b, b.admin)).status_code == 404
+
+
+async def test_the_old_fields_follow_the_share_rules(reports: World) -> None:
+    """Lane B's #733 review: an editor never changes who sees it through PATCH, and shares the
+    old fields cannot express are never silently replaced.
+
+    Edit rights come only from an edit share, which `shared`/`group_id` cannot express, so an
+    editor's PATCH of them is always refused (409, pointing to the shares endpoint).
+    """
+    world = reports
+    a = world.a
+    board = await _create(world, a, a.admin)
+    board = await _shared(
+        world,
+        a,
+        board,
+        _group(a.ga),
+        {"kind": "user", "principal_id": str(a.tech_b), "access": "edit"},
+    )
+    seen = (await _get(world, a, a.tech_b, board)).json()
+    refused = await _patch(world, a, a.tech_b, seen, group_id=None)
+    assert (refused.status_code, refused.json()["code"]) == (
+        409,
+        "dashboard_shares_use_shares_endpoint",
+    )
+    assert (await _get(world, a, a.tech_a, board)).status_code == 200  # GA still sees it
+    two = await _shared(world, a, board, _group(a.ga), _group(a.gb))
+    kept = await _patch(world, a, a.admin, two, group_id=str(a.ga))
+    assert (kept.status_code, kept.json()["code"]) == (409, "dashboard_shares_use_shares_endpoint")
+    both = (await _get(world, a, a.admin, two)).json()["shares"]
+    assert {s["principal_id"] for s in both} == {str(a.ga), str(a.gb)}  # never replaced
+    # Expressible shares: the owner still uses the old fields as before.
+    one = await _shared(world, a, two, _group(a.ga))
+    moved = await _patch(world, a, a.admin, one, group_id=str(a.gb))
+    assert moved.status_code == 200, moved.text
+    assert {s["principal_id"] for s in moved.json()["shares"]} == {str(a.gb)}

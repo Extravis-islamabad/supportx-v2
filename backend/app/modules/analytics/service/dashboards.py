@@ -442,6 +442,35 @@ async def _editable(session: AsyncSession, subject: Subject, ref: str) -> Dashbo
     return found.record
 
 
+async def _check_legacy_share(
+    session: AsyncSession, subject: Subject, record: Dashboard, columns: Mapping[str, Any]
+) -> None:
+    """The old `shared`/`group_id` fields follow the share rules too (lane B's #733 review).
+
+    They can only say "everyone" and one group: on a dashboard shared in ways they cannot
+    express (roles, people, edit rights, several groups) they are refused (409), so nothing is
+    silently replaced; otherwise the change must be one the subject may make through the shares,
+    so an edit share alone never changes who sees it (403).
+    """
+    current = (await shares.shares_of(session, [record.id]))[record.id]
+    expressible = (
+        all(
+            s.principal_kind in (shares.EVERYONE, shares.GROUP) and s.access == shares.VIEW
+            for s in current
+        )
+        and sum(1 for s in current if s.principal_kind == shares.GROUP) <= 1
+    )
+    if not expressible:
+        raise Conflict(code="dashboard_shares_use_shares_endpoint")
+    wanted: list[shares.ShareSpec] = []
+    if columns.get("shared", record.shared):
+        wanted.append(shares.ShareSpec(shares.EVERYONE, None, shares.VIEW))
+    group = columns.get("group_id", record.group_id)
+    if group is not None:
+        wanted.append(shares.ShareSpec(shares.GROUP, group, shares.VIEW))
+    shares.check_may_share(subject, record, current, wanted)
+
+
 async def update_dashboard(  # noqa: PLR0913, C901 - the change, explicit; one branch per field
     session: AsyncSession,
     subject: Subject,
@@ -472,6 +501,8 @@ async def update_dashboard(  # noqa: PLR0913, C901 - the change, explicit; one b
         columns["shared"] = values["shared"]
     if columns.get("shared", record.shared) and columns.get("group_id", record.group_id):
         raise _group_and_shared()
+    if "shared" in columns or "group_id" in columns:
+        await _check_legacy_share(session, subject, record, columns)
     if "body" in values:
         body: DashboardBody = values["body"]
         await _check_body(session, subject, body, validate)

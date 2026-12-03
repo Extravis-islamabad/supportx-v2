@@ -269,6 +269,8 @@ export const ur: LabelResource = {
   'errors.dashboard_not_found': 'یہ ڈیش بورڈ موجود نہیں یا آپ کے ساتھ شیئر نہیں ہے۔',
   'errors.dashboard_not_shareable':
     'آپ اس ڈیش بورڈ کی ترتیب بدل سکتے ہیں، لیکن یہ نہیں کہ یہ کس کے ساتھ شیئر ہے۔',
+  'errors.dashboard_shares_use_shares_endpoint':
+    'یہ ڈیش بورڈ ایسے طریقوں سے شیئر ہے جو یہ ترتیبات نہیں دکھا سکتیں۔ کون دیکھے، یہ بدلنے کے لیے شیئر استعمال کریں۔',
   'errors.database_not_configured':
     'سروس ابھی مکمل طور پر ترتیب نہیں دی گئی۔ براہِ کرم اپنے منتظم سے رابطہ کریں۔',
   'errors.database_unavailable':

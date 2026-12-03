@@ -248,6 +248,8 @@ export const ar: LabelResource = {
   'errors.dashboard_not_found': 'لوحة المعلومات هذه غير موجودة أو غير مشتركة معك.',
   'errors.dashboard_not_shareable':
     'يمكنك تغيير تخطيط لوحة المعلومات هذه، لكن لا يمكنك تغيير من تُشارك معهم.',
+  'errors.dashboard_shares_use_shares_endpoint':
+    'هذه اللوحة مشاركة بطرق لا تعرضها هذه الإعدادات. استخدم «مشاركة» لتغيير من يراها.',
   'errors.database_not_configured': 'لم تكتمل تهيئة الخدمة بعد. يرجى التواصل مع المسؤول.',
   'errors.database_unavailable': 'قاعدة البيانات لا تستجيب الآن. يرجى المحاولة مرة أخرى بعد لحظات.',
   'errors.default_board_kept':

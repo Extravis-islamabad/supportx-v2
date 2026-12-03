@@ -270,6 +270,8 @@ export const en = {
   'errors.dashboard_not_found': 'This dashboard does not exist or is not shared with you.',
   'errors.dashboard_not_shareable':
     "You may change this dashboard's layout, but not who it is shared with.",
+  'errors.dashboard_shares_use_shares_endpoint':
+    'This dashboard is shared in ways these settings cannot show. Use Share to change who sees it.',
   'errors.database_not_configured':
     'The service is not fully configured yet. Please contact your administrator.',
   'errors.database_unavailable':
