@@ -415,6 +415,9 @@ def test_a_condition_must_be_the_same_or_the_admin_unconditioned() -> None:
     )
     narrower = custom(("requests.view", Grant("all", HR)))
     assert not may_preview(narrower, _person(("requests.view", Grant("all"))))
+    # The same condition at all reaches every record it lets the person see (lane C's note 3).
+    assert may_preview(narrower, _person(("requests.view", Grant("all", HR))))
+    assert may_preview(narrower, _person(("requests.view", Grant("site", HR))))
 
 
 def test_a_permission_the_admin_lacks_refuses() -> None:
@@ -432,6 +435,7 @@ def test_those_who_run_access_or_are_vendor_support_are_never_previewed() -> Non
     assert not may_preview(admin, support)
     assert not may_preview(replace(admin, support_grant_id=uuid.uuid4()), _person())
     assert not may_preview(admin, replace(admin, user_id=admin.user_id))  # never oneself
+    assert not may_preview(replace(admin, person=False), _person())  # a service identity
     assert not may_preview(admin, replace(_person(), tenant_id=uuid.uuid4()))
 
 

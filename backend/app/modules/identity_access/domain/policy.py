@@ -24,6 +24,7 @@ from app.core.authorization import Scope
 from app.modules.identity_access.domain import field_access as field_rules
 from app.modules.identity_access.domain import resource_access as resource_rules
 from app.modules.identity_access.domain.permissions import (
+    ACCESS_RIGHTS,
     SECURITY_ADMIN,
     Catalogue,
     broadest,
@@ -368,10 +369,8 @@ def _compare(op: str, value: Any, target: Any) -> bool:  # noqa: ANN401 - compar
 
 
 # PRT-032 (D-143): people an admin never previews, whatever the admin holds: those who run the
-# tenant's access themselves. Seeing their view would show access screens and other people.
-NEVER_PREVIEWED = frozenset(
-    {"roles.manage", "users.manage", "identity.manage", "users.preview", "api_keys.manage"}
-)
+# tenant's access themselves (the rights that change who may do what, `ACCESS_RIGHTS`).
+NEVER_PREVIEWED = ACCESS_RIGHTS
 _UNSEEN = frozenset({field_rules.FieldMode.MASKED.value, field_rules.FieldMode.HIDDEN.value})
 
 
@@ -383,8 +382,10 @@ def _reaches(admin: Subject, person: Subject, permission: str, held: Grant) -> b
     the same site/group scope with the same condition over a superset of the person's units.
     """
     for mine in admin.grants.get(permission, ()):
-        if mine.scope == "all" and mine.condition is None:
-            return True
+        if mine.scope == "all" and (
+            mine.condition is None or _canonical(mine.condition) == _canonical(held.condition)
+        ):
+            return True  # every record, or every record the same condition lets the person see
         if mine.scope != held.scope or _canonical(mine.condition) != _canonical(held.condition):
             continue
         if held.scope == "site" and person.site_ids <= admin.site_ids:
@@ -422,7 +423,7 @@ def may_preview(admin: Subject, person: Subject) -> bool:
     """
     if admin.tenant_id != person.tenant_id or admin.user_id == person.user_id:
         return False
-    if admin.is_vendor_support or person.is_vendor_support or not person.person:
+    if admin.is_vendor_support or person.is_vendor_support or not (admin.person and person.person):
         return False
     if person.is_tenant_admin or SECURITY_ADMIN in person.role_keys:
         return False
