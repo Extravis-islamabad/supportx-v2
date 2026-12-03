@@ -1,7 +1,7 @@
 """Who may do what with knowledge (WP-033; D-108 (1), (4), (7); REQ-KB-043, 044, 048).
 
 Permissions (D-108 (7)): `knowledge.view`, `create`, `edit_own`, `edit_any`, `delete`, `submit`,
-`approve`, `withdraw`, `manage_topics`, `manage_types`, `manage_settings`.
+`approve`, `withdraw`, `manage_topics`, `manage_types`, `manage_settings`, `import`.
 
 `knowledge.view` scopes:
 - `all`: every article (knowledge managers, admins);
@@ -35,6 +35,7 @@ WITHDRAW = "knowledge.withdraw"
 MANAGE_TOPICS = "knowledge.manage_topics"
 MANAGE_TYPES = "knowledge.manage_types"
 MANAGE_SETTINGS = "knowledge.manage_settings"
+IMPORT = "knowledge.import"  # WP-060 S7 (REQ-KB-088): article imports, scope `all` only
 
 
 def require(subject: Subject, permission: str) -> None:
@@ -223,19 +224,23 @@ def _audience_overlap(
 
 
 def requester_sees(
-    subject: Subject, department_id: uuid.UUID | None, today: date
+    group_ids: frozenset[uuid.UUID],
+    site_ids: frozenset[uuid.UUID],
+    department_id: uuid.UUID | None,
+    today: date,
 ) -> ColumnElement[bool]:
     """SQL: a requester may read the article (REQ-KB-045, 048; D-108 (1)).
 
     Inside its requester audience (all, or one of the requester's groups, sites or department),
     not withdrawn and not expired. The published version is chosen by the caller; drafts and
-    versions in review never reach a requester.
+    versions in review never reach a requester. Takes the reader's placement, not a subject, so
+    the preview (WP-060 S6) runs it for a chosen audience (`articles.reader_rule`).
     """
     own = KbArticle.own_audience
     audience = case((own.is_(True), KbArticle.requesters), else_=KbTopic.requesters)
     selected = or_(
-        _audience_overlap(KbArticle.req_groups, KbTopic.req_groups, list(subject.group_ids)),
-        _audience_overlap(KbArticle.req_sites, KbTopic.req_sites, list(subject.site_ids)),
+        _audience_overlap(KbArticle.req_groups, KbTopic.req_groups, list(group_ids)),
+        _audience_overlap(KbArticle.req_sites, KbTopic.req_sites, list(site_ids)),
         _audience_overlap(
             KbArticle.req_departments,
             KbTopic.req_departments,

@@ -1046,6 +1046,8 @@ export const ur: LabelResource = {
   'errors.invalid_choice': 'یہ قدر دستیاب انتخاب میں سے نہیں۔',
   'errors.invalid_cursor': 'یہ صفحہ لنک اب درست نہیں۔ پہلے صفحے سے شروع کریں۔',
   'errors.invalid_date': 'تاریخ لکھیں، جیسے 2026-11-30۔',
+  'errors.invalid_display_id': 'یہ KB-12 جیسی مضمون کی آئی ڈی نہیں ہے۔',
+  'errors.invalid_email': 'یہ ای میل پتہ نہیں ہے۔',
   'errors.invalid_etag':
     'اس تبدیلی کے ساتھ بھیجا گیا آئٹم کا ورژن درست نہیں۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
   'errors.invalid_filter': 'فلٹر لاگو نہیں ہو سکا۔ نمایاں کی گئی شرط دیکھیں۔',
@@ -1092,6 +1094,15 @@ export const ur: LabelResource = {
   'errors.kb_draft_exists': 'اس زبان میں ایک مسودہ پہلے سے کھلا ہے۔ اسی پر کام جاری رکھیں۔',
   'errors.kb_draft_in_review': 'یہ نسخہ جائزے میں ہے اور ابھی بدلا نہیں جا سکتا۔',
   'errors.kb_draft_not_found': 'اس زبان میں اس مضمون کا کوئی مسودہ نہیں۔',
+  'errors.kb_import_file_not_readable': '{{csv}} یا {{xlsx}} فائل استعمال کریں۔',
+  'errors.kb_import_file_purged': 'اس درآمد کی فائل 90 دن بعد ہٹا دی گئی۔ اسے دوبارہ اپ لوڈ کریں۔',
+  'errors.kb_import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
+  'errors.kb_import_no_match': 'اس آئی ڈی کا کوئی مضمون نہیں۔',
+  'errors.kb_import_not_checked': 'صرف مکمل آزمائشی جانچ چلائی جا سکتی ہے۔',
+  'errors.kb_import_not_found': 'یہ درآمد موجود نہیں۔',
+  'errors.kb_import_not_yours': 'یہ فائل صرف وہی چلا سکتا ہے جس نے اسے جانچا۔',
+  'errors.kb_import_update_not_allowed':
+    'اس درآمد میں تازہ کاری بند ہے: مضمون کی آئی ڈی خالی چھوڑیں۔',
   'errors.kb_link_not_found': 'یہ ربط اب موجود نہیں۔',
   'errors.kb_not_a_draft': 'صرف مسودہ جائزے کے لیے بھیجا جا سکتا ہے۔',
   'errors.kb_not_in_review': 'یہ ورژن جائزے کا منتظر نہیں ہے۔',
@@ -1485,15 +1496,20 @@ export const ur: LabelResource = {
   'errors.timer_running': 'اس ریکارڈ پر آپ کا ٹائمر پہلے سے چل رہا ہے۔',
   'errors.too_many_favourites': 'آپ زیادہ سے زیادہ {{max}} رپورٹس کو ستارہ لگا سکتے ہیں۔',
   'errors.too_many_files': 'ایک ساتھ بہت زیادہ فائلیں: زیادہ سے زیادہ {{max}}۔',
+  'errors.too_many_keywords': 'زیادہ سے زیادہ 30 کلیدی الفاظ لکھیں۔',
   'errors.too_many_moves': 'ایک لائف سائیکل میں زیادہ سے زیادہ {{max}} منتقلیاں ہو سکتی ہیں۔',
   'errors.too_many_reminders':
     'اس درخواست کے منظور کنندگان کو پہلے ہی {{max}} بار یاد دلایا جا چکا ہے۔',
   'errors.too_many_rules': 'ہر ریکارڈ قسم کے لیے زیادہ سے زیادہ {{max}} قاعدے۔',
+  'errors.topic_name_too_long': 'کسی موضوع کا نام 120 حروف سے لمبا ہے۔',
+  'errors.topic_path_empty_part': 'موضوع کے راستے میں دو ترچھی لکیروں کے بیچ خالی حصہ ہے۔',
+  'errors.topic_too_deep': 'موضوعات زیادہ سے زیادہ 6 درجے گہرے ہو سکتے ہیں۔',
   'errors.transition_condition_not_met':
     'حالت کی یہ تبدیلی اس وقت اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_allowed': 'حالت کی یہ تبدیلی اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_found': 'حالت کی یہ تبدیلی لائف سائیکل کا حصہ نہیں۔',
   'errors.unauthenticated': 'جاری رکھنے کے لیے براہِ کرم سائن اِن کریں۔',
+  'errors.unknown_article_type': 'مضمون کی یہ قسم موجود نہیں یا بند ہے۔',
   'errors.unknown_record_type': 'اس قسم کے ریکارڈ کے لیے آٹومیشن دستیاب نہیں۔',
   'errors.unsupported_media_type': 'یہ فائل یا مواد کی قسم معاون نہیں۔',
   'errors.user_disabled':
@@ -1502,6 +1518,7 @@ export const ur: LabelResource = {
     'آپ کے ادارے میں ایک اور اکاؤنٹ پہلے سے یہ ای میل پتہ استعمال کرتا ہے۔',
   'errors.user_not_found': 'صارف نہیں ملا۔',
   'errors.validation_failed': 'کچھ فیلڈز پر توجہ درکار ہے۔',
+  'errors.value_too_long': 'یہ قدر بہت لمبی ہے۔',
   'errors.vendor_in_use':
     'ریکارڈز ابھی بھی اس وینڈر کا نام لیتے ہیں ({{used}})۔ اس کے بجائے اسے غیر فعال کریں۔',
   'errors.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',

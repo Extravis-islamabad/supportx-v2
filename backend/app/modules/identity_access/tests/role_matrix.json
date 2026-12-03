@@ -253,6 +253,9 @@
   "knowledge.edit_own": [
    "own"
   ],
+  "knowledge.import": [
+   "all"
+  ],
   "knowledge.manage_settings": [
    "all"
   ],
@@ -290,6 +293,9 @@
   ],
   "knowledge.edit_own": [
    "own"
+  ],
+  "knowledge.import": [
+   "all"
   ],
   "knowledge.manage_settings": [
    "all"

@@ -290,6 +290,32 @@ async def read_image(
     )
 
 
+async def read_file(
+    session: AsyncSession,
+    services: FileServices,
+    actor: Actor,
+    file_id: uuid.UUID,
+    *,
+    max_bytes: int,
+) -> bytes:
+    """The whole plaintext of an openable file the actor may see (a knowledge import, WP-060 S7).
+
+    The owner module's background job reads its own upload as the person who made it: the
+    owner check, the scan state (a blocked or unscanned file never opens) and the size cap
+    first, then the bytes. `file_not_ready` (409) while the scan has not cleared it.
+    """
+    storage, keyring = services.require_storage()
+    found = await authorize(session, actor, file_id, Action.VIEW)
+    stored = found.file
+    _require_openable(services, stored)
+    if stored.size > max_bytes:
+        raise ValidationFailed(code="file_too_large", params={"limit_mb": max(1, max_bytes >> 20)})
+    key = await data_key(session, keyring, stored.data_key_id)
+    return await blobs.read_all(
+        storage, stored.object_key, data_key=key, file_id=stored.id, size=stored.size
+    )
+
+
 DELETE_GRACE = timedelta(hours=24)
 
 

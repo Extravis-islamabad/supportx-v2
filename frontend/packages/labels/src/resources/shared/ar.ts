@@ -342,6 +342,7 @@ export const ar: LabelResource = {
   // WP-040: the connector catalogue.
   'nav.admin_integrations': 'التكاملات',
   'nav.admin_knowledge': 'المعرفة',
+  'nav.admin_knowledge_import': 'استيراد المقالات',
   'nav.admin_licence': 'الترخيص والخطة',
   'nav.admin_mail': 'البريد',
   'nav.admin_notifications': 'الإشعارات',
@@ -845,6 +846,9 @@ export const ar: LabelResource = {
     'منطقة زمنية، تنسيق التاريخ، بداية الأسبوع، السنة المالية، عملة، لغات، دولة',
   'setup.page.integrations.description': 'الموصلات والأدلة مثل Entra ID وLDAP.',
   'setup.page.integrations.keywords': 'تكاملات، موصلات، دليل، مزامنة',
+  'setup.page.knowledge-import.description':
+    'استيراد مقالات المعرفة من ملف CSV أو Excel، مع تجربة أولًا.',
+  'setup.page.knowledge-import.keywords': 'معرفة، مقالات، استيراد، CSV، Excel، رفع، تجربة',
   'setup.page.knowledge.description': 'ترقيم المقالات والموافقات وأنواع المقالات.',
   'setup.page.knowledge.keywords': 'معرفة، مقالات، موافقات، أنواع المقالات، ترقيم، بادئة',
   'setup.page.licence.description': 'إصدارك وما يتضمنه وكم يُستخدم منه.',

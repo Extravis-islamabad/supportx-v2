@@ -17,7 +17,7 @@ any tenant has a settings row, an invite with a type or a later round, or a test
 record (rule 5h).
 
 Revision ID: 0216
-Revises: 0219
+Revises: 0220
 Created: 2026-12-01
 """
 
@@ -29,8 +29,8 @@ from alembic import op
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0216"
-# Re-pointed onto main's head (0219); again at its queue turn if main moves.
-down_revision: str | None = "0219"
+# Re-pointed onto main's head (0220); again at its queue turn if main moves.
+down_revision: str | None = "0220"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

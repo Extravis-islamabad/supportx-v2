@@ -357,6 +357,58 @@ class KbVote(TenantEntity):
     comment: Mapped[str | None] = mapped_column(Text)
 
 
+class KbImport(TenantEntity):
+    """One CSV or Excel file of articles (WP-060 S7; REQ-KB-088), imported in the background.
+
+    The file itself is a stored file of the shared files service (owner `kb_import`: encrypted,
+    virus-scanned, counted in the storage quota), kept with the job for its history (AC4), never
+    a column here. A dry run applies every row inside a savepoint it rolls back and ends
+    `checked` (AC1); running it queues the same file for real. Results keep counts, per-row
+    outcomes and problems (row, column, code: never a cell's value), and the topics it made.
+    `created_by` is who ran it.
+    """
+
+    __tablename__ = "kb_imports"
+    __table_args__ = (
+        Index("ix_kb_imports_tenant_created", "tenant_id", "created_at", "id"),
+        Index(
+            "ix_kb_imports_pending",
+            "tenant_id",
+            "created_at",
+            postgresql_where=text("status IN ('queued', 'running') AND deleted_at IS NULL"),
+        ),
+    )
+
+    mode: Mapped[str] = mapped_column(String(20))
+    dry_run: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # Asked for, and allowed: the importer holds knowledge.approve at `all` (else drafts).
+    publish: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    file_name: Mapped[str] = mapped_column(String(255))
+    file_format: Mapped[str] = mapped_column(String(10))
+    file_id: Mapped[uuid.UUID | None]
+    # When the kept file was deleted after FILE_RETENTION_DAYS (file_id is then empty).
+    file_purged_at: Mapped[datetime | None]
+    status: Mapped[str] = mapped_column(String(20), server_default="queued")
+    total: Mapped[int] = mapped_column(Integer, server_default="0")
+    processed: Mapped[int] = mapped_column(Integer, server_default="0")
+    created_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    updated_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    failed_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    # Topics a dry run would make (each path part once per job), and the ones a run made.
+    topics_planned: Mapped[int] = mapped_column(Integer, server_default="0")
+    topics_created: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid), server_default="{}")
+    # Any: [{"row": 12, "field": "owner_email", "code": "owner_not_staff"}, ...] (codes only).
+    problems: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    # Any: [{"row": 2, "outcome": "created", "new_topics": 1}, ...]: what each good row did.
+    results: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    failure: Mapped[str | None] = mapped_column(String(50))
+    failure_detail: Mapped[str | None] = mapped_column(String(100))
+    checked_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+
+
 REMINDER_KINDS = ("review_soon", "expiry_soon")
 
 
