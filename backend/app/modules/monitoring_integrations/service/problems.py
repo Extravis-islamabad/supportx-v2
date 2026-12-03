@@ -45,7 +45,7 @@ from app.core.errors import AppError, ServiceUnavailable
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.core.valkey import client as valkey_client
-from app.modules import integrations
+from app.modules import integrations, licensing
 from app.modules.audit import (
     SystemLogCode,
     SystemLogEntryIn,
@@ -64,14 +64,17 @@ from app.modules.monitoring_integrations.infra.models import (
 )
 from app.modules.monitoring_integrations.infra.monetx_client import MonitoringUnavailableError
 from app.modules.monitoring_integrations.service import incident_port
-from app.modules.monitoring_integrations.service.connections import OWNER_KIND, client_for
+from app.modules.monitoring_integrations.service.connections import (
+    FEATURE,
+    OWNER_KIND,
+    client_for,
+)
 from app.modules.monitoring_integrations.service.incident_port import (
     NOTE_OPENED,
     IncidentRef,
     IncidentRefused,
     NewIncident,
 )
-from app.modules.monitoring_integrations.service.writable import may_write
 from app.shared.crypto import signing
 from app.shared.events import record_event
 
@@ -502,9 +505,12 @@ async def _known(
 
     The tenant comes only from the URL (parsed as a UUID): no secret is found for a connection
     of another tenant, a removed or disabled one, or a tenant without MonetX in its plan.
+
+    A read-only licence still receives: MonetX alerts are intake (D-201, ADR-055 §5), which the
+    read-only state doesn't stop; it blocks people's edits, not what arrives.
     """
-    if not await may_write(tenant):
-        return [], None  # unlicensed or read-only: the same refusal (the HMAC still runs)
+    if not await licensing.has_feature(tenant, FEATURE):
+        return [], None  # unlicensed: refused like an unknown connection (the HMAC still runs)
     async with database.tenant_session(TenantContext(tenant)) as session:
         row = await session.scalar(
             select(MonitoringConnection).where(
@@ -620,11 +626,11 @@ async def catch_up(
 ) -> dict[str, int]:
     """Read problems changed since the cursor and handle each; the cursor moves on success.
 
-    A tenant whose licence doesn't allow writes (read-only, invalid) or lacks MonetX is skipped:
-    logged, nothing read, the cursor left where it is (so nothing is lost once it's writable).
+    A tenant without MonetX in its plan is skipped: logged, nothing read, the cursor left where
+    it is. A read-only licence still catches up: alerts are intake (D-201, ADR-055 §5).
     """
-    if not await may_write(tenant):
-        log.info("monitoring_problems_skipped_not_writable", tenant_id=str(tenant))
+    if not await licensing.has_feature(tenant, FEATURE):
+        log.info("monitoring_problems_skipped_not_licensed", tenant_id=str(tenant))
         return {}
     now = datetime.now(UTC)
     async with database.tenant_session(TenantContext(tenant)) as session:

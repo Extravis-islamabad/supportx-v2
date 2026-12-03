@@ -142,7 +142,7 @@ async def test_a_database_outage_holds_the_message_and_never_counts_as_an_attemp
         connectivity=connectivity,
     )
     message = FakeMessage()
-    assert await runner._process_through_outages(message, _envelope()) is True  # type: ignore[arg-type]  # noqa: SLF001
+    assert await runner._process_through_outages(message, _envelope()) == "applied"  # type: ignore[arg-type]  # noqa: SLF001
     assert handled == ["done"]
     assert message.calls == ["in_progress", "in_progress"]  # held, never naked or dead-lettered
     assert connectivity.connected

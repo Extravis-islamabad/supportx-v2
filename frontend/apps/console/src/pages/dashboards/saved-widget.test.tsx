@@ -1,0 +1,192 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { fakeIncidentCatalogue } from '@supportx/api-client/testing';
+import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { scriptedRealtime } from '@supportx/realtime/testing';
+
+import { App } from '../../App';
+import { consoleApi, fakeSession } from '../../test/api';
+
+// DSH-010: a widget of a saved report runs that report, and says so once it is deleted.
+// DSH-015: a viewer may show the chart with its table below ("Chart and table"), for them only.
+
+vi.mock('../../../../../packages/charts/node_modules/echarts/core', async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  init: () => ({
+    on: () => undefined,
+    setOption: () => undefined,
+    resize: () => undefined,
+    dispose: () => undefined,
+  }),
+}));
+
+let restore: () => void = () => undefined;
+afterEach(() => {
+  restore();
+  setDefaultClientFactory(inertClientFactory);
+});
+
+const ME = fakeSession().user.id;
+const LIVE = '01900000-0000-7000-8000-00000000e001';
+const DELETED = '01900000-0000-7000-8000-00000000e002';
+const HIDDEN = '01900000-0000-7000-8000-00000000e003';
+const widget = (id: string, ref: string, x: number) => ({
+  id,
+  title: `Saved ${id}`,
+  report_ref: ref,
+  place: { x, y: 0, w: 4, h: 4 },
+});
+const BOARD = {
+  ref: '01900000-0000-7000-8000-00000000d0e1',
+  builtin: null,
+  name: 'Saved board',
+  names: {},
+  description: null,
+  owner_id: ME,
+  shared: false,
+  group_id: null,
+  group_removed: false,
+  copied_from: null,
+  body: {
+    widgets: [widget('live', LIVE, 0), widget('deleted', DELETED, 4), widget('hidden', HIDDEN, 8)],
+    filters: {},
+  },
+  version: 1,
+  updated_at: null,
+  can_edit: true,
+};
+const DEFINITION = {
+  schema_version: 1,
+  entity: 'incident',
+  measures: ['open_count'],
+  group_by: [{ field: 'priority', bucket: null }],
+  chart: 'bar',
+  order: 'key',
+  percent: false,
+};
+const SAVED = {
+  id: LIVE,
+  name: 'Open by priority (mine)',
+  description: null,
+  folder_id: null,
+  owner_id: ME,
+  copied_from: null,
+  definition: DEFINITION,
+  can_edit: true,
+  updated_at: '2026-12-01T10:00:00Z',
+  version: 3,
+};
+const RESULT = {
+  entity: 'incident',
+  list_path: 'incidents',
+  as_of: '2026-12-03T10:00:00Z',
+  time_zone: 'UTC',
+  groups: [{ field: 'priority', bucket: null, kind: 'enum', label_prefix: 'priority' }],
+  measures: [{ code: 'open_count', unit: 'count', better: 'down' }],
+  rows: [{ keys: ['p1'], values: [4], drill: null }],
+  totals: [4],
+  truncated: false,
+  drill_all: null,
+};
+const problem = (code: string) => ({
+  status: 404,
+  body: {
+    type: 'about:blank',
+    title: 'Not Found',
+    status: 404,
+    code,
+    message_key: `errors.${code}`,
+    params: {},
+    errors: [],
+  },
+});
+
+function start(saved: () => unknown = () => ({ body: SAVED })) {
+  const realtime = scriptedRealtime();
+  setDefaultClientFactory(realtime.factory);
+  window.history.pushState({}, '', `/dashboards/${BOARD.ref}`);
+  const fake = consoleApi({
+    me: fakeSession(),
+    routes: {
+      'GET /api/v1/dashboards': {
+        body: { items: [BOARD], favourites: [], home: BOARD.ref, home_chosen: true },
+      },
+      [`GET /api/v1/dashboards/${BOARD.ref}`]: { body: BOARD },
+      [`GET /api/v1/reports/${LIVE}`]: saved,
+      [`GET /api/v1/reports/${DELETED}`]: problem('report_deleted'),
+      [`GET /api/v1/reports/${HIDDEN}`]: problem('report_not_found'),
+      'POST /api/v1/reports/run': { body: RESULT },
+      'GET /api/v1/reports/library': {
+        body: { builtin: [], folders: [], reports: [], favourites: [] },
+      },
+      'GET /api/v1/reports/entities/incident': {
+        body: { entity: 'incident', list_path: 'incidents', fields: [], measures: [] },
+      },
+      'GET /api/v1/incidents/settings': { body: fakeIncidentCatalogue() },
+      'GET /api/v1/incidents/categories': { body: [] },
+      'GET /api/v1/custom-fields': { body: [] },
+      'GET /api/v1/organization/groups': { body: [] },
+      'GET /api/v1/organization/sites': { body: [] },
+      'GET /api/v1/organization/departments': { body: [] },
+      'GET /api/v1/organization/desks': { body: [] },
+      'GET /api/v1/realtime/lists/incidents': { body: { channels: [] } },
+    } as never,
+  });
+  restore = fake.restore;
+  render(<App />);
+  return { fake, realtime };
+}
+
+describe('dashboard widgets of saved reports (DSH-010)', () => {
+  it('runs the saved report; a deleted one says deleted; one never shared stays unavailable', async () => {
+    const { fake } = start();
+    const live = await screen.findByTestId('widget-live');
+    await waitFor(() => {
+      const runs = fake.find('POST', '/api/v1/reports/run').map((r) => JSON.stringify(r.body));
+      expect(runs.some((r) => r.includes('"priority"'))).toBe(true);
+    });
+    expect(within(live).queryByTestId('widget-missing-live')).toBeNull();
+    expect((await screen.findByTestId('widget-missing-deleted')).textContent).toBe(
+      'The report behind this widget has been deleted.',
+    );
+    expect((await screen.findByTestId('widget-missing-hidden')).textContent).toBe(
+      'The report behind this widget is not available to you.',
+    );
+  });
+
+  it('a report deleted while on screen turns into the deleted message, live', async () => {
+    let gone = false;
+    const { realtime } = start(() => (gone ? problem('report_deleted') : { body: SAVED }));
+    await waitFor(() => {
+      expect(screen.getByTestId('widget-type-live')).toBeDefined();
+    });
+    gone = true;
+    act(() => {
+      realtime.publish(`:user:${ME}`, { type: 'reports.changed', ids: [LIVE] });
+    });
+    expect((await screen.findByTestId('widget-missing-live')).textContent).toBe(
+      'The report behind this widget has been deleted.',
+    );
+  });
+});
+
+describe('a widget as chart and table (DSH-015)', () => {
+  it('shows the table open below the chart, for this viewer only (nothing is saved)', async () => {
+    const { fake } = start();
+    const type = await screen.findByTestId('widget-type-live');
+    const live = screen.getByTestId('widget-live');
+    // Before: the table is folded away under the chart.
+    await waitFor(() => {
+      expect(within(live).getByTestId('report-table').closest('details')).not.toBeNull();
+    });
+    fireEvent.mouseDown(within(type).getByRole('combobox'));
+    fireEvent.click(await screen.findByTitle('Chart and table'));
+    await waitFor(() => {
+      expect(within(live).getByTestId('report-table').closest('details')).toBeNull();
+    });
+    expect(within(type).getByRole('img', { name: 'Chart and table' })).toBeDefined();
+    expect(fake.find('PATCH', `/api/v1/dashboards/${BOARD.ref}`)).toHaveLength(0);
+    expect(fake.find('PUT', `/api/v1/dashboards/${BOARD.ref}`)).toHaveLength(0);
+  });
+});

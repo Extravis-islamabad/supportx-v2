@@ -27,6 +27,7 @@ from app.modules.identity_access.infra.keycloak_admin import (
 from app.modules.identity_access.infra.models import IdentitySettings
 from app.modules.identity_access.service.identity_settings import get_identity_settings
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -85,6 +86,7 @@ def handler(
 
 PASSWORD_POLICY_APPLY = ConsumerSpec(
     name="identity_access__password_policy_apply",
+    when_read_only=Keep("D-201: security and audit keep running"),
     event_types=(PasswordPolicyChanged.event_type,),
     handler=handler(),
 )

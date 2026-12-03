@@ -14,6 +14,7 @@ from app.core.valkey import client as valkey_client
 from app.modules.licensing.events import EntitlementChanged
 from app.modules.licensing.infra.cache import ValkeyEntitlementCache
 from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -51,6 +52,7 @@ def handler(
 
 CACHE_INVALIDATION = ConsumerSpec(
     name=CONSUMER_NAME,
+    when_read_only=Keep("D-201: licence changes reach every process"),
     event_types=(EntitlementChanged.event_type,),
     handler=handler(),
     transactional=False,

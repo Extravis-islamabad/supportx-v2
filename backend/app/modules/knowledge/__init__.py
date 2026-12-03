@@ -36,6 +36,7 @@ from app.modules.knowledge.service.access import (
 )
 from app.modules.knowledge.service.file_access import FILE_ACCESS
 from app.modules.knowledge.service.import_files import IMPORT_FILE_ACCESS
+from app.modules.knowledge.service.imports import WHEN_READ_ONLY as IMPORTS_WHEN_READ_ONLY
 from app.modules.knowledge.service.imports import run_kb_imports
 from app.modules.knowledge.service.owners import OWNER_DEACTIVATED
 from app.modules.knowledge.service.realtime import CHANNELS, ROUTES
@@ -114,9 +115,16 @@ module = ModuleSpec(
     on_startup=[_startup],
     on_shutdown=[_shutdown],
     schedules=[
-        ScheduleSpec("knowledge__review_due", 3600, notifications.review_due_sweep),
+        ScheduleSpec(
+            "knowledge__review_due",
+            3600,
+            notifications.review_due_sweep,
+            when_read_only=notifications.REVIEW_DUE_WHEN_READ_ONLY,
+        ),
         # WP-060 S7: queued article imports, on the assets__imports pattern.
-        ScheduleSpec("knowledge__imports", 5, run_kb_imports),
+        ScheduleSpec(
+            "knowledge__imports", 5, run_kb_imports, when_read_only=IMPORTS_WHEN_READ_ONLY
+        ),
     ],
 )
 

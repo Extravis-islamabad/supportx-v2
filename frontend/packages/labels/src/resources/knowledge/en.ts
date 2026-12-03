@@ -31,6 +31,8 @@ export const en = {
     'The person who started this import may no longer import articles, so it was not run.',
   'kb_import_failure.missing_column': 'The file needs the column {{column}}.',
   'kb_import_failure.no_header': 'The first row must name the columns.',
+  'kb_import_failure.read_only_mode':
+    'The licence is read-only, so queued imports do not run. Import the file again once the licence is restored.',
   'kb_import_failure.too_many_columns': 'The file has too many columns.',
   'kb_import_failure.too_many_rows': 'The file has more than {{max_rows}} rows.',
   'kb_import_failure.unexpected': 'The import stopped unexpectedly. Try again.',

@@ -21,6 +21,7 @@ import { useLocation, useNavigate, useParams } from 'react-router';
 
 import {
   ApiError,
+  isApiError,
   useCreateReport,
   useDeleteReport,
   useIncidentCatalogue,
@@ -160,7 +161,11 @@ export function ReportPage() {
   if (!allowed) return <NoAccess titleKey="nav.reports" />;
   const loading = code !== undefined ? library.isPending : saved.isPending;
   if (base === null) {
-    return loading ? null : <Result status="404" title={t('errors.report_not_found')} />;
+    // A report the person could see that was deleted is named as such (DSH-010).
+    const gone = isApiError(saved.error) && saved.error.code === 'report_deleted';
+    return loading ? null : (
+      <Result status="404" title={t(gone ? 'errors.report_deleted' : 'errors.report_not_found')} />
+    );
   }
   // Keyed by report: another report starts from its definition; a newer save of this one is
   // taken by the view itself (kept edits meet it in the conflict dialog, QA WP-029 BUG-05).
@@ -499,6 +504,17 @@ function ReportView({ latest }: { latest: Base }) {
           style={{ marginTop: SPACE.xs }}
           data-testid="report-result"
         >
+          {(result.withheld_groups > 0 || result.totals_withheld) && (
+            <Alert
+              type="info"
+              showIcon
+              message={t('reports.small_groups_withheld', {
+                minimum: isolate(String(result.minimum_group ?? '')),
+              })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-withheld"
+            />
+          )}
           <Results
             result={result}
             definition={toRun}
@@ -681,7 +697,8 @@ export function Results({
   result: ReportResult;
   definition: ReportDefinition;
   words: ReportWords;
-  view: 'chart' | 'table';
+  /** Both (a dashboard viewer's choice, DSH-015): the chart with its table open below. */
+  view: 'chart' | 'table' | 'both';
   /** Absent when the source has no list to open (survey results): nothing is clickable. */
   onDrill?: (row: ReportRow) => void;
   onDrillAll?: () => void;
@@ -851,10 +868,14 @@ export function Results({
           if (onDrill !== undefined && rows?.length === 1 && rows[0]) onDrill(rows[0]);
         }}
       />
-      <details>
-        <summary>{t('reports.data_table')}</summary>
-        {table}
-      </details>
+      {view === 'both' ? (
+        table
+      ) : (
+        <details>
+          <summary>{t('reports.data_table')}</summary>
+          {table}
+        </details>
+      )}
     </Space>
   );
 }

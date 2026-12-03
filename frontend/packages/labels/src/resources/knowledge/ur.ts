@@ -33,6 +33,8 @@ export const ur: LabelResource = {
     'یہ درآمد شروع کرنے والا فرد اب مضامین درآمد نہیں کر سکتا، اس لیے یہ نہیں چلی۔',
   'kb_import_failure.missing_column': 'فائل میں کالم {{column}} ضروری ہے۔',
   'kb_import_failure.no_header': 'پہلی قطار میں کالموں کے نام ہونے چاہییں۔',
+  'kb_import_failure.read_only_mode':
+    'لائسنس صرف پڑھنے کے لیے ہے، اس لیے قطار میں موجود درآمدات نہیں چلتیں۔ لائسنس بحال ہونے کے بعد فائل دوبارہ درآمد کریں۔',
   'kb_import_failure.too_many_columns': 'فائل میں بہت زیادہ کالم ہیں۔',
   'kb_import_failure.too_many_rows': 'فائل میں {{max_rows}} سے زیادہ قطاریں ہیں۔',
   'kb_import_failure.unexpected': 'درآمد غیر متوقع طور پر رک گئی۔ دوبارہ کوشش کریں۔',

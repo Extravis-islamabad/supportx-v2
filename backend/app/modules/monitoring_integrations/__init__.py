@@ -40,6 +40,9 @@ from app.modules.monitoring_integrations.service.problems import (
     problems_schedule,
 )
 from app.modules.monitoring_integrations.service.realtime import ROUTES
+from app.modules.monitoring_integrations.service.topology import (
+    WHEN_READ_ONLY as TOPOLOGY_WHEN_READ_ONLY,
+)
 from app.modules.monitoring_integrations.service.topology import topology_schedule
 from app.shared.connectors.ports import ConnectorCategory
 from app.shared.labels import plain_label
@@ -81,7 +84,12 @@ module = ModuleSpec(
     permissions=(PermissionSpec(MANAGE),),
     schedules=[
         # Every minute: each connection's hourly import, or its "run now".
-        ScheduleSpec("monitoring_integrations__topology", 60, topology_schedule),
+        ScheduleSpec(
+            "monitoring_integrations__topology",
+            60,
+            topology_schedule,
+            when_read_only=TOPOLOGY_WHEN_READ_ONLY,
+        ),
         # Every 15 s: the watched CIs' health, so a change reaches open screens live.
         ScheduleSpec("monitoring_integrations__health", 15, refresh_schedule),
         # Every 5 minutes: each connection's problem catch-up (S7a, as approved and documented).

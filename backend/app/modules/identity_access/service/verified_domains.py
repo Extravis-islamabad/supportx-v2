@@ -57,6 +57,7 @@ from app.modules.identity_access.infra.models import VerifiedDomain
 from app.shared.clock import system_clock
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.history import stale_version
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -302,6 +303,7 @@ async def on_domain_changed(envelope: EventEnvelope, session: AsyncSession | Non
 
 DOMAIN_SYNC = ConsumerSpec(
     name="identity_access__verified_domain_sync",
+    when_read_only=Keep("D-201: security and audit keep running"),
     event_types=(VerifiedDomainChanged.event_type,),
     handler=on_domain_changed,
 )

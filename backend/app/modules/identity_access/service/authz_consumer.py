@@ -15,6 +15,7 @@ from app.core.logging import get_logger
 from app.core.valkey import client as valkey_client
 from app.modules.identity_access.service.policy import ValkeySubjectCache
 from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -58,6 +59,7 @@ def handler(
 
 AUTHZ_INVALIDATION = ConsumerSpec(
     name="identity_access__invalidate_authz",
+    when_read_only=Keep("D-201: security and audit keep running"),
     event_types=TRIGGERS,
     handler=handler(),
     transactional=False,

@@ -198,6 +198,9 @@ from app.modules.identity_access.service.people import (
     person_placement,
     register_people_usage,
 )
+from app.modules.identity_access.service.people_import import (
+    WHEN_READ_ONLY as PEOPLE_IMPORTS_WHEN_READ_ONLY,
+)
 from app.modules.identity_access.service.people_import import run_people_imports
 from app.modules.identity_access.service.person_data import (
     ERASE_BATCH,
@@ -291,6 +294,11 @@ from app.shared.realtime import (
     realtime_user,
 )
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
+
+# Read-only licences (ADR-055, D-201): what this module keeps running.
+_KEEP_SECURITY = Keep("D-201: security and audit keep running")
+_KEEP_ERASURE = Keep("D-201: erasure and privacy keep running")
 
 log = get_logger(__name__)
 
@@ -581,27 +589,68 @@ module = ModuleSpec(
     # Licensed technician seats (WP-009); requesters are never counted.
     usage_counters={"technicians": count_technicians},
     schedules=[
-        ScheduleSpec("identity_access__sign_in_log_purge", 86400, sign_in_log.purge_schedule),
-        ScheduleSpec("identity_access__people_imports", 5, run_people_imports),
+        ScheduleSpec(
+            "identity_access__sign_in_log_purge",
+            86400,
+            sign_in_log.purge_schedule,
+            when_read_only=_KEEP_ERASURE,
+        ),
+        ScheduleSpec(
+            "identity_access__people_imports",
+            5,
+            run_people_imports,
+            when_read_only=PEOPLE_IMPORTS_WHEN_READ_ONLY,
+        ),
         # Keycloak's login errors into the sign-in log (WP-057 S1b; supportx-events, view-events).
-        ScheduleSpec("identity_access__sign_in_import", 60, sign_in_import.import_schedule),
+        ScheduleSpec(
+            "identity_access__sign_in_import",
+            60,
+            sign_in_import.import_schedule,
+            when_read_only=_KEEP_SECURITY,
+        ),
         # Past the MFA grace period: Keycloak's enrol actions (WP-039 session 3, REQ-SEC-024).
-        ScheduleSpec("identity_access__mfa_enforce", 3600, mfa.enforce_schedule),
+        ScheduleSpec(
+            "identity_access__mfa_enforce",
+            3600,
+            mfa.enforce_schedule,
+            when_read_only=_KEEP_SECURITY,
+        ),
         # Sign-in certificates and client secrets about to run out (WP-057 S2b-2, REQ-SEC-011).
-        ScheduleSpec("identity_access__expiry_alerts", 86400, expiry_alerts.expiry_schedule),
+        ScheduleSpec(
+            "identity_access__expiry_alerts",
+            86400,
+            expiry_alerts.expiry_schedule,
+            when_read_only=_KEEP_SECURITY,
+        ),
         # REQ-SEC-010 (WP-057 S5d): domain checks, lapses and the Keycloak reconcile.
-        ScheduleSpec("identity_access__verified_domains", 86400, verified_domains.check_schedule),
+        ScheduleSpec(
+            "identity_access__verified_domains",
+            86400,
+            verified_domains.check_schedule,
+            when_read_only=_KEEP_SECURITY,
+        ),
         # ADR-031: the clients' tenant addresses are registered by the short job, not the worker
         # (D-190: no long-running Keycloak credential; workers/sign_in_addresses.py).
         # Sign-in key ring changes claimed at start-up, into every tenant's audit log (D-162).
-        ScheduleSpec("identity_access__session_key_announce", 30, announce_session_keys),
+        ScheduleSpec(
+            "identity_access__session_key_announce",
+            30,
+            announce_session_keys,
+            when_read_only=_KEEP_SECURITY,
+        ),
         # GDPR erasures (ADR-052): expire unapproved requests, run approved ones step by step.
-        ScheduleSpec("identity_access__person_erasures", 30, erasure_job.erasure_schedule),
+        ScheduleSpec(
+            "identity_access__person_erasures",
+            30,
+            erasure_job.erasure_schedule,
+            when_read_only=_KEEP_ERASURE,
+        ),
         # WP-057 S4c-1 (D-173): grants end within 30 s; removals retried; stuck ones told once.
         ScheduleSpec(
             "identity_access__support_grants",
             support_grant_job.EVERY_SECONDS,
             support_grant_job.support_grant_schedule,
+            when_read_only=_KEEP_SECURITY,
         ),
     ],
 )

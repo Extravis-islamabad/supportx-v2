@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.logging import get_logger
 from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.tenants import Keep
 
 log = get_logger("events")
 
@@ -34,6 +35,7 @@ def _enabled(settings: Settings) -> bool:
 
 DEV_EVENT_LOGGER = ConsumerSpec(
     name="system__dev_event_logger",
+    when_read_only=Keep("D-201: housekeeping keeps running"),
     event_types=(">",),
     handler=log_event,
     transactional=False,

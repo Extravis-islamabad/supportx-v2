@@ -26,6 +26,73 @@ describe('licence banners', () => {
     expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
   });
 
+  it('read-only: licence admins also see what is paused, in labels (ADR-055)', async () => {
+    const entitlements = fakeEntitlements({
+      state: 'read_only',
+      state_reason: 'suspended',
+      writable: false,
+    });
+    const fake = fakeApi({
+      'GET /api/v1/entitlements/paused': {
+        body: {
+          writable: false,
+          state: 'read_only',
+          state_reason: 'suspended',
+          paused: ['reports', 'topology_import', 'queued_jobs'],
+        },
+      },
+    });
+    try {
+      renderUi(<LicenceBanners />, { licence: { entitlements, writable: false, isAdmin: true } });
+      const list = await screen.findByTestId('read-only-paused');
+      expect(list.textContent).toContain('Paused until the licence is renewed:');
+      expect(list.textContent).toContain('Scheduled reports');
+      expect(list.textContent).toContain('MonetX topology import');
+      expect(list.textContent).toContain('Imports and bulk jobs');
+      expect(list.textContent).not.toContain('topology_import'); // never the code
+      expect(fake.find('GET', '/api/v1/entitlements/paused')).toHaveLength(1);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('read-only: everyone else gets the banner without asking for the paused list', () => {
+    const entitlements = fakeEntitlements({ writable: false, state: 'read_only' });
+    const fake = fakeApi({});
+    try {
+      renderUi(<LicenceBanners />, { licence: { entitlements, writable: false, isAdmin: false } });
+      expect(screen.getByTestId('read-only-banner')).toBeDefined();
+      expect(screen.queryByTestId('read-only-paused')).toBeNull();
+      expect(fake.find('GET', '/api/v1/entitlements/paused')).toHaveLength(0);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('read-only paused list in Arabic and Urdu', async () => {
+    const entitlements = fakeEntitlements({ writable: false, state: 'read_only' });
+    for (const [locale, text] of [
+      ['ar', 'التقارير المجدولة'],
+      ['ur', 'شیڈول شدہ رپورٹس'],
+    ] as const) {
+      const fake = fakeApi({
+        'GET /api/v1/entitlements/paused': {
+          body: { writable: false, state: 'read_only', state_reason: null, paused: ['reports'] },
+        },
+      });
+      try {
+        const { unmount } = renderUi(<LicenceBanners />, {
+          locale,
+          licence: { entitlements, writable: false, isAdmin: true },
+        });
+        expect((await screen.findByTestId('read-only-paused')).textContent).toContain(text);
+        unmount();
+      } finally {
+        fake.restore();
+      }
+    }
+  });
+
   it('grace: admins get a dismissible banner with the days left; others nothing', () => {
     const entitlements = fakeEntitlements({
       state: 'grace',

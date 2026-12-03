@@ -11,13 +11,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
-from app.core.authorization import require_signed_in
+from app.core.authorization import require_permission, require_signed_in
 from app.core.database import TenantSession
 from app.core.errors import ProblemDetail, ServiceUnavailable
 from app.modules.licensing.domain.catalogue import Edition, Feature, LimitKey
 from app.modules.licensing.domain.entitlement import EntitlementState, StateReason
-from app.modules.licensing.service.entitlements import EntitlementService
+from app.modules.licensing.service.entitlements import EntitlementService, session_tenant
 from app.shared.api.ratelimit import rate_limit
+from app.shared.tenants import PausedCategory
 
 router = APIRouter(
     prefix="/entitlements",
@@ -105,4 +106,37 @@ async def read_entitlements(
             maintenance_until=term.maintenance_until,
             grace_days=term.grace_days,
         ),
+    )
+
+
+class PausedOut(BaseModel):
+    """What background work pauses while the licence is read-only (ADR-055, D-201), for admins.
+
+    `paused` lists every category while the tenant can't write, and nothing otherwise. Codes
+    render through labels (`read_only_paused.*`, `entitlement_reason.*`).
+    """
+
+    writable: bool
+    state: EntitlementState
+    state_reason: StateReason | None
+    paused: list[PausedCategory]
+
+
+@router.get(
+    "/paused",
+    summary="What is paused while read-only",
+    responses={403: {"model": ProblemDetail, "description": "Needs licence.manage."}},
+)
+async def read_paused(
+    session: TenantSession,
+    service: Annotated[EntitlementService, Depends(get_service)],
+    _subject: Annotated[Any, Depends(require_permission("licence.manage"))],  # noqa: ANN401 - identity_access's Subject
+) -> PausedOut:
+    """The licence state and, while it doesn't allow writes, every paused category."""
+    status = await service.writable_state(session_tenant(session).tenant_id, session)
+    return PausedOut(
+        writable=status.allows_writes,
+        state=status.state,
+        state_reason=status.reason,
+        paused=[] if status.allows_writes else list(PausedCategory),
     )

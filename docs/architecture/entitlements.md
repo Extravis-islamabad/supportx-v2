@@ -41,6 +41,64 @@ moves from active to grace to read-only on time without any background job:
 | **read_only** | after the grace period, or the subscription is suspended | people can view and export everything; every change is refused. Nothing is deleted or hidden. |
 | **invalid** | no subscription or licence at all, or not valid yet | no features, no changes |
 
+## Read-only mode and background work (ADR-055, D-201)
+
+HTTP refuses changes from a read-only tenant in the route gate. Background work follows the same
+rule through `app/shared/tenants.py`, and declares what it does for a tenant whose licence does
+not allow writes (`licensing.may_write`: active or grace):
+
+| Policy | Meaning | Where it's applied |
+|---|---|---|
+| `Keep("D-201: <why>")` | runs as normal: an exception D-201 lists (intake, SLA measuring and notifications, backups, audit, security, directory sync) | nothing to do |
+| `Skip(PausedCategory.X)` | not run for that tenant; the admin banner lists `X` as paused | `each_tenant` leaves the tenant out; the consumer runner acks the event as `skipped_read_only` |
+| `Refuse(PausedCategory.QUEUED_JOBS)` | queued-job runners: each job is refused with `read_only_mode` and can be re-run after restore | `each_tenant` yields a `TenantTurn`; the runner stores `turn.refusal()` |
+
+**A new schedule** passes `when_read_only=` on its `ScheduleSpec` and walks tenants with the same
+policy, never with `SELECT audit_tenant_ids()` itself:
+
+```python
+WHEN_READ_ONLY = Skip(PausedCategory.REPORTS)
+
+async def report_schedule(database: Database, settings: Settings) -> None:
+    async for tenant in each_tenant(
+        database, purpose="analytics__report_schedules", when_read_only=WHEN_READ_ONLY
+    ):
+        async with database.tenant_session(TenantContext(tenant)) as session:
+            ...
+
+ScheduleSpec("analytics__report_schedules", 60, report_schedule, when_read_only=WHEN_READ_ONLY)
+```
+
+A `Keep` schedule only declares its policy (`ScheduleSpec(..., when_read_only=Keep("D-201: ..."))`):
+it runs for every tenant as before, so it may keep its own tenant loop, and many are not per
+tenant at all (audit partitions, the session-key announcement). The guard checks the walk for
+`Skip` and `Refuse` schedules only.
+
+**A new consumer** passes `ConsumerSpec(..., when_read_only=Skip(...))` or `Keep("D-201: ...")`.
+With `Skip` the handler is never called for a read-only tenant. The event is claimed in
+`processed_events` with the outcome `skipped_read_only` and its type, one coalesced line goes to
+the system log (`licensing.read_only.events_skipped`), and the event is acknowledged and never
+replayed. Only a transactional consumer can `Skip`, and no consumer can `Refuse`.
+
+**A Temporal activity** that changes records wraps itself with `workers/read_only.py`'s
+`guarded(policy, purpose=..., tenant_of=..., when_skipped=...)`, which returns a normal result the
+workflow understands. The workflow timers use it: `fire` answers False, and `next_wake` answers
+"in 15 minutes", so nothing spins. The SLA timers are `Keep`.
+
+- **The guard:** `backend/tests/test_read_only_guard.py` fails for a schedule or consumer that
+  doesn't declare a policy. Those that existed before D-201 are on its allow-list and count as
+  `Keep` until their lane converts them (the trim; no ratchet).
+- **Restore:** `RESTORE_WINDOW` (24 hours) and `stale_on_restore(due_at, now)` let an action that
+  came due long ago be recorded as skipped instead of run (ADR-055 §6).
+- **No licence check in a process** (licensing not imported, or no entitlement service
+  installed): every tenant counts as writable, with one warning. A tenant whose state can't be
+  read is left out of that run and asked again next time.
+- **Seeing it:** `GET /api/v1/entitlements/paused` (`licence.manage`) answers
+  `{writable, state, state_reason, paused}`. The read-only banner lists `paused` for licence
+  admins (`read_only_paused.*` labels). The metrics are
+  `supportx_read_only_skipped_runs_total{purpose,category}` and
+  `supportx_consumer_skipped_read_only_events_total{consumer}`.
+
 ## How a module declares its feature
 
 One line in the module's `ModuleSpec` (`backend/app/modules/<module>/__init__.py`):
