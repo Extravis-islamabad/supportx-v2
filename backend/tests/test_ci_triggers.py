@@ -87,25 +87,32 @@ def test_required_checks_run_on_every_pr_and_in_the_merge_queue() -> None:
 # Too slow to gate every merge until the pilot (WP-043 brings them back as required). They run
 # nightly on main, on a manual run and on a PR labelled `full-ci`; a job-level `if:` skips them
 # everywhere else, so they take no runner. None may be a required check.
+# Heavy optional jobs pulled in by the full-ci label only (and nightly, manual).
 LABELLED = {
-    "core profile, integration and e2e ${{ matrix.shard }}/3",  # three shards, by time
-    "images (build, Trivy, SBOM)",
     "ldap federation",  # WP-040, D-130
-    "k3d install and smoke test",
-    "pdf (worker image)",
     "worker resilience",
 }
-# The HA jobs follow deployment and Valkey changes instead of the label (the coordinator,
-# 2026-11-05): a migration PR labelled full-ci needs the core profile and e2e, not the HA
-# cluster. They run nightly, manually and on every PR, where their first step (the changes
-# action) finishes at once unless the PR touches deployment or Valkey.
+# The CI-load fix (Haider, 2026-12-03): heavy optional jobs a decide step turns on from the PR's
+# paths (backend/tooling/ci_required.py), plus the label, nightly and manual. Job -> the output.
+BY_DECISION = {
+    "images (build, Trivy, SBOM)": "deployment",
+    "k3d install and smoke test": "deployment",
+    "pdf (worker image)": "deployment",
+    "core profile, integration and e2e ${{ matrix.shard }}/3": "sign_in",  # three shards, by time
+}
+# The HA jobs follow deployment and Valkey changes, never the label (the coordinator,
+# 2026-11-05: a migration PR needs the core profile and e2e, not the HA cluster).
 BY_PATH = {
     "k3d HA smoke (Valkey failover)",  # WP-014b, ADR-038: failover, node loss, restore drill
     "valkey failover",  # WP-014b, ADR-038
 }
-# Paths each of them must react to (the `needs:` pattern of its changes step).
-BY_PATH_NEEDS = ("deploy/", "backend/app/core/valkey\\.py", "backend/tests/ha/")
-HEAVY = LABELLED | BY_PATH
+# Paths each of them must react to (ci_required.py's VALKEY list, through `valkey`).
+BY_PATH_NEEDS = (
+    "deploy/helm/supportx/values.yaml",
+    "backend/app/core/valkey.py",
+    "backend/tests/ha/test_failover.py",
+)
+HEAVY = LABELLED | set(BY_DECISION) | BY_PATH
 FULL_CI = "contains(github.event.pull_request.labels.*.name, 'full-ci')"
 # The backend shard job's display name: eight shards, or fewer on a PR run that selects tests.
 SHARD_JOB = "backend tests ${{ matrix.shard }}/${{ needs.backend-paths.outputs.count }}"
@@ -148,29 +155,68 @@ def test_heavy_jobs_run_nightly_and_with_the_label_only() -> None:
         assert "merge_group" not in condition, f"{name}: never gates the queue"
 
 
+def _decider(condition: str) -> str:
+    """The job whose outputs decide (`needs.<job>.`)."""
+    found = re.search(r"needs\.([a-z-]+)\.outputs\.", condition)
+    assert found, condition
+    return found.group(1)
+
+
+def test_heavy_jobs_follow_the_decide_step_fail_safe() -> None:
+    """The CI-load fix: a PR runs these only when its paths need them or it is labelled full-ci;
+    a decide step that did not succeed runs them (lane B: never a skip on an unreadable diff)."""
+    jobs = _all_jobs()
+    for name, output in BY_DECISION.items():
+        condition = _job_if(jobs[name])
+        who = _decider(condition)
+        for needed in (
+            "!cancelled()",
+            "'schedule'",
+            "'workflow_dispatch'",
+            "'pull_request'",
+            f"needs.{who}.result != 'success'",
+            f"needs.{who}.outputs.full == 'true'",
+            f"needs.{who}.outputs.{output} == 'true'",
+            f"needs.{who}.outputs.draft != 'true'",
+        ):
+            assert needed in condition, f"{name}: {needed}"
+        assert FULL_CI not in condition, f"{name}: the live label, never the payload's"
+        assert "merge_group" not in condition, f"{name}: never gates the queue"
+
+
 def test_ha_jobs_follow_deployment_changes_not_the_label() -> None:
     jobs = _all_jobs()
     for name in BY_PATH:
-        job = jobs[name]
-        condition = _job_if(job)
-        for needed in ("'schedule'", "'workflow_dispatch'", "'pull_request'"):
-            assert needed in condition, f"{name}: runs on {needed}"
-        assert "full-ci" not in condition, f"{name}: not pulled in by the label"
+        condition = _job_if(jobs[name])
+        who = _decider(condition)
+        for needed in (
+            "!cancelled()",
+            "'schedule'",
+            "'workflow_dispatch'",
+            "'pull_request'",
+            f"needs.{who}.result != 'success'",  # fail-safe
+            f"needs.{who}.outputs.valkey == 'true'",
+        ):
+            assert needed in condition, f"{name}: {needed}"
+        assert "full" not in condition, f"{name}: not pulled in by the label"
         assert "merge_group" not in condition, f"{name}: never gates the queue"
-        text = "\n".join(job)
-        assert "uses: ./.github/actions/changes" in text, f"{name}: decides from the PR's files"
-        needs = next(x for x in job if x.strip().startswith("needs: '"))
-        for path in BY_PATH_NEEDS:
-            assert path in needs, f"{name}: reacts to {path}"
-        # Every step after checkout and the changes step is skipped when it says so, including
-        # steps reused through a YAML alias (`- *free-disk`): their anchor carries the guard.
-        unguarded = [
-            step[0].strip()
-            for step in _steps(job)[2:]
-            if not any("steps.changes.outputs.run" in x for x in step)
-            and not _guarded_alias(step[0])
-        ]
-        assert unguarded == [], f"{name}: steps run without the changes guard: {unguarded}"
+    for path in BY_PATH_NEEDS:
+        assert ci_required.required_jobs([path]).valkey, f"the HA jobs react to {path}"
+
+
+def test_the_decide_jobs_read_the_shared_rules_and_fail_safe() -> None:
+    """Each decide job reads the PR's live state and files, then ci_required.py; when it cannot,
+    it fails, and the jobs above run (their `result != 'success'` branch)."""
+    for name in ("cluster.yml", "stack-smoke.yml"):
+        jobs = _jobs((WORKFLOWS / name).read_text(encoding="utf-8").splitlines())
+        decide = "\n".join(jobs["decide (what this PR changed)"])
+        assert "if: ${{ github.event_name == 'pull_request' }}" in decide, name
+        assert "uses: ./.github/actions/pr-state" in decide, name
+        assert (
+            'python3 backend/tooling/ci_required.py paths --changed "$RUNNER_TEMP/changed.txt"'
+            in decide
+        ), name
+        assert "continue-on-error" not in decide, f"{name}: a failure must show, so the jobs run"
 
 
 def _steps(job: list[str]) -> list[list[str]]:
@@ -279,9 +325,9 @@ def test_a_mobile_only_change_skips_the_backend_and_frontend_jobs() -> None:
 # #673 and #687-#689 (tests/test_ci_required_jobs.py).
 DRAFT = "github.event.pull_request.draft"
 LIVE_DRAFT = "needs.backend-paths.outputs.draft != 'true'"
-SKIPPED_ON_DRAFTS = {"shard weights", SHARD_JOB}
-# Not gating (no required check carries them): they may still read the payload.
-PAYLOAD_DRAFT_OK = {"valkey failover", "k3d HA smoke (Valkey failover)"}
+SKIPPED_ON_DRAFTS = {SHARD_JOB}
+# No job reads the payload's draft flag any more (the HA jobs read the decide step's live state).
+PAYLOAD_DRAFT_OK: set[str] = set()
 # Report on drafts (never skipped as a whole) but skip every scan step while the PR is a draft.
 STEPS_SKIPPED_ON_DRAFTS = {
     "dependency audit (pip-audit, pnpm audit)",
@@ -294,8 +340,9 @@ def test_drafts_skip_the_heavy_jobs() -> None:
     jobs = _all_jobs()
     for name in SKIPPED_ON_DRAFTS:
         assert LIVE_DRAFT in _job_if(jobs[name]), name
-    for name in PAYLOAD_DRAFT_OK:
-        assert DRAFT in _job_if(jobs[name]), name
+    for name in BY_PATH | set(BY_DECISION):
+        condition = _job_if(jobs[name])
+        assert f"needs.{_decider(condition)}.outputs.draft != 'true'" in condition, name
     for name in STEPS_SKIPPED_ON_DRAFTS:
         job = jobs[name]
         assert _job_if(job) == "", f"{name}: never skipped as a whole"
@@ -367,8 +414,7 @@ def test_the_merge_queue_and_nightly_never_skip_the_shards() -> None:
     # The path decision itself only runs on pull requests.
     assert "if: ${{ github.event_name == 'pull_request' }}" in paths
     assert "python3 backend/tooling/ci_required.py paths" in paths
-    for name in ("shard weights", SHARD_JOB):
-        assert "needs.backend-paths.outputs.tests == 'true'" in _job_if(_all_jobs()[name]), name
+    assert "needs.backend-paths.outputs.tests == 'true'" in _job_if(_all_jobs()[SHARD_JOB])
 
 
 def test_the_backend_check_decides_through_the_shared_rules() -> None:
@@ -385,6 +431,31 @@ def test_the_backend_check_decides_through_the_shared_rules() -> None:
     ):
         assert passed in backend, passed
     assert "pull-requests: read" in backend
+
+
+def test_the_docs_checks_run_in_backend_paths_on_every_event() -> None:
+    """Docs-only changes skip the shards and `backend checks` (their changes steps treat docs as
+    light), on a PR and in the queue, so #707's malformed log entry reached main. `backend paths`
+    runs in every run and the required `backend` check fails when it fails: its docs step decides
+    on every event, from the shared rules, and the test step runs whatever that step chose."""
+    steps = _steps(_all_jobs()["backend paths"])
+
+    def step(name: str) -> str:
+        return "\n".join(next(s for s in steps if name in s[0]))
+
+    which = step("Which docs checks this run needs")
+    assert "\n        if: " not in which  # every event, drafts too: it is cheap
+    assert "ci_required.py docs-tests --changed" in which  # a PR: what its changes reach
+    assert "tests=$(python3 backend/tooling/ci_required.py docs-tests)" in which  # else: all
+    run = step("Docs checks (the tests that validate committed files under docs/)")
+    assert "if: ${{ steps.docs.outputs.tests != '' }}" in run
+    assert "uv run pytest" in run
+    setup = next("\n".join(s) for s in steps if "uses: ./.github/actions/setup-backend" in s[0])
+    assert "steps.docs.outputs.tests != ''" in setup
+    generated = next("\n".join(s) for s in steps if "uses: ./.github/actions/generated" in s[0])
+    assert "if: ${{ steps.docs.outputs.tests != '' }}" in generated
+    backend = "\n".join(_all_jobs()["backend"])
+    assert "PATHS_JOB: ${{ needs.backend-paths.result }}" in backend
 
 
 def test_the_label_tests_run_whenever_the_shards_do_not() -> None:
