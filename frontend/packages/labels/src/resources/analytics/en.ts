@@ -234,11 +234,13 @@ export const en = {
   'dashboards.trend_same': '{{delta}} from the period before',
   'dashboards.undo': 'Undo',
   'dashboards.unstar': 'Remove from favourites',
+  'dashboards.view_both': 'Chart and table',
   'dashboards.wider': 'Wider',
   'dashboards.wider_named': 'Wider: {{name}}',
   'dashboards.widget_failed': 'This widget could not be loaded.',
   'dashboards.widget_not_permitted':
     'Not available to you: this widget uses data your role does not show.',
+  'dashboards.widget_report_deleted': 'The report behind this widget has been deleted.',
   'dashboards.widget_title': 'Title',
   'dashboards.widget_unavailable': 'The report behind this widget is not available to you.',
   'dashboards.your_home': 'Your home',

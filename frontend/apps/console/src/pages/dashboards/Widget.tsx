@@ -1,5 +1,6 @@
 import {
   AreaChartOutlined,
+  AppstoreOutlined,
   ArrowDownOutlined,
   ArrowUpOutlined,
   BarChartOutlined,
@@ -58,13 +59,20 @@ const CHART_ICONS: Record<ChartType, typeof BarChartOutlined> = {
   table: TableOutlined,
 };
 
-// Chart types a viewer may switch a widget to (REQ-DSH-015): for that viewer only.
+// Chart types a viewer may switch a widget to (REQ-DSH-015): for that viewer only. "Both" is a
+// way of showing, not a chart type: the chart with its table below (DSH-015), never saved.
 const SWITCHABLE: ChartType[] = ['bar', 'stacked_bar', 'line', 'area', 'doughnut', 'table'];
+const BOTH = 'both';
+type Shown = ChartType | typeof BOTH;
 
 export interface WidgetProps {
   widget: DashboardWidget;
   /** The definition to run for this viewer (filters and "me" applied); null: not available. */
   definition: ReportDefinition | null;
+  /** The saved report behind it is still being read (a null definition is not an answer yet). */
+  loading?: boolean;
+  /** The saved report behind it was deleted (DSH-010): said so, not "not available". */
+  deleted?: boolean;
   /** Filters of the bar this widget cannot use ("not filtered by site", REQ-DSH-022 AC2). */
   unfiltered: string[];
   /** An open-now widget: the number of this moment, whatever the time filter (D-119). */
@@ -89,6 +97,8 @@ function notPermitted(error: unknown): boolean {
 export function Widget({
   widget,
   definition,
+  loading = false,
+  deleted = false,
   unfiltered,
   now = false,
   filtered = [],
@@ -100,12 +110,15 @@ export function Widget({
   const joinParts = useJoinParts();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [type, setType] = useState<ChartType | null>(null);
+  const [type, setType] = useState<Shown | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const shown = useMemo(
-    () => (definition && type ? { ...definition, chart: type } : definition),
-    [definition, type],
-  );
+  const both = type === BOTH;
+  const shown = useMemo(() => {
+    if (!definition || type === null) return definition;
+    // Both: the report's own chart above its table; a table report draws bars above.
+    const chart = type === BOTH ? (definition.chart === 'table' ? 'bar' : definition.chart) : type;
+    return { ...definition, chart };
+  }, [definition, type]);
   const run = useReportRun(shown ?? undefined, shown !== null);
   const result = run.data;
   const words = useReportWords(result);
@@ -122,7 +135,13 @@ export function Widget({
 
   const body =
     shown === null ? (
-      <Typography.Text type="secondary">{t('dashboards.widget_unavailable')}</Typography.Text>
+      loading ? (
+        <Spin />
+      ) : (
+        <Typography.Text type="secondary" data-testid={`widget-missing-${widget.id}`}>
+          {t(deleted ? 'dashboards.widget_report_deleted' : 'dashboards.widget_unavailable')}
+        </Typography.Text>
+      )
     ) : result === undefined ? (
       run.isError ? (
         <Typography.Text type="secondary">
@@ -149,7 +168,7 @@ export function Widget({
         result={result}
         definition={shown}
         words={words}
-        view={shown.chart === 'table' ? 'table' : 'chart'}
+        view={both ? 'both' : shown.chart === 'table' ? 'table' : 'chart'}
         chartHeight={Math.max(140, widget.place.h * ROW_PX - 110)}
         compact={widget.place.w <= 4}
         onDrill={(row) => {
@@ -193,14 +212,20 @@ export function Widget({
                 size="small"
                 variant="borderless"
                 aria-label={t('dashboards.switch_type')}
-                value={shown.chart}
-                onChange={(next) => {
+                value={both ? BOTH : shown.chart}
+                onChange={(next: Shown) => {
                   setType(next);
                 }}
-                options={SWITCHABLE.map((c) => ({ value: c, label: t(`report_chart.${c}`) }))}
+                options={[
+                  ...SWITCHABLE.map((c) => ({ value: c, label: t(`report_chart.${c}`) })),
+                  { value: BOTH, label: t('dashboards.view_both') },
+                ]}
                 // An icon of the current type, named for readers, so the title keeps its room
                 // (QA WP-036 C2); the list still says each type in words.
                 labelRender={({ value }) => {
+                  if (value === BOTH) {
+                    return <AppstoreOutlined role="img" aria-label={t('dashboards.view_both')} />;
+                  }
                   const Icon = CHART_ICONS[value as ChartType];
                   return <Icon role="img" aria-label={t(`report_chart.${String(value)}`)} />;
                 }}

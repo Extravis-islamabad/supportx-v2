@@ -23,6 +23,7 @@ from app.core.entitlements import ENTITLEMENT_GATE_STATE, EntitlementGate, read_
 from app.core.errors import (
     AppError,
     FieldError,
+    NotFound,
     PermissionDenied,
     ProblemDetail,
     ServiceUnavailable,
@@ -1097,8 +1098,16 @@ async def create_report(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 async def get_report(
     report_id: uuid.UUID, session: TenantSession, subject: View, response: Response
 ) -> SavedReportOut:
-    """Yours, or one in a shared folder; 404 otherwise."""
-    found = await library.get_report(session, subject, report_id)
+    """Yours, or one in a shared folder; 404 otherwise.
+
+    The 404 says `report_deleted` for a report you could open before it was deleted (DSH-010).
+    """
+    try:
+        found = await library.get_report(session, subject, report_id)
+    except NotFound:
+        if await library.deleted_for(session, subject, report_id):
+            raise NotFound(code="report_deleted") from None
+        raise
     set_etag(response, found.record.version)
     return SavedReportOut.of(found)
 

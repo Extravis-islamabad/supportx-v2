@@ -233,11 +233,13 @@ export const ur: LabelResource = {
   'dashboards.trend_same': 'پچھلے دور سے {{delta}}',
   'dashboards.undo': 'واپس',
   'dashboards.unstar': 'پسندیدہ سے ہٹائیں',
+  'dashboards.view_both': 'چارٹ اور جدول',
   'dashboards.wider': 'چوڑا',
   'dashboards.wider_named': 'چوڑا: {{name}}',
   'dashboards.widget_failed': 'یہ وجیٹ لوڈ نہیں ہو سکا۔',
   'dashboards.widget_not_permitted':
     'آپ کے لیے دستیاب نہیں: یہ ویجٹ ایسا ڈیٹا استعمال کرتا ہے جو آپ کا کردار نہیں دکھاتا۔',
+  'dashboards.widget_report_deleted': 'اس ویجیٹ کے پیچھے والی رپورٹ حذف کر دی گئی ہے۔',
   'dashboards.widget_title': 'عنوان',
   'dashboards.widget_unavailable': 'اس وجیٹ کے پیچھے کی رپورٹ آپ کے لیے دستیاب نہیں۔',
   'dashboards.your_home': 'آپ کا ہوم',
