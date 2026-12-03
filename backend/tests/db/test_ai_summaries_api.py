@@ -23,7 +23,8 @@ from app.modules.ai.service.summaries import on_conversation_changed
 from app.shared.events import EventEnvelope
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_conversation_api import events_of, say
-from tests.db.test_incidents_api import BASE, CONSOLE, Org, World, problem
+from tests.db.test_incidents_api import BASE, CONSOLE, Org, World, problem, role
+from tests.db.test_users_api import seed_users
 
 pytestmark = MODULE_LOOP
 
@@ -216,3 +217,19 @@ async def test_erasing_a_person_deletes_the_summaries_audited(world: World) -> N
     )
     assert [json.loads(r["details"]) for r in audited] == [{"summaries": 1}]
     assert BASE  # the incidents API base, kept for readers of this file
+
+
+async def test_req_ai_028_reading_a_summary_needs_the_roles_ai_access(world: World) -> None:
+    """A role that may open the incident but not "use writing help and summaries" never reads a
+    summary another person made: 403 naming the permission (REQ-AI-028, REQ-ADM-029)."""
+    a = world.a
+    item = await incident_with_talk(world, a)
+    made = await world.call("POST", f"{summary_path(item)}/refresh", a, a.admin, headers=CONSOLE)
+    assert made.status_code in {200, 201}, made.text
+    (person,) = await seed_users(world.db, a.tenant, [{"user_type": "technician"}])
+    viewer = await role(world, a, "Views incidents, no AI", [("incidents.view", "all")])
+    given = await world.call("PUT", f"/users/{person}/roles/{viewer}", a, a.admin)
+    assert given.status_code == 204, given.text
+    refused = await world.call("GET", summary_path(item), a, person)
+    assert problem(refused) == (403, "permission_denied"), refused.text
+    assert refused.json()["params"]["permission"] == "ai.use_writing"

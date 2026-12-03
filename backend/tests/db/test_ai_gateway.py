@@ -41,6 +41,7 @@ from app.modules.ai import (
     register_record_access,
     unregister_record_access,
 )
+from app.modules.ai.domain.features import USE_WRITING
 from app.modules.ai.infra.models import AiCall
 from app.modules.ai.service.calls import purge_text, set_outcome
 from app.modules.ai.service.erasure import erase_person
@@ -56,6 +57,8 @@ if TYPE_CHECKING:
     from app.core.database import Database
 
 pytestmark = pytest.mark.db
+
+# REQ-AI-028: the AI access a role gives (writing help and summaries), beside the record's.
 
 ALL = (Grant(scope="all"),)
 SOURCE: Source = "ui"
@@ -173,7 +176,7 @@ async def _audited(world: World, action: str) -> list[object]:
 async def test_the_gateway_is_started_with_the_fake_and_answers(world: World) -> None:
     gateway: Gateway = getattr(world.app.state, GATEWAY_STATE)
     assert gateway.provider.name == "fake"
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     incident = uuid.uuid4()
     world.visible.add(incident)
     async with world.session() as session:
@@ -205,7 +208,7 @@ async def test_refusals_come_in_order_and_are_logged_even_when_the_caller_rolls_
     with pytest.raises(PermissionDenied):
         async with world.session() as session:
             await gateway.chat(session, nobody, feature="conversation_summary", messages=SUMMARY)
-    admin = subject(world.tenant, "ai.manage", "incidents.view")
+    admin = subject(world.tenant, "ai.manage", "incidents.view", USE_WRITING)
     async with world.session() as session:
         row = await settings_row(session)
         await update_settings(
@@ -232,7 +235,7 @@ async def test_an_external_model_sees_only_placeholders_and_the_person_sees_the_
 ) -> None:
     provider = ExternalFake()
     gateway = world.gateway(provider)
-    tech = subject(world.tenant, "incidents.reply")
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
     async with world.session() as session:
         answer = await gateway.chat(
             session,
@@ -253,7 +256,7 @@ async def test_an_external_model_sees_only_placeholders_and_the_person_sees_the_
 
 async def test_a_failing_model_is_logged_and_reported_without_detail(world: World) -> None:
     gateway = world.gateway(Broken())
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     with pytest.raises(ServiceUnavailable) as raised:
         async with world.session() as session:
             await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
@@ -264,7 +267,7 @@ async def test_a_failing_model_is_logged_and_reported_without_detail(world: Worl
 
 async def test_a_stream_never_shows_half_a_placeholder(world: World) -> None:
     gateway = world.gateway(Chunked())
-    tech = subject(world.tenant, "incidents.reply")
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
     async with world.session() as session:
         pieces = [
             piece
@@ -283,7 +286,7 @@ async def test_a_stream_never_shows_half_a_placeholder(world: World) -> None:
 
 
 async def test_settings_need_the_right_the_version_and_valid_values(world: World) -> None:
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     admin = subject(world.tenant, "ai.manage")
     async with world.session() as session:
         row = await settings_row(session)
@@ -330,7 +333,7 @@ async def test_the_call_log_is_isolated_by_tenant(world: World) -> None:
     async with world.session() as session:
         await gateway.chat(
             session,
-            subject(world.tenant, "incidents.view"),
+            subject(world.tenant, "incidents.view", USE_WRITING),
             feature="conversation_summary",
             messages=SUMMARY,
         )
@@ -346,7 +349,7 @@ async def test_call_text_is_cleared_after_the_retention_period_and_the_row_stays
     world: World,
 ) -> None:
     gateway = world.gateway(FakeProvider())
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     async with world.session() as session:
         old = await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
         new = await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
@@ -384,7 +387,7 @@ async def test_call_text_is_cleared_after_the_retention_period_and_the_row_stays
 
 async def test_only_the_caller_records_what_they_did_with_the_answer(world: World) -> None:
     gateway = world.gateway(FakeProvider())
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     async with world.session() as session:
         answer = await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
     async with world.session() as session:
@@ -400,7 +403,7 @@ async def test_a_record_the_subject_cannot_see_or_no_module_vouches_for_is_refus
     world: World,
 ) -> None:
     gateway = world.gateway(FakeProvider())
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     for record in (Record("incident", uuid.uuid4()), Record("unvouched", uuid.uuid4())):
         with pytest.raises(NotFound):
             async with world.session() as session:
@@ -412,7 +415,7 @@ async def test_a_record_the_subject_cannot_see_or_no_module_vouches_for_is_refus
 
 async def test_the_log_is_masked_even_when_the_local_model_saw_plain_text(world: World) -> None:
     gateway = world.gateway(FakeProvider())  # local, local masking off
-    tech = subject(world.tenant, "incidents.reply")
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
     async with world.session() as session:
         answer = await gateway.chat(
             session,
@@ -431,8 +434,8 @@ async def test_the_log_is_masked_even_when_the_local_model_saw_plain_text(world:
 
 async def test_an_erased_person_s_call_text_goes_at_once(world: World) -> None:
     gateway = world.gateway(FakeProvider())
-    tech = subject(world.tenant, "incidents.view")
-    other = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
+    other = subject(world.tenant, "incidents.view", USE_WRITING)
     async with world.session() as session:
         await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
         await gateway.chat(session, other, feature="conversation_summary", messages=SUMMARY)
@@ -448,7 +451,7 @@ async def test_an_erased_person_s_call_text_goes_at_once(world: World) -> None:
 async def test_another_configured_model_is_the_one_answering_and_logged(world: World) -> None:
     """D-131: a non-Qwen model by configuration only; the gateway and the log carry its name."""
     gateway = world.gateway(FakeProvider("mistral-small-3.1-24b-instruct"))
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     async with world.session() as session:
         answer = await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
     assert answer.model == "mistral-small-3.1-24b-instruct"

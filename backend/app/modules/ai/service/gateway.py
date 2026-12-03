@@ -141,14 +141,15 @@ class Gateway:
         spec = feature_spec(feature)
         if spec is None:
             raise ValueError(feature)  # a programming error: features are declared in domain
-        if not subject.holds(spec.permission):
+        missing = next((p for p in spec.permissions if not subject.holds(p)), None)
+        if missing is not None:  # the record's permission, then the role's AI access (AI-028)
             raise await self._refuse(
                 session,
                 subject,
                 code="permission_denied",
                 feature=feature,
                 record=record,
-                error=PermissionDenied(params={"permission": spec.permission}),
+                error=PermissionDenied(params={"permission": missing}),
             )
         if not await has_feature(subject.tenant_id, AI_FEATURE):
             raise await self._refuse(
@@ -352,7 +353,7 @@ class Gateway:
         with no model call at all.
         """
         spec = feature_spec(feature)
-        if spec is None or not subject.holds(spec.permission):
+        if spec is None or not all(subject.holds(p) for p in spec.permissions):
             return False
         if not await has_feature(subject.tenant_id, AI_FEATURE):
             return False

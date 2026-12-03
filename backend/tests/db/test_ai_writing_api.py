@@ -16,7 +16,8 @@ from tests.db.test_ai_summaries_api import (
     ai_settings,
     incident_with_talk,
 )
-from tests.db.test_incidents_api import CONSOLE, Org, World, problem
+from tests.db.test_incidents_api import CONSOLE, Org, World, problem, role
+from tests.db.test_users_api import seed_users
 
 pytestmark = MODULE_LOOP
 
@@ -132,3 +133,23 @@ async def test_not_visible_is_404_and_requesters_are_refused(world: World) -> No
     # Refused before any prompt: the staff record is not theirs to open (404, no existence leak).
     assert refused.status_code in {403, 404}, refused.text
     assert await prompts(world, a, "reply_draft") == []
+
+
+async def test_req_ai_028_writing_help_needs_the_roles_ai_access(world: World) -> None:
+    """REQ-AI-028 AC1, REQ-ADM-029 AC1: a role that may reply but not "use writing help" is
+    refused with the permission named; giving the role that access lets it draft."""
+    a = world.a
+    item = await incident_with_talk(world, a)
+    (person,) = await seed_users(world.db, a.tenant, [{"user_type": "technician"}])
+    replies = await role(
+        world, a, "Replies, no AI", [("incidents.view", "all"), ("incidents.reply", "all")]
+    )
+    given = await world.call("PUT", f"/users/{person}/roles/{replies}", a, a.admin)
+    assert given.status_code == 204, given.text
+    refused = await write(world, a, person, item, mode="draft", kind="reply", instruction="Hi")
+    assert problem(refused) == (403, "permission_denied"), refused.text
+    assert refused.json()["params"]["permission"] == "ai.use_writing"
+    ai = await role(world, a, "Writing help", [("ai.use_writing", "all")])
+    assert (await world.call("PUT", f"/users/{person}/roles/{ai}", a, a.admin)).status_code == 204
+    drafted = await write(world, a, person, item, mode="draft", kind="reply", instruction="Hi")
+    assert drafted.status_code == 200, drafted.text

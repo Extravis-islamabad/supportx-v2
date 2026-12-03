@@ -764,6 +764,9 @@
   ]
  },
  "service_desk_manager@all": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "all"
   ],
@@ -1156,6 +1159,9 @@
   ]
  },
  "service_desk_manager@group": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "all"
   ],
@@ -1966,6 +1972,9 @@
   ]
  },
  "team_lead@all": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "own"
   ],
@@ -2256,6 +2265,9 @@
   ]
  },
  "team_lead@group": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "own"
   ],
@@ -2546,6 +2558,9 @@
   ]
  },
  "technician@all": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "own"
   ],
@@ -2821,6 +2836,9 @@
   ]
  },
  "technician@group": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "own"
   ],

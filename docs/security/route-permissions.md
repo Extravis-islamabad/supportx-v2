@@ -1709,6 +1709,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | security_admin | `profile.edit` | own | own |
 | security_admin | `roles.view` | all | all |
 | security_admin | `users.view` | all | all |
+| service_desk_manager | `ai.use_writing` | all | all |
 | service_desk_manager | `announcements.manage` | all | all |
 | service_desk_manager | `announcements.publish` | all | all |
 | service_desk_manager | `announcements.view` | all | all |
@@ -1908,6 +1909,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | site_admin | `requests.view` | site | site |
 | site_admin | `sites.view` | all | all |
 | site_admin | `users.view` | site | site |
+| team_lead | `ai.use_writing` | all | all |
 | team_lead | `announcements.manage` | own | own |
 | team_lead | `announcements.view` | all | all |
 | team_lead | `assets.view` | all | all |
@@ -1998,6 +2000,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | team_lead | `users.view` | all | all |
 | team_lead | `vendors.view` | all | all |
 | team_lead | `workflows.run` | all | all |
+| technician | `ai.use_writing` | all | all |
 | technician | `announcements.manage` | own | own |
 | technician | `announcements.view` | all | all |
 | technician | `assets.view` | all | all |
@@ -2084,6 +2087,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | technician | `vendors.view` | all | all |
 | technician | `workflows.run` | all | all |
 | tenant_admin | `ai.manage` | all | all |
+| tenant_admin | `ai.use_writing` | all | all |
 | tenant_admin | `announcements.manage` | all | all |
 | tenant_admin | `announcements.publish` | all | all |
 | tenant_admin | `announcements.view` | all | all |
