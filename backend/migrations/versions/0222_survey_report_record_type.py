@@ -10,7 +10,7 @@ reporting role cannot read it until it is granted. A column grant replaces the t
 No data step.
 
 Revision ID: 0222
-Revises: 0216
+Revises: 0221
 Created: 2026-12-03
 """
 
@@ -19,8 +19,8 @@ from collections.abc import Sequence
 from migrations.helpers import grant_report_columns
 
 revision: str = "0222"
-# main's head when written (after #705); re-pointed at its queue turn (0221 after #692).
-down_revision: str | None = "0216"
+# main's head at its queue turn (after #692).
+down_revision: str | None = "0221"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
