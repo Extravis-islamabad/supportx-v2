@@ -1871,10 +1871,34 @@ with lane C's WP-034.
   - Follow-up: show "Approved: X" beside the estimate on the console's request page (lane C's
     #656 note 1).
 
-### [ ] WP-060a, WP-060b — Knowledge V1 (lane B from D-195, 2026-12-02; the basic part in Release 1)
+### [~] WP-060a, WP-060b — Knowledge V1 (lane B from D-195, 2026-12-02; the basic part in Release 1)
 D-193 moved it to lane A; D-195 gives it to lane B instead. Lane A's notes from lane C
 (`~/Extravis/plans/knowledge-handover-to-lane-a.md`) pass to lane B. AI retrieval (WP-059b)
 reads knowledge, so the article model is shared ground with lane C.
+
+**Release 1 part done (2026-12-03):** all eight slices merged. S1 the `visible_ids` port, S2 the
+portal, S3 "still need help", S4 review and expiry reminders (0219, #684), S5 feedback (#686), S6
+preview as a requester (#687), S7 CSV and Excel import (0220, #688), S8 print (#689). Log:
+progress-log/2026-12-03-wp-060-r1-done-lane-b.md. The rest of WP-060a/b stays after Release 1.
+
+**Post-R1 (lane B):**
+- The record's knowledge card for requesters (#676, #681): `GET
+  /knowledge/records/{type}/{id}/articles` still filters with the staff-only `visible`; use
+  `is_own` for requesters.
+- KB-081 AC2: hide the portal's Knowledge entry while requester reading is off (needs
+  `PortalSettingsOut.knowledge_for_requesters`, lane A's).
+- KB-036 AC3 (#684): the review reminder opens the article's "still correct" confirm directly
+  (`?action=still_correct`).
+- The reminder digest's list (#684): an owner filter (`owner=me`) and an expiry-soon view on
+  the console knowledge list; the digest links to `view=review_due` today.
+- Overdue review reminders with weekly repeats (#684: the plan's `review_overdue` and settings
+  for the windows).
+- A hard purge of articles (e.g. GDPR erasure) must delete their `kb_reminders` rows (#684, lane
+  C's note): the foreign key has no ON DELETE and the app role no DELETE grant, so it goes
+  through a definer or the erasure job.
+- Import (#688): one owner code instead of `owner_not_found` / `owner_not_staff`, which lets an
+  importer tell whether an address belongs to a requester (lane C's note); and prefetching
+  (rows call the service one by one, and topic lookups repeat per row).
 
 ### [ ] WP-062b (surveys) — Survey admin screens (lane A from D-195, 2026-12-02; about 2 sessions)
 Moved from lane C: the designer and the ADM-073 sending rules, on lane A's own survey engine
