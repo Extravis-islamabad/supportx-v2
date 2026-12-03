@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Protocol
 
-from sqlalchemy import Select
+from sqlalchemy import ColumnElement, Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.api.filters import ResourceFields
@@ -40,6 +40,19 @@ class Dimension:
 
 
 @dataclass(frozen=True)
+class SmallGroups:
+    """Groups too small to show without pointing at someone (D-199: anonymous survey results).
+
+    `counted` is, per row, the identity of one protected contribution (an anonymous survey's
+    response) or NULL. A group, or the totals, counting between 1 and `minimum - 1` of them is
+    withheld; when any group is withheld the totals are too, or they would give it away.
+    """
+
+    counted: ColumnElement[Any]
+    minimum: int
+
+
+@dataclass(frozen=True)
 class ReportingSource:
     """One entity, as the subject may see it."""
 
@@ -54,6 +67,9 @@ class ReportingSource:
     # `dimensions`; named here so a definition using one is refused as not permitted (never as
     # unknown, never shown blank).
     withheld: frozenset[str] = frozenset()
+    # Results about people who were promised anonymity: small groups are never shown, and a
+    # records export lists only rows that are not protected (D-199).
+    small_groups: SmallGroups | None = None
 
 
 class SourceProvider(Protocol):

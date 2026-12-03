@@ -1,4 +1,4 @@
-"""0218: the reporting role reads survey results, never who answered (survey report sources).
+"""0218 and 0222: reports read survey results, never who answered (survey report sources).
 
 Column-level grants only: the person, the record, the mail token, the actor columns and the free
 text are never readable by supportx_report, on any survey table (Haider, 2026-11-30; lane A's
@@ -13,10 +13,10 @@ from typing import Any
 import asyncpg
 
 
-def _migration() -> ModuleType:
-    """0218 itself, so the test checks the very column lists the migration grants."""
-    path = Path(__file__).parents[2] / "migrations" / "versions" / "0218_survey_report_grants.py"
-    spec = importlib.util.spec_from_file_location("migration_0218", path)
+def _migration(name: str) -> ModuleType:
+    """The migration itself, so the test checks the very column lists it grants."""
+    path = Path(__file__).parents[2] / "migrations" / "versions" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"migration_{name}", path)
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -24,7 +24,11 @@ def _migration() -> ModuleType:
     return module
 
 
-grants = _migration()
+# 0222 replaces survey_invites' column list (0218's plus the record type, D-199 follow-up).
+GRANTED: dict[str, tuple[str, ...]] = {
+    **_migration("0218_survey_report_grants").GRANTS,
+    **_migration("0222_survey_report_record_type").GRANTS,
+}
 
 SURVEY_TABLES = (
     "survey_definitions",
@@ -48,7 +52,7 @@ async def _privileges(conn: asyncpg.Connection, table: str) -> dict[str, bool]:
     return {r["column_name"]: r["readable"] for r in rows}
 
 
-async def test_0218_reports_read_exactly_the_granted_survey_columns(
+async def test_reports_read_exactly_the_granted_survey_columns(
     migrated_db: Any,  # noqa: ANN401 - the throwaway database fixture
 ) -> None:
     conn = await asyncpg.connect(migrated_db.migrator_url)
@@ -56,7 +60,7 @@ async def test_0218_reports_read_exactly_the_granted_survey_columns(
         for table in SURVEY_TABLES:
             readable = await _privileges(conn, table)
             assert readable, table  # the table exists
-            granted = set(grants.GRANTS.get(table, ()))
+            granted = set(GRANTED.get(table, ()))
             assert {c for c, ok in readable.items() if ok} == granted, table
             for column in PERSONAL:
                 assert not readable.get(column, False), (table, column)
@@ -73,3 +77,10 @@ async def test_0218_reports_read_exactly_the_granted_survey_columns(
         assert bypass is False
     finally:
         await conn.close()
+
+
+def test_0222_adds_only_the_record_type_to_0218s_invite_columns() -> None:
+    before = _migration("0218_survey_report_grants").GRANTS["survey_invites"]
+    after = _migration("0222_survey_report_record_type")
+    assert before == after.BEFORE  # its downgrade restores exactly 0218's list
+    assert set(after.GRANTS["survey_invites"]) - set(before) == {"record_type"}

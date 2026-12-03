@@ -475,6 +475,17 @@ function ReportView({ latest }: { latest: Base }) {
           style={{ marginTop: SPACE.xs }}
           data-testid="report-result"
         >
+          {(result.withheld_groups > 0 || result.totals_withheld) && (
+            <Alert
+              type="info"
+              showIcon
+              message={t('reports.small_groups_withheld', {
+                minimum: isolate(String(result.minimum_group ?? '')),
+              })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-withheld"
+            />
+          )}
           <Results
             result={result}
             definition={toRun}

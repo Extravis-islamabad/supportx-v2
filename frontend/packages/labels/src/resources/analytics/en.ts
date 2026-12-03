@@ -645,6 +645,7 @@ export const en = {
   'report_field.product_type_id': 'Product type',
   'report_field.purchase_price': 'Purchase price',
   'report_field.purchase_tax': 'Purchase tax',
+  'report_field.record_type': 'Record type',
   'report_field.resolution_breached': 'Resolution overdue',
   'report_field.resolution_due_at': 'Resolve by',
   'report_field.resolution_sla_state': 'Resolution SLA',
@@ -827,6 +828,8 @@ export const en = {
   'reports.sheet_records': 'Records',
   'reports.sheet_summary': 'Summary',
   'reports.show_more': 'Show more',
+  'reports.small_groups_withheld':
+    'Some results are hidden to protect anonymous survey answers: a group shows only with at least {{minimum}} responses, and totals are hidden when they would reveal a hidden group.',
   'reports.star': 'Add to favourites',
   'reports.then_by': 'Then by',
   'reports.timeout_seconds': 'Time limit for a report on screen (seconds)',

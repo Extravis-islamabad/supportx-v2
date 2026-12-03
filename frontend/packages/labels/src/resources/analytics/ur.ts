@@ -645,6 +645,7 @@ export const ur: LabelResource = {
   'report_field.product_type_id': 'پروڈکٹ کی قسم',
   'report_field.purchase_price': 'خریداری کی قیمت',
   'report_field.purchase_tax': 'خریداری کا ٹیکس',
+  'report_field.record_type': 'ریکارڈ کی قسم',
   'report_field.resolution_breached': 'حل میں تاخیر',
   'report_field.resolution_due_at': 'حل کرنے کی آخری تاریخ',
   'report_field.resolution_sla_state': 'حل کا ایس ایل اے',
@@ -827,6 +828,8 @@ export const ur: LabelResource = {
   'reports.sheet_records': 'ریکارڈز',
   'reports.sheet_summary': 'خلاصہ',
   'reports.show_more': 'مزید دکھائیں',
+  'reports.small_groups_withheld':
+    'گمنام سروے کے جوابات کے تحفظ کے لیے کچھ نتائج چھپائے گئے ہیں: کوئی گروپ کم از کم {{minimum}} جوابات ہونے پر ہی دکھایا جاتا ہے، اور مجموعے اس وقت چھپائے جاتے ہیں جب وہ کسی چھپے گروپ کو ظاہر کر دیں۔',
   'reports.star': 'پسندیدہ میں شامل کریں',
   'reports.then_by': 'پھر',
   'reports.timeout_seconds': 'اسکرین پر رپورٹ کی وقت کی حد (سیکنڈ)',
