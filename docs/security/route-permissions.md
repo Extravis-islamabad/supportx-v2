@@ -34,7 +34,9 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/ai/settings` | signed_in | - | - |
 | GET | `/api/v1/ai/summaries/{record_type}/{record_id}` | signed_in | - | - |
 | POST | `/api/v1/ai/summaries/{record_type}/{record_id}/refresh` | signed_in | - | - |
+| POST | `/api/v1/ai/summaries/{record_type}/{record_id}/refresh/stream` | signed_in | - | - |
 | POST | `/api/v1/ai/writing/{record_type}/{record_id}` | signed_in | - | - |
+| POST | `/api/v1/ai/writing/{record_type}/{record_id}/stream` | signed_in | - | - |
 | GET | `/api/v1/announcements` | `announcements.view` | announcements.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/announcements` | `announcements.manage` | announcements.manage: all/site/group/own | `incident` (module, permission) |
 | GET | `/api/v1/announcements/feed` | signed_in | - | `incident` (module) |

@@ -140,13 +140,21 @@ def restore(text: str, values: dict[str, str]) -> str:
 _TOKEN = f"{OPEN}[^{OPEN}{CLOSE}\\s]{{0,40}}{CLOSE}"
 # At a line's start (after any bullet), the token and the spaces after it go together.
 _LEADING = re.compile(f"(?m)^([ \\t]*(?:[-*•][ \\t]+)?){_TOKEN}[ \\t]*")
-_LEFTOVER = re.compile(_TOKEN)
-_SPACES = re.compile(r"(?<=\S)[ \t]{2,}")
+# A token with the spaces around it: one space stays between the words it separated, none before
+# punctuation (lane B, #713: only where a token went, never a deliberate double space elsewhere).
+_LEFTOVER = re.compile(f"(?P<pre>[ \\t]*){_TOKEN}(?P<post>[ \\t]*)")
+
+
+def _gap(match: re.Match[str]) -> str:
+    pre, post = match.group("pre"), match.group("post")
+    if pre and post:
+        return " "
+    return post if not pre else ""
 
 
 def scrub(text: str) -> str:
     """Take out every placeholder restore could not fill, and any stray bracket (never shown)."""
     if OPEN not in text and CLOSE not in text:
         return text
-    cleaned = _LEFTOVER.sub("", _LEADING.sub(r"\1", text))
-    return _SPACES.sub(" ", cleaned.replace(OPEN, "").replace(CLOSE, ""))
+    cleaned = _LEFTOVER.sub(_gap, _LEADING.sub(r"\1", text))
+    return cleaned.replace(OPEN, "").replace(CLOSE, "")

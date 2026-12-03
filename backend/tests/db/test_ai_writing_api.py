@@ -249,3 +249,24 @@ async def test_a_reply_draft_draws_only_on_articles_the_requester_may_read_too(
     assert "Knowledge articles that may help" in sent
     assert f"For everyone {mark}" in sent
     assert f"Staff only {mark}" not in sent  # the technician may read it; the requester may not
+
+
+async def test_a_streamed_draft_comes_in_pieces_with_its_call_last(world: World) -> None:
+    import json  # noqa: PLC0415 - this test only
+
+    a = world.a
+    item = await incident_with_talk(world, a)
+    streamed = await world.call(
+        "POST", f"{path(item)}/stream", a, a.tech_a, headers=CONSOLE,
+        json={"mode": "draft", "kind": "reply", "instruction": "Say we are on it"},
+    )  # fmt: skip
+    assert streamed.status_code == 200, streamed.text
+    lines = [json.loads(x) for x in streamed.text.splitlines() if x.strip()]
+    assert len([x for x in lines if "t" in x]) > 1
+    assert lines[-1]["done"] is True
+    assert len(lines[-1]["call_id"]) == 36  # for the outcome (accepted, edited, discarded)
+    refused = await world.call(
+        "POST", f"{path(item)}/stream", a, a.tech_a, headers=CONSOLE,
+        json={"mode": "draft", "kind": "reply", "instruction": " "},
+    )  # fmt: skip
+    assert problem(refused) == (422, "ai_writing_instruction_required"), refused.text
