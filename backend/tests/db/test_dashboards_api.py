@@ -87,7 +87,8 @@ async def test_req_dsh_003_ac1_builtin_dashboards_run_for_every_viewer(reports: 
     listed = await world.call("GET", BASE, a, a.tech_a)
     assert listed.status_code == 200, listed.text
     builtin = [d for d in listed.json()["items"] if d["builtin"]]
-    assert {d["builtin"] for d in builtin} == set(BUILTIN_DASHBOARDS)
+    # The executive dashboard needs survey results (REQ-DSH-004), which a technician lacks.
+    assert {d["builtin"] for d in builtin} == set(BUILTIN_DASHBOARDS) - {"executive"}
     for user in (a.admin, a.tech_a):
         for dashboard in builtin:
             for widget in dashboard["body"]["widgets"]:
