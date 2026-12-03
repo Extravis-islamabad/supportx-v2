@@ -1,6 +1,7 @@
 """Policy domain without I/O: catalogue, system-role matrix, scopes, rules, delegation (WP-016)."""
 
 import uuid
+from dataclasses import replace
 from types import MappingProxyType
 
 import pytest
@@ -26,6 +27,7 @@ from app.modules.identity_access.domain.policy import (
     compile_subject,
     decide,
     matches,
+    may_preview,
     meets,
 )
 
@@ -373,3 +375,73 @@ def test_decide_is_unchanged_by_access_rules() -> None:
     subject = subject_for("technician", group_ids=frozenset({GROUP}))
     record = RecordFacts(group_id=GROUP)
     assert decide(subject, "users.view", record)
+
+
+# --- PRT-032: who may preview whom (lane B's condition 2) -----------------------------------------
+
+
+def _person(*grants: tuple[str, Grant], **kw: object) -> Subject:
+    return replace(custom(*grants, **kw), user_id=OTHER)  # type: ignore[arg-type]  # sites/groups
+
+
+HR = {"field": "category", "op": "eq", "value": "hr"}
+
+
+def test_an_admin_with_all_previews_what_they_already_see() -> None:
+    person = _person(("requests.view", Grant("own")), ("requests.create", Grant("own")))
+    admin = custom(("requests.view", Grant("all")), ("requests.create", Grant("all")))
+    assert may_preview(admin, person)
+    assert may_preview(subject_for("tenant_admin"), person)
+
+
+def test_own_and_group_scopes_reach_the_person_s_records_not_the_admin_s() -> None:
+    """Scope breadth is not reach: the admin's `own` or `group` shows their records, not theirs."""
+    person = _person(("requests.view", Grant("own")))
+    assert not may_preview(custom(("requests.view", Grant("own"))), person)
+    grouped = _person(("requests.view", Grant("group")), groups=frozenset({GROUP}))
+    other_group = custom(("requests.view", Grant("group")), groups=frozenset({uuid.uuid4()}))
+    same_group = custom(("requests.view", Grant("group")), groups=frozenset({GROUP, SITE}))
+    assert not may_preview(other_group, grouped)
+    assert may_preview(same_group, grouped)
+    sited = _person(("requests.view", Grant("site")), sites=frozenset({SITE}))
+    assert may_preview(custom(("requests.view", Grant("site")), sites=frozenset({SITE})), sited)
+    assert not may_preview(custom(("requests.view", Grant("site"))), sited)
+
+
+def test_a_condition_must_be_the_same_or_the_admin_unconditioned() -> None:
+    person = _person(("requests.view", Grant("site", HR)), sites=frozenset({SITE}))
+    assert may_preview(
+        custom(("requests.view", Grant("site", HR)), sites=frozenset({SITE})), person
+    )
+    narrower = custom(("requests.view", Grant("all", HR)))
+    assert not may_preview(narrower, _person(("requests.view", Grant("all"))))
+
+
+def test_a_permission_the_admin_lacks_refuses() -> None:
+    person = _person(("requests.view", Grant("all")), ("assets.view", Grant("all")))
+    assert not may_preview(custom(("requests.view", Grant("all"))), person)
+
+
+def test_those_who_run_access_or_are_vendor_support_are_never_previewed() -> None:
+    admin = subject_for("tenant_admin")
+    for held in ("roles.manage", "users.manage", "identity.manage", "api_keys.manage"):
+        assert not may_preview(admin, _person((held, Grant("all")))), held
+    assert not may_preview(admin, replace(subject_for("tenant_admin"), user_id=OTHER))
+    assert not may_preview(admin, replace(subject_for("security_admin"), user_id=OTHER))
+    support = replace(_person(("requests.view", Grant("all"))), support_grant_id=uuid.uuid4())
+    assert not may_preview(admin, support)
+    assert not may_preview(replace(admin, support_grant_id=uuid.uuid4()), _person())
+    assert not may_preview(admin, replace(admin, user_id=admin.user_id))  # never oneself
+    assert not may_preview(admin, replace(_person(), tenant_id=uuid.uuid4()))
+
+
+def test_a_field_hidden_from_the_admin_but_seen_by_the_person_refuses() -> None:
+    hidden = MappingProxyType({"incident": MappingProxyType({"cost": "hidden"})})
+    admin = replace(custom(("requests.view", Grant("all"))), field_access=hidden)
+    person = _person(("requests.view", Grant("own")))
+    assert not may_preview(admin, person)
+    assert may_preview(admin, replace(person, field_access=hidden))  # hidden for both
+    masked = MappingProxyType({"incident": MappingProxyType({"cost": "masked"})})
+    assert may_preview(admin, replace(person, field_access=masked))  # no value either way
+    read_only = MappingProxyType({"incident": MappingProxyType({"cost": "read_only"})})
+    assert may_preview(replace(admin, field_access=read_only), person)  # read-only still shows
