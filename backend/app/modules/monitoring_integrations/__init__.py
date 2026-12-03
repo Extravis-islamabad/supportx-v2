@@ -47,6 +47,7 @@ from app.modules.monitoring_integrations.service.topology import topology_schedu
 from app.shared.connectors.ports import ConnectorCategory
 from app.shared.labels import plain_label
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 catalogue.register()  # MonetX in the integrations catalogue (a `monitoring` kind)
 # Monitoring connectors are set up through this module's own right, not integrations' (the
@@ -91,12 +92,20 @@ module = ModuleSpec(
             when_read_only=TOPOLOGY_WHEN_READ_ONLY,
         ),
         # Every 15 s: the watched CIs' health, so a change reaches open screens live.
-        ScheduleSpec("monitoring_integrations__health", 15, refresh_schedule),
+        ScheduleSpec(
+            "monitoring_integrations__health",
+            15,
+            refresh_schedule,
+            # D-201: a read of MonetX for open screens; nothing of the tenant's is written.
+            when_read_only=Keep("D-201: viewing stays live"),
+        ),
         # Every 5 minutes: each connection's problem catch-up (S7a, as approved and documented).
         ScheduleSpec(
             "monitoring_integrations__problems",
             CATCH_UP_EVERY.total_seconds(),
             problems_schedule,
+            # D-201: MonetX problems become incidents, which is intake, and intake keeps running.
+            when_read_only=Keep("D-201: intake keeps running"),
         ),
     ],
     on_startup=[_startup],
