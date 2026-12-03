@@ -7,7 +7,7 @@ Session 2 adds the workflow event: submitted, approved, rejected, withdrawn and 
 
 import uuid
 from datetime import date
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from app.shared.events import DomainEvent
 
@@ -144,6 +144,27 @@ class KbVoteSaved(DomainEvent):
     feedback: bool = False  # optional: added in WP-060 S5, older events read as False
 
 
+class KbImportProgressed(DomainEvent):
+    """An article import moved on (REQ-KB-088): its importer's screen updates live.
+
+    Sent when it is queued, after each batch and when it ends (a dry run ends `checked`).
+    IDs and counts only.
+    """
+
+    event_type: ClassVar[str] = "knowledge.import.progressed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "kb_import"
+
+    import_id: uuid.UUID
+    requested_by: uuid.UUID
+    status: Literal["queued", "running", "checked", "done", "failed"]
+    processed: int
+    total: int
+    created_count: int
+    updated_count: int
+    failed_count: int
+
+
 class KbReminderDigest(DomainEvent):
     """One owner's advance reminders of one day, as one message (REQ-KB-036 AC2; WP-060 S4).
 
@@ -173,5 +194,6 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     KbLinkSaved,
     KbLinkRemoved,
     KbVoteSaved,
+    KbImportProgressed,
     KbReminderDigest,
 )

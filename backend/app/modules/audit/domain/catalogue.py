@@ -578,6 +578,9 @@ ACTIONS: dict[str, Action] = _actions(
     ("knowledge.settings_changed", AuditCategory.CONFIGURATION, "knowledge"),
     ("knowledge.type_created", AuditCategory.CONFIGURATION, "knowledge"),
     ("knowledge.type_changed", AuditCategory.CONFIGURATION, "knowledge"),
+    # knowledge (WP-060 S7, REQ-KB-088): article imports
+    ("knowledge.import_started", AuditCategory.DATA, "knowledge"),
+    ("knowledge.import_run", AuditCategory.DATA, "knowledge"),
     ("knowledge.preview", AuditCategory.ACCESS, "knowledge"),  # REQ-KB-047 AC3
     # assets (WP-049a s1): the catalogue and the asset settings
     ("asset.settings_changed", AuditCategory.CONFIGURATION, "assets"),

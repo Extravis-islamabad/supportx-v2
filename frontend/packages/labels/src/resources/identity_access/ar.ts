@@ -910,6 +910,9 @@ export const ar: LabelResource = {
   'permission.knowledge.edit_any.description': 'تعديل أي مقالة ضمن نطاقهم.',
   'permission.knowledge.edit_own': 'تعديل مقالاتهم',
   'permission.knowledge.edit_own.description': 'تعديل المقالات التي كتبوها أو يملكونها.',
+  'permission.knowledge.import': 'استيراد المقالات',
+  'permission.knowledge.import.description':
+    'استيراد مقالات المعرفة من ملف CSV أو Excel، والاطلاع على سجل الاستيراد.',
   'permission.knowledge.manage_settings': 'إدارة إعدادات المعرفة',
   'permission.knowledge.manage_settings.description': 'تغيير إعدادات المعرفة في المؤسسة.',
   'permission.knowledge.manage_topics': 'إدارة المواضيع',
