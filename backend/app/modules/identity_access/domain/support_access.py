@@ -191,6 +191,7 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "people_and_roles",
             "users.view",
             "users.manage",
+            "users.preview",  # PRT-032: a vendor support account never previews anyone
             "roles.view",
             "roles.manage",
             "groups.manage",

@@ -1,0 +1,186 @@
+"""Preview the portal as a person (REQ-PRT-032, D-143; lane B's conditions). Real PostgreSQL.
+
+Through the real session layer (the BFF fixture): the admin starts a preview from the console,
+claims it from their own portal session with the one-time handoff, and every request carrying
+the preview header then runs as the person, read-only, audited as the admin.
+"""
+
+import json
+import uuid
+from datetime import timedelta
+
+import asyncpg
+import httpx
+
+from app.modules.identity_access.bff.cookies import DEV_COOKIE_NAME
+from app.modules.identity_access.tests.fake_idp import FakeUser
+from tests.db.test_auth_bff import Bff, bff
+
+__all__ = ["bff"]  # the fixture, re-used
+
+PREVIEWS = "/api/v1/identity/previews"
+USERS = "/api/v1/users"  # users.view: the admin holds it, a requester does not
+
+
+def _person(bff: Bff, roles: tuple[str, ...], tag: str) -> FakeUser:
+    return bff.user("a", email=f"{tag}-{uuid.uuid4().hex[:8]}@demo.test", roles=roles)
+
+
+async def _user_id(bff: Bff, user: FakeUser, *, app: str = "console") -> uuid.UUID:
+    assert (await bff.login(user, app=app)).status_code in (302, 303)
+    return uuid.UUID(str((await bff.me()).json()["user"]["id"]))
+
+
+async def _write(bff: Bff, path: str, body: dict[str, object] | None = None) -> httpx.Response:
+    return await bff.client.post(path, json=body or {}, headers={"X-CSRF-Token": await bff.csrf()})
+
+
+async def _started(bff: Bff) -> tuple[FakeUser, uuid.UUID, dict[str, object]]:
+    """A requester (signed in once, so they exist) and an admin's started preview of them."""
+    person = _person(bff, ("requester",), "person")
+    person_id = await _user_id(bff, person, app="portal")
+    admin = _person(bff, ("tenant_admin", "technician"), "admin")
+    await _user_id(bff, admin)
+    started = await bff.client.post(
+        PREVIEWS,
+        json={"person_id": str(person_id)},
+        headers={"X-CSRF-Token": await bff.csrf(), "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert started.status_code == 201, started.text
+    assert started.headers["cache-control"] == "no-store"
+    return admin, person_id, started.json()
+
+
+async def _claimed(bff: Bff) -> tuple[FakeUser, uuid.UUID, str, str | None]:
+    """...then claimed from the admin's own portal session (a new session: its own cookie)."""
+    admin, person_id, started = await _started(bff)
+    console_cookie = bff.cookie()
+    assert (await bff.login(admin, app="portal")).status_code in (302, 303)
+    claimed = await _write(bff, f"{PREVIEWS}/claim", {"handoff": started["handoff"]})
+    assert claimed.status_code == 200, claimed.text
+    return admin, person_id, str(started["id"]), console_cookie
+
+
+async def _sql(bff: Bff, query: str, *args: object) -> list[asyncpg.Record]:
+    conn = await asyncpg.connect(bff.db.admin_url)
+    try:
+        return await conn.fetch(query, *args)
+    finally:
+        await conn.close()
+
+
+async def test_the_preview_runs_as_the_person_read_only_and_names_the_admin(bff: Bff) -> None:
+    admin, person_id, preview_id, _ = await _claimed(bff)
+    header = {"X-SupportX-Preview": preview_id}
+    assert (await bff.client.get(USERS)).status_code == 200  # the admin, without the header
+    as_person = await bff.client.get(USERS, headers=header)
+    assert as_person.status_code == 403, as_person.text  # the requester's rights, not the admin's
+    # Strictly read-only (D-143): any write is refused, whatever it is.
+    refused = await bff.client.post(
+        f"{PREVIEWS}/{preview_id}/end", headers={**header, "X-CSRF-Token": await bff.csrf()}
+    )
+    assert (refused.status_code, refused.json()["code"]) == (403, "preview_read_only")
+    rows = await _sql(
+        bff,
+        "SELECT person_id, routes_seen, session_hash FROM user_previews WHERE id = $1",
+        uuid.UUID(preview_id),
+    )
+    assert rows[0]["person_id"] == person_id
+    seen = json.loads(rows[0]["routes_seen"])
+    assert seen == ["/users"]  # route templates seen, never the refused write (condition 8)
+    assert rows[0]["session_hash"] is not None
+    # The audit names the admin, never the person (condition 6).
+    started = await _sql(
+        bff,
+        "SELECT actor_id FROM audit_entries WHERE action = 'identity_access.preview_started'"
+        " AND object_id = $1",
+        preview_id,
+    )
+    assert started
+    assert started[0]["actor_id"] != person_id
+    del admin
+
+
+async def test_the_handoff_is_single_use_and_the_header_is_bound_to_that_session(
+    bff: Bff,
+) -> None:
+    admin, _, started = await _started(bff)
+    console_cookie = bff.cookie()
+    assert (await bff.login(admin, app="portal")).status_code in (302, 303)
+    first = await _write(bff, f"{PREVIEWS}/claim", {"handoff": started["handoff"]})
+    assert first.status_code == 200, first.text
+    again = await _write(bff, f"{PREVIEWS}/claim", {"handoff": started["handoff"]})
+    assert (again.status_code, again.json()["code"]) == (403, "preview_handoff_invalid")
+    # The console session (another session of the same admin) cannot use the header.
+    assert console_cookie is not None
+    bff.client.cookies.set(DEV_COOKIE_NAME, console_cookie)
+    other = await bff.client.get(USERS, headers={"X-SupportX-Preview": str(started["id"])})
+    assert other.status_code in (401, 403), other.text
+
+
+async def test_an_admin_without_the_preview_right_is_refused_even_when_may_preview_passes(
+    bff: Bff,
+) -> None:
+    """Lane C's note 4 on #737: the right is checked by the route, not by may_preview."""
+    person = _person(bff, ("requester",), "person")
+    person_id = await _user_id(bff, person, app="portal")
+    tech = _person(bff, ("technician",), "tech")  # sees more than a requester; no users.preview
+    await _user_id(bff, tech)
+    refused = await _write(bff, PREVIEWS, {"person_id": str(person_id)})
+    assert refused.status_code == 403, refused.text
+
+
+async def test_no_one_with_more_rights_than_the_admin_is_previewed(bff: Bff) -> None:
+    other_admin = _person(bff, ("tenant_admin",), "other")
+    other_id = await _user_id(bff, other_admin)
+    admin = _person(bff, ("tenant_admin", "technician"), "admin")
+    await _user_id(bff, admin)
+    refused = await _write(bff, PREVIEWS, {"person_id": str(other_id)})
+    assert (refused.status_code, refused.json()["code"]) == (403, "preview_not_allowed")
+
+
+async def test_the_time_limit_ends_it_on_the_server(bff: Bff) -> None:
+    _, _, preview_id, _ = await _claimed(bff)
+    bff.clock.advance(timedelta(minutes=16))  # past the default 15
+    late = await bff.client.get(USERS, headers={"X-SupportX-Preview": preview_id})
+    assert late.status_code == 403, late.text
+    rows = await _sql(
+        bff, "SELECT end_reason FROM user_previews WHERE id = $1", uuid.UUID(preview_id)
+    )
+    assert rows[0]["end_reason"] == "expired"
+
+
+async def test_end_and_sign_out_end_it(bff: Bff) -> None:
+    _, _, preview_id, _ = await _claimed(bff)
+    ended = await _write(bff, f"{PREVIEWS}/{preview_id}/end")
+    assert (ended.status_code, ended.json()["end_reason"]) == (200, "ended")
+    gone = await bff.client.get(USERS, headers={"X-SupportX-Preview": preview_id})
+    assert (gone.status_code, gone.json()["code"]) == (403, "preview_ended")
+    # A second preview, then the portal session signs out: it ends `signed_out`.
+    _, _, second_id, _ = await _claimed(bff)
+    out = await _write(bff, "/api/v1/auth/logout")
+    assert out.status_code < 400, out.text
+    rows = await _sql(
+        bff, "SELECT end_reason FROM user_previews WHERE id = $1", uuid.UUID(second_id)
+    )
+    assert rows[0]["end_reason"] == "signed_out"
+
+
+async def test_previews_stay_in_their_tenant(bff: Bff) -> None:
+    _, _, preview_id, _ = await _claimed(bff)
+    other_tenant = bff.tenants[1]
+    conn = await asyncpg.connect(bff.db.app_url)
+    try:
+        async with conn.transaction():
+            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(other_tenant))
+            seen = await conn.fetch(
+                "SELECT id FROM user_previews WHERE id = $1", uuid.UUID(preview_id)
+            )
+            assert seen == []
+            changed = await conn.execute(
+                "UPDATE user_previews SET end_reason = 'ended', ended_at = now() WHERE id = $1",
+                uuid.UUID(preview_id),
+            )
+            assert changed == "UPDATE 0"
+    finally:
+        await conn.close()

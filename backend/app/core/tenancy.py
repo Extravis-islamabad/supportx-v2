@@ -22,7 +22,7 @@ import structlog
 from fastapi import Request
 
 from app.core.config import Settings
-from app.core.errors import BadRequest, Unauthenticated
+from app.core.errors import BadRequest, PermissionDenied, Unauthenticated
 
 TENANT_HEADER = "X-Tenant-ID"
 SESSION_RESOLVER_STATE = "session_resolver"
@@ -103,6 +103,11 @@ class TenantContext:
     # How the session's person signed in (WP-057 S5c-1b, D-188): which access managed from
     # outside SupportX applies. Every context built without a session gets the strict side.
     access_source: AccessSource = NO_SIGN_IN
+    # A preview of the portal as `user_id` (PRT-032, D-143): the admin previewing, and the preview.
+    # The request runs as the person, read-only: any write is refused and its transactions are
+    # read-only; the audit and rate limits name the admin. None for everyone else.
+    previewed_by: uuid.UUID | None = None
+    preview_id: uuid.UUID | None = None
 
 
 # Returns the session's context, None when the request has no session, or raises a problem
@@ -118,6 +123,11 @@ def tenant_from_header(settings: Settings, header_value: str | None) -> TenantCo
         return TenantContext(tenant_id=uuid.UUID(header_value.strip()))
     except ValueError as exc:
         raise BadRequest(code="invalid_tenant_id") from exc
+
+
+# PRT-032: what a preview may do (D-143: every other method is refused, no exemptions).
+PREVIEW_METHODS = frozenset({"GET", "HEAD"})
+PREVIEW_READ_ONLY = "preview_read_only"
 
 
 # The request's vendor support facts (WP-057 S4c-2): set when the request resolves to a support
@@ -148,9 +158,17 @@ def with_support(context: TenantContext) -> TenantContext:
     Never removes anything: a context already naming a grant, or another tenant's, is unchanged.
     """
     support = _SUPPORT_REQUEST.get()
-    if support is None or context.support_grant_id is not None:
+    if support is None or context.tenant_id != support.tenant_id:
         return context
-    if context.tenant_id != support.tenant_id:
+    if support.previewed_by is not None:
+        # PRT-032: a session the request opens as the previewed person is read-only and names the
+        # admin too; one the code opens as someone else (the admin's own audit) is unchanged.
+        if context.user_id == support.user_id and context.previewed_by is None:
+            return replace(
+                context, previewed_by=support.previewed_by, preview_id=support.preview_id
+            )
+        return context
+    if context.support_grant_id is not None:
         return context
     return replace(
         context,
@@ -178,7 +196,10 @@ async def resolve_tenant(request: Request) -> TenantContext:
         tenant_id=str(context.tenant_id),
         user_id=str(context.user_id) if context.user_id else None,
     )
-    if context.support_grant_id is not None:
+    if context.previewed_by is not None and request.method not in PREVIEW_METHODS:
+        # PRT-032 (D-143): strictly read-only, on the server, with no exemptions.
+        raise PermissionDenied(code=PREVIEW_READ_ONLY)
+    if context.support_grant_id is not None or context.previewed_by is not None:
         _SUPPORT_REQUEST.set(context)
     setattr(request.state, _REQUEST_CONTEXT_ATTR, context)
     return context

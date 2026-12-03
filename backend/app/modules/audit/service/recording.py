@@ -128,7 +128,7 @@ class _Acting:
 _NEEDS_BEHALF = frozenset({AuditActorType.API_KEY, AuditActorType.AI_AGENT})
 
 
-def _acting(context: object) -> _Acting:
+def _acting(context: object) -> _Acting:  # noqa: PLR0911 - one return per kind of actor
     """The real actor of the session's work (REQ-AUD-014).
 
     An AI agent acts for a person; an API key acts for its owner, and a service account's key is
@@ -154,6 +154,13 @@ def _acting(context: object) -> _Acting:
         )
     if context.api_key_id is not None:
         return _Acting(AuditActorType.API_KEY, context.api_key_id, on_behalf=context.user_id)
+    if context.previewed_by is not None:
+        # PRT-032 (lane B's condition 6): during a preview the admin acts, never the person.
+        return _Acting(
+            AuditActorType.PERSON,
+            context.previewed_by,
+            details={"previewing_as": str(context.user_id), "preview_id": str(context.preview_id)},
+        )
     if context.support_grant_id is not None:
         # An Extravis engineer under a tenant admin's grant (D-173, D-178): the grant is named, so
         # its end-of-grant summary lists every write (lane B (7)).

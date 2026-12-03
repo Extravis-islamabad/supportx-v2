@@ -90,6 +90,7 @@ _SET_REPORT = text(
     "SELECT set_config('statement_timeout', :timeout_ms, true), "
     "set_config('transaction_read_only', 'on', true)"
 )
+_SET_READ_ONLY = text("SELECT set_config('transaction_read_only', 'on', true)")
 # nosemgrep: sx.sql-format - REPORT_ROLE is a constant role name in this module
 _SET_REPORT_ROLE = text(f"SET LOCAL ROLE {REPORT_ROLE}")
 
@@ -298,6 +299,9 @@ def _apply_context(
             "user_id": str(context.user_id) if context.user_id else "",
         },
     )
+    if context.previewed_by is not None:
+        # PRT-032 (D-143): a preview's transactions cannot write, whatever the code path tries.
+        connection.execute(_SET_READ_ONLY)
     timeout_ms = session.info.get(SESSION_REPORT_KEY)
     if timeout_ms is not None:
         connection.execute(_SET_REPORT, {"timeout_ms": str(int(timeout_ms))})

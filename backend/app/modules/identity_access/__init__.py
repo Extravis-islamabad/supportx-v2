@@ -56,6 +56,7 @@ from app.modules.identity_access.api.invite_links import public_router as invite
 from app.modules.identity_access.api.my_access import router as my_access_router
 from app.modules.identity_access.api.people import access_router as access_settings_router
 from app.modules.identity_access.api.people import imports_router, people_router
+from app.modules.identity_access.api.previews import router as previews_router
 from app.modules.identity_access.api.resource_access import router as resource_access_router
 from app.modules.identity_access.api.routes import router as users_router
 from app.modules.identity_access.api.security_overview import router as security_overview_router
@@ -560,6 +561,7 @@ module = ModuleSpec(
         api_keys_router,
         service_accounts_router,
         support_grants_router,
+        previews_router,
         support_public_router,
         realtime_router,
         privacy_router,  # legal hold and GDPR erasure (D-171, ADR-052)

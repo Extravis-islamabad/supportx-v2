@@ -1287,6 +1287,11 @@ export const en = {
   // WP-008: API conventions (concurrency, idempotency, filters, sorting, paging).
   'errors.precondition_required':
     'This change needs the version you are editing. Reload the item and try again.',
+  'errors.preview_ended': 'The preview has ended. Start a new one from the console.',
+  'errors.preview_handoff_invalid':
+    'This preview link has expired or was already used. Start a new preview from the console.',
+  'errors.preview_not_allowed': 'You cannot preview the portal as this person.',
+  'errors.preview_read_only': 'This is a preview: nothing can be changed while previewing.',
   'errors.private_key_unreadable':
     'The private key cannot be read: paste it unencrypted in PEM format.',
   'errors.privilege_escalation': 'You cannot give access you do not have yourself.',

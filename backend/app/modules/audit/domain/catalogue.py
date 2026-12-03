@@ -121,6 +121,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("api_key.refused", AuditCategory.SECURITY, "identity_access"),
     ("support_grant.request_refused", AuditCategory.SECURITY, "identity_access"),  # S4c-1
     ("identity_access.support_grant_created", AuditCategory.SECURITY, "identity_access"),
+    # PRT-032 (D-143): previews of the portal as a person, as the admin.
+    ("identity_access.preview_started", AuditCategory.SECURITY, "identity_access"),
+    ("identity_access.preview_claimed", AuditCategory.SECURITY, "identity_access"),
+    ("identity_access.preview_ended", AuditCategory.SECURITY, "identity_access"),
     ("identity_access.support_grant_extended", AuditCategory.SECURITY, "identity_access"),
     ("identity_access.support_grant_revoked", AuditCategory.SECURITY, "identity_access"),
     ("identity_access.vendor_support_setting_changed", AuditCategory.SECURITY, "identity_access"),

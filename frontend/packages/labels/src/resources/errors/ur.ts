@@ -1300,6 +1300,11 @@ export const ur: LabelResource = {
   'errors.plan_section_not_found': 'منصوبے کا یہ حصہ موجود نہیں۔',
   'errors.precondition_required':
     'اس تبدیلی کے لیے وہ ورژن درکار ہے جس میں آپ ترمیم کر رہے ہیں۔ آئٹم دوبارہ لوڈ کر کے پھر کوشش کریں۔',
+  'errors.preview_ended': 'پیش منظر ختم ہو گیا ہے۔ کنسول سے نیا شروع کریں۔',
+  'errors.preview_handoff_invalid':
+    'اس پیش منظر کے لنک کی مدت ختم ہو گئی ہے یا یہ پہلے استعمال ہو چکا ہے۔ کنسول سے نیا پیش منظر شروع کریں۔',
+  'errors.preview_not_allowed': 'آپ اس شخص کے طور پر پورٹل کا پیش منظر نہیں دیکھ سکتے۔',
+  'errors.preview_read_only': 'یہ پیش منظر ہے: پیش منظر کے دوران کچھ بھی تبدیل نہیں کیا جا سکتا۔',
   'errors.private_key_unreadable':
     'نجی کلید پڑھی نہیں جا سکی: اسے غیر خفیہ PEM فارمیٹ میں چسپاں کریں۔',
   'errors.privilege_escalation': 'آپ وہ رسائی نہیں دے سکتے جو خود آپ کے پاس نہیں۔',
