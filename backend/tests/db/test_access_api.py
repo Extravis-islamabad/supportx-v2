@@ -527,7 +527,10 @@ async def test_an_audience_profile_is_the_person_s_department_sites_groups_and_r
 ) -> None:
     """CAT-015 AC2: a request made on someone's behalf is judged on their profile, from the same
     compile as their sign-in (strict side); nobody who is not a live person here has one."""
-    from app.modules.identity_access import audience_profile  # noqa: PLC0415 - this test only
+    from app.modules.identity_access import (  # noqa: PLC0415 - this test only
+        audience_profile,
+        department_of,
+    )
 
     a, b = world.a, world.b
     department = await world.call(
@@ -557,6 +560,8 @@ async def test_an_audience_profile_is_the_person_s_department_sites_groups_and_r
         found = await audience_profile(session, a.tenant, a.requester)
         assert found is not None
         assert found.department_id == uuid.UUID(department.json()["id"])
+        assert await department_of(session, a.requester) == found.department_id
+        assert await department_of(session, b.requester) is None  # another tenant's (RLS)
         assert uuid.UUID(site.json()["id"]) in found.site_ids
         assert uuid.UUID(role["id"]) in found.role_ids
         # Another tenant's person, or nobody at all: no profile.
