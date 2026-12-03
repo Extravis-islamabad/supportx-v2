@@ -36,7 +36,8 @@ from app.core.database import Database
 from app.core.errors import EntitlementRequired, NotFound, PermissionDenied, ServiceUnavailable
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import feature as feature_spec
-from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore
+from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore, scrub
+from app.modules.ai.domain.prompts import PLACEHOLDERS
 from app.modules.ai.service import calls
 from app.modules.ai.service.embeddings import Embeddings, EmbeddingWidthError, Hit
 from app.modules.ai.service.providers import (
@@ -183,15 +184,17 @@ class Gateway:
         texts = [m.content for m in messages]
         masked_texts, values = mask(texts, names=names)
         masked = self.provider.external or settings.mask_local
-        sent = masked_texts if masked else texts
+        sent = list(masked_texts if masked else texts)
+        logged = list(masked_texts)
+        if masked:  # only a masked call is told about placeholders (never one with none to keep)
+            sent, logged = _told(messages, sent), _told(messages, logged)
+            messages = _with_system(messages)
         request = ChatRequest(
             feature=feature,
             messages=tuple(replace(m, content=t) for m, t in zip(messages, sent, strict=True)),
             max_tokens=max_tokens,
         )
-        log_input = "\n\n".join(
-            f"[{m.role}]\n{t}" for m, t in zip(messages, masked_texts, strict=True)
-        )
+        log_input = "\n\n".join(f"[{m.role}]\n{t}" for m, t in zip(messages, logged, strict=True))
         return _Prepared(request, values if masked else {}, masked, log_input, names)
 
     async def _log(
@@ -273,7 +276,7 @@ class Gateway:
             tools=[{"name": c.name} for c in result.tool_calls],
             status="ok",
         )
-        return AiAnswer(call_id, restore(result.text, prepared.values), result.model)
+        return AiAnswer(call_id, scrub(restore(result.text, prepared.values)), result.model)
 
     async def stream(  # noqa: PLR0913 - the request's parts, explicit
         self,
@@ -313,7 +316,7 @@ class Gateway:
                 else:
                     ready, held = held, ""
                 if ready:
-                    yield restore(ready, prepared.values)
+                    yield scrub(restore(ready, prepared.values))
         except ProviderError as error:
             await self._log(
                 session,
@@ -334,7 +337,7 @@ class Gateway:
             )
             raise ServiceUnavailable(code=code) from error
         if held:
-            yield restore(held, prepared.values)
+            yield scrub(restore(held, prepared.values))
         await self._log(
             session,
             subject,
@@ -423,3 +426,18 @@ class Gateway:
             status="ok",
         )
         return hits
+
+
+def _with_system(messages: Sequence[Message]) -> list[Message]:
+    """The messages with a system message first (an empty one when the caller sent none)."""
+    if messages and messages[0].role == "system":
+        return list(messages)
+    return [Message("system", ""), *messages]
+
+
+def _told(messages: Sequence[Message], texts: list[str]) -> list[str]:
+    """`texts` (one per message) with PLACEHOLDERS added to the system message's text."""
+    if messages and messages[0].role == "system":
+        first = texts[0]
+        return [f"{first} {PLACEHOLDERS}".strip(), *texts[1:]]
+    return [PLACEHOLDERS, *texts]

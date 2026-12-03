@@ -134,3 +134,19 @@ def restore(text: str, values: dict[str, str]) -> str:
     for placeholder, value in values.items():
         text = text.replace(placeholder, value)
     return text
+
+
+# A placeholder-like token left after restore: one the model invented or copied, never filled.
+_TOKEN = f"{OPEN}[^{OPEN}{CLOSE}\\s]{{0,40}}{CLOSE}"
+# At a line's start (after any bullet), the token and the spaces after it go together.
+_LEADING = re.compile(f"(?m)^([ \\t]*(?:[-*•][ \\t]+)?){_TOKEN}[ \\t]*")
+_LEFTOVER = re.compile(_TOKEN)
+_SPACES = re.compile(r"(?<=\S)[ \t]{2,}")
+
+
+def scrub(text: str) -> str:
+    """Take out every placeholder restore could not fill, and any stray bracket (never shown)."""
+    if OPEN not in text and CLOSE not in text:
+        return text
+    cleaned = _LEFTOVER.sub("", _LEADING.sub(r"\1", text))
+    return _SPACES.sub(" ", cleaned.replace(OPEN, "").replace(CLOSE, ""))

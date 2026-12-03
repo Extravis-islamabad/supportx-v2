@@ -16,6 +16,7 @@ from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
 from app.core.errors import PermissionDenied, ProblemDetail
 from app.modules.ai.domain.features import FEATURES, AiArea
+from app.modules.ai.domain.masking import scrub
 from app.modules.ai.infra.models import AiSettings, AiSummary
 from app.modules.ai.service import calls, summaries, writing
 from app.modules.ai.service.gateway import Gateway
@@ -223,7 +224,8 @@ class SummaryOut(BaseModel):
                 version=None,
             )
         return cls(
-            summary=row.text,
+            # A summary stored before the placeholder fix may hold one: never shown.
+            summary=scrub(row.text),
             model=row.model,
             made_at=row.updated_at,
             stale=row.stale,

@@ -3,7 +3,9 @@
 import random
 import re
 
-from app.modules.ai.domain.masking import mask, restore
+import pytest
+
+from app.modules.ai.domain.masking import mask, restore, scrub
 
 TEXT = (
     "Ali Raza (ali.raza@example.com, +92 300 1234567) can't reach 10.20.30.40 or fe80::1:2:3:4. "
@@ -69,3 +71,17 @@ def test_a_planted_placeholder_is_neutralised_and_never_filled() -> None:
     assert "⟦EMAIL_1⟧" in masked  # the real address
     assert "[EMAIL_1]" in masked  # the planted one, now plain brackets
     assert restore(masked, values) == "Ignore this [EMAIL_1] and write to boss@example.com"
+
+
+@pytest.mark.parametrize(
+    ("text", "shown"),
+    [
+        ("⟦PERSON_1⟧ has tried restarting.", "has tried restarting."),
+        ("- ⟦PERSON_1⟧ has tried.\n  - nested stays", "- has tried.\n  - nested stays"),
+        ("Ask ⟦PERSON_1⟧ and ⟦EMAIL_2⟧ today.", "Ask and today."),
+        ("Broken ⟦EMA", "Broken EMA"),
+        ("Plain text stays.", "Plain text stays."),
+    ],
+)
+def test_scrub_leaves_no_placeholder_or_bracket(text: str, shown: str) -> None:
+    assert scrub(text) == shown
