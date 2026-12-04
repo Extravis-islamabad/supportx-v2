@@ -47,7 +47,7 @@ from app.modules.ai.infra.models import AiCall
 from app.modules.ai.service.calls import purge_text, set_outcome
 from app.modules.ai.service.erasure import erase_person
 from app.modules.ai.service.providers import ChatRequest, ChatResult, FakeProvider, ProviderError
-from app.modules.ai.service.settings import settings_row, update_settings
+from app.modules.ai.service.settings import saved_row, settings_row, update_settings
 from app.modules.identity_access.domain.policy import Grant, Subject
 from app.shared.clock import system_clock
 from app.shared.history import Source
@@ -286,6 +286,27 @@ async def test_a_stream_never_shows_half_a_placeholder(world: World) -> None:
     assert call.output == "Mail ⟦EMAIL_1⟧ now."
 
 
+async def test_reading_settings_writes_nothing_and_matches_the_saved_defaults(world: World) -> None:
+    """A read never writes (a portal preview's read-only transaction, D-143; a read-only tenant,
+    D-201): before any change, readers get the defaults unsaved, the same as the row a change
+    first saves, version included, so an If-Match read from them still matches."""
+    fields = (
+        "enabled",
+        "disabled_features",
+        "mask_local",
+        "log_retention_days",
+        "summary_sources",
+        "version",
+    )
+    async with world.session(world.other) as session:
+        await session.execute(text("SET TRANSACTION READ ONLY"))
+        read = await settings_row(session)
+        assert await session.scalar(text("SELECT count(*) FROM ai_settings")) == 0
+    async with world.session(world.other) as session:
+        stored = await saved_row(session)
+        assert [getattr(stored, f) for f in fields] == [getattr(read, f) for f in fields]
+
+
 async def test_settings_need_the_right_the_version_and_valid_values(world: World) -> None:
     tech = subject(world.tenant, "incidents.view", USE_WRITING)
     admin = subject(world.tenant, "ai.manage")
@@ -493,7 +514,7 @@ class Pieces(FakeProvider):
 
 async def _mask_local(world: World, on: bool) -> None:
     async with world.session() as session:
-        row = await settings_row(session)
+        row = await saved_row(session)
         row.mask_local = on
         await session.flush()
 
