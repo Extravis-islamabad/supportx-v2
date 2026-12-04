@@ -410,6 +410,7 @@ export {
   useProblemPolicy,
   useRotateWebhookSecret,
   useSaveProblemPolicy,
+  useUnmappedMonitoringGroups,
   type MonitoringConnection,
   type MonitoringConnectionInput,
   type MonitoringConnectionTest,
@@ -417,6 +418,7 @@ export {
   type ProblemPolicy,
   type ProblemPolicyInput,
   type ProblemPolicyRules,
+  type UnmappedMonitoringGroup,
 } from './monitoring';
 export {
   serviceAccountKeys,

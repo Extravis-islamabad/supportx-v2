@@ -15,12 +15,30 @@ export type ProblemPolicyRules = components['schemas']['PolicyRules'];
 export type NewWebhookSecret = components['schemas']['WebhookSecretOut'];
 export type MonitoringConnectionInput = components['schemas']['MonitoringConnectionIn'];
 export type MonitoringConnectionTest = components['schemas']['MonitoringConnectionTestOut'];
+export type UnmappedMonitoringGroup = components['schemas']['UnmappedGroupOut'];
 
 export const monitoringKeys = {
   all: ['monitoring'] as const,
   connections: ['monitoring', 'connections'] as const,
   policy: (connectionId: string) => ['monitoring', 'policy', connectionId] as const,
+  unmapped: (connectionId: string) => ['monitoring', 'unmapped', connectionId] as const,
 };
+
+/**
+ * REQ-INT-045: MonetX groups this connection has seen (devices and problems) that its site map
+ * leaves out, most seen first (at most 200). Refetched with the rest on the tenant signal.
+ */
+export function useUnmappedMonitoringGroups(connectionId: string) {
+  return useQuery({
+    queryKey: monitoringKeys.unmapped(connectionId),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/monitoring/connections/{connection_id}/unmapped-groups', {
+          params: { path: { connection_id: connectionId } },
+        }),
+      ),
+  });
+}
 
 /** The tenant's MonetX connections (with the webhook address and whether a secret is set). */
 export function useMonitoringConnections(enabled = true) {
@@ -143,7 +161,11 @@ export function useUpdateMonitoringConnection() {
           body,
         }),
       ),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: monitoringKeys.connections }),
+    onSettled: (_data, _error, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: monitoringKeys.connections });
+      // A changed site map changes which groups are unmapped (REQ-INT-045).
+      void queryClient.invalidateQueries({ queryKey: monitoringKeys.unmapped(id) });
+    },
   });
 }
 

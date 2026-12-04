@@ -3098,6 +3098,8 @@ export const en = {
     'The monitoring source recovered: resolved automatically',
   'work_item.history.external_problem.recovered_kept_open':
     'The monitoring source recovered: kept open, as it is being worked on',
+  'work_item.history.external_problem.site_unknown':
+    'The monitoring site this problem maps to no longer exists, so the incident has no site.',
   'work_item.history.external_problem.unmapped_device':
     "Some of this problem's devices have no matching configuration item.",
   'work_item.history.external_problem.updated': 'The monitoring problem changed',
