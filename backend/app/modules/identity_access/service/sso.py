@@ -35,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY, Database
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
+from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.identity_access.domain import sso
 from app.modules.identity_access.events import SsoProviderChanged
@@ -54,6 +55,10 @@ from app.shared.ids import new_id
 
 # Settings that decide how SupportX connects: a change sends the set-up back to draft.
 CONNECTION_KEYS = ("issuer", "client_id", "scopes", "sso_url", "certificate", "entity_id")
+
+log = get_logger(__name__)
+
+SECRET_NOT_KEPT = "sso_secret_not_kept"  # noqa: S105 - a problem code: Keycloak dropped the secret (read back)
 
 
 @dataclass(frozen=True)
@@ -80,6 +85,8 @@ class SsoInput:
     # When the OIDC client secret runs out (REQ-SEC-011), from the provider's own console: the
     # admins are told 30, 7 and 1 days before. Never read from the secret itself.
     client_secret_expires_at: datetime | None = None
+    # WP-057 S5c-1b: following the provider's groups (None keeps what is stored).
+    groups: sso.GroupsSetting | None = None
 
     @property
     def protocol(self) -> sso.Protocol:
@@ -220,6 +227,7 @@ def _validate(values: SsoInput, *, creating: bool) -> tuple[list[str], list[sso.
         problems += _validate_oidc(values, creating=creating)
     else:
         problems += _validate_saml(values)
+    problems += sso.groups_problems(values.protocol, values.groups)
     return domains, problems
 
 
@@ -233,7 +241,17 @@ def _validate_oidc(values: SsoInput, *, creating: bool) -> list[sso.Problem]:
         problems.append(sso.Problem("client_id", "sso_client_id_required"))
     if creating and not values.client_secret:
         problems.append(sso.Problem("client_secret", "sso_client_secret_required"))
+    elif values.client_secret and _is_mask(values.client_secret):
+        # Keycloak's masked form means "keep the stored secret" on update: typed as a new secret,
+        # it would silently set nothing new (the coordinator, #657).
+        problems.append(sso.Problem("client_secret", "sso_client_secret_masked"))
     return problems
+
+
+def _is_mask(secret: str) -> bool:
+    """Keycloak's masked secret (asterisks only), never a real one."""
+    text = secret.strip()
+    return bool(text) and set(text) == {"*"}
 
 
 def _validate_saml(values: SsoInput) -> list[sso.Problem]:
@@ -465,7 +483,12 @@ async def create_provider(
         raise Conflict(code="sso_provider_refused") from exc
     try:
         await keycloak.link_provider(organization.id, alias)
-        await keycloak.replace_mappers(alias, sso.mappers(values.protocol, mapping))
+        # A set-up may start following groups: its importers come with it (no clear needed).
+        starts = _groups_claim(_groups_settings(values.groups, None))
+        await keycloak.replace_mappers(
+            alias,
+            sso.mappers(values.protocol, mapping, alias=alias, groups_claim=starts),
+        )
         added = await _set_domains(
             keycloak, organization, alias=alias, mine=domains, drop=set(), redirect=False
         )
@@ -478,7 +501,9 @@ async def create_provider(
             preset=values.preset,
             display_name=values.display_name.strip(),
             state="draft",
-            settings=_public_settings(values, config) | {"added_domains": added},
+            settings=_public_settings(values, config)
+            | {"added_domains": added}
+            | _groups_settings(values.groups, None),
             domains=domains,
             email_redirect=values.email_redirect,
             client_secret_expires_at=_secret_expiry(values),
@@ -499,6 +524,50 @@ async def create_provider(
         raise
     await _changed(session, row, "added")
     return _view(row)
+
+
+async def _put_keeping_secret(  # noqa: PLR0913 - the provider, its input and what to send
+    keycloak: IdentityAdmin,
+    alias: str,
+    values: SsoInput,
+    *,
+    config: dict[str, Any],
+    state: sso.State,
+    post_broker_flow: str | None,
+) -> None:
+    """PUT the provider, keeping its stored secret unless a new one was entered; read back.
+
+    No new secret entered: keep the stored one, server-side (Keycloak 26.8.1 drops it from a
+    provider updated without one, #655 run 5). Keycloak returns it masked, and a PUT carrying
+    that masked form keeps the stored secret. It never leaves the server or reaches a log.
+    """
+    secret = values.client_secret
+    if secret is None:
+        secret = await _stored_secret(keycloak, alias)
+    try:
+        await keycloak.update_provider(
+            alias,
+            sso.representation(
+                alias=alias,
+                protocol=values.protocol,
+                display_name=values.display_name.strip(),
+                config=config,
+                state=state,
+                client_secret=secret,
+                post_broker_flow=post_broker_flow,
+            ),
+        )
+    except IdentityAdminRefused as exc:
+        raise Conflict(code="sso_provider_refused") from exc
+    if secret is not None and await _stored_secret(keycloak, alias) is None:
+        # Read back: Keycloak said yes but no longer holds a secret. The transaction rolls back,
+        # so SupportX keeps the set-up as it was; the admin enters the secret again.
+        log.warning("sso_secret_not_kept", alias=alias)
+        # Keycloak has already taken this PUT's other changes (the new name, for one) while
+        # SupportX rolls back its own row: the two differ until the admin re-enters the secret
+        # and saves, which re-sends everything (lane C's #657 note; not seen on 26.8.1, which kept
+        # the secret once the mask was sent).
+        raise Conflict(code=SECRET_NOT_KEPT)
 
 
 async def update_provider(  # noqa: PLR0913, PLR0915 - the record and its input; one statement per stored field
@@ -542,32 +611,30 @@ async def update_provider(  # noqa: PLR0913, PLR0915 - the record and its input;
     if connection_changed and row.state == "on":
         raise Conflict(code="sso_switch_off_first")
     state: sso.State = "draft" if connection_changed else row.state  # type: ignore[assignment]  # the column only holds states
-    try:
-        await keycloak.update_provider(
-            row.alias,
-            sso.representation(
-                alias=row.alias,
-                protocol=values.protocol,
-                display_name=values.display_name.strip(),
-                config=config,
-                state=state,
-                client_secret=values.client_secret,
-                post_broker_flow=await _post_broker_flow(session),
-            ),
-        )
-    except IdentityAdminRefused as exc:
-        raise Conflict(code="sso_provider_refused") from exc
+    await _put_keeping_secret(
+        keycloak,
+        row.alias,
+        values,
+        config=config,
+        state=state,
+        post_broker_flow=await _post_broker_flow(session),
+    )
     mapping = values.mapping or (
         sso.SAML_MAPPING if values.protocol == "saml" else sso.OIDC_MAPPING
     )
-    groups_claim = _groups_claim(row.settings)
+    was = _groups_claim(row.settings)
+    groups = _groups_settings(values.groups, row.settings)
+    groups_claim = _groups_claim(groups)
     # Mappers first, then the clear (lane C's #632 review): cleared first, a sign-in in between
     # would write the groups and `seen` back through the old importers.
     await keycloak.replace_mappers(
         row.alias,
         sso.mappers(values.protocol, mapping, alias=row.alias, groups_claim=groups_claim),
     )
-    await _sync_group_attributes(keycloak, row.alias, groups_claim)
+    if was is not None and groups_claim is None:
+        # Only on stopping (lane A's #632 note): a claim change while following keeps the
+        # attributes, which are per alias and rewritten by the next sign-in's importers.
+        await _sync_group_attributes(keycloak, row.alias, None)
     ours = set(row.settings.get("added_domains") or [])
     gone = {d for d in ours if d not in domains}
     added = await _set_domains(
@@ -582,7 +649,7 @@ async def update_provider(  # noqa: PLR0913, PLR0915 - the record and its input;
     row.domains = domains
     row.email_redirect = values.email_redirect
     row.client_secret_expires_at = _secret_expiry(values)
-    row.settings = public | {"added_domains": sorted((ours - gone) | set(added))}
+    row.settings = public | {"added_domains": sorted((ours - gone) | set(added))} | groups
     row.last_check = asdict(
         CheckResult(
             ok=not warnings,
@@ -645,6 +712,21 @@ async def switch_provider(
     await session.flush()
     await _changed(session, row, "switched_on" if on else "switched_off")
     return _view(row)
+
+
+def _groups_settings(
+    groups: sso.GroupsSetting | None, stored: dict[str, Any] | None
+) -> dict[str, Any]:
+    """The `groups` settings entry to store: the input, else what is stored, else none."""
+    if groups is not None:
+        return {"groups": {"follow": groups.follow, "claim": groups.claim}}
+    kept = (stored or {}).get("groups")
+    return {"groups": kept} if isinstance(kept, dict) else {}
+
+
+def following_claim(settings: dict[str, Any] | None) -> str | None:
+    """The claim a set-up follows groups from, or None (the sign-in read, WP-057 S5c-1b)."""
+    return _groups_claim(settings)
 
 
 def _groups_claim(settings: dict[str, Any] | None) -> str | None:
@@ -729,6 +811,13 @@ async def get_provider(session: AsyncSession, provider_id: uuid.UUID) -> SsoView
     if row is None:
         raise NotFound(code="sso_provider_not_found")
     return _view(row)
+
+
+async def _stored_secret(keycloak: IdentityAdmin, alias: str) -> str | None:
+    """The provider's stored client secret as Keycloak returns it (masked), or None if none."""
+    stored = await keycloak.provider(alias)
+    found = ((stored or {}).get("config") or {}).get("clientSecret")
+    return str(found) if found else None
 
 
 async def _post_broker_flow(session: AsyncSession) -> str | None:

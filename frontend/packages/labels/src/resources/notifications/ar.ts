@@ -41,7 +41,22 @@ export const ar: LabelResource = {
   'notice.sign_in_secret.expired': 'انتهت',
   'notice.sign_in_secret.item_certificate': 'شهادة التوقيع',
   'notice.sign_in_secret.item_client_secret': 'سر العميل',
+  'notification.answers.answer': 'الإجابة',
+  'notification.answers.question': 'السؤال',
+  'notification.answers.someone': 'شخص ما',
   'notification.open_record': 'فتح {{id}}',
+  'notification.table_more_rows_few': 'و{{count}} صفوف أخرى غير معروضة هنا',
+  'notification.table_more_rows_many': 'و{{count}} صفًا آخر غير معروض هنا',
+  'notification.table_more_rows_one': 'وصف واحد آخر غير معروض هنا',
+  'notification.table_more_rows_other': 'و{{count}} صف آخر غير معروض هنا',
+  'notification.table_more_rows_two': 'وصفان آخران غير معروضين هنا',
+  'notification.table_more_rows_zero': 'ولا صفوف أخرى',
+  'notification.table_rows_few': '{{count}} صفوف',
+  'notification.table_rows_many': '{{count}} صفًا',
+  'notification.table_rows_one': 'صف واحد',
+  'notification.table_rows_other': '{{count}} صف',
+  'notification.table_rows_two': 'صفان',
+  'notification.table_rows_zero': 'لا صفوف',
   'notification_area.announcement': 'الإعلانات',
   'notification_area.approval_delegation': 'تفويضات الموافقة',
   'notification_area.asset': 'الأصول',
@@ -52,6 +67,8 @@ export const ar: LabelResource = {
   'notification_area.custom_field': 'الحقول المخصصة',
   'notification_area.incident': 'الحوادث',
   'notification_area.kb_article': 'المعرفة',
+  'notification_area.kb_reminder_digest': 'تذكيرات المعرفة',
+  'notification_area.licence': 'الترخيص',
   'notification_area.mailbox': 'البريد',
   'notification_area.outgoing_mail': 'البريد الصادر',
   'notification_area.problem': 'المشكلات',
@@ -143,13 +160,20 @@ export const ar: LabelResource = {
   'notification_event.incident.sla_breached': 'تأخر هدف اتفاقية مستوى الخدمة',
   'notification_event.incident.sla_escalated': 'تصعيد اتفاقية مستوى الخدمة',
   'notification_event.incident.sla_warning': 'بلوغ نقطة تحذير اتفاقية مستوى الخدمة',
+  'notification_event.incident.source_recovered': 'تعافى مصدر المراقبة وبقي الحادث مفتوحًا',
   'notification_event.incident.status_changed': 'تغيّرت الحالة',
   'notification_event.incident.workflow_notice': 'رسالة من سير عمل',
   'notification_event.kb_article.approved': 'اعتُمدت المقالة',
+  'notification_event.kb_article.expiry_soon': 'اقتراب انتهاء صلاحية المقالة',
+  'notification_event.kb_article.feedback': 'قال قارئ إن مقالة لم تساعده، مع تعليق',
   'notification_event.kb_article.rejected': 'أُعيدت المقالة',
   'notification_event.kb_article.review_due': 'حان موعد مراجعة المقالة',
+  'notification_event.kb_article.review_soon': 'اقتراب موعد مراجعة المقالة',
   'notification_event.kb_article.submitted': 'أُرسلت مقالة للمراجعة',
   'notification_event.kb_article.withdrawn': 'سُحبت المقالة',
+  'notification_event.kb_reminder_digest.daily': 'ملخص يومي لتذكيرات المقالات',
+  'notification_event.licence.expiry_warning': 'الترخيص ينتهي قريبًا',
+  'notification_event.licence.limit_warning': 'حدّ في الخطة يكاد يُستنفد',
   'notification_event.mailbox.credential_expiring':
     'سرّ تطبيق صندوق البريد أو شهادته على وشك الانتهاء',
   'notification_event.mailbox.failing': 'توقف صندوق البريد عن العمل',
@@ -192,6 +216,7 @@ export const ar: LabelResource = {
   'notification_event.service_request.received': 'استلام الطلب: إشعار',
   'notification_event.service_request.rejected': 'رفض الطلب',
   'notification_event.service_request.withdrawn': 'سحب الطلب',
+  'notification_event.service_request.workflow_waiting': 'سير عمل الطلب بالانتظار',
   'notification_event.sign_in_secret.expiring': 'شهادة أو سر لتسجيل الدخول على وشك الانتهاء',
   'notification_event.support_grant.ended': 'انتهى وصول دعم المورّد',
   'notification_event.support_grant.extended': 'مُدّد وصول دعم المورّد',
@@ -239,6 +264,7 @@ export const ar: LabelResource = {
   'notification_recipient.group_head': 'قائد المجموعة ورئيس القسم',
   'notification_recipient.holder': 'الشخص الذي يحمله',
   'notification_recipient.implementer': 'المنفِّذ',
+  'notification_recipient.licence_admins': 'من يديرون الترخيص',
   'notification_recipient.line_manager': 'المدير المباشر',
   'notification_recipient.linked_incident_technicians': 'فنيو الحوادث المرتبطة',
   'notification_recipient.loan_creator': 'من أنشأ الإعارة',
@@ -640,6 +666,12 @@ export const ar: LabelResource = {
     '{{ record.display_id }}: اقترب موعد {{ sla.target }}',
   'notification_template.incident.sla_warning.subject':
     'يستحق قريبًا: {{ record.display_id }} {{ record.title }}',
+  'notification_template.incident.source_recovered.body':
+    'مرحبًا {{ recipient.name }}،\n\nتعافت مشكلة المراقبة التي أنشأت {{ record.display_id }} «{{ record.title }}». يبقى الحادث مفتوحًا لأن العمل جارٍ عليه: احسمه عند الانتهاء.\n\nالحالة: {{ record.status }}',
+  'notification_template.incident.source_recovered.in_app':
+    'تعافى مصدر {{ record.display_id }} وبقي مفتوحًا',
+  'notification_template.incident.source_recovered.subject':
+    'تعافى المصدر: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.status_changed.body':
     'مرحبًا {{ recipient.name }}،\n\nتغيّرت حالة {{ record.display_id }} «{{ record.title }}» من {{ change.from_status }} إلى {{ record.status }}.',
   'notification_template.incident.status_changed.in_app':
@@ -655,6 +687,18 @@ export const ar: LabelResource = {
     'نُشرت {{ record.display_id }}: {{ record.title }}',
   'notification_template.kb_article.approved.subject':
     'منشورة: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.expiry_soon.body':
+    'مرحباً {{ recipient.name }}،\n\nتنتهي صلاحية المقالة {{ record.display_id }} "{{ record.title }}" في {{ article.expires_on }}. تحقّق مما إذا كان يجب إبقاؤها، وغيّر تاريخ انتهاء صلاحيتها إن لزم.',
+  'notification_template.kb_article.expiry_soon.in_app':
+    'تنتهي صلاحية {{ record.display_id }} في {{ article.expires_on }}: {{ record.title }}',
+  'notification_template.kb_article.expiry_soon.subject':
+    'تنتهي قريباً: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.feedback.body':
+    'مرحباً {{ recipient.name }}،\n\nقال {{ actor.name }} إن المقالة {{ record.display_id }} "{{ record.title }}" لم تساعده.\n\nتعليقه: {{ article.comment }}\n\nافتح تبويب الملاحظات في المقالة لترى كل التعليقات.',
+  'notification_template.kb_article.feedback.in_app':
+    'قال {{ actor.name }} إن {{ record.display_id }} لم تساعده: {{ article.comment }}',
+  'notification_template.kb_article.feedback.subject':
+    'ملاحظات: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'مرحباً {{ recipient.name }}،\n\nأعاد {{ actor.name }} المقالة {{ record.display_id }} "{{ record.title }}" كمسودة.\n\nالسبب: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -667,6 +711,12 @@ export const ar: LabelResource = {
     'حان موعد مراجعة {{ record.display_id }}: {{ record.title }}',
   'notification_template.kb_article.review_due.subject':
     'موعد المراجعة: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.review_soon.body':
+    'مرحباً {{ recipient.name }}،\n\nيحين موعد مراجعة المقالة {{ record.display_id }} "{{ record.title }}" في {{ article.review_on }}. تحقّق من أنها ما زالت صحيحة أو عدّلها قبل ذلك.',
+  'notification_template.kb_article.review_soon.in_app':
+    'يحين موعد مراجعة {{ record.display_id }} في {{ article.review_on }}: {{ record.title }}',
+  'notification_template.kb_article.review_soon.subject':
+    'مراجعة قريبة: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.submitted.body':
     'مرحباً {{ recipient.name }}،\n\nأرسل {{ actor.name }} المقالة {{ record.display_id }} "{{ record.title }}" للمراجعة. افتحها لاعتمادها أو إعادتها.',
   'notification_template.kb_article.submitted.in_app':
@@ -679,6 +729,24 @@ export const ar: LabelResource = {
     'سُحبت {{ record.display_id }}: {{ article.reason }}',
   'notification_template.kb_article.withdrawn.subject':
     'مسحوبة: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_reminder_digest.daily.body':
+    'مرحباً {{ recipient.name }}،\n\nتحتاج عدة مقالات لك إلى متابعة خلال الأيام الـ 14 القادمة: {{ reminders.review_soon }} للمراجعة و{{ reminders.expiry_soon }} تنتهي صلاحيتها. افتح قاعدة المعرفة لعرضها.',
+  'notification_template.kb_reminder_digest.daily.in_app':
+    'مقالاتك خلال الأيام الـ 14 القادمة: {{ reminders.review_soon }} للمراجعة، {{ reminders.expiry_soon }} تنتهي صلاحيتها',
+  'notification_template.kb_reminder_digest.daily.subject':
+    'مقالات المعرفة الخاصة بك: مراجعات وانتهاء صلاحية قريبة',
+  'notification_template.licence.expiry_warning.body':
+    'مرحبًا {{ recipient.name }}،\n\nينتهي الترخيص في {{ licence.expires_at }} (الأيام المتبقية: {{ licence.days_left }}).\n\nجدّده قبل ذلك. بعد انتهائه تبدأ فترة سماح، ثم وضع القراءة فقط حيث يستطيع الجميع عرض بياناتهم وتصديرها. افتح الإدارة › الترخيص للتفاصيل.',
+  'notification_template.licence.expiry_warning.in_app':
+    'ينتهي الترخيص في {{ licence.expires_at }} (الأيام المتبقية: {{ licence.days_left }}). جدّده قبل ذلك.',
+  'notification_template.licence.expiry_warning.subject':
+    'ينتهي الترخيص في {{ licence.expires_at }}',
+  'notification_template.licence.limit_warning.body':
+    'مرحبًا {{ recipient.name }}،\n\n{{ licence.limit }}: استُخدم {{ licence.used }} من {{ licence.total }}. عند استخدام الكل تُرفض أي إضافة جديدة.\n\nحرّر بعضها أو اطلب من Extravis رفع الحد. افتح الإدارة › الترخيص لترى كل الحدود.',
+  'notification_template.licence.limit_warning.in_app':
+    '{{ licence.limit }}: استُخدم {{ licence.used }} من {{ licence.total }}. عند استخدام الكل تُرفض أي إضافة جديدة.',
+  'notification_template.licence.limit_warning.subject':
+    '{{ licence.limit }}: استُخدم {{ licence.used }} من {{ licence.total }}',
   'notification_template.mailbox.credential_expiring.body':
     'مرحبًا {{ recipient.name }}،\n\nينتهي السرّ أو الشهادة التي يستخدمها SupportX لقراءة {{ record.title }} في {{ mailbox.expires_at }}. أضف واحدًا جديدًا في وحدة تحكم المسؤول لدى Microsoft أو Google، ثم أدخله في الإدارة › البريد ليستمر وصول البريد.',
   'notification_template.mailbox.credential_expiring.in_app':
@@ -846,7 +914,7 @@ export const ar: LabelResource = {
   'notification_template.service_request.approval_fallback.subject':
     'موافقة بالانتظار: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'مرحبًا {{ recipient.name }}،\n\nطلب {{ requester.name }} {{ record.display_id }} «{{ record.title }}» وهو بانتظار موافقتك.\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
+    'مرحبًا {{ recipient.name }}،\n\nطلب {{ requester.name }} {{ record.display_id }} «{{ record.title }}» وهو بانتظار موافقتك.\n\n{{ service_request.answers }}\n\nوافق أو ارفض: {{ approval_link }}\n\nيعمل الرابط مرة واحدة ولك وحدك بعد تسجيل الدخول.',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} بانتظار موافقتك: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -888,7 +956,7 @@ export const ar: LabelResource = {
   'notification_template.service_request.ready_to_fulfil.subject':
     'جاهز للتنفيذ: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.received.body':
-    'مرحبًا {{ recipient.name }}،\n\nاستلمنا طلبك «{{ record.title }}» وسجّلناه برقم {{ record.display_id }}. سنبقيك على اطلاع.',
+    'مرحبًا {{ recipient.name }}،\n\nاستلمنا طلبك «{{ record.title }}» وسجّلناه برقم {{ record.display_id }}. سنبقيك على اطلاع.\n\n{{ service_request.answers }}',
   'notification_template.service_request.received.in_app':
     'استلمنا {{ record.display_id }}: {{ record.title }}',
   'notification_template.service_request.received.subject':
@@ -905,6 +973,12 @@ export const ar: LabelResource = {
     'سُحب {{ record.display_id }}: {{ record.title }}',
   'notification_template.service_request.withdrawn.subject':
     'تم السحب: {{ record.display_id }} {{ record.title }}',
+  'notification_template.service_request.workflow_waiting.body':
+    'مرحبًا {{ recipient.name }}،\n\nسير عمل {{ record.display_id }} «{{ record.title }}» {{ wait.kind }}. افتح الطلب لترى ما يحتاجه.',
+  'notification_template.service_request.workflow_waiting.in_app':
+    '{{ record.display_id }}: {{ wait.kind }}',
+  'notification_template.service_request.workflow_waiting.subject':
+    'بالانتظار: {{ record.display_id }} {{ record.title }}',
   'notification_template.sign_in_secret.expiring.body':
     'مرحبًا {{ recipient.name }}،\n\nصلاحية {{ notice.item }} لتسجيل الدخول الموحّد "{{ record.title }}" {{ notice.left }} ({{ notice.expires }}). عند انتهائها لن يتمكن المستخدمون من تسجيل الدخول عبره. جدّدها لدى مزوّد الهوية وحدّثها في تسجيل الدخول والأمان: {{ record.link }}',
   'notification_template.sign_in_secret.expiring.in_app':
@@ -969,6 +1043,8 @@ export const ar: LabelResource = {
   'notification_variable.actor.name': 'غيّره › الاسم',
   'notification_variable.approval.comment': 'تعليق الموافِق',
   'notification_variable.approval_link': 'الموافقة › الرابط',
+  'notification_variable.article.comment': 'المقالة › تعليق القارئ',
+  'notification_variable.article.expires_on': 'المقالة › تاريخ انتهاء الصلاحية',
   'notification_variable.article.reason': 'المقالة › السبب',
   'notification_variable.article.review_on': 'المقالة › تاريخ المراجعة',
   'notification_variable.assignee.name': 'الفني › الاسم',
@@ -989,6 +1065,11 @@ export const ar: LabelResource = {
   'notification_variable.holdings.assets': 'العهدة › الأصول',
   'notification_variable.holdings.count': 'العهدة › العدد',
   'notification_variable.incident.count': 'عدد الحوادث',
+  'notification_variable.licence.days_left': 'الترخيص › الأيام المتبقية',
+  'notification_variable.licence.expires_at': 'الترخيص › ينتهي في',
+  'notification_variable.licence.limit': 'الترخيص › الحد',
+  'notification_variable.licence.total': 'الترخيص › المسموح',
+  'notification_variable.licence.used': 'الترخيص › المستخدم',
   'notification_variable.mail.count': 'البريد › رسائل لم تُرسل',
   'notification_variable.mail.oldest_at': 'البريد › الأقدم',
   'notification_variable.mailbox.address': 'صندوق البريد › العنوان',
@@ -1004,6 +1085,8 @@ export const ar: LabelResource = {
   'notification_variable.record.title': 'السجل › الموضوع',
   'notification_variable.reminder.at': 'وقت التذكير',
   'notification_variable.reminder.note': 'ملاحظة التذكير',
+  'notification_variable.reminders.expiry_soon': 'التذكيرات › تنتهي قريباً',
+  'notification_variable.reminders.review_soon': 'التذكيرات › مراجعات قريبة',
   'notification_variable.report_schedule.fields': 'الجدول › الحقول التي لا يمكنهم رؤيتها',
   'notification_variable.report_schedule.name': 'الجدول › الاسم',
   'notification_variable.report_schedule.skipped_count': 'الجدول › الأشخاص المستبعدون',
@@ -1016,6 +1099,7 @@ export const ar: LabelResource = {
   'notification_variable.security.place': 'تسجيل الدخول › المكان التقريبي',
   'notification_variable.security.when': 'تسجيل الدخول › الوقت',
   'notification_variable.service_account.name': 'حساب الخدمة › الاسم',
+  'notification_variable.service_request.answers': 'الطلب › الإجابات',
   'notification_variable.sign_in_secret.expires': 'تسجيل الدخول الموحّد › ينتهي في',
   'notification_variable.sign_in_secret.item': 'تسجيل الدخول الموحّد › ما سينتهي',
   'notification_variable.sign_in_secret.left': 'تسجيل الدخول الموحّد › الوقت المتبقي',
@@ -1031,6 +1115,7 @@ export const ar: LabelResource = {
   'notification_variable.unavailable.person': 'غير مُسند › الشخص',
   'notification_variable.unavailable.reason': 'غير مُسند › السبب',
   'notification_variable.verified_domain.domain': 'النطاق › الاسم',
+  'notification_variable.wait.kind': 'سير العمل › ما ينتظره',
   'notification_variable.warranty.ends_on': 'الضمان › ينتهي في',
   'notification_variable.window.start': 'بداية النافذة',
   'notifications.banner.no_mail_few':

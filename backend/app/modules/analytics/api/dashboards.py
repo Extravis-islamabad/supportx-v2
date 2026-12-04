@@ -429,6 +429,68 @@ async def update_dashboard(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     return out
 
 
+class WidgetAppendIn(BaseModel):
+    """A report to add at the bottom of a dashboard (REQ-RPT-040)."""
+
+    # Stripped first: a title of spaces is refused here (422), never an empty widget title.
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    report_ref: str = Field(max_length=100, description="A saved report's ID, or `builtin:<code>`.")
+    title: str = Field(min_length=1, max_length=120)
+    size: Literal["s", "m", "l"] = Field(default="m", description="`widget_size.<code>`.")
+
+
+class WidgetAppendOut(BaseModel):
+    """The dashboard after the append, and the widget added."""
+
+    dashboard: DashboardOut
+    widget: Widget
+
+
+@router.post(
+    "/{ref}/widgets",
+    summary="Add a report to a dashboard",
+    status_code=status.HTTP_201_CREATED,
+    response_model=WidgetAppendOut,
+)
+async def append_widget(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    ref: str,
+    body: WidgetAppendIn,
+    session: TenantSession,
+    subject: Viewer,
+    context: Tenant,
+    idempotency: Idempotency,
+    request: Request,
+) -> Response:
+    """At the bottom, as an editor may change the dashboard; only the new report is checked.
+
+    No If-Match: the dashboard is locked while the widget is added, so appends never lose each
+    other (see `dashboards.append_widget`).
+    """
+
+    async def go() -> Created:
+        saved, widget = await dashboards.append_widget(
+            session,
+            subject,
+            ref,
+            report_ref=body.report_ref,
+            title=body.title,
+            size=body.size,
+            validate=_validator(request, session, context, subject),
+            source=source_of(request),
+        )
+        out = WidgetAppendOut(dashboard=DashboardOut.of(saved), widget=widget)
+        return Created(
+            body=out,
+            headers={
+                "Location": f"/api/v1/dashboards/{out.dashboard.ref}",
+                "ETag": f'"{out.dashboard.version}"',
+            },
+        )
+
+    return await idempotency.run(body, go, status_code=status.HTTP_201_CREATED)
+
+
 @router.delete(
     "/{ref}",
     summary="Delete a dashboard",

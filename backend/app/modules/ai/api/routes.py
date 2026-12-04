@@ -5,20 +5,25 @@ for (incidents now). Reply drafts and possible duplicates live with the record t
 of them call the gateway.
 """
 
+import json
 import uuid
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import require_signed_in
-from app.core.database import TenantSession
-from app.core.errors import PermissionDenied, ProblemDetail
+from app.core.database import Database, TenantSession, get_database
+from app.core.errors import PermissionDenied, ProblemDetail, ServiceUnavailable
+from app.core.tenancy import TenantContext, resolve_tenant
 from app.modules.ai.domain.features import FEATURES, AiArea
+from app.modules.ai.domain.masking import scrub
 from app.modules.ai.infra.models import AiSettings, AiSummary
 from app.modules.ai.service import calls, summaries, writing
-from app.modules.ai.service.gateway import Gateway
+from app.modules.ai.service.gateway import Gateway, StreamOutcome
 from app.modules.ai.service.settings import (
     RETENTION_DAYS,
     settings_row,
@@ -223,7 +228,8 @@ class SummaryOut(BaseModel):
                 version=None,
             )
         return cls(
-            summary=row.text,
+            # A summary stored before the placeholder fix may hold one: never shown.
+            summary=scrub(row.text),
             model=row.model,
             made_at=row.updated_at,
             stale=row.stale,
@@ -333,3 +339,156 @@ async def post_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         language=body.language,
     )
     return WritingOut(text=answer.text, model=answer.model, call_id=answer.call_id)
+
+
+# --- streaming (AI-quality PR 2): the answer word by word, with Stop ----------------------------
+#
+# One JSON object a line (NDJSON) over the same-origin BFF, a POST with the CSRF header like any
+# other: {"t": piece} as the model writes, then {"done": true, ...}, or {"error": code} when the
+# model fails mid-way. Every check runs before the first byte (the first piece is read before
+# the response starts), so a refusal is the usual problem response, never half a stream. Stop: the
+# browser aborts, the server cancels the body, the gateway closes the model's stream and logs the
+# call as stopped. The checks run in a short transaction of their own, committed before the answer
+# streams: no pooled connection is held while the model writes (lane B's #723 review).
+
+STREAM_MEDIA = "application/x-ndjson"
+
+
+def _line(value: dict[str, Any]) -> bytes:
+    return (json.dumps(value, ensure_ascii=False, default=str) + "\n").encode()
+
+
+async def _first(
+    pieces: AsyncGenerator[str], close: Callable[[BaseException | None], Awaitable[None]]
+) -> str | None:
+    """The first piece, read before the response starts (a refusal raises here, as a problem)."""
+    try:
+        return await anext(pieces)
+    except StopAsyncIteration:
+        return None
+    except BaseException as error:
+        await close(error)
+        raise
+
+
+def _streaming(body: AsyncIterator[bytes]) -> StreamingResponse:
+    return StreamingResponse(
+        body,
+        media_type=STREAM_MEDIA,
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.post(
+    "/writing/{record_type}/{record_id}/stream",
+    summary="Writing help, streamed: the text as the model writes it",
+    response_class=StreamingResponse,
+    responses={
+        **SUMMARY_ERRORS,
+        422: {"model": ProblemDetail, "description": "Nothing to work from."},
+    },
+)
+async def stream_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    record_type: SummaryRecordType,
+    record_id: uuid.UUID,
+    body: WritingIn,
+    subject: SignedIn,
+    gateway: Gw,
+    database: Annotated[Database, Depends(get_database)],
+    tenant: Annotated[TenantContext, Depends(resolve_tenant)],
+) -> StreamingResponse:
+    """As POST /writing, streamed; the call ID comes last, for the outcome."""
+    unit = database.tenant_session(tenant)
+    session = await unit.__aenter__()
+
+    async def close(error: BaseException | None) -> None:
+        await unit.__aexit__(type(error) if error else None, error, None)
+
+    try:
+        call = await writing.prepare(
+            session, subject, gateway, record_type=record_type, record_id=record_id,
+            mode=body.mode, kind=body.kind, instruction=body.instruction, text=body.text,
+            style=body.style, language=body.language,
+        )  # fmt: skip
+    except BaseException as error:
+        await close(error)
+        raise
+    outcome = StreamOutcome()
+    pieces = gateway.stream(
+        session, subject, feature=call.feature, messages=call.messages, record=call.record,
+        names=call.names, max_tokens=call.max_tokens, outcome=outcome,
+    )  # fmt: skip
+    first = await _first(pieces, close)
+    # Committed and the connection back in the pool before the answer streams (lane B, #723): a
+    # long local answer must never hold a pooled connection; the gateway logs in its own.
+    await close(None)
+
+    async def lines() -> AsyncIterator[bytes]:
+        try:
+            if first is not None:
+                yield _line({"t": first})
+                async for piece in pieces:
+                    yield _line({"t": piece})
+            yield _line({"done": True, "call_id": outcome.call_id, "model": outcome.model})
+        except ServiceUnavailable as failed:  # the model stopped answering mid-way
+            yield _line({"error": failed.instance_code})
+
+    return _streaming(lines())
+
+
+@router.post(
+    "/summaries/{record_type}/{record_id}/refresh/stream",
+    summary="Summarise now, streamed: kept as the summary only once complete",
+    response_class=StreamingResponse,
+    responses=SUMMARY_ERRORS,
+)
+async def stream_summary(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    record_type: SummaryRecordType,
+    record_id: uuid.UUID,
+    subject: SignedIn,
+    gateway: Gw,
+    database: Annotated[Database, Depends(get_database)],
+    tenant: Annotated[TenantContext, Depends(resolve_tenant)],
+) -> StreamingResponse:
+    """As POST .../refresh, streamed; the stored summary comes last. A stopped one is not kept."""
+    unit = database.tenant_session(tenant)
+    session = await unit.__aenter__()
+
+    async def close(error: BaseException | None) -> None:
+        await unit.__aexit__(type(error) if error else None, error, None)
+
+    try:
+        call = await summaries.prepare(session, subject, record_type, record_id)
+    except BaseException as error:
+        await close(error)
+        raise
+    outcome = StreamOutcome()
+    pieces = gateway.stream(
+        session, subject, feature=summaries.FEATURE, messages=call.messages, record=call.record,
+        names=call.conversation.names, max_tokens=400, outcome=outcome,
+    )  # fmt: skip
+    first = await _first(pieces, close)
+    await close(None)  # no pooled connection held while the model writes (lane B, #723)
+
+    async def lines() -> AsyncIterator[bytes]:
+        try:
+            if first is not None:
+                yield _line({"t": first})
+                async for piece in pieces:
+                    yield _line({"t": piece})
+            if outcome.call_id is None:  # no answer at all: nothing to keep
+                yield _line({"error": "ai_unavailable"})
+                return
+            # A short transaction of its own, only for a complete answer: a stopped stream
+            # never gets here, so it opens nothing and keeps nothing.
+            async with database.tenant_session(tenant) as kept:
+                row = await summaries.store(
+                    kept, subject, call, text=outcome.text, model=outcome.model,
+                    call_id=outcome.call_id,
+                )  # fmt: skip
+                out = SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE)
+            yield _line({"done": True, "summary": out.model_dump(mode="json")})
+        except ServiceUnavailable as failed:
+            yield _line({"error": failed.instance_code})
+
+    return _streaming(lines())

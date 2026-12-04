@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import or_, select, text, update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -56,6 +56,7 @@ from app.modules.work_items.service.approval_stage import approval_event, reques
 from app.shared import action_links
 from app.shared.events import ConsumerSpec, EventEnvelope
 from app.shared.history import Source
+from app.shared.tenants import Keep, each_tenant
 
 WITHDRAWN_REASON = "withdrawn_by_requester"  # REQ-SR-061 AC1
 log = get_logger(__name__)
@@ -565,7 +566,39 @@ async def _finish(
     )
     if item is not None:
         await items.refresh_expected_delivery(session, record, source=source)  # REQ-SR-015 AC3
+    if status is ApprovalStatus.APPROVED and record.type == SERVICE_REQUEST.code.value:
+        await _fix_approved_estimate(session, record, source=source)
     await fulfilment.start_plan(session, record, item, source=source)  # REQ-SR-021 AC1
+
+
+async def _fix_approved_estimate(
+    session: AsyncSession, record: WorkItem, *, source: Source
+) -> None:
+    """D-189: the estimate the approvers just approved is what fulfilment will charge.
+
+    Set on every approval, a re-approval after a material change (D-192) included; the history
+    line shows the old figure beside the new one, so a re-approval reads as one.
+    """
+    fresh = await session.get(WorkItem, record.id, populate_existing=True)
+    assert fresh is not None  # noqa: S101 - locked by the decision above
+    changes = {
+        "approved_estimate": fresh.estimated_cost,
+        "approved_estimate_period": fresh.estimate_period,
+    }
+    if all(getattr(fresh, k) == v for k, v in changes.items()):
+        return
+    # History names the change and why, never the amount: money shows only to those who may
+    # see it (D-184), and history is read by everyone who may view the record.
+    why = "re_approved" if fresh.approved_estimate is not None else "approved"
+    await items.set_fields(
+        session,
+        fresh,
+        changes,
+        expected_version=fresh.version,
+        source=source,
+        reason=why,
+        unrecorded=frozenset(changes),
+    )
 
 
 ACCEPT_REVIEW_DAYS = 90  # REQ-PRB-050, Appendix A: accepted known errors are looked at again
@@ -746,12 +779,16 @@ async def reroute_inactive(session: AsyncSession) -> int:
     return moved
 
 
+# ADR-055 (D-201): a leaver's approvals still move (security).
+WHEN_READ_ONLY = Keep("D-201: security, approvals leave people no longer active")
+
+
 async def inactive_approvers_schedule(database: Database, settings: Settings) -> None:
     """Every tenant, daily: approvals held by people no longer active go to the fallback."""
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="work_items__inactive_approvers", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             if moved := await reroute_inactive(session):
                 log.info("approvals_rerouted", tenant_id=str(tenant), approvals=moved)
@@ -859,4 +896,5 @@ APPROVER_LEFT = ConsumerSpec(
     name="work_items__approver_left",
     event_types=("identity_access.user.status_changed",),
     handler=on_user_status_changed,
+    when_read_only=Keep("D-201: security, a leaver's approvals move"),
 )

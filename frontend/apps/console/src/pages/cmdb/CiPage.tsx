@@ -7,6 +7,7 @@ import {
   queryKeys,
   useChangeCiType,
   useCi,
+  useCiLinked,
   useCiHistory,
   useCiStates,
   useCiTypes,
@@ -42,23 +43,27 @@ import {
   useLabel,
 } from '@supportx/ui';
 
+import { RaiseDialog } from '../assets/RaiseFromAsset';
+import type { RaiseKind } from '../assets/raise';
 import { CustomFieldValue } from '../customFields/fields';
 import { fieldName, filled as hasValue } from '../customFields/values';
 import { useCmdbRight } from './rights';
 import { CiFields } from './CiForm';
 import { CiMergeDrawer } from './CiMergeDrawer';
 import { errorFields, patchOf, schema, valuesOf, type Values } from './form';
+import { AssociationsTab } from './AssociationsTab';
 import { DowntimesTab } from './DowntimesTab';
 import { ImpactTab } from './map/ImpactTab';
 import { MapTab } from './map/MapTab';
 import { useSubscribersSection } from './useSubscribersSection';
+import { CI_RAISE_KINDS, ciRaisePath } from './raise';
 import { VersionsTab } from './map/VersionsTab';
 import { nameOf, typeTree } from './names';
 import { refText } from './refNames';
 import { SourceLabel } from './SourceLabel';
 
 // The record's tabs (template A): its details and history, its map (WP-053 S2) and its versions.
-const TABS = ['details', 'map', 'impact', 'downtimes', 'versions'] as const;
+const TABS = ['details', 'map', 'impact', 'downtimes', 'associations', 'versions'] as const;
 type TabKey = (typeof TABS)[number];
 
 /** The CI's references, named in the properties panel (CMDB polish). */
@@ -87,6 +92,8 @@ export function CiPage() {
     queryKeys.cmdb.subscribers(id),
     // Its downtimes changed or moved state as time passed (S5b): the tab refetches.
     queryKeys.cmdb.downtimes(id),
+    // A work item linked or unlinked, or a linked one changed status (S5c): counts and lists.
+    queryKeys.cmdb.linked(id),
   ];
   useRecordChannel(
     'ci',
@@ -119,11 +126,15 @@ function CiRecord({ ci }: { ci: Ci }) {
   const { locale } = useAppearance();
   const may = useCmdbRight();
   const subscribers = useSubscribersSection(ci);
+  // S5c: the Associations tab, only once work items offer the links (else "not available").
+  // CiRecord renders only after CiPage's licence and view checks, so it asks unconditionally.
+  const linked = useCiLinked(ci.id);
   const types = useCiTypes();
   const states = useCiStates();
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState(false);
   const [merging, setMerging] = useState(false);
+  const [raising, setRaising] = useState<RaiseKind>();
   const { can } = useAccess();
   // The CI as it read when the edit began: its version is the one the save sends (If-Match).
   const [opened, setOpened] = useState<Ci>(ci);
@@ -227,6 +238,16 @@ function CiRecord({ ci }: { ci: Ci }) {
             ) : undefined
           }
           more={[
+            // Raise a work item about this CI (WP-053 S5c; REQ-CMDB-019): only the kinds the
+            // person may create; the form opens with the CI linked (lane A's `?ci=`, #638).
+            ...CI_RAISE_KINDS.filter(([, permission]) => can(permission)).map(([kind]) => ({
+              key: `raise-${kind}`,
+              label: t(`cmdb.raise.${kind}`),
+              testId: `ci-raise-${kind}`,
+              onClick: () => {
+                setRaising(kind);
+              },
+            })),
             ...(may('add')
               ? [
                   {
@@ -400,6 +421,18 @@ function CiRecord({ ci }: { ci: Ci }) {
             label: t('cmdb.tab.downtimes'),
             children: tab === 'downtimes' ? <DowntimesTab ciId={ci.id} /> : null,
           },
+          ...(linked.data === undefined
+            ? []
+            : [
+                {
+                  key: 'associations',
+                  label: t('cmdb.tab.associations'),
+                  children:
+                    tab === 'associations' ? (
+                      <AssociationsTab ciId={ci.id} summary={linked.data} />
+                    ) : null,
+                },
+              ]),
           {
             key: 'versions',
             label: t('cmdb.tab.versions'),
@@ -427,6 +460,18 @@ function CiRecord({ ci }: { ci: Ci }) {
           void save(version);
         }}
       />
+      {raising !== undefined && (
+        <RaiseDialog
+          kind={raising}
+          testPrefix="ci"
+          title={t(`cmdb.raise.title_${raising}`)}
+          hint={t('cmdb.raise.hint')}
+          pathOf={(template) => ciRaisePath(raising, template, ci.id)}
+          onClose={() => {
+            setRaising(undefined);
+          }}
+        />
+      )}
       {merging && (
         <CiMergeDrawer
           ci={ci}

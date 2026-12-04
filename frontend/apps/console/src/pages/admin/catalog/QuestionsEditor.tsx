@@ -4,12 +4,28 @@ import {
   DeleteOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import { Button, Card, Checkbox, Flex, Form, Input, Select, Switch, Typography } from 'antd';
+import {
+  Button,
+  Card,
+  Checkbox,
+  Flex,
+  Form,
+  Input,
+  InputNumber,
+  Select,
+  Switch,
+  Typography,
+} from 'antd';
 
-import type { CatalogQuestion, CatalogQuestionKind } from '@supportx/api-client';
-import { lengthLimit, useLabel } from '@supportx/ui';
+import type {
+  CatalogFormSection,
+  CatalogQuestion,
+  CatalogQuestionKind,
+} from '@supportx/api-client';
+import { lengthLimit, textIn, useAppearance, useLabel } from '@supportx/ui';
 
 import { keyFrom } from './keys';
+import { TableColumnsEditor } from './TableColumnsEditor';
 
 const KINDS: CatalogQuestionKind[] = [
   'text',
@@ -27,7 +43,14 @@ const KINDS: CatalogQuestionKind[] = [
   'url',
   'person',
   'attachment',
+  'table',
+  // WP-047b S2c (REQ-CAT-009, Professional): records the person filling the form may see.
+  'asset',
+  'ci',
+  'site',
+  'department',
 ];
+const LOOKUPS = new Set<CatalogQuestionKind>(['asset', 'ci', 'site', 'department']);
 const AUDIENCES = ['requester', 'technician', 'approver'] as const;
 const LANGUAGES = ['en', 'ar', 'ur'] as const;
 const CHOICES = new Set<CatalogQuestionKind>(['choice', 'multi_choice']);
@@ -79,12 +102,19 @@ export function QuestionsEditor({
   value,
   onChange,
   disabled,
+  priced = false,
+  sections = [],
 }: {
   value: CatalogQuestion[];
   onChange: (next: CatalogQuestion[]) => void;
   disabled: boolean;
+  /** Options may carry a price (WP-047b S1; the catalog feature). */
+  priced?: boolean;
+  /** The form's sections a question may sit in (WP-047b S2a; REQ-CAT-011). */
+  sections?: readonly CatalogFormSection[];
 }) {
   const t = useLabel();
+  const { locale } = useAppearance();
   const put = (index: number, next: Partial<CatalogQuestion>) => {
     onChange(value.map((q, i) => (i === index ? { ...q, ...next } : q)));
   };
@@ -188,6 +218,26 @@ export function QuestionsEditor({
                       options: CHOICES.has(kind) ? question.options : [],
                       option_labels: CHOICES.has(kind) ? question.option_labels : {},
                       default: null,
+                      // WP-047b S2b: a table starts with one text column and 10 rows.
+                      columns:
+                        kind === 'table'
+                          ? (question.columns?.length ?? 0) > 0
+                            ? question.columns
+                            : [
+                                {
+                                  key: 'item',
+                                  label: { en: t('catalog_admin.table.first_column') },
+                                  kind: 'text',
+                                  required: false,
+                                  options: [],
+                                  option_labels: {},
+                                },
+                              ]
+                          : [],
+                      max_rows: kind === 'table' ? (question.max_rows ?? 10) : null,
+                      // WP-047b S2c: an asset lookup starts with the requested-for person's own.
+                      scope: kind === 'asset' ? (question.scope ?? 'mine') : null,
+                      multiple: LOOKUPS.has(kind) ? question.multiple : null,
                     });
                   }}
                   options={KINDS.map((k) => ({ value: k, label: t(`catalog_question_kind.${k}`) }))}
@@ -204,6 +254,25 @@ export function QuestionsEditor({
                   aria-label={t('catalog_admin.form.required')}
                 />
               </Form.Item>
+              {sections.length > 0 && (
+                <Form.Item label={t('catalog_admin.form.section')}>
+                  <Select
+                    allowClear
+                    value={question.section ?? undefined}
+                    placeholder={t('catalog_admin.form.no_section')}
+                    onChange={(section?: string) => {
+                      put(index, { section: section ?? null });
+                    }}
+                    options={sections.map((s) => ({
+                      value: s.key,
+                      label: textIn(s.label, locale) || s.key,
+                    }))}
+                    aria-label={t('catalog_admin.form.section')}
+                    data-testid={`cat-question-${String(index)}-section`}
+                    disabled={disabled}
+                  />
+                </Form.Item>
+              )}
               {/* WP-047a S3b (REQ-SR-041, Essentials): a changed answer restarts the approval. */}
               <Form.Item label={t('catalog_admin.form.restarts_approval')}>
                 <Switch
@@ -238,12 +307,64 @@ export function QuestionsEditor({
                 limit={500}
               />
             </Form.Item>
+            {LOOKUPS.has(question.kind) && (
+              <Flex gap={16} wrap>
+                {question.kind === 'asset' && (
+                  <Form.Item label={t('catalog_admin.form.scope')} style={{ minWidth: 260 }}>
+                    <Select
+                      value={question.scope ?? 'mine'}
+                      onChange={(scope: 'mine' | 'visible') => {
+                        put(index, { scope });
+                      }}
+                      options={(['mine', 'visible'] as const).map((s) => ({
+                        value: s,
+                        label: t(`catalog_asset_scope.${s}`),
+                      }))}
+                      aria-label={t('catalog_admin.form.scope')}
+                      data-testid={`cat-question-${String(index)}-scope`}
+                      disabled={disabled}
+                    />
+                  </Form.Item>
+                )}
+                <Form.Item label={t('catalog_admin.form.multiple')}>
+                  <Switch
+                    checked={question.multiple === true}
+                    onChange={(multiple) => {
+                      put(index, { multiple });
+                    }}
+                    aria-label={t('catalog_admin.form.multiple')}
+                    data-testid={`cat-question-${String(index)}-multiple`}
+                    disabled={disabled}
+                  />
+                </Form.Item>
+              </Flex>
+            )}
+            {question.kind === 'table' && (
+              <TableColumnsEditor
+                question={question}
+                onChange={(next) => {
+                  put(index, next);
+                }}
+                index={index}
+                disabled={disabled}
+              />
+            )}
             {CHOICES.has(question.kind) && (
               <Form.Item label={t('catalog_admin.form.options')}>
                 <OptionsEditor
                   question={question}
                   onChange={(options, option_labels) => {
-                    put(index, { options, option_labels });
+                    // An option removed takes its price with it (WP-047b S1).
+                    const prices = Object.fromEntries(
+                      Object.entries(question.option_prices ?? {}).filter(([code]) =>
+                        options.includes(code),
+                      ),
+                    );
+                    put(index, { options, option_labels, option_prices: prices });
+                  }}
+                  priced={priced}
+                  onPrices={(option_prices) => {
+                    put(index, { option_prices });
                   }}
                   index={index}
                 />
@@ -284,19 +405,27 @@ export function QuestionsEditor({
   );
 }
 
-/** A choice question's options: each a stable code and its words per language. */
-function OptionsEditor({
+/**
+ * A choice question's options: each a stable code and its words per language, and (WP-047b
+ * S1, REQ-CAT-020; Professional) an extra price, in the base currency.
+ */
+export function OptionsEditor({
   question,
   onChange,
+  priced,
+  onPrices,
   index,
 }: {
   question: CatalogQuestion;
   onChange: (options: string[], labels: Record<string, Record<string, string>>) => void;
+  priced: boolean;
+  onPrices: (prices: Record<string, string>) => void;
   index: number;
 }) {
   const t = useLabel();
   const options = question.options ?? [];
   const labels = question.option_labels ?? {};
+  const prices = question.option_prices ?? {};
   return (
     <Flex vertical gap={8}>
       {options.map((code, i) => (
@@ -312,6 +441,26 @@ function OptionsEditor({
               required
             />
           </div>
+          {(priced || prices[code] !== undefined) && (
+            <InputNumber<string>
+              stringMode
+              min="0"
+              step="0.01"
+              precision={2}
+              style={{ width: 130 }}
+              placeholder={t('catalog_admin.price.option_price')}
+              aria-label={t('catalog_admin.price.option_price')}
+              value={prices[code] ?? null}
+              onChange={(value) => {
+                // Clearing a price drops the option from the map (an empty amount is no price).
+                const rest = Object.fromEntries(
+                  Object.entries(prices).filter(([option]) => option !== code),
+                );
+                onPrices(value === null || value === '' ? rest : { ...rest, [code]: value });
+              }}
+              data-testid={`cat-question-${String(index)}-option-${String(i)}-price`}
+            />
+          )}
           <Button
             type="text"
             danger

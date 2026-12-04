@@ -19,10 +19,11 @@ import {
   useRaiseServiceRequest,
   useSession,
 } from '@supportx/api-client';
+import { answersToSend, asFormRules, ruledItemForm, withRuleValues } from '@supportx/forms';
 import {
   DateTimeField,
   FormFooter,
-  QuestionField,
+  ItemQuestions,
   RichTextView,
   lengthLimit,
   markHandled,
@@ -43,6 +44,7 @@ import { useFilesToAttach } from '../requests/useFilesToAttach';
 import { ForWhom } from '../requests/ForWhom';
 import { FormCard } from '../FormCard';
 import { deliveryText } from './delivery';
+import { estimateOf, moneyText, periodText, priceText } from './price';
 import { FORM_COLUMN } from '../formColumn';
 import { AssetsField } from '../requests/AssetsField';
 
@@ -56,7 +58,7 @@ const SUBJECT_MAX = 250;
  */
 export function CatalogItemPage() {
   const t = useLabel();
-  const { locale } = useAppearance();
+  const { locale, intlLocale } = useAppearance();
   const { message } = AntApp.useApp();
   const navigate = useNavigate();
   const { id } = useParams();
@@ -105,10 +107,20 @@ export function CatalogItemPage() {
   const expectedAt = item.expected_delivery?.at ?? null;
   const neededEarlier = neededBy !== null && expectedAt !== null && neededBy < expectedAt;
   const description = textIn(item.descriptions, locale);
+  // WP-047b S2a (REQ-CAT-011): the item's form rules decide what is shown and required, live;
+  // the server enforces the same rules and refuses answers to hidden questions.
+  const ruled = ruledItemForm(
+    questions,
+    (item.form_sections ?? []).map((s) => s.key),
+    asFormRules(item.form_rules ?? []),
+    shown,
+    asksQuantity ? (quantity ?? 1) : null,
+  );
   const missing = questions.filter((q) => {
-    const value = shown[q.key];
+    const value = withRuleValues(ruled, shown)[q.key];
     return (
-      q.required && (value == null || value === '' || (Array.isArray(value) && value.length === 0))
+      ruled.required.has(q.key) &&
+      (value == null || value === '' || (Array.isArray(value) && value.length === 0))
     );
   });
   const ready = (templated || typed.trim() !== '') && missing.length === 0;
@@ -125,6 +137,9 @@ export function CatalogItemPage() {
     .map((step) => textIn(step.title, locale))
     .filter((title) => title !== '');
   const delivery = deliveryText(t, item.expected_delivery);
+  // WP-047b S1 (REQ-CAT-020, D-184): shown only when the tenant shows prices (the server says).
+  const price = priceText(t, item, intlLocale);
+  const estimate = estimateOf(item, shown, asksQuantity ? (quantity ?? 1) : null);
   const approval =
     item.approval === null || item.approval.approvers.length === 0
       ? null
@@ -140,6 +155,11 @@ export function CatalogItemPage() {
           {name}
         </Typography.Title>
         <Typography.Text type="secondary">{textIn(item.summaries, locale)}</Typography.Text>
+        {price !== null && (
+          <Typography.Text strong data-testid="portal-cat-price">
+            {price}
+          </Typography.Text>
+        )}
       </Flex>
       {description !== '' && (
         <section aria-label={t('portal.catalog.about')} data-testid="portal-cat-description">
@@ -212,7 +232,7 @@ export function CatalogItemPage() {
                   ...(item.asks_needed_by && neededBy !== null ? { needed_by: neededBy } : {}),
                   requester_id: session.user.id,
                   catalog_item_id: item.id,
-                  answers: sentAnswers(shown),
+                  answers: answersToSend(ruled, sentAnswers(shown)),
                   confirm_lose_access: false,
                   ...(onBehalf !== null ? { on_behalf_of_id: onBehalf } : {}),
                   ...(assetIds.length > 0 ? { asset_ids: assetIds } : {}),
@@ -263,26 +283,20 @@ export function CatalogItemPage() {
               data-testid="portal-cat-subject"
             />
           </Form.Item>
-          {questions.map((q) => (
-            <Form.Item
-              key={q.key}
-              label={textIn(q.label, locale) || q.key}
-              required={q.required}
-              extra={textIn(q.help, locale) || undefined}
-              htmlFor={`sr-q-${q.key}`}
-              validateStatus={problems[q.key] !== undefined ? 'error' : undefined}
-              help={problems[q.key]}
-            >
-              <QuestionField
-                question={q}
-                value={shown[q.key] ?? null}
-                onChange={(value) => {
-                  setAnswers({ ...shown, [q.key]: value });
-                }}
-                locale={locale}
-              />
-            </Form.Item>
-          ))}
+          <ItemQuestions
+            questions={questions}
+            sections={item.form_sections ?? []}
+            shown={ruled.shown}
+            required={ruled.required}
+            answers={withRuleValues(ruled, shown)}
+            onChange={(qKey, value) => {
+              setAnswers({ ...shown, [qKey]: value });
+            }}
+            problems={problems}
+            locale={locale}
+            forUser={onBehalf}
+            testId="portal-cat-questions"
+          />
           {asksQuantity && (
             <Form.Item
               label={t('portal.catalog.quantity')}
@@ -303,6 +317,17 @@ export function CatalogItemPage() {
                 data-testid="portal-cat-quantity"
               />
             </Form.Item>
+          )}
+          {estimate !== null && (
+            <Typography.Text data-testid="portal-cat-estimate">
+              {t('portal.catalog.estimate', {
+                amount: periodText(
+                  t,
+                  moneyText(estimate.toFixed(2), item.currency, intlLocale) ?? '',
+                  item.price_period,
+                ),
+              })}
+            </Typography.Text>
           )}
           {item.asks_needed_by && (
             <Form.Item

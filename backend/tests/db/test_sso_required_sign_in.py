@@ -9,6 +9,7 @@ token's `sx_idp` (lane B's condition 2) and is logged.
 
 import json
 import uuid
+from dataclasses import replace
 
 import asyncpg
 import pytest
@@ -105,9 +106,12 @@ async def test_req_sec_009_ac3_a_break_glass_admin_gets_in_audited_and_alerted(b
     await _sql(bff.db, "UPDATE users SET break_glass = true WHERE email = $1", email)
     no_mfa = await bff.login(admin)
     assert (no_mfa.status_code, no_mfa.json()["code"]) == (403, "break_glass_needs_mfa")
-    # With MFA: in, audited, and the other admins are told (the outbox event).
+    # Enrolled, but this sign-in's token shows no second factor (WP-057 S6a): refused.
     await _sql(bff.db, "UPDATE users SET mfa_enrolled_at = now() WHERE email = $1", email)
-    assert (await bff.login(admin)).status_code == 302
+    unproven = await bff.login(admin)
+    assert (unproven.status_code, unproven.json()["code"]) == (403, "mfa_not_used")
+    # With MFA used: in, audited, and the other admins are told (the outbox event).
+    assert (await bff.login(replace(admin, amr=("hwk",)))).status_code == 302
     audited = await _sql(
         bff.db,
         "SELECT count(*) AS n FROM audit_entries WHERE tenant_id = $1 AND action = $2",
@@ -176,7 +180,7 @@ async def test_a_break_glass_sign_in_over_its_budget_ends_both_sessions(
 
     monkeypatch.setattr(routes, "_BREAK_GLASS_LIMIT", spent)
     ended_before = len(bff.idp.ended_sessions)
-    refused = await bff.login(admin)
+    refused = await bff.login(replace(admin, amr=("hwk",)))  # MFA used (WP-057 S6a)
     assert refused.status_code == 429, refused.text
     assert len(bff.idp.ended_sessions) == ended_before + 1  # Keycloak's session ended too
     assert (await bff.client.get("/api/v1/auth/me")).status_code == 401  # and ours never began

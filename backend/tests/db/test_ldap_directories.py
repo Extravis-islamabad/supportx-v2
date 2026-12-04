@@ -217,6 +217,45 @@ async def test_a_refusal_is_recorded_for_the_screen(world: World, keycloak: Fake
 
 
 @pytest.mark.usefixtures("licensed")
+async def test_a_write_keycloak_did_not_keep_leaves_the_saved_settings_and_a_labelled_code(
+    world: World, keycloak: FakeKeycloak
+) -> None:
+    """Lane A's condition on the #655 sweep fix: a read-back failure shows a labelled code and
+    leaves SupportX's stored directory settings as the admin saved them, so they can retry."""
+    view = await _create(world)
+    query = (
+        "SELECT name, ldap::text AS ldap, enabled, secret_ref, keycloak_component_id"
+        " FROM directory_connectors WHERE id = $1"
+    )
+    before = [dict(r) for r in await world.sql(query, view.row.id)]
+    keycloak.fail = "ldap_federation_not_applied"
+    assert await _apply(world, view.row.id) == "failed"
+    stored = await world.sql(
+        "SELECT federation_state, federation_error FROM directory_connectors WHERE id = $1",
+        view.row.id,
+    )
+    assert dict(stored[0]) == {
+        "federation_state": "failed",
+        "federation_error": "ldap_federation_not_applied",
+    }
+    assert [dict(r) for r in await world.sql(query, view.row.id)] == before
+    keycloak.fail = None
+    # Lane A: a redelivered event changes nothing (only a pending directory is applied) ...
+    assert await _apply(world, view.row.id) == "skipped"
+    # ... the retry is the admin's next save, which sets it pending again; then it applies.
+    (version,) = [r["version"] for r in await world.sql(
+        "SELECT version FROM directory_connectors WHERE id = $1", view.row.id
+    )]  # fmt: skip
+    async with world.app.state.db.tenant_session(_context(world)) as session:
+        saved = await ldap_directories.update_ldap_directory(
+            session, world.app.state.settings, world.a.tenant, view.row.id, BODY,
+            expected_version=version, bind_password=None, multi_tenant=False,
+        )  # fmt: skip
+    assert saved.row.federation_state == "pending"
+    assert await _apply(world, view.row.id) == "applied"
+
+
+@pytest.mark.usefixtures("licensed")
 async def test_removing_it_removes_the_component_and_entra_screens_never_list_it(
     world: World, keycloak: FakeKeycloak
 ) -> None:

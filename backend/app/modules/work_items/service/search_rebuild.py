@@ -30,6 +30,7 @@ from app.modules.work_items.domain.field_access import CUSTOM
 from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
 from app.modules.work_items.infra.models import WorkItem, WorkItemTypeSettings
 from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
 PAGE = 500
@@ -95,6 +96,7 @@ FIELD_ACCESS_CHANGED = ConsumerSpec(
     name="work_items__search_text_rebuild",
     event_types=("identity_access.field_access.changed",),
     handler=on_field_access_changed,
+    when_read_only=Keep("D-201: consistency, search text follows field rules"),
 )
 
 
@@ -181,14 +183,17 @@ async def rebuild(
     return bool(getattr(result, "rowcount", 0))
 
 
+# ADR-055 (D-201): consistency keeps running.
+WHEN_READ_ONLY = Keep("D-201: consistency, search text follows field rules")
+
+
 async def rebuild_schedule(database: Database, settings: Settings) -> None:
     """Every tenant's marked types, rebuilt (a periodic job of the consumers worker)."""
     del settings
-    from sqlalchemy import text  # noqa: PLC0415 - one platform query
 
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="work_items__search_text_rebuild", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             marked = list(
                 (

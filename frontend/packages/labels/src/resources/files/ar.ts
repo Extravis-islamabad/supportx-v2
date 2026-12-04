@@ -13,6 +13,7 @@ export const ar: LabelResource = {
   'file_owner_type.conversation_entry': 'رد أو ملاحظة',
   'file_owner_type.draft': 'مسودة',
   'file_owner_type.kb_article': 'مقالة معرفة',
+  'file_owner_type.kb_import': 'استيراد معرفة',
   'file_owner_type.work_item': 'السجل',
   'file_state.clean': 'جاهز',
   'file_state.deleted': 'محذوف',

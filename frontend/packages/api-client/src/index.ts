@@ -157,6 +157,13 @@ export {
   type CiDowntimeState,
 } from './cmdbDowntimes';
 export {
+  useCiLinked,
+  useCiLinkedPage,
+  type CiLinkedKind,
+  type CiLinkedKinds,
+  type CiLinkedRecord,
+} from './cmdbLinked';
+export {
   downloadAuditExport,
   useAuditArchives,
   useAuditEntries,
@@ -241,9 +248,12 @@ export {
 } from './errors';
 export {
   useEntitlements,
+  useReadOnlyPaused,
   type EntitlementState,
   type Entitlements,
   type Feature,
+  type PausedCategory,
+  type ReadOnlyPaused,
 } from './entitlements';
 export {
   usePermissionCatalogue,
@@ -392,6 +402,23 @@ export {
   type CustomFieldValidation,
 } from './customFields';
 export {
+  monitoringKeys,
+  useCreateMonitoringConnection,
+  useMonitoringConnections,
+  useTestMonitoringConnection,
+  useUpdateMonitoringConnection,
+  useProblemPolicy,
+  useRotateWebhookSecret,
+  useSaveProblemPolicy,
+  type MonitoringConnection,
+  type MonitoringConnectionInput,
+  type MonitoringConnectionTest,
+  type NewWebhookSecret,
+  type ProblemPolicy,
+  type ProblemPolicyInput,
+  type ProblemPolicyRules,
+} from './monitoring';
+export {
   serviceAccountKeys,
   useCreateServiceAccount,
   useKeyPolicyImpact,
@@ -507,9 +534,11 @@ export {
   usePublicBranding,
   useRemoveDomain,
   useSaveBranding,
+  useSignInAddresses,
   useUploadCertificate,
   useVerifyDomain,
   type CustomDomain,
+  type SignInAddresses,
   type DomainsResult,
   type BrandingCheckCode,
   type BrandingColourReport,
@@ -521,6 +550,7 @@ export {
 export {
   accountActionUrl,
   useAccountSecurity,
+  useMyAccessElsewhere,
   useEndMySession,
   useEndOtherSessions,
   useEndPersonSession,
@@ -546,6 +576,11 @@ export {
   useRequireNewPassword,
   useRemoveSso,
   useSaveIdentitySettings,
+  useSaveMobilePolicy,
+  useGroupMappings,
+  useCreateGroupMapping,
+  useRemoveGroupMapping,
+  groupMappingHolders,
   useSsoProviders,
   useSsoTestResult,
   useStartSsoTest,
@@ -553,8 +588,12 @@ export {
   useUpdateSso,
   type IdentitySettings,
   type IdentitySettingsInput,
+  type MobilePolicyInput,
+  type GroupMapping,
+  type GroupMappingInput,
   type AccountAction,
   type AccountSecurity,
+  type HeldElsewhere,
   type Invitation,
   type MfaMode,
   type MfaRole,
@@ -609,6 +648,13 @@ export {
   type AiSummary,
   type SummaryRecordType,
 } from './ai';
+export {
+  streamAi,
+  useStreamedSummary,
+  useStreamedWriting,
+  type AiStreamEnd,
+  type StreamedAnswer,
+} from './aiStream';
 export {
   useSaveTenantSettings,
   useTenantSettings,
@@ -771,6 +817,7 @@ export {
 export {
   exportFileUrl,
   useCreateReport,
+  useEmailReport,
   useDeleteReport,
   useMyExports,
   useReportSchedules,
@@ -794,6 +841,7 @@ export {
   type ReportExport,
   type ReportExportInput,
   type ReportSchedule,
+  type ReportEmailInput,
   type ReportScheduleInput,
   type ReportSettings,
   type ReportSettingsPatch,
@@ -812,6 +860,7 @@ export {
 export {
   DASHBOARD_ME,
   DASHBOARD_MY_GROUPS,
+  useAppendWidget,
   useCreateDashboard,
   useDashboard,
   useDashboards,
@@ -832,6 +881,7 @@ export {
   type DashboardRecords,
   type DashboardWidget,
   type WidgetCatalogue,
+  type WidgetAppendInput,
   type WidgetCatalogueEntry,
 } from './dashboards';
 export {
@@ -1130,20 +1180,37 @@ export {
   type KbFromRecord,
   type KbAudience,
   useKbSuggestions,
+  useKbFeedback,
   useKbScores,
   useKbVote,
   type KbVote,
   type KbVoteInput,
   type KbVoteReason,
+  type KbOwnerFeedback,
   type KbScores,
   type KbSnippetPart,
+  usePortalKbTopics,
+  usePortalKbHome,
+  usePortalKbArticle,
+  useKbPreview,
+  type KbPreviewAudience,
+  type KbPortalTopic,
+  type KbPortalHome,
+  usePortalKbTopicArticles,
+  type KbPortalArticle,
+  type KbPortalArticleRow,
+  type KbReaderVersion,
+  useLinkReadArticles,
+  type KbReadArticles,
 } from './knowledge';
 export {
   serviceRequestKeys,
   useCatalogCategories,
   useCatalogItem,
+  useCatalogItemNames,
   useCatalogItems,
   useRaiseServiceRequest,
+  useServiceRequestAnswerNames,
   useServiceRequest,
   useServiceRequests,
   useServiceRequestViews,
@@ -1189,6 +1256,8 @@ export {
   type CatalogCategory,
   type CatalogItem,
   type CatalogQuestion,
+  type CatalogFormRule,
+  type CatalogFormSection,
   type ServiceRequest,
   type ServiceRequestInput,
   type ServiceRequestsQuery,
@@ -1306,6 +1375,7 @@ export {
   usePortalTemplates,
   usePortalOnBehalfPeople,
   usePortalRequest,
+  usePortalRequestAnswerNames,
   usePortalRequests,
   usePortalRequestAgain,
   useCompletePortalAnswers,
@@ -1669,7 +1739,7 @@ export {
   type RiskLevel,
   type StageChanges,
 } from './changes';
-export { useKnownAsset, useKnownUser } from './prefill';
+export { useKnownAsset, useKnownCi, useKnownUser } from './prefill';
 export {
   sharedListKeys,
   useFavouriteView,
@@ -1693,6 +1763,19 @@ export {
   type PickedAsset,
   type RecordAsset,
 } from './recordAssets';
+export {
+  KB_IMPORT_PROGRESS,
+  kbImportKeys,
+  useKbImport,
+  useKbImports,
+  useRunKbImport,
+  useStartKbImport,
+  type KbImport,
+  type KbImportMode,
+  type KbImportProblem,
+  type KbImportResult,
+  type KbImportStatus,
+} from './knowledgeImports';
 export {
   ASSET_BULK_MAX,
   ASSET_BULK_PROGRESS,
@@ -1841,3 +1924,14 @@ export {
   type CiMergeResult,
   type CiMergeSide,
 } from './cmdbMerge';
+export {
+  surveyKeys,
+  useAnswerSurvey,
+  usePendingSurveys,
+  usePublicAnswerSurvey,
+  usePublicPeekSurvey,
+  type PendingSurvey,
+  type ShownSurvey,
+  type ShownSurveyQuestion,
+  type SurveyAnswers,
+} from './surveys';

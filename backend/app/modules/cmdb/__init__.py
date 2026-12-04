@@ -33,6 +33,7 @@ from app.core.modules import ModuleSpec
 from app.modules.cmdb.api.baseline_routes import router as baseline_router
 from app.modules.cmdb.api.downtime_routes import router as downtime_router
 from app.modules.cmdb.api.graph_routes import router as graph_router
+from app.modules.cmdb.api.linked_routes import router as linked_router
 from app.modules.cmdb.api.merge_routes import router as merge_router
 from app.modules.cmdb.api.routes import router
 from app.modules.cmdb.api.sync_routes import router as sync_router
@@ -56,6 +57,7 @@ from app.modules.cmdb.service.catalogue import (
     RECORD_DOWNTIME,
     VIEW,
 )
+from app.modules.cmdb.service.downtimes import WHEN_READ_ONLY as DOWNTIME_STATES_READ_ONLY
 from app.modules.cmdb.service.downtimes import on_downtime_changed, run_downtime_states
 from app.modules.cmdb.service.impact import (
     AffectedUsers,
@@ -64,8 +66,23 @@ from app.modules.cmdb.service.impact import (
     ImpactService,
     impact_of,
 )
+from app.modules.cmdb.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.cmdb.service.imports import run_cmdb_imports
+from app.modules.cmdb.service.linked import (
+    CiLinkedRecord,
+    CiLinkedRecords,
+    clear_ci_linked_records,
+    register_ci_linked_records,
+)
 from app.modules.cmdb.service.links import CiLinksPort, register_ci_links
+from app.modules.cmdb.service.monitoring_sync import (
+    MonitoredUpdate,
+    monitored_ci_create,
+    monitored_ci_update,
+    monitored_link,
+    monitored_retire,
+    monitored_unlink,
+)
 from app.modules.cmdb.service.open_counts import (
     LINKED_TYPES,
     Count,
@@ -73,11 +90,13 @@ from app.modules.cmdb.service.open_counts import (
     OpenCountsPort,
     register_open_counts,
 )
-from app.modules.cmdb.service.realtime import CHANNELS, ROUTES
+from app.modules.cmdb.service.realtime import CHANNELS, ROUTES, ci_field_publications
 from app.modules.cmdb.service.refs import CiRef, can_link, can_see, ci_refs, visible_ci_ids
+from app.modules.cmdb.service.sync import WHEN_READ_ONLY as SYNC_RUNS_READ_ONLY
 from app.modules.cmdb.service.sync import on_asset_changed, run_sync_rules
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 FEATURE = "cmdb"
 _ASSET_MANAGER: tuple[tuple[str, Scope], ...] = (("asset_manager", "all"),)
@@ -110,7 +129,15 @@ module = ModuleSpec(
     name="cmdb",
     # The sync routes first: /cmdb/sync-rules is not under /cmdb/cis/{id}, but keep fixed paths
     # ahead of the parameterised ones as the other modules do.
-    routers=[sync_router, router, graph_router, merge_router, downtime_router, baseline_router],
+    routers=[
+        sync_router,
+        router,
+        graph_router,
+        merge_router,
+        downtime_router,
+        linked_router,
+        baseline_router,
+    ],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,
@@ -122,20 +149,27 @@ module = ModuleSpec(
             name="cmdb__asset_sync",
             event_types=("assets.asset.changed",),
             handler=on_asset_changed,
+            when_read_only=Keep("D-201: consistency, CIs follow their assets"),
         ),
         # S5b: a work item's downtime onto each CI it names (REQ-CMDB-020; lane A's event).
         ConsumerSpec(
             name="cmdb__downtimes",
             event_types=("work_items.downtime.changed",),
             handler=on_downtime_changed,
+            when_read_only=Keep("D-201: consistency, downtimes onto their CIs"),
         ),
     ],
     # Queued, hourly and incremental sync runs, claimed once per tenant (S4a); queued imports (S4b).
     schedules=[
-        ScheduleSpec("cmdb__sync_runs", 30, run_sync_rules),
-        ScheduleSpec("cmdb__imports", 5, run_cmdb_imports),
+        ScheduleSpec("cmdb__sync_runs", 30, run_sync_rules, when_read_only=SYNC_RUNS_READ_ONLY),
+        ScheduleSpec("cmdb__imports", 5, run_cmdb_imports, when_read_only=IMPORTS_READ_ONLY),
         # S5b: downtimes become active and completed as time passes (REQ-CMDB-020 AC1).
-        ScheduleSpec("cmdb__downtime_states", 60, run_downtime_states),
+        ScheduleSpec(
+            "cmdb__downtime_states",
+            60,
+            run_downtime_states,
+            when_read_only=DOWNTIME_STATES_READ_ONLY,
+        ),
     ],
 )
 
@@ -152,6 +186,8 @@ _notifications.register()  # a CI's state change, to its owner and groups (S5d)
 __all__ = [
     "LINKED_TYPES",
     "AffectedUsers",
+    "CiLinkedRecord",
+    "CiLinkedRecords",
     "CiLinksPort",
     "CiRef",
     "Count",
@@ -159,15 +195,24 @@ __all__ = [
     "ImpactCi",
     "ImpactDirection",
     "ImpactService",
+    "MonitoredUpdate",
     "OpenCounts",
     "OpenCountsPort",
     "Owner",
     "can_link",
     "can_see",
+    "ci_field_publications",
     "ci_refs",
+    "clear_ci_linked_records",
     "impact_of",
     "module",
+    "monitored_ci_create",
+    "monitored_ci_update",
+    "monitored_link",
+    "monitored_retire",
+    "monitored_unlink",
     "owners_of",
+    "register_ci_linked_records",
     "register_ci_links",
     "register_open_counts",
     "visible_ci_ids",

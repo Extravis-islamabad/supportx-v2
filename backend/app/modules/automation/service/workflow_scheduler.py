@@ -17,6 +17,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.modules.automation.events import WorkflowInstanceChanged
 from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 _LIVE = {"running", "waiting"}
@@ -75,4 +76,5 @@ SCHEDULER = ConsumerSpec(
     handler=handler(),
     transactional=False,
     enabled=lambda settings: settings.temporal_address is not None,
+    when_read_only=Keep("D-201: wakes Temporal only; its activities skip"),
 )

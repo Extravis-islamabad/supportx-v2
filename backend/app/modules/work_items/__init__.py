@@ -26,12 +26,14 @@ from app.modules.ai import (
     register_embedding_source,
     register_record_access,
     register_requested_records,
+    register_visible_ids,
     unregister_conversation_source,
     unregister_embedding_source,
     unregister_record_access,
+    unregister_visible_ids,
 )
 from app.modules.assets import register_linked_records, register_ticket_requesters
-from app.modules.cmdb import register_ci_links, register_open_counts
+from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
 from app.modules.identity_access import SERVICE_DESK_MANAGER
 from app.modules.work_items.api.approval_settings_routes import router as approval_settings_router
 from app.modules.work_items.api.change_board_routes import router as change_board_router
@@ -61,7 +63,15 @@ from app.modules.work_items.api.portal_routes import router as portal_router
 from app.modules.work_items.api.portal_task_routes import router as portal_task_router
 from app.modules.work_items.api.repeat_routes import router as repeat_router
 from app.modules.work_items.api.routes import build_router
+from app.modules.work_items.api.survey_answer_routes import portal_router as survey_portal_router
+from app.modules.work_items.api.survey_answer_routes import public_router as survey_link_router
+from app.modules.work_items.api.survey_routes import router as survey_router
 from app.modules.work_items.domain.closure import OpenItem, OpenWorkKind
+from app.modules.work_items.domain.external_problems import (
+    ExternalProblemRefused,
+    ExternalRecordRef,
+    ExternalSource,
+)
 from app.modules.work_items.domain.types import (
     CHANGE,
     INCIDENT,
@@ -81,6 +91,7 @@ from app.modules.work_items.service import (
     change_notifications,
     change_reminders,
     checklists,
+    ci_linked_port,
     ci_links,
     clarifications,
     delegation_notifications,
@@ -110,13 +121,19 @@ from app.modules.work_items.service import (
     task_notifications,
     task_reminders,
     view_audit,
+    workflow_waits,
 )
 from app.modules.work_items.service.access import permissions
 from app.modules.work_items.service.approvals import APPROVER_LEFT, inactive_approvers_schedule
+from app.modules.work_items.service.approvals import WHEN_READ_ONLY as INACTIVE_APPROVERS_READ_ONLY
 from app.modules.work_items.service.asset_link_port import PORT as ASSET_LINK_PORT
 from app.modules.work_items.service.automated import register_triggers
 from app.modules.work_items.service.automation import register_types
+from app.modules.work_items.service.bulk import WHEN_READ_ONLY as BULK_JOBS_READ_ONLY
 from app.modules.work_items.service.change_guard import register as register_change_guard
+from app.modules.work_items.service.change_reminders import (
+    WHEN_READ_ONLY as CHANGE_REMINDERS_READ_ONLY,
+)
 from app.modules.work_items.service.closing import (
     register_open_work,
     register_requester_channel,
@@ -127,14 +144,36 @@ from app.modules.work_items.service.closing import (
 from app.modules.work_items.service.conversations import RequesterReply, add_requester_reply
 from app.modules.work_items.service.custom_values import HIDDEN_LINE as SEALED_HIDDEN_LINE
 from app.modules.work_items.service.custom_values import open_sealed_changes
+from app.modules.work_items.service.drafts import WHEN_READ_ONLY as DRAFTS_PURGE_READ_ONLY
+from app.modules.work_items.service.external_problems import (
+    clear_problem_kind_labels,
+    create_from_external_problem,
+    external_problem_recovered,
+    register_problem_kind_labels,
+    update_from_external_problem,
+)
 from app.modules.work_items.service.file_access import FILE_ACCESS
 from app.modules.work_items.service.kept_informed import KEPT_INFORMED
 from app.modules.work_items.service.person_records import records_requested_by
 from app.modules.work_items.service.realtime import CHANNELS, ROUTES
+from app.modules.work_items.service.reminders import WHEN_READ_ONLY as PERSONAL_REMINDERS_READ_ONLY
+from app.modules.work_items.service.repeat_rules import WHEN_READ_ONLY as REPEAT_INCIDENTS_READ_ONLY
 from app.modules.work_items.service.reporting import register_sources, unregister_sources
+from app.modules.work_items.service.request_approval_reminders import (
+    WHEN_READ_ONLY as REQUEST_APPROVAL_REMINDERS_READ_ONLY,
+)
+from app.modules.work_items.service.resolution import WHEN_READ_ONLY as AUTO_CLOSE_READ_ONLY
+from app.modules.work_items.service.sealing_job import WHEN_READ_ONLY as CUSTOM_FIELD_SEAL_READ_ONLY
+from app.modules.work_items.service.search_rebuild import (
+    WHEN_READ_ONLY as SEARCH_TEXT_REBUILD_READ_ONLY,
+)
 from app.modules.work_items.service.sla import register_sla
 from app.modules.work_items.service.stage_approvals import register as register_stage_approvals
+from app.modules.work_items.service.survey_sending import SURVEY_SENDING
+from app.modules.work_items.service.surveys import PERMISSIONS as SURVEY_PERMISSIONS
+from app.modules.work_items.service.task_reminders import WHEN_READ_ONLY as TASK_REMINDERS_READ_ONLY
 from app.modules.work_items.service.usage import register_record_usage
+from app.modules.work_items.service.view_audit import WHEN_READ_ONLY as VIEW_AUDIT_READ_ONLY
 from app.modules.work_items.service.work_items import labels_of
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.schedules import ScheduleSpec
@@ -172,6 +211,7 @@ register_requested_records(_requested_records)
 def _register_ai() -> None:
     """What AI may read of an incident (WP-038): the record page's own rules, through here."""
     register_record_access(INCIDENT.code, ai_sources.may_view_incident)
+    register_visible_ids(INCIDENT.code, ai_sources.visible_incident_ids)  # WP-059a S3a
     register_conversation_source(INCIDENT.code, ai_sources.conversation_for)
     register_embedding_source(INCIDENT.code, ai_sources.incident_texts, ai_sources.incident_ids)
     # GDPR erasure (ADR-052, lane C's ai port): the records whose vectors go with the requester.
@@ -196,6 +236,7 @@ async def _shutdown(app: FastAPI) -> None:
     unregister_owner_access(FILE_ACCESS.owner_types)
     unregister_sources()
     unregister_record_access(INCIDENT.code)
+    unregister_visible_ids(INCIDENT.code)
     unregister_conversation_source(INCIDENT.code)
     unregister_embedding_source(INCIDENT.code)
     # The requested-records lister stays: it is registered at import, and a process that stops an
@@ -210,6 +251,8 @@ register_linked_records(ASSET_LINK_PORT)
 register_ci_links(ci_links.repoint_ci_links)
 # WP-053 S5 (REQ-CMDB-009, -019): open and total linked records per CI, each type's own view.
 register_open_counts(ci_links.COUNTS_PORT)
+# A CI's Associations tab (WP-053 S5c, lane B's #635 port): its linked work items, visible only.
+register_ci_linked_records(ci_linked_port.PORT)
 _register_ai()  # at import too: the consumers worker runs the re-embed sweep without startup
 register_types()
 register_triggers()
@@ -263,9 +306,12 @@ module = ModuleSpec(
         draft_router,  # REQ-INC-019: kept drafts of unsent create forms
         notify_links_router,  # WP-046a S6: stop mails to an address kept informed
         portal_request_router,  # WP-030 D9
+        survey_portal_router,  # survey engine SV2: pending surveys (PRT-012)
+        survey_link_router,  # SV2: the one-click mail link (D-191), no sign-in
         portal_task_router,  # WP-047a S5: task-only owners' own tasks
         portal_home_router,  # WP-032 D1
         approval_settings_router,  # D-146: the approval chair (WP-048b S2)
+        survey_router,  # the survey engine SV1: definitions for lane C's designer
         delegation_router,  # WP-047a S3b (REQ-SR-035): approval delegations
         change_board_router,  # WP-045b S2
         repeat_router,  # WP-044c D16: the problem module's
@@ -286,9 +332,12 @@ module = ModuleSpec(
         INCIDENT.feature,  # kept drafts (incident-new)
         INCIDENT.feature,  # stopping mails to people kept informed (WP-046a S6)
         SERVICE_REQUEST.feature,
+        None,  # pending surveys (SV2): incidents and requests both send them; the invite decides
+        None,  # the survey link (SV2): no session, the token is the credential
         SERVICE_REQUEST.feature,  # task-only owners' own plan tasks (WP-047a S5)
         INCIDENT.feature,  # the portal home's summary: the portal is the incident feature's
         None,  # approval settings: the engine is core, every type with approvals uses them
+        None,  # surveys: incidents and requests are both Essentials; rights decide
         SERVICE_REQUEST.feature,  # approval delegations (WP-047a S3b): request approvals
         CHANGE.feature,  # change advisory boards
         PROBLEM.feature,  # repeat incident rules (D-140 item 5: not in Essentials)
@@ -312,6 +361,7 @@ module = ModuleSpec(
             "config.service_desk", "incident", defaults=((SERVICE_DESK_MANAGER, "all"),)
         ),
         *portal.PERMISSIONS,  # WP-028 D2 (pending the product owner)
+        *SURVEY_PERMISSIONS,  # the survey engine: surveys.manage, surveys.view_results
     ),
     channels=CHANNELS,
     realtime=ROUTES,
@@ -320,52 +370,95 @@ module = ModuleSpec(
         APPROVER_LEFT,
         clarifications.ANSWERS,  # WP-047a S3a (REQ-SR-037 AC2): an answer ends the question
         KEPT_INFORMED,
+        SURVEY_SENDING,  # survey engine SV2: an invite when a record closes
         drafts.OWNER_LEFT,
         search_rebuild.FIELD_ACCESS_CHANGED,  # ADR-047 §6: search text rebuilt, closed meanwhile
         view_audit.VIEW_AUDIT,  # D-176: shared views naming a restricted field go private
+        workflow_waits.WORKFLOW_WAITS,  # WP-047a S5 follow-up (REQ-SR-053 AC1)
     ],
     on_startup=[_startup],
     on_shutdown=[_shutdown],
     # REQ-INC-096: resolved records the requester was told about close after N business days.
     schedules=[
         # REQ-INC-019: kept drafts untouched for 30 days go (lane B).
-        ScheduleSpec("work_items__drafts_purge", 86400, drafts.purge_schedule),
+        ScheduleSpec(
+            "work_items__drafts_purge",
+            86400,
+            drafts.purge_schedule,
+            when_read_only=DRAFTS_PURGE_READ_ONLY,
+        ),
         # D-176: shared views whose filter names a restricted or sealed field go private.
         ScheduleSpec(
-            "work_items__view_audit", view_audit.AUDIT_EVERY_SECONDS, view_audit.audit_schedule
+            "work_items__view_audit",
+            view_audit.AUDIT_EVERY_SECONDS,
+            view_audit.audit_schedule,
+            when_read_only=VIEW_AUDIT_READ_ONLY,
         ),
         # ADR-047 §6: types marked by a custom field's rule change get their search text rebuilt.
-        ScheduleSpec("work_items__search_text_rebuild", 60, search_rebuild.rebuild_schedule),
+        ScheduleSpec(
+            "work_items__search_text_rebuild",
+            60,
+            search_rebuild.rebuild_schedule,
+            when_read_only=SEARCH_TEXT_REBUILD_READ_ONLY,
+        ),
         # Sensitive custom fields: stored values follow the mark (WP-057 S3b-2b).
-        ScheduleSpec("work_items__custom_field_seal", 30, sealing_job.seal_schedule),
-        ScheduleSpec("work_items__auto_close", 900, resolution.auto_close_schedule),
+        ScheduleSpec(
+            "work_items__custom_field_seal",
+            30,
+            sealing_job.seal_schedule,
+            when_read_only=CUSTOM_FIELD_SEAL_READ_ONLY,
+        ),
+        ScheduleSpec(
+            "work_items__auto_close",
+            900,
+            resolution.auto_close_schedule,
+            when_read_only=AUTO_CLOSE_READ_ONLY,
+        ),
         # REQ-SR-023 AC3: daily, no approval waits on someone no longer active.
-        ScheduleSpec("work_items__inactive_approvers", 86400, inactive_approvers_schedule),
+        ScheduleSpec(
+            "work_items__inactive_approvers",
+            86400,
+            inactive_approvers_schedule,
+            when_read_only=INACTIVE_APPROVERS_READ_ONLY,
+        ),
         # Bulk jobs (WP-020d): picked up within seconds of being asked for, like people imports.
-        ScheduleSpec("work_items__bulk_jobs", 5, bulk.run_bulk_jobs),
+        ScheduleSpec(
+            "work_items__bulk_jobs", 5, bulk.run_bulk_jobs, when_read_only=BULK_JOBS_READ_ONLY
+        ),
         # WP-044c D16 (REQ-PRB-068): repeat incident rules, every 15 minutes, without AI.
-        ScheduleSpec("work_items__repeat_incidents", 900, repeat_rules.repeat_schedule),
+        ScheduleSpec(
+            "work_items__repeat_incidents",
+            900,
+            repeat_rules.repeat_schedule,
+            when_read_only=REPEAT_INCIDENTS_READ_ONLY,
+        ),
         # WP-045d S3 (REQ-CHG-091, -105): change reminders, each raised once.
         ScheduleSpec(
             "work_items__change_reminders",
             change_reminders.EVERY_SECONDS,
             change_reminders.reminders_schedule,
+            when_read_only=CHANGE_REMINDERS_READ_ONLY,
         ),
         # WP-047a S3a (REQ-SR-034): request approval reminders and escalation, each slot once.
         ScheduleSpec(
             "work_items__request_approval_reminders",
             request_approval_reminders.EVERY_SECONDS,
             request_approval_reminders.reminders_schedule,
+            when_read_only=REQUEST_APPROVAL_REMINDERS_READ_ONLY,
         ),
         # WP-046a S1 (REQ-INC-073 AC2, -076): task reminders and overdue tasks, each raised once.
         ScheduleSpec(
             "work_items__task_reminders",
             task_reminders.EVERY_SECONDS,
             task_reminders.reminders_schedule,
+            when_read_only=TASK_REMINDERS_READ_ONLY,
         ),
         # WP-046a S2 (REQ-INC-082 AC1): personal reminders, each alert raised once.
         ScheduleSpec(
-            "work_items__personal_reminders", reminders.EVERY_SECONDS, reminders.reminders_schedule
+            "work_items__personal_reminders",
+            reminders.EVERY_SECONDS,
+            reminders.reminders_schedule,
+            when_read_only=PERSONAL_REMINDERS_READ_ONLY,
         ),
     ],
 )
@@ -373,10 +466,17 @@ module = ModuleSpec(
 # Ports for other modules (WP-020f): open work on a record, and channels that tell requesters.
 __all__ = [
     "SEALED_HIDDEN_LINE",
+    # WP-053 S7a (D-050): incidents from an outside system's problems, for monitoring_integrations.
+    "ExternalProblemRefused",
+    "ExternalRecordRef",
+    "ExternalSource",
     "OpenItem",
     "OpenWorkKind",
     "RequesterReply",
     "add_requester_reply",
+    "clear_problem_kind_labels",
+    "create_from_external_problem",
+    "external_problem_recovered",
     # Display IDs and subjects of records another module already checked (lane B's asset history,
     # WP-049b S4a; the workflow overview).
     "labels_of",
@@ -384,8 +484,10 @@ __all__ = [
     "open_sealed_changes",
     "records_requested_by",
     "register_open_work",
+    "register_problem_kind_labels",
     "register_requester_channel",
     "resolution_notified",
     "unregister_open_work",
     "unregister_requester_channel",
+    "update_from_external_problem",
 ]

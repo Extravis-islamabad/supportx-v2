@@ -58,10 +58,15 @@ class SystemLogCode(StrEnum):
     IMPORT_FAILED = "imports.failed"
     # licensing.
     LICENCE_CHECK_FAILED = "licensing.check_failed"
+    # ADR-055 (D-201): events a consumer skipped while the licence was read-only (coalesced).
+    READ_ONLY_EVENTS_SKIPPED = "licensing.read_only.events_skipped"
     # automation: a rule or workflow run that failed (the run record has the detail).
     AUTOMATION_RUN_FAILED = "automation.run.failed"
     # work_items: a requester's ask to cancel that nobody can decide (WP-046b S5 follow-up).
     CANCELLATION_WITHOUT_DECIDER = "work_items.cancellation.no_decider"
+    # monitoring_integrations (WP-053 S7a): MonetX's problem webhook and catch-up.
+    MONITORING_WEBHOOK_REFUSED = "monitoring_integrations.webhook.refused"
+    MONITORING_PROBLEMS_FAILED = "monitoring_integrations.problems.read_failed"
 
 
 class SystemLogProblem(ValueError):

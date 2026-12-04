@@ -79,6 +79,24 @@ class ServiceRequestReadyToFulfil(_WorkItemEvent):
     group_id: uuid.UUID | None
 
 
+class ServiceRequestWorkflowWaiting(DomainEvent):
+    """A request's workflow began waiting at one node (WP-047a S5 follow-up; REQ-SR-053 AC1).
+
+    One per started wait, each with its own event ID, so the notification engine's per-event
+    idempotency tells the technician (or the group) once per wait (lane B's design). IDs and
+    codes only: the node's ID never reaches a person, its wait kind is labelled.
+    """
+
+    event_type: ClassVar[str] = "work_items.service_request.workflow_waiting"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item"
+
+    work_item_id: uuid.UUID
+    instance_id: uuid.UUID
+    node_id: str
+    wait_kind: str  # field, date, task, approval or event (automation's WaitKind codes)
+
+
 class WorkItemStageChanged(_WorkItemEvent):
     """A staged record entered another stage (ADR-041 §6), with the status move that did it.
 
@@ -166,6 +184,16 @@ class WorkItemApprovalSettingsChanged(DomainEvent):
     event_type: ClassVar[str] = "work_items.approval_settings.changed"
     schema_version: ClassVar[int] = 1
     aggregate_type: ClassVar[str] = "work_item_approval_settings"
+
+    changed_fields: list[str]
+
+
+class WorkItemSurveySettingsChanged(DomainEvent):
+    """The tenant's survey settings changed (D-199): open settings pages reload. Names only."""
+
+    event_type: ClassVar[str] = "work_items.survey_settings.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item_survey_settings"
 
     changed_fields: list[str]
 
@@ -779,13 +807,85 @@ class WorkItemDraftChanged(DomainEvent):
     version: int
 
 
+class SurveyDefinitionChanged(DomainEvent):
+    """A survey definition changed (survey engine SV1): lists and open editors refetch.
+
+    IDs and codes only: never the survey's texts. `change` says what happened.
+    """
+
+    event_type: ClassVar[str] = "work_items.survey_definition.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "survey_definition"
+
+    definition_id: uuid.UUID
+    change: Literal[
+        "created", "updated", "published", "draft_opened", "enabled", "disabled", "retired"
+    ]
+    version: int
+
+
+class SurveySent(DomainEvent):
+    """A survey invite was made for a closed record (survey engine SV2).
+
+    IDs only. `requester_id` is None for an anonymous survey: the invite keeps the person
+    internally (erasure finds by it), never in an event (Haider, 2026-11-30).
+    """
+
+    event_type: ClassVar[str] = "work_items.survey.sent"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "survey_invite"
+
+    invite_id: uuid.UUID
+    definition_id: uuid.UUID
+    version_number: int
+    work_item_id: uuid.UUID
+    requester_id: uuid.UUID | None
+
+
+class SurveyAnswered(DomainEvent):
+    """A survey was answered (SV2): the level's code only, never free text or a name."""
+
+    event_type: ClassVar[str] = "work_items.survey.answered"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "survey_invite"
+
+    invite_id: uuid.UUID
+    definition_id: uuid.UUID
+    work_item_id: uuid.UUID
+    level: str | None
+    channel: Literal["portal", "mail", "mobile"]
+    requester_id: uuid.UUID | None  # None when anonymous, as `SurveySent`
+
+
+class WorkItemSourceRecovered(DomainEvent):
+    """An outside problem recovered but its incident stays open (WP-053 S7a, D-050).
+
+    A person has worked on it (or the tenant's closure rules held it open), so it is not resolved:
+    its assignee is told (`incident.source_recovered`). IDs and codes only.
+    """
+
+    event_type: ClassVar[str] = "work_items.work_item.source_recovered"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item"
+
+    work_item_id: uuid.UUID
+    type: str
+    source_kind: str  # monetx, alert_webhook
+    why: Literal["touched", "not_asked", "closure_rules"]
+
+
 EVENTS: tuple[type[DomainEvent], ...] = (
     WorkItemDraftChanged,
     ServiceRequestReadyToFulfil,
+    ServiceRequestWorkflowWaiting,
     WorkItemAssetLinkChanged,
     WorkItemAssigneeUnavailable,
     WorkItemCreated,
     WorkItemWorkflowNotice,
+    SurveyDefinitionChanged,
+    SurveySent,
+    SurveyAnswered,
+    WorkItemSourceRecovered,
     WorkItemMajorChanged,
     WorkItemUpdated,
     WorkItemStatusChanged,
@@ -797,6 +897,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     WorkItemSettingsChanged,
     WorkItemPortalSettingsChanged,
     WorkItemApprovalSettingsChanged,
+    WorkItemSurveySettingsChanged,
     WorkItemConversationAdded,
     WorkItemConversationRedacted,
     WorkItemConversationVisibilityChanged,

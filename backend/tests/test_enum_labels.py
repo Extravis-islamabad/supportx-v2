@@ -18,6 +18,16 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # WP-060 S7 (REQ-KB-088): article imports.
+    "KbImportMode": "kb_import_mode",
+    "KbImportStatus": "kb_import_status",
+    "KbImportOutcome": "kb_import_outcome",
+    "KbImportOut.file_format": "people_import_format",
+    # #579 part 2 (D-190): a tenant's sign-in addresses' registration state.
+    "SignInAddressesOut.state": "sign_in_address_state",
+    "ChargeTo": "catalog_charge_to",  # WP-047b S1
+    "PricePeriod": "price_period",  # WP-047b S1
+    "AssetScope": "catalog_asset_scope",  # WP-047b S2c
     # WP-047a S5 (REQ-SR-049, -050, -056): fulfilment plan steps.
     "PlanStepKind": "plan_step_kind",
     "TaskFieldKind": "task_field_kind",
@@ -50,6 +60,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "MentionState": "people_erasure.mention_state",
     "PlaceOut.kind": "sign_in_place_kind",  # WP-057 S2b-1 (D-170)
     "PersonalDataAccessOut.kind": "access_kind",  # WP-057 S3b-1 (REQ-AUD-017)
+    "HeldElsewhereOut.kind": "held_elsewhere_kind",  # WP-057 S5c-1b (D-188)
     "InviteLinkPeekOut.app": "sign_in_app",  # WP-057 S2b-2: console or portal (REQ-SEC-021)
     "TemplateKind": "text_template_kind",  # WP-046a S5a
     "TemplateVisibility": "text_template_visibility",
@@ -261,6 +272,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "ResultOrder": "report_order",
     "ReportExportIn.content": "report_export_content",
     "ReportExportIn.format": "report_export_format",
+    "WidgetAppendIn.size": "widget_size",
     "ExportFormatsOut.formats[]": "report_export_format",
     "ReportExportIn.language": "locale",
     "ReportRunIn.language": "locale",
@@ -268,6 +280,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "ReportExportOut.status": "report_export_status",
     "ReportSettingsOut.week_start": "report_week_start",
     "ReportSettingsPatch.week_start": "report_week_start",
+    "ReportEmailIn.content": "report_export_content",
+    "ReportEmailIn.format": "report_export_format",
     "ReportScheduleIn.content": "report_export_content",
     "ReportScheduleIn.format": "report_export_format",
     "ReportScheduleIn.frequency": "report_frequency",
@@ -321,6 +335,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "ReadinessResponse.status": "readiness_status",
     "ReadinessResponse.event_delivery": "event_delivery_state",
     "StateReason": "entitlement_reason",
+    "PausedCategory": "read_only_paused",  # ADR-055 (D-201): the read-only banner's list
     "TenantStatus": "tenant_status",
     "UserDetail.locale": "locale",
     "UserDetail.status": "user_status",

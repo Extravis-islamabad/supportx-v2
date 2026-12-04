@@ -14,6 +14,7 @@ The application role connects through PgBouncer when one is configured (as in pr
 """
 
 import asyncio
+import hashlib
 import os
 import secrets
 from dataclasses import dataclass
@@ -24,8 +25,10 @@ import asyncpg
 from alembic import command
 from alembic.config import Config
 
-from app.shared.db.rls import APP_ROLE, MIGRATOR_ROLE, RELAY_ROLE
+from app.shared.db.rls import ADDRESSES_ROLE, APP_ROLE, MIGRATOR_ROLE, RELAY_ROLE
+from app.shared.db.rls import PLATFORM_AUDIT_WRITER_ROLE as WRITER_ROLE
 from tooling.db_bootstrap import (
+    BOOTSTRAP_LOCK,
     TEST_DATABASE_PREFIX,
     RolePasswords,
     bootstrap,
@@ -47,12 +50,33 @@ class DbTestConfig:
     migrator_password: str
     relay_password: str
     pgbouncer: str | None  # "host:port" or None to connect the app role directly
+    # The dev stack's own (deploy/compose/.env SUPPORTX_ADDRESSES_PASSWORD); else derived.
+    addresses_given: str = ""
+    writer_given: str = ""  # likewise SUPPORTX_PLATFORM_AUDIT_WRITER_PASSWORD
+
+    @property
+    def addresses_password(self) -> str:
+        """The sign-in address job's role (D-190), derived so no new variable is needed."""
+        if self.addresses_given:
+            return self.addresses_given
+        return hashlib.sha256(f"{self.app_password}:supportx_addresses".encode()).hexdigest()
+
+    @property
+    def platform_audit_writer_password(self) -> str:
+        """The realm Job's platform audit role (ADR-054), derived as the address job's is."""
+        if self.writer_given:
+            return self.writer_given
+        return hashlib.sha256(f"{self.app_password}:{WRITER_ROLE}".encode()).hexdigest()
 
     @property
     def passwords(self) -> RolePasswords:
         """Passwords for the bootstrap (used only when a role does not exist yet)."""
         return RolePasswords(
-            app=self.app_password, migrator=self.migrator_password, relay=self.relay_password
+            app=self.app_password,
+            migrator=self.migrator_password,
+            relay=self.relay_password,
+            addresses=self.addresses_password,
+            platform_audit_writer=self.platform_audit_writer_password,
         )
 
 
@@ -66,6 +90,8 @@ class ThrowawayDatabase:
     app_url: str  # through PgBouncer when configured
     app_direct_url: str
     relay_url: str  # always direct to PostgreSQL (LISTEN/NOTIFY needs a real session)
+    addresses_url: str = ""  # the sign-in address job's role (D-190), direct
+    platform_audit_writer_url: str = ""  # the realm Job's platform audit role (ADR-054), direct
 
 
 def _read_env_file(path: Path) -> dict[str, str]:
@@ -121,6 +147,8 @@ def load_config(*, allow_dev_stack: bool | None = None) -> DbTestConfig | None:
         migrator_password=env["SUPPORTX_MIGRATOR_PASSWORD"],
         relay_password=env["SUPPORTX_RELAY_PASSWORD"],
         pgbouncer=f"127.0.0.1:{env['PGBOUNCER_PORT']}",
+        addresses_given=env.get("SUPPORTX_ADDRESSES_PASSWORD", ""),
+        writer_given=env.get("SUPPORTX_PLATFORM_AUDIT_WRITER_PASSWORD", ""),
     )
 
 
@@ -151,6 +179,10 @@ def describe(config: DbTestConfig, name: str) -> ThrowawayDatabase:
         app_url=_via(app_direct, config.pgbouncer) if config.pgbouncer else app_direct,
         app_direct_url=app_direct,
         relay_url=with_credentials(in_db, RELAY_ROLE, config.relay_password),
+        addresses_url=with_credentials(in_db, ADDRESSES_ROLE, config.addresses_password),
+        platform_audit_writer_url=with_credentials(
+            in_db, WRITER_ROLE, config.platform_audit_writer_password
+        ),
     )
 
 
@@ -172,10 +204,31 @@ def downgrade(url: str, revision: str = "base") -> None:
     command.downgrade(alembic_config(url), revision)
 
 
+async def _test_logins(config: DbTestConfig) -> None:
+    """Test servers only: the address job's and the writer's roles log in with derived passwords.
+
+    The bootstrap sets a password only the first time; a throwaway server may hold the roles from
+    another run, so the harness re-asserts them, under the bootstrap's own advisory lock: role
+    rows are cluster-wide, and two xdist workers' role DDL at once fails with "tuple concurrently
+    updated" (#655's DB run: this ALTER raced another worker's roles.sql).
+    """
+    conn = await asyncpg.connect(config.admin_url)
+    try:
+        await conn.execute("SELECT pg_advisory_lock($1)", BOOTSTRAP_LOCK)
+        for role, password in (
+            (ADDRESSES_ROLE, config.addresses_password),
+            (WRITER_ROLE, config.platform_audit_writer_password),
+        ):
+            await conn.execute(f"ALTER ROLE {role} LOGIN PASSWORD '{password}'")
+    finally:
+        await conn.close()  # the session lock goes with the connection
+
+
 def create(config: DbTestConfig, *, migrate_to: str | None = "head") -> ThrowawayDatabase:
     """Create, bootstrap and (optionally) migrate a fresh throwaway database."""
     name = f"{TEST_DATABASE_PREFIX}{secrets.token_hex(6)}"
     asyncio.run(bootstrap(config.admin_url, name, config.passwords))
+    asyncio.run(_test_logins(config))
     database = describe(config, name)
     if migrate_to is not None:
         migrate(database.migrator_url, migrate_to)

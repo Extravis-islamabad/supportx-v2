@@ -1,4 +1,4 @@
-import { CalendarOutlined } from '@ant-design/icons';
+import { CalendarOutlined, MailOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -25,6 +25,7 @@ import { useSearchParams } from 'react-router';
 
 import {
   queryKeys,
+  useEmailReport,
   useExportFormats,
   useReportSchedules,
   useScheduleChange,
@@ -107,6 +108,140 @@ function GroupsSelect({ value, onChange }: { value: string[]; onChange: (v: stri
       aria-label={t('reports.schedule_groups')}
       data-testid="schedule-groups"
     />
+  );
+}
+
+/**
+ * "Email" on a built-in or saved report (REQ-RPT-057): send it now to people and groups, as a
+ * file with a note. Each recipient gets their own result, built with their rights and in their
+ * language, as a scheduled run does; it sends what is saved, so unsaved changes say so first.
+ */
+export function EmailButton({
+  reportRef,
+  title,
+  changed,
+}: {
+  reportRef: string;
+  title: string;
+  changed: boolean;
+}) {
+  const t = useLabels();
+  const { can } = useAccess();
+  const { message } = AntApp.useApp();
+  const zone = useTimeZone();
+  const schedules = useReportSchedules(can('reports.schedule'));
+  const send = useEmailReport();
+  const problem = useFormProblem();
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState(() => crypto.randomUUID());
+  const [people, setPeople] = useState<string[]>([]);
+  const [groups, setGroups] = useState<string[]>([]);
+  const [format, setFormat] = useState<Format>('xlsx');
+  const offered = useExportFormats();
+  const formats = FORMATS.filter((f) => (offered.data ?? ['xlsx', 'csv']).includes(f));
+  const [note, setNote] = useState('');
+  if (!can('reports.schedule')) return null;
+  const mailReady = schedules.data?.mail_configured ?? true;
+  const whyNot = !mailReady
+    ? t('reports.mail_not_set_up')
+    : changed
+      ? t('reports.email_save_first')
+      : undefined;
+
+  const submit = () => {
+    problem.clear();
+    send.mutate(
+      {
+        key,
+        body: {
+          report_ref: reportRef,
+          title,
+          time_zone: zone,
+          recipient_users: people,
+          recipient_groups: groups,
+          format,
+          content: 'summary',
+          message: note.trim() || null,
+        },
+      },
+      {
+        onSuccess: () => {
+          setOpen(false);
+          setKey(crypto.randomUUID());
+          setPeople([]);
+          setGroups([]);
+          setNote('');
+          void message.success(t('reports.email_sending'));
+        },
+        onError: (error) => {
+          problem.show(error);
+        },
+      },
+    );
+  };
+
+  return (
+    <>
+      <Tooltip title={whyNot}>
+        <Button
+          icon={<MailOutlined />}
+          disabled={whyNot !== undefined}
+          onClick={() => {
+            setOpen(true);
+          }}
+          data-testid="report-email"
+        >
+          {t('reports.email')}
+        </Button>
+      </Tooltip>
+      <Modal
+        open={open}
+        title={t('reports.email_title')}
+        okText={t('reports.email_send')}
+        cancelText={t('reports.cancel')}
+        okButtonProps={{
+          disabled: people.length === 0 && groups.length === 0,
+          loading: send.isPending,
+        }}
+        onCancel={() => {
+          setOpen(false);
+          problem.clear();
+        }}
+        onOk={submit}
+        width={560}
+      >
+        <Form layout="vertical">
+          <Alert type="info" showIcon message={t('reports.schedule_recipients_hint')} />
+          <Form.Item label={t('reports.schedule_people')} style={{ marginTop: 12 }}>
+            <PeopleSelect value={people} onChange={setPeople} />
+          </Form.Item>
+          <Form.Item label={t('reports.schedule_groups')}>
+            <GroupsSelect value={groups} onChange={setGroups} />
+          </Form.Item>
+          <Form.Item label={t('reports.export_format')}>
+            <Radio.Group
+              value={format}
+              onChange={(event) => {
+                setFormat(event.target.value as Format);
+              }}
+              options={formats.map((f) => ({ value: f, label: t(`report_export_format.${f}`) }))}
+              data-testid="email-format"
+            />
+          </Form.Item>
+          <Form.Item label={t('reports.schedule_message')}>
+            <Input.TextArea
+              value={note}
+              onChange={(event) => {
+                setNote(event.target.value);
+              }}
+              count={lengthLimit(2000)}
+              autoSize={{ minRows: 2, maxRows: 5 }}
+            />
+          </Form.Item>
+          <FormProblem problem={problem} />
+        </Form>
+      </Modal>
+    </>
   );
 }
 

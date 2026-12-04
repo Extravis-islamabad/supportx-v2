@@ -26,9 +26,11 @@ app.core.tenancy; routes declare permissions with app.core.authorization.require
 
 import functools
 import uuid
+from dataclasses import dataclass
 
 import httpx
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,7 +42,7 @@ from app.core.authorization import (
 from app.core.config import Settings
 from app.core.logging import get_logger
 from app.core.modules import ModuleRegistry, ModuleSpec, discover_modules
-from app.core.tenancy import SESSION_RESOLVER_STATE
+from app.core.tenancy import NO_SIGN_IN, SESSION_RESOLVER_STATE, AccessSource
 from app.core.valkey import client as valkey_client
 from app.modules.identity_access.api.access import get_policy
 from app.modules.identity_access.api.access import router as access_router
@@ -53,6 +55,7 @@ from app.modules.identity_access.api.field_access import router as field_access_
 from app.modules.identity_access.api.group_mappings import router as group_mappings_router
 from app.modules.identity_access.api.identity import router as identity_router
 from app.modules.identity_access.api.invite_links import public_router as invite_links_router
+from app.modules.identity_access.api.my_access import router as my_access_router
 from app.modules.identity_access.api.people import access_router as access_settings_router
 from app.modules.identity_access.api.people import imports_router, people_router
 from app.modules.identity_access.api.resource_access import router as resource_access_router
@@ -72,7 +75,7 @@ from app.modules.identity_access.bff.quick import router as quick_router
 from app.modules.identity_access.bff.realtime import router as realtime_router
 from app.modules.identity_access.bff.routes import router
 from app.modules.identity_access.domain.group_mappings import SourceKind as GroupSourceKind
-from app.modules.identity_access.domain.identity import UserType
+from app.modules.identity_access.domain.identity import NOT_PEOPLE, UserType
 from app.modules.identity_access.domain.mentions import (
     MentionMatchKind,
     MentionTerms,
@@ -97,10 +100,11 @@ from app.modules.identity_access.domain.permissions import (
     TEAM_LEAD,
     Catalogue,
 )
-from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject
+from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject, may_preview
 from app.modules.identity_access.events import EVENTS
 from app.modules.identity_access.infra.crypto import SessionCipher, session_ring
 from app.modules.identity_access.infra.keycloak_admin import KeycloakAdmin
+from app.modules.identity_access.infra.models import User
 from app.modules.identity_access.infra.oidc import OidcClient
 from app.modules.identity_access.infra.store import SessionStore, ValkeyKeyValue
 from app.modules.identity_access.service import (
@@ -127,13 +131,16 @@ from app.modules.identity_access.service.cost_rates import cost_rate
 from app.modules.identity_access.service.directory import (
     MailRecipient,
     NotifiablePerson,
+    active_staff_user_ids,
     active_user_ids,
     api_key_names,
     direct_reports,
     display_names,
+    existing_role_ids,
     mail_recipients,
     notifiable_people,
     people_matching,
+    service_account_ids,
     user_contacts,
     user_names,
 )
@@ -195,6 +202,9 @@ from app.modules.identity_access.service.people import (
     person_by_email,
     person_placement,
     register_people_usage,
+)
+from app.modules.identity_access.service.people_import import (
+    WHEN_READ_ONLY as PEOPLE_IMPORTS_WHEN_READ_ONLY,
 )
 from app.modules.identity_access.service.people_import import run_people_imports
 from app.modules.identity_access.service.person_data import (
@@ -289,6 +299,11 @@ from app.shared.realtime import (
     realtime_user,
 )
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
+
+# Read-only licences (ADR-055, D-201): what this module keeps running.
+_KEEP_SECURITY = Keep("D-201: security and audit keep running")
+_KEEP_ERASURE = Keep("D-201: erasure and privacy keep running")
 
 log = get_logger(__name__)
 
@@ -300,9 +315,12 @@ def build_catalogue(registry: ModuleRegistry) -> Catalogue:
 
 
 async def _members(
-    session: AsyncSession, user_id: uuid.UUID
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    admitted_managed: frozenset[uuid.UUID] | None = None,
 ) -> tuple[frozenset[uuid.UUID], frozenset[uuid.UUID]]:
-    found = await memberships(session, user_id)
+    found = await memberships(session, user_id, admitted_managed=admitted_managed)
     return found.site_ids, found.group_ids
 
 
@@ -327,15 +345,94 @@ def worker_policy() -> PolicyService:
     return _worker_policy()
 
 
-async def subject_for(session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID) -> Subject:
+async def subject_for(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    *,
+    source: AccessSource = NO_SIGN_IN,
+) -> Subject:
     """The user's compiled subject, read from the database now (no cache), for workers and jobs.
 
     The very compile the API uses (same catalogue, roles, memberships and entitlements), so a
     worker applying a user's scope (exports, scheduled reports; D-052) decides exactly as the API
     would. A deactivated or deleted user gets the subject that may do nothing. `session` is a
     tenant session of `tenant_id`.
+
+    `source` (WP-057 S5c-1b, D-188): work without a session is the strict side, so access an SSO
+    group mapping gives never applies to a job, even one started in an SSO session (lane B's
+    condition 4), nor to an act off-session such as an approval by mail (Q1). Only "could act"
+    questions (who is told of a record) pass `ANY_SOURCE` (lane B's condition 2, option a).
+
+    Which source each entry point compiles with (lane B's #637 review):
+    - every request (routes, the realtime tokens, lists, search, AI, reports, exports read in the
+      request): the session's own, through `PolicyService.subject_for(request, context)`;
+    - `/auth/me`: the session's own (`access_source_of(session)`);
+    - notification `access()` checks (every `*_notifications` module, mail summaries):
+      `ANY_SOURCE`;
+    - everything else here (mail approvals, inbound mail, action links, bulk and import jobs,
+      workflow runs, erasure): the default, `NO_SIGN_IN`. A missed path is a denial, never a leak.
     """
-    return await _worker_policy().compile(session, tenant_id, user_id)
+    return await _worker_policy().compile(session, tenant_id, user_id, source=source)
+
+
+@dataclass(frozen=True)
+class AudienceProfile:
+    """Who a person is, for an audience rule (CAT-015): their department, sites, groups, roles."""
+
+    department_id: uuid.UUID | None
+    site_ids: frozenset[uuid.UUID]
+    group_ids: frozenset[uuid.UUID]
+    role_ids: frozenset[uuid.UUID]
+
+
+async def department_of(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
+    """The person's department in the session's tenant (one indexed lookup; CAT-015 browse).
+
+    For the signed-in viewer, whose sites, groups and roles their subject already holds; None
+    for no department or no such live person.
+    """
+    found: uuid.UUID | None = await session.scalar(
+        select(User.department_id).where(
+            User.id == user_id,
+            User.deleted_at.is_(None),
+            User.status == "active",
+            User.user_type.not_in(NOT_PEOPLE),
+        )
+    )
+    return found
+
+
+async def audience_profile(
+    session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> AudienceProfile | None:
+    """The person's audience profile in `tenant_id` (the session's), or None: not a live person.
+
+    For judging someone who is not the one signed in (a request made on their behalf, CAT-015
+    AC2). Sites, groups and roles come from the very compile the API uses, on the strict side
+    (`subject_for`'s NO_SIGN_IN: access an SSO group mapping gives never counts without a sign-in),
+    so an audience rule never sees more of a person than their own sign-in would. A deactivated
+    or deleted user, a service identity or a vendor support account has no profile.
+    """
+    found = (
+        await session.execute(
+            select(User.department_id).where(
+                User.id == user_id,
+                User.deleted_at.is_(None),
+                User.status == "active",
+                User.user_type.not_in(NOT_PEOPLE),
+            )
+        )
+    ).one_or_none()
+    if found is None:
+        return None
+    subject = await subject_for(session, tenant_id, user_id)
+    return AudienceProfile(
+        department_id=found.department_id,
+        site_ids=subject.site_ids,
+        group_ids=subject.group_ids,
+        role_ids=subject.role_ids,
+    )
 
 
 def check_catalogue_labels(catalogue: Catalogue, settings: "Settings") -> None:
@@ -511,6 +608,7 @@ module = ModuleSpec(
         verified_domains_router,  # WP-057 S5d: verified e-mail domains (REQ-SEC-010)
         field_access_router,  # ADR-047: field access per role (WP-046a S7)
         group_mappings_router,  # WP-057 S5c: roles and groups from external groups
+        my_access_router,  # WP-057 S5c-1b: access that applies only through another sign-in
         resource_access_router,  # ADR-053: fine-grained access to assets and CIs
         router,
         quick_router,  # dev-only quick sign-in: 404 unless on and local (D-151)
@@ -542,8 +640,10 @@ module = ModuleSpec(
         KEYCLOAK_SESSION_END,
         service_account_handover.OWNER_LEFT,
         verified_domains.DOMAIN_SYNC,
-        # ADR-031 (plan A): tenant addresses as the sign-in clients' callbacks.
+        # ADR-031, D-190: a tenant's addresses may have changed: marked pending for the job.
         client_addresses.CLIENT_ADDRESSES,
+        # D-190: each tenant's own audit entry for what the address job changed (as the app role).
+        client_addresses.ADDRESSES_AUDIT,
     ],
     # Realtime (WP-011): who may join which channel, and what identity events show on screens.
     channels=CHANNELS,
@@ -553,31 +653,68 @@ module = ModuleSpec(
     # Licensed technician seats (WP-009); requesters are never counted.
     usage_counters={"technicians": count_technicians},
     schedules=[
-        ScheduleSpec("identity_access__sign_in_log_purge", 86400, sign_in_log.purge_schedule),
-        ScheduleSpec("identity_access__people_imports", 5, run_people_imports),
-        # Keycloak's login errors into the sign-in log (WP-057 S1b; supportx-events, view-events).
-        ScheduleSpec("identity_access__sign_in_import", 60, sign_in_import.import_schedule),
-        # Past the MFA grace period: Keycloak's enrol actions (WP-039 session 3, REQ-SEC-024).
-        ScheduleSpec("identity_access__mfa_enforce", 3600, mfa.enforce_schedule),
-        # Sign-in certificates and client secrets about to run out (WP-057 S2b-2, REQ-SEC-011).
-        ScheduleSpec("identity_access__expiry_alerts", 86400, expiry_alerts.expiry_schedule),
-        # REQ-SEC-010 (WP-057 S5d): domain checks, lapses and the Keycloak reconcile.
-        ScheduleSpec("identity_access__verified_domains", 86400, verified_domains.check_schedule),
-        # ADR-031 (plan A): the clients' tenant addresses re-synced from the database.
         ScheduleSpec(
-            "identity_access__client_addresses",
-            client_addresses.EVERY_SECONDS,
-            client_addresses.reconcile_schedule,
+            "identity_access__sign_in_log_purge",
+            86400,
+            sign_in_log.purge_schedule,
+            when_read_only=_KEEP_ERASURE,
         ),
+        ScheduleSpec(
+            "identity_access__people_imports",
+            5,
+            run_people_imports,
+            when_read_only=PEOPLE_IMPORTS_WHEN_READ_ONLY,
+        ),
+        # Keycloak's login errors into the sign-in log (WP-057 S1b; supportx-events, view-events).
+        ScheduleSpec(
+            "identity_access__sign_in_import",
+            60,
+            sign_in_import.import_schedule,
+            when_read_only=_KEEP_SECURITY,
+        ),
+        # Past the MFA grace period: Keycloak's enrol actions (WP-039 session 3, REQ-SEC-024).
+        ScheduleSpec(
+            "identity_access__mfa_enforce",
+            3600,
+            mfa.enforce_schedule,
+            when_read_only=_KEEP_SECURITY,
+        ),
+        # Sign-in certificates and client secrets about to run out (WP-057 S2b-2, REQ-SEC-011).
+        ScheduleSpec(
+            "identity_access__expiry_alerts",
+            86400,
+            expiry_alerts.expiry_schedule,
+            when_read_only=_KEEP_SECURITY,
+        ),
+        # REQ-SEC-010 (WP-057 S5d): domain checks, lapses and the Keycloak reconcile.
+        ScheduleSpec(
+            "identity_access__verified_domains",
+            86400,
+            verified_domains.check_schedule,
+            when_read_only=_KEEP_SECURITY,
+        ),
+        # ADR-031: the clients' tenant addresses are registered by the short job, not the worker
+        # (D-190: no long-running Keycloak credential; workers/sign_in_addresses.py).
         # Sign-in key ring changes claimed at start-up, into every tenant's audit log (D-162).
-        ScheduleSpec("identity_access__session_key_announce", 30, announce_session_keys),
+        ScheduleSpec(
+            "identity_access__session_key_announce",
+            30,
+            announce_session_keys,
+            when_read_only=_KEEP_SECURITY,
+        ),
         # GDPR erasures (ADR-052): expire unapproved requests, run approved ones step by step.
-        ScheduleSpec("identity_access__person_erasures", 30, erasure_job.erasure_schedule),
+        ScheduleSpec(
+            "identity_access__person_erasures",
+            30,
+            erasure_job.erasure_schedule,
+            when_read_only=_KEEP_ERASURE,
+        ),
         # WP-057 S4c-1 (D-173): grants end within 30 s; removals retried; stuck ones told once.
         ScheduleSpec(
             "identity_access__support_grants",
             support_grant_job.EVERY_SECONDS,
             support_grant_job.support_grant_schedule,
+            when_read_only=_KEEP_SECURITY,
         ),
     ],
 )
@@ -587,6 +724,11 @@ module = ModuleSpec(
 AUTHZ_CACHE_TTL_SECONDS = 300
 
 register_people_usage()
+
+# D-190: the sign-in address registration job (workers/sign_in_addresses.py), the only process
+# that writes tenant addresses to Keycloak.
+run_sign_in_address_job = client_addresses.run_with_key_file
+SIGN_IN_ADDRESS_JOB_MODES = client_addresses.MODES
 
 __all__ = [
     "ASSET_MANAGER",
@@ -603,10 +745,12 @@ __all__ = [
     "REQUIRED_MENTION_PORTS",
     "REQUIRED_PORTS",
     "SERVICE_DESK_MANAGER",
+    "SIGN_IN_ADDRESS_JOB_MODES",
     "SITE_ADMIN",
     "TEAM_LEAD",
     "AccessCriteria",
     "AccessRule",
+    "AudienceProfile",
     "DutyLookup",
     "ErasedPerson",
     "ErasureBatch",
@@ -640,9 +784,11 @@ __all__ = [
     "SyncedPerson",
     "TenantSessionEnder",
     "UserType",
+    "active_staff_user_ids",
     "active_user_ids",
     "api_key_names",
     "assign_service_identity_role",
+    "audience_profile",
     "authorize",
     "authorize_stored",
     "check_group_grantable",
@@ -653,10 +799,12 @@ __all__ = [
     "create_group_mapping",
     "create_requester_from_mail",
     "create_service_identity",
+    "department_of",
     "direct_reports",
     "directory_leaver",
     "directory_returner",
     "display_names",
+    "existing_role_ids",
     "federated_users",
     "federation_installed",
     "follow_groups",
@@ -666,6 +814,7 @@ __all__ = [
     "list_group_mappings",
     "mail_recipients",
     "mapped_external_groups",
+    "may_preview",
     "module",
     "names_masked",
     "notifiable_people",
@@ -697,7 +846,9 @@ __all__ = [
     "restricted_fields",
     "role_names",
     "roles_for_service",
+    "run_sign_in_address_job",
     "scope_filter",
+    "service_account_ids",
     "service_identity",
     "service_roles_out",
     "set_service_identity_active",

@@ -8,7 +8,7 @@
 Expand only. The downgrade drops the table only while no tenant has a baseline (rule 5h).
 
 Revision ID: 0209
-Revises: 0204 (main's head when built; re-pointed to main's head at its queue turn)
+Revises: 0222 (main's head at the merge of main, 2026-12-04; re-pointed again at its queue turn)
 """
 
 from collections.abc import Sequence
@@ -20,7 +20,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0209"
-down_revision: str | None = "0204"
+down_revision: str | None = "0222"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

@@ -37,6 +37,8 @@ _OPTIONAL_FIELDS = (
     "device",
     "auth_time",
     "place",
+    "mfa_used",
+    "oidc_client",
 )
 
 
@@ -73,6 +75,9 @@ class Session:
     # shown in the person's session list. None for the web apps.
     device_platform: str | None = None
     app_version: str | None = None
+    # A session the mobile app holds (ADR-044's hand-off; WP-057 S6b): the platform is optional
+    # at sign-in, so this, not `device_platform`, says it is the app's (REQ-SEC-047).
+    mobile: bool = False
     # How the person signed in (WP-057 S1b, lane B's condition 2): from the verified ID token at
     # sign-in, kept for the session, as a tenant switch has no new token and the single sign-on
     # rule must judge the original method. None for sessions begun before S1b (judged unknown).
@@ -90,6 +95,17 @@ class Session:
     # WP-057 S2b (D-170): the approximate place of sign_in_ip in this tenant (domain/place.py's
     # stored form: a mapped site, the internal network, or a city and country), or None.
     place: dict[str, Any] | None = None
+    # WP-057 S6a: whether this session's sign-in token showed a second factor (`amr` otp or
+    # hwk), kept for the session as a tenant switch has no new token. None for sessions begun
+    # before S6a: judged not used, the strict side.
+    mfa_used: bool | None = None
+    # A second factor was set up at this sign-in beside a credential held before it (ruling (b)):
+    # the sign-in route audits it and sends the person a security notice. Set at sign-in only.
+    mfa_added_at_sign_in: bool = False
+    # D-200: which Keycloak client issued this session's tokens. None: the console's or portal's
+    # own; "quick_sign_in": the dev-only quick-sign-in client (domain/quick_sign_in.py), whose
+    # tokens are refreshed and ended there, and accepted only while the dev setting is on.
+    oidc_client: str | None = None
 
     def limits(self, *, idle: timedelta, absolute: timedelta) -> tuple[timedelta, timedelta]:
         """The (idle, absolute) limits of the session; `idle` and `absolute` when it has none."""

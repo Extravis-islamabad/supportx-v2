@@ -30,7 +30,7 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read # the changes step reads the PR's file list
+  pull-requests: read # the decide job reads the PR's state and file list
 
 # One group per PR: a new push cancels that PR's outdated run, freeing runners for every lane.
 # A queue group gets one group per temporary branch (a re-run replaces the old one); a group the
@@ -41,12 +41,45 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
+  decide:
+    # The CI-load fix (Haider, 2026-12-03): one small job reads this PR's files once, through
+    # backend/tooling/ci_required.py (the one path list the guard tests read too), and the heavy
+    # jobs below run only when it says so; a job skipped by its `if:` takes no runner. Fail-safe
+    # (lane B's review): when this job fails or cannot read the files, they run.
+    name: decide (what this PR changed)
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      draft: ${{ steps.pr.outputs.draft }}
+      full: ${{ steps.pr.outputs.full }}
+      deployment: ${{ steps.paths.outputs.deployment }}
+      valkey: ${{ steps.paths.outputs.valkey }}
+      sign_in: ${{ steps.paths.outputs.sign_in }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            backend/tooling/ci_required.py
+      - name: The PR as it is now (draft, full-ci, changed files)
+        id: pr
+        uses: ./.github/actions/pr-state
+        with:
+          changed: ${{ format('{0}/changed.txt', runner.temp) }}
+      - name: What the changes need (backend/tooling/ci_required.py; unknown files need everything)
+        id: paths
+        run: python3 backend/tooling/ci_required.py paths --changed "$RUNNER_TEMP/changed.txt" | tee -a "$GITHUB_OUTPUT"
+
   core:
     name: core profile, integration and e2e ${{ matrix.shard }}/3
-    # Speed mode (D-122): heavy, not a required check. Runs nightly, manually, and on a PR
-    # labelled full-ci; never in the merge queue. Skipped here, it takes no runner.
+    # Heavy, not a required check. Runs nightly, manually, and on a ready PR whose changes touch
+    # sign-in, sessions or tenancy (the decide job), or labelled full-ci; never in the merge
+    # queue (the Sign-in journeys check runs there). Skipped here, it takes no runner.
     # A manual run with suite=smoke runs only the smoke job below.
-    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'smoke') || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
+    needs: [decide]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'smoke') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.sign_in == 'true'))) }}
     runs-on: ubuntu-24.04
     # The Playwright suite outgrew one job: 85 journeys took ~45 min even when green, so the job hit
     # its limit before any error or report was printed. Three shards, each on its own stack (the
@@ -69,9 +102,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Changes (docs-only PRs skip the stack)
+      - name: Changes (decided once by the decide job, the CI-load fix)
         id: changes
-        uses: ./.github/actions/changes
+        run: echo "run=true" >> "$GITHUB_OUTPUT"
       # The journeys run in the official Playwright image (Chromium and its system libraries baked
       # in), so the job installs nothing with apt: an Ubuntu mirror outage broke the browser
       # install (2026-11-11). Pulled before the stack starts, so a registry hiccup fails early.

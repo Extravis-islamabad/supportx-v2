@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, delete, func, select, text, update
+from sqlalchemy import ColumnElement, Select, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -83,6 +83,7 @@ from app.shared.clock import system_clock
 from app.shared.events import record_event
 from app.shared.history import Change, Source, automated, record_changes
 from app.shared.ids import new_id
+from app.shared.tenants import Keep, PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 SCANS_PAGE_MAX = 100
@@ -212,15 +213,16 @@ async def clean_up_scans(
     return total, cutoff
 
 
-async def _tenants(database: Database) -> list[uuid.UUID]:
-    async with database.platform_session() as platform:
-        return list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
+# ADR-055 (D-201): the scan retention is housekeeping and keeps running.
+CLEANUP_WHEN_READ_ONLY = Keep("D-201: housekeeping, the scan retention")
 
 
 async def scan_cleanup_sweep(database: Database, settings: Settings) -> None:
     """Each tenant's old scans removed once a day, with one audit summary per tenant run."""
     del settings
-    for tenant in await _tenants(database):
+    async for tenant in each_tenant(
+        database, purpose="assets__scan_cleanup", when_read_only=CLEANUP_WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             deleted, cutoff = await clean_up_scans(session)
             await record(
@@ -691,10 +693,16 @@ async def _pause_trash(session: AsyncSession, rule: AssetOverdueRule) -> None:
     log.warning("asset_overdue_trash_paused", tenant_id=str(rule.tenant_id))
 
 
+# ADR-055 (D-201): the overdue-scan rule changes assets on the tenant's behalf, so it pauses.
+OVERDUE_WHEN_READ_ONLY = Skip(PausedCategory.AUTOMATIONS)
+
+
 async def overdue_sweep(database: Database, settings: Settings) -> None:
     """Each tenant's overdue-scan rule run (RLS: app.tenant_id set), like the valuation sweep."""
     del settings
-    for tenant in await _tenants(database):
+    async for tenant in each_tenant(
+        database, purpose="assets__overdue_scans", when_read_only=OVERDUE_WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             run = await run_rule(session)
         if run is not None:

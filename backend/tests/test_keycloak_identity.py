@@ -2,19 +2,29 @@
 
 import json
 import secrets
+from pathlib import Path
 from typing import Any
 
+import asyncpg
 import httpx
 import pytest
 
+from app.modules.identity_access.domain.client_addresses import (
+    SHIPPED_MAPPERS,
+    drifted_keys,
+    shipped_client_keys,
+)
 from app.modules.identity_access.domain.security_notice_import import NOTICE_TYPES
 from tooling.keycloak_identity import (
+    AMR_MAPPER,
+    APP_CLIENTS,
     CLIENT_ID,
     EVENT_TYPES,
     EVENTS_CLIENT_ID,
     EVENTS_ROLES,
     FEDERATION_CLIENT_ID,
     FEDERATION_ROLES,
+    IDP_CLAIM_MAPPER,
     LOCKOUT,
     OLD_DEFAULT_POLICY,
     PROFILE_ATTRIBUTES,
@@ -26,6 +36,8 @@ from tooling.keycloak_identity import (
     Outcome,
     Result,
     Target,
+    _audit_drift,
+    _ensure_sign_in_clients,
     run,
     smtp_from_env,
 )
@@ -52,6 +64,7 @@ class FakeKeycloak:
         self.events: dict[str, Any] = {"eventsEnabled": False, "eventsListeners": ["jboss-logging"]}
         self.profile: dict[str, Any] = {"attributes": [{"name": "email"}], "groups": []}
         self.writes: list[str] = []
+        self.ignored: set[str] = set()  # keys a client PUT silently doesn't take (a faulty write)
         self.executions: list[dict[str, str]] = [
             {"id": "e-otp", "providerId": "auth-otp-form", "requirement": "ALTERNATIVE"},
             {
@@ -60,6 +73,7 @@ class FakeKeycloak:
                 "requirement": "DISABLED",
             },
         ]
+        self.configs: dict[str, dict[str, Any]] = {}  # authenticator configs (S6a amr references)
         self.password = "right"
         # D-177: the realm's identity providers by alias (tenants' single sign-on set-ups).
         self.providers: dict[str, dict[str, Any]] = {}
@@ -129,11 +143,28 @@ class FakeKeycloak:
             return httpx.Response(200, json=[{"id": n, "name": n} for n in MANAGEMENT_ROLES])
         if parts[0] == "clients" and len(parts) >= 2:
             internal, rest = parts[1], parts[2:]
+            if not rest and request.method == "GET":
+                return httpx.Response(
+                    200, json=next(c for c in self.clients if c["id"] == internal)
+                )
             if not rest:
                 index = next(i for i, c in enumerate(self.clients) if c["id"] == internal)
-                self.clients[index] = body
-                self.secrets[internal] = body["secret"]
+                # As Keycloak 26.8.1 (#655 run 4): a null in a client PUT keeps the old value.
+                kept = {k: v for k, v in body.items() if v is not None and k not in self.ignored}
+                self.clients[index] = {**self.clients[index], **kept}
+                self.secrets[internal] = body.get("secret", self.secrets.get(internal, ""))
                 return httpx.Response(204)
+            if rest[:2] == ["protocol-mappers", "models"]:
+                held_client = next(c for c in self.clients if c["id"] == internal)
+                mappers = held_client.setdefault("protocolMappers", [])
+                if method == "POST":
+                    mappers.append({**body, "id": f"m{len(mappers) + 1}"})
+                    return httpx.Response(201)
+                if method == "PUT":
+                    index = next(i for i, m in enumerate(mappers) if m.get("id") == rest[2])
+                    mappers[index] = body
+                    return httpx.Response(204)
+                return httpx.Response(200, json=mappers)
             if rest == ["client-secret"]:
                 return httpx.Response(200, json={"value": self.secrets[internal]})
             if rest == ["service-account-user"]:
@@ -155,6 +186,17 @@ class FakeKeycloak:
                         execution["requirement"] = body["requirement"]
                 return httpx.Response(202)
             return httpx.Response(200, json=self.executions)
+        # WP-057 S6a: a step's `amr` reference lives in its authenticator config.
+        if parts[:2] == ["authentication", "executions"] and parts[3:4] == ["config"]:
+            step = next(e for e in self.executions if e["id"] == parts[2])
+            step["authenticationConfig"] = f"c-{parts[2]}"
+            self.configs[f"c-{parts[2]}"] = {**body, "id": f"c-{parts[2]}"}
+            return httpx.Response(201)
+        if parts[:2] == ["authentication", "config"]:
+            if method == "PUT":
+                self.configs[parts[2]] = body
+                return httpx.Response(204)
+            return httpx.Response(200, json=self.configs[parts[2]])
         if path == "/admin/realms/supportx/identity-provider/instances":
             return httpx.Response(200, json=list(self.providers.values()))
         if parts[0] == "identity-provider" and parts[1:2] == ["instances"] and len(parts) == 3:
@@ -529,3 +571,176 @@ async def test_d187_undeclared_attributes_are_kept_for_admins_only_even_if_set_o
     keycloak.writes.clear()
     second = await _run(keycloak)
     assert (second.outcome, keycloak.writes) == (Outcome.READY, [])
+
+
+REALM_FILES = Path(__file__).resolve().parents[2] / "deploy/helm/supportx/files/keycloak"
+SIGN_IN_CLIENTS = ("supportx-console", "supportx-portal")
+
+
+QUICK_CLIENT = "supportx-quick-sign-in"
+
+
+def _realm(kind: str) -> list[dict[str, Any]]:
+    realm = json.loads((REALM_FILES / kind / "supportx-realm.json").read_text())
+    return list(realm["clients"])
+
+
+def _realm_clients(kind: str) -> list[dict[str, Any]]:
+    return [c for c in _realm(kind) if c["clientId"] in SIGN_IN_CLIENTS]
+
+
+@pytest.mark.parametrize("kind", ["base", "dev"])
+async def test_a_fresh_realm_matches_the_shipped_baseline(kind: str) -> None:
+    """#655 re-run: a fresh realm shows zero drift, and the realm Job writes exactly the baseline.
+
+    The baseline the address job judges drift by (`shipped_client_keys`) must be what the realm
+    files ship and what the realm Job resets. D-200: the same for both realm files, with the
+    password grant off on the console and portal (the quick sign-in has its own dev-only client).
+    """
+    files = _realm_clients(kind)
+    assert len(files) == len(SIGN_IN_CLIENTS)
+    for client in files:
+        assert drifted_keys(client) == [], client["clientId"]
+    keycloak = FakeKeycloak()
+    keycloak.clients += [{**c, "id": f"file-{i}"} for i, c in enumerate(files)]
+    drift: list[dict[str, Any]] = []
+    async with httpx.AsyncClient(
+        base_url=BASE, transport=httpx.MockTransport(keycloak.handler)
+    ) as http:
+        changes = await _ensure_sign_in_clients(http, {}, "supportx", drift)
+    assert changes == []
+    assert drift == []
+    # And what the realm Job writes is exactly the baseline: someone turning the console's
+    # password grant on (the old dev realm, or by hand) is drift, reset and audited (D-200).
+    keycloak.clients[0] = {**keycloak.clients[0], "directAccessGrantsEnabled": True}
+    async with httpx.AsyncClient(
+        base_url=BASE, transport=httpx.MockTransport(keycloak.handler)
+    ) as http:
+        await _ensure_sign_in_clients(http, {}, "supportx", drift)
+    assert [d["keys"] for d in drift] == [["directAccessGrantsEnabled"]]
+    for name in SIGN_IN_CLIENTS:
+        held = keycloak.client(name)
+        assert {k: held.get(k) for k in shipped_client_keys()} == shipped_client_keys()
+        assert held["directAccessGrantsEnabled"] is False
+
+
+def test_the_baseline_never_allows_the_password_grant() -> None:
+    """D-200: the same on every install, whatever the environment says (no dev exception)."""
+    assert shipped_client_keys()["directAccessGrantsEnabled"] is False
+    assert drifted_keys({**shipped_client_keys(), "directAccessGrantsEnabled": True}) == [
+        "attributes.pkce.code.challenge.method",
+        "directAccessGrantsEnabled",
+    ]
+
+
+async def test_the_realm_job_never_creates_or_touches_the_quick_sign_in_client() -> None:
+    """D-200: on a base realm (none) it is never made; on a dev realm it is never written."""
+    base = FakeKeycloak()
+    base.clients += [{**c, "id": f"file-{i}"} for i, c in enumerate(_realm_clients("base"))]
+    await _run(base)
+    assert QUICK_CLIENT not in {c["clientId"] for c in base.clients}
+    assert not [w for w in base.writes if QUICK_CLIENT in w]
+    dev = FakeKeycloak()
+    dev.clients += [{**c, "id": f"file-{i}"} for i, c in enumerate(_realm("dev"))]
+    quick_before = dict(dev.client(QUICK_CLIENT))
+    await _run(dev)
+    quick_id = quick_before["id"]
+    assert not [w for w in dev.writes if quick_id in w or QUICK_CLIENT in w]
+    assert dev.client(QUICK_CLIENT) == quick_before
+
+
+def test_the_shipped_mappers_are_the_realm_files_and_the_realm_jobs_own() -> None:
+    """#655 CI: the Job adds `authentication-methods` (WP-057 S6a) after the baseline was set,
+    and then reported its own mapper as drift. The baseline is exactly the realm files' mappers
+    plus the ones the Job itself puts on the app clients, so a new one can't be missed again."""
+    in_files = {
+        str(m["name"])
+        for kind in ("base", "dev")
+        for client in _realm_clients(kind)
+        for m in client.get("protocolMappers", [])
+    }
+    assert in_files | {IDP_CLAIM_MAPPER["name"], AMR_MAPPER["name"]} == SHIPPED_MAPPERS
+    assert set(APP_CLIENTS) == set(SIGN_IN_CLIENTS)
+
+
+@pytest.mark.parametrize("kind", ["base", "dev"])
+async def test_a_whole_run_on_a_fresh_realm_finds_no_drift(
+    kind: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#655 CI: the whole step (mappers added first) on the realm files' clients: no drift, no
+    reset, and every mapper on them is in the baseline the address job judges by."""
+    keycloak = FakeKeycloak()
+    keycloak.clients += [{**c, "id": f"file-{i}"} for i, c in enumerate(_realm_clients(kind))]
+    await _run(keycloak)
+    assert "drift" not in capsys.readouterr().out
+    assert not [w for w in keycloak.writes if w.split()[1].endswith(("/file-0", "/file-1"))]
+    for name in SIGN_IN_CLIENTS:
+        held = keycloak.client(name)
+        assert AMR_MAPPER["name"] in {m["name"] for m in held["protocolMappers"]}
+        assert drifted_keys(held) == [], name
+
+
+class _Connection:
+    def __init__(self, error: Exception | None) -> None:
+        self.error = error
+        self.closed = False
+
+    async def execute(self, *_: object) -> None:
+        if self.error is not None:
+            raise self.error
+
+    async def close(self) -> None:
+        self.closed = True
+
+
+DRIFT = [{"source": "realm_job", "client_id": "supportx-console", "keys": ["publicClient"]}]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        asyncpg.UndefinedFunctionError("function platform_audit_append(unknown, jsonb)"),
+        asyncpg.UndefinedTableError("relation does not exist"),
+        asyncpg.InvalidSchemaNameError("schema does not exist"),
+    ],
+)
+async def test_drift_before_the_audit_chain_is_migrated_is_said_once_not_fatal(
+    error: Exception, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """#655 CI: the stack runs this step before `db-migrate`, so 0213's function isn't there."""
+    connection = _Connection(error)
+
+    async def connect(_: str) -> _Connection:
+        return connection
+
+    monkeypatch.setattr(asyncpg, "connect", connect)
+    await _audit_drift("postgresql://writer@127.0.0.1/supportx", DRIFT)
+    captured = capsys.readouterr()
+    assert captured.err == (
+        "keycloak identity: drift not audited (the platform audit chain isn't migrated yet)\n"
+    )
+    assert "drift on supportx-console: publicClient" in captured.out
+    assert connection.closed
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        asyncpg.RaiseError("platform audit chain broken"),
+        # A migrated chain whose role lost EXECUTE: resets must never go unaudited (ADR-054).
+        asyncpg.InsufficientPrivilegeError("permission denied for function"),
+    ],
+)
+async def test_any_other_audit_failure_stays_loud(
+    error: Exception, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a chain that isn't there yet is quiet: a real append failure fails the step."""
+    connection = _Connection(error)
+
+    async def connect(_: str) -> _Connection:
+        return connection
+
+    monkeypatch.setattr(asyncpg, "connect", connect)
+    with pytest.raises(type(error)):
+        await _audit_drift("postgresql://writer@127.0.0.1/supportx", DRIFT)
+    assert connection.closed

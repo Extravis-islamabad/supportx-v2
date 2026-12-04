@@ -137,6 +137,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         **_never("tenant_decision", "knowledge.manage_settings"),
         **_never("speaks_for_tenant", "knowledge.approve", "knowledge.withdraw"),
         **_never("tenant_decision", "knowledge.delete"),
+        # WP-060 S7 (REQ-KB-088): a bulk write of the tenant's articles (and, with approve, straight
+        # to published); vendor support adds and edits articles one at a time only.
+        **_never("exports_bulk", "knowledge.import"),
         "cmdb.view": _V,
         "cmdb.add": _C,
         "cmdb.edit": _C,
@@ -164,6 +167,11 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         "config.assets": _C,
         # Publishes catalog items straight to the portal: speaks for the tenant (D-178, #561).
         **_never("speaks_for_tenant", "catalog_items.manage"),
+        # Surveys go out to requesters in the tenant's name (as catalog items do, D-178); their
+        # results are named people's ratings and free text. Never, anonymous surveys included:
+        # free text can name people and small groups' figures identify them (lane B, #654).
+        **_never("speaks_for_tenant", "surveys.manage"),
+        **_never("people_and_roles", "surveys.view_results"),
         "reports.view": _V,
         "reports.create": _C,
         "reports.manage_folders": _C,
@@ -202,6 +210,7 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
             "integrations.manage_email",
             "integrations.manage_identity",
             "mailboxes.manage",
+            "monitoring.manage",  # WP-053 S6: holds the MonetX API token
         ),
         **_never("api_keys", "api_keys.manage"),
         **_never("licence", "licence.manage"),
@@ -217,6 +226,9 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         **_never("exports_bulk", "people.export"),
         **_never("branding", "branding.manage"),
         **_never("ai_admin", "ai.manage"),
+        # REQ-AI-028: writing help drafts the tenant's replies (and summaries feed them); vendor
+        # support is view-only and never speaks for the tenant.
+        **_never("speaks_for_tenant", "ai.use_writing"),
         **_never(
             "speaks_for_tenant",
             "announcements.view",

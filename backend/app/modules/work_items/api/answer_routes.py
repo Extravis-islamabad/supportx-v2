@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import require_permission
 from app.core.database import TenantSession
+from app.core.errors import Conflict
 from app.modules.audit import RequestFacts
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain.types import WorkItemType
@@ -56,18 +57,32 @@ def add_answer_routes(router: APIRouter, wtype: WorkItemType) -> None:
         request: Request,
         response: Response,
     ) -> AnswersOut:
-        """If-Match: the request's version; its new version comes back as the ETag."""
-        record, keys = await restarts.change_answers(
-            session,
-            subject,
-            wtype,
-            record_id,
-            answers=body.answers,
-            quantity=body.quantity,
-            expected_version=version,
-            source=source_of(request),
-            facts=RequestFacts.of(request),
-        )
+        """If-Match: the request's version; its new version comes back as the ETag.
+
+        D-192: once fulfilment started, a material change is refused (409) and the record's
+        history says so, in its own transaction (the refused one rolls back).
+        """
+        try:
+            record, keys = await restarts.change_answers(
+                session,
+                subject,
+                wtype,
+                record_id,
+                answers=body.answers,
+                quantity=body.quantity,
+                expected_version=version,
+                source=source_of(request),
+                facts=RequestFacts.of(request),
+            )
+        except Conflict as refused:
+            await restarts.note_refused_in_own_session(
+                request.app.state.db,
+                request.state.tenant_context,
+                record_id,
+                refused,
+                source=source_of(request),
+            )
+            raise
         set_etag(response, record.version)
         return AnswersOut(version=record.version, restarted=keys)
 

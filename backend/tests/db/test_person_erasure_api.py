@@ -145,6 +145,7 @@ async def test_request_then_every_approval_is_refused_until_the_report_ships(
 
 
 async def test_the_requester_cannot_approve_their_own_request(world: World) -> None:
+    """REQ-ADM-101 AC3: the requesting admin cannot approve their own erasure request."""
     a = world.a
     erasure = (await _request(world, a, a.admin, a.tech_a)).json()
     approved = await world.call(

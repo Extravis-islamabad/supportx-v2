@@ -23,18 +23,22 @@ The log always holds a masked copy, even when the model itself saw the text unma
 model with local masking off): personal data never sits in the call log.
 """
 
+import asyncio
 import time
 import uuid
-from collections.abc import AsyncIterator, Iterable, Sequence
+from collections.abc import AsyncGenerator, Iterable, Sequence
 from dataclasses import dataclass, replace
+from typing import Any
 
+from sqlalchemy import Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
 from app.core.errors import EntitlementRequired, NotFound, PermissionDenied, ServiceUnavailable
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import feature as feature_spec
-from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore
+from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore, scrub
+from app.modules.ai.domain.prompts import PLACEHOLDERS
 from app.modules.ai.service import calls
 from app.modules.ai.service.embeddings import Embeddings, EmbeddingWidthError, Hit
 from app.modules.ai.service.providers import (
@@ -86,6 +90,22 @@ class _Prepared:
         return masked
 
 
+@dataclass
+class StreamOutcome:
+    """Filled in when a stream completes: what was shown, as a chat answer's parts."""
+
+    call_id: uuid.UUID | None = None
+    model: str = ""
+    text: str = ""
+
+
+# A stopped call (the person pressed Stop) is logged as failed with calls.STOPPED: ai_calls.status
+# allows ok, failed and refused only (0060), and a "stopped" status would need a migration
+# (post-R1). Anything that counts failures leaves it out (calls.is_failure).
+# The longest a placeholder is (⟦PERSON_12⟧ is 12): an opening bracket held back longer is not one.
+HOLD_MAX = 48
+
+
 class Gateway:
     """The gateway over one provider (the installation's)."""
 
@@ -95,6 +115,8 @@ class Gateway:
         self.database = database
 
     async def _write(self, session: AsyncSession, subject: Subject, **fields: object) -> uuid.UUID:
+        # Its own transaction whenever the app has a database: a streamed answer's caller has
+        # closed its session by the time the call is logged (the streaming routes, #723).
         if self.database is None:
             return (await calls.record_call(session, **fields)).id
         context = TenantContext(subject.tenant_id, subject.user_id)
@@ -139,14 +161,15 @@ class Gateway:
         spec = feature_spec(feature)
         if spec is None:
             raise ValueError(feature)  # a programming error: features are declared in domain
-        if not subject.holds(spec.permission):
+        missing = next((p for p in spec.permissions if not subject.holds(p)), None)
+        if missing is not None:  # the record's permission, then the role's AI access (AI-028)
             raise await self._refuse(
                 session,
                 subject,
                 code="permission_denied",
                 feature=feature,
                 record=record,
-                error=PermissionDenied(params={"permission": spec.permission}),
+                error=PermissionDenied(params={"permission": missing}),
             )
         if not await has_feature(subject.tenant_id, AI_FEATURE):
             raise await self._refuse(
@@ -180,15 +203,17 @@ class Gateway:
         texts = [m.content for m in messages]
         masked_texts, values = mask(texts, names=names)
         masked = self.provider.external or settings.mask_local
-        sent = masked_texts if masked else texts
+        sent = list(masked_texts if masked else texts)
+        logged = list(masked_texts)
+        if masked:  # only a masked call is told about placeholders (never one with none to keep)
+            sent, logged = _told(messages, sent), _told(messages, logged)
+            messages = _with_system(messages)
         request = ChatRequest(
             feature=feature,
             messages=tuple(replace(m, content=t) for m, t in zip(messages, sent, strict=True)),
             max_tokens=max_tokens,
         )
-        log_input = "\n\n".join(
-            f"[{m.role}]\n{t}" for m, t in zip(messages, masked_texts, strict=True)
-        )
+        log_input = "\n\n".join(f"[{m.role}]\n{t}" for m, t in zip(messages, logged, strict=True))
         return _Prepared(request, values if masked else {}, masked, log_input, names)
 
     async def _log(
@@ -270,7 +295,7 @@ class Gateway:
             tools=[{"name": c.name} for c in result.tool_calls],
             status="ok",
         )
-        return AiAnswer(call_id, restore(result.text, prepared.values), result.model)
+        return AiAnswer(call_id, scrub(restore(result.text, prepared.values)), result.model)
 
     async def stream(  # noqa: PLR0913 - the request's parts, explicit
         self,
@@ -282,7 +307,8 @@ class Gateway:
         record: Record | None = None,
         names: Iterable[str] = (),
         max_tokens: int = 800,
-    ) -> AsyncIterator[str]:
+        outcome: StreamOutcome | None = None,
+    ) -> AsyncGenerator[str]:
         """The answer in pieces, restored as they come (REQ-AI-002 AC2); logged at the end.
 
         A placeholder split across two pieces is held back until it is whole, so a person never
@@ -305,12 +331,33 @@ class Gateway:
                 raw.append(piece)
                 held += piece
                 cut = held.rfind(OPEN)
-                if cut != -1 and CLOSE not in held[cut:]:
+                # A placeholder is short: an opening bracket never closed within HOLD_MAX is not
+                # one, so the rest of the answer is not held back behind it (lane B, #713).
+                if cut != -1 and CLOSE not in held[cut:] and len(held) - cut <= HOLD_MAX:
                     ready, held = held[:cut], held[cut:]
                 else:
                     ready, held = held, ""
                 if ready:
-                    yield restore(ready, prepared.values)
+                    yield scrub(restore(ready, prepared.values))
+        except (asyncio.CancelledError, GeneratorExit):
+            # The person pressed Stop (the browser aborted, the server cancelled the response):
+            # leaving the provider's `async with` above closed its stream, so the model stops. The
+            # log says so (the coordinator: failed + ai_stopped, no migration).
+            # Shielded: a second cancellation never loses the log line (it finishes on its own).
+            await asyncio.shield(
+                self._log(
+                    session,
+                    subject,
+                    prepared,
+                    record,
+                    started,
+                    model=self.provider.model,
+                    output=prepared.log_output("".join(raw)) or None,
+                    status="failed",
+                    error_code=calls.STOPPED,
+                )
+            )
+            raise
         except ProviderError as error:
             await self._log(
                 session,
@@ -331,8 +378,8 @@ class Gateway:
             )
             raise ServiceUnavailable(code=code) from error
         if held:
-            yield restore(held, prepared.values)
-        await self._log(
+            yield scrub(restore(held, prepared.values))
+        call_id = await self._log(
             session,
             subject,
             prepared,
@@ -342,6 +389,10 @@ class Gateway:
             output=prepared.log_output("".join(raw)),
             status="ok",
         )
+        if outcome is not None:  # the whole answer, as chat() would have returned it
+            outcome.call_id = call_id
+            outcome.model = self.provider.model
+            outcome.text = scrub(restore("".join(raw), prepared.values))
 
     async def available(self, session: AsyncSession, subject: Subject, feature: str) -> bool:
         """Whether a feature would run for this person now: permission, plan and switches.
@@ -350,7 +401,7 @@ class Gateway:
         with no model call at all.
         """
         spec = feature_spec(feature)
-        if spec is None or not subject.holds(spec.permission):
+        if spec is None or not all(subject.holds(p) for p in spec.permissions):
             return False
         if not await has_feature(subject.tenant_id, AI_FEATURE):
             return False
@@ -366,8 +417,12 @@ class Gateway:
         query: str,
         limit: int = 5,
         exclude: uuid.UUID | None = None,
+        within: Select[Any] | None = None,
     ) -> list[Hit] | None:
         """Records near `query` by meaning that the person may see, or None when AI may not run.
+
+        `within`: the caller's own narrowing, as a query of IDs (open incidents only, say),
+        applied before ranking like the person's visibility (REQ-AI-026), never after.
 
         None (AI off, no plan, a failing model) tells the caller to use its non-AI fallback. A
         search that runs is logged like every AI call: the masked query and how many it found.
@@ -388,7 +443,13 @@ class Gateway:
         try:
             settings = await settings_row(session)
             hits = await Embeddings(self.provider, mask_local=settings.mask_local).search(
-                session, subject, source_type=source_type, query=query, limit=limit, exclude=exclude
+                session,
+                subject,
+                source_type=source_type,
+                query=query,
+                limit=limit,
+                exclude=exclude,
+                within=within,
             )
         except (ProviderError, EmbeddingWidthError):
             await self._write(
@@ -410,3 +471,18 @@ class Gateway:
             status="ok",
         )
         return hits
+
+
+def _with_system(messages: Sequence[Message]) -> list[Message]:
+    """The messages with a system message first (an empty one when the caller sent none)."""
+    if messages and messages[0].role == "system":
+        return list(messages)
+    return [Message("system", ""), *messages]
+
+
+def _told(messages: Sequence[Message], texts: list[str]) -> list[str]:
+    """`texts` (one per message) with PLACEHOLDERS added to the system message's text."""
+    if messages and messages[0].role == "system":
+        first = texts[0]
+        return [f"{first} {PLACEHOLDERS}".strip(), *texts[1:]]
+    return [PLACEHOLDERS, *texts]

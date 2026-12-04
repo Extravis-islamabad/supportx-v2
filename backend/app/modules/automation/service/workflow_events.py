@@ -14,7 +14,7 @@ import uuid
 from collections.abc import Mapping
 
 import structlog
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -42,6 +42,7 @@ from app.modules.automation.service.registry import record_type as registered
 from app.shared import egress
 from app.shared.clock import system_clock
 from app.shared.events import EventEnvelope, record_event
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = structlog.get_logger(__name__)
 
@@ -292,12 +293,16 @@ async def _due(session: AsyncSession) -> list[uuid.UUID]:
     )
 
 
+# ADR-055 (D-201): workflows pause.
+WHEN_READ_ONLY = Skip(PausedCategory.AUTOMATIONS)
+
+
 async def wake_due(database: Database, settings: Settings) -> None:
     """Every minute: run every instance whose timer is due, one transaction each."""
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="automation__workflow_wake", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             due = await _due(session)
         for instance_id in due:

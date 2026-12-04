@@ -34,11 +34,12 @@ from app.modules.identity_access.domain.identity import (
     FormDensity,
     NavLayout,
     ThemeMode,
+    UserType,
 )
 from app.modules.identity_access.domain.people import clean_text, person_problems
 from app.modules.identity_access.domain.policy import RecordFacts, Subject
 from app.modules.identity_access.events import UserUpdated
-from app.modules.identity_access.infra.models import ApiKey, User
+from app.modules.identity_access.infra.models import ApiKey, Role, User
 from app.modules.identity_access.service.identity_settings import get_identity_settings
 from app.modules.identity_access.service.masking import contacts_masked, shown_name
 from app.modules.identity_access.service.person_search import person_match
@@ -642,5 +643,55 @@ async def active_user_ids(
             User.status == "active",
             User.user_type.not_in(NOT_PEOPLE),
         )
+    )
+    return frozenset(rows)
+
+
+async def active_staff_user_ids(
+    session: AsyncSession, user_ids: Sequence[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """Which of `user_ids` are active console people of the session's tenant (DSH-027).
+
+    As `active_user_ids`, and technicians only: a requester-only account never opens the
+    console, so a dashboard is never shared with one.
+    """
+    if not user_ids:
+        return frozenset()
+    rows = await session.scalars(
+        select(User.id).where(
+            User.id.in_(list(user_ids)),
+            User.deleted_at.is_(None),
+            User.status == "active",
+            User.user_type == UserType.TECHNICIAN.value,
+        )
+    )
+    return frozenset(rows)
+
+
+async def existing_role_ids(
+    session: AsyncSession, role_ids: Sequence[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """Which of `role_ids` are live roles of the session's tenant, system or custom (DSH-027)."""
+    if not role_ids:
+        return frozenset()
+    rows = await session.scalars(
+        select(Role.id).where(Role.id.in_(list(role_ids)), Role.deleted_at.is_(None))
+    )
+    return frozenset(rows)
+
+
+async def service_account_ids(
+    session: AsyncSession, user_ids: Sequence[uuid.UUID]
+) -> frozenset[uuid.UUID]:
+    """Which of `user_ids` are service accounts of the session's tenant, active or not.
+
+    For "did a person do this?" (lane A's external-problem touch rule, WP-053 S7a): an actor that
+    is a user but not in this set is a person, even one deactivated or removed since. A vendor's
+    support engineer (D-173) is a person, so never in it. Other tenants' IDs are absent (RLS).
+    """
+    if not user_ids:
+        return frozenset()
+    rows = await session.scalars(
+        select(User.id).where(User.id.in_(list(user_ids)), User.user_type == UserType.SERVICE.value)
     )
     return frozenset(rows)

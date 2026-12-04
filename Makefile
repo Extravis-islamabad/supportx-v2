@@ -1,12 +1,12 @@
 # SupportX v2 task runner. `make check` must be green before any task is reported done (CLAUDE.md).
 .DEFAULT_GOAL := help
-.PHONY: ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
+.PHONY: ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
 	backend-dev backend-env generated generated-backend generated-frontend openapi openapi-check openapi-diff \
-	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke \
+	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
 	dev-init dev-up dev-up-full dev-up-scan dev-down dev-ps dev-logs dev-check dev-reset \
 	backend-lint backend-typecheck backend-test frontend-lint frontend-typecheck frontend-test \
-	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
+	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync sign-in-addresses brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
 	deploy-dev cluster-test cluster-e2e cluster-down
 
 BACKEND := cd backend &&
@@ -31,6 +31,8 @@ DEV_DIR := deploy/compose
 # Through the guard: a second project never mounts the shared stack's volumes (scripts/compose.sh).
 COMPOSE := $(DEV_DIR)/scripts/compose.sh
 DEV_ENV := $(DEV_DIR)/.env
+# The dev sign-in address job's key pair (D-190; deploy/scripts/sign-in-key.sh), never committed.
+SIGN_IN_KEY_DIR := $(CURDIR)/$(DEV_DIR)/.sign-in-key
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-20s %s\n", $$1, $$2}'
@@ -104,12 +106,13 @@ dev-quick-sign-in: $(DEV_ENV) ## DEV ONLY: one-click sign-in per showcase person
 	@bash $(DEV_DIR)/scripts/dev-quick-sign-in.sh
 	@$(MAKE) --no-print-directory keycloak-dev-sync
 
-keycloak-dev-sync: $(DEV_ENV) ## DEV ONLY: give an existing local dev realm the quick sign-in's settings, keeping its data (idempotent)
+keycloak-dev-sync: $(DEV_ENV) ## DEV ONLY: give an existing local dev realm the quick sign-in's own client (D-200), keeping its data (idempotent)
 	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
 	cd backend && SUPPORTX_KEYCLOAK_URL="http://localhost:$$(env_value KEYCLOAK_PORT || echo 28080)" \
 	SUPPORTX_KEYCLOAK_ADMIN_USER="$$(env_value KEYCLOAK_ADMIN_USER)" \
 	SUPPORTX_KEYCLOAK_ADMIN_PASSWORD="$$(env_value KEYCLOAK_ADMIN_PASSWORD)" \
 	SUPPORTX_DEV_QUICK_SIGN_IN="$$(env_value DEV_QUICK_SIGN_IN)" \
+	SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET="$$(env_value KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET)" \
 	uv run python -m tooling.keycloak_dev_sync
 	@$(MAKE) --no-print-directory showcase-seed
 	@echo "Restart the API (make backend-dev), then open http://localhost:5173/dev/sign-in"
@@ -218,6 +221,9 @@ e2e: ## Playwright journeys + axe (needs dev-up, backend-dev, worker-relay, work
 
 e2e-smoke: ## The @smoke journeys only (~5 min; one per critical area), against the same running stack as e2e
 	$(FRONTEND) pnpm --filter @supportx/e2e exec playwright test --grep @smoke
+
+e2e-signin: ## The @signin journeys only (sign-in, MFA, confirm identity, SSO), against the same running stack as e2e
+	$(FRONTEND) pnpm --filter @supportx/e2e exec playwright test --grep @signin
 
 build: generated-frontend ## Production builds of the console and portal
 	$(FRONTEND) pnpm build
@@ -408,15 +414,28 @@ keycloak-theme: $(DEV_ENV) ## Give the dev realm the SupportX login theme if it 
 
 keycloak-identity: $(DEV_ENV) ## Set up the service account SupportX manages SSO and sessions with (idempotent)
 	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
+	[ -e $(SIGN_IN_KEY_DIR)/private-key.pem ] || bash deploy/scripts/sign-in-key.sh $(SIGN_IN_KEY_DIR) >/dev/null; \
+	jwks="$$(cat $(SIGN_IN_KEY_DIR)/jwks.json)"; \
 	cd backend && SUPPORTX_KEYCLOAK_URL="http://localhost:$$(env_value KEYCLOAK_PORT || echo 28080)" \
 	SUPPORTX_KEYCLOAK_ADMIN_USER="$$(env_value KEYCLOAK_ADMIN_USER)" \
 	SUPPORTX_KEYCLOAK_ADMIN_PASSWORD="$$(env_value KEYCLOAK_ADMIN_PASSWORD)" \
 	SUPPORTX_KEYCLOAK_IDENTITY_CLIENT_SECRET="$$(env_value KEYCLOAK_IDENTITY_CLIENT_SECRET)" \
 	SUPPORTX_KEYCLOAK_REALM_CLIENT_SECRET="$$(env_value KEYCLOAK_REALM_CLIENT_SECRET)" \
+	SUPPORTX_KEYCLOAK_ADDRESSES_JWKS="$$jwks" \
+	SUPPORTX_KEYCLOAK_CONSOLE_CLIENT_UUID="$$(grep '^SUPPORTX_OIDC_CONSOLE_CLIENT_UUID=' $(CURDIR)/backend/.env 2>/dev/null | cut -d= -f2-)" \
+	SUPPORTX_KEYCLOAK_PORTAL_CLIENT_UUID="$$(grep '^SUPPORTX_OIDC_PORTAL_CLIENT_UUID=' $(CURDIR)/backend/.env 2>/dev/null | cut -d= -f2-)" \
+	SUPPORTX_PLATFORM_AUDIT_DATABASE_URL="postgresql://supportx_platform_audit_writer:$$(env_value SUPPORTX_PLATFORM_AUDIT_WRITER_PASSWORD)@127.0.0.1:$$(env_value POSTGRES_PORT)/supportx" \
 	SUPPORTX_MAIL_SMTP_HOST=127.0.0.1 SUPPORTX_MAIL_SMTP_SECURITY=none \
 	SUPPORTX_MAIL_FROM_ADDRESS=support@supportx.localhost \
 	SUPPORTX_KEYCLOAK_SMTP_HOST=mailpit SUPPORTX_KEYCLOAK_SMTP_PORT=1025 \
 	SUPPORTX_KEYCLOAK_WAIT_SECONDS=60 uv run python -m tooling.keycloak_identity
+
+sign-in-addresses: $(DEV_ENV) ## Register tenant sign-in addresses once, as the cluster's job does (mode=deploy|cron, D-190)
+	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
+	[ -e $(SIGN_IN_KEY_DIR)/private-key.pem ] || { echo "run make keycloak-identity first"; exit 1; }; \
+	cd backend && SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE=$(SIGN_IN_KEY_DIR)/private-key.pem \
+	SUPPORTX_DATABASE_URL="postgresql://supportx_addresses:$$(env_value SUPPORTX_ADDRESSES_PASSWORD)@127.0.0.1:$$(env_value POSTGRES_PORT)/supportx" \
+	uv run python -m workers.sign_in_addresses $${mode:-cron}
 
 brand-assets: ## Regenerate logos, favicons and the Keycloak theme from docs/brand (branding.md)
 	$(BACKEND) uv run python -m tooling.brand_assets
@@ -426,6 +445,11 @@ chart-deps: ## Download the chart's pinned dependencies (NATS, Valkey) from Char
 
 chart-lint: chart-deps ## Lint and render the chart for every profile (kubeconform too, if installed)
 	@bash deploy/scripts/chart-lint.sh
+
+# AI-005 (D-197): run on a connected build machine; the installer (WP-014c) carries the result.
+AI_BUNDLE_OUT ?= build/bundle
+ai-bundle: ## The offline bundle's ai/ folder: the chart's pinned model weights, verified (GPU=1 adds the GPU model)
+	$(BACKEND) uv run python -m tooling.ai_bundle --out $(abspath $(AI_BUNDLE_OUT)) $(if $(GPU),--gpu,)
 
 images: generated ## Build the INTERNAL/DEV backend, worker (PDF) and web images for this machine's architecture
 	docker build -f deploy/images/backend.Dockerfile -t supportx-backend:$(IMAGE_TAG) \

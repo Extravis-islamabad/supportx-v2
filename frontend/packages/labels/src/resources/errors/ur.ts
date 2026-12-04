@@ -483,6 +483,8 @@ export const ur: LabelResource = {
     'اس قسم کے ریکارڈ کی کوئی اقسام نہیں جن تک فیلڈ محدود کی جا سکے۔',
   'errors.field.custom_field_sensitive_unsupported':
     'اس قسم کے ریکارڈ کی فیلڈز کو حساس نشان زد نہیں کیا جا سکتا۔',
+  'errors.field.dashboard_full':
+    'یہ ڈیش بورڈ بھر چکا ہے ({{max}} ویجٹ)۔ ایک ہٹائیں یا دوسرا ڈیش بورڈ منتخب کریں۔',
   'errors.field.dashboard_not_shared':
     'کسی کردار کا ہوم صرف بلٹ اِن یا شیئر شدہ ڈیش بورڈ ہو سکتا ہے۔',
   'errors.field.date_format_unknown': 'فہرست میں سے تاریخ کی شکل چنیں۔',
@@ -599,13 +601,18 @@ export const ur: LabelResource = {
   'errors.field.ical_not_utf8': 'یہ فائل ٹیکسٹ کیلنڈر فائل (UTF-8) نہیں ہے۔',
   'errors.field.ical_too_large': 'فائل 1 MB سے بڑی ہے۔',
   'errors.field.ical_too_many_lines': 'فائل میں 20,000 سے زیادہ سطریں ہیں۔',
-  'errors.field.idp_group_mappings_coming_soon':
-    'سنگل سائن آن سے گروپ میپنگ جلد آ رہی ہے۔ ڈائریکٹری میپنگ ابھی کام کرتی ہے۔',
+  'errors.field.idp_groups_claim_invalid':
+    'صرف حروف، ہندسے اور . _ : / - استعمال کریں، 128 حروف تک، sx_ سے شروع نہ ہو۔',
+  'errors.field.idp_groups_claim_reserved':
+    'یہ کلیم شخص کو ظاہر کرتا ہے، اس کے گروپ نہیں۔ وہ کلیم استعمال کریں جو گروپوں کی فہرست دیتا ہے، جیسے groups۔',
+  'errors.field.idp_groups_saml_unsupported':
+    'گروپس کی پیروی فی الحال صرف OpenID Connect سیٹ اپ کے ساتھ کام کرتی ہے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
   'errors.field.invalid_choice': 'یہ اجازت یافتہ قدروں میں سے نہیں ہے۔',
   'errors.field.invalid_code': 'حروف، اعداد، نقطے یا ڈیش استعمال کریں (زیادہ سے زیادہ 50)۔',
   'errors.field.invalid_colour': '#1677ff جیسا رنگ منتخب کریں۔',
+  'errors.field.invalid_count': 'یہ تعداد بہت کم یا بہت زیادہ ہے۔',
   'errors.field.invalid_currency': 'تین حرفی کرنسی کوڈ استعمال کریں، جیسے USD یا PKR۔',
   'errors.field.invalid_date': 'تاریخ درج کریں۔',
   'errors.field.invalid_email': 'یہ پتے درست نہیں ہیں: {{addresses}}',
@@ -624,6 +631,7 @@ export const ur: LabelResource = {
   'errors.field.invalid_sort': 'ترتیب کے لیے ایک سے تین فیلڈز منتخب کریں۔',
   'errors.field.invalid_tag': 'ٹیگ میں حروف، ہندسے، خالی جگہ، نقطے اور ڈیش ہو سکتے ہیں (40 تک)۔',
   'errors.field.invalid_text': 'متن درج کریں۔',
+  'errors.field.invalid_type': 'یہ قدر غلط شکل میں ہے۔',
   'errors.field.invalid_value': 'یہ قدر درست نہیں۔',
   'errors.field.invalid_website': 'http:// یا https:// سے شروع ہونے والا ویب پتہ درج کریں۔',
   'errors.field.invitation_days_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',
@@ -639,10 +647,14 @@ export const ur: LabelResource = {
   'errors.field.kb_vote_reason_for_no_only': 'وجہ صرف «نہیں» کے ساتھ دی جاتی ہے۔',
   'errors.field.kb_vote_reason_unknown': 'پیش کردہ وجوہات میں سے ایک منتخب کریں۔',
   'errors.field.key_cannot_change': 'خانے کا API نام تبدیل نہیں ہو سکتا۔',
+  'errors.field.kind_changed':
+    'اس سوال کی قسم بدل گئی ہے۔ پرانے جوابات پرانی قسم کے لیے دیے گئے تھے۔',
   'errors.field.languages_invalid': 'انگریزی ہمیشہ دستیاب ہے؛ عربی اور اردو میں سے بھی چنیں۔',
   'errors.field.last_value': 'کم از کم ایک قدر استعمال میں رہنی چاہیے۔',
   'errors.field.level_does_nothing':
     'یہ درجہ نہ کسی کو بتاتا ہے نہ کچھ کرتا ہے۔ وصول کنندگان یا کوئی کارروائی شامل کریں۔',
+  'errors.field.level_dropped':
+    'یہ درجہ ہٹایا جا رہا ہے۔ پرانے جوابات میں یہ رہے گا، مگر نئے سروے اسے نہیں دیں گے۔',
   'errors.field.level_too_many_actions': 'ہر درجے کے لیے زیادہ سے زیادہ {{max}} کارروائیاں۔',
   'errors.field.level_too_many_recipients': 'ہر درجے کے لیے زیادہ سے زیادہ {{max}} وصول کنندگان۔',
   'errors.field.levels_same_moment': 'دو درجے ایک ہی وقت پر چلتے ہیں۔ ہر ایک کو اپنا وقت دیں۔',
@@ -659,6 +671,8 @@ export const ur: LabelResource = {
   'errors.field.managed_by_directory': 'یہ فیلڈ آپ کی ڈائریکٹری رکھتی ہے۔ اسے وہیں تبدیل کریں۔',
   'errors.field.manager_loop':
     'یہ فرد پہلے ہی اس مینیجر کا مینیجر ہے (براہِ راست یا دوسروں کے ذریعے)۔',
+  'errors.field.manager_not_changed':
+    'اس فرد کا پہلے سے کوئی اور مینیجر ہے، اس لیے فائل والا مینیجر مقرر نہیں کیا گیا۔',
   'errors.field.mapping_exists': 'یہ گروپ پہلے ہی اس کردار یا سپورٹ گروپ سے منسلک ہے۔',
   'errors.field.mapping_grants_privileged_access':
     'اس سے SupportX کے باہر سے منتظم سطح کی رسائی ملے گی۔ پہلے گروپ میپنگ کی ترتیبات میں اس کی اجازت دیں۔',
@@ -671,6 +685,18 @@ export const ur: LabelResource = {
   'errors.field.message_required': 'کم از کم انگریزی میں پیغام لکھیں۔',
   'errors.field.mfa_grace_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',
   'errors.field.mfa_mode_invalid': 'بند، اختیاری یا لازمی منتخب کریں۔',
+  'errors.field.mobile_invalid': 'پیغام انگریزی، عربی یا اردو میں لکھیں۔',
+  'errors.field.mobile_limits_both':
+    'موبائل سیشن کی دونوں حدیں مقرر کریں، یا ویب کی حدیں استعمال کرنے کے لیے دونوں خالی چھوڑیں۔',
+  'errors.field.mobile_out_of_range': '1 سے 60 منٹ کے درمیان رکھیں۔',
+  'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
+  'errors.field.monitoring_base_url_invalid':
+    'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
+  'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
+  'errors.field.monitoring_policy_template_required':
+    'پالیسی فعال کرنے سے پہلے واقعے کا سانچہ منتخب کریں۔',
+  'errors.field.monitoring_service_account_rights':
+    'سروس اکاؤنٹ کے پاس یہ اختیارات نہیں: {{rights}}۔',
   'errors.field.month_out_of_range': 'فہرست میں سے مہینہ چنیں۔',
   'errors.field.move_articles_first': 'اس موضوع میں ابھی مضامین ہیں۔ منتخب کریں کہ وہ کہاں جائیں۔',
   'errors.field.must_be_future': 'مستقبل کا کوئی وقت منتخب کریں۔',
@@ -697,6 +723,9 @@ export const ur: LabelResource = {
   'errors.field.not_for_this_status': 'یہ ترتیب صرف ان حالتوں کے لیے ہے جو کسی کا انتظار کرتی ہیں۔',
   'errors.field.not_found': 'یہ اب موجود نہیں۔',
   'errors.field.not_in_past': 'یہ وقت ماضی کا ہونا چاہیے۔',
+  'errors.field.not_shown':
+    'فارم کے اصول اس سوال کو چھپاتے ہیں، اس لیے اس کا جواب نہیں دیا جا سکتا۔',
+  'errors.field.not_visible': 'ایسا منتخب کریں جو آپ دیکھ سکیں۔',
   'errors.field.note_too_long': 'نوٹ زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
   'errors.field.number_already_used':
     'یہ نمبر پہلے ہی استعمال ہو چکا ہے۔ {{minimum}} یا اس سے زیادہ منتخب کریں۔',
@@ -705,6 +734,7 @@ export const ur: LabelResource = {
   'errors.field.offset_too_large':
     'کوئی درجہ اپنے نقطۂ آغاز سے زیادہ سے زیادہ 30 کاروباری دن دور ہو سکتا ہے۔',
   'errors.field.one_day_required': 'ہفتے کا ایک دن منتخب کریں۔',
+  'errors.field.one_rating_required': 'سروے میں ٹھیک ایک درجہ بندی کا سوال ہونا چاہیے۔',
   'errors.field.one_target_required': 'ایک کردار یا ایک سپورٹ گروپ منتخب کریں۔',
   'errors.field.operator_not_allowed': 'یہ موازنہ اس فیلڈ کے ساتھ استعمال نہیں ہو سکتا۔',
   'errors.field.order_incomplete': 'ترتیب بدلتے وقت فہرست بدل گئی۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
@@ -810,6 +840,8 @@ export const ur: LabelResource = {
   'errors.field.sso_client_id_required': 'کلائنٹ آئی ڈی درج کریں۔',
   'errors.field.sso_client_rejected':
     'شناخت فراہم کنندہ نے یہ کلائنٹ آئی ڈی اور سیکرٹ قبول نہیں کیے۔',
+  'errors.field.sso_client_secret_masked':
+    'یہ محفوظ راز کی چھپی ہوئی شکل ہے، نیا راز نہیں۔ محفوظ راز رکھنے کے لیے خانہ خالی چھوڑیں، یا نیا راز درج کریں۔',
   'errors.field.sso_client_secret_required': 'کلائنٹ سیکرٹ درج کریں۔',
   'errors.field.sso_discovery_invalid': 'یہ پتا OpenID Connect جاری کنندہ کی طرح جواب نہیں دیتا۔',
   'errors.field.sso_discovery_unreachable': 'SupportX اس جاری کنندہ تک نہیں پہنچ سکا۔ پتا جانچیں۔',
@@ -847,6 +879,8 @@ export const ur: LabelResource = {
     'ایک وقت میں زیادہ سے زیادہ تین سپورٹ رسائیاں کھلی رہ سکتی ہیں۔ پہلے ایک ختم کریں۔',
   'errors.field.support_ip_list_too_long': 'زیادہ سے زیادہ 20 پتے یا رینجز درج کریں۔',
   'errors.field.support_text_too_long': 'یہ بہت طویل ہے۔',
+  'errors.field.survey_definition_conflict':
+    'ایک اور فعال سروے پہلے ہی اس قسم کے ریکارڈ کے لیے ہے۔',
   'errors.field.system_calendar_fixed':
     'چوبیس گھنٹے ہمیشہ ہر گھنٹہ گنتا ہے۔ صرف اس کا نام بدلا جا سکتا ہے۔',
   'errors.field.target_amount_invalid': '1 سے 100,000 تک کا پورا عدد درج کریں۔',
@@ -881,6 +915,7 @@ export const ur: LabelResource = {
   'errors.field.too_many_questions': 'فارم میں زیادہ سے زیادہ 30 سوال ہو سکتے ہیں۔',
   'errors.field.too_many_recipients': 'زیادہ سے زیادہ 50 افراد اور 20 گروپ۔',
   'errors.field.too_many_records': 'زیادہ سے زیادہ {{max}} ریکارڈ منتخب کریں۔',
+  'errors.field.too_many_rows': 'قطاریں اس سوال کی حد سے زیادہ ہیں۔',
   'errors.field.too_many_rules':
     'ایک مرحلے میں زیادہ سے زیادہ 5 خودکار منظوری کے قواعد ہو سکتے ہیں۔',
   'errors.field.too_many_stages': 'ایک منظوری میں زیادہ سے زیادہ 10 مراحل ہو سکتے ہیں۔',
@@ -916,6 +951,7 @@ export const ur: LabelResource = {
   'errors.field.unknown_record_type': 'منتخب کریں کہ قاعدہ کس پر لاگو ہو۔',
   'errors.field.unknown_reference': 'یہاں بتایا گیا کوئی شخص یا گروپ اب موجود نہیں۔',
   'errors.field.unknown_role': 'یہ کردار یہاں موجود نہیں۔ فہرست میں سے کوئی منتخب کریں۔',
+  'errors.field.unknown_section': 'اس فارم میں یہ حصہ نہیں ہے۔',
   'errors.field.unknown_sort_field': 'فہرست کو اس فیلڈ کے لحاظ سے ترتیب نہیں دیا جا سکتا۔',
   'errors.field.unknown_stage': 'اس قسم میں ایسا کوئی مرحلہ نہیں۔',
   'errors.field.unknown_time_zone': 'فہرست سے ٹائم زون منتخب کریں۔',
@@ -996,8 +1032,8 @@ export const ur: LabelResource = {
     'آپ کی تنظیم ابھی سائن اِن کے لیے تیار نہیں۔ اپنے ایڈمنسٹریٹر سے پوچھیں۔',
   'errors.identity_provider_unavailable':
     'سائن اِن عارضی طور پر دستیاب نہیں۔ براہِ کرم تھوڑی دیر بعد دوبارہ کوشش کریں۔',
-  'errors.idp_group_mappings_coming_soon':
-    'سنگل سائن آن سے گروپ میپنگ جلد آ رہی ہے۔ ڈائریکٹری میپنگ ابھی کام کرتی ہے۔',
+  'errors.idp_groups_unavailable':
+    'آپ کے سائن اِن گروپس ابھی پڑھے نہیں جا سکے۔ تھوڑی دیر بعد دوبارہ سائن اِن کریں۔',
   'errors.incident_has_problem':
     'یہ واقعہ پہلے سے {{display_id}} سے جڑا ہے۔ تصدیق کے لیے اسے منتقل کریں۔',
   'errors.insert_too_large':
@@ -1012,6 +1048,8 @@ export const ur: LabelResource = {
   'errors.invalid_choice': 'یہ قدر دستیاب انتخاب میں سے نہیں۔',
   'errors.invalid_cursor': 'یہ صفحہ لنک اب درست نہیں۔ پہلے صفحے سے شروع کریں۔',
   'errors.invalid_date': 'تاریخ لکھیں، جیسے 2026-11-30۔',
+  'errors.invalid_display_id': 'یہ KB-12 جیسی مضمون کی آئی ڈی نہیں ہے۔',
+  'errors.invalid_email': 'یہ ای میل پتہ نہیں ہے۔',
   'errors.invalid_etag':
     'اس تبدیلی کے ساتھ بھیجا گیا آئٹم کا ورژن درست نہیں۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
   'errors.invalid_filter': 'فلٹر لاگو نہیں ہو سکا۔ نمایاں کی گئی شرط دیکھیں۔',
@@ -1058,6 +1096,15 @@ export const ur: LabelResource = {
   'errors.kb_draft_exists': 'اس زبان میں ایک مسودہ پہلے سے کھلا ہے۔ اسی پر کام جاری رکھیں۔',
   'errors.kb_draft_in_review': 'یہ نسخہ جائزے میں ہے اور ابھی بدلا نہیں جا سکتا۔',
   'errors.kb_draft_not_found': 'اس زبان میں اس مضمون کا کوئی مسودہ نہیں۔',
+  'errors.kb_import_file_not_readable': '{{csv}} یا {{xlsx}} فائل استعمال کریں۔',
+  'errors.kb_import_file_purged': 'اس درآمد کی فائل 90 دن بعد ہٹا دی گئی۔ اسے دوبارہ اپ لوڈ کریں۔',
+  'errors.kb_import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
+  'errors.kb_import_no_match': 'اس آئی ڈی کا کوئی مضمون نہیں۔',
+  'errors.kb_import_not_checked': 'صرف مکمل آزمائشی جانچ چلائی جا سکتی ہے۔',
+  'errors.kb_import_not_found': 'یہ درآمد موجود نہیں۔',
+  'errors.kb_import_not_yours': 'یہ فائل صرف وہی چلا سکتا ہے جس نے اسے جانچا۔',
+  'errors.kb_import_update_not_allowed':
+    'اس درآمد میں تازہ کاری بند ہے: مضمون کی آئی ڈی خالی چھوڑیں۔',
   'errors.kb_link_not_found': 'یہ ربط اب موجود نہیں۔',
   'errors.kb_not_a_draft': 'صرف مسودہ جائزے کے لیے بھیجا جا سکتا ہے۔',
   'errors.kb_not_in_review': 'یہ ورژن جائزے کا منتظر نہیں ہے۔',
@@ -1084,6 +1131,8 @@ export const ur: LabelResource = {
   'errors.ldap_dn_invalid': 'ایک ممتاز نام درج کریں، جیسے OU=People,DC=example,DC=com۔',
   'errors.ldap_federation_keycloak_unavailable':
     'شناختی سروس نے جواب نہیں دیا۔ واپس آنے پر ڈائریکٹری جوڑ دی جائے گی۔',
+  'errors.ldap_federation_not_applied':
+    'شناختی سروس نے ڈائریکٹری کی ترتیبات محفوظ نہیں رکھیں۔ آپ کی محفوظ ترتیبات نہیں بدلیں؛ انہیں دوبارہ محفوظ کریں۔',
   'errors.ldap_federation_not_installed':
     'اس تنصیب پر AD/LDAP فعال نہیں ہے۔ اپنے منتظم سے اسے فعال کرنے کو کہیں۔',
   'errors.ldap_federation_refused':
@@ -1161,12 +1210,28 @@ export const ur: LabelResource = {
     'ضم کرنے سے زیادہ لوگ یہ واقعات دیکھ سکیں گے: {{staff}} عملہ، رکھے گئے واقعے کے {{requesters}} درخواست گزار اور دوہرے واقعے کے {{followers}} درخواست گزار۔ جاری رکھنے کے لیے تصدیق کریں۔',
   'errors.message_refused': 'میل سرور نے پیغام رد کر دیا۔',
   'errors.method_not_allowed': 'یہ کارروائی یہاں دستیاب نہیں۔',
+  'errors.mfa_enrolment_due':
+    'اس ادارے میں دو مرحلہ سائن اِن لازمی ہے اور اسے سیٹ اپ کرنے کی مہلت ختم ہو چکی ہے۔ سیٹ اپ کرنے کے لیے سائن آؤٹ کر کے دوبارہ سائن اِن کریں۔',
   'errors.mfa_enrolment_unavailable':
     'پہلے دو مرحلہ سائن اِن سیٹ اپ کرنا ہے، لیکن سائن اِن سروس تک رسائی نہیں ہو سکی۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
+  'errors.mfa_not_used':
+    'اس ادارے میں دو مرحلہ سائن اِن لازمی ہے۔ دوبارہ سائن اِن کریں اور پوچھے جانے پر اپنی تصدیقی ایپ یا سیکیورٹی کلید استعمال کریں۔',
   'errors.mfa_reset_not_signed_in':
     'اس شخص نے ابھی سائن اِن نہیں کیا، اس لیے ری سیٹ کرنے کو کچھ نہیں۔',
   'errors.mfa_reset_own':
     'آپ اپنا دو مرحلہ سائن اِن خود ری سیٹ نہیں کر سکتے۔ کسی دوسرے ایڈمنسٹریٹر سے کہیں۔',
+  'errors.mobile_mfa_enrolment_required':
+    'آپ کی تنظیم موبائل ایپ پر دو مرحلہ سائن اِن لازمی کرتی ہے۔ اسے اپنے اکاؤنٹ میں ترتیب دیں، پھر دوبارہ تبدیل کریں۔',
+  'errors.mobile_not_allowed':
+    'آپ کی تنظیم موبائل ایپ کی اجازت نہیں دیتی۔ SupportX ویب براؤزر میں استعمال کریں۔',
+  'errors.mobile_session_required': 'یہ صرف SupportX موبائل ایپ پڑھ سکتی ہے۔',
+  'errors.monitoring_connection_name_taken': 'اس نام کا ایک اور MonetX کنکشن پہلے سے موجود ہے۔',
+  'errors.monitoring_connection_not_found': 'MonetX کنکشن نہیں ملا۔',
+  'errors.monitoring_incidents_not_available': 'MonetX کے مسائل سے ابھی واقعات نہیں بنائے جا سکتے۔',
+  'errors.monitoring_policy_exists': 'اس کنکشن کی پہلے سے پالیسی ہے: اسی میں تبدیلی کریں۔',
+  'errors.monitoring_policy_not_found': 'اس کنکشن کی کوئی مسئلہ پالیسی نہیں۔',
+  'errors.monitoring_webhook_body_invalid': 'یہ ترسیل مسائل کی فہرست نہیں ہے۔',
+  'errors.monitoring_webhook_refused': 'یہ ترسیل قبول نہیں کی گئی۔',
   'errors.name_taken': 'یہ نام پہلے سے استعمال میں ہے۔',
   'errors.network_error':
     'SupportX تک ابھی رسائی نہیں ہو رہی۔ اپنا کنکشن چیک کریں؛ ہم کوشش جاری رکھیں گے۔',
@@ -1271,6 +1336,7 @@ export const ur: LabelResource = {
   'errors.repeat_hit_not_found': 'بار بار واقعات کا یہ مجموعہ اب موجود نہیں۔',
   'errors.repeat_rule_not_found': 'بار بار واقعات کا یہ اصول اب موجود نہیں۔',
   'errors.reply_template_not_found': 'جواب کا یہ سانچہ اب موجود نہیں ہے۔',
+  'errors.report_deleted': 'یہ رپورٹ حذف کر دی گئی ہے۔',
   'errors.report_entity_not_found': 'اس قسم کی کوئی چیز رپورٹ کے لیے موجود نہیں۔',
   'errors.report_export_not_found': 'یہ ایکسپورٹ موجود نہیں یا آپ کا نہیں۔',
   'errors.report_export_not_ready':
@@ -1285,6 +1351,8 @@ export const ur: LabelResource = {
   'errors.report_schedule_not_found': 'یہ شیڈول موجود نہیں یا آپ کا نہیں۔',
   'errors.report_timeout':
     'رپورٹ {{seconds}} سیکنڈ سے زیادہ لے گئی اور روک دی گئی۔ تاریخ کی حد یا فلٹر محدود کریں اور دوبارہ کوشش کریں۔',
+  'errors.request_in_fulfilment':
+    'اس درخواست پر عمل درآمد شروع ہو چکا ہے، اس لیے یہ تبدیلی نہیں ہو سکتی۔ عمل درآمد منظور شدہ درخواست کے مطابق ہوتا ہے۔',
   'errors.request_not_awaiting_answers': 'یہ درخواست اب جوابات کی منتظر نہیں ہے۔',
   'errors.request_too_slow':
     'اس میں بہت زیادہ وقت لگا، اس لیے اسے روک دیا گیا۔ محدود تلاش یا فلٹر آزمائیں، یا بعد میں دوبارہ کوشش کریں۔',
@@ -1356,6 +1424,8 @@ export const ur: LabelResource = {
     'آپ کی تنظیم سنگل سائن آن کا تقاضا کرتی ہے۔ پاس ورڈ کے بجائے اپنی تنظیم کے اکاؤنٹ سے سائن اِن کریں۔',
   'errors.sso_required_needs_break_glass':
     'سنگل سائن آن لازمی کرنے سے پہلے کم از کم ایک ہنگامی منتظم، دو مرحلہ سائن اِن کے ساتھ، مقرر کریں۔',
+  'errors.sso_secret_not_kept':
+    'سائن اِن کی سروس نے اس سیٹ اپ کا کلائنٹ سیکرٹ کھو دیا۔ کچھ محفوظ نہیں ہوا؛ کلائنٹ سیکرٹ دوبارہ درج کر کے محفوظ کریں۔',
   'errors.sso_switch_off_first':
     'رابطے کا طریقہ بدلنے سے پہلے سیٹ اپ بند کریں، تاکہ کوئی باہر نہ رہ جائے۔',
   'errors.sso_switched_off': 'آزمانے سے پہلے سیٹ اپ چالو کریں یا اسے بدلیں۔',
@@ -1385,6 +1455,25 @@ export const ur: LabelResource = {
     'نیا لنک صرف انجینئر کے پہلے سائن اِن سے پہلے، اور ای میل سے تصدیق شدہ رسائی کے لیے بھیجا جا سکتا ہے۔',
   'errors.support_sign_in_brokered':
     'Extravis سپورٹ اکاؤنٹ صرف اپنے پاس ورڈ اور دوسرے مرحلے سے سائن اِن کرتا ہے، آپ کے ادارے کے سائن اِن فراہم کنندہ سے کبھی نہیں۔',
+  'errors.survey_already_answered': 'اس سروے کا جواب پہلے ہی دیا جا چکا ہے۔ شکریہ۔',
+  'errors.survey_anonymity_locked':
+    'اس سروے نے جواب دینے والوں سے گمنامی کا وعدہ کیا تھا، اس لیے یہ گمنام رہے گا۔',
+  'errors.survey_definition_conflict':
+    'ایک اور فعال سروے پہلے ہی اس قسم کے ریکارڈ کے لیے ہے۔ پہلے اسے غیر فعال کریں۔',
+  'errors.survey_definition_not_found': 'یہ سروے موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',
+  'errors.survey_draft_exists':
+    'اس سروے کا ایک مسودہ پہلے ہی کھلا ہے۔ اسی مسودے میں ترمیم جاری رکھیں۔',
+  'errors.survey_expired': 'یہ سروے بند ہو چکا ہے۔',
+  'errors.survey_invite_not_found':
+    'اس سروے کا لنک کام نہیں کرتا۔ ہو سکتا ہے اس کا جواب پہلے ہی دیا جا چکا ہو۔',
+  'errors.survey_no_draft': 'اس سروے کا کوئی مسودہ کھلا نہیں ہے۔ تبدیلیوں کے لیے ایک کھولیں۔',
+  'errors.survey_not_published': 'فعال کرنے سے پہلے اس سروے کو شائع کریں۔',
+  'errors.survey_retired': 'یہ سروے ریٹائر ہو چکا ہے اور اب بدل نہیں سکتا۔',
+  'errors.survey_test_mail_off':
+    'باہر جانے والی ای میل ترتیب نہیں دی گئی، اس لیے آزمائش نہیں بھیجی جا سکتی۔',
+  'errors.survey_test_no_address': 'آپ کے اکاؤنٹ میں آزمائش بھیجنے کے لیے کوئی ای میل پتہ نہیں ہے۔',
+  'errors.survey_test_not_published': 'آزمائش بھیجنے سے پہلے اس سروے کو شائع کریں۔',
+  'errors.survey_version_not_found': 'سروے کا یہ ورژن موجود نہیں۔',
   'errors.survivor_is_a_child':
     '{{display_id}} کسی اور واقعے کا ذیلی ہے، اس لیے یہ ذیلی واقعات نہیں لے سکتا۔',
   'errors.system_calendar_required':
@@ -1410,15 +1499,20 @@ export const ur: LabelResource = {
   'errors.timer_running': 'اس ریکارڈ پر آپ کا ٹائمر پہلے سے چل رہا ہے۔',
   'errors.too_many_favourites': 'آپ زیادہ سے زیادہ {{max}} رپورٹس کو ستارہ لگا سکتے ہیں۔',
   'errors.too_many_files': 'ایک ساتھ بہت زیادہ فائلیں: زیادہ سے زیادہ {{max}}۔',
+  'errors.too_many_keywords': 'زیادہ سے زیادہ 30 کلیدی الفاظ لکھیں۔',
   'errors.too_many_moves': 'ایک لائف سائیکل میں زیادہ سے زیادہ {{max}} منتقلیاں ہو سکتی ہیں۔',
   'errors.too_many_reminders':
     'اس درخواست کے منظور کنندگان کو پہلے ہی {{max}} بار یاد دلایا جا چکا ہے۔',
   'errors.too_many_rules': 'ہر ریکارڈ قسم کے لیے زیادہ سے زیادہ {{max}} قاعدے۔',
+  'errors.topic_name_too_long': 'کسی موضوع کا نام 120 حروف سے لمبا ہے۔',
+  'errors.topic_path_empty_part': 'موضوع کے راستے میں دو ترچھی لکیروں کے بیچ خالی حصہ ہے۔',
+  'errors.topic_too_deep': 'موضوعات زیادہ سے زیادہ 6 درجے گہرے ہو سکتے ہیں۔',
   'errors.transition_condition_not_met':
     'حالت کی یہ تبدیلی اس وقت اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_allowed': 'حالت کی یہ تبدیلی اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_found': 'حالت کی یہ تبدیلی لائف سائیکل کا حصہ نہیں۔',
   'errors.unauthenticated': 'جاری رکھنے کے لیے براہِ کرم سائن اِن کریں۔',
+  'errors.unknown_article_type': 'مضمون کی یہ قسم موجود نہیں یا بند ہے۔',
   'errors.unknown_record_type': 'اس قسم کے ریکارڈ کے لیے آٹومیشن دستیاب نہیں۔',
   'errors.unsupported_media_type': 'یہ فائل یا مواد کی قسم معاون نہیں۔',
   'errors.user_disabled':
@@ -1427,6 +1521,7 @@ export const ur: LabelResource = {
     'آپ کے ادارے میں ایک اور اکاؤنٹ پہلے سے یہ ای میل پتہ استعمال کرتا ہے۔',
   'errors.user_not_found': 'صارف نہیں ملا۔',
   'errors.validation_failed': 'کچھ فیلڈز پر توجہ درکار ہے۔',
+  'errors.value_too_long': 'یہ قدر بہت لمبی ہے۔',
   'errors.vendor_in_use':
     'ریکارڈز ابھی بھی اس وینڈر کا نام لیتے ہیں ({{used}})۔ اس کے بجائے اسے غیر فعال کریں۔',
   'errors.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',

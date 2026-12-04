@@ -110,6 +110,8 @@ export const ur: LabelResource = {
   'asset_import_failure.no_header': 'پہلی قطار میں کالموں کے نام ہونے چاہئیں۔',
   'asset_import_failure.no_key_column':
     'فائل میں ایک کالم چاہیے جس سے قطاریں ملائی جائیں: {{column}}۔',
+  'asset_import_failure.read_only_mode':
+    'لائسنس صرف پڑھنے کے لیے ہے، اس لیے قطار میں موجود درآمدات نہیں چلتیں۔ لائسنس بحال ہونے کے بعد فائل دوبارہ درآمد کریں۔',
   'asset_import_failure.too_many_columns': '40 سے زیادہ کالم۔',
   'asset_import_failure.too_many_rows': '20,000 سے زیادہ قطاریں۔ فائل تقسیم کریں۔',
   'asset_import_failure.unexpected': 'درآمد غیر متوقع طور پر رک گئی۔ دوبارہ کوشش کریں۔',

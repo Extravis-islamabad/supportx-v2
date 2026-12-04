@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
-from app.modules.identity_access.domain.mfa import MFA_CREDENTIALS
+from app.modules.identity_access.domain.mfa import MFA_CREDENTIALS, SECOND_FACTORS
 from app.modules.identity_access.infra.keycloak_admin import (
     IdentityAdmin,
     IdentityAdminNotConfigured,
@@ -96,7 +96,8 @@ async def my_security(
     return found.model_copy(
         update={
             "has_password": "password" in types,
-            "mfa_enrolled": "otp" in types,
+            # A second factor, never a password-free passkey alone (WP-057 S6a).
+            "mfa_enrolled": bool(types & SECOND_FACTORS),
             "recovery_codes": bool(types & (MFA_CREDENTIALS - {"otp"})),
             "recent_sign_ins": [
                 SignInOut(

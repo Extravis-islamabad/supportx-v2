@@ -25,6 +25,7 @@ import {
   useApprovals,
   useCatalogItem,
   usePortalRequest,
+  usePortalRequestAnswerNames,
   usePortalRequestAgain,
   usePortalRequestSteps,
   useSession,
@@ -35,6 +36,11 @@ import { refreshQueries, useRecordEvents } from '@supportx/realtime';
 import {
   reportError,
   RichTextView,
+  LookupAnswer,
+  LOOKUP_KINDS,
+  lookupIds,
+  TableAnswer,
+  tableRows,
   useAnswerWords,
   useAppearance,
   useDateTime,
@@ -43,6 +49,7 @@ import {
 
 import { PortalStatusTag } from '../requests/PortalStatusTag';
 import { RequestConversation } from './RequestConversation';
+import { moneyText, periodText } from '../catalog/price';
 
 /**
  * One service request as its requester sees it (WP-030 D9; REQ-SR-051, -061, -062): the plain
@@ -58,10 +65,12 @@ export function ServiceRequestPage() {
   const submitted = params.get('submitted') === '1';
   const listFormat = useListFormat();
   const { format } = useDateTime();
-  const { locale } = useAppearance();
+  const { locale, intlLocale } = useAppearance();
   const queryClient = useQueryClient();
   const me = useSession().data?.user.id;
   const record = usePortalRequest(id);
+  // WP-047b S2c: the chosen records by name, for this reader only (null: hidden from them).
+  const answerNames = usePortalRequestAnswerNames(id).data?.names;
   const steps = usePortalRequestSteps(id);
   const approvals = useApprovals(id);
   const item = useCatalogItem(record.data?.catalog_item_id ?? undefined);
@@ -272,10 +281,30 @@ export function ServiceRequestPage() {
       {/* On a white card, labels beside their answers, no grey label cells (QA6-SR-04). */}
       <Card title={t('requests.item_details')} data-testid="portal-service-request-details">
         <Descriptions size="small" column={1} data-testid="portal-service-request-answers">
+          {/* WP-047b S1 (D-184): the estimate, when the server sends it (approver, or shown). */}
+          {r.estimated_cost != null && (
+            <Descriptions.Item label={t('work_item.field.estimated_cost')}>
+              <span data-testid="portal-sr-estimate">
+                {periodText(
+                  t,
+                  moneyText(r.estimated_cost, item.data?.currency, intlLocale) ?? '',
+                  r.estimate_period,
+                )}
+              </span>
+            </Descriptions.Item>
+          )}
           {questions.map((q) => (
             <Descriptions.Item key={q.key} label={q.label[locale] ?? q.label.en ?? q.key}>
-              {answerWords(q, r.answers?.[q.key]) || (
-                <Typography.Text type="secondary">{t('catalog.answer.not_given')}</Typography.Text>
+              {LOOKUP_KINDS.has(q.kind) && lookupIds(r.answers?.[q.key]).length > 0 ? (
+                <LookupAnswer question={q} value={r.answers?.[q.key]} names={answerNames} />
+              ) : q.kind === 'table' && tableRows(r.answers?.[q.key]).length > 0 ? (
+                <TableAnswer question={q} value={r.answers?.[q.key]} locale={locale} />
+              ) : (
+                answerWords(q, r.answers?.[q.key]) || (
+                  <Typography.Text type="secondary">
+                    {t('catalog.answer.not_given')}
+                  </Typography.Text>
+                )
               )}
             </Descriptions.Item>
           ))}

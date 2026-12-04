@@ -18,10 +18,12 @@ answers them: it depends on the catalog, so the catalog cannot ask it directly).
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.service_catalog.api.routes import router
-from app.modules.service_catalog.domain.items import REQUESTER_GROUPS
+from app.modules.service_catalog.domain.items import ESTIMATED_COST, REQUESTER_GROUPS
+from app.modules.service_catalog.domain.pricing import ChargeTo, PricePeriod
+from app.modules.service_catalog.domain.pricing import estimate as estimate_cost
 from app.modules.service_catalog.events import EVENTS
 from app.modules.service_catalog.infra import models  # noqa: F401 - registers the tables
-from app.modules.service_catalog.service import person_data
+from app.modules.service_catalog.service import person_data, report_names
 from app.modules.service_catalog.service.catalog import (
     MANAGE,
     AgainForm,
@@ -36,6 +38,7 @@ from app.modules.service_catalog.service.catalog import (
     item_requestable,
     request_item,
     requester_question_keys,
+    requester_questions,
     rules_of,
     templated_subject,
 )
@@ -47,10 +50,12 @@ from app.modules.service_catalog.service.ports import (
 )
 from app.modules.service_catalog.service.realtime import ROUTES
 from app.modules.service_catalog.service.schedule import SCHEDULE_EVERY, run_schedule
+from app.modules.service_catalog.service.schedule import WHEN_READ_ONLY as LIFECYCLE_READ_ONLY
 from app.modules.service_catalog.service.settings import read as catalog_settings
 from app.modules.service_catalog.service.starter import on_tenant_provisioned
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 FEATURE = "service_request"
 
@@ -69,24 +74,36 @@ module = ModuleSpec(
             name="service_catalog__starter",
             event_types=("organization.tenant.provisioned",),
             handler=on_tenant_provisioned,
+            when_read_only=Keep("D-201: provisioning a new tenant"),
         )
     ],
-    schedules=[ScheduleSpec("service_catalog__lifecycle", SCHEDULE_EVERY, run_schedule)],
+    schedules=[
+        ScheduleSpec(
+            "service_catalog__lifecycle",
+            SCHEDULE_EVERY,
+            run_schedule,
+            when_read_only=LIFECYCLE_READ_ONLY,
+        )
+    ],
     feature=FEATURE,
     permissions=PERMISSIONS,
     realtime=ROUTES,
 )
 
 __all__ = [
+    "ESTIMATED_COST",
     "REQUESTER_GROUPS",
     "AgainForm",
     "ApproverSpec",
+    "ChargeTo",
     "PlanStep",
+    "PricePeriod",
     "RequestItem",
     "StageSpec",
     "again_form",
     "approver_question_keys",
     "catalog_settings",
+    "estimate_cost",
     "item_decides",
     "item_decides_with",
     "item_requestable",
@@ -97,6 +114,9 @@ __all__ = [
     "register_workflow_check",
     "request_item",
     "requester_question_keys",
+    "requester_questions",
     "rules_of",
     "templated_subject",
 ]
+
+report_names.register()  # WP-047b S1: item names in report files (charge-back)

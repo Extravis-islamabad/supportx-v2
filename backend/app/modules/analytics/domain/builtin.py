@@ -27,6 +27,7 @@ RELEASES = "releases"
 CHANGES = "changes"
 ASSETS = "assets"
 CMDB = "cmdb"
+SURVEYS = "surveys"
 
 _OPEN = {"field": "status_category", "op": "in", "value": ["open", "paused"]}
 _LAST_30 = {"field": "created_at", "op": "last_n_days", "value": 30}
@@ -432,6 +433,102 @@ BUILTIN_REPORTS += (
         CMDB,
         "cmdb_relationships_by_type",
         group_by=[{"field": "type_id"}],
+        order="value_desc",
+        chart="bar",
+    ),
+)
+
+# Survey results (lane C, D-195; lane A's survey engine): who answered, how satisfied, what they
+# said, by survey. Never by person or record: the sources have no such field (migration 0218).
+_SENT_30 = {"field": "sent_at", "op": "last_n_days", "value": 30}
+_ANSWERED_30 = {"field": "answered_at", "op": "last_n_days", "value": 30}
+BUILTIN_REPORTS += (
+    _of(
+        "survey_invite",
+        SURVEYS,
+        "survey_response_rate",
+        filter=_SENT_30,
+        group_by=[{"field": "survey"}, {"field": "answered"}],
+        chart="stacked_bar",
+    ),
+    _of(
+        "survey_response",
+        SURVEYS,
+        "survey_responses_by_level",
+        filter=_ANSWERED_30,
+        group_by=[{"field": "survey_level"}],
+        chart="bar",
+    ),
+    _of(
+        "survey_answer",
+        SURVEYS,
+        "survey_answers_by_question",
+        filter=_ANSWERED_30,
+        group_by=[{"field": "survey_question"}, {"field": "survey_answer_value"}],
+        chart="stacked_bar",
+    ),
+)
+
+# SLA reports (REQ-RPT-016): compliance and breaches, and the work at risk now, on the SLA result
+# fields the record's own SLA panel shows (REQ-SLA-039). Compliance is of the records whose target
+# was decided, last 30 days by when they were resolved (or, for first response, created).
+_RESOLVED_30 = {"field": "resolved_at", "op": "last_n_days", "value": 30}
+BUILTIN_REPORTS += (
+    _report(
+        "incidents_resolution_sla_by_group",
+        filter=_RESOLVED_30,
+        group_by=[{"field": "group_id"}],
+        measures=["resolution_compliance", "resolution_breached_count", "count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _report(
+        "incidents_resolution_sla_by_priority",
+        filter=_RESOLVED_30,
+        group_by=[{"field": "priority"}],
+        measures=["resolution_compliance", "resolution_breached_count", "count"],
+        chart="bar",
+    ),
+    _report(
+        "incidents_first_response_sla_by_group",
+        filter=_LAST_30,
+        group_by=[{"field": "group_id"}],
+        measures=["first_response_compliance", "first_response_breached_count", "count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    # Open work past its warning threshold now (AC2): the list behind it is the drill-down.
+    _report(
+        "incidents_sla_approaching_breach",
+        filter={
+            "and": [
+                _OPEN,
+                {
+                    "or": [
+                        {"field": "resolution_sla_state", "op": "eq", "value": "warning"},
+                        {"field": "first_response_sla_state", "op": "eq", "value": "warning"},
+                    ]
+                },
+            ]
+        },
+        group_by=[{"field": "technician_id"}],
+        order="value_desc",
+        chart="table",
+    ),
+    _report(
+        "incidents_sla_breached_open",
+        filter={
+            "and": [
+                _OPEN,
+                {
+                    "or": [
+                        {"field": "resolution_breached", "op": "eq", "value": True},
+                        {"field": "first_response_breached", "op": "eq", "value": True},
+                    ]
+                },
+            ]
+        },
+        group_by=[{"field": "group_id"}],
         order="value_desc",
         chart="bar",
     ),

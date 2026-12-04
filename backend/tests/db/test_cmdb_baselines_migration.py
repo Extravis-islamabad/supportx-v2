@@ -14,7 +14,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0204"  # 0209's down revision for now (re-pointed with it at the lane's queue turn)
+BEFORE = "0222"  # 0209's down revision for now (re-pointed with it at the lane's queue turn)
 
 
 async def _exists(url: str) -> bool:

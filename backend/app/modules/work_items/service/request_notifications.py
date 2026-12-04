@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import NotFound
+from app.core.tenancy import ANY_SOURCE
 from app.modules.identity_access import person_placement, subject_for, user_names, worker_policy
 from app.modules.organization import users_in_groups
 from app.modules.work_items.domain import approvals as rules
@@ -37,6 +38,7 @@ from app.modules.work_items.domain.service_requests import ApprovalStatus
 from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.events import (
     ServiceRequestReadyToFulfil,
+    ServiceRequestWorkflowWaiting,
     WorkItemApprovalChanged,
     WorkItemApprovalClarification,
     WorkItemApprovalRestarted,
@@ -48,6 +50,7 @@ from app.modules.work_items.infra.models import WorkItem, WorkItemApproval, Work
 from app.modules.work_items.service import approvals
 from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.access import APPROVE_ANY
+from app.modules.work_items.service.answer_table import ANSWERS, answer_readers, answers_table
 from app.modules.work_items.service.file_access import sees_private
 from app.modules.work_items.service.notifications import move_reply_delivery, reply_excerpt
 from app.modules.work_items.service.realtime import RECORD_KIND
@@ -56,6 +59,7 @@ from app.shared.action_links import LinkRequest
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import (
     EventDefault,
+    LabelRef,
     NotificationCategory,
     NotificationChannel,
     NotificationEvent,
@@ -75,6 +79,9 @@ WITHDRAWN = "service_request.withdrawn"
 FULFILLED = "service_request.fulfilled"
 REPLY = "service_request.public_reply"  # a reply to the requester, by e-mail (lane B's #359)
 READY = "service_request.ready_to_fulfil"  # D-154 "E1 follows d": to its group, in the app
+# WP-047a S5 follow-up (REQ-SR-053 AC1): its workflow began waiting; once per wait.
+WAITING = "service_request.workflow_waiting"
+ASSIGNEE = "assignee"  # the request's technician (the label incidents already use)
 # WP-047a S3a (REQ-SR-037 AC2): the approver who asked is told their question was answered;
 # the notice names the request, never the answer (the coordinator's condition 4).
 ANSWERED = "service_request.clarification_answered"
@@ -102,7 +109,11 @@ EVENTS: tuple[NotificationEvent, ...] = (
         NotificationCategory.APPROVAL,
         EventDefault(enabled=True, recipients=(APPROVER,)),
         required=True,
-        variables=(Variable("approval_link", "notification_variable.approval_link"),),
+        variables=(
+            Variable("approval_link", "notification_variable.approval_link"),
+            # WP-047b S2b (REQ-CAT-010 AC2): the requester's answers, tables as tables.
+            Variable(ANSWERS, "notification_variable.service_request.answers"),
+        ),
     ),
     NotificationEvent(
         FALLBACK,
@@ -116,6 +127,7 @@ EVENTS: tuple[NotificationEvent, ...] = (
         RECEIVED,
         NotificationCategory.CREATED,
         EventDefault(enabled=True, recipients=(REQUESTER,), notify_actor=True),
+        variables=(Variable(ANSWERS, "notification_variable.service_request.answers"),),
     ),
     # Required: without it the request waits on answers nobody asked for.
     NotificationEvent(
@@ -180,6 +192,14 @@ EVENTS: tuple[NotificationEvent, ...] = (
         NotificationCategory.ASSIGNMENT,
         EventDefault(enabled=True, recipients=(GROUP,), channels=(NotificationChannel.IN_APP,)),
     ),
+    # Not required, and in the workflow category, which people may mute (lane B's condition 4;
+    # "assignment" holds required events, so it is locked). The technician, else the group.
+    NotificationEvent(
+        WAITING,
+        NotificationCategory.WORKFLOW,
+        EventDefault(enabled=True, recipients=(ASSIGNEE, GROUP)),
+        variables=(Variable("wait.kind", "notification_variable.wait.kind"),),
+    ),
 )
 VARIABLES = (
     Variable("record.display_id", "notification_variable.record.display_id"),
@@ -205,7 +225,7 @@ class ServiceRequestNotifications:
     record_type = "service_request"
     channel_kind = RECORD_KIND
     events = EVENTS
-    recipient_kinds = (APPROVER, ADMINISTRATORS, REQUESTER, GROUP)
+    recipient_kinds = (APPROVER, ADMINISTRATORS, REQUESTER, GROUP, ASSIGNEE)
     variables = VARIABLES
     conditions = ("priority",)
     event_types = (
@@ -216,15 +236,18 @@ class ServiceRequestNotifications:
         WorkItemConversationAdded.event_type,
         WorkItemApprovalClarification.event_type,
         WorkItemApprovalRestarted.event_type,
+        ServiceRequestWorkflowWaiting.event_type,
     )
 
-    def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:  # noqa: PLR0911 - one return per event family, flat
+    def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:  # noqa: C901, PLR0911 - one return per event family, flat
         """An approval opened (its approver or the administrators), or the requester's news."""
         payload = envelope.payload
         if envelope.event_type == WorkItemConversationAdded.event_type:
             # No type on the event: `context` answers only for a request's outbound reply.
             automatic = payload.get("automatic")
             return () if automatic or payload.get("kind") != EntryKind.REPLY else (REPLY,)
+        if envelope.event_type == ServiceRequestWorkflowWaiting.event_type:
+            return (WAITING,)
         if envelope.event_type == WorkItemApprovalRestarted.event_type:
             return (RESTARTED,) if payload.get("approver_ids") else ()
         if envelope.event_type == WorkItemApprovalClarification.event_type:
@@ -260,6 +283,7 @@ class ServiceRequestNotifications:
             REPLY: _reply_context,
             ANSWERED: _answered_context,  # WP-047a S3a
             RESTARTED: _restarted_context,  # WP-047a S3b
+            WAITING: _waiting_context,  # WP-047a S5 follow-up
         }.get(event_code)
         if special is not None:
             return await special(session, envelope)
@@ -305,7 +329,7 @@ class ServiceRequestNotifications:
     ) -> RecordAccess:
         """Staff who see the request in full; its approvers and requesters its summary."""
         tenant = session.info[SESSION_TENANT_KEY].tenant_id
-        subject = await subject_for(session, tenant, user_id)
+        subject = await subject_for(session, tenant, user_id, source=ANY_SOURCE)
         try:
             await items.visible_record(session, subject, SERVICE_REQUEST, record_id)
         except NotFound:
@@ -340,6 +364,34 @@ class ServiceRequestNotifications:
             session, record_id=record_id, entry_id=entry_id, state=state, reason=reason, at=at
         )
 
+    async def recipient_variables(
+        self,
+        session: AsyncSession,
+        context: RecordContext,
+        recipient_id: uuid.UUID,
+        access: RecordAccess,
+    ) -> Mapping[str, VariableValue]:
+        """The request's answers, to its requesters and its approvers only (WP-047b S2b).
+
+        Lane B's condition 6: never watchers, a group or anyone else a rule adds; only on the
+        approval and received notices, which offer the variable.
+        """
+        del access  # the same answers whatever the access: only these people get them at all
+        if context.event_code not in ANSWER_EVENTS:
+            return {}
+        record = await session.get(WorkItem, context.record_id)
+        if record is None or record.deleted_at is not None:
+            return {}
+        approvers = (
+            context.relatives.get(APPROVER, frozenset())
+            if context.event_code == REQUESTED
+            else frozenset()
+        )
+        if recipient_id not in answer_readers(record, approvers):
+            return {}
+        table = await answers_table(session, record)
+        return {} if table is None else {ANSWERS: table}
+
     async def recipient_links(
         self,
         session: AsyncSession,
@@ -367,6 +419,9 @@ class ServiceRequestNotifications:
             )
         }
 
+
+# The notices that carry the request's answers (WP-047b S2b).
+ANSWER_EVENTS = frozenset({REQUESTED, RECEIVED})
 
 # What a new request tells its requester: one of these three (`_created_context`).
 CREATED_EVENTS = frozenset({RECEIVED, ANSWERS_NEEDED, ANSWERS_NO_ACCESS})
@@ -429,6 +484,50 @@ async def _answered_context(session: AsyncSession, envelope: EventEnvelope) -> R
         relatives={APPROVER: frozenset({uuid.UUID(str(payload["approver_id"]))})},
         conditions={"priority": record.priority},
         event_code=ANSWERED,
+    )
+
+
+async def _waiting_context(session: AsyncSession, envelope: EventEnvelope) -> RecordContext | None:
+    """The request's technician, or its group without one, while it is open (REQ-SR-053 AC1).
+
+    Never the requester. The engine's own access check keeps it to people who may view the
+    request; the group is all its members, as the ready-to-fulfil notice tells them (uncapped,
+    like it; a shared cap for both is a polish item). The node is never named:
+    only its wait kind, labelled (rule d).
+    """
+    payload = envelope.payload
+    record = await session.get(WorkItem, uuid.UUID(str(payload["work_item_id"])))
+    if (
+        record is None
+        or record.deleted_at is not None
+        or StatusCategory(record.status_category) not in items.OPEN_CATEGORIES
+    ):
+        return None
+    if record.technician_id is not None:
+        relatives = {ASSIGNEE: frozenset({record.technician_id})}
+    elif record.group_id is not None:
+        members = await session.scalars(users_in_groups(frozenset({record.group_id})))
+        relatives = {GROUP: frozenset(members)}
+    else:
+        return None
+    relatives = {k: v - {record.requester_id} for k, v in relatives.items()}  # never them
+    names = await user_names(session, [str(record.requester_id)])
+    variables: dict[str, VariableValue] = {
+        "record.display_id": record.display_id,
+        "record.title": record.subject,
+        "record.link": f"/requests/{record.id}",
+        "requester.name": names.get(str(record.requester_id)),
+        "wait.kind": LabelRef(f"workflow_wait_kind.{payload['wait_kind']}"),
+    }
+    return RecordContext(
+        record_id=record.id,
+        display_id=record.display_id,
+        link=f"/requests/{record.id}",
+        variables=variables,
+        public_variables=variables,
+        relatives=relatives,
+        conditions={"priority": record.priority},
+        event_code=WAITING,
     )
 
 

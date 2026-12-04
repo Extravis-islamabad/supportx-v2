@@ -5,8 +5,12 @@ API, turning it into incidents and replies, and the mail page. Outgoing mail sta
 in the one sender, `app.shared.mail` (D-089). WP-040 adds the connector catalogue, which lists
 every module's connectors through `app.shared.connectors`.
 
-Public interface for other modules: none yet.
+Public interface for other modules: the connector secrets store (`store_connector_secret`,
+`read_connector_secret`, `forget_connector_secrets`, `connector_secret_info`; WP-053 S6, for
+monitoring_integrations' MonetX token).
 """
+
+from fastapi import FastAPI
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
@@ -27,14 +31,27 @@ from app.modules.integrations.service import (
     person_mentions,
     runs,
 )
+from app.modules.integrations.service.catalogue import register_set_up_permission
 from app.modules.integrations.service.directory_sync import sync_schedule
 from app.modules.integrations.service.fetching import fetch_schedule
 from app.modules.integrations.service.ldap_directories import LDAP_FEDERATION_APPLY
 from app.modules.integrations.service.ldap_people import ldap_people_schedule
 from app.modules.integrations.service.mailboxes import LEGACY_MANAGE, MANAGE
 from app.modules.integrations.service.realtime import ROUTES
+from app.modules.integrations.service.secret_store import (
+    EXTERNAL_OWNER_KINDS,
+    ConnectorSecretInfo,
+    connector_secret_info,
+    forget_connector_secrets,
+    read_connector_secret,
+    store_connector_secret,
+)
 from app.shared.connectors.ports import ConnectorCategory
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
+
+# Read-only licences (ADR-055, D-201): what this module keeps running.
+_KEEP_DIRECTORY = Keep("D-201: directory sync keeps sign-in and leavers right")
 
 notifications.register()  # mail admins hear about failing mailboxes (WP-024 session 2)
 catalogue.register()  # mailboxes are the catalogue's first connectors (WP-040)
@@ -46,7 +63,20 @@ connector_notifications.register()  # failing and recovered connectors (WP-040)
 person_data.register()
 person_mentions.register()
 
+
+async def _check_set_up_overrides(app: FastAPI) -> None:
+    """A set-up override naming no registered right stops start-up (lane A's S6 condition a)."""
+    known = frozenset(
+        permission.key for spec in app.state.modules.modules for permission in spec.permissions
+    )
+    unknown = catalogue.unknown_overrides(known)
+    if unknown:
+        msg = f"connector set-up overrides name unknown rights: {', '.join(unknown)}"
+        raise RuntimeError(msg)
+
+
 module = ModuleSpec(
+    on_startup=[_check_set_up_overrides],
     name="integrations",
     routers=[
         router,
@@ -69,12 +99,26 @@ module = ModuleSpec(
         ),
     ),
     schedules=[
-        ScheduleSpec("integrations__mail_fetch", 60, fetch_schedule),
-        ScheduleSpec("integrations__connector_purge", 86400, runs.purge_schedule),
+        ScheduleSpec(
+            "integrations__mail_fetch",
+            60,
+            fetch_schedule,
+            when_read_only=Keep("D-201: inbound mail is intake"),
+        ),
+        ScheduleSpec(
+            "integrations__connector_purge",
+            86400,
+            runs.purge_schedule,
+            when_read_only=Keep("D-201: housekeeping keeps running"),
+        ),
         # Directory sync: every minute, each connector when due (every 30 minutes, D-118).
-        ScheduleSpec("integrations__directory_sync", 60, sync_schedule),
+        ScheduleSpec(
+            "integrations__directory_sync", 60, sync_schedule, when_read_only=_KEEP_DIRECTORY
+        ),
         # AD/LDAP: the people Keycloak imported, into SupportX when due (D-118).
-        ScheduleSpec("integrations__ldap_people", 60, ldap_people_schedule),
+        ScheduleSpec(
+            "integrations__ldap_people", 60, ldap_people_schedule, when_read_only=_KEEP_DIRECTORY
+        ),
     ],
     # AD/LDAP: the consumers worker writes each directory into Keycloak (WP-040, D-118).
     consumers=[LDAP_FEDERATION_APPLY],
@@ -82,4 +126,13 @@ module = ModuleSpec(
     realtime=ROUTES,
 )
 
-__all__ = ["module"]
+__all__ = [
+    "EXTERNAL_OWNER_KINDS",
+    "ConnectorSecretInfo",
+    "connector_secret_info",
+    "forget_connector_secrets",
+    "module",
+    "read_connector_secret",
+    "register_set_up_permission",
+    "store_connector_secret",
+]

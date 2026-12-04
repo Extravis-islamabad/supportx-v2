@@ -12,6 +12,8 @@ import type { FilterExpression } from './users';
 export type CatalogItem = components['schemas']['CatalogItemOut'];
 export type CatalogCategory = components['schemas']['CategoryOut'];
 export type CatalogQuestion = components['schemas']['QuestionIO'];
+export type CatalogFormSection = components['schemas']['CatalogFormSectionIO'];
+export type CatalogFormRule = components['schemas']['CatalogFormRuleIO'];
 export type ServiceRequest = components['schemas']['WorkItemOut'];
 export type ServiceRequestInput = components['schemas']['WorkItemIn'];
 export type ApprovalStatus = components['schemas']['ApprovalStatus'];
@@ -64,6 +66,21 @@ export function useCatalogItem(id: string | undefined) {
   });
 }
 
+/**
+ * Catalog items' names by ID, retired and deleted ones too (WP-047b S1): what a report grouped
+ * by item shows, the same names the server's report files use. At most 100 at once.
+ */
+export function useCatalogItemNames(ids: readonly string[], enabled = true) {
+  const sorted = [...ids].sort().slice(0, 100);
+  return useQuery({
+    queryKey: ['catalog', 'item-names', sorted] as const,
+    queryFn: () =>
+      call(api.GET('/api/v1/catalog/items/names', { params: { query: { ids: sorted } } })),
+    enabled: enabled && sorted.length > 0,
+    staleTime: 60_000,
+  });
+}
+
 export function useCatalogCategories() {
   return useQuery({
     queryKey: serviceRequestKeys.categories,
@@ -106,6 +123,24 @@ export function useServiceRequest(id: string) {
       call(
         api.GET('/api/v1/service-requests/{record_id}', { params: { path: { record_id: id } } }),
       ),
+  });
+}
+
+/**
+ * The names of the records a request's lookup answers chose (WP-047b S2c): null for one the
+ * reader may not see. Under the record's key, so the record's live refresh refreshes it too.
+ */
+export function useServiceRequestAnswerNames(id: string, enabled = true) {
+  return useQuery({
+    queryKey: [...serviceRequestKeys.detail(id), 'answer-names'] as const,
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/service-requests/{record_id}/answer-names', {
+          params: { path: { record_id: id } },
+        }),
+      ),
+    enabled: enabled && id !== '',
+    meta: { silent: true },
   });
 }
 

@@ -11,6 +11,7 @@ import {
   useRaiseServiceRequest,
   useSession,
 } from '@supportx/api-client';
+import { answersToSend, asFormRules, ruledItemForm, withRuleValues } from '@supportx/forms';
 import {
   EmptyText,
   FormPage,
@@ -18,7 +19,7 @@ import {
   lengthLimit,
   LibraryPage,
   PageHeader,
-  QuestionField,
+  ItemQuestions,
   reportError,
   requesterQuestions,
   RichTextView,
@@ -36,6 +37,8 @@ import {
 import { useFormKey } from '../formKey';
 import { UserPicker } from '../incidents/pickers';
 import { pickedOf } from '../assets/raise';
+import { KnownCiLine } from '../../KnownCiLine';
+import { useRaisedFromCi } from '../../raisedFromCi';
 import { AssetPickerField } from '../incidents/RecordAssets';
 import { plainText } from '../incidents/writingText';
 import { deliveryText, itemName } from './items';
@@ -68,6 +71,9 @@ export function NewRequestPage() {
   // once each is known to exist for this person; an unknown one leaves its field as it was.
   const [pickedAssets, setAssetIds] = useState<string[] | null>(null);
   const hasAssets = useLicence().has('assets');
+  // Raised from a CI (lane B's Raise menu): `?ci=` links it, once it is known to exist for this
+  // person and the plan has the CMDB; else nothing is linked, quietly. The server checks again.
+  const knownCi = useRaisedFromCi(params.get('ci'));
   const [pickedRequester, setRequester] = useState<string | null | undefined>(undefined);
   const knownAsset = useKnownAsset(params.get('asset'), hasAssets);
   const knownRequester = useKnownUser(params.get('requester'));
@@ -162,10 +168,19 @@ export function NewRequestPage() {
   // The questions the requester answers (a technician raises it as them, WP-031 plan D6).
   const questions = requesterQuestions(chosen.questions);
   const shown = answers ?? startingAnswers(questions);
+  // WP-047b S2a (REQ-CAT-011): the item's form rules, live; the server enforces the same.
+  const ruled = ruledItemForm(
+    questions,
+    (chosen.form_sections ?? []).map((s) => s.key),
+    asFormRules(chosen.form_rules ?? []),
+    shown,
+    null,
+  );
   const missing = questions.some((q) => {
-    const value = shown[q.key];
+    const value = withRuleValues(ruled, shown)[q.key];
     return (
-      q.required && (value == null || value === '' || (Array.isArray(value) && value.length === 0))
+      ruled.required.has(q.key) &&
+      (value == null || value === '' || (Array.isArray(value) && value.length === 0))
     );
   });
   const ready = subject.trim() !== '' && requester !== null && !missing;
@@ -201,9 +216,10 @@ export function NewRequestPage() {
           subject: subject.trim(),
           requester_id: requester,
           catalog_item_id: chosen.id,
-          answers: sentAnswers(shown),
+          answers: answersToSend(ruled, sentAnswers(shown)),
           confirm_lose_access: false,
           ...(assetIds.length > 0 ? { asset_ids: assetIds } : {}),
+          ...(knownCi === undefined ? {} : { ci_ids: [knownCi.id] }),
         },
       })
       .then((made) => {
@@ -307,6 +323,7 @@ export function NewRequestPage() {
               ariaLabel={t('requests.requested_for')}
             />
           </Form.Item>
+          <KnownCiLine name={knownCi?.name} />
           {/* REQ-AST-025: the assets it is about, the person's own first. */}
           {hasAssets && (
             <Form.Item label={t('work_item.field.asset_ids')} htmlFor="sr-assets">
@@ -323,35 +340,33 @@ export function NewRequestPage() {
         </FormSection>
         {questions.length > 0 && (
           <FormSection title={t('requests.section.details')} testId="sr-section-details">
-            {questions.map((q) => (
-              <Form.Item
-                key={q.key}
-                label={textIn(q.label, locale) || q.key}
-                extra={textIn(q.help, locale) || undefined}
-                htmlFor={`sr-q-${q.key}`}
-                required={q.required}
-                style={{ maxWidth: 560 }}
-              >
-                <QuestionField
-                  question={q}
-                  value={shown[q.key] ?? null}
-                  onChange={(value) => {
-                    setAnswers({ ...shown, [q.key]: value });
-                  }}
-                  locale={locale}
-                  renderPerson={({ id, value, onChange, disabled }) => (
-                    <UserPicker
-                      id={id}
-                      value={value}
-                      onChange={onChange}
-                      disabled={disabled}
-                      testId={id}
-                      ariaLabel={textIn(q.label, locale) || q.key}
-                    />
-                  )}
-                />
-              </Form.Item>
-            ))}
+            <div style={{ maxWidth: 560 }}>
+              <ItemQuestions
+                questions={questions}
+                sections={chosen.form_sections ?? []}
+                shown={ruled.shown}
+                required={ruled.required}
+                answers={withRuleValues(ruled, shown)}
+                onChange={(qKey, value) => {
+                  setAnswers({ ...shown, [qKey]: value });
+                }}
+                locale={locale}
+                forUser={requester}
+                testId="sr-questions"
+                renderPerson={({ id, value, onChange, disabled }) => (
+                  <UserPicker
+                    id={id}
+                    value={value}
+                    onChange={onChange}
+                    disabled={disabled}
+                    testId={id}
+                    ariaLabel={
+                      textIn(questions.find((q) => `sr-q-${q.key}` === id)?.label, locale) || id
+                    }
+                  />
+                )}
+              />
+            </div>
           </FormSection>
         )}
       </FormPage>
