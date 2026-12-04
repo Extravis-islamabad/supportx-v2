@@ -82,6 +82,16 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
 - Pick rows (up to 1,000) and choose **Change selected**: edit a few shared fields (site,
   location, cost centre, GL code), change their state, assign them to a person or a department
   (or to no one), or move them to the trash.
+- To act on more than the rows you can see, tick every row on the page. When more assets match
+  the list, the bar says so and offers **Select all matching assets (N)**, where N is the list's
+  own count for your search, view, product type and filters. Choose it, then **Change
+  selected**: the change applies to every asset the list matches for you at the moment it
+  starts (assets added later are not included). **Clear selection**, or another search, view
+  or type, goes back to picking rows. Printing labels, merging, adding to a group and making
+  assets loanable still work on the rows you ticked.
+- One change takes at most 1,000 assets. When more match, the link shows the limit and is
+  turned off, with the reason beside it: narrow the list with a search, a view or the type tree
+  first. Nothing is cut short without telling you.
 - The change runs in the background, as you. You can keep working; the dialog shows how far it
   got, then lists every asset it skipped and why (an asset at a site you do not manage, a move
   its life cycle does not allow, a change someone else made first). Nothing is changed silently.

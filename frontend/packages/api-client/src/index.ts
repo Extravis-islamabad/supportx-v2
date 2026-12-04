@@ -1798,6 +1798,8 @@ export {
   type AssetBulkAction,
   type AssetBulkChanges,
   type AssetBulkJob,
+  type AssetBulkMatching,
+  type AssetBulkRequest,
   type AssetBulkResult,
   type AssetImport,
   type AssetImportKind,
