@@ -119,6 +119,15 @@ async def test_req_sla_007_ac3_a_tenant_wide_site_has_none_of_its_own(world: Wor
 
 async def test_req_sla_021_a_breached_incident_resolves_only_with_a_reason(world: World) -> None:
     a = world.a
+    reason = await world.call(
+        "POST",
+        "/sla/breach-reasons",
+        a,
+        a.admin,
+        json={"labels": {"en": "Waiting on vendor", "ar": "بانتظار المورد"}},
+        headers=_new(),
+    )
+    assert reason.status_code == 201, reason.text
     settings = await world.call("GET", "/sla/settings", a, a.admin)
     turned = await world.call(
         "PATCH",
@@ -129,15 +138,6 @@ async def test_req_sla_021_a_breached_incident_resolves_only_with_a_reason(world
         headers=_match(settings.json()["version"]),
     )
     assert turned.status_code == 200, turned.text
-    reason = await world.call(
-        "POST",
-        "/sla/breach-reasons",
-        a,
-        a.admin,
-        json={"labels": {"en": "Waiting on vendor", "ar": "بانتظار المورد"}},
-        headers=_new(),
-    )
-    assert reason.status_code == 201, reason.text
     item = await world.create(a, a.admin, technician_id=str(a.tech_a))
     await world.sql(
         "UPDATE work_items SET resolution_breached = true WHERE id = $1", uuid.UUID(item["id"])
@@ -161,6 +161,16 @@ async def test_req_sla_021_a_breached_incident_resolves_only_with_a_reason(world
     resolved = await world.act(a, a.admin, fresh.json(), "resolve")
     assert resolved.status_code == 200, resolved.text
     # AC2: disabled, it cannot be chosen any more, and the record keeps it.
+    # (Another stays offered: the last one can't be disabled while reasons are asked for.)
+    spare = await world.call(
+        "POST",
+        "/sla/breach-reasons",
+        a,
+        a.admin,
+        json={"labels": {"en": "Capacity"}},
+        headers=_new(),
+    )
+    assert spare.status_code == 201, spare.text
     off = await world.call(
         "PATCH",
         f"/sla/breach-reasons/{reason.json()['id']}",
@@ -235,3 +245,57 @@ async def test_req_sla_026_messages_pause_with_a_reason_and_an_end_and_resume_on
         a.tenant,
     )
     assert "Migration" in str(audited[0]["details"])  # AC3: with the reason
+
+
+async def test_asking_needs_an_enabled_reason_and_each_change_writes_its_event(
+    world: World,
+) -> None:
+    """Lane C's #747 review: asking with nothing to choose would block every breached resolve;
+    the changes reach open screens through their events (rules b and c)."""
+    b = world.b  # no reasons yet in this org
+    current = (await world.call("GET", "/sla/settings", b, b.admin)).json()
+    refused = await world.call(
+        "PATCH",
+        "/sla/settings",
+        b,
+        b.admin,
+        json={"ask_breach_reason": True},
+        headers=_match(current["version"]),
+    )
+    assert field_codes(refused) == {"ask_breach_reason": "no_breach_reasons"}
+    reason = await world.call(
+        "POST",
+        "/sla/breach-reasons",
+        b,
+        b.admin,
+        json={"labels": {"en": "Capacity"}},
+        headers=_new(),
+    )
+    assert reason.status_code == 201, reason.text
+    asked = await world.call(
+        "PATCH",
+        "/sla/settings",
+        b,
+        b.admin,
+        json={"ask_breach_reason": True},
+        headers=_match(current["version"]),
+    )
+    assert asked.status_code == 200, asked.text
+    last = await world.call(
+        "PATCH",
+        f"/sla/breach-reasons/{reason.json()['id']}",
+        b,
+        b.admin,
+        json={"enabled": False},
+        headers=_match(reason.json()["version"]),
+    )
+    assert field_codes(last) == {"enabled": "last_breach_reason"}
+    events = await world.sql(
+        "SELECT event_type FROM outbox_events WHERE tenant_id = $1 AND event_type IN"
+        " ('sla.breach_reason.saved', 'sla.tenant_settings.saved')",
+        b.tenant,
+    )
+    assert {e["event_type"] for e in events} == {
+        "sla.breach_reason.saved",
+        "sla.tenant_settings.saved",
+    }

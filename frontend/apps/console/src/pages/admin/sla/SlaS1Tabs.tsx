@@ -18,6 +18,7 @@ import {
   FormProblem,
   lengthLimit,
   useAppearance,
+  useDateTime,
   useFormProblem,
   useLabel,
 } from '@supportx/ui';
@@ -31,6 +32,7 @@ const MODES: SlaSiteModeCode[] = ['tenant', 'own', 'copy'];
 export function BreachesTab({ editable }: { editable: boolean }) {
   const t = useLabel();
   const { locale } = useAppearance();
+  const dates = useDateTime(); // D-035
   const settings = useSlaTenantSettings();
   const change = useSlaTenantSettingsChange();
   const reasons = useSlaBreachReasons();
@@ -63,7 +65,7 @@ export function BreachesTab({ editable }: { editable: boolean }) {
               type="warning"
               showIcon
               message={t('sla.messages.paused_until', {
-                until: new Date(current.escalations_paused_until ?? '').toLocaleString(locale),
+                until: dates.format(current.escalations_paused_until ?? ''),
               })}
               description={<bdi>{pauseNote}</bdi>}
               data-testid="sla-messages-paused"

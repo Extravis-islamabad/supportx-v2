@@ -3,6 +3,7 @@ export const en = {
   'erasure_count.nothing_held': 'Nothing of the person’s own held',
   'sla.breach_reason.ask': 'Why was the SLA breached?',
   'sla.breach_reason.choose': 'Choose a reason',
+  'sla.breach_reason.required': 'Required: choose the reason that fits best.',
   'sla.breach_reasons.add': 'Add reason',
   'sla.breach_reasons.ask': 'Ask for a reason before a breached record is resolved',
   'sla.breach_reasons.disabled': 'Disabled',

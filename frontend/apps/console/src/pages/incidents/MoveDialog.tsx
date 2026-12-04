@@ -236,8 +236,14 @@ export function MoveDialog({
         <FormProblem problem={problem} />
         {breachAsked && (
           <Space direction="vertical" style={{ width: '100%' }} data-testid="inc-breach-reason">
-            <Typography.Text>{t('sla.breach_reason.ask')} *</Typography.Text>
+            <label htmlFor="inc-breach-reason-select">
+              {t('sla.breach_reason.ask')} <span aria-hidden>*</span>
+            </label>
             <Select
+              id="inc-breach-reason-select"
+              aria-required
+              aria-invalid={touched && breachReason === undefined}
+              aria-describedby="inc-breach-reason-help"
               value={breachReason}
               onChange={setBreachReason}
               options={(reasons.data ?? [])
@@ -248,10 +254,16 @@ export function MoveDialog({
                 })}
               placeholder={t('sla.breach_reason.choose')}
               status={touched && breachReason === undefined ? 'error' : undefined}
-              aria-label={t('sla.breach_reason.ask')}
               style={{ width: '100%' }}
               data-testid="inc-breach-reason-select"
             />
+            {/* Words, not colour alone (lane C): what is missing, tied to the field. */}
+            <Typography.Text
+              id="inc-breach-reason-help"
+              type={touched && breachReason === undefined ? 'danger' : 'secondary'}
+            >
+              {t('sla.breach_reason.required')}
+            </Typography.Text>
           </Space>
         )}
         {recordFields.length > 0 && (

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { useSlaTenantSettings } from '@supportx/api-client';
-import { useAccess, useAppearance, useLabel } from '@supportx/ui';
+import { useAccess, useDateTime, useLabel } from '@supportx/ui';
 
 /**
  * REQ-SLA-026: while an admin has paused escalation messages, admins are told on every page,
@@ -11,7 +11,7 @@ import { useAccess, useAppearance, useLabel } from '@supportx/ui';
  */
 export function SlaMessagesBanner() {
   const t = useLabel();
-  const { locale } = useAppearance();
+  const dates = useDateTime(); // D-035: the person's own date and time format
   const { can } = useAccess();
   const allowed = can('sla.manage');
   const settings = useSlaTenantSettings(allowed);
@@ -24,7 +24,7 @@ export function SlaMessagesBanner() {
       type="warning"
       showIcon
       data-testid="sla-messages-banner"
-      message={t('sla.messages.paused_until', { until: new Date(until).toLocaleString(locale) })}
+      message={t('sla.messages.paused_until', { until: dates.format(until) })}
       description={
         <>
           <bdi>{why}</bdi>{' '}

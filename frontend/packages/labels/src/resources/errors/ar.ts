@@ -600,6 +600,8 @@ export const ar: LabelResource = {
   'errors.field.key_cannot_change': 'لا يمكن تغيير اسم الحقل في الواجهة البرمجية.',
   'errors.field.kind_changed': 'تغيّر نوع هذا السؤال. أُعطيت الإجابات السابقة للنوع القديم.',
   'errors.field.languages_invalid': 'الإنجليزية متاحة دائمًا؛ اختر العربية أو الأردية أيضًا.',
+  'errors.field.last_breach_reason':
+    'هذا آخر سبب معروض أثناء طلب الأسباب: أوقف الطلب أولًا أو أضف سببًا آخر.',
   'errors.field.last_value': 'يجب أن تبقى قيمة واحدة على الأقل قيد الاستخدام.',
   'errors.field.level_does_nothing':
     'هذا المستوى لا يُبلغ أحدًا ولا ينفذ شيئًا. أضف مستلمين أو إجراءً.',
@@ -655,6 +657,8 @@ export const ar: LabelResource = {
   'errors.field.name_taken': 'هذا الاسم مستخدم بالفعل.',
   'errors.field.needs_collapsible': 'يمكن أن يبدأ القسم القابل للطي فقط مغلقًا.',
   'errors.field.needs_scheduled_start': 'يحتاج التذكير قبل البدء إلى موعد بدء مجدول.',
+  'errors.field.no_breach_reasons':
+    'أضف سبب تجاوز أولًا: بدون سبب للاختيار لا يمكن حل السجلات المتجاوزة.',
   'errors.field.no_default_allowed': 'لا يمكن أن يكون لهذا الحقل قيمة أولية.',
   'errors.field.no_technician': 'لم يُعيَّن أحد لهذا الطلب بعد.',
   'errors.field.not_a_field': 'هذا الحقل غير موجود لهذا النوع.',

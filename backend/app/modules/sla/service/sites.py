@@ -14,9 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import Conflict, FieldError, ValidationFailed
 from app.modules import organization
 from app.modules.identity_access import Subject
+from app.modules.sla.events import SlaSiteModeSaved
 from app.modules.sla.infra.models import SlaPolicy, SlaSiteMode
 from app.modules.sla.service import policies
 from app.modules.sla.service.access import MANAGE, VIEW, require
+from app.shared.events import record_event
 from app.shared.history import Source
 
 TENANT = "tenant"
@@ -164,6 +166,13 @@ async def set_mode(  # noqa: PLR0913 - the change and its context, keyword-only
         row.version += 1
         row.updated_by = subject.user_id
     await session.flush()
+    if before != mode:
+        await record_event(
+            session,
+            SlaSiteModeSaved(site_id=site_id, mode=mode),
+            aggregate_id=site_id,
+            aggregate_version=row.version,
+        )
     if mode == COPY and before != COPY:
         names = await organization.site_names(session, [site_id])
         await _copy_tenant_wide(session, subject, site_id, names.get(site_id, ""), source)

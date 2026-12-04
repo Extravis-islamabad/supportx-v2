@@ -5,6 +5,7 @@ export const ar: LabelResource = {
   'erasure_count.nothing_held': 'لا يحتفظ بشيء خاص بالشخص',
   'sla.breach_reason.ask': 'لماذا تم تجاوز اتفاقية مستوى الخدمة؟',
   'sla.breach_reason.choose': 'اختر سببًا',
+  'sla.breach_reason.required': 'مطلوب: اختر السبب الأنسب.',
   'sla.breach_reasons.add': 'إضافة سبب',
   'sla.breach_reasons.ask': 'اطلب سببًا قبل حل سجل متجاوز',
   'sla.breach_reasons.disabled': 'معطل',

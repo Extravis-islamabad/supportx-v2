@@ -652,6 +652,8 @@ export const en = {
   'errors.field.kind_changed':
     "This question's kind changed. Past answers were given to the old kind.",
   'errors.field.languages_invalid': 'English is always offered; choose any of Arabic and Urdu too.',
+  'errors.field.last_breach_reason':
+    'This is the last reason offered while reasons are asked for: turn asking off first, or add another.',
   'errors.field.last_value': 'At least one value must stay in use.',
   'errors.field.level_does_nothing':
     'This level tells no one and does nothing. Add recipients or an action.',
@@ -710,6 +712,8 @@ export const en = {
   'errors.field.name_taken': 'Another one already uses this name.',
   'errors.field.needs_collapsible': 'Only a collapsible section can start closed.',
   'errors.field.needs_scheduled_start': 'A reminder before the start needs a scheduled start.',
+  'errors.field.no_breach_reasons':
+    'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
   'errors.field.not_a_field': 'This field does not exist for this type.',

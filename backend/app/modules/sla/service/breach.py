@@ -19,12 +19,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules.identity_access import Subject
+from app.modules.sla.events import (
+    SlaBreachReasonGiven,
+    SlaBreachReasonSaved,
+    SlaTenantSettingsSaved,
+)
 from app.modules.sla.infra.models import (
     SlaBreachReason,
     SlaRecordBreachReason,
     SlaTenantSettings,
 )
 from app.modules.sla.service.access import MANAGE, require
+from app.shared.events import record_event
 from app.shared.reporting import register_names
 
 LANGUAGES = frozenset({"en", "ar", "ur"})
@@ -82,6 +88,12 @@ async def add_reason(
     )
     session.add(row)
     await session.flush()
+    await record_event(
+        session,
+        SlaBreachReasonSaved(reason_id=row.id, changed_fields=["labels", "enabled"]),
+        aggregate_id=row.id,
+        aggregate_version=row.version,
+    )
     return row
 
 
@@ -106,13 +118,37 @@ async def change_reason(
     if errors:
         raise ValidationFailed(errors=errors)
     if "enabled" in values and values["enabled"] is not None:
-        row.enabled = bool(values["enabled"])
+        enabling = bool(values["enabled"])
+        if (
+            not enabling
+            and row.enabled
+            and (await settings(session)).ask_breach_reason
+            and await _enabled_count(session) <= 1
+        ):
+            # Lane C: asking with nothing to choose would make every breached record unresolvable.
+            raise ValidationFailed(errors=[_field("enabled", "last_breach_reason")])
+        row.enabled = enabling
     if "position" in values and values["position"] is not None:
         row.position = int(values["position"])
     row.version += 1
     row.updated_by = subject.user_id
     await session.flush()
+    await record_event(
+        session,
+        SlaBreachReasonSaved(reason_id=row.id, changed_fields=sorted(values)),
+        aggregate_id=row.id,
+        aggregate_version=row.version,
+    )
     return row
+
+
+async def _enabled_count(session: AsyncSession) -> int:
+    rows = await session.scalars(
+        select(SlaBreachReason.id).where(
+            SlaBreachReason.enabled.is_(True), SlaBreachReason.deleted_at.is_(None)
+        )
+    )
+    return len(list(rows))
 
 
 # --- tenant settings --------------------------------------------------------------------------
@@ -124,6 +160,29 @@ async def settings(session: AsyncSession) -> SlaTenantSettings:
     if found is not None:
         return found
     return SlaTenantSettings(ask_breach_reason=False, version=0)
+
+
+def _pause_columns(
+    values: Mapping[str, Any], subject: Subject, now: datetime, errors: list[FieldError]
+) -> dict[str, Any]:
+    """REQ-SLA-026: off (null), or on with a reason and an end within 30 days."""
+    until = values["escalations_paused_until"]
+    if until is None:
+        return {
+            "escalations_paused_until": None,
+            "escalations_pause_reason": None,
+            "escalations_paused_by": None,
+        }
+    reason = " ".join(str(values.get("escalations_pause_reason") or "").split())
+    if until <= now or until > now + PAUSE_MAX:
+        errors.append(_field("escalations_paused_until", "out_of_range"))
+    if not reason or len(reason) > REASON_MAX:
+        errors.append(_field("escalations_pause_reason", "required"))
+    return {
+        "escalations_paused_until": until,
+        "escalations_pause_reason": reason,
+        "escalations_paused_by": subject.user_id,
+    }
 
 
 async def change_settings(
@@ -146,25 +205,11 @@ async def change_settings(
     columns: dict[str, Any] = {}
     if "ask_breach_reason" in values and values["ask_breach_reason"] is not None:
         columns["ask_breach_reason"] = bool(values["ask_breach_reason"])
+        if columns["ask_breach_reason"] and await _enabled_count(session) == 0:
+            # Lane C: asking with no reason to choose would block every breached resolve.
+            errors.append(_field("ask_breach_reason", "no_breach_reasons"))
     if "escalations_paused_until" in values:
-        until = values["escalations_paused_until"]
-        reason = " ".join(str(values.get("escalations_pause_reason") or "").split())
-        if until is None:
-            columns |= {
-                "escalations_paused_until": None,
-                "escalations_pause_reason": None,
-                "escalations_paused_by": None,
-            }
-        else:
-            if until <= now or until > now + PAUSE_MAX:
-                errors.append(_field("escalations_paused_until", "out_of_range"))
-            if not reason or len(reason) > REASON_MAX:
-                errors.append(_field("escalations_pause_reason", "required"))
-            columns |= {
-                "escalations_paused_until": until,
-                "escalations_pause_reason": reason,
-                "escalations_paused_by": subject.user_id,
-            }
+        columns |= _pause_columns(values, subject, now, errors)
     if errors:
         raise ValidationFailed(errors=errors)
     row = await session.scalar(select(SlaTenantSettings))
@@ -176,6 +221,12 @@ async def change_settings(
     row.version = (row.version or 0) + 1
     row.updated_by = subject.user_id
     await session.flush()
+    await record_event(
+        session,
+        SlaTenantSettingsSaved(changed_fields=sorted(columns)),
+        aggregate_id=uuid.UUID(int=0),
+        aggregate_version=row.version,
+    )
     return row
 
 
@@ -228,6 +279,12 @@ async def give_reason(  # noqa: PLR0913 - the record, the reason and who gives i
     else:
         row.reason_id, row.given_by, row.given_at = reason_id, subject.user_id, now
     await session.flush()
+    await record_event(
+        session,
+        SlaBreachReasonGiven(record_type=record_type, record_id=record_id, reason_id=reason_id),
+        aggregate_id=record_id,
+        aggregate_version=None,
+    )
     return row
 
 

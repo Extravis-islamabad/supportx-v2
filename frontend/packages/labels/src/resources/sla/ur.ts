@@ -5,6 +5,7 @@ export const ur: LabelResource = {
   'erasure_count.nothing_held': 'فرد کا اپنا کچھ محفوظ نہیں',
   'sla.breach_reason.ask': 'ایس ایل اے کی خلاف ورزی کیوں ہوئی؟',
   'sla.breach_reason.choose': 'ایک وجہ منتخب کریں',
+  'sla.breach_reason.required': 'لازمی: سب سے موزوں وجہ منتخب کریں۔',
   'sla.breach_reasons.add': 'وجہ شامل کریں',
   'sla.breach_reasons.ask': 'خلاف ورزی والا ریکارڈ حل کرنے سے پہلے وجہ پوچھیں',
   'sla.breach_reasons.disabled': 'غیر فعال',
