@@ -22,12 +22,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import require_permission, require_signed_in
+from app.core.config import get_settings
 from app.core.database import TenantSession
 from app.core.errors import Unauthenticated
 from app.core.recent_auth import RecentAuth
+from app.modules import organization
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access.domain.policy import Subject
-from app.modules.identity_access.infra.models import UserPreview
+from app.modules.identity_access.infra.models import User, UserPreview
 from app.modules.identity_access.service import previews as service
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
@@ -74,10 +76,32 @@ class UserPreviewOut(BaseModel):
         )
 
 
+class UserPreviewPersonOut(BaseModel):
+    """Whom the preview shows: id and display name only (lane B's condition 4)."""
+
+    id: uuid.UUID
+    display_name: str
+
+
+class UserPreviewClaimedOut(UserPreviewOut):
+    """The preview now bound to this session, whom it shows, and the server's time.
+
+    `server_time` lets the portal count down from `ends_at` without trusting the browser's clock
+    (lane C); the server's own 403 at the end stays the authority.
+    """
+
+    person: UserPreviewPersonOut
+    server_time: datetime
+
+
 class UserPreviewStartedOut(UserPreviewOut):
     """A new preview and its one-time handoff (60 s; only in its own answer, null in a replay)."""
 
     handoff: str | None
+    open_url: str = Field(
+        description="The tenant's portal preview page; the console adds '#<handoff>'. Built on "
+        "the server from the tenant's portal address, never the request's host."
+    )
 
 
 class UserPreviewClaimIn(BaseModel):
@@ -130,7 +154,12 @@ async def start_preview(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         )
         handoff.append(started.handoff)
         _audit_people(note, started.preview)
-        out = UserPreviewStartedOut(**UserPreviewOut.of(started.preview).model_dump(), handoff=None)
+        brand = await organization.email_branding(session, get_settings(), subject.tenant_id, "en")
+        out = UserPreviewStartedOut(
+            **UserPreviewOut.of(started.preview).model_dump(),
+            handoff=None,
+            open_url=f"{brand.portal_url}preview",
+        )
         return Created(body=out.model_dump(mode="json"))
 
     response = await idempotency.run(body, go, status_code=status.HTTP_201_CREATED)
@@ -150,15 +179,23 @@ async def claim_preview(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     note: Annotated[
         AuditNote, audited("identity_access.preview_claimed", object_type="user_preview")
     ],
-) -> UserPreviewOut:
+) -> UserPreviewClaimedOut:
     """Bind the preview to this session (403 `preview_handoff_invalid`); the handoff is burnt."""
     found = await request.app.state.auth.session_for(request)
     if found is None:
         raise Unauthenticated
-    row = await service.claim(session, subject.user_id, found[0], body.handoff, _now(request))
+    now = _now(request)
+    row = await service.claim(session, subject.user_id, found[0], body.handoff, now)
     _audit_people(note, row)
+    person = await session.get(User, row.person_id)
     response.headers.update(NO_STORE)
-    return UserPreviewOut.of(row)
+    return UserPreviewClaimedOut(
+        **UserPreviewOut.of(row).model_dump(),
+        person=UserPreviewPersonOut(
+            id=row.person_id, display_name=person.display_name if person else ""
+        ),
+        server_time=now,
+    )
 
 
 @router.post("/{preview_id}/end", summary="End a preview")

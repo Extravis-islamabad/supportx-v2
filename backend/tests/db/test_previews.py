@@ -252,3 +252,57 @@ async def test_a_session_opened_without_a_user_cannot_write_in_a_preview(bff: Bf
 async def _side_write(database: "Database", tenant_id: uuid.UUID) -> None:
     async with database.tenant_session(TenantContext(tenant_id)) as session:
         await session.execute(text("UPDATE user_previews SET version = version WHERE true"))
+
+
+async def test_auth_me_shows_the_person_to_the_preview_and_keeps_the_session_the_admins(
+    bff: Bff,
+) -> None:
+    """Lane B's conditions 1-3: one resolver; the person's id, name, roles, permissions; the
+    session's own fields (CSRF token) the admin's; never the person's e-mail."""
+    _, person_id, preview_id, _ = await _claimed(bff)
+    own = (await bff.me()).json()
+    seen = await bff.client.get("/api/v1/auth/me", headers={"X-SupportX-Preview": preview_id})
+    assert seen.status_code == 200, seen.text
+    body = seen.json()
+    assert body["user"]["id"] == str(person_id)
+    assert body["user"]["roles"] == ["requester"]
+    assert body["user"]["email"] == ""
+    assert body["csrf_token"] == own["csrf_token"]  # the admin's session
+    assert body["preview"]["id"] == preview_id
+    assert body["preview"]["person"]["id"] == str(person_id)
+    keys = {p["key"] for p in body["permissions"]}
+    assert "users.view" not in keys  # the requester's, not the admin's
+    assert own["preview"] is None  # without the header: the admin's own view, unchanged
+    assert any(p["key"] == "users.view" for p in own["permissions"])
+    foreign = await bff.client.get(
+        "/api/v1/auth/me", headers={"X-SupportX-Preview": str(uuid.uuid4())}
+    )
+    assert (foreign.status_code, foreign.json()["code"]) == (403, "preview_ended")
+
+
+async def test_the_other_auth_routes_ignore_the_header(bff: Bff) -> None:
+    """Condition 3: logout with the header signs the admin's portal session out and ends it."""
+    _, _, preview_id, _ = await _claimed(bff)
+    out = await bff.client.post(
+        "/api/v1/auth/logout",
+        headers={"X-CSRF-Token": await bff.csrf(), "X-SupportX-Preview": preview_id},
+    )
+    assert out.status_code == 204, out.text
+    rows = await _sql(
+        bff, "SELECT end_reason FROM user_previews WHERE id = $1", uuid.UUID(preview_id)
+    )
+    assert rows[0]["end_reason"] == "signed_out"
+
+
+async def test_the_claim_names_the_person_and_the_start_gives_the_portal_address(
+    bff: Bff,
+) -> None:
+    admin, person_id, started = await _started(bff)
+    assert str(started["open_url"]).endswith("/preview")
+    assert "#" not in str(started["open_url"])
+    assert (await bff.login(admin, app="portal")).status_code in (302, 303)
+    claimed = await _write(bff, f"{PREVIEWS}/claim", {"handoff": started["handoff"]})
+    body = claimed.json()
+    assert body["person"]["id"] == str(person_id)
+    assert set(body["person"]) == {"id", "display_name"}
+    assert body["server_time"]
