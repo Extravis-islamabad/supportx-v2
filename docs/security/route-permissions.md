@@ -299,6 +299,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/catalog/categories` | signed_in | - | `service_request` (module) |
 | DELETE | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/categories/{target_id}/audience` | signed_in | - | `service_request` (module) |
+| PUT | `/api/v1/catalog/categories/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items/names` | signed_in | - | `service_request` (module) |
@@ -308,6 +310,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items/{item_id}/copy` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
+| PUT | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/starter` | signed_in | - | `service_request` (module) |

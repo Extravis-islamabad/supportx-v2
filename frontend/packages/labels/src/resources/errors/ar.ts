@@ -380,6 +380,9 @@ export const ar: LabelResource = {
   'errors.field.asset_type_not_consumable': 'اختر نوع منتج مستهلك.',
   'errors.field.assignment_from_identity_provider':
     'هذه الصلاحية مصدرها ربط مجموعة. تتغير عندما تتغير مجموعة الشخص، أو عندما يزيل مسؤول الربط.',
+  'errors.field.audience_principal_unknown':
+    'هذا الموقع أو القسم أو المجموعة أو الدور أو الشخص لم يعد موجودًا.',
+  'errors.field.audience_rule_duplicate': 'هذه القاعدة موجودة بالفعل في القائمة.',
   'errors.field.auto_close_needs_notifications':
     'يحتاج الإغلاق التلقائي إلى إشعارات مقدّمي الطلبات: لا توجد بعد قناة تُبلغ مقدّمي الطلبات بالحل.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',
@@ -404,6 +407,7 @@ export const ar: LabelResource = {
   'errors.field.catalog_item_limit_reached':
     'سبق أن طلبت هذا ضمن الحد المسموح ({{limit}} خلال {{days}} يومًا): راجع {{earlier}}.',
   'errors.field.catalog_item_limit_reached_unnamed': 'لا يمكن طلب هذا العنصر لهذا الشخص حاليًا.',
+  'errors.field.catalog_item_not_for_person': 'هذا العنصر غير متاح للشخص الذي تطلب له.',
   'errors.field.catalog_item_not_found': 'اختر عنصرًا من الكتالوج متاحًا لك.',
   'errors.field.catalog_item_not_requestable': 'اختر عنصر خدمة منشورًا يمكن للأشخاص طلبه.',
   'errors.field.catalog_too_deep': 'لفئات الكتالوج أربعة مستويات كحد أقصى.',
