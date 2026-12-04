@@ -429,6 +429,8 @@ export const ur: LabelResource = {
   'errors.field.brand_image_too_small': 'یہ تصویر بہت چھوٹی ہے: ہر طرف کم از کم 16 پکسل۔',
   'errors.field.brand_image_unreadable':
     'یہ تصویر پڑھی نہیں جا سکی۔ PNG، JPEG، WebP یا ICO فائل استعمال کریں۔',
+  'errors.field.breach_reason_required':
+    'ایس ایل اے کی خلاف ورزی ہوئی: حل کرنے سے پہلے وجہ بتائیں۔',
   'errors.field.bucket_not_allowed':
     'صرف تاریخ والی فیلڈز کو دن، ہفتے یا مہینے کے مطابق گروپ کیا جا سکتا ہے۔',
   'errors.field.bucket_required':
@@ -545,6 +547,7 @@ export const ur: LabelResource = {
   'errors.field.end_before_start': 'اختتامی تاریخ آغاز کی تاریخ سے پہلے ہے۔',
   'errors.field.end_or_duration_required': 'اختتامی وقت یا دورانیہ درج کریں۔',
   'errors.field.english_label_required': 'انگریزی نام ضروری ہے۔',
+  'errors.field.english_required': 'کم از کم انگریزی نام دیں۔',
   'errors.field.english_text_required':
     'انگریزی متن شامل کریں: جہاں ترجمہ نہ ہو وہاں یہی دکھایا جاتا ہے۔',
   'errors.field.erasure_confirm_name_mismatch':
@@ -956,6 +959,7 @@ export const ur: LabelResource = {
   'errors.field.unknown_reference': 'یہاں بتایا گیا کوئی شخص یا گروپ اب موجود نہیں۔',
   'errors.field.unknown_role': 'یہ کردار یہاں موجود نہیں۔ فہرست میں سے کوئی منتخب کریں۔',
   'errors.field.unknown_section': 'اس فارم میں یہ حصہ نہیں ہے۔',
+  'errors.field.unknown_site': 'ایسی سائٹ منتخب کریں جو موجود ہو اور استعمال میں ہو۔',
   'errors.field.unknown_sort_field': 'فہرست کو اس فیلڈ کے لحاظ سے ترتیب نہیں دیا جا سکتا۔',
   'errors.field.unknown_stage': 'اس قسم میں ایسا کوئی مرحلہ نہیں۔',
   'errors.field.unknown_time_zone': 'فہرست سے ٹائم زون منتخب کریں۔',

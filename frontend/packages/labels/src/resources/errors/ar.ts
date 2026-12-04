@@ -392,6 +392,7 @@ export const ar: LabelResource = {
   'errors.field.brand_image_too_small': 'هذه الصورة صغيرة جدًا: 16 بكسل على الأقل في كل جانب.',
   'errors.field.brand_image_unreadable':
     'تعذّرت قراءة هذه الصورة. استخدم ملف PNG أو JPEG أو WebP أو ICO.',
+  'errors.field.breach_reason_required': 'تم تجاوز اتفاقية مستوى الخدمة: اذكر السبب قبل الحل.',
   'errors.field.bucket_not_allowed':
     'لا يمكن التجميع حسب اليوم أو الأسبوع أو الشهر إلا لحقول التاريخ.',
   'errors.field.bucket_required':
@@ -498,6 +499,7 @@ export const ar: LabelResource = {
   'errors.field.end_before_start': 'تاريخ الانتهاء قبل تاريخ البدء.',
   'errors.field.end_or_duration_required': 'أدخل وقت انتهاء أو مدة.',
   'errors.field.english_label_required': 'الاسم بالإنجليزية مطلوب.',
+  'errors.field.english_required': 'أدخل اسمًا بالإنجليزية على الأقل.',
   'errors.field.english_text_required': 'أضف النص الإنجليزي: يظهر حيثما لا توجد ترجمة.',
   'errors.field.erasure_confirm_name_mismatch': 'اكتب اسم الشخص كما يظهر تمامًا.',
   'errors.field.erasure_keep_file_unknown': 'لم يرفع هذا الشخص هذا الملف.',
@@ -877,6 +879,7 @@ export const ar: LabelResource = {
   'errors.field.unknown_reference': 'لم يعد أحد الأشخاص أو المجموعات المذكورة هنا موجودًا.',
   'errors.field.unknown_role': 'هذا الدور غير موجود هنا. اختر دورًا من القائمة.',
   'errors.field.unknown_section': 'لا يحتوي هذا النموذج على هذا القسم.',
+  'errors.field.unknown_site': 'اختر موقعًا موجودًا وقيد الاستخدام.',
   'errors.field.unknown_sort_field': 'لا يمكن ترتيب القائمة حسب هذا الحقل.',
   'errors.field.unknown_stage': 'لا توجد مرحلة بهذا الاسم لهذا النوع.',
   'errors.field.unknown_time_zone': 'اختر منطقة زمنية من القائمة.',

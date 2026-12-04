@@ -25,7 +25,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, ValidationFailed
-from app.modules import metadata
+from app.modules import metadata, sla
 from app.modules.work_items.domain.closure import (
     CLOSURE_CODE,
     MOVE_FIELDS,
@@ -172,6 +172,14 @@ async def before_move(
         # D-154 "E1 follows d" (Haider, 2026-11-10): a request is fulfilled only by someone.
         # Nobody is assigned for it; the automatic fulfilment waits too ("Ready to fulfil").
         raise _refused([("technician_id", "fulfiller_required", {})])
+    if (
+        action == RESOLVE
+        and (record.first_response_breached or record.resolution_breached)
+        and await sla.breach_reason_needed(session, record.type, record.id, breached=True)
+    ):
+        # REQ-SLA-021 AC1: with the tenant asking, a breached record resolves only once its
+        # assignee says why (PUT .../sla/breach-reason; the console asks, then retries).
+        raise _refused([("sla_breach_reason", "breach_reason_required", {})])
     if (
         action == CLOSE
         and record.type == WorkItemTypeCode.PROBLEM

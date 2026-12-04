@@ -18,6 +18,9 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # REQ-SLA-007: a site's SLA policies mode.
+    "SlaSiteModeIn.mode": "sla_site_mode",
+    "SlaSiteModeOut.mode": "sla_site_mode",
     # REQ-CAT-022: what happens to a request over its item's limit.
     "CatalogItemIn.over_limit": "catalog_over_limit",
     "CatalogItemOut.over_limit": "catalog_over_limit",
