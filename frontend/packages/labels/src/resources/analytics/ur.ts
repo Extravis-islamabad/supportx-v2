@@ -707,6 +707,8 @@ export const ur: LabelResource = {
   'report_schedule_result.owner_not_allowed': 'اس کا مالک اب رپورٹس شیڈول نہیں کر سکتا۔',
   'report_schedule_result.paused_by_owner': 'اس کے مالک نے روک دیا۔',
   'report_schedule_result.pdf_not_available': 'اس سرور پر PDF دستیاب نہیں۔',
+  'report_schedule_result.people_measures_not_permitted':
+    'روکا گیا: رپورٹ انفرادی افراد کے اعداد دکھاتی ہے جو اس کا مالک اب نہیں دیکھ سکتا۔',
   'report_schedule_result.report_failed': 'رپورٹ نہیں بن سکی۔',
   'report_schedule_result.report_not_allowed': 'وصول کنندہ یہ رپورٹ نہیں چلا سکتا۔',
   'report_schedule_result.report_removed': 'رپورٹ حذف ہو گئی یا اب اس کے مالک کے ساتھ شیئر نہیں۔',

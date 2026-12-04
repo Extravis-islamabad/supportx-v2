@@ -691,6 +691,8 @@ export const ar: LabelResource = {
   'report_schedule_result.owner_not_allowed': 'لم يعد بإمكان مالكه جدولة التقارير.',
   'report_schedule_result.paused_by_owner': 'أوقفه مالكه مؤقتًا.',
   'report_schedule_result.pdf_not_available': 'PDF غير متاح على هذا الخادم.',
+  'report_schedule_result.people_measures_not_permitted':
+    'متوقف مؤقتًا: يعرض التقرير أرقامًا عن أشخاص بأعينهم لم يعد بإمكان مالكه رؤيتها.',
   'report_schedule_result.report_failed': 'تعذّر إنشاء التقرير.',
   'report_schedule_result.report_not_allowed': 'لا يمكن للمستلم تشغيل هذا التقرير.',
   'report_schedule_result.report_removed': 'حُذف التقرير أو لم يعد مشاركًا مع مالكه.',

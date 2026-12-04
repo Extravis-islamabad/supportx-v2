@@ -88,7 +88,12 @@ export interface WidgetProps {
 
 /** One widget: a KPI tile or a chart, live, in the viewer's scope (REQ-DSH-007..016, 024). */
 // A field or figure the viewer's roles withhold (ADR-047 §5): said as such, never blank or zero.
-const NOT_PERMITTED = new Set(['field_not_permitted', 'measure_not_permitted']);
+// A per-person figure (REQ-DSH-040) is the same: "not available to you".
+const NOT_PERMITTED = new Set([
+  'field_not_permitted',
+  'measure_not_permitted',
+  'people_measures_not_permitted',
+]);
 
 // Read by screen readers, never seen.
 const HIDDEN = {
