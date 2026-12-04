@@ -3437,6 +3437,12 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   note (not in #647's closed note codes); a catch-up right after the breaker closes.
   **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
   can't arrive under a fresh delivery ID inside the five-minute window.
+- [~] **INT-047 — Open in MonetX (lane B, migration 0228; Release 1, D-196).** MonetX has no
+  stable deep links yet (the coordinator's ruling (c), 2026-12-04): each connection keeps a
+  problem and a device link template (`{problem_id}`, `{host_id}`) an admin sets, validated as
+  http(s) on the connection's own host and port, values percent-encoded; `GET /monitoring/links`
+  for CIs and incidents (viewer's visibility); the CI page's "Open in MonetX"; `MonetxLink` for
+  lane A's incident page. Haider is asked for real URL entry points in MonetX (then defaults).
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 
