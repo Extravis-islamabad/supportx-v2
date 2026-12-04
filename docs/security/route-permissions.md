@@ -906,6 +906,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | POST | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/connections/{connection_id}/test` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| GET | `/api/v1/monitoring/connections/{connection_id}/unmapped-groups` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | POST | `/api/v1/monitoring/connections/{connection_id}/webhook-secret` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/health` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (permission) |
 | POST | `/api/v1/monitoring/webhooks/{tenant_id}/{connection_id}` | public | - | - |

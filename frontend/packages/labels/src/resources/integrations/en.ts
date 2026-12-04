@@ -517,6 +517,9 @@ export const en = {
   'monitoring.policy.account_help':
     'Incidents are made as this account. It needs to create, view, edit, assign, re-prioritise and resolve incidents, and to view the CMDB.',
   'monitoring.policy.add_group': 'Add a host group',
+  'monitoring.policy.default_site': 'Default site',
+  'monitoring.policy.default_site_help':
+    "The incident's site when none of the problem's MonetX groups is mapped to a site.",
   'monitoring.policy.enabled': 'Make incidents from this connection',
   'monitoring.policy.enabled_help':
     'Turning this on needs a template and a service account with every right listed above.',
@@ -568,6 +571,15 @@ export const en = {
   'monitoring.severity.major': 'Major',
   'monitoring.severity.minor': 'Minor',
   'monitoring.severity.warning': 'Warning',
+  'monitoring.unmapped.counts': 'Devices: {{devices}}, problems: {{problems}}',
+  'monitoring.unmapped.help':
+    'Groups MonetX sent on devices or problems that have no SupportX site yet. Their incidents take the default site.',
+  'monitoring.unmapped.map': 'Map to site',
+  'monitoring.unmapped.mapped': 'Group mapped to the site.',
+  'monitoring.unmapped.none': 'Every MonetX group seen so far has a site.',
+  'monitoring.unmapped.pick_site': 'Choose a site',
+  'monitoring.unmapped.site_for': 'Site for MonetX group {{name}}',
+  'monitoring.unmapped.title': 'Unmapped MonetX groups',
   'monitoring.webhook.address': 'Webhook address',
   'monitoring.webhook.new_secret': 'New signing secret',
   'monitoring.webhook.no_secret':
