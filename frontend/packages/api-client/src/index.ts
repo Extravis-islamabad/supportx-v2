@@ -403,13 +403,16 @@ export {
 } from './customFields';
 export {
   monitoringKeys,
+  MONETX_LINK_IDS_MAX,
   useCreateMonitoringConnection,
+  useMonetxLinks,
   useMonitoringConnections,
   useTestMonitoringConnection,
   useUpdateMonitoringConnection,
   useProblemPolicy,
   useRotateWebhookSecret,
   useSaveProblemPolicy,
+  type MonetxLinks,
   type MonitoringConnection,
   type MonitoringConnectionInput,
   type MonitoringConnectionTest,

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
+  monitoringKeys,
   queryKeys,
   useChangeCiType,
   useCi,
@@ -15,16 +16,19 @@ import {
   useCopyCi,
   useCustomFields,
   useDeleteCi,
+  useMonetxLinks,
   useUpdateCi,
   ApiError,
   type Ci,
 } from '@supportx/api-client';
 import { applyServerErrors, useForm, zodResolver } from '@supportx/forms';
 import { useListFormat } from '@supportx/labels';
-import { useRecordChannel } from '@supportx/realtime';
+import { refreshQueries, useRecordChannel, useTenantChannel } from '@supportx/realtime';
 import {
   ConflictDialog,
   HeaderActions,
+  MonetxLink,
+  isSafeExternalUrl,
   NoAccess,
   NotInPlan,
   PropertiesPanel,
@@ -136,6 +140,19 @@ function CiRecord({ ci }: { ci: Ci }) {
   const [merging, setMerging] = useState(false);
   const [raising, setRaising] = useState<RaiseKind>();
   const { can } = useAccess();
+  const queryClient = useQueryClient();
+  // REQ-INT-047: the same device in MonetX, only when the server returns a link (AC2). A changed
+  // template or device mapping is heard on the tenant channel and the link refetches.
+  const monetx = useMonetxLinks({ ciIds: [ci.id] });
+  const monetxUrl = monetx.data?.cis[ci.id];
+  useTenantChannel(
+    (event) => {
+      if (event.type === 'monitoring.connections_changed') {
+        refreshQueries(queryClient, monitoringKeys.allLinks);
+      }
+    },
+    { covers: [monitoringKeys.allLinks] },
+  );
   // The CI as it read when the edit began: its version is the one the save sends (If-Match).
   const [opened, setOpened] = useState<Ci>(ci);
   const conflict = useConflict();
@@ -236,6 +253,24 @@ function CiRecord({ ci }: { ci: Ci }) {
                 {t('actions.edit')}
               </WriteButton>
             ) : undefined
+          }
+          buttons={
+            monetxUrl === undefined || !isSafeExternalUrl(monetxUrl)
+              ? []
+              : [
+                  {
+                    key: 'monetx',
+                    node: <MonetxLink url={monetxUrl} testId="ci-monetx-link" />,
+                    overflow: {
+                      key: 'monetx',
+                      label: t('monitoring.open_in_monetx'),
+                      testId: 'ci-monetx-link-more',
+                      onClick: () => {
+                        window.open(monetxUrl, '_blank', 'noopener,noreferrer');
+                      },
+                    },
+                  },
+                ]
           }
           more={[
             // Raise a work item about this CI (WP-053 S5c; REQ-CMDB-019): only the kinds the
