@@ -195,6 +195,16 @@ decisions D1-D13 (D-038).
    the frontend yet. WP-057 S5c-1a uses a module constant (`SSO_GROUP_MAPPINGS_READY`, deleted by
    S5c-1b) instead. The first lane that needs a real release flag sets OpenFeature up in its own
    PR, with lane B reviewing core.
+13. **Follow-up, lane B (lane C's #721 note, 2026-12-03):** a quick sign-in whose session path fails
+    with anything other than a policy refusal or `MfaEnrolmentDue` still leaves the Keycloak
+    session it opened. End it in a `finally` for every failure after the password grant.
+14. **Follow-up, lane B (after Release 1; from #740):** knowledge's `articles.settings_row` and
+    `article_types`, and organization's `instance.settings_row` and `default_desk`, still insert on
+    first read. PRT-032's preview seeds them at start (#739), but a read should never write. Move
+    them to lane C's pattern (#740): readers get unsaved defaults, only a change saves the row.
+15. **Follow-up, lane C (#728 review, ADR-055 §6):** after a long read-only spell, report schedules
+    send one late report each on restore. A run due more than `RESTORE_WINDOW` (24 h) ago should be
+    recorded as skipped (`stale_on_restore`) instead.
 
 Resolved 2026-10-22 — see `docs/DECISIONS.md`: monitoring scope (D-001), roadmap authority
 (D-002), local cluster tool (D-003), stack additions (D-004), v1 migration (D-005), Urdu (D-006),
