@@ -12,10 +12,11 @@ import {
   Table,
   Typography,
 } from 'antd';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import {
+  ASSET_BULK_MAX,
   ASSET_BULK_PROGRESS,
   assetBatchKeys,
   useAssetBulkJob,
@@ -27,6 +28,7 @@ import {
   useUnits,
   useVendors,
   type AssetBulkAction,
+  type AssetBulkMatching,
   type AssetBulkResult,
   type AssetMergeField,
   type AssetMergeSide,
@@ -38,7 +40,7 @@ import { nameOf } from '../admin/assets/shared';
 import { DepartmentPicker, UserPicker } from '../incidents/pickers';
 import { okFooter } from './dialogOk';
 import { useSiteNames } from './live';
-import { bulkChanges, reasonText } from './batch';
+import { bulkChanges, LIST_TOTAL_CAP, reasonText, type SelectAllOffer } from './batch';
 import { problemText } from './problemText';
 
 // Bulk actions and merging duplicates on the asset list (WP-049b S4b; REQ-AST-051, 052).
@@ -116,16 +118,62 @@ export function BulkProgress({ jobId }: { jobId: string }) {
 }
 
 /**
+ * "Every asset on this page is selected. Select all matching assets (N)" (REQ-AST-051, R1):
+ * offered once every row shown is ticked and more match. Over the cap the link says the limit
+ * and stays disabled, with the reason beside it in words (read with it by screen readers).
+ */
+export function SelectAllOfferBar({
+  offer,
+  shown,
+  onChoose,
+}: {
+  offer: SelectAllOffer;
+  shown: number;
+  onChoose: () => void;
+}) {
+  const t = useLabel();
+  const reasonId = useId();
+  if (offer.kind === 'none') return null;
+  return (
+    <Flex gap={8} wrap align="center" data-testid="assets-select-all-offer">
+      <Typography.Text>{t('assets.bulk.page_all', { total: shown })}</Typography.Text>
+      {offer.kind === 'offer' ? (
+        <Button type="link" onClick={onChoose} data-testid="assets-select-all">
+          {t('assets.bulk.select_all', { total: offer.count })}
+        </Button>
+      ) : (
+        <>
+          <Button type="link" disabled aria-describedby={reasonId} data-testid="assets-select-all">
+            {t('assets.bulk.select_all_over', { max: ASSET_BULK_MAX })}
+          </Button>
+          <Typography.Text type="secondary" id={reasonId} data-testid="assets-select-all-why">
+            {t(offer.capped ? 'assets.bulk.too_many_capped' : 'assets.bulk.too_many', {
+              total: offer.capped ? LIST_TOTAL_CAP : offer.count,
+              max: ASSET_BULK_MAX,
+            })}
+          </Typography.Text>
+        </>
+      )}
+    </Flex>
+  );
+}
+
+/**
  * Change many assets at once (REQ-AST-051): edit a few shared fields, change the state, assign
  * them, or move them to the trash. The server runs it as a job, as you; an asset you may not
- * change is skipped with the reason, shown here as it happens.
+ * change is skipped with the reason, shown here as it happens. With `matching` ("select all N"),
+ * the job is asked for the list's own query instead: the server picks the assets as the list
+ * shows them to you, at the start.
  */
 export function BulkActionsDialog({
   assetIds,
+  matching,
   open,
   onClose,
 }: {
   assetIds: string[];
+  /** Every asset matching the list, and how many the list counts. */
+  matching?: { query: AssetBulkMatching; count: number };
   open: boolean;
   onClose: () => void;
 }) {
@@ -170,7 +218,9 @@ export function BulkActionsDialog({
     if (changes === null) return;
     setProblem(null);
     start.mutate(
-      { key, action, assetIds, changes },
+      matching === undefined
+        ? { key, action, assetIds, changes }
+        : { key, action, matching: matching.query, changes },
       {
         onSuccess: (job) => {
           setJobId(job.id);
@@ -215,8 +265,10 @@ export function BulkActionsDialog({
         </>
       ) : (
         <Form layout="vertical" component="div">
-          <Typography.Paragraph>
-            {t('assets.bulk.selected', { total: assetIds.length })}
+          <Typography.Paragraph data-testid="asset-bulk-chosen">
+            {matching === undefined
+              ? t('assets.bulk.selected', { total: assetIds.length })
+              : t('assets.bulk.selected_matching', { total: matching.count })}
           </Typography.Paragraph>
           <Form.Item label={t('assets.bulk.action')}>
             <Radio.Group
