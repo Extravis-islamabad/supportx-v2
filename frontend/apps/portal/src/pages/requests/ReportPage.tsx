@@ -26,6 +26,7 @@ import { FormCard } from '../FormCard';
 import { FORM_COLUMN } from '../formColumn';
 import { AssetsField } from './AssetsField';
 import { isArticleId, lastSearch, readArticles, searchAsHtml, withRead } from '../knowledge/visit';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 const SUBJECT_MAX = 250;
 
@@ -231,17 +232,19 @@ export function ReportPage() {
               </Button>
             }
             primary={
-              <Button
-                type="primary"
-                size="large"
-                htmlType="submit"
-                disabled={!ready}
-                loading={report.isPending || files.sending}
-                aria-describedby={why === null ? undefined : 'portal-report-why'}
-                data-testid="portal-report-send"
-              >
-                {t('portal.report.send')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  type="primary"
+                  size="large"
+                  htmlType="submit"
+                  disabled={!ready}
+                  loading={report.isPending || files.sending}
+                  aria-describedby={why === null ? undefined : 'portal-report-why'}
+                  data-testid="portal-report-send"
+                >
+                  {t('portal.report.send')}
+                </Button>
+              </PreviewLocked>
             }
           />
         </Form>

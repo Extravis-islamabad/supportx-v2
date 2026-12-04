@@ -61,6 +61,7 @@ import { CostRatesCard, VIEW_COST_RATES } from './CostRatesCard';
 import { PersonPrivacy } from '../erasures/ErasureRequest';
 import { roleName } from '../roleName';
 import { personFieldKey } from './fields';
+import { PreviewPortalButton } from './PreviewPortalButton';
 
 /** Longest text per field: refused with the limit by the server, counted here (D-091). */
 const LENGTHS: Record<string, number> = {
@@ -188,6 +189,7 @@ export function PersonDrawer({ userId, onClose, onCreated }: PersonDrawerProps) 
               children: (
                 <Space direction="vertical" size="large" style={{ width: '100%' }}>
                   <PersonTags user={user} />
+                  <PreviewPortalButton person={user} />
                   <PersonForm key={user.id} user={user} own={own} />
                   {/* Actions that apply at once sit apart from the form that needs Save, after
                       it, the destructive one last (QA6S-PEO-03). */}

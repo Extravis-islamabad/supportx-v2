@@ -25,6 +25,7 @@ import {
 import { FormCard } from '../FormCard';
 import { FORM_COLUMN } from '../formColumn';
 import { MY_TASKS_CHANGED } from './MyTasksPage';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 type TaskField = NonNullable<PortalTask['fields']>[number];
 
@@ -188,16 +189,18 @@ export function TaskPage() {
               </Button>
             )}
             {fields.length > 0 && (
-              <Button
-                loading={update.isPending}
-                disabled={values === null}
-                onClick={() => {
-                  send();
-                }}
-                data-testid="portal-task-save"
-              >
-                {t('actions.save')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  loading={update.isPending}
+                  disabled={values === null}
+                  onClick={() => {
+                    send();
+                  }}
+                  data-testid="portal-task-save"
+                >
+                  {t('actions.save')}
+                </Button>
+              </PreviewLocked>
             )}
             <Button
               type="primary"

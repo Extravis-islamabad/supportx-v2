@@ -28,6 +28,7 @@ import { HelpfulVote } from './HelpfulVote';
 import { readingLanguage, topicName } from './model';
 import { KnowledgeUnavailable } from './shared';
 import { rememberRead } from './visit';
+import { usePreviewMode } from '../../preview/previewMode';
 
 const LANGUAGES: readonly KbLanguage[] = ['en', 'ar'];
 const FILES_OF = 'kb_article';
@@ -98,6 +99,7 @@ function ArticleView({
   files: NonNullable<ReturnType<typeof useRecordFiles>['data']>;
 }) {
   const t = useLabel();
+  const preview = usePreviewMode(); // PRT-032: files stay closed in a preview
   const { locale } = useAppearance();
   const { format } = useDateTime();
   const [wanted, setWanted] = useState<KbLanguage>(readingLanguage(locale));
@@ -192,7 +194,11 @@ function ArticleView({
           <Typography.Title level={2} id="portal-kb-files" style={{ fontSize: 18 }}>
             {t('files.title')}
           </Typography.Title>
-          <Attachments files={files} testId="portal-kb-attachments" />
+          <Attachments
+            files={files}
+            lockedReason={preview === null ? undefined : t('portal.preview.not_available')}
+            testId="portal-kb-attachments"
+          />
         </section>
       )}
       <div data-sx-no-print>

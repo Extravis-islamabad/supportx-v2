@@ -10,6 +10,7 @@ import {
   useDateTime,
   useLabel,
 } from '@supportx/ui';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 /**
  * A request's public conversation in the portal, with a reply box on one's own open request
@@ -65,24 +66,26 @@ export function RequestConversation({
             placeholder={t('portal.conversation.reply')}
             testId="portal-request-reply"
           />
-          <Button
-            type="primary"
-            size="large"
-            style={{ alignSelf: 'flex-start' }}
-            disabled={draft.replace(/<[^>]*>/g, '').trim() === ''}
-            loading={reply.isPending}
-            onClick={() => {
-              reply.mutate(draft, {
-                onSuccess: () => {
-                  setDraft('');
-                },
-                onError: reportError,
-              });
-            }}
-            data-testid="portal-request-reply-send"
-          >
-            {t('portal.conversation.send')}
-          </Button>
+          <PreviewLocked>
+            <Button
+              type="primary"
+              size="large"
+              style={{ alignSelf: 'flex-start' }}
+              disabled={draft.replace(/<[^>]*>/g, '').trim() === ''}
+              loading={reply.isPending}
+              onClick={() => {
+                reply.mutate(draft, {
+                  onSuccess: () => {
+                    setDraft('');
+                  },
+                  onError: reportError,
+                });
+              }}
+              data-testid="portal-request-reply-send"
+            >
+              {t('portal.conversation.send')}
+            </Button>
+          </PreviewLocked>
         </Flex>
       )}
     </section>

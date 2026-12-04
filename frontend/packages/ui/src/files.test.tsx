@@ -165,3 +165,20 @@ describe('inline images (REQ-INC-064 AC2)', () => {
     expect(images[1]?.getAttribute('src')).toBeNull();
   });
 });
+
+describe('attachments in a portal preview (PRT-032)', () => {
+  it('are disabled with the reason, and no download link is ever made', () => {
+    const fake = fakeApi({});
+    try {
+      renderUi(<Attachments files={[stored()]} lockedReason="Not available while previewing" />);
+      const download = screen.getByRole('button', { name: /Download: report\.pdf/ });
+      expect((download as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.click(download);
+      expect(fake.calls.some((c) => c.path.endsWith('/link'))).toBe(false);
+      const preview = screen.getByRole('button', { name: /Preview: report\.pdf/ });
+      expect((preview as HTMLButtonElement).disabled).toBe(true);
+    } finally {
+      fake.restore();
+    }
+  });
+});

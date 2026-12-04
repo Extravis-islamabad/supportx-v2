@@ -29,6 +29,8 @@ import {
 import { useListFormat } from '@supportx/labels';
 import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
 import { lengthLimit, reportError, useDateTime, useLabel } from '@supportx/ui';
+import { PreviewLocked } from '../../preview/PreviewLocked';
+import { usePreviewMode } from '../../preview/previewMode';
 
 // What waits for me and what I decided (under my approvals), and changes waiting for me (§8.3).
 const COVERS = [serviceRequestKeys.myApprovals, typeApprovalsKey('changes')] as const;
@@ -48,6 +50,8 @@ type Waiting = PendingApproval & { type: 'service-requests' | 'changes' };
  */
 export function ApprovalsPage() {
   const t = useLabel();
+  // PRT-032: a preview shows the decisions but never makes one (lane C).
+  const preview = usePreviewMode();
   const { format } = useDateTime();
   const queryClient = useQueryClient();
   const listFormat = useListFormat();
@@ -130,16 +134,18 @@ export function ApprovalsPage() {
           >
             {t('portal.approvals.pick_all', { max: BULK_MAX })}
           </Checkbox>
-          <Button
-            type="primary"
-            disabled={picked.length === 0}
-            onClick={() => {
-              setConfirming(true);
-            }}
-            data-testid="portal-approvals-approve-picked"
-          >
-            {t('portal.approvals.approve_picked', { count: picked.length })}
-          </Button>
+          <PreviewLocked>
+            <Button
+              type="primary"
+              disabled={picked.length === 0}
+              onClick={() => {
+                setConfirming(true);
+              }}
+              data-testid="portal-approvals-approve-picked"
+            >
+              {t('portal.approvals.approve_picked', { count: picked.length })}
+            </Button>
+          </PreviewLocked>
         </Space>
       )}
       <List
@@ -251,7 +257,7 @@ export function ApprovalsPage() {
           open
           title={t('portal.approvals.confirm_title', { count: chosen.length })}
           okText={t('portal.approvals.approve_picked', { count: chosen.length })}
-          okButtonProps={{ loading: approveMany.isPending }}
+          okButtonProps={{ loading: approveMany.isPending, disabled: preview !== null }}
           cancelText={t('actions.cancel')}
           onCancel={() => {
             setConfirming(false);
@@ -317,7 +323,7 @@ export function ApprovalsPage() {
           title={t(open.decision === 'approve' ? 'requests.approve' : 'requests.reject')}
           okText={t(open.decision === 'approve' ? 'requests.approve' : 'requests.reject')}
           okButtonProps={{
-            disabled: needed && comment.trim() === '',
+            disabled: (needed && comment.trim() === '') || preview !== null,
             loading: decide.isPending,
             danger: open.decision === 'reject',
           }}

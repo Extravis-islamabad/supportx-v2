@@ -236,6 +236,11 @@ export {
   type App,
   type ClientApp,
   type Connectivity,
+  currentPreviewId,
+  onPreviewEnded,
+  PREVIEW_HEADER,
+  previewApplies,
+  setPreviewId,
 } from './client';
 export {
   ApiError,
@@ -1935,3 +1940,10 @@ export {
   type ShownSurveyQuestion,
   type SurveyAnswers,
 } from './surveys';
+export {
+  useClaimPreview,
+  useEndPreview,
+  useStartPreview,
+  type PreviewClaimed,
+  type PreviewStarted,
+} from './previews';

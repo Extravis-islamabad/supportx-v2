@@ -16,6 +16,8 @@ import {
   call,
   currentClientApp,
   currentCsrfToken,
+  currentPreviewId,
+  PREVIEW_HEADER,
   reportConnectivity,
 } from './client';
 import { ApiError, asProblem } from './errors';
@@ -73,6 +75,9 @@ export function uploadFile(
     if (app !== null) request.setRequestHeader(CLIENT_HEADER, app);
     const csrf = currentCsrfToken();
     if (csrf !== null) request.setRequestHeader(CSRF_HEADER, csrf);
+    // PRT-032: an upload in a preview goes as the person, so the server refuses it (read-only).
+    const preview = currentPreviewId();
+    if (preview !== null) request.setRequestHeader(PREVIEW_HEADER, preview);
     request.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress !== undefined) {
         onProgress(event.loaded / event.total);

@@ -30,6 +30,50 @@ export function currentCsrfToken(): string | null {
 }
 
 /**
+ * A portal preview (PRT-032, D-143): while set, every call but the session layer's (`/auth/*`,
+ * except `/auth/me`) and the preview's own (`/identity/previews/*`) carries the header, so the
+ * server answers as the previewed person, read-only. Per tab, in memory (the portal keeps it in
+ * sessionStorage, never localStorage). The server ending it (`preview_ended`; a write refused
+ * as `preview_read_only` only shows its message) tells the listeners.
+ */
+export const PREVIEW_HEADER = 'X-SupportX-Preview';
+const PREVIEW_CODES = new Set(['preview_ended']);
+let previewId: string | null = null;
+type PreviewListener = (code: string) => void;
+const previewListeners = new Set<PreviewListener>();
+
+export function setPreviewId(id: string | null): void {
+  previewId = id;
+}
+
+export function currentPreviewId(): string | null {
+  return previewId;
+}
+
+/** Told when the server says the preview is over (or refused a write in it). */
+export function onPreviewEnded(listener: PreviewListener): () => void {
+  previewListeners.add(listener);
+  return () => previewListeners.delete(listener);
+}
+
+/** Whether a call to `path` carries the preview header (lane B's condition 3). */
+export function previewApplies(path: string): boolean {
+  if (path.startsWith(`${API_BASE}/identity/previews`)) return false;
+  if (path.startsWith(`${API_BASE}/auth/`)) return path === `${API_BASE}/auth/me`;
+  return true;
+}
+
+async function previewCode(response: Response): Promise<string | null> {
+  if (response.status !== 403) return null;
+  try {
+    const body = (await response.clone().json()) as { code?: unknown };
+    return typeof body.code === 'string' && PREVIEW_CODES.has(body.code) ? body.code : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The mobile app's session ID (ADR-044), sent in a header instead of a cookie. The web apps never
  * set it: their session stays in the HttpOnly cookie, out of JavaScript's reach.
  */
@@ -169,6 +213,9 @@ const conventions: Middleware = {
     request.headers.set('Accept', 'application/json');
     if (clientApp !== null) request.headers.set(CLIENT_HEADER, clientApp);
     if (sessionId !== null) request.headers.set(SESSION_HEADER, sessionId);
+    if (previewId !== null && previewApplies(new URL(request.url).pathname)) {
+      request.headers.set(PREVIEW_HEADER, previewId);
+    }
     const zone = currentTimeZone();
     if (zone !== undefined && !request.headers.has(TIME_ZONE_HEADER)) {
       request.headers.set(TIME_ZONE_HEADER, zone);
@@ -210,6 +257,14 @@ const conventions: Middleware = {
       }
     }
     observe(request, response);
+    if (request.headers.has(PREVIEW_HEADER)) {
+      const code = await previewCode(response);
+      if (code !== null) {
+        previewListeners.forEach((listener) => {
+          listener(code);
+        });
+      }
+    }
     // Nothing returned: the response is only read here. Returning it makes openapi-fetch check
     // `instanceof Response`, which fails for Expo's native fetch (its FetchResponse does not
     // extend the global Response), so every call from the mobile app threw after a 200.
