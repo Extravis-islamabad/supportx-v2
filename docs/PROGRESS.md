@@ -3458,7 +3458,8 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   /monitoring/connections/{id}/unmapped-groups` and a console panel that maps a group in place.
   Log: progress-log/2026-12-04-int-045-site-scope-lane-b.md. **R1 note:** AC2 ("customer B's
   problem makes customer B's incident") is not applicable until customers exist: SupportX has no
-  customer entity yet (coordinator's ruling). **Open:** the unmapped list refreshes on the
+  customer entity yet (coordinator's ruling; Haider's item 48, 2026-12-04: fine for R1, and a
+  customer concept is needed for MSP customers later). **Open:** the unmapped list refreshes on the
   tenant's monitoring signal (connections, topology runs, policies), not on each problem handled.
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
