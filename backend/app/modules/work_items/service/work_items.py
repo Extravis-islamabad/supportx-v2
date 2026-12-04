@@ -189,6 +189,7 @@ from app.modules.work_items.service import (
     custom_values,
     followers,
     record_roles,
+    request_limits,
     templates,
 )
 from app.modules.work_items.service import catalogue as config
@@ -2676,7 +2677,7 @@ async def _request_item(
             ]
         )
     try:
-        return await service_catalog.request_item(
+        item = await service_catalog.request_item(
             session,
             subject,
             uuid.UUID(str(given)),
@@ -2693,6 +2694,9 @@ async def _request_item(
                 )
             ]
         ) from error
+    # REQ-CAT-022: how often the person it is for may request it (refused, or an extra stage).
+    meant = values.get("on_behalf_of_id") or values.get("requester_id") or subject.user_id
+    return await request_limits.apply(session, subject, item, uuid.UUID(str(meant)))
 
 
 def _started(item: service_catalog.RequestItem | None, cat: Catalogue) -> sr_rules.Start | None:
