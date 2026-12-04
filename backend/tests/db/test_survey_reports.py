@@ -30,6 +30,9 @@ pytestmark = [pytest.mark.db, MODULE_LOOP]
 __all__ = ["module_world", "shared_world"]  # the fixtures, re-used
 
 RUN = "/reports/run"
+# D-203: anonymous survey results count closed weeks only. Eight days ago is always in an earlier
+# week, whatever today is and whichever day the week starts on.
+CLOSED_DAYS = 8
 
 
 async def _seed(world: World, org: Org) -> uuid.UUID:
@@ -45,19 +48,21 @@ async def _seed(world: World, org: Org) -> uuid.UUID:
     for sent, (invite, answered, test) in enumerate(rows):  # one real sending per round (0216)
         await world.sql(
             "INSERT INTO survey_invites (id, tenant_id, definition_id, version_number,"
-            " work_item_id, requester_id, expires_at, answered_at, is_test, round) VALUES"
-            " ($1, $2, $3, 1, $4, $5, now() + interval '1 day',"
-            " CASE WHEN $6 THEN now() END, $7, $8)",
+            " work_item_id, requester_id, expires_at, answered_at, is_test, round, sent_at)"
+            " VALUES ($1, $2, $3, 1, $4, $5, now() + interval '1 day',"
+            " CASE WHEN $6 THEN now() - make_interval(days => $9) END, $7, $8,"
+            " now() - make_interval(days => $9))",
             invite, org.tenant, definition, uuid.UUID(item["id"]), org.requester, answered, test,
-            sent,
+            sent, CLOSED_DAYS,
         )  # fmt: skip
         if not answered:
             continue
         response = uuid.uuid4()
         await world.sql(
             "INSERT INTO survey_responses (id, tenant_id, invite_id, definition_id,"
-            " work_item_id, level, channel) VALUES ($1, $2, $3, $4, $5, 'good', 'portal')",
-            response, org.tenant, invite, definition, uuid.UUID(item["id"]),
+            " work_item_id, level, channel, answered_at)"
+            " VALUES ($1, $2, $3, $4, $5, 'good', 'portal', now() - make_interval(days => $6))",
+            response, org.tenant, invite, definition, uuid.UUID(item["id"]), CLOSED_DAYS,
         )  # fmt: skip
         await world.sql(
             "INSERT INTO survey_answers (id, tenant_id, response_id, question_key, value_code)"
@@ -168,8 +173,13 @@ async def test_another_tenants_results_never_count(world: World) -> None:
 SETTINGS = "/surveys/settings"
 
 
-async def _anonymous(world: World, org: Org, channels: list[str]) -> uuid.UUID:
-    """An anonymous published survey answered once per entry of `channels`, about incidents."""
+async def _anonymous(
+    world: World, org: Org, channels: list[str], *, days_ago: int = CLOSED_DAYS
+) -> uuid.UUID:
+    """An anonymous published survey answered once per entry of `channels`, about incidents.
+
+    Sent and answered `days_ago` days ago: by default in a closed week (D-203).
+    """
     survey = await _published(world, org, anonymous=True)
     definition = uuid.UUID(survey["id"])
     item = await world.create(org, org.admin)
@@ -177,15 +187,17 @@ async def _anonymous(world: World, org: Org, channels: list[str]) -> uuid.UUID:
         invite, response = uuid.uuid4(), uuid.uuid4()
         await world.sql(
             "INSERT INTO survey_invites (id, tenant_id, definition_id, version_number,"
-            " work_item_id, requester_id, expires_at, answered_at, is_test, round, record_type)"
-            " VALUES ($1, $2, $3, 1, $4, $5, now() + interval '1 day', now(), false, $6,"
-            " 'incident')",
-            invite, org.tenant, definition, uuid.UUID(item["id"]), org.requester, sent,
+            " work_item_id, requester_id, expires_at, answered_at, is_test, round, record_type,"
+            " sent_at) VALUES ($1, $2, $3, 1, $4, $5, now() + interval '1 day',"
+            " now() - make_interval(days => $7), false, $6, 'incident',"
+            " now() - make_interval(days => $7))",
+            invite, org.tenant, definition, uuid.UUID(item["id"]), org.requester, sent, days_ago,
         )  # fmt: skip
         await world.sql(
             "INSERT INTO survey_responses (id, tenant_id, invite_id, definition_id,"
-            " work_item_id, level, channel) VALUES ($1, $2, $3, $4, $5, 'good', $6)",
-            response, org.tenant, invite, definition, uuid.UUID(item["id"]), channel,
+            " work_item_id, level, channel, answered_at)"
+            " VALUES ($1, $2, $3, $4, $5, 'good', $6, now() - make_interval(days => $7))",
+            response, org.tenant, invite, definition, uuid.UUID(item["id"]), channel, days_ago,
         )  # fmt: skip
         for question in ("overall", "speed"):  # two answers, still one person
             await world.sql(
@@ -348,7 +360,7 @@ async def test_d202_anonymous_results_refuse_day_dates_and_every_run_is_audited(
     assert len(await _audits(world, a)) == before + 1
 
 
-async def test_d202_the_builtin_survey_reports_run_this_month(world: World) -> None:
+async def test_d203_the_builtin_survey_reports_run_last_month(world: World) -> None:
     a = world.a
     viewer = await _viewer(world, a, "all")
     await _anonymous(world, a, ["portal"] * 5)
@@ -357,8 +369,44 @@ async def test_d202_the_builtin_survey_reports_run_this_month(world: World) -> N
     offered = {r["code"]: r["definition"] for r in library.json()["builtin"]}
     for code in ("survey_response_rate", "survey_responses_by_level", "survey_answers_by_question"):
         assert code in offered, code  # still offered with an anonymous survey present
-        assert offered[code]["filter"]["op"] == "this_month", code
+        assert offered[code]["filter"]["op"] == "last_month", code
         ran = await world.call(
             "POST", RUN, a, viewer, json={"definition": offered[code]}, headers=CONSOLE
         )
         assert ran.status_code == 200, (code, ran.text)
+
+
+# --- D-203: anonymous results count closed weeks only -------------------------------------------
+
+
+async def test_d203_a_response_this_week_counts_only_once_the_week_is_over(world: World) -> None:
+    """Haider, 2026-12-04 (D-203): only what falls before the current week counts, so a run
+    today and a run tomorrow never differ by this week's answers. A report kept to a survey
+    that is not anonymous counts this week too."""
+    b = world.b
+    viewer = await _viewer(world, b, "all")
+    closed = await _anonymous(world, b, ["portal"] * 5)
+    this_week = await _anonymous(world, b, ["portal"] * 6, days_ago=0)
+    for entity in (RESPONSE, ANSWER, INVITE):
+        counted = await _of(world, b, viewer, entity, closed)
+        assert len(counted["rows"]) == 1, (entity, counted)
+        assert counted["rows"][0]["values"][0] >= 5, (entity, counted)
+        waiting = await _of(world, b, viewer, entity, this_week)
+        assert waiting["rows"] == [], (entity, waiting)  # answered this week: not yet
+    # A survey that is not anonymous, kept to on its own, counts today's sendings at once.
+    named = await _seed(world, b)
+    await world.sql(
+        "UPDATE survey_invites SET sent_at = now(), answered_at = CASE WHEN answered_at IS NULL"
+        " THEN NULL ELSE now() END WHERE tenant_id = $1 AND definition_id = $2",
+        b.tenant, named,
+    )  # fmt: skip
+    today = await _of(world, b, viewer, INVITE, named)
+    assert len(today["rows"]) == 1, today
+    # "This week" itself is refused, with the reason.
+    refused = await _run(
+        world, b, viewer, RESPONSE, filter={"field": "answered_at", "op": "this_week"}
+    )
+    assert refused.status_code == 422, refused.text
+    assert {(e["field"], e["code"]) for e in refused.json()["errors"]} == {
+        ("filter", "survey_dates_whole_weeks")
+    }

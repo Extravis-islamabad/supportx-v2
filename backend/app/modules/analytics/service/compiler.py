@@ -8,8 +8,9 @@ SQL text. PostgreSQL dialect only for now; ClickHouse comes as a second dialect 
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any, NoReturn
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import (
     BigInteger,
@@ -97,8 +98,9 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     return Withheld(kept, shown, withheld, totals_withheld=hide_totals)
 
 
-# D-202: the date conditions and groupings a whole-weeks source allows.
-WHOLE_WEEK_OPS = frozenset({"this_week", "last_week", "this_month", "last_month"})
+# D-202: the date conditions and groupings a whole-weeks source allows. "This week" went with
+# D-203: only closed weeks count, so it would always be empty.
+WHOLE_WEEK_OPS = frozenset({"last_week", "this_month", "last_month"})
 NOT_A_RANGE = frozenset({"is_null", "is_not_null"})
 WHOLE_WEEK_BUCKETS = frozenset(
     {DateBucket.WEEK, DateBucket.MONTH, DateBucket.QUARTER, DateBucket.YEAR}
@@ -155,6 +157,31 @@ def check_whole_weeks(definition: ReportDefinition, source: ReportingSource) -> 
         dated_group = dimension is not None and dimension.kind == DimensionKind.DATETIME
         if dated_group and group.bucket not in WHOLE_WEEK_BUCKETS:
             _invalid(f"group_by[{index}]", WHOLE_WEEKS)
+
+
+def current_week_start(now: datetime, zone: str, week_start: str) -> datetime:
+    """The start of the current week in `zone`, by the tenant's first day of the week."""
+    local = now.astimezone(ZoneInfo(zone))
+    today = local.date()
+    offset = today.weekday() if week_start == "monday" else (today.weekday() + 1) % 7
+    return datetime.combine(today - timedelta(days=offset), time(0), tzinfo=ZoneInfo(zone))
+
+
+def closed_weeks_only(
+    definition: ReportDefinition, source: ReportingSource, now: datetime, zone: str, week_start: str
+) -> ColumnElement[bool] | None:
+    """D-203: on a whole-weeks source, only what falls before the current week counts.
+
+    None when it does not apply (no anonymous survey, or the report keeps to surveys that are
+    not anonymous, as for D-202).
+    """
+    small = source.small_groups
+    if small is None or not small.whole_weeks or small.closed_on is None:
+        return None
+    if pinned_to(definition.filter_json(), small.exempt):
+        return None
+    cut: ColumnElement[bool] = small.closed_on < current_week_start(now, zone, week_start)
+    return cut
 
 
 def _invalid(field: str, code: str) -> NoReturn:
@@ -469,6 +496,9 @@ def compile_report(
         if definition.filter is not None
         else true()
     )
+    closed = closed_weeks_only(definition, source, now, zone, week_start)
+    if closed is not None:
+        where = and_(where, closed)
     keys: list[ColumnElement[Any]] = []
     for index, group in enumerate(groups):
         column = source.fields.fields[group.field].column

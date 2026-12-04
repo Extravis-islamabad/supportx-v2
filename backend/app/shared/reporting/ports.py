@@ -55,6 +55,9 @@ class SmallGroups:
     # `exempt[0]` to values in `exempt[1]` (a survey that is not anonymous).
     whole_weeks: bool = False
     exempt: tuple[str, frozenset[str]] | None = None
+    # D-203: with `whole_weeks`, only rows whose `closed_on` falls before the start of the current
+    # week count (closed periods only), so nothing answered this week shows until it is over.
+    closed_on: ColumnElement[Any] | None = None
 
 
 @dataclass(frozen=True)

@@ -440,9 +440,10 @@ BUILTIN_REPORTS += (
 
 # Survey results (lane C, D-195; lane A's survey engine): who answered, how satisfied, what they
 # said, by survey. Never by person or record: the sources have no such field (migration 0218).
-# This calendar month: anonymous survey results take only whole weeks or wider (D-202).
-_SENT_MONTH = {"field": "sent_at", "op": "this_month"}
-_ANSWERED_MONTH = {"field": "answered_at", "op": "this_month"}
+# Last calendar month: anonymous survey results take whole weeks or wider (D-202) and count only
+# closed weeks (D-203), so "this month" would be empty in its first week.
+_SENT_MONTH = {"field": "sent_at", "op": "last_month"}
+_ANSWERED_MONTH = {"field": "answered_at", "op": "last_month"}
 BUILTIN_REPORTS += (
     _of(
         "survey_invite",

@@ -870,7 +870,7 @@ export const en = {
   'errors.field.support_ip_list_too_long': 'List at most 20 addresses or ranges.',
   'errors.field.support_text_too_long': 'This is too long.',
   'errors.field.survey_dates_whole_weeks':
-    'Anonymous survey results take only whole weeks or longer: filter dates by this or last week or month, and group dates by week, month, quarter or year.',
+    'Anonymous survey results count only finished weeks: filter dates by last week, this month or last month, and group dates by week, month, quarter or year. This week shows once it is over.',
   'errors.field.survey_definition_conflict':
     'Another enabled survey already serves this record type.',
   'errors.field.system_calendar_fixed':

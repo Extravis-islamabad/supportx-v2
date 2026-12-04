@@ -21,7 +21,9 @@ from app.modules.analytics.domain.widgets import BUILTIN_DASHBOARDS
 from app.modules.analytics.service.compiler import (
     available_measures,
     check_whole_weeks,
+    closed_weeks_only,
     compile_report,
+    current_week_start,
     drill_all,
     drill_filter,
     withhold_small_groups,
@@ -403,7 +405,8 @@ def _on(field: str, op: str, value: object = None) -> dict[str, object]:
 TODAY = _on("created_at", "today")
 # The report, then the field refused (None: allowed).
 WEEKS: list[tuple[str, dict[str, Any], str | None]] = [
-    ("this week", {"filter": _on("created_at", "this_week")}, None),
+    ("this week (D-203: never closed)", {"filter": _on("created_at", "this_week")}, "filter"),
+    ("last week", {"filter": _on("created_at", "last_week")}, None),
     ("last month", {"filter": _on("resolved_at", "last_month")}, None),
     ("whether a date is set", {"filter": _on("resolved_at", "is_null")}, None),
     ("the last 30 days", {"filter": _on("created_at", "last_n_days", 30)}, "filter"),
@@ -454,3 +457,51 @@ def test_d202_only_a_whole_weeks_source_is_limited() -> None:
     check_whole_weeks(days, _guarded(5))  # D-199 alone
     with pytest.raises(ValidationFailed):
         compile_report(days, _weeks(), now=NOW, zone="UTC")  # the compiler applies it
+
+
+# --- D-203: closed weeks only ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("now", "zone", "week_start", "start"),
+    [
+        # Friday 2026-12-04 10:00 UTC.
+        ("2026-12-04T10:00:00+00:00", "UTC", "monday", "2026-11-30T00:00:00+00:00"),
+        ("2026-12-04T10:00:00+00:00", "UTC", "sunday", "2026-11-29T00:00:00+00:00"),
+        # 15:00 on Friday in Karachi: the same week, starting at Karachi's midnight.
+        ("2026-12-04T10:00:00+00:00", "Asia/Karachi", "monday", "2026-11-30T00:00:00+05:00"),
+        # Sunday 23:30 UTC is Monday 04:30 in Karachi: a new week has started there.
+        ("2026-12-06T23:30:00+00:00", "Asia/Karachi", "monday", "2026-12-07T00:00:00+05:00"),
+        ("2026-12-06T23:30:00+00:00", "UTC", "monday", "2026-11-30T00:00:00+00:00"),
+        # On the first day of the week itself, the week starts that midnight.
+        ("2026-11-30T00:00:00+00:00", "UTC", "monday", "2026-11-30T00:00:00+00:00"),
+    ],
+)
+def test_d203_the_current_week_starts_in_the_tenant_s_zone_and_week(
+    now: str, zone: str, week_start: str, start: str
+) -> None:
+    found = current_week_start(datetime.fromisoformat(now), zone, week_start)
+    assert found == datetime.fromisoformat(start)
+
+
+def test_d203_closed_weeks_apply_only_where_whole_weeks_do() -> None:
+    plain = _definition(measures=["count"])
+    weeks = replace(
+        _source(),
+        small_groups=SmallGroups(
+            _T.c.technician_id,
+            5,
+            whole_weeks=True,
+            exempt=("priority", frozenset({"p2"})),
+            closed_on=_T.c.created_at,
+        ),
+    )
+    assert closed_weeks_only(plain, _source(), NOW, "UTC", "monday") is None
+    assert closed_weeks_only(plain, _guarded(5), NOW, "UTC", "monday") is None
+    cut = closed_weeks_only(plain, weeks, NOW, "UTC", "monday")
+    assert cut is not None
+    assert "items.created_at <" in str(cut)
+    pinned = _definition(measures=["count"], filter=_on("priority", "eq", "p2"))
+    assert closed_weeks_only(pinned, weeks, NOW, "UTC", "monday") is None
+    compiled = compile_report(plain, weeks, now=NOW, zone="UTC")
+    assert "items.created_at <" in _sql(compiled.totals)

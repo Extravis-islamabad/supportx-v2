@@ -252,19 +252,21 @@ def answer_rows(subject: Subject) -> Select[Any]:
 class _SurveySource:
     """One survey entity for reports."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913, PLR0917 - a source's parts, explicit, built once per entity
         self,
         entity: str,
         rows: Any,  # noqa: ANN401 - Callable[[Subject], Select[Any]]
         fields: ResourceFields,
         dimensions: Mapping[str, Dimension],
         protected: Any,  # noqa: ANN401 - SQL expression: an anonymous survey's response, or NULL
+        closed_on: Any,  # noqa: ANN401 - SQL column: the date that must fall in a closed week
     ) -> None:
         self._entity = entity
         self._rows = rows
         self._fields = fields
         self._dimensions = dimensions
         self._protected = protected
+        self._closed_on = closed_on
 
     @property
     def entity(self) -> str:
@@ -287,6 +289,7 @@ class _SurveySource:
         D-199: a group holding fewer than the tenant's minimum of anonymous surveys' responses
         (default 5, never below 3; lane A's survey settings) is withheld. D-202: dates only in
         whole calendar weeks or wider, unless the report keeps to surveys that are not anonymous.
+        D-203: and then only closed weeks count, up to the start of the current one.
         """
         if not isinstance(subject, Subject):
             raise TypeError(subject)
@@ -300,7 +303,7 @@ class _SurveySource:
         )
 
     async def _small_groups(self, session: AsyncSession) -> SmallGroups | None:
-        """D-199 and D-202 while the tenant has an anonymous survey, else None.
+        """D-199, D-202 and D-203 while the tenant has an anonymous survey, else None.
 
         Deleted surveys count too: their results stay protected.
         """
@@ -315,6 +318,7 @@ class _SurveySource:
             await anonymous_min_group(session),
             whole_weeks=True,
             exempt=(SURVEY, named),
+            closed_on=self._closed_on,
         )
 
 
@@ -326,13 +330,26 @@ SOURCES = (
         INVITE_FIELDS,
         INVITE_DIMENSIONS,
         _protected(SurveyInvite.id, SurveyInvite.answered_at.is_not(None)),
+        # D-203: sendings of closed weeks. Whether one was answered is as of now (the guide says
+        # so): an answer says only that someone answered, never what.
+        SurveyInvite.sent_at,
     ),
     _SurveySource(
-        RESPONSE, response_rows, RESPONSE_FIELDS, RESPONSE_DIMENSIONS, _protected(SurveyResponse.id)
+        RESPONSE,
+        response_rows,
+        RESPONSE_FIELDS,
+        RESPONSE_DIMENSIONS,
+        _protected(SurveyResponse.id),
+        SurveyResponse.answered_at,
     ),
     # Answers count their responses: one person's answers to several questions are one.
     _SurveySource(
-        ANSWER, answer_rows, ANSWER_FIELDS, ANSWER_DIMENSIONS, _protected(SurveyResponse.id)
+        ANSWER,
+        answer_rows,
+        ANSWER_FIELDS,
+        ANSWER_DIMENSIONS,
+        _protected(SurveyResponse.id),
+        SurveyResponse.answered_at,
     ),
 )
 
