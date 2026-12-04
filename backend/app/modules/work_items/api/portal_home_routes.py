@@ -3,13 +3,17 @@
 GET /api/v1/portal/summary   your open requests by status, approvals waiting, open tasks
 """
 
+import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_signed_in
+from app.core.config import get_settings
 from app.core.database import TenantSession
+from app.modules import organization
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain.portal import PortalStatus
@@ -68,6 +72,10 @@ class PortalSettingsOut(BaseModel):
     )
     profile_editing: bool = Field(description="Requesters may edit their own profile.")
     requester_reminders: bool = Field(description="Requesters get reminders of what waits.")
+    portal_url: str = Field(
+        description="The tenant's portal address, for the settings page's preview links "
+        "(REQ-PRT-031); ends with a slash."
+    )
     version: int
 
 
@@ -81,8 +89,13 @@ class PortalSettingsPatch(BaseModel):
     requester_reminders: bool | None = None
 
 
-def _settings_out(row: WorkItemPortalSettings) -> PortalSettingsOut:
+async def _settings_out(
+    session: AsyncSession, tenant_id: uuid.UUID, row: WorkItemPortalSettings
+) -> PortalSettingsOut:
+    # The same address the tenant's e-mails link to: its subdomain and the portal's base path.
+    brand = await organization.email_branding(session, get_settings(), tenant_id, "en")
     return PortalSettingsOut(
+        portal_url=brand.portal_url,
         search_sources=list(row.search_sources),  # type: ignore[arg-type]  # checked codes
         profile_editing=row.profile_editing,
         requester_reminders=row.requester_reminders,
@@ -95,10 +108,9 @@ async def get_portal_settings(
     session: TenantSession, subject: SignedIn, response: Response
 ) -> PortalSettingsOut:
     """Anyone signed in: the portal reads its search order and switches (no secrets here)."""
-    del subject
     row = await portal_settings.read(session)
     set_etag(response, row.version)
-    return _settings_out(row)
+    return await _settings_out(session, subject.tenant_id, row)
 
 
 @router.patch("/settings", summary="Change the portal's settings")
@@ -132,7 +144,7 @@ async def patch_portal_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependencie
         "new": {k: v[1] for k, v in changed.items()},
     }
     set_etag(response, row.version)
-    return _settings_out(row)
+    return await _settings_out(session, subject.tenant_id, row)
 
 
 __all__ = ["router"]

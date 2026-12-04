@@ -26,8 +26,11 @@ async def test_defaults_then_an_audited_change_that_stays_in_its_tenant(world: W
         "search_sources": ["items", "articles", "announcements", "requests"],
         "profile_editing": True,
         "requester_reminders": True,
+        "portal_url": first.json()["portal_url"],
         "version": 1,
     }
+    # REQ-PRT-031: the preview links' address, the tenant's portal (as its e-mails link to).
+    assert first.json()["portal_url"].endswith("/")
     stored = await world.sql(
         "SELECT count(*) AS n FROM work_item_portal_settings WHERE tenant_id = $1", a.tenant
     )
