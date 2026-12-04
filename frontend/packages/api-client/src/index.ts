@@ -402,7 +402,10 @@ export {
   type CustomFieldValidation,
 } from './customFields';
 export {
+  HEALTH_BATCH,
+  HEALTH_REFRESH_MS,
   monitoringKeys,
+  useCiHealth,
   useCreateMonitoringConnection,
   useMonitoringConnections,
   useTestMonitoringConnection,
@@ -410,6 +413,8 @@ export {
   useProblemPolicy,
   useRotateWebhookSecret,
   useSaveProblemPolicy,
+  type CiHealth,
+  type CiHealthAnswer,
   type MonitoringConnection,
   type MonitoringConnectionInput,
   type MonitoringConnectionTest,
