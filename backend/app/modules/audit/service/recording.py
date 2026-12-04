@@ -648,7 +648,9 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
                 ),
             },
         )
-        if outcome is AuditOutcome.REFUSED and context.user_id is not None:
+        # A preview's refusals are the read-only guardrail working (preview_read_only,
+        # preview_not_available), never someone probing: no probing alert (lane B's #739 review).
+        if outcome is AuditOutcome.REFUSED and context.user_id is not None and not previewing:
             await _check_probing(session, context.user_id, facts)
 
 

@@ -345,3 +345,55 @@ async def test_the_claim_names_the_person_and_the_start_gives_the_portal_address
     assert body["person"]["id"] == str(person_id)
     assert set(body["person"]) == {"id", "display_name"}
     assert body["server_time"]
+
+
+async def test_preview_refusals_never_raise_a_probing_alert(bff: Bff) -> None:
+    """Lane B's #739 review: what a preview is refused (the person's own rights, its
+    guardrail) is the preview working, never the admin probing: past the threshold, every
+    refusal is still audited as the admin, and no probing entry or alert is raised."""
+    _, _, preview_id, _ = await _claimed(bff)
+    tenant = bff.tenants[0]
+    await _sql(
+        bff,
+        "INSERT INTO audit_settings (tenant_id, retention_days, read_window_minutes,"
+        " refusal_threshold, refusal_window_minutes, read_categories)"
+        " VALUES ($1, 365, 60, 3, 60, '[]'::jsonb)"
+        " ON CONFLICT (tenant_id) DO UPDATE SET refusal_threshold = 3",
+        tenant,
+    )
+    [row] = await _sql(
+        bff,
+        "SELECT admin_id, now() AS began FROM user_previews WHERE id = $1",
+        uuid.UUID(preview_id),
+    )
+    header = {"X-SupportX-Preview": preview_id}
+    for path in sorted(
+        path
+        for method, path, _, _ in route_permissions.api_routes(bff.app)
+        if method == "GET"
+        and "{" not in path
+        and not path.startswith("/api/v1/auth/")
+        and path != "/api/v1/ready"
+    ):
+        await bff.client.get(path, headers=header)
+    refused = await _sql(
+        bff,
+        "SELECT count(*) AS n FROM audit_entries WHERE occurred_at >= $1 AND actor_id = $2"
+        " AND outcome = 'refused'",
+        row["began"],
+        row["admin_id"],
+    )
+    assert refused[0]["n"] >= 3, "the walk was refused past the threshold"
+    probing = await _sql(
+        bff,
+        "SELECT count(*) AS n FROM audit_entries WHERE occurred_at >= $1"
+        " AND action = 'audit.probing_detected'",
+        row["began"],
+    )
+    alerts = await _sql(
+        bff,
+        "SELECT count(*) AS n FROM outbox_events WHERE created_at >= $1"
+        " AND event_type = 'audit.alert.raised'",
+        row["began"],
+    )
+    assert (probing[0]["n"], alerts[0]["n"]) == (0, 0)
