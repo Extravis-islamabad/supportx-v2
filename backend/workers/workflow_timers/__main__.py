@@ -13,6 +13,7 @@ from temporalio.worker import Worker
 from app.core.database import Database, create_engine, database_ssl
 from app.core.logging import get_logger
 from app.core.modules import discover_modules
+from app.modules import licensing
 from app.modules.automation.infra.temporal import WorkflowInstanceWaker, connect, workflow_runner
 from workers import runtime
 from workers.workflow_timers.activities import WorkflowActivities
@@ -26,7 +27,7 @@ async def main(stop: asyncio.Event) -> None:
     if settings.database_url is None or settings.temporal_address is None:
         msg = "SUPPORTX_DATABASE_URL and SUPPORTX_TEMPORAL_ADDRESS must be set (make backend-env)"
         raise RuntimeError(msg)
-    discover_modules()  # record types register their facts and commands at import
+    modules = discover_modules()  # record types register their facts and commands at import
     started = asyncio.Event()
     ops = await runtime.start_ops(settings, ready=lambda: started.is_set() and not stop.is_set())
     database = Database(
@@ -39,6 +40,9 @@ async def main(stop: asyncio.Event) -> None:
         ),
         settings,  # its own settings on each session (is outgoing mail set up?)
     )
+    # The activities ask whether the tenant may write (ADR-055): the entitlement service has to
+    # be installed here, as in the consumers worker.
+    stop_entitlements = await licensing.start_worker_service(settings, database, modules)
     client = await connect(settings.temporal_address, settings.temporal_namespace)
     activities = WorkflowActivities(database)
     worker = Worker(
@@ -54,6 +58,7 @@ async def main(stop: asyncio.Event) -> None:
         async with worker:
             await stop.wait()
     finally:
+        await stop_entitlements()
         await database.dispose()
         await runtime.stop_ops(ops)
 

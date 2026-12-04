@@ -4,7 +4,8 @@ name: Security
 
 on:
   pull_request:
-    # ready_for_review: drafts run the secret scan only; marking ready runs the audits too.
+    # ready_for_review: drafts run the secret scan only; marking ready runs the audits too. A
+    # draft is judged by its live state (.github/actions/pr-state), never this payload.
     types: [opened, synchronize, reopened, ready_for_review]
   # The merge queue: each queued group is tested on top of main before it merges.
   merge_group:
@@ -93,67 +94,139 @@ jobs:
     name: dependency audit (pip-audit, pnpm audit)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Required checks never skip as a whole (test_ci_triggers): on a draft each step is skipped
-    # instead, so the check reports at once and the full scan runs at ready_for_review.
-    env:
-      DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+    permissions:
+      contents: read
+      pull-requests: read # the PR's live draft state
+    # Required checks never skip as a whole (test_ci_triggers): on a PR that is a draft NOW each
+    # scan step is skipped instead, so the check reports at once and the full scan runs when it
+    # is ready. Never the event payload's draft flag: a run carrying a stale `draft: true`
+    # skipped every scan on PRs #673 and #687-#689 (backend/tooling/ci_required.py).
+    # `scanned` comes only from the last step, after every scan passed: a job whose steps were
+    # all skipped also ends `success`, so the summary never trusts the conclusion alone.
+    outputs:
+      scanned: ${{ steps.scanned.outputs.scanned == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ env.DRAFT != 'true' }}
         with:
           persist-credentials: false
+      - name: The PR as it is now (draft?)
+        id: pr
+        uses: ./.github/actions/pr-state
       - uses: ./.github/actions/setup-backend
-        if: ${{ env.DRAFT != 'true' }}
+        if: ${{ steps.pr.outputs.draft == 'false' }}
       - uses: ./.github/actions/setup-frontend
-        if: ${{ env.DRAFT != 'true' }}
+        if: ${{ steps.pr.outputs.draft == 'false' }}
       - name: Backend (pip-audit + severity gate)
-        if: ${{ env.DRAFT != 'true' }}
+        if: ${{ steps.pr.outputs.draft == 'false' }}
         # The token only raises the GitHub advisory API rate limit for severity lookups.
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: make audit-backend
       - name: Frontend (pnpm audit)
-        if: ${{ env.DRAFT != 'true' && !cancelled() }}
+        if: ${{ steps.pr.outputs.draft == 'false' && !cancelled() }}
         run: make audit-frontend
       - name: Licences (frontend, mobile when present; CLAUDE.md §3, ADR-012)
-        if: ${{ env.DRAFT != 'true' && !cancelled() }}
+        if: ${{ steps.pr.outputs.draft == 'false' && !cancelled() }}
         run: make licence-check
+      - name: Every scan ran
+        id: scanned
+        if: ${{ steps.pr.outputs.draft == 'false' }}
+        run: echo "scanned=true" >> "$GITHUB_OUTPUT"
 
   # Audit row 27: Semgrep with the repo's own rules (.semgrep.yml; image pinned in the Makefile).
-  # Not a required check yet: it reports on every ready PR, queue group and nightly run, and is
-  # made required once it has run cleanly for a while. Drafts skip it (fast checks only).
+  # Not a required check itself: `security scans` below carries it. Never skipped as a whole: on
+  # a PR that is a draft now its scan step is skipped (fast checks only).
   semgrep:
     name: static analysis (Semgrep)
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read # the PR's live draft state
+    outputs:
+      scanned: ${{ steps.scanned.outputs.scanned == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: The PR as it is now (draft?)
+        id: pr
+        uses: ./.github/actions/pr-state
       - name: Scan with the repo's rules
+        if: ${{ steps.pr.outputs.draft == 'false' }}
         run: make semgrep
+      - name: Every scan ran
+        id: scanned
+        if: ${{ steps.pr.outputs.draft == 'false' }}
+        run: echo "scanned=true" >> "$GITHUB_OUTPUT"
 
   trivy:
     name: filesystem scan (Trivy)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    # Required checks never skip as a whole (test_ci_triggers): on a draft each step is skipped
-    # instead, so the check reports at once and the full scan runs at ready_for_review.
-    env:
-      DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+    permissions:
+      contents: read
+      pull-requests: read # the PR's live draft state
+    # Required checks never skip as a whole (test_ci_triggers): on a PR that is a draft NOW each
+    # scan step is skipped instead, so the check reports at once and the full scan runs when it
+    # is ready (never the event payload's draft flag, as above).
+    outputs:
+      scanned: ${{ steps.scanned.outputs.scanned == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: ${{ env.DRAFT != 'true' }}
         with:
           persist-credentials: false
+      - name: The PR as it is now (draft?)
+        id: pr
+        uses: ./.github/actions/pr-state
       - name: Report all findings
-        if: ${{ env.DRAFT != 'true' }}
+        if: ${{ steps.pr.outputs.draft == 'false' }}
         run: |
           docker run --rm -v "$PWD:/repo:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
             fs --scanners vuln,secret,misconfig --ignorefile /repo/.trivyignore.yaml --exit-code 0 /repo
       - name: Fail on high/critical
-        if: ${{ env.DRAFT != 'true' }}
+        if: ${{ steps.pr.outputs.draft == 'false' }}
         run: |
           docker run --rm -v "$PWD:/repo:ro" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
             fs --scanners vuln,secret,misconfig --ignorefile /repo/.trivyignore.yaml --severity HIGH,CRITICAL --exit-code 1 /repo
+      - name: Every scan ran
+        id: scanned
+        if: ${{ steps.pr.outputs.draft == 'false' }}
+        run: echo "scanned=true" >> "$GITHUB_OUTPUT"
+
+  # The summary of the scans (Haider, 2026-12-02): it fails when a change to backend or
+  # security-relevant paths (backend/tooling/ci_required.py) reaches a non-draft PR run or a
+  # queue group and Semgrep, the dependency audit or Trivy did not actually scan, or any of them
+  # did not pass. Decided on the PR as it is NOW, never the event payload's draft flag. Always
+  # runs, so it always reports (a skipped required check would count as passed).
+  security-scans:
+    name: security scans
+    needs: [dependency-audit, semgrep, trivy]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # the PR's live draft state and files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The PR as it is now (draft, changed files)
+        id: pr
+        uses: ./.github/actions/pr-state
+        with:
+          changed: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && format('{0}/changed.txt', runner.temp) || '' }}
+      - name: Every scan the change needs ran and passed
+        env:
+          EVENT: ${{ github.event_name }}
+          DRAFT_LIVE: ${{ steps.pr.outputs.draft }}
+          CHANGED: ${{ github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' && format('{0}/changed.txt', runner.temp) || '' }}
+          AUDIT: ${{ needs.dependency-audit.result }}=${{ needs.dependency-audit.outputs.scanned }}
+          SEMGREP: ${{ needs.semgrep.result }}=${{ needs.semgrep.outputs.scanned }}
+          TRIVY: ${{ needs.trivy.result }}=${{ needs.trivy.outputs.scanned }}
+        run: |
+          echo "dependency audit: $AUDIT, semgrep: $SEMGREP, trivy: $TRIVY (result=scanned), draft now: $DRAFT_LIVE"
+          python3 backend/tooling/ci_required.py security-gate --event "$EVENT" \
+            --draft-live "$DRAFT_LIVE" --changed "$CHANGED" \
+            --job "dependency audit=$AUDIT" --job "semgrep=$SEMGREP" --job "trivy=$TRIVY"

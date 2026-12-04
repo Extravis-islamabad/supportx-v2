@@ -43,6 +43,32 @@ PERSONAS: tuple[Persona, ...] = (
 )
 
 
+# D-200: the quick sign-in has its own dev-only Keycloak client; the console and portal never
+# allow the password grant. A session's tokens from that client carry this marker
+# (`Session.oidc_client`), so its refresh and sign-out go back to the client that issued them.
+QUICK_SIGN_IN_CLIENT = "quick_sign_in"
+
+
+def accepted_client_id(
+    issued_by: str | None,
+    *,
+    app_client_id: str,
+    quick_client_id: str,
+    dev_quick_sign_in: bool,
+) -> str | None:
+    """The client ID a session's tokens must name (`aud`, `azp`), or None: refuse them.
+
+    `issued_by` None: the console's or portal's own client, always. The quick-sign-in client's
+    tokens are accepted ONLY while the dev-only setting is on (dev profile only, D-200); with it
+    off they are never accepted, whatever the token says. Any other marker is refused.
+    """
+    if issued_by is None:
+        return app_client_id
+    if issued_by == QUICK_SIGN_IN_CLIENT and dev_quick_sign_in:
+        return quick_client_id
+    return None
+
+
 def persona_by_email(email: str) -> Persona | None:
     """The persona with this sign-in, or None."""
     return next((p for p in PERSONAS if p.email == email.lower()), None)

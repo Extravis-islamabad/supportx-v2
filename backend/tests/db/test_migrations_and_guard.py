@@ -86,7 +86,12 @@ def test_rls_guard_passes_on_the_migrated_database(
     assert set(by_name) >= {"tenants", "display_id_sequences", "probe_items"}
     assert by_name["tenants"].kind == "platform"
     assert by_name["display_id_sequences"].kind == "tenant"
-    assert all(r.rls_enabled and r.rls_forced for r in reports)
+    # ADR-054's definer-only tables are enabled but deliberately not forced (their owner's
+    # definers must reach them); the guard checks they have no policy and no grant instead.
+    assert all(
+        r.rls_enabled and (r.rls_forced or r.name in rls_guard.DEFINER_ONLY_TABLES) for r in reports
+    )
+    assert [r.name for r in reports if r.problems] == []
     assert role_problems == []
     assert "RLS guard: PASS" in rls_guard.render(reports, role_problems)
 
@@ -153,6 +158,40 @@ def test_rls_guard_catches_unsafe_tables(
         finally:
             await conn.close()
         return [p for r in reports if r.name == "bad_t" for p in r.problems]
+
+    problems = asyncio.run(_inspect())
+    assert any(expected in p for p in problems), problems
+
+
+@pytest.mark.parametrize("table", ["platform_audit_entries", "sign_in_address_runs"])
+@pytest.mark.parametrize(
+    ("grant", "expected"),
+    [
+        ("GRANT SELECT ON {t} TO PUBLIC", "PUBLIC has SELECT"),
+        ("GRANT SELECT (created_at) ON {t} TO supportx_report", "has column SELECT on created_at"),
+        ("GRANT INSERT (created_at) ON {t} TO PUBLIC", "PUBLIC has column INSERT"),
+        ("GRANT SELECT ON {t} TO supportx_relay", "supportx_relay has SELECT"),
+    ],
+)
+def test_rls_guard_sees_public_and_column_grants_on_restricted_tables(
+    migrated_db: db_testing.ThrowawayDatabase, table: str, grant: str, expected: str
+) -> None:
+    """Lane C's #655 review: the restricted tables' check reads the catalogue's own ACLs, so a
+    grant to PUBLIC or on one column is caught. Made in a transaction that is rolled back."""
+
+    async def _inspect() -> list[str]:
+        conn = await asyncpg.connect(migrated_db.admin_url)
+        try:
+            transaction = conn.transaction()
+            await transaction.start()
+            try:
+                await conn.execute(grant.format(t=table))
+                reports = await rls_guard.inspect(conn)
+            finally:
+                await transaction.rollback()
+        finally:
+            await conn.close()
+        return [p for r in reports if r.name == table for p in r.problems]
 
     problems = asyncio.run(_inspect())
     assert any(expected in p for p in problems), problems

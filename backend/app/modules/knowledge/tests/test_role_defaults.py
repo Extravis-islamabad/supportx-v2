@@ -15,6 +15,7 @@ WRITE_REVIEW_PUBLISH = {
     ("knowledge.manage_topics", "all"),
     ("knowledge.manage_types", "all"),
     ("knowledge.manage_settings", "all"),
+    ("knowledge.import", "all"),  # WP-060 S7 (REQ-KB-088)
 }
 
 
@@ -31,3 +32,4 @@ def test_technicians_still_neither_approve_nor_withdraw() -> None:
     keys = {p for p, _ in catalogue.system_grants("technician")}
     assert "knowledge.approve" not in keys
     assert "knowledge.withdraw" not in keys
+    assert "knowledge.import" not in keys

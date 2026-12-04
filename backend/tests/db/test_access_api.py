@@ -307,6 +307,7 @@ async def test_non_admin_cannot_make_themselves_admin(world: World) -> None:
 
 
 async def test_non_admin_cannot_grant_more_than_they_hold(world: World) -> None:
+    """REQ-ADM-021 AC1: giving a grant one does not hold is 403, naming the grant."""
     a = world.a
     for grants in (
         [{"permission": "settings.manage", "scope": "all"}],  # not held at all
@@ -315,6 +316,11 @@ async def test_non_admin_cannot_grant_more_than_they_hold(world: World) -> None:
     ):
         attempt = await world.create_role(a, a.manager, "Sneaky", grants)
         assert problem(attempt) == (403, "privilege_escalation"), grants
+        named = attempt.json()["params"]
+        assert (named["permission"], named["scope"]) == (
+            grants[0]["permission"],
+            grants[0]["scope"],
+        )
     within = await world.create_role(
         a, a.manager, "Site viewer", [{"permission": "requests.view", "scope": "site"}]
     )
@@ -384,6 +390,7 @@ async def test_system_roles_cannot_be_changed_or_deleted(world: World) -> None:
 
 
 async def test_the_last_tenant_admin_keeps_the_role(world: World) -> None:
+    """REQ-ADM-021 AC2: the only tenant administrator can't lose the role (no lock-out)."""
     a = world.a
     admin_role = await world.role_id(a, "tenant_admin")
     attempt = await world.call("DELETE", f"/users/{a.admin}/roles/{admin_role}", a, a.admin)
@@ -472,6 +479,138 @@ async def test_custom_role_permissions_and_conditions_apply_to_lists(world: Worl
     assert {u["user_type"] for u in listed} == {"requester"}
     # last_login_at is hidden without users.manage (field-level visibility).
     assert all(u["last_login_at"] is None for u in listed)
+
+
+async def test_the_compiled_subject_names_every_role_it_holds_by_id(world: World) -> None:
+    """DSH-027: a dashboard shared with a role matches `Subject.role_ids`, custom roles too
+    (they have no key); a role taken away is gone from the next compile."""
+    from app.modules.identity_access import subject_for  # noqa: PLC0415 - this test only
+
+    a = world.a
+    role = (await world.create_role(a, a.admin, "Dashboard readers", [])).json()
+    added = await world.call("PUT", f"/users/{a.tech}/roles/{role['id']}", a, a.admin)
+    assert added.status_code == 204, added.text
+
+    async def role_ids() -> frozenset[uuid.UUID]:
+        async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+            return (await subject_for(session, a.tenant, a.tech)).role_ids
+
+    held = await role_ids()
+    assert uuid.UUID(role["id"]) in held
+    assert len(held) >= 2  # the system technician role is there by its ID too
+    removed = await world.call("DELETE", f"/users/{a.tech}/roles/{role['id']}", a, a.admin)
+    assert removed.status_code == 204, removed.text
+    assert uuid.UUID(role["id"]) not in await role_ids()
+
+
+async def test_the_share_ports_name_only_live_roles_and_console_people(world: World) -> None:
+    """DSH-027's principal checks: a live role of this tenant; an active console person, never a
+    requester-only account and never another tenant's."""
+    from app.modules.identity_access import (  # noqa: PLC0415 - this test only
+        active_staff_user_ids,
+        existing_role_ids,
+    )
+
+    a, b = world.a, world.b
+    role = uuid.UUID((await world.create_role(a, a.admin, "Viewers", [])).json()["id"])
+    theirs = uuid.UUID((await world.create_role(b, b.admin, "Theirs", [])).json()["id"])
+    unknown = uuid.uuid4()
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await existing_role_ids(session, [role, theirs, unknown]) == {role}
+        staff = await active_staff_user_ids(session, [a.tech, a.requester, b.tech, unknown])
+        assert staff == {a.tech}
+        assert await existing_role_ids(session, []) == frozenset()
+
+
+async def test_an_audience_profile_is_the_person_s_department_sites_groups_and_roles(
+    world: World,
+) -> None:
+    """CAT-015 AC2: a request made on someone's behalf is judged on their profile, from the same
+    compile as their sign-in (strict side); nobody who is not a live person here has one."""
+    from app.modules.identity_access import (  # noqa: PLC0415 - this test only
+        audience_profile,
+        department_of,
+    )
+
+    a, b = world.a, world.b
+    department = await world.call(
+        "POST", "/organization/departments", a, a.admin, json={"name": "Finance"}
+    )
+    assert department.status_code == 201, department.text
+    site = await world.call("POST", "/organization/sites", a, a.admin, json={"name": "Lahore"})
+    assert site.status_code == 201, site.text
+    joined = await world.call(
+        "PUT", f"/organization/sites/{site.json()['id']}/members/{a.requester}", a, a.admin
+    )
+    assert joined.status_code == 204, joined.text
+    role = (await world.create_role(a, a.admin, "Finance staff", [])).json()
+    given = await world.call("PUT", f"/users/{a.requester}/roles/{role['id']}", a, a.admin)
+    assert given.status_code == 204, given.text
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        await conn.execute(
+            "UPDATE users SET department_id = $1 WHERE tenant_id = $2 AND id = $3",
+            uuid.UUID(department.json()["id"]),
+            a.tenant,
+            a.requester,
+        )
+    finally:
+        await conn.close()
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        found = await audience_profile(session, a.tenant, a.requester)
+        assert found is not None
+        assert found.department_id == uuid.UUID(department.json()["id"])
+        assert await department_of(session, a.requester) == found.department_id
+        assert await department_of(session, b.requester) is None  # another tenant's (RLS)
+        assert uuid.UUID(site.json()["id"]) in found.site_ids
+        assert uuid.UUID(role["id"]) in found.role_ids
+        # Another tenant's person, or nobody at all: no profile.
+        assert await audience_profile(session, a.tenant, b.requester) is None
+        assert await audience_profile(session, a.tenant, uuid.uuid4()) is None
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:  # deactivated: no profile either
+        await conn.execute(
+            "UPDATE users SET status = 'disabled' WHERE tenant_id = $1 AND id = $2",
+            a.tenant,
+            a.requester,
+        )
+    finally:
+        await conn.close()
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await audience_profile(session, a.tenant, a.requester) is None
+
+
+async def test_a_department_change_tells_the_person_their_access_changed(world: World) -> None:
+    """CAT-015 AC3: a department decides which catalog items a requester is offered, so moving
+    someone sends their personal `access.changed` (the portal catalog refetches on it). Other
+    edits don't; status and type changes end their sessions instead, as before."""
+    from datetime import UTC, datetime  # noqa: PLC0415 - this test only
+
+    from app.modules.identity_access.service import realtime  # noqa: PLC0415
+    from app.shared.events import Actor, EventEnvelope  # noqa: PLC0415
+
+    a = world.a
+
+    def updated(fields: list[str]) -> EventEnvelope:
+        return EventEnvelope(
+            event_id=uuid.uuid4(),
+            event_type="identity_access.user.updated",
+            schema_version=1,
+            tenant_id=a.tenant,
+            actor=Actor.system("test"),
+            occurred_at=datetime.now(UTC),
+            aggregate_type="user",
+            aggregate_id=str(a.requester),
+            payload={"user_id": str(a.requester), "changed_fields": fields},
+        )
+
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        moved = await realtime._user_changed(updated(["department_id"]), session)  # noqa: SLF001
+        renamed = await realtime._user_changed(updated(["job_title"]), session)  # noqa: SLF001
+    told = [p for p in moved.publications if p.type == "access.changed"]
+    assert [p.ids for p in told] == [(str(a.requester),)]
+    assert moved.revoke_users == []  # nothing about their permissions changed
+    assert not [p for p in renamed.publications if p.type == "access.changed"]
 
 
 async def test_site_membership_widens_a_site_scope(world: World) -> None:

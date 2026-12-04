@@ -10,7 +10,9 @@ export const ar: LabelResource = {
   'ai.guard.input_limit_zero': 'لا يقرأ أي حرف',
   'ai.guard.not_checked': 'لم يُفحص بحثًا عن محتوى ضار',
   'ai.guard.truncated': 'مبني على الجزء الأحدث',
-  'ai.summary.check': 'تحقّق منه مقابل المحادثة قبل الاعتماد عليه.',
+  'ai.in_progress': 'جارٍ الكتابة…',
+  'ai.notice.can_be_wrong': 'قد يخطئ الذكاء الاصطناعي. تحقّق منه قبل الاعتماد عليه.',
+  'ai.stop': 'إيقاف',
   'ai.summary.empty': 'لا يوجد ملخص بعد. لخّص المحادثة بالذكاء الاصطناعي.',
   'ai.summary.includes_private': 'يشمل الملاحظات الخاصة',
   'ai.summary.made_by': 'كتبه الذكاء الاصطناعي ({{model}})، {{when}}',
@@ -115,5 +117,8 @@ export const ar: LabelResource = {
   'permission.ai.manage': 'إدارة الذكاء الاصطناعي',
   'permission.ai.manage.description':
     'تشغيل الذكاء الاصطناعي وميزاته أو إيقافها، واختيار الإخفاء ومدة الاحتفاظ بنصوص طلبات الذكاء الاصطناعي.',
+  'permission.ai.use_writing': 'استخدام مساعدة الكتابة والملخصات',
+  'permission.ai.use_writing.description':
+    'صياغة الردود وتحسينها وتلخيص المحادثات بالذكاء الاصطناعي في السجلات التي يمكن لهذا الدور الرد عليها أو قراءتها.',
   'permission_module.ai': 'الذكاء الاصطناعي',
 };

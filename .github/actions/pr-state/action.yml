@@ -1,0 +1,60 @@
+name: PR state
+description: >-
+  The pull request's draft state and full-ci label as they are NOW, read from the API, never the
+  event payload's copy: a push and `gh pr ready` seconds apart can leave the surviving run of a
+  PR's concurrency group carrying a stale `draft: true` (backend/tooling/ci_required.py, PRs
+  #673, #687-#689). Outside a pull_request run: not a draft, and a full run. Any API error fails
+  the step, so a check never decides on a guess.
+inputs:
+  changed:
+    description: >-
+      When set (pull_request and merge_group runs), the PR's or queue group's changed files are
+      written to this path, one a line, both names of a renamed file.
+    default: ""
+outputs:
+  draft:
+    description: '"true" when the PR is a draft now, else "false".'
+    value: ${{ steps.read.outputs.draft }}
+  full:
+    description: '"true" on a full run: not a PR, or a PR labelled full-ci now.'
+    value: ${{ steps.read.outputs.full }}
+runs:
+  using: composite
+  steps:
+    - id: read
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT: ${{ github.event_name }}
+        PR: ${{ github.event.pull_request.number }}
+        REPO: ${{ github.repository }}
+        QUEUE_BASE: ${{ github.event.merge_group.base_sha }}
+        QUEUE_HEAD: ${{ github.event.merge_group.head_sha }}
+        CHANGED: ${{ inputs.changed }}
+      run: |
+        set -euo pipefail
+        if [ "$EVENT" != "pull_request" ]; then
+          { echo "draft=false"; echo "full=true"; } >> "$GITHUB_OUTPUT"
+          # A queue group's files (the compare API lists at most 300: a bigger group, or none
+          # written, counts as "unknown", which needs everything).
+          if [ "$EVENT" = "merge_group" ] && [ -n "$CHANGED" ]; then
+            gh api "repos/$REPO/compare/$QUEUE_BASE...$QUEUE_HEAD" \
+              --jq '.files[] | .filename, (.previous_filename // empty)' > "$CHANGED"
+            if [ "$(grep -c . "$CHANGED" || true)" -ge 300 ]; then rm -f "$CHANGED"; fi
+          fi
+          exit 0
+        fi
+        state=$(gh api "repos/$REPO/pulls/$PR" \
+          --jq '"\(.draft) \(any(.labels[]; .name == "full-ci"))"')
+        read -r draft full <<< "$state"
+        case "$draft $full" in
+          "true true"|"true false"|"false true"|"false false") ;;
+          *) echo "::error title=PR state::unexpected answer from the API: $state"; exit 1 ;;
+        esac
+        { echo "draft=$draft"; echo "full=$full"; } >> "$GITHUB_OUTPUT"
+        echo "PR #$PR now: draft=$draft, full-ci=$full"
+        if [ -n "$CHANGED" ]; then
+          gh api --paginate "repos/$REPO/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$CHANGED"
+          echo "$(grep -c . "$CHANGED" || true) changed files"
+        fi

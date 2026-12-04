@@ -149,7 +149,7 @@ async def test_reporting_role_reads_only_its_tenant_cannot_write_and_is_cancelle
         await database.dispose()
 
 
-# --- REQ-RPT-004, 013, 015: measures, custom fields, built-in reports -----------------------------
+# --- REQ-RPT-004, REQ-RPT-013, REQ-RPT-015: measures, custom fields, built-in reports -----------
 
 
 async def test_req_rpt_004_measures_and_req_rpt_015_ac3_ageing(reports: World) -> None:
@@ -275,7 +275,7 @@ async def test_qa10_p4_22_a_kpi_count_equals_its_drill_down_list(reports: World)
     assert len(every) > counted  # resolved or closed ones exist and stay out of the drill
 
 
-# --- REQ-RPT-019, 045, 048: saved reports, folders, permissions ----------------------------------
+# --- REQ-RPT-019, REQ-RPT-045, REQ-RPT-048: saved reports, folders, permissions ------------------
 
 
 async def test_req_rpt_019_copy_private_then_share_through_a_folder(reports: World) -> None:

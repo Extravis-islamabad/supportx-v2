@@ -51,6 +51,7 @@
   },
   "clients": [
     {
+      "id": "${SUPPORTX_KC_CONSOLE_ID:8de88900-7d39-4e6b-98e0-afcb031951dc}",
       "clientId": "supportx-console",
       "name": "SupportX Console",
       "enabled": true,
@@ -60,7 +61,7 @@
       "secret": "${SUPPORTX_KC_CONSOLE_SECRET}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "frontchannelLogout": false,
       "redirectUris": [
@@ -124,6 +125,7 @@
       ]
     },
     {
+      "id": "${SUPPORTX_KC_PORTAL_ID:b54a904d-5704-4fca-85ac-b41fa0814172}",
       "clientId": "supportx-portal",
       "name": "SupportX Portal",
       "enabled": true,
@@ -133,7 +135,7 @@
       "secret": "${SUPPORTX_KC_PORTAL_SECRET}",
       "standardFlowEnabled": true,
       "implicitFlowEnabled": false,
-      "directAccessGrantsEnabled": true,
+      "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "frontchannelLogout": false,
       "redirectUris": [
@@ -191,6 +193,90 @@
             "id.token.claim": "true",
             "access.token.claim": "true",
             "introspection.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "id": "41dd38b4-1b6e-4477-813b-de9079909fd4",
+      "clientId": "supportx-quick-sign-in",
+      "name": "SupportX dev quick sign-in",
+      "description": "DEV ONLY (D-200): the showcase personas' quick sign-in (password grant). Never in a realm the chart renders.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${SUPPORTX_KC_QUICK_SIGN_IN_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": false,
+      "redirectUris": [],
+      "webOrigins": [],
+      "attributes": {
+        "backchannel.logout.session.required": "true",
+        "use.refresh.tokens": "true",
+        "oauth2.device.authorization.grant.enabled": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "organization-membership",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-organization-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "supportx_organizations",
+            "jsonType.label": "JSON",
+            "multivalued": "true",
+            "addOrganizationAttributes": "true",
+            "addOrganizationId": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "supportx_roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "sign-in-identity-provider",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usersessionmodel-note-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.session.note": "identity_provider",
+            "claim.name": "sx_idp",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "authentication-methods",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "introspection.token.claim": "false",
             "userinfo.token.claim": "false"
           }
         }

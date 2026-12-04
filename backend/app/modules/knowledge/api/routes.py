@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authorization import require_permission
 from app.core.database import TenantSession
 from app.core.errors import ProblemDetail
-from app.modules.audit import audited
+from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject, user_names
 from app.modules.knowledge.domain.knowledge import ID_PREFIX
 from app.modules.knowledge.infra.models import (
@@ -27,11 +27,22 @@ from app.modules.knowledge.infra.models import (
     KbType,
     KbVote,
 )
-from app.modules.knowledge.service import articles, portal, review, search, suggest, topics, votes
+from app.modules.knowledge.service import (
+    articles,
+    portal,
+    preview,
+    review,
+    search,
+    suggest,
+    topics,
+    votes,
+)
 from app.modules.knowledge.service import types as kb_types
-from app.modules.knowledge.service.access import VIEW
+from app.modules.knowledge.service.access import VIEW, is_staff
 from app.shared.api.concurrency import ExpectedVersion, set_etag
+from app.shared.api.filters import FieldType
 from app.shared.api.idempotency import Created, Idempotency
+from app.shared.api.listing import CursorScope, SortKey, get_cursor_codec
 from app.shared.api.ratelimit import rate_limit
 from app.shared.clock import system_clock
 from app.shared.history import HistoryEntry, source_of
@@ -371,6 +382,76 @@ class ArticleReadOut(ArticleOut):
     my_vote: VoteOut | None = None
 
 
+# --- what requesters receive (WP-060 S2) ----------------------------------------------------------
+# Separate schemas, never the staff ones with fields nulled: a requester's answer has no owner,
+# audience, review or expiry dates, rights, workflow state or notes at all. Each field keeps the
+# name and type it has in the staff schema, so a staff answer still reads as a reader's.
+
+
+class ReaderVersionOut(BaseModel):
+    """A published version of one language, as a reader reads it."""
+
+    id: uuid.UUID
+    language: str
+    number: int
+    title: str
+    body_html: str
+    keywords: list[str]
+    updated_at: datetime
+    published_at: datetime | None
+
+    @classmethod
+    def of(cls, version: KbArticleVersion) -> "ReaderVersionOut":
+        """From the row."""
+        return cls(
+            id=version.id,
+            language=version.language,
+            number=version.number,
+            title=version.title,
+            body_html=version.body_html,
+            keywords=list(version.keywords),
+            updated_at=version.updated_at,
+            published_at=version.published_at,
+        )
+
+
+class PortalArticleOut(BaseModel):
+    """An article as a requester reads it: its published versions and their own vote."""
+
+    id: uuid.UUID
+    display_id: str
+    topic_id: uuid.UUID
+    type_code: str
+    default_language: str
+    published: dict[str, ReaderVersionOut]
+    featured: bool = False
+    version: int = Field(description="The article's version, to match live updates.")
+    updated_at: datetime
+    my_vote: VoteOut | None = None
+
+    @classmethod
+    def of(cls, view: articles.ArticleView, mine: KbVote | None = None) -> "PortalArticleOut":
+        """From the service view; drafts are never a reader's (D-108)."""
+        article = view.article
+        return cls(
+            id=article.id,
+            display_id=article.display_id,
+            topic_id=article.topic_id,
+            type_code=article.type_code,
+            default_language=article.default_language,
+            published={k: ReaderVersionOut.of(v) for k, v in view.published.items()},
+            featured=article.featured,
+            version=article.version,
+            updated_at=article.updated_at,
+            my_vote=None if mine is None else VoteOut.of(mine),
+        )
+
+
+def reader_shaped(subject: Subject) -> bool:
+    """Requesters (knowledge at `own`) get the reader schemas; staff the full ones."""
+    return not is_staff(subject)
+
+
 class SnippetOut(BaseModel):
     """A run of a search snippet: text, and whether it is a searched word (shown marked)."""
 
@@ -399,6 +480,39 @@ class ArticleRowOut(BaseModel):
     author_name: str | None = None
     # Where the searched words were found, as text and marks (never HTML; REQ-KB-053 AC4).
     snippet: list[SnippetOut] = Field(default_factory=list)
+
+
+class PortalArticleRowOut(BaseModel):
+    """One line of a reader's list: no owner, author, status or review dates (WP-060 S2)."""
+
+    id: uuid.UUID
+    display_id: str
+    topic_id: uuid.UUID
+    type_code: str
+    language: str
+    title: str
+    updated_at: datetime
+    snippet: list[SnippetOut] = Field(default_factory=list)
+
+
+async def _reader_rows_out(
+    session: AsyncSession, rows: list[articles.ArticleRow], query: str | None = None
+) -> list[PortalArticleRowOut]:
+    """Reader lines, with snippets when the list was searched."""
+    found = await search.snippets(session, [r.version.id for r in rows], query) if query else {}
+    return [
+        PortalArticleRowOut(
+            id=r.article.id,
+            display_id=r.article.display_id,
+            topic_id=r.article.topic_id,
+            type_code=r.article.type_code,
+            language=r.version.language,
+            title=r.version.title,
+            updated_at=r.article.updated_at,
+            snippet=[SnippetOut(text=p.text, mark=p.mark) for p in found.get(r.version.id, [])],
+        )
+        for r in rows
+    ]
 
 
 async def _rows_out(
@@ -648,10 +762,10 @@ async def list_articles(  # noqa: PLR0913, PLR0917 - FastAPI query parameters
         Literal["recent", "popular"],
         Query(description="`popular`: helpful votes and record links of the last 90 days."),
     ] = "recent",
-) -> list[ArticleRowOut]:
+) -> list[ArticleRowOut] | list[PortalArticleRowOut]:
     """Published articles you may read, or the drafts you may work on; searchable (REQ-KB-053).
 
-    A search returns a highlighted snippet per row.
+    A search returns a highlighted snippet per row. Requesters get reader lines (WP-060 S2).
     """
     rows = await articles.list_articles(
         session,
@@ -670,6 +784,8 @@ async def list_articles(  # noqa: PLR0913, PLR0917 - FastAPI query parameters
         featured=featured,
         order=order,
     )
+    if reader_shaped(subject):
+        return await _reader_rows_out(session, rows, q)
     return await _rows_out(session, rows, q)
 
 
@@ -707,11 +823,16 @@ async def create_article(
 @router.get("/articles/{article_id}", summary="Get an article")
 async def get_article(
     article_id: uuid.UUID, session: TenantSession, subject: Viewer, response: Response
-) -> ArticleReadOut:
-    """Published versions for its audience; drafts for its author, owners and approvers."""
+) -> ArticleReadOut | PortalArticleOut:
+    """Published versions for its audience; drafts for its author, owners and approvers.
+
+    Requesters get `PortalArticleOut`: the article as a reader, nothing of its upkeep (WP-060 S2).
+    """
     view = await articles.get_article(session, subject, article_id)
     set_etag(response, view.article.version)
     mine = await votes.my_vote(session, subject, view)
+    if reader_shaped(subject):
+        return PortalArticleOut.of(view, mine)
     return ArticleReadOut(
         **(await _article_out(session, view)).model_dump(),
         my_vote=None if mine is None else VoteOut.of(mine),
@@ -799,6 +920,88 @@ async def article_votes(
     )
 
 
+# --- feedback for the owner (REQ-KB-070, WP-060 S5) ----------------------------------------------
+
+_FEEDBACK_KEYS = (
+    SortKey("at", KbVote.updated_at, FieldType.DATETIME, descending=True),
+    SortKey("id", KbVote.id, FieldType.UUID, descending=True),
+)
+
+
+class OwnerFeedbackOut(BaseModel):
+    """A "not helpful" with a comment, and who said it (a name, never contact details)."""
+
+    id: uuid.UUID = Field(description="The vote's ID.")
+    version_number: int
+    language: str
+    reason: str | None = Field(description="Label code (`kb_vote_reason.*`), or none given.")
+    comment: str
+    at: datetime = Field(description="When the reader last saved it.")
+    voter_id: uuid.UUID
+    voter_name: str | None = Field(description="Display name; null when not known.")
+
+
+class OwnerFeedbackPage(BaseModel):
+    """One page of feedback, newest first."""
+
+    items: list[OwnerFeedbackOut]
+    next_cursor: str | None = Field(description="Pass as `cursor` for the next page.")
+    has_more: bool
+
+
+@router.get("/articles/{article_id}/feedback", summary="Readers' feedback on an article")
+async def article_feedback(  # noqa: PLR0913, PLR0917 - path, paging and dependencies
+    article_id: uuid.UUID,
+    request: Request,
+    session: TenantSession,
+    subject: Viewer,
+    cursor: Annotated[str | None, Query(max_length=2048)] = None,
+    limit: Annotated[int, Query(ge=1, le=votes.FEEDBACK_PAGE_MAX)] = 25,
+) -> OwnerFeedbackPage:
+    """The "not helpful" votes with a comment, newest first (REQ-KB-070).
+
+    For the article's owner and those who may edit it; anyone else gets 404, as for an article
+    that does not exist.
+    """
+    scope = CursorScope(
+        endpoint="knowledge.article_feedback",
+        tenant_id=subject.tenant_id,
+        user_id=subject.user_id,
+        sort="at.desc,id.desc",
+        filter_fingerprint=repr((article_id, limit)),
+    )
+    codec = get_cursor_codec(request)
+    after = None
+    if cursor is not None:
+        at, last = codec.decode(cursor, scope, _FEEDBACK_KEYS)
+        after = (at, last)
+    rows, more = await votes.feedback_for_owner(
+        session, subject, article_id, after=after, limit=limit
+    )
+    tail = rows[-1] if rows else None
+    return OwnerFeedbackPage(
+        items=[
+            OwnerFeedbackOut(
+                id=r.vote_id,
+                version_number=r.version_number,
+                language=r.language,
+                reason=r.reason,
+                comment=r.comment,
+                at=r.at,
+                voter_id=r.voter_id,
+                voter_name=r.voter_name,
+            )
+            for r in rows
+        ],
+        next_cursor=(
+            codec.encode(scope, _FEEDBACK_KEYS, [tail.at, tail.vote_id])
+            if more and tail is not None
+            else None
+        ),
+        has_more=more,
+    )
+
+
 @router.get("/suggestions", summary="Articles that may answer a text")
 async def suggestions(
     session: TenantSession,
@@ -806,9 +1009,11 @@ async def suggestions(
     text: Annotated[str, Query(max_length=2000, description="Subject and description so far.")],
     language: Annotated[Language, Query()] = "en",
     limit: Annotated[int, Query(ge=3, le=10)] = suggest.DEFAULT_LIMIT,
-) -> list[ArticleRowOut]:
+) -> list[ArticleRowOut] | list[PortalArticleRowOut]:
     """Published articles you may read that match any word, best first (REQ-KB-062)."""
     rows = await suggest.suggest(session, subject, text, language=language, limit=limit)
+    if reader_shaped(subject):
+        return await _reader_rows_out(session, rows, text)
     return await _rows_out(session, rows, text)
 
 
@@ -833,11 +1038,11 @@ async def portal_topics(session: TenantSession, subject: Viewer) -> list[PortalT
 
 
 class PortalHomeOut(BaseModel):
-    """The portal's knowledge lists."""
+    """The portal's knowledge lists, as reader lines for everyone (a portal read, WP-060 S2)."""
 
-    recent: list[ArticleRowOut]
-    popular: list[ArticleRowOut]
-    featured: list[ArticleRowOut]
+    recent: list[PortalArticleRowOut]
+    popular: list[PortalArticleRowOut]
+    featured: list[PortalArticleRowOut]
 
 
 @router.get("/portal/home", summary="The portal's knowledge lists")
@@ -850,9 +1055,94 @@ async def portal_home(
     """Recently updated, popular and featured articles you may read (REQ-KB-081)."""
     found = await portal.home(session, subject, language=language, topic_id=topic_id)
     return PortalHomeOut(
-        recent=await _rows_out(session, list(found.recent)),
-        popular=await _rows_out(session, list(found.popular)),
-        featured=await _rows_out(session, list(found.featured)),
+        recent=await _reader_rows_out(session, list(found.recent)),
+        popular=await _reader_rows_out(session, list(found.popular)),
+        featured=await _reader_rows_out(session, list(found.featured)),
+    )
+
+
+# --- preview as a reader (REQ-KB-047, WP-060 S6) ----------------------------------------------
+
+AsSite = Annotated[uuid.UUID | None, Query(description="Preview as a requester at this site.")]
+AsGroup = Annotated[uuid.UUID | None, Query(description="Preview as a requester in this group.")]
+AsDepartment = Annotated[
+    uuid.UUID | None, Query(description="Preview as a requester in this department.")
+]
+PREVIEW_RESPONSES: Responses = {
+    422: {"model": ProblemDetail, "description": "A site, group or department not found here."}
+}
+
+
+def _preview_note(note: AuditNote, audience: preview.Audience) -> None:
+    """The audience goes in the audit entry: IDs only.
+
+    Set before the service runs, so a refused or failed preview names them too (`requested`).
+    """
+    note.details.update(
+        {
+            name: str(value)
+            for name, value in (
+                ("as_site", audience.site_id),
+                ("as_group", audience.group_id),
+                ("as_department", audience.department_id),
+            )
+            if value is not None
+        }
+    )
+
+
+@router.get(
+    "/preview/articles/{article_id}",
+    summary="An article as an audience of requesters reads it",
+    responses=PREVIEW_RESPONSES,
+)
+async def preview_article(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and the audience
+    article_id: uuid.UUID,
+    session: TenantSession,
+    subject: Viewer,
+    note: Annotated[
+        AuditNote,
+        audited("knowledge.preview", object_type="kb_article", object_param="article_id"),
+    ],
+    as_site: AsSite = None,
+    as_group: AsGroup = None,
+    as_department: AsDepartment = None,
+) -> PortalArticleOut:
+    """For `knowledge.edit_any`, `approve` or `manage_settings`, or the article's author or owner.
+
+    What a requester (scope `own`) at that site, group and department would get, or 404
+    `kb_article_not_found` when they can't read it. Signs in as nobody; every call is audited.
+    """
+    audience = preview.Audience(site_id=as_site, group_id=as_group, department_id=as_department)
+    _preview_note(note, audience)
+    note.details["page"] = "article"
+    view = await preview.article(session, subject, article_id, audience)
+    return PortalArticleOut.of(view)
+
+
+@router.get(
+    "/preview/home",
+    summary="The portal's knowledge lists as an audience of requesters gets them",
+    responses=PREVIEW_RESPONSES,
+)
+async def preview_home(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and the audience
+    session: TenantSession,
+    subject: Viewer,
+    note: Annotated[AuditNote, audited("knowledge.preview")],
+    as_site: AsSite = None,
+    as_group: AsGroup = None,
+    as_department: AsDepartment = None,
+    language: Annotated[Language, Query()] = "en",
+) -> PortalHomeOut:
+    """For `knowledge.edit_any`, `approve` or `manage_settings`; signs in as nobody; audited."""
+    audience = preview.Audience(site_id=as_site, group_id=as_group, department_id=as_department)
+    _preview_note(note, audience)
+    note.details["page"] = "home"
+    found = await preview.home(session, subject, audience, language=language)
+    return PortalHomeOut(
+        recent=await _reader_rows_out(session, list(found.recent)),
+        popular=await _reader_rows_out(session, list(found.popular)),
+        featured=await _reader_rows_out(session, list(found.featured)),
     )
 
 
@@ -1143,10 +1433,15 @@ async def restore_article(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 @router.get("/articles/{article_id}/versions", summary="Versions")
 async def article_versions(
     article_id: uuid.UUID, session: TenantSession, subject: Viewer
-) -> list[VersionOut]:
-    """Published and earlier versions; drafts and reviews for those who may see them."""
+) -> list[VersionOut] | list[ReaderVersionOut]:
+    """Published and earlier versions; drafts and reviews for those who may see them.
+
+    Requesters get reader versions: no status, change or internal notes (WP-060 S2).
+    """
     view = await articles.get_article(session, subject, article_id)
     found = await review.list_versions(session, subject, article_id)
+    if reader_shaped(subject):
+        return [ReaderVersionOut.of(v) for v in found]
     return [VersionOut.of(v, editor=view.can_edit or view.can_approve) for v in found]
 
 

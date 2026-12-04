@@ -38,6 +38,7 @@ from app.modules.service_catalog.service.catalog import (
     item_requestable,
     request_item,
     requester_question_keys,
+    requester_questions,
     rules_of,
     templated_subject,
 )
@@ -49,10 +50,12 @@ from app.modules.service_catalog.service.ports import (
 )
 from app.modules.service_catalog.service.realtime import ROUTES
 from app.modules.service_catalog.service.schedule import SCHEDULE_EVERY, run_schedule
+from app.modules.service_catalog.service.schedule import WHEN_READ_ONLY as LIFECYCLE_READ_ONLY
 from app.modules.service_catalog.service.settings import read as catalog_settings
 from app.modules.service_catalog.service.starter import on_tenant_provisioned
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 FEATURE = "service_request"
 
@@ -71,9 +74,17 @@ module = ModuleSpec(
             name="service_catalog__starter",
             event_types=("organization.tenant.provisioned",),
             handler=on_tenant_provisioned,
+            when_read_only=Keep("D-201: provisioning a new tenant"),
         )
     ],
-    schedules=[ScheduleSpec("service_catalog__lifecycle", SCHEDULE_EVERY, run_schedule)],
+    schedules=[
+        ScheduleSpec(
+            "service_catalog__lifecycle",
+            SCHEDULE_EVERY,
+            run_schedule,
+            when_read_only=LIFECYCLE_READ_ONLY,
+        )
+    ],
     feature=FEATURE,
     permissions=PERMISSIONS,
     realtime=ROUTES,
@@ -103,6 +114,7 @@ __all__ = [
     "register_workflow_check",
     "request_item",
     "requester_question_keys",
+    "requester_questions",
     "rules_of",
     "templated_subject",
 ]

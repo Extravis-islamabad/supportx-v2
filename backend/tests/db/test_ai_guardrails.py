@@ -93,6 +93,34 @@ async def test_req_ai_022_a_plainly_abusive_answer_is_refused_and_logged(world: 
     assert {"type": "harmful_output", "by": "wordlist"} in _events(row)
 
 
+async def test_req_ai_022_a_streamed_answer_is_checked_once_whole_and_an_unsafe_one_ends_in_error(
+    world: World,
+) -> None:
+    """Streaming (#723) came after the guardrails: the finished answer passes the same checks.
+    An unsafe one ends the stream with an error line (the screen drops what it showed), logs as
+    refused, and is never kept as the summary; a safe one carries checked and truncated."""
+    a = world.a
+    item = await _incident(world, a, "This shitty laptop will not boot.")  # the fake echoes it
+    streamed = await world.call(
+        "POST", f"{summary_path(item)}/refresh/stream", a, a.tech_a, headers=CONSOLE
+    )
+    assert streamed.status_code == 200, streamed.text
+    lines = [json.loads(line) for line in streamed.text.splitlines() if line.strip()]
+    assert lines[-1] == {"error": "ai_output_unsafe"}
+    row = await _last_call(world, a, "conversation_summary")
+    assert (row["status"], row["error_code"]) == ("refused", "ai_output_unsafe")
+    assert {"type": "harmful_output", "by": "wordlist"} in _events(row)
+    kept = await world.call("GET", summary_path(item), a, a.tech_a)
+    assert kept.json()["summary"] is None  # never stored
+    fine = await _incident(world, a, "The printer on floor two jams.")
+    ok = await world.call(
+        "POST", f"{summary_path(fine)}/refresh/stream", a, a.tech_a, headers=CONSOLE
+    )
+    done = [json.loads(line) for line in ok.text.splitlines() if line.strip()][-1]
+    assert done["done"] is True
+    assert (done["summary"]["checked"], done["summary"]["truncated"]) == (True, False)
+
+
 async def test_req_ai_022_each_answer_is_checked_by_the_model_logged_as_its_own_call(
     world: World,
 ) -> None:

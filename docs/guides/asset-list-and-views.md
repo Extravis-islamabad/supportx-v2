@@ -20,10 +20,10 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
 ## Views
 
 - The **View** box on the toolbar offers the built-in views: all assets, my assets (those you
-  hold), assets in stock, loanable assets, warranty ending soon (within the days set in the asset
-  settings), scan failures (assets whose latest scan failed) and recently discovered (assets
-  discovery found in the last 30 days). Recently discovered stays empty until discovery is set
-  up; the list says so.
+  hold), assets in stock, loanable assets, warranty ending soon (within the next 90 days, or the
+  warranty notice days in the asset settings when those are longer), scan failures (assets
+  whose latest scan failed) and recently discovered (assets discovery found in the last 30
+  days). Recently discovered stays empty until discovery is set up; the list says so.
 - **Views** opens the views drawer. There you can:
   - **star a view** to make it a favourite: favourites come first in the View box;
   - **save the list as it is filtered now** (the type chosen in the tree and the search) as a
@@ -66,6 +66,16 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
 - The normal form then opens with the asset and the person who holds it filled in; everything
   stays editable. A change's form takes no asset yet, so only the person is filled in.
 - Once work items report it, the asset's history shows "INC-n raised from this asset".
+
+## Giving an asset to someone
+
+- Giving an asset that is in stock to a person or a department moves it to the default in-use
+  state; taking it back from them moves an in-use asset to the default in-stock state. The
+  history shows the move as made by the system.
+- An asset in repair, retired, disposed or out on a loan keeps its state, and so does any asset
+  whose life cycle does not allow the move; the assignment still goes through.
+- Admins can switch on the "An asset's state changed" notification (off by default) to tell the
+  person holding an asset whenever its state changes.
 
 ## Changing many assets at once
 

@@ -6,7 +6,7 @@ import {
   ExclamationCircleOutlined,
 } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Flex, Input, Statistic, Typography } from 'antd';
+import { Alert, Button, Card, Flex, Input, Skeleton, Statistic, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -73,6 +73,18 @@ function Summary({ approvals: showApprovals }: { approvals: boolean }) {
   const listFormat = useListFormat();
   const summary = usePortalSummary();
   const data = summary.data;
+  // REQ-PRT-023: the summary's shape while it loads, so the page does not jump when it arrives.
+  if (summary.isPending) {
+    return (
+      <Flex gap={12} wrap data-testid="portal-summary-loading" aria-busy="true">
+        {[0, 1].map((n) => (
+          <Card size="small" key={n} style={{ minWidth: 200 }}>
+            <Skeleton active title={false} paragraph={{ rows: 2 }} />
+          </Card>
+        ))}
+      </Flex>
+    );
+  }
   if (data === undefined) return null;
   const open = data.open_by_status.reduce((n, e) => n + e.count, 0);
   return (
@@ -118,6 +130,13 @@ function Items() {
   const featuredItems = (featured.data ?? []).filter((i) => i.enabled).slice(0, 6);
   const shown = new Set(featuredItems.map((i) => i.id));
   const popularItems = (popular.data ?? []).filter((i) => !shown.has(i.id));
+  if (featured.isPending || popular.isPending) {
+    return (
+      <div data-testid="portal-items-loading" aria-busy="true">
+        <Skeleton active paragraph={{ rows: 3 }} />
+      </div>
+    );
+  }
   return (
     <>
       {featuredItems.length > 0 && (

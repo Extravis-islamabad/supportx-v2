@@ -1,0 +1,175 @@
+"""Every NEW schedule and consumer states what it does for a read-only tenant (ADR-055, D-201).
+
+The trim (the coordinator, 2026-12-02): what existed before D-201 keeps running (Keep) unless a
+lane converts it, so those names sit on the allow-lists below, which count as Keep. A schedule or
+consumer added after them must pass `when_read_only=` explicitly: Keep("D-201: ...") with a
+reason, Skip(PausedCategory...) or, for schedules running queued jobs, Refuse(...). There is no
+ratchet: a converted entry may stay listed (it is simply declared now).
+
+How to declare: architecture/entitlements.md in the docs folder.
+"""
+
+import ast
+import asyncio
+import inspect
+import re
+from types import ModuleType
+from typing import Any
+
+import pytest
+
+from app.core.modules import discover_modules
+from app.shared.events.consumers import EXISTING_CONSUMER, ConsumerSpec
+from app.shared.schedules import EXISTING_SCHEDULE, ScheduleSpec
+from app.shared.tenants import (
+    Keep,
+    PausedCategory,
+    ReadOnlyPolicyError,
+    Refuse,
+    Skip,
+    declare,
+    each_tenant,
+)
+from workers.realtime_fanout.runner import consumer_spec as fanout_spec
+
+# Snapshot of main at 0f943f9a3 (2026-12-02): every schedule declared before ADR-055.
+# Empty since lane C's conversions (D-201): every schedule declares its policy now.
+EXISTING_SCHEDULES: frozenset[str] = frozenset()
+
+# The same snapshot for consumers, the realtime fan-out (workers) included.
+EXISTING_CONSUMERS: frozenset[str] = frozenset()
+
+
+class _NoRoutes:
+    def event_types(self) -> list[str]:
+        return []
+
+
+def _schedules() -> list[ScheduleSpec]:
+    return [s for m in discover_modules() for s in m.schedules if isinstance(s, ScheduleSpec)]
+
+
+def _consumers() -> list[ConsumerSpec]:
+    found = [s for m in discover_modules() for s in m.consumers if isinstance(s, ConsumerSpec)]
+    return [*found, fanout_spec(_NoRoutes())]  # type: ignore[arg-type]  # only its name and policy
+
+
+def test_a_new_schedule_declares_its_read_only_policy() -> None:
+    undeclared = sorted(
+        s.name
+        for s in _schedules()
+        if s.when_read_only is EXISTING_SCHEDULE and s.name not in EXISTING_SCHEDULES
+    )
+    assert undeclared == [], (
+        "these schedules must pass when_read_only=Keep('D-201: ...'), Skip(...) or Refuse(...) "
+        "and walk tenants with app.shared.tenants.each_tenant (ADR-055; "
+        "architecture/entitlements.md in the docs folder)"
+    )
+
+
+def test_a_new_consumer_declares_its_read_only_policy() -> None:
+    undeclared = sorted(
+        c.name
+        for c in _consumers()
+        if c.when_read_only is EXISTING_CONSUMER and c.name not in EXISTING_CONSUMERS
+    )
+    assert undeclared == [], (
+        "these consumers must pass when_read_only=Keep('D-201: ...') or Skip(...) (ADR-055; "
+        "architecture/entitlements.md in the docs folder)"
+    )
+
+
+def _check(policy: Any, *, consumer: bool) -> None:  # noqa: ANN401 - whatever a spec carries
+    if isinstance(policy, Keep):
+        assert policy.reason.startswith(("D-201", "ADR-055")), policy
+    elif isinstance(policy, Skip | Refuse):
+        assert isinstance(policy.category, PausedCategory), policy
+        assert not (consumer and isinstance(policy, Refuse)), "a consumer can't Refuse"
+    else:  # pragma: no cover - the message is the point
+        pytest.fail(f"{policy!r} is not Keep, Skip or Refuse")
+
+
+def test_every_declared_policy_is_valid() -> None:
+    for schedule in _schedules():
+        _check(schedule.when_read_only, consumer=False)
+    for spec in _consumers():
+        _check(spec.when_read_only, consumer=True)
+
+
+def test_the_first_adopter_is_declared() -> None:
+    """Monitoring's topology import pauses (the coordinator's ruling, 2026-12-02)."""
+    [topology] = [s for s in _schedules() if s.name == "monitoring_integrations__topology"]
+    assert topology.when_read_only == Skip(PausedCategory.TOPOLOGY_IMPORT)
+
+
+def test_a_policy_is_checked_when_it_is_made() -> None:
+    with pytest.raises(ReadOnlyPolicyError):
+        Keep("because it seemed fine")
+    with pytest.raises(ReadOnlyPolicyError):
+        Skip("not_a_category")  # type: ignore[arg-type]  # the runtime check is the point
+    with pytest.raises(ReadOnlyPolicyError):
+        Refuse("imports")  # type: ignore[arg-type]
+    coerced = Skip("reports")  # type: ignore[arg-type]  # a code is coerced to the enum
+    assert coerced.category is PausedCategory.REPORTS
+    assert Keep("D-201: inbound mail is intake").reason.startswith("D-201")
+
+
+def _walks(module: ModuleType) -> list[ast.Call]:
+    """The module's `each_tenant(...)` calls."""
+    calls = [n for n in ast.walk(ast.parse(inspect.getsource(module))) if isinstance(n, ast.Call)]
+    return [
+        c
+        for c in calls
+        if (isinstance(c.func, ast.Name) and c.func.id == "each_tenant")
+        or (isinstance(c.func, ast.Attribute) and c.func.attr == "each_tenant")
+    ]
+
+
+def test_a_declared_schedule_walks_with_its_own_policy() -> None:
+    """A declared policy is the one its handler applies (lane C's #692 review).
+
+    For every schedule with a declared policy: its handler's module calls
+    `each_tenant(purpose="<the schedule's name>", when_read_only=<the same policy>)` and never
+    lists the tenants itself (`tenant_ids` / `audit_tenant_ids()`), which would skip the policy.
+    each_tenant also refuses a mismatch at run time (`tenants.declare`).
+
+    A Keep schedule is exempt: it runs for every tenant as before, so a walk would change nothing,
+    and many are not per tenant at all (audit partitions, the session-key announcement).
+    """
+    problems: list[str] = []
+    for schedule in _schedules():
+        if schedule.when_read_only is EXISTING_SCHEDULE or isinstance(
+            schedule.when_read_only, Keep
+        ):
+            continue
+        module = inspect.getmodule(schedule.handler)
+        assert module is not None, schedule.name
+        source = inspect.getsource(module)
+        if "audit_tenant_ids" in source or re.search(r"\btenant_ids\(", source):
+            problems.append(f"{schedule.name}: lists tenants itself in {module.__name__}")
+        matched = False
+        for call in _walks(module):
+            keywords = {k.arg: k.value for k in call.keywords}
+            purpose = keywords.get("purpose")
+            if not (isinstance(purpose, ast.Constant) and purpose.value == schedule.name):
+                continue
+            policy = keywords.get("when_read_only")
+            assert policy is not None, schedule.name
+            # The expression as the module sees it (a constant name, or a Skip(...) call).
+            value = eval(compile(ast.Expression(policy), module.__name__, "eval"), vars(module))  # noqa: S307 - our own source
+            if value != schedule.when_read_only:
+                problems.append(f"{schedule.name}: walks with {value!r}")
+            matched = True
+        if not matched:
+            problems.append(
+                f"{schedule.name}: {module.__name__} has no each_tenant(purpose={schedule.name!r})"
+            )
+    assert problems == [], problems
+
+
+def test_each_tenant_refuses_a_walk_unlike_its_schedule() -> None:
+    """The run-time half: a walk whose policy differs from its schedule's is a programming error."""
+    declare("guard__mismatch", Skip(PausedCategory.TOPOLOGY_IMPORT))
+    walk = each_tenant(None, purpose="guard__mismatch", when_read_only=Keep("D-201: test"))  # type: ignore[call-overload]  # no database: refused before any use
+    with pytest.raises(ReadOnlyPolicyError):
+        asyncio.run(anext(walk))

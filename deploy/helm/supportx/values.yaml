@@ -350,6 +350,16 @@ clamav:
 # at the next start); earlier revisions are removed once the current one is verified.
 ai:
   mirror: https://huggingface.co
+  # Where missing weights come from (AI-005, D-197). `mirror`: downloaded from ai.mirror (above).
+  # `bundle`: air-gapped. They are copied from the offline bundle's volume (a PersistentVolumeClaim
+  # the installer creates and fills with the bundle's ai/ folder before helm upgrade), never
+  # downloaded: ai.mirror is ignored and the model servers get no egress at all. The bundle is
+  # mounted read-only; the installer keeps the previous release's revisions on it, so a
+  # helm rollback finds its weights offline (docs/deployment.md § Local AI models offline).
+  weights:
+    source: mirror                  # mirror | bundle
+    bundle:
+      claimName: ""                 # required with source: bundle
   # The fake provider's echo for unrecorded prompts: CI and dev clusters only (QA6-AI-01).
   fakeEcho: false
   # A CPU-only llama.cpp server for chat and another for embeddings (bge-m3), in every install.
@@ -557,6 +567,14 @@ keycloak:
   replicas: 1
   # base = settings, roles and clients only (production); dev = plus demo users/orgs (never prod).
   realmImport: base
+  # The console and portal clients' fixed internal IDs (#655): the realm import creates them with
+  # these, the realm Job checks them, and the sign-in address job reads and writes the two clients
+  # by them (its account may not search clients). Upgrading an install whose realm already
+  # existed: set these to the existing clients' IDs; the realm Job's refusal prints them
+  # (docs/deployment.md, "Upgrading an existing install"). Never recreate a client to change one.
+  clientIds:
+    console: 8de88900-7d39-4e6b-98e0-afcb031951dc
+    portal: b54a904d-5704-4fca-85ac-b41fa0814172
   # Route /auth/admin publicly (gateway mode). Off in production: SupportX manages its users;
   # the dev profile turns it on for the e2e suite. Plain Ingress cannot block it (WP-014b).
   exposeAdmin: false
@@ -664,6 +682,24 @@ metrics:
   # Every SupportX pod serves /metrics on 9464 (internal only). With the Prometheus Operator CRDs
   # present the chart creates PodMonitors, else it annotates the pods for plain Prometheus.
   podMonitors: auto                 # auto | true | false
+
+# --- tenant sign-in addresses (#579 part 2, D-190) ---------------------------------------------
+# A short job registers each tenant's addresses on the console and portal clients; no long-running
+# pod holds that Keycloak credential (templates/sign-in-addresses.yaml).
+signInAddresses:
+  enabled: true
+  # client-jwt (D-190): its PRIVATE key is its own Secret (key `private-key.pem`), mounted only
+  # into the job's pods as a read-only file; its PUBLIC JWKS is a ConfigMap (key `jwks.json`) the
+  # realm Job registers. deploy/scripts/secrets.sh makes both (or takes your own key:
+  # --sign-in-key-file). Until they exist every run says "not set up".
+  secret: supportx-sign-in-addresses
+  jwks: supportx-sign-in-addresses-jwks
+  schedule: "*/2 * * * *"
+  # An external database only: its addresses for the job's egress rule (else its port, any address).
+  databaseCidrs: []
+  resources:
+    requests: {cpu: 10m, memory: 96Mi}
+    limits: {cpu: 300m, memory: 256Mi}
 
 networkPolicies:
   enabled: true

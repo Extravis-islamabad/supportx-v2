@@ -147,6 +147,8 @@ async def finish(  # noqa: PLR0913 - the callback's parts, keyword-only
         access_expires_at=auth.clock.now() + timedelta(seconds=tokens.expires_in),
         keycloak_session_id=identity.keycloak_session_id or session.keycloak_session_id,
         auth_time=datetime.fromtimestamp(identity.auth_time or 0, UTC).isoformat(),
+        # The confirmation's tokens are the app's own client's, whoever issued the old ones (D-200).
+        oidc_client=None,
     )
     if not await auth.save_existing(current_session_id, confirmed):
         return ConfirmFinished(landing(confirmed=False), confirmed=False)  # signed out meanwhile
@@ -156,7 +158,7 @@ async def finish(  # noqa: PLR0913 - the callback's parts, keyword-only
     ):
         # Keycloak started a new session for the confirmation: the old one ends, so its refresh
         # token can never be used again (lane B A5).
-        await auth.end_keycloak_session_quietly(app, session)
+        await auth.end_keycloak_session_quietly(session)
     return ConfirmFinished(landing(confirmed=True), confirmed=True)
 
 

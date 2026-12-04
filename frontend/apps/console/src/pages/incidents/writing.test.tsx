@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,19 +44,26 @@ function wrap(node: ReactNode) {
   );
 }
 
-function api(off: string[] = []) {
+const DRAFTED = [
+  { t: 'We are testing the fix.\n\n' },
+  { t: 'Please try <again> tomorrow.' },
+  { done: true, model: 'qwen3-4b', call_id: CALL, checked: true, truncated: false },
+];
+
+function api(
+  off: string[] = [],
+  { aiAccess = true, lines = DRAFTED }: { aiAccess?: boolean; lines?: object[] } = {},
+) {
+  const me = fakeSession({ roles: ['technician'] });
   const fake = consoleApi({
-    me: fakeSession({ roles: ['technician'] }),
+    me: aiAccess
+      ? me
+      : { ...me, permissions: (me.permissions ?? []).filter((p) => p.key !== 'ai.use_writing') },
     routes: {
       'GET /api/v1/ai/settings': { body: settings(off) },
-      [`POST /api/v1/ai/writing/incident/${RECORD}`]: {
-        body: {
-          text: 'We are testing the fix.\n\nPlease try <again> tomorrow.',
-          model: 'qwen3-4b',
-          call_id: CALL,
-          checked: true,
-          truncated: false,
-        },
+      // Streamed (AI-quality PR 2): the words as the model writes them, the call last.
+      [`POST /api/v1/ai/writing/incident/${RECORD}/stream`]: {
+        ndjson: lines,
       },
       [`POST /api/v1/ai/calls/${CALL}/outcome`]: { status: 204 },
     },
@@ -92,7 +99,9 @@ describe('writing help', () => {
     expect((await screen.findByTestId('writing-help-text')).textContent).toContain(
       'We are testing the fix.',
     );
-    const [call] = fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}`);
+    // REQ-AI-047: the draft's review area carries the shared notice.
+    expect(within(screen.getByTestId('writing-help-answer')).getByTestId('ai-notice')).toBeTruthy();
+    const [call] = fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}/stream`);
     expect(call?.body).toEqual({
       mode: 'draft',
       kind: 'reply',
@@ -108,6 +117,47 @@ describe('writing help', () => {
         outcome: 'accepted',
       });
     });
+  });
+
+  it('REQ-AI-022: a streamed draft that fails the harmful-output check leaves nothing on screen', async () => {
+    api([], {
+      lines: [{ t: 'Something the check refuses' }, { error: 'ai_output_unsafe' }],
+    });
+    render(
+      wrap(
+        <WritingHelp recordId={RECORD} kind="reply" html="" insert={vi.fn()} replace={vi.fn()} />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Say something' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    await waitFor(() => {
+      expect(document.body.textContent).not.toContain('Something the check refuses');
+    });
+    expect(screen.queryByTestId('writing-help-insert')).toBeNull(); // nothing to insert
+  });
+
+  it('REQ-AI-017: a draft over the input limit says it read the most recent part', async () => {
+    api([], {
+      lines: [
+        { t: 'A draft.' },
+        { done: true, model: 'qwen3-4b', call_id: CALL, checked: false, truncated: true },
+      ],
+    });
+    render(
+      wrap(
+        <WritingHelp recordId={RECORD} kind="reply" html="" insert={vi.fn()} replace={vi.fn()} />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Draft it' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    expect(await screen.findByTestId('writing-help-truncated')).toBeTruthy();
+    expect(screen.getByTestId('writing-help-not-checked')).toBeTruthy(); // REQ-AI-022 Q6
   });
 
   it('improving the typed text: translate needs a language; Discard is recorded', async () => {
@@ -127,7 +177,7 @@ describe('writing help', () => {
     expect(screen.queryByTestId('writing-help-mode')).toBeNull();
     fireEvent.click(screen.getByTestId('writing-help-ask'));
     await screen.findByTestId('writing-help-text');
-    expect(fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}`)[0]?.body).toEqual({
+    expect(fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}/stream`)[0]?.body).toEqual({
       mode: 'improve',
       kind: 'note',
       text: 'we fix it soon',
@@ -140,6 +190,17 @@ describe('writing help', () => {
       });
     });
     expect(screen.queryByTestId('writing-help-answer')).toBeNull();
+  });
+
+  it('REQ-AI-028: is absent for a role without "use writing help", the features being on', async () => {
+    api([], { aiAccess: false });
+    render(
+      wrap(
+        <WritingHelp recordId={RECORD} kind="reply" html="" insert={vi.fn()} replace={vi.fn()} />,
+      ),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId('writing-help-open')).toBeNull();
   });
 
   it('is absent while both writing features are off', async () => {

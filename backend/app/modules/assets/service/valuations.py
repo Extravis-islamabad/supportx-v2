@@ -15,7 +15,7 @@ from datetime import UTC, date, datetime, tzinfo
 from decimal import Decimal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -47,6 +47,7 @@ from app.modules.assets.service.memo import memo
 from app.modules.organization import regional_defaults
 from app.shared.clock import system_clock
 from app.shared.db.deferred import deferred
+from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
 
@@ -222,13 +223,17 @@ async def refresh_stale(session: AsyncSession, *, on: date | None = None) -> int
     return len(rows)
 
 
+# ADR-055 (D-201): book values are derived, kept consistent.
+WHEN_READ_ONLY = Keep("D-201: derived book values follow the calendar (consistency)")
+
+
 async def valuation_sweep(database: Database, settings: Settings) -> None:
     """Each tenant's assets valued once a day, its own day (RLS: app.tenant_id set), in batches."""
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
     started = datetime.now(UTC)
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="assets__valuations", when_read_only=WHEN_READ_ONLY
+    ):
         total = 0
         while True:
             async with database.tenant_session(TenantContext(tenant)) as session:

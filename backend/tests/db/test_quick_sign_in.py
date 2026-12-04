@@ -8,15 +8,17 @@ import json
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import asyncpg
 import pytest
 import pytest_asyncio
+import structlog
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 
 from app.core.config import Settings
+from app.core.errors import PermissionDenied
 from app.modules.identity_access.bff.cookies import cookie_name
 from app.modules.identity_access.domain.quick_sign_in import time_step, totp, totp_value
 from app.modules.identity_access.infra.crypto import SessionCipher
@@ -37,6 +39,8 @@ PASSWORD = "Showcase-Dev-2026!"
 TOTP_KEY = "test-totp-key-" + "x" * 32
 SIGN_IN = "/api/v1/auth/dev/sign-in"
 PERSONAS = "/api/v1/auth/dev/personas"
+QUICK_CLIENT = "supportx-quick-sign-in"  # its own dev-only client (D-200)
+QUICK_SECRET = "quick-sign-in-secret"
 
 
 @dataclass
@@ -85,6 +89,7 @@ def _settings(db: ThrowawayDatabase, **overrides: object) -> Settings:
         "dev_quick_sign_in": True,
         "showcase_password": PASSWORD,
         "showcase_totp_key": TOTP_KEY,
+        "dev_quick_sign_in_client_secret": QUICK_SECRET,
     }
     return make_settings(**{**values, **overrides})
 
@@ -167,7 +172,9 @@ async def test_a_persona_signs_in_through_keycloak_with_its_second_step(quick: Q
         [grant] = quick.idp.password_grants
         value = totp_value(TOTP_KEY.encode(), "admin@showcase.test")
         assert grant["totp"] == totp(value, time_step(quick.clock.now()))
-        assert grant["client_id"] == "supportx-console"
+        # Its own dev-only client (D-200), never the console's: the console has no password grant.
+        assert grant["client_id"] == QUICK_CLIENT
+        assert grant["client_secret"] == QUICK_SECRET
         # Logout works as for any session.
         csrf = me.json()["csrf_token"]
         out = await client.post(
@@ -175,8 +182,86 @@ async def test_a_persona_signs_in_through_keycloak_with_its_second_step(quick: Q
         )
         assert out.status_code in {200, 204}, out.text
         assert (await client.get("/api/v1/auth/me")).status_code == 401
+    # Keycloak's session is ended through the client that issued its tokens (D-200).
+    assert quick.idp.ended_by == [QUICK_CLIENT]
     entries = await _audit(quick.db, quick.showcase)
     assert any('"persona": "admin"' in e["details"] for e in entries)
+
+
+async def test_a_quick_sign_in_session_refreshes_through_its_own_client(quick: Quick) -> None:
+    """D-200: the refresh grant goes to the client that issued the tokens, and is accepted."""
+    quick.enrol("tech@showcase.test")
+    async with quick.client() as client:
+        assert (await _sign_in(quick, client, "technician")).status_code == 200
+        quick.clock.advance(timedelta(seconds=quick.idp.access_lifetime + 5))
+        me = await client.get("/api/v1/auth/me")
+        assert me.status_code == 200, me.text
+        assert len(quick.idp.refreshed_with) == 1  # refreshed, by the quick-sign-in client
+        assert len(quick.idp.spent_refresh_tokens) == 1
+        out = await client.post(
+            "/api/v1/auth/logout",
+            headers={"X-CSRF-Token": me.json()["csrf_token"], "Origin": LOCAL},
+        )
+        assert out.status_code in {200, 204}, out.text
+    assert quick.idp.ended_by == [QUICK_CLIENT]
+
+
+async def test_with_the_dev_setting_off_a_quick_sign_in_session_is_never_refreshed(
+    quick: Quick,
+) -> None:
+    """D-200: its tokens are accepted only while the dev setting is on; off, the session ends."""
+    quick.enrol("tech@showcase.test")
+    async with quick.client() as client:
+        assert (await _sign_in(quick, client, "technician")).status_code == 200
+        on: AuthService = quick.app.state.auth
+        off = AuthService(
+            settings=on.settings.model_copy(update={"dev_quick_sign_in": False}),
+            store=on.store,
+            oidc=on.oidc,
+            database=on.database,
+            clock=quick.clock,
+            cookie_name=on.cookie_name,
+        )
+        quick.app.state.auth = off
+        quick.app.state.session_resolver = off.resolve
+        quick.clock.advance(timedelta(seconds=quick.idp.access_lifetime + 5))
+        assert (await client.get("/api/v1/auth/me")).status_code == 401
+    assert quick.idp.refreshed_with == []  # never sent to the console's client, nor the quick one
+
+
+async def test_the_console_client_is_never_asked_for_a_password_grant(quick: Quick) -> None:
+    """D-200: even a Keycloak whose console allowed it never sees the console's password grant."""
+    quick.idp.password_grant_clients = {"supportx-console", "supportx-portal", QUICK_CLIENT}
+    quick.enrol("lead@showcase.test")
+    quick.enrol("requester@showcase.test", roles=("requester",))
+    async with quick.client() as client:
+        assert (await _sign_in(quick, client, "lead")).status_code == 200
+        assert (await _sign_in(quick, client, "requester")).status_code == 200  # a portal persona
+    assert {g["client_id"] for g in quick.idp.password_grants} == {QUICK_CLIENT}
+
+
+async def test_without_its_client_secret_it_says_not_set_up(
+    migrated_db: ThrowawayDatabase, quick: Quick
+) -> None:
+    del quick  # the showcase tenant
+    settings = _settings(migrated_db, dev_quick_sign_in_client_secret=None)
+    app, idp, clock = await _start(settings)
+    async with app.router.lifespan_context(app):
+        app.state.auth = AuthService(
+            settings=settings,
+            store=SessionStore(MemoryKeyValue(), SessionCipher("x" * 40)),
+            oidc=OidcClient(ISSUER, idp.client()),
+            database=app.state.db,
+            clock=clock,
+            cookie_name=cookie_name(settings),
+        )
+        async with AsyncClient(transport=ASGITransport(app=app), base_url=LOCAL) as client:
+            refused = await client.post(
+                SIGN_IN, json={"persona": "admin"}, headers={"Origin": LOCAL}
+            )
+    assert refused.status_code == 503
+    assert refused.json()["code"] == "quick_sign_in_not_configured"
+    assert idp.password_grants == []
 
 
 async def test_a_code_is_never_sent_twice_and_the_third_waits(quick: Quick) -> None:
@@ -202,6 +287,33 @@ async def test_keycloak_refusing_is_a_named_reason_never_a_500(quick: Quick) -> 
     assert refused.json()["params"] == {"reason": "credentials_refused"}
     assert PASSWORD not in refused.text
     assert TOTP_KEY not in refused.text
+
+
+async def test_a_policy_refusal_after_keycloak_said_yes_is_logged_and_its_session_ended(
+    quick: Quick, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared stack's lone `mfa_not_used` (2026-12-03) left no reason anywhere: a quick
+    sign-in has no sign-in attempt to log against. Now the code, the token's methods and the roles
+    are logged, and the Keycloak session Keycloak opened is ended, not left behind."""
+
+    async def refuse(*_args: object, **_kwargs: object) -> None:
+        raise PermissionDenied(code="mfa_not_used")
+
+    monkeypatch.setattr(AuthService, "_new_session", refuse)
+    quick.enrol("lead@showcase.test")
+    with structlog.testing.capture_logs() as logs:
+        async with quick.client() as client:
+            refused = await _sign_in(quick, client, "lead")
+    assert refused.status_code == 403
+    assert refused.json()["code"] == "mfa_not_used"
+    [line] = [entry for entry in logs if entry["event"] == "quick_sign_in_refused"]
+    assert (line["persona"], line["reason"]) == ("lead", "mfa_not_used")
+    assert line["roles"] == ["technician"]
+    assert "amr" in line
+    assert PASSWORD not in json.dumps(logs, default=str)
+    assert TOTP_KEY not in json.dumps(logs, default=str)
+    assert quick.idp.ended_sessions  # Keycloak's session too
+    assert quick.idp.ended_by == [QUICK_CLIENT]
 
 
 async def test_only_the_showcase_tenant(quick: Quick) -> None:

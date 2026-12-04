@@ -176,6 +176,8 @@ class WorkflowStep(StrEnum):
     DELETED = "deleted"  # to the trash (REQ-KB-079)
     RESTORED = "restored"  # back from the trash
     REVIEW_DUE = "review_due"  # its review date came (REQ-KB-034, 086): the owner hears it once
+    REVIEW_SOON = "review_soon"  # its review date is 14 days off or less (REQ-KB-036)
+    EXPIRY_SOON = "expiry_soon"  # its expiry date is 14 days off or less (REQ-KB-036)
 
 
 def submit_problem(status: VersionStatus) -> str | None:
