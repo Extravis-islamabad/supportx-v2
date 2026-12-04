@@ -26,6 +26,14 @@ export const routes: RouteObject[] = [
         lazy: async () => ({ Component: (await import('./pages/MyAssetsPage')).MyAssetsPage }),
       },
       {
+        // REQ-PRT-009: every announcement live for the person, on its own page.
+        path: 'announcements',
+        handle: { titleKey: 'announcements.title' },
+        lazy: async () => ({
+          Component: (await import('./pages/announcements/AnnouncementsPage')).AnnouncementsPage,
+        }),
+      },
+      {
         path: 'account',
         handle: { titleKey: 'nav.profile' },
         lazy: async () => ({ Component: (await import('./pages/AccountPage')).AccountPage }),

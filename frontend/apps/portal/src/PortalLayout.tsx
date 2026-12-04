@@ -46,6 +46,7 @@ const NAV: { path: string; labelKey: LabelKey; feature?: Feature }[] = [
   { path: '/changes', labelKey: 'portal.changes.title', feature: 'change' },
   { path: '/catalog', labelKey: 'nav.catalog' },
   { path: '/knowledge', labelKey: 'nav.knowledge', feature: 'knowledge' },
+  { path: '/announcements', labelKey: 'announcements.title' },
   { path: '/my-assets', labelKey: 'my_assets.title', feature: 'assets' },
 ];
 
