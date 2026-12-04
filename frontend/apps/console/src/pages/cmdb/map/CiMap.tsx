@@ -15,7 +15,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 
-import { useRemoveRelationship, type RelationshipType } from '@supportx/api-client';
+import { useRemoveRelationship, type CiHealth, type RelationshipType } from '@supportx/api-client';
 import {
   Background,
   Controls,
@@ -43,6 +43,9 @@ import {
 } from '@supportx/flow';
 import { TAG_TONES, ToneTag, reportError, useAppearance, useLabel } from '@supportx/ui';
 
+import { CiHealthChip } from '../health/CiHealthChip';
+import { healthAria, healthShown } from '../health/words';
+import { useLiveCiHealth } from '../health/useLiveCiHealth';
 import type { MapGraph, ShownEdge, ShownNode } from './useMapGraph';
 import { nodeAriaLabel, nodeLook, nodeName, nodeState, nodeType, relationshipName } from './words';
 
@@ -57,6 +60,8 @@ interface CiNodeData extends Record<string, unknown> {
   /** Open incidents, problems and changes, once the counts port answers (REQ-CMDB-009). */
   counts: { incident: number; problem: number; change: number } | null;
   base: boolean;
+  /** Its health from MonetX, once read (REQ-CMDB-012); unread health is the map's one notice. */
+  health?: CiHealth;
 }
 
 type CiFlowNode = Node<CiNodeData, 'ci'>;
@@ -102,6 +107,17 @@ export function CiMap(props: CiMapProps) {
   const [menu, setMenu] = useState<string | null>(null);
   const typeOf = useMemo(() => new Map(types.map((x) => [x.id, x])), [types]);
   const listId = `ci-map-list-${baseKey}`;
+  // Health of every CI shown, in one batched read, live (REQ-CMDB-012 AC1).
+  const healthIds = useMemo(
+    () => graph.nodes.flatMap((n) => (n.node.restricted || n.node.id == null ? [] : [n.node.id])),
+    [graph.nodes],
+  );
+  const health = useLiveCiHealth(healthIds);
+  // Health MonetX couldn't give is said once, above the map (AC2), never on every node.
+  const healthOf = (n: ShownNode) => {
+    const found = n.node.id == null ? undefined : health.byId.get(n.node.id);
+    return found?.reason == null ? found : undefined;
+  };
 
   // Where nodes are (left to right), remembered between answers: new nodes only find room
   // around those already placed (AC1); a layout change lays the map out afresh. React's "adjust
@@ -150,6 +166,8 @@ export function CiMap(props: CiMapProps) {
 
   const nodes: CiFlowNode[] = graph.nodes.map((n) => {
     const at = shown.get(n.key) ?? { x: 0, y: 0 };
+    const nodeHealth = healthOf(n);
+    const words = nodeAriaLabel(t, locale, n.node, linkCount.get(n.key) ?? 0);
     const type = nodeType(t, locale, n.node);
     const state = nodeState(t, locale, n.node);
     return {
@@ -158,7 +176,10 @@ export function CiMap(props: CiMapProps) {
       position: at,
       width: MAP_NODE_WIDTH,
       height: MAP_NODE_HEIGHT,
-      ariaLabel: nodeAriaLabel(t, locale, n.node, linkCount.get(n.key) ?? 0),
+      // The node is read by its label alone: its health is said there too.
+      ariaLabel: healthShown(nodeHealth)
+        ? t('cmdb.health.node_aria', { node: words, health: healthAria(t, nodeHealth) })
+        : words,
       // The menu opens on Enter (the map's own key handler); React Flow's keys stay off.
       selectable: false,
       data: {
@@ -167,6 +188,7 @@ export function CiMap(props: CiMapProps) {
         subtitle: [type, state].filter((x) => x !== '').join(' · '),
         counts: graph.countsAvailable ? (n.node.counts ?? null) : null,
         base: n.key === baseKey,
+        health: nodeHealth,
       },
     };
   });
@@ -387,6 +409,15 @@ export function CiMap(props: CiMapProps) {
           data-testid="ci-map-truncated"
         />
       )}
+      {health.unavailable && (
+        <Alert
+          type="warning"
+          showIcon
+          role="status"
+          message={t('cmdb.health.map_unavailable')}
+          data-testid="ci-map-health-unavailable"
+        />
+      )}
       <div
         ref={container}
         className="sx-ci-map"
@@ -492,7 +523,7 @@ export function CiMap(props: CiMapProps) {
           )}
         </ReactFlow>
       </div>
-      <MapList id={listId} graph={graph} relName={relName} byKey={byKey} />
+      <MapList id={listId} graph={graph} relName={relName} byKey={byKey} healthOf={healthOf} />
     </Flex>
   );
 }
@@ -672,6 +703,7 @@ const CiNodeView = memo(function CiNodeView({ data }: NodeProps<CiFlowNode>) {
             </ToneTag>
           ) : (
             <>
+              <CiHealthChip health={data.health} testId={`ci-map-health-${data.shown.key}`} />
               {stateText !== '' && (
                 <ToneTag tone={look.tone} icon={icon}>
                   <bdi>{stateText}</bdi>
@@ -706,11 +738,13 @@ function MapList({
   graph,
   relName,
   byKey,
+  healthOf,
 }: {
   id: string;
   graph: MapGraph;
   relName: (e: ShownEdge) => string;
   byKey: ReadonlyMap<string, ShownNode>;
+  healthOf: (n: ShownNode) => CiHealth | undefined;
 }) {
   const t = useLabel();
   const { locale } = useAppearance();
@@ -735,10 +769,13 @@ function MapList({
                   )}
                 </Typography.Text>
                 {!n.node.restricted && (
-                  <Typography.Text type="secondary">
-                    <bdi>{nodeType(t, locale, n.node)}</bdi> ·{' '}
-                    <bdi>{nodeState(t, locale, n.node)}</bdi>
-                  </Typography.Text>
+                  <Flex gap={8} wrap align="center">
+                    <Typography.Text type="secondary">
+                      <bdi>{nodeType(t, locale, n.node)}</bdi> ·{' '}
+                      <bdi>{nodeState(t, locale, n.node)}</bdi>
+                    </Typography.Text>
+                    <CiHealthChip health={healthOf(n)} testId={`ci-map-list-health-${n.key}`} />
+                  </Flex>
                 )}
                 {out.map((e) => {
                   const to = byKey.get(e.to);

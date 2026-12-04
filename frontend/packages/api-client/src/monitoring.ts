@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, call } from './client';
 import { ApiError } from './errors';
@@ -15,12 +15,83 @@ export type ProblemPolicyRules = components['schemas']['PolicyRules'];
 export type NewWebhookSecret = components['schemas']['WebhookSecretOut'];
 export type MonitoringConnectionInput = components['schemas']['MonitoringConnectionIn'];
 export type MonitoringConnectionTest = components['schemas']['MonitoringConnectionTestOut'];
+/** One CI's health from MonetX: `state` is a `monitoring_health.<code>`; `reason` set = unread. */
+export type CiHealth = components['schemas']['CiHealthOut'];
 
 export const monitoringKeys = {
   all: ['monitoring'] as const,
   connections: ['monitoring', 'connections'] as const,
   policy: (connectionId: string) => ['monitoring', 'policy', connectionId] as const,
+  /** Every CI health answer (a prefix: a live health change refreshes them all). */
+  health: ['monitoring', 'health'] as const,
+  healthOf: (ciIds: readonly string[]) => ['monitoring', 'health', ciIds] as const,
 };
+
+/** The server's limit of CIs per health read (`HEALTH_IDS_MAX`). */
+export const HEALTH_BATCH = 200;
+/**
+ * Health is read again this often while the screen is visible. The server keeps a CI "watched"
+ * (re-read every 15 s, a change published on the CI's channels) only 60 s after someone last
+ * read it (`WATCH_SECONDS`), so an open screen reads at half that to stay watched.
+ */
+export const HEALTH_REFRESH_MS = 30_000;
+
+/** CI health for a screen: by CI ID (an unseen CI is absent), and whether MonetX was unreadable. */
+export interface CiHealthAnswer {
+  byId: ReadonlyMap<string, CiHealth>;
+  /** A read failed, or MonetX could not be reached for some CI (it then reads with a reason). */
+  unavailable: boolean;
+  pending: boolean;
+}
+
+const NO_IDS: readonly string[] = [];
+
+function chunks(ids: readonly string[]): string[][] {
+  const sorted = [...new Set(ids)].sort();
+  const out: string[][] = [];
+  for (let at = 0; at < sorted.length; at += HEALTH_BATCH) {
+    out.push(sorted.slice(at, at + HEALTH_BATCH));
+  }
+  return out;
+}
+
+function combineHealth(
+  results: readonly { data?: { items: CiHealth[] }; isError: boolean; isPending: boolean }[],
+): CiHealthAnswer {
+  const byId = new Map<string, CiHealth>();
+  let unavailable = false;
+  for (const result of results) {
+    if (result.isError && result.data === undefined) unavailable = true;
+    for (const item of result.data?.items ?? []) {
+      byId.set(item.ci_id, item);
+      if (item.reason != null) unavailable = true;
+    }
+  }
+  return { byId, unavailable, pending: results.some((r) => r.isPending) };
+}
+
+/**
+ * Health of these CIs from MonetX (REQ-CMDB-012), read-only, in reads of at most 200. Errors
+ * are silent: without health the screen still works and says "Health unavailable" itself.
+ * Read again every 30 s while visible (see HEALTH_REFRESH_MS); a live `health` change on a CI's
+ * channels is the screen's cue to refresh `monitoringKeys.health` sooner.
+ */
+export function useCiHealth(ciIds: readonly string[], enabled = true): CiHealthAnswer {
+  const groups = chunks(enabled ? ciIds : NO_IDS);
+  return useQueries({
+    queries: groups.map((ids) => ({
+      queryKey: monitoringKeys.healthOf(ids),
+      queryFn: () =>
+        call(api.GET('/api/v1/monitoring/health', { params: { query: { ci_ids: ids } } })),
+      meta: { silent: true },
+      retry: false,
+      refetchInterval: HEALTH_REFRESH_MS,
+      // Expanding a map asks for a new set: the chips already shown stay while it loads.
+      placeholderData: (previous: { items: CiHealth[] } | undefined) => previous,
+    })),
+    combine: combineHealth,
+  });
+}
 
 /** The tenant's MonetX connections (with the webhook address and whether a secret is set). */
 export function useMonitoringConnections(enabled = true) {
