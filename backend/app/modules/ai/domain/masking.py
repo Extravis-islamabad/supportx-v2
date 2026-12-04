@@ -1,10 +1,14 @@
 """Personal data masked before a model sees it, restored after (REQ-AI-018). Pure.
 
-Masked: e-mail addresses, phone numbers, IP addresses, card numbers (Luhn-checked), national ID
-numbers in the common regional formats, and the names the caller knows are on the record (the
-requester, technicians, people mentioned). Each distinct value becomes a stable placeholder such
-as `⟦EMAIL_1⟧`, the same value always the same placeholder within one call, so the model can
-still refer to "the same person". The result is restored before anyone sees it.
+Masked: IP addresses, card numbers (Luhn-checked), national ID numbers in the common regional
+formats, and the names the caller knows are on the record (the requester, technicians, people
+mentioned). Each distinct value becomes a stable placeholder such as `⟦PERSON_1⟧`, the same value
+always the same placeholder within one call, so the model can still refer to "the same person".
+The result is restored before anyone sees it.
+
+Contact details are never sent to any model, whatever the masking setting (D-207): every e-mail
+address and phone number becomes a fixed `⟦EMAIL⟧` or `⟦PHONE⟧` that is never restored, in a
+masked call (`mask`) and in an unmasked local one (`strip_contacts`) alike.
 
 Fields marked sensitive in the field designer and tenant-defined patterns join through
 `extra_values` and `extra_patterns` when those settings exist.
@@ -17,8 +21,13 @@ from dataclasses import dataclass, field
 from functools import partial
 
 OPEN, CLOSE = "⟦", "⟧"
+# Contact details removed (D-207): fixed, never numbered, never restored, so the model can't put
+# them back and `scrub` takes any it repeats out of the answer.
+EMAIL_REMOVED = f"{OPEN}EMAIL{CLOSE}"
+PHONE_REMOVED = f"{OPEN}PHONE{CLOSE}"
 
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Any script and a domain with or without a dot (ali@intranet, علي@مثال.مصر): lane B, #750.
+_EMAIL = re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 _IPV4 = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 # IPv6 candidates (with :: compression), kept only when they parse as an address.
 _IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w:])")
@@ -28,6 +37,13 @@ _NATIONAL_ID = re.compile(r"\b(?:\d{5}-\d{7}-\d|784-\d{4}-\d{7}-\d|[12]\d{9})\b"
 _CARD = re.compile(r"\b(?:\d[ -]?){12,18}\d\b")
 # International or local phone numbers: at least 7 digits, with + ( ) - . and spaces between.
 _PHONE = re.compile(r"(?<![\w+])\+?\(?\d[\d ()\-.]{6,}\d(?!\w)")
+
+
+# Shapes the phone pattern also matches that are no phone: an IPv4 address and a date
+# (2026-12-04, 04.12.2026, 2026.12.04).
+_NOT_PHONE = re.compile(
+    r"(?:\d{1,3}\.){3}\d{1,3}|\d{4}[-.]\d{1,2}[-.]\d{1,2}|\d{1,2}[-.]\d{1,2}[-.]\d{4}"
+)
 
 
 _CARD_DIGITS = range(13, 20)  # a card number has 13 to 19 digits
@@ -101,7 +117,6 @@ def mask(
         return match.group(0)
 
     rules: list[tuple[str, re.Pattern[str]]] = [
-        ("EMAIL", _EMAIL),
         *literal("PERSON", names),
         *literal("SENSITIVE", extra_values),
         *(("SENSITIVE", pattern) for pattern in extra_patterns),
@@ -110,23 +125,40 @@ def mask(
     ]
     out: list[str] = []
     for text in texts:
-        # Brackets of our own kind already in the text become plain ones, so a person cannot plant
-        # "⟦EMAIL_1⟧" and have restore fill in someone else's value (lane B, #188).
-        result = text.replace(OPEN, "[").replace(CLOSE, "]")
+        # E-mail first, so a name inside an address is never masked on its own.
+        result = _EMAIL.sub(EMAIL_REMOVED, _unplanted(text))
         for kind, pattern in rules:
             result = pattern.sub(partial(_replace, masker, kind), result)
         result = _IPV6.sub(ipv6, result)
         result = _CARD.sub(card, result)
-        result = _PHONE.sub(
-            lambda m: (
-                m.group(0)
-                if len(re.sub(r"\D", "", m.group(0))) < _PHONE_MIN_DIGITS
-                else masker.placeholder("PHONE", m.group(0))
-            ),
-            result,
-        )
-        out.append(result)
+        out.append(_PHONE.sub(_phone_removed, result))
     return out, masker.values()
+
+
+def _unplanted(text: str) -> str:
+    """Our own brackets in the text become plain ones (lane B, #188).
+
+    So a person cannot plant "⟦PERSON_1⟧" and have restore fill in someone else's value.
+    """
+    return text.replace(OPEN, "[").replace(CLOSE, "]")
+
+
+def _phone_removed(match: re.Match[str]) -> str:
+    found = match.group(0)
+    digits = re.sub(r"\D", "", found)
+    # Never restored, so a date or an IP address mistaken for a phone would be lost for good.
+    if len(digits) < _PHONE_MIN_DIGITS or _NOT_PHONE.fullmatch(found):
+        return found
+    return PHONE_REMOVED
+
+
+def strip_contacts(text: str) -> str:
+    """`text` with every e-mail address and phone number removed, nothing else (D-207).
+
+    For a call that is otherwise unmasked (a local model with masking off): names and the rest go
+    as they are, contact details never do. Planted brackets become plain ones, as in `mask`.
+    """
+    return _PHONE.sub(_phone_removed, _EMAIL.sub(EMAIL_REMOVED, _unplanted(text)))
 
 
 def restore(text: str, values: dict[str, str]) -> str:

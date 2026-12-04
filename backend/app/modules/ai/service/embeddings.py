@@ -29,7 +29,7 @@ from app.core.config import Settings
 from app.core.database import Database
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import INDEX_FEATURE
-from app.modules.ai.domain.masking import mask
+from app.modules.ai.domain.masking import mask, strip_contacts
 from app.modules.ai.infra.models import EMBEDDING_DIMENSION, AiEmbedding
 from app.modules.ai.service.providers import Provider, ProviderError
 from app.modules.ai.service.records import may_see, visible_ids
@@ -120,7 +120,12 @@ class Embeddings:
         return self.provider.embedding_model
 
     async def _embed(self, pieces: Sequence[str]) -> list[list[float]]:
-        sent = mask(list(pieces), names=())[0] if self.masked else list(pieces)
+        # Never an e-mail address or phone number to the embedding model, masked or not (D-207).
+        sent = (
+            mask(list(pieces), names=())[0]
+            if self.masked
+            else [strip_contacts(piece) for piece in pieces]
+        )
         vectors: list[list[float]] = []
         for start in range(0, len(sent), BATCH):
             vectors.extend(await self.provider.embed(sent[start : start + BATCH]))

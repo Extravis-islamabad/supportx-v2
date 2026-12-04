@@ -260,9 +260,18 @@ async def test_text_is_masked_before_embedding_when_the_admin_asks(world: World)
             pieces=["Mail ali@example.com about the VPN"],
         )
         await Embeddings(provider).index(
-            session, source_type="test_article", source_id=uuid.uuid4(), pieces=["Plain VPN text"]
+            session,
+            source_type="test_article",
+            source_id=uuid.uuid4(),
+            pieces=["Plain VPN text from Ali Raza, call +92 300 1234567"],
         )
-    masked, plain = provider.embedded
+        await Embeddings(provider).search(
+            session, subject(world.tenant), source_type="test_article", query="ali@example.com vpn"
+        )
+    masked, plain, query = provider.embedded
     assert "ali@example.com" not in masked
-    assert "⟦EMAIL_1⟧" in masked
-    assert plain == "Plain VPN text"  # local, masking not asked for: as for calls
+    assert "⟦EMAIL⟧" in masked
+    # Local, masking not asked for: names go as for calls, contact details never do (D-207),
+    # in what is indexed and in what is searched for.
+    assert plain == "Plain VPN text from Ali Raza, call ⟦PHONE⟧"
+    assert query == "⟦EMAIL⟧ vpn"
