@@ -823,7 +823,8 @@ describe('Reports', () => {
       render(<App />);
       await screen.findByTestId('report-result');
       const chart = await waitFor(() => {
-        const found = document.querySelector('[data-testid="report-result"] [role="img"]');
+        // The chart itself (an application region since REQ-DSH-047, as it is reached by keyboard).
+        const found = document.querySelector('[data-testid="report-result"] [data-testid="chart"]');
         expect(found).not.toBeNull();
         return found;
       });

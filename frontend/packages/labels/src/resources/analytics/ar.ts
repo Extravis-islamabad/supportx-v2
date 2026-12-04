@@ -249,6 +249,7 @@ export const ar: LabelResource = {
   'dashboards.widget_report_deleted': 'تم حذف التقرير الذي يعرضه هذا العنصر.',
   'dashboards.widget_title': 'العنوان',
   'dashboards.widget_unavailable': 'التقرير الذي يعتمد عليه هذا العنصر غير متاح لك.',
+  'dashboards.widget_updated': 'تم تحديث {{title}}',
   'dashboards.your_home': 'صفحتك الرئيسية',
   'errors.pdf_not_available': 'تصدير PDF غير متاح على هذا الخادم.',
   'measure.asset.book_value_total': 'القيمة الدفترية',
@@ -723,6 +724,7 @@ export const ar: LabelResource = {
   'reports.changed_from_hint':
     'لم تُحفظ هذه التغييرات. أعد التعيين للرجوع، أو احفظها كتقرير خاص بك.',
   'reports.chart': 'المخطط',
+  'reports.chart_role': 'مخطط',
   'reports.chart_summary_few':
     'مخطط لـ {{count}} مجموعات حسب {{field}}؛ يحتوي الجدول أدناه على الأرقام نفسها.',
   'reports.chart_summary_many':

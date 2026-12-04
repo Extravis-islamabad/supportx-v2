@@ -12,6 +12,7 @@ const SETTINGS = {
   search_sources: ['items', 'articles', 'announcements', 'requests'],
   profile_editing: true,
   requester_reminders: true,
+  portal_url: 'https://acme.example.com/portal/',
   version: 4,
 };
 
@@ -41,6 +42,35 @@ function api(extra: NonNullable<NonNullable<Parameters<typeof consoleApi>[0]>['r
 }
 
 describe('console: portal settings', () => {
+  it('previews open the tenant portal, and requester rules and prices save where they live', async () => {
+    window.history.pushState({}, '', '/admin/portal');
+    const fake = api({
+      'PATCH /api/v1/incidents/settings': { body: fakeIncidentCatalogue() },
+      'PATCH /api/v1/catalog/settings': {
+        body: { hide_default_incident_template: false, requesters_see_prices: true, version: 3 },
+      },
+    });
+    render(<App />);
+    const catalogLink = await screen.findByTestId('ps-preview-catalog');
+    expect(catalogLink.getAttribute('href')).toBe('https://acme.example.com/portal/catalog');
+    expect(catalogLink.getAttribute('target')).toBe('_blank');
+    expect(screen.queryByTestId('ps-later-show_cost')).toBeNull(); // a real setting now
+    fireEvent.click(within(screen.getByTestId('ps-see-prices')).getByRole('switch'));
+    fireEvent.mouseDown(within(screen.getByTestId('ps-requester-cancel')).getByRole('combobox'));
+    fireEvent.click(await screen.findByText('Requesters ask; the team decides'));
+    fireEvent.click(screen.getByTestId('settings-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', '/api/v1/incidents/settings')).toHaveLength(1);
+      expect(fake.find('PATCH', '/api/v1/catalog/settings')).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', '/api/v1/incidents/settings')[0]?.body).toEqual({
+      requester_cancel: 'ask',
+    });
+    expect(fake.find('PATCH', '/api/v1/catalog/settings')[0]?.body).toEqual({
+      requesters_see_prices: true,
+    });
+  });
+
   it('groups every setting with a one-line explanation, and saves one with If-Match', async () => {
     window.history.pushState({}, '', '/admin/portal');
     const fake = api();

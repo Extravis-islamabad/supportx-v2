@@ -26,9 +26,11 @@ app.core.tenancy; routes declare permissions with app.core.authorization.require
 
 import functools
 import uuid
+from dataclasses import dataclass
 
 import httpx
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,7 +76,7 @@ from app.modules.identity_access.bff.quick import router as quick_router
 from app.modules.identity_access.bff.realtime import router as realtime_router
 from app.modules.identity_access.bff.routes import router
 from app.modules.identity_access.domain.group_mappings import SourceKind as GroupSourceKind
-from app.modules.identity_access.domain.identity import UserType
+from app.modules.identity_access.domain.identity import NOT_PEOPLE, UserType
 from app.modules.identity_access.domain.mentions import (
     MentionMatchKind,
     MentionTerms,
@@ -103,6 +105,7 @@ from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, S
 from app.modules.identity_access.events import EVENTS
 from app.modules.identity_access.infra.crypto import SessionCipher, session_ring
 from app.modules.identity_access.infra.keycloak_admin import KeycloakAdmin
+from app.modules.identity_access.infra.models import User
 from app.modules.identity_access.infra.oidc import OidcClient
 from app.modules.identity_access.infra.store import SessionStore, ValkeyKeyValue
 from app.modules.identity_access.service import (
@@ -129,10 +132,12 @@ from app.modules.identity_access.service.cost_rates import cost_rate
 from app.modules.identity_access.service.directory import (
     MailRecipient,
     NotifiablePerson,
+    active_staff_user_ids,
     active_user_ids,
     api_key_names,
     direct_reports,
     display_names,
+    existing_role_ids,
     mail_recipients,
     notifiable_people,
     people_matching,
@@ -370,6 +375,65 @@ async def subject_for(
       workflow runs, erasure): the default, `NO_SIGN_IN`. A missed path is a denial, never a leak.
     """
     return await _worker_policy().compile(session, tenant_id, user_id, source=source)
+
+
+@dataclass(frozen=True)
+class AudienceProfile:
+    """Who a person is, for an audience rule (CAT-015): their department, sites, groups, roles."""
+
+    department_id: uuid.UUID | None
+    site_ids: frozenset[uuid.UUID]
+    group_ids: frozenset[uuid.UUID]
+    role_ids: frozenset[uuid.UUID]
+
+
+async def department_of(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
+    """The person's department in the session's tenant (one indexed lookup; CAT-015 browse).
+
+    For the signed-in viewer, whose sites, groups and roles their subject already holds; None
+    for no department or no such live person.
+    """
+    found: uuid.UUID | None = await session.scalar(
+        select(User.department_id).where(
+            User.id == user_id,
+            User.deleted_at.is_(None),
+            User.status == "active",
+            User.user_type.not_in(NOT_PEOPLE),
+        )
+    )
+    return found
+
+
+async def audience_profile(
+    session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> AudienceProfile | None:
+    """The person's audience profile in `tenant_id` (the session's), or None: not a live person.
+
+    For judging someone who is not the one signed in (a request made on their behalf, CAT-015
+    AC2). Sites, groups and roles come from the very compile the API uses, on the strict side
+    (`subject_for`'s NO_SIGN_IN: access an SSO group mapping gives never counts without a sign-in),
+    so an audience rule never sees more of a person than their own sign-in would. A deactivated
+    or deleted user, a service identity or a vendor support account has no profile.
+    """
+    found = (
+        await session.execute(
+            select(User.department_id).where(
+                User.id == user_id,
+                User.deleted_at.is_(None),
+                User.status == "active",
+                User.user_type.not_in(NOT_PEOPLE),
+            )
+        )
+    ).one_or_none()
+    if found is None:
+        return None
+    subject = await subject_for(session, tenant_id, user_id)
+    return AudienceProfile(
+        department_id=found.department_id,
+        site_ids=subject.site_ids,
+        group_ids=subject.group_ids,
+        role_ids=subject.role_ids,
+    )
 
 
 def check_catalogue_labels(catalogue: Catalogue, settings: "Settings") -> None:
@@ -688,6 +752,7 @@ __all__ = [
     "TEAM_LEAD",
     "AccessCriteria",
     "AccessRule",
+    "AudienceProfile",
     "DutyLookup",
     "ErasedPerson",
     "ErasureBatch",
@@ -721,9 +786,11 @@ __all__ = [
     "SyncedPerson",
     "TenantSessionEnder",
     "UserType",
+    "active_staff_user_ids",
     "active_user_ids",
     "api_key_names",
     "assign_service_identity_role",
+    "audience_profile",
     "authorize",
     "authorize_stored",
     "check_group_grantable",
@@ -734,10 +801,12 @@ __all__ = [
     "create_group_mapping",
     "create_requester_from_mail",
     "create_service_identity",
+    "department_of",
     "direct_reports",
     "directory_leaver",
     "directory_returner",
     "display_names",
+    "existing_role_ids",
     "federated_users",
     "federation_installed",
     "follow_groups",

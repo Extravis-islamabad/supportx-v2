@@ -77,6 +77,8 @@ KEY_SETTINGS = frozenset(
 
 # Changes to these user fields change what the user may do: their connections are cut.
 ACCESS_FIELDS = frozenset({"status", "user_type"})
+# Fields that change what a person is offered without changing their permissions (CAT-015).
+AUDIENCE_FIELDS = frozenset({"department_id"})
 
 
 # --- who may join ---------------------------------------------------------------------------------
@@ -181,6 +183,10 @@ async def _user_changed(envelope: EventEnvelope, session: AsyncSession) -> Realt
     revoke = [user_id] if ACCESS_FIELDS & set(fields) else []
     if revoke:
         await _fresh_access(envelope)
+    if AUDIENCE_FIELDS & set(fields):
+        # Their own screens re-ask what they may see: a department decides which catalog items a
+        # requester is offered (CAT-015 AC3). Status and type changes end their sessions instead.
+        publications += _access_changed(tenant, [user_id])
     return RealtimeEffects(publications=publications, revoke_users=revoke)
 
 
