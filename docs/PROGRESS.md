@@ -2752,7 +2752,10 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   longer; the managers' notice stays at 30). REQ-AST-024 AC2 ("report a problem" from a portal
   asset) is lane A's #734 (REQ-PRT-011, same entry point), not built twice here. **Open:** REQ-AST-015 AC2's "unless the user picks
   in repair" choice on unassign and AC3's confirmation dialog (UI); a tenant setting for the
-  view's 90 days would need a column (migration); scan-failed notice waits for discovery.
+  view's 90 days would need a column (migration); scan-failed notice waits for discovery; with
+  `asset.state_changed` switched on, a holder change tells the new holder twice (the assignment
+  and its automatic move): fold the automatic move into the assignment notice (lane A's #749
+  review).
 
 ### [~] WP-057 — Security and audit: sign-in policy, network rules, sign-in log, encryption, service accounts (lane C; D-149; plan approved 2026-11-12; 6 sessions; lane B blocks every PR)
 

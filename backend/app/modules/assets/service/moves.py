@@ -146,7 +146,11 @@ async def move_asset(  # noqa: PLR0913 - the asset, where to, why, the If-Match 
     expected_version: int,
     source: Source,
 ) -> Asset:
-    """Move the asset to `to_state_id` along its life cycle (with a reason where asked)."""
+    """Move the asset to `to_state_id` along its life cycle (with a reason where asked).
+
+    A new refusal here needs the same pre-check in `move_quietly` (REQ-AST-015), so an automatic
+    move skips quietly instead of failing the holder change that triggered it.
+    """
     row, through_ticket = await writable(session, subject, asset_id)  # D-157: a ticket too
     if row.version != expected_version:
         raise await stale_version(
