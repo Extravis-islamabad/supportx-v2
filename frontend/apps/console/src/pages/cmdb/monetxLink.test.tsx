@@ -106,6 +106,19 @@ describe('Open in MonetX on a CI (REQ-INT-047)', () => {
   });
 });
 
+describe('the CI page with an unsafe link', () => {
+  it('offers no button and no More entry for a non-http(s) address (lane C)', async () => {
+    const fake = api({ [CI]: 'javascript:alert(1)' });
+    window.history.pushState({}, '', `/cmdb/${CI}`);
+    render(<Shown />);
+    await screen.findByText('Mail server');
+    expect(fake.find('GET', '/api/v1/monitoring/links')).not.toHaveLength(0);
+    expect(screen.queryByTestId('ci-monetx-link')).toBeNull();
+    expect(screen.queryByTestId('ci-monetx-link-more')).toBeNull();
+    expect(screen.queryByText('Open in MonetX')).toBeNull();
+  });
+});
+
 describe('MonetxLink', () => {
   function show(url: string | null | undefined) {
     return render(

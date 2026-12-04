@@ -5,7 +5,7 @@ sets (the coordinator's ruling): one for a problem (`{problem_id}`) and one for 
 (`{host_id}`). Without a template no link is shown (AC2: never a dead link).
 
 Security (blocking review condition):
-- a template is an absolute http(s) address on the connection's own host and port, with no
+- a template is an absolute http(s) address on the connection's own scheme, host and port, with no
   credentials (`user@`) and no placeholder in the scheme or host, so a link can only ever point
   at the MonetX the connection reads;
 - only the template's own placeholder is allowed, and no stray braces;
@@ -50,7 +50,7 @@ def template_ok(template: str, base_url: str, placeholder: str) -> bool:
     if "{" in probe or "}" in probe:
         return False  # a stray brace: not a placeholder we know
     parts, base = urlsplit(template), urlsplit(base_url)
-    if parts.scheme not in _SCHEMES or "{" in parts.netloc:
+    if parts.scheme not in _SCHEMES or parts.scheme != base.scheme or "{" in parts.netloc:
         return False  # a placeholder in the host could point the link elsewhere
     if parts.username is not None or parts.password is not None or "@" in parts.netloc:
         return False

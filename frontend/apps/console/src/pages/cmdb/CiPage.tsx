@@ -23,11 +23,12 @@ import {
 } from '@supportx/api-client';
 import { applyServerErrors, useForm, zodResolver } from '@supportx/forms';
 import { useListFormat } from '@supportx/labels';
-import { useRecordChannel, useTenantChannel } from '@supportx/realtime';
+import { refreshQueries, useRecordChannel, useTenantChannel } from '@supportx/realtime';
 import {
   ConflictDialog,
   HeaderActions,
   MonetxLink,
+  isSafeExternalUrl,
   NoAccess,
   NotInPlan,
   PropertiesPanel,
@@ -147,7 +148,7 @@ function CiRecord({ ci }: { ci: Ci }) {
   useTenantChannel(
     (event) => {
       if (event.type === 'monitoring.connections_changed') {
-        void queryClient.invalidateQueries({ queryKey: monitoringKeys.allLinks });
+        refreshQueries(queryClient, monitoringKeys.allLinks);
       }
     },
     { covers: [monitoringKeys.allLinks] },
@@ -254,7 +255,7 @@ function CiRecord({ ci }: { ci: Ci }) {
             ) : undefined
           }
           buttons={
-            monetxUrl === undefined
+            monetxUrl === undefined || !isSafeExternalUrl(monetxUrl)
               ? []
               : [
                   {

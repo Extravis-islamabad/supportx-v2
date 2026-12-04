@@ -30,6 +30,8 @@ BASE = "https://monetx.example.com"
         ("https://monetx.example.com.evil.io/p/{problem_id}", BASE, False),
         ("https://monetx.example.com:8443/p/{problem_id}", BASE, False),  # other port
         ("http://monetx.example.com/p/{problem_id}", BASE, False),  # other (default) port
+        ("http://monetx.example.com:443/p/{problem_id}", BASE, False),  # other scheme (lane C)
+        ("https://monetx.local:8080/p/{problem_id}", "http://monetx.local:8080", False),
         ("javascript:alert(1)//monetx.example.com/{problem_id}", BASE, False),
         ("ftp://monetx.example.com/{problem_id}", BASE, False),
         ("/problems/{problem_id}", BASE, False),  # relative
