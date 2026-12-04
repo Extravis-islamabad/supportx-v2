@@ -32,7 +32,12 @@ from app.core.errors import (
     ValidationFailed,
 )
 from app.modules.identity_access.domain.identity import UserType
-from app.modules.identity_access.domain.permissions import SYSTEM_ROLES, TENANT_ADMIN, Catalogue
+from app.modules.identity_access.domain.permissions import (
+    ACCESS_RIGHTS,
+    SYSTEM_ROLES,
+    TENANT_ADMIN,
+    Catalogue,
+)
 from app.modules.identity_access.domain.policy import Subject, can_delegate
 from app.modules.identity_access.domain.support_grants import SUPPORT_USER_TYPE
 from app.modules.identity_access.events import GroupRoleChanged, RoleChanged, UserRoleChanged
@@ -346,9 +351,7 @@ async def _custom_role(session: AsyncSession, role_id: uuid.UUID) -> Role:
 # Roles a service identity (a connector's, a workflow's run-as) may never hold, by any path:
 # tenant administration (it would count as "another admin", so a person could remove the last
 # real one) and these rights, which change who may do what.
-SERVICE_NEVER = frozenset(
-    {"identity.manage", "roles.manage", "users.manage", "users.preview", "api_keys.manage"}
-)
+SERVICE_NEVER = ACCESS_RIGHTS
 
 
 def _forbidden_for_service(role: Role, permissions: set[str]) -> bool:

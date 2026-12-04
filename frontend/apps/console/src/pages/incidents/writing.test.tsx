@@ -51,12 +51,13 @@ function api(off: string[] = [], { aiAccess = true }: { aiAccess?: boolean } = {
       : { ...me, permissions: (me.permissions ?? []).filter((p) => p.key !== 'ai.use_writing') },
     routes: {
       'GET /api/v1/ai/settings': { body: settings(off) },
-      [`POST /api/v1/ai/writing/incident/${RECORD}`]: {
-        body: {
-          text: 'We are testing the fix.\n\nPlease try <again> tomorrow.',
-          model: 'qwen3-4b',
-          call_id: CALL,
-        },
+      // Streamed (AI-quality PR 2): the words as the model writes them, the call last.
+      [`POST /api/v1/ai/writing/incident/${RECORD}/stream`]: {
+        ndjson: [
+          { t: 'We are testing the fix.\n\n' },
+          { t: 'Please try <again> tomorrow.' },
+          { done: true, model: 'qwen3-4b', call_id: CALL },
+        ],
       },
       [`POST /api/v1/ai/calls/${CALL}/outcome`]: { status: 204 },
     },
@@ -94,7 +95,7 @@ describe('writing help', () => {
     );
     // REQ-AI-047: the draft's review area carries the shared notice.
     expect(within(screen.getByTestId('writing-help-answer')).getByTestId('ai-notice')).toBeTruthy();
-    const [call] = fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}`);
+    const [call] = fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}/stream`);
     expect(call?.body).toEqual({
       mode: 'draft',
       kind: 'reply',
@@ -129,7 +130,7 @@ describe('writing help', () => {
     expect(screen.queryByTestId('writing-help-mode')).toBeNull();
     fireEvent.click(screen.getByTestId('writing-help-ask'));
     await screen.findByTestId('writing-help-text');
-    expect(fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}`)[0]?.body).toEqual({
+    expect(fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}/stream`)[0]?.body).toEqual({
       mode: 'improve',
       kind: 'note',
       text: 'we fix it soon',

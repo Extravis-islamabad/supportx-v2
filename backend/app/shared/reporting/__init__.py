@@ -9,6 +9,7 @@ from app.shared.reporting.names import (
 from app.shared.reporting.ports import (
     Dimension,
     DimensionKind,
+    PeopleAccess,
     ReportingSource,
     SmallGroups,
     SourceProvider,
@@ -23,6 +24,7 @@ __all__ = [
     "Dimension",
     "DimensionKind",
     "NameResolver",
+    "PeopleAccess",
     "ReportingSource",
     "SmallGroups",
     "SourceProvider",

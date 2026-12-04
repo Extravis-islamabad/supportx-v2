@@ -315,6 +315,7 @@ export const ar: LabelResource = {
   'catalog_admin.no_categories': 'لا فئات بعد.',
   'catalog_admin.no_category': 'بلا فئة',
   'catalog_admin.no_items': 'لا عناصر هنا بعد.',
+  'catalog_admin.over_limit': 'عند تجاوز الحد',
   'catalog_admin.owner': 'مالك العنصر',
   'catalog_admin.parent': 'داخل',
   'catalog_admin.plan.add': 'إضافة مهمة',
@@ -356,6 +357,10 @@ export const ar: LabelResource = {
   'catalog_admin.publish_again': 'إعادة النشر',
   'catalog_admin.publish_at': 'النشر في',
   'catalog_admin.publish_at_help': 'يُنشر المسودة حينها إن كانت مكتملة.',
+  'catalog_admin.request_limit': 'تحديد عدد مرات طلبه لكل شخص',
+  'catalog_admin.request_limit_count': 'الطلبات المسموح بها',
+  'catalog_admin.request_limit_days': 'يومًا',
+  'catalog_admin.request_limit_per': 'لكل شخص خلال',
   'catalog_admin.requester_sets_priority': 'يمكن لمقدمي الطلبات اختيار الأولوية',
   'catalog_admin.requesters_see_prices': 'إظهار الأسعار لمقدمي الطلبات',
   'catalog_admin.requesters_see_prices_help':
@@ -502,6 +507,8 @@ export const ar: LabelResource = {
   'catalog_item_status.draft': 'مسودة',
   'catalog_item_status.published': 'منشور',
   'catalog_item_status.retired': 'متوقف',
+  'catalog_over_limit.extra_approval': 'طلب موافقة المدير أيضًا',
+  'catalog_over_limit.refuse': 'رفض الطلب',
   'catalog_question_audience.approver': 'المعتمِد',
   'catalog_question_audience.requester': 'مقدم الطلب',
   'catalog_question_audience.technician': 'الفني',
@@ -2090,6 +2097,8 @@ export const ar: LabelResource = {
   'portal_settings.approvals_sign_in': 'تسجيل الدخول للموافقة من البريد',
   'portal_settings.approvals_sign_in_hint':
     'تطلب روابط الموافقة في الرسائل من الموافق تسجيل الدخول أولًا.',
+  'portal_settings.cancel_hint':
+    'هل يلغي مقدمو الطلبات حوادثهم في البوابة، أم يطلبون ذلك من الفريق.',
   'portal_settings.due_incidents': 'إظهار موعد إصلاح الحوادث',
   'portal_settings.due_incidents_hint': 'يرى مقدمو الطلبات الوقت المتوقع لحل حوادثهم.',
   'portal_settings.due_requests': 'إظهار موعد تسليم الطلبات',
@@ -2097,8 +2106,10 @@ export const ar: LabelResource = {
     'يرى مقدمو الطلبات تاريخ التسليم المتوقع، حتى بعد الإرسال مباشرة.',
   'portal_settings.group.approvals': 'الموافقات',
   'portal_settings.group.later': 'لاحقًا',
+  'portal_settings.group.own_incidents': 'مقدمو الطلبات وحوادثهم',
   'portal_settings.group.people': 'الأشخاص',
   'portal_settings.group.portal': 'البوابة',
+  'portal_settings.group.preview': 'معاينة البوابة',
   'portal_settings.group.requests': 'الطلبات',
   'portal_settings.hide_default_form': 'إخفاء نموذج الحوادث العام',
   'portal_settings.hide_default_form_hint':
@@ -2116,6 +2127,13 @@ export const ar: LabelResource = {
   'portal_settings.on_behalf': 'الطلب نيابة عن الآخرين',
   'portal_settings.on_behalf_hint':
     'من يمكن لمقدم الطلب أن يطلب نيابة عنه. مرؤوسوه المباشرون دائمًا.',
+  'portal_settings.preview.catalog': 'الكتالوج',
+  'portal_settings.preview.home': 'الرئيسية',
+  'portal_settings.preview.knowledge': 'المعرفة',
+  'portal_settings.preview.report': 'الإبلاغ عن مشكلة',
+  'portal_settings.preview.requests': 'طلباتي',
+  'portal_settings.preview_hint':
+    'تفتح البوابة في علامة تبويب جديدة، مسجلًا الدخول باسمك، لرؤية الإعدادات أثناء عملها.',
   'portal_settings.profile_editing': 'تعديل مقدمي الطلبات لملفاتهم',
   'portal_settings.profile_editing_hint':
     'يمكن لمقدمي الطلبات تغيير اسمهم وهاتفهم ولغتهم في البوابة.',
@@ -2125,6 +2143,9 @@ export const ar: LabelResource = {
     'حُفظ بعض التغييرات. أما التغييرات التي لا يزال الشريط يعدّها فلم تُحفظ؛ راجعها واحفظ مرة أخرى.',
   'portal_settings.search_sources': 'ما يبحث فيه مربع البحث',
   'portal_settings.search_sources_hint': 'حدّد ما يُبحث فيه، ورتّب المجموعات كما تظهر النتائج.',
+  'portal_settings.see_prices': 'يرى مقدمو الطلبات الأسعار',
+  'portal_settings.see_prices_hint':
+    'تعرض عناصر الكتالوج سعرها لمقدمي الطلبات؛ ويرى المعتمدون التقدير دائمًا.',
   'portal_state.closed': 'مغلق',
   'portal_state.open': 'مفتوح',
   'portal_status.awaiting_approval': 'بانتظار الموافقة',

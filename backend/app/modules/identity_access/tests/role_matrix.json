@@ -661,6 +661,9 @@
   ],
   "requests.view": [
    "all"
+  ],
+  "surveys.view_results": [
+   "all"
   ]
  },
  "report_viewer@group": {
@@ -686,6 +689,9 @@
    "all"
   ],
   "requests.view": [
+   "all"
+  ],
+  "surveys.view_results": [
    "all"
   ]
  },
@@ -1072,6 +1078,9 @@
   ],
   "reports.view": [
    "all"
+  ],
+  "reports.view_people_measures": [
+   "group"
   ],
   "requests.add_note": [
    "all"
@@ -1467,6 +1476,9 @@
   ],
   "reports.view": [
    "all"
+  ],
+  "reports.view_people_measures": [
+   "group"
   ],
   "requests.add_note": [
    "all"

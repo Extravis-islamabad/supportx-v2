@@ -299,6 +299,7 @@ export const ur: LabelResource = {
   'catalog_admin.no_categories': 'ابھی کوئی کیٹیگری نہیں۔',
   'catalog_admin.no_category': 'کوئی کیٹیگری نہیں',
   'catalog_admin.no_items': 'یہاں ابھی کوئی آئٹم نہیں۔',
+  'catalog_admin.over_limit': 'حد سے زیادہ ہونے پر',
   'catalog_admin.owner': 'آئٹم کا مالک',
   'catalog_admin.parent': 'کس کے اندر',
   'catalog_admin.plan.add': 'کام شامل کریں',
@@ -341,6 +342,10 @@ export const ur: LabelResource = {
   'catalog_admin.publish_again': 'دوبارہ شائع کریں',
   'catalog_admin.publish_at': 'شائع کرنے کا وقت',
   'catalog_admin.publish_at_help': 'اگر مکمل ہو تو مسودہ اس وقت شائع ہوگا۔',
+  'catalog_admin.request_limit': 'ایک شخص کتنی بار درخواست کر سکتا ہے، محدود کریں',
+  'catalog_admin.request_limit_count': 'اجازت شدہ درخواستیں',
+  'catalog_admin.request_limit_days': 'دن',
+  'catalog_admin.request_limit_per': 'فی شخص، اتنے دنوں میں',
   'catalog_admin.requester_sets_priority': 'درخواست گزار ترجیح منتخب کر سکتے ہیں',
   'catalog_admin.requesters_see_prices': 'درخواست دہندگان کو قیمتیں دکھائیں',
   'catalog_admin.requesters_see_prices_help':
@@ -482,6 +487,8 @@ export const ur: LabelResource = {
   'catalog_item_status.draft': 'مسودہ',
   'catalog_item_status.published': 'شائع شدہ',
   'catalog_item_status.retired': 'ختم شدہ',
+  'catalog_over_limit.extra_approval': 'مینیجر سے بھی منظوری لیں',
+  'catalog_over_limit.refuse': 'درخواست رد کریں',
   'catalog_question_audience.approver': 'منظوری دینے والا',
   'catalog_question_audience.requester': 'درخواست گزار',
   'catalog_question_audience.technician': 'ٹیکنیشن',
@@ -1913,6 +1920,8 @@ export const ur: LabelResource = {
     'درخواست گزار دیکھتے ہیں کہ درخواست منظوری کی منتظر ہے، مگر منظور کرنے والا یا تبصرے نہیں۔',
   'portal_settings.approvals_sign_in': 'ای میل سے منظوری کے لیے سائن اِن',
   'portal_settings.approvals_sign_in_hint': 'ای میلز میں منظوری کے لنک پہلے سائن اِن کا کہتے ہیں۔',
+  'portal_settings.cancel_hint':
+    'آیا درخواست گزار پورٹل میں اپنے واقعات خود منسوخ کریں، یا ٹیم سے کہیں۔',
   'portal_settings.due_incidents': 'دکھائیں کہ واقعات کب ٹھیک ہوں گے',
   'portal_settings.due_incidents_hint': 'درخواست گزار اپنے واقعات کے حل کا متوقع وقت دیکھتے ہیں۔',
   'portal_settings.due_requests': 'دکھائیں کہ درخواستیں کب ملیں گی',
@@ -1920,8 +1929,10 @@ export const ur: LabelResource = {
     'درخواست گزار ترسیل کی متوقع تاریخ دیکھتے ہیں، بھیجنے کے فوراً بعد بھی۔',
   'portal_settings.group.approvals': 'منظوریاں',
   'portal_settings.group.later': 'بعد میں',
+  'portal_settings.group.own_incidents': 'درخواست گزار اور ان کے اپنے واقعات',
   'portal_settings.group.people': 'لوگ',
   'portal_settings.group.portal': 'پورٹل',
+  'portal_settings.group.preview': 'پورٹل کا پیش منظر',
   'portal_settings.group.requests': 'درخواستیں',
   'portal_settings.hide_default_form': 'عمومی واقعہ فارم چھپائیں',
   'portal_settings.hide_default_form_hint':
@@ -1939,6 +1950,13 @@ export const ur: LabelResource = {
   'portal_settings.on_behalf': 'دوسروں کی طرف سے درخواست',
   'portal_settings.on_behalf_hint':
     'درخواست گزار کس کی طرف سے درخواست کر سکتا ہے۔ اپنے براہ راست ماتحت ہمیشہ۔',
+  'portal_settings.preview.catalog': 'کیٹلاگ',
+  'portal_settings.preview.home': 'ہوم',
+  'portal_settings.preview.knowledge': 'معلومات',
+  'portal_settings.preview.report': 'مسئلہ رپورٹ کریں',
+  'portal_settings.preview.requests': 'میری درخواستیں',
+  'portal_settings.preview_hint':
+    'پورٹل کو نئے ٹیب میں آپ کے نام سے کھولتا ہے، تاکہ ترتیبات کو کام کرتے دیکھیں۔',
   'portal_settings.profile_editing': 'درخواست گزار اپنی پروفائل بدلیں',
   'portal_settings.profile_editing_hint':
     'درخواست گزار پورٹل میں اپنا نام، فون اور زبان بدل سکتے ہیں۔',
@@ -1950,6 +1968,9 @@ export const ur: LabelResource = {
   'portal_settings.search_sources': 'تلاش کا خانہ کہاں تلاش کرے',
   'portal_settings.search_sources_hint':
     'منتخب کریں کہ کیا تلاش ہو، اور گروپوں کی ترتیب نتائج کے مطابق رکھیں۔',
+  'portal_settings.see_prices': 'درخواست گزار قیمتیں دیکھیں',
+  'portal_settings.see_prices_hint':
+    'کیٹلاگ کی اشیاء درخواست گزاروں کو اپنی قیمت دکھاتی ہیں؛ منظور کنندگان ہمیشہ تخمینہ دیکھتے ہیں۔',
   'portal_state.closed': 'بند',
   'portal_state.open': 'کھلی',
   'portal_status.awaiting_approval': 'منظوری کا منتظر',

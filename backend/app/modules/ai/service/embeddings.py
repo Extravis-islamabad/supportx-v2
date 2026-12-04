@@ -36,6 +36,7 @@ from app.modules.ai.service.records import may_see, visible_ids
 from app.modules.ai.service.settings import session_tenant
 from app.modules.identity_access import Subject
 from app.shared.events import EventEnvelope
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = structlog.get_logger(__name__)
 
@@ -314,6 +315,10 @@ async def backfill(
     return done
 
 
+# D-201: AI pauses while a licence is read-only (ADR-055); the backfill catches up once writable.
+REEMBED_WHEN_READ_ONLY = Skip(PausedCategory.AI)
+
+
 async def reembed_job(database: Database, settings: Settings) -> None:
     """The daily schedule: the sweep with the installation's provider."""
     from app.modules.ai.service.providers import provider_from  # noqa: PLC0415 - one place
@@ -332,9 +337,9 @@ async def reembed_sweep(database: Database, settings: Settings, provider: Provid
     records with no vector yet are indexed (after a switch back on).
     """
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="ai__reembed", when_read_only=REEMBED_WHEN_READ_ONLY
+    ):
         try:
             async with database.tenant_session(TenantContext(tenant)) as session:
                 service = Embeddings(provider, mask_local=await _mask_local(session))

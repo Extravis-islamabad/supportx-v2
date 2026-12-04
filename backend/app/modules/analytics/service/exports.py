@@ -34,6 +34,7 @@ from app.core.database import Database
 from app.core.errors import AppError, Conflict, NotFound, PermissionDenied, ValidationFailed
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
+from app.modules.analytics.domain import people
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.measures import MeasureSpec, Unit
 from app.modules.analytics.domain.tables import CellKind, ChartData, Column, PdfInput, Value
@@ -59,6 +60,7 @@ from app.shared.storage import ObjectStorage, StorageNotConfigured, StorageUnava
 log = get_logger(__name__)
 
 FIELD_NOT_PERMITTED = "field_not_permitted"  # ADR-047 §5: the compiler's refusal code
+PEOPLE_NOT_PERMITTED = people.NOT_PERMITTED  # REQ-DSH-040: measures about one person
 EXPORT = "reports.export"
 FORMATS = ("csv", "xlsx", "pdf")
 CONTENTS = ("summary", "records")
@@ -485,9 +487,10 @@ async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | 
         # Built with this person's rights: a report they may not run (assets' money without
         # view_financials, a field their roles hide or mask) is theirs alone to miss; a
         # schedule's other recipients still get it.
+        # A per-person report (REQ-DSH-040) is the same: theirs alone to miss, a skipped copy.
         return (
             FIELD_NOT_PERMITTED
-            if error.instance_code == FIELD_NOT_PERMITTED
+            if error.instance_code in {FIELD_NOT_PERMITTED, PEOPLE_NOT_PERMITTED}
             else "report_not_allowed"
         )
     namer = Namer(session, source.entity, row.language, zone)

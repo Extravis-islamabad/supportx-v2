@@ -15,6 +15,7 @@ checks it).
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -120,7 +121,18 @@ def messages_for(  # noqa: PLR0913 - the request's parts, explicit
     ]
 
 
-async def write(  # noqa: PLR0913 - the request's parts, explicit
+@dataclass(frozen=True)
+class GatewayCall:
+    """One writing-help call's parts, for the gateway's chat or stream."""
+
+    feature: str
+    messages: list[Message]
+    record: Record
+    names: tuple[str, ...]
+    max_tokens: int
+
+
+async def prepare(  # noqa: PLR0913 - the request's parts, explicit
     session: AsyncSession,
     subject: Subject,
     gateway: Gateway,
@@ -133,8 +145,8 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
     text: str | None = None,
     style: Style | None = None,
     language: Language | None = None,
-) -> AiAnswer:
-    """A draft or an improved text for the review panel (the gateway's checks first)."""
+) -> GatewayCall:
+    """The call a draft or an improvement makes (its checks first): for chat or for a stream."""
     if mode == "draft" and not (instruction or "").strip():
         raise ValidationFailed(code="ai_writing_instruction_required")
     if mode == "improve" and not (text or "").strip():
@@ -152,9 +164,7 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
     if reply and language is None and conversation.requester_language in LANGUAGE_NAMES:
         language = conversation.requester_language
     articles = await _articles(session, subject, gateway, conversation) if reply else []
-    return await gateway.chat(
-        session,
-        subject,
+    return GatewayCall(
         feature=FEATURES[mode],
         messages=messages_for(
             mode=mode,
@@ -172,6 +182,36 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
         # masked call would send "Ali" in the clear; caught by the context test).
         names=(*conversation.names, *_first_name(conversation.requester)),
         max_tokens=700,
+    )
+
+
+async def write(  # noqa: PLR0913 - the request's parts, explicit
+    session: AsyncSession,
+    subject: Subject,
+    gateway: Gateway,
+    *,
+    record_type: str,
+    record_id: uuid.UUID,
+    mode: Mode,
+    kind: Kind,
+    instruction: str | None = None,
+    text: str | None = None,
+    style: Style | None = None,
+    language: Language | None = None,
+) -> AiAnswer:
+    """A draft or an improved text for the review panel, whole (the gateway's checks first)."""
+    call = await prepare(
+        session, subject, gateway, record_type=record_type, record_id=record_id, mode=mode,
+        kind=kind, instruction=instruction, text=text, style=style, language=language,
+    )  # fmt: skip
+    return await gateway.chat(
+        session,
+        subject,
+        feature=call.feature,
+        messages=call.messages,
+        record=call.record,
+        names=call.names,
+        max_tokens=call.max_tokens,
     )
 
 

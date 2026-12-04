@@ -297,6 +297,7 @@ export const en = {
   'catalog_admin.no_categories': 'No categories yet.',
   'catalog_admin.no_category': 'No category',
   'catalog_admin.no_items': 'No items here yet.',
+  'catalog_admin.over_limit': 'Over the limit',
   'catalog_admin.owner': 'Item owner',
   'catalog_admin.parent': 'Inside',
   'catalog_admin.plan.add': 'Add a task',
@@ -338,6 +339,10 @@ export const en = {
   'catalog_admin.publish_again': 'Publish again',
   'catalog_admin.publish_at': 'Publish at',
   'catalog_admin.publish_at_help': 'The draft is published then, if it is complete.',
+  'catalog_admin.request_limit': 'Limit how often one person may request it',
+  'catalog_admin.request_limit_count': 'Requests allowed',
+  'catalog_admin.request_limit_days': 'days',
+  'catalog_admin.request_limit_per': 'per person in',
   'catalog_admin.requester_sets_priority': 'Requesters may choose the priority',
   'catalog_admin.requesters_see_prices': 'Show prices to requesters',
   'catalog_admin.requesters_see_prices_help':
@@ -479,6 +484,8 @@ export const en = {
   'catalog_item_status.draft': 'Draft',
   'catalog_item_status.published': 'Published',
   'catalog_item_status.retired': 'Retired',
+  'catalog_over_limit.extra_approval': 'Ask the manager to approve as well',
+  'catalog_over_limit.refuse': 'Refuse the request',
   'catalog_question_audience.approver': 'Approver',
   'catalog_question_audience.requester': 'Requester',
   'catalog_question_audience.technician': 'Technician',
@@ -1903,6 +1910,8 @@ export const en = {
   'portal_settings.approvals_sign_in': 'Sign in to approve from e-mail',
   'portal_settings.approvals_sign_in_hint':
     'Approval links in e-mails ask the approver to sign in first.',
+  'portal_settings.cancel_hint':
+    'Whether requesters cancel their own incidents in the portal, or ask the team to.',
   'portal_settings.due_incidents': 'Show when incidents should be fixed',
   'portal_settings.due_incidents_hint':
     'Requesters see the expected resolution time of their incidents.',
@@ -1911,8 +1920,10 @@ export const en = {
     'Requesters see the expected delivery date, also right after submitting.',
   'portal_settings.group.approvals': 'Approvals',
   'portal_settings.group.later': 'Coming later',
+  'portal_settings.group.own_incidents': 'Requesters and their own incidents',
   'portal_settings.group.people': 'People',
   'portal_settings.group.portal': 'Portal',
+  'portal_settings.group.preview': 'Preview the portal',
   'portal_settings.group.requests': 'Requests',
   'portal_settings.hide_default_form': 'Hide the general incident form',
   'portal_settings.hide_default_form_hint':
@@ -1930,6 +1941,13 @@ export const en = {
   'portal_settings.on_behalf': 'Requesting for others',
   'portal_settings.on_behalf_hint':
     'Whom a requester may raise a request for. Their own direct reports always.',
+  'portal_settings.preview.catalog': 'Catalog',
+  'portal_settings.preview.home': 'Home',
+  'portal_settings.preview.knowledge': 'Knowledge',
+  'portal_settings.preview.report': 'Report an issue',
+  'portal_settings.preview.requests': 'My requests',
+  'portal_settings.preview_hint':
+    'Opens the portal in a new tab, signed in as you, to see the settings at work.',
   'portal_settings.profile_editing': 'Requesters edit their profile',
   'portal_settings.profile_editing_hint':
     'Requesters may change their own name, phone and language in the portal.',
@@ -1941,6 +1959,9 @@ export const en = {
   'portal_settings.search_sources': 'What the search box looks through',
   'portal_settings.search_sources_hint':
     'Tick what to search, and order the groups as results show them.',
+  'portal_settings.see_prices': 'Requesters see prices',
+  'portal_settings.see_prices_hint':
+    'Catalog items show their price to requesters; approvers always see the estimate.',
   'portal_state.closed': 'Closed',
   'portal_state.open': 'Open',
   'portal_status.awaiting_approval': 'Waiting for approval',

@@ -47,7 +47,20 @@ import {
 const SOURCES: PortalSearchSource[] = ['items', 'articles', 'announcements', 'requests'];
 const SCOPES: OnBehalfScope[] = ['same_department', 'same_site', 'all_requesters', 'all_users'];
 // Settings that come with their own work packages: shown, explained, not yet switchable.
-const LATER = ['show_cost', 'own_assets', 'public_pages', 'guest_requests', 'self_registration'];
+// REQ-PRT-031: cost to requesters is now a real setting (the catalog's); the rest stay later.
+const LATER = ['own_assets', 'public_pages', 'guest_requests', 'self_registration'];
+// What a requester may still change on their incident (REQ-INC-148; the incident type's setting).
+const EDITABLE = ['subject', 'description', 'impact', 'urgency', 'impact_details'] as const;
+const CANCEL_MODES = ['off', 'direct', 'ask'] as const;
+type CancelMode = (typeof CANCEL_MODES)[number];
+// Where the preview links open the portal (REQ-PRT-031): each in a new tab, as the admin.
+const PREVIEWS = [
+  { key: 'home', path: '' },
+  { key: 'catalog', path: 'catalog' },
+  { key: 'report', path: 'requests/new' },
+  { key: 'requests', path: 'requests' },
+  { key: 'knowledge', path: 'knowledge' },
+] as const;
 
 /** One setting: its name, a one-line explanation, and its control (REQ-PRT-031). */
 function Setting({
@@ -124,6 +137,9 @@ export function PortalSettingsPage() {
       sources: portal.data?.search_sources ?? [],
       profileEditing: portal.data?.profile_editing ?? false,
       reminders: portal.data?.requester_reminders ?? false,
+      cancelMode: incidents.data?.requester_cancel ?? 'off',
+      editFields: [...(incidents.data?.requester_edit_fields ?? [])],
+      seePrices: catalog.data?.requesters_see_prices ?? false,
     }),
     [portal.data, requests.data, catalog.data, incidents.data],
   );
@@ -157,17 +173,25 @@ export function PortalSettingsPage() {
     setPartly(false);
     let done = 0;
     try {
-      if (changed.hideDefault !== undefined) {
-        await catalogChange.mutateAsync({
-          body: { hide_default_incident_template: changed.hideDefault },
-          version: cat.version,
-        });
+      const forCatalog = {
+        ...(changed.hideDefault === undefined
+          ? {}
+          : { hide_default_incident_template: changed.hideDefault }),
+        ...(changed.seePrices === undefined ? {} : { requesters_see_prices: changed.seePrices }),
+      };
+      if (Object.keys(forCatalog).length > 0) {
+        await catalogChange.mutateAsync({ body: forCatalog, version: cat.version });
         done += 1;
       }
-      if (changed.incidentDue !== undefined) {
-        await incidentChange.mutateAsync({
-          change: { kind: 'settings', body: { portal_show_due_time: changed.incidentDue } },
-        });
+      const forIncidents = {
+        ...(changed.incidentDue === undefined ? {} : { portal_show_due_time: changed.incidentDue }),
+        ...(changed.cancelMode === undefined ? {} : { requester_cancel: changed.cancelMode }),
+        ...(changed.editFields === undefined
+          ? {}
+          : { requester_edit_fields: EDITABLE.filter((f) => changed.editFields?.includes(f)) }),
+      };
+      if (Object.keys(forIncidents).length > 0) {
+        await incidentChange.mutateAsync({ change: { kind: 'settings', body: forIncidents } });
         done += 1;
       }
       const forRequests = {
@@ -258,6 +282,50 @@ export function PortalSettingsPage() {
               onChange={(on) => {
                 set({ requestDue: on });
               }}
+            />
+          </Setting>
+        </Flex>
+      </SettingsCard>
+      <SettingsCard title={t('portal_settings.group.own_incidents')}>
+        <Flex vertical gap={12}>
+          <Setting
+            name={t('settings.requester_cancel')}
+            hint={t('portal_settings.cancel_hint')}
+            testId="ps-requester-cancel"
+          >
+            <Select<CancelMode>
+              disabled={!writable}
+              aria-label={t('settings.requester_cancel')}
+              value={draft.cancelMode}
+              onChange={(cancelMode) => {
+                set({ cancelMode });
+              }}
+              options={CANCEL_MODES.map((value) => ({
+                value,
+                label: t(`requester_cancel.${value}`),
+              }))}
+              style={{ minWidth: 240 }}
+            />
+          </Setting>
+          <Setting
+            name={t('settings.requester_edit_fields')}
+            hint={t('settings.requester_edit_fields_help')}
+            testId="ps-requester-edit"
+          >
+            <Select
+              mode="multiple"
+              disabled={!writable}
+              aria-label={t('settings.requester_edit_fields')}
+              value={draft.editFields}
+              onChange={(editFields: string[]) => {
+                set({ editFields });
+              }}
+              options={EDITABLE.map((value) => ({
+                value,
+                label: t(`work_item.field.${value}`),
+              }))}
+              placeholder={t('settings.requester_edit_none')}
+              style={{ minWidth: 240 }}
             />
           </Setting>
         </Flex>
@@ -392,6 +460,20 @@ export function PortalSettingsPage() {
             />
           </Setting>
           <Setting
+            name={t('portal_settings.see_prices')}
+            hint={t('portal_settings.see_prices_hint')}
+            testId="ps-see-prices"
+          >
+            <Switch
+              disabled={!writable}
+              aria-label={t('portal_settings.see_prices')}
+              checked={draft.seePrices}
+              onChange={(on) => {
+                set({ seePrices: on });
+              }}
+            />
+          </Setting>
+          <Setting
             name={t('portal_settings.reminders')}
             hint={t('portal_settings.reminders_hint')}
             testId="ps-reminders"
@@ -405,6 +487,24 @@ export function PortalSettingsPage() {
               }}
             />
           </Setting>
+        </Flex>
+      </SettingsCard>
+      <SettingsCard title={t('portal_settings.group.preview')}>
+        <Flex vertical gap={8} data-testid="ps-previews">
+          <Typography.Text type="secondary">{t('portal_settings.preview_hint')}</Typography.Text>
+          <Flex gap={12} wrap>
+            {PREVIEWS.map(({ key, path }) => (
+              <Typography.Link
+                key={key}
+                href={`${p.portal_url}${path}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid={`ps-preview-${key}`}
+              >
+                {t(`portal_settings.preview.${key}`)}
+              </Typography.Link>
+            ))}
+          </Flex>
         </Flex>
       </SettingsCard>
       <SettingsCard title={t('portal_settings.group.later')}>
