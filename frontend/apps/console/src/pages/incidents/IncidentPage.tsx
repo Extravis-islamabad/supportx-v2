@@ -136,6 +136,7 @@ import { CausingProblemCard } from './CausingProblemCard';
 import { RecordAssets } from './RecordAssets';
 import { CancellationAsk } from './CancellationAsk';
 import { shownName, useHiddenPersonLabel } from '../../maskedPeople';
+import { RecordCis } from './RecordCis';
 
 const IMPACTS = ['one_person', 'team', 'department_or_site', 'organisation'] as const;
 const URGENCIES = ['low', 'medium', 'high', 'critical'] as const;
@@ -846,6 +847,19 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                           canEdit={canEditParts}
                           requesterId={item.requester_id}
                         />
+                      ),
+                    },
+                  ]
+                : []),
+              // REQ-INC-015: the configuration items this incident is about (the cmdb feature).
+              ...(has('cmdb')
+                ? [
+                    {
+                      key: 'cis',
+                      title: t('cis.link.title'),
+                      testId: 'inc-panel-cis',
+                      children: (
+                        <RecordCis base="incidents" recordId={item.id} canEdit={canEditParts} />
                       ),
                     },
                   ]
