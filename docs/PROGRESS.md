@@ -3447,6 +3447,22 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   note (not in #647's closed note codes); a catch-up right after the breaker closes.
   **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
   can't arrive under a fresh delivery ID inside the five-minute window.
+- [~] **R1 asset/CMDB gap audit, batch B (lane B, 2026-12-04, no migration; REQ-AST-047, 051,
+  052, 053, REQ-CMDB-029):** every AC of AST-047, 051, 052 and 053 was already met (WP-049b S4a-c);
+  closed here: CMDB-029 AC2 (a person narrowed by a fine-grained rule followed the whole asset or
+  CI list channel, which names every changed record: now they follow only the list's ID-free
+  signal channel and refetch through the API; the booking message on the tenant channel no longer
+  names the asset), plus tests for what had none: a printer-only technician end to end (list,
+  both pickers, report source, 404, their access page, no laptop event:
+  tests/db/test_cmdb_029_printer_scope.py), 300 assets moved with the life-cycle refusals listed
+  and left unchanged and progress per batch (051 AC1-2), the PO link kept on a merge (052 AC1);
+  unit tests app/modules/{assets,cmdb}/tests/test_live_list_narrowing.py. **Open:** CMDB-029's
+  global search (no search module exists), the state criterion (backend small, plus the admin
+  Records tab's options), user-attribute criteria ("their own department") and advanced
+  field/operator/value criteria (ADR-053 follow-up, large); AST-051's bulk depreciation, scan now
+  and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's loans and
+  licence allocations moving to the survivor; AST-053's field mapping, imports of licences,
+  contracts and POs, and Appendix A's 50 MB with no row cap (interim 25 MB and 20,000 rows).
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 
