@@ -14,7 +14,7 @@ The app role may insert and update previews, never delete them (the record is th
 One live preview per admin. The downgrade refuses while any tenant has a preview (rule 5h).
 
 Revision ID: 0226
-Revises: 0222 (main's head when written; re-pointed at its queue turn)
+Revises: 0225 (main's head when re-pointed; again at its queue turn)
 Created: 2026-12-04
 """
 
@@ -28,7 +28,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0226"
-down_revision: str | None = "0222"
+down_revision: str | None = "0225"  # main's head now; re-pointed again at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

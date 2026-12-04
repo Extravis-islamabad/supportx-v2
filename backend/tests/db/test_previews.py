@@ -201,14 +201,20 @@ async def test_previews_stay_in_their_tenant(bff: Bff) -> None:
         await conn.close()
 
 
+# The admin's own read audits (condition 6) are the only writes a preview causes.
+AUDIT_EVENT = "audit.entry.recorded"
+
+
 async def _count(bff: Bff, table: str) -> int:
-    rows = await _sql(bff, f"SELECT count(*) AS n FROM {table}")  # noqa: S608 - constant names
+    where = f" WHERE event_type <> '{AUDIT_EVENT}'" if table == "outbox_events" else ""
+    rows = await _sql(bff, f"SELECT count(*) AS n FROM {table}{where}")  # noqa: S608 - constants
     return int(rows[0]["n"])
 
 
 async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff) -> None:
     """Lane B's condition 6: every GET a preview can reach answers without a 5xx, and nothing
-    is written for the person (no outbox events, no notifications)."""
+    is written for the person (no outbox events but the admin's own read audits, no
+    notifications)."""
     _, _, preview_id, _ = await _claimed(bff)
     header = {"X-SupportX-Preview": preview_id}
     gets = sorted(
