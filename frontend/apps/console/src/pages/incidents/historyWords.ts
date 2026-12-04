@@ -220,6 +220,14 @@ export function useHistoryWords(
         level: Number(level),
       });
     }
+    // D-201: a level that ran while the licence was read-only: its actions were skipped.
+    if (change.field === 'sla_actions_skipped' && typeof value === 'string') {
+      const [target = '', level = ''] = value.split(':');
+      return t('history.sla_actions_skipped', {
+        target: t(`sla_target_kind.${target}`),
+        level: Number(level),
+      });
+    }
     const prefix = CODED[change.field];
     if (prefix !== undefined && typeof value === 'string') return t(`${prefix}.${value}`);
     // A staged record's stage, by its name (QA-2026-11-11 re-check), never its code.

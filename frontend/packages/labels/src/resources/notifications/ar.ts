@@ -68,6 +68,7 @@ export const ar: LabelResource = {
   'notification_area.incident': 'الحوادث',
   'notification_area.kb_article': 'المعرفة',
   'notification_area.kb_reminder_digest': 'تذكيرات المعرفة',
+  'notification_area.licence': 'الترخيص',
   'notification_area.mailbox': 'البريد',
   'notification_area.outgoing_mail': 'البريد الصادر',
   'notification_area.problem': 'المشكلات',
@@ -171,6 +172,8 @@ export const ar: LabelResource = {
   'notification_event.kb_article.submitted': 'أُرسلت مقالة للمراجعة',
   'notification_event.kb_article.withdrawn': 'سُحبت المقالة',
   'notification_event.kb_reminder_digest.daily': 'ملخص يومي لتذكيرات المقالات',
+  'notification_event.licence.expiry_warning': 'الترخيص ينتهي قريبًا',
+  'notification_event.licence.limit_warning': 'حدّ في الخطة يكاد يُستنفد',
   'notification_event.mailbox.credential_expiring':
     'سرّ تطبيق صندوق البريد أو شهادته على وشك الانتهاء',
   'notification_event.mailbox.failing': 'توقف صندوق البريد عن العمل',
@@ -261,6 +264,7 @@ export const ar: LabelResource = {
   'notification_recipient.group_head': 'قائد المجموعة ورئيس القسم',
   'notification_recipient.holder': 'الشخص الذي يحمله',
   'notification_recipient.implementer': 'المنفِّذ',
+  'notification_recipient.licence_admins': 'من يديرون الترخيص',
   'notification_recipient.line_manager': 'المدير المباشر',
   'notification_recipient.linked_incident_technicians': 'فنيو الحوادث المرتبطة',
   'notification_recipient.loan_creator': 'من أنشأ الإعارة',
@@ -731,6 +735,18 @@ export const ar: LabelResource = {
     'مقالاتك خلال الأيام الـ 14 القادمة: {{ reminders.review_soon }} للمراجعة، {{ reminders.expiry_soon }} تنتهي صلاحيتها',
   'notification_template.kb_reminder_digest.daily.subject':
     'مقالات المعرفة الخاصة بك: مراجعات وانتهاء صلاحية قريبة',
+  'notification_template.licence.expiry_warning.body':
+    'مرحبًا {{ recipient.name }}،\n\nينتهي الترخيص في {{ licence.expires_at }} (الأيام المتبقية: {{ licence.days_left }}).\n\nجدّده قبل ذلك. بعد انتهائه تبدأ فترة سماح، ثم وضع القراءة فقط حيث يستطيع الجميع عرض بياناتهم وتصديرها. افتح الإدارة › الترخيص للتفاصيل.',
+  'notification_template.licence.expiry_warning.in_app':
+    'ينتهي الترخيص في {{ licence.expires_at }} (الأيام المتبقية: {{ licence.days_left }}). جدّده قبل ذلك.',
+  'notification_template.licence.expiry_warning.subject':
+    'ينتهي الترخيص في {{ licence.expires_at }}',
+  'notification_template.licence.limit_warning.body':
+    'مرحبًا {{ recipient.name }}،\n\n{{ licence.limit }}: استُخدم {{ licence.used }} من {{ licence.total }}. عند استخدام الكل تُرفض أي إضافة جديدة.\n\nحرّر بعضها أو اطلب من Extravis رفع الحد. افتح الإدارة › الترخيص لترى كل الحدود.',
+  'notification_template.licence.limit_warning.in_app':
+    '{{ licence.limit }}: استُخدم {{ licence.used }} من {{ licence.total }}. عند استخدام الكل تُرفض أي إضافة جديدة.',
+  'notification_template.licence.limit_warning.subject':
+    '{{ licence.limit }}: استُخدم {{ licence.used }} من {{ licence.total }}',
   'notification_template.mailbox.credential_expiring.body':
     'مرحبًا {{ recipient.name }}،\n\nينتهي السرّ أو الشهادة التي يستخدمها SupportX لقراءة {{ record.title }} في {{ mailbox.expires_at }}. أضف واحدًا جديدًا في وحدة تحكم المسؤول لدى Microsoft أو Google، ثم أدخله في الإدارة › البريد ليستمر وصول البريد.',
   'notification_template.mailbox.credential_expiring.in_app':
@@ -1049,6 +1065,11 @@ export const ar: LabelResource = {
   'notification_variable.holdings.assets': 'العهدة › الأصول',
   'notification_variable.holdings.count': 'العهدة › العدد',
   'notification_variable.incident.count': 'عدد الحوادث',
+  'notification_variable.licence.days_left': 'الترخيص › الأيام المتبقية',
+  'notification_variable.licence.expires_at': 'الترخيص › ينتهي في',
+  'notification_variable.licence.limit': 'الترخيص › الحد',
+  'notification_variable.licence.total': 'الترخيص › المسموح',
+  'notification_variable.licence.used': 'الترخيص › المستخدم',
   'notification_variable.mail.count': 'البريد › رسائل لم تُرسل',
   'notification_variable.mail.oldest_at': 'البريد › الأقدم',
   'notification_variable.mailbox.address': 'صندوق البريد › العنوان',

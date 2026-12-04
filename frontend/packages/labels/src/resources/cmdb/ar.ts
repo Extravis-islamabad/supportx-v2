@@ -555,6 +555,8 @@ export const ar: LabelResource = {
   'cmdb_skip_reason.hidden': 'لا يمكنك رؤية هذا الأصل',
   'cmdb_state_category.active': 'نشط',
   'cmdb_state_category.end_of_life': 'نهاية العمر',
+  'cmdb_sync_failure.read_only_mode':
+    'الترخيص في وضع القراءة فقط، لذلك لا تُشغَّل عمليات المزامنة المنتظرة. شغّل المزامنة مرة أخرى بعد استعادة الترخيص.',
   'cmdb_sync_failure.unexpected': 'توقف التشغيل بشكل غير متوقع. سيعمل مجددًا في دوره التالي.',
   'cmdb_sync_outcome.created': 'أُنشئ',
   'cmdb_sync_outcome.failed': 'فشل',

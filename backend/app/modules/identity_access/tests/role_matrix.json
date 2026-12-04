@@ -661,6 +661,9 @@
   ],
   "requests.view": [
    "all"
+  ],
+  "surveys.view_results": [
+   "all"
   ]
  },
  "report_viewer@group": {
@@ -686,6 +689,9 @@
    "all"
   ],
   "requests.view": [
+   "all"
+  ],
+  "surveys.view_results": [
    "all"
   ]
  },

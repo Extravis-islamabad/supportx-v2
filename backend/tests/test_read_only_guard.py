@@ -33,73 +33,11 @@ from app.shared.tenants import (
 from workers.realtime_fanout.runner import consumer_spec as fanout_spec
 
 # Snapshot of main at 0f943f9a3 (2026-12-02): every schedule declared before ADR-055.
-EXISTING_SCHEDULES = frozenset(
-    {
-        "ai__purge_text",
-        "ai__reembed",
-        "analytics__pdf_heartbeat",
-        "analytics__report_schedules",
-        "assets__bulk_jobs",
-        "assets__imports",
-        "assets__notices",
-        "assets__overdue_scans",
-        "assets__scan_cleanup",
-        "assets__valuations",
-        "automation__purge_runs",
-        "automation__workflow_jobs",
-        "automation__workflow_wake",
-        "cmdb__downtime_states",
-        "cmdb__imports",
-        "cmdb__sync_runs",
-        "monitoring_integrations__health",
-        "monitoring_integrations__problems",
-        "service_catalog__lifecycle",
-        "sla__safety_net",
-        "work_items__auto_close",
-        "work_items__bulk_jobs",
-        "work_items__change_reminders",
-        "work_items__custom_field_seal",
-        "work_items__drafts_purge",
-        "work_items__inactive_approvers",
-        "work_items__personal_reminders",
-        "work_items__repeat_incidents",
-        "work_items__request_approval_reminders",
-        "work_items__search_text_rebuild",
-        "work_items__task_reminders",
-        "work_items__view_audit",
-    }
-)
+# Empty since lane C's conversions (D-201): every schedule declares its policy now.
+EXISTING_SCHEDULES: frozenset[str] = frozenset()
 
 # The same snapshot for consumers, the realtime fan-out (workers) included.
-EXISTING_CONSUMERS = frozenset(
-    {
-        "ai__person_erased",
-        "ai__record_embeddings",
-        "ai__summary_stale",
-        "analytics__export",
-        "analytics__report_schedule",
-        "assets__labels",
-        "assets__owner_site_changed",
-        "assets__raised_from",
-        "automation__triggers",
-        "automation__workflow_commands",
-        "automation__workflow_events",
-        "automation__workflow_functions",
-        "automation__workflow_scheduler",
-        "automation__workflow_webhooks",
-        "cmdb__asset_sync",
-        "cmdb__downtimes",
-        "service_catalog__starter",
-        "sla__scheduler",
-        "work_items__approver_left",
-        "work_items__clarification_answers",
-        "work_items__drafts_owner_left",
-        "work_items__kept_informed",
-        "work_items__search_text_rebuild",
-        "work_items__view_audit",
-        "work_items__workflow_waits",
-    }
-)
+EXISTING_CONSUMERS: frozenset[str] = frozenset()
 
 
 class _NoRoutes:

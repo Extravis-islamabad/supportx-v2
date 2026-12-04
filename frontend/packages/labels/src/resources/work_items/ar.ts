@@ -3355,6 +3355,7 @@ export const ar: LabelResource = {
   'work_item.field.scheduled_end': 'الانتهاء المجدول',
   'work_item.field.scheduled_start': 'البدء المجدول',
   'work_item.field.site_id': 'الموقع',
+  'work_item.field.sla_actions_skipped': 'إجراءات اتفاقية مستوى الخدمة المتخطاة',
   'work_item.field.sla_escalation': 'تصعيد اتفاقية مستوى الخدمة',
   'work_item.field.sla_on_restore': 'مستوى الخدمة عند الاستعادة',
   'work_item.field.sla_policy_id': 'سياسة اتفاقية مستوى الخدمة',

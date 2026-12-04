@@ -213,3 +213,25 @@ describe('a per-person widget for a viewer without the right (REQ-DSH-040)', () 
     ).toBeTruthy();
   });
 });
+
+describe('a live update is announced politely (REQ-DSH-047)', () => {
+  it('says the widget was updated when its figures change, never on the first load', async () => {
+    let total = 4;
+    const { fake } = start(undefined, () => ({
+      body: { ...RESULT, rows: [{ ...RESULT.rows[0], values: [total] }], totals: [total] },
+    }));
+    const live = await screen.findByTestId('widget-live');
+    await within(live).findByTestId('widget-type-live');
+    const said = screen.getByTestId('widget-announce-live');
+    expect(said.getAttribute('aria-live')).toBe('polite');
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/reports/run').length).toBeGreaterThan(0);
+    });
+    expect(said.textContent).toBe('');
+    total = 5;
+    fireEvent.click(within(live).getByRole('button', { name: 'Refresh' }));
+    await waitFor(() => {
+      expect(said.textContent).toBe('Saved live updated');
+    });
+  });
+});

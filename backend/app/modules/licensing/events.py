@@ -3,6 +3,8 @@
 Payloads carry codes only (architecture.md §8.2): no customer name, licence ID or signature.
 """
 
+import uuid
+from datetime import datetime
 from typing import ClassVar, Literal
 
 from app.shared.events import DomainEvent
@@ -25,4 +27,39 @@ class EntitlementChanged(DomainEvent):
     changed_fields: list[str]
 
 
-EVENTS: tuple[type[DomainEvent], ...] = (EntitlementChanged,)
+class LicenceLimitWarning(DomainEvent):
+    """A counted limit reached 90 % use (REQ-ADM-110 AC1): tenant admins are told once.
+
+    Counts only. `claim_id` is the once-only key (domain.warnings.limit_claim_key).
+    """
+
+    event_type: ClassVar[str] = "licensing.limit_warning.raised"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "licence_warning"
+
+    claim_id: uuid.UUID
+    limit_key: str
+    used: int
+    limit: int
+
+
+class LicenceExpiryWarning(DomainEvent):
+    """The licence ends within 30, 7 or 1 days (REQ-ADM-110): tenant admins are told once.
+
+    The day count and the end date only. `claim_id`: domain.warnings.expiry_claim_key.
+    """
+
+    event_type: ClassVar[str] = "licensing.expiry_warning.raised"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "licence_warning"
+
+    claim_id: uuid.UUID
+    days_left: int
+    expires_at: datetime
+
+
+EVENTS: tuple[type[DomainEvent], ...] = (
+    EntitlementChanged,
+    LicenceLimitWarning,
+    LicenceExpiryWarning,
+)

@@ -10,6 +10,9 @@ export const ar: LabelResource = {
   'dashboard.changes': 'التغييرات',
   'dashboard.changes.description':
     'كيف تسير التغييرات وأين تقف: معدل النجاح والحالات الطارئة والنتائج والمخاطر والأسباب.',
+  'dashboard.executive': 'الإدارة التنفيذية',
+  'dashboard.executive.description':
+    'صحة الخدمة في لمحة: نتائج اتفاقية مستوى الخدمة واتجاهها، والرضا، والحوادث الكبرى، وسير التغييرات. أرقام فقط دون سجلات.',
   'dashboard.my_work': 'عملي',
   'dashboard.my_work.description': 'حوادثك المفتوحة وما حللته هذا الأسبوع وقائمة الانتظار.',
   'dashboard.releases': 'الإصدارات',
@@ -55,6 +58,8 @@ export const ar: LabelResource = {
   'dashboard_widget.first_response_sla': 'أول رد في الوقت',
   'dashboard_widget.first_response_sla.description':
     'نسبة حوادث آخر 30 يومًا التي رُد عليها ضمن مستوى الخدمة.',
+  'dashboard_widget.major_open': 'الحوادث الكبرى المفتوحة',
+  'dashboard_widget.major_open.description': 'الحوادث الكبرى التي لم تُحلّ بعد.',
   'dashboard_widget.my_groups_queue': 'طابور مجموعاتي',
   'dashboard_widget.my_groups_queue.description':
     'الحوادث المفتوحة لمجموعاتك حسب المجموعة والأولوية.',
@@ -95,7 +100,7 @@ export const ar: LabelResource = {
   'dashboard_widget.overdue_list': 'قائمة المتأخرة',
   'dashboard_widget.overdue_list.description': 'الحوادث المفتوحة المتأخرة، الأكثر تأخرًا أولًا.',
   'dashboard_widget.pending_approvals': 'موافقات معلقة',
-  'dashboard_widget.pending_approvals.description': 'موافقات تنتظر قرارًا.',
+  'dashboard_widget.pending_approvals.description': 'طلبات الخدمة التي تنتظر قرار الموافقة.',
   'dashboard_widget.received_per_day': 'المستلمة يوميًا',
   'dashboard_widget.received_per_day.description': 'الحوادث المسجلة كل يوم خلال آخر 20 يومًا.',
   'dashboard_widget.received_today': 'المستلمة اليوم',
@@ -121,6 +126,12 @@ export const ar: LabelResource = {
   'dashboard_widget.resolution_by_priority': 'زمن الحل حسب الأولوية',
   'dashboard_widget.resolution_by_priority.description':
     'متوسط زمن الحل حسب الأولوية خلال آخر 30 يومًا.',
+  'dashboard_widget.resolution_sla': 'الحل في الوقت المحدد',
+  'dashboard_widget.resolution_sla.description':
+    'نسبة الحوادث التي حُلّت في آخر 30 يومًا ضمن اتفاقية مستوى خدمة الحل.',
+  'dashboard_widget.resolution_sla_per_month': 'اتفاقية مستوى خدمة الحل شهريًا',
+  'dashboard_widget.resolution_sla_per_month.description':
+    'نسبة الحوادث المحلولة في الوقت المحدد، شهرًا بشهر، خلال العام الماضي.',
   'dashboard_widget.resolved_per_day': 'المحلولة يوميًا',
   'dashboard_widget.resolved_per_day.description': 'الحوادث المحلولة كل يوم خلال آخر 20 يومًا.',
   'dashboard_widget.resolved_today': 'المحلولة اليوم',
@@ -238,6 +249,7 @@ export const ar: LabelResource = {
   'dashboards.widget_report_deleted': 'تم حذف التقرير الذي يعرضه هذا العنصر.',
   'dashboards.widget_title': 'العنوان',
   'dashboards.widget_unavailable': 'التقرير الذي يعتمد عليه هذا العنصر غير متاح لك.',
+  'dashboards.widget_updated': 'تم تحديث {{title}}',
   'dashboards.your_home': 'صفحتك الرئيسية',
   'errors.pdf_not_available': 'تصدير PDF غير متاح على هذا الخادم.',
   'measure.asset.book_value_total': 'القيمة الدفترية',
@@ -714,6 +726,7 @@ export const ar: LabelResource = {
   'reports.changed_from_hint':
     'لم تُحفظ هذه التغييرات. أعد التعيين للرجوع، أو احفظها كتقرير خاص بك.',
   'reports.chart': 'المخطط',
+  'reports.chart_role': 'مخطط',
   'reports.chart_summary_few':
     'مخطط لـ {{count}} مجموعات حسب {{field}}؛ يحتوي الجدول أدناه على الأرقام نفسها.',
   'reports.chart_summary_many':

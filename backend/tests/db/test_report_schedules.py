@@ -371,3 +371,52 @@ async def test_a_money_report_is_never_mailed_to_someone_who_may_not_see_money(
         if i["title"] == "Book value"
     )
     assert (item["last_sent"], item["last_failed"]) == (1, 1)
+
+
+async def test_d201_scheduled_reports_pause_for_a_read_only_tenant_only(
+    mailing: tuple[World, Settings], migrated_db: ThrowawayDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-201 (ADR-055): a read-only tenant's due schedule is not handed to the worker; a writable
+    tenant's is, in the same sweep. Its next run is kept, so it goes out once writable again."""
+    from app.modules.analytics.service.schedules import due_sweep  # noqa: PLC0415 - this test
+    from app.shared import tenants  # noqa: PLC0415 - patched for this test only
+
+    world, settings = mailing
+    a, b = world.a, world.b
+    for org in (a, b):
+        made = await world.call(
+            "POST", "/reports/schedules", org, org.admin, json=_body(org), headers=CONSOLE
+        )
+        assert made.status_code == 201, made.text
+        await world.sql(
+            "UPDATE report_schedules SET next_run_at = now() - interval '1 minute'"
+            " WHERE tenant_id = $1 AND id = $2",
+            org.tenant, uuid.UUID(made.json()["id"]),
+        )  # fmt: skip
+
+    async def state(tenant: uuid.UUID, _session: object) -> tenants.WriteState:
+        if tenant == a.tenant:
+            return tenants.WriteState(writable=False, state="read_only", reason="suspended")
+        return tenants.WriteState(writable=True, state="active")
+
+    monkeypatch.setattr(tenants, "_write_state", [state])
+    monkeypatch.setattr(tenants, "_last_seen", {})
+    database = Database(
+        create_engine(migrated_db.app_url, application_name="t", use_null_pool=True)
+    )
+    try:
+        await due_sweep(database, settings)
+    finally:
+        await database.dispose()
+
+    async def due(org: Org) -> int:
+        rows = await world.sql(
+            "SELECT count(*) AS n FROM outbox_events WHERE tenant_id = $1"
+            " AND event_type = 'analytics.report_schedule.due'"
+            " AND created_at > now() - interval '1 minute'",
+            org.tenant,
+        )
+        return int(rows[0]["n"])
+
+    assert await due(a) == 0  # read-only: paused
+    assert await due(b) >= 1  # writable: sent as before

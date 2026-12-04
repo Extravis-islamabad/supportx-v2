@@ -24,7 +24,7 @@ from datetime import time as time_type
 from html import escape
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -79,6 +79,7 @@ from app.shared.mail import (
     queue_mail,
     wrap_html,
 )
+from app.shared.tenants import Keep, PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 SCHEDULE = "reports.schedule"
@@ -505,18 +506,32 @@ async def delete_schedule(
 # --- runs --------------------------------------------------------------------------------------
 
 
+# D-201 (ADR-055): scheduled reports pause while a licence is read-only; an export a person asked
+# for is viewing their data, which read-only keeps (architecture.md §13), so lost exports are
+# still failed everywhere.
+SCHEDULES_WHEN_READ_ONLY = Skip(PausedCategory.REPORTS)
+STALLED_WHEN_READ_ONLY = Keep("D-201: exports keep running; a lost one is still reported")
+
+
 async def due_sweep(database: Database, settings: Settings) -> None:
-    """Every minute: hand each due schedule to the worker, plan its next run, fail lost exports."""
-    # An export running longer than every allowed attempt could take was lost (worker crash).
+    """Every minute: hand each due schedule to the worker and plan its next run."""
+    del settings
+    async for tenant in each_tenant(
+        database, purpose="analytics__report_schedules", when_read_only=SCHEDULES_WHEN_READ_ONLY
+    ):
+        async with database.tenant_session(TenantContext(tenant)) as session:
+            await enqueue_due(session, datetime.now(UTC))
+
+
+async def stalled_sweep(database: Database, settings: Settings) -> None:
+    """Every minute: fail exports that ran longer than every allowed attempt (a worker crash)."""
     stalled = datetime.now(UTC) - timedelta(
         seconds=settings.report_background_timeout_seconds * settings.consumer_max_attempts + 60
     )
-    async with database.platform_session() as platform:
-        # Every tenant: the platform function other modules' schedules use too (audit, mail).
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="analytics__exports_stalled", when_read_only=STALLED_WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
-            await enqueue_due(session, datetime.now(UTC))
             await fail_stalled_exports(session, stalled)
 
 

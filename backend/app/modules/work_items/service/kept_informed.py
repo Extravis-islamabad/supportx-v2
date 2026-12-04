@@ -36,6 +36,7 @@ from app.shared.history import Change, record_changes
 from app.shared.labels import LANGUAGES, plain_label
 from app.shared.mail import Language, MailRefused, OutgoingMail, mail_configured, queue_mail
 from app.shared.mail.domain.inbound import with_token
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 KIND = "kept_informed"  # the mail sender's kind for these mails
@@ -248,4 +249,5 @@ KEPT_INFORMED = ConsumerSpec(
     name="work_items__kept_informed",
     event_types=("work_items.conversation.added",),
     handler=handler(),
+    when_read_only=Keep("D-201: notifications of what arrived"),
 )

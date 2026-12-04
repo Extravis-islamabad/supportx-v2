@@ -107,6 +107,8 @@ export const en = {
     'The workbook unpacks to far more than its size, so it was not opened.',
   'asset_import_failure.no_header': 'The first row must name the columns.',
   'asset_import_failure.no_key_column': 'The file needs a column to match rows by: {{column}}.',
+  'asset_import_failure.read_only_mode':
+    'The licence is read-only, so queued imports do not run. Import the file again once the licence is restored.',
   'asset_import_failure.too_many_columns': 'More than 40 columns.',
   'asset_import_failure.too_many_rows': 'More than 20,000 rows. Split the file.',
   'asset_import_failure.unexpected': 'The import stopped unexpectedly. Try again.',

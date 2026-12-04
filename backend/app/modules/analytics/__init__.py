@@ -28,6 +28,7 @@ from app.modules.analytics.service import (
     person_data,
     schedule_notifications,
 )
+from app.modules.analytics.service import schedules as schedules_service
 from app.modules.analytics.service.exports import EXPORT
 from app.modules.analytics.service.jobs import (
     on_email_requested,
@@ -42,7 +43,7 @@ from app.modules.analytics.service.schedules import SCHEDULE, due_sweep
 from app.modules.identity_access import subject_for
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
-from app.shared.tenants import PausedCategory, Skip
+from app.shared.tenants import Keep, PausedCategory, Skip
 
 _NOT_OWN: tuple[Scope, ...] = ("all", "site", "group")
 _OWN: tuple[Scope, ...] = ("own",)
@@ -124,12 +125,16 @@ module = ModuleSpec(
             event_types=("analytics.report_export.requested",),
             handler=on_export_requested,
             ack_wait_seconds=900,
+            # Read-only users "can view and export their data" (architecture.md §13): an export a
+            # person asked for runs (the coordinator, D-201); only scheduled reports pause.
+            when_read_only=Keep("D-201: viewing and exporting keep running"),
         ),
         ConsumerSpec(
             name="analytics__report_schedule",
             event_types=("analytics.report_schedule.due",),
             handler=on_schedule_due,
             ack_wait_seconds=900,
+            when_read_only=Skip(PausedCategory.REPORTS),  # D-201: scheduled reports pause
         ),
         # A report emailed now (REQ-RPT-057): the same per-recipient sending as a schedule's run.
         ConsumerSpec(
@@ -141,9 +146,25 @@ module = ModuleSpec(
         ),
     ],
     schedules=[
-        ScheduleSpec("analytics__report_schedules", 60, due_sweep),
+        ScheduleSpec(
+            "analytics__report_schedules",
+            60,
+            due_sweep,
+            when_read_only=schedules_service.SCHEDULES_WHEN_READ_ONLY,
+        ),
+        ScheduleSpec(
+            "analytics__exports_stalled",
+            60,
+            schedules_service.stalled_sweep,
+            when_read_only=schedules_service.STALLED_WHEN_READ_ONLY,
+        ),
         # The worker says it can make PDFs; the export dialog offers PDF only then (QA6-RPT-01).
-        ScheduleSpec("analytics__pdf_heartbeat", 60, capabilities.pdf_heartbeat),
+        ScheduleSpec(
+            "analytics__pdf_heartbeat",
+            60,
+            capabilities.pdf_heartbeat,
+            when_read_only=Keep("D-201: housekeeping keeps running"),
+        ),
     ],
     on_startup=[_startup],
     on_shutdown=[_shutdown],

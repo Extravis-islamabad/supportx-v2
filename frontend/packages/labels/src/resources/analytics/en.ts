@@ -8,6 +8,9 @@ export const en = {
   'dashboard.changes': 'Changes',
   'dashboard.changes.description':
     'How changes go and where they stand: success rate, emergencies, outcomes, risk and reasons.',
+  'dashboard.executive': 'Executive',
+  'dashboard.executive.description':
+    'Service health at a glance: SLA results and their trend, satisfaction, major incidents and how changes go. Figures only, no records.',
   'dashboard.my_work': 'My work',
   'dashboard.my_work.description':
     'Your open incidents, what you resolved this week and the queue.',
@@ -54,6 +57,8 @@ export const en = {
   'dashboard_widget.first_response_sla': 'First response on time',
   'dashboard_widget.first_response_sla.description':
     'Share of incidents in the last 30 days answered within their service level.',
+  'dashboard_widget.major_open': 'Open major incidents',
+  'dashboard_widget.major_open.description': 'Major incidents not yet resolved.',
   'dashboard_widget.my_groups_queue': "My groups' queue",
   'dashboard_widget.my_groups_queue.description':
     'Open incidents of your groups, by group and priority.',
@@ -96,7 +101,8 @@ export const en = {
   'dashboard_widget.overdue_list.description':
     'Open incidents past their due time, the most overdue first.',
   'dashboard_widget.pending_approvals': 'Pending approvals',
-  'dashboard_widget.pending_approvals.description': 'Approvals waiting for a decision.',
+  'dashboard_widget.pending_approvals.description':
+    'Service requests waiting for an approval decision.',
   'dashboard_widget.received_per_day': 'Received per day',
   'dashboard_widget.received_per_day.description': 'Incidents logged each day of the last 20 days.',
   'dashboard_widget.received_today': 'Received today',
@@ -123,6 +129,12 @@ export const en = {
   'dashboard_widget.resolution_by_priority': 'Resolution time by priority',
   'dashboard_widget.resolution_by_priority.description':
     'Average time to resolve, by priority, the last 30 days.',
+  'dashboard_widget.resolution_sla': 'Resolved on time',
+  'dashboard_widget.resolution_sla.description':
+    'Share of incidents resolved in the last 30 days within their resolution SLA.',
+  'dashboard_widget.resolution_sla_per_month': 'Resolution SLA per month',
+  'dashboard_widget.resolution_sla_per_month.description':
+    'Share of incidents resolved on time, month by month, over the last year.',
   'dashboard_widget.resolved_per_day': 'Resolved per day',
   'dashboard_widget.resolved_per_day.description':
     'Incidents resolved each day of the last 20 days.',
@@ -243,6 +255,7 @@ export const en = {
   'dashboards.widget_report_deleted': 'The report behind this widget has been deleted.',
   'dashboards.widget_title': 'Title',
   'dashboards.widget_unavailable': 'The report behind this widget is not available to you.',
+  'dashboards.widget_updated': '{{title}} updated',
   'dashboards.your_home': 'Your home',
   'errors.pdf_not_available': 'PDF export is not available on this server.',
   'measure.asset.book_value_total': 'Book value',
@@ -734,6 +747,7 @@ export const en = {
   'reports.changed_from_hint':
     'These changes are not saved. Reset to go back, or save them as your own report.',
   'reports.chart': 'Chart',
+  'reports.chart_role': 'Chart',
   'reports.chart_summary_one':
     'Chart of {{count}} group by {{field}}; the table below has the same numbers.',
   'reports.chart_summary_other':

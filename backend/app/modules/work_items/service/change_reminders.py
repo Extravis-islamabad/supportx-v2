@@ -23,7 +23,7 @@ import uuid
 from collections.abc import Iterable
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, select, text
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +44,7 @@ from app.modules.work_items.infra.models import (
 from app.shared.clock import Clock, SystemClock
 from app.shared.events import record_event
 from app.shared.events.outbox import ProcessedEvent
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 
@@ -188,6 +189,10 @@ async def sweep(session: AsyncSession, clock: Clock) -> int:
     return raised
 
 
+# ADR-055 (D-201): reminders pause.
+WHEN_READ_ONLY = Skip(PausedCategory.REMINDERS)
+
+
 async def reminders_schedule(database: Database, settings: Settings) -> None:
     """Every five minutes, every tenant: the change reminders due now.
 
@@ -195,9 +200,9 @@ async def reminders_schedule(database: Database, settings: Settings) -> None:
     """
     del settings
     clock = SystemClock()
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="work_items__change_reminders", when_read_only=WHEN_READ_ONLY
+    ):
         try:
             async with database.tenant_session(TenantContext(tenant)) as session:
                 if raised := await sweep(session, clock):

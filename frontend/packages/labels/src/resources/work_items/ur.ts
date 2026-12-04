@@ -3045,6 +3045,7 @@ export const ur: LabelResource = {
   'work_item.field.scheduled_end': 'طے شدہ اختتام',
   'work_item.field.scheduled_start': 'طے شدہ آغاز',
   'work_item.field.site_id': 'مقام',
+  'work_item.field.sla_actions_skipped': 'ایس ایل اے اقدامات چھوڑ دیے گئے',
   'work_item.field.sla_escalation': 'ایس ایل اے ایسکلیشن',
   'work_item.field.sla_on_restore': 'بحالی پر سروس لیول',
   'work_item.field.sla_policy_id': 'ایس ایل اے پالیسی',

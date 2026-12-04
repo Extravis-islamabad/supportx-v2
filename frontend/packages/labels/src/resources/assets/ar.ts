@@ -107,6 +107,8 @@ export const ar: LabelResource = {
   'asset_import_failure.file_unsafe': 'يتضخم المصنف إلى حجم يفوق حجمه بكثير، لذا لم يُفتح.',
   'asset_import_failure.no_header': 'يجب أن يسمي الصف الأول الأعمدة.',
   'asset_import_failure.no_key_column': 'يحتاج الملف إلى عمود تُطابَق الصفوف به: {{column}}.',
+  'asset_import_failure.read_only_mode':
+    'الترخيص في وضع القراءة فقط، لذلك لا تُشغَّل عمليات الاستيراد المنتظرة. استورد الملف مرة أخرى بعد استعادة الترخيص.',
   'asset_import_failure.too_many_columns': 'أكثر من 40 عمودًا.',
   'asset_import_failure.too_many_rows': 'أكثر من 20000 صف. قسّم الملف.',
   'asset_import_failure.unexpected': 'توقف الاستيراد بشكل غير متوقع. حاول مجددًا.',

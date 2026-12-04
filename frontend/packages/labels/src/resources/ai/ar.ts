@@ -2,7 +2,9 @@ import type { LabelResource } from '../en';
 
 // ai labels (see ../README.md).
 export const ar: LabelResource = {
+  'ai.in_progress': 'جارٍ الكتابة…',
   'ai.notice.can_be_wrong': 'قد يخطئ الذكاء الاصطناعي. تحقّق منه قبل الاعتماد عليه.',
+  'ai.stop': 'إيقاف',
   'ai.summary.empty': 'لا يوجد ملخص بعد. لخّص المحادثة بالذكاء الاصطناعي.',
   'ai.summary.includes_private': 'يشمل الملاحظات الخاصة',
   'ai.summary.made_by': 'كتبه الذكاء الاصطناعي ({{model}})، {{when}}',

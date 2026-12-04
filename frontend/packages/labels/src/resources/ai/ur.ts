@@ -2,7 +2,9 @@ import type { LabelResource } from '../en';
 
 // ai labels (see ../README.md).
 export const ur: LabelResource = {
+  'ai.in_progress': 'لکھا جا رہا ہے…',
   'ai.notice.can_be_wrong': 'اے آئی غلط ہو سکتا ہے۔ اس پر بھروسہ کرنے سے پہلے اسے جانچ لیں۔',
+  'ai.stop': 'روکیں',
   'ai.summary.empty': 'ابھی کوئی خلاصہ نہیں۔ AI سے گفتگو کا خلاصہ بنائیں۔',
   'ai.summary.includes_private': 'نجی نوٹس شامل ہیں',
   'ai.summary.made_by': 'AI نے لکھا ({{model}})، {{when}}',

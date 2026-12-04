@@ -21,3 +21,11 @@ def test_each_sla_tile_filters_as_its_builtin_report() -> None:
 def test_the_sla_widgets_are_real_not_planned() -> None:
     for code in ("sla_breached", "sla_at_risk", "first_response_sla", "sla_breaches_by_technician"):
         assert CATALOGUE[code].coming_with is None, code
+
+
+def test_req_dsh_004_the_executive_dashboard_shows_figures_only() -> None:
+    from app.modules.analytics.domain.widgets import BUILTIN_DASHBOARDS, ROLE_HOMES  # noqa: PLC0415
+
+    executive = BUILTIN_DASHBOARDS["executive"]
+    assert all(w.records is None for w in executive.widgets)  # AC2: no record lists
+    assert ROLE_HOMES["report_viewer"] == "executive"  # AC1: the role's default

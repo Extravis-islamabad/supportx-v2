@@ -16,7 +16,13 @@ from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any
 
-from app.modules.analytics.domain.builtin import BUILTIN_REPORTS, CHANGES, INCIDENTS, RELEASES
+from app.modules.analytics.domain.builtin import (
+    BUILTIN_REPORTS,
+    CHANGES,
+    INCIDENTS,
+    RELEASES,
+    SERVICE_REQUESTS,
+)
 from app.modules.analytics.domain.dashboard import ME, MY_GROUPS, DashboardBody, Widget
 
 KEY_NUMBERS = "key_numbers"
@@ -326,8 +332,36 @@ CURATED: tuple[WidgetTemplate, ...] = (
         order="value_desc",
         chart="bar",
     ),
-    # Coming later: shown so people looking for them see they are planned (D-114).
-    _later("pending_approvals", "approvals"),
+    # The executive dashboard (REQ-DSH-004): SLA results, major incidents, the compliance trend.
+    _kpi(
+        "resolution_sla",
+        "resolution_compliance",
+        filter={"field": "resolved_at", "op": "last_n_days", "value": 30},
+    ),
+    _kpi("major_open", "open_count", filter={"field": "major", "op": "eq", "value": True}),
+    _chart(
+        "resolution_sla_per_month",
+        TRENDS,
+        filter={"field": "resolved_at", "op": "last_n_days", "value": 365},
+        group_by=[{"field": "resolved_at", "bucket": "month"}],
+        measures=["resolution_compliance"],
+        chart="line",
+    ),
+    # Requests waiting for an approval decision (D-114's planned entry made real, REQ-DSH-007).
+    WidgetTemplate(
+        "pending_approvals",
+        SERVICE_REQUESTS,
+        KEY_NUMBERS,
+        KPI_SIZE,
+        {
+            "report": {
+                "entity": "service_request",
+                "measures": ["count"],
+                "chart": "kpi",
+                "filter": {"field": "approval_status", "op": "eq", "value": "pending"},
+            }
+        },
+    ),
 )
 
 # Changes' key numbers (WP-045d S4c, REQ-CHG-116 AC1), over the changes raised in the last 90 days.
@@ -458,6 +492,20 @@ BUILTIN_DASHBOARDS: Mapping[str, DashboardBody] = MappingProxyType(
             ("report_releases_overdue_by_manager", 0, 14, 6, 4),
             ("report_releases_approval_time_by_type", 6, 14, 6, 4),
         ),
+        # The executive view (REQ-DSH-004): service health, SLA, satisfaction, major incidents and
+        # changes, in measures only: no record lists (AC2); drill-down shows what each may list.
+        "executive": _place(
+            ("resolution_sla", 0, 0, 3, 2),
+            ("first_response_sla", 3, 0, 3, 2),
+            ("major_open", 6, 0, 3, 2),
+            ("change_success_rate", 9, 0, 3, 2),
+            ("resolution_sla_per_month", 0, 2, 6, 4),
+            ("report_survey_responses_by_level", 6, 2, 6, 4),
+            ("open_by_category", 0, 6, 6, 4),
+            ("open_by_site", 6, 6, 6, 4),
+            ("report_changes_success_rate_by_group", 0, 10, 6, 4),
+            ("report_incidents_resolution_sla_by_group", 6, 10, 6, 4),
+        ),
         # "My work": a technician's own queue (the technician role's home, REQ-DSH-002).
         "my_work": _place(
             ("my_open", 0, 0, 3, 2),
@@ -496,6 +544,6 @@ BUILTIN_ENTITIES: Mapping[str, frozenset[str]] = MappingProxyType(
 
 # Home dashboards of the built-in roles until an admin sets others (REQ-DSH-002 AC1).
 ROLE_HOMES: Mapping[str, str] = MappingProxyType(
-    {"tenant_admin": "service_desk", "technician": "my_work"}
+    {"tenant_admin": "service_desk", "technician": "my_work", "report_viewer": "executive"}
 )
 FALLBACK_HOME = "my_work"
