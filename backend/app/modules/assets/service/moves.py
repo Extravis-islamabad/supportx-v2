@@ -29,6 +29,7 @@ from app.modules.assets.infra.models import (
     Asset,
     AssetLifeCycle,
     AssetLifeCycleTransition,
+    AssetLoanItem,
     AssetProductType,
     AssetState,
 )
@@ -193,3 +194,54 @@ async def move_asset(  # noqa: PLR0913 - the asset, where to, why, the If-Match 
         reason=text or None,
     )
     return row
+
+
+async def _default_of(session: AsyncSession, category: AssetStateCategory) -> AssetState | None:
+    found: AssetState | None = await session.scalar(
+        select(AssetState).where(
+            AssetState.category == category,
+            AssetState.is_default_for_category,
+            AssetState.deleted_at.is_(None),
+        )
+    )
+    return found
+
+
+async def _on_open_loan(session: AsyncSession, asset_id: uuid.UUID) -> bool:
+    found = await session.scalar(
+        select(AssetLoanItem.id).where(
+            AssetLoanItem.asset_id == asset_id,
+            AssetLoanItem.returned_at.is_(None),
+            AssetLoanItem.deleted_at.is_(None),
+        )
+    )
+    return found is not None
+
+
+async def move_quietly(
+    session: AsyncSession, subject: Subject, row: Asset, category: AssetStateCategory
+) -> Asset:
+    """Move the asset to the default state of `category` if its life cycle allows it now.
+
+    For automatic moves (REQ-AST-015: a holder given or taken back). Through `move_asset`, so
+    the history (source `system`, shown as automatic), the event and the live refresh are those
+    of a manual move. A move the life cycle doesn't list, one that needs a reason, required
+    fields or a permission the person lacks, or an asset still out on a loan: no move and no
+    error, the holder change stands on its own (REQ-AST-013 wins).
+    """
+    target = await _default_of(session, category)
+    if target is None or target.id == row.state_id or await _on_open_loan(session, row.id):
+        return row
+    move = next((m for m in await _moves(session, row) if m.to_state_id == target.id), None)
+    if (
+        move is None
+        or move.reason_required
+        or target.reason_required
+        or (move.permission is not None and not subject.holds(move.permission))
+        or _missing(row, tuple(move.required_fields or ()))
+    ):
+        return row
+    return await move_asset(
+        session, subject, row.id, to_state_id=target.id, reason=None,
+        expected_version=row.version, source="system",
+    )  # fmt: skip

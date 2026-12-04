@@ -93,8 +93,11 @@ async def test_047_the_built_in_views(world: World) -> None:
     )  # fmt: skip
     assert made.status_code in {200, 204}, made.text
     soon = (datetime.now(UTC).date() + timedelta(days=10)).isoformat()
+    # REQ-AST-062 AC2: the view looks 90 days ahead (the managers' notice stays at 30).
+    within = (datetime.now(UTC).date() + timedelta(days=80)).isoformat()
     later = (datetime.now(UTC).date() + timedelta(days=400)).isoformat()
     expiring = await _asset(world, a, "Warranty soon", warranty_expires_on=soon)
+    in_90 = await _asset(world, a, "Warranty in 80 days", warranty_expires_on=within)
     await _asset(world, a, "Warranty later", warranty_expires_on=later)
     failed = await _asset(world, a, "Scan failed")
     async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
@@ -107,8 +110,7 @@ async def test_047_the_built_in_views(world: World) -> None:
         )  # fmt: skip
     assert await _ids(world, a, view="mine") == {held["id"]}
     assert await _ids(world, a, view="loanable") == {loanable["id"]}
-    assert expiring["id"] in await _ids(world, a, view="warranty_expiring")
-    assert len(await _ids(world, a, view="warranty_expiring")) == 1
+    assert await _ids(world, a, view="warranty_expiring") == {expiring["id"], in_90["id"]}
     assert await _ids(world, a, view="scan_failures") == {failed["id"]}
     # New assets start in stock (Appendix A); one in use leaves the view.
     in_stock = await _ids(world, a, view="in_stock")

@@ -23,6 +23,7 @@ from app.modules.assets.domain.views import (
     LIST_KEY,
     RECENT_DAYS,
     VIEW_CODES,
+    WARRANTY_VIEW_DAYS,
     AssetView,
 )
 from app.modules.assets.infra.models import (
@@ -93,7 +94,8 @@ async def view_condition(
     """The view's condition on `assets` (on top of the caller's own scope)."""
     if view is AssetView.WARRANTY_EXPIRING:
         settings = await session.get(AssetSettings, _tenant(session))
-        days = settings.warranty_notice_days if settings is not None else 30
+        notice = settings.warranty_notice_days if settings is not None else 0
+        days = max(WARRANTY_VIEW_DAYS, notice)
         today = system_clock.now().date()
         return Asset.warranty_expires_on.between(today, today + timedelta(days=days))
     if view is AssetView.MINE:

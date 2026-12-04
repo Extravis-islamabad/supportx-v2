@@ -2741,6 +2741,18 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     (a per-transaction cache of metadata's definitions, eager server defaults instead of the
     refresh after insert) needs those owners. The import of a site-scoped manager may add
     assets at any site, as `create_asset` allows today (only updates are scope-checked).
+- [x] **R1 asset gaps (lane B's R1 scope review; branch fix/r1-asset-gaps-a, 2026-12-04; no
+  migration):** closed REQ-AST-015 (giving an in-stock asset to a person or department moves
+  it to the default in-use state, taking it back moves it to the default in-stock state, via
+  the life cycle's own move with source `system`; repair, retired, disposed, system states and
+  open loans untouched; a move the life cycle forbids is skipped silently),
+  REQ-AST-059's state-changed notice (`asset.state_changed` to the holder, off by default as
+  Appendix A lists it among the events, not the defaults on; en/ar/ur templates) and
+  REQ-AST-062 AC2 (the warranty-expiring view looks 90 days ahead, or the notice days when
+  longer; the managers' notice stays at 30). REQ-AST-024 AC2 ("report a problem" from a portal
+  asset) is lane A's #734 (REQ-PRT-011, same entry point), not built twice here. **Open:** REQ-AST-015 AC2's "unless the user picks
+  in repair" choice on unassign and AC3's confirmation dialog (UI); a tenant setting for the
+  view's 90 days would need a column (migration); scan-failed notice waits for discovery.
 
 ### [~] WP-057 — Security and audit: sign-in policy, network rules, sign-in log, encryption, service accounts (lane C; D-149; plan approved 2026-11-12; 6 sessions; lane B blocks every PR)
 
