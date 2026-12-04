@@ -41,7 +41,14 @@ import {
   type NodeChange,
   type NodeProps,
 } from '@supportx/flow';
-import { TAG_TONES, ToneTag, reportError, useAppearance, useLabel } from '@supportx/ui';
+import {
+  TAG_TONES,
+  ToneTag,
+  reportError,
+  useAppearance,
+  useDateTime,
+  useLabel,
+} from '@supportx/ui';
 
 import { CiHealthChip } from '../health/CiHealthChip';
 import { healthAria, healthShown } from '../health/words';
@@ -98,6 +105,7 @@ export function CiMap(props: CiMapProps) {
   const { baseKey, graph, types, layout, pinned, expanded, onExpand, canEdit, onPositions } = props;
   const expandable = props.expandable ?? true;
   const t = useLabel();
+  const dates = useDateTime();
   const { modal, message } = App.useApp();
   const { token } = theme.useToken();
   const { direction, mode, locale, intlLocale } = useAppearance();
@@ -178,7 +186,14 @@ export function CiMap(props: CiMapProps) {
       height: MAP_NODE_HEIGHT,
       // The node is read by its label alone: its health is said there too.
       ariaLabel: healthShown(nodeHealth)
-        ? t('cmdb.health.node_aria', { node: words, health: healthAria(t, nodeHealth) })
+        ? t('cmdb.health.node_aria', {
+            node: words,
+            health: healthAria(
+              t,
+              nodeHealth,
+              nodeHealth.since == null ? undefined : dates.format(nodeHealth.since),
+            ),
+          })
         : words,
       // The menu opens on Enter (the map's own key handler); React Flow's keys stay off.
       selectable: false,

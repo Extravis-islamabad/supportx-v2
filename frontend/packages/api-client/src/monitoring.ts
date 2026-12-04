@@ -28,7 +28,9 @@ export const monitoringKeys = {
 };
 
 /** The server's limit of CIs per health read (`HEALTH_IDS_MAX`). */
-export const HEALTH_BATCH = 200;
+// 100 IDs keep the query string near 4.4 KB: a reverse proxy in front (nginx's 8 KB default
+// header buffer) never answers 414 (lane C's #746 note). The server takes up to 200.
+export const HEALTH_BATCH = 100;
 /**
  * Health is read again this often while the screen is visible. The server keeps a CI "watched"
  * (re-read every 15 s, a change published on the CI's channels) only 60 s after someone last

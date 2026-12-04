@@ -121,6 +121,7 @@ export const ar: LabelResource = {
     'الحالة من MonetX: {{state}}، {{count}} مشكلة مفتوحة في MonetX',
   'cmdb.health.aria_problems_two': 'الحالة من MonetX: {{state}}، مشكلتان مفتوحتان في MonetX',
   'cmdb.health.aria_problems_zero': 'الحالة من MonetX: {{state}}، لا مشكلات مفتوحة في MonetX',
+  'cmdb.health.aria_since': '{{health}}، {{since}}',
   'cmdb.health.map_unavailable':
     'تعذّر عرض الحالة من MonetX الآن. كل ما عدا ذلك هنا يعمل كالمعتاد.',
   'cmdb.health.node_aria': '{{node}}؛ {{health}}',
@@ -131,6 +132,7 @@ export const ar: LabelResource = {
   'cmdb.health.problems_two': 'مشكلتان',
   'cmdb.health.problems_zero': 'لا مشكلات',
   'cmdb.health.since': 'منذ {{time}}',
+  'cmdb.health.state_problems': '{{state}} · {{problems}}',
   'cmdb.health.unavailable': 'الحالة غير متاحة',
   'cmdb.history': 'السجل',
   'cmdb.impact.affected_users': 'المستخدمون المتأثرون',

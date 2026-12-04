@@ -42,10 +42,8 @@ describe('useCiHealth', () => {
       expect(result.current.byId.size).toBe(250);
     });
     const calls = fake.find('GET', '/api/v1/monitoring/health');
-    expect(calls.map((c) => c.url.searchParams.getAll('ci_ids').length).sort()).toEqual([
-      HEALTH_BATCH,
-      50,
-    ]);
+    const sizes = calls.map((c) => c.url.searchParams.getAll('ci_ids').length);
+    expect(sizes.sort((a, b) => a - b)).toEqual([50, HEALTH_BATCH, HEALTH_BATCH]);
     expect(result.current.unavailable).toBe(false);
     expect(result.current.pending).toBe(false);
   });

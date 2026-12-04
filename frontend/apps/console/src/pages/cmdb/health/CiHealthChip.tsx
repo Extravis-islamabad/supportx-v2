@@ -68,12 +68,15 @@ export function CiHealthChip({ health, unavailable, focusable, testId }: CiHealt
       style={{ display: 'inline-flex' }}
     >
       <ToneTag tone={look.tone} icon={look.icon}>
-        {stateText}
-        {count > 0 && (
-          <>
-            {' · '}
-            <span data-testid={`${id}-problems`}>{t('cmdb.health.problems', { count })}</span>
-          </>
+        {count > 0 ? (
+          <span data-testid={`${id}-problems`}>
+            {t('cmdb.health.state_problems', {
+              state: stateText,
+              problems: t('cmdb.health.problems', { count }),
+            })}
+          </span>
+        ) : (
+          stateText
         )}
       </ToneTag>
     </span>
