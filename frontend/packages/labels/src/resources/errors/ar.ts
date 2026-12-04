@@ -404,6 +404,9 @@ export const ar: LabelResource = {
   'errors.field.cannot_link_itself': 'لا يمكن ربط سجل بنفسه.',
   'errors.field.cannot_merge_itself': 'لا يمكن دمج مشكلة في نفسها.',
   'errors.field.cannot_see_record': 'لا يستطيع هذا الشخص رؤية هذا السجل، لذا لا يمكنه متابعته.',
+  'errors.field.catalog_item_limit_reached':
+    'سبق أن طلبت هذا ضمن الحد المسموح ({{limit}} خلال {{days}} يومًا): راجع {{earlier}}.',
+  'errors.field.catalog_item_limit_reached_unnamed': 'لا يمكن طلب هذا العنصر لهذا الشخص حاليًا.',
   'errors.field.catalog_item_not_for_person': 'هذا العنصر غير متاح للشخص الذي تطلب له.',
   'errors.field.catalog_item_not_found': 'اختر عنصرًا من الكتالوج متاحًا لك.',
   'errors.field.catalog_item_not_requestable': 'اختر عنصر خدمة منشورًا يمكن للأشخاص طلبه.',

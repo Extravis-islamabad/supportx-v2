@@ -75,6 +75,10 @@ router = APIRouter(
 # Any in the models below: a question's default is a JSON value of the question's own kind.
 
 
+# REQ-CAT-022: what happens to a request over the item's limit.
+OverLimit = Literal["refuse", "extra_approval"]
+
+
 class QuestionIO(BaseModel):
     """A form question."""
 
@@ -350,6 +354,11 @@ class CatalogItemIn(BaseModel):
     # WP-047a S1: REQ-SR-014 (Professional: `catalog`) and REQ-SR-015.
     max_quantity: int | None = Field(default=None, ge=1, le=10_000)
     asks_needed_by: bool | None = None
+    # REQ-CAT-022: at most this many requests per person in so many days, and what happens over
+    # it; send all three together (all null removes the limit).
+    request_limit: int | None = Field(default=None, ge=1, le=100)
+    request_limit_days: int | None = Field(default=None, ge=1, le=3650)
+    over_limit: OverLimit | None = None
     # WP-047b S1 (REQ-CAT-020, -021; Professional): base currency only (D-164).
     price: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     price_period: PricePeriod | None = None
@@ -427,6 +436,11 @@ class CatalogItemOut(BaseModel):
         default=None, description="The most one request may ask for; null: no quantity asked."
     )
     asks_needed_by: bool = False
+    request_limit: int | None = Field(
+        default=None, description="At most this many requests per person (REQ-CAT-022)."
+    )
+    request_limit_days: int | None = None
+    over_limit: OverLimit | None = None
     # WP-047b S1: to staff, and to requesters only when the tenant shows prices (D-184).
     price: Decimal | None = None
     price_period: PricePeriod = PricePeriod.ONCE

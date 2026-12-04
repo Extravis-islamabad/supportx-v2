@@ -119,6 +119,10 @@ ITEM_FIELDS = (
     # WP-047a S1
     "max_quantity",
     "asks_needed_by",
+    # REQ-CAT-022
+    "request_limit",
+    "request_limit_days",
+    "over_limit",
     # WP-031 s1
     "kind",
     "template_id",
@@ -305,9 +309,30 @@ def stages_of(approval: Mapping[str, Any] | None) -> tuple[ApprovalStage, ...]:
     return (_stage(approval),)
 
 
+LIMIT_FIELDS = ("request_limit", "request_limit_days", "over_limit")
+
+
+def _limit_problems(values: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """A request limit is whole (REQ-CAT-022): its three fields sent together, all set or none."""
+    sent = [name for name in LIMIT_FIELDS if name in values]
+    if not sent:
+        return []
+    if len(sent) != len(LIMIT_FIELDS):
+        return [(name, "required") for name in LIMIT_FIELDS if name not in values]
+    given = [values[name] is not None for name in LIMIT_FIELDS]
+    if any(given) and not all(given):
+        return [(name, "required") for name in LIMIT_FIELDS if values[name] is None]
+    if values["over_limit"] is not None and values["over_limit"] not in (
+        "refuse",
+        "extra_approval",
+    ):
+        return [("over_limit", "invalid_choice")]
+    return []
+
+
 def _shape_problems(values: Mapping[str, Any]) -> list[tuple[str, str]]:  # noqa: C901, PLR0912 - one rule per field, flat
     """Types and codes of the incoming fields (before the domain rules)."""
-    found: list[tuple[str, str]] = []
+    found: list[tuple[str, str]] = _limit_problems(values)
     if "audience" in values and values["audience"] not in set(ItemAudience):
         found.append(("audience", "invalid_choice"))
     if "kind" in values and values["kind"] not in set(ItemKind):
@@ -1371,6 +1396,11 @@ class RequestItem:
     # WP-047b S2a (REQ-CAT-011): answers the form rules fill in because they were empty; the
     # request stores them with the given ones, as the browser shows them.
     set_answers: Mapping[str, Any] = field(default_factory=dict)
+    # REQ-CAT-022: at most `request_limit` requests per person in `request_limit_days`, and what
+    # happens over it ("refuse" or "extra_approval"); work_items counts and decides. None: none.
+    request_limit: int | None = None
+    request_limit_days: int | None = None
+    over_limit: str | None = None
 
 
 async def request_item(  # noqa: PLR0913 - the item, answers and who it is for, explicit
@@ -1440,6 +1470,9 @@ def _decides(
         count_approval_time=rules.count_approval_time,
         auto_fulfil=rules.auto_fulfil,
         max_quantity=item.max_quantity,
+        request_limit=item.request_limit,
+        request_limit_days=item.request_limit_days,
+        over_limit=item.over_limit,
         price=item.price,
         price_period=item.price_period,
         option_prices=pricing.priced_options(rules.questions),

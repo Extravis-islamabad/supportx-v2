@@ -73,6 +73,18 @@ class CatalogItem(TenantEntity):
             "max_quantity IS NULL OR (max_quantity >= 1 AND max_quantity <= 10000)",
             name="max_quantity_range",
         ),
+        # REQ-CAT-022 (0225): a limit is a number, a period and what happens over it, or none.
+        CheckConstraint(
+            "(request_limit IS NULL) = (request_limit_days IS NULL)"
+            " AND (request_limit IS NULL) = (over_limit IS NULL)",
+            name="request_limit_whole",
+        ),
+        CheckConstraint(
+            "request_limit IS NULL OR (request_limit BETWEEN 1 AND 100"
+            " AND request_limit_days BETWEEN 1 AND 3650"
+            " AND over_limit IN ('refuse', 'extra_approval'))",
+            name="request_limit_range",
+        ),
         # WP-047b S1 (0205): the price, its period and who a fulfilled request charges.
         CheckConstraint(
             "(price IS NULL OR price >= 0) AND (internal_cost IS NULL OR internal_cost >= 0)",
@@ -189,6 +201,11 @@ class CatalogItem(TenantEntity):
     # WP-047a S1 (0193): a quantity up to this (REQ-SR-014; NULL: none asked) and a needed-by
     # date (REQ-SR-015).
     max_quantity: Mapped[int | None] = mapped_column(Integer)
+    # REQ-CAT-022: at most `request_limit` requests per person in `request_limit_days`; over it
+    # the request is refused or gets an extra approval stage (`over_limit`). None: no limit.
+    request_limit: Mapped[int | None] = mapped_column(Integer)
+    request_limit_days: Mapped[int | None] = mapped_column(Integer)
+    over_limit: Mapped[str | None] = mapped_column(String(20))
     asks_needed_by: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # WP-031 s1 (domain/catalog.py): life, kind, texts, search words, placement.
     status: Mapped[str] = mapped_column(String(20), server_default="draft")

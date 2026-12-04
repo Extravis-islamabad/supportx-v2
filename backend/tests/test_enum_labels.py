@@ -23,6 +23,9 @@ ENUM_PREFIXES: dict[str, str] = {
     "AudienceRuleOut.effect": "catalog_audience_effect",
     "AudienceRuleIn.principal_kind": "catalog_audience_kind",
     "AudienceRuleOut.principal_kind": "catalog_audience_kind",
+    # REQ-CAT-022: what happens to a request over its item's limit.
+    "CatalogItemIn.over_limit": "catalog_over_limit",
+    "CatalogItemOut.over_limit": "catalog_over_limit",
     # WP-060 S7 (REQ-KB-088): article imports.
     "KbImportMode": "kb_import_mode",
     "KbImportStatus": "kb_import_status",
