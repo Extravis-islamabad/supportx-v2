@@ -436,6 +436,7 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/changes/{record_id}/followers/{user_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/freeze-override` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/history` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| GET | `/api/v1/changes/{record_id}/impact` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `cmdb` (route) |
 | GET | `/api/v1/changes/{record_id}/links` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/links` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | DELETE | `/api/v1/changes/{record_id}/links/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |

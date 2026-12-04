@@ -18,6 +18,8 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # REQ-CHG-082: which way a change's impact is walked.
+    "ChangeImpactOut.direction": "change_impact_direction",
     # REQ-CAT-022: what happens to a request over its item's limit.
     "CatalogItemIn.over_limit": "catalog_over_limit",
     "CatalogItemOut.over_limit": "catalog_over_limit",
