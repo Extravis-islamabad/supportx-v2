@@ -212,8 +212,8 @@ async def test_d114_catalogue_lists_every_builtin_report_and_widget(reports: Wor
     assert everything == set(CATALOGUE)
     assert {f"report_{code}" for code in BUILTIN} <= everything  # every built-in report
     later = {e["code"]: e["coming_with"] for e in catalogue["entries"] if e["coming_with"]}
-    # The SLA entries are real now (REQ-RPT-016's measures); approvals stay planned.
-    assert later == {"pending_approvals": "approvals"}
+    # Every planned entry is real now: SLA (REQ-RPT-016) and pending approvals (REQ-DSH-007).
+    assert later == {}
     sla = {"sla_breached", "sla_at_risk", "sla_breaches_by_technician", "first_response_sla"}
     assert sla <= codes
     # A requester may not use reports at all.

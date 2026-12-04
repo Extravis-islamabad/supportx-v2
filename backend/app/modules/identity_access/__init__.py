@@ -100,7 +100,7 @@ from app.modules.identity_access.domain.permissions import (
     TEAM_LEAD,
     Catalogue,
 )
-from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject
+from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject, may_preview
 from app.modules.identity_access.events import EVENTS
 from app.modules.identity_access.infra.crypto import SessionCipher, session_ring
 from app.modules.identity_access.infra.keycloak_admin import KeycloakAdmin
@@ -384,6 +384,23 @@ class AudienceProfile:
     site_ids: frozenset[uuid.UUID]
     group_ids: frozenset[uuid.UUID]
     role_ids: frozenset[uuid.UUID]
+
+
+async def department_of(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
+    """The person's department in the session's tenant (one indexed lookup; CAT-015 browse).
+
+    For the signed-in viewer, whose sites, groups and roles their subject already holds; None
+    for no department or no such live person.
+    """
+    found: uuid.UUID | None = await session.scalar(
+        select(User.department_id).where(
+            User.id == user_id,
+            User.deleted_at.is_(None),
+            User.status == "active",
+            User.user_type.not_in(NOT_PEOPLE),
+        )
+    )
+    return found
 
 
 async def audience_profile(
@@ -782,6 +799,7 @@ __all__ = [
     "create_group_mapping",
     "create_requester_from_mail",
     "create_service_identity",
+    "department_of",
     "direct_reports",
     "directory_leaver",
     "directory_returner",
@@ -796,6 +814,7 @@ __all__ = [
     "list_group_mappings",
     "mail_recipients",
     "mapped_external_groups",
+    "may_preview",
     "module",
     "names_masked",
     "notifiable_people",

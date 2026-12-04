@@ -33,27 +33,11 @@ from app.shared.tenants import (
 from workers.realtime_fanout.runner import consumer_spec as fanout_spec
 
 # Snapshot of main at 0f943f9a3 (2026-12-02): every schedule declared before ADR-055.
-EXISTING_SCHEDULES = frozenset(
-    {
-        "ai__purge_text",
-        "ai__reembed",
-        "analytics__pdf_heartbeat",
-        "analytics__report_schedules",
-        "monitoring_integrations__health",
-        "monitoring_integrations__problems",
-    }
-)
+# Empty since lane C's conversions (D-201): every schedule declares its policy now.
+EXISTING_SCHEDULES: frozenset[str] = frozenset()
 
 # The same snapshot for consumers, the realtime fan-out (workers) included.
-EXISTING_CONSUMERS = frozenset(
-    {
-        "ai__person_erased",
-        "ai__record_embeddings",
-        "ai__summary_stale",
-        "analytics__export",
-        "analytics__report_schedule",
-    }
-)
+EXISTING_CONSUMERS: frozenset[str] = frozenset()
 
 
 class _NoRoutes:

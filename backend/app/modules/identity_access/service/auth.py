@@ -850,6 +850,19 @@ class AuthService:
             raise PermissionDenied(
                 code="quick_sign_in_refused", params={"reason": "mfa_setup_required"}
             ) from exc
+        except PermissionDenied as refused:
+            # A policy refusal after Keycloak said yes (`mfa_not_used`, say): a quick sign-in has
+            # no sign-in attempt to log it against, so say which here, with what the token showed
+            # (method names only), and end the Keycloak session it opened.
+            log.warning(
+                "quick_sign_in_refused",
+                persona=who.code,
+                reason=refused.instance_code,
+                amr=list(identity.amr),
+                roles=sorted(identity.roles),
+            )
+            await self._end_keycloak_session(client, tokens.refresh_token)
+            raise
         if session.tenant_id != str(tenant_id):
             await self._end_keycloak_session(client, tokens.refresh_token)
             raise PermissionDenied(code="quick_sign_in_refused", params={"reason": "not_showcase"})

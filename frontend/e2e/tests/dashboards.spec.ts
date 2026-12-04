@@ -180,8 +180,8 @@ test('the widget library: lists and trends on the service desk; the catalogue ad
     await expect(page.getByTestId('dashboard-add-preview')).toBeVisible();
     await expect(page.getByRole('radio', { name: /Pending approvals/ })).toHaveCount(0); // filtered out
     await page.getByTestId('dashboard-catalogue-search').fill('');
-    // Still "coming later" (approvals); SLA breached became a real widget with #711.
-    await expect(page.getByRole('radio', { name: /Pending approvals/ })).toBeDisabled();
+    // Nothing is "coming later" any more: SLA (#711) and pending approvals (DSH-007) are real.
+    await expect(page.getByRole('radio', { name: /Pending approvals/ })).toBeEnabled();
     await expect(page.getByRole('radio', { name: /SLA breached/ })).toBeEnabled();
     await expectAccessible(page, 'widget catalogue');
     await page.getByTestId('dashboard-catalogue-search').fill('recently');
