@@ -1994,10 +1994,7 @@ export const ar: LabelResource = {
   'portal.next.home': 'انتقل إلى الصفحة الرئيسية',
   'portal.next.title': 'تم إرسال {{id}}.',
   'portal.next.waiting_for': 'ينتظر موافقة {{names}}.',
-  'portal.preview.banner_after': '. للقراءة فقط: لا يمكن تغيير أي شيء.',
-  'portal.preview.banner_before': 'معاينة البوابة بصفة ',
-  'portal.preview.end': 'إنهاء المعاينة',
-  'portal.preview.ended': 'انتهت المعاينة',
+  'portal.preview.banner': 'معاينة البوابة بصفة {{name}}. للقراءة فقط، ولا تتحدث تلقائيًا.',
   'portal.preview.ended_hint': 'يمكنك إغلاق علامة التبويب هذه.',
   'portal.preview.last_minute': 'بقيت دقيقة واحدة. ',
   'portal.preview.link_used':

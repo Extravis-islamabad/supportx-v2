@@ -1811,10 +1811,8 @@ export const en = {
   'portal.next.home': 'Go to the home page',
   'portal.next.title': '{{id}} has been sent.',
   'portal.next.waiting_for': 'It is waiting for approval from {{names}}.',
-  'portal.preview.banner_after': '. Read-only: nothing can be changed.',
-  'portal.preview.banner_before': 'Previewing the portal as ',
-  'portal.preview.end': 'End preview',
-  'portal.preview.ended': 'The preview has ended',
+  'portal.preview.banner':
+    'Previewing the portal as {{name}}. Read-only, and it does not update live.',
   'portal.preview.ended_hint': 'You can close this tab.',
   'portal.preview.last_minute': 'One minute left. ',
   'portal.preview.link_used':

@@ -31,7 +31,11 @@ export function isPreviewEndedPath(pathname: string): boolean {
 /** Keep the fragment's handoff in memory and drop it from the address (before anything else). */
 export function takeHandoff(): void {
   if (!isPreviewPath(window.location.pathname) || window.location.hash.length < 2) return;
-  handoff = decodeURIComponent(window.location.hash.slice(1));
+  try {
+    handoff = decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    handoff = null; // a malformed fragment (lane C): no handoff, never a blank page
+  }
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
 }
 

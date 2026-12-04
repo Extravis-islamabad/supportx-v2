@@ -58,11 +58,9 @@ export function PreviewClaimPage() {
   }, [claim, problem]);
   if (missing) {
     return (
-      <Result
-        status="warning"
-        title={t('portal.preview.link_used')}
-        data-testid="preview-link-used"
-      />
+      <div data-testid="preview-link-used">
+        <Result status="warning" title={t('portal.preview.link_used')} />
+      </div>
     );
   }
   return (
@@ -76,12 +74,13 @@ export function PreviewClaimPage() {
 export function PreviewEndedPage() {
   const t = useLabel();
   return (
-    <Result
-      status="info"
-      title={t('portal.preview.ended')}
-      subTitle={t('portal.preview.ended_hint')}
-      data-testid="preview-ended"
-    />
+    <div data-testid="preview-ended">
+      <Result
+        status="info"
+        title={t('portal.preview.ended')}
+        subTitle={t('portal.preview.ended_hint')}
+      />
+    </div>
   );
 }
 
@@ -121,9 +120,8 @@ export function PreviewBanner({ preview }: { preview: PreviewState }) {
         <Flex align="center" gap={12} wrap justify="space-between">
           <span role="status" aria-live="polite">
             {lastMinute ? t('portal.preview.last_minute') : null}
-            {t('portal.preview.banner_before')}
-            <bdi>{preview.person.display_name}</bdi>
-            {t('portal.preview.banner_after')}
+            {/* One label, so each language orders it; the name is isolated by the label (bidi). */}
+            {t('portal.preview.banner', { name: preview.person.display_name })}
           </span>
           <Typography.Text data-testid="preview-time-left">
             {t('portal.preview.time_left', { time: minutesSeconds(left) })}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PREVIEW_HEADER } from '@supportx/api-client';
@@ -77,6 +77,18 @@ describe('a portal preview', () => {
     });
   });
 
+  it('a malformed fragment never breaks the page: no handoff, the address cleaned', async () => {
+    window.history.pushState({}, '', '/preview#%E0%A4%A');
+    expect(() => {
+      takeHandoff();
+    }).not.toThrow();
+    expect(window.location.hash).toBe('');
+    const fake = api();
+    render(<App />);
+    expect(await screen.findByTestId('preview-link-used')).toBeDefined();
+    expect(fake.find('POST', '/api/v1/identity/previews/claim')).toHaveLength(0);
+  });
+
   it('runs as the person: banner, header on its calls, submits locked, End ends it', async () => {
     window.sessionStorage.setItem(
       KEY,
@@ -92,7 +104,7 @@ describe('a portal preview', () => {
     const fake = api({ 'POST /api/v1/identity/previews/p-1/end': { body: {} } });
     render(<App />);
     const banner = await screen.findByTestId('preview-banner');
-    expect(within(banner).getByText('Bilal Saleh')).toBeDefined();
+    expect(banner.textContent).toContain('Bilal Saleh');
     expect(screen.getByTestId('preview-time-left').textContent).toMatch(/^(9|10):\d{2} left$/);
     await waitFor(() => {
       expect(fake.find('GET', '/api/v1/portal/summary').length).toBeGreaterThan(0);

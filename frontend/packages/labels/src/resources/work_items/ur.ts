@@ -1821,10 +1821,8 @@ export const ur: LabelResource = {
   'portal.next.home': 'ہوم صفحے پر جائیں',
   'portal.next.title': '{{id}} بھیج دی گئی ہے۔',
   'portal.next.waiting_for': 'یہ {{names}} کی منظوری کی منتظر ہے۔',
-  'portal.preview.banner_after': '۔ صرف پڑھنے کے لیے: کچھ بھی تبدیل نہیں ہو سکتا۔',
-  'portal.preview.banner_before': 'پورٹل کا پیش منظر بطور ',
-  'portal.preview.end': 'پیش منظر ختم کریں',
-  'portal.preview.ended': 'پیش منظر ختم ہو گیا',
+  'portal.preview.banner':
+    '{{name}} کے طور پر پورٹل کا پیش منظر۔ صرف پڑھنے کے لیے، اور یہ خود بخود تازہ نہیں ہوتا۔',
   'portal.preview.ended_hint': 'آپ یہ ٹیب بند کر سکتے ہیں۔',
   'portal.preview.last_minute': 'ایک منٹ باقی ہے۔ ',
   'portal.preview.link_used':
