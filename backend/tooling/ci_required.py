@@ -85,7 +85,10 @@ SIGN_IN = re.compile(
 # core profile and e2e also run on a ready PR that changes the front ends' or their shared
 # packages' sources, or the e2e journeys themselves. Unit tests alone don't need them. Stack
 # smoke stays a check that is not required, and the queue rule is unchanged.
-UI = re.compile(r"^frontend/(apps/(console|portal)/src/|packages/(ui|api-client)/src/|e2e/)")
+UI = re.compile(
+    r"^frontend/(apps/(console|portal)/src/"
+    r"|packages/(ui|api-client|realtime|forms|flow|charts)/src/|e2e/)"
+)
 UNIT_TEST = re.compile(r"\.test\.tsx?$")
 # The tests that validate committed files under docs/, by the paths each one reads. Docs-only
 # changes skip the backend shards, on a PR and in a docs-only queue group alike, so `backend

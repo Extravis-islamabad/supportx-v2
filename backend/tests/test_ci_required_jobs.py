@@ -646,6 +646,13 @@ WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
         _ex("none", "scan", "ui"),
     ),
     (
+        "pr, the realtime package",
+        "pull_request",
+        ["frontend/packages/realtime/src/useRecordChannel.ts"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
         "pr, the labels only",
         "pull_request",
         ["frontend/packages/labels/src/resources/work_items/en.ts"],
