@@ -130,6 +130,7 @@ from app.modules.work_items.service.asset_link_port import PORT as ASSET_LINK_PO
 from app.modules.work_items.service.automated import register_triggers
 from app.modules.work_items.service.automation import register_types
 from app.modules.work_items.service.bulk import WHEN_READ_ONLY as BULK_JOBS_READ_ONLY
+from app.modules.work_items.service.catalogue import seed_tenant_defaults as _seed_defaults
 from app.modules.work_items.service.change_guard import register as register_change_guard
 from app.modules.work_items.service.change_reminders import (
     WHEN_READ_ONLY as CHANGE_REMINDERS_READ_ONLY,
@@ -175,6 +176,7 @@ from app.modules.work_items.service.task_reminders import WHEN_READ_ONLY as TASK
 from app.modules.work_items.service.usage import register_record_usage
 from app.modules.work_items.service.view_audit import WHEN_READ_ONLY as VIEW_AUDIT_READ_ONLY
 from app.modules.work_items.service.work_items import labels_of
+from app.shared import tenant_defaults
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.schedules import ScheduleSpec
 
@@ -297,6 +299,9 @@ search_rebuild.register()  # ADR-047 §6: the search mark commits with the rule
 # Work items' slice of a person's erasure (ADR-052): at import, as above.
 person_data.register()
 person_mentions.register()
+
+# PRT-032: its tenant defaults are seeded at a preview's start (app/shared/tenant_defaults.py).
+tenant_defaults.register("work_items", _seed_defaults)
 
 module = ModuleSpec(
     name="work_items",

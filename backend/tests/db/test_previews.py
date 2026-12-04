@@ -215,7 +215,11 @@ async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff)
         path
         for method, path, _, _ in route_permissions.api_routes(bff.app)
         # /auth/*: the session layer answers from the admin's own session (never the person's)
-        if method == "GET" and "{" not in path and not path.startswith("/api/v1/auth/")
+        # /ready: an infra probe with no tenant, never a preview (lane B)
+        if method == "GET"
+        and "{" not in path
+        and not path.startswith("/api/v1/auth/")
+        and path != "/api/v1/ready"
     )
     before = (await _count(bff, "outbox_events"), await _count(bff, "notifications"))
     failed: dict[str, int] = {}

@@ -30,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import NotFound, PermissionDenied
 from app.modules.identity_access.domain.policy import Subject, may_preview
 from app.modules.identity_access.infra.models import IdentitySettings, UserPreview
+from app.shared import tenant_defaults
 
 PREVIEW_PERMISSION = "users.preview"
 HEADER = "X-SupportX-Preview"
@@ -127,6 +128,10 @@ async def start(
     person = await compile_(session, admin.tenant_id, person_id)
     if not allowed(admin, person):
         raise PermissionDenied(code=NOT_ALLOWED)
+    # The coordinator's ruling: the tenant's defaults are seeded now, in the admin's own writable
+    # transaction and before the handoff exists, so the preview's reads only read. A failing
+    # seeder fails the start (lane B: never a half-seeded preview).
+    await tenant_defaults.seed_all(session)
     await _end(session, UserPreview.admin_id == admin.user_id, "replaced", now)
     handoff = secrets.token_urlsafe(32)
     preview = UserPreview(
