@@ -11,7 +11,7 @@ import {
   useSetUiLocale,
   type Feature,
 } from '@supportx/api-client';
-import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
+import { refreshQueries, usePersonalChannel, useTenantChannel } from '@supportx/realtime';
 import type { LabelKey } from '@supportx/labels';
 import {
   AnnouncementBanners,
@@ -95,7 +95,7 @@ export function PortalLayout() {
   usePersonalChannel(
     (event) => {
       if (event.type === 'access.changed') {
-        void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
+        refreshQueries(queryClient, catalogKeys.all); // with the first-subscribe catch-up (lane C)
       }
     },
     { covers: [catalogKeys.all] },

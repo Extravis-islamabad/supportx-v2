@@ -22,7 +22,7 @@ from sqlalchemy import and_, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.modules.identity_access import Subject, audience_profile
+from app.modules.identity_access import Subject, audience_profile, department_of
 from app.modules.service_catalog.infra.models import (
     CatalogAudienceRule,
     CatalogItem,
@@ -119,12 +119,12 @@ async def viewer_of(session: AsyncSession, subject: Subject) -> Viewer:
     """The signed-in person, as audience rules judge them (REQ-CAT-015).
 
     Their own sites, groups and roles come from their subject (it knows the session's sign-in
-    source, D-188); their department from identity's audience profile.
+    source, D-188); their department from identity's `department_of` (lane B's #731: the
+    signed-in person's own department, without the full profile's checks for someone else).
     """
-    profile = await audience_profile(session, subject.tenant_id, subject.user_id)
     return Viewer(
         user_id=subject.user_id,
-        department_id=profile.department_id if profile is not None else None,
+        department_id=await department_of(session, subject.user_id),
         site_ids=frozenset(subject.site_ids),
         group_ids=frozenset(subject.group_ids),
         role_ids=frozenset(subject.role_ids),
