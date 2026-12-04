@@ -125,3 +125,16 @@ def test_a_stopped_call_is_never_counted_as_a_failure() -> None:
     assert not is_failure("failed", STOPPED)
     assert not is_failure("ok", None)
     assert not is_failure("refused", "ai_feature_off")
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["ali@intranet", "ali@مثال.مصر", "user@例え.jp", "علي@مثال.مصر", "a.b+c@x-y.example.com"],
+)
+def test_any_address_is_removed_whatever_its_script_or_domain(address: str) -> None:
+    """Lane B, #750: an internal or international address never reaches a model either."""
+    text = f"Write to {address} today."
+    [masked], values = mask([text])
+    for sent in (masked, strip_contacts(text)):
+        assert sent == "Write to ⟦EMAIL⟧ today.", sent
+    assert values == {}

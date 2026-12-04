@@ -26,7 +26,8 @@ OPEN, CLOSE = "⟦", "⟧"
 EMAIL_REMOVED = f"{OPEN}EMAIL{CLOSE}"
 PHONE_REMOVED = f"{OPEN}PHONE{CLOSE}"
 
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+# Any script and a domain with or without a dot (ali@intranet, علي@مثال.مصر): lane B, #750.
+_EMAIL = re.compile(r"[\w.%+-]+@[\w-]+(?:\.[\w-]+)*")
 _IPV4 = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 # IPv6 candidates (with :: compression), kept only when they parse as an address.
 _IPV6 = re.compile(r"(?<![\w:])[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}(?![\w:])")
