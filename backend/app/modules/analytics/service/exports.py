@@ -494,6 +494,9 @@ async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | 
             if error.instance_code in {FIELD_NOT_PERMITTED, PEOPLE_NOT_PERMITTED}
             else "report_not_allowed"
         )
+    if compiled.zone is not None and compiled.zone != zone.key:  # anonymous results: the tenant's
+        zone = ZoneInfo(compiled.zone)
+        now = now.astimezone(zone)
     # D-202: every file over anonymous survey results is audited, as the person it is built for.
     await audit_anonymous_run(
         session,

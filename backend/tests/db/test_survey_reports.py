@@ -410,3 +410,41 @@ async def test_d203_a_response_this_week_counts_only_once_the_week_is_over(world
     assert {(e["field"], e["code"]) for e in refused.json()["errors"]} == {
         ("filter", "survey_dates_whole_weeks")
     }
+
+
+async def test_d203_the_caller_s_time_zone_never_moves_an_anonymous_report_s_weeks(
+    world: World,
+) -> None:
+    """Lane B's #725 review: the request's zone is the caller's to choose. Stepping it from +14
+    to -12 must not move the cut-off, the week filters or the week buckets of anonymous results:
+    they are read in the tenant's zone, so both runs are the same."""
+    b = world.b
+    viewer = await _viewer(world, b, "all")
+    await _minimum(world, b, 3)
+    survey = await _anonymous(world, b, ["portal"] * 16)
+    # Spread over a week and a half, every 12 hours: some answers sit near a week boundary.
+    await world.sql(
+        "UPDATE survey_responses r SET answered_at = now() - make_interval(days => 7)"
+        " - make_interval(hours => 12 * s.n) FROM (SELECT id, row_number() OVER (ORDER BY id) AS n"
+        " FROM survey_responses WHERE tenant_id = $1 AND definition_id = $2) s WHERE r.id = s.id",
+        b.tenant, survey,
+    )  # fmt: skip
+    definition = {
+        "entity": RESPONSE,
+        "measures": ["count"],
+        "filter": {"field": "survey", "op": "eq", "value": str(survey)},
+        "group_by": [{"field": "answered_at", "bucket": "week"}],
+    }
+    answers = []
+    for zone in ("Pacific/Kiritimati", "Etc/GMT+12"):
+        ran = await world.call(
+            "POST", RUN, b, viewer, json={"definition": definition},
+            headers={**CONSOLE, "X-Time-Zone": zone},
+        )  # fmt: skip
+        assert ran.status_code == 200, ran.text
+        answers.append(ran.json())
+    early, late = answers
+    assert early["rows"] == late["rows"]
+    assert early["totals"] == late["totals"]
+    assert early["time_zone"] == late["time_zone"] == "UTC"  # the tenant's (none set: UTC)
+    assert early["rows"], early  # something was counted, so the comparison means something

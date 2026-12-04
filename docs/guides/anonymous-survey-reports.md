@@ -13,7 +13,7 @@ them. Reports on survey results keep that promise in four ways (D-199, D-202, D-
   with an explanation. A report that keeps to surveys that are not anonymous has no such limit.
 - **Only finished weeks count.** Such a report counts only what was answered (or, for response
   rates, sent) before the start of the current week: the tenant's first day of the week, in the
-  viewer's time zone (as for week groupings). This week's answers appear once the week is over, so two runs in the same week
+  tenant's time zone. This week's answers appear once the week is over, so two runs in the same week
   never differ by one new answer. "This month" therefore means the month's finished weeks, and the
   built-in survey reports show last month. Whether an earlier sending has been answered is counted
   as of now: it says that someone answered, never what.
@@ -31,7 +31,9 @@ overlapping reports:
 - **Comparing runs.** Two reports that overlap (an ungrouped total against grouped runs, or the
   same week before and after a response arrives) can still be subtracted from each other to
   narrow down a small group. The audit log shows who ran which reports.
-- **Time zones.** Week and month groupings follow the viewer's time zone. Running the same report
-  in two time zones moves the boundaries by a few hours, which can narrow a group in the same way.
+- **Time zones are not a way round it.** For reports that can include an anonymous survey, every
+  date boundary (the finished-weeks cut-off, last week and the months, and week or month
+  groupings) is in the tenant's time zone (UTC when none is set), whatever the viewer's own time
+  zone, so running the same report from another time zone gives the same result.
 
 Keep the people who may see survey results (`surveys.view_results`) to those who need them.

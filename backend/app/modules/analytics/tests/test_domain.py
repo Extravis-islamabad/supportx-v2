@@ -24,6 +24,7 @@ from app.modules.analytics.service.compiler import (
     closed_weeks_only,
     compile_report,
     current_week_start,
+    date_zone,
     drill_all,
     drill_filter,
     withhold_small_groups,
@@ -505,3 +506,33 @@ def test_d203_closed_weeks_apply_only_where_whole_weeks_do() -> None:
     assert closed_weeks_only(pinned, weeks, NOW, "UTC", "monday") is None
     compiled = compile_report(plain, weeks, now=NOW, zone="UTC")
     assert "items.created_at <" in _sql(compiled.totals)
+
+
+def test_725_anonymous_results_read_dates_in_the_tenant_s_zone_never_the_caller_s() -> None:
+    """Lane B's #725 review: the request's zone cannot move an anonymous report's boundaries."""
+    plain = _definition(measures=["count"], group_by=[{"field": "created_at", "bucket": "week"}])
+    weeks = replace(
+        _source(),
+        small_groups=SmallGroups(
+            _T.c.technician_id,
+            5,
+            whole_weeks=True,
+            exempt=("priority", frozenset({"p2"})),
+            closed_on=_T.c.created_at,
+            zone="Asia/Karachi",
+        ),
+    )
+    assert date_zone(plain, _source(), "Pacific/Kiritimati") == "Pacific/Kiritimati"
+    for caller in ("Pacific/Kiritimati", "Etc/GMT+12", "UTC"):
+        assert date_zone(plain, weeks, caller) == "Asia/Karachi"
+        compiled = compile_report(plain, weeks, now=NOW, zone=caller)
+        assert compiled.zone == "Asia/Karachi"
+        bound = set(compiled.grouped.compile().params.values())
+        assert "Asia/Karachi" in bound
+        assert caller not in bound
+    # No zone set for the tenant: UTC. Kept to a survey that is not anonymous: the caller's.
+    assert weeks.small_groups is not None
+    unset = replace(weeks, small_groups=replace(weeks.small_groups, zone=None))
+    assert date_zone(plain, unset, "Etc/GMT+12") == "UTC"
+    pinned = _definition(measures=["count"], filter=_on("priority", "eq", "p2"))
+    assert date_zone(pinned, weeks, "Etc/GMT+12") == "Etc/GMT+12"

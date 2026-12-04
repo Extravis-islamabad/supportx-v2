@@ -27,6 +27,7 @@ from typing import Any
 from sqlalchemy import Select, String, and_, case, cast, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules import organization
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain.surveys import text_in
 from app.modules.work_items.infra.models import (
@@ -319,6 +320,8 @@ class _SurveySource:
             whole_weeks=True,
             exempt=(SURVEY, named),
             closed_on=self._closed_on,
+            # Lane B's #725 review: boundaries in the tenant's zone, never the caller's.
+            zone=(await organization.regional_defaults(session, None)).time_zone,
         )
 
 

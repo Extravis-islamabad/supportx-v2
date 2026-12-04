@@ -67,6 +67,8 @@ class CompiledReport:
     # D-199: grouped and totals end with one more column, the protected contributions counted;
     # `withhold_small_groups` reads and drops it. None: the source has no such rule.
     minimum_group: int | None = None
+    # The zone the dates were read in: the caller's, or the tenant's for anonymous results.
+    zone: str | None = None
 
 
 @dataclass(frozen=True)
@@ -168,6 +170,26 @@ def current_week_start(now: datetime, zone: str, week_start: str) -> datetime:
     return datetime.combine(today - timedelta(days=offset), time(0), tzinfo=ZoneInfo(zone))
 
 
+def whole_weeks_apply(definition: ReportDefinition, source: ReportingSource) -> bool:
+    """Whether D-202 and D-203 hold for this run (an anonymous survey may be in it)."""
+    small = source.small_groups
+    if small is None or not small.whole_weeks:
+        return False
+    return not pinned_to(definition.filter_json(), small.exempt)
+
+
+def date_zone(definition: ReportDefinition, source: ReportingSource, zone: str) -> str:
+    """The zone a run reads dates in: the tenant's where whole weeks apply, else `zone`.
+
+    Lane B's #725 review: the request's zone is the caller's to choose, so stepping it from
+    +14 to -12 would move every boundary by a day and let two runs isolate an answer.
+    """
+    if not whole_weeks_apply(definition, source):
+        return zone
+    small = source.small_groups
+    return (small.zone if small is not None else None) or "UTC"
+
+
 def closed_weeks_only(
     definition: ReportDefinition, source: ReportingSource, now: datetime, zone: str, week_start: str
 ) -> ColumnElement[bool] | None:
@@ -177,9 +199,7 @@ def closed_weeks_only(
     not anonymous, as for D-202).
     """
     small = source.small_groups
-    if small is None or not small.whole_weeks or small.closed_on is None:
-        return None
-    if pinned_to(definition.filter_json(), small.exempt):
+    if small is None or small.closed_on is None or not whole_weeks_apply(definition, source):
         return None
     cut: ColumnElement[bool] = small.closed_on < current_week_start(now, zone, week_start)
     return cut
@@ -515,6 +535,9 @@ def compile_report(
     check_withheld(definition, source)
     check_whole_weeks(definition, source)
     source = check_people(definition, source)
+    chosen = date_zone(definition, source, zone)
+    if chosen != zone:  # anonymous results: every boundary in the tenant's zone
+        zone, now = chosen, now.astimezone(ZoneInfo(chosen))
     if definition.flow is not None:
         return compile_flow(definition, source, now=now, week_start=week_start)
     specs = _specs(definition, source)
@@ -564,6 +587,7 @@ def compile_report(
         tuple(groups),
         tuple(specs),
         minimum_group=small.minimum if small is not None else None,
+        zone=zone,
     )
 
 
