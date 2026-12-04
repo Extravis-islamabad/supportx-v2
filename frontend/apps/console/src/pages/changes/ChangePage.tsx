@@ -23,16 +23,17 @@ import { useRecordChannel } from '@supportx/realtime';
 import {
   RecordHeader,
   RecordPage,
-  StageRail,
-  useAccess,
-  ToneTag,
-  WriteButton,
   reportError,
+  SPACE,
+  StageRail,
+  Tabs,
+  ToneTag,
+  useAccess,
   useDateTime,
   useLabel,
+  useLicence,
   usePageCrumbs,
-  SPACE,
-  Tabs,
+  WriteButton,
 } from '@supportx/ui';
 
 import { IncidentConversation, type Typing } from '../incidents/IncidentConversation';
@@ -52,6 +53,7 @@ import { EmergencyOverrideDialog } from './EmergencyOverride';
 import { DetailsPart, PlanPart, RiskPart, RolesPart, SchedulePart } from './ChangeParts';
 import { EMERGENCY_PATH, riskTone } from './labels';
 import { useHiddenPersonLabel } from '../../maskedPeople';
+import { ChangeImpactPanel, RecordCis } from '../incidents/RecordCis';
 
 const NO_TYPING: Typing = {};
 
@@ -109,6 +111,7 @@ export function ChangePage() {
   const [moving, setMoving] = useState<StageMove>();
   const [overriding, setOverriding] = useState(false);
   const { can } = useAccess();
+  const { has } = useLicence();
   useRecordChannel(
     'wi',
     id === '' ? undefined : id,
@@ -277,6 +280,21 @@ export function ChangePage() {
       children: <IncidentConversation item={c} typing={NO_TYPING} base="changes" />,
     },
     { key: 'risk', label: t('changes.tab.risk'), children: <RiskPart id={c.id} /> },
+    // REQ-CHG-080, -082 (R1: AC1, AC2): its configuration items, and what they reach.
+    ...(has('cmdb')
+      ? [
+          {
+            key: 'cis',
+            label: <span data-testid="change-tab-cis">{t('cis.link.title')}</span>,
+            children: (
+              <Flex vertical gap={24}>
+                <RecordCis base="changes" recordId={c.id} canEdit={mayEdit} />
+                <ChangeImpactPanel recordId={c.id} />
+              </Flex>
+            ),
+          },
+        ]
+      : []),
     {
       key: 'approvals',
       label: t('staged.tab.approvals'),

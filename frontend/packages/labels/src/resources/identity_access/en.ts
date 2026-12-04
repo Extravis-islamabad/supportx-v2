@@ -1078,6 +1078,9 @@ export const en = {
     'Send reports by e-mail on a schedule to people and groups; each gets only what they may see.',
   'permission.reports.view': 'View reports',
   'permission.reports.view.description': 'Open reports and dashboards.',
+  'permission.reports.view_people_measures': 'See per-person measures',
+  'permission.reports.view_people_measures.description':
+    "See SLA, response and resolution figures for each named person (technician scorecards). Group scope: the records of the user's own groups. Everyone always sees their own.",
   'permission.requests.add_note': 'Add private notes on requests',
   'permission.requests.add_note.description': 'Write staff-only notes on service requests.',
   'permission.requests.approve': 'Approve service requests',

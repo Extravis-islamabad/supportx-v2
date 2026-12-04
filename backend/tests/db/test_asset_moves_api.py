@@ -10,9 +10,10 @@ from typing import Any
 import pytest
 
 from tests.db import test_incidents_api
-from tests.db.test_assets_api import _add, _product, asset_manager
+from tests.db.test_assets_api import _add, _patch, _product, asset_manager
 from tests.db.test_incidents_api import Org, World, field_codes, problem
 from tests.db.test_knowledge_api import _match, _new
+from tests.db.test_notifications_api import run_engine
 
 pytestmark = pytest.mark.db
 world = test_incidents_api.world  # the incident world fixture, reused
@@ -187,3 +188,59 @@ async def test_a_bulk_move_reports_each_asset(world: World) -> None:
         a.tenant,
     )
     assert audit[0]["n"] >= 3  # the earlier single move, plus one per moved asset
+
+
+# --- REQ-AST-059: a state change notifies the person holding the asset --------------------------
+
+
+async def test_a_state_change_tells_the_holder_once_switched_on(world: World) -> None:
+    """Off by default (Appendix A); switched on, the holder hears of each move, nobody else."""
+    a = world.a
+    states = await _states(world, a)
+    rules = (await world.call("GET", "/notifications/rules", a, a.admin)).json()
+    rule = next(r for r in rules if r["event_code"] == "asset.state_changed")
+    assert rule["enabled"] is False  # not among the notices on by default
+    on = await world.call(
+        "PUT",
+        "/notifications/rules/asset.state_changed",
+        a,
+        a.admin,
+        json={
+            "recipients": ["holder"],
+            "channels": rule["channels"],
+            "group_ids": rule["group_ids"],
+            "enabled": True,
+            "user_ids": [],
+            "conditions": [],
+            "notify_actor": False,
+        },
+        headers={"If-Match": f'"{rule["version"]}"'},
+    )
+    assert on.status_code == 200, on.text
+    laptop = await _product(world, a, "laptop", "Told")
+    asset = (await _add(world, a, {"name": "Told laptop", "product_id": laptop})).json()
+    held = await world.call(
+        "PUT", f"{BASE}/{asset['id']}/holder", a, a.admin,
+        json={"kind": "user", "id": str(a.requester)}, headers=_match(asset["version"]),
+    )  # fmt: skip
+    assert held.status_code == 200, held.text
+    assert held.json()["state_id"] == states["in_use"]  # REQ-AST-015: a move, so a notice
+    moved = await _move(world, a, held.json(), states["in_repair"], "Hinge broken")
+    assert moved.status_code == 200, moved.text
+    renamed = await _patch(world, a, moved.json(), {"location": "Desk 9"})  # not a move
+    assert renamed.status_code == 200, renamed.text
+    await run_engine(world, a)
+    told = await world.sql(
+        "SELECT user_id, channel, state, reason, text_body FROM notification_deliveries"
+        " WHERE tenant_id = $1 AND record_id = $2 AND event_code = 'asset.state_changed'",
+        a.tenant,
+        uuid.UUID(asset["id"]),
+    )
+    reached = [d for d in told if d["state"] != "skipped" and d["reason"] is None]
+    assert {d["user_id"] for d in reached} == {a.requester}, told  # never the admin who did it
+    in_app = [d for d in reached if d["channel"] == "in_app"]
+    assert len(in_app) == 2
+    # In-app deliveries keep no rendered body (only mail does): the text is checked on mail.
+    assert any("In repair" in (d["text_body"] or "") for d in reached if d["channel"] == "email"), (
+        told
+    )

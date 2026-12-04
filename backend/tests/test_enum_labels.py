@@ -21,6 +21,8 @@ ENUM_PREFIXES: dict[str, str] = {
     # REQ-SLA-007: a site's SLA policies mode.
     "SlaSiteModeIn.mode": "sla_site_mode",
     "SlaSiteModeOut.mode": "sla_site_mode",
+    # REQ-CHG-082: which way a change's impact is walked.
+    "ChangeImpactOut.direction": "change_impact_direction",
     # REQ-CAT-022: what happens to a request over its item's limit.
     "CatalogItemIn.over_limit": "catalog_over_limit",
     "CatalogItemOut.over_limit": "catalog_over_limit",

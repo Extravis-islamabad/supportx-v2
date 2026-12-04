@@ -1294,6 +1294,8 @@ export const ur: LabelResource = {
   'errors.people_import_file_too_large': 'فائل 5 MB سے بڑی ہے۔',
   'errors.people_import_file_unsafe':
     'ورک بُک نہیں کھولی گئی: یہ اپنے سائز سے کہیں بڑی ہو جاتی ہے۔',
+  'errors.people_measures_not_permitted':
+    'یہ رپورٹ انفرادی افراد کے اعداد دکھاتی ہے، جو آپ کے لیے دستیاب نہیں۔',
   'errors.permission_denied': 'آپ کو یہ کرنے کی اجازت نہیں ہے۔',
   'errors.person_already_erased': 'اس فرد کا ڈیٹا مٹایا جا چکا ہے۔',
   'errors.person_erasure_in_progress':

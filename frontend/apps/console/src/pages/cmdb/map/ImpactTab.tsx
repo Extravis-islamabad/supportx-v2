@@ -8,12 +8,15 @@ import {
   useCiImpact,
   useRelationshipTypes,
   type CiImpact,
+  type CiHealth,
   type CiImpactNode,
   type ImpactDirection,
 } from '@supportx/api-client';
 import { useListChannel } from '@supportx/realtime';
 import { ToneTag, useAppearance, useLabel } from '@supportx/ui';
 
+import { CiHealthChip } from '../health/CiHealthChip';
+import { useLiveCiHealth } from '../health/useLiveCiHealth';
 import { CiMap } from './CiMap';
 import { impactGraph } from './impactGraph';
 import { nodeLook, nodeName, nodeType } from './words';
@@ -121,6 +124,12 @@ function ImpactBody({ impact }: { impact: CiImpact }) {
     }
     return [...grouped.entries()].sort(([a], [b]) => a - b);
   }, [impact.cis]);
+  // Each reached CI's live health from MonetX (REQ-CMDB-012), in one batched read.
+  const healthIds = useMemo(
+    () => impact.cis.flatMap((n) => (n.restricted || n.id == null ? [] : [n.id])),
+    [impact.cis],
+  );
+  const health = useLiveCiHealth(healthIds);
   return (
     <Flex vertical gap={16}>
       {impact.truncated && (
@@ -129,6 +138,15 @@ function ImpactBody({ impact }: { impact: CiImpact }) {
           showIcon
           message={t('cmdb.impact.truncated', { max: impact.ci_max })}
           data-testid="ci-impact-truncated"
+        />
+      )}
+      {health.unavailable && (
+        <Alert
+          type="warning"
+          showIcon
+          role="status"
+          message={t('cmdb.health.map_unavailable')}
+          data-testid="ci-impact-health-unavailable"
         />
       )}
       <Flex gap={16} wrap data-testid="ci-impact-summary">
@@ -188,6 +206,10 @@ function ImpactBody({ impact }: { impact: CiImpact }) {
                             <Link to={`/cmdb/${node.id}`}>{nodeName(t, node)}</Link>
                             <Typography.Text type="secondary">{node.display_id}</Typography.Text>
                             <ToneTag tone={look.tone}>{nodeType(t, locale, node)}</ToneTag>
+                            <CiHealthChip
+                              health={healthWithoutReason(health.byId.get(node.id))}
+                              testId={`ci-impact-health-${node.id}`}
+                            />
                           </Flex>
                         )}
                         {via !== undefined && (
@@ -238,4 +260,9 @@ function ImpactMap({ impact }: { impact: CiImpact }) {
       testId="ci-impact-map"
     />
   );
+}
+
+/** Health MonetX couldn't give is said once above the list (AC2), never on every row. */
+function healthWithoutReason(health: CiHealth | undefined): CiHealth | undefined {
+  return health?.reason == null ? health : undefined;
 }
