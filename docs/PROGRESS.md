@@ -3447,6 +3447,17 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   note (not in #647's closed note codes); a catch-up right after the breaker closes.
   **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
   can't arrive under a fresh delivery ID inside the five-minute window.
+- [x] **REQ-CMDB-029 Release 1 slice — a state criterion (no migration: `criteria` is JSONB
+  with no key CHECK, 0183):** fine-grained rules (ADR-053) may name `state_ids` for assets
+  (`assets.state_id`) and CIs (`cmdb_cis.state_id`), ANDed with the other criteria. On save each
+  module checks its own states through the criteria port's new `check` (another tenant's or a
+  removed state: 422 `criterion_invalid`). The Records tab offers a States pick per resource
+  (asset states or CI states) and every rule summary, the person's "rules that apply" too, names
+  the values (en/ar/ur). A rule change already tells each holder of the role, directly or through
+  a group, `access.changed` on their own channel, and the console then asks for its list
+  channels again (vitest). "Managing group" was already on main (0183, D-172). **Open:** the
+  ID-free `.signal` list channel for narrowed people (another branch); an admin guide for the
+  rules (none covers them yet).
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 
