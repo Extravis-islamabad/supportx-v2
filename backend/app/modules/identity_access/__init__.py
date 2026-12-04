@@ -98,7 +98,7 @@ from app.modules.identity_access.domain.permissions import (
     TEAM_LEAD,
     Catalogue,
 )
-from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject
+from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject, may_preview
 from app.modules.identity_access.events import EVENTS
 from app.modules.identity_access.infra.crypto import SessionCipher, session_ring
 from app.modules.identity_access.infra.keycloak_admin import KeycloakAdmin
@@ -749,6 +749,7 @@ __all__ = [
     "list_group_mappings",
     "mail_recipients",
     "mapped_external_groups",
+    "may_preview",
     "module",
     "names_masked",
     "notifiable_people",
