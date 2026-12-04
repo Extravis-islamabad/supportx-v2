@@ -103,6 +103,7 @@ export const ur: LabelResource = {
   'notification_event.asset.mentioned': 'اثاثے کے نوٹ میں ذکر',
   'notification_event.asset.overdue_trash_paused':
     'تاخیر سے اسکین کے اصول کا ردی میں منتقل کرنا روک دیا گیا',
+  'notification_event.asset.state_changed': 'کسی اثاثے کی حالت بدل گئی',
   'notification_event.asset.stock_low': 'اسٹاک کم از کم پر',
   'notification_event.asset.warranty_expiring': 'وارنٹی جلد ختم ہو رہی ہے',
   'notification_event.break_glass.signed_in': 'ایک ہنگامی منتظم نے سائن اِن کیا',
@@ -374,6 +375,12 @@ export const ur: LabelResource = {
     'تاخیر سے اسکین کے اصول کا ردی میں منتقل کرنا رکا ہوا ہے: اثاثہ حذف کرنے کا اختیار رکھنے والا اسے دوبارہ محفوظ کرے',
   'notification_template.asset.overdue_trash_paused.subject':
     'تاخیر سے اسکین کا اصول اثاثے ردی میں منتقل کرنے سے پہلے روک دیا گیا',
+  'notification_template.asset.state_changed.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" کی حالت اب {{ record.status }} ہے۔\n\n{{ record.link }}',
+  'notification_template.asset.state_changed.in_app':
+    '{{ record.display_id }} کی حالت اب {{ record.status }} ہے',
+  'notification_template.asset.state_changed.subject':
+    '{{ record.display_id }} {{ record.title }}: حالت اب {{ record.status }}',
   'notification_template.asset.stock_low.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا اسٹاک {{ stock.quantity }} تک گر گیا ہے، جو اس کی کم از کم حد {{ stock.minimum }} کے برابر یا اس سے کم ہے۔',
   'notification_template.asset.stock_low.in_app':
