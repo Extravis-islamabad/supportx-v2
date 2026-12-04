@@ -544,7 +544,7 @@ live only there, and the tests read the same lists.
 |---|---|
 | Cluster `images`, `k3d install and smoke test`; CI `pdf (worker image)` | the deployment or its images: `deploy/`, Dockerfiles, `Makefile`, `licence-core/`, the backend's and frontend's dependency files, the API and worker entrypoints |
 | Cluster `k3d HA smoke`; CI `valkey failover` | the deployment, or the backend's Valkey and session code (`core/valkey.py`, the session store and key ring, `tests/ha/`) |
-| Stack smoke `core profile, integration and e2e` | sign-in, sessions or tenancy, front to back: `identity_access/`, the BFF, `core/recent_auth.py`, `core/tenancy.py`, the Keycloak realm and tooling, the console's, portal's and mobile app's sign-in and session code, the sign-in journeys |
+| Stack smoke `core profile, integration and e2e` | sign-in, sessions or tenancy, front to back: `identity_access/`, the BFF, `core/recent_auth.py`, `core/tenancy.py`, the Keycloak realm and tooling, the console's, portal's and mobile app's sign-in and session code, the sign-in journeys; and (D-206) the console's and portal's sources, the `ui` and `api-client` packages' sources and the e2e journeys (`frontend/e2e/`), not unit tests alone. Not a required check. |
 
 When the decide step fails or cannot read the files, these jobs run (never a skip). Drafts never
 run them. Nightly and manual runs always run them, and the merge queue is the full gate: every
