@@ -14,7 +14,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -35,6 +35,7 @@ from app.modules.work_items.service import closing, conversations
 from app.modules.work_items.service import work_items as items
 from app.shared.history import Change, Source, record_changes
 from app.shared.richtext import is_blank, sanitize_html
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 
@@ -196,16 +197,20 @@ async def auto_close_due(session: AsyncSession, wtype: WorkItemType, now: dateti
     return closed
 
 
+# ADR-055 (D-201): closing on the tenant's behalf pauses.
+WHEN_READ_ONLY = Skip(PausedCategory.AUTOMATIONS)
+
+
 async def auto_close_schedule(database: Database, settings: Settings) -> None:
     """Every tenant: close what is due (a quick, idempotent loop; counted in days, so 15 min).
 
     Each record's business days follow its own calendar (`sla.record_calendar`).
     """
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
     now = datetime.now(UTC)
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="work_items__auto_close", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             for wtype in TYPES.values():
                 if count := await auto_close_due(session, wtype, now):

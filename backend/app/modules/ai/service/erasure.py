@@ -18,6 +18,7 @@ from app.modules.ai.service.summaries import erase_all as erase_summaries
 from app.modules.audit import WORKER, record
 from app.shared.clock import system_clock
 from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -68,4 +69,5 @@ PERSON_ERASED = ConsumerSpec(
     name="ai__person_erased",
     event_types=("identity_access.user.status_changed",),
     handler=on_status_changed,
+    when_read_only=Keep("D-201: erasure and privacy keep running"),
 )

@@ -439,6 +439,10 @@ export const ur: LabelResource = {
   'errors.field.cannot_merge_itself': 'کسی مسئلے کو خود میں ضم نہیں کیا جا سکتا۔',
   'errors.field.cannot_see_record':
     'یہ شخص یہ ریکارڈ نہیں دیکھ سکتا، اس لیے اسے فالو نہیں کر سکتا۔',
+  'errors.field.catalog_item_limit_reached':
+    'آپ اس کی حد کے اندر پہلے ہی درخواست کر چکے ہیں ({{days}} دنوں میں {{limit}}): {{earlier}} دیکھیں۔',
+  'errors.field.catalog_item_limit_reached_unnamed':
+    'یہ چیز اس وقت اس شخص کے لیے طلب نہیں کی جا سکتی۔',
   'errors.field.catalog_item_not_found': 'کیٹلاگ سے ایسا آئٹم منتخب کریں جو آپ کے لیے دستیاب ہو۔',
   'errors.field.catalog_item_not_requestable':
     'ایسی شائع شدہ سروس آئٹم منتخب کریں جس کی لوگ درخواست کر سکیں۔',
@@ -1288,6 +1292,8 @@ export const ur: LabelResource = {
   'errors.people_import_file_too_large': 'فائل 5 MB سے بڑی ہے۔',
   'errors.people_import_file_unsafe':
     'ورک بُک نہیں کھولی گئی: یہ اپنے سائز سے کہیں بڑی ہو جاتی ہے۔',
+  'errors.people_measures_not_permitted':
+    'یہ رپورٹ انفرادی افراد کے اعداد دکھاتی ہے، جو آپ کے لیے دستیاب نہیں۔',
   'errors.permission_denied': 'آپ کو یہ کرنے کی اجازت نہیں ہے۔',
   'errors.person_already_erased': 'اس فرد کا ڈیٹا مٹایا جا چکا ہے۔',
   'errors.person_erasure_in_progress':

@@ -13,7 +13,7 @@
 import asyncio
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -27,6 +27,7 @@ from app.core.errors import NotFound, PermissionDenied, RateLimited, ValidationF
 from app.core.tenancy import TenantContext
 from app.modules.analytics.domain.definition import AGE_BUCKETS, DateBucket, ReportDefinition
 from app.modules.analytics.domain.measures import MeasureSpec
+from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
 from app.modules.analytics.service.compiler import (
     CompiledGroup,
     compile_report,
@@ -37,6 +38,7 @@ from app.modules.analytics.service.compiler import (
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType
 from app.shared.reporting import (
+    PeopleAccess,
     ReportingSource,
     SourceProvider,
     UnknownEntityError,
@@ -106,7 +108,44 @@ def resolve_provider(entity: str, subject: Subject) -> SourceProvider:
         raise NotFound(code="report_entity_not_found") from None
     if not subject.holds(RUN) or not subject.holds(provider.permission):
         raise PermissionDenied(code="report_not_allowed")
-    return provider
+    return _WithPeople(provider, subject)
+
+
+@dataclass(frozen=True)
+class _WithPeople:
+    """The provider, with the viewer's right to per-person measures on every source (DSH-040).
+
+    Every report path asks for its provider here, so no caller can hand the compiler a source
+    without it; the compiler refuses a per-person report when it is missing.
+    """
+
+    inner: SourceProvider
+    subject: Subject
+
+    @property
+    def entity(self) -> str:
+        return self.inner.entity
+
+    @property
+    def feature(self) -> str:
+        return self.inner.feature
+
+    @property
+    def permission(self) -> str:
+        return self.inner.permission
+
+    async def source(self, session: AsyncSession, subject: Any) -> ReportingSource:  # noqa: ANN401 - identity_access.Subject, as the port
+        found = await self.inner.source(session, subject)
+        return replace(found, people=people_access(subject))
+
+
+def people_access(subject: Subject) -> PeopleAccess:
+    """The subject's `reports.view_people_measures` reach (REQ-DSH-040)."""
+    return PeopleAccess(
+        viewer_id=subject.user_id,
+        scope=subject.broadest_scope(VIEW_PEOPLE_MEASURES),
+        group_ids=frozenset(subject.group_ids),
+    )
 
 
 def _number(value: Any) -> float | int | None:  # noqa: ANN401 - a database aggregate

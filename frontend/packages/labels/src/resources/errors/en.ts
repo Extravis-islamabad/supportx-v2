@@ -442,6 +442,10 @@ export const en = {
   'errors.field.cannot_link_itself': 'A record cannot be linked to itself.',
   'errors.field.cannot_merge_itself': 'A problem cannot be merged into itself.',
   'errors.field.cannot_see_record': 'This person cannot see this record, so they cannot follow it.',
+  'errors.field.catalog_item_limit_reached':
+    'You already asked for this within its limit ({{limit}} in {{days}} days): see {{earlier}}.',
+  'errors.field.catalog_item_limit_reached_unnamed':
+    "This item can't be requested for this person right now.",
   'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',
@@ -1274,6 +1278,8 @@ export const en = {
   'errors.people_import_file_too_large': 'The file is larger than 5 MB.',
   'errors.people_import_file_unsafe':
     'The workbook was not opened: it unpacks to far more than its size.',
+  'errors.people_measures_not_permitted':
+    'This report shows figures about individual people, which are not available to you.',
   'errors.permission_denied': 'You do not have permission to do this.',
   'errors.person_already_erased': 'This person has been erased.',
   'errors.person_erasure_in_progress':

@@ -17,6 +17,7 @@ from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.events import ServiceRequestWorkflowWaiting
 from app.modules.work_items.infra.models import WorkItem
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
+from app.shared.tenants import PausedCategory, Skip
 
 INSTANCE_CHANGED = "automation.workflow_instance.changed"
 
@@ -49,6 +50,7 @@ WORKFLOW_WAITS = ConsumerSpec(
     name="work_items__workflow_waits",
     event_types=(INSTANCE_CHANGED,),
     handler=on_instance_changed,
+    when_read_only=Skip(PausedCategory.AUTOMATIONS),
 )
 
 __all__ = ["WORKFLOW_WAITS", "on_instance_changed"]

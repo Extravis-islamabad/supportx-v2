@@ -110,6 +110,8 @@ export const ur: LabelResource = {
   'asset_import_failure.no_header': 'پہلی قطار میں کالموں کے نام ہونے چاہئیں۔',
   'asset_import_failure.no_key_column':
     'فائل میں ایک کالم چاہیے جس سے قطاریں ملائی جائیں: {{column}}۔',
+  'asset_import_failure.read_only_mode':
+    'لائسنس صرف پڑھنے کے لیے ہے، اس لیے قطار میں موجود درآمدات نہیں چلتیں۔ لائسنس بحال ہونے کے بعد فائل دوبارہ درآمد کریں۔',
   'asset_import_failure.too_many_columns': '40 سے زیادہ کالم۔',
   'asset_import_failure.too_many_rows': '20,000 سے زیادہ قطاریں۔ فائل تقسیم کریں۔',
   'asset_import_failure.unexpected': 'درآمد غیر متوقع طور پر رک گئی۔ دوبارہ کوشش کریں۔',
@@ -621,6 +623,8 @@ export const ur: LabelResource = {
   'assets.labels.reprint_action': 'دوبارہ پرنٹ کریں',
   'assets.labels.tab': 'لیبل',
   'assets.link.add': 'منسلک کریں',
+  'assets.link.any_site': 'کوئی بھی سائٹ',
+  'assets.link.any_type': 'کوئی بھی قسم',
   'assets.link.choose_first': 'پہلے ایک اثاثہ چنیں۔',
   'assets.link.empty': 'کوئی اثاثہ منسلک نہیں۔',
   'assets.link.gone': 'ہٹایا گیا اثاثہ',
@@ -632,7 +636,9 @@ export const ur: LabelResource = {
   'assets.link.placeholder': 'اثاثے چنیں یا ٹیگ یا نام سے تلاش کریں',
   'assets.link.portal_placeholder': 'اپنے اثاثے چنیں',
   'assets.link.remove': '{{name}} الگ کریں',
+  'assets.link.site_filter': 'سائٹ کے لحاظ سے فلٹر کریں',
   'assets.link.title': 'اثاثے',
+  'assets.link.type_filter': 'پروڈکٹ کی قسم کے لحاظ سے فلٹر کریں',
   'assets.linked.counts': '{{total}} میں سے {{worked}} ابھی بند نہیں ہوئے',
   'assets.linked.done': 'مکمل',
   'assets.linked.none': 'اس اثاثے سے کوئی ایسا ریکارڈ منسلک نہیں جو آپ دیکھ سکیں۔',

@@ -34,7 +34,9 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/ai/settings` | signed_in | - | - |
 | GET | `/api/v1/ai/summaries/{record_type}/{record_id}` | signed_in | - | - |
 | POST | `/api/v1/ai/summaries/{record_type}/{record_id}/refresh` | signed_in | - | - |
+| POST | `/api/v1/ai/summaries/{record_type}/{record_id}/refresh/stream` | signed_in | - | - |
 | POST | `/api/v1/ai/writing/{record_type}/{record_id}` | signed_in | - | - |
+| POST | `/api/v1/ai/writing/{record_type}/{record_id}/stream` | signed_in | - | - |
 | GET | `/api/v1/announcements` | `announcements.view` | announcements.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/announcements` | `announcements.manage` | announcements.manage: all/site/group/own | `incident` (module, permission) |
 | GET | `/api/v1/announcements/feed` | signed_in | - | `incident` (module) |
@@ -434,6 +436,7 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/changes/{record_id}/followers/{user_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/freeze-override` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/history` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| GET | `/api/v1/changes/{record_id}/impact` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `cmdb` (route) |
 | GET | `/api/v1/changes/{record_id}/links` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/links` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | DELETE | `/api/v1/changes/{record_id}/links/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -1701,6 +1704,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | report_viewer | `reports.export` | all | all |
 | report_viewer | `reports.view` | all | all |
 | report_viewer | `requests.view` | all | all |
+| report_viewer | `surveys.view_results` | all | all |
 | requester | `knowledge.view` | own | own |
 | requester | `profile.edit` | own | own |
 | requester | `requests.approve` | all | all |
@@ -1815,6 +1819,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `reports.export` | all | all |
 | service_desk_manager | `reports.schedule` | all | all |
 | service_desk_manager | `reports.view` | all | all |
+| service_desk_manager | `reports.view_people_measures` | group | group |
 | service_desk_manager | `requests.add_note` | all | all |
 | service_desk_manager | `requests.assign` | all | all |
 | service_desk_manager | `requests.cancel` | all | all |
@@ -2249,6 +2254,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `reports.manage_folders` | all | all |
 | tenant_admin | `reports.schedule` | all | all |
 | tenant_admin | `reports.view` | all | all |
+| tenant_admin | `reports.view_people_measures` | all | all |
 | tenant_admin | `requests.add_note` | all | all |
 | tenant_admin | `requests.approve` | all | all |
 | tenant_admin | `requests.assign` | all | all |

@@ -50,6 +50,7 @@ from app.modules.work_items.infra.models import (
 from app.modules.work_items.service import work_items as items
 from app.shared.events import record_event
 from app.shared.ids import new_id
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 FEATURE = PROBLEM.feature
@@ -418,6 +419,10 @@ async def evaluate(session: AsyncSession, now: datetime | None = None) -> int:
     return opened
 
 
+# ADR-055 (D-201): rules that raise incidents are automations.
+WHEN_READ_ONLY = Skip(PausedCategory.AUTOMATIONS)
+
+
 async def repeat_schedule(database: Database, settings: Settings) -> None:
     """Every 15 minutes, every tenant: run its repeat incident rules (D16).
 
@@ -425,9 +430,9 @@ async def repeat_schedule(database: Database, settings: Settings) -> None:
     the others. A tenant without the problem module is skipped inside `evaluate`.
     """
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="work_items__repeat_incidents", when_read_only=WHEN_READ_ONLY
+    ):
         try:
             async with database.tenant_session(TenantContext(tenant)) as session:
                 if opened := await evaluate(session):

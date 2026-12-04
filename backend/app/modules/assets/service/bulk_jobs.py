@@ -17,7 +17,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -44,6 +44,7 @@ from app.modules.identity_access import Subject, subject_for
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Source, in_batch
+from app.shared.tenants import PausedCategory, ReadOnlyRefused, Refuse, each_tenant
 
 log = get_logger(__name__)
 
@@ -145,12 +146,22 @@ async def _progress(session: AsyncSession, found: AssetBulkJob) -> None:
 # --- the worker -----------------------------------------------------------------------------------
 
 
+# ADR-055 (D-201): a job asked for while the licence is read-only is refused, item by item, with
+# `read_only_mode` (labelled), and can be asked for again after a restore.
+WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
+
+
 async def run_asset_bulk_jobs(database: Database, settings: Settings) -> None:
     """Schedule: every tenant's queued jobs (and any a stopped run left running), oldest first."""
     del settings
-    async with database.platform_session() as session:
-        tenants = list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for turn in each_tenant(
+        database, purpose="assets__bulk_jobs", when_read_only=WHEN_READ_ONLY
+    ):
+        tenant = turn.tenant_id
+        if not turn.writable:
+            while (ref := await _next(database, tenant)) is not None:
+                await _refuse_read_only(database, tenant, ref, turn.refusal())
+            continue
         while (ref := await _next(database, tenant)) is not None:
             try:
                 await _run(database, tenant, ref)
@@ -312,6 +323,40 @@ def _values(changes: Mapping[str, Any]) -> dict[str, Any]:
         else:
             values[name] = value
     return values
+
+
+async def _refuse_read_only(
+    database: Database,
+    tenant: uuid.UUID,
+    ref: tuple[uuid.UUID, uuid.UUID],
+    refusal: ReadOnlyRefused,
+) -> None:
+    """A read-only tenant's job: each item not yet done is skipped with the refusal; it fails."""
+    async with database.tenant_session(TenantContext(tenant, ref[1])) as session:
+        found = await session.get(AssetBulkJob, ref[0], with_for_update=True)
+        if found is None or found.status in {AssetBulkStatus.DONE, AssetBulkStatus.FAILED}:
+            return
+        results = list(found.results)
+        seen = {str(r.get("id")) for r in results}
+        for item in found.asset_ids:
+            if str(item) in seen:
+                continue
+            results.append(
+                {
+                    "id": str(item),
+                    "tag": None,
+                    "outcome": AssetBulkOutcome.SKIPPED,
+                    "code": refusal.code,
+                    "params": refusal.params,
+                }
+            )
+            found.skipped_count += 1
+            found.processed += 1
+        found.results = results
+        found.status = AssetBulkStatus.FAILED.value
+        found.finished_at = datetime.now(UTC)
+        found.version += 1
+        await _progress(session, found)
 
 
 async def _finish(

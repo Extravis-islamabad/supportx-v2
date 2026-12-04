@@ -1355,6 +1355,8 @@ export const en = {
   'history.no': 'No',
   'history.none': 'No changes yet.',
   'history.reason': 'Reason: {{reason}}',
+  'history.sla_actions_skipped':
+    '{{target}}: level {{level}} actions skipped while the licence is read-only',
   'history.sla_escalation': '{{target}}: level {{level}} ran',
   'history.sla_on_restore.left': '{{target}}: {{time}} left',
   'history.sla_on_restore.overdue': '{{target}} overdue by {{time}}',

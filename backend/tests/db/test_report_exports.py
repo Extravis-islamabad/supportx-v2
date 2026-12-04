@@ -576,3 +576,29 @@ async def test_d199_exports_never_reach_a_withheld_anonymous_group(
     )
     assert len(files) == 2  # the two runs over the anonymous survey; the named one is free
     assert {r["actor_id"] for r in files} == {viewer}
+
+
+async def test_d201_a_read_only_tenant_s_export_still_completes(
+    exporting: tuple[World, MemoryStorage],
+    migrated_db: ThrowawayDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read-only users "can view and export their data" (architecture.md §13; the coordinator,
+    D-201): an export asked for while the licence is read-only is built as ever."""
+    from app.shared import tenants  # noqa: PLC0415 - patched for this test only
+
+    world, storage = exporting
+    a = world.a
+
+    async def read_only(tenant: uuid.UUID, _session: object) -> tenants.WriteState:
+        del tenant
+        return tenants.WriteState(writable=False, state="read_only", reason="suspended")
+
+    monkeypatch.setattr(tenants, "_write_state", [read_only])
+    monkeypatch.setattr(tenants, "_last_seen", {})
+    requested = await _request(world, a, a.tech_a, format="csv")
+    assert requested.status_code == 202, requested.text
+    await _build(migrated_db, storage, a, requested.json()["id"])
+    listed = await world.call("GET", "/reports/exports", a, a.tech_a)
+    mine = next(e for e in listed.json() if e["id"] == requested.json()["id"])
+    assert mine["status"] == "ready", mine

@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, cast
 
-from sqlalchemy import ColumnElement, exists, func, select, text, update
+from sqlalchemy import ColumnElement, exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -67,6 +67,7 @@ from app.shared.events import record_event
 from app.shared.history import Change, Source
 from app.shared.ids import new_id
 from app.shared.search import ENGINE
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 
@@ -430,12 +431,16 @@ async def notify_due(session: AsyncSession) -> int:
     return len(due) + len(overdue) + len(ending)
 
 
+# ADR-055 (D-201): loan and warranty notices pause.
+WHEN_READ_ONLY = Skip(PausedCategory.REMINDERS)
+
+
 async def loan_sweep(database: Database, settings: Settings) -> None:
     """Every minute, in every tenant with app.tenant_id set (RLS): the notices above."""
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="assets__notices", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             count = await notify_due(session)
         if count:

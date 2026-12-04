@@ -1354,6 +1354,8 @@ export const ur: LabelResource = {
   'history.no': 'نہیں',
   'history.none': 'ابھی تک کوئی تبدیلی نہیں۔',
   'history.reason': 'وجہ: {{reason}}',
+  'history.sla_actions_skipped':
+    '{{target}}: درجہ {{level}} کے اقدامات چھوڑ دیے گئے کیونکہ لائسنس صرف پڑھنے کے لیے ہے',
   'history.sla_escalation': '{{target}}: درجہ {{level}} چلا',
   'history.sla_on_restore.left': '{{target}}: {{time}} باقی',
   'history.sla_on_restore.overdue': '{{target}} میں {{time}} کی تاخیر',

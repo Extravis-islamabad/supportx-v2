@@ -1346,6 +1346,8 @@ export const ar: LabelResource = {
   'history.no': 'لا',
   'history.none': 'لا توجد تغييرات بعد.',
   'history.reason': 'السبب: {{reason}}',
+  'history.sla_actions_skipped':
+    '{{target}}: تم تخطي إجراءات المستوى {{level}} لأن الترخيص في وضع القراءة فقط',
   'history.sla_escalation': '{{target}}: نُفِّذ المستوى {{level}}',
   'history.sla_on_restore.left': '{{target}}: يتبقى {{time}}',
   'history.sla_on_restore.overdue': '{{target}} متأخر بمقدار {{time}}',
