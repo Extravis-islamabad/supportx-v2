@@ -1302,6 +1302,7 @@ export const en = {
   'resource_access_criterion.owner_group_ids': 'Owner groups',
   'resource_access_criterion.product_type_ids': 'Product types (and their subtypes)',
   'resource_access_criterion.site_ids': 'Sites',
+  'resource_access_criterion.state_ids': 'States',
   'resource_access_criterion.type_ids': 'CI types (and their subtypes)',
   'resource_access_resource.asset': 'Assets',
   'resource_access_resource.ci': 'Configuration items',

@@ -1288,6 +1288,7 @@ export const ar: LabelResource = {
   'resource_access_criterion.owner_group_ids': 'المجموعات المالكة',
   'resource_access_criterion.product_type_ids': 'أنواع المنتجات (وأنواعها الفرعية)',
   'resource_access_criterion.site_ids': 'المواقع',
+  'resource_access_criterion.state_ids': 'الحالات',
   'resource_access_criterion.type_ids': 'أنواع عناصر التهيئة (وأنواعها الفرعية)',
   'resource_access_resource.asset': 'الأصول',
   'resource_access_resource.ci': 'عناصر التهيئة',
