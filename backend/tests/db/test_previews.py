@@ -205,6 +205,13 @@ async def test_previews_stay_in_their_tenant(bff: Bff) -> None:
 AUDIT_EVENT = "audit.entry.recorded"
 
 
+async def _audit_events(bff: Bff) -> int:
+    rows = await _sql(
+        bff, "SELECT count(*) AS n FROM outbox_events WHERE event_type = $1", AUDIT_EVENT
+    )
+    return int(rows[0]["n"])
+
+
 async def _count(bff: Bff, table: str) -> int:
     where = f" WHERE event_type <> '{AUDIT_EVENT}'" if table == "outbox_events" else ""
     rows = await _sql(bff, f"SELECT count(*) AS n FROM {table}{where}")  # noqa: S608 - constants
@@ -215,7 +222,13 @@ async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff)
     """Lane B's condition 6: every GET a preview can reach answers without a 5xx, and nothing
     is written for the person (no outbox events but the admin's own read audits, no
     notifications)."""
-    _, _, preview_id, _ = await _claimed(bff)
+    _, person_id, preview_id, _ = await _claimed(bff)
+    [row] = await _sql(
+        bff,
+        "SELECT admin_id, now() AS began FROM user_previews WHERE id = $1",
+        uuid.UUID(preview_id),
+    )
+    admin_id, began = row["admin_id"], row["began"]
     header = {"X-SupportX-Preview": preview_id}
     gets = sorted(
         path
@@ -228,6 +241,7 @@ async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff)
         and path != "/api/v1/ready"
     )
     before = (await _count(bff, "outbox_events"), await _count(bff, "notifications"))
+    audits_before = await _audit_events(bff)
     failed: dict[str, int] = {}
     for path in gets:
         answer = await bff.client.get(path, headers=header)
@@ -237,6 +251,25 @@ async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff)
             assert answer.status_code == 403, (path, answer.text)  # condition 5
     assert failed == {}, sorted(failed)
     assert (await _count(bff, "outbox_events"), await _count(bff, "notifications")) == before
+    # The only writes: the admin's own read audits (condition 6), each naming the person
+    # previewed, never attributed to the person (lane B's #739 tightening).
+    written = await _sql(
+        bff,
+        "SELECT actor_id, action, occurred_at, details->>'previewing_as' AS seen_as"
+        " FROM audit_entries"
+        " WHERE occurred_at >= $1 AND (actor_id = $2 OR actor_id = $3)",
+        began,
+        admin_id,
+        person_id,
+    )
+    assert written, "the walk read something audited"
+    odd = [
+        (r["action"], r["occurred_at"].isoformat(), str(r["actor_id"]), r["seen_as"])
+        for r in written
+        if (r["actor_id"], r["seen_as"]) != (admin_id, str(person_id))
+    ]
+    assert odd == [], f"audited during the preview but not as the admin previewing: {odd}"
+    assert await _audit_events(bff) - audits_before == len(written)
 
 
 async def test_a_session_opened_without_a_user_cannot_write_in_a_preview(bff: Bff) -> None:
