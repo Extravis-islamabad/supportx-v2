@@ -1163,6 +1163,9 @@ export const en = {
   'permission.users.manage_cost_rates': 'Manage cost rates',
   'permission.users.manage_cost_rates.description':
     'Set, change and remove what each person costs per hour.',
+  'permission.users.preview': 'Preview the portal as a person',
+  'permission.users.preview.description':
+    'See what a person is offered in the portal, read-only and for a limited time; never anyone with more rights.',
   // Authorization (WP-016)
   'permission.users.view': 'View users',
   'permission.users.view.description': 'See the people in the organisation and their details.',

@@ -24,6 +24,7 @@ from fastapi import Request
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.authorization import AUTHORIZER_STATE
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.errors import (
@@ -37,7 +38,7 @@ from app.core.errors import (
 )
 from app.core.logging import get_logger
 from app.core.recent_auth import RECENT_AUTH_WINDOW, SignInFreshness, record_freshness
-from app.core.tenancy import AccessSource, AccessSourceKind, TenantContext
+from app.core.tenancy import PREVIEW_METHODS, AccessSource, AccessSourceKind, TenantContext
 from app.modules.audit import WORKER, RequestFacts, record_alone
 from app.modules.identity_access.domain import group_mappings as group_rules
 from app.modules.identity_access.domain import mfa as mfa_rules
@@ -105,6 +106,7 @@ from app.modules.identity_access.service import (
     group_mappings,
     identity_settings,
     known_devices,
+    previews,
     sign_in_log,
     site_networks,
     sso_test,
@@ -1702,7 +1704,7 @@ class AuthService:
                 raise Unauthenticated(code=support_grants.INACTIVE)
             masked = True
         record_freshness(request, self._freshness(session))
-        return TenantContext(
+        context = TenantContext(
             tenant_id=session.tenant_uuid,
             user_id=session.user_uuid,
             roles=frozenset(session.roles),
@@ -1710,6 +1712,58 @@ class AuthService:
             mask_contacts=masked,
             mask_names=names_masked,
             access_source=access_source_of(session),
+        )
+        named = request.headers.get(previews.HEADER)
+        if named is None:
+            return context
+        if grant_id is not None:  # a vendor support session never previews (condition 4)
+            raise PermissionDenied(code=previews.ENDED)
+        return await self._previewing(request, session_id, context, named)
+
+    async def _previewing(
+        self, request: Request, session_id: str, admin: TenantContext, named: str
+    ) -> TenantContext:
+        """The request as the previewed person, read-only (PRT-032; lane B's conditions 1-8).
+
+        The preview must be live, bound to this very session and its admin, and in time; the
+        admin must still hold `users.preview` and still may preview the person (condition 3,
+        both subjects cached), else it ends `refused_later`. Its route template is noted (8).
+        """
+        policy = getattr(request.app.state, AUTHORIZER_STATE, None)
+        if self.database is None or policy is None or admin.user_id is None:
+            raise PermissionDenied(code=previews.ENDED)
+        try:
+            preview_id = uuid.UUID(named)
+        except ValueError:
+            raise PermissionDenied(code=previews.ENDED) from None
+        now = self.clock.now()
+        hidden = False
+        async with self.database.tenant_session(admin) as db:
+            preview = await previews.live(db, preview_id, admin.user_id, session_id, now)
+            if preview is not None:
+                admin_subject = await policy.subject(
+                    admin.tenant_id, admin.user_id, db, source=admin.access_source
+                )
+                person_subject = await policy.subject(admin.tenant_id, preview.person_id, db)
+                route = request.scope.get("route")
+                seen = getattr(route, "path", None) or previews.UNROUTED
+                if not previews.allowed(admin_subject, person_subject):
+                    await previews.end(db, admin.user_id, preview.id, "refused_later", now)
+                    preview = None
+                elif previews.personal(seen):
+                    hidden = True  # condition 5: the person's private things, even as GETs
+                elif request.method in PREVIEW_METHODS:  # a refused write was never seen
+                    await previews.note_route(db, preview.id, seen)
+        # Refused only now, so an end written above (expired, refused_later) is committed.
+        if preview is None:
+            raise PermissionDenied(code=previews.ENDED)
+        if hidden:
+            raise PermissionDenied(code=previews.NOT_AVAILABLE)
+        return TenantContext(
+            tenant_id=admin.tenant_id,
+            user_id=preview.person_id,
+            previewed_by=admin.user_id,
+            preview_id=preview.id,
         )
 
     async def _check_support(self, request: Request, session_id: str, session: Session) -> None:
@@ -1844,6 +1898,12 @@ class AuthService:
             )
             await sign_in_log.record(self.database, session.tenant_uuid, facts)
         await self.store.delete_session(session_id)
+        if self.database is not None:
+            # PRT-032: signing out of a portal session ends the preview bound to it.
+            async with self.database.tenant_session(
+                TenantContext(session.tenant_uuid, session.user_uuid)
+            ) as db:
+                await previews.end_for_session(db, session_id, self.clock.now())
         await self._sessions_changed(session.tenant_uuid, session.user_uuid)
         pending: str | None = None
         unreachable = False

@@ -64,6 +64,7 @@ from app.modules.work_items.domain.types import (
     DEFAULT_CATEGORIES,
     GUIDED_ANALYSIS,
     STANDARD_LIFECYCLE,
+    TYPES,
     WorkItemType,
     WorkItemTypeCode,
 )
@@ -274,6 +275,12 @@ def tenant_of(session: AsyncSession) -> Any:  # noqa: ANN401 - uuid of the sessi
         msg = "work item configuration needs a tenant session"
         raise TypeError(msg)
     return context.tenant_id
+
+
+async def seed_tenant_defaults(session: AsyncSession) -> None:
+    """Every record type's configuration, seeded once (PRT-032: ahead of a read-only preview)."""
+    for wtype in TYPES.values():
+        await ensure_seeded(session, wtype)
 
 
 async def ensure_seeded(session: AsyncSession, wtype: WorkItemType) -> None:

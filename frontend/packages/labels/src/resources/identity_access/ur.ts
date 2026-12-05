@@ -1157,6 +1157,9 @@ export const ur: LabelResource = {
   'permission.users.manage_cost_rates': 'فی گھنٹہ لاگت کا انتظام',
   'permission.users.manage_cost_rates.description':
     'ہر فرد کی فی گھنٹہ لاگت مقرر کریں، بدلیں اور ہٹائیں۔',
+  'permission.users.preview': 'کسی شخص کے طور پر پورٹل کا پیش منظر',
+  'permission.users.preview.description':
+    'دیکھیں کہ پورٹل میں کسی شخص کو کیا پیش کیا جاتا ہے، صرف پڑھنے کے لیے اور محدود وقت کے لیے؛ زیادہ اختیارات والے کسی کا کبھی نہیں۔',
   'permission.users.view': 'صارفین دیکھیں',
   'permission.users.view.description': 'ادارے کے لوگ اور ان کی تفصیلات دیکھیں۔',
   'permission.users.view_cost_rates': 'فی گھنٹہ لاگت دیکھیں',

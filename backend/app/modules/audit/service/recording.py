@@ -128,7 +128,7 @@ class _Acting:
 _NEEDS_BEHALF = frozenset({AuditActorType.API_KEY, AuditActorType.AI_AGENT})
 
 
-def _acting(context: object) -> _Acting:
+def _acting(context: object) -> _Acting:  # noqa: PLR0911 - one return per kind of actor
     """The real actor of the session's work (REQ-AUD-014).
 
     An AI agent acts for a person; an API key acts for its owner, and a service account's key is
@@ -154,6 +154,13 @@ def _acting(context: object) -> _Acting:
         )
     if context.api_key_id is not None:
         return _Acting(AuditActorType.API_KEY, context.api_key_id, on_behalf=context.user_id)
+    if context.previewed_by is not None:
+        # PRT-032 (lane B's condition 6): during a preview the admin acts, never the person.
+        return _Acting(
+            AuditActorType.PERSON,
+            context.previewed_by,
+            details={"previewing_as": str(context.user_id), "preview_id": str(context.preview_id)},
+        )
     if context.support_grant_id is not None:
         # An Extravis engineer under a tenant admin's grant (D-173, D-178): the grant is named, so
         # its end-of-grant summary lists every write (lane B (7)).
@@ -490,9 +497,32 @@ def audit_read(
         settings = await load_settings(session)
         if category not in ALWAYS_LOGGED_READS and category.value not in settings.read_categories:
             return
-        _, actor_id = _actor(session)
         object_id = request.path_params.get(object_param) if object_param else None
         since = system_clock.now() - timedelta(minutes=settings.read_window_minutes)
+        context = session.info.get(SESSION_TENANT_KEY)
+        if isinstance(context, TenantContext) and context.previewed_by is not None:
+            # PRT-032 (lane B's condition 6): a preview's read is the admin's, written in the
+            # admin's own session (the preview's own transactions cannot write).
+            database: Database = request.app.state.db
+            admin = TenantContext(context.tenant_id, context.previewed_by)
+            async with database.tenant_session(admin) as admin_session:
+                if await _read_logged_since(
+                    admin_session, spec.code, context.previewed_by, object_id, since
+                ):
+                    return
+                await record(
+                    admin_session,
+                    action_code=spec.code,
+                    facts=RequestFacts.of(request),
+                    object_type=object_type,
+                    object_id=object_id,
+                    details={
+                        "previewing_as": str(context.user_id),
+                        "preview_id": str(context.preview_id),
+                    },
+                )
+            return
+        _, actor_id = _actor(session)
         if await _read_logged_since(session, spec.code, actor_id, object_id, since):
             return
         await record(
@@ -590,6 +620,15 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
         return  # not audited, or nobody signed in (401 happens before any tenant is known)
     outcome = AuditOutcome.REFUSED if code in REFUSED_CODES else AuditOutcome.FAILED
     facts = RequestFacts.of(request)
+    previewing: dict[str, str] = {}
+    if context.previewed_by is not None:
+        # PRT-032 (condition 6): a refusal in a preview is the admin's, written in their session
+        # (the preview's own cannot write); probing counts against the admin.
+        previewing = {
+            "previewing_as": str(context.user_id),
+            "preview_id": str(context.preview_id),
+        }
+        context = TenantContext(context.tenant_id, context.previewed_by)
     async with database.tenant_session(context) as session:
         await record(
             session,
@@ -600,6 +639,7 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
             object_type=spec.object_type,
             object_id=request.path_params.get(spec.object_param) if spec.object_param else None,
             details={
+                **previewing,
                 "status": status,
                 **(
                     {"requested": requested}
@@ -608,7 +648,9 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
                 ),
             },
         )
-        if outcome is AuditOutcome.REFUSED and context.user_id is not None:
+        # A preview's refusals are the read-only guardrail working (preview_read_only,
+        # preview_not_available), never someone probing: no probing alert (lane B's #739 review).
+        if outcome is AuditOutcome.REFUSED and context.user_id is not None and not previewing:
             await _check_probing(session, context.user_id, facts)
 
 

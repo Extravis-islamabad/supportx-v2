@@ -34,6 +34,7 @@ from app.modules.knowledge.service.access import (
     VIEW,
     WITHDRAW,
 )
+from app.modules.knowledge.service.articles import seed_tenant_defaults as _seed_defaults
 from app.modules.knowledge.service.file_access import FILE_ACCESS
 from app.modules.knowledge.service.import_files import IMPORT_FILE_ACCESS
 from app.modules.knowledge.service.imports import WHEN_READ_ONLY as IMPORTS_WHEN_READ_ONLY
@@ -52,6 +53,7 @@ from app.modules.knowledge.service.visibility import (
     readable_article_ids,
     visible_article_ids,
 )
+from app.shared import tenant_defaults
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.schedules import ScheduleSpec
 
@@ -102,6 +104,9 @@ async def _shutdown(app: FastAPI) -> None:
     unregister_owner_access(FILE_ACCESS.owner_types)
     unregister_owner_access(IMPORT_FILE_ACCESS.owner_types)
 
+
+# PRT-032: its tenant defaults are seeded at a preview's start (app/shared/tenant_defaults.py).
+tenant_defaults.register("knowledge", _seed_defaults)
 
 module = ModuleSpec(
     name="knowledge",
