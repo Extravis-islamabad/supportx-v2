@@ -23,6 +23,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "AudienceRuleOut.effect": "catalog_audience_effect",
     "AudienceRuleIn.principal_kind": "catalog_audience_kind",
     "AudienceRuleOut.principal_kind": "catalog_audience_kind",
+    # REQ-CHG-082: which way a change's impact is walked.
+    "ChangeImpactOut.direction": "change_impact_direction",
     # REQ-CAT-022: what happens to a request over its item's limit.
     "CatalogItemIn.over_limit": "catalog_over_limit",
     "CatalogItemOut.over_limit": "catalog_over_limit",

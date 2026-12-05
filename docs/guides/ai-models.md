@@ -17,6 +17,14 @@ code (D-131).
 Changing a model is a configuration change and a restart. The gateway, the call log and the
 screens show whichever name is configured.
 
+### What a model never sees (D-207)
+
+E-mail addresses and phone numbers are never sent to any model, whatever the masking setting and
+wherever the model runs. They are taken out of summaries, drafts, the conversation text, the
+knowledge articles a draft reads, and everything indexed or searched, and replaced by `⟦EMAIL⟧`
+and `⟦PHONE⟧`, which are never filled back in: a draft never contains the requester's address or
+number. Names and the other masked values are masked and restored as before.
+
 ## Approved models (D-131)
 
 | Role | Default | Licence | Runtime |

@@ -14,9 +14,11 @@ import {
   columnText,
   exportColumns,
   failureText,
+  LIST_TOTAL_CAP,
   MONEY_COLUMNS,
   problemsCsv,
   reasonText,
+  selectAllOffer,
 } from './batch';
 
 // WP-049b S4b: bulk actions as a job with live progress (REQ-AST-051), merging duplicates with a
@@ -234,8 +236,10 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     expect(sent?.body).toEqual({
       action: 'move',
       asset_ids: [ONE.id, TWO.id],
+      all_matching: false,
       changes: { to_state_id: STATE },
     });
+    expect([...(sent?.url.searchParams.keys() ?? [])]).toEqual([]); // picked rows: no list query
     expect(sent?.headers.get('Idempotency-Key')).not.toBeNull();
     await screen.findByTestId('asset-bulk-progress');
     current = job({
@@ -483,6 +487,140 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
       });
       expect(drawer.textContent).toContain(locale === 'ar' ? 'استيراد من ملف' : 'فائل سے درآمد');
       expect(drawer.textContent).not.toContain('asset_import');
+      unmount();
+      fake.restore();
+    }
+  });
+});
+
+// REQ-AST-051, Release 1: "select all N". Once every row shown is ticked and the list counts more,
+// the bar offers every matching asset; choosing it asks the bulk job for the list's own query
+// (the server resolves the assets as the list shows them). Over the cap the link says the limit
+// and is disabled with the reason.
+describe('console: select all matching assets for a bulk job (REQ-AST-051)', () => {
+  const TYPE = ONE.product_type_id;
+  const counted = (total: number) => ({ ...page([ONE, TWO]), estimated_total: total });
+
+  it('offers all N only when every row shown is ticked and more match', () => {
+    const base = { max: 1000 };
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: 120 })).toEqual({
+      kind: 'offer',
+      count: 120,
+    });
+    expect(selectAllOffer({ ...base, selected: 1, shown: 2, total: 120 }).kind).toBe('none');
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: 2 }).kind).toBe('none');
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: undefined }).kind).toBe('none');
+    expect(selectAllOffer({ ...base, selected: 0, shown: 0, total: 5 }).kind).toBe('none');
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: 1000 }).kind).toBe('offer');
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: 1001 })).toEqual({
+      kind: 'too_many',
+      count: 1001,
+      capped: false,
+    });
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: LIST_TOTAL_CAP })).toEqual({
+      kind: 'too_many',
+      count: LIST_TOTAL_CAP,
+      capped: true,
+    });
+  });
+
+  it('choosing all N sends the list query as a filter job, and Clear selection returns', async () => {
+    window.history.pushState({}, '', `/assets?type=${TYPE}`);
+    const fake = assetsApi({
+      routes: {
+        'GET /api/v1/assets': { body: counted(120) },
+        'POST /api/v1/assets/bulk-jobs': { status: 202, body: job({ action: 'edit', total: 120 }) },
+        [`GET /api/v1/assets/bulk-jobs/${job().id}`]: { body: job({ action: 'edit', total: 120 }) },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await pickBoth();
+    const offer = await screen.findByTestId('assets-select-all-offer');
+    expect(offer.textContent).toContain('Every asset on this page is selected (2).');
+    fireEvent.click(within(offer).getByTestId('assets-select-all'));
+    expect(screen.getByTestId('assets-selected-count').textContent).toBe(
+      'All matching assets are selected (120).',
+    );
+    expect(screen.queryByTestId('assets-select-all-offer')).toBeNull();
+    expect(screen.queryByTestId('assets-merge-open')).toBeNull(); // ticked-row actions step aside
+    // Clear selection drops the whole choice.
+    fireEvent.click(screen.getByTestId('assets-selection-clear'));
+    expect(screen.queryByTestId('assets-selection')).toBeNull();
+    // Again, and this time run a job on all 120.
+    await pickBoth();
+    fireEvent.click(
+      within(await screen.findByTestId('assets-select-all-offer')).getByRole('button'),
+    );
+    fireEvent.click(screen.getByTestId('assets-bulk-open'));
+    const dialog = await screen.findByTestId('asset-bulk-dialog');
+    expect(within(dialog).getByTestId('asset-bulk-chosen').textContent).toContain(
+      'Every asset matching the list: 120.',
+    );
+    fireEvent.change(within(dialog).getByTestId('asset-bulk-location'), {
+      target: { value: 'Shelf 2' },
+    });
+    fireEvent.click(screen.getByTestId('asset-bulk-start'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/assets/bulk-jobs')).toHaveLength(1);
+    });
+    const sent = fake.find('POST', '/api/v1/assets/bulk-jobs')[0];
+    expect(sent?.body).toEqual({
+      action: 'edit',
+      asset_ids: [],
+      all_matching: true,
+      changes: { location: 'Shelf 2' },
+    });
+    // The list's own query, as the list sends it: here the tree node.
+    expect(sent?.url.searchParams.get('product_type')).toBe(TYPE);
+    expect(sent?.headers.get('Idempotency-Key')).not.toBeNull();
+    await screen.findByTestId('asset-bulk-progress');
+  });
+
+  it('over the cap the link says the limit and is disabled with the reason', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({ routes: { 'GET /api/v1/assets': { body: counted(1500) } } });
+    restore = fake.restore;
+    render(<App />);
+    await pickBoth();
+    const offer = await screen.findByTestId('assets-select-all-offer');
+    const link = within(offer).getByTestId('assets-select-all');
+    expect(link.textContent).toBe('Select all matching assets (at most 1000)');
+    expect(link.hasAttribute('disabled')).toBe(true);
+    const why = within(offer).getByTestId('assets-select-all-why');
+    expect(link.getAttribute('aria-describedby')).toBe(why.id);
+    expect(why.textContent).toContain('1500 assets match, and one change takes at most 1000.');
+    fireEvent.click(link);
+    expect(screen.getByTestId('assets-selected-count').textContent).toBe('2 selected');
+  });
+
+  it('a page not fully ticked is not offered all N', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({ routes: { 'GET /api/v1/assets': { body: counted(120) } } });
+    restore = fake.restore;
+    render(<App />);
+    const row = (await screen.findByTestId(`asset-row-${ONE.id}`)).closest('tr');
+    if (row === null) throw new Error('no row');
+    fireEvent.click(within(row).getByRole('checkbox'));
+    await screen.findByTestId('assets-selection');
+    expect(screen.queryByTestId('assets-select-all-offer')).toBeNull();
+  });
+
+  it('the offer reads right to left in Arabic and Urdu, in words', async () => {
+    for (const locale of ['ar', 'ur'] as const) {
+      window.history.pushState({}, '', '/assets');
+      const fake = assetsApi({ locale, routes: { 'GET /api/v1/assets': { body: counted(120) } } });
+      restore = fake.restore;
+      const { unmount } = render(<App />);
+      await pickBoth();
+      const offer = await screen.findByTestId('assets-select-all-offer');
+      await waitFor(() => {
+        expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+      });
+      expect(offer.textContent).toContain(
+        locale === 'ar' ? 'تحديد كل الأصول المطابقة' : 'تمام مماثل اثاثے منتخب کریں',
+      );
+      expect(offer.textContent).not.toContain('assets.bulk');
       unmount();
       fake.restore();
     }

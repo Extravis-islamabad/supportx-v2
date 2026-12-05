@@ -813,6 +813,8 @@ export const ar: LabelResource = {
     'يمكن فتح ثلاثة وصولات دعم كحد أقصى في وقت واحد. أنهِ أحدها أولًا.',
   'errors.field.support_ip_list_too_long': 'اذكر 20 عنوانًا أو نطاقًا كحد أقصى.',
   'errors.field.support_text_too_long': 'هذا طويل جدًا.',
+  'errors.field.survey_dates_whole_weeks':
+    'تحتسب نتائج الاستبيانات المجهولة الأسابيع المنتهية فقط: صفِّ التواريخ بالأسبوع الماضي أو بهذا الشهر أو الشهر الماضي، وجمِّع التواريخ حسب الأسبوع أو الشهر أو الربع أو السنة. يظهر هذا الأسبوع بعد انتهائه.',
   'errors.field.survey_definition_conflict': 'يخدم استبيان مفعَّل آخر هذا النوع من السجلات.',
   'errors.field.system_calendar_fixed':
     'على مدار الساعة يحتسب دائمًا كل ساعة. يمكن تغيير اسمه فقط.',
@@ -1186,6 +1188,8 @@ export const ar: LabelResource = {
   'errors.people_import_file_not_readable': 'استخدم ملف CSV أو مصنف Excel بصيغة {{xlsx}}.',
   'errors.people_import_file_too_large': 'حجم الملف أكبر من 5 ميغابايت.',
   'errors.people_import_file_unsafe': 'لم يُفتح المصنف: يتضخم إلى حجم يفوق حجمه بكثير.',
+  'errors.people_measures_not_permitted':
+    'يعرض هذا التقرير أرقامًا عن أشخاص بأعينهم، وهي غير متاحة لك.',
   'errors.permission_denied': 'ليست لديك صلاحية للقيام بذلك.',
   'errors.person_already_erased': 'تم محو بيانات هذا الشخص.',
   'errors.person_erasure_in_progress': 'يجري محو هذا الشخص؛ لا يمكن إعادة تفعيله أو تغييره.',

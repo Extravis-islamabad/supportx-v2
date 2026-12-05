@@ -348,7 +348,7 @@ def test_the_cli_paths_command(tmp_path: Path, capsys: pytest.CaptureFixture[str
     assert main(["paths", "--changed", str(changed)]) == 0
     assert capsys.readouterr().out == (
         "backend_tests=false\nsecurity_scan=true\n"
-        "deployment=true\nvalkey=true\nsign_in=false\n"  # a lockfile changes the web image
+        "deployment=true\nvalkey=true\nsign_in=false\nui=false\n"  # a lockfile: the web image
     )
 
 
@@ -482,7 +482,7 @@ def test_the_decide_step_runs_everything_when_it_cannot_read_the_files(
     """Fail-safe (lane B's review): no file list is an unknown list, which needs everything."""
     assert main(["paths", "--changed", str(tmp_path / "never-written.txt")]) == 0
     out = capsys.readouterr().out
-    for key in ("backend_tests", "security_scan", "deployment", "valkey", "sign_in"):
+    for key in ("backend_tests", "security_scan", "deployment", "valkey", "sign_in", "ui"):
         assert f"{key}=true\n" in out, key
 
 
@@ -594,10 +594,11 @@ def _ex(shards: str, *jobs: str) -> Expected:
         deployment="deployment" in jobs,
         valkey="valkey" in jobs,
         sign_in="sign_in" in jobs,
+        ui="ui" in jobs,
     )
 
 
-FULL = _ex("all", "scan", "deployment", "valkey", "sign_in")
+FULL = _ex("all", "scan", "deployment", "valkey", "sign_in", "ui")
 
 # (event, paths, full-ci label) -> what the run must do.
 WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
@@ -620,6 +621,48 @@ WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
         "pr, frontend",
         "pull_request",
         FRONTEND_CHANGE,
+        False,
+        _ex("none", "scan", "ui"),  # the console's journeys (D-206)
+    ),
+    (
+        "pr, a front end's unit test only",
+        "pull_request",
+        ["frontend/apps/console/src/pages/reports/report.test.tsx"],
+        False,
+        _ex("none", "scan"),
+    ),
+    (
+        "pr, an e2e journey",
+        "pull_request",
+        ["frontend/e2e/tests/incidents.spec.ts"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
+        "pr, a shared UI package",
+        "pull_request",
+        ["frontend/packages/ui/src/files/Attachments.tsx"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
+        "pr, the realtime package",
+        "pull_request",
+        ["frontend/packages/realtime/src/useRecordChannel.ts"],
+        False,
+        _ex("none", "scan", "ui"),
+    ),
+    (
+        "pr, the labels only",
+        "pull_request",
+        ["frontend/packages/labels/src/resources/work_items/en.ts"],
+        False,
+        _ex("none", "scan"),
+    ),
+    (
+        "pr, the mobile app",
+        "pull_request",
+        ["mobile/src/screens/HomeScreen.tsx"],
         False,
         _ex("none", "scan"),
     ),
@@ -649,7 +692,7 @@ WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
         "pull_request",
         SESSION_FRONT_END,
         False,
-        _ex("none", "scan", "sign_in"),
+        _ex("none", "scan", "sign_in", "ui"),
     ),
     (
         "pr, valkey code",
@@ -663,7 +706,7 @@ WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
         "pull_request",
         None,
         False,
-        _ex("selection", "scan", "deployment", "valkey", "sign_in"),
+        _ex("selection", "scan", "deployment", "valkey", "sign_in", "ui"),
     ),
     # full-ci on a PR: everything (mandatory for migration-turn and CI PRs, lane B's review).
     (
@@ -671,14 +714,14 @@ WORK: list[tuple[str, str, list[str] | None, bool, Expected]] = [
         "pull_request",
         DOCS,
         True,
-        _ex("all", "deployment", "valkey", "sign_in"),
+        _ex("all", "deployment", "valkey", "sign_in", "ui"),
     ),
     (
         "pr, full-ci, backend",
         "pull_request",
         BACKEND_CHANGE,
         True,
-        _ex("all", "scan", "deployment", "valkey", "sign_in"),
+        _ex("all", "scan", "deployment", "valkey", "sign_in", "ui"),
     ),
 ]
 

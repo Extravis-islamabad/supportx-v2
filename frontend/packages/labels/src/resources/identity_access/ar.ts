@@ -1067,6 +1067,9 @@ export const ar: LabelResource = {
     'إرسال التقارير بالبريد الإلكتروني وفق جدول إلى أشخاص ومجموعات؛ يحصل كلٌّ على ما يحق له رؤيته فقط.',
   'permission.reports.view': 'عرض التقارير',
   'permission.reports.view.description': 'فتح التقارير ولوحات المعلومات.',
+  'permission.reports.view_people_measures': 'عرض مقاييس الأفراد',
+  'permission.reports.view_people_measures.description':
+    'عرض أرقام اتفاقية مستوى الخدمة وأوقات الاستجابة والحل لكل شخص بالاسم (بطاقات أداء الفنيين). نطاق المجموعة: سجلات مجموعات المستخدم فقط. يرى كل شخص أرقامه دائمًا.',
   'permission.requests.add_note': 'إضافة ملاحظات خاصة على الطلبات',
   'permission.requests.add_note.description': 'كتابة ملاحظات للموظفين فقط على طلبات الخدمة.',
   'permission.requests.approve': 'الموافقة على طلبات الخدمة',
@@ -1285,6 +1288,7 @@ export const ar: LabelResource = {
   'resource_access_criterion.owner_group_ids': 'المجموعات المالكة',
   'resource_access_criterion.product_type_ids': 'أنواع المنتجات (وأنواعها الفرعية)',
   'resource_access_criterion.site_ids': 'المواقع',
+  'resource_access_criterion.state_ids': 'الحالات',
   'resource_access_criterion.type_ids': 'أنواع عناصر التهيئة (وأنواعها الفرعية)',
   'resource_access_resource.asset': 'الأصول',
   'resource_access_resource.ci': 'عناصر التهيئة',

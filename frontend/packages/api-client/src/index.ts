@@ -402,7 +402,10 @@ export {
   type CustomFieldValidation,
 } from './customFields';
 export {
+  HEALTH_BATCH,
+  HEALTH_REFRESH_MS,
   monitoringKeys,
+  useCiHealth,
   useCreateMonitoringConnection,
   useMonitoringConnections,
   useTestMonitoringConnection,
@@ -410,6 +413,8 @@ export {
   useProblemPolicy,
   useRotateWebhookSecret,
   useSaveProblemPolicy,
+  type CiHealth,
+  type CiHealthAnswer,
   type MonitoringConnection,
   type MonitoringConnectionInput,
   type MonitoringConnectionTest,
@@ -1797,6 +1802,8 @@ export {
   type AssetBulkAction,
   type AssetBulkChanges,
   type AssetBulkJob,
+  type AssetBulkMatching,
+  type AssetBulkRequest,
   type AssetBulkResult,
   type AssetImport,
   type AssetImportKind,
@@ -1939,3 +1946,16 @@ export {
   type ShownSurveyQuestion,
   type SurveyAnswers,
 } from './surveys';
+export {
+  recordCiKeys,
+  useChangeImpact,
+  useLinkCis,
+  useRecordCis,
+  useUnlinkCi,
+  type ChangeImpact,
+  type ChangeImpactCi,
+  type CiBase,
+  type ImpactWay,
+  type RecordCi,
+  type RecordCis,
+} from './recordCis';

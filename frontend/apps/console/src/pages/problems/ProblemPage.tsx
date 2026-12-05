@@ -26,15 +26,16 @@ import {
   PropertyList,
   RecordHeader,
   RecordPage,
-  RichTextView,
   reportError,
+  RichTextView,
+  Tabs,
+  type RecordAction,
+  useAccess,
   useAppearance,
   useDateTime,
   useLabel,
+  useLicence,
   usePageCrumbs,
-  type RecordAction,
-  useAccess,
-  Tabs,
 } from '@supportx/ui';
 
 import { RecordWorkflows } from '../workflows/RecordWorkflows';
@@ -61,6 +62,7 @@ import { ProblemApprovals, RequestApprovalDialog } from './ProblemApprovals';
 import { useActionReason } from '../incidents/actionReason';
 import { AssignDialog } from '../incidents/assign';
 import { useHiddenPersonLabel } from '../../maskedPeople';
+import { RecordCis } from '../incidents/RecordCis';
 
 // The guided analysis steps in order (REQ-PRB-025, Appendix A); closed ends them.
 const GUIDED = [
@@ -233,6 +235,7 @@ function ProblemView({
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const { can } = useAccess();
+  const { has } = useLicence();
   const catalogue = useProblemCatalogue();
   const act = useProblemAction(item.id);
   const status = useStatusActions(item, catalogue.data, act);
@@ -486,6 +489,16 @@ function ProblemView({
                 label: <span data-testid="prb-tab-analysis">{t('problems.tab.analysis')}</span>,
                 children: <ProblemAnalysis item={item} reload={reload} />,
               },
+              // REQ-PRB-006: the configuration items the problem affects (the cmdb feature).
+              ...(has('cmdb')
+                ? [
+                    {
+                      key: 'cis',
+                      label: <span data-testid="prb-tab-cis">{t('cis.link.title')}</span>,
+                      children: <RecordCis base="problems" recordId={item.id} canEdit={canEdit} />,
+                    },
+                  ]
+                : []),
               {
                 key: 'tasks',
                 label: <span data-testid="prb-tab-tasks">{t('incidents.tab.tasks')}</span>,

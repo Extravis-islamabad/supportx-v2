@@ -9,11 +9,12 @@ the reader may not see, is listed marked (`gone` / `hidden`) without its ID labe
 B's `cmdb.ci_refs`).
 """
 
+import time
 import uuid
-from datetime import datetime
-from typing import Annotated
+from datetime import UTC, datetime
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Request, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import require_permission
@@ -22,7 +23,7 @@ from app.core.entitlements import requires_feature
 from app.modules import cmdb
 from app.modules.identity_access import Subject
 from app.modules.licensing import Feature
-from app.modules.work_items.domain.types import WorkItemType
+from app.modules.work_items.domain.types import WorkItemType, WorkItemTypeCode
 from app.modules.work_items.infra.models import WorkItemCi
 from app.modules.work_items.service import ci_links as service
 from app.shared.api.concurrency import ExpectedVersion
@@ -77,6 +78,66 @@ class WorkItemCisOut(BaseModel):
     items: list[WorkItemCiOut]
 
 
+ImpactWay = Literal["down", "up", "both"]
+IMPACT_DEADLINE_SECONDS = 5.0  # lane B: a large graph answers partial (`truncated`), never hangs
+
+
+class ChangeImpactCiOut(BaseModel):
+    """An affected CI as the reader may see it; a hidden one is a placeholder (key only)."""
+
+    key: str = Field(description="The CI's ID, or a placeholder key valid in this answer only.")
+    depth: int
+    via: str | None = Field(description="The key it was reached from; null for a change's CI.")
+    visible: bool
+    display_id: str | None = None
+    name: str | None = None
+    type_label_key: str | None = None
+    type_names: dict[str, str] = Field(default_factory=dict)
+
+
+class ChangeImpactServiceOut(BaseModel):
+    """An affected business service the reader may see."""
+
+    id: uuid.UUID
+    name: str
+
+
+class ChangeImpactOut(BaseModel):
+    """What the change's CIs reach (REQ-CHG-082 AC1, AC2), through cmdb's one impact service.
+
+    `restricted`: affected CIs the reader may not see (placeholders above). `affected_users`:
+    the people the affected services reach (of the services the reader can see when
+    `affected_users_partial`); null with `affected_users_reason` when none has subscribers.
+    `truncated`: the walk was cut (its CI cap or the time limit).
+    """
+
+    direction: ImpactWay
+    depth: int
+    starts: list[ChangeImpactCiOut]
+    cis: list[ChangeImpactCiOut]
+    services: list[ChangeImpactServiceOut]
+    restricted: int
+    affected_users: int | None
+    affected_users_partial: bool = False
+    affected_users_reason: str | None
+    truncated: bool
+    as_of: datetime
+
+
+def _impact_ci(item: cmdb.ImpactCi) -> ChangeImpactCiOut:
+    info = item.info
+    return ChangeImpactCiOut(
+        key=item.key,
+        depth=item.depth,
+        via=item.via,
+        visible=info.visible,
+        display_id=info.display_id,
+        name=info.name,
+        type_label_key=info.type_label_key,
+        type_names=dict(info.type_names),
+    )
+
+
 class WorkItemCisIn(BaseModel):
     """CIs to link; ones already linked are left as they are."""
 
@@ -85,8 +146,10 @@ class WorkItemCisIn(BaseModel):
 
 
 def add_ci_routes(router: APIRouter, wtype: WorkItemType) -> None:
-    """The record's CIs."""
+    """The record's CIs (and, for a change, their impact)."""
     View = Annotated[Subject, Depends(require_permission(wtype.permission("view")))]  # noqa: N806 - type alias
+    if wtype.code is WorkItemTypeCode.CHANGE:
+        _add_impact_route(router, wtype)
 
     @router.get("/{record_id}/cis", summary="CIs linked to a record")
     async def list_cis(
@@ -153,3 +216,63 @@ def add_ci_routes(router: APIRouter, wtype: WorkItemType) -> None:
 
 
 __all__ = ["add_ci_routes"]
+
+
+def _add_impact_route(router: APIRouter, wtype: WorkItemType) -> None:
+    """REQ-CHG-082 (R1: AC1, AC2; REQ-CMDB-011): a change's impact through cmdb's `impact_of`."""
+    View = Annotated[Subject, Depends(require_permission(wtype.permission("view")))]  # noqa: N806 - type alias
+
+    @router.get(
+        "/{record_id}/impact",
+        summary="What the change's CIs reach",
+        dependencies=[requires_feature(Feature.CMDB)],
+    )
+    async def change_impact(
+        record_id: uuid.UUID,
+        session: TenantSession,
+        subject: View,
+        direction: ImpactWay = "down",
+        depth: Annotated[int, Query(ge=1, le=10)] = 3,
+    ) -> ChangeImpactOut:
+        """From the change's linked CIs, by depth and direction: services, CIs and people.
+
+        The reader's own subject goes to cmdb, so the walk shows only what they may see (hidden
+        CIs as placeholders, lane B); a time limit answers a large graph partly (`truncated`).
+        """
+        linked = await service.linked(session, subject, wtype, record_id)
+        ci_ids = [row.ci_id for row, _ in linked]
+        if not ci_ids:
+            return ChangeImpactOut(
+                direction=direction,
+                depth=depth,
+                starts=[],
+                cis=[],
+                services=[],
+                restricted=0,
+                affected_users=None,
+                affected_users_reason=None,
+                truncated=False,
+                as_of=datetime.now(UTC),
+            )
+        found = await cmdb.impact_of(
+            session,
+            subject,
+            ci_ids,
+            direction=direction,
+            depth=depth,
+            deadline=time.monotonic() + IMPACT_DEADLINE_SECONDS,
+        )
+        users = found.affected_users
+        return ChangeImpactOut(
+            direction=direction,
+            depth=depth,
+            starts=[_impact_ci(c) for c in found.starts],
+            cis=[_impact_ci(c) for c in found.cis],
+            services=[ChangeImpactServiceOut(id=s.id, name=s.name) for s in found.services],
+            restricted=sum(1 for c in found.cis if c.restricted),
+            affected_users=None if users is None else users.count,
+            affected_users_partial=users is not None and users.partial,
+            affected_users_reason=found.affected_users_reason,
+            truncated=found.truncated,
+            as_of=found.as_of,
+        )

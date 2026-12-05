@@ -7,7 +7,7 @@ import uuid
 from collections import Counter
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import asyncpg
@@ -318,7 +318,9 @@ class SeedStock:
 
     consumables: dict[str, bool]  # product name -> batch tracked
     stocks: dict[tuple[str, str], str]  # (product, site) -> quantity
-    lots: dict[str, tuple[str, int]]  # product -> (lot number, days from today to expiry)
+    # product -> (lot number, days from the batch's seeding to expiry, expiry date): never "days
+    # from now", which moves when a run crosses midnight UTC (300 -> 299 between two runs).
+    lots: dict[str, tuple[str, int, date]]
     movements: dict[tuple[str, str], int]  # (product, kind) -> how many
     rules: dict[str, tuple[str, str]]  # product -> (site, minimum)
     bookings: dict[str, tuple[str, str, datetime]]  # asset tag -> (borrower, status, starts at)
@@ -348,7 +350,8 @@ async def _seed_stock(url: str) -> SeedStock:
                 seed.TENANT_ID,
             )
             lots = await conn.fetch(
-                "SELECT p.name, b.lot_number, b.expires_on - current_date AS days"
+                "SELECT p.name, b.lot_number, b.expires_on,"
+                " b.expires_on - (b.created_at AT TIME ZONE 'UTC')::date AS days"
                 " FROM asset_consumable_batches b"
                 " JOIN asset_consumables c ON c.id = b.consumable_id"
                 " JOIN asset_products p ON p.id = c.product_id"
@@ -384,7 +387,7 @@ async def _seed_stock(url: str) -> SeedStock:
     return SeedStock(
         consumables={r["name"]: r["batch_tracked"] for r in consumables},
         stocks={(r["name"], r["site"]): _qty(r["quantity"]) for r in stocks},
-        lots={r["name"]: (r["lot_number"], r["days"]) for r in lots},
+        lots={r["name"]: (r["lot_number"], r["days"], r["expires_on"]) for r in lots},
         movements={(r["name"], r["kind"]): r["n"] for r in movements},
         rules={r["name"]: (r["site"], _qty(r["min_quantity"])) for r in rules},
         bookings={r["tag"]: (r["email"], r["status"], r["starts_at"]) for r in bookings},
@@ -459,7 +462,8 @@ async def _first_stock(first: seed.Report, database: db_testing.ThrowawayDatabas
         (paper, dubai): "25",
         (keys, hq): "9",
     }
-    assert found.lots == {toner: ("CF259A-LOT-01", 300)}  # relative to today
+    [(lot, days, _expires)] = found.lots.values()
+    assert (set(found.lots), lot, days) == ({toner}, "CF259A-LOT-01", 300)  # as seeded
     assert found.movements == {
         (toner, "receive"): 1, (toner, "allocate"): 1,
         (paper, "receive"): 2, (paper, "allocate"): 1,

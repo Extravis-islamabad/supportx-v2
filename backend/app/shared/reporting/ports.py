@@ -8,6 +8,7 @@ can never count a record the viewer could not list (REQ-RPT-002, D-052), and ana
 names another module's tables (CLAUDE.md rule e).
 """
 
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
@@ -37,6 +38,17 @@ class Dimension:
     kind: DimensionKind
     label_prefix: str | None = None  # CODE only, e.g. "priority"
     reference: str | None = None  # REFERENCE only: "group", "site", "department", "user"…
+    # REQ-DSH-040: a field naming one person. None: every `reference="user"` field is one (deny
+    # by default, lane B), so a new person field is protected without anyone remembering to; a
+    # source opts one out only with `person=False` and its reason beside it.
+    person: bool | None = None
+
+    @property
+    def is_person(self) -> bool:
+        """Whether grouping or filtering by this field gives measures about one person."""
+        if self.person is not None:
+            return self.person
+        return self.kind == DimensionKind.REFERENCE and self.reference == "user"
 
 
 @dataclass(frozen=True)
@@ -50,6 +62,32 @@ class SmallGroups:
 
     counted: ColumnElement[Any]
     minimum: int
+    # D-202: dates only in whole calendar weeks or wider (this or last week or month; grouped by
+    # week, month, quarter or year), so two runs never differ by a day. Unless the filter pins
+    # `exempt[0]` to values in `exempt[1]` (a survey that is not anonymous).
+    whole_weeks: bool = False
+    exempt: tuple[str, frozenset[str]] | None = None
+    # D-203: with `whole_weeks`, only rows whose `closed_on` falls before the start of the current
+    # week count (closed periods only), so nothing answered this week shows until it is over.
+    closed_on: ColumnElement[Any] | None = None
+    # Lane B's #725 review: with `whole_weeks`, every date boundary (the cut-off, the week and
+    # month filters, the buckets) is in the tenant's zone, never the caller's, so moving the
+    # request's time zone cannot shift them. None: UTC.
+    zone: str | None = None
+
+
+@dataclass(frozen=True)
+class PeopleAccess:
+    """Who is viewing, and how far they may see measures about one named person (REQ-DSH-040).
+
+    `scope` is the viewer's broadest `reports.view_people_measures` grant: "all", "group" (the
+    records of their own support groups, `group_ids`) or None (only their own figures).
+    Analytics sets it from the subject for every source it hands out (runner.resolve_provider).
+    """
+
+    viewer_id: uuid.UUID
+    scope: str | None
+    group_ids: frozenset[uuid.UUID] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -70,6 +108,9 @@ class ReportingSource:
     # Results about people who were promised anonymity: small groups are never shown, and a
     # records export lists only rows that are not protected (D-199).
     small_groups: SmallGroups | None = None
+    # REQ-DSH-040: the viewer's right to measures about one person. None: not known, which
+    # counts as no right at all (the compiler refuses a per-person report outright).
+    people: PeopleAccess | None = None
 
 
 class SourceProvider(Protocol):

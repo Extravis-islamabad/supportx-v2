@@ -887,6 +887,8 @@ export const ur: LabelResource = {
     'ایک وقت میں زیادہ سے زیادہ تین سپورٹ رسائیاں کھلی رہ سکتی ہیں۔ پہلے ایک ختم کریں۔',
   'errors.field.support_ip_list_too_long': 'زیادہ سے زیادہ 20 پتے یا رینجز درج کریں۔',
   'errors.field.support_text_too_long': 'یہ بہت طویل ہے۔',
+  'errors.field.survey_dates_whole_weeks':
+    'گمنام سروے کے نتائج صرف مکمل ہو چکے ہفتے شمار کرتے ہیں: تاریخوں کو پچھلے ہفتے، اس مہینے یا پچھلے مہینے سے فلٹر کریں، اور ہفتے، مہینے، سہ ماہی یا سال کے لحاظ سے گروپ کریں۔ یہ ہفتہ ختم ہونے کے بعد دکھائی دے گا۔',
   'errors.field.survey_definition_conflict':
     'ایک اور فعال سروے پہلے ہی اس قسم کے ریکارڈ کے لیے ہے۔',
   'errors.field.system_calendar_fixed':
@@ -1294,6 +1296,8 @@ export const ur: LabelResource = {
   'errors.people_import_file_too_large': 'فائل 5 MB سے بڑی ہے۔',
   'errors.people_import_file_unsafe':
     'ورک بُک نہیں کھولی گئی: یہ اپنے سائز سے کہیں بڑی ہو جاتی ہے۔',
+  'errors.people_measures_not_permitted':
+    'یہ رپورٹ انفرادی افراد کے اعداد دکھاتی ہے، جو آپ کے لیے دستیاب نہیں۔',
   'errors.permission_denied': 'آپ کو یہ کرنے کی اجازت نہیں ہے۔',
   'errors.person_already_erased': 'اس فرد کا ڈیٹا مٹایا جا چکا ہے۔',
   'errors.person_erasure_in_progress':

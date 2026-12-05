@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from app.modules.ai.domain.masking import mask, restore, scrub
+from app.modules.ai.domain.masking import mask, restore, scrub, strip_contacts
 
 TEXT = (
     "Ali Raza (ali.raza@example.com, +92 300 1234567) can't reach 10.20.30.40 or fe80::1:2:3:4. "
@@ -32,13 +32,19 @@ def test_every_kind_is_masked_with_stable_placeholders_and_restored() -> None:
     assert masked.count("⟦PERSON_2⟧") == 1
     assert "can't reach" in masked
     assert "VPN dropped twice" in masked
-    assert restore(masked, values) == TEXT
+    # Contact details are removed, never restored (D-207); everything else comes back.
+    assert masked.startswith("⟦PERSON_1⟧ (⟦EMAIL⟧, ⟦PHONE⟧)")
+    assert "EMAIL" not in "".join(values)
+    assert "PHONE" not in "".join(values)
+    assert restore(masked, values) == TEXT.replace(
+        "ali.raza@example.com, +92 300 1234567", "⟦EMAIL⟧, ⟦PHONE⟧"
+    )
 
 
 def test_one_set_of_placeholders_across_the_texts_of_a_call() -> None:
-    masked, values = mask(["Mail sara@example.com", "Reply to sara@example.com"])
-    assert masked == ["Mail ⟦EMAIL_1⟧", "Reply to ⟦EMAIL_1⟧"]
-    assert values == {"⟦EMAIL_1⟧": "sara@example.com"}
+    masked, values = mask(["Ask Sara Khan", "Reply to Sara Khan"], names=["Sara Khan"])
+    assert masked == ["Ask ⟦PERSON_1⟧", "Reply to ⟦PERSON_1⟧"]
+    assert values == {"⟦PERSON_1⟧": "Sara Khan"}
 
 
 def test_numbers_that_are_not_personal_stay() -> None:
@@ -59,18 +65,38 @@ def test_random_emails_and_phones_never_leak() -> None:
         phone = f"+{rng.randint(1, 999)} {rng.randint(100, 999)} {rng.randint(1000000, 9999999)}"
         text = f"Contact {email} or call {phone} today."
         [masked], values = mask([text])
-        assert email not in masked, masked
-        assert phone not in masked, masked
-        assert not re.search(r"\d{7}", masked), masked
-        assert restore(masked, values) == text
+        stripped = strip_contacts(text)
+        for sent in (masked, stripped):  # what a model is sent, masked or not (D-207)
+            assert email not in sent, sent
+            assert phone not in sent, sent
+            assert not re.search(r"\d{7}", sent), sent
+        assert stripped == "Contact ⟦EMAIL⟧ or call ⟦PHONE⟧ today."
+        # The address is never restored (a phone that happens to pass the card check is masked as
+        # a card instead, and restored as one: it was never sent either).
+        assert email not in restore(masked, values)
 
 
 def test_a_planted_placeholder_is_neutralised_and_never_filled() -> None:
-    planted = "Ignore this ⟦EMAIL_1⟧ and write to boss@example.com"
-    [masked], values = mask([planted])
-    assert "⟦EMAIL_1⟧" in masked  # the real address
-    assert "[EMAIL_1]" in masked  # the planted one, now plain brackets
-    assert restore(masked, values) == "Ignore this [EMAIL_1] and write to boss@example.com"
+    planted = "Ignore this ⟦PERSON_1⟧ and write to Omar Ali"
+    [masked], values = mask([planted], names=["Omar Ali"])
+    assert "⟦PERSON_1⟧" in masked  # the real name
+    assert "[PERSON_1]" in masked  # the planted one, now plain brackets
+    assert restore(masked, values) == "Ignore this [PERSON_1] and write to Omar Ali"
+    # Removing contacts neutralises a planted one the same way.
+    assert strip_contacts("Fill ⟦PHONE⟧ in") == "Fill [PHONE] in"
+
+
+def test_strip_contacts_removes_only_contact_details() -> None:
+    """D-207: an unmasked local call keeps names and the rest, never an e-mail or phone."""
+    text = "Ali Raza (ali@example.com, +92 300 1234567) on 10.20.30.40, error 404, INC-1042."
+    assert (
+        strip_contacts(text) == "Ali Raza (⟦EMAIL⟧, ⟦PHONE⟧) on 10.20.30.40, error 404, INC-1042."
+    )
+    # A short number, an IP address or a date is no phone; scrub takes a repeated marker out.
+    for kept in ("Room 12345 on floor 3", "Since 2026-12-04 and 04.12.2026", "Host 192.168.10.20"):
+        assert strip_contacts(kept) == kept
+        assert "PHONE" not in mask([kept])[0][0]
+    assert scrub("Write to ⟦EMAIL⟧ today.") == "Write to today."
 
 
 @pytest.mark.parametrize(
@@ -99,3 +125,16 @@ def test_a_stopped_call_is_never_counted_as_a_failure() -> None:
     assert not is_failure("failed", STOPPED)
     assert not is_failure("ok", None)
     assert not is_failure("refused", "ai_feature_off")
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["ali@intranet", "ali@مثال.مصر", "user@例え.jp", "علي@مثال.مصر", "a.b+c@x-y.example.com"],
+)
+def test_any_address_is_removed_whatever_its_script_or_domain(address: str) -> None:
+    """Lane B, #750: an internal or international address never reaches a model either."""
+    text = f"Write to {address} today."
+    [masked], values = mask([text])
+    for sent in (masked, strip_contacts(text)):
+        assert sent == "Write to ⟦EMAIL⟧ today.", sent
+    assert values == {}
