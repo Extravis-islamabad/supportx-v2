@@ -3480,12 +3480,22 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   tests/db/test_cmdb_029_printer_scope.py), 300 assets moved with the life-cycle refusals listed
   and left unchanged and progress per batch (051 AC1-2), the PO link kept on a merge (052 AC1);
   unit tests app/modules/{assets,cmdb}/tests/test_live_list_narrowing.py. **Open:** CMDB-029's
-  global search (no search module exists), the state criterion (backend small, plus the admin
-  Records tab's options), user-attribute criteria ("their own department") and advanced
+  global search (no search module exists; the state criterion is closed below), user-attribute criteria ("their own department") and advanced
   field/operator/value criteria (ADR-053 follow-up, large); AST-051's bulk depreciation, scan now
   and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's loans and
   licence allocations moving to the survivor; AST-053's field mapping, imports of licences,
   contracts and POs, and Appendix A's 50 MB with no row cap (interim 25 MB and 20,000 rows).
+- [x] **REQ-CMDB-029 Release 1 slice — a state criterion (no migration: `criteria` is JSONB
+  with no key CHECK, 0183):** fine-grained rules (ADR-053) may name `state_ids` for assets
+  (`assets.state_id`) and CIs (`cmdb_cis.state_id`), ANDed with the other criteria. On save each
+  module checks its own states through the criteria port's new `check` (another tenant's or a
+  removed state: 422 `criterion_invalid`). The Records tab offers a States pick per resource
+  (asset states or CI states) and every rule summary, the person's "rules that apply" too, names
+  the values (en/ar/ur). A rule change already tells each holder of the role, directly or through
+  a group, `access.changed` on their own channel, and the console then asks for its list
+  channels again (vitest). "Managing group" was already on main (0183, D-172). The ID-free
+  `.signal` list channel for narrowed people came with #752. **Open:** an admin guide for the
+  rules (none covers them yet).
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 

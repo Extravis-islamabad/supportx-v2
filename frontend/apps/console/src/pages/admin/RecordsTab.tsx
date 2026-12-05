@@ -1,45 +1,21 @@
-import {
-  Alert,
-  App,
-  Button,
-  Card,
-  Flex,
-  Form,
-  Modal,
-  Select,
-  Space,
-  Spin,
-  Tag,
-  Typography,
-} from 'antd';
-import { useMemo, useState } from 'react';
+import { Alert, App, Button, Card, Flex, Form, Modal, Select, Space, Spin, Typography } from 'antd';
+import { useState } from 'react';
 
 import {
   ApiError,
   resourceAccessKeys,
-  useAssetProductTypes,
-  useCiTypes,
   useResourceCriteria,
   useResourceRules,
   useSaveResourceRule,
-  useUnits,
   type AccessResource,
   type ResourceRule,
 } from '@supportx/api-client';
-import { useListFormat } from '@supportx/labels';
 import { refreshList, useListChannel } from '@supportx/realtime';
-import {
-  FormProblem,
-  useAccess,
-  useAppearance,
-  useFormProblem,
-  useLabel,
-  useLicence,
-} from '@supportx/ui';
+import { FormProblem, useAccess, useFormProblem, useLabel, useLicence } from '@supportx/ui';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { nameOf as ciName } from '../cmdb/names';
-import { nameOf as productTypeName } from './assets/shared';
+import { useRuleChoices, type Option } from './resourceAccessChoices';
+import { RuleSummary } from './RuleSummary';
 
 // ADR-053: which assets and CIs a role shows, narrow-only (D-172). A rule names what passes;
 // every criterion it names must hold, a role's rules add up, and the server decides everything.
@@ -47,43 +23,8 @@ import { nameOf as productTypeName } from './assets/shared';
 const RESOURCES: AccessResource[] = ['ci', 'asset'];
 type Criteria = Record<string, string[] | string>;
 
-interface Option {
-  value: string;
-  label: string;
-}
-
-/** Each criterion's choices, by key: types, sites, groups (ceilings come from the server). */
-function useChoices(): Record<string, Option[]> {
-  const t = useLabel();
-  const { locale } = useAppearance();
-  const { can } = useAccess();
-  const ciTypes = useCiTypes();
-  const productTypes = useAssetProductTypes();
-  const sites = useUnits('sites', can('sites.view'));
-  const groups = useUnits('groups', can('groups.view'));
-  return useMemo(() => {
-    const units = (found: readonly { id: string; name: string }[] | undefined): Option[] =>
-      (found ?? []).map((u) => ({ value: u.id, label: u.name }));
-    const groupOptions = units(groups.data);
-    return {
-      type_ids: (ciTypes.data?.items ?? []).map((x) => ({
-        value: x.id,
-        label: ciName(t, locale, x, 'cmdb_ci_type'),
-      })),
-      product_type_ids: (productTypes.data ?? []).map((x) => ({
-        value: x.id,
-        label: productTypeName(x.names, locale),
-      })),
-      site_ids: units(sites.data),
-      owner_group_ids: groupOptions,
-      managed_by_group_ids: groupOptions,
-    };
-  }, [ciTypes.data, productTypes.data, sites.data, groups.data, t, locale]);
-}
-
 export function RecordsTab({ roleId }: { roleId: string }) {
   const t = useLabel();
-  const list = useListFormat();
   const { message, modal } = App.useApp();
   const { can } = useAccess();
   const licence = useLicence();
@@ -92,7 +33,7 @@ export function RecordsTab({ roleId }: { roleId: string }) {
   const rules = useResourceRules(roleId);
   const save = useSaveResourceRule(roleId);
   const problem = useFormProblem();
-  const choices = useChoices();
+  const choices = useRuleChoices();
   const [editing, setEditing] = useState<{ resource: AccessResource; rule?: ResourceRule }>();
   // Live: a rule set elsewhere (another admin, another tab) shows here at once.
   useListChannel(
@@ -105,9 +46,6 @@ export function RecordsTab({ roleId }: { roleId: string }) {
   const manage = can('roles.manage');
   // A lapsed plan keeps every rule applied; rules can only be viewed and removed (ADR-053 §5).
   const licensed = licence.has('fine_grained_access');
-
-  const nameOfValue = (key: string, value: string): string =>
-    choices[key]?.find((o) => o.value === value)?.label ?? t('resource_access.unknown_value');
 
   const remove = (rule: ResourceRule) => {
     modal.confirm({
@@ -183,18 +121,7 @@ export function RecordsTab({ roleId }: { roleId: string }) {
                     wrap
                     data-testid={`records-rule-${rule.id}`}
                   >
-                    <Flex gap={4} wrap>
-                      {Object.entries(rule.criteria).map(([key, value]) => (
-                        <Tag key={key}>
-                          {t(`resource_access_criterion.${key}`)}:{' '}
-                          <bdi>
-                            {Array.isArray(value)
-                              ? list(value.map((v) => nameOfValue(key, String(v))))
-                              : t(`cmdb_impact.${String(value)}`)}
-                          </bdi>
-                        </Tag>
-                      ))}
-                    </Flex>
+                    <RuleSummary resource={resource} criteria={rule.criteria} choices={choices} />
                     {manage && (
                       <Space>
                         {licensed && (
@@ -233,7 +160,7 @@ export function RecordsTab({ roleId }: { roleId: string }) {
           offered={(
             criteria.data?.find((c) => c.resource === editing.resource)?.criteria ?? []
           ).map((c) => ({ ...c, values: c.values ?? [] }))}
-          choices={choices}
+          choices={choices[editing.resource]}
           onClose={() => {
             setEditing(undefined);
           }}
@@ -273,7 +200,7 @@ function RuleDialog({
   resource: AccessResource;
   rule: ResourceRule | undefined;
   offered: { key: string; kind: string; values: string[] }[];
-  choices: Record<string, Option[]>;
+  choices: Record<string, Option[] | undefined>;
   onClose: () => void;
   onSave: (criteria: Criteria) => Promise<unknown>;
 }) {
