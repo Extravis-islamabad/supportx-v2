@@ -26,18 +26,33 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
   days). Recently discovered stays empty until discovery is set up; the list says so.
 - **Views** opens the views drawer. There you can:
   - **star a view** to make it a favourite: favourites come first in the View box;
-  - **save the list as it is filtered now** (the type chosen in the tree and the search) as a
-    view of your own, with a name;
+  - **save the list as it is filtered now** (the type chosen in the tree, the search and the
+    columns shown) as a view of your own, with a name; opening the view later shows those
+    columns;
+  - **rename** a view you saved: if you changed it in another window first, the drawer says so
+    and keeps the name you typed, and saving again renames it;
   - **remove** a view you saved.
-- Your views, stars and column widths are yours only. They follow you to your other windows at
+- Your views, stars, columns and column widths are yours only. They follow you to your other windows at
   once.
 - The list's link keeps the view and the type, so you can bookmark or share it. Whoever opens it
   still sees only the assets they are allowed to see.
 
 ## Columns
 
-- The list shows the asset tag, name, user, department, parent asset, product, product type,
-  state, site and serial number.
+- Until you choose otherwise, the list shows the asset tag, name, user, department, parent
+  asset, product, product type, site, serial number and state.
+- **Columns** (beside **Views**) opens the column chooser for the view you are on:
+  - **Add a column**: search the other columns (barcode or QR value, location, acquired on,
+    warranty ends on, expires on, cost centre, GL code, loanable, added on, last changed) and add
+    one. People who may see asset costs can also add the purchase price, purchase tax and
+    purchase total; nobody else is offered them or sees them, even in a view that kept them.
+  - **Move a column earlier or later** with its arrow buttons, or **remove** it. The asset tag
+    always comes first, and the name always shows.
+  - **Default columns** goes back to the list above.
+- The choice is kept for you, per view, and shows at once in your other windows. The trash
+  always shows the default columns.
+- On wide screens the asset tag stays in place at the start of the row while you scroll
+  sideways, and so does the state at the end while it is the last column.
 - Drag a column's edge, or focus it and use the arrow keys, to make it wider or narrower. The
   widths are kept for you, per view. **Reset widths** puts them back.
 

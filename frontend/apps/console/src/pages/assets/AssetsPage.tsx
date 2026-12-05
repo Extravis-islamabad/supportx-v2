@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ApartmentOutlined } from '@ant-design/icons';
 import { App, Button, Flex, Grid, Input, Select, Table, Typography } from 'antd';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import {
@@ -20,6 +20,9 @@ import {
   useStructure,
   sharedListKeys,
   listSettingKey,
+  useListSetting,
+  useSaveListSetting,
+  type ListColumn,
   type AssetBulkMatching,
   type AssetRecord,
   type FilterExpression,
@@ -45,6 +48,7 @@ import {
   useAccess,
   useAppearance,
   useColumnWidths,
+  useDateTime,
   useLabel,
   useLicence,
   WriteButton,
@@ -69,13 +73,17 @@ import { AssetFields } from './AssetForm';
 import { bodyOf, draftOf, type AssetDraft } from './draft';
 import { useAssetSaveProblems } from './problems';
 import { SelectPageBox } from '../incidents/list/ColumnChooser';
+import { AssetColumnChooser } from './AssetColumns';
+import { columnCatalogue, FIRST_COLUMN, shownColumns, type AssetColumnKey } from './columns';
+import { NO_AMOUNT } from './money';
 import { MyExportsButton } from '../reports/exports';
 
 /**
  * The asset list (WP-049a s2; WP-049b s4a, REQ-AST-047): the product type tree beside the list
  * (a node lists its types and every type below, with counts), built-in views, your saved views
- * and favourites, search by name or any identifier, the trash. The default columns are the
- * spec's; each person's widths are kept per view (the shared list-settings store). It follows
+ * and favourites, search by name or any identifier, the trash. Each view shows the columns its
+ * person chose and ordered (the spec's default set until then), with their widths, kept per
+ * view in the shared list-settings store. It follows
  * the asset list channel live (and the catalogue broadcast for names), so another person's
  * change shows without a refresh.
  *
@@ -99,6 +107,19 @@ const OWN_WIDTHS: Record<string, number> = {
   site: 180,
   serial: 150,
   state: 140,
+  barcode: 160,
+  location: 170,
+  acquired_on: 140,
+  warranty_expires_on: 150,
+  expires_on: 140,
+  cost_centre: 140,
+  gl_code: 120,
+  loanable: 110,
+  created_at: 170,
+  updated_at: 170,
+  purchase_price: 140,
+  purchase_tax: 130,
+  purchase_total: 140,
 };
 const SELECT_WIDTH = 48;
 const RESTORE_WIDTH = 120;
@@ -123,7 +144,7 @@ function branchIds(nodes: TypeNode[], id: string): string[] {
 
 export function AssetsPage() {
   const t = useLabel();
-  const { locale } = useAppearance();
+  const { locale, intlLocale } = useAppearance();
   const access = useAccess();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -226,7 +247,7 @@ export function AssetsPage() {
   const { setLoanable } = useLoanActions();
   const { message, modal } = App.useApp();
   const tree = useMemo(() => typeTree(types.data ?? []), [types.data]);
-  const titles: Record<string, string> = {
+  const titles: Record<AssetColumnKey, string> = {
     tag: t('assets.record.tag'),
     name: t('assets.record.name'),
     user: t('assets.list.user'),
@@ -239,17 +260,53 @@ export function AssetsPage() {
     // Last, pinned at the end side on wide screens: the state stays in sight, and its edge
     // shows that more columns lie under it (the sideways-scroll cue).
     state: t('assets.record.state'),
+    barcode: t('assets.record.barcode'),
+    location: t('assets.record.location'),
+    acquired_on: t('assets.record.acquired_on'),
+    warranty_expires_on: t('assets.record.warranty_expires_on'),
+    expires_on: t('assets.record.expires_on'),
+    cost_centre: t('assets.record.cost_centre'),
+    gl_code: t('assets.record.gl_code'),
+    loanable: t('assets.record.loanable'),
+    created_at: t('assets.columns.created_at'),
+    updated_at: t('assets.columns.updated_at'),
+    purchase_price: t('assets.record.purchase_price'),
+    purchase_tax: t('assets.record.purchase_tax'),
+    purchase_total: t('assets.columns.purchase_total'),
+  };
+  const titleOf = (key: string): string => (titles as Record<string, string>)[key] ?? '';
+  // REQ-AST-047: each view shows the columns its person chose (the default set until then), in
+  // their order; money only with assets.view_financials (D-157 2b). Kept with the widths, per
+  // person and view, in the shared store (a saved view's own row); not in the trash.
+  const seesMoney = access.can('assets.view_financials');
+  const setting = useListSetting(view, allowed && !trash, 'assets');
+  const saveSetting = useSaveListSetting('assets');
+  const shown: ListColumn[] = shownColumns(trash ? undefined : setting.data?.columns, seesMoney);
+  const shownKeys = shown.map((c) => c.key);
+  const storeColumns = (columns: ListColumn[]) => {
+    saveSetting.mutate(
+      {
+        viewKey: view,
+        setting: {
+          columns,
+          sort: setting.data?.sort ?? null,
+          page_size: setting.data?.page_size ?? 50,
+        },
+      },
+      { onError: reportError },
+    );
   };
   // Each person's widths per view, kept for them (the shared store; not in the trash).
   const widths = useColumnWidths({
     kind: 'assets',
     viewKey: view,
     enabled: allowed && !trash,
-    keys: Object.keys(titles),
+    keys: shownKeys,
     defaults: OWN_WIDTHS,
     minWidths: { name: 160 },
-    label: (key) => t('layout.resize_column', { column: titles[key] ?? '' }),
+    label: (key) => t('layout.resize_column', { column: titleOf(key) }),
   });
+  const dates = useDateTime();
   // Pinned columns from md up only: on a phone they would take most of the width. Ant Design's
   // table reads `left` as the start side: in Arabic and Urdu it pins them on the right itself.
   const startSide: 'left' | undefined = narrow ? undefined : 'left';
@@ -265,7 +322,9 @@ export function AssetsPage() {
           ?.name ?? '');
   // The list as filtered now, as the list API's filter: what "save as a view" keeps.
   const currentFilter = (): Record<string, unknown> | null => {
-    const parts: Record<string, unknown>[] = [];
+    // The saved view's own filter stays in: a search or a tree node narrows the view, never
+    // replaces it (else "save as a view" and the export would take more than the list shows).
+    const parts: Record<string, unknown>[] = savedView?.filter == null ? [] : [savedView.filter];
     if (typeId !== undefined) {
       parts.push({ field: 'product_type_id', op: 'in', value: branchIds(tree, typeId) });
     }
@@ -279,21 +338,29 @@ export function AssetsPage() {
         })),
       });
     }
-    if (parts.length === 0) return savedView?.filter ?? null;
+    if (parts.length === 0) return null;
     return parts.length === 1 ? (parts[0] ?? null) : { and: parts };
   };
+  // The tag pinned at the start; the state at the end while it is the last column (a pinned
+  // column in the middle would cover the ones beside it).
+  const lastKey = shownKeys[shownKeys.length - 1];
   const column = (key: string) => ({
     key,
-    title: titles[key],
+    title: titleOf(key),
     width: widths.width(key),
-    fixed: key === 'tag' ? startSide : key === 'state' && !trash ? endSide : undefined,
+    fixed:
+      key === FIRST_COLUMN
+        ? startSide
+        : key === 'state' && key === lastKey && !trash
+          ? endSide
+          : undefined,
     onHeaderCell: () => widths.header(key),
   });
   // The table's own width: it scrolls inside its box when the box is narrower (never the page).
   const tableWidth =
     (selectable ? SELECT_WIDTH : 0) +
     (trash ? RESTORE_WIDTH : 0) +
-    Object.keys(titles).reduce((sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key] ?? 0), 0);
+    shownKeys.reduce((sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key] ?? 0), 0);
   const typeName = (id: string) => {
     const found = types.data?.find((x) => x.id === id);
     return found === undefined ? '' : nameOf(found.names, locale);
@@ -301,6 +368,51 @@ export function AssetsPage() {
   const stateName = (id: string) => {
     const found = states.data?.find((x) => x.id === id);
     return found === undefined ? '' : nameOf(found.names, locale);
+  };
+  // In the asset's own currency, as its purchase card shows it; a dash while unknown.
+  const money = (asset: AssetRecord, amount: string | null | undefined): string =>
+    amount == null
+      ? NO_AMOUNT
+      : new Intl.NumberFormat(
+          intlLocale,
+          asset.currency === null
+            ? { minimumFractionDigits: 2 }
+            : { style: 'currency', currency: asset.currency },
+        ).format(Number(amount));
+  const text = (value: string | null | undefined, dir: 'auto' | 'ltr' = 'auto') => (
+    <CellText>
+      <bdi dir={dir}>{value ?? ''}</bdi>
+    </CellText>
+  );
+  // What each column shows for an asset.
+  const cells: Record<AssetColumnKey, (asset: AssetRecord) => ReactNode> = {
+    tag: (asset) => (
+      <bdi dir="ltr" data-testid={`asset-row-${asset.id}`}>
+        {asset.tag ?? ''}
+      </bdi>
+    ),
+    name: (asset) => <CellText title={asset.name}>{asset.name}</CellText>,
+    user: (asset) => text(nameIn('people', asset.owner_user_id)),
+    department: (asset) => text(departmentName(asset.department_id)),
+    parent: (asset) => <bdi dir="auto">{nameIn('parents', asset.parent_asset_id)}</bdi>,
+    product: (asset) => text(nameIn('products', asset.product_id)),
+    type: (asset) => <CellText>{typeName(asset.product_type_id)}</CellText>,
+    site: (asset) => (asset.site_id == null ? '' : <bdi dir="auto">{siteName(asset.site_id)}</bdi>),
+    serial: (asset) => <bdi dir="ltr">{asset.serial_number ?? ''}</bdi>,
+    state: (asset) => <ToneTag tone="default">{stateName(asset.state_id)}</ToneTag>,
+    barcode: (asset) => text(asset.barcode, 'ltr'),
+    location: (asset) => text(asset.location),
+    acquired_on: (asset) => dates.formatDay(asset.acquired_on),
+    warranty_expires_on: (asset) => dates.formatDay(asset.warranty_expires_on),
+    expires_on: (asset) => dates.formatDay(asset.expires_on),
+    cost_centre: (asset) => text(asset.cost_centre),
+    gl_code: (asset) => text(asset.gl_code, 'ltr'),
+    loanable: (asset) => (asset.loanable ? t('assets.admin.yes') : t('assets.admin.no')),
+    created_at: (asset) => dates.format(asset.created_at),
+    updated_at: (asset) => dates.format(asset.updated_at),
+    purchase_price: (asset) => money(asset, asset.purchase_price),
+    purchase_tax: (asset) => money(asset, asset.purchase_tax),
+    purchase_total: (asset) => money(asset, asset.purchase_total),
   };
   const save = () => {
     if (adding === undefined) return;
@@ -591,6 +703,18 @@ export function AssetsPage() {
               >
                 {t('assets.views.manage')}
               </Button>
+              {/* REQ-AST-047: this view's columns, chosen and ordered (not in the trash). */}
+              {!trash && (
+                <AssetColumnChooser
+                  columns={shown}
+                  catalogue={columnCatalogue(seesMoney)}
+                  title={titleOf}
+                  onChange={storeColumns}
+                  onReset={() => {
+                    storeColumns([]);
+                  }}
+                />
+              )}
             </Flex>
           }
           search={
@@ -638,6 +762,8 @@ export function AssetsPage() {
         choices={choices}
         current={view}
         filter={currentFilter()}
+        // The view's columns as shown now (nothing kept: the default set, saved as such).
+        columns={trash || (setting.data?.columns.length ?? 0) === 0 ? [] : shown}
         onSaved={(key) => {
           setParam('view', key);
         }}
@@ -748,73 +874,10 @@ export function AssetsPage() {
               style: { cursor: !trash ? 'pointer' : undefined },
             })}
             columns={[
-              {
-                ...column('tag'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <bdi dir="ltr" data-testid={`asset-row-${asset.id}`}>
-                    {asset.tag ?? ''}
-                  </bdi>
-                ),
-              },
-              {
-                ...column('name'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <CellText title={asset.name}>{asset.name}</CellText>
-                ),
-              },
-              {
-                ...column('user'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <CellText>
-                    <bdi dir="auto">{nameIn('people', asset.owner_user_id)}</bdi>
-                  </CellText>
-                ),
-              },
-              {
-                ...column('department'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <CellText>
-                    <bdi dir="auto">{departmentName(asset.department_id)}</bdi>
-                  </CellText>
-                ),
-              },
-              {
-                ...column('parent'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <bdi dir="auto">{nameIn('parents', asset.parent_asset_id)}</bdi>
-                ),
-              },
-              {
-                ...column('product'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <CellText>
-                    <bdi dir="auto">{nameIn('products', asset.product_id)}</bdi>
-                  </CellText>
-                ),
-              },
-              {
-                ...column('type'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <CellText>{typeName(asset.product_type_id)}</CellText>
-                ),
-              },
-              {
-                ...column('site'),
-                render: (_: unknown, asset: AssetRecord) =>
-                  asset.site_id == null ? '' : <bdi dir="auto">{siteName(asset.site_id)}</bdi>,
-              },
-              {
-                ...column('serial'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <bdi dir="ltr">{asset.serial_number ?? ''}</bdi>
-                ),
-              },
-              {
-                ...column('state'),
-                render: (_: unknown, asset: AssetRecord) => (
-                  <ToneTag tone="default">{stateName(asset.state_id)}</ToneTag>
-                ),
-              },
+              ...shownKeys.map((key) => ({
+                ...column(key),
+                render: (_: unknown, asset: AssetRecord) => cells[key as AssetColumnKey](asset),
+              })),
               ...(trash
                 ? [
                     {
