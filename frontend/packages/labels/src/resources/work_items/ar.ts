@@ -2001,6 +2001,13 @@ export const ar: LabelResource = {
   'portal.next.home': 'انتقل إلى الصفحة الرئيسية',
   'portal.next.title': 'تم إرسال {{id}}.',
   'portal.next.waiting_for': 'ينتظر موافقة {{names}}.',
+  'portal.preview.banner': 'معاينة البوابة بصفة {{name}}. للقراءة فقط، ولا تتحدث تلقائيًا.',
+  'portal.preview.ended_hint': 'يمكنك إغلاق علامة التبويب هذه.',
+  'portal.preview.last_minute': 'بقيت دقيقة واحدة. ',
+  'portal.preview.link_used':
+    'انتهت صلاحية رابط المعاينة هذا أو سبق استخدامه. ابدأ المعاينة من جديد من وحدة التحكم.',
+  'portal.preview.not_available': 'غير متاح أثناء المعاينة',
+  'portal.preview.time_left': 'متبقٍ {{time}}',
   'portal.report.add_files': 'إضافة ملفات',
   'portal.report.description': 'التفاصيل',
   'portal.report.description_hint': 'ماذا حدث، ومنذ متى، وما الذي جربته بالفعل',

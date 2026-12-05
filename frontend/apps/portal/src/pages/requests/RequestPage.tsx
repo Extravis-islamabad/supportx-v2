@@ -26,6 +26,8 @@ import {
 
 import { PortalStatusTag } from './PortalStatusTag';
 import { RequesterActions } from './RequesterActions';
+import { PreviewLocked } from '../../preview/PreviewLocked';
+import { usePreviewMode } from '../../preview/previewMode';
 
 const COMMENT_MAX = 200_000;
 
@@ -37,6 +39,7 @@ const COMMENT_MAX = 200_000;
  */
 export function RequestPage() {
   const t = useLabel();
+  const preview = usePreviewMode(); // PRT-032: files stay closed in a preview
   const { id = '' } = useParams();
   const queryClient = useQueryClient();
   const { format, relative } = useDateTime();
@@ -175,26 +178,30 @@ export function RequestPage() {
             </Flex>
           ) : (
             <Space wrap style={{ marginTop: 12 }}>
-              <Button
-                type="primary"
-                size="large"
-                loading={answer.isPending}
-                onClick={() => {
-                  answer.mutate(null, { onError: reportError });
-                }}
-                data-testid="portal-fix-confirm"
-              >
-                {t('portal.fix.confirm')}
-              </Button>
-              <Button
-                size="large"
-                onClick={() => {
-                  setRejecting(true);
-                }}
-                data-testid="portal-fix-reject"
-              >
-                {t('portal.fix.reject')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  type="primary"
+                  size="large"
+                  loading={answer.isPending}
+                  onClick={() => {
+                    answer.mutate(null, { onError: reportError });
+                  }}
+                  data-testid="portal-fix-confirm"
+                >
+                  {t('portal.fix.confirm')}
+                </Button>
+              </PreviewLocked>
+              <PreviewLocked>
+                <Button
+                  size="large"
+                  onClick={() => {
+                    setRejecting(true);
+                  }}
+                  data-testid="portal-fix-reject"
+                >
+                  {t('portal.fix.reject')}
+                </Button>
+              </PreviewLocked>
             </Space>
           )}
         </Card>
@@ -224,13 +231,16 @@ export function RequestPage() {
         {files.length === 0 && !canAttach && <EmptyText>{t('files.empty')}</EmptyText>}
         <Attachments
           files={files}
-          target={canAttach ? { ownerType: 'work_item', ownerId: item.id } : null}
+          target={
+            canAttach && preview === null ? { ownerType: 'work_item', ownerId: item.id } : null
+          }
           onStored={() => {
             void queryClient.invalidateQueries({
               queryKey: queryKeys.files.record('incident', item.id),
             });
           }}
           camera
+          lockedReason={preview === null ? undefined : t('portal.preview.not_available')}
           testId="portal-files"
         />
       </section>
@@ -269,24 +279,26 @@ export function RequestPage() {
               placeholder={t('portal.conversation.reply')}
               testId="portal-reply"
             />
-            <Button
-              type="primary"
-              size="large"
-              style={{ alignSelf: 'flex-start' }}
-              disabled={draft.replace(/<[^>]*>/g, '').trim() === ''}
-              loading={reply.isPending}
-              onClick={() => {
-                reply.mutate(draft, {
-                  onSuccess: () => {
-                    setDraft('');
-                  },
-                  onError: reportError,
-                });
-              }}
-              data-testid="portal-reply-send"
-            >
-              {t('portal.conversation.send')}
-            </Button>
+            <PreviewLocked>
+              <Button
+                type="primary"
+                size="large"
+                style={{ alignSelf: 'flex-start' }}
+                disabled={draft.replace(/<[^>]*>/g, '').trim() === ''}
+                loading={reply.isPending}
+                onClick={() => {
+                  reply.mutate(draft, {
+                    onSuccess: () => {
+                      setDraft('');
+                    },
+                    onError: reportError,
+                  });
+                }}
+                data-testid="portal-reply-send"
+              >
+                {t('portal.conversation.send')}
+              </Button>
+            </PreviewLocked>
           </Flex>
         )}
       </section>

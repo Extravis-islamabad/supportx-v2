@@ -9,6 +9,7 @@ import {
   type KbVoteReason,
 } from '@supportx/api-client';
 import { FormProblem, lengthLimit, useFormProblem, useLabel } from '@supportx/ui';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 // "Did this help?" for requesters (REQ-KB-069, WP-060 S2): one answer per reader and published
 // version, which they may change. A "no" may say why; the comment never names who wrote it.
@@ -84,26 +85,30 @@ export function HelpfulVote({
           <Typography.Text strong id="portal-kb-vote-question">
             {t('knowledge.vote.question')}
           </Typography.Text>
-          <Button
-            icon={<LikeOutlined />}
-            loading={vote.isPending && !why}
-            onClick={() => {
-              send(true);
-            }}
-            data-testid="portal-kb-vote-yes"
-          >
-            {t('knowledge.vote.yes')}
-          </Button>
-          <Button
-            icon={<DislikeOutlined />}
-            aria-expanded={why}
-            onClick={() => {
-              setWhy(true);
-            }}
-            data-testid="portal-kb-vote-no"
-          >
-            {t('knowledge.vote.no')}
-          </Button>
+          <PreviewLocked>
+            <Button
+              icon={<LikeOutlined />}
+              loading={vote.isPending && !why}
+              onClick={() => {
+                send(true);
+              }}
+              data-testid="portal-kb-vote-yes"
+            >
+              {t('knowledge.vote.yes')}
+            </Button>
+          </PreviewLocked>
+          <PreviewLocked>
+            <Button
+              icon={<DislikeOutlined />}
+              aria-expanded={why}
+              onClick={() => {
+                setWhy(true);
+              }}
+              data-testid="portal-kb-vote-no"
+            >
+              {t('knowledge.vote.no')}
+            </Button>
+          </PreviewLocked>
         </Flex>
         {why && (
           <Flex vertical gap={8} data-testid="portal-kb-vote-why">

@@ -57,6 +57,11 @@ export interface AttachmentsProps {
   staffOnly?: boolean;
   /** Smaller drop zone (inside a composer). */
   compact?: boolean;
+  /**
+   * Why files cannot be opened here (a portal preview, PRT-032: "Not available while
+   * previewing"): previews and downloads are disabled with this tooltip and no link is made.
+   */
+  lockedReason?: string;
   /** Also offer "Take a photo": the phone's camera, straight into the upload (REQ-PRT-022). */
   camera?: boolean;
   testId?: string;
@@ -98,6 +103,7 @@ export function Attachments({
   canRescan = false,
   staffOnly = false,
   compact = false,
+  lockedReason,
   camera = false,
   testId = 'attachments',
 }: AttachmentsProps) {
@@ -156,9 +162,10 @@ export function Attachments({
               data-testid={`file-${file.id}`}
               actions={[
                 file.previewable && (
-                  <Tooltip title={t('files.preview')} key="preview">
+                  <Tooltip title={lockedReason ?? t('files.preview')} key="preview">
                     <Button
                       type="text"
+                      disabled={lockedReason !== undefined}
                       icon={<EyeOutlined />}
                       aria-label={`${t('files.preview')}: ${file.name}`}
                       onClick={() => {
@@ -168,9 +175,10 @@ export function Attachments({
                   </Tooltip>
                 ),
                 file.openable && (
-                  <Tooltip title={t('files.download')} key="download">
+                  <Tooltip title={lockedReason ?? t('files.download')} key="download">
                     <Button
                       type="text"
+                      disabled={lockedReason !== undefined}
                       icon={<DownloadOutlined />}
                       aria-label={`${t('files.download')}: ${file.name}`}
                       onClick={() => void download(file)}

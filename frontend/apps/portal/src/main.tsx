@@ -4,10 +4,15 @@ import { createRoot } from 'react-dom/client';
 import { setClientApp } from '@supportx/api-client';
 
 import { App } from './App';
+import { restorePreview, takeHandoff } from './preview/state';
 
 // Every call says which app made it from the very first one (/auth/me included): the server
 // refuses the console to requester-only people even on a shared host (D-129).
 setClientApp('portal');
+// PRT-032: first of all, the console's one-time handoff leaves the address (kept in memory), and
+// this tab's preview, if any, is restored so every call from the first carries it.
+takeHandoff();
+restorePreview();
 
 const container = document.getElementById('root');
 if (container === null) {

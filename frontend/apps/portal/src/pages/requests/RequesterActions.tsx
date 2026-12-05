@@ -8,6 +8,7 @@ import {
   type PortalIncident,
 } from '@supportx/api-client';
 import { lengthLimit, reportError, RichTextField, useLabel } from '@supportx/ui';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 const REASON_MAX = 2000;
 const SUBJECT_MAX = 250;
@@ -88,14 +89,16 @@ export function RequesterActions({ item }: { item: PortalIncident }) {
         ) : (
           mode !== 'off' && (
             <Space>
-              <Button
-                onClick={() => {
-                  setAsking(true);
-                }}
-                data-testid="portal-cancel-open"
-              >
-                {t(mode === 'direct' ? 'portal.cancel.direct' : 'portal.cancel.ask')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  onClick={() => {
+                    setAsking(true);
+                  }}
+                  data-testid="portal-cancel-open"
+                >
+                  {t(mode === 'direct' ? 'portal.cancel.direct' : 'portal.cancel.ask')}
+                </Button>
+              </PreviewLocked>
               <Typography.Text type="secondary">
                 {t(mode === 'direct' ? 'portal.cancel.direct_hint' : 'portal.cancel.ask_hint')}
               </Typography.Text>
@@ -144,15 +147,17 @@ export function RequesterActions({ item }: { item: PortalIncident }) {
               >
                 {t('actions.cancel')}
               </Button>
-              <Button
-                type="primary"
-                loading={edit.isPending}
-                disabled={fields.includes('subject') && subject.trim() === ''}
-                onClick={sendEdit}
-                data-testid="portal-edit-save"
-              >
-                {t('portal.edit.save')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  type="primary"
+                  loading={edit.isPending}
+                  disabled={fields.includes('subject') && subject.trim() === ''}
+                  onClick={sendEdit}
+                  data-testid="portal-edit-save"
+                >
+                  {t('portal.edit.save')}
+                </Button>
+              </PreviewLocked>
             </Space>
           </Flex>
         )}
