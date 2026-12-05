@@ -2711,8 +2711,8 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   - **Open:** the spec's other bulk actions
     (change product as such, add to group and loanable stay synchronous, depreciation, labels,
     scan now), field mapping in the import wizard (fixed headings for now), imports of licences,
-    CIs, contracts and POs (their modules), loans and bookings moving on merge (refused
-    instead), the e2e journey.
+    CIs, contracts and POs (their modules), the e2e journey. Loans and bookings moving on
+    merge: done (Release 1, below).
 - [x] **Session 4c (no migration; faster asset imports, the S4b follow-up; coordinator
   conditions 2026-11-12):** each row still goes through `create_asset` / `update_asset` (or the
   consumable and vendor calls) with its own permission check, history, outbox event and audit
@@ -3482,9 +3482,34 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   unit tests app/modules/{assets,cmdb}/tests/test_live_list_narrowing.py. **Open:** CMDB-029's
   global search (no search module exists; the state criterion is closed below), user-attribute criteria ("their own department") and advanced
   field/operator/value criteria (ADR-053 follow-up, large); AST-051's bulk depreciation, scan now
-  and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's loans and
-  licence allocations moving to the survivor; AST-053's field mapping, imports of licences,
+  and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's licence
+  allocations moving to the survivor (licences not built; loans and bookings done, below); AST-053's field mapping, imports of licences,
   contracts and POs, and Appendix A's 50 MB with no row cap (interim 25 MB and 20,000 rows).
+- [x] **REQ-AST-052 Release 1 — loans and bookings move on merge (lane B, branch
+  feat/ast-052-merge-loans, 2026-12-05; no migration):** the duplicate's open loan and live
+  bookings (booked, not yet ended) move to the asset kept in the merge's transaction instead of
+  refusing it. The borrower (or the department lent to) then holds the survivor, put in use as a
+  new loan puts it, so "my assets" shows it with its due date; the duplicate's holder is cleared
+  through the holder path a return uses (holding ended, history), without the automatic move to
+  stock, so a restore never brings back a second held copy, and its pending acknowledgements are
+  withdrawn (soft delete, event; answered ones stay). A survivor held by someone other than the
+  borrower refuses the merge (409 `asset_merge_survivor_held`); held by the same borrower, only
+  the loan moves. Each moved loan and booking gets a
+  history line (`asset_merged`, the merge's request source) and a new event
+  `assets.loan.moved` / `assets.booking.moved` through the outbox (new types: a new `change`
+  value would have broken the published schemas), routed to the existing loan and booking
+  realtime handlers (tenant, asset and the borrower's own channel). Refused with nothing changed,
+  409: `asset_merge_both_on_loan` (the survivor is lent too), `asset_merge_booking_clash` (a
+  moving loan or booking shares a moment with one of the survivor's bookings, named by its
+  dates) and `asset_merge_loan_clash` (a moving booking over the survivor's open loan, named by
+  LN and due date); `asset_merge_on_loan` and `asset_merge_booked` are gone. Returned loans and
+  lapsed, cancelled or handed-over bookings stay on the merged asset as its history. The preview
+  returns `moving {loans, bookings}` and `refusal {code, params}`; the console dialog says what
+  will move (en/ar/ur, plurals) or what is in the way and holds Merge back, refetching live on
+  loan and booking changes. The `asset.merged` audit entry gains `loans_moved` and
+  `bookings_moved`. Tests: app/modules/assets/tests/test_merge_holds.py (9),
+  tests/db/test_asset_merge_loans_bookings.py (written, run in CI/slot), Vitest 2 in
+  batch.test.tsx. **Open:** licence allocations (not built).
 - [x] **REQ-CMDB-029 Release 1 slice — a state criterion (no migration: `criteria` is JSONB
   with no key CHECK, 0183):** fine-grained rules (ADR-053) may name `state_ids` for assets
   (`assets.state_id`) and CIs (`cmdb_cis.state_id`), ANDed with the other criteria. On save each

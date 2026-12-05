@@ -254,6 +254,23 @@ class AssetMergeFieldOut(BaseModel):
     hidden: bool = False
 
 
+class AssetMergeMovingOut(BaseModel):
+    """What moves from the duplicate to the asset kept: its open loan and live bookings."""
+
+    loans: int = 0
+    bookings: int = 0
+
+
+class AssetMergeRefusalOut(BaseModel):
+    """Why the merge would be refused now: a problem code and its params (what is in the way)."""
+
+    code: str = Field(
+        description="asset_merge_both_on_loan, asset_merge_booking_clash, asset_merge_loan_clash"
+        " or asset_merge_survivor_held"
+    )
+    params: dict[str, str] = Field(default_factory=dict)
+
+
 class AssetMergePreviewOut(BaseModel):
     """The two assets with the suggested survivor first, and the field-by-field choice."""
 
@@ -261,6 +278,10 @@ class AssetMergePreviewOut(BaseModel):
     merged: AssetOut
     swapped: bool = Field(description="The suggestion (discovered, newest scan) swapped them.")
     fields: list[AssetMergeFieldOut]
+    moving: AssetMergeMovingOut = Field(default_factory=AssetMergeMovingOut)
+    refusal: AssetMergeRefusalOut | None = Field(
+        default=None, description="Set when the merge would be refused: resolve it first."
+    )
 
 
 @router.get(
@@ -289,6 +310,10 @@ async def merge_preview(
             )
             for f in found.fields
         ],
+        moving=AssetMergeMovingOut(**found.moving),
+        refusal=None
+        if found.refusal is None
+        else AssetMergeRefusalOut(code=found.refusal[0], params=found.refusal[1]),
     )
 
 
@@ -329,7 +354,11 @@ class AssetMergeOut(BaseModel):
     response_model=AssetMergeOut,
     responses={
         404: {"model": ProblemDetail, "description": "asset_not_found"},
-        409: {"model": ProblemDetail, "description": "version_conflict, asset_merge_on_loan"},
+        409: {
+            "model": ProblemDetail,
+            "description": "version_conflict, asset_merge_both_on_loan, asset_merge_booking_clash,"
+            " asset_merge_loan_clash, asset_merge_survivor_held, asset_merge_nested",
+        },
     },
 )
 async def merge_assets(  # noqa: PLR0913 - FastAPI dependencies
@@ -363,6 +392,8 @@ async def merge_assets(  # noqa: PLR0913 - FastAPI dependencies
             "merged_asset_id": str(body.merged_id),
             "mapping": done.mapping,
             "moved": done.moved,
+            "loans_moved": done.moved.get("loans", 0),
+            "bookings_moved": done.moved.get("bookings", 0),
         }
         return Created(
             body=AssetMergeOut(

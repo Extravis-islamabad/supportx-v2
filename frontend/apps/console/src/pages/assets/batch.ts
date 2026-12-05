@@ -100,6 +100,46 @@ export function bulkChanges(
   }
 }
 
+/** What a merge moves from the duplicate to the asset kept (REQ-AST-052, R1). */
+export interface MergeMoving {
+  loans: number;
+  bookings: number;
+}
+
+/** "1 open loan and 2 bookings will move to the asset you keep", or null when nothing moves. */
+export function mergeMovingText(t: T, moving: MergeMoving | undefined): string | null {
+  if (moving === undefined) return null;
+  const loans = moving.loans > 0 ? t('assets.merge.moving_loans', { count: moving.loans }) : null;
+  const bookings =
+    moving.bookings > 0 ? t('assets.merge.moving_bookings', { count: moving.bookings }) : null;
+  if (loans !== null && bookings !== null) {
+    return t('assets.merge.moving_both', { loans, bookings });
+  }
+  const what = loans ?? bookings;
+  return what === null ? null : t('assets.merge.moving', { what });
+}
+
+const MERGE_DATES = ['starts_at', 'ends_at'] as const;
+
+/**
+ * Why a merge would be refused (the preview's `refusal`, or the merge's 409), in words: the
+ * booking or loan in the way, its dates in the person's format. Never a code (rule d).
+ */
+export function mergeRefusalText(
+  t: T,
+  refusal: { code: string; params?: Record<string, string> },
+  formatDate: (iso: string) => string,
+): string {
+  const key = `errors.${refusal.code}`;
+  if (!(key in en)) return t('errors.bad_request');
+  const params: Record<string, string> = { ...refusal.params };
+  for (const name of MERGE_DATES) {
+    const value = params[name];
+    if (value !== undefined && value !== '') params[name] = formatDate(value);
+  }
+  return t(key, params);
+}
+
 // File format names and the row cap, sent as values so labels isolate them (the people import's
 // rule: "UTF-8" typed into a right-to-left sentence would read "8-UTF").
 export const WORDS = {
