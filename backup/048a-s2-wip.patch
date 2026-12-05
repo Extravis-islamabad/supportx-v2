@@ -1,0 +1,3103 @@
+diff --git a/backend/app/modules/audit/domain/catalogue.py b/backend/app/modules/audit/domain/catalogue.py
+index 9f1aff5ff..7f278a0c5 100644
+--- a/backend/app/modules/audit/domain/catalogue.py
++++ b/backend/app/modules/audit/domain/catalogue.py
+@@ -184,6 +184,7 @@ ACTIONS: dict[str, Action] = _actions(
+     ("sla.holidays_copied", AuditCategory.CONFIGURATION, "sla"),
+     ("sla.policy_created", AuditCategory.CONFIGURATION, "sla"),
+     ("sla.policy_changed", AuditCategory.CONFIGURATION, "sla"),
++    ("sla.policy_reapplied", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-031
+     ("sla.policy_deleted", AuditCategory.CONFIGURATION, "sla"),
+     ("sla.policies_reordered", AuditCategory.CONFIGURATION, "sla"),
+     ("sla.settings_changed", AuditCategory.CONFIGURATION, "sla"),
+diff --git a/backend/app/modules/sla/__init__.py b/backend/app/modules/sla/__init__.py
+index 9b868fccd..224617d13 100644
+--- a/backend/app/modules/sla/__init__.py
++++ b/backend/app/modules/sla/__init__.py
+@@ -33,6 +33,7 @@ from app.modules.sla.domain.setup import SystemCalendar
+ from app.modules.sla.events import EVENTS, SlaBreached, SlaEscalated, SlaWarning
+ from app.modules.sla.service import breach as _breach
+ from app.modules.sla.service import person_data
++from app.modules.sla.service import reapply as _reapply
+ from app.modules.sla.service.access import MANAGE, VIEW
+ from app.modules.sla.service.breach import give_reason as give_breach_reason
+ from app.modules.sla.service.breach import reason_needed as breach_reason_needed
+@@ -48,6 +49,7 @@ from app.modules.sla.service.policies import (
+     delivery_at,
+     delivery_target,
+     existing_policy_ids,
++    merge_takes_strictest,
+ )
+ from app.modules.sla.service.realtime import ROUTES
+ from app.modules.sla.service.records import (
+@@ -102,7 +104,14 @@ module = ModuleSpec(
+     realtime=ROUTES,
+     # The safety net behind the Temporal waker (D-115 D5): anything over two minutes late.
+     schedules=[
+-        ScheduleSpec("sla__safety_net", 60, safety_net, when_read_only=SAFETY_NET_READ_ONLY)
++        ScheduleSpec("sla__safety_net", 60, safety_net, when_read_only=SAFETY_NET_READ_ONLY),
++        # WP-048a S2 (REQ-SLA-031): re-applying a policy's new version to open records.
++        ScheduleSpec(
++            "sla__reapply_jobs",
++            5,
++            _reapply.run_sla_reapply_jobs,
++            when_read_only=_reapply.WHEN_READ_ONLY,
++        ),
+     ],
+     # Saves that move clocks wake the record's Temporal workflow (off without Temporal).
+     consumers=[SCHEDULER],
+@@ -137,6 +146,7 @@ __all__ = [
+     "existing_policy_ids",
+     "fire",
+     "give_breach_reason",
++    "merge_takes_strictest",
+     "module",
+     "next_wake",
+     "on_change",
+diff --git a/backend/app/modules/sla/api/routes.py b/backend/app/modules/sla/api/routes.py
+index 8655c16ad..ff2d633f8 100644
+--- a/backend/app/modules/sla/api/routes.py
++++ b/backend/app/modules/sla/api/routes.py
+@@ -6,7 +6,7 @@ needs `sla.view`, every change `sla.manage` (checked in the service) and is audi
+ 
+ import uuid
+ from datetime import UTC, date, datetime
+-from typing import Annotated, Any, Literal
++from typing import Annotated, Any, Literal, cast
+ 
+ from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
+ from pydantic import BaseModel, ConfigDict, Field
+@@ -28,12 +28,18 @@ from app.modules.sla.domain.policy import (
+     TargetUnit,
+ )
+ from app.modules.sla.domain.setup import WeekPreset
+-from app.modules.sla.infra.models import SlaCalendarException, SlaHoliday, SlaSettings
++from app.modules.sla.infra.models import (
++    SlaCalendarException,
++    SlaHoliday,
++    SlaReapplyJob,
++    SlaSettings,
++)
+ from app.modules.sla.service import (
+     breach,
+     calendars,
+     holidays,
+     policies,
++    reapply,
+     records,
+     sites,
+     special_hours,
+@@ -1045,6 +1051,18 @@ class SlaSettingsOut(BaseModel):
+         default=False,
+         description="Problems: response targets and the full SLA apply too (D-140 Q3).",
+     )
++    item_policy_wins: bool = Field(
++        default=True,
++        description=(
++            "Requests: the catalog item's SLA wins over the conditions; false, a matching"
++            " condition policy wins (REQ-SLA-008)."
++        ),
++    )
++    merge_takes_strictest: bool = Field(
++        default=False,
++        description="Incidents: a merge gives the survivor the earlier open resolution due date"
++        " (REQ-SLA-030).",
++    )
+     version: int
+ 
+ 
+@@ -1057,6 +1075,8 @@ class SlaSettingsPatch(BaseModel):
+     priority_rule: PriorityRule | None = None
+     reopen_rule: ReopenRule | None = None
+     full_sla: bool | None = None
++    item_policy_wins: bool | None = None
++    merge_takes_strictest: bool | None = None
+ 
+ 
+ def _policy_values(body: BaseModel) -> dict[str, Any]:
+@@ -1077,6 +1097,8 @@ def _settings_out(row: SlaSettings) -> SlaSettingsOut:
+         priority_rule=PriorityRule(row.priority_rule),
+         reopen_rule=ReopenRule(row.reopen_rule),
+         full_sla=row.full_sla,
++        item_policy_wins=row.item_policy_wins,
++        merge_takes_strictest=row.merge_takes_strictest,
+         version=row.version,
+     )
+ 
+@@ -1493,3 +1515,83 @@ async def change_tenant_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependenci
+     }
+     set_etag(response, row.version)
+     return _tenant_settings_out(row)
++
++
++# --- re-applying a policy's new version (WP-048a S2; REQ-SLA-031) ------------------------------
++
++
++ReapplyStatus = Literal["queued", "running", "done", "failed"]
++
++
++class SlaReapplyJobOut(BaseModel):
++    """A re-apply job: counts only (the records are named in each one's own history)."""
++
++    id: uuid.UUID
++    record_type: str
++    policy_id: uuid.UUID
++    policy_version: int = Field(description="The version the records were moved to.")
++    status: ReapplyStatus
++    total: int
++    processed: int
++    done_count: int = Field(description="Records re-applied.")
++    skipped_count: int = Field(description="Records closed, trashed or gone since it was asked.")
++    created_at: datetime
++    finished_at: datetime | None
++    version: int
++
++
++class SlaReapplyIn(BaseModel):
++    """Nothing to choose: the policy's current version, to its open records on older ones."""
++
++    model_config = ConfigDict(extra="forbid")
++
++
++def _job_out(row: SlaReapplyJob) -> SlaReapplyJobOut:
++    return SlaReapplyJobOut(
++        id=row.id,
++        record_type=row.record_type,
++        policy_id=row.policy_id,
++        policy_version=row.policy_version,
++        status=cast("ReapplyStatus", row.status),
++        total=row.total,
++        processed=row.processed,
++        done_count=row.done_count,
++        skipped_count=row.skipped_count,
++        created_at=row.created_at,
++        finished_at=row.finished_at,
++        version=row.version,
++    )
++
++
++@router.post(
++    "/record-types/{record_type}/policies/{policy_id}/reapply",
++    summary="Re-apply a policy to its open records",
++    status_code=status.HTTP_202_ACCEPTED,
++    response_model=SlaReapplyJobOut,
++    dependencies=[
++        audited("sla.policy_reapplied", object_type="sla_policy", object_param="policy_id")
++    ],
++)
++async def reapply_policy(  # noqa: PLR0913, PLR0917 - the path, body and request context
++    record_type: str,
++    policy_id: uuid.UUID,
++    body: SlaReapplyIn,
++    session: TenantSession,
++    subject: Viewer,
++    idempotency: Idempotency,
++) -> Response:
++    """Needs `sla.manage`; Idempotency-Key. A background job; progress on the person's channel."""
++
++    async def run() -> Created:
++        row = await reapply.start(session, subject, record_type, policy_id)
++        return Created(body=_job_out(row))
++
++    return await idempotency.run(body, run, status_code=status.HTTP_202_ACCEPTED)
++
++
++@router.get("/reapply-jobs/{job_id}", summary="A re-apply job")
++async def read_reapply_job(
++    job_id: uuid.UUID, session: TenantSession, subject: Viewer
++) -> SlaReapplyJobOut:
++    """Its counts while it runs and after (needs `sla.manage`)."""
++    return _job_out(await reapply.job(session, subject, job_id))
+diff --git a/backend/app/modules/sla/events.py b/backend/app/modules/sla/events.py
+index a60dc0ff7..b3173facd 100644
+--- a/backend/app/modules/sla/events.py
++++ b/backend/app/modules/sla/events.py
+@@ -104,6 +104,20 @@ class SlaSettingsSaved(DomainEvent):
+     changed_fields: list[str]
+ 
+ 
++class SlaReapplyProgressed(DomainEvent):
++    """A re-apply job moved on (REQ-SLA-031 AC2): counts only, to the person who asked."""
++
++    event_type: ClassVar[str] = "sla.reapply.progressed"
++    schema_version: ClassVar[int] = 1
++    aggregate_type: ClassVar[str] = "sla_reapply_job"
++
++    job_id: uuid.UUID
++    requested_by: uuid.UUID
++    status: str
++    processed: int
++    total: int
++
++
+ class SlaBreachReasonSaved(DomainEvent):
+     """A breach reason was added or changed (REQ-SLA-021); IDs and field names only."""
+ 
+@@ -244,6 +258,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
+     SlaPoliciesReordered,
+     SlaSettingsSaved,
+     SlaBreachReasonSaved,
++    SlaReapplyProgressed,
+     SlaTenantSettingsSaved,
+     SlaSiteModeSaved,
+     SlaBreachReasonGiven,
+diff --git a/backend/app/modules/sla/infra/models.py b/backend/app/modules/sla/infra/models.py
+index a89eb6640..ae420aef9 100644
+--- a/backend/app/modules/sla/infra/models.py
++++ b/backend/app/modules/sla/infra/models.py
+@@ -9,6 +9,7 @@ from sqlalchemy import (
+     Boolean,
+     CheckConstraint,
+     Date,
++    DateTime,
+     ForeignKeyConstraint,
+     Index,
+     Integer,
+@@ -309,6 +310,11 @@ class SlaSettings(TenantKeyed, Base):
+     reopen_rule: Mapped[str] = mapped_column(String(20), server_default="resume")
+     # Full SLAs on a type that has target dates only by default (problems, D-140 Q3).
+     full_sla: Mapped[bool] = mapped_column(Boolean, server_default="false")
++    # REQ-SLA-008 (0230): for requests, the catalog item's SLA wins over the conditions (Appendix
++    # A); false: a matching condition policy wins and the item's applies only when none matches.
++    item_policy_wins: Mapped[bool] = mapped_column(Boolean, server_default="true")
++    # REQ-SLA-030 (0230): a merge gives the survivor the strictest open resolution due date.
++    merge_takes_strictest: Mapped[bool] = mapped_column(Boolean, server_default="false")
+     version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+     updated_by: Mapped[uuid.UUID | None]
+@@ -329,6 +335,10 @@ class SlaApplication(TenantKeyed, Base):
+             "reason IN ('created', 'condition_changed', 'priority_changed', 'policy_changed')",
+             name="reason_code",
+         ),
++        CheckConstraint(
++            "chosen_by IS NULL OR chosen_by IN ('catalog_item', 'conditions', 'default')",
++            name="chosen_by_code",
++        ),
+         Index(
+             "uq_sla_applications_current",
+             "tenant_id",
+@@ -348,6 +358,8 @@ class SlaApplication(TenantKeyed, Base):
+     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+     applied_at: Mapped[datetime]
+     current: Mapped[bool] = mapped_column(Boolean, server_default="true")
++    # REQ-SLA-008 (0230): which source chose the policy (catalog_item, conditions, default).
++    chosen_by: Mapped[str | None] = mapped_column(String(20))
+     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+     created_by: Mapped[uuid.UUID | None]
+@@ -605,3 +617,36 @@ class SlaRecordBreachReason(TenantKeyed, Base):
+     reason_id: Mapped[uuid.UUID]
+     given_by: Mapped[uuid.UUID | None]
+     given_at: Mapped[datetime]
++
++
++class SlaReapplyJob(TenantEntity):
++    """Re-apply a policy's new version to the open records on an older one (REQ-SLA-031 AC2).
++
++    The records are frozen when asked; the consumers worker takes them in batches, each one's
++    clocks recalculated from its start and one history entry written by the owning module.
++    """
++
++    __tablename__ = "sla_reapply_jobs"
++    __table_args__ = (
++        UniqueConstraint("tenant_id", "id", name="uq_sla_reapply_jobs_tenant_id_id"),
++        ForeignKeyConstraint(
++            ["tenant_id", "policy_id"],
++            ["sla_policies.tenant_id", "sla_policies.id"],
++            name="fk_sla_reapply_jobs_policy",
++        ),
++        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status_code"),
++        CheckConstraint("processed <= total", name="progress"),
++        Index("ix_sla_reapply_jobs_tenant_status", "tenant_id", "status", "created_at"),
++    )
++
++    record_type: Mapped[str] = mapped_column(String(40))
++    policy_id: Mapped[uuid.UUID]
++    policy_version: Mapped[int] = mapped_column(BigInteger)
++    status: Mapped[str] = mapped_column(String(10), server_default="queued")
++    record_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid()))
++    total: Mapped[int] = mapped_column(Integer)
++    processed: Mapped[int] = mapped_column(Integer, server_default="0")
++    done_count: Mapped[int] = mapped_column(Integer, server_default="0")
++    skipped_count: Mapped[int] = mapped_column(Integer, server_default="0")
++    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
++    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+diff --git a/backend/app/modules/sla/service/clock.py b/backend/app/modules/sla/service/clock.py
+index 79520b2d0..5659de839 100644
+--- a/backend/app/modules/sla/service/clock.py
++++ b/backend/app/modules/sla/service/clock.py
+@@ -107,6 +107,8 @@ class SlaStamp:
+     resolution_sla_state: str | None = None
+     first_response_breached: bool = False
+     resolution_breached: bool = False
++    # REQ-SLA-018 (0230): the business time the resolution target (else response) spent paused.
++    sla_paused_seconds: int = 0
+ 
+     def columns(self) -> dict[str, Any]:
+         """As record columns."""
+@@ -118,6 +120,7 @@ class SlaStamp:
+             "resolution_sla_state": self.resolution_sla_state,
+             "first_response_breached": self.first_response_breached,
+             "resolution_breached": self.resolution_breached,
++            "sla_paused_seconds": self.sla_paused_seconds,
+         }
+ 
+ 
+@@ -277,7 +280,15 @@ def _site_of(record: Any) -> uuid.UUID | None:  # noqa: ANN401 - the snapshot
+     return value if isinstance(value, uuid.UUID) else (uuid.UUID(str(value)) if value else None)
+ 
+ 
+-async def _choose(run: _Run, code: str) -> tuple[SlaPolicy | None, list[TargetRow], list[Level]]:
++@dataclass(frozen=True)
++class _Choice:
++    policy: SlaPolicy | None
++    rows: list[TargetRow]
++    levels: list[Level]
++    chosen_by: str | None  # REQ-SLA-008: catalog_item, conditions or default
++
++
++async def _choose(run: _Run, code: str) -> _Choice:
+     policies = await policies_of(run.session, code)
+ 
+     def matcher(policy: SlaPolicy) -> Any:  # noqa: ANN401 - the domain's Condition
+@@ -287,23 +298,30 @@ async def _choose(run: _Run, code: str) -> tuple[SlaPolicy | None, list[TargetRo
+         return lambda record: evaluate(tree, run.rtype.fields, record, now=run.now)
+ 
+     named = run.rtype.preferred_policy(run.after) if run.rtype.preferred_policy else None
+-    row = next((p for p in policies if p.id == named and p.enabled), None) if named else None
+-    if row is None:
++    item = next((p for p in policies if p.id == named and p.enabled), None) if named else None
++    settings = await settings_of(run.session, code)
++    row, chosen_by = item, "catalog_item"
++    if item is None or not settings.item_policy_wins:
+         # REQ-SLA-007: the record's site's own policies first, when the site has its own.
+         site = _site_of(run.after)
+-        chosen = match_for_site(
++        matched = match_for_site(
+             rules_of(policies, matcher),
+             run.after,
+             site,
+             site_first=await sites.has_own(run.session, site),
+         )
+-        if chosen is None:  # pragma: no cover - ensure_defaults always makes the fallback
+-            return None, [], []
+-        row = next(p for p in policies if p.id == chosen.id)
++        found = next((p for p in policies if matched and p.id == matched.id), None)
++        if found is not None and not found.fallback:
++            # REQ-SLA-008 AC2: under "conditions win", a matching condition beats the item's.
++            row, chosen_by = found, "conditions"
++        elif item is None:
++            row, chosen_by = found, "default"
++    if row is None:  # pragma: no cover - ensure_defaults always makes the fallback
++        return _Choice(None, [], [], None)
+     rows = target_rows((await targets_of(run.session, [row.id]))[row.id])
+-    if run.rtype.target_dates_only and not (await settings_of(run.session, code)).full_sla:
++    if run.rtype.target_dates_only and not settings.full_sla:
+         rows = [r for r in rows if r.kind == TargetKind.RESOLUTION]  # D-140 Q3: dates only
+-    return row, rows, (await levels_of(run.session, [row.id]))[row.id]
++    return _Choice(row, rows, (await levels_of(run.session, [row.id]))[row.id], chosen_by)
+ 
+ 
+ def _rows_snapshot(rows: list[TargetRow]) -> list[dict[str, Any]]:
+@@ -343,13 +361,14 @@ async def _apply(  # noqa: PLR0913, PLR0917 - one policy decision, every kind in
+     reason: str,
+ ) -> tuple[SlaApplication, list[str]]:
+     """Choose the policy; start or retarget each kind; stop kinds the new targets drop."""
+-    policy, rows, levels = await _choose(run, code)
++    choice = await _choose(run, code)
++    policy, rows, levels = choice.policy, choice.rows, choice.levels
+     priority = run.after.get(PRIORITY)
+     if application is not None and policy is not None:
+         same = application.policy_id == policy.id and application.snapshot.get("priority") == (
+             priority
+         )
+-        if same:
++        if same and not (reason == REAPPLIED and application.policy_version != policy.version):
+             return application, []
+     changed: list[str] = []
+     chosen = targets_for(rows, priority)
+@@ -397,6 +416,7 @@ async def _apply(  # noqa: PLR0913, PLR0917 - one policy decision, every kind in
+         policy_id=policy.id if policy else None,
+         policy_version=policy.version if policy else None,
+         reason=reason,
++        chosen_by=choice.chosen_by,
+         snapshot={
+             "priority": priority,
+             "targets": _rows_snapshot(rows),
+@@ -631,6 +651,10 @@ def stamp_of(application: SlaApplication | None, current: dict[TargetKind, _Cloc
+         entry = current.get(kind)
+         return entry.shown_state if entry else None
+ 
++    def paused() -> int:
++        entry = current.get(TargetKind.RESOLUTION) or current.get(TargetKind.FIRST_RESPONSE)
++        return int(entry.clock.paused_seconds) if entry else 0
++
+     def breached(kind: TargetKind) -> bool:
+         entry = current.get(kind)
+         return entry is not None and entry.clock.breached_at is not None
+@@ -644,9 +668,13 @@ def stamp_of(application: SlaApplication | None, current: dict[TargetKind, _Cloc
+         resolution_sla_state=state(TargetKind.RESOLUTION),
+         first_response_breached=breached(TargetKind.FIRST_RESPONSE),
+         resolution_breached=breached(TargetKind.RESOLUTION),
++        sla_paused_seconds=paused(),
+     )
+ 
+ 
++REAPPLIED = "policy_changed"  # REQ-SLA-031: the admin re-applied the policy's new version
++
++
+ def _reason(
+     rtype: SlaRecordType,
+     application: SlaApplication | None,
+@@ -672,8 +700,13 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
+     *,
+     now: datetime,
+     actor: uuid.UUID | None = None,
++    reapply: bool = False,
+ ) -> SlaStamp:
+-    """Apply and run the record's SLA for one save; returns the columns to stamp on it."""
++    """Apply and run the record's SLA for one save; returns the columns to stamp on it.
++
++    `reapply` (REQ-SLA-031 AC2): the policy is chosen again although nothing changed, so an open
++    record takes its policy's new version, recalculated from its start.
++    """
+     rtype = record_type(code)
+     if rtype is None:
+         raise NotFound(code="sla_record_type_not_found", params={"record_type": code})
+@@ -686,15 +719,20 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
+     live = new_category not in DONE
+     applied: SlaApplication | None = application
+     reason = _reason(rtype, application, before, after) if live else None
++    if reapply and live and application is not None:
++        reason = REAPPLIED
+     moved_unit = before is not None and (
+         before.get(SITE) != after.get(SITE) or before.get(GROUP) != after.get(GROUP)
+     )
+     if reason is None and application is not None and moved_unit and live:
+         await _recalendar(run, application, current)
+     if reason is not None:
+-        applied, changed = await _apply(
+-            run, code, application, current, PriorityRule(settings.priority_rule), reason
++        rule = (
++            PriorityRule.RECALCULATE
++            if reason == REAPPLIED
++            else PriorityRule(settings.priority_rule)
+         )
++        applied, changed = await _apply(run, code, application, current, rule, reason)
+         if applied is not application:
+             await record_event(
+                 session,
+diff --git a/backend/app/modules/sla/service/policies.py b/backend/app/modules/sla/service/policies.py
+index 15652a9ea..531b15050 100644
+--- a/backend/app/modules/sla/service/policies.py
++++ b/backend/app/modules/sla/service/policies.py
+@@ -7,7 +7,7 @@ policies are ordered; the first enabled one whose conditions match applies.
+ """
+ 
+ import uuid
+-from collections.abc import Mapping, Sequence
++from collections.abc import Callable, Mapping, Sequence
+ from dataclasses import dataclass, field, replace
+ from datetime import UTC, datetime
+ from typing import Any
+@@ -979,6 +979,21 @@ async def delete_policy(
+ # --- settings -----------------------------------------------------------------------------------
+ 
+ 
++MERGEABLE = "incident"  # REQ-INC-088: the type whose merge this setting weighs
++
++# The yes/no settings and the record types each means something for.
++_SWITCHES: dict[str, Callable[[str], bool]] = {
++    "full_sla": lambda code: _type(code).target_dates_only,  # D-140 Q3: every other type has it
++    "item_policy_wins": lambda code: _type(code).preferred_policy is not None,  # REQ-SLA-008
++    "merge_takes_strictest": lambda code: code == MERGEABLE,  # REQ-SLA-030
++}
++
++
++async def merge_takes_strictest(session: AsyncSession, code: str) -> bool:
++    """REQ-SLA-030 AC2: whether a merge gives the survivor the strictest resolution due date."""
++    return code == MERGEABLE and (await settings_of(session, code)).merge_takes_strictest
++
++
+ async def settings_of(session: AsyncSession, code: str) -> SlaSettings:
+     """A record type's settings (created on first use)."""
+     await ensure_defaults(session, code)
+@@ -1021,10 +1036,11 @@ async def update_settings(  # noqa: PLR0913, C901 - the change, one rule per set
+                 _field("warning_percent", "out_of_range", min=WARNING_MIN, max=WARNING_MAX)
+             )
+         columns["warning_percent"] = percent
+-    if "full_sla" in values:
+-        if not _type(code).target_dates_only:
+-            errors.append(_field("full_sla", "not_allowed"))  # every other type has full SLAs
+-        columns["full_sla"] = bool(values["full_sla"])
++    for name, applies in _SWITCHES.items():
++        if name in values:
++            if not applies(code):
++                errors.append(_field(name, "not_allowed"))  # it means nothing for this type
++            columns[name] = bool(values[name])
+     for name, choices in (("priority_rule", PriorityRule), ("reopen_rule", ReopenRule)):
+         if name in values:
+             if values[name] not in {c.value for c in choices}:
+diff --git a/backend/app/modules/sla/service/realtime.py b/backend/app/modules/sla/service/realtime.py
+index 9b5cf6d48..3308d79b6 100644
+--- a/backend/app/modules/sla/service/realtime.py
++++ b/backend/app/modules/sla/service/realtime.py
+@@ -5,12 +5,15 @@ and group forms that pick a calendar) refetch what they show. It carries the IDs
+ calendars and lists that changed, never names or dates (rule c).
+ """
+ 
++import uuid
++
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.shared.events import EventEnvelope
+-from app.shared.realtime import Publication, RealtimeEffects, RealtimeRoute, broadcast
++from app.shared.realtime import Publication, RealtimeEffects, RealtimeRoute, broadcast, personal
+ 
+ CHANGED = "sla.setup.changed"
++REAPPLY = "sla.reapply.changed"  # WP-048a S2: the admin's re-apply job moved on (IDs only)
+ 
+ 
+ def _ids(envelope: EventEnvelope) -> tuple[str, ...]:
+@@ -33,6 +36,17 @@ async def _changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEf
+     )
+ 
+ 
++async def _reapply(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
++    del session
++    payload = envelope.payload
++    who = uuid.UUID(str(payload["requested_by"]))
++    return RealtimeEffects(
++        publications=[
++            Publication(personal(envelope.tenant_id, who), REAPPLY, ids=(str(payload["job_id"]),))
++        ]
++    )
++
++
+ ROUTES = [
+     RealtimeRoute(
+         (
+@@ -50,5 +64,6 @@ ROUTES = [
+             "sla.site_mode.saved",
+         ),
+         _changed,
+-    )
++    ),
++    RealtimeRoute(("sla.reapply.progressed",), _reapply),
+ ]
+diff --git a/backend/app/modules/sla/service/reapply.py b/backend/app/modules/sla/service/reapply.py
+new file mode 100644
+index 000000000..09c56800e
+--- /dev/null
++++ b/backend/app/modules/sla/service/reapply.py
+@@ -0,0 +1,216 @@
++"""Re-apply a policy's new version to open records, as a background job (WP-048a S2; REQ-SLA-031).
++
++A saved change to a policy is a new version (`sla_policies.version`); records already running
++keep the version they started with (AC1: their clocks hold the targets they were given). An
++admin may ask to re-apply the current version to the open records still on an older one (AC2).
++The job freezes those records when asked and runs in the consumers worker in batches of BATCH,
++**as the admin who asked**; each record goes through its owning module's `reapply` hook, which
++recalculates its clocks from their start (D-205: the same "recalculate" rule) and writes one
++history entry. A record closed meanwhile is skipped, counted, never forced. Progress goes to the
++admin's personal channel after every batch; the job stays readable after.
++"""
++
++import uuid
++from datetime import UTC, datetime
++
++from sqlalchemy import select, text
++from sqlalchemy.ext.asyncio import AsyncSession
++
++from app.core.config import Settings
++from app.core.database import Database
++from app.core.errors import NotFound
++from app.core.logging import get_logger
++from app.core.tenancy import TenantContext
++from app.modules.identity_access import Subject
++from app.modules.sla.events import SlaReapplyProgressed
++from app.modules.sla.infra.models import SlaPolicy, SlaReapplyJob
++from app.modules.sla.service.access import MANAGE, require
++from app.modules.sla.service.registry import record_type
++from app.shared.events import record_event
++from app.shared.ids import new_id
++from app.shared.tenants import PausedCategory, Refuse, each_tenant
++
++log = get_logger(__name__)
++
++BATCH = 50
++QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
++OPEN_STATES = ("running", "paused", "breached")  # a clock still counting (or past due, open)
++
++# ADR-055 (D-201): while the licence is read-only the job waits, untouched, until a restore.
++WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
++
++
++async def stale_records(session: AsyncSession, policy: SlaPolicy) -> list[uuid.UUID]:
++    """The open records whose current application is an older version of the policy."""
++    rows = await session.execute(
++        text(
++            "SELECT a.record_id FROM sla_applications a"
++            " WHERE a.current AND a.policy_id = :policy AND a.policy_version < :version"
++            " AND EXISTS (SELECT 1 FROM sla_targets t WHERE t.record_id = a.record_id"
++            " AND t.state = ANY(:states))"
++            " ORDER BY a.applied_at, a.record_id"
++        ),
++        {"policy": policy.id, "version": policy.version, "states": list(OPEN_STATES)},
++    )
++    return [row.record_id for row in rows]
++
++
++async def start(
++    session: AsyncSession, subject: Subject, code: str, policy_id: uuid.UUID
++) -> SlaReapplyJob:
++    """Queue the job for the open records on an older version (none: done at once, total 0)."""
++    require(subject, MANAGE)
++    policy = await session.scalar(
++        select(SlaPolicy).where(
++            SlaPolicy.id == policy_id,
++            SlaPolicy.record_type == code,
++            SlaPolicy.deleted_at.is_(None),
++        )
++    )
++    rtype = record_type(code)
++    if policy is None or rtype is None or rtype.reapply is None:
++        raise NotFound(code="sla_policy_not_found")
++    records = await stale_records(session, policy)
++    now = datetime.now(UTC)
++    job = SlaReapplyJob(
++        id=new_id(),
++        record_type=code,
++        policy_id=policy.id,
++        policy_version=policy.version,
++        status=DONE if not records else QUEUED,
++        record_ids=records,
++        total=len(records),
++        finished_at=now if not records else None,
++        created_by=subject.user_id,
++        updated_by=subject.user_id,
++    )
++    session.add(job)
++    await session.flush()
++    await _progress(session, job)
++    return job
++
++
++async def job(session: AsyncSession, subject: Subject, job_id: uuid.UUID) -> SlaReapplyJob:
++    """One job (any SLA admin may read it: it holds counts and record IDs, no content)."""
++    require(subject, MANAGE)
++    found = await session.get(SlaReapplyJob, job_id)
++    if found is None or found.deleted_at is not None:
++        raise NotFound(code="sla_reapply_job_not_found")
++    return found
++
++
++async def _progress(session: AsyncSession, found: SlaReapplyJob) -> None:
++    if found.created_by is None:  # pragma: no cover - jobs are only asked for by people
++        return
++    await record_event(
++        session,
++        SlaReapplyProgressed(
++            job_id=found.id,
++            requested_by=found.created_by,
++            status=found.status,
++            processed=found.processed,
++            total=found.total,
++        ),
++        aggregate_id=found.id,
++        aggregate_version=found.version,
++    )
++
++
++# --- the worker ---------------------------------------------------------------------------------
++
++
++async def run_sla_reapply_jobs(database: Database, settings: Settings) -> None:
++    """Schedule: every tenant's queued jobs (and any a stopped run left running), oldest first."""
++    del settings
++    async for turn in each_tenant(
++        database, purpose="sla__reapply_jobs", when_read_only=WHEN_READ_ONLY
++    ):
++        if not turn.writable:
++            continue  # it waits, untouched, for the restore
++        tenant = turn.tenant_id
++        while (ref := await _next(database, tenant)) is not None:
++            try:
++                await _run(database, tenant, ref)
++            except Exception:  # one broken job must not stop the others; it is logged
++                log.exception("sla_reapply_job_failed", job_id=str(ref[0]))
++                await _finish(database, tenant, ref, failed=True)
++
++
++async def _next(database: Database, tenant: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID] | None:
++    async with database.tenant_session(TenantContext(tenant)) as session:
++        row = (
++            await session.execute(
++                select(SlaReapplyJob.id, SlaReapplyJob.created_by)
++                .where(
++                    SlaReapplyJob.status.in_((QUEUED, RUNNING)),
++                    SlaReapplyJob.deleted_at.is_(None),
++                )
++                .order_by(SlaReapplyJob.created_at, SlaReapplyJob.id)
++                .limit(1)
++            )
++        ).one_or_none()
++        if row is None:
++            return None
++        if row.created_by is None:  # pragma: no cover - jobs are only asked for by people
++            found = await session.get(SlaReapplyJob, row.id)
++            if found is not None:
++                found.status = FAILED
++            return None
++    return row.id, row.created_by
++
++
++async def _run(database: Database, tenant: uuid.UUID, ref: tuple[uuid.UUID, uuid.UUID]) -> None:
++    job_id, requester = ref
++    context = TenantContext(tenant, requester)  # each record's history names the admin
++    async with database.tenant_session(context) as session:
++        found = await session.get(SlaReapplyJob, job_id)
++        if found is None:
++            return
++        remaining = list(found.record_ids[found.processed :])
++        if found.status != RUNNING:
++            found.status, found.started_at = RUNNING, datetime.now(UTC)
++            found.version += 1
++            await _progress(session, found)
++    for offset in range(0, len(remaining), BATCH):
++        async with database.tenant_session(context) as session:
++            await _batch(session, job_id, remaining[offset : offset + BATCH])
++    await _finish(database, tenant, ref)
++
++
++async def _batch(session: AsyncSession, job_id: uuid.UUID, record_ids: list[uuid.UUID]) -> None:
++    found = await session.get(SlaReapplyJob, job_id, with_for_update=True)
++    if found is None or found.created_by is None:  # pragma: no cover - never hard-deleted
++        return
++    rtype = record_type(found.record_type)
++    hook = rtype.reapply if rtype else None
++    for record_id in record_ids:
++        applied = False
++        if hook is not None:
++            async with session.begin_nested():
++                applied = await hook(
++                    session, record_id, actor=found.created_by, now=datetime.now(UTC)
++                )
++        if applied:
++            found.done_count += 1
++        else:
++            found.skipped_count += 1  # closed, trashed or gone since it was asked
++        found.processed += 1
++    found.version += 1
++    await _progress(session, found)
++
++
++async def _finish(
++    database: Database,
++    tenant: uuid.UUID,
++    ref: tuple[uuid.UUID, uuid.UUID],
++    *,
++    failed: bool = False,
++) -> None:
++    async with database.tenant_session(TenantContext(tenant, ref[1])) as session:
++        found = await session.get(SlaReapplyJob, ref[0], with_for_update=True)
++        if found is None or found.status in {DONE, FAILED}:
++            return
++        found.status = FAILED if failed else DONE
++        found.finished_at = datetime.now(UTC)
++        found.version += 1
++        await _progress(session, found)
+diff --git a/backend/app/modules/sla/service/records.py b/backend/app/modules/sla/service/records.py
+index 58a4f20bd..1806dc3f4 100644
+--- a/backend/app/modules/sla/service/records.py
++++ b/backend/app/modules/sla/service/records.py
+@@ -18,6 +18,7 @@ from app.modules.sla.infra.models import (
+     SlaApplication,
+     SlaCalendar,
+     SlaEscalationRun,
++    SlaPause,
+     SlaPolicy,
+     SlaTarget,
+ )
+@@ -37,6 +38,17 @@ class SlaLevelRunView:
+     failed_actions: int  # actions that could not be done (REQ-SLA-024 AC3)
+ 
+ 
++@dataclass(frozen=True, slots=True)
++class SlaPauseView:
++    """One pause of a target (REQ-SLA-018 AC2): when, why (the status code), and how long."""
++
++    started_at: datetime
++    ended_at: datetime | None
++    cause: str | None
++    business_seconds: int | None  # None while it lasts
++    calendar_seconds: int | None
++
++
+ @dataclass(frozen=True, slots=True)
+ class SlaTargetView:
+     """One target clock: where it stands, and a due date set by hand if there is one."""
+@@ -63,6 +75,10 @@ class SlaTargetView:
+     manual_at: datetime | None
+     warned_at: datetime | None = None
+     levels: tuple[SlaLevelRunView, ...] = ()
++    # REQ-SLA-018: each pause with its cause, and the calendar time paused (business time is
++    # `paused_seconds`).
++    pauses: tuple[SlaPauseView, ...] = ()
++    paused_calendar_seconds: int = 0
+ 
+ 
+ @dataclass(frozen=True, slots=True)
+@@ -74,6 +90,10 @@ class SlaRecordView:
+     reason: str | None
+     applied_at: datetime | None
+     targets: tuple[SlaTargetView, ...]
++    # REQ-SLA-008: which source chose the policy (catalog_item, conditions, default).
++    chosen_by: str | None = None
++    # REQ-SLA-031 AC3: the policy version the record's clocks run on.
++    policy_version: int | None = None
+ 
+ 
+ async def record_sla(session: AsyncSession, record_id: uuid.UUID) -> SlaRecordView:
+@@ -116,6 +136,22 @@ async def record_sla(session: AsyncSession, record_id: uuid.UUID) -> SlaRecordVi
+                     failed_actions=sum(1 for a in outcome.get("actions", []) if not a.get("ok")),
+                 )
+             )
++    pauses: dict[uuid.UUID, list[SlaPauseView]] = {}
++    if target_ids:
++        for pause in await session.scalars(
++            select(SlaPause)
++            .where(SlaPause.target_id.in_(target_ids))
++            .order_by(SlaPause.started_at, SlaPause.id)
++        ):
++            pauses.setdefault(pause.target_id, []).append(
++                SlaPauseView(
++                    started_at=pause.started_at,
++                    ended_at=pause.ended_at,
++                    cause=pause.cause,
++                    business_seconds=pause.business_seconds,
++                    calendar_seconds=pause.calendar_seconds,
++                )
++            )
+     policy_name = None
+     if application is not None and application.policy_id is not None:
+         policy_name = await session.scalar(
+@@ -145,6 +181,8 @@ async def record_sla(session: AsyncSession, record_id: uuid.UUID) -> SlaRecordVi
+             manual_at=row.manual_at,
+             warned_at=row.warned_at,
+             levels=tuple(runs.get(row.id, ())),
++            pauses=tuple(pauses.get(row.id, ())),
++            paused_calendar_seconds=sum(p.calendar_seconds or 0 for p in pauses.get(row.id, ())),
+         )
+         for _, row in sorted(latest.items())
+     )
+@@ -155,6 +193,8 @@ async def record_sla(session: AsyncSession, record_id: uuid.UUID) -> SlaRecordVi
+         reason=application.reason if has_sla and application else None,
+         applied_at=application.applied_at if has_sla and application else None,
+         targets=targets,
++        chosen_by=application.chosen_by if has_sla and application else None,
++        policy_version=application.policy_version if has_sla and application else None,
+     )
+ 
+ 
+diff --git a/backend/app/modules/sla/service/registry.py b/backend/app/modules/sla/service/registry.py
+index d5fff4c9e..b264a2cd2 100644
+--- a/backend/app/modules/sla/service/registry.py
++++ b/backend/app/modules/sla/service/registry.py
+@@ -87,6 +87,18 @@ class RecordStateHook(Protocol):
+     ) -> RecordState: ...
+ 
+ 
++class ReapplyHook(Protocol):
++    """The owning module re-runs the record's SLA with `on_change(..., reapply=True)`.
++
++    It locks the record, stamps the new SLA columns and writes one history entry (REQ-SLA-031
++    AC2). Returns whether the record was re-applied; False when it is closed, trashed or gone.
++    """
++
++    async def __call__(  # noqa: D102 - the protocol's one call, documented on the class
++        self, session: AsyncSession, record_id: uuid.UUID, *, actor: uuid.UUID, now: datetime
++    ) -> bool: ...
++
++
+ class ActionsHook(Protocol):
+     """The owning module runs a level's actions; one outcome per action, never raising."""
+ 
+@@ -118,6 +130,8 @@ class SlaRecordType:
+     # D-140 Q3: only the resolution target (the target date) counts unless the tenant's
+     # `full_sla` setting for the type is on; response targets are refused on save while off.
+     target_dates_only: bool = False
++    # WP-048a S2 (REQ-SLA-031): re-applying a policy's new version to an open record.
++    reapply: ReapplyHook | None = None
+ 
+ 
+ _TYPES: dict[str, SlaRecordType] = {}
+diff --git a/backend/app/modules/work_items/api/routes.py b/backend/app/modules/work_items/api/routes.py
+index f1544e86f..b490e2ecc 100644
+--- a/backend/app/modules/work_items/api/routes.py
++++ b/backend/app/modules/work_items/api/routes.py
+@@ -500,7 +500,8 @@ SlaState = Literal["running", "paused", "met", "breached", "stopped"]
+ # A target as lists show it: `warning` is a running target past its warning point.
+ SlaShownState = Literal["running", "warning", "paused", "met", "breached", "stopped"]
+ SlaMetHow = Literal["on_time", "late", "at_resolution"]
+-SlaReason = Literal["created", "priority_changed", "condition_changed"]
++SlaReason = Literal["created", "priority_changed", "condition_changed", "policy_changed"]
++SlaChosenBy = Literal["catalog_item", "conditions", "default"]
+ 
+ 
+ class SlaManualOut(BaseModel):
+@@ -529,6 +530,16 @@ class SlaLevelRunOut(BaseModel):
+     failed_actions: int = Field(description="Actions that could not be done (REQ-SLA-024 AC3).")
+ 
+ 
++class SlaPauseOut(BaseModel):
++    """One pause (REQ-SLA-018): its cause is the record's status code then (a label in the UI)."""
++
++    started_at: datetime
++    ended_at: datetime | None
++    cause: str | None
++    business_seconds: int | None = Field(description="None while it lasts.")
++    calendar_seconds: int | None
++
++
+ class SlaTargetOut(BaseModel):
+     """One target of the record's SLA (the latest round).
+ 
+@@ -556,6 +567,12 @@ class SlaTargetOut(BaseModel):
+         default=None, description="When it reached its warning point (REQ-SLA-019)."
+     )
+     levels: list[SlaLevelRunOut] = Field(default_factory=list)
++    pauses: list[SlaPauseOut] = Field(
++        default_factory=list, description="Each pause with its cause (REQ-SLA-018 AC2)."
++    )
++    paused_calendar_seconds: int = Field(
++        default=0, description="Calendar time paused; `paused_seconds` is business time."
++    )
+ 
+ 
+ class WorkItemSlaOut(BaseModel):
+@@ -567,6 +584,14 @@ class WorkItemSlaOut(BaseModel):
+     applied_at: datetime | None
+     targets: list[SlaTargetOut]
+     may_set_due_dates: bool
++    chosen_by: SlaChosenBy | None = Field(
++        default=None,
++        description="Which source chose the policy: the catalog item, conditions or the default"
++        " (REQ-SLA-008).",
++    )
++    policy_version: int | None = Field(
++        default=None, description="The policy version the clocks run on (REQ-SLA-031 AC3)."
++    )
+ 
+     @classmethod
+     def of(cls, panel: service.SlaPanel) -> "WorkItemSlaOut":
+@@ -577,6 +602,8 @@ class WorkItemSlaOut(BaseModel):
+             policy_name=view.policy_name,
+             reason=cast("SlaReason | None", view.reason),
+             applied_at=view.applied_at,
++            chosen_by=cast("SlaChosenBy | None", view.chosen_by),
++            policy_version=view.policy_version,
+             may_set_due_dates=panel.may_set_due_dates,
+             targets=[
+                 SlaTargetOut(
+@@ -618,6 +645,17 @@ class WorkItemSlaOut(BaseModel):
+                         )
+                         for lv in t.levels
+                     ],
++                    pauses=[
++                        SlaPauseOut(
++                            started_at=p.started_at,
++                            ended_at=p.ended_at,
++                            cause=p.cause,
++                            business_seconds=p.business_seconds,
++                            calendar_seconds=p.calendar_seconds,
++                        )
++                        for p in t.pauses
++                    ],
++                    paused_calendar_seconds=t.paused_calendar_seconds,
+                 )
+                 for t in view.targets
+             ],
+@@ -846,6 +884,9 @@ class WorkItemOut(BaseModel):
+     resolution_sla_state: SlaShownState | None = None
+     first_response_breached: bool = Field(default=False, description="Ever breached (stays).")
+     resolution_breached: bool = False
++    sla_paused_seconds: int = Field(
++        default=0, description="Working time paused on the SLA (REQ-SLA-018); 0 without one."
++    )
+     created_at: datetime
+     created_by: uuid.UUID | None
+     updated_at: datetime
+@@ -1020,6 +1061,7 @@ _RECORD_FIELDS = (
+     "resolution_sla_state",
+     "first_response_breached",
+     "resolution_breached",
++    "sla_paused_seconds",
+     "created_at",
+     "created_by",
+     "updated_at",
+@@ -1086,6 +1128,9 @@ class WorkItemListItem(BaseModel):
+     resolution_sla_state: SlaShownState | None = None
+     first_response_breached: bool = False
+     resolution_breached: bool = False
++    sla_paused_seconds: int = Field(
++        default=0, description="Working time paused on the SLA (REQ-SLA-018); 0 without one."
++    )
+     created_at: datetime
+     updated_at: datetime
+     deleted_at: datetime | None
+diff --git a/backend/app/modules/work_items/infra/models.py b/backend/app/modules/work_items/infra/models.py
+index e558b29ee..52f21a639 100644
+--- a/backend/app/modules/work_items/infra/models.py
++++ b/backend/app/modules/work_items/infra/models.py
+@@ -1012,6 +1012,8 @@ class WorkItem(TenantEntity):
+     resolution_sla_state: Mapped[str | None] = mapped_column(String(20))
+     first_response_breached: Mapped[bool] = mapped_column(Boolean, server_default="false")
+     resolution_breached: Mapped[bool] = mapped_column(Boolean, server_default="false")
++    # REQ-SLA-018 (0230): business time paused on the SLA (`paused_seconds` is calendar time).
++    sla_paused_seconds: Mapped[int] = mapped_column(BigInteger, server_default="0")
+     # REQ-SLA-021 (0229): the breach reason given, mirrored for reports (sla owns the list).
+     sla_breach_reason_id: Mapped[uuid.UUID | None]
+     # Search (migrations 0020, 0021): generated by the database from subject, description and the
+diff --git a/backend/app/modules/work_items/service/access.py b/backend/app/modules/work_items/service/access.py
+index 108066478..ea405ecb5 100644
+--- a/backend/app/modules/work_items/service/access.py
++++ b/backend/app/modules/work_items/service/access.py
+@@ -199,6 +199,10 @@ FIELDS = ResourceFields(
+         "resolution_sla_state": _enum(WorkItem.resolution_sla_state, SLA_STATES),
+         "first_response_breached": FilterField(WorkItem.first_response_breached, FieldType.BOOLEAN),
+         "resolution_breached": FilterField(WorkItem.resolution_breached, FieldType.BOOLEAN),
++        # REQ-SLA-018 AC3 (WP-048a S2): paused business time on the SLA, as a filter and column.
++        "sla_paused_seconds": FilterField(
++            WorkItem.sla_paused_seconds, FieldType.INTEGER, sortable=True
++        ),
+         # Reporting needs these too (WP-035, D-100 D9); they filter the list just the same.
+         "first_responded_at": FilterField(
+             WorkItem.first_responded_at, FieldType.DATETIME, sortable=True, simple=False
+diff --git a/backend/app/modules/work_items/service/incident_merge.py b/backend/app/modules/work_items/service/incident_merge.py
+index ba0de6c9d..c482c2be2 100644
+--- a/backend/app/modules/work_items/service/incident_merge.py
++++ b/backend/app/modules/work_items/service/incident_merge.py
+@@ -19,13 +19,14 @@ exactly or refuse.
+ 
+ import uuid
+ from dataclasses import dataclass, field
++from datetime import datetime
+ from typing import Any
+ 
+ from sqlalchemy import select
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.core.errors import Conflict, PermissionDenied
+-from app.modules import identity_access
++from app.modules import identity_access, sla
+ from app.modules.identity_access import Subject
+ from app.modules.work_items.domain.conversation import FollowReason
+ from app.modules.work_items.domain.lifecycle import (
+@@ -38,12 +39,14 @@ from app.modules.work_items.domain.parts import LinkKind
+ from app.modules.work_items.domain.types import INCIDENT
+ from app.modules.work_items.infra.models import WorkItem, WorkItemLink
+ from app.modules.work_items.service import followers, parts
++from app.modules.work_items.service import sla as sla_glue
+ from app.modules.work_items.service import work_items as items
+ from app.modules.work_items.service.access import UNDO_MERGE
+ from app.shared.history import Change, FieldChange, Source
+ 
+ MERGED = DefaultStatus.MERGED.value
+ MERGE_FIELD = "merge"  # the history change that records what moved
++STRICTEST_FIELD = "due_from_merge"  # REQ-SLA-030 AC2: the merged record the due date came from
+ AUDIENCE_MAX = 2000  # staff checked one by one for the preview; beyond, "at least"
+ 
+ 
+@@ -266,6 +269,7 @@ async def merge(  # noqa: PLR0913 - both incidents, the version, the confirmatio
+         "children": [str(c) for c in shown.children],
+         "followers": [str(u) for u in followed],
+     }
++    their_due = duplicate.resolution_due_at  # read before the merge stops its clocks
+     fresh = await session.get(WorkItem, duplicate.id, populate_existing=True)
+     assert fresh is not None  # noqa: S101 - just read above
+     updated = await items.set_status(
+@@ -278,9 +282,47 @@ async def merge(  # noqa: PLR0913 - both incidents, the version, the confirmatio
+         source=source,
+         extra=[Change(MERGE_FIELD, None, what)],
+     )
++    await _strictest_due(
++        session, subject, duplicate, survivor.id, their_due=their_due, source=source
++    )
+     return MergeOutcome(updated, moved=list(shown.children), into_id=survivor.id)
+ 
+ 
++async def _strictest_due(  # noqa: PLR0913 - both records, the date and who, explicit
++    session: AsyncSession,
++    subject: Subject,
++    duplicate: WorkItem,
++    survivor_id: uuid.UUID,
++    *,
++    their_due: datetime | None,
++    source: Source,
++) -> None:
++    """REQ-SLA-030 AC2: under "strictest", the survivor takes the duplicate's earlier due date.
++
++    Off by default (AC1: the survivor keeps its own). Set like a due date set by hand, so it
++    holds through priority changes; the history line names the merged record it came from.
++    """
++    if their_due is None or not await sla.merge_takes_strictest(session, INCIDENT.code):
++        return
++    survivor = await session.get(WorkItem, survivor_id, populate_existing=True)
++    if survivor is None or not sla_glue.has_sla(survivor):  # pragma: no cover - checked open
++        return
++    ours = survivor.resolution_due_at
++    if ours is not None and ours <= their_due:
++        return
++    await items.apply_due_date(
++        session,
++        survivor,
++        kind="resolution",
++        due_at=their_due,
++        reason=duplicate.display_id,
++        actor=subject.user_id,
++        expected_version=survivor.version,
++        source=source,
++        extra=[Change(STRICTEST_FIELD, None, duplicate.display_id)],
++    )
++
++
+ async def _last_merge(session: AsyncSession, record_id: uuid.UUID) -> dict[str, Any] | None:
+     found = await session.scalar(
+         select(FieldChange.new_value)
+diff --git a/backend/app/modules/work_items/service/reporting.py b/backend/app/modules/work_items/service/reporting.py
+index 810d545d8..f8859a840 100644
+--- a/backend/app/modules/work_items/service/reporting.py
++++ b/backend/app/modules/work_items/service/reporting.py
+@@ -54,6 +54,7 @@ DIMENSIONS: Mapping[str, Dimension] = {
+     "reopen_count": Dimension(_D.NUMBER),
+     "reassignment_count": Dimension(_D.NUMBER),
+     "paused_seconds": Dimension(_D.NUMBER),
++    "sla_paused_seconds": Dimension(_D.NUMBER),  # REQ-SLA-018 / -039 (WP-048a S2)
+     # SLA results (WP-025 session 3): each target's state, named by `sla_target_state.*`, and
+     # whether it was ever breached; the same values the record's SLA panel shows (§3.2).
+     "first_response_sla_state": Dimension(_D.CODE, label_prefix="sla_target_state"),
+diff --git a/backend/app/modules/work_items/service/sla.py b/backend/app/modules/work_items/service/sla.py
+index f84f6edff..fd5cf4f95 100644
+--- a/backend/app/modules/work_items/service/sla.py
++++ b/backend/app/modules/work_items/service/sla.py
+@@ -42,6 +42,7 @@ _NOT_CONDITIONS = frozenset(
+         "resolution_sla_state",
+         "first_response_breached",
+         "resolution_breached",
++        "sla_paused_seconds",
+         "first_responded_at",
+         "paused_seconds",
+         "created_at",
+@@ -104,6 +105,7 @@ def register_sla() -> None:
+                 run_actions=_run_actions,
+                 record_state=record_state,
+                 preferred_policy=_item_policy,
++                reapply=_reapply,
+                 default_targets=_DEFAULT_TARGETS.get(code),
+                 target_dates_only=code is WorkItemTypeCode.PROBLEM,
+             )
+@@ -154,6 +156,14 @@ async def _on_fired(
+     await items.sla_fired(session, record_id, columns, fired, now=now)
+ 
+ 
++async def _reapply(
++    session: AsyncSession, record_id: uuid.UUID, *, actor: uuid.UUID, now: datetime
++) -> bool:
++    from app.modules.work_items.service import work_items as items  # noqa: PLC0415 - as `_on_fired`
++
++    return await items.reapply_sla(session, record_id, actor=actor, now=now)
++
++
+ async def _run_actions(
+     session: AsyncSession, record_id: uuid.UUID, level: sla.Level, *, now: datetime
+ ) -> list[dict[str, object]]:
+@@ -200,6 +210,7 @@ STAMP_COLUMNS = (
+     "resolution_sla_state",
+     "first_response_breached",
+     "resolution_breached",
++    "sla_paused_seconds",
+ )
+ 
+ 
+diff --git a/backend/app/modules/work_items/service/work_items.py b/backend/app/modules/work_items/service/work_items.py
+index 81d24f9b9..45d61e96c 100644
+--- a/backend/app/modules/work_items/service/work_items.py
++++ b/backend/app/modules/work_items/service/work_items.py
+@@ -6677,9 +6677,40 @@ async def set_due_date(  # noqa: PLR0913 - the record, the change and its contex
+         problems.append(("due_at", "due_in_past"))
+     if problems:
+         raise _errors(problems)
++    updated = await apply_due_date(
++        session,
++        record,
++        kind=kind,
++        due_at=due_at,
++        reason=reason.strip(),
++        actor=subject.user_id,
++        expected_version=expected_version,
++        source=source,
++    )
++    return await _view(session, subject, wtype, updated)
++
++
++async def apply_due_date(  # noqa: PLR0913 - the record, the change and its context, explicit
++    session: AsyncSession,
++    record: WorkItem,
++    *,
++    kind: str,
++    due_at: datetime | None,
++    reason: str,
++    actor: uuid.UUID,
++    expected_version: int,
++    source: Source,
++    extra: Sequence[Change] = (),
++) -> WorkItem:
++    """Set a due date in sla and on the record, with its history line and event.
++
++    The caller has checked who may (a person's edit, REQ-SLA-028) or why (a merge taking the
++    strictest date, REQ-SLA-030 AC2); `reason` is the history's reason.
++    """
++    now = _now()
+     audience_before = _audience(record)
+     columns = await sla_glue.set_due(
+-        session, record, kind, due_at, reason=reason.strip(), now=now, actor=subject.user_id
++        session, record, kind, due_at, reason=reason, now=now, actor=actor
+     )
+     change = sla_glue.due_change(record, kind, columns)
+     changed = {k: v for k, v in columns.items() if getattr(record, k) != v}
+@@ -6695,9 +6726,9 @@ async def set_due_date(  # noqa: PLR0913 - the record, the change and its contex
+         record_id=updated.id,
+         version=updated.version,
+         kind="updated",
+-        changes=[change],
++        changes=[change, *extra],
+         source=source,
+-        reason=reason.strip(),
++        reason=reason,
+     )
+     await record_event(
+         session,
+@@ -6713,7 +6744,73 @@ async def set_due_date(  # noqa: PLR0913 - the record, the change and its contex
+         aggregate_id=updated.id,
+         aggregate_version=updated.version,
+     )
+-    return await _view(session, subject, wtype, updated)
++    return updated
++
++
++async def reapply_sla(
++    session: AsyncSession, record_id: uuid.UUID, *, actor: uuid.UUID, now: datetime
++) -> bool:
++    """Re-apply the record's policy at its current version (sla's `ReapplyHook`, REQ-SLA-031).
++
++    The record row first, then its clocks (one lock order). Closed, trashed or gone: False,
++    counted as skipped by the job. Otherwise one history entry from source "sla": the version
++    moved to and whatever due dates and states moved with it.
++    """
++    await sla_glue.lock_record(session, record_id)
++    record = await session.scalar(select(WorkItem).where(WorkItem.id == record_id))
++    if (
++        record is None
++        or record.deleted_at is not None
++        or not sla_glue.has_sla(record)
++        or StatusCategory(record.status_category) in FINAL_CATEGORIES
++    ):
++        return False
++    old = (await sla_glue.record_view(session, record)).policy_version
++    seen = sla_glue.snapshot(record)
++    stamp = await sla.on_change(
++        session, record.type, record.id, seen, seen, now=now, actor=actor, reapply=True
++    )
++    new = (await sla_glue.record_view(session, record)).policy_version
++    changed = {k: v for k, v in stamp.columns().items() if getattr(record, k) != v}
++    lines = [
++        Change(k, sla_glue.plain(getattr(record, k)), sla_glue.plain(v)) for k, v in changed.items()
++    ]
++    lines.append(Change(POLICY_VERSION_FIELD, old, new))
++    audience_before = _audience(record)
++    updated = (
++        await WorkItemRepository(session).update(
++            record.id, expected_version=record.version, changes=changed
++        )
++        if changed
++        else record
++    )
++    await record_changes(
++        session,
++        record_type=RECORD_TYPE,
++        record_id=updated.id,
++        version=updated.version,
++        kind="updated",
++        changes=lines,
++        source="sla",
++    )
++    await record_event(
++        session,
++        WorkItemUpdated(
++            work_item_id=updated.id,
++            type=updated.type,
++            display_id=updated.display_id,
++            status=updated.status,
++            status_category=updated.status_category,
++            changed_fields=sorted({line.field for line in lines}),
++            audience_before=audience_before,
++        ),
++        aggregate_id=updated.id,
++        aggregate_version=updated.version,
++    )
++    return True
++
++
++POLICY_VERSION_FIELD = "sla_policy_version"  # REQ-SLA-031: the history line of a re-apply
+ 
+ 
+ async def sla_fired(
+diff --git a/backend/migrations/versions/0230_sla_source_and_reapply.py b/backend/migrations/versions/0230_sla_source_and_reapply.py
+new file mode 100644
+index 000000000..c117d9a99
+--- /dev/null
++++ b/backend/migrations/versions/0230_sla_source_and_reapply.py
+@@ -0,0 +1,146 @@
++"""SLA on record changes (WP-048a S2), 0230: which source wins for requests, and its record.
++
++REQ-SLA-008: `sla_settings.item_policy_wins` (per record type; true by default, Appendix A: the
++catalog item's SLA if it has one, else conditions) and `sla_applications.chosen_by` (which source
++chose the policy: catalog_item, conditions or default), shown on the record's SLA panel. REQ-SLA-030: `sla_settings.merge_takes_strictest` (false by
++default: a merge leaves the survivor's due dates as they are). REQ-SLA-031: `sla_reapply_jobs`,
++the admin's "re-apply this policy's new version to open records" as a queued job (the records
++frozen when asked, progress counts, done when finished). Expand
++only; the downgrade drops the columns (no data a person entered: a setting back to its default
++and a derived marker), but stops while any record type's setting was changed (rule 5h).
++
++Revision ID: 0230
++Revises: 0229 (S1, stacked; re-pointed onto main's head at its queue turn)
++Created: 2026-12-05
++"""
++
++from collections.abc import Sequence
++from typing import Any
++
++import sqlalchemy as sa
++from alembic import op
++from sqlalchemy.dialects import postgresql
++
++from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
++
++revision: str = "0230"
++down_revision: str | None = "0229"
++branch_labels: str | Sequence[str] | None = None
++depends_on: str | Sequence[str] | None = None
++
++CHOSEN = ("catalog_item", "conditions", "default")
++JOBS = "sla_reapply_jobs"
++JOB_STATUSES = ("queued", "running", "done", "failed")
++
++
++def _stamps() -> list[sa.Column[Any]]:
++    return [
++        sa.Column(
++            "created_at",
++            sa.DateTime(timezone=True),
++            server_default=sa.text("now()"),
++            nullable=False,
++        ),
++        sa.Column(
++            "updated_at",
++            sa.DateTime(timezone=True),
++            server_default=sa.text("now()"),
++            nullable=False,
++        ),
++        sa.Column("created_by", sa.Uuid(), nullable=True),
++        sa.Column("updated_by", sa.Uuid(), nullable=True),
++        sa.Column("version", sa.BigInteger(), server_default="1", nullable=False),
++    ]
++
++
++GUARD = """
++DO $$
++DECLARE t uuid;
++BEGIN
++    FOR t IN SELECT id FROM tenants LOOP
++        PERFORM set_config('app.tenant_id', t::text, true);
++        IF EXISTS (SELECT 1 FROM sla_settings WHERE NOT item_policy_wins OR merge_takes_strictest)
++        THEN
++            RAISE EXCEPTION 'downgrade refused: tenant % changed an S2 SLA setting;'
++                ' dropping it would change which SLA or due date applies (rule 5h)', t;
++        END IF;
++    END LOOP;
++    PERFORM set_config('app.tenant_id', '', true);
++END $$;
++"""
++
++
++def upgrade() -> None:
++    """The setting and the marker."""
++    op.add_column(
++        "sla_settings",
++        sa.Column("item_policy_wins", sa.Boolean(), server_default="true", nullable=False),
++    )
++    op.add_column(
++        "sla_settings",
++        sa.Column("merge_takes_strictest", sa.Boolean(), server_default="false", nullable=False),
++    )
++    # REQ-SLA-018: paused business time, stamped by the SLA (0 for records until their next save).
++    op.add_column(
++        "work_items",
++        sa.Column("sla_paused_seconds", sa.BigInteger(), server_default="0", nullable=False),
++    )
++    op.add_column("sla_applications", sa.Column("chosen_by", sa.String(length=20), nullable=True))
++    op.create_check_constraint(
++        op.f("ck_sla_applications_chosen_by_code"),
++        "sla_applications",
++        "chosen_by IS NULL OR chosen_by IN (" + ", ".join(f"'{c}'" for c in CHOSEN) + ")",
++    )
++    op.create_table(
++        JOBS,
++        sa.Column("id", sa.Uuid(), nullable=False),
++        sa.Column("tenant_id", sa.Uuid(), nullable=False),
++        sa.Column("record_type", sa.String(length=40), nullable=False),
++        sa.Column("policy_id", sa.Uuid(), nullable=False),
++        sa.Column("policy_version", sa.BigInteger(), nullable=False),
++        sa.Column("status", sa.String(length=10), server_default="queued", nullable=False),
++        sa.Column("record_ids", postgresql.ARRAY(sa.Uuid()), nullable=False),
++        sa.Column("total", sa.Integer(), nullable=False),
++        sa.Column("processed", sa.Integer(), server_default="0", nullable=False),
++        sa.Column("done_count", sa.Integer(), server_default="0", nullable=False),
++        sa.Column("skipped_count", sa.Integer(), server_default="0", nullable=False),
++        sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
++        sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
++        *_stamps(),
++        sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
++        sa.PrimaryKeyConstraint("id", name=op.f(f"pk_{JOBS}")),
++        sa.UniqueConstraint("tenant_id", "id", name=op.f(f"uq_{JOBS}_tenant_id_id")),
++        sa.ForeignKeyConstraint(
++            ["tenant_id"],
++            ["tenants.id"],
++            name=op.f(f"fk_{JOBS}_tenant_id_tenants"),
++            ondelete="RESTRICT",
++        ),
++        sa.ForeignKeyConstraint(
++            ["tenant_id", "policy_id"],
++            ["sla_policies.tenant_id", "sla_policies.id"],
++            name="fk_sla_reapply_jobs_policy",
++        ),
++        sa.CheckConstraint(
++            "status IN (" + ", ".join(f"'{c}'" for c in JOB_STATUSES) + ")",
++            name=op.f(f"ck_{JOBS}_status_code"),
++        ),
++        sa.CheckConstraint("processed <= total", name=op.f(f"ck_{JOBS}_progress")),
++    )
++    op.create_index(op.f(f"ix_{JOBS}_tenant_status"), JOBS, ["tenant_id", "status", "created_at"])
++    enable_tenant_rls(JOBS)
++    grant_app(JOBS, ("SELECT", "INSERT", "UPDATE"))  # a job is kept as the record of what ran
++    enable_actor_audit(JOBS)
++
++
++def downgrade() -> None:
++    """Back to before (stops while a tenant lets conditions win)."""
++    op.execute(GUARD)
++    op.drop_table(JOBS)  # the record of re-applies run; their effect stays on the records
++    op.drop_constraint(
++        op.f("ck_sla_applications_chosen_by_code"), "sla_applications", type_="check"
++    )
++    op.drop_column("sla_applications", "chosen_by")
++    op.drop_column("work_items", "sla_paused_seconds")  # derived from the clocks, restamped
++    op.drop_column("sla_settings", "merge_takes_strictest")
++    op.drop_column("sla_settings", "item_policy_wins")
+diff --git a/backend/tests/db/test_sla_clock.py b/backend/tests/db/test_sla_clock.py
+index 3e02ef2dd..7ac333404 100644
+--- a/backend/tests/db/test_sla_clock.py
++++ b/backend/tests/db/test_sla_clock.py
+@@ -196,6 +196,56 @@ async def test_req_sla_018_a_priority_change_recalculates_from_the_start(world:
+     assert {c["field"] for c in entry["changes"]} >= {"resolution_due_at"}
+ 
+ 
++async def test_d205_raising_the_priority_recalculates_from_the_start_too(world: World) -> None:
++    """D-205 (Haider, 2026-12-04): up as well as down, measured from the ticket's creation."""
++    a = world.a
++    item = await _p1(world, a, priority="p3", priority_reason="One person")
++    before = (await _targets(world, item))["resolution:1"]
++    raised = await world.patch(a, a.tech_a, item, priority="p1", priority_reason="Now everyone")
++    assert raised.status_code == 200, raised.text
++    after = (await _targets(world, item))["resolution:1"]
++    assert after["target_seconds"] < before["target_seconds"]  # P1 is the shorter target
++    assert after["id"] == before["id"]  # the same clock, from the same start
++    assert after["due_at"] < before["due_at"]
++
++
++async def test_d205_a_target_already_passed_is_breached_at_once(world: World) -> None:
++    """D-205: recalculated from creation, a new target already behind it is breached now."""
++    a = world.a
++    item = await _p1(world, a, priority="p4", priority_reason="Whenever")
++    await world.sql(
++        "UPDATE sla_targets SET running_since = running_since - interval '10 days'"
++        " WHERE record_id = $1 AND kind = 'resolution'",
++        uuid.UUID(item["id"]),
++    )
++    raised = await world.patch(a, a.tech_a, item, priority="p1", priority_reason="Urgent now")
++    assert raised.status_code == 200, raised.text
++    row = (await _targets(world, item))["resolution:1"]
++    assert (row["state"], row["breach_reason"]) == ("breached", "target_changed")
++    assert row["breached_at"] is not None
++
++
++async def test_d205_paused_time_still_does_not_count(world: World) -> None:
++    """D-205: a clock paused for days, retargeted to P1, is not breached by the pause."""
++    a = world.a
++    item = await _p1(world, a, priority="p4", priority_reason="Whenever")
++    waiting = await world.act(a, a.tech_a, item, "wait_requester", "more_information", "Logs")
++    assert waiting.status_code == 200, waiting.text
++    await world.sql(
++        "UPDATE sla_targets SET paused_since = paused_since - interval '10 days'"
++        " WHERE record_id = $1 AND kind = 'resolution'",
++        uuid.UUID(item["id"]),
++    )
++    fresh = await world.get(a, a.tech_a, item)
++    raised = await world.patch(
++        a, a.tech_a, fresh.json(), priority="p1", priority_reason="Urgent now"
++    )
++    assert raised.status_code == 200, raised.text
++    row = (await _targets(world, item))["resolution:1"]
++    assert row["state"] == "paused"  # still paused, never breached by the paused days
++    assert row["breached_at"] is None
++
++
+ async def test_req_sla_002_the_first_matching_policy_applies_and_others_keep_theirs(
+     world: World,
+ ) -> None:
+diff --git a/backend/tests/db/test_sla_s2.py b/backend/tests/db/test_sla_s2.py
+new file mode 100644
+index 000000000..f279dea6b
+--- /dev/null
++++ b/backend/tests/db/test_sla_s2.py
+@@ -0,0 +1,424 @@
++"""WP-048a S2 (0230): which source wins for service requests (REQ-SLA-008).
++
++The catalog item's SLA wins by default (Appendix A); a tenant may let a matching condition
++policy win instead. The record's SLA panel says which source chose the policy.
++"""
++
++import uuid
++from typing import Any
++
++from tests.db.test_catalog_delivery import POLICIES
++from tests.db.test_incidents_api import CONSOLE, Org, World, world
++from tests.db.test_service_requests_api import SR, an_item, raise_request
++
++__all__ = ["world"]
++
++SETTINGS = "/sla/record-types/service_request/settings"
++DAY = [{"kind": "resolution", "priority": None, "amount": 1, "unit": "business_days"}]
++
++
++async def _policy(world: World, org: Org, conditions: dict[str, Any]) -> dict[str, Any]:
++    made = await world.call(
++        "POST",
++        POLICIES,
++        org,
++        org.admin,
++        json={"name": f"S2 {uuid.uuid4().hex[:6]}", "conditions": conditions, "targets": DAY},
++        headers={"Idempotency-Key": str(uuid.uuid4()), **CONSOLE},
++    )
++    assert made.status_code == 201, made.text
++    return dict(made.json())
++
++
++async def _panel(world: World, org: Org, record: dict[str, Any]) -> dict[str, Any]:
++    read = await world.call("GET", f"{SR}/{record['id']}/sla", org, org.admin)
++    assert read.status_code == 200, read.text
++    return dict(read.json())
++
++
++async def _raise(world: World, org: Org, item: dict[str, Any]) -> dict[str, Any]:
++    made = await raise_request(
++        world, org, org.requester, catalog_item_id=item["id"], answers={"model": "air"}
++    )
++    assert made.status_code == 201, made.text
++    return dict(made.json())
++
++
++async def test_req_sla_008_the_items_sla_wins_until_conditions_are_set_to_win(
++    world: World,
++) -> None:
++    """AC1 (item wins by default) and AC2 (conditions win, and the panel says so)."""
++    a = world.a
++    own = await _policy(world, a, {"field": "priority", "op": "eq", "value": "p1"})
++    matching = await _policy(
++        world, a, {"field": "requester_id", "op": "eq", "value": str(a.requester)}
++    )
++    item = await an_item(world, a, sla_policy_id=own["id"])
++
++    first = await _raise(world, a, item)
++    assert first["sla_policy_id"] == own["id"]
++    assert (await _panel(world, a, first))["chosen_by"] == "catalog_item"
++
++    current = (await world.call("GET", SETTINGS, a, a.admin)).json()
++    assert current["item_policy_wins"] is True  # Appendix A
++    turned = await world.call(
++        "PATCH",
++        SETTINGS,
++        a,
++        a.admin,
++        json={"item_policy_wins": False},
++        headers={"If-Match": f'"{current["version"]}"', **CONSOLE},
++    )
++    assert turned.status_code == 200, turned.text
++
++    second = await _raise(world, a, item)
++    assert second["sla_policy_id"] == matching["id"]
++    assert (await _panel(world, a, second))["chosen_by"] == "conditions"
++    # The first request keeps what it was given.
++    assert (await _panel(world, a, first))["chosen_by"] == "catalog_item"
++
++
++async def test_req_sla_008_with_conditions_winning_the_item_still_applies_when_none_match(
++    world: World,
++) -> None:
++    a = world.a
++    own = await _policy(world, a, {"field": "priority", "op": "eq", "value": "p1"})
++    item = await an_item(world, a, sla_policy_id=own["id"])
++    current = (await world.call("GET", SETTINGS, a, a.admin)).json()
++    turned = await world.call(
++        "PATCH",
++        SETTINGS,
++        a,
++        a.admin,
++        json={"item_policy_wins": False},
++        headers={"If-Match": f'"{current["version"]}"', **CONSOLE},
++    )
++    assert turned.status_code == 200, turned.text
++    record = await _raise(world, a, item)
++    assert record["sla_policy_id"] == own["id"]
++    assert (await _panel(world, a, record))["chosen_by"] == "catalog_item"
++
++
++async def test_req_sla_008_with_neither_the_default_policy_applies_and_says_so(
++    world: World,
++) -> None:
++    """AC3 here: the tenant's fallback stands in for "no SLA" (it always exists, REQ-SLA-001)."""
++    a = world.a
++    record = await _raise(world, a, await an_item(world, a))
++    assert (await _panel(world, a, record))["chosen_by"] == "default"
++
++
++async def test_the_setting_is_for_requests_only(world: World) -> None:
++    a = world.a
++    path = "/sla/record-types/incident/settings"
++    current = (await world.call("GET", path, a, a.admin)).json()
++    refused = await world.call(
++        "PATCH",
++        path,
++        a,
++        a.admin,
++        json={"item_policy_wins": False},
++        headers={"If-Match": f'"{current["version"]}"', **CONSOLE},
++    )
++    assert refused.status_code == 422, refused.text
++    assert {e["field"]: e["code"] for e in refused.json()["errors"]} == {
++        "item_policy_wins": "not_allowed"
++    }
++
++
++# --- REQ-SLA-030: merge and conversion ------------------------------------------------------
++
++INCIDENT_SETTINGS = "/sla/record-types/incident/settings"
++
++
++async def _incident(world: World, org: Org, priority: str) -> dict[str, Any]:
++    return await world.create(
++        org,
++        org.admin,
++        priority=priority,
++        priority_reason="S2",
++        technician_id=str(org.tech_a),
++        group_id=str(org.ga),
++    )
++
++
++async def _resolution(world: World, item: dict[str, Any]) -> dict[str, Any]:
++    [row] = await world.sql(
++        "SELECT state, due_at, breached_at, manual_due_at FROM sla_targets"
++        " WHERE record_id = $1 AND kind = 'resolution'",
++        uuid.UUID(item["id"]),
++    )
++    return dict(row)
++
++
++async def _merge(
++    world: World, org: Org, duplicate: dict[str, Any], survivor: dict[str, Any]
++) -> None:
++    fresh = (await world.get(org, org.admin, duplicate)).json()
++    merged = await world.call(
++        "POST",
++        f"/incidents/{duplicate['id']}/merge",
++        org,
++        org.admin,
++        json={"into_id": survivor["id"], "confirm_wider_audience": True},
++        headers={"If-Match": f'"{fresh["version"]}"', **CONSOLE},
++    )
++    assert merged.status_code == 200, merged.text
++
++
++async def test_req_sla_030_ac1_a_merge_stops_the_duplicate_and_keeps_the_survivors_dates(
++    world: World,
++) -> None:
++    a = world.a
++    duplicate = await _incident(world, a, "p1")
++    survivor = await _incident(world, a, "p4")
++    before = await _resolution(world, survivor)
++    await _merge(world, a, duplicate, survivor)
++    assert (await _resolution(world, duplicate))["state"] == "stopped"
++    after = await _resolution(world, survivor)
++    assert (after["due_at"], after["manual_due_at"]) == (before["due_at"], None)
++
++
++async def test_req_sla_030_ac2_under_strictest_the_survivor_takes_the_earlier_date(
++    world: World,
++) -> None:
++    a = world.a
++    current = (await world.call("GET", INCIDENT_SETTINGS, a, a.admin)).json()
++    turned = await world.call(
++        "PATCH",
++        INCIDENT_SETTINGS,
++        a,
++        a.admin,
++        json={"merge_takes_strictest": True},
++        headers={"If-Match": f'"{current["version"]}"', **CONSOLE},
++    )
++    assert turned.status_code == 200, turned.text
++    duplicate = await _incident(world, a, "p1")
++    survivor = await _incident(world, a, "p4")
++    theirs = (await _resolution(world, duplicate))["due_at"]
++    assert theirs < (await _resolution(world, survivor))["due_at"]
++    await _merge(world, a, duplicate, survivor)
++    after = await _resolution(world, survivor)
++    assert after["due_at"] == theirs
++    # History says why: the date and the merged record it came from.
++    entries = await world.history(a, survivor)
++    fields = {c["field"]: c["new"] for e in entries for c in e["changes"]}
++    assert fields["due_from_merge"] == duplicate["display_id"]
++    assert "resolution_due_at" in fields
++
++
++async def test_req_sla_030_ac3_a_conversion_matches_request_policies_and_keeps_the_breach(
++    world: World,
++) -> None:
++    a = world.a
++    incident = await _incident(world, a, "p4")
++    await world.sql(
++        "UPDATE sla_targets SET running_since = running_since - interval '10 days'"
++        " WHERE record_id = $1 AND kind = 'resolution'",
++        uuid.UUID(incident["id"]),
++    )
++    fresh = (await world.get(a, a.tech_a, incident)).json()
++    raised = await world.patch(a, a.tech_a, fresh, priority="p1", priority_reason="Breach it")
++    assert raised.status_code == 200, raised.text
++    assert (await _resolution(world, incident))["breached_at"] is not None
++    item = await an_item(world, a, group_id=str(a.ga))
++    fresh = (await world.get(a, a.admin, incident)).json()
++    done = await world.call(
++        "POST",
++        f"/incidents/{incident['id']}/convert",
++        a,
++        a.admin,
++        json={"catalog_item_id": item["id"], "answers": {"model": "air"}},
++        headers={"If-Match": f'"{fresh["version"]}"', **CONSOLE},
++    )
++    assert done.status_code == 200, done.text
++    new_id = done.json()["new_id"]
++    request = (await world.call("GET", f"{SR}/{new_id}/sla", a, a.admin)).json()
++    policies = await world.sql(
++        "SELECT record_type FROM sla_policies WHERE id = $1", uuid.UUID(request["policy_id"])
++    )
++    assert policies[0]["record_type"] == "service_request"
++    # The incident keeps its breach: the stamp and the flag on the record.
++    assert (await _resolution(world, incident))["breached_at"] is not None
++    old = (await world.get(a, a.admin, incident)).json()
++    assert old["resolution_breached"] is True
++
++
++# --- REQ-SLA-031: policy versions and re-applying --------------------------------------------
++
++
++async def _run_reapply(world: World) -> None:
++    from app.core.database import Database, create_engine  # noqa: PLC0415 - test-only
++    from app.modules.sla.service.reapply import run_sla_reapply_jobs  # noqa: PLC0415
++
++    database = Database(
++        create_engine(world.db.app_url, application_name="test", use_null_pool=True)
++    )
++    try:
++        await run_sla_reapply_jobs(database, world.app.state.settings)
++    finally:
++        await database.dispose()
++
++
++async def _default_incident_policy(world: World, org: Org) -> dict[str, Any]:
++    rows = (await world.call("GET", "/sla/record-types/incident/policies", org, org.admin)).json()
++    return dict(next(p for p in rows if p["fallback"]))
++
++
++async def test_req_sla_031_running_records_keep_their_version_until_re_applied(
++    world: World,
++) -> None:
++    import json  # noqa: PLC0415
++
++    from app.core.tenancy import TenantContext  # noqa: PLC0415
++    from app.modules.sla.service.realtime import REAPPLY, ROUTES  # noqa: PLC0415
++    from app.shared.events import EventEnvelope  # noqa: PLC0415
++    from app.shared.realtime import personal  # noqa: PLC0415
++
++    a = world.a
++    item = await _incident(world, a, "p1")
++    closed_later = await _incident(world, a, "p1")
++    before = await _resolution(world, item)
++    first = await _panel_incident(world, a, item)
++    policy = await _default_incident_policy(world, a)
++    assert first["policy_version"] == policy["version"]
++    # AC1: a new version (P1 resolution 2 hours) leaves the running record as it was.
++    changed = await world.call(
++        "PATCH",
++        f"/sla/policies/{policy['id']}",
++        a,
++        a.admin,
++        json={"targets": [{"kind": "resolution", "priority": "p1", "amount": 2, "unit": "hours"}]},
++        headers={"If-Match": f'"{policy["version"]}"', **CONSOLE},
++    )
++    assert changed.status_code == 200, changed.text
++    assert (await _resolution(world, item))["due_at"] == before["due_at"]
++    # One record closes before the job runs: skipped, never forced.
++    closed = await world.act(a, a.tech_a, closed_later, "resolve", "fixed", "Done")
++    assert closed.status_code == 200, closed.text
++
++    # AC2: re-apply as a background job.
++    started = await world.call(
++        "POST",
++        f"/sla/record-types/incident/policies/{policy['id']}/reapply",
++        a,
++        a.admin,
++        json={},
++        headers={"Idempotency-Key": str(uuid.uuid4()), **CONSOLE},
++    )
++    assert started.status_code == 202, started.text
++    job = started.json()
++    assert (job["status"], job["total"]) == ("queued", 1)  # the closed one isn't asked for
++    await _run_reapply(world)
++    done = (await world.call("GET", f"/sla/reapply-jobs/{job['id']}", a, a.admin)).json()
++    assert (done["status"], done["processed"], done["done_count"]) == ("done", 1, 1)
++    after = await _panel_incident(world, a, item)
++    assert (after["policy_version"], after["reason"]) == (policy["version"] + 1, "policy_changed")
++    assert (await _resolution(world, item))["due_at"] < before["due_at"]
++    # One history entry, from the SLA, naming the version moved to.
++    lines = [
++        c
++        for e in await world.history(a, item)
++        if e["source"] == "sla"
++        for c in e["changes"]
++        if c["field"] == "sla_policy_version"
++    ]
++    assert [(c["old"], c["new"]) for c in lines] == [(policy["version"], policy["version"] + 1)]
++    # Progress went to the admin who asked, counts and IDs only.
++    rows = await world.sql(
++        "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
++        " AND event_type = 'sla.reapply.progressed'",
++        a.tenant,
++    )
++    envelope = EventEnvelope.model_validate(json.loads(rows[-1]["envelope"]))
++    assert set(envelope.payload) <= {"job_id", "requested_by", "status", "processed", "total"}
++    route = next(r for r in ROUTES if "sla.reapply.progressed" in r.event_types)
++    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
++        effects = await route.route(envelope, session)
++    assert [(p.channel, p.type) for p in effects.publications] == [
++        (personal(a.tenant, a.admin), REAPPLY)
++    ]
++
++
++async def test_re_applying_needs_sla_manage(world: World) -> None:
++    a = world.a
++    policy = await _default_incident_policy(world, a)
++    refused = await world.call(
++        "POST",
++        f"/sla/record-types/incident/policies/{policy['id']}/reapply",
++        a,
++        a.tech_a,
++        json={},
++        headers={"Idempotency-Key": str(uuid.uuid4()), **CONSOLE},
++    )
++    assert refused.status_code == 403, refused.text
++
++
++async def _panel_incident(world: World, org: Org, item: dict[str, Any]) -> dict[str, Any]:
++    read = await world.call("GET", f"/incidents/{item['id']}/sla", org, org.admin)
++    assert read.status_code == 200, read.text
++    return dict(read.json())
++
++
++# --- REQ-SLA-018 AC3 and REQ-SLA-039 ---------------------------------------------------------
++
++
++async def test_req_sla_039_one_breach_event_and_the_record_shows_it_at_once(world: World) -> None:
++    """AC1: one "breached" event through the outbox, and the record's result fields (which the
++    reports read) carry it in the same transaction; AC2: those fields filter the list."""
++    import json  # noqa: PLC0415
++
++    import httpx  # noqa: PLC0415
++
++    from tests.db.test_incidents_api import ids  # noqa: PLC0415
++
++    a = world.a
++    item = await _incident(world, a, "p4")
++    await world.sql(
++        "UPDATE sla_targets SET running_since = running_since - interval '10 days'"
++        " WHERE record_id = $1 AND kind = 'resolution'",
++        uuid.UUID(item["id"]),
++    )
++    fresh = (await world.get(a, a.tech_a, item)).json()
++    raised = await world.patch(a, a.tech_a, fresh, priority="p1", priority_reason="Breach it")
++    assert raised.status_code == 200, raised.text
++    events = await world.sql(
++        "SELECT event_type FROM outbox_events WHERE tenant_id = $1 AND aggregate_id = $2"
++        " AND event_type = 'sla.target.breached'",
++        a.tenant,
++        item["id"],
++    )
++    assert len(events) == 1
++    record = (await world.get(a, a.admin, item)).json()
++    assert record["resolution_breached"] is True
++    dsl = {"field": "resolution_breached", "op": "eq", "value": True}
++    query = "?" + str(httpx.QueryParams({"filter": json.dumps(dsl)}))
++    assert item["id"] in await ids(world, a, a.admin, query)
++
++
++async def test_req_sla_018_ac3_paused_working_time_filters_the_list(world: World) -> None:
++    import json  # noqa: PLC0415
++
++    import httpx  # noqa: PLC0415
++
++    from tests.db.test_incidents_api import ids  # noqa: PLC0415
++
++    a = world.a
++    item = await _incident(world, a, "p3")
++    waiting = await world.act(a, a.tech_a, item, "wait_requester", "more_information", "Logs")
++    assert waiting.status_code == 200, waiting.text
++    # Superuser, the tenant filtered by hand: the pause began an hour of working time ago.
++    await world.sql(
++        "UPDATE sla_targets SET paused_since = paused_since - interval '1 hour'"
++        " WHERE tenant_id = $1 AND record_id = $2 AND kind = 'resolution'",
++        a.tenant,
++        uuid.UUID(item["id"]),
++    )
++    fresh = (await world.get(a, a.tech_a, item)).json()
++    resumed = await world.act(a, a.tech_a, fresh, "resume", None, None)
++    assert resumed.status_code == 200, resumed.text
++    stamped = (await world.get(a, a.admin, item)).json()["sla_paused_seconds"]
++    assert stamped > 0
++    dsl = {"field": "sla_paused_seconds", "op": "gte", "value": 1}
++    query = "?" + str(httpx.QueryParams({"filter": json.dumps(dsl)}))
++    assert item["id"] in await ids(world, a, a.admin, query)
+diff --git a/backend/tests/test_enum_labels.py b/backend/tests/test_enum_labels.py
+index de11e7fe2..db7838be3 100644
+--- a/backend/tests/test_enum_labels.py
++++ b/backend/tests/test_enum_labels.py
+@@ -207,6 +207,8 @@ ENUM_PREFIXES: dict[str, str] = {
+     "SlaLevelRunOut.state": "sla_run_state",
+     "SlaTargetOut.met_how": "sla_met_how",
+     "WorkItemSlaOut.reason": "sla_applied_reason",
++    "WorkItemSlaOut.chosen_by": "sla_chosen_by",  # REQ-SLA-008 (WP-048a S2)
++    "SlaReapplyJobOut.status": "sla_reapply_status",  # REQ-SLA-031 (WP-048a S2)
+     "TargetUnit": "sla_target_unit",
+     "WeekPreset": "sla_week_preset",
+     # Mailboxes (WP-024)
+diff --git a/docs/decisions/D-205.md b/docs/decisions/D-205.md
+new file mode 100644
+index 000000000..eaedb4282
+--- /dev/null
++++ b/docs/decisions/D-205.md
+@@ -0,0 +1,29 @@
++# D-205 (2026-12-04)
++
++## Decision
++
++**A priority change, up or down, recalculates the SLA targets for the new priority, measured from
++the ticket's creation.** Haider (the product owner), item 47 (REQ-SLA-024 AC2), through the
++coordinator. This replaces lane A's proposed default of keeping the targets when the priority
++rises.
++
++- The new targets run from when the ticket was created (the SLA's start), not from the change.
++- A new target already passed is a breach recorded at once (reason `target_changed`).
++- Every recalculation is in the record's history: the old and new due moments, with the SLA as
++  its source, beside the person's priority change that caused it.
++- Pauses still count as paused: time on hold never counts towards the new target.
++- No per-policy option. The tenant's existing "restart" setting (the full new target from the
++  change) stays available as it is; "recalculate" is the default.
++
++## Rationale
++
++A raised priority is a statement that the ticket mattered more all along: measuring it against
++its own creation shows honestly whether the desk met it, and an immediate breach is the truthful
++answer when it did not. Lowering a priority must not hide a breach either way. It was already the
++default "recalculate" behaviour (WP-025, D-115 D2); this decision confirms it for both
++directions and pins it with tests.
++
++## Affected docs
++
++PROGRESS.md (WP-048a S2), docs/specs/parity/03-sla-assignment-rules-workflows-notifications.md
++(REQ-SLA-024 AC2, REQ-SLA-027), backend/app/modules/sla/domain/policy.py (`retarget`).
+diff --git a/frontend/apps/console/src/pages/admin/sla/PoliciesTab.tsx b/frontend/apps/console/src/pages/admin/sla/PoliciesTab.tsx
+index 613d2c7f5..dec229071 100644
+--- a/frontend/apps/console/src/pages/admin/sla/PoliciesTab.tsx
++++ b/frontend/apps/console/src/pages/admin/sla/PoliciesTab.tsx
+@@ -21,6 +21,7 @@ import {
+   Typography,
+ } from 'antd';
+ import { useMemo, useState } from 'react';
++import { useSearchParams } from 'react-router';
+ 
+ import {
+   ApiError,
+@@ -54,6 +55,7 @@ import {
+ import { builderFields } from '../../incidents/list/model';
+ import { useReportWords } from '../../reports/names';
+ import { LevelsEditor } from './LevelsEditor';
++import { ReapplyCard } from './ReapplyCard';
+ import { calendarNameOf, policyName } from './names';
+ 
+ type Translate = ReturnType<typeof useLabel>;
+@@ -103,12 +105,25 @@ function amountText(t: Translate, row: SlaTargetRow): string {
+ export function PoliciesTab({ editable }: { editable: boolean }) {
+   const t = useLabel();
+   const { message } = App.useApp();
+-  const [recordType, setRecordType] = useState<PolicyType>('incident');
++  // REQ-SLA-031 AC3: a record's SLA panel links here as ?type=…&policy=… (the policy opens).
++  const [params] = useSearchParams();
++  const asked = POLICY_TYPES.find((type) => type === params.get('type'));
++  const [recordType, setRecordType] = useState<PolicyType>(asked ?? 'incident');
+   // Live: changes arrive as `sla.setup.changed` on the tenant channel (ConsoleLayout).
+   const policies = useSlaPolicies(recordType);
+   const { remove, reorder } = useSlaPolicyChange(recordType);
+-  const [editing, setEditing] = useState<SlaPolicy | 'new'>();
++  const [chosen, setEditing] = useState<SlaPolicy | 'new'>();
++  const [linkClosed, setLinkClosed] = useState(false);
+   const rows = policies.data ?? [];
++  const linked =
++    editable && !linkClosed
++      ? rows.find((r) => r.id === params.get('policy') && r.can_manage)
++      : undefined;
++  const editing = chosen ?? linked;
++  const close = () => {
++    setEditing(undefined);
++    setLinkClosed(true);
++  };
+   const movable = rows.filter((p) => !p.fallback);
+   const live = editing === 'new' ? undefined : rows.find((r) => r.id === editing?.id);
+ 
+@@ -137,7 +152,7 @@ export function PoliciesTab({ editable }: { editable: boolean }) {
+         value={recordType}
+         onChange={(value) => {
+           setRecordType(value);
+-          setEditing(undefined);
++          close();
+         }}
+         options={POLICY_TYPES.map((code) => ({
+           value: code,
+@@ -291,7 +306,7 @@ export function PoliciesTab({ editable }: { editable: boolean }) {
+           row={editing === 'new' ? undefined : editing}
+           latest={live}
+           onClose={() => {
+-            setEditing(undefined);
++            close();
+           }}
+         />
+       )}
+@@ -650,6 +665,7 @@ function PolicyEditor({
+             <LevelsEditor levels={levels} onChange={setLevels} />
+           </Form.Item>
+         </Form>
++        {row !== undefined && <ReapplyCard recordType={recordType} policyId={row.id} />}
+       </Drawer>
+       <ConflictDialog
+         open={conflict !== undefined}
+@@ -671,9 +687,60 @@ function PolicyEditor({
+ // --- settings ------------------------------------------------------------------------------------
+ 
+ /** Admin › SLA › Settings: the warning point and what priority changes and reopens do. */
+-const SETTING_FIELDS = ['warning_percent', 'priority_rule', 'reopen_rule'] as const;
++const SETTING_FIELDS = [
++  'warning_percent',
++  'priority_rule',
++  'reopen_rule',
++  'merge_takes_strictest',
++] as const;
+ type SlaSettingsValues = Pick<SlaSettings, (typeof SETTING_FIELDS)[number]>;
+ 
++/** REQ-SLA-008: for service requests, whether the catalog item's SLA or the conditions win. */
++function RequestSourceCard({ editable }: { editable: boolean }) {
++  const t = useLabel();
++  const { message } = App.useApp();
++  const settings = useSlaSettings('service_request');
++  const change = useSlaSettingsChange('service_request');
++  const problem = useFormProblem();
++  const current = settings.data;
++  if (current === undefined) return null;
++  return (
++    <SettingsCard title={t('sla.settings.requests_title')} testId="sla-settings-requests">
++      <FormProblem problem={problem} />
++      <Space align="start">
++        <Switch
++          id="sla-item-policy-wins"
++          checked={current.item_policy_wins}
++          disabled={!editable}
++          loading={change.isPending}
++          aria-describedby="sla-item-policy-wins-help"
++          data-testid="sla-item-policy-wins"
++          onChange={(on) => {
++            problem.clear();
++            change.mutate(
++              { version: current.version, body: { item_policy_wins: on } },
++              {
++                onSuccess: () => void message.success(t('common.saved')),
++                onError: (error) => {
++                  problem.show(error);
++                },
++              },
++            );
++          }}
++        />
++        <div>
++          <label htmlFor="sla-item-policy-wins">{t('sla.settings.item_policy_wins')}</label>
++          <div>
++            <Typography.Text type="secondary" id="sla-item-policy-wins-help">
++              {t('sla.settings.item_policy_wins_help')}
++            </Typography.Text>
++          </div>
++        </div>
++      </Space>
++    </SettingsCard>
++  );
++}
++
+ /** The SLA settings (template E, D-147): one card, one save bar sending only what changed. */
+ export function SettingsTab({ editable }: { editable: boolean }) {
+   const t = useLabel();
+@@ -748,8 +815,18 @@ export function SettingsTab({ editable }: { editable: boolean }) {
+               }))}
+             />
+           </Form.Item>
++          {/* REQ-SLA-030: what a merge does to the surviving incident's due date. */}
++          <Form.Item
++            name="merge_takes_strictest"
++            label={t('sla.settings.merge_takes_strictest')}
++            extra={t('sla.settings.merge_takes_strictest_help')}
++            valuePropName="checked"
++          >
++            <Switch data-testid="sla-settings-merge-strictest" />
++          </Form.Item>
+         </div>
+       </SettingsCard>
++      <RequestSourceCard editable={editable} />
+       {editable && (
+         <StickySaveBar
+           changes={changed.length}
+diff --git a/frontend/apps/console/src/pages/admin/sla/ReapplyCard.tsx b/frontend/apps/console/src/pages/admin/sla/ReapplyCard.tsx
+new file mode 100644
+index 000000000..f29fa6c28
+--- /dev/null
++++ b/frontend/apps/console/src/pages/admin/sla/ReapplyCard.tsx
+@@ -0,0 +1,100 @@
++import { useQueryClient } from '@tanstack/react-query';
++import { Alert, Button, Card, Modal, Progress, Space, Typography } from 'antd';
++import { useState } from 'react';
++
++import {
++  queryKeys,
++  SLA_REAPPLY_CHANGED,
++  useSlaReapply,
++  useSlaReapplyJob,
++} from '@supportx/api-client';
++import { usePersonalChannel } from '@supportx/realtime';
++import { FormProblem, useFormProblem, useLabel } from '@supportx/ui';
++
++/**
++ * REQ-SLA-031 AC2: re-apply a policy's current version to the open records still on an older
++ * one. Records already running keep their version until this is asked (AC1). It runs as a
++ * background job; its counts arrive live on the admin's own channel.
++ */
++export function ReapplyCard({ recordType, policyId }: { recordType: string; policyId: string }) {
++  const t = useLabel();
++  const start = useSlaReapply(recordType);
++  const problem = useFormProblem();
++  const [jobId, setJobId] = useState<string>();
++  const [asking, setAsking] = useState(false);
++  const queryClient = useQueryClient();
++  usePersonalChannel(
++    (message) => {
++      if (jobId === undefined || message.type !== SLA_REAPPLY_CHANGED) return;
++      if (!message.ids.includes(jobId)) return;
++      void queryClient.invalidateQueries({ queryKey: queryKeys.sla.reapplyJob(jobId) });
++    },
++    { covers: jobId === undefined ? [] : [queryKeys.sla.reapplyJob(jobId)] },
++  );
++  const job = useSlaReapplyJob(jobId).data;
++  const running = job !== undefined && (job.status === 'queued' || job.status === 'running');
++  return (
++    <Card size="small" title={t('sla.reapply.title')} data-testid="sla-reapply">
++      <Space direction="vertical" style={{ width: '100%' }}>
++        <Typography.Text type="secondary">{t('sla.reapply.help')}</Typography.Text>
++        <FormProblem problem={problem} />
++        <Button
++          loading={start.isPending || running}
++          onClick={() => {
++            setAsking(true);
++          }}
++          data-testid="sla-reapply-start"
++        >
++          {t('sla.reapply.start')}
++        </Button>
++        {job !== undefined && (
++          <div data-testid="sla-reapply-job" aria-live="polite">
++            <Progress
++              percent={job.total === 0 ? 100 : Math.round((job.processed / job.total) * 100)}
++              status={job.status === 'failed' ? 'exception' : undefined}
++              aria-label={t('sla.reapply.progress')}
++            />
++            <Typography.Text>
++              {job.status === 'done' || job.status === 'failed'
++                ? t(`sla_reapply_status.${job.status}`, {
++                    done: job.done_count,
++                    skipped: job.skipped_count,
++                    total: job.total,
++                  })
++                : t('sla.reapply.running', { processed: job.processed, total: job.total })}
++            </Typography.Text>
++          </div>
++        )}
++        {job?.status === 'failed' && (
++          <Alert type="error" showIcon message={t('sla.reapply.failed')} />
++        )}
++      </Space>
++      <Modal
++        open={asking}
++        title={t('sla.reapply.confirm_title')}
++        okText={t('sla.reapply.start')}
++        cancelText={t('actions.cancel')}
++        onCancel={() => {
++          setAsking(false);
++        }}
++        onOk={() => {
++          setAsking(false);
++          problem.clear();
++          start.mutate(
++            { key: crypto.randomUUID(), policyId },
++            {
++              onSuccess: (made) => {
++                setJobId(made.id);
++              },
++              onError: (error) => {
++                problem.show(error);
++              },
++            },
++          );
++        }}
++      >
++        {t('sla.reapply.confirm_body')}
++      </Modal>
++    </Card>
++  );
++}
+diff --git a/frontend/apps/console/src/pages/admin/sla/policies.test.tsx b/frontend/apps/console/src/pages/admin/sla/policies.test.tsx
+index 5be614432..204a2293c 100644
+--- a/frontend/apps/console/src/pages/admin/sla/policies.test.tsx
++++ b/frontend/apps/console/src/pages/admin/sla/policies.test.tsx
+@@ -70,6 +70,8 @@ const SETTINGS_ROW: SlaSettings = {
+   priority_rule: 'recalculate',
+   reopen_rule: 'resume',
+   full_sla: false,
++  item_policy_wins: true,
++  merge_takes_strictest: false,
+   version: 3,
+ };
+ const ROUTES = {
+@@ -320,4 +322,92 @@ describe('Admin › SLA › Settings', () => {
+     expect(sent?.body).toEqual({ warning_percent: 80 });
+     expect(sent?.headers.get('If-Match')).toBe('"3"');
+   });
++
++  it('REQ-SLA-030: turns on "merging takes the earlier due date" through the save bar', async () => {
++    window.history.pushState({}, '', '/admin/sla/settings');
++    const fake = api({
++      me: ADMIN,
++      routes: { ...ROUTES, [`PATCH ${SETTINGS}`]: { body: { ...SETTINGS_ROW, version: 4 } } },
++    });
++    render(<App />);
++    fireEvent.click(await screen.findByTestId('sla-settings-merge-strictest'));
++    fireEvent.click(await screen.findByTestId('settings-save'));
++    await waitFor(() => {
++      expect(fake.find('PATCH', SETTINGS)).toHaveLength(1);
++    });
++    expect(fake.find('PATCH', SETTINGS)[0]?.body).toEqual({ merge_takes_strictest: true });
++  });
++
++  it("REQ-SLA-008: lets conditions win over the catalog item's SLA for requests", async () => {
++    window.history.pushState({}, '', '/admin/sla/settings');
++    const REQUESTS = '/api/v1/sla/record-types/service_request/settings';
++    const row = { ...SETTINGS_ROW, record_type: 'service_request', version: 2 };
++    const fake = api({
++      me: ADMIN,
++      routes: {
++        ...ROUTES,
++        [`GET ${REQUESTS}`]: { body: row },
++        [`PATCH ${REQUESTS}`]: { body: { ...row, item_policy_wins: false, version: 3 } },
++      },
++    });
++    render(<App />);
++    const toggle = await screen.findByTestId('sla-item-policy-wins');
++    expect(toggle.getAttribute('aria-checked')).toBe('true');
++    expect(screen.getByLabelText("The catalog item's SLA wins over conditions")).toBe(toggle);
++    fireEvent.click(toggle);
++    await waitFor(() => {
++      expect(fake.find('PATCH', REQUESTS)).toHaveLength(1);
++    });
++    const sent = fake.find('PATCH', REQUESTS)[0];
++    expect(sent?.body).toEqual({ item_policy_wins: false });
++    expect(sent?.headers.get('If-Match')).toBe('"2"');
++  });
++});
++
++describe('Admin › SLA › Policies › re-apply (REQ-SLA-031)', () => {
++  afterEach(() => {
++    restore();
++  });
++
++  it('opens the linked policy and re-applies its version to open records', async () => {
++    window.history.pushState({}, '', '/admin/sla/policies?type=incident&policy=pol-vip');
++    const job = {
++      id: 'job-1',
++      record_type: 'incident',
++      policy_id: 'pol-vip',
++      policy_version: 4,
++      status: 'done',
++      total: 3,
++      processed: 3,
++      done_count: 2,
++      skipped_count: 1,
++      created_at: '2026-12-05T10:00:00Z',
++      finished_at: '2026-12-05T10:00:05Z',
++      version: 3,
++    };
++    const REAPPLY = `${POLICIES}/pol-vip/reapply`;
++    const fake = api({
++      me: ADMIN,
++      routes: {
++        ...ROUTES,
++        [`POST ${REAPPLY}`]: { status: 202, body: job },
++        'GET /api/v1/sla/reapply-jobs/job-1': { body: job },
++      },
++    });
++    render(<App />);
++    const editor = await screen.findByTestId('sla-policy-editor');
++    fireEvent.click(within(editor).getByTestId('sla-reapply-start'));
++    expect(await screen.findByText('Re-apply this version to open records?')).toBeDefined();
++    // The card's button, then the dialog's (opened last).
++    const [, inDialog] = screen.getAllByRole('button', { name: 'Re-apply to open records' });
++    if (inDialog === undefined) throw new Error('the confirmation has no button');
++    fireEvent.click(inDialog);
++    await waitFor(() => {
++      expect(fake.find('POST', REAPPLY)).toHaveLength(1);
++    });
++    expect(fake.find('POST', REAPPLY)[0]?.headers.get('Idempotency-Key')).toBeTruthy();
++    expect((await screen.findByTestId('sla-reapply-job')).textContent).toContain(
++      'Done: 2 of 3 re-applied, 1 closed since and skipped.',
++    );
++  });
+ });
+diff --git a/frontend/apps/console/src/pages/incidents/IncidentSla.tsx b/frontend/apps/console/src/pages/incidents/IncidentSla.tsx
+index 5b87113d4..af4bde04a 100644
+--- a/frontend/apps/console/src/pages/incidents/IncidentSla.tsx
++++ b/frontend/apps/console/src/pages/incidents/IncidentSla.tsx
+@@ -1,9 +1,12 @@
+ import { App, Button, Descriptions, Input, Modal, Space, Typography } from 'antd';
+ import { useState } from 'react';
++import { Link } from 'react-router';
+ 
+ import {
+   ApiError,
++  useIncidentCatalogue,
+   useIncidentSla,
++  useServiceRequestCatalogue,
+   useSetIncidentDueDate,
+   type Incident,
+   type IncidentSlaTarget,
+@@ -16,6 +19,8 @@ import {
+   lengthLimit,
+   markHandled,
+   ToneTag,
++  useAccess,
++  useAppearance,
+   useConflict,
+   useDateTime,
+   useFormProblem,
+@@ -27,6 +32,8 @@ import {
+ import { levelWhen } from '../admin/sla/levels';
+ import { incidentView, useIncidentFieldName } from './conflict';
+ import { calendarNameOf, policyName } from '../admin/sla/names';
++import { statusLabel } from './labels';
++import { span } from './slaWords';
+ 
+ const REASON_MAX = 500;
+ 
+@@ -104,6 +111,7 @@ export function IncidentSla({
+   const dates = useDateTime();
+   const sla = useIncidentSla(item.id, true, base);
+   const byHand = base === 'incidents';
++  const { can } = useAccess();
+   const [editing, setEditing] = useState<IncidentSlaTarget | null>(null);
+   if (sla.data === undefined) return null;
+   const panel = sla.data;
+@@ -119,12 +127,36 @@ export function IncidentSla({
+       <Descriptions column={1} size="small">
+         <Descriptions.Item label={t('incidents.sla.policy')}>
+           <bdi data-testid="inc-sla-policy">{policyName(t, panel.policy_name)}</bdi>
++          {panel.policy_version != null && (
++            // REQ-SLA-031 AC3: the version in use, linked to its definition for SLA admins.
++            <>
++              {' · '}
++              {can('sla.manage') ? (
++                <Link
++                  to={`/admin/sla/policies?type=${byHand ? 'incident' : 'service_request'}&policy=${panel.policy_id}`}
++                  data-testid="inc-sla-version"
++                >
++                  {t('incidents.sla.version', { version: panel.policy_version })}
++                </Link>
++              ) : (
++                <span data-testid="inc-sla-version">
++                  {t('incidents.sla.version', { version: panel.policy_version })}
++                </span>
++              )}
++            </>
++          )}
+         </Descriptions.Item>
+         {panel.reason !== null && (
+           <Descriptions.Item label={t('incidents.sla.applied')}>
+             {t(`sla_applied_reason.${panel.reason}`)} · {dates.format(panel.applied_at)}
+           </Descriptions.Item>
+         )}
++        {panel.chosen_by != null && (
++          // REQ-SLA-008: where the policy came from (the item, the conditions or the default).
++          <Descriptions.Item label={t('incidents.sla.chosen_by')}>
++            <span data-testid="inc-sla-chosen-by">{t(`sla_chosen_by.${panel.chosen_by}`)}</span>
++          </Descriptions.Item>
++        )}
+       </Descriptions>
+       {panel.targets.map((target) => (
+         <Descriptions
+@@ -151,6 +183,12 @@ export function IncidentSla({
+               {dates.format(target.paused_since)}
+             </Descriptions.Item>
+           )}
++          {(target.pauses ?? []).length > 0 && (
++            // REQ-SLA-018: the totals (working time and in all) and each pause with its cause.
++            <Descriptions.Item label={t('incidents.sla.paused_total')}>
++              <PausesList target={target} base={base} />
++            </Descriptions.Item>
++          )}
+           {target.met_at !== null && (
+             <Descriptions.Item label={t('incidents.sla.met_at')}>
+               {dates.format(target.met_at)}
+@@ -341,3 +379,48 @@ function DueDateDialog({
+     </>
+   );
+ }
++
++/** A target's pauses (REQ-SLA-018 AC1, AC2): the totals, then each one with its cause. */
++function PausesList({
++  target,
++  base,
++}: {
++  target: IncidentSlaTarget;
++  base: 'incidents' | 'service-requests';
++}) {
++  const t = useLabel();
++  const dates = useDateTime();
++  const { locale } = useAppearance();
++  const incidents = useIncidentCatalogue(base === 'incidents');
++  const requests = useServiceRequestCatalogue(base === 'service-requests');
++  const catalogue = base === 'incidents' ? incidents.data : requests.data;
++  const cause = (code: string | null) =>
++    code === null ? t('incidents.sla.pause_cause_none') : statusLabel(t, catalogue, code, locale);
++  return (
++    <Space direction="vertical" size={0} data-testid={`inc-sla-${target.kind}-pauses`}>
++      <Typography.Text>
++        {t('incidents.sla.paused_times', {
++          business: span(t, target.paused_seconds * 1000),
++          calendar: span(t, target.paused_calendar_seconds * 1000),
++        })}
++      </Typography.Text>
++      <ul style={{ margin: 0, paddingInlineStart: 20 }}>
++        {(target.pauses ?? []).map((pause) => (
++          <li key={pause.started_at}>
++            {pause.ended_at === null
++              ? t('incidents.sla.pause_ongoing', {
++                  cause: cause(pause.cause),
++                  from: dates.format(pause.started_at),
++                })
++              : t('incidents.sla.pause_line', {
++                  cause: cause(pause.cause),
++                  from: dates.format(pause.started_at),
++                  to: dates.format(pause.ended_at),
++                  time: span(t, (pause.business_seconds ?? 0) * 1000),
++                })}
++          </li>
++        ))}
++      </ul>
++    </Space>
++  );
++}
+diff --git a/frontend/apps/console/src/pages/incidents/sla.test.tsx b/frontend/apps/console/src/pages/incidents/sla.test.tsx
+index eddd8967e..81e904799 100644
+--- a/frontend/apps/console/src/pages/incidents/sla.test.tsx
++++ b/frontend/apps/console/src/pages/incidents/sla.test.tsx
+@@ -99,6 +99,44 @@ describe('SLA panel (WP-025)', () => {
+     expect(screen.queryByTestId('inc-sla-resolution-change')).toBeNull();
+   });
+ 
++  it('REQ-SLA-018: the pauses with their causes, and the total in working time and in all', async () => {
++    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
++    rememberTab(SESSION_USER, 'details');
++    const pauses = [
++      {
++        started_at: '2026-11-02T09:00:00Z',
++        ended_at: '2026-11-02T09:30:00Z',
++        cause: 'awaiting_requester',
++        business_seconds: 1800,
++        calendar_seconds: 1800,
++      },
++      {
++        started_at: '2026-11-02T16:45:00Z',
++        ended_at: '2026-11-03T08:45:00Z',
++        cause: 'awaiting_requester',
++        business_seconds: 2700,
++        calendar_seconds: 57600,
++      },
++    ];
++    api({
++      [`GET ${PATH}/sla`]: {
++        body: panel({
++          targets: [
++            target('resolution', { paused_seconds: 4500, paused_calendar_seconds: 59400, pauses }),
++          ],
++        }),
++      },
++    });
++    render(<App />);
++    const list = await screen.findByTestId('inc-sla-resolution-pauses');
++    // AC1: 30 + 45 working minutes = 1 h 15 min.
++    expect(list.textContent).toContain('1 h 15 min of working time (16 h 30 min in all)');
++    // AC2: each pause, its cause as a label (never the code, rule d).
++    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
++    expect(list.textContent).toContain('Waiting for requester');
++    expect(list.textContent).not.toContain('awaiting_requester');
++  });
++
+   it('REQ-SLA-019/022: a target past its warning point shows Warning; levels say when and how', async () => {
+     window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+     rememberTab(SESSION_USER, 'details');
+diff --git a/frontend/packages/api-client/src/index.ts b/frontend/packages/api-client/src/index.ts
+index f09da7cdf..774a9e4c3 100644
+--- a/frontend/packages/api-client/src/index.ts
++++ b/frontend/packages/api-client/src/index.ts
+@@ -826,6 +826,10 @@ export {
+   useSlaSiteModeChange,
+   useSlaTenantSettings,
+   useSlaTenantSettingsChange,
++  useSlaReapply,
++  useSlaReapplyJob,
++  SLA_REAPPLY_CHANGED,
++  type SlaReapplyJob,
+   type SlaBreachReason,
+   type SlaSiteMode,
+   type SlaSiteModeCode,
+diff --git a/frontend/packages/api-client/src/keys.ts b/frontend/packages/api-client/src/keys.ts
+index dcd993806..196da90eb 100644
+--- a/frontend/packages/api-client/src/keys.ts
++++ b/frontend/packages/api-client/src/keys.ts
+@@ -304,6 +304,8 @@ export const queryKeys = {
+     breachReasons: ['sla', 'breach-reasons'] as const,
+     tenantSettings: ['sla', 'tenant-settings'] as const,
+     site: (siteId: string) => ['sla', 'sites', siteId] as const,
++    // WP-048a S2: a re-apply job (REQ-SLA-031).
++    reapplyJob: (jobId: string) => ['sla', 'reapply-jobs', jobId] as const,
+   },
+   automation: {
+     all: ['automation'] as const,
+diff --git a/frontend/packages/api-client/src/sla.ts b/frontend/packages/api-client/src/sla.ts
+index 8a6bb41de..a2dc346f5 100644
+--- a/frontend/packages/api-client/src/sla.ts
++++ b/frontend/packages/api-client/src/sla.ts
+@@ -500,3 +500,44 @@ export function useGiveBreachReason(
+     },
+   });
+ }
++
++// --- re-applying a policy (WP-048a S2; REQ-SLA-031) -----------------------------------------
++
++export type SlaReapplyJob = components['schemas']['SlaReapplyJobOut'];
++/** The live message of a re-apply job, on the admin's own channel (IDs only). */
++export const SLA_REAPPLY_CHANGED = 'sla.reapply.changed';
++
++/** Re-apply a policy's current version to its open records on older ones (a background job). */
++export function useSlaReapply(recordType: string) {
++  const queryClient = useQueryClient();
++  return useMutation({
++    meta: { silent: true },
++    mutationFn: ({ key, policyId }: { key: string; policyId: string }) =>
++      call(
++        api.POST('/api/v1/sla/record-types/{record_type}/policies/{policy_id}/reapply', {
++          params: {
++            path: { record_type: recordType, policy_id: policyId },
++            header: { 'Idempotency-Key': key },
++          },
++          body: {},
++        }),
++      ),
++    onSuccess: (job) => {
++      // Shown at once, then read again: a fast job may have moved on before the screen listens.
++      queryClient.setQueryData(queryKeys.sla.reapplyJob(job.id), job);
++      void queryClient.invalidateQueries({ queryKey: queryKeys.sla.reapplyJob(job.id) });
++    },
++  });
++}
++
++/** One re-apply job's counts (refetched on its live message). */
++export function useSlaReapplyJob(id: string | undefined) {
++  return useQuery({
++    queryKey: queryKeys.sla.reapplyJob(id ?? ''),
++    queryFn: () =>
++      call(
++        api.GET('/api/v1/sla/reapply-jobs/{job_id}', { params: { path: { job_id: id ?? '' } } }),
++      ),
++    enabled: id !== undefined,
++  });
++}
+diff --git a/frontend/packages/api-client/src/testing.ts b/frontend/packages/api-client/src/testing.ts
+index b54592831..5f87c90e9 100644
+--- a/frontend/packages/api-client/src/testing.ts
++++ b/frontend/packages/api-client/src/testing.ts
+@@ -532,6 +532,7 @@ export function fakeIncident(overrides: Partial<Incident> = {}): Incident {
+     resolution_sla_state: null,
+     first_response_breached: false,
+     resolution_breached: false,
++    sla_paused_seconds: 0,
+     created_at: '2026-10-24T09:00:00Z',
+     created_by: requester,
+     updated_at: '2026-10-24T09:00:00Z',
+diff --git a/frontend/packages/labels/src/resources/analytics/ar.ts b/frontend/packages/labels/src/resources/analytics/ar.ts
+index 12be471f9..8b2c7606e 100644
+--- a/frontend/packages/labels/src/resources/analytics/ar.ts
++++ b/frontend/packages/labels/src/resources/analytics/ar.ts
+@@ -651,6 +651,7 @@ export const ar: LabelResource = {
+   'report_field.sent_at': 'تاريخ الإرسال',
+   'report_field.serial_number': 'الرقم التسلسلي',
+   'report_field.sla_breach_reason_id': 'سبب تجاوز اتفاقية مستوى الخدمة',
++  'report_field.sla_paused_seconds': 'وقت الانتظار (وقت العمل)',
+   'report_field.sla_policy_id': 'سياسة اتفاقية مستوى الخدمة',
+   'report_field.state_id': 'الحالة',
+   'report_field.status_category': 'الوضع',
+diff --git a/frontend/packages/labels/src/resources/analytics/en.ts b/frontend/packages/labels/src/resources/analytics/en.ts
+index 1a5f63640..d008aefdf 100644
+--- a/frontend/packages/labels/src/resources/analytics/en.ts
++++ b/frontend/packages/labels/src/resources/analytics/en.ts
+@@ -669,6 +669,7 @@ export const en = {
+   'report_field.sent_at': 'Sent',
+   'report_field.serial_number': 'Serial number',
+   'report_field.sla_breach_reason_id': 'SLA breach reason',
++  'report_field.sla_paused_seconds': 'Time on hold (working time)',
+   'report_field.sla_policy_id': 'SLA policy',
+   'report_field.state_id': 'State',
+   'report_field.status_category': 'State',
+diff --git a/frontend/packages/labels/src/resources/analytics/ur.ts b/frontend/packages/labels/src/resources/analytics/ur.ts
+index 6414877c3..2de4a70d1 100644
+--- a/frontend/packages/labels/src/resources/analytics/ur.ts
++++ b/frontend/packages/labels/src/resources/analytics/ur.ts
+@@ -667,6 +667,7 @@ export const ur: LabelResource = {
+   'report_field.sent_at': 'بھیجنے کی تاریخ',
+   'report_field.serial_number': 'سیریل نمبر',
+   'report_field.sla_breach_reason_id': 'ایس ایل اے خلاف ورزی کی وجہ',
++  'report_field.sla_paused_seconds': 'روکے جانے کا وقت (کام کا وقت)',
+   'report_field.sla_policy_id': 'SLA پالیسی',
+   'report_field.state_id': 'حالت',
+   'report_field.status_category': 'کیفیت',
+diff --git a/frontend/packages/labels/src/resources/audit/ar.ts b/frontend/packages/labels/src/resources/audit/ar.ts
+index 9ff015efa..a9231545e 100644
+--- a/frontend/packages/labels/src/resources/audit/ar.ts
++++ b/frontend/packages/labels/src/resources/audit/ar.ts
+@@ -583,6 +583,8 @@ export const ar: LabelResource = {
+   'audit.action.sla.policy_changed': 'تغيّرت سياسة اتفاقية مستوى الخدمة',
+   'audit.action.sla.policy_created': 'أُنشئت سياسة اتفاقية مستوى الخدمة',
+   'audit.action.sla.policy_deleted': 'حُذفت سياسة اتفاقية مستوى الخدمة',
++  'audit.action.sla.policy_reapplied':
++    'أُعيد تطبيق سياسة اتفاقية مستوى الخدمة على السجلات المفتوحة',
+   'audit.action.sla.settings_changed': 'تغيّرت إعدادات اتفاقية مستوى الخدمة',
+   'audit.action.sla.site_mode_changed': 'تغيير وضع سياسات اتفاقية مستوى الخدمة للموقع',
+   'audit.action.sla.special_hours_changed': 'تغيّرت الساعات الخاصة',
+diff --git a/frontend/packages/labels/src/resources/audit/en.ts b/frontend/packages/labels/src/resources/audit/en.ts
+index c66a7e73d..13d4dffb5 100644
+--- a/frontend/packages/labels/src/resources/audit/en.ts
++++ b/frontend/packages/labels/src/resources/audit/en.ts
+@@ -599,6 +599,7 @@ export const en = {
+   'audit.action.sla.policy_changed': 'SLA policy changed',
+   'audit.action.sla.policy_created': 'SLA policy created',
+   'audit.action.sla.policy_deleted': 'SLA policy deleted',
++  'audit.action.sla.policy_reapplied': 'SLA policy re-applied to open records',
+   'audit.action.sla.settings_changed': 'SLA settings changed',
+   'audit.action.sla.site_mode_changed': 'Site SLA policies mode changed',
+   'audit.action.sla.special_hours_changed': 'Special hours changed',
+diff --git a/frontend/packages/labels/src/resources/audit/ur.ts b/frontend/packages/labels/src/resources/audit/ur.ts
+index 62cd1017a..37671cb92 100644
+--- a/frontend/packages/labels/src/resources/audit/ur.ts
++++ b/frontend/packages/labels/src/resources/audit/ur.ts
+@@ -596,6 +596,7 @@ export const ur: LabelResource = {
+   'audit.action.sla.policy_changed': 'ایس ایل اے پالیسی بدلی گئی',
+   'audit.action.sla.policy_created': 'ایس ایل اے پالیسی بنائی گئی',
+   'audit.action.sla.policy_deleted': 'ایس ایل اے پالیسی حذف کی گئی',
++  'audit.action.sla.policy_reapplied': 'ایس ایل اے پالیسی کھلے ریکارڈز پر دوبارہ لاگو کی گئی',
+   'audit.action.sla.settings_changed': 'ایس ایل اے کی ترتیبات بدلی گئیں',
+   'audit.action.sla.site_mode_changed': 'سائٹ کی ایس ایل اے پالیسیوں کا طریقہ تبدیل ہوا',
+   'audit.action.sla.special_hours_changed': 'مخصوص اوقات بدلے گئے',
+diff --git a/frontend/packages/labels/src/resources/sla/ar.ts b/frontend/packages/labels/src/resources/sla/ar.ts
+index 1889d446a..f0e32de3f 100644
+--- a/frontend/packages/labels/src/resources/sla/ar.ts
++++ b/frontend/packages/labels/src/resources/sla/ar.ts
+@@ -158,8 +158,26 @@ export const ar: LabelResource = {
+   'sla.policy.field.sites_help': 'اقصرها على هذه المواقع؛ الموقع ذو السياسات الخاصة يفحصها أولًا.',
+   'sla.policy.field.targets': 'الأهداف',
+   'sla.policy.field.unit': 'الوحدة',
++  'sla.reapply.confirm_body':
++    'يُعاد حساب كل سجل مفتوح على إصدار أقدم من بدايته، ويُسجل التجاوز فورًا لأي هدف فات موعده. ويُضاف إدخال في سجل كل سجل.',
++  'sla.reapply.confirm_title': 'إعادة تطبيق هذا الإصدار على السجلات المفتوحة؟',
++  'sla.reapply.failed':
++    'توقفت إعادة التطبيق. السجلات التي وصلت إليها تحتفظ بالإصدار الجديد؛ اطلبها مرة أخرى للباقي.',
++  'sla.reapply.help':
++    'تحتفظ السجلات الجارية بالإصدار الذي بدأت به. إعادة التطبيق تنقل المفتوحة منها إلى هذا الإصدار، محسوبة من بدايتها.',
++  'sla.reapply.progress': 'تقدم إعادة التطبيق',
++  'sla.reapply.running': 'جارٍ إعادة التطبيق: {{processed}} من {{total}}',
++  'sla.reapply.start': 'إعادة التطبيق على السجلات المفتوحة',
++  'sla.reapply.title': 'السجلات المفتوحة',
++  'sla.settings.item_policy_wins': 'اتفاقية عنصر الكتالوج تتقدم على الشروط',
++  'sla.settings.item_policy_wins_help':
++    'عند الإيقاف: تتقدم السياسة التي تطابقت شروطها، ولا تُطبق اتفاقية العنصر إلا إذا لم تتطابق أي سياسة.',
++  'sla.settings.merge_takes_strictest': 'الدمج يأخذ موعد الاستحقاق الأقرب',
++  'sla.settings.merge_takes_strictest_help':
++    'عند التشغيل: يأخذ الحادث المُبقى عليه في الدمج موعد الحل الأقرب من الاثنين. عند الإيقاف: يحتفظ بموعده.',
+   'sla.settings.priority_rule': 'عند تغيير الأولوية',
+   'sla.settings.reopen_rule': 'عند إعادة فتح حادثة محلولة',
++  'sla.settings.requests_title': 'طلبات الخدمة',
+   'sla.settings.title': 'الإعدادات',
+   'sla.settings.warning_percent': 'التنبيه عند',
+   'sla.settings.warning_percent_help': 'نسبة الهدف المنقضية عند إطلاق التنبيه.',
+@@ -197,6 +215,7 @@ export const ar: LabelResource = {
+   'sla_action_kind.reassign_person': 'إعادة الإسناد إلى شخص',
+   'sla_applied_reason.condition_changed': 'بعد تغيير حقل يعتمد عليه',
+   'sla_applied_reason.created': 'عند إنشائه',
++  'sla_applied_reason.policy_changed': 'بعد إعادة تطبيق سياستها',
+   'sla_applied_reason.priority_changed': 'بعد تغيير الأولوية',
+   'sla_calendar.around_the_clock': 'على مدار الساعة',
+   'sla_calendar.operating_hours': 'ساعات العمل',
+@@ -206,6 +225,9 @@ export const ar: LabelResource = {
+   'sla_calendar_source.fixed': 'تقويم ثابت',
+   'sla_calendar_source.group': 'تقويم مجموعة الدعم',
+   'sla_calendar_source.site': 'تقويم الموقع',
++  'sla_chosen_by.catalog_item': 'اتفاقية مستوى الخدمة لعنصر الكتالوج',
++  'sla_chosen_by.conditions': 'سياسة تطابقت شروطها',
++  'sla_chosen_by.default': 'السياسة الافتراضية',
+   'sla_holiday_origin.copy': 'منقولة من السنة الماضية',
+   'sla_holiday_origin.import': 'مستوردة',
+   'sla_holiday_origin.manual': 'أُضيفت يدويًا',
+@@ -227,6 +249,11 @@ export const ar: LabelResource = {
+   'sla_policy.fallback': 'السياسة الافتراضية',
+   'sla_priority_rule.recalculate': 'إعادة الحساب من البداية',
+   'sla_priority_rule.restart': 'بدء الهدف الجديد من وقت التغيير',
++  'sla_reapply_status.done':
++    'اكتمل: أُعيد تطبيق {{done}} من {{total}}، وتُخطي {{skipped}} أُغلقت منذ ذلك.',
++  'sla_reapply_status.failed': 'توقف: أُعيد تطبيق {{done}} من {{total}}، وتُخطي {{skipped}}.',
++  'sla_reapply_status.queued': 'في الانتظار',
++  'sla_reapply_status.running': 'قيد التنفيذ',
+   'sla_recipient_kind.assignee': 'المكلَّف',
+   'sla_recipient_kind.assignee_manager': 'مدير المكلَّف',
+   'sla_recipient_kind.department_head': 'رئيس القسم',
+diff --git a/frontend/packages/labels/src/resources/sla/en.ts b/frontend/packages/labels/src/resources/sla/en.ts
+index d8ce00758..ccae53ba0 100644
+--- a/frontend/packages/labels/src/resources/sla/en.ts
++++ b/frontend/packages/labels/src/resources/sla/en.ts
+@@ -136,8 +136,26 @@ export const en = {
+     'Limit it to these sites; a site with its own policies checks them first.',
+   'sla.policy.field.targets': 'Targets',
+   'sla.policy.field.unit': 'Unit',
++  'sla.reapply.confirm_body':
++    'Each open record on an older version is recalculated from its start, and a target already passed is breached at once. Each record gets a history entry.',
++  'sla.reapply.confirm_title': 'Re-apply this version to open records?',
++  'sla.reapply.failed':
++    'The re-apply stopped. The records it reached keep the new version; ask again for the rest.',
++  'sla.reapply.help':
++    'Records already running keep the version they started with. Re-apply moves the open ones to this version, recalculated from their start.',
++  'sla.reapply.progress': 'Re-apply progress',
++  'sla.reapply.running': 'Re-applying: {{processed}} of {{total}}',
++  'sla.reapply.start': 'Re-apply to open records',
++  'sla.reapply.title': 'Open records',
++  'sla.settings.item_policy_wins': "The catalog item's SLA wins over conditions",
++  'sla.settings.item_policy_wins_help':
++    "Off: a policy whose conditions match wins, and the item's SLA applies only when none does.",
++  'sla.settings.merge_takes_strictest': 'Merging takes the earlier due date',
++  'sla.settings.merge_takes_strictest_help':
++    'On: the incident kept in a merge takes the earlier open resolution due date of the two. Off: it keeps its own.',
+   'sla.settings.priority_rule': 'When the priority changes',
+   'sla.settings.reopen_rule': 'When a resolved incident is reopened',
++  'sla.settings.requests_title': 'Service requests',
+   'sla.settings.title': 'Settings',
+   'sla.settings.warning_percent': 'Warn at',
+   'sla.settings.warning_percent_help':
+@@ -177,6 +195,7 @@ export const en = {
+   'sla_action_kind.reassign_person': 'Reassign to a person',
+   'sla_applied_reason.condition_changed': 'After a field it depends on changed',
+   'sla_applied_reason.created': 'When it was created',
++  'sla_applied_reason.policy_changed': 'After its policy was re-applied',
+   'sla_applied_reason.priority_changed': 'After a priority change',
+   'sla_calendar.around_the_clock': 'Around the clock',
+   'sla_calendar.operating_hours': 'Operating hours',
+@@ -186,6 +205,9 @@ export const en = {
+   'sla_calendar_source.fixed': 'A fixed calendar',
+   'sla_calendar_source.group': 'Support group calendar',
+   'sla_calendar_source.site': 'Site calendar',
++  'sla_chosen_by.catalog_item': "The catalog item's SLA",
++  'sla_chosen_by.conditions': 'A policy whose conditions matched',
++  'sla_chosen_by.default': 'The default policy',
+   'sla_holiday_origin.copy': 'Copied from last year',
+   'sla_holiday_origin.import': 'Imported',
+   'sla_holiday_origin.manual': 'Added by hand',
+@@ -207,6 +229,11 @@ export const en = {
+   'sla_policy.fallback': 'Default policy',
+   'sla_priority_rule.recalculate': 'Recalculate from the start',
+   'sla_priority_rule.restart': 'Start the new target from the change',
++  'sla_reapply_status.done':
++    'Done: {{done}} of {{total}} re-applied, {{skipped}} closed since and skipped.',
++  'sla_reapply_status.failed': 'Stopped: {{done}} of {{total}} re-applied, {{skipped}} skipped.',
++  'sla_reapply_status.queued': 'Queued',
++  'sla_reapply_status.running': 'Running',
+   'sla_recipient_kind.assignee': 'Assignee',
+   'sla_recipient_kind.assignee_manager': "Assignee's manager",
+   'sla_recipient_kind.department_head': 'Department head',
+diff --git a/frontend/packages/labels/src/resources/sla/ur.ts b/frontend/packages/labels/src/resources/sla/ur.ts
+index c16b3bbcd..44a6b1e64 100644
+--- a/frontend/packages/labels/src/resources/sla/ur.ts
++++ b/frontend/packages/labels/src/resources/sla/ur.ts
+@@ -138,8 +138,26 @@ export const ur: LabelResource = {
+     'اسے ان سائٹس تک محدود کریں؛ اپنی پالیسیوں والی سائٹ انہیں پہلے دیکھتی ہے۔',
+   'sla.policy.field.targets': 'اہداف',
+   'sla.policy.field.unit': 'اکائی',
++  'sla.reapply.confirm_body':
++    'پرانے ورژن والا ہر کھلا ریکارڈ اپنے آغاز سے دوبارہ حساب ہوتا ہے، اور جو ہدف گزر چکا ہو وہ فوراً خلاف ورزی بنتا ہے۔ ہر ریکارڈ کی ہسٹری میں ایک اندراج ہوتا ہے۔',
++  'sla.reapply.confirm_title': 'یہ ورژن کھلے ریکارڈز پر دوبارہ لاگو کریں؟',
++  'sla.reapply.failed':
++    'دوبارہ لاگو کرنا رک گیا۔ جن ریکارڈز تک پہنچا وہ نیا ورژن رکھتے ہیں؛ باقی کے لیے دوبارہ کہیں۔',
++  'sla.reapply.help':
++    'پہلے سے چلنے والے ریکارڈز اپنا ابتدائی ورژن رکھتے ہیں۔ دوبارہ لاگو کرنے سے کھلے ریکارڈز اس ورژن پر آ جاتے ہیں، ان کے آغاز سے دوبارہ حساب کے ساتھ۔',
++  'sla.reapply.progress': 'دوبارہ لاگو کرنے کی پیش رفت',
++  'sla.reapply.running': 'دوبارہ لاگو ہو رہا ہے: {{total}} میں سے {{processed}}',
++  'sla.reapply.start': 'کھلے ریکارڈز پر دوبارہ لاگو کریں',
++  'sla.reapply.title': 'کھلے ریکارڈز',
++  'sla.settings.item_policy_wins': 'کیٹلاگ آئٹم کا SLA شرائط پر غالب ہے',
++  'sla.settings.item_policy_wins_help':
++    'بند ہو تو: جس پالیسی کی شرائط پوری ہوں وہ غالب ہے، اور آئٹم کا SLA صرف تب لاگو ہوتا ہے جب کوئی پوری نہ ہو۔',
++  'sla.settings.merge_takes_strictest': 'ضم کرنے پر پہلی مقررہ تاریخ لی جائے',
++  'sla.settings.merge_takes_strictest_help':
++    'آن ہو تو: ضم میں باقی رہنے والا واقعہ دونوں میں سے حل کی پہلی کھلی مقررہ تاریخ لیتا ہے۔ آف ہو تو: اپنی ہی رکھتا ہے۔',
+   'sla.settings.priority_rule': 'جب ترجیح بدلے',
+   'sla.settings.reopen_rule': 'جب حل شدہ واقعہ دوبارہ کھولا جائے',
++  'sla.settings.requests_title': 'سروس کی درخواستیں',
+   'sla.settings.title': 'ترتیبات',
+   'sla.settings.warning_percent': 'انتباہ پر',
+   'sla.settings.warning_percent_help': 'ہدف کا وہ حصہ جو انتباہ کے وقت گزر چکا ہو۔',
+@@ -177,6 +195,7 @@ export const ur: LabelResource = {
+   'sla_action_kind.reassign_person': 'کسی شخص کو دوبارہ سونپیں',
+   'sla_applied_reason.condition_changed': 'جس فیلڈ پر یہ منحصر ہے اس کے بدلنے کے بعد',
+   'sla_applied_reason.created': 'بننے پر',
++  'sla_applied_reason.policy_changed': 'اس کی پالیسی دوبارہ لاگو ہونے کے بعد',
+   'sla_applied_reason.priority_changed': 'ترجیح بدلنے کے بعد',
+   'sla_calendar.around_the_clock': 'چوبیس گھنٹے',
+   'sla_calendar.operating_hours': 'کام کے اوقات',
+@@ -186,6 +205,9 @@ export const ur: LabelResource = {
+   'sla_calendar_source.fixed': 'مقررہ کیلنڈر',
+   'sla_calendar_source.group': 'سپورٹ گروپ کا کیلنڈر',
+   'sla_calendar_source.site': 'سائٹ کا کیلنڈر',
++  'sla_chosen_by.catalog_item': 'کیٹلاگ آئٹم کا SLA',
++  'sla_chosen_by.conditions': 'ایسی پالیسی جس کی شرائط پوری ہوئیں',
++  'sla_chosen_by.default': 'ڈیفالٹ پالیسی',
+   'sla_holiday_origin.copy': 'پچھلے سال سے نقل کی گئی',
+   'sla_holiday_origin.import': 'درآمد شدہ',
+   'sla_holiday_origin.manual': 'ہاتھ سے شامل کی گئی',
+@@ -207,6 +229,12 @@ export const ur: LabelResource = {
+   'sla_policy.fallback': 'ڈیفالٹ پالیسی',
+   'sla_priority_rule.recalculate': 'شروع سے دوبارہ حساب',
+   'sla_priority_rule.restart': 'نیا ہدف تبدیلی کے وقت سے شروع',
++  'sla_reapply_status.done':
++    'مکمل: {{total}} میں سے {{done}} پر دوبارہ لاگو، {{skipped}} اس دوران بند ہونے پر چھوڑے گئے۔',
++  'sla_reapply_status.failed':
++    'رک گیا: {{total}} میں سے {{done}} پر دوبارہ لاگو، {{skipped}} چھوڑے گئے۔',
++  'sla_reapply_status.queued': 'قطار میں',
++  'sla_reapply_status.running': 'جاری',
+   'sla_recipient_kind.assignee': 'ذمہ دار',
+   'sla_recipient_kind.assignee_manager': 'ذمہ دار کا مینیجر',
+   'sla_recipient_kind.department_head': 'شعبے کا سربراہ',
+diff --git a/frontend/packages/labels/src/resources/work_items/ar.ts b/frontend/packages/labels/src/resources/work_items/ar.ts
+index b1bde6dbb..9ae203099 100644
+--- a/frontend/packages/labels/src/resources/work_items/ar.ts
++++ b/frontend/packages/labels/src/resources/work_items/ar.ts
+@@ -1637,6 +1637,7 @@ export const ar: LabelResource = {
+   'incidents.sla.breached_at': 'متأخر منذ',
+   'incidents.sla.calendar': 'التقويم',
+   'incidents.sla.change_due': 'تغيير موعد الاستحقاق',
++  'incidents.sla.chosen_by': 'اختارها',
+   'incidents.sla.clear_due': 'استخدام موعد الاتفاقية مجددًا',
+   'incidents.sla.due': 'الاستحقاق',
+   'incidents.sla.due_cleared': 'تحسب الاتفاقية موعد الاستحقاق مجددًا',
+@@ -1657,7 +1658,12 @@ export const ar: LabelResource = {
+   'incidents.sla.met_at': 'تحقق',
+   'incidents.sla.new_due': 'موعد الاستحقاق الجديد',
+   'incidents.sla.overdue_by': 'متأخر بمقدار {{time}}',
++  'incidents.sla.pause_cause_none': 'متوقف مؤقتًا',
++  'incidents.sla.pause_line': '{{cause}}: من {{from}} إلى {{to}}، {{time}} من وقت العمل',
++  'incidents.sla.pause_ongoing': '{{cause}}: منذ {{from}}',
+   'incidents.sla.paused_since': 'متوقف مؤقتًا منذ',
++  'incidents.sla.paused_times': '{{business}} من وقت العمل ({{calendar}} إجمالًا)',
++  'incidents.sla.paused_total': 'متوقف مؤقتًا',
+   'incidents.sla.policy': 'السياسة',
+   'incidents.sla.reason': 'السبب',
+   'incidents.sla.resolved_late': 'حُلّت متأخرة',
+@@ -1667,6 +1673,7 @@ export const ar: LabelResource = {
+   'incidents.sla.span_hours': '{{hours}} س {{minutes}} د',
+   'incidents.sla.span_minutes': '{{minutes}} د',
+   'incidents.sla.title': 'اتفاقية مستوى الخدمة',
++  'incidents.sla.version': 'الإصدار {{version}}',
+   'incidents.sort.-created_at': 'الأحدث أولًا',
+   'incidents.sort.-updated_at': 'المحدّثة مؤخرًا',
+   'incidents.sort.asc': '{{field}}، الأدنى أولًا',
+@@ -3304,6 +3311,7 @@ export const ar: LabelResource = {
+   'work_item.field.deployed_on_time': 'نُشر في الموعد',
+   'work_item.field.deployment_ended': 'انتهى النشر',
+   'work_item.field.description': 'الوصف',
++  'work_item.field.due_from_merge': 'موعد الاستحقاق مأخوذ من السجل المدموج',
+   'work_item.field.emergency_override': 'تجاوز طارئ',
+   'work_item.field.estimate_period': 'فترة التقدير',
+   'work_item.field.estimated_cost': 'التكلفة التقديرية',
+@@ -3404,7 +3412,9 @@ export const ar: LabelResource = {
+   'work_item.field.sla_actions_skipped': 'إجراءات اتفاقية مستوى الخدمة المتخطاة',
+   'work_item.field.sla_escalation': 'تصعيد اتفاقية مستوى الخدمة',
+   'work_item.field.sla_on_restore': 'مستوى الخدمة عند الاستعادة',
++  'work_item.field.sla_paused_seconds': 'وقت العمل المتوقف (اتفاقية مستوى الخدمة)',
+   'work_item.field.sla_policy_id': 'سياسة اتفاقية مستوى الخدمة',
++  'work_item.field.sla_policy_version': 'إصدار سياسة اتفاقية مستوى الخدمة',
+   'work_item.field.stage': 'المرحلة',
+   'work_item.field.stage_overdue': 'مرحلة متأخرة',
+   'work_item.field.stage_path': 'مسار المراحل',
+diff --git a/frontend/packages/labels/src/resources/work_items/en.ts b/frontend/packages/labels/src/resources/work_items/en.ts
+index 176f12a7a..16817d6ce 100644
+--- a/frontend/packages/labels/src/resources/work_items/en.ts
++++ b/frontend/packages/labels/src/resources/work_items/en.ts
+@@ -1474,6 +1474,7 @@ export const en = {
+   'incidents.sla.breached_at': 'Overdue since',
+   'incidents.sla.calendar': 'Calendar',
+   'incidents.sla.change_due': 'Change due date',
++  'incidents.sla.chosen_by': 'Chosen by',
+   'incidents.sla.clear_due': 'Use the SLA date again',
+   'incidents.sla.due': 'Due',
+   'incidents.sla.due_cleared': 'The SLA calculates the due date again',
+@@ -1490,7 +1491,12 @@ export const en = {
+   'incidents.sla.met_at': 'Met',
+   'incidents.sla.new_due': 'New due date',
+   'incidents.sla.overdue_by': 'Overdue by {{time}}',
++  'incidents.sla.pause_cause_none': 'Paused',
++  'incidents.sla.pause_line': '{{cause}}: {{from}} to {{to}}, {{time}} of working time',
++  'incidents.sla.pause_ongoing': '{{cause}}: since {{from}}',
+   'incidents.sla.paused_since': 'Paused since',
++  'incidents.sla.paused_times': '{{business}} of working time ({{calendar}} in all)',
++  'incidents.sla.paused_total': 'Paused',
+   'incidents.sla.policy': 'Policy',
+   'incidents.sla.reason': 'Reason',
+   'incidents.sla.resolved_late': 'Resolved late',
+@@ -1500,6 +1506,7 @@ export const en = {
+   'incidents.sla.span_hours': '{{hours}} h {{minutes}} min',
+   'incidents.sla.span_minutes': '{{minutes}} min',
+   'incidents.sla.title': 'SLA',
++  'incidents.sla.version': 'Version {{version}}',
+   'incidents.sort.-created_at': 'Newest first',
+   'incidents.sort.-updated_at': 'Recently updated',
+   'incidents.sort.asc': '{{field}}, lowest first',
+@@ -2985,6 +2992,7 @@ export const en = {
+   'work_item.field.deployed_on_time': 'Deployed on time',
+   'work_item.field.deployment_ended': 'Deployment ended',
+   'work_item.field.description': 'Description',
++  'work_item.field.due_from_merge': 'Due date taken from merged record',
+   'work_item.field.emergency_override': 'Emergency override',
+   'work_item.field.estimate_period': 'Estimate period',
+   'work_item.field.estimated_cost': 'Estimated cost',
+@@ -3085,7 +3093,9 @@ export const en = {
+   'work_item.field.sla_actions_skipped': 'SLA actions skipped',
+   'work_item.field.sla_escalation': 'SLA escalation',
+   'work_item.field.sla_on_restore': 'Service level at restore',
++  'work_item.field.sla_paused_seconds': 'Paused working time (SLA)',
+   'work_item.field.sla_policy_id': 'SLA policy',
++  'work_item.field.sla_policy_version': 'SLA policy version',
+   'work_item.field.stage': 'Stage',
+   'work_item.field.stage_overdue': 'A stage is overdue',
+   'work_item.field.stage_path': 'Stage path',
+diff --git a/frontend/packages/labels/src/resources/work_items/ur.ts b/frontend/packages/labels/src/resources/work_items/ur.ts
+index 86865e5f8..3640c8b66 100644
+--- a/frontend/packages/labels/src/resources/work_items/ur.ts
++++ b/frontend/packages/labels/src/resources/work_items/ur.ts
+@@ -1483,6 +1483,7 @@ export const ur: LabelResource = {
+   'incidents.sla.breached_at': 'تاخیر میں، از',
+   'incidents.sla.calendar': 'کیلنڈر',
+   'incidents.sla.change_due': 'مقررہ تاریخ بدلیں',
++  'incidents.sla.chosen_by': 'منتخب کرنے والا ذریعہ',
+   'incidents.sla.clear_due': 'دوبارہ SLA کی تاریخ استعمال کریں',
+   'incidents.sla.due': 'مقررہ وقت',
+   'incidents.sla.due_cleared': 'SLA دوبارہ مقررہ تاریخ کا حساب لگاتا ہے',
+@@ -1499,7 +1500,12 @@ export const ur: LabelResource = {
+   'incidents.sla.met_at': 'پورا ہوا',
+   'incidents.sla.new_due': 'نئی مقررہ تاریخ',
+   'incidents.sla.overdue_by': '{{time}} کی تاخیر',
++  'incidents.sla.pause_cause_none': 'موقوف',
++  'incidents.sla.pause_line': '{{cause}}: {{from}} سے {{to}} تک، کام کے وقت میں سے {{time}}',
++  'incidents.sla.pause_ongoing': '{{cause}}: {{from}} سے',
+   'incidents.sla.paused_since': 'رکا ہوا، از',
++  'incidents.sla.paused_times': 'کام کے وقت میں سے {{business}} (کل {{calendar}})',
++  'incidents.sla.paused_total': 'موقوف',
+   'incidents.sla.policy': 'پالیسی',
+   'incidents.sla.reason': 'وجہ',
+   'incidents.sla.resolved_late': 'دیر سے حل ہوا',
+@@ -1509,6 +1515,7 @@ export const ur: LabelResource = {
+   'incidents.sla.span_hours': '{{hours}} گھنٹے {{minutes}} منٹ',
+   'incidents.sla.span_minutes': '{{minutes}} منٹ',
+   'incidents.sla.title': 'SLA',
++  'incidents.sla.version': 'ورژن {{version}}',
+   'incidents.sort.-created_at': 'نئے پہلے',
+   'incidents.sort.-updated_at': 'حال ہی میں بدلے گئے',
+   'incidents.sort.asc': '{{field}}، کم ترین پہلے',
+@@ -2994,6 +3001,7 @@ export const ur: LabelResource = {
+   'work_item.field.deployed_on_time': 'وقت پر تعینات',
+   'work_item.field.deployment_ended': 'تعیناتی ختم ہوئی',
+   'work_item.field.description': 'تفصیل',
++  'work_item.field.due_from_merge': 'مقررہ تاریخ ضم شدہ ریکارڈ سے لی گئی',
+   'work_item.field.emergency_override': 'ہنگامی استثنا',
+   'work_item.field.estimate_period': 'تخمینے کی مدت',
+   'work_item.field.estimated_cost': 'تخمینی لاگت',
+@@ -3095,7 +3103,9 @@ export const ur: LabelResource = {
+   'work_item.field.sla_actions_skipped': 'ایس ایل اے اقدامات چھوڑ دیے گئے',
+   'work_item.field.sla_escalation': 'ایس ایل اے ایسکلیشن',
+   'work_item.field.sla_on_restore': 'بحالی پر سروس لیول',
++  'work_item.field.sla_paused_seconds': 'موقوف کام کا وقت (ایس ایل اے)',
+   'work_item.field.sla_policy_id': 'ایس ایل اے پالیسی',
++  'work_item.field.sla_policy_version': 'ایس ایل اے پالیسی کا ورژن',
+   'work_item.field.stage': 'مرحلہ',
+   'work_item.field.stage_overdue': 'کوئی مرحلہ تاخیر میں ہے',
+   'work_item.field.stage_path': 'مراحل کا راستہ',
