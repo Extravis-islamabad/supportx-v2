@@ -8,10 +8,14 @@
   the discovered one over one added by hand or from a PO, and the newest scan between discovered
   ones (the spec's default).
 - **Import (053):** the columns of each kind, read with WP-021's limits (app/shared/sheets.py),
-  up to MAX_IMPORT_ROWS rows.
+  up to MAX_IMPORT_ROWS rows. Either the file's headings name the fields (the fixed headings
+  below), or the import carries a mapping (REQ-AST-053 "field mapping"): one field per file
+  column, by position ("" = not imported), so the headings may be anything, blank or repeated.
+  A row's problem then names the column (its position and the file's heading).
 """
 
-from collections.abc import Mapping
+import json
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
@@ -286,6 +290,7 @@ REQUIRED_COLUMNS: Mapping[ImportKind, frozenset[str]] = {
 NO_HEADER = "no_header"
 UNKNOWN_COLUMN = "unknown_column"
 NO_KEY_COLUMN = "no_key_column"
+MAPPING_COLUMNS = "mapping_columns"
 TRUE_WORDS = frozenset({"yes", "y", "true", "1", "x"})
 FALSE_WORDS = frozenset({"no", "n", "false", "0"})
 
@@ -301,11 +306,46 @@ class ImportRefused(Exception):
 
 
 @dataclass(frozen=True)
+class Column:
+    """Where a mapped field came from: its position (1 = the first column) and its heading."""
+
+    position: int
+    heading: str  # the file's own heading, "" when blank
+
+
+@dataclass(frozen=True)
 class ImportRows:
-    """The mapped header and the data rows (row numbers as in the file, header = 1)."""
+    """The mapped header and the data rows (row numbers as in the file, header = 1).
+
+    `columns`: in a mapped import, each read field's column (for its rows' problems).
+    """
 
     fields: list[str]
     rows: list[tuple[int, dict[str, str]]]
+    columns: dict[str, Column]
+
+
+def _mapped_fields(
+    kind: ImportKind, match: ImportMatch, cells: list[str], mapping: Sequence[str]
+) -> list[str]:
+    """The header through a mapping: each column's field by position, "" (ignored) for none.
+
+    Checked when the import was started; checked again here, as the job reads the file later.
+    """
+    if len(cells) != len(mapping):
+        raise ImportRefused(MAPPING_COLUMNS)
+    fields = list(mapping)
+    taken = [f for f in fields if f]
+    if not taken:
+        raise ImportRefused(NO_HEADER)
+    needed = set(REQUIRED_COLUMNS[kind])
+    if kind == ImportKind.ASSETS:
+        needed.add(match.value)
+    if needed - set(fields):
+        raise ImportRefused(NO_KEY_COLUMN, min(needed - set(fields)))
+    if len(taken) != len(set(taken)):
+        raise ImportRefused(MAPPING_COLUMNS)
+    return fields
 
 
 def _fields(kind: ImportKind, match: ImportMatch, cells: list[str]) -> list[str]:
@@ -333,15 +373,32 @@ def _fields(kind: ImportKind, match: ImportMatch, cells: list[str]) -> list[str]
 
 
 def read_import(
-    kind: ImportKind, match: ImportMatch, file_format: str, content: bytes
+    kind: ImportKind,
+    match: ImportMatch,
+    file_format: str,
+    content: bytes,
+    mapping: Sequence[str] | None = None,
 ) -> ImportRows:
-    """Every data row as {field: text}; refuses the whole file when a limit is crossed."""
+    """Every data row as {field: text}; refuses the whole file when a limit is crossed.
+
+    `mapping` (one field per column, "" = not read): the mapped columns only; None: the fixed
+    headings.
+    """
     header: list[str] | None = None
+    columns: dict[str, Column] = {}
     rows: list[tuple[int, dict[str, str]]] = []
     try:
         for number, cells in enumerate(sheets.raw_rows(file_format, content, IMPORT_LIMITS), 1):
             if header is None:
-                header = _fields(kind, match, cells)
+                if mapping is None:
+                    header = _fields(kind, match, cells)
+                else:
+                    header = _mapped_fields(kind, match, cells, mapping)
+                    columns = {
+                        name: Column(index + 1, heading_of(cells[index]))
+                        for index, name in enumerate(header)
+                        if name
+                    }
                 continue
             if not any(cell.strip() for cell in cells):
                 continue
@@ -357,7 +414,7 @@ def read_import(
         raise ImportRefused(NO_HEADER)
     if not rows:
         raise ImportRefused(sheets.FILE_EMPTY)
-    return ImportRows([f for f in header if f], rows)
+    return ImportRows([f for f in header if f], rows, columns)
 
 
 def flag(value: str) -> bool | None:
@@ -379,3 +436,179 @@ def day(value: str) -> date | None:
         return date.fromisoformat(text[:10])
     except ValueError:
         return None
+
+
+# --- field mapping (REQ-AST-053) ------------------------------------------------------------------
+
+CUSTOM_PREFIX = "custom."  # a custom field in a mapping: custom.<key> (assets only)
+MAX_HEADING_CHARS = 100  # a heading is shown on its first 100 characters (trimmed)
+MAX_MAPPING_CHARS = 4000  # a backstop: the mapping travels in the query string by the raw file
+PREVIEW_ROWS = 5
+PREVIEW_CELL_CHARS = 100
+# What a mapping must fill: the match key (as the fixed headings need it) and, for a file that
+# adds records, what every new record needs (an asset's name and product).
+_CREATE_NEEDS: Mapping[ImportKind, frozenset[str]] = {
+    ImportKind.ASSETS: frozenset({"name", "product"}),
+    ImportKind.CONSUMABLES: frozenset({"product"}),
+    ImportKind.VENDORS: frozenset({"name"}),
+}
+
+
+class MappingRefused(Exception):
+    """A mapping that cannot be used: its error code and the values its message names."""
+
+    def __init__(self, *, code: str, params: Mapping[str, int] | None = None) -> None:
+        """`code`: an error code (asset_import_mapping_*); `params`: column numbers, counts."""
+        super().__init__(code)
+        self.code = code
+        self.params = dict(params or {})
+
+
+def heading_of(cell: str) -> str:
+    """A heading as shown: trimmed, its first MAX_HEADING_CHARS characters."""
+    return cell.strip()[:MAX_HEADING_CHARS].strip()
+
+
+def _plain(text: str) -> str:
+    return " ".join(text.strip().casefold().replace("_", " ").split())
+
+
+def import_fields(kind: ImportKind) -> list[str]:
+    """The fixed fields a file of this kind can fill, in a stable order."""
+    return list(dict.fromkeys(COLUMNS[kind].values()))
+
+
+def required_fields(kind: ImportKind, match: ImportMatch, mode: ImportMode) -> list[str]:
+    """The fields a mapping must fill, sorted: the match key, and what a new record needs."""
+    needed = set(REQUIRED_COLUMNS[kind])
+    if kind == ImportKind.ASSETS:
+        needed.add(match.value)
+    if mode != ImportMode.UPDATE:
+        needed |= _CREATE_NEEDS[kind]
+    return sorted(needed)
+
+
+def parse_mapping(raw: str) -> list[str]:
+    """The mapping sent as JSON text: an array of field keys, one per column ("" = none)."""
+    if len(raw) > MAX_MAPPING_CHARS:
+        raise MappingRefused(code="asset_import_mapping_invalid")
+    try:
+        found = json.loads(raw)
+    except ValueError:
+        raise MappingRefused(code="asset_import_mapping_invalid") from None
+    if not isinstance(found, list) or not found or len(found) > sheets.MAX_COLUMNS:
+        raise MappingRefused(code="asset_import_mapping_invalid")
+    if not all(isinstance(entry, str) for entry in found):
+        raise MappingRefused(code="asset_import_mapping_invalid")
+    return [entry.strip() for entry in found]
+
+
+def check_mapping(
+    mapping: Sequence[str], allowed: Collection[str], required: Collection[str]
+) -> None:
+    """The first thing wrong with a mapping, before any row is read.
+
+    A field no file of this kind can fill, a field in two columns, or a required field in none.
+    Columns are named by their position (1 = the first), whatever their headings say.
+    """
+    seen: set[str] = set()
+    for index, field_key in enumerate(mapping):
+        if not field_key:
+            continue  # "don't import": the column is ignored
+        if field_key not in allowed:
+            raise MappingRefused(
+                code="asset_import_mapping_unknown_field", params={"column": index + 1}
+            )
+        if field_key in seen:
+            raise MappingRefused(
+                code="asset_import_mapping_duplicate", params={"column": index + 1}
+            )
+        seen.add(field_key)
+    if set(required) - seen:
+        raise MappingRefused(code="asset_import_mapping_required")
+
+
+def check_columns(mapping: Sequence[str], header: Sequence[str]) -> None:
+    """One mapping entry per column of the file's first row."""
+    if len(mapping) != len(header):
+        raise MappingRefused(
+            code="asset_import_mapping_columns",
+            params={"expected": len(header), "found": len(mapping)},
+        )
+
+
+@dataclass(frozen=True)
+class SheetPreview:
+    """A file's headings (first row, in order, blank or repeated as they are) and samples."""
+
+    headings: list[str]
+    samples: list[list[str]]  # per column, up to PREVIEW_ROWS non-empty values, each capped
+
+
+def preview_sheet(file_format: str, content: bytes) -> SheetPreview:
+    """The first row and up to PREVIEW_ROWS data rows, with the import's limits (sheets refuse)."""
+    header: list[str] | None = None
+    data: list[list[str]] = []
+    rows = sheets.raw_rows(file_format, content, IMPORT_LIMITS)
+    try:
+        for cells in rows:
+            if header is None:
+                header = cells
+                continue
+            if any(cell.strip() for cell in cells):
+                data.append(cells)
+            if len(data) >= PREVIEW_ROWS:
+                break  # the rest of the file is never read
+    finally:
+        rows.close()  # closes the workbook at once
+    if header is None:
+        raise sheets.SheetRefused(sheets.FILE_EMPTY)
+    if not any(cell.strip() for cell in header):
+        raise sheets.SheetRefused(NO_HEADER)
+    samples = [
+        [
+            row[index].strip()[:PREVIEW_CELL_CHARS]
+            for row in data
+            if index < len(row) and row[index].strip()
+        ]
+        for index in range(len(header))
+    ]
+    return SheetPreview([heading_of(cell) for cell in header], samples)
+
+
+def suggest_mapping(
+    kind: ImportKind, headings: Sequence[str], custom: Mapping[str, Mapping[str, str]]
+) -> list[str]:
+    """A mapping to start from, by position: the field each heading names ("" for none).
+
+    Matched, case and spacing aside: a fixed heading or field code (as the fixed-heading import
+    reads them), then a custom field's key or its name in any language. Once per field: the
+    first column that names it. `custom`: key -> names.
+    """
+    fixed = COLUMNS[kind]
+    by_name: dict[str, str] = {}
+    for key, names in custom.items():
+        by_name.setdefault(_plain(key), f"{CUSTOM_PREFIX}{key}")
+        for name in names.values():
+            if name:
+                by_name.setdefault(_plain(name), f"{CUSTOM_PREFIX}{key}")
+    suggested: list[str] = []
+    for heading in headings:
+        plain = _plain(heading)
+        field_key = fixed.get(plain)
+        if field_key is None and (code := plain.replace(" ", "_")) in fixed.values():
+            field_key = code
+        if field_key is None:
+            field_key = by_name.get(plain)
+        suggested.append(field_key if field_key and field_key not in suggested else "")
+    return suggested
+
+
+def problem_column(field_key: str, columns: Mapping[str, Column]) -> Column | None:
+    """The file column a row problem's field came from (None: the row as a whole).
+
+    The services name some fields by their stored column (product_id); the file mapped product.
+    """
+    if field_key in columns:
+        return columns[field_key]
+    return columns.get(field_key.removesuffix("_id"))

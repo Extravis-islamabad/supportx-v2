@@ -101,16 +101,29 @@ export const ur: LabelResource = {
     'یہ اثاثہ ریٹائر یا تلف ہو چکا ہے، اس لیے حوالے نہیں کیا جا سکتا۔',
   'errors.asset_has_components':
     'اس پر پرزے لگے ہیں ({{count}}): انہیں الگ کریں یا انہیں بھی تلف کریں۔',
+  'errors.asset_import_cell_too_long': 'قطار {{detail}} کا ایک خانہ 5,000 حروف سے لمبا ہے۔',
   'errors.asset_import_exists': 'اس کلید والا ریکارڈ پہلے سے موجود ہے، اور درآمد صرف شامل کرتی ہے۔',
+  'errors.asset_import_file_empty': 'فائل میں درآمد کے لیے کوئی قطار نہیں ہے۔',
   'errors.asset_import_file_not_readable': 'CSV فائل یا Excel ورک بُک ({{xlsx}}) استعمال کریں۔',
   'errors.asset_import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.asset_import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.asset_import_file_unsafe':
     'ورک بُک کھلنے پر اپنے سائز سے کہیں بڑی ہو جاتی ہے، اس لیے نہیں کھولی گئی۔',
+  'errors.asset_import_mapping_columns':
+    'فائل میں {{expected}} کالم ہیں، لیکن {{found}} ملائے گئے۔ فائل دوبارہ منتخب کریں۔',
+  'errors.asset_import_mapping_duplicate':
+    'کالم {{column}} ایسے فیلڈ سے ملایا گیا ہے جسے دوسرا کالم پہلے ہی بھرتا ہے۔',
+  'errors.asset_import_mapping_invalid': 'کالموں کا ملان پڑھا نہیں جا سکا۔ کالم دوبارہ ملائیں۔',
+  'errors.asset_import_mapping_required': 'ہر لازمی فیلڈ سے ایک کالم ملائیں۔',
+  'errors.asset_import_mapping_unknown_field':
+    'کالم {{column}} ایسے فیلڈ سے ملایا گیا ہے جسے یہ درآمد نہیں بھر سکتی۔',
   'errors.asset_import_match_invalid': 'اس قسم کی فائل کو اس طرح نہیں ملایا جا سکتا۔',
+  'errors.asset_import_no_header': 'پہلی قطار میں کالموں کے نام ہونے چاہئیں۔',
   'errors.asset_import_no_match': 'کوئی ریکارڈ اس قطار سے نہیں ملتا، اور درآمد صرف اپ ڈیٹ کرتی ہے۔',
   'errors.asset_import_not_checked': 'صرف جانچی ہوئی فائل درآمد ہو سکتی ہے۔ اسے دوبارہ جانچیں۔',
   'errors.asset_import_not_found': 'یہ درآمد نہیں ملی۔',
+  'errors.asset_import_too_many_columns': 'فائل میں 40 سے زیادہ کالم ہیں۔',
+  'errors.asset_import_too_many_rows': '{{max_rows}} سے زیادہ قطاریں۔ فائل تقسیم کریں۔',
   'errors.asset_label_job_not_found': 'یہ لیبل موجود نہیں، یا کسی اور نے مانگے تھے۔',
   'errors.asset_label_job_not_ready': 'لیبل ڈاؤن لوڈ کے لیے تیار نہیں۔',
   'errors.asset_label_print_not_found': 'یہ پرنٹ اب لیبل کی تاریخ میں نہیں۔',

@@ -377,6 +377,7 @@ WRITE_EXEMPT: dict[str, str] = {
     "POST /assets/imports": "an import job: its rows never reach an asset outside the set"
     " (test_resource_access_paths, test_an_import_never_reaches_...)",
     "POST /assets/imports/{import_id}/run": _JOB,
+    "POST /assets/imports/preview": "reads the file's headings and sample rows; stores nothing",
     "POST /assets/labels/prints/{print_id}/reprint": _JOB,
     "POST /assets/life-cycles": _CONFIG,
     "POST /assets/loans/{loan_id}/returns": "returns on a loan with no visible asset are 404"

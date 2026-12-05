@@ -11,6 +11,12 @@ column, reason code) and the others are kept. Each batch commits its progress wi
   that is always rolled back, so nothing changes (no record, history, event or tag number); the
   import ends `checked` with what would be created and updated, and keeps the file. Running it
   (`start_run`) queues the same file for real.
+- **Field mapping:** an import may carry a mapping, one field per file column by position
+  ("" = not imported; the fixed fields, and for assets `custom.<key>` custom fields), checked
+  before any row is read (0232: `asset_imports.mapping`, NULL = the fixed headings, as before).
+  Mapped columns are read, the others ignored, whatever their headings say; a row's problem
+  names its column (position, and the file's heading when there is one). `preview_import`
+  reads a file's first rows and suggests a mapping; it stores nothing.
 - **Modes:** add only, update only, add and update (AC3); rows match on the asset tag or serial
   number, a consumable's product, a vendor's name. No "delete existing and add" mode.
 - **As the importer:** each row is the importer's own change (scope, life cycle, licence slot,
@@ -64,22 +70,33 @@ from app.core.database import SESSION_TENANT_KEY, Database
 from app.core.errors import AppError, Conflict, NotFound, PermissionDenied, ValidationFailed
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
-from app.modules import procurement
+from app.modules import metadata, procurement
 from app.modules.assets.domain.assets import counts_toward_limit
 from app.modules.assets.domain.batch import (
+    CUSTOM_PREFIX,
     IMPORT_LIMITS,
     MATCHES,
     MAX_IMPORT_PROBLEMS,
     MAX_IMPORT_ROWS,
     AssetImportStatus,
+    Column,
     ImportKind,
     ImportMatch,
     ImportMode,
     ImportRefused,
     ImportRowOutcome,
+    MappingRefused,
+    check_columns,
+    check_mapping,
     day,
     flag,
+    import_fields,
+    parse_mapping,
+    preview_sheet,
+    problem_column,
     read_import,
+    required_fields,
+    suggest_mapping,
 )
 from app.modules.assets.domain.catalogue import AssetStateCategory
 from app.modules.assets.events import AssetImportProgressed
@@ -93,6 +110,7 @@ from app.modules.assets.infra.models import (
 )
 from app.modules.assets.service import consumables
 from app.modules.assets.service.assets import (
+    ENTITY,
     LIMIT_CODE,
     MANAGE,
     create_asset,
@@ -183,6 +201,60 @@ def require_import(subject: Subject, kind: ImportKind, mode: ImportMode) -> None
             raise PermissionDenied(params={"permission": permission})
 
 
+def read_mapping(raw: str) -> list[str]:
+    """The mapping as sent (JSON text); a labelled 422 when it is not an array of fields."""
+    try:
+        return parse_mapping(raw)
+    except MappingRefused as refused:
+        raise _refused(refused) from None
+
+
+def _refused(refused: MappingRefused) -> ValidationFailed:
+    return ValidationFailed(code=refused.code, params=refused.params)
+
+
+def _sheet_refused(refused: sheets.SheetRefused) -> ValidationFailed:
+    return ValidationFailed(
+        code=f"asset_import_{refused.code}", params={**FORMAT_WORDS, "detail": refused.detail or ""}
+    )
+
+
+async def _custom_names(session: AsyncSession, kind: ImportKind) -> dict[str, dict[str, str]]:
+    """The asset custom fields an import may fill (in use, not retired): key -> names."""
+    if kind != ImportKind.ASSETS:
+        return {}
+    return {mark.key: mark.labels for mark in await metadata.field_marks(session, ENTITY)}
+
+
+async def _checked_mapping(  # noqa: PLR0913 - the import's facts, explicit
+    session: AsyncSession,
+    *,
+    kind: ImportKind,
+    mode: ImportMode,
+    match_on: ImportMatch,
+    mapping: Sequence[str],
+    file_format: str,
+    content: bytes,
+) -> None:
+    """The mapping, checked before any row is read (labelled 422s)."""
+    custom = await _custom_names(session, kind)
+    allowed = [*import_fields(kind), *(f"{CUSTOM_PREFIX}{key}" for key in custom)]
+    try:
+        check_mapping(mapping, allowed, required_fields(kind, match_on, mode))
+        rows = sheets.raw_rows(file_format, content, IMPORT_LIMITS)
+        try:
+            header = next(rows, None)  # the first row only: no data row is read
+        finally:
+            rows.close()  # closes the workbook at once
+        if header is None:
+            raise sheets.SheetRefused(sheets.FILE_EMPTY)  # noqa: TRY301 - the file's refusal
+        check_columns(mapping, header)
+    except MappingRefused as refused:
+        raise _refused(refused) from None
+    except sheets.SheetRefused as refused:
+        raise _sheet_refused(refused) from None
+
+
 async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
     session: AsyncSession,
     subject: Subject,
@@ -193,8 +265,14 @@ async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
     file_name: str,
     content: bytes,
     dry_run: bool = True,
+    mapping: Sequence[str] | None = None,
 ) -> AssetImport:
-    """Queue a file (a dry run unless asked otherwise). Only its kind and size are checked here."""
+    """Queue a file (a dry run unless asked otherwise). Its kind and size are checked here.
+
+    `mapping`: one field per column of the file, in order ("" for a column not imported);
+    checked here, before any row is read, against the fields this kind takes and the number of
+    columns in the file's first row. None: the file's headings name the fields (fixed headings).
+    """
     require_import(subject, kind, mode)
     if match_on not in MATCHES[kind]:
         raise ValidationFailed(code="asset_import_match_invalid", params={"kind": kind.value})
@@ -204,6 +282,11 @@ async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
             raise sheets.SheetRefused(sheets.FILE_TOO_LARGE)  # noqa: TRY301 - the job's refusal
     except sheets.SheetRefused as refused:
         raise ValidationFailed(code=f"asset_import_{refused.code}", params=FORMAT_WORDS) from None
+    if mapping is not None:
+        await _checked_mapping(
+            session, kind=kind, mode=mode, match_on=match_on, mapping=mapping,
+            file_format=file_format, content=content,
+        )  # fmt: skip
     job = await ImportRepository(session).add(
         AssetImport(
             kind=kind.value,
@@ -215,10 +298,57 @@ async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
             content=content,
             status=AssetImportStatus.QUEUED.value,
             problems=[],
+            mapping=None if mapping is None else list(mapping),
         )
     )
     await _progress(session, job)
     return job
+
+
+@dataclass(frozen=True, slots=True)
+class ImportPreview:
+    """What the "match columns" step shows: the file's headings, samples and a suggestion."""
+
+    headings: list[str]
+    samples: list[list[str]]
+    suggested: list[str]  # by position: the field each column seems to fill ("" for none)
+    fields: list[str]  # the fixed fields this kind takes
+    custom: dict[str, dict[str, str]]  # the custom fields it may fill: key -> names
+    required: list[str]
+
+
+async def preview_import(  # noqa: PLR0913 - the upload's facts, explicit
+    session: AsyncSession,
+    subject: Subject,
+    *,
+    kind: ImportKind,
+    mode: ImportMode,
+    match_on: ImportMatch,
+    file_name: str,
+    content: bytes,
+) -> ImportPreview:
+    """A file's headings, up to 5 sample rows and a suggested mapping. Nothing is stored.
+
+    Read with the import's limits (the zip check, read-only openpyxl, values only); only the
+    first rows are read. Who may import the file may preview it.
+    """
+    require_import(subject, kind, mode)
+    if match_on not in MATCHES[kind]:
+        raise ValidationFailed(code="asset_import_match_invalid", params={"kind": kind.value})
+    try:
+        file_format = sheets.file_format(file_name, content)
+        sheet = preview_sheet(file_format, content)
+    except sheets.SheetRefused as refused:
+        raise _sheet_refused(refused) from None
+    custom = await _custom_names(session, kind)
+    return ImportPreview(
+        headings=sheet.headings,
+        samples=sheet.samples,
+        suggested=suggest_mapping(kind, sheet.headings, custom),
+        fields=import_fields(kind),
+        custom=custom,
+        required=required_fields(kind, match_on, mode),
+    )
 
 
 async def own_import(session: AsyncSession, subject: Subject, import_id: uuid.UUID) -> AssetImport:
@@ -347,7 +477,7 @@ async def _run(database: Database, tenant: uuid.UUID, ref: tuple[uuid.UUID, uuid
             return
         kind, match_on = ImportKind(job.kind), ImportMatch(job.match_on)
         try:
-            sheet = read_import(kind, match_on, job.file_format, job.content)
+            sheet = read_import(kind, match_on, job.file_format, job.content, job.mapping)
         except ImportRefused as refused:
             job.status, job.failure, job.content = "failed", refused.code, None
             job.failure_detail = (refused.detail or "")[:100] or None
@@ -368,7 +498,7 @@ async def _run(database: Database, tenant: uuid.UUID, ref: tuple[uuid.UUID, uuid
     lookups = Lookups(tenant=tenant, requester=importer)
     while offset < len(rows):
         async with database.tenant_session(context) as session:
-            offset = await _batch(session, import_id, rows, offset, lookups)
+            offset = await _batch(session, import_id, rows, offset, lookups, columns=sheet.columns)
     await _finish(database, tenant, ref)
 
 
@@ -380,12 +510,19 @@ class _Tally:
     created: int = 0
     updated: int = 0
     failed: int = 0
+    columns: Mapping[str, Column] = field(default_factory=dict)  # a mapped file's columns
 
     def add(self, number: int, outcome: ImportRowOutcome | RowProblem) -> None:
         if isinstance(outcome, RowProblem):
             self.failed += 1
             if len(self.problems) < MAX_IMPORT_PROBLEMS:
-                self.problems.append({"row": number, "field": outcome.field, "code": outcome.code})
+                found = {"row": number, "field": outcome.field, "code": outcome.code}
+                # A mapped file: the problem names the column (its position, the file's heading).
+                if (column := problem_column(outcome.field, self.columns)) is not None:
+                    found["column"] = column.position
+                    if column.heading:
+                        found["heading"] = column.heading
+                self.problems.append(found)
         elif outcome == ImportRowOutcome.CREATED:
             self.created += 1
         else:
@@ -405,14 +542,18 @@ class _How:
     deadline: float
 
 
-async def _batch(
+async def _batch(  # noqa: PLR0913 - the batch, its place, and the mapped columns
     session: AsyncSession,
     import_id: uuid.UUID,
     rows: Sequence[tuple[int, dict[str, str]]],
     offset: int,
     lookups: "Lookups",
+    *,
+    columns: Mapping[str, Column] | None = None,
 ) -> int:
     """One transaction: up to BATCH rows from `offset`, or fewer once BATCH_SECONDS have passed.
+
+    `columns`: a mapped file's columns, so a row's problem names the person's column.
 
     Returns the offset to go on from. The time bound keeps the locks a save takes until commit
     (the tag counter row, the asset limit's lock) short, so a person adding an asset meanwhile
@@ -431,7 +572,7 @@ async def _batch(
         deadline=time.monotonic() + BATCH_SECONDS,
     )
     batch = list(rows[offset : offset + BATCH])
-    tally = _Tally(problems=list(job.problems))
+    tally = _Tally(problems=list(job.problems), columns=columns or {})
     done = 0
     found = await _prefetch(session, how, batch)
     while done < len(batch) and (done == 0 or time.monotonic() < how.deadline):
@@ -881,7 +1022,54 @@ async def _asset_values(  # noqa: C901 - one rule per column, flat
         fields["vendor_id"] = vendor_id
     if "currency" in fields:
         fields["currency"] = _currency(str(fields["currency"]))
+    custom = {
+        name.removeprefix(CUSTOM_PREFIX): text
+        for name, text in values.items()
+        if name.startswith(CUSTOM_PREFIX) and text
+    }
+    if custom:
+        known = await metadata.definitions(session, ENTITY)  # once per transaction (memo)
+        fields["custom"] = {
+            key: custom_cell(known[key], text) if key in known else text
+            for key, text in custom.items()
+        }
     return fields
+
+
+def custom_cell(definition: metadata.Definition, text: str) -> Any:  # noqa: ANN401 - JSON value
+    """A cell's text as the custom field takes it; metadata checks the result (as on a create).
+
+    Yes/no words, a choice by its code or its name in any language, several choices split on
+    ";", a date as `day` reads it, numbers without thousands separators. Anything it cannot read
+    goes as the text, so metadata refuses it with the field's own problem.
+    """
+    kind = definition.type
+    if kind == metadata.FieldType.YES_NO:
+        answer = flag(text)
+        return text if answer is None else answer
+    if kind == metadata.FieldType.CHOICE:
+        return _choice_code(definition, text)
+    if kind == metadata.FieldType.MULTI_CHOICE:
+        return [_choice_code(definition, part) for part in text.split(";") if part.strip()]
+    if kind == metadata.FieldType.DATE:
+        parsed = day(text)
+        return text if parsed is None else parsed.isoformat()
+    if kind in {
+        metadata.FieldType.INTEGER,
+        metadata.FieldType.DECIMAL,
+        metadata.FieldType.CURRENCY,
+    }:
+        return text.replace(",", "").strip()
+    return text
+
+
+def _choice_code(definition: metadata.Definition, text: str) -> str:
+    wanted = " ".join(text.split()).casefold()
+    for choice in definition.choices:
+        names = [choice.code, *choice.labels.values()]
+        if any(" ".join(n.split()).casefold() == wanted for n in names if n):
+            return choice.code
+    return text.strip()
 
 
 def _currency(value: str) -> str:

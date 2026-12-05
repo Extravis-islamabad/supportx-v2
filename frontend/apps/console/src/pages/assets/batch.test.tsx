@@ -9,12 +9,18 @@ import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from '../../App';
 import { consoleApi, fakeSession, problem } from '../../test/api';
+import type { AssetImportPreview } from '@supportx/api-client';
+
 import {
   bulkChanges,
+  chooseField,
   columnText,
   exportColumns,
   failureText,
+  initialMapping,
+  missingRequired,
   MONEY_COLUMNS,
+  problemColumn,
   problemsCsv,
   reasonText,
 } from './batch';
@@ -77,6 +83,15 @@ const page = (items: AssetRecord[]) => ({
   parents: {},
   products: {},
 });
+// A file's preview: renamed, extra and reordered headings, one custom field (REQ-AST-053).
+const PREVIEW: AssetImportPreview = {
+  headings: ['Serial number', 'Name', 'Product', 'Notes'],
+  samples: [['SN-1', 'SN-2'], ['Laptop 1'], ['ThinkPad'], []],
+  suggested: ['serial_number', 'name', 'product', ''],
+  fields: ['name', 'product', 'tag', 'serial_number', 'site', 'location'],
+  custom_fields: [{ key: 'branch', labels: { en: 'Branch code', ar: 'رمز الفرع' } }],
+  required: ['name', 'product', 'serial_number'],
+};
 const grant = (key: string) => ({ key, scope: 'all', scopes: ['all'], conditional: false });
 
 function assetsApi({
@@ -380,6 +395,7 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
           status: 201,
           body: { ...checked, status: 'queued', version: 1 },
         },
+        'POST /api/v1/assets/imports/preview': { body: PREVIEW },
         'GET /api/v1/assets/imports': { body: [] },
         [`GET /api/v1/assets/imports/${checked.id}`]: { body: checked },
         [`POST /api/v1/assets/imports/${checked.id}/run`]: {
@@ -395,7 +411,8 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     // The limits are shown before the person picks a file.
     expect(document.body.textContent).toContain('up to 25 MB and 20,000 rows');
     fireEvent.change(input, { target: { files: [new File(['1'], 'assets.csv')] } });
-    fireEvent.click(screen.getByTestId('asset-import-check'));
+    fireEvent.click(screen.getByTestId('asset-import-next'));
+    fireEvent.click(await screen.findByTestId('asset-import-check'));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/assets/imports')).toHaveLength(1);
     });
@@ -403,6 +420,13 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     expect(upload?.url.searchParams.get('dry_run')).toBe('true');
     expect(upload?.url.searchParams.get('kind')).toBe('assets');
     expect(upload?.url.searchParams.get('match_on')).toBe('serial_number');
+    // The mapping travels by position, one field per column ('' : not imported).
+    expect(JSON.parse(upload?.url.searchParams.get('mapping') ?? '[]')).toEqual([
+      'serial_number',
+      'name',
+      'product',
+      '',
+    ]);
     expect((await screen.findByTestId('asset-import-would')).textContent).toBe(
       'Would add 1 and update 1. Rows with problems: 1.',
     );
@@ -430,10 +454,11 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     fireEvent.change(await screen.findByTestId('asset-import-file'), {
       target: { files: [huge] },
     });
-    fireEvent.click(screen.getByTestId('asset-import-check'));
+    fireEvent.click(screen.getByTestId('asset-import-next'));
     const shown = await screen.findByTestId('asset-import-problem');
     expect(shown.textContent).toContain('The file is larger than 25 MB.');
     expect(shown.textContent).not.toContain('{{');
+    expect(fake.find('POST', '/api/v1/assets/imports/preview')).toHaveLength(0);
     expect(fake.find('POST', '/api/v1/assets/imports')).toHaveLength(0);
   });
 
@@ -467,6 +492,106 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     render(<App />);
     const button = await screen.findByTestId('assets-export');
     expect(button.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('field mapping: the suggestion, names in any language, one heading per field', () => {
+    const preview: AssetImportPreview = {
+      ...PREVIEW,
+      headings: ['S/N', 'Asset tag', 'الموقع', '', 'Notes'],
+      suggested: ['serial_number', '', '', '', ''],
+    };
+    const names = (field: string) =>
+      field === 'location' ? ['Location', 'الموقع'] : [columnText(t, field)];
+    const mapping = initialMapping(preview, names);
+    expect(mapping).toEqual(['serial_number', 'tag', 'location', '', '']);
+    expect(missingRequired(preview, mapping)).toEqual(['name', 'product']);
+    // A field chosen again moves: the column that had it goes back to "Don't import".
+    const moved = chooseField(mapping, 4, 'tag');
+    expect(moved).toEqual(['serial_number', '', 'location', '', 'tag']);
+    expect(chooseField(moved, 4, '')).toEqual(['serial_number', '', 'location', '', '']);
+    // A mapped import's problem names the file's own heading, or the column's position.
+    expect(problemColumn(t, { row: 2, field: 'product', code: 'x', heading: 'Model' })).toBe(
+      'Model',
+    );
+    expect(problemColumn(t, { row: 2, field: 'product', code: 'x', column: 4 })).toBe('Column 4');
+    expect(problemColumn(t, { row: 2, field: 'product', code: 'x' })).toBe('Product');
+  });
+
+  it('match columns: prefilled, required fields block the check, "Don\'t import" skips', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({
+      routes: {
+        'POST /api/v1/assets/imports/preview': {
+          body: {
+            ...PREVIEW,
+            headings: ['Serial number', 'Name', 'Model', 'Notes', ''],
+            samples: [...PREVIEW.samples, ['blank heading']],
+            suggested: ['serial_number', 'name', '', '', ''],
+          },
+        },
+        'GET /api/v1/assets/imports': { body: [] },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('assets-header-actions-more'));
+    fireEvent.click(await screen.findByTestId('assets-import-open'));
+    fireEvent.change(await screen.findByTestId('asset-import-file'), {
+      target: { files: [new File(['1'], 'register.csv')] },
+    });
+    fireEvent.click(screen.getByTestId('asset-import-next'));
+    const step = await screen.findByTestId('asset-import-match-step');
+    const preview = fake.find('POST', '/api/v1/assets/imports/preview')[0];
+    expect(preview?.url.searchParams.get('kind')).toBe('assets');
+    // Headings with their samples; the suggestion is chosen; "Model" names no field yet.
+    expect(step.textContent).toContain('Serial number');
+    expect(step.textContent).toContain('SN-1');
+    expect(screen.getByTestId('asset-import-field-0').textContent).toContain('Serial number');
+    expect(screen.getByTestId('asset-import-field-3').textContent).toContain("Don't import");
+    const missing = screen.getByTestId('asset-import-required-missing');
+    expect(missing.textContent).toContain('Product');
+    expect(missing.textContent).not.toContain('product');
+    expect(screen.getByTestId('asset-import-check').hasAttribute('disabled')).toBe(true);
+    // Each field select is named for its column (keyboard and screen readers).
+    expect(screen.getAllByLabelText('Field for the column Model').length).toBeGreaterThan(0);
+    // A blank heading is named by its position.
+    expect(step.textContent).toContain('Column 5');
+    expect(step.textContent).toContain('blank heading');
+    // No import was made yet.
+    expect(fake.find('POST', '/api/v1/assets/imports')).toHaveLength(0);
+    // Back returns to the file, keeping it.
+    fireEvent.click(screen.getByTestId('asset-import-back'));
+    expect((await screen.findByTestId('asset-import-file-name')).textContent).toBe('register.csv');
+  });
+
+  it('match columns reads right to left in Arabic, with the custom field in Arabic', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({
+      locale: 'ar',
+      routes: {
+        'POST /api/v1/assets/imports/preview': {
+          body: { ...PREVIEW, suggested: ['serial_number', 'name', 'product', 'custom.branch'] },
+        },
+        'GET /api/v1/assets/imports': { body: [] },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('assets-header-actions-more'));
+    fireEvent.click(await screen.findByTestId('assets-import-open'));
+    fireEvent.change(await screen.findByTestId('asset-import-file'), {
+      target: { files: [new File(['1'], 'register.csv')] },
+    });
+    fireEvent.click(screen.getByTestId('asset-import-next'));
+    const step = await screen.findByTestId('asset-import-match-step');
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+    });
+    expect(step.textContent).toContain('العمود في ملفك');
+    expect(screen.getByTestId('asset-import-field-3').textContent).toContain('رمز الفرع');
+    expect(step.textContent).not.toContain('custom.');
+    expect(step.textContent).not.toContain('serial_number');
+    expect(screen.queryByTestId('asset-import-required-missing')).toBeNull();
   });
 
   it('the import wizard and the bulk dialog read right to left in Arabic and Urdu', async () => {
