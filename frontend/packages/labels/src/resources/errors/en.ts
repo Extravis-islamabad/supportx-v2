@@ -124,12 +124,18 @@ export const en = {
   'errors.asset_link_exists': 'These two assets are already linked that way.',
   'errors.asset_link_not_found': 'That link no longer exists.',
   'errors.asset_loan_not_found': 'That loan is closed or no longer exists.',
-  'errors.asset_merge_booked': '{{asset}} is booked ahead. Cancel the booking before merging.',
+  'errors.asset_merge_booking_clash':
+    '{{asset}} is already booked from {{starts_at}} to {{ends_at}}, the same time as a loan or booking that would move to it. Change that booking before merging.',
+  'errors.asset_merge_both_on_loan':
+    '{{asset}} and {{merged}} are both on loan. Take one of them back before merging.',
+  'errors.asset_merge_loan_clash':
+    '{{asset}} is on loan {{loan}} until {{ends_at}}, the same time as a booking that would move to it. Change that booking or take the asset back before merging.',
   'errors.asset_merge_nested': 'One of these assets is fitted to the other. Take it out first.',
-  'errors.asset_merge_on_loan': '{{asset}} is on loan. Take it back before merging.',
   'errors.asset_merge_same': 'Choose two different assets.',
   'errors.asset_merge_site_not_managed':
     'You do not manage assets at both sites, so these cannot be merged.',
+  'errors.asset_merge_survivor_held':
+    '{{asset}} is already held by someone else. Take it back from them first, or keep the other asset.',
   'errors.asset_merged': 'This asset was merged into another one.',
   'errors.asset_move_not_allowed': "This asset can't move to that state from where it is now.",
   'errors.asset_move_not_allowed_through_ticket':

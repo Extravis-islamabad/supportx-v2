@@ -117,11 +117,17 @@ export const ar: LabelResource = {
   'errors.asset_link_exists': 'هذان الأصلان مرتبطان بهذه الطريقة بالفعل.',
   'errors.asset_link_not_found': 'هذا الرابط لم يعد موجودًا.',
   'errors.asset_loan_not_found': 'هذه الإعارة مغلقة أو لم تعد موجودة.',
-  'errors.asset_merge_booked': '{{asset}} محجوز مسبقًا. ألغِ الحجز قبل الدمج.',
+  'errors.asset_merge_booking_clash':
+    '{{asset}} محجوز من {{starts_at}} إلى {{ends_at}}، في وقت إعارة أو حجز سينتقل إليه. عدّل ذلك الحجز قبل الدمج.',
+  'errors.asset_merge_both_on_loan':
+    '{{asset}} و{{merged}} مُعاران كلاهما. استرجع أحدهما قبل الدمج.',
+  'errors.asset_merge_loan_clash':
+    '{{asset}} مُعار ({{loan}}) حتى {{ends_at}}، في وقت حجز سينتقل إليه. عدّل ذلك الحجز أو استرجع الأصل قبل الدمج.',
   'errors.asset_merge_nested': 'أحد هذين الأصلين مركّب في الآخر. افصله أولًا.',
-  'errors.asset_merge_on_loan': '{{asset}} مُعار. استرجعه قبل الدمج.',
   'errors.asset_merge_same': 'اختر أصلين مختلفين.',
   'errors.asset_merge_site_not_managed': 'لا تدير الأصول في كلا الموقعين، لذا لا يمكن دمجهما.',
+  'errors.asset_merge_survivor_held':
+    '{{asset}} في عهدة شخص آخر. استرجعه منه أولًا، أو احتفظ بالأصل الآخر.',
   'errors.asset_merged': 'دُمج هذا الأصل في أصل آخر.',
   'errors.asset_move_not_allowed': 'لا يمكن نقل هذا الأصل إلى تلك الحالة من حالته الحالية.',
   'errors.asset_move_not_allowed_through_ticket':
