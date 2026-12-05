@@ -9,6 +9,11 @@
   with `site_id`), every asset they hold moves with them, with history on each. The consumer is
   idempotent by event ID (the claim in processed_events); the person's site comes through
   identity_access's public `person_placement`, never its tables.
+- **The state follows (REQ-AST-015):** given to a person or department while in stock, the
+  asset moves to the default in-use state; taken back from them while in use, to the default
+  in-stock state. Through the life cycle's own move (`moves.move_quietly`, source `system`), so
+  a move it doesn't allow, a system state (on loan), an open loan, repair, retired or disposed
+  leave the state as it is, with no error to the holder change.
 - **Who:** `assets.manage` on the asset; a technician may fit and remove the components of an
   asset its own ticket lets it change (D-157, `ticket_access`).
 - People and departments are checked through their modules (`active_user_ids`,
@@ -23,13 +28,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound, PermissionDenied
 from app.modules.assets.domain.catalogue import AssetTypeKind, Problem
-from app.modules.assets.domain.ownership import HOLDER_KINDS, would_nest_in_itself
+from app.modules.assets.domain.ownership import (
+    HOLDER_KINDS,
+    state_after_holder_change,
+    would_nest_in_itself,
+)
 from app.modules.assets.events import AssetHolderChanged
 from app.modules.assets.infra.models import (
     Asset,
     AssetAssignment,
     AssetProductType,
     AssetSettings,
+    AssetState,
 )
 from app.modules.assets.service.acknowledgements import ask_if_needed
 from app.modules.assets.service.assets import (
@@ -43,6 +53,7 @@ from app.modules.assets.service.assets import (
     _visible,
     visible_ids,
 )
+from app.modules.assets.service.moves import move_quietly
 from app.modules.assets.service.ticket_access import refuse_field, ticket_grants
 from app.modules.identity_access import Subject, active_user_ids, person_placement
 from app.modules.organization import existing_departments
@@ -254,7 +265,29 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
             aggregate_id=row.id,
             aggregate_version=row.version,
         )
-    return row
+    return await _state_follows_holder(session, subject, row, previous, holder)
+
+
+async def _state_follows_holder(
+    session: AsyncSession,
+    subject: Subject,
+    row: Asset,
+    previous: Holder | None,
+    holder: Holder | None,
+) -> Asset:
+    """In stock -> in use when given to someone; back when taken from them (REQ-AST-015)."""
+    state = await session.get(AssetState, row.state_id)
+    if state is None:
+        return row
+    target = state_after_holder_change(
+        category=state.category,
+        system_state=state.system,
+        before=None if previous is None else previous.kind,
+        after=None if holder is None else holder.kind,
+    )
+    if target is None:
+        return row
+    return await move_quietly(session, subject, row, target)
 
 
 async def holdings(

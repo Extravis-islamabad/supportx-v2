@@ -265,6 +265,9 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
     del session, subject  # the source already carries the viewer's scope
     now = datetime.now(zone)
     compiled = compile_report(definition, source, now=now, zone=zone.key, week_start=week_start)
+    if compiled.zone is not None and compiled.zone != zone.key:  # anonymous results: the tenant's
+        zone = ZoneInfo(compiled.zone)
+        now = now.astimezone(zone)
     slot = slots.of(context.tenant_id)
     try:
         await asyncio.wait_for(slot.acquire(), timeout=SLOT_WAIT_SECONDS)

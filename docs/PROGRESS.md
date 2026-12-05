@@ -2741,6 +2741,21 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     (a per-transaction cache of metadata's definitions, eager server defaults instead of the
     refresh after insert) needs those owners. The import of a site-scoped manager may add
     assets at any site, as `create_asset` allows today (only updates are scope-checked).
+- [x] **R1 asset gaps (lane B's R1 scope review; branch fix/r1-asset-gaps-a, 2026-12-04; no
+  migration):** closed REQ-AST-015 (giving an in-stock asset to a person or department moves
+  it to the default in-use state, taking it back moves it to the default in-stock state, via
+  the life cycle's own move with source `system`; repair, retired, disposed, system states and
+  open loans untouched; a move the life cycle forbids is skipped silently),
+  REQ-AST-059's state-changed notice (`asset.state_changed` to the holder, off by default as
+  Appendix A lists it among the events, not the defaults on; en/ar/ur templates) and
+  REQ-AST-062 AC2 (the warranty-expiring view looks 90 days ahead, or the notice days when
+  longer; the managers' notice stays at 30). REQ-AST-024 AC2 ("report a problem" from a portal
+  asset) is lane A's #734 (REQ-PRT-011, same entry point), not built twice here. **Open:** REQ-AST-015 AC2's "unless the user picks
+  in repair" choice on unassign and AC3's confirmation dialog (UI); a tenant setting for the
+  view's 90 days would need a column (migration); scan-failed notice waits for discovery; with
+  `asset.state_changed` switched on, a holder change tells the new holder twice (the assignment
+  and its automatic move): fold the automatic move into the assignment notice (lane A's #749
+  review).
 
 ### [~] WP-057 — Security and audit: sign-in policy, network rules, sign-in log, encryption, service accounts (lane C; D-149; plan approved 2026-11-12; 6 sessions; lane B blocks every PR)
 
@@ -3447,6 +3462,21 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   note (not in #647's closed note codes); a catch-up right after the breaker closes.
   **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
   can't arrive under a fresh delivery ID inside the five-minute window.
+- [~] **R1 asset/CMDB gap audit, batch B (lane B, 2026-12-04, no migration; REQ-AST-047, 051,
+  052, 053, REQ-CMDB-029):** every AC of AST-047, 051, 052 and 053 was already met (WP-049b S4a-c);
+  closed here: CMDB-029 AC2 (a person narrowed by a fine-grained rule followed the whole asset or
+  CI list channel, which names every changed record: now they follow only the list's ID-free
+  signal channel and refetch through the API; the booking message on the tenant channel no longer
+  names the asset), plus tests for what had none: a printer-only technician end to end (list,
+  both pickers, report source, 404, their access page, no laptop event:
+  tests/db/test_cmdb_029_printer_scope.py), 300 assets moved with the life-cycle refusals listed
+  and left unchanged and progress per batch (051 AC1-2), the PO link kept on a merge (052 AC1);
+  unit tests app/modules/{assets,cmdb}/tests/test_live_list_narrowing.py. **Open:** CMDB-029's
+  global search (no search module exists; the state criterion is closed below), user-attribute criteria ("their own department") and advanced
+  field/operator/value criteria (ADR-053 follow-up, large); AST-051's bulk depreciation, scan now
+  and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's loans and
+  licence allocations moving to the survivor; AST-053's field mapping, imports of licences,
+  contracts and POs, and Appendix A's 50 MB with no row cap (interim 25 MB and 20,000 rows).
 - [x] **REQ-CMDB-029 Release 1 slice — a state criterion (no migration: `criteria` is JSONB
   with no key CHECK, 0183):** fine-grained rules (ADR-053) may name `state_ids` for assets
   (`assets.state_id`) and CIs (`cmdb_cis.state_id`), ANDed with the other criteria. On save each
@@ -3455,8 +3485,8 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   (asset states or CI states) and every rule summary, the person's "rules that apply" too, names
   the values (en/ar/ur). A rule change already tells each holder of the role, directly or through
   a group, `access.changed` on their own channel, and the console then asks for its list
-  channels again (vitest). "Managing group" was already on main (0183, D-172). **Open:** the
-  ID-free `.signal` list channel for narrowed people (another branch); an admin guide for the
+  channels again (vitest). "Managing group" was already on main (0183, D-172). The ID-free
+  `.signal` list channel for narrowed people came with #752. **Open:** an admin guide for the
   rules (none covers them yet).
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
