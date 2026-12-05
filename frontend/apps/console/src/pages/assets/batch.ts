@@ -157,7 +157,28 @@ export const EXPORT_COLUMNS = [
 ];
 export const MONEY_COLUMNS = ['purchase_price', 'purchase_tax', 'book_value', 'total_cost'];
 
-/** The export's columns for this person: money only with the right to see it. */
-export function exportColumns(seesMoney: boolean): string[] {
-  return seesMoney ? [...EXPORT_COLUMNS, ...MONEY_COLUMNS] : [...EXPORT_COLUMNS];
+/** The most columns a report export takes (the server's MAX_COLUMNS, analytics definition.py). */
+export const EXPORT_MAX_COLUMNS = 40;
+
+/** The export's columns, and the custom fields that did not fit (REQ-AST-004 AC3). */
+export interface ExportColumns {
+  columns: string[];
+  /** Keys of the custom fields left out to stay within EXPORT_MAX_COLUMNS, in order. */
+  leftOut: string[];
+}
+
+/**
+ * The export's columns for this person: money only with the right to see it, then the live
+ * custom fields (`customKeys`, in display order) as `custom.<key>`, as many as fit.
+ */
+export function exportColumns(
+  seesMoney: boolean,
+  customKeys: readonly string[] = [],
+): ExportColumns {
+  const own = seesMoney ? [...EXPORT_COLUMNS, ...MONEY_COLUMNS] : [...EXPORT_COLUMNS];
+  const room = Math.max(0, EXPORT_MAX_COLUMNS - own.length);
+  return {
+    columns: [...own, ...customKeys.slice(0, room).map((key) => `custom.${key}`)],
+    leftOut: customKeys.slice(room),
+  };
 }

@@ -22,6 +22,7 @@ import {
   listSettingKey,
   type AssetBulkMatching,
   type AssetRecord,
+  type FilterCondition,
   type FilterExpression,
 } from '@supportx/api-client';
 import {
@@ -61,6 +62,8 @@ import { ALL_TYPES } from './typeCounts';
 import { isBuiltIn, TRASH, useAssetViewChoices } from './views';
 import { useSiteNames } from './live';
 import { AssetListExport } from './AssetExport';
+import { CustomFieldFilter } from './CustomFieldFilter';
+import { withCondition } from './customFilter';
 import { BulkActionsDialog, MergeDialog, SelectAllOfferBar } from './BatchActions';
 import { selectAllOffer } from './batch';
 import { ImportWizard } from './ImportWizard';
@@ -152,12 +155,16 @@ export function AssetsPage() {
   const savedView = saved(view);
   const [viewsOpen, setViewsOpen] = useState(false);
   const debounced = useDebounced(search, 300);
+  // "Custom field = value" (REQ-AST-004 AC3): ANDed into the list's filter; not in the trash.
+  const [customCondition, setCustomCondition] = useState<FilterCondition | null>(null);
+  const custom = trash ? null : customCondition;
+  const listFilter = withCondition(savedView?.filter, custom);
   // The list's own query: what it shows, and what "select all N" asks a bulk job for.
   const listQuery: AssetBulkMatching = {
     search: debounced,
     productTypeId: typeId,
     view: isBuiltIn(view) && view !== 'all' ? view : undefined,
-    filter: savedView?.filter == null ? undefined : JSON.stringify(savedView.filter),
+    filter: listFilter == null ? undefined : JSON.stringify(listFilter),
   };
   const list = useAssetRecords({ ...listQuery, trash }, allowed);
   const counts = useAssetTypeCounts(isBuiltIn(view) ? view : undefined, allowed && !trash);
@@ -364,7 +371,7 @@ export function AssetsPage() {
   // The list as it is shown, as the export's filter; a built-in view the filter language
   // cannot say (and the trash) is not exported, and the button says why.
   // currentFilter builds the list API's filter DSL, the very shape the export takes.
-  const shownFilter = currentFilter() as FilterExpression | null;
+  const shownFilter = withCondition(currentFilter(), custom) as FilterExpression | null;
   const exportFilter: FilterExpression | null | undefined =
     trash || (isBuiltIn(view) && view !== 'all') ? null : (shownFilter ?? undefined);
   // The server's count when it gives one, else the rows when they are all loaded.
@@ -605,6 +612,11 @@ export function AssetsPage() {
               data-testid="assets-search"
             />
           }
+          extra={
+            trash ? undefined : (
+              <CustomFieldFilter onChange={setCustomCondition} listError={list.error} />
+            )
+          }
           quick={
             treeToggle !== false || widths.changed ? (
               <>
@@ -637,7 +649,7 @@ export function AssetsPage() {
         }}
         choices={choices}
         current={view}
-        filter={currentFilter()}
+        filter={withCondition(currentFilter(), custom)}
         onSaved={(key) => {
           setParam('view', key);
         }}

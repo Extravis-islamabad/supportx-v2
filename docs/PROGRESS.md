@@ -3485,6 +3485,25 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's loans and
   licence allocations moving to the survivor; AST-053's field mapping, imports of licences,
   contracts and POs, and Appendix A's 50 MB with no row cap (interim 25 MB and 20,000 rows).
+  - [x] **REQ-AST-004 AC3, Release 1 slice (lane B, 2026-12-06, no migration):** "a custom field
+    can be filtered on in asset views and exported". The asset report source now carries the
+    tenant's live custom asset fields (choice, yes/no and person group; sensitive or sealed
+    fields are withheld), with `asset.custom` / `asset.custom_field` names for files, and
+    `cmdb_ci.custom_field` for CI export headers. Analytics (lane C's module, coordinator
+    approved, lane C reviews): a multiple choice in a records export names each choice and joins
+    them, for incidents, CIs and assets alike (it printed the list of codes). The console asset
+    list has a "custom field = value" control (pages/assets/CustomFieldFilter.tsx), ANDed into
+    the list filter and carried into save-as-view, the export and select-all; the export adds
+    the custom columns within the 40-column limit and names any left out. DB tests written, not
+    yet run in a slot: tests/db/test_asset_custom_filters_api.py, test_asset_reports.py (export),
+    test_cmdb_reports.py (CI headers). **Post-R1:** the full FilterBuilder on the asset list.
+    **Open (lane A, metadata):** a person custom field's filter compares text with a uuid
+    parameter, which PostgreSQL refuses (written as a strict xfail; the console leaves person
+    fields out of the simple filter). **Open (lane C, reports screen):** pages/reports/names.ts
+    names custom fields from incident fields only, so an on-screen asset or CI report using a
+    custom field reads "Unknown value" (files are named by the server). **Question for Haider:**
+    do custom currency fields on assets fall under D-157 (costs only with
+    `assets.view_financials`)? Nothing built for that yet.
 - [x] **REQ-CMDB-029 Release 1 slice — a state criterion (no migration: `criteria` is JSONB
   with no key CHECK, 0183):** fine-grained rules (ADR-053) may name `state_ids` for assets
   (`assets.state_id`) and CIs (`cmdb_cis.state_id`), ANDed with the other criteria. On save each
