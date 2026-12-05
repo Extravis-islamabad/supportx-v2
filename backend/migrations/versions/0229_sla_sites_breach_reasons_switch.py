@@ -163,6 +163,12 @@ def upgrade() -> None:
         sa.Column("given_at", sa.DateTime(timezone=True), nullable=False),
         sa.PrimaryKeyConstraint("tenant_id", "record_type", "record_id", name=op.f(f"pk_{GIVEN}")),
         sa.ForeignKeyConstraint(
+            ["tenant_id"],
+            ["tenants.id"],
+            name=op.f(f"fk_{GIVEN}_tenant_id_tenants"),
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
             ["tenant_id", "reason_id"],
             [f"{REASONS}.tenant_id", f"{REASONS}.id"],
             name=op.f(f"fk_{GIVEN}_reason"),
