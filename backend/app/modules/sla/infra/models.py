@@ -9,6 +9,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKeyConstraint,
     Index,
     Integer,
@@ -309,6 +310,11 @@ class SlaSettings(TenantKeyed, Base):
     reopen_rule: Mapped[str] = mapped_column(String(20), server_default="resume")
     # Full SLAs on a type that has target dates only by default (problems, D-140 Q3).
     full_sla: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # REQ-SLA-008 (0230): for requests, the catalog item's SLA wins over the conditions (Appendix
+    # A); false: a matching condition policy wins and the item's applies only when none matches.
+    item_policy_wins: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # REQ-SLA-030 (0230): a merge gives the survivor the strictest open resolution due date.
+    merge_takes_strictest: Mapped[bool] = mapped_column(Boolean, server_default="false")
     version: Mapped[int] = mapped_column(BigInteger, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     updated_by: Mapped[uuid.UUID | None]
@@ -329,6 +335,10 @@ class SlaApplication(TenantKeyed, Base):
             "reason IN ('created', 'condition_changed', 'priority_changed', 'policy_changed')",
             name="reason_code",
         ),
+        CheckConstraint(
+            "chosen_by IS NULL OR chosen_by IN ('catalog_item', 'conditions', 'default')",
+            name="chosen_by_code",
+        ),
         Index(
             "uq_sla_applications_current",
             "tenant_id",
@@ -348,6 +358,8 @@ class SlaApplication(TenantKeyed, Base):
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     applied_at: Mapped[datetime]
     current: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # REQ-SLA-008 (0230): which source chose the policy (catalog_item, conditions, default).
+    chosen_by: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     created_by: Mapped[uuid.UUID | None]
@@ -605,3 +617,36 @@ class SlaRecordBreachReason(TenantKeyed, Base):
     reason_id: Mapped[uuid.UUID]
     given_by: Mapped[uuid.UUID | None]
     given_at: Mapped[datetime]
+
+
+class SlaReapplyJob(TenantEntity):
+    """Re-apply a policy's new version to the open records on an older one (REQ-SLA-031 AC2).
+
+    The records are frozen when asked; the consumers worker takes them in batches, each one's
+    clocks recalculated from its start and one history entry written by the owning module.
+    """
+
+    __tablename__ = "sla_reapply_jobs"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_sla_reapply_jobs_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "policy_id"],
+            ["sla_policies.tenant_id", "sla_policies.id"],
+            name="fk_sla_reapply_jobs_policy",
+        ),
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status_code"),
+        CheckConstraint("processed <= total", name="progress"),
+        Index("ix_sla_reapply_jobs_tenant_status", "tenant_id", "status", "created_at"),
+    )
+
+    record_type: Mapped[str] = mapped_column(String(40))
+    policy_id: Mapped[uuid.UUID]
+    policy_version: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(10), server_default="queued")
+    record_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid()))
+    total: Mapped[int] = mapped_column(Integer)
+    processed: Mapped[int] = mapped_column(Integer, server_default="0")
+    done_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    skipped_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

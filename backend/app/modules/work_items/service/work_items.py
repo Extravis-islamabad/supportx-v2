@@ -6677,9 +6677,40 @@ async def set_due_date(  # noqa: PLR0913 - the record, the change and its contex
         problems.append(("due_at", "due_in_past"))
     if problems:
         raise _errors(problems)
+    updated = await apply_due_date(
+        session,
+        record,
+        kind=kind,
+        due_at=due_at,
+        reason=reason.strip(),
+        actor=subject.user_id,
+        expected_version=expected_version,
+        source=source,
+    )
+    return await _view(session, subject, wtype, updated)
+
+
+async def apply_due_date(  # noqa: PLR0913 - the record, the change and its context, explicit
+    session: AsyncSession,
+    record: WorkItem,
+    *,
+    kind: str,
+    due_at: datetime | None,
+    reason: str,
+    actor: uuid.UUID,
+    expected_version: int,
+    source: Source,
+    extra: Sequence[Change] = (),
+) -> WorkItem:
+    """Set a due date in sla and on the record, with its history line and event.
+
+    The caller has checked who may (a person's edit, REQ-SLA-028) or why (a merge taking the
+    strictest date, REQ-SLA-030 AC2); `reason` is the history's reason.
+    """
+    now = _now()
     audience_before = _audience(record)
     columns = await sla_glue.set_due(
-        session, record, kind, due_at, reason=reason.strip(), now=now, actor=subject.user_id
+        session, record, kind, due_at, reason=reason, now=now, actor=actor
     )
     change = sla_glue.due_change(record, kind, columns)
     changed = {k: v for k, v in columns.items() if getattr(record, k) != v}
@@ -6695,9 +6726,9 @@ async def set_due_date(  # noqa: PLR0913 - the record, the change and its contex
         record_id=updated.id,
         version=updated.version,
         kind="updated",
-        changes=[change],
+        changes=[change, *extra],
         source=source,
-        reason=reason.strip(),
+        reason=reason,
     )
     await record_event(
         session,
@@ -6713,7 +6744,73 @@ async def set_due_date(  # noqa: PLR0913 - the record, the change and its contex
         aggregate_id=updated.id,
         aggregate_version=updated.version,
     )
-    return await _view(session, subject, wtype, updated)
+    return updated
+
+
+async def reapply_sla(
+    session: AsyncSession, record_id: uuid.UUID, *, actor: uuid.UUID, now: datetime
+) -> bool:
+    """Re-apply the record's policy at its current version (sla's `ReapplyHook`, REQ-SLA-031).
+
+    The record row first, then its clocks (one lock order). Closed, trashed or gone: False,
+    counted as skipped by the job. Otherwise one history entry from source "sla": the version
+    moved to and whatever due dates and states moved with it.
+    """
+    await sla_glue.lock_record(session, record_id)
+    record = await session.scalar(select(WorkItem).where(WorkItem.id == record_id))
+    if (
+        record is None
+        or record.deleted_at is not None
+        or not sla_glue.has_sla(record)
+        or StatusCategory(record.status_category) in FINAL_CATEGORIES
+    ):
+        return False
+    old = (await sla_glue.record_view(session, record)).policy_version
+    seen = sla_glue.snapshot(record)
+    stamp = await sla.on_change(
+        session, record.type, record.id, seen, seen, now=now, actor=actor, reapply=True
+    )
+    new = (await sla_glue.record_view(session, record)).policy_version
+    changed = {k: v for k, v in stamp.columns().items() if getattr(record, k) != v}
+    lines = [
+        Change(k, sla_glue.plain(getattr(record, k)), sla_glue.plain(v)) for k, v in changed.items()
+    ]
+    lines.append(Change(POLICY_VERSION_FIELD, old, new))
+    audience_before = _audience(record)
+    updated = (
+        await WorkItemRepository(session).update(
+            record.id, expected_version=record.version, changes=changed
+        )
+        if changed
+        else record
+    )
+    await record_changes(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=updated.id,
+        version=updated.version,
+        kind="updated",
+        changes=lines,
+        source="sla",
+    )
+    await record_event(
+        session,
+        WorkItemUpdated(
+            work_item_id=updated.id,
+            type=updated.type,
+            display_id=updated.display_id,
+            status=updated.status,
+            status_category=updated.status_category,
+            changed_fields=sorted({line.field for line in lines}),
+            audience_before=audience_before,
+        ),
+        aggregate_id=updated.id,
+        aggregate_version=updated.version,
+    )
+    return True
+
+
+POLICY_VERSION_FIELD = "sla_policy_version"  # REQ-SLA-031: the history line of a re-apply
 
 
 async def sla_fired(

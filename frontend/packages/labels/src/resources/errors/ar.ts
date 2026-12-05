@@ -1303,6 +1303,7 @@ export const ar: LabelResource = {
   'errors.sla_fallback_required':
     'لا يمكن حذف السياسة الافتراضية: فهي تُطبَّق عندما لا تنطبق أي سياسة أخرى.',
   'errors.sla_policy_not_found': 'سياسة اتفاقية مستوى الخدمة هذه غير موجودة أو حُذفت.',
+  'errors.sla_reapply_job_not_found': 'مهمة إعادة التطبيق هذه غير موجودة أو أُزيلت.',
   'errors.sla_record_type_not_found': 'أهداف الخدمة غير متاحة لهذا النوع من السجلات.',
   'errors.sla_target_done':
     'تحقق هدف اتفاقية مستوى الخدمة هذا أو توقف، لذا لم يعد بالإمكان تغيير موعد استحقاقه.',

@@ -1,9 +1,12 @@
 import { App, Button, Descriptions, Input, Modal, Space, Typography } from 'antd';
 import { useState } from 'react';
+import { Link } from 'react-router';
 
 import {
   ApiError,
+  useIncidentCatalogue,
   useIncidentSla,
+  useServiceRequestCatalogue,
   useSetIncidentDueDate,
   type Incident,
   type IncidentSlaTarget,
@@ -16,6 +19,8 @@ import {
   lengthLimit,
   markHandled,
   ToneTag,
+  useAccess,
+  useAppearance,
   useConflict,
   useDateTime,
   useFormProblem,
@@ -27,6 +32,8 @@ import {
 import { levelWhen } from '../admin/sla/levels';
 import { incidentView, useIncidentFieldName } from './conflict';
 import { calendarNameOf, policyName } from '../admin/sla/names';
+import { statusLabel } from './labels';
+import { span } from './slaWords';
 
 const REASON_MAX = 500;
 
@@ -104,6 +111,7 @@ export function IncidentSla({
   const dates = useDateTime();
   const sla = useIncidentSla(item.id, true, base);
   const byHand = base === 'incidents';
+  const { can } = useAccess();
   const [editing, setEditing] = useState<IncidentSlaTarget | null>(null);
   if (sla.data === undefined) return null;
   const panel = sla.data;
@@ -119,10 +127,34 @@ export function IncidentSla({
       <Descriptions column={1} size="small">
         <Descriptions.Item label={t('incidents.sla.policy')}>
           <bdi data-testid="inc-sla-policy">{policyName(t, panel.policy_name)}</bdi>
+          {panel.policy_version != null && (
+            // REQ-SLA-031 AC3: the version in use, linked to its definition for SLA admins.
+            <>
+              {' · '}
+              {can('sla.manage') ? (
+                <Link
+                  to={`/admin/sla/policies?type=${byHand ? 'incident' : 'service_request'}&policy=${panel.policy_id}`}
+                  data-testid="inc-sla-version"
+                >
+                  {t('incidents.sla.version', { version: panel.policy_version })}
+                </Link>
+              ) : (
+                <span data-testid="inc-sla-version">
+                  {t('incidents.sla.version', { version: panel.policy_version })}
+                </span>
+              )}
+            </>
+          )}
         </Descriptions.Item>
         {panel.reason !== null && (
           <Descriptions.Item label={t('incidents.sla.applied')}>
             {t(`sla_applied_reason.${panel.reason}`)} · {dates.format(panel.applied_at)}
+          </Descriptions.Item>
+        )}
+        {panel.chosen_by != null && (
+          // REQ-SLA-008: where the policy came from (the item, the conditions or the default).
+          <Descriptions.Item label={t('incidents.sla.chosen_by')}>
+            <span data-testid="inc-sla-chosen-by">{t(`sla_chosen_by.${panel.chosen_by}`)}</span>
           </Descriptions.Item>
         )}
       </Descriptions>
@@ -149,6 +181,12 @@ export function IncidentSla({
           {target.paused_since !== null && target.state === 'paused' && (
             <Descriptions.Item label={t('incidents.sla.paused_since')}>
               {dates.format(target.paused_since)}
+            </Descriptions.Item>
+          )}
+          {(target.pauses ?? []).length > 0 && (
+            // REQ-SLA-018: the totals (working time and in all) and each pause with its cause.
+            <Descriptions.Item label={t('incidents.sla.paused_total')}>
+              <PausesList target={target} base={base} />
             </Descriptions.Item>
           )}
           {target.met_at !== null && (
@@ -339,5 +377,50 @@ function DueDateDialog({
         }}
       />
     </>
+  );
+}
+
+/** A target's pauses (REQ-SLA-018 AC1, AC2): the totals, then each one with its cause. */
+function PausesList({
+  target,
+  base,
+}: {
+  target: IncidentSlaTarget;
+  base: 'incidents' | 'service-requests';
+}) {
+  const t = useLabel();
+  const dates = useDateTime();
+  const { locale } = useAppearance();
+  const incidents = useIncidentCatalogue(base === 'incidents');
+  const requests = useServiceRequestCatalogue(base === 'service-requests');
+  const catalogue = base === 'incidents' ? incidents.data : requests.data;
+  const cause = (code: string | null) =>
+    code === null ? t('incidents.sla.pause_cause_none') : statusLabel(t, catalogue, code, locale);
+  return (
+    <Space direction="vertical" size={0} data-testid={`inc-sla-${target.kind}-pauses`}>
+      <Typography.Text>
+        {t('incidents.sla.paused_times', {
+          business: span(t, target.paused_seconds * 1000),
+          calendar: span(t, target.paused_calendar_seconds * 1000),
+        })}
+      </Typography.Text>
+      <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+        {(target.pauses ?? []).map((pause) => (
+          <li key={pause.started_at}>
+            {pause.ended_at === null
+              ? t('incidents.sla.pause_ongoing', {
+                  cause: cause(pause.cause),
+                  from: dates.format(pause.started_at),
+                })
+              : t('incidents.sla.pause_line', {
+                  cause: cause(pause.cause),
+                  from: dates.format(pause.started_at),
+                  to: dates.format(pause.ended_at),
+                  time: span(t, (pause.business_seconds ?? 0) * 1000),
+                })}
+          </li>
+        ))}
+      </ul>
+    </Space>
   );
 }

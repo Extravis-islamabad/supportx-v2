@@ -184,6 +184,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("sla.holidays_copied", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policy_created", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policy_changed", AuditCategory.CONFIGURATION, "sla"),
+    ("sla.policy_reapplied", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-031
     ("sla.policy_deleted", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policies_reordered", AuditCategory.CONFIGURATION, "sla"),
     ("sla.settings_changed", AuditCategory.CONFIGURATION, "sla"),

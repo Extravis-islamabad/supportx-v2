@@ -77,6 +77,8 @@ async def test_req_sla_001_every_tenant_starts_with_the_default_policy_and_setti
         "priority_rule": "recalculate",
         "reopen_rule": "resume",
         "full_sla": False,  # D-140 Q3: only problems use it
+        "item_policy_wins": True,  # REQ-SLA-008: the default, the item's policy wins
+        "merge_takes_strictest": False,  # REQ-SLA-030: off until an admin turns it on
         "version": 1,
     }
     again = (await world.call("GET", POLICIES, a, a.admin)).json()

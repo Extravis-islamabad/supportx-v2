@@ -583,6 +583,8 @@ export const ar: LabelResource = {
   'audit.action.sla.policy_changed': 'تغيّرت سياسة اتفاقية مستوى الخدمة',
   'audit.action.sla.policy_created': 'أُنشئت سياسة اتفاقية مستوى الخدمة',
   'audit.action.sla.policy_deleted': 'حُذفت سياسة اتفاقية مستوى الخدمة',
+  'audit.action.sla.policy_reapplied':
+    'أُعيد تطبيق سياسة اتفاقية مستوى الخدمة على السجلات المفتوحة',
   'audit.action.sla.settings_changed': 'تغيّرت إعدادات اتفاقية مستوى الخدمة',
   'audit.action.sla.site_mode_changed': 'تغيير وضع سياسات اتفاقية مستوى الخدمة للموقع',
   'audit.action.sla.special_hours_changed': 'تغيّرت الساعات الخاصة',
@@ -1273,6 +1275,7 @@ export const ar: LabelResource = {
   'event_type.sla.policies.reordered': 'أُعيد ترتيب سياسات اتفاقية مستوى الخدمة',
   'event_type.sla.policy.deleted': 'حُذفت سياسة اتفاقية مستوى الخدمة',
   'event_type.sla.policy.saved': 'حُفظت سياسة اتفاقية مستوى الخدمة',
+  'event_type.sla.reapply.progressed': 'تقدّمت إعادة تطبيق اتفاقية مستوى الخدمة',
   'event_type.sla.record.applied': 'طُبّقت اتفاقية مستوى الخدمة',
   'event_type.sla.settings.saved': 'حُفظت إعدادات اتفاقية مستوى الخدمة',
   'event_type.sla.target.breached': 'تأخر هدف اتفاقية مستوى الخدمة',

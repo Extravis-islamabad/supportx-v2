@@ -99,6 +99,44 @@ describe('SLA panel (WP-025)', () => {
     expect(screen.queryByTestId('inc-sla-resolution-change')).toBeNull();
   });
 
+  it('REQ-SLA-018: the pauses with their causes, and the total in working time and in all', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    rememberTab(SESSION_USER, 'details');
+    const pauses = [
+      {
+        started_at: '2026-11-02T09:00:00Z',
+        ended_at: '2026-11-02T09:30:00Z',
+        cause: 'awaiting_requester',
+        business_seconds: 1800,
+        calendar_seconds: 1800,
+      },
+      {
+        started_at: '2026-11-02T16:45:00Z',
+        ended_at: '2026-11-03T08:45:00Z',
+        cause: 'awaiting_requester',
+        business_seconds: 2700,
+        calendar_seconds: 57600,
+      },
+    ];
+    api({
+      [`GET ${PATH}/sla`]: {
+        body: panel({
+          targets: [
+            target('resolution', { paused_seconds: 4500, paused_calendar_seconds: 59400, pauses }),
+          ],
+        }),
+      },
+    });
+    render(<App />);
+    const list = await screen.findByTestId('inc-sla-resolution-pauses');
+    // AC1: 30 + 45 working minutes = 1 h 15 min.
+    expect(list.textContent).toContain('1 h 15 min of working time (16 h 30 min in all)');
+    // AC2: each pause, its cause as a label (never the code, rule d).
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(list.textContent).toContain('Waiting for requester');
+    expect(list.textContent).not.toContain('awaiting_requester');
+  });
+
   it('REQ-SLA-019/022: a target past its warning point shows Warning; levels say when and how', async () => {
     window.history.pushState({}, '', `/incidents/${ITEM.id}`);
     rememberTab(SESSION_USER, 'details');

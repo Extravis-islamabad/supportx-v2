@@ -500,3 +500,44 @@ export function useGiveBreachReason(
     },
   });
 }
+
+// --- re-applying a policy (WP-048a S2; REQ-SLA-031) -----------------------------------------
+
+export type SlaReapplyJob = components['schemas']['SlaReapplyJobOut'];
+/** The live message of a re-apply job, on the admin's own channel (IDs only). */
+export const SLA_REAPPLY_CHANGED = 'sla.reapply.changed';
+
+/** Re-apply a policy's current version to its open records on older ones (a background job). */
+export function useSlaReapply(recordType: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ key, policyId }: { key: string; policyId: string }) =>
+      call(
+        api.POST('/api/v1/sla/record-types/{record_type}/policies/{policy_id}/reapply', {
+          params: {
+            path: { record_type: recordType, policy_id: policyId },
+            header: { 'Idempotency-Key': key },
+          },
+          body: {},
+        }),
+      ),
+    onSuccess: (job) => {
+      // Shown at once, then read again: a fast job may have moved on before the screen listens.
+      queryClient.setQueryData(queryKeys.sla.reapplyJob(job.id), job);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sla.reapplyJob(job.id) });
+    },
+  });
+}
+
+/** One re-apply job's counts (refetched on its live message). */
+export function useSlaReapplyJob(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.sla.reapplyJob(id ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/sla/reapply-jobs/{job_id}', { params: { path: { job_id: id ?? '' } } }),
+      ),
+    enabled: id !== undefined,
+  });
+}

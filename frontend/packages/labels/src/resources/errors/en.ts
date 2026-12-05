@@ -1405,6 +1405,7 @@ export const en = {
   'errors.sla_fallback_required':
     'The default policy cannot be deleted: it applies when no other policy does.',
   'errors.sla_policy_not_found': 'This SLA policy does not exist or was deleted.',
+  'errors.sla_reapply_job_not_found': 'That re-apply job does not exist or has been removed.',
   'errors.sla_record_type_not_found': 'Service targets are not available for this kind of record.',
   'errors.sla_target_done':
     'This SLA target is already met or stopped, so its due date can no longer change.',

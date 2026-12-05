@@ -6,7 +6,7 @@ needs `sla.view`, every change `sla.manage` (checked in the service) and is audi
 
 import uuid
 from datetime import UTC, date, datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,12 +28,18 @@ from app.modules.sla.domain.policy import (
     TargetUnit,
 )
 from app.modules.sla.domain.setup import WeekPreset
-from app.modules.sla.infra.models import SlaCalendarException, SlaHoliday, SlaSettings
+from app.modules.sla.infra.models import (
+    SlaCalendarException,
+    SlaHoliday,
+    SlaReapplyJob,
+    SlaSettings,
+)
 from app.modules.sla.service import (
     breach,
     calendars,
     holidays,
     policies,
+    reapply,
     records,
     sites,
     special_hours,
@@ -1045,6 +1051,18 @@ class SlaSettingsOut(BaseModel):
         default=False,
         description="Problems: response targets and the full SLA apply too (D-140 Q3).",
     )
+    item_policy_wins: bool = Field(
+        default=True,
+        description=(
+            "Requests: the catalog item's SLA wins over the conditions; false, a matching"
+            " condition policy wins (REQ-SLA-008)."
+        ),
+    )
+    merge_takes_strictest: bool = Field(
+        default=False,
+        description="Incidents: a merge gives the survivor the earlier open resolution due date"
+        " (REQ-SLA-030).",
+    )
     version: int
 
 
@@ -1057,6 +1075,8 @@ class SlaSettingsPatch(BaseModel):
     priority_rule: PriorityRule | None = None
     reopen_rule: ReopenRule | None = None
     full_sla: bool | None = None
+    item_policy_wins: bool | None = None
+    merge_takes_strictest: bool | None = None
 
 
 def _policy_values(body: BaseModel) -> dict[str, Any]:
@@ -1077,6 +1097,8 @@ def _settings_out(row: SlaSettings) -> SlaSettingsOut:
         priority_rule=PriorityRule(row.priority_rule),
         reopen_rule=ReopenRule(row.reopen_rule),
         full_sla=row.full_sla,
+        item_policy_wins=row.item_policy_wins,
+        merge_takes_strictest=row.merge_takes_strictest,
         version=row.version,
     )
 
@@ -1493,3 +1515,83 @@ async def change_tenant_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependenci
     }
     set_etag(response, row.version)
     return _tenant_settings_out(row)
+
+
+# --- re-applying a policy's new version (WP-048a S2; REQ-SLA-031) ------------------------------
+
+
+ReapplyStatus = Literal["queued", "running", "done", "failed"]
+
+
+class SlaReapplyJobOut(BaseModel):
+    """A re-apply job: counts only (the records are named in each one's own history)."""
+
+    id: uuid.UUID
+    record_type: str
+    policy_id: uuid.UUID
+    policy_version: int = Field(description="The version the records were moved to.")
+    status: ReapplyStatus
+    total: int
+    processed: int
+    done_count: int = Field(description="Records re-applied.")
+    skipped_count: int = Field(description="Records closed, trashed or gone since it was asked.")
+    created_at: datetime
+    finished_at: datetime | None
+    version: int
+
+
+class SlaReapplyIn(BaseModel):
+    """Nothing to choose: the policy's current version, to its open records on older ones."""
+
+    model_config = ConfigDict(extra="forbid")
+
+
+def _job_out(row: SlaReapplyJob) -> SlaReapplyJobOut:
+    return SlaReapplyJobOut(
+        id=row.id,
+        record_type=row.record_type,
+        policy_id=row.policy_id,
+        policy_version=row.policy_version,
+        status=cast("ReapplyStatus", row.status),
+        total=row.total,
+        processed=row.processed,
+        done_count=row.done_count,
+        skipped_count=row.skipped_count,
+        created_at=row.created_at,
+        finished_at=row.finished_at,
+        version=row.version,
+    )
+
+
+@router.post(
+    "/record-types/{record_type}/policies/{policy_id}/reapply",
+    summary="Re-apply a policy to its open records",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=SlaReapplyJobOut,
+    dependencies=[
+        audited("sla.policy_reapplied", object_type="sla_policy", object_param="policy_id")
+    ],
+)
+async def reapply_policy(  # noqa: PLR0913, PLR0917 - the path, body and request context
+    record_type: str,
+    policy_id: uuid.UUID,
+    body: SlaReapplyIn,
+    session: TenantSession,
+    subject: Viewer,
+    idempotency: Idempotency,
+) -> Response:
+    """Needs `sla.manage`; Idempotency-Key. A background job; progress on the person's channel."""
+
+    async def run() -> Created:
+        row = await reapply.start(session, subject, record_type, policy_id)
+        return Created(body=_job_out(row))
+
+    return await idempotency.run(body, run, status_code=status.HTTP_202_ACCEPTED)
+
+
+@router.get("/reapply-jobs/{job_id}", summary="A re-apply job")
+async def read_reapply_job(
+    job_id: uuid.UUID, session: TenantSession, subject: Viewer
+) -> SlaReapplyJobOut:
+    """Its counts while it runs and after (needs `sla.manage`)."""
+    return _job_out(await reapply.job(session, subject, job_id))
