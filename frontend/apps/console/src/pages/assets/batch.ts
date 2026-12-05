@@ -12,6 +12,39 @@ import type { useLabel } from '@supportx/ui';
 
 type T = ReturnType<typeof useLabel>;
 
+/** The list's own count stops here (the server's `estimated_total` cap): "more than" beyond. */
+export const LIST_TOTAL_CAP = 10_000;
+
+/** What the selection bar offers once every row shown is ticked ("select all N", REQ-AST-051). */
+export type SelectAllOffer =
+  | { kind: 'none' }
+  /** All N can be chosen: one job on the list's filter. */
+  | { kind: 'offer'; count: number }
+  /** More than the cap match: said, and the link is disabled with the reason. */
+  | { kind: 'too_many'; count: number; capped: boolean };
+
+/**
+ * Whether to offer every matching asset: only when every row shown is ticked and more match
+ * than are shown (the list's total). Over `max` the offer stays, disabled, with the reason.
+ */
+export function selectAllOffer({
+  selected,
+  shown,
+  total,
+  max,
+}: {
+  selected: number;
+  shown: number;
+  total: number | undefined;
+  max: number;
+}): SelectAllOffer {
+  if (total === undefined || shown === 0 || selected !== shown || total <= shown) {
+    return { kind: 'none' };
+  }
+  if (total > max) return { kind: 'too_many', count: total, capped: total >= LIST_TOTAL_CAP };
+  return { kind: 'offer', count: total };
+}
+
 /** A skip's reason in words: the field's message where there is one, else the problem's. */
 export function reasonText(
   t: T,

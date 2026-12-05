@@ -2700,7 +2700,15 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     dry run, modes, vendors, zip bomb, broken workbook, 20,001 rows, 5 MB, live progress),
     tests/db/test_asset_bulk_merge_import_migration.py, app/modules/assets/tests/test_batch_domain.py.
   - Guide: docs/guides/asset-list-and-views.md (bulk, merge, import, export).
-  - **Open:** "select all N" for bulk (picked rows only for now), the spec's other bulk actions
+  - **Done (Release 1, no migration, branch feat/ast-051-select-all):** "select all N". With
+    every row shown ticked and more matching, the bar offers all N (the list's own
+    `estimated_total`, no new count endpoint); `POST /assets/bulk-jobs` with `all_matching` takes
+    the list's query parameters and resolves the IDs once, through the list's own builder
+    (`views.listed`: scope, ADR-053 rules, view, tree node, search; then the filter DSL and sort),
+    frozen on the job like picked IDs. Over 1,000 is a 422 `asset_bulk_too_many` with
+    `{max, count}` and no job; the audit entry gains `all_matching` and `matched`. Tests:
+    tests/db/test_asset_bulk_select_all_api.py (6), Vitest 5 in batch.test.tsx.
+  - **Open:** the spec's other bulk actions
     (change product as such, add to group and loanable stay synchronous, depreciation, labels,
     scan now), field mapping in the import wizard (fixed headings for now), imports of licences,
     CIs, contracts and POs (their modules), loans and bookings moving on merge (refused

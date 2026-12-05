@@ -520,6 +520,7 @@ describe('console: assets', () => {
     expect(call?.body).toEqual({
       action: 'move',
       asset_ids: [asset.id, other.id],
+      all_matching: false,
       changes: { to_state_id: state.id },
     });
   });

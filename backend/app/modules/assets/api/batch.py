@@ -21,7 +21,7 @@ from app.core.authorization import require_permission
 from app.core.body_limit import body_limit
 from app.core.database import TenantSession
 from app.core.errors import ProblemDetail, ValidationFailed
-from app.modules.assets.api.records import AssetOut
+from app.modules.assets.api.records import AssetOut, AssetsQuery, Search, TypeParam, ViewParam
 from app.modules.assets.domain.batch import (
     IMPORT_LIMITS,
     MAX_BULK,
@@ -89,12 +89,18 @@ class AssetBulkChanges(BaseModel):
 
 
 class AssetBulkIn(BaseModel):
-    """A bulk action on the picked assets (at most 1,000)."""
+    """A bulk action on the picked assets, or on every asset the list shows (at most 1,000).
+
+    With `all_matching` ("select all N"), leave `asset_ids` empty and send the list's own query
+    parameters with this request (`filter`, `search`, `view`, `product_type`, simple filters,
+    `sort`): the assets are resolved now, as the list shows them to you, and frozen on the job.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     action: AssetBulkAction
-    asset_ids: list[uuid.UUID] = Field(min_length=1, max_length=_BODY_IDS_MAX)
+    asset_ids: list[uuid.UUID] = Field(default_factory=list, max_length=_BODY_IDS_MAX)
+    all_matching: bool = False
     changes: AssetBulkChanges = Field(default_factory=AssetBulkChanges)
 
 
@@ -147,35 +153,70 @@ class AssetBulkJobOut(BaseModel):
     summary="Act on many assets at once",
     status_code=status.HTTP_202_ACCEPTED,
     response_model=AssetBulkJobOut,
-    responses={422: {"model": ProblemDetail, "description": "asset_bulk_too_many (max)"}},
-    dependencies=[audited("asset.bulk_started", object_type="asset_bulk_job")],
+    responses={422: {"model": ProblemDetail, "description": "asset_bulk_too_many (max; count)"}},
 )
-async def start_bulk(
+async def start_bulk(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and the list's options
     body: AssetBulkIn,
     session: TenantSession,
     subject: Manage,
     idempotency: Idempotency,
     request: Request,
+    note: Annotated[AuditNote, audited("asset.bulk_started", object_type="asset_bulk_job")],
+    list_query: AssetsQuery,
+    search: Search = None,
+    view: ViewParam = None,
+    product_type: TypeParam = None,
 ) -> Response:
     """Queue a background job (up to 1,000 assets); progress arrives on your channel.
 
     Each asset is changed as you, through the same rules as one change (scope, life cycle,
     disposed assets, licence slots); one that refuses is skipped with the reason. Delete moves
-    to the trash. Send an Idempotency-Key.
+    to the trash. Send an Idempotency-Key. With `all_matching`, the list's query parameters
+    choose the assets (as `GET /assets` shows them to you); more than 1,000 is a 422
+    `asset_bulk_too_many` with how many matched, and no job.
     """
 
     async def run() -> Created:
+        ids = body.asset_ids
+        if body.all_matching:
+            ids = await bulk_jobs.matching_ids(
+                session,
+                subject,
+                list_query,
+                search=search,
+                view=view,
+                product_type=product_type,
+                picked=body.asset_ids,
+            )
         row = await bulk_jobs.start(
             session,
             subject,
             action=body.action,
             changes=body.changes.model_dump(mode="json", exclude_unset=True),
-            asset_ids=body.asset_ids,
+            asset_ids=ids,
             source=source_of(request),
         )
+        note.object_id = str(row.id)
+        # Codes and counts only (AuditNote): how the assets were chosen and how many matched.
+        note.details = {
+            "action": row.action,
+            "all_matching": body.all_matching,
+            "matched": row.total,
+        }
         return Created(body=AssetBulkJobOut.of(row))
 
-    return await idempotency.run(body, run, status_code=status.HTTP_202_ACCEPTED)
+    # With `all_matching` the query string chooses the assets, so it is part of what a repeated
+    # Idempotency-Key must match: the same key with another filter is a conflict, never a replay
+    # of the first job on the wrong assets. Picked IDs keep their plain body fingerprint.
+    target: BaseModel | dict[str, object] = (
+        {
+            "body": body.model_dump(mode="json"),
+            "query": sorted(request.query_params.multi_items()),
+        }
+        if body.all_matching
+        else body
+    )
+    return await idempotency.run(target, run, status_code=status.HTTP_202_ACCEPTED)
 
 
 @router.get("/bulk-jobs", summary="Your latest asset bulk jobs")
