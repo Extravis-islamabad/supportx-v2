@@ -75,7 +75,7 @@ from app.modules.assets.infra.models import (
     AssetState,
 )
 from app.modules.assets.service import valuations
-from app.modules.assets.service.acknowledgements import _changed as acknowledgement_changed
+from app.modules.assets.service.acknowledgements import announce_changed as acknowledgement_changed
 from app.modules.assets.service.assets import (
     DELETE,
     MANAGE,
@@ -436,13 +436,6 @@ async def _move_holds(  # noqa: PLR0913 - the holds, both assets, who, the merge
             session, subject, survivor.id, _loan_holder(loan),
             expected_version=survivor.version, source=source, reason=label(merged),
         )  # fmt: skip
-        # The duplicate no longer holds anyone: a restore never brings back a second "held"
-        # copy. Its state stays as the merge leaves it (no automatic move to stock).
-        await set_holder(
-            session, subject, merged.id, None, expected_version=merged.version, source=source,
-            reason=label(survivor), follow_state=False,
-        )  # fmt: skip
-        await _withdraw_acknowledgements(session, subject, merged)
     for booking in found.bookings:
         booking.asset_id = survivor.id
         booking.version += 1
@@ -461,6 +454,15 @@ async def _move_holds(  # noqa: PLR0913 - the holds, both assets, who, the merge
             aggregate_id=booking.id,
             aggregate_version=booking.version,
         )  # fmt: skip
+    # Once, loan or not: the duplicate no longer holds anyone, so a restore never brings back a
+    # second "held" copy, and its pending acknowledgements are no longer asked. Its state stays
+    # as the merge leaves it (no automatic move to stock).
+    if holder_of(merged) is not None:
+        await set_holder(
+            session, subject, merged.id, None, expected_version=merged.version, source=source,
+            reason=label(survivor), follow_state=False,
+        )  # fmt: skip
+    await _withdraw_acknowledgements(session, subject, merged)
     return survivor
 
 

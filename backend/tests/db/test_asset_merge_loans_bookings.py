@@ -554,6 +554,31 @@ async def test_the_duplicates_pending_acknowledgement_is_withdrawn(world: World)
     assert survivor["acknowledgement"]["id"] != str(gone["id"])
 
 
+async def test_a_duplicate_held_without_a_loan_is_cleared_and_its_question_withdrawn(
+    world: World,
+) -> None:
+    """Lane A's #755 review: the holder and the pending question go even with no loan, so a
+    restore never brings back a held copy or its question."""
+    a = world.a
+    keep = await _projector(world, "Held-only keep")
+    dupe = await _projector(world, "Held-only dupe")
+    await _asks_acknowledgement(world)  # the type exists once the first asset is made
+    given = await _hold(world, await _fresh(world, a, dupe), "user", a.requester)
+    assert given.status_code == 200, given.text
+    before = await _pending_acks(world, dupe)
+    assert [(x["status"], x["deleted_at"]) for x in before] == [("pending", None)]
+    assert (await _both(world, keep, dupe)).status_code == 201
+    after = await _pending_acks(world, dupe)
+    assert [x["deleted_at"] is not None for x in after] == [True]
+    rows = await world.sql(
+        "SELECT owner_user_id FROM assets WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(dupe["id"]),
+    )
+    assert [r["owner_user_id"] for r in rows] == [None]
+    assert dupe["id"] not in {m["id"] for m in await _mine(world, a.requester)}
+
+
 async def test_a_survivor_held_by_someone_else_refuses_the_merge(world: World) -> None:
     a = world.a
     keep = await _projector(world, "Held keep")
