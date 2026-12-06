@@ -1,5 +1,5 @@
 import { Button, Checkbox, Empty, Flex, List, Space, Typography } from 'antd';
-import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -23,9 +23,9 @@ export const RUN_LOG_REFRESH_MS = 2000;
 
 /**
  * Live run log (rule c): the record type's list channel (runs that changed a record) and the run
- * log's own channel (failed or partly failed runs). A burst is one trailing refresh, and only
- * the first page is fetched again: the loaded older pages are dropped, never refetched one by one
- * (lane C's #769 notes).
+ * log's own channel (failed or partly failed runs). A burst is one trailing refresh. The pages a
+ * reader has loaded stay loaded and are fetched again in one pass, so someone reading older runs
+ * keeps their place (lane C's #769 notes).
  */
 function useLiveRunLog(recordType: string, list: string | null): void {
   const queryClient = useQueryClient();
@@ -38,11 +38,6 @@ function useLiveRunLog(recordType: string, list: string | null): void {
     pending.current = window.setTimeout(() => {
       pending.current = null;
       last.current = Date.now();
-      queryClient.setQueriesData<InfiniteData<unknown>>({ queryKey: key }, (data) =>
-        data === undefined
-          ? data
-          : { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) },
-      );
       refreshList(queryClient, key);
     }, wait);
   };
