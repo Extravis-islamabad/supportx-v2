@@ -41,6 +41,14 @@
 
 ### Known gaps
 
+- **Possible console vitest load flakes** (lane A, 2026-12-06; the coordinator). A whole local
+  console vitest run under load failed 9 tests in 9 files that pass when re-run on their own:
+  `src/qa-wp029-refusals.test.tsx`, `src/pages/customFields/qa-wp026.test.tsx`,
+  `src/pages/problems/problems.test.tsx`, `src/pages/dashboards/qa-wp036.test.tsx`,
+  `src/pages/incidents/mergeConvert.test.tsx`, `src/pages/incidents/qa-wp020b.test.tsx`,
+  `src/pages/admin/automation/automation.test.tsx` (availability switch),
+  `src/pages/admin/incidents/qa-wp020c.test.tsx`, `src/pages/cmdb/health/health.test.tsx`. Not
+  seen in CI yet. If one fails in a CI run, the lane owning that file makes it deterministic.
 - **Bulk actions on service requests** (QA10V-05, the coordinator, 2026-11-10). REQ-SR-002 gives
   requests the engine's bulk actions. The API route was already the engine's
   (`/service-requests/bulk`, the visibility-first runner); WP-047a S1 gives the requests list its
