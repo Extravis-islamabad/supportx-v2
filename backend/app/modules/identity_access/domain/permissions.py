@@ -88,6 +88,8 @@ NOT_OWN: tuple[Scope, ...] = ("all", "site", "group")
 IDENTITY_PERMISSIONS: tuple[PermissionSpec, ...] = (
     PermissionSpec("users.view", scopes=ALL),
     PermissionSpec("users.manage"),
+    # PRT-032 (D-143): preview the portal as a person; tenant admins only by default.
+    PermissionSpec("users.preview"),
     PermissionSpec("roles.view"),
     PermissionSpec("roles.manage"),
     PermissionSpec("profile.edit", scopes=OWN_ONLY),

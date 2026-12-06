@@ -1147,6 +1147,9 @@ export const ar: LabelResource = {
   'permission.users.manage.description': 'إسناد الأدوار والمواقع والمجموعات إلى المستخدمين.',
   'permission.users.manage_cost_rates': 'إدارة تكلفة الساعة',
   'permission.users.manage_cost_rates.description': 'تحديد تكلفة الساعة لكل شخص وتغييرها وإزالتها.',
+  'permission.users.preview': 'معاينة البوابة بصفة شخص',
+  'permission.users.preview.description':
+    'رؤية ما يُعرض على شخص في البوابة، للقراءة فقط ولوقت محدود؛ وليس لمن لديه صلاحيات أكثر.',
   // Authorization (WP-016)
   'permission.users.view': 'عرض المستخدمين',
   'permission.users.view.description': 'رؤية الأشخاص في المؤسسة وتفاصيلهم.',

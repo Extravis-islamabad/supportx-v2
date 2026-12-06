@@ -1199,6 +1199,11 @@ export const ar: LabelResource = {
   // WP-008: API conventions (concurrency, idempotency, filters, sorting, paging).
   'errors.precondition_required':
     'يحتاج هذا التغيير إلى إصدار العنصر الذي تعدّله. أعد تحميل العنصر وحاول مرة أخرى.',
+  'errors.preview_ended': 'انتهت المعاينة. ابدأ معاينة جديدة من وحدة التحكم.',
+  'errors.preview_handoff_invalid':
+    'انتهت صلاحية رابط المعاينة هذا أو سبق استخدامه. ابدأ معاينة جديدة من وحدة التحكم.',
+  'errors.preview_not_allowed': 'لا يمكنك معاينة البوابة بصفة هذا الشخص.',
+  'errors.preview_read_only': 'هذه معاينة: لا يمكن تغيير أي شيء أثناء المعاينة.',
   'errors.private_key_unreadable': 'تعذّرت قراءة المفتاح الخاص: الصقه غير مشفر بصيغة PEM.',
   'errors.privilege_escalation': 'لا يمكنك منح صلاحيات لا تملكها بنفسك.',
   'errors.problem_closed': '{{display_id}} مغلقة، لذا لا يمكن دمجها.',

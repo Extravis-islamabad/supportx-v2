@@ -635,6 +635,10 @@ class IdentitySettings(TenantKeyed, Timestamps, Actors, Versioned, Base):
     sso_also_require_mfa: Mapped[bool] = mapped_column(server_default="false")
     # D-173 (9), WP-057 S4c: while on, no vendor support grant can be made (changing it is audited).
     never_allow_vendor_support: Mapped[bool] = mapped_column(server_default="false")
+    # PRT-032 (0226, D-143): how long a preview lasts (5..30 minutes), and whether the person sees
+    # "An admin previewed your view" in their security activity.
+    preview_minutes: Mapped[int] = mapped_column(server_default="15")
+    preview_notice: Mapped[bool] = mapped_column(server_default="true")
 
 
 SUPPORT_ACCESS = ("view", "view_and_change")
@@ -1507,3 +1511,69 @@ class SignInAddressRun(Base):
     details: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default="{}")
     started_at: Mapped[datetime]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+PREVIEW_END_REASONS = ("ended", "expired", "signed_out", "refused_later", "replaced")
+
+
+class UserPreview(TenantEntity):
+    """An admin's read-only preview of the portal as a person (REQ-PRT-032, D-143; 0226).
+
+    Only hashes of the one-time handoff and of the admin's portal session are kept. The route
+    templates and file ids seen are capped at 500 (lane B's condition 8). Never deleted.
+    """
+
+    __tablename__ = "user_previews"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "admin_id"],
+            ["users.tenant_id", "users.id"],
+            name="fk_user_previews_admin",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "person_id"],
+            ["users.tenant_id", "users.id"],
+            name="fk_user_previews_person",
+        ),
+        CheckConstraint(
+            "end_reason IS NULL OR " + _support_codes("end_reason", PREVIEW_END_REASONS),
+            name="end_reason_code",
+        ),
+        CheckConstraint("(ended_at IS NULL) = (end_reason IS NULL)", name="ended_whole"),
+        CheckConstraint(
+            "ends_at > started_at AND ends_at <= started_at + interval '30 minutes'",
+            name="window",
+        ),
+        CheckConstraint("admin_id <> person_id", name="not_oneself"),
+        CheckConstraint(
+            "jsonb_typeof(routes_seen) = 'array' AND jsonb_array_length(routes_seen) <= 500",
+            name="routes_seen_cap",
+        ),
+        Index(
+            "ix_user_previews_tenant_admin_live",
+            "tenant_id",
+            "admin_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        Index(
+            "ix_user_previews_tenant_handoff_hash",
+            "tenant_id",
+            "handoff_hash",
+            unique=True,
+            postgresql_where=text("handoff_hash IS NOT NULL"),
+        ),
+        Index("ix_user_previews_tenant_person", "tenant_id", "person_id"),
+    )
+
+    admin_id: Mapped[uuid.UUID]
+    person_id: Mapped[uuid.UUID]
+    started_at: Mapped[datetime]
+    ends_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    end_reason: Mapped[str | None] = mapped_column(String(20))
+    handoff_hash: Mapped[bytes | None] = mapped_column(LargeBinary(32))
+    handoff_expires_at: Mapped[datetime | None]
+    session_hash: Mapped[bytes | None] = mapped_column(LargeBinary(32))
+    claimed_at: Mapped[datetime | None]
+    routes_seen: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
