@@ -829,6 +829,8 @@ export const en = {
   'reports.pause': 'Pause',
   'reports.pdf_records_cut':
     'Only the first 1,000 records are listed. Export to Excel or CSV for all of them.',
+  'reports.periods_capped':
+    'Periods with no records are shown as zero for the first {{periods}} periods only; narrow the dates to see them all.',
   'reports.quarter_of': 'Q{{quarter}} {{year}}',
   'reports.reset': 'Reset',
   'reports.resume': 'Resume',

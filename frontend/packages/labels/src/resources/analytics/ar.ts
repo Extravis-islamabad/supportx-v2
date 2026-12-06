@@ -817,6 +817,8 @@ export const ar: LabelResource = {
   'reports.or': 'أو',
   'reports.pause': 'إيقاف مؤقت',
   'reports.pdf_records_cut': 'تُعرض أول 1,000 سجل فقط. صدّر إلى Excel أو CSV للحصول عليها كلها.',
+  'reports.periods_capped':
+    'تُعرض الفترات التي لا سجلات فيها صفرًا لأول {{periods}} فترة فقط؛ ضيّق نطاق التواريخ لرؤيتها كلها.',
   'reports.quarter_of': 'الربع {{quarter}} {{year}}',
   'reports.reset': 'إعادة التعيين',
   'reports.resume': 'استئناف',
