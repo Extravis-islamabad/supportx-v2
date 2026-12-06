@@ -3263,7 +3263,10 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
   (REQ-RUL-008) (0231; lane B blocked the rights).
   - The failing-rule threshold (3 failures in 60 minutes, told once an hour) is a constant in R1;
     it becomes a tenant setting later (coordinator, 2026-12-06).
-  - The run log refreshes every 30 s rather than live: no event is published per run.
+  - The run log is live (rule c): it follows the record type's list channel (runs that changed a
+    record) and `automation_runs.<type>` (failed or partly failed runs, outbox event
+    `automation.runs.changed`, record type only). Known gap: a run that changed nothing and did
+    not fail does not refresh an open run log until the next change or reopen.
   - Polish (coordinator, 2026-12-06): a read-only badge on routing rules that use a field the
     viewer cannot see. The save-time check already refuses new or edited ones.
   - Rule-step "could not assign" notices go to the record type's area admins too.
