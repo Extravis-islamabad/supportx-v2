@@ -717,6 +717,12 @@ export const en = {
     'Choose which value each field keeps. The duplicate goes to the trash; its tag and serial number then open the asset you keep. Its links, costs and notes move too.',
   'assets.merge.keep': 'Keep',
   'assets.merge.linked': 'Linked',
+  'assets.merge.moving': '{{what}} will move to the asset you keep.',
+  'assets.merge.moving_bookings_one': '1 booking',
+  'assets.merge.moving_bookings_other': '{{count}} bookings',
+  'assets.merge.moving_both': '{{loans}} and {{bookings}} will move to the asset you keep.',
+  'assets.merge.moving_loans_one': '1 open loan',
+  'assets.merge.moving_loans_other': '{{count}} open loans',
   'assets.merge.open': 'Merge',
   'assets.merge.restore_body':
     'This asset was merged into {{asset}}. Restoring it brings it back on its own; what moved to {{asset}} stays there.',

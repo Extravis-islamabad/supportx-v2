@@ -49,6 +49,11 @@ class MyAsset:
     through_department: bool
 
 
+async def announce_changed(session: AsyncSession, ack: AssetAcknowledgement) -> None:
+    """The acknowledgement's changed event, for another service that changed it (a merge)."""
+    await _changed(session, ack)
+
+
 async def _changed(session: AsyncSession, ack: AssetAcknowledgement) -> None:
     await record_event(
         session,
