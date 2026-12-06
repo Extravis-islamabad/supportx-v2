@@ -120,3 +120,49 @@ export function useAiOutcome() {
       ),
   });
 }
+
+// WP-059a S4 (REQ-AI-033): the AI call log, for `ai.view_logs` holders. Opening one entry is
+// audited on the server (who and when), so the detail is read only when the person opens it.
+
+export type AiCall = components['schemas']['AiCallOut'];
+export type AiCallStatus = 'ok' | 'failed' | 'refused';
+
+export interface AiCallFilters {
+  feature?: string;
+  status?: AiCallStatus;
+  outcome?: string;
+  limit: number;
+}
+
+/** The chosen filters in the shared filter language (each an exact match), or none. */
+function callFilter(filters: AiCallFilters): { filter?: string } {
+  const terms = (['feature', 'status', 'outcome'] as const)
+    .filter((field) => filters[field] !== undefined && filters[field] !== '')
+    .map((field) => ({ field, op: 'eq', value: filters[field] }));
+  return terms.length > 0 ? { filter: JSON.stringify({ and: terms }) } : {};
+}
+
+/** One page of the log, newest first; more rows by raising `limit`. */
+export function useAiCalls(filters: AiCallFilters, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.ai.callList(filters),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/ai/calls', {
+          params: { query: { limit: filters.limit, ...callFilter(filters) } },
+        }),
+      ),
+    enabled,
+  });
+}
+
+/** One entry, when opened (each opening is audited). */
+export function useAiCall(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.ai.call(id ?? ''),
+    queryFn: () =>
+      call(api.GET('/api/v1/ai/calls/{call_id}', { params: { path: { call_id: id ?? '' } } })),
+    enabled: id !== null,
+    staleTime: Infinity, // one audited read per opening, never a background refetch
+  });
+}

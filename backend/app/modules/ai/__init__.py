@@ -56,7 +56,7 @@ from app.modules.ai.service.records import (
     unregister_record_access,
     unregister_visible_ids,
 )
-from app.modules.ai.service.settings import MANAGE
+from app.modules.ai.service.settings import LOGS_VIEW, MANAGE
 from app.modules.ai.service.summaries import on_conversation_changed
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
@@ -64,6 +64,7 @@ from app.shared.tenants import Keep, PausedCategory, Skip
 
 PERMISSIONS = (
     PermissionSpec(MANAGE, AI_FEATURE),
+    PermissionSpec(LOGS_VIEW, AI_FEATURE),  # the AI log (REQ-AI-033, WP-059a S4)
     # AI access per role (REQ-AI-028, REQ-ADM-029): writing help and summaries. The built-in
     # staff roles hold it; a custom role only when an admin gives it in the role editor.
     PermissionSpec(

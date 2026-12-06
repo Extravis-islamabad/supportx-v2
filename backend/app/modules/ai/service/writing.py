@@ -130,6 +130,8 @@ class GatewayCall:
     record: Record
     names: tuple[str, ...]
     max_tokens: int
+    # Who it is about (REQ-AI-032 AC2): erasing one of them clears the call's text.
+    people: tuple[uuid.UUID, ...] = ()
 
 
 async def prepare(  # noqa: PLR0913 - the request's parts, explicit
@@ -182,6 +184,7 @@ async def prepare(  # noqa: PLR0913 - the request's parts, explicit
         # masked call would send "Ali" in the clear; caught by the context test).
         names=(*conversation.names, *_first_name(conversation.requester)),
         max_tokens=700,
+        people=conversation.people,
     )
 
 
@@ -211,6 +214,7 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
         messages=call.messages,
         record=call.record,
         names=call.names,
+        people=call.people,
         max_tokens=call.max_tokens,
     )
 

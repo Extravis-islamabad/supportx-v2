@@ -244,6 +244,7 @@ async def refresh(
         messages=call.messages,
         record=call.record,
         names=call.conversation.names,
+        people=call.conversation.people,
         max_tokens=400,
     )
     return await store(
