@@ -27,6 +27,7 @@ from app.modules.analytics.service.compiler import (
     date_zone,
     drill_all,
     drill_filter,
+    records_of,
     withhold_small_groups,
 )
 from app.modules.analytics.service.runner import age_bounds, bucket_bounds
@@ -536,3 +537,31 @@ def test_725_anonymous_results_read_dates_in_the_tenant_s_zone_never_the_caller_
     assert date_zone(plain, unset, "Etc/GMT+12") == "UTC"
     pinned = _definition(measures=["count"], filter=_on("priority", "eq", "p2"))
     assert date_zone(pinned, weeks, "Etc/GMT+12") == "Etc/GMT+12"
+
+
+def test_every_compile_carries_the_rows_it_was_compiled_over_flows_included() -> None:
+    """Lane B's review of #779: a records reader gets the narrowed rows from every compile path
+    (records_of), never the caller's source; a flow compile carried none before."""
+    source = _source()
+    # A flow reads two more times; any datetime column stands in, as only the rows are checked.
+    when = source.fields.fields["created_at"]
+    fields = {**source.fields.fields, "closed_at": when, "status_changed_at": when}
+    source = replace(
+        source,
+        fields=ResourceFields("items", fields, source.fields.id_column),
+    )
+    narrowed = replace(source, rows=source.rows.where(source.fields.id_column.is_not(None)))
+    flow = compile_report(
+        _definition(measures=["flow_created", "flow_resolved"], flow={"days": 7, "bucket": "day"}),
+        narrowed,
+        now=NOW,
+        zone="UTC",
+    )
+    assert records_of(flow) is narrowed.rows
+    grouped = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"]),
+        narrowed,
+        now=NOW,
+        zone="UTC",
+    )
+    assert records_of(grouped) is narrowed.rows
