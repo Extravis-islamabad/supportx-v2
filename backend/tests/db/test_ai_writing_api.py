@@ -263,7 +263,9 @@ async def test_a_streamed_draft_comes_in_pieces_with_its_call_last(world: World)
     )  # fmt: skip
     assert streamed.status_code == 200, streamed.text
     lines = [json.loads(x) for x in streamed.text.splitlines() if x.strip()]
-    assert len([x for x in lines if "t" in x]) > 1
+    # A short answer may come as one piece: the stream holds its last 64 characters back for the
+    # word list (REQ-AI-022, #668) and sends them at the end. The words arrive whole, the call last.
+    assert "".join(x["t"] for x in lines if "t" in x).startswith("[reply_draft]")
     assert lines[-1]["done"] is True
     assert len(lines[-1]["call_id"]) == 36  # for the outcome (accepted, edited, discarded)
     refused = await world.call(

@@ -687,7 +687,9 @@ async def test_stop_closes_the_model_stream_and_logs_a_stopped_call_not_a_failur
         )
         shown = [await anext(pieces) for _ in range(3)]
         await pieces.aclose()  # what the server does when the browser aborts (Stop)
-    assert shown == ["word "] * 3
+    # The answer streams, its last HARM_HOLD characters held back for the word list (#668).
+    assert "".join(shown) == ("word " * 100)[: len("".join(shown))]
+    assert len("".join(shown)) > 0
     assert provider.closed
     [call] = await world.calls()
     assert (call.status, call.error_code) == ("failed", STOPPED)
@@ -727,7 +729,8 @@ class Waiting(FakeProvider):
 
     async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
         del request
-        yield "First words "
+        # Longer than the stream's held-back tail (HARM_HOLD), so its start goes out at once.
+        yield "First words of a long local answer, written slowly by a small model on a laptop. "
         await self.release.wait()
         yield "and the rest."
 
