@@ -368,7 +368,10 @@ announcement and a migration path that removes nothing silently (Haider's rule).
     refused or lost, PostgreSQL starting or shutting down, PgBouncer's SQLSTATE 08 answers, a
     DNS miss), with back-off from 1 s up to 10 s, for at most `SUPPORTX_DB_STARTUP_WAIT_SECONDS`
     (300 s by default); any other error, a removed key above all, still ends the start at once.
-    Its startupProbe allows 400 s. Keycloak 26 has no retry while it boots, so a new Keycloak
+    Its startupProbe allows 400 s. **Troubleshooting:** PgBouncer reports its own configuration
+    errors (a wrong database name or user behind the pooler) as SQLSTATE 08P01 too, so a
+    mis-set pooler makes the API wait the full 300 s before it stops; the `database_not_ready`
+    log lines during that wait name the code. Keycloak 26 has no retry while it boots, so a new Keycloak
     pod first waits until the primary answers (init container `wait-for-database`, the backend
     image's `tooling/wait_for_db.py`: PostgreSQL's SSLRequest, no credentials); its startupProbe
     allows 6 minutes. A Keycloak container that restarts in place still relies on the kubelet's

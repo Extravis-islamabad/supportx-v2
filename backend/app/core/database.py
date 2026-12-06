@@ -161,6 +161,8 @@ def database_failure(error: BaseException) -> str | None:
 # SQLSTATE class 08, connection exception (PgBouncer sends its own "server login has been
 # failing, try again later" and "no more connections allowed" as 08P01), and the shutdown and
 # start-up states of class 57P. Never an authentication (28), permission or data error.
+# 53300 (too many connections) is deliberately not waited for: it is a sizing fault, not a
+# failover, and should end the start loudly (lane C, #774).
 _STARTING_STATE_CLASS = "08"
 _STARTING_STATES = frozenset({"57P01", "57P02", "57P03"})
 # The API's wait for the database at start-up (the PG node-loss failover): capped exponential.
