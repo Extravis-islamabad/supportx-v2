@@ -288,3 +288,34 @@ refused by Keycloak.
 - "not set up": the job's key Secret is missing; create it with `deploy/scripts/secrets.sh`.
 - Keycloak unreachable: see [KeycloakDegraded](#keycloakdegraded).
 - One address refused: correct it in the tenant's settings.
+
+## AuditVerificationFailure
+
+**What it means.** A scheduled check of an audit chain found an entry that no longer matches the
+chain: a tenant's audit log or the platform audit chain (ADR-054). The entries may have been
+changed or removed outside SupportX. Treat it as a possible security incident until you know
+otherwise.
+
+**First checks.**
+- The worker logs for `audit_verification_failed` around the time it fired: the entry names
+  the chain (or the run) and the problem found.
+- `python -m tooling.platform_audit verify` for the platform chain.
+- Who had database access at that time (the database's own logs).
+
+**Likely fixes.**
+- Don't delete or "repair" entries. Keep the database as it is and escalate to security.
+- A restore from backup that went back in time can break a chain: compare with the restore log.
+
+## ClamavSignaturesStale
+
+**What it means.** The malware scanner's signatures are more than 48 hours old, so new threats in
+uploaded files may not be recognised. Uploads keep working.
+
+**First checks.**
+- `kubectl -n supportx get pods -l app.kubernetes.io/component=clamav` and the freshclam
+  container's log.
+- On air-gapped installs: when the signature mirror was last updated.
+
+**Likely fixes.**
+- Online: the scanner can't reach its mirror; check the egress policy and DNS.
+- Air-gapped: import the newest signature bundle into the internal mirror.
