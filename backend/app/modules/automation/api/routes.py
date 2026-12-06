@@ -31,6 +31,7 @@ from app.modules.automation.service import (
     assignment,
     business_rules,
     routing,
+    sealed_fields,
     transitions,
     triggers,
 )
@@ -76,7 +77,10 @@ class RuleFieldOut(BaseModel):
 async def list_fields(
     session: TenantSession, subject: View, record_type: RecordType
 ) -> list[RuleFieldOut]:
-    """Standard and custom fields, with their operators' kind and allowed codes."""
+    """Standard and custom fields, with their operators' kind and allowed codes.
+
+    Sealed or sensitive custom fields are left out: automation never names one (option A).
+    """
     del subject
     fields = await business_rules.rule_fields(session, record_type)
     return [
@@ -88,6 +92,7 @@ async def list_fields(
             derived=spec.derived,
         )
         for name, spec in sorted(fields.items())
+        if not spec.sealed
     ]
 
 
@@ -189,6 +194,16 @@ class OrderIn(BaseModel):
     ids: list[uuid.UUID] = Field(max_length=200)
 
 
+def _masked[Out: BaseModel](out: Out, hidden: frozenset[str], *action_fields: str) -> Out:
+    """`out` with the values on `hidden` fields replaced by None (conditions and actions)."""
+    if not hidden:
+        return out
+    data = out.model_dump()
+    for name in ("conditions", *action_fields):
+        data[name] = sealed_fields.masked(data.get(name), hidden)
+    return type(out).model_validate(data)
+
+
 def _rule_out(rule: BusinessRule) -> RuleOut:
     return RuleOut.model_validate(rule, from_attributes=True)
 
@@ -210,9 +225,15 @@ def _dump(body: BaseModel) -> dict[str, Any]:
 async def list_rules(
     session: TenantSession, subject: View, record_type: RecordType
 ) -> list[RuleOut]:
-    """Drafts and disabled rules included (marked)."""
-    del subject
-    return [_rule_out(r) for r in await business_rules.list_rules(session, record_type)]
+    """Drafts and disabled rules included (marked).
+
+    Values on fields the reader may not see in clear, and on sealed fields, are masked.
+    """
+    hidden = await sealed_fields.hidden_for(session, subject, record_type)
+    return [
+        _masked(_rule_out(r), hidden, "actions")
+        for r in await business_rules.list_rules(session, record_type)
+    ]
 
 
 @router.post(
@@ -370,9 +391,11 @@ def _routing_values(body: BaseModel) -> dict[str, Any]:
 async def list_routing(
     session: TenantSession, subject: View, record_type: RecordType
 ) -> list[RoutingOut]:
-    """Drafts and disabled ones included."""
-    del subject
-    return [_routing_out(r) for r in await routing.list_routing(session, record_type)]
+    """Drafts and disabled ones included; values on hidden or sealed fields masked."""
+    hidden = await sealed_fields.hidden_for(session, subject, record_type)
+    return [
+        _masked(_routing_out(r), hidden) for r in await routing.list_routing(session, record_type)
+    ]
 
 
 @router.post(
@@ -796,9 +819,12 @@ def _trigger_out(trigger: AutomationTrigger) -> TriggerOut:
 async def list_triggers(
     session: TenantSession, subject: View, record_type: RecordType
 ) -> list[TriggerOut]:
-    """Drafts and disabled triggers included (marked)."""
-    del subject
-    return [_trigger_out(t) for t in await triggers.list_triggers(session, record_type)]
+    """Drafts and disabled triggers included (marked); values on hidden or sealed fields masked."""
+    hidden = await sealed_fields.hidden_for(session, subject, record_type)
+    return [
+        _masked(_trigger_out(t), hidden, "actions")
+        for t in await triggers.list_triggers(session, record_type)
+    ]
 
 
 @router.post(
@@ -951,9 +977,12 @@ def _transition_out(row: TransitionSetting) -> TransitionSettingsOut:
 async def list_transitions(
     session: TenantSession, subject: View, record_type: RecordType
 ) -> list[TransitionSettingsOut]:
-    """Only actions that have settings; the others run on their permission alone."""
-    del subject
-    return [_transition_out(r) for r in await transitions.list_settings(session, record_type)]
+    """Only actions that have settings; values on hidden or sealed fields masked."""
+    hidden = await sealed_fields.hidden_for(session, subject, record_type)
+    return [
+        _masked(_transition_out(r), hidden, "after_actions")
+        for r in await transitions.list_settings(session, record_type)
+    ]
 
 
 @router.put(

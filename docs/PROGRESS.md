@@ -41,6 +41,11 @@
 
 ### Known gaps
 
+- **A legacy workflow waiting on a now-sealed date field (option A, lane A and lane C,
+  2026-12-06):** a wait timed by a field (`until_field`) keeps its wake-up time, derived from the
+  record's opened date, in the instance state and the step log; the scheduler needs it. New or
+  edited workflows can no longer name a sealed field (`automation_field_sealed`), and
+  `tooling.sealed_automation_report` lists the legacy ones to fix.
 - **AI harmful-output check on staff streams (REQ-AI-022, #668; chosen, lane B and the
   coordinator 2026-12-06):** staff streams: the word list runs before every piece is sent (a
   64-character tail held back); the model's verdict comes at the end and may withdraw text a
