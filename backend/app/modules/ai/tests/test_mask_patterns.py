@@ -82,15 +82,24 @@ GUARD_ACCEPTED = [
 GUARD_INPUTS = ["a" * 24_000 + "!", "1" * 24_000 + "!", "ab" * 12_000 + "!", "1-" * 12_000]
 
 
+# A refused shape (nested or overlapping repeats) on these inputs runs for minutes or never ends;
+# an accepted one finishes. Some accepted shapes are quadratic in Python's engine (`\d+x` over
+# 24,000 digits is a fraction of a second of real work, more on a slow runner), so the bound sits
+# far above that and far below any real hang. CPU time, not wall-clock time: a busy CI runner's
+# waiting is not the pattern's work (a 1.5 s wall-clock bound dropped queue runs, 2026-12-06).
+GUARD_CPU_SECONDS = 10.0
+
+
 def test_accepted_patterns_stay_fast_on_the_inputs_that_hang_the_refused_shapes() -> None:
-    """A time budget over hostile inputs: every accepted pattern answers quickly (lane B, #669)."""
+    """A CPU-time budget over hostile inputs: every accepted pattern finishes (lane B, #669)."""
     for pattern in GUARD_ACCEPTED:
         assert problems(pattern) == [], pattern
         compiled_pattern = compiled([pattern])[0]
         for text in GUARD_INPUTS:
-            started = time.perf_counter()
+            started = time.process_time()
             compiled_pattern.search(text)
-            assert time.perf_counter() - started < 1.5, (pattern, text[:10])
+            spent = time.process_time() - started
+            assert spent < GUARD_CPU_SECONDS, (pattern, text[:10], round(spent, 2))
 
 
 def test_d207_a_tenant_pattern_can_never_bring_an_email_or_phone_back() -> None:
