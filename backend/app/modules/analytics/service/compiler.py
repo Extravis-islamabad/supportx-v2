@@ -8,7 +8,7 @@ SQL text. PostgreSQL dialect only for now; ClickHouse comes as a second dialect 
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any, NoReturn
 from zoneinfo import ZoneInfo
 
@@ -162,11 +162,21 @@ def check_whole_weeks(definition: ReportDefinition, source: ReportingSource) -> 
             _invalid(f"group_by[{index}]", WHOLE_WEEKS)
 
 
+# Python's weekday() of each first day of the week (Monday 0). Saturday is the users' setting
+# already (0067); a tenant's report setting may name it too (REQ-RPT-028 AC2).
+FIRST_WEEKDAY = {"monday": 0, "saturday": 5, "sunday": 6}
+
+
+def days_into_week(day: date, week_start: str) -> int:
+    """How many days `day` is past its week's first day (0 on that day)."""
+    return (day.weekday() - FIRST_WEEKDAY.get(week_start, 0)) % 7
+
+
 def current_week_start(now: datetime, zone: str, week_start: str) -> datetime:
     """The start of the current week in `zone`, by the tenant's first day of the week."""
     local = now.astimezone(ZoneInfo(zone))
     today = local.date()
-    offset = today.weekday() if week_start == "monday" else (today.weekday() + 1) % 7
+    offset = days_into_week(today, week_start)
     return datetime.combine(today - timedelta(days=offset), time(0), tzinfo=ZoneInfo(zone))
 
 
@@ -305,12 +315,13 @@ def _aged(column: Any, now: datetime) -> ColumnElement[Any]:  # noqa: ANN401 - S
 def _bucketed(column: Any, bucket: DateBucket, zone: str, week_start: str) -> ColumnElement[Any]:  # noqa: ANN401 - SQLAlchemy column
     # The day, week... of the viewer's zone: `timezone(zone, t)` turns the UTC instant into the
     # zone's wall-clock time, which date_trunc then cuts (REQ-DSH-044 AC1, AC3). PostgreSQL weeks
-    # start on Monday; a Sunday week (the tenant setting, Appendix A) is the Monday week of the
-    # next day, moved back one day.
+    # start on Monday; a week starting on another day (the tenant setting, Appendix A) is the
+    # Monday week of the day that many days later, moved back by them (Sunday: 1, Saturday: 2).
     local = func.timezone(zone, column)
-    if bucket == DateBucket.WEEK and week_start == "sunday":
-        day = timedelta(days=1)
-        return func.date_trunc("week", local + day) - day
+    shift = (7 - FIRST_WEEKDAY.get(week_start, 0)) % 7
+    if bucket == DateBucket.WEEK and shift:
+        days = timedelta(days=shift)
+        return func.date_trunc("week", local + days) - days
     return func.date_trunc(bucket.value, local)
 
 
@@ -395,7 +406,7 @@ def flow_buckets(flow: FlowSpec, now: datetime, week_start: str) -> list[tuple[d
     if flow.bucket == "day":
         start, step = first_day, "day"
     elif flow.bucket == "week":
-        weekday = first_day.weekday() if week_start == "monday" else (first_day.weekday() + 1) % 7
+        weekday = days_into_week(first_day.date(), week_start)
         start, step = first_day - timedelta(days=weekday), "week"
     else:
         start, step = first_day.replace(day=1), "month"
