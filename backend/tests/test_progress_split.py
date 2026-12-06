@@ -171,6 +171,24 @@ def test_two_sections_with_text_and_one_id_are_refused(tmp_path: Path) -> None:
     assert plan.conflicts == ["one ID, 2 sections: ### [ ] WP-001 — a; ### [x] WP-001 — b"]
 
 
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("### [ ] WP-059a — a", "### [x] WP-059A — b"),  # IDs differing only by case
+        ("### [ ] WP-059a — a", "### wp-059a — b"),  # a slug equal to a WP ID, lower-cased
+    ],
+)
+def test_ids_differing_only_by_case_are_one_id(tmp_path: Path, first: str, second: str) -> None:
+    """Lane C's #771 review: case-insensitive file systems (APFS here) would put both in one file,
+    the second silently overwriting the first, so they count as one ID and are refused."""
+    progress_md = tmp_path / "PROGRESS.md"
+    progress_md.write_text(
+        f"# P\n\n## Stage 0: x\n\n{first}\nOne.\n\n{second}\nTwo.\n", encoding="utf-8"
+    )
+    plan = plan_split(progress_md, tmp_path / "progress", tmp_path)
+    assert plan.conflicts == [f"one ID, 2 sections: {first}; {second}"]
+
+
 def test_links_to_progress_anchors_point_at_the_new_files(repo: Path) -> None:
     source = _source()
     wp_heading = next(line for line in source.split("\n") if line.startswith("### [~] WP-014b "))
@@ -205,7 +223,7 @@ def test_links_to_progress_anchors_point_at_the_new_files(repo: Path) -> None:
     [
         ("WP-014b — Deployment part 2 (D-038)", "WP-014b"),
         ("WP-020b-FIX — WP-020b QA findings", "WP-020b-FIX"),
-        ("WP-M1..M7 — Mobile app", "WP-M1..M7"),
+        ("WP-M1..M7 — Mobile app", "WP-M1-M7"),
         ("WP-060a, WP-060b — Knowledge V1", "WP-060a"),
         ("WP-062b (surveys) — Survey admin", "WP-062b"),
         ("Survey engine (lane A, 2026-11-30)", "survey-engine"),

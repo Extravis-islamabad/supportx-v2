@@ -54,7 +54,8 @@ def entry_id(label: str) -> str:
     """The file name (without .md) for a heading's label, the text after its box."""
     wp = WP_ID.match(label)
     if wp is not None:
-        return wp.group(0)
+        # A range (WP-M1..M7) names its file WP-M1-M7: no ".." in a file name (lane C, #771).
+        return wp.group(0).replace("..", "-")
     name = re.split(r" — | \(", label, maxsplit=1)[0]
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     if not slug:
