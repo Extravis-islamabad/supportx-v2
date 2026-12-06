@@ -596,13 +596,13 @@ export const ur: LabelResource = {
     'چھ ماہ میں ہر ہفتے حل ہونے والی سروس درخواستیں۔',
   'report.survey_answers_by_question': 'سوال کے لحاظ سے سروے کے جوابات',
   'report.survey_answers_by_question.description':
-    'پچھلے 30 دنوں میں ہر سروے سوال کے جوابات، اختیار کے لحاظ سے۔ تحریری تبصرے شامل نہیں۔',
+    'اس مہینے ہر سروے سوال کے جوابات، اختیار کے لحاظ سے۔ تحریری تبصرے شامل نہیں۔',
   'report.survey_response_rate': 'سروے کے جواب کی شرح',
   'report.survey_response_rate.description':
-    'پچھلے 30 دنوں میں بھیجے گئے سروے، جن کا جواب دیا گیا اور جن کا نہیں دیا گیا، سروے کے لحاظ سے۔ آزمائشی ترسیلات شامل نہیں۔',
+    'اس مہینے بھیجے گئے سروے، جن کا جواب دیا گیا اور جن کا نہیں دیا گیا، سروے کے لحاظ سے۔ آزمائشی ترسیلات شامل نہیں۔',
   'report.survey_responses_by_level': 'سطح کے لحاظ سے اطمینان',
   'report.survey_responses_by_level.description':
-    'پچھلے 30 دنوں کے سروے جوابات، منتخب سطح کے لحاظ سے، ہر سروے کے لیے۔ کبھی بھی فرد یا ریکارڈ کے لحاظ سے نہیں۔',
+    'اس مہینے کے سروے جوابات، منتخب سطح کے لحاظ سے، ہر سروے کے لیے۔ کبھی بھی فرد یا ریکارڈ کے لحاظ سے نہیں۔',
   'report_bucket.age': 'عمر کے مطابق',
   'report_bucket.day': 'دن کے مطابق',
   'report_bucket.month': 'مہینے کے مطابق',
@@ -707,6 +707,8 @@ export const ur: LabelResource = {
   'report_schedule_result.owner_not_allowed': 'اس کا مالک اب رپورٹس شیڈول نہیں کر سکتا۔',
   'report_schedule_result.paused_by_owner': 'اس کے مالک نے روک دیا۔',
   'report_schedule_result.pdf_not_available': 'اس سرور پر PDF دستیاب نہیں۔',
+  'report_schedule_result.people_measures_not_permitted':
+    'روکا گیا: رپورٹ انفرادی افراد کے اعداد دکھاتی ہے جو اس کا مالک اب نہیں دیکھ سکتا۔',
   'report_schedule_result.report_failed': 'رپورٹ نہیں بن سکی۔',
   'report_schedule_result.report_not_allowed': 'وصول کنندہ یہ رپورٹ نہیں چلا سکتا۔',
   'report_schedule_result.report_removed': 'رپورٹ حذف ہو گئی یا اب اس کے مالک کے ساتھ شیئر نہیں۔',

@@ -100,6 +100,7 @@ export const en = {
   'notification_event.asset.mentioned': 'Mentioned in an asset note',
   'notification_event.asset.overdue_trash_paused':
     "The overdue-scan rule's move to trash was paused",
+  'notification_event.asset.state_changed': "An asset's state changed",
   'notification_event.asset.stock_low': 'Stock at its minimum',
   'notification_event.asset.warranty_expiring': 'Warranty ending soon',
   'notification_event.break_glass.signed_in': 'An emergency administrator signed in',
@@ -367,6 +368,12 @@ export const en = {
     "The overdue-scan rule's move to trash is paused: someone with asset delete must save it again",
   'notification_template.asset.overdue_trash_paused.subject':
     'The overdue-scan rule was paused before moving assets to the trash',
+  'notification_template.asset.state_changed.body':
+    'Hello {{ recipient.name }},\n\n{{ record.display_id }} "{{ record.title }}" is now {{ record.status }}.\n\n{{ record.link }}',
+  'notification_template.asset.state_changed.in_app':
+    '{{ record.display_id }} is now {{ record.status }}',
+  'notification_template.asset.state_changed.subject':
+    '{{ record.display_id }} {{ record.title }}: now {{ record.status }}',
   'notification_template.asset.stock_low.body':
     'Hello {{ recipient.name }},\n\nStock of {{ record.title }} has fallen to {{ stock.quantity }}, at or below its minimum of {{ stock.minimum }}.',
   'notification_template.asset.stock_low.in_app':

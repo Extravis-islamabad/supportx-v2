@@ -191,6 +191,29 @@ describe('a widget as chart and table (DSH-015)', () => {
   });
 });
 
+describe('a per-person widget for a viewer without the right (REQ-DSH-040)', () => {
+  it('says it is not available to them, never blank or zero', async () => {
+    start(undefined, {
+      status: 403,
+      body: {
+        type: 'about:blank',
+        title: 'Forbidden',
+        status: 403,
+        code: 'people_measures_not_permitted',
+        message_key: 'errors.people_measures_not_permitted',
+        params: {},
+        errors: [],
+      },
+    });
+    const live = await screen.findByTestId('widget-live');
+    expect(
+      await within(live).findByText(
+        'Not available to you: this widget uses data your role does not show.',
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe('a live update is announced politely (REQ-DSH-047)', () => {
   it('says the widget was updated when its figures change, never on the first load', async () => {
     let total = 4;
