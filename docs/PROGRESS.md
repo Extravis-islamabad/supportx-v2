@@ -448,9 +448,46 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
     usage statistics (its golden file unchanged here; fix in its own PR).
 - [ ] The monitoring bundle (VictoriaMetrics, VictoriaLogs, Jaeger, Perses on-prem; D-038).
+  - [~] **PR 1 (Release 1), lane B, branch `feat/wp-014b-monitoring-chart`:** a separate chart
+    `deploy/helm/supportx-monitoring` in its own namespace (SaaS doesn't install it):
+    VictoriaMetrics single-node (open-source v1.157.0, tag and digest) scraping the SupportX pods
+    (9464), Keycloak (9000), CloudNativePG (9187, operator 8080), NATS (7777) and Valkey (9121)
+    through namespaced Roles only; NetworkPolicies (ingress from its own namespace, egress
+    allow-list); 18 alert rules in five groups as data, **not evaluated yet**, each with its
+    section in [runbooks/alerts.md](runbooks/alerts.md); `make chart-lint` lints, validates and
+    golden-checks it per profile, with its own size budget, an air-gap check and the rule check
+    (`deploy/scripts/check-alert-rules.py`). Waiting for the product owner: Alertmanager (A1),
+    vmalert/vmagent/vmalert-tool (A3), kube-state-metrics and node-exporter (A5/A6). Then the
+    k3d fault test; logs, dashboards and traces after Release 1. Open: AuditVerificationFailure
+    and ClamavSignaturesStale wait for their metrics to be exported (the global OpenTelemetry
+    meter has no provider); Centrifugo and Temporal scraping need app-chart ingress
+    rules. Log: progress-log/2026-12-06-wp-014b-monitoring-chart-lane-b.md.
+  - [~] **HA Valkey exports metrics (same PR #764):** each `valkeyHa` pod runs redis_exporter
+    1.79.0 (`images.redisExporter`, tag and digest) as a `metrics` sidecar on 9121, its password
+    from the Secret, TLS to its own server. There is no readiness probe, so `ready.sh` still
+    decides the pod's readiness (`valkeyHa.exporter`). ValkeyDown now also fires when no Valkey
+    reports at all. `make chart-lint` also refuses a secret-like env name with a literal value in
+    any profile's pods (`deploy/scripts/check-secret-env.py`; lane A's review of #764).
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
+- [ ] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
+  chart):** the app chart's subchart images ignore `images.registry`. Rendered with
+  `values-single-node.yaml --set images.registry=zot.local`, these still point at the internet,
+  so an air-gapped install pulls from it and fails on day one:
+  - `docker.io/valkey/valkey:9.1.2`: the Valkey server and its init container
+    (`valkey.image.registry` / `.repository`; also the subchart's `helm test` pod);
+  - `ghcr.io/oliver006/redis_exporter:v1.79.0`: the Valkey exporter
+    (`valkey.metrics.exporter.image.registry` / `.repository`);
+  - `nats:2.15.1-alpine` (no registry, so Docker Hub): the NATS server (`nats.container.image.*`);
+  - `natsio/nats-server-config-reloader:0.24.0` (no registry): `nats.reloader.image.*`;
+  - `natsio/prometheus-nats-exporter:0.20.2` (no registry): `nats.promExporter.image.*`.
+  The subcharts each have their own global (`valkey.global.imageRegistry`,
+  `nats.global.image.registry`) that `images.registry` doesn't set, and none of these is pinned by
+  digest. Fix: feed `images.registry` into those globals, or set each path, and add digests. Add a
+  chart-lint air-gap check like the monitoring chart's: no `docker.io`, `quay.io`, `ghcr.io` or
+  registry-less image with the mirror set. The HA profile's own Valkey (`images.valkey`,
+  `images.redisExporter`) already honours the override.
 - **Goal:** Signed, verifiable releases a customer can install with no internet.
 - **Scope:** multi-arch builds on native runners (amd64, arm64); push to GHCR as **private**
   packages only; cosign signing (password-protected key in GitHub secrets, moved to a KMS before

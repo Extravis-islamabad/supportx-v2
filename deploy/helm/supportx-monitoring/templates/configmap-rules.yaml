@@ -1,0 +1,14 @@
+{{- if .Values.rules.enabled }}
+# The alert rules (files/rules/*.yaml, Prometheus rule-group format), shipped as data. NOTHING
+# EVALUATES THEM YET: rule evaluation (vmalert) and notification (Alertmanager) wait for the
+# product owner's answers (A1, A3; values.yaml). Copied verbatim, never through Helm's template
+# engine, so the rules' own {{ "{{" }} $labels {{ "}}" }} templates stay as written.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-rules
+  labels:
+    {{- include "monitoring.labels" (dict "root" . "component" "alert-rules") | nindent 4 }}
+data:
+  {{- (.Files.Glob "files/rules/*.yaml").AsConfig | nindent 2 }}
+{{- end }}

@@ -1,0 +1,10 @@
+SupportX monitoring ({{ .Release.Name }}) in namespace {{ .Release.Namespace }}:
+VictoriaMetrics scrapes the SupportX release "{{ .Values.supportx.release }}" in namespace
+"{{ .Values.supportx.namespace }}" and keeps {{ .Values.victoriaMetrics.retentionPeriod }} of data.
+
+Look at the targets:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ .Release.Name }}-victoria-metrics 8428
+  then open http://localhost:8428/targets
+
+The alert rules are in the ConfigMap {{ .Release.Name }}-rules but are NOT evaluated yet:
+nothing will alert until vmalert and Alertmanager are added (docs/deployment.md, Observability).
