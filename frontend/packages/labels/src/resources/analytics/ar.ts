@@ -650,6 +650,7 @@ export const ar: LabelResource = {
   'report_field.resolution_sla_state': 'اتفاقية الحل',
   'report_field.sent_at': 'تاريخ الإرسال',
   'report_field.serial_number': 'الرقم التسلسلي',
+  'report_field.sla_breach_reason_id': 'سبب تجاوز اتفاقية مستوى الخدمة',
   'report_field.sla_policy_id': 'سياسة اتفاقية مستوى الخدمة',
   'report_field.state_id': 'الحالة',
   'report_field.status_category': 'الوضع',

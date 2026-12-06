@@ -26,10 +26,10 @@ const SETTINGS: AiSettings = {
   summary_sources: ['description', 'replies', 'public_notes'],
   version: 4,
   features: [
-    { code: 'reply_draft', area: 'writing', enabled: true },
-    { code: 'text_improve', area: 'writing', enabled: true },
-    { code: 'conversation_summary', area: 'summaries', enabled: true },
-    { code: 'possible_duplicates', area: 'predictions', enabled: true },
+    { code: 'reply_draft', area: 'writing', enabled: true, input_limit: 24000 },
+    { code: 'text_improve', area: 'writing', enabled: true, input_limit: 24000 },
+    { code: 'conversation_summary', area: 'summaries', enabled: true, input_limit: 24000 },
+    { code: 'possible_duplicates', area: 'predictions', enabled: true, input_limit: 24000 },
   ],
   provider: { name: 'openai_compatible', model: 'qwen3-4b', external: false },
 };

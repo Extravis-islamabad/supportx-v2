@@ -29,6 +29,7 @@ from app.modules.sla.domain.escalation import Level, RunState, level_of
 from app.modules.sla.domain.policy import TargetKind, TargetState
 from app.modules.sla.events import SlaBreached, SlaEscalated, SlaWarning
 from app.modules.sla.infra.models import SlaEscalationRun, SlaTarget
+from app.modules.sla.service import breach
 from app.modules.sla.service.clock import breach_if_overdue, current_clocks, stamp_of
 from app.modules.sla.service.registry import Fired, RecordState, record_type
 from app.shared.clock import system_clock
@@ -250,10 +251,15 @@ async def _run_level(  # noqa: PLR0913 - the run and its record, explicit
                 for action in level.actions
             ]
             actions_skipped = True
+    # REQ-SLA-026: while an admin has paused escalation messages, the level still runs and is
+    # recorded, but tells no one; the switch ends on its own at its end time.
+    messages_paused = await breach.escalations_paused(session, now)
     await session.execute(
         update(SlaEscalationRun)
         .where(SlaEscalationRun.id == run.id)
-        .values(outcome={"actions": outcomes})
+        .values(
+            outcome={"actions": outcomes, **({"messages_paused": True} if messages_paused else {})}
+        )
     )
     await record_event(
         session,
@@ -263,7 +269,7 @@ async def _run_level(  # noqa: PLR0913 - the run and its record, explicit
             kind=kind.value,
             run_id=run.id,
             position=level.position,
-            notify=level.notify,
+            notify=level.notify and not messages_paused,
         ),
         aggregate_id=record_id,
         aggregate_version=None,

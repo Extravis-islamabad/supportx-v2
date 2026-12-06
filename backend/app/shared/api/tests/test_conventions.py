@@ -12,10 +12,12 @@ from starlette.requests import Request
 from app.core.errors import BadRequest, PreconditionRequired, ValidationFailed
 from app.shared.api.concurrency import etag_for, expected_version, not_modified, parse_etag
 from app.shared.api.deprecation import Deprecation
+from app.shared.api.filters import FieldType as FilterFieldType
 from app.shared.api.idempotency import fingerprint, idempotency_key
 from app.shared.api.listing import (
     CursorCodec,
     CursorScope,
+    SortKey,
     keyset_after,
     order_by,
     parse_sort,
@@ -273,3 +275,87 @@ async def test_deprecated_route_sends_headers_and_is_marked_in_openapi() -> None
     assert response.headers["deprecation"] == "@1793491200"
     assert response.headers["sunset"] == "Mon, 01 Nov 2027 00:00:00 GMT"
     assert app.openapi()["paths"]["/old"]["get"]["deprecated"] is True
+
+
+# --- custom-field sort values through the cursor (lane B's point 2) -------------------------------
+
+
+def _typed_keys() -> list[SortKey]:
+    from sqlalchemy import literal_column  # noqa: PLC0415
+
+    column: Any = literal_column("(things.custom ->> 'k')")  # a custom field's expression
+    return [
+        SortKey("custom.d", column, FilterFieldType.DECIMAL, descending=False),
+        SortKey("custom.day", column, FilterFieldType.DATE, descending=True),
+        SortKey("custom.at", column, FilterFieldType.DATETIME, descending=False),
+        SortKey("custom.yes", column, FilterFieldType.BOOLEAN, descending=False),
+        SortKey("custom.who", column, FilterFieldType.UUID, descending=False),
+        SortKey("id", column, FilterFieldType.UUID, descending=False),
+    ]
+
+
+def test_custom_sort_values_round_trip_exactly() -> None:
+    from decimal import Decimal  # noqa: PLC0415
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+
+    codec = CursorCodec(b"k" * 32)
+    keys = _typed_keys()
+    values: list[Any] = [
+        Decimal("10.500"),  # its scale kept: no float on the way
+        date(2026, 11, 2),
+        datetime(2026, 11, 2, 9, 30, 0, 500000, tzinfo=ZoneInfo("Asia/Karachi")),
+        False,
+        str(uuid.uuid4()),  # a person field reads back as its text
+        uuid.uuid4(),
+    ]
+    decoded = codec.decode(codec.encode(scope(), keys, values), scope(), keys)
+    assert decoded[0] == Decimal("10.500")
+    assert str(decoded[0]) == "10.500"
+    assert decoded[1] == values[1]
+    assert decoded[2] == values[2]
+    assert decoded[2].utcoffset() == values[2].utcoffset()
+    assert decoded[3] is False
+    assert decoded[4] == uuid.UUID(values[4])
+    assert decoded[5] == values[5]
+    nulls = [None] * 5 + [uuid.uuid4()]
+    assert codec.decode(codec.encode(scope(), keys, nulls), scope(), keys)[:5] == [None] * 5
+
+
+@pytest.mark.parametrize(
+    ("kind", "raw"),
+    [
+        (FilterFieldType.DECIMAL, 10.5),  # a float is not exact
+        (FilterFieldType.DECIMAL, "NaN"),
+        (FilterFieldType.DECIMAL, "1 OR 1=1"),
+        (FilterFieldType.DATE, "2026-13-40"),
+        (FilterFieldType.DATE, 20261102),
+        (FilterFieldType.BOOLEAN, 1),
+        (FilterFieldType.INTEGER, True),
+        (FilterFieldType.UUID, 123),
+        (FilterFieldType.STRING, 5),
+    ],
+)
+def test_a_value_of_the_wrong_type_is_an_invalid_cursor(kind: FilterFieldType, raw: Any) -> None:  # noqa: ANN401 - JSON
+    import base64  # noqa: PLC0415
+    import hashlib  # noqa: PLC0415
+    import hmac  # noqa: PLC0415
+    import json  # noqa: PLC0415
+
+    from sqlalchemy import literal_column  # noqa: PLC0415
+
+    key_bytes = b"k" * 32
+    codec = CursorCodec(key_bytes)
+    keys = [SortKey("custom.x", literal_column("x"), kind, descending=False)]
+    # Signed with the right key, as a server bug or a leaked key would: still refused by type.
+    payload = base64.urlsafe_b64encode(json.dumps({"v": 1, "k": [raw]}).encode()).decode()
+    payload = payload.rstrip("=")
+    s = scope()
+    message = "\n".join(
+        [payload, s.endpoint, str(s.tenant_id), str(s.user_id or ""), s.sort, s.filter_fingerprint]
+    )
+    signature = base64.urlsafe_b64encode(
+        hmac.new(key_bytes, message.encode(), hashlib.sha256).digest()
+    ).decode()
+    with pytest.raises(BadRequest) as caught:
+        codec.decode(f"{payload}.{signature.rstrip('=')}", s, keys)
+    assert caught.value.instance_code == "invalid_cursor"

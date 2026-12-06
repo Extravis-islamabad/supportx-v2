@@ -207,8 +207,8 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
   });
 
   it('money columns are exported only for those who may see money (D-157)', () => {
-    expect(exportColumns(false).some((c) => MONEY_COLUMNS.includes(c))).toBe(false);
-    expect(exportColumns(true)).toEqual(expect.arrayContaining(MONEY_COLUMNS));
+    expect(exportColumns(false).columns.some((c) => MONEY_COLUMNS.includes(c))).toBe(false);
+    expect(exportColumns(true).columns).toEqual(expect.arrayContaining(MONEY_COLUMNS));
   });
 
   it('a bulk move runs as a job and its progress follows live on the personal channel', async () => {

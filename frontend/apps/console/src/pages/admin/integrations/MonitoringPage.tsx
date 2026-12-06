@@ -514,10 +514,56 @@ function validBaseUrl(value: string): boolean {
   }
 }
 
+/** The two link templates (REQ-INT-047), by their API field. */
+const LINK_FIELDS = ['problem_url_template', 'device_url_template'] as const;
+type LinkField = (typeof LINK_FIELDS)[number];
+
+/** Each link's input: its labels (static keys) and test ID. */
+const LINK_INPUTS: {
+  field: LinkField;
+  part: string;
+  label: string;
+  help: string;
+  testId: string;
+}[] = [
+  {
+    field: 'problem_url_template',
+    part: 'problem-link',
+    label: 'monitoring.connection.problem_link',
+    help: 'monitoring.connection.problem_link_help',
+    testId: 'monitoring-connection-problem-link',
+  },
+  {
+    field: 'device_url_template',
+    part: 'device-link',
+    label: 'monitoring.connection.device_link',
+    help: 'monitoring.connection.device_link_help',
+    testId: 'monitoring-connection-device-link',
+  },
+];
+
+/** The server's refusal of a link template, by field (each message through labels). */
+function linkErrorsOf(
+  error: unknown,
+  t: ReturnType<typeof useLabel>,
+): Partial<Record<LinkField, string>> {
+  const out: Partial<Record<LinkField, string>> = {};
+  if (!(error instanceof ApiError)) return out;
+  for (const field of error.fieldErrors) {
+    const name = LINK_FIELDS.find((key) => field.field === `body.${key}`);
+    if (name !== undefined) out[name] = t(`errors.field.${field.code}`, field.params);
+  }
+  return out;
+}
+
 /**
  * Add or change a MonetX connection (S6's API, `monitoring.manage`). The API token is
  * write-only: the form never shows or pre-fills it, and sends it only when typed (new, or
  * Replace); otherwise `token` is left out and the server keeps the current one.
+ *
+ * The problem and device links (REQ-INT-047) are optional templates; the server checks them
+ * (same host and port as the address, only the shown placeholder) and its refusal shows under
+ * the field. Empty sends null: no link is shown anywhere.
  */
 function ConnectionForm({
   connection,
@@ -537,12 +583,18 @@ function ConnectionForm({
   const [enabled, setEnabled] = useState(connection?.enabled ?? true);
   const [replacing, setReplacing] = useState(connection === null);
   const [token, setToken] = useState('');
+  const [links, setLinks] = useState<Record<LinkField, string>>({
+    problem_url_template: connection?.problem_url_template ?? '',
+    device_url_template: connection?.device_url_template ?? '',
+  });
+  const [linkErrors, setLinkErrors] = useState<Partial<Record<LinkField, string>>>({});
   const [errors, setErrors] = useState<string[] | null>(null);
   const urlOk = validBaseUrl(baseUrl);
   const prefix = `monitoring-connection-${connection?.id ?? 'new'}`;
 
   const submit = () => {
     setErrors(null);
+    setLinkErrors({});
     if (name.trim() === '' || !urlOk) {
       setErrors([t('monitoring.connection.check_fields')]);
       return;
@@ -552,6 +604,8 @@ function ConnectionForm({
       base_url: baseUrl.trim(),
       enabled,
       site_map: connection?.site_map ?? {},
+      problem_url_template: links.problem_url_template.trim() || null,
+      device_url_template: links.device_url_template.trim() || null,
       // Only a typed token is sent; an untouched form never sends one back.
       ...(replacing && token !== '' ? { token } : {}),
     };
@@ -562,7 +616,18 @@ function ConnectionForm({
         onDone();
       },
       onError: (error: unknown) => {
-        setErrors(refusal(error));
+        const byField = linkErrorsOf(error, t);
+        setLinkErrors(byField);
+        // A link's refusal shows under its field; anything else in the summary.
+        const rest =
+          error instanceof ApiError &&
+          error.fieldErrors.length > 0 &&
+          error.fieldErrors.every((field) =>
+            LINK_FIELDS.some((key) => field.field === `body.${key}`),
+          )
+            ? null
+            : refusal(error);
+        setErrors(rest);
       },
     };
     if (connection === null) create.mutate({ body, key }, done);
@@ -637,6 +702,30 @@ function ConnectionForm({
           </Space>
         )}
       </Form.Item>
+      {LINK_INPUTS.map(({ field, part, label, help, testId }) => {
+        const refused = linkErrors[field];
+        return (
+          <Form.Item
+            key={field}
+            label={t(label)}
+            htmlFor={`${prefix}-${part}`}
+            validateStatus={refused === undefined ? undefined : 'error'}
+            help={refused ?? t(help)}
+          >
+            <Input
+              id={`${prefix}-${part}`}
+              dir="ltr"
+              value={links[field]}
+              count={lengthLimit(1000)}
+              onChange={(event) => {
+                const value = event.target.value;
+                setLinks((current) => ({ ...current, [field]: value }));
+              }}
+              data-testid={testId}
+            />
+          </Form.Item>
+        );
+      })}
       <Form.Item>
         <Space>
           <Switch

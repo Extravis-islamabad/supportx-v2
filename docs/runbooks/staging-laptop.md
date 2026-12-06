@@ -37,7 +37,12 @@ Repo files this runbook uses:
 
 - Create your admin user (`haider`). It gets `sudo`. Never work as root.
 - Tick **Install OpenSSH server**.
-- Storage: use the largest disk, with LVM (the default). See 1.6.
+- Storage: use the largest disk, with LVM (the default). See 1.6. A customer appliance also
+  ticks **Encrypt the LVM group with LUKS** (REQ-SEC-039; [deployment.md](../deployment.md),
+  "Encrypt the appliance's data disk"). On this laptop it is optional: the 06:00 unattended
+  reboots (1.4) would then wait for the passphrase unless you bind it to the TPM
+  (`systemd-cryptenroll --tpm2-device=auto`). Without it `sudo bash deploy/scripts/encryption-check.sh` reports the
+  volumes as NOT encrypted, which is accepted for staging.
 - Hostname: `sx-staging`.
 - Skip every optional snap (no Docker snap: Docker comes from apt in step 2).
 

@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.core.database import SESSION_TENANT_KEY, Database
 from app.core.logging import get_logger
+from app.core.tenancy import TenantContext
 from app.modules.audit import (
     SIGN_IN_ADDRESSES_RUN,
     SIGN_IN_CLIENT_DRIFT,
@@ -57,7 +58,7 @@ from app.modules.identity_access.infra.keycloak_addresses import KeycloakClientR
 from app.modules.identity_access.infra.models import SignInAddressRun, SignInAddressState
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.ids import new_id
-from app.shared.tenants import Keep
+from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
 
@@ -163,6 +164,39 @@ async def state_of(session: AsyncSession) -> SignInAddressState | None:
     """The session's tenant's registration state (the admin domain screen)."""
     found: SignInAddressState | None = await session.get(SignInAddressState, _tenant(session))
     return found
+
+
+# --- the job's health (WP-014b: the consumer worker's gauges, as the app role) -------------------
+
+HEALTH_PURPOSE = "identity_access__sign_in_address_health"
+_KEEP_HEALTH = Keep("D-201: security and audit keep running")
+
+
+@dataclass(frozen=True)
+class JobHealth:
+    """A count only, never a tenant ID, host or address (the gauge's whole input)."""
+
+    failing_tenants: int
+
+
+async def job_health(database: Database) -> JobHealth:
+    """How the short job is doing, read without its credential (D-190: it is never scraped).
+
+    `failing_tenants`: tenants whose state has `FAILING_AFTER` or more consecutive failed runs,
+    the same rule as the `failing` flag of the definer's event; read tenant by tenant under RLS
+    (`app.tenant_id` set), only counted. Failed Job runs are not read here (the run table belongs
+    to the job's role alone): they come from Kubernetes' own Job status (kube-state-metrics,
+    WP-014b A5) in the monitoring chart.
+    """
+    failing = 0
+    async for tenant in each_tenant(database, purpose=HEALTH_PURPOSE, when_read_only=_KEEP_HEALTH):
+        async with database.tenant_session(TenantContext(tenant)) as session:
+            failures = await session.scalar(
+                select(SignInAddressState.failures).where(SignInAddressState.tenant_id == tenant)
+            )
+        if failures is not None and failures >= rules.FAILING_AFTER:
+            failing += 1
+    return JobHealth(failing_tenants=failing)
 
 
 # --- the job (as supportx_addresses: definers and its run table only) ----------------------------

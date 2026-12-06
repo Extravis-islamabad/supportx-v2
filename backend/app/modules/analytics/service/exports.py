@@ -55,7 +55,7 @@ from app.shared.events import record_event
 from app.shared.export_dates import wall_clock, zoned_header
 from app.shared.ids import new_id
 from app.shared.labels import RTL_LANGUAGES, plain_label
-from app.shared.reporting import DimensionKind, ReportingSource
+from app.shared.reporting import Dimension, DimensionKind, ReportingSource
 from app.shared.storage import ObjectStorage, StorageNotConfigured, StorageUnavailable
 
 log = get_logger(__name__)
@@ -325,7 +325,7 @@ class _Job:
         result = await self.rs.stream(statement)
         async for batch in result.partitions(BATCH):
             for index, name in enumerate(names):
-                dimension = self.source.dimensions.get(name)
+                dimension = self._naming(name)
                 if dimension is not None:
                     await self.namer.prepare(name, dimension, [r[index] for r in batch])
             for record_ in batch:
@@ -343,8 +343,20 @@ class _Job:
             keys = [fields[n].column for n in names[: len(self.compiled.groups)]]
         return [*keys, self.source.fields.id_column]
 
-    def _cell(self, name: str, value: object) -> Value:
+    def _naming(self, name: str) -> Dimension | None:
+        """How a column's values are named: its dimension, or a multiple choice's choices.
+
+        A multiple choice is not groupable, so it has no dimension; its codes are still named by
+        the entity's custom choice names, one by one, never printed as a list of codes.
+        """
         dimension = self.source.dimensions.get(name)
+        field = self.source.fields.get(name)
+        if dimension is None and name.startswith("custom.") and field is not None and field.array:
+            return Dimension(DimensionKind.ADMIN_CODE)
+        return dimension
+
+    def _cell(self, name: str, value: object) -> Value:
+        dimension = self._naming(name)
         if isinstance(value, datetime):
             # Spreadsheets have no zones: the wall-clock time of the export's zone.
             return wall_clock(value, self.namer.zone)

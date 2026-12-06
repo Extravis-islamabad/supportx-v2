@@ -490,10 +490,16 @@ export const ar: LabelResource = {
   'monitoring.connection.base_url_invalid':
     'أدخل عنوان ويب يبدأ بـ https:// أو http://، دون اسم مستخدم أو كلمة مرور فيه.',
   'monitoring.connection.check_fields': 'أدخل اسمًا وعنوان MonetX صالحًا.',
+  'monitoring.connection.device_link': 'رابط الجهاز',
+  'monitoring.connection.device_link_help':
+    'اختياري. عنوان الجهاز في MonetX، مع {host_id} في موضع معرّف الجهاز، مثل https://monetx.example.com/hosts/{host_id}. اتركه فارغًا لعدم عرض أي رابط.',
   'monitoring.connection.enabled': 'القراءة من MonetX هذا',
   'monitoring.connection.is_disabled': 'معطَّل',
   'monitoring.connection.is_enabled': 'مُفعَّل',
   'monitoring.connection.name': 'الاسم',
+  'monitoring.connection.problem_link': 'رابط المشكلة',
+  'monitoring.connection.problem_link_help':
+    'اختياري. عنوان المشكلة في MonetX، مع {problem_id} في موضع معرّف المشكلة، مثل https://monetx.example.com/problems/{problem_id}. اتركه فارغًا لعدم عرض أي رابط.',
   'monitoring.connection.replace_token': 'استبدال',
   'monitoring.connection.saved': 'تم حفظ الاتصال.',
   'monitoring.connection.test': 'اختبار الاتصال',
@@ -503,6 +509,8 @@ export const ar: LabelResource = {
   'monitoring.connection.token_not_set': 'رمز API: غير مُعيَّن',
   'monitoring.connection.token_placeholder': 'الصق رمز API الخاص بـ MonetX',
   'monitoring.connection.token_set': 'رمز API: مُعيَّن',
+  'monitoring.open_in_monetx': 'فتح في MonetX',
+  'monitoring.open_in_monetx_new_tab': 'فتح في MonetX (يُفتح في علامة تبويب جديدة)',
   'monitoring.page.intro':
     'كل مشكلة يرسلها MonetX تصبح حادثة واحدة. حدّد العنوان الذي يرسل إليه MonetX المشكلات وكيف تُنشأ كل حادثة.',
   'monitoring.page.no_access': 'تحتاج إلى صلاحية المراقبة لإعداد MonetX.',

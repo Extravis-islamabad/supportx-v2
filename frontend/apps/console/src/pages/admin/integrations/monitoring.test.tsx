@@ -58,6 +58,8 @@ function connection(over: Partial<MonitoringConnection> = {}): MonitoringConnect
     last_error_code: null,
     last_run_at: null,
     site_map: {},
+    problem_url_template: null,
+    device_url_template: null,
     version: 4,
     webhook_url: URL,
     ...over,
@@ -388,6 +390,77 @@ describe('Admin › Integrations › Monitoring', () => {
       const result = await screen.findByTestId('monitoring-connection-test-result');
       expect(result.textContent).toContain('MonetX refused the API token.');
       expect(result.textContent).not.toContain('monitoring_refused');
+    });
+
+    it('saves the problem and device links, and an emptied one as null (REQ-INT-047)', async () => {
+      window.history.pushState({}, '', PAGE);
+      const fake = api({
+        me: MANAGER,
+        routes: routes({
+          [`GET ${CONNECTIONS}`]: {
+            body: [connection({ device_url_template: 'https://monetx.example.com/h/{host_id}' })],
+          },
+          [`PUT ${ONE}`]: { body: connection({ version: 5 }) },
+        }),
+      });
+      render(<App />);
+      fireEvent.click(await screen.findByTestId('monitoring-connection-edit'));
+      // Both are optional, explained with their placeholder, and pre-filled from the server.
+      expect(screen.getByText('Problem link')).toBeTruthy();
+      expect(screen.getByText(/with \{problem_id\} where the problem ID goes/)).toBeTruthy();
+      expect(screen.getByText(/with \{host_id\} where the device ID goes/)).toBeTruthy();
+      const device = screen.getByTestId('monitoring-connection-device-link');
+      expect((device as HTMLInputElement).value).toBe('https://monetx.example.com/h/{host_id}');
+      expect(device.getAttribute('dir')).toBe('ltr');
+      fireEvent.change(screen.getByTestId('monitoring-connection-problem-link'), {
+        target: { value: ' https://monetx.example.com/p/{problem_id} ' },
+      });
+      fireEvent.change(device, { target: { value: '' } });
+      fireEvent.click(screen.getByTestId('monitoring-connection-save'));
+      await waitFor(() => {
+        expect(fake.find('PUT', ONE)).toHaveLength(1);
+      });
+      expect(fake.find('PUT', ONE)[0]?.body).toMatchObject({
+        problem_url_template: 'https://monetx.example.com/p/{problem_id}',
+        device_url_template: null,
+      });
+    });
+
+    it("shows the server's refusal of a link under that field, by label", async () => {
+      window.history.pushState({}, '', PAGE);
+      api({
+        me: MANAGER,
+        routes: routes({
+          [`PUT ${ONE}`]: {
+            status: 422,
+            body: {
+              type: 'about:blank',
+              title: 'Unprocessable',
+              status: 422,
+              code: 'validation_failed',
+              message_key: 'errors.validation_failed',
+              errors: [
+                {
+                  field: 'body.problem_url_template',
+                  code: 'monitoring_link_template_invalid',
+                  message_key: 'errors.field.monitoring_link_template_invalid',
+                  params: {},
+                },
+              ],
+            },
+          },
+        }),
+      });
+      render(<App />);
+      fireEvent.click(await screen.findByTestId('monitoring-connection-edit'));
+      fireEvent.change(screen.getByTestId('monitoring-connection-problem-link'), {
+        target: { value: 'javascript:alert(1)' },
+      });
+      fireEvent.click(screen.getByTestId('monitoring-connection-save'));
+      expect(await screen.findByText(/on this connection's MonetX/)).toBeTruthy();
+      expect(document.body.textContent).not.toContain('monitoring_link_template_invalid');
+      // Shown under the field, not repeated in the summary.
+      expect(screen.queryByTestId('monitoring-connection-errors')).toBeNull();
     });
 
     it('labels the form in Arabic, the address left to right', async () => {

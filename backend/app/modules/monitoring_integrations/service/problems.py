@@ -29,13 +29,15 @@ Until the entry point is registered (#647), both ways in refuse with
 """
 
 import json
+import threading
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 from opentelemetry import metrics
+from opentelemetry.metrics import CallbackOptions, Observation
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -86,10 +88,45 @@ _delay = _meter.create_histogram(
     unit="s",
     description="From MonetX opening a problem to SupportX making its incident (WP-053 S7a).",
 )
-_cursor_age = _meter.create_gauge(
+# How far the problem catch-up is behind: ONE unlabelled value, the oldest connection's (WP-014b,
+# the coordinator 2026-12-06: no connection or tenant ID on a metric; per-connection detail is on
+# the MonetX connection screen). This process remembers each connection's last read, and the
+# gauge reports the oldest of those it heard of within NOTED_FOR, so a deleted or moved
+# connection drops out instead of holding the value up forever.
+NOTED_FOR = timedelta(minutes=10)
+_cursor_reads: dict[uuid.UUID, tuple[datetime, datetime]] = {}  # id -> (read at, noted at)
+# The scrape runs on the metrics server's thread while the event loop notes reads (#763 review).
+_cursor_lock = threading.Lock()
+
+
+def note_cursor_read(connection_id: uuid.UUID, read_at: datetime, now: datetime) -> None:
+    """Remember a connection's last catch-up read (never exported by ID)."""
+    with _cursor_lock:
+        _cursor_reads[connection_id] = (read_at, now)
+
+
+def oldest_cursor_age(now: datetime) -> float | None:
+    """Seconds since the oldest recently noted connection read; None when none is noted."""
+    with _cursor_lock:
+        for key in [k for k, (_, noted) in _cursor_reads.items() if now - noted > NOTED_FOR]:
+            del _cursor_reads[key]
+        if not _cursor_reads:
+            return None
+        oldest = min(read for read, _ in _cursor_reads.values())
+    return max(0.0, (now - oldest).total_seconds())
+
+
+def _observe_cursor_age(_options: CallbackOptions) -> Iterable[Observation]:
+    age = oldest_cursor_age(datetime.now(UTC))
+    if age is not None:
+        yield Observation(age)
+
+
+_meter.create_observable_gauge(
     "monitoring_problems_cursor_age_seconds",
+    callbacks=[_observe_cursor_age],
     unit="s",
-    description="How far a connection's problem catch-up is behind (WP-053 S7a).",
+    description="How far the oldest connection's problem catch-up is behind (WP-053 S7a).",
 )
 
 WEBHOOK_ROLE = "webhook_signing"  # the secret store's role for the webhook secret
@@ -338,10 +375,8 @@ async def _first_incident(  # noqa: PLR0913, PLR0917 - the session, who, the pol
     except AppError as error:  # the account's own rights, refused as for anyone
         return Handled(Decision.REFUSED, refusal_code=error.instance_code)  # the raise site's code
     if ref.created and problem.opened_at is not None:
-        _delay.record(
-            max(0.0, (now - problem.opened_at).total_seconds()),
-            {"connection_id": str(connection.id)},
-        )
+        # No connection label (WP-014b): a tenant-owned ID, and series per connection.
+        _delay.record(max(0.0, (now - problem.opened_at).total_seconds()))
     return Handled(_decision_of(ref), ref.record_id)
 
 
@@ -669,7 +704,7 @@ async def catch_up(
         if connection is not None:
             connection.problems_cursor = now.isoformat()
             connection.problems_read_at = now
-    _cursor_age.set(0.0, {"connection_id": str(connection_id)})
+    note_cursor_read(connection_id, now, now)
     return counts
 
 
@@ -701,10 +736,7 @@ async def problems_schedule(database: Database, settings: Settings) -> None:
                 due_ids = []
                 for row in rows:
                     if row.problems_read_at is not None:
-                        _cursor_age.set(
-                            (now - row.problems_read_at).total_seconds(),
-                            {"connection_id": str(row.id)},
-                        )
+                        note_cursor_read(row.id, row.problems_read_at, now)
                     if due(row, now):
                         due_ids.append(row.id)
             for connection_id in due_ids:
