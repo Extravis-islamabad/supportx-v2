@@ -319,6 +319,9 @@ export const ar: LabelResource = {
     'الحوادث المفتوحة أو قيد الانتظار: التي لم تُحل أو تُغلق أو تُلغَ بعد.',
   'measure.incident.overdue_count': 'متأخرة',
   'measure.incident.overdue_count.help': 'سجلات مفتوحة تجاوزت موعد حلها.',
+  'measure.incident.p90_time_to_resolve': 'المئين التسعون لوقت الحل',
+  'measure.incident.p90_time_to_resolve.help':
+    'الوقت الذي حُلّت خلاله 9 من كل 10 حوادث محلولة: الوقت التقويمي من الإنشاء إلى الحل، مطروحًا منه وقت الانتظار.',
   'measure.incident.reassigned_count': 'الحوادث المعاد إسنادها',
   'measure.incident.reassigned_count.help':
     'الحوادث التي نُقلت إلى مجموعة أو فني آخر مرة واحدة على الأقل.',
@@ -813,6 +816,7 @@ export const ar: LabelResource = {
   'reports.not_set': 'غير محدد',
   'reports.open_dashboard': 'فتح لوحة المعلومات',
   'reports.or': 'أو',
+  'reports.others': 'غير ذلك',
   'reports.pause': 'إيقاف مؤقت',
   'reports.pdf_records_cut': 'تُعرض أول 1,000 سجل فقط. صدّر إلى Excel أو CSV للحصول عليها كلها.',
   'reports.quarter_of': 'الربع {{quarter}} {{year}}',
@@ -852,6 +856,7 @@ export const ar: LabelResource = {
   'reports.small_groups_withheld':
     'أُخفيت بعض النتائج لحماية إجابات الاستبيانات المجهولة: لا تظهر المجموعة إلا إذا ضمّت {{minimum}} ردود على الأقل، وتُخفى المجاميع إذا كانت ستكشف مجموعة مخفية.',
   'reports.star': 'إضافة إلى المفضلة',
+  'reports.subtotal': 'المجموع الفرعي',
   'reports.then_by': 'ثم حسب',
   'reports.timeout_seconds': 'الحد الزمني للتقرير على الشاشة (ثوانٍ)',
   'reports.times_in': 'الأوقات بتوقيت {{zone}}',

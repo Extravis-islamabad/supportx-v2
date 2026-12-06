@@ -326,6 +326,9 @@ export const ur: LabelResource = {
     'کھلے یا انتظار والے واقعات: جو ابھی حل، بند یا منسوخ نہیں ہوئے۔',
   'measure.incident.overdue_count': 'تاخیر شدہ',
   'measure.incident.overdue_count.help': 'کھلے ریکارڈ جو حل کی مقررہ مدت سے گزر چکے ہیں۔',
+  'measure.incident.p90_time_to_resolve': 'حل کا 90 واں پرسنٹائل وقت',
+  'measure.incident.p90_time_to_resolve.help':
+    'وہ وقت جس کے اندر ہر 10 میں سے 9 حل شدہ انسیڈنٹس حل ہوئے: بننے سے حل ہونے تک کیلنڈر وقت، انتظار کا وقت نکال کر۔',
   'measure.incident.reassigned_count': 'دوبارہ تفویض شدہ واقعات',
   'measure.incident.reassigned_count.help':
     'وہ واقعات جو کم از کم ایک بار کسی دوسرے گروپ یا ٹیکنیشن کو منتقل ہوئے۔',
@@ -821,6 +824,7 @@ export const ur: LabelResource = {
   'reports.not_set': 'مقرر نہیں',
   'reports.open_dashboard': 'ڈیش بورڈ کھولیں',
   'reports.or': 'یا',
+  'reports.others': 'دیگر',
   'reports.pause': 'روکیں',
   'reports.pdf_records_cut':
     'صرف پہلے 1,000 ریکارڈز درج ہیں۔ سب کے لیے Excel یا CSV میں ایکسپورٹ کریں۔',
@@ -861,6 +865,7 @@ export const ur: LabelResource = {
   'reports.small_groups_withheld':
     'گمنام سروے کے جوابات کے تحفظ کے لیے کچھ نتائج چھپائے گئے ہیں: کوئی گروپ کم از کم {{minimum}} جوابات ہونے پر ہی دکھایا جاتا ہے، اور مجموعے اس وقت چھپائے جاتے ہیں جب وہ کسی چھپے گروپ کو ظاہر کر دیں۔',
   'reports.star': 'پسندیدہ میں شامل کریں',
+  'reports.subtotal': 'ذیلی میزان',
   'reports.then_by': 'پھر',
   'reports.timeout_seconds': 'اسکرین پر رپورٹ کی وقت کی حد (سیکنڈ)',
   'reports.times_in': 'اوقات {{zone}} میں',

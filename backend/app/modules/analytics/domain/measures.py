@@ -26,6 +26,8 @@ class MeasureKind(StrEnum):
     AVERAGE = "average"  # mean of a number field
     TOTAL = "total"  # sum of a number field
     AVERAGE_DURATION = "average_duration"  # mean seconds from `start` to `end`, minus `minus`
+    # The `percentile` (0-1) of those seconds, interpolated (REQ-RPT-031 AC2: the 90th).
+    PERCENTILE_DURATION = "percentile_duration"
 
 
 class Unit(StrEnum):
@@ -57,6 +59,7 @@ class MeasureSpec:
     start: str | None = None  # AVERAGE_DURATION
     end: str | None = None  # AVERAGE_DURATION (records without an end are not averaged)
     minus: str | None = None  # AVERAGE_DURATION: a seconds field to subtract (paused time)
+    percentile: float | None = None  # PERCENTILE_DURATION: 0.9 for the 90th
     where: Any = None  # COUNT_WHERE, RATE: a filter DSL tree over the same fields
     # RATE only: the records the share is of (default: all). A group with none of them has no
     # rate (shown as no data), never 0% (WP-045d S4c: success rate is of changes with an outcome).
@@ -149,6 +152,16 @@ INCIDENT_MEASURES: tuple[MeasureSpec, ...] = (
         start="created_at",
         end="resolved_at",
         minus="paused_seconds",
+    ),
+    MeasureSpec(
+        "p90_time_to_resolve",
+        MeasureKind.PERCENTILE_DURATION,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        end="resolved_at",
+        minus="paused_seconds",
+        percentile=0.9,
     ),
     MeasureSpec(
         "reopen_rate",
@@ -378,5 +391,6 @@ def measure_problems(spec: MeasureSpec) -> list[str]:
         MeasureKind.AVERAGE: ("field",),
         MeasureKind.TOTAL: ("field",),
         MeasureKind.AVERAGE_DURATION: ("start", "end"),
+        MeasureKind.PERCENTILE_DURATION: ("start", "end", "percentile"),
     }[spec.kind]
     return [f"{spec.code}: {name} missing" for name in needs if getattr(spec, name) is None]
