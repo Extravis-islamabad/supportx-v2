@@ -17,6 +17,8 @@ export const ar: LabelResource = {
   'errors.action_link_used': 'تم استخدام هذا الرابط من قبل.',
   'errors.ai_mask_pattern_name_taken': 'يوجد نمط آخر بهذا الاسم.',
   'errors.ai_mask_patterns_too_many': 'يمكنك إضافة {{max}} نمط إخفاء كحد أقصى.',
+  'errors.ai_output_unsafe':
+    'حُجبت إجابة الذكاء الاصطناعي لأنها لم تجتز فحص المحتوى الضار. حاول مجددًا أو اكتبها بنفسك.',
   'errors.alias_not_found': 'لا يوجد سجل يمكنك فتحه بهذا الرقم الآن.',
   'errors.already_known_error': '{{display_id}} خطأ معروف بالفعل.',
   'errors.already_major': '{{display_id}} حادثة كبرى بالفعل.',

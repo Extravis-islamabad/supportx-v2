@@ -15,6 +15,8 @@ export const en = {
   'errors.action_link_used': 'This link has already been used.',
   'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
   'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
+  'errors.ai_output_unsafe':
+    "The AI's answer was withheld: it did not pass the check for harmful content. Try again, or write it yourself.",
   'errors.alias_not_found': 'No record you can open has this number now.',
   'errors.already_known_error': '{{display_id}} is already a known error.',
   'errors.already_major': '{{display_id}} is already a major incident.',

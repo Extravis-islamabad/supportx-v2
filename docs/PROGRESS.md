@@ -41,6 +41,14 @@
 
 ### Known gaps
 
+- **AI harmful-output check on staff streams (REQ-AI-022, #668; chosen, lane B and the
+  coordinator 2026-12-06):** staff streams: the word list runs before every piece is sent (a
+  64-character tail held back); the model's verdict comes at the end and may withdraw text a
+  technician has already seen. Requester answers never stream (WP-059a Q6: they fail closed).
+  Why not wait for the model's verdict: it needs the whole answer, so waiting would mean no
+  streaming at all, the full generation time (up to about 46 s on the local model) before the
+  first word; the word list before every piece keeps the plainly harmful from ever being shown.
+
 - **Bulk actions on service requests** (QA10V-05, the coordinator, 2026-11-10). REQ-SR-002 gives
   requests the engine's bulk actions. The API route was already the engine's
   (`/service-requests/bulk`, the visibility-first runner); WP-047a S1 gives the requests list its
@@ -3491,6 +3499,25 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   name always shown) and renaming a saved view (PATCH with If-Match; a 409 says so in the drawer
   and keeps the name typed) are closed; a saved view keeps the columns shown. **Open:** sharing
   asset views with groups.
+  - [x] **REQ-AST-004 AC3, Release 1 slice (lane B, 2026-12-06, no migration):** "a custom field
+    can be filtered on in asset views and exported". The asset report source now carries the
+    tenant's live custom asset fields (choice, yes/no and person group; sensitive or sealed
+    fields are withheld), with `asset.custom` / `asset.custom_field` names for files, and
+    `cmdb_ci.custom_field` for CI export headers. Analytics (lane C's module, coordinator
+    approved, lane C reviews): a multiple choice in a records export names each choice and joins
+    them, for incidents, CIs and assets alike (it printed the list of codes). The console asset
+    list has a "custom field = value" control (pages/assets/CustomFieldFilter.tsx), ANDed into
+    the list filter and carried into save-as-view, the export and select-all; the export adds
+    the custom columns within the 40-column limit and names any left out. DB tests written, not
+    yet run in a slot: tests/db/test_asset_custom_filters_api.py, test_asset_reports.py (export),
+    test_cmdb_reports.py (CI headers). **Post-R1:** the full FilterBuilder on the asset list.
+    The person custom field's filter (text compared with a uuid, refused by PostgreSQL) was
+    fixed by lane A's #760; its test here now runs plainly. The console's simple filter still
+    leaves person fields out (picking a person needs a search: post-R1). **Open (lane C, reports screen):** pages/reports/names.ts
+    names custom fields from incident fields only, so an on-screen asset or CI report using a
+    custom field reads "Unknown value" (files are named by the server). **Question for Haider:**
+    do custom currency fields on assets fall under D-157 (costs only with
+    `assets.view_financials`)? Nothing built for that yet.
 - [x] **REQ-AST-052 Release 1 — loans and bookings move on merge (lane B, branch
   feat/ast-052-merge-loans, 2026-12-05; no migration):** the duplicate's open loan and live
   bookings (booked, not yet ended) move to the asset kept in the merge's transaction instead of

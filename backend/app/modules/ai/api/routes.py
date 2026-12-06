@@ -17,7 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import require_signed_in
 from app.core.database import Database, TenantSession, get_database
-from app.core.errors import PermissionDenied, ProblemDetail, ServiceUnavailable
+from app.core.errors import PermissionDenied, ProblemDetail, ServiceUnavailable, ValidationFailed
 from app.core.tenancy import TenantContext, resolve_tenant
 from app.modules.ai.domain.features import FEATURES, AiArea
 from app.modules.ai.domain.masking import scrub
@@ -77,6 +77,7 @@ class FeatureOut(BaseModel):
     code: str
     area: AiArea
     enabled: bool
+    input_limit: int = Field(description="Characters read; over it, the newest part is used.")
 
 
 SummarySource = Literal["description", "replies", "public_notes", "private_notes"]
@@ -118,6 +119,7 @@ class AiSettingsOut(BaseModel):
                     code=f.code,
                     area=f.area,
                     enabled=row.enabled and f.code not in row.disabled_features,
+                    input_limit=f.input_limit,
                 )
                 for f in FEATURES
             ],
@@ -215,10 +217,20 @@ class SummaryOut(BaseModel):
     includes_private: bool
     call_id: uuid.UUID | None
     version: int | None
+    # REQ-AI-022 / 017, from the summary's logged call: the harmful-output check could not
+    # say (shown "not checked"), and only the newest part of a long conversation was read.
+    checked: bool = True
+    truncated: bool = False
 
     @classmethod
-    def of(cls, row: AiSummary | None, *, includes_private: bool) -> "SummaryOut":
-        """From the stored row (or none)."""
+    def of(
+        cls,
+        row: AiSummary | None,
+        *,
+        includes_private: bool,
+        flags: tuple[bool, bool] = (True, False),
+    ) -> "SummaryOut":
+        """From the stored row (or none); `flags` is (checked, truncated) from its call."""
         if row is None:
             return cls(
                 summary=None,
@@ -238,6 +250,8 @@ class SummaryOut(BaseModel):
             includes_private=row.level == summaries.WITH_PRIVATE,
             call_id=row.call_id,
             version=row.version,
+            checked=flags[0],
+            truncated=flags[1],
         )
 
 
@@ -257,7 +271,8 @@ async def get_summary(
     """The latest summary at your level (with private notes when the admin chose them)."""
     row = await summaries.current(session, subject, record_type, record_id)
     sources = summary_sources(await settings_row(session))
-    return SummaryOut.of(row, includes_private="private_notes" in sources)
+    flags = await calls.guardrail_flags(session, None if row is None else row.call_id)
+    return SummaryOut.of(row, includes_private="private_notes" in sources, flags=flags)
 
 
 @router.post(
@@ -278,7 +293,8 @@ async def refresh_summary(
 ) -> SummaryOut:
     """Through the gateway: your permission, the plan, the switches, masking and the log."""
     row = await summaries.refresh(session, subject, gateway, record_type, record_id)
-    return SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE)
+    flags = await calls.guardrail_flags(session, row.call_id)
+    return SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE, flags=flags)
 
 
 # --- writing help (WP-038, REQ-INC-136) -----------------------------------------------------------
@@ -307,6 +323,8 @@ class WritingOut(BaseModel):
     text: str
     model: str
     call_id: uuid.UUID
+    checked: bool = Field(description="False: the harmful-output check could not say.")
+    truncated: bool = Field(description="True: only the newest part of the record was read.")
 
 
 @router.post(
@@ -340,7 +358,13 @@ async def post_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         style=body.style,
         language=body.language,
     )
-    return WritingOut(text=answer.text, model=answer.model, call_id=answer.call_id)
+    return WritingOut(
+        text=answer.text,
+        model=answer.model,
+        call_id=answer.call_id,
+        checked=answer.checked,
+        truncated=answer.truncated,
+    )
 
 
 # --- masking patterns and the masking report (REQ-AI-019, WP-059a S2b) ---------------------------
@@ -565,7 +589,7 @@ async def stream_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     outcome = StreamOutcome()
     pieces = gateway.stream(
         session, subject, feature=call.feature, messages=call.messages, record=call.record,
-        names=call.names, max_tokens=call.max_tokens, outcome=outcome,
+        names=call.names, max_tokens=call.max_tokens, outcome=outcome, truncated=call.truncated,
     )  # fmt: skip
     first = await _first(pieces, close)
     # Committed and the connection back in the pool before the answer streams (lane B, #723): a
@@ -578,8 +602,19 @@ async def stream_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
                 yield _line({"t": first})
                 async for piece in pieces:
                     yield _line({"t": piece})
-            yield _line({"done": True, "call_id": outcome.call_id, "model": outcome.model})
-        except ServiceUnavailable as failed:  # the model stopped answering mid-way
+            yield _line(
+                {
+                    "done": True,
+                    "call_id": outcome.call_id,
+                    "model": outcome.model,
+                    # REQ-AI-022 / 017, as POST /writing's answer.
+                    "checked": outcome.checked,
+                    "truncated": outcome.truncated,
+                }
+            )
+        # The model stopped answering mid-way, or the finished answer failed the harmful-output
+        # checks (REQ-AI-022): an error line, and the screen drops what it showed.
+        except (ServiceUnavailable, ValidationFailed) as failed:
             yield _line({"error": failed.instance_code})
 
     return _streaming(lines())
@@ -615,6 +650,7 @@ async def stream_summary(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     pieces = gateway.stream(
         session, subject, feature=summaries.FEATURE, messages=call.messages, record=call.record,
         names=call.conversation.names, max_tokens=400, outcome=outcome,
+        truncated=call.truncated,
     )  # fmt: skip
     first = await _first(pieces, close)
     await close(None)  # no pooled connection held while the model writes (lane B, #723)
@@ -635,9 +671,13 @@ async def stream_summary(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
                     kept, subject, call, text=outcome.text, model=outcome.model,
                     call_id=outcome.call_id,
                 )  # fmt: skip
-                out = SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE)
+                out = SummaryOut.of(
+                    row,
+                    includes_private=row.level == summaries.WITH_PRIVATE,
+                    flags=(outcome.checked, outcome.truncated),
+                )
             yield _line({"done": True, "summary": out.model_dump(mode="json")})
-        except ServiceUnavailable as failed:
+        except (ServiceUnavailable, ValidationFailed) as failed:  # incl. ai_output_unsafe
             yield _line({"error": failed.instance_code})
 
     return _streaming(lines())

@@ -25,7 +25,14 @@ export interface AiStreamEnd {
   model?: string;
   summary?: AiSummary;
   error?: string;
+  /** REQ-AI-022: false when the harmful-output check could not say ("not checked"). */
+  checked?: boolean;
+  /** REQ-AI-017: true when only the newest part of a long record was read. */
+  truncated?: boolean;
 }
+
+/** The finished answer failed the harmful-output checks (REQ-AI-022): nothing of it stays. */
+export const UNSAFE = 'ai_output_unsafe';
 
 type Line = AiStreamEnd & { t?: string };
 
@@ -130,7 +137,13 @@ function useStreamed() {
             setText(whole.current);
           },
         });
-        if (end.error) setError(end.error);
+        if (end.error) {
+          setError(end.error);
+          if (end.error === UNSAFE) {
+            whole.current = '';
+            setText(''); // an answer refused as unsafe is never left on screen
+          }
+        }
         return end;
       } catch (cause) {
         const failure = cause instanceof ApiError ? cause : 'ai_unavailable';
@@ -170,7 +183,13 @@ export function useStreamedWriting(recordType: SummaryRecordType, id: string) {
     async (body: WritingRequest): Promise<WritingAnswer | null> => {
       const end = await run(`/ai/writing/${recordType}/${id}/stream`, body);
       if ('failure' in end || !end.done || !end.call_id) return null;
-      return { text: whole.current, model: end.model ?? '', call_id: end.call_id };
+      return {
+        text: whole.current,
+        model: end.model ?? '',
+        call_id: end.call_id,
+        checked: end.checked ?? true,
+        truncated: end.truncated ?? false,
+      };
     },
     [run, whole, recordType, id],
   );

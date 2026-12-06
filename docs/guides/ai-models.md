@@ -25,6 +25,17 @@ knowledge articles a draft reads, and everything indexed or searched, and replac
 and `⟦PHONE⟧`, which are never filled back in: a draft never contains the requester's address or
 number. Names and the other masked values are masked and restored as before.
 
+### Harmful-output checks on streamed answers (REQ-AI-022)
+
+Every answer is checked before anyone relies on it: first a list of plainly abusive or
+threatening wording, then one short call to the same model that answers SAFE or UNSAFE (about
+half a second to a second and a half on the local model). A streamed answer (summaries and
+writing help, for staff only) is checked against the list before each piece is sent, with the
+last 64 characters held back so a phrase split across pieces is never half-shown. The model's
+verdict comes when the answer is complete: if it says UNSAFE, the answer is withdrawn and not
+kept, although a technician may already have seen it. Answers for requesters never stream, so
+they are only shown once both checks have passed.
+
 ## Approved models (D-131)
 
 | Role | Default | Licence | Runtime |
