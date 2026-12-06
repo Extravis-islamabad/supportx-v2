@@ -29,6 +29,7 @@ Until the entry point is registered (#647), both ways in refuse with
 """
 
 import json
+import threading
 import uuid
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -93,20 +94,24 @@ _delay = _meter.create_histogram(
 # connection drops out instead of holding the value up forever.
 NOTED_FOR = timedelta(minutes=10)
 _cursor_reads: dict[uuid.UUID, tuple[datetime, datetime]] = {}  # id -> (read at, noted at)
+# The scrape runs on the metrics server's thread while the event loop notes reads (#763 review).
+_cursor_lock = threading.Lock()
 
 
 def note_cursor_read(connection_id: uuid.UUID, read_at: datetime, now: datetime) -> None:
     """Remember a connection's last catch-up read (never exported by ID)."""
-    _cursor_reads[connection_id] = (read_at, now)
+    with _cursor_lock:
+        _cursor_reads[connection_id] = (read_at, now)
 
 
 def oldest_cursor_age(now: datetime) -> float | None:
     """Seconds since the oldest recently noted connection read; None when none is noted."""
-    for key in [k for k, (_, noted) in _cursor_reads.items() if now - noted > NOTED_FOR]:
-        del _cursor_reads[key]
-    if not _cursor_reads:
-        return None
-    oldest = min(read for read, _ in _cursor_reads.values())
+    with _cursor_lock:
+        for key in [k for k, (_, noted) in _cursor_reads.items() if now - noted > NOTED_FOR]:
+            del _cursor_reads[key]
+        if not _cursor_reads:
+            return None
+        oldest = min(read for read, _ in _cursor_reads.values())
     return max(0.0, (now - oldest).total_seconds())
 
 
