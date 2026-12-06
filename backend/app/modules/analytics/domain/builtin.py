@@ -450,8 +450,10 @@ BUILTIN_REPORTS += (
         SURVEYS,
         "survey_response_rate",
         filter=_SENT_MONTH,
-        group_by=[{"field": "survey"}, {"field": "answered"}],
-        chart="stacked_bar",
+        # REQ-RPT-018 AC1: answered over sent, per survey.
+        measures=["response_rate", "count"],
+        group_by=[{"field": "survey"}],
+        chart="bar",
     ),
     _of(
         "survey_response",

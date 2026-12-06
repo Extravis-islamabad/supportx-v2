@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, NotFound
+from app.modules.automation.domain.field_refs import sealed_problems
 from app.modules.automation.domain.rules import JsonValue, check_conditions, matches
 from app.modules.automation.domain.triggers import (
     People,
@@ -99,6 +100,9 @@ async def _check(
         ]
     problems += check_confirmation(values.get("confirmation"))
     after = values.get("after_actions") or []
+    problems += sealed_problems(
+        fields, {"conditions": values.get("conditions"), "after_actions": after}
+    )
     if after:
         problems += [
             (path.replace("actions", "after_actions", 1), code, params)

@@ -21,10 +21,12 @@ recommends. This works with any transaction-mode pooler and PgBouncer version a 
 on-prem; the cost is one extra parse per statement. See docs/architecture/tenancy.md.
 """
 
+import asyncio
 import socket
 import ssl
+import time
 import uuid
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
@@ -113,10 +115,10 @@ def _from_driver(error: BaseException) -> bool:
     return False
 
 
-def database_failure(error: BaseException) -> str | None:
-    """`request_too_slow`, `database_unavailable`, or None for anything else (never guessed).
+def _chain(error: BaseException) -> Iterator[BaseException]:
+    """`error` and everything behind it, each once.
 
-    Looks through SQLAlchemy's wrapping (`.orig`) and the exception chain.
+    SQLAlchemy's wrapped driver error (`.orig`), the cause and the context.
     """
     seen: set[int] = set()
     pending: list[BaseException | None] = [error]
@@ -125,6 +127,18 @@ def database_failure(error: BaseException) -> str | None:
         if current is None or id(current) in seen:
             continue
         seen.add(id(current))
+        yield current
+        if isinstance(current, sa_exc.DBAPIError):
+            pending.append(current.orig)
+        pending.extend((current.__cause__, current.__context__))
+
+
+def database_failure(error: BaseException) -> str | None:
+    """`request_too_slow`, `database_unavailable`, or None for anything else (never guessed).
+
+    Looks through SQLAlchemy's wrapping (`.orig`) and the exception chain.
+    """
+    for current in _chain(error):
         if isinstance(current, asyncpg.QueryCanceledError) or (
             getattr(current, "sqlstate", None) == _QUERY_CANCELED
         ):
@@ -138,12 +152,115 @@ def database_failure(error: BaseException) -> str | None:
             | sa_exc.TimeoutError,  # the pool had no connection to give within pool_timeout
         ) or (isinstance(current, TimeoutError) and _from_driver(current)):
             return DATABASE_UNAVAILABLE
-        if isinstance(current, sa_exc.DBAPIError):
-            if current.connection_invalidated:
-                return DATABASE_UNAVAILABLE
-            pending.append(current.orig)
-        pending.extend((current.__cause__, current.__context__))
+        if isinstance(current, sa_exc.DBAPIError) and current.connection_invalidated:
+            return DATABASE_UNAVAILABLE
     return None
+
+
+# What a server, or PgBouncer in front of it, answers while it starts, stops or fails over:
+# SQLSTATE class 08, connection exception (PgBouncer sends its own "server login has been
+# failing, try again later" and "no more connections allowed" as 08P01), and the shutdown and
+# start-up states of class 57P. Never an authentication (28), permission or data error.
+# 53300 (too many connections) is deliberately not waited for: it is a sizing fault, not a
+# failover, and should end the start loudly (lane C, #774).
+_STARTING_STATE_CLASS = "08"
+_STARTING_STATES = frozenset({"57P01", "57P02", "57P03"})
+# The API's wait for the database at start-up (the PG node-loss failover): capped exponential.
+STARTUP_FIRST_WAIT_SECONDS = 1.0
+STARTUP_MAX_WAIT_SECONDS = 10.0
+
+
+def database_starting(error: BaseException) -> bool:
+    """Whether a start-up step met a database that is not there yet (worth waiting for).
+
+    A failover (the -rw Service has no endpoint for about 24 s, PgBouncer still on its failed
+    login, a lost node's DNS) is transient; a configuration or data error is not, and
+    RemovedKeysInUse (app/shared/fields/keycheck.py) never is.
+    """
+    if database_failure(error) is not None:
+        return True
+    for current in _chain(error):
+        if isinstance(current, socket.gaierror):  # the Service's name, while cluster DNS moves
+            return True
+        state = getattr(current, "sqlstate", None)
+        if isinstance(state, str) and (
+            state.startswith(_STARTING_STATE_CLASS) or state in _STARTING_STATES
+        ):
+            return True
+    return False
+
+
+def _failure_code(error: BaseException) -> str:
+    """What the start-up log names: our code, the SQLSTATE, or the error's type.
+
+    Never the error's text, which may carry a host or a user name.
+    """
+    if (code := database_failure(error)) is not None:
+        return code
+    for current in _chain(error):
+        state = getattr(current, "sqlstate", None)
+        if isinstance(state, str):
+            return f"sqlstate_{state}"
+    return type(error).__name__
+
+
+async def wait_for_database[T](
+    step: Callable[[], Awaitable[T]],
+    *,
+    what: str,
+    wait_seconds: float,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> T:
+    """Run a start-up step, waiting while the database is not there yet (`database_starting`).
+
+    Retries with capped exponential back-off for at most `wait_seconds` in all, then raises the
+    last error; any other error is raised at once. Each wait is logged with the step, the attempt
+    and a code, never a secret. Exiting instead (before 2026-12) made a pod started during a
+    failover crash-loop into Kubernetes' back-off (nightlies 45407944540, 47020531675).
+    """
+    started = clock()
+    delay = STARTUP_FIRST_WAIT_SECONDS
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            result = await step()
+        except Exception as error:
+            waited = clock() - started
+            remaining = wait_seconds - waited
+            if not database_starting(error):
+                raise
+            if remaining <= 0:
+                # Not log.exception: the error is raised on, and its text stays out of this line.
+                log.error(  # noqa: TRY400
+                    "database_not_ready_gave_up",
+                    step=what,
+                    attempts=attempt,
+                    waited_seconds=round(waited, 1),
+                    failure=_failure_code(error),
+                )
+                raise
+            pause = min(delay, remaining)
+            log.warning(
+                "database_not_ready",
+                step=what,
+                attempt=attempt,
+                waited_seconds=round(waited, 1),
+                retry_in_seconds=round(pause, 1),
+                failure=_failure_code(error),
+            )
+            await sleep(pause)
+            delay = min(delay * 2, STARTUP_MAX_WAIT_SECONDS)
+            continue
+        if attempt > 1:
+            log.info(
+                "database_ready",
+                step=what,
+                attempts=attempt,
+                waited_seconds=round(clock() - started, 1),
+            )
+        return result
 
 
 class TenantContextMissingError(RuntimeError):

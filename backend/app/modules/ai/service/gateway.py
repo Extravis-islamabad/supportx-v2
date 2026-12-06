@@ -49,10 +49,12 @@ from app.modules.ai.domain.guardrails import (
     harmful,
     safety_verdict,
 )
+from app.modules.ai.domain.mask_patterns import kinds_of
 from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore, scrub, strip_contacts
 from app.modules.ai.domain.prompts import CONTACTS_REMOVED, PLACEHOLDERS
 from app.modules.ai.service import calls
 from app.modules.ai.service.embeddings import Embeddings, EmbeddingWidthError, Hit
+from app.modules.ai.service.mask_patterns import active_patterns
 from app.modules.ai.service.providers import (
     ChatRequest,
     Message,
@@ -98,6 +100,8 @@ class _Prepared:
     # What the log keeps: always masked, whatever the model saw.
     log_input: str
     names: tuple[str, ...]
+    # REQ-AI-019 AC2: how many values of each kind were masked (counts only, for the report).
+    counts: dict[str, int] | None = None
     # Guardrail events for the log (REQ-AI-020, 017): what was cut from the input, and why.
     events: tuple[dict[str, object], ...] = ()
 
@@ -240,7 +244,9 @@ class Gateway:
         events: tuple[dict[str, object], ...] = (
             ({"type": "injection_removed", "count": removed},) if removed else ()
         )
-        masked_texts, values = mask(texts, names=names)
+        # REQ-AI-019 (WP-059a S2b): the tenant's own patterns too, like the built-in kinds.
+        patterns = await active_patterns(session)
+        masked_texts, values = mask(texts, names=names, extra_patterns=patterns)
         masked = self.provider.external or settings.mask_local
         # Never an e-mail address or phone number, masked or not (D-207).
         sent = list(masked_texts if masked else [strip_contacts(t) for t in texts])
@@ -257,7 +263,15 @@ class Gateway:
             max_tokens=max_tokens,
         )
         log_input = "\n\n".join(f"[{m.role}]\n{t}" for m, t in zip(messages, logged, strict=True))
-        return _Prepared(request, values if masked else {}, masked, log_input, names, events)
+        return _Prepared(
+            request,
+            values if masked else {},
+            masked,
+            log_input,
+            names,
+            counts=kinds_of(values, masked_texts),
+            events=events,
+        )
 
     async def _log(
         self,
@@ -278,6 +292,7 @@ class Gateway:
             provider=self.provider.name,
             masked=prepared.masked,
             masked_values=len(prepared.values),
+            masked_counts=prepared.counts or {},
             masked_input=prepared.log_input,
             latency_ms=int((time.monotonic() - started) * 1000),
             **result,
@@ -613,7 +628,9 @@ class Gateway:
         """
         if not await self.available(session, subject, feature):
             return None
-        masked_texts, values = mask([query], names=())
+        masked_texts, values = mask(
+            [query], names=(), extra_patterns=await active_patterns(session)
+        )
         started = time.monotonic()
         fields: dict[str, object] = {
             "feature": feature,
@@ -622,6 +639,7 @@ class Gateway:
             "model": self.provider.embedding_model,
             "masked": bool(values),
             "masked_values": len(values),
+            "masked_counts": kinds_of(values, masked_texts),
             "masked_input": masked_texts[0],
         }
         try:

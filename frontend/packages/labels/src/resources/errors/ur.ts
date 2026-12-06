@@ -16,6 +16,8 @@ export const ur: LabelResource = {
   'errors.action_link_sign_in_required': 'اس درخواست کو منظور یا مسترد کرنے کے لیے سائن ان کریں۔',
   'errors.action_link_stale': 'یہ لنک بھیجے جانے کے بعد درخواست بدل گئی۔ اسے ایپ میں کھولیں۔',
   'errors.action_link_used': 'یہ لنک پہلے ہی استعمال ہو چکا ہے۔',
+  'errors.ai_mask_pattern_name_taken': 'اس نام کا ایک اور پیٹرن پہلے سے موجود ہے۔',
+  'errors.ai_mask_patterns_too_many': 'آپ زیادہ سے زیادہ {{max}} چھپانے کے پیٹرن رکھ سکتے ہیں۔',
   'errors.ai_output_unsafe':
     'AI کا جواب روک دیا گیا: یہ نقصان دہ مواد کی جانچ میں کامیاب نہیں ہوا۔ دوبارہ کوشش کریں یا خود لکھیں۔',
   'errors.alias_not_found': 'اس نمبر کا کوئی ریکارڈ نہیں جو آپ کھول سکیں۔',
@@ -261,6 +263,8 @@ export const ur: LabelResource = {
   'errors.currency_change_needs_confirmation':
     'بنیادی کرنسی بدلنے کے لیے تصدیق درکار ہے: پہلے سے درج رقمیں پرانی کرنسی میں رہیں گی۔',
   'errors.custom_field_entity_not_found': 'اس قسم کے ریکارڈ کے لیے اپنی مرضی کے خانے دستیاب نہیں۔',
+  'errors.custom_field_in_automation':
+    'جب تک آٹومیشن اسے استعمال کر رہی ہے یہ فیلڈ حساس نہیں بنائی جا سکتی: {{names}} (کل {{total}})۔ پہلے اسے ان اصولوں سے ہٹائیں۔',
   'errors.custom_field_in_use':
     'ریکارڈز میں اس خانے کی قدریں موجود ہیں۔ پرانے ریکارڈز پر رکھنے کے لیے اسے ریٹائر کریں، یا ہٹا دیں: پرانی قدریں تاریخچے میں رہیں گی۔',
   'errors.custom_field_limit_reached':
@@ -361,6 +365,19 @@ export const ur: LabelResource = {
   'errors.field.action_not_offered': 'اس قسم کے ریکارڈ پر یہ کارروائی نہیں ہو سکتی۔',
   'errors.field.address_not_allowed':
     'یہ سرور ایڈریس استعمال نہیں ہو سکتا۔ میل سرور کا عوامی نام استعمال کریں۔',
+  'errors.field.ai_mask_pattern_backreference': 'بیک ریفرنس جیسے \\1 کی اجازت نہیں۔',
+  'errors.field.ai_mask_pattern_empty': 'پیٹرن درج کریں۔',
+  'errors.field.ai_mask_pattern_invalid': 'یہ درست ریگولر ایکسپریشن نہیں۔',
+  'errors.field.ai_mask_pattern_matches_empty': 'پیٹرن خالی متن سے میل نہیں کھانا چاہیے۔',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'دہرایا جانے والا حصہ کوئی اور دہراؤ، انتخاب (|) یا گروپ نہیں رکھ سکتا، جیسے (a+)+ یا (a|b)+: یہ بہت سست ہو سکتا ہے۔',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'گنا ہوا دہراؤ زیادہ سے زیادہ 64 ہو سکتا ہے، جیسے {1,64}۔',
+  'errors.field.ai_mask_pattern_too_long': 'پیٹرن زیادہ سے زیادہ 200 حروف کا ہو سکتا ہے۔',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'زیادہ سے زیادہ ایک کھلا دہراؤ (*، + یا {n,}) استعمال کریں؛ باقیوں کی حد مقرر کریں، جیسے {1,20}۔',
+  'errors.field.ai_mask_pattern_unsupported':
+    'لُک بی ہائنڈ اور اِن لائن فلیگ جیسے (?i) کی اجازت نہیں۔',
   'errors.field.already_has_parent':
     'اس واقعے کا پہلے سے ایک مرکزی واقعہ ہے؛ پہلے اسے وہاں سے ہٹائیں۔',
   'errors.field.already_linked': 'یہ ریکارڈ پہلے سے منسلک ہیں۔',
@@ -429,6 +446,8 @@ export const ur: LabelResource = {
   'errors.field.audience_rule_duplicate': 'یہ اصول پہلے ہی فہرست میں ہے۔',
   'errors.field.auto_close_needs_notifications':
     'خودکار بندش کے لیے درخواست گزاروں کو اطلاعات درکار ہیں: ابھی کوئی ذریعہ درخواست گزاروں کو حل کی اطلاع نہیں دے سکتا۔',
+  'errors.field.automation_field_sealed':
+    'آٹومیشن یہ فیلڈ استعمال نہیں کر سکتی: اس کی قدریں مہر بند ہیں، اور اصول انہیں کھلا رکھے گا۔',
   'errors.field.before_publish': 'ختم کرنے کا وقت شائع کرنے کے بعد ہونا چاہیے۔',
   'errors.field.before_start': 'اختتام آغاز سے پہلے نہیں ہو سکتا۔',
   'errors.field.below_minimum': 'کم از کم {{min}} ہے۔',

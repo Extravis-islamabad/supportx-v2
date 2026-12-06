@@ -17,7 +17,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from app import __version__
 from app.core.body_limit import BodyLimitMiddleware
 from app.core.config import Settings, get_settings
-from app.core.database import Database
+from app.core.database import Database, wait_for_database
 from app.core.errors import ProblemDetail, install_error_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
@@ -136,8 +136,15 @@ async def _start_database(app: FastAPI, settings: Settings) -> None:
     # The request path: statement and client bounds (the HA smoke's failover); workers keep theirs.
     app.state.db = Database.from_settings(settings, request_path=True)
     # A key-encryption key removed while it still wraps data keys would leave tenants' files
-    # and encrypted fields unreadable: refuse to start, naming only key IDs (ADR-050).
-    await check_key_wraps(app.state.db, settings)
+    # and encrypted fields unreadable: refuse to start, naming only key IDs (ADR-050). The one
+    # database query of the start-up: while the database is not there yet (a failover) it is
+    # retried for db_startup_wait_seconds; RemovedKeysInUse and other errors end the start.
+    db = app.state.db
+    await wait_for_database(
+        lambda: check_key_wraps(db, settings),
+        what="key_check",
+        wait_seconds=settings.db_startup_wait_seconds,
+    )
 
 
 async def _start_ops(settings: Settings, meter_provider: MeterProvider | None) -> OpsServer | None:

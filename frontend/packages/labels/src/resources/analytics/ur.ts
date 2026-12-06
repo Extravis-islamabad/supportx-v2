@@ -371,6 +371,9 @@ export const ur: LabelResource = {
   'measure.survey_invite.count': 'بھیجے گئے سروے',
   'measure.survey_invite.count.help':
     'ہر حقیقی سروے ترسیل جو فلٹرز سے مطابقت رکھتی ہو (آزمائشی ترسیلات شمار نہیں ہوتیں)۔',
+  'measure.survey_invite.response_rate': 'جواب کی شرح',
+  'measure.survey_invite.response_rate.help':
+    'بھیجے گئے سرووں میں سے جن کا جواب دیا گیا ان کا تناسب۔',
   'measure.survey_response.count': 'سروے کے جوابات',
   'measure.survey_response.count.help':
     'ہر جواب دیا گیا سروے جو فلٹرز سے مطابقت رکھتا ہو۔ کبھی یہ نہیں کہ کس نے جواب دیا۔',
@@ -824,6 +827,8 @@ export const ur: LabelResource = {
   'reports.pause': 'روکیں',
   'reports.pdf_records_cut':
     'صرف پہلے 1,000 ریکارڈز درج ہیں۔ سب کے لیے Excel یا CSV میں ایکسپورٹ کریں۔',
+  'reports.periods_capped':
+    'جن ادوار میں کوئی ریکارڈ نہیں، وہ صرف پہلے {{periods}} ادوار تک صفر دکھائے جاتے ہیں؛ سب دیکھنے کے لیے تاریخیں محدود کریں۔',
   'reports.quarter_of': 'سہ ماہی {{quarter}} {{year}}',
   'reports.reset': 'ری سیٹ',
   'reports.resume': 'دوبارہ شروع کریں',

@@ -13,6 +13,8 @@ export const en = {
   'errors.action_link_sign_in_required': 'Sign in to approve or reject this request.',
   'errors.action_link_stale': 'The request changed since this link was sent. Open it in the app.',
   'errors.action_link_used': 'This link has already been used.',
+  'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
+  'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
   'errors.ai_output_unsafe':
     "The AI's answer was withheld: it did not pass the check for harmful content. Try again, or write it yourself.",
   'errors.alias_not_found': 'No record you can open has this number now.',
@@ -262,6 +264,8 @@ export const en = {
     'Changing the base currency needs a confirmation: amounts already recorded stay in the old one.',
   'errors.custom_field_entity_not_found':
     'Custom fields are not available for this kind of record.',
+  'errors.custom_field_in_automation':
+    "This field can't be made sensitive while automation uses it: {{names}} (in all {{total}}). Remove it from those rules first.",
   'errors.custom_field_in_use':
     'Records hold values in this field. Retire it to keep it on old records, or remove it: old values stay in the history.',
   'errors.custom_field_limit_reached':
@@ -363,6 +367,19 @@ export const en = {
   'errors.field.action_not_offered': 'This kind of record cannot take this action.',
   'errors.field.address_not_allowed':
     "This server address can't be used. Use the mail server's public name.",
+  'errors.field.ai_mask_pattern_backreference': 'Back-references such as \\1 are not allowed.',
+  'errors.field.ai_mask_pattern_empty': 'Enter a pattern.',
+  'errors.field.ai_mask_pattern_invalid': 'This is not a valid regular expression.',
+  'errors.field.ai_mask_pattern_matches_empty': 'The pattern must not match empty text.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'A repeated part cannot hold another repeat, a choice (|) or a group, such as (a+)+ or (a|b)+: it can be very slow.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'A counted repeat can be at most 64, such as {1,64}.',
+  'errors.field.ai_mask_pattern_too_long': 'A pattern can be at most 200 characters.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'Use at most one open-ended repeat (*, + or {n,}); give the others a limit, such as {1,20}.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'Look-behind and inline flags such as (?i) are not allowed.',
   'errors.field.already_has_parent': 'That incident already has a parent; remove it there first.',
   'errors.field.already_linked': 'These records are already linked.',
   'errors.field.announcement_message_required': 'Write the message people will see.',
@@ -435,6 +452,8 @@ export const en = {
   'errors.field.audience_rule_duplicate': 'This rule is already in the list.',
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
+  'errors.field.automation_field_sealed':
+    "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',

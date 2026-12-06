@@ -15,6 +15,8 @@ export const ar: LabelResource = {
   'errors.action_link_sign_in_required': 'سجّل الدخول للموافقة على هذا الطلب أو رفضه.',
   'errors.action_link_stale': 'تغيّر الطلب منذ إرسال هذا الرابط. افتحه في التطبيق.',
   'errors.action_link_used': 'تم استخدام هذا الرابط من قبل.',
+  'errors.ai_mask_pattern_name_taken': 'يوجد نمط آخر بهذا الاسم.',
+  'errors.ai_mask_patterns_too_many': 'يمكنك إضافة {{max}} نمط إخفاء كحد أقصى.',
   'errors.ai_output_unsafe':
     'حُجبت إجابة الذكاء الاصطناعي لأنها لم تجتز فحص المحتوى الضار. حاول مجددًا أو اكتبها بنفسك.',
   'errors.alias_not_found': 'لا يوجد سجل يمكنك فتحه بهذا الرقم الآن.',
@@ -240,6 +242,8 @@ export const ar: LabelResource = {
   'errors.currency_change_needs_confirmation':
     'يتطلب تغيير العملة الأساسية تأكيدًا: تبقى المبالغ المسجلة سابقًا بالعملة القديمة.',
   'errors.custom_field_entity_not_found': 'الحقول المخصصة غير متاحة لهذا النوع من السجلات.',
+  'errors.custom_field_in_automation':
+    'لا يمكن جعل هذا الحقل حساسًا ما دامت الأتمتة تستخدمه: {{names}} (المجموع {{total}}). أزِله من تلك القواعد أولًا.',
   'errors.custom_field_in_use':
     'تحمل سجلات قيمًا في هذا الحقل. أوقفه ليبقى ظاهرًا في السجلات القديمة، أو احذفه: تبقى القيم القديمة في السجل التاريخي.',
   'errors.custom_field_limit_reached':
@@ -330,6 +334,19 @@ export const ar: LabelResource = {
   'errors.field.action_not_offered': 'لا يمكن تطبيق هذا الإجراء على هذا النوع من السجلات.',
   'errors.field.address_not_allowed':
     'لا يمكن استخدام عنوان الخادم هذا. استخدم الاسم العام لخادم البريد.',
+  'errors.field.ai_mask_pattern_backreference': 'المراجع الخلفية مثل \\1 غير مسموح بها.',
+  'errors.field.ai_mask_pattern_empty': 'أدخل نمطًا.',
+  'errors.field.ai_mask_pattern_invalid': 'هذا ليس تعبيرًا نمطيًا صالحًا.',
+  'errors.field.ai_mask_pattern_matches_empty': 'يجب ألا يطابق النمط نصًا فارغًا.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'لا يمكن أن يحتوي الجزء المتكرر على تكرار آخر أو خيار (|) أو مجموعة، مثل (a+)+ أو (a|b)+: قد يكون ذلك بطيئًا جدًا.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'يمكن أن يصل التكرار المعدود إلى 64 كحد أقصى، مثل {1,64}.',
+  'errors.field.ai_mask_pattern_too_long': 'يمكن أن يتكون النمط من 200 حرف كحد أقصى.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'استخدم تكرارًا مفتوحًا واحدًا على الأكثر (* أو + أو {n,})؛ وحدّد للبقية حدًا، مثل {1,20}.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'النظر إلى الخلف والعلامات المضمّنة مثل (?i) غير مسموح بها.',
   'errors.field.already_has_parent': 'لهذا الحادث حادث رئيسي بالفعل؛ أزله من هناك أولًا.',
   'errors.field.already_linked': 'هذان السجلان مرتبطان بالفعل.',
   'errors.field.announcement_message_required': 'اكتب الرسالة التي سيراها الناس.',
@@ -393,6 +410,8 @@ export const ar: LabelResource = {
   'errors.field.audience_rule_duplicate': 'هذه القاعدة موجودة بالفعل في القائمة.',
   'errors.field.auto_close_needs_notifications':
     'يحتاج الإغلاق التلقائي إلى إشعارات مقدّمي الطلبات: لا توجد بعد قناة تُبلغ مقدّمي الطلبات بالحل.',
+  'errors.field.automation_field_sealed':
+    'لا يمكن للأتمتة استخدام هذا الحقل: قيمه مختومة، والقاعدة ستحفظها بلا تشفير.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',
   'errors.field.before_start': 'لا يمكن أن تسبق النهاية البداية.',
   'errors.field.below_minimum': 'الحد الأدنى هو {{min}}.',

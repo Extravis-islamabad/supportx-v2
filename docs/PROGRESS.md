@@ -41,6 +41,11 @@
 
 ### Known gaps
 
+- **A legacy workflow waiting on a now-sealed date field (option A, lane A and lane C,
+  2026-12-06):** a wait timed by a field (`until_field`) keeps its wake-up time, derived from the
+  record's opened date, in the instance state and the step log; the scheduler needs it. New or
+  edited workflows can no longer name a sealed field (`automation_field_sealed`), and
+  `tooling.sealed_automation_report` lists the legacy ones to fix.
 - **AI harmful-output check on staff streams (REQ-AI-022, #668; chosen, lane B and the
   coordinator 2026-12-06):** staff streams: the word list runs before every piece is sent (a
   64-character tail held back); the model's verdict comes at the end and may withdraw text a
@@ -447,6 +452,43 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     is a documented rclone copy ([deployment.md](deployment.md), Profiles). Still open: the
     file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
     usage statistics (its golden file unchanged here; fix in its own PR).
+- [ ] **R1: PG primary node-loss failover (lane B, 2026-12-06, branch `fix/pg-failover-ha`).**
+  The HA smoke step "Losing the node with PostgreSQL's primary keeps a signed-in session
+  writing" failed in nightlies **45407944540** (11-24) and **47020531675** (12-03). Causes: the
+  Valkey master sat on the stopped node in every red run (node-loss.sh never placed it); the
+  node was stopped while the previous step's returned node was still starting copies; the API
+  (its start-up key check) and Keycloak (JDBC at boot) exited when the database was briefly
+  unreachable (`-rw` has no endpoint for about 24 s); PgBouncer kept a failed login for 15 s
+  (`server_login_retry`) and its pooled connections to the dead primary stalled 10.1 s, past
+  the test's 10 s request limit; the Barman Cloud plugin's leader hand-over held the operator's
+  reconcile about 9 s. Fixes:
+  - [x] the API's start-up waits for the database (`wait_for_database`, capped back-off, at most
+    `db_startup_wait_seconds` = 300; RemovedKeysInUse and other errors still end the start);
+    API startupProbe 400 s;
+  - [x] Keycloak: init container `wait-for-database` (`tooling/wait_for_db.py`, backend image, no
+    new image) and a 6-minute startupProbe;
+  - [x] Pooler: `server_login_retry 2`, `tcp_keepalive 1`, `tcp_keepidle 5`, `tcp_keepintvl 2`,
+    `tcp_keepcnt 3` (values `postgresql.cnpg.pooler.*`; all in CloudNativePG 1.30's allowed list);
+  - [x] the plugin preferably off database primaries' nodes (`prereqs.sh`); its lease can't be
+    shortened (no chart value, no flag). Residual: 0 s, or about 10 s (up to ~20 s) when its
+    leader shares the lost node ([deployment.md](deployment.md), Profiles);
+  - [x] tests: node-loss.sh waits for the whole release to settle and moves the Valkey master off
+    the node first; failover writes get a 20 s request limit (the trace keeps each duration);
+    new `make cluster-ha-combined-node-loss` stops one node with both the primary and the Valkey
+    master on purpose and prints the measured time-to-write (budget 150 s for now);
+  - [x] proof: three green HA dispatches in a row on this branch (47651465354, 47660213949,
+    47664329233; the last two HA-only through the new `only: ha-smoke` dispatch input). Combined
+    node loss wrote again after 86 s, 50 s and 57 s (PostgreSQL promoted after 36–44 s, Valkey
+    after 12–13 s); the combined budget is tightened from 150 s to 120 s. The HA job takes about
+    5.5 minutes longer than before (33 against 28).
+  - **Question for the product owner (post-R1, backup architecture):** WAL archiving without the
+    Barman Cloud plugin (for example CloudNativePG's volume snapshots plus an archiver outside the
+    operator's reconcile path), so a plugin outage can never hold a failover.
+- **HA nightly watch list (lane B, 2026-12-06): reds seen once, not yet explained or fixed.**
+  - The SeaweedFS-leader step (`make cluster-ha-objects-node-loss`), 12-01, run 46748271041.
+  - The HA install (`make deploy-ha`), 11-19.
+  - The fan-out's NATS-connect hang, 12-06, run 47591517864 attempt 1 (attempt 2 green); the
+    bounded first connect is #588.
 - [x] **REQ-SEC-039 AC1 and AC3 (2026-12-06, lane B, branch `feat/sec-039-tls`).**
   **AC1, TLS 1.1 refused:** every shipped Traefik HelmChartConfig sets the `default` TLSOption
   (`minVersion: VersionTLS12`, ECDHE with AES-GCM/ChaCha20 for TLS 1.2), the only option
