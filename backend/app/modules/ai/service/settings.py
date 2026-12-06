@@ -55,6 +55,7 @@ def defaults(tenant_id: uuid.UUID) -> AiSettings:
         mask_local=False,
         log_retention_days=30,
         summary_sources=None,
+        store_text=True,  # 0214's server default: call text kept (REQ-AI-032 AC3 turns it off)
         version=1,
         updated_by=None,
     )
