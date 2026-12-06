@@ -9,7 +9,7 @@
 Reversible: the downgrade refuses while any tenant has a pattern (rule 5h), then drops both.
 
 Revision ID: 0217
-Revises: 0206 (re-pointed to main's head at its queue turn)
+Revises: 0225 (main's head at the merge of main, 2026-12-06; re-pointed again at its queue turn)
 Created: 2026-12-01
 """
 
@@ -23,7 +23,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0217"
-down_revision: str | None = "0206"  # re-pointed to main's head at its queue turn
+down_revision: str | None = "0225"  # main's head now (re-pointed again at its queue turn)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -55,7 +55,7 @@ def upgrade() -> None:
         sa.Column("pattern", sa.String(length=200), nullable=False),
         sa.Column("enabled", sa.Boolean(), server_default=sa.text("true"), nullable=False),
         *_audit_columns(),
-        sa.Column("version", sa.Integer(), server_default="1", nullable=False),
+        sa.Column("version", sa.BigInteger(), server_default="1", nullable=False),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.CheckConstraint(
             "length(name) BETWEEN 1 AND 80", name=op.f(f"ck_{PATTERNS}_name_length")
