@@ -45,6 +45,7 @@ from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import (
     CompiledReport,
     compile_report,
+    records_of,
     withhold_small_groups,
 )
 from app.modules.analytics.service.naming import Namer, field_label, measure_label
@@ -316,7 +317,8 @@ class _Job:
             # D-199: one row is one person's answer; protected answers are never listed.
             where = and_(where, self.source.small_groups.counted.is_(None))
         statement = (
-            self.source.rows.where(where)
+            records_of(self.compiled, self.source)
+            .where(where)
             .with_only_columns(*[fields[n].column for n in names], maintain_column_froms=True)
             .order_by(*self._record_order(names))
             .limit(limit)

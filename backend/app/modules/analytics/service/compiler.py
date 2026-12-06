@@ -69,6 +69,11 @@ class CompiledReport:
     minimum_group: int | None = None
     # The zone the dates were read in: the caller's, or the tenant's for anonymous results.
     zone: str | None = None
+    # The rows the report was compiled over: the source's, narrowed by `check_people` to the
+    # viewer's own groups when DSH-040 says so. A reader of the records behind the report (a
+    # records export, the records view) reads these, never the caller's un-narrowed source
+    # (lane B's review of #777, 2026-12-06).
+    rows: Select[Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -588,7 +593,13 @@ def compile_report(
         tuple(specs),
         minimum_group=small.minimum if small is not None else None,
         zone=zone,
+        rows=source.rows,
     )
+
+
+def records_of(compiled: CompiledReport, source: ReportingSource) -> Select[Any]:
+    """The rows behind a compiled report: as narrowed when it was compiled (DSH-040)."""
+    return compiled.rows if compiled.rows is not None else source.rows
 
 
 def _order(
