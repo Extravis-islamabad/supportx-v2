@@ -147,7 +147,8 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
   mapping by position; `POST /api/v1/assets/imports?mapping=...` takes the mapping as a JSON
   array with one field per file column, in order (`""` = don't import, `custom.<key>` for a
   custom field), for example `["name","","product","custom.cost_centre"]`. It must have one
-  entry per column of the file's first row. Without it the headings must be the standard ones (Name,
+  entry per column of the file's first row, empty cells at its end included (send `""` for
+  each; the preview's headings show how many there are). Without it the headings must be the standard ones (Name,
   Product, Asset tag, Serial number, Barcode, Site, Location, Vendor, Acquired on, Warranty
   expires on, Expires on, Description, Cost centre, GL code, Purchase price, Purchase tax,
   Currency).
