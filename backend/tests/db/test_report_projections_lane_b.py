@@ -191,6 +191,14 @@ async def test_the_reporting_role_reads_the_views_and_not_the_people_or_type_tab
                 view,
             )
         )[0]["w"], view
+    # Every view is a security barrier: no outer condition runs before its own filter.
+    barrier = await world.sql(
+        "SELECT c.relname AS t, coalesce(c.reloptions, '{}') AS options FROM pg_class c"
+        " WHERE c.relname = ANY($1::text[])",
+        list(VIEWS),
+    )
+    assert {r["t"] for r in barrier} == set(VIEWS)
+    assert all("security_barrier=true" in r["options"] for r in barrier), barrier
     # And as the role itself, in a report session: the view reads, the people table refuses.
     async with _report(world, world.a) as report:
         await report.execute(sa.text(f"SELECT count(*) FROM {PERSON}"))  # noqa: S608 - a fixed view name
