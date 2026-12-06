@@ -185,6 +185,9 @@ describe('Admin › SLA › Policies', () => {
       name: 'Key requesters',
       enabled: true,
       targets: [{ kind: 'resolution', priority: 'p1', amount: 2, unit: 'hours', source: 'site' }],
+      // WP-048a S1: tenant-wide (no sites) and the record type's approval default (REQ-SLA-007, -017).
+      site_ids: [],
+      approval_pauses: null,
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });

@@ -211,6 +211,8 @@ def snapshot(record: WorkItem, changes: Mapping[str, Any] | None = None) -> dict
     # the SLA sees "awaiting approval" as open work, not a pause.
     if record.sla_counts_approval and values["status"] == AWAITING_APPROVAL:
         values["status_category"] = StatusCategory.OPEN.value
+    # REQ-SLA-017: an SLA policy may let a pending approval count; the clock asks this.
+    values["approval_pending"] = values["status"] == AWAITING_APPROVAL
     return values
 
 

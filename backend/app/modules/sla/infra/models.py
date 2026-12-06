@@ -195,6 +195,8 @@ class SlaPolicy(TenantEntity):
         CheckConstraint(_RECORD_TYPE, name="record_type_code"),
         CheckConstraint("length(btrim(name)) BETWEEN 1 AND 200", name="name_length"),
         CheckConstraint("NOT fallback OR (conditions IS NULL AND enabled)", name="fallback_shape"),
+        # WP-048a S1: the fallback is the tenant's, never one site's (REQ-SLA-007).
+        CheckConstraint("NOT fallback OR cardinality(site_ids) = 0", name="fallback_tenant_wide"),
         Index(
             "uq_sla_policies_tenant_type_fallback",
             "tenant_id",
@@ -230,6 +232,12 @@ class SlaPolicy(TenantEntity):
     pausing: Mapped[list[str]] = mapped_column(
         ARRAY(String(20)), server_default="{first_response,resolution}"
     )
+    # WP-048a S1 (0229): the sites it is limited to (REQ-SLA-007; empty: tenant-wide), and whether
+    # a pending approval pauses its resolution clock (REQ-SLA-017; null: the type's default).
+    site_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(Uuid), server_default=text("'{}'::uuid[]")
+    )
+    approval_pauses: Mapped[bool | None]
 
 
 class SlaPolicyTarget(TenantKeyed, Base):
@@ -518,3 +526,82 @@ class SlaEscalationRun(TenantKeyed, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+
+
+SITE_MODES = ("tenant", "own", "copy")
+
+
+class SlaSiteMode(TenantKeyed, Base):
+    """A site's SLA policies (REQ-SLA-007): the tenant-wide ones, its own, or its own copy.
+
+    No row: the tenant-wide ones. `own` and `copy` check the site's policies first.
+    """
+
+    __tablename__ = "sla_site_modes"
+    __table_args__ = (CheckConstraint("mode IN ('tenant', 'own', 'copy')", name="mode_code"),)
+
+    site_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    mode: Mapped[str] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+    created_by: Mapped[uuid.UUID | None]
+    updated_by: Mapped[uuid.UUID | None]
+    version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+
+
+class SlaBreachReason(TenantEntity):
+    """One reason an assignee may give for a breach (REQ-SLA-021); disabled, never deleted."""
+
+    __tablename__ = "sla_breach_reasons"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_sla_breach_reasons_tenant_id_id"),
+        CheckConstraint("jsonb_typeof(labels) = 'object' AND labels ? 'en'", name="labels_english"),
+        Index("ix_sla_breach_reasons_tenant_position", "tenant_id", "position"),
+    )
+
+    labels: Mapped[dict[str, str]] = mapped_column(JSONB)
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    position: Mapped[int] = mapped_column(Integer, server_default="0")
+
+
+class SlaTenantSettings(TenantKeyed, Base):
+    """Tenant-wide SLA settings (WP-048a S1): ask for breach reasons; pause escalation messages.
+
+    REQ-SLA-021 (off by default) and REQ-SLA-026 (until when, why, who; never open-ended).
+    """
+
+    __tablename__ = "sla_tenant_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "(escalations_paused_until IS NULL) = (escalations_pause_reason IS NULL)",
+            name="pause_whole",
+        ),
+    )
+
+    ask_breach_reason: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    escalations_paused_until: Mapped[datetime | None]
+    escalations_pause_reason: Mapped[str | None] = mapped_column(String(500))
+    escalations_paused_by: Mapped[uuid.UUID | None]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+    updated_by: Mapped[uuid.UUID | None]
+    version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+
+
+class SlaRecordBreachReason(TenantKeyed, Base):
+    """The reason given for a record's breach (REQ-SLA-021 AC3: a report field); one per record."""
+
+    __tablename__ = "sla_record_breach_reasons"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "reason_id"],
+            ["sla_breach_reasons.tenant_id", "sla_breach_reasons.id"],
+            name="fk_sla_record_breach_reasons_reason",
+        ),
+        Index("ix_sla_record_breach_reasons_tenant_reason", "tenant_id", "reason_id"),
+    )
+
+    record_type: Mapped[str] = mapped_column(String(30), primary_key=True)
+    record_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    reason_id: Mapped[uuid.UUID]
+    given_by: Mapped[uuid.UUID | None]
+    given_at: Mapped[datetime]
