@@ -377,6 +377,8 @@ export const en = {
   'measure.survey_invite.count': 'Surveys sent',
   'measure.survey_invite.count.help':
     'Every real survey sending that matches the filters (test sendings never count).',
+  'measure.survey_invite.response_rate': 'Response rate',
+  'measure.survey_invite.response_rate.help': 'Share of the surveys sent that were answered.',
   'measure.survey_response.count': 'Survey responses',
   'measure.survey_response.count.help':
     'Every answered survey that matches the filters. Never who answered.',
@@ -831,6 +833,8 @@ export const en = {
   'reports.pause': 'Pause',
   'reports.pdf_records_cut':
     'Only the first 1,000 records are listed. Export to Excel or CSV for all of them.',
+  'reports.periods_capped':
+    'Periods with no records are shown as zero for the first {{periods}} periods only; narrow the dates to see them all.',
   'reports.quarter_of': 'Q{{quarter}} {{year}}',
   'reports.reset': 'Reset',
   'reports.resume': 'Resume',

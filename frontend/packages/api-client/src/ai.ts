@@ -120,3 +120,79 @@ export function useAiOutcome() {
       ),
   });
 }
+
+// WP-059a S2b (REQ-AI-019): the tenant's own masking patterns and the masking report.
+
+export type MaskPattern = components['schemas']['MaskPatternOut'];
+export type MaskReportRow = components['schemas']['MaskReportRowOut'];
+
+export function useMaskPatterns(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.ai.maskPatterns,
+    queryFn: () => call(api.GET('/api/v1/ai/mask-patterns')),
+    enabled,
+  });
+}
+
+/** Add a pattern (one Idempotency-Key per form); refusals come back by field. */
+export function useAddMaskPattern() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (body: { name: string; pattern: string }) =>
+      call(
+        api.POST('/api/v1/ai/mask-patterns', {
+          params: { header: { 'Idempotency-Key': crypto.randomUUID() } },
+          body: { ...body, enabled: true },
+        }),
+      ),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.ai.maskPatterns }),
+  });
+}
+
+/** Switch a pattern on or off (If-Match). */
+export function useToggleMaskPattern() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pattern, enabled }: { pattern: MaskPattern; enabled: boolean }) =>
+      call(
+        api.PATCH('/api/v1/ai/mask-patterns/{pattern_id}', {
+          params: { path: { pattern_id: pattern.id }, header: ifMatch(pattern.version) },
+          body: { enabled },
+        }),
+      ),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.ai.maskPatterns }),
+  });
+}
+
+/** Remove a pattern (If-Match). */
+export function useRemoveMaskPattern() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (pattern: MaskPattern) =>
+      call(
+        api.DELETE('/api/v1/ai/mask-patterns/{pattern_id}', {
+          params: { path: { pattern_id: pattern.id }, header: ifMatch(pattern.version) },
+        }),
+      ),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.ai.maskPatterns }),
+  });
+}
+
+/** What a pattern would mask in sample text; nothing is stored. */
+export function useTryMaskPattern() {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (body: { pattern: string; sample: string }) =>
+      call(api.POST('/api/v1/ai/mask-patterns/try', { body })),
+  });
+}
+
+/** Counts of masked values by day, feature and kind, never the values (REQ-AI-019 AC2). */
+export function useMaskingReport(days: number, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.ai.maskingReport(days),
+    queryFn: () => call(api.GET('/api/v1/ai/masking-report', { params: { query: { days } } })),
+    enabled,
+  });
+}

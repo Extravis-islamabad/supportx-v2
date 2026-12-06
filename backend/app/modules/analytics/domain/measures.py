@@ -231,6 +231,19 @@ FLOW: Mapping[str, MeasureSpec] = MappingProxyType({m.code: m for m in FLOW_MEAS
 # reports); their own measures (fulfilment time, change success ...) come with their modules.
 COUNT_ONLY: tuple[MeasureSpec, ...] = (MeasureSpec("count", MeasureKind.COUNT, Unit.COUNT),)
 
+# Survey sendings (REQ-RPT-018 AC1): the response rate is the sendings answered over the sendings
+# made, per group (per survey, say), so several surveys in one report each get their own rate.
+SURVEY_INVITE_MEASURES: tuple[MeasureSpec, ...] = (
+    *COUNT_ONLY,
+    MeasureSpec(
+        "response_rate",
+        MeasureKind.RATE,
+        Unit.PERCENT,
+        Better.UP,
+        where={"field": "answered", "op": "eq", "value": True},
+    ),
+)
+
 # Assets' money (WP-049b S2, REQ-AST-036..038): the sum of each asset's book value today and of
 # its total cost of ownership. Their fields exist only for those who may see money
 # (assets.view_financials), so the measures, and the reports using them, are offered to them
@@ -359,6 +372,7 @@ MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
         "asset": MappingProxyType({m.code: m for m in ASSET_MEASURES}),
         "change": MappingProxyType({m.code: m for m in CHANGE_MEASURES}),
         "release": MappingProxyType({m.code: m for m in RELEASE_MEASURES}),
+        "survey_invite": MappingProxyType({m.code: m for m in SURVEY_INVITE_MEASURES}),
         **{
             entity: MappingProxyType({m.code: m for m in COUNT_ONLY})
             # The CMDB's two sources (lane B's #606): how many, by what; no measure of their own.
@@ -368,7 +382,6 @@ MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
                 "problem",
                 "cmdb_ci",
                 "cmdb_relationship",
-                "survey_invite",
                 "survey_response",
                 "survey_answer",
             )

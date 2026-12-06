@@ -824,6 +824,24 @@ describe('Reports', () => {
       expect(others.textContent).toContain('3');
     });
 
+    it('REQ-RPT-028: says when empty periods were filled only up to the cap, never otherwise', async () => {
+      api({
+        routes: routes({
+          'POST /api/v1/reports/run': { body: { ...RESULT, periods_capped: true } },
+        }),
+      });
+      render(<App />);
+      const note = await screen.findByTestId('report-periods-capped');
+      expect(note.textContent).toContain('400');
+      expect(note.textContent).toContain('zero');
+      restore();
+      cleanup();
+      api({ routes: routes() });
+      render(<App />);
+      await screen.findByTestId('report-total');
+      expect(screen.queryByTestId('report-periods-capped')).toBeNull();
+    });
+
     it('BUG-04: values inside Arabic text are isolated, so numbers keep their place', async () => {
       api({ me: ARABIC, routes: routes() });
       render(<App />);

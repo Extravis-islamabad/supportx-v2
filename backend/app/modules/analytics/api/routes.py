@@ -152,6 +152,13 @@ class ReportResultOut(BaseModel):
             "measures that do not add up (averages, rates) and when the totals are withheld."
         ),
     )
+    periods_capped: bool = Field(
+        default=False,
+        description=(
+            "Empty periods were added as zero only up to the cap (REQ-RPT-028 AC1); the screen "
+            "says which periods are filled."
+        ),
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -196,6 +203,7 @@ class ReportResultOut(BaseModel):
                 for r in result.subtotals
             ],
             others=list(result.others) if result.others is not None else None,
+            periods_capped=result.periods_capped,
         )
 
 
