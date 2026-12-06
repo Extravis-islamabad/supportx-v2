@@ -2,6 +2,7 @@
 
 # ruff: noqa: DTZ001 - grouping keys are naive wall-clock times in the report's zone, on purpose
 
+import time
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -145,3 +146,38 @@ def test_bounds_come_from_and_groups_never_from_an_or() -> None:
         }
     )
     assert filter_bounds(either, "created_at", now) == (None, None)
+
+
+def test_a_far_bound_stops_at_the_cap_at_once() -> None:
+    """Lane A's review of #778: `created_at < 9999-12-31` by day never walks millions of days."""
+    started = time.perf_counter()
+    filled = fill_periods(
+        [(datetime(2026, 1, 1), 1)],
+        bucket=DateBucket.DAY,
+        measures=[COUNT],
+        bounds=(datetime(2026, 1, 1), datetime(9999, 12, 31)),
+        week_start="monday",
+    )
+    assert time.perf_counter() - started < 0.5
+    assert filled.capped
+    assert len(filled.rows) == MAX_PERIODS
+    assert filled.rows[0] == (datetime(2026, 1, 1), 1)
+
+
+def test_lte_a_plain_date_includes_that_day() -> None:
+    now = datetime(2026, 12, 6, tzinfo=ZONE)
+    upto = _definition(
+        group_by=[{"field": "created_at", "bucket": "day"}],
+        filter={
+            "and": [
+                {"field": "created_at", "op": "gte", "value": "2026-11-01"},
+                {"field": "created_at", "op": "lte", "value": "2026-11-03"},
+            ]
+        },
+    )
+    low, high = filter_bounds(upto, "created_at", now)
+    assert (low, high) == (datetime(2026, 11, 1), datetime(2026, 11, 4))
+    filled = fill_periods(
+        [], bucket=DateBucket.DAY, measures=[COUNT], bounds=(low, high), week_start="monday"
+    )
+    assert [r[0] for r in filled.rows] == [datetime(2026, 11, d) for d in (1, 2, 3)]

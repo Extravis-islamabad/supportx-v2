@@ -97,6 +97,17 @@ def _local(value: Any, zone: ZoneInfo) -> datetime | None:  # noqa: ANN401 - a f
     return moment.astimezone(zone).replace(tzinfo=None)
 
 
+def _inclusive(value: Any, zone: ZoneInfo) -> datetime | None:  # noqa: ANN401 - a filter's JSON value
+    """An `lte` bound as an exclusive one: the day after a plain date, else just after it."""
+    moment = _local(value, zone)
+    if moment is None:
+        return None
+    plain_date = isinstance(value, date) and not isinstance(value, datetime)
+    if isinstance(value, str) and len(value) == len("2026-12-06"):
+        plain_date = True
+    return moment + (timedelta(days=1) if plain_date else timedelta(microseconds=1))
+
+
 def _conditions(node: FilterNode | None) -> Iterator[FilterCondition]:
     """The conditions every record must meet: the top level and its AND groups (never an OR)."""
     if isinstance(node, FilterCondition):
@@ -106,44 +117,60 @@ def _conditions(node: FilterNode | None) -> Iterator[FilterCondition]:
             yield from _conditions(child)
 
 
+_RELATIVE = frozenset(
+    {
+        Op.TODAY,
+        Op.YESTERDAY,
+        Op.THIS_WEEK,
+        Op.LAST_WEEK,
+        Op.THIS_MONTH,
+        Op.LAST_MONTH,
+        Op.LAST_N_DAYS,
+    }
+)
+
+
+def _bounds_of(
+    condition: FilterCondition, now: datetime, zone: ZoneInfo
+) -> tuple[datetime | None, datetime | None]:
+    """[low, high) one condition puts on its field; (None, None) when it bounds nothing."""
+    op, value = condition.op, condition.value
+    if op in {Op.GT, Op.GTE}:
+        return _local(value, zone), None
+    if op == Op.LT:
+        return None, _local(value, zone)
+    if op == Op.LTE:
+        # Up to and including: a plain date's whole day, an instant itself (lane A).
+        return None, _inclusive(value, zone)
+    if op == Op.BETWEEN and isinstance(value, list) and len(value) == 2:  # noqa: PLR2004 - [low, high]
+        return _local(value[0], zone), _local(value[1], zone)
+    if op in _RELATIVE:
+        start, end = relative_range(op, now, value if isinstance(value, int) else None)
+        return _local(start, zone), _local(end, zone)
+    return None, None
+
+
 def filter_bounds(
     definition: ReportDefinition, field: str, now: datetime
 ) -> tuple[datetime | None, datetime | None]:
     """[low, high) wall-clock bounds the filter puts on `field`; `now` is in the report's zone."""
     zone = now.tzinfo if isinstance(now.tzinfo, ZoneInfo) else ZoneInfo("UTC")
-    low: datetime | None = None
-    high: datetime | None = None
-
-    def tighten(new_low: datetime | None, new_high: datetime | None) -> None:
-        nonlocal low, high
-        if new_low is not None and (low is None or new_low > low):
-            low = new_low
-        if new_high is not None and (high is None or new_high < high):
-            high = new_high
-
+    lows: list[datetime] = []
+    highs: list[datetime] = []
     for condition in _conditions(definition.filter):
         if condition.field != field:
             continue
-        op, value = condition.op, condition.value
-        if op in {Op.GT, Op.GTE}:
-            tighten(_local(value, zone), None)
-        elif op in {Op.LT, Op.LTE}:
-            tighten(None, _local(value, zone))
-        elif op == Op.BETWEEN and isinstance(value, list) and len(value) == 2:  # noqa: PLR2004 - [low, high]
-            tighten(_local(value[0], zone), _local(value[1], zone))
-        elif op in {
-            Op.TODAY,
-            Op.YESTERDAY,
-            Op.THIS_WEEK,
-            Op.LAST_WEEK,
-            Op.THIS_MONTH,
-            Op.LAST_MONTH,
-            Op.LAST_N_DAYS,
-        }:
-            days = value if isinstance(value, int) else None
-            start, end = relative_range(op, now, days)
-            tighten(_local(start, zone), _local(end, zone))
-    return low, high
+        low, high = _bounds_of(condition, now, zone)
+        if low is not None:
+            lows.append(low)
+        if high is not None:
+            highs.append(high)
+    return (max(lows) if lows else None), (min(highs) if highs else None)
+
+
+def _later(starts: Sequence[datetime], period: datetime) -> list[datetime]:
+    """The real periods from `period` on, in order."""
+    return [p for p in starts if p >= period]
 
 
 def fill_periods(
@@ -175,12 +202,17 @@ def fill_periods(
     capped = False
     period = first
     while period <= last:
+        if filled >= MAX_PERIODS:
+            # Past the cap no empty period is added, so the walk stops here: the real rows still
+            # to come keep their places, and a far bound (`< 9999-12-31`) costs nothing more
+            # (lane A's review of #778: never millions of steps on the event loop).
+            capped = True
+            out.extend(found[p] for p in _later(starts, period))
+            break
         if period in found:
             out.append(found[period])
-        elif filled < MAX_PERIODS:
-            out.append((period, *empty))
         else:
-            capped = True
+            out.append((period, *empty))
         filled += 1
         period = next_period(period, bucket)
     # A row whose key is not a period start (an empty date: "not set") keeps its place last.
