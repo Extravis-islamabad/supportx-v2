@@ -15,6 +15,8 @@ import {
   exportColumns,
   failureText,
   LIST_TOTAL_CAP,
+  mergeMovingText,
+  mergeRefusalText,
   MONEY_COLUMNS,
   problemsCsv,
   reasonText,
@@ -312,6 +314,98 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
       merged_version: 3,
       choices: { name: 'merged' },
     });
+  });
+
+  it('the merge preview says what moves, in words (R1: loans and bookings)', () => {
+    // English plurals as i18next picks them: `_one` for 1, `_other` otherwise.
+    const plural = ((key: string, params: Record<string, string | number> = {}) => {
+      const words = en as Record<string, string>;
+      const count = params.count;
+      const found =
+        words[key] ??
+        (typeof count === 'number' ? words[`${key}_${count === 1 ? 'one' : 'other'}`] : undefined);
+      return (found ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+        String(params[name] ?? ''),
+      );
+    }) as never;
+    expect(mergeMovingText(plural, undefined)).toBeNull();
+    expect(mergeMovingText(plural, { loans: 0, bookings: 0 })).toBeNull();
+    expect(mergeMovingText(plural, { loans: 1, bookings: 2 })).toBe(
+      '1 open loan and 2 bookings will move to the asset you keep.',
+    );
+    expect(mergeMovingText(plural, { loans: 1, bookings: 0 })).toBe(
+      '1 open loan will move to the asset you keep.',
+    );
+    expect(mergeMovingText(plural, { loans: 0, bookings: 1 })).toBe(
+      '1 booking will move to the asset you keep.',
+    );
+    const text = mergeRefusalText(
+      t,
+      {
+        code: 'asset_merge_booking_clash',
+        params: {
+          asset: 'AST-1',
+          starts_at: '2026-12-07T09:00:00Z',
+          ends_at: '2026-12-08T09:00:00Z',
+        },
+      },
+      (iso) => `<${iso.slice(0, 10)}>`,
+    );
+    expect(text).toContain('AST-1 is already booked from <2026-12-07> to <2026-12-08>');
+    expect(text).not.toContain('asset_merge');
+    const held = mergeRefusalText(
+      t,
+      { code: 'asset_merge_survivor_held', params: { asset: 'AST-1', holder_kind: 'user' } },
+      String,
+    );
+    expect(held).toContain('AST-1 is already held by someone else');
+    expect(held).not.toContain('user');
+    expect(mergeRefusalText(t, { code: 'asset_merge_no_such_code' }, String)).toBe(
+      en['errors.bad_request'],
+    );
+  });
+
+  it('the merge dialog shows what will move, and a refusal holds the merge back', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fields = [
+      { field: 'name', survivor: 'Laptop 1', merged: 'Laptop 2', side: 'survivor', hidden: false },
+    ];
+    let refusal: { code: string; params: Record<string, string> } | null = null;
+    const fake = assetsApi({
+      routes: {
+        'GET /api/v1/assets/merge-preview': () => ({
+          body: {
+            survivor: ONE,
+            merged: TWO,
+            swapped: false,
+            fields,
+            moving: { loans: 1, bookings: 2 },
+            refusal,
+          },
+        }),
+        'GET /api/v1/procurement/vendors': {
+          body: { items: [], next_cursor: null, has_more: false },
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await pickBoth();
+    fireEvent.click(screen.getByTestId('assets-merge-open'));
+    const moving = await screen.findByTestId('asset-merge-moving');
+    expect(moving.textContent).toBe('1 open loan and 2 bookings will move to the asset you keep.');
+    expect(screen.queryByTestId('asset-merge-refusal')).toBeNull();
+    refusal = {
+      code: 'asset_merge_both_on_loan',
+      params: { asset: 'AST-2', merged: 'AST-1' },
+    };
+    fireEvent.click(screen.getByTestId('asset-merge-swap')); // the other way round: refused
+    const refused = await screen.findByTestId('asset-merge-refusal');
+    expect(refused.textContent).toContain('AST-2 and AST-1 are both on loan');
+    expect(refused.textContent).not.toContain('asset_merge');
+    expect(screen.queryByTestId('asset-merge-moving')).toBeNull();
+    const ok = screen.getByTestId('asset-merge-confirm');
+    expect(ok.hasAttribute('disabled') || ok.getAttribute('aria-disabled') === 'true').toBe(true);
   });
 
   it('merge needs exactly two assets picked', async () => {

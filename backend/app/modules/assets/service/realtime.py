@@ -447,10 +447,11 @@ ROUTES = [
         ("assets.consumable.changed", "assets.stock.moved", "assets.stock.low"),
         _consumable_changed,
     ),
-    RealtimeRoute(("assets.booking.changed",), _booking_changed),
+    # A merge moving a booking or a loan (REQ-AST-052, R1) refreshes the same screens.
+    RealtimeRoute(("assets.booking.changed", "assets.booking.moved"), _booking_changed),
     # Minimum-stock rules are set-up, like the catalogue: every asset screen refetches.
     RealtimeRoute(("assets.stock_rule.changed",), _catalogue_changed),
-    RealtimeRoute(("assets.loan.changed",), _loan_changed),
+    RealtimeRoute(("assets.loan.changed", "assets.loan.moved"), _loan_changed),
     RealtimeRoute(("assets.group.changed",), _group_changed),
     RealtimeRoute(("assets.catalogue.changed", "assets.product.changed"), _catalogue_changed),
     RealtimeRoute(("assets.asset.changed",), _asset_changed),

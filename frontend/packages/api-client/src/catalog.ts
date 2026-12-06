@@ -20,6 +20,8 @@ export type CatalogQuestionAudience = components['schemas']['QuestionAudience'];
 export type CatalogSettings = components['schemas']['CatalogSettingsOut'];
 export type CatalogStarter = components['schemas']['CatalogStarterOut'];
 export type CatalogStarterPublished = components['schemas']['CatalogStarterPublishOut'];
+export type CatalogAudience = components['schemas']['AudienceOut'];
+export type CatalogAudienceRule = components['schemas']['AudienceRuleIn'];
 
 export const catalogKeys = {
   all: serviceRequestKeys.catalog,
@@ -30,6 +32,7 @@ export const catalogKeys = {
   categories: serviceRequestKeys.categories,
   settings: ['catalog', 'settings'] as const,
   starter: ['catalog', 'starter'] as const,
+  audience: (kind: 'item' | 'category', id: string) => ['catalog', 'audience', kind, id] as const,
 };
 
 export interface CatalogItemsQuery {
@@ -241,6 +244,50 @@ export function usePublishCatalogStarter() {
     mutationFn: (groupId: string) =>
       call(api.POST('/api/v1/catalog/starter/publish', { body: { group_id: groupId } })),
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
+    },
+  });
+}
+
+/**
+ * Who may see and request an item or a category's items (REQ-CAT-015), with its version for
+ * the next save. Rules whose site, group, role or person is gone come back as not available.
+ */
+export function useCatalogAudience(kind: 'item' | 'category', id: string | undefined) {
+  return useQuery({
+    queryKey: catalogKeys.audience(kind, id ?? ''),
+    queryFn: () =>
+      kind === 'item'
+        ? call(
+            api.GET('/api/v1/catalog/items/{target_id}/audience', {
+              params: { path: { target_id: id ?? '' } },
+            }),
+          )
+        : call(
+            api.GET('/api/v1/catalog/categories/{target_id}/audience', {
+              params: { path: { target_id: id ?? '' } },
+            }),
+          ),
+    enabled: id !== undefined,
+  });
+}
+
+/** Replace the rules (If-Match on the item or category, whose version moves). */
+export function useSetCatalogAudience(kind: 'item' | 'category', id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ rules, version }: { rules: CatalogAudienceRule[]; version: number }) => {
+      const options = {
+        params: { path: { target_id: id }, header: { 'If-Match': `"${String(version)}"` } },
+        body: { rules },
+      };
+      return kind === 'item'
+        ? call(api.PUT('/api/v1/catalog/items/{target_id}/audience', options))
+        : call(api.PUT('/api/v1/catalog/categories/{target_id}/audience', options));
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData(catalogKeys.audience(kind, id), saved);
       void queryClient.invalidateQueries({ queryKey: catalogKeys.all });
     },
   });

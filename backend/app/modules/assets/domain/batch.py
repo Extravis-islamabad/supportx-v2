@@ -6,18 +6,21 @@
   trash, never a hard delete.
 - **Merge (052):** which fields a person chooses between, and which asset is suggested to survive:
   the discovered one over one added by hand or from a PO, and the newest scan between discovered
-  ones (the spec's default).
+  ones (the spec's default). The merged asset's open loan and live bookings move to the survivor
+  unless that would lend it twice or double-book it (`merge_hold_refusal`).
 - **Import (053):** the columns of each kind, read with WP-021's limits (app/shared/sheets.py),
   up to MAX_IMPORT_ROWS rows.
 """
 
-from collections.abc import Mapping
+import uuid
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
 from app.modules.assets.domain.catalogue import Problem
+from app.modules.assets.domain.loans import Period, overlaps
 from app.shared import sheets
 
 # --- bulk actions (REQ-AST-051) ---------------------------------------------------------------
@@ -167,7 +170,88 @@ def merge_choice_problems(choices: Mapping[str, str], *, sees_money: bool) -> li
     return problems
 
 
-# --- imports (REQ-AST-053) --------------------------------------------------------------------
+# What holds an asset for a while, as a merge moves it (R1, lane B): the merged asset's open
+# loan and its live bookings go to the survivor, unless the survivor is lent too or one of them
+# would share a moment with something already holding the survivor. Never a silent double booking.
+MERGE_BOTH_ON_LOAN = "asset_merge_both_on_loan"
+MERGE_BOOKING_CLASH = "asset_merge_booking_clash"  # with a booking of the survivor
+MERGE_LOAN_CLASH = "asset_merge_loan_clash"  # with the survivor's open loan
+
+
+class HoldKind(StrEnum):
+    """What holds an asset for a period."""
+
+    LOAN = "loan"
+    BOOKING = "booking"
+
+
+@dataclass(frozen=True, slots=True)
+class Hold:
+    """A booking or an open loan of one asset, and the period it holds it for.
+
+    An open loan holds until it is due, or until now while overdue (as a new booking sees it).
+    """
+
+    kind: HoldKind
+    id: uuid.UUID
+    period: Period
+
+
+@dataclass(frozen=True, slots=True)
+class MergeHoldRefusal:
+    """Why the merged asset's holds cannot move: the code, and the survivor's hold in the way."""
+
+    code: str
+    moving: Hold
+    held: Hold
+
+
+def merge_hold_refusal(moving: Sequence[Hold], survivor: Sequence[Hold]) -> MergeHoldRefusal | None:
+    """None when every hold of the merged asset can move to the survivor.
+
+    Both lent: refused (one asset is never out twice). Otherwise the first of the survivor's holds
+    (earliest start) that shares a moment with a moving one; touching ends do not overlap. The
+    moving holds never clash among themselves: they already held one asset together.
+    """
+    lent = next((h for h in survivor if h.kind == HoldKind.LOAN), None)
+    moving_loan = next((h for h in moving if h.kind == HoldKind.LOAN), None)
+    if lent is not None and moving_loan is not None:
+        return MergeHoldRefusal(MERGE_BOTH_ON_LOAN, moving_loan, lent)
+    for held in sorted(survivor, key=lambda h: (h.period.starts_at, str(h.id))):
+        for hold in moving:
+            if overlaps(hold.period, held.period):
+                code = MERGE_LOAN_CLASH if held.kind == HoldKind.LOAN else MERGE_BOOKING_CLASH
+                return MergeHoldRefusal(code, hold, held)
+    return None
+
+
+MERGE_SURVIVOR_HELD = "asset_merge_survivor_held"
+
+
+def survivor_held_by_another(
+    survivor_holder: tuple[str, uuid.UUID] | None, borrower: tuple[str, uuid.UUID] | None
+) -> bool:
+    """Whether moving the duplicate's loan would take the survivor from someone who holds it.
+
+    `borrower` is who the moving loan gives the asset to (person or department), None when no
+    loan moves. The survivor held by that same holder, or by no one, is fine; held by anyone
+    else (a person, a department, or fitted in another asset) the merge is refused, never a
+    silent hand-over.
+    """
+    if borrower is None or survivor_holder is None:
+        return False
+    return survivor_holder != borrower
+
+
+def moving_counts(moving: Sequence[Hold]) -> dict[str, int]:
+    """How many open loans and bookings a merge moves (the preview and the audit entry)."""
+    return {
+        "loans": sum(1 for h in moving if h.kind == HoldKind.LOAN),
+        "bookings": sum(1 for h in moving if h.kind == HoldKind.BOOKING),
+    }
+
+
+# --- imports (REQ-AST-053)--------------------------------------------------------------------
 
 MAX_IMPORT_ROWS = 20_000  # the spec's target (AC1)
 # An interim limit (coordinator, 2026-11-11): 25 MB, below Appendix A's 50 MB with no row cap,
