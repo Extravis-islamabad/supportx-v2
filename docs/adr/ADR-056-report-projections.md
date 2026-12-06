@@ -2,7 +2,7 @@
 
 - **Status:** Proposed (2026-12-06; R1 plan item 2, slice S6). Lane B blocks (data access); the
   owning lanes agree their projections under rule 8 (lane A: work items, organisation; lane B:
-  assets, CMDB).
+  identity_access (people), assets, CMDB). Lane A's review folded in (2026-12-06).
 - **Deciders:** Haider (Product Owner), through the coordinator
 - **Related:** REQ-RPT-025 (visual query builder, related entities); architecture.md §6.1 (module
   boundaries), §7.2 (RLS); ADR-047 (field access); ADR-050 (sealed fields); ADR-053
@@ -26,10 +26,13 @@
 
 1. **A projection is an owner's read-only view of its own entity, keyed by ID.** The owning
    module creates it in its migration as `rpt_<module>_<name>` (for example
-   `rpt_organization_person`, `rpt_assets_asset`): a plain view (not `security_invoker`) over its
-   own tables, with an explicit `WHERE tenant_id = current_setting('app.tenant_id', true)::uuid`.
-   Base tables force RLS, but the view runs as its owner, so the filter is written into it as
-   any definer's is. Only the key and the columns the owner chooses to expose are in it; never
+   `rpt_identity_access_person`, `rpt_organization_site`, `rpt_assets_asset`): a plain view (not
+   `security_invoker`) over its own tables, with an explicit
+   `WHERE tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid` (an unset or
+   empty setting matches nothing, never raises). Base tables force RLS, but the view runs as its
+   owner, so the filter is written into it as any definer's is, and every projection ships with a
+   cross-tenant test (tenant A's session sees none of tenant B's rows). Soft-deleted rows stay in
+   the view with a `removed` flag, so an old incident still names the site or person it had. Only the key and the columns the owner chooses to expose are in it; never
    a sealed field's column, a secret, a contact detail (D-207's spirit) or a free-text body.
 2. **Grants:** `supportx_report` gets SELECT on projections only. A test lists the role's grants
    and fails on any base table outside the existing per-entity grants.
@@ -40,8 +43,11 @@
    grouping and filtering, shown masked) and ADR-053 (rows the viewer may not see are filtered
    out by the owner's scope expression). Analytics never decides what a viewer may see.
 4. **A source names its relations, not their columns.** The owning source of the base entity
-   declares `relations` (for example an incident's `requester → organization.person` on
-   `requester_id`, `asset → assets.asset` through the link table's projection). The compiler
+   declares `relations`. Who owns what: people are identity_access's (`rpt_identity_access_person`,
+   lane B); sites (id, name, time zone), departments (id, name, site) and groups (id, name) are
+   organisation's (lane A). An incident offers, per lane A: requester and technician (person),
+   group, site, department, category, and its CIs and assets through work items' own link
+   projection; tasks are the one-to-many example. The compiler
    joins `LEFT JOIN rpt_… ON key = source.fk`. Related fields are addressed as
    `requester.department` and go through the same filter DSL, groupings and labels.
 5. **One-to-many:** a relation marked `many` (incident → tasks) offers two shapes, as AC2 asks:
