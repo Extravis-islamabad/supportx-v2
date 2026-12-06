@@ -1,11 +1,11 @@
-"""Decisions and session-log entries are one well-formed file each (D-123)."""
+"""Decisions, session-log entries (D-123) and progress entries (D-208) are one file each."""
 
 import re
 from pathlib import Path
 
 import pytest
 
-from tooling import docs_entries
+from tooling import docs_entries, progress_entries
 from tooling.docs_entries import EntryError, parse_decision, parse_log_entry
 
 
@@ -105,3 +105,37 @@ def test_each_lane_keeps_its_own_file_with_every_section(lane: str) -> None:
 def test_the_lanes_index_holds_no_lane_rows_so_lanes_never_conflict_there() -> None:
     index = (docs_entries.DOCS / "LANES.md").read_text(encoding="utf-8")
     assert not re.search(r"^\| [ABC] \|", index, re.MULTILINE), "edit docs/lanes/<lane>.md"
+
+
+# D-208: one file per work package and per lane's status. These guards wait for the split
+# (tooling/progress_split.py, run in a window the coordinator announces); until docs/progress/
+# holds work-package files they skip. tests/test_progress_split.py runs them on a split copy.
+needs_split = pytest.mark.skipif(
+    not progress_entries.is_split(), reason="docs/progress/ not split yet (D-208)"
+)
+
+
+@needs_split
+def test_progress_page_holds_no_work_packages_or_status_lines() -> None:
+    progress = progress_entries.PROGRESS.read_text(encoding="utf-8")
+    assert not re.search(r"^### ", progress, re.MULTILINE), "add docs/progress/<ID>.md"
+    assert not re.search(r"^- \*\*|^\s*- \[[ x~]\]", progress, re.MULTILINE), (
+        "status lines go in docs/progress/status/<lane>.md"
+    )
+
+
+@needs_split
+def test_every_progress_file_is_well_formed_and_named_after_its_id() -> None:
+    # Explicit paths (not the defaults), so tests/test_progress_split.py can point them at a copy.
+    found = progress_entries.entries(progress_entries.PROGRESS_DIR)  # raises, naming the file
+    assert len({e.id.lower() for e in found}) == len(found)
+    assert all(e.box is not None for e in found if progress_entries.is_wp_id(e.id))
+    # Every file's stage has a heading on the fixed page.
+    progress_entries.render(progress_entries.PROGRESS, progress_entries.PROGRESS_DIR)
+
+
+@needs_split
+def test_the_status_folder_holds_only_the_lanes_and_the_shared_file() -> None:
+    status = progress_entries.PROGRESS_DIR / progress_entries.STATUS_DIRNAME
+    assert {p.name for p in status.iterdir()} <= set(progress_entries.STATUS_FILES)
+    progress_entries.status_bodies(progress_entries.PROGRESS_DIR)

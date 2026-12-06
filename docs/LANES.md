@@ -39,7 +39,12 @@ stopped unless the lock holder needs it.
 4. Decision numbers: the next free number on the latest main at commit time; on a conflict,
    renumber yours. Each decision is a new file `docs/decisions/D-NNN.md` and each session-log
    entry a new file in `docs/progress-log/` (D-123); never add rows to `DECISIONS.md` or entries
-   to `PROGRESS.md`'s session log.
+   to `PROGRESS.md`'s session log. From the D-208 split on (the coordinator announces the
+   window), progress works the same way: a work package's lines go in its own file,
+   `docs/progress/<ID>.md`, and status lines in your lane's file,
+   `docs/progress/status/lane-a.md`, `lane-b.md` or `lane-c.md` (only that lane edits it; lines
+   for every lane are the coordinator's, in `shared.md`); `PROGRESS.md` is then a fixed page and
+   `make progress` renders the whole view. Until the split, edit `PROGRESS.md` as before.
 5. Shared dev stack: one lane at a time runs QA or restarts shared services (the lock above).
    Unit and database tests (Testcontainers) need no lock.
 6. Keep k3d stopped unless you hold the lock and need it; stop it afterwards. No heavy test suites
@@ -49,9 +54,9 @@ stopped unless the lock holder needs it.
    shared dev Keycloak and use the dev database, so two runs at once race (lane A's 6
    `login_failed` failures, 2026-10-27). Tell the other lanes before starting one and never run
    two at once. Testcontainers database tests stay lock-free.
-7. Shared files (PROGRESS.md WP sections, labels, CLAUDE.md): small additive edits; on conflicts
-   keep both sides. Generated files (OpenAPI, API types, the backend label JSON) are never
-   committed and never hand-merged: `make generated` writes them (D-127).
+7. Shared files (PROGRESS.md WP sections until the D-208 split, labels, CLAUDE.md): small
+   additive edits; on conflicts keep both sides. Generated files (OpenAPI, API types, the backend
+   label JSON) are never committed and never hand-merged: `make generated` writes them (D-127).
 8. Stay in your lane's code; if you must change another lane's module, tell that lane first and
    keep it minimal. Lane C reads incident data through read-only paths lane A provides; it does
    not change incident code.

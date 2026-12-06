@@ -1,6 +1,6 @@
 # SupportX v2 task runner. `make check` must be green before any task is reported done (CLAUDE.md).
 .DEFAULT_GOAL := help
-.PHONY: bundle-budget ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
+.PHONY: bundle-budget ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
 	backend-dev backend-env generated generated-backend generated-frontend openapi openapi-check openapi-diff \
 	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
@@ -193,6 +193,9 @@ events-check: ## Fail on an outdated schema export or a breaking event change (b
 
 decisions: ## Render every docs/decisions/D-NNN.md into one table at docs/_build/DECISIONS.md (D-123)
 	$(BACKEND) uv run python -m tooling.docs_entries decisions
+
+progress: ## Render docs/progress/ (status, then each stage's work packages) into docs/_build/PROGRESS.md (D-208)
+	$(BACKEND) uv run python -m tooling.progress_entries render
 
 progress-log: ## Render docs/progress-log/ newest first into docs/_build/PROGRESS-log.md (D-123)
 	$(BACKEND) uv run python -m tooling.docs_entries progress-log
