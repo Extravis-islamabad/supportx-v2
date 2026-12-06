@@ -24,7 +24,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, func, or_, select
+from sqlalchemy import ColumnElement, FromClause, Select, Table, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
@@ -55,6 +55,7 @@ from app.modules.identity_access import (
     Subject,
     active_user_ids,
     authorize_stored,
+    rebound,
     scope_filter,
     user_names,
 )
@@ -286,10 +287,23 @@ async def _view(session: AsyncSession, subject: Subject, record: Ci) -> CiView:
     )
 
 
+def ci_scope(
+    subject: Subject, *, on: Mapping[Table, FromClause] | None = None
+) -> ColumnElement[bool]:
+    """The CIs the person may see: role scope and ADR-053's rules.
+
+    The one predicate the list (`visible_rows`), the reporting source and the report projection
+    (ADR-056, `on` its view) share, so they never drift: the projection gets this very
+    predicate with `cmdb_cis`' columns swapped for its view's (`rebound`).
+    """
+    predicate = scope_filter(subject, VIEW, CIS)
+    return predicate if on is None else rebound(predicate, on)
+
+
 def visible_rows(subject: Subject, *, trash: bool = False) -> Select[Any]:
     """CIs the person may see (scope-filtered)."""
     deleted = Ci.deleted_at.is_not(None) if trash else Ci.deleted_at.is_(None)
-    return select(Ci).where(deleted, scope_filter(subject, VIEW, CIS))
+    return select(Ci).where(deleted, ci_scope(subject))
 
 
 async def list_cis(  # noqa: PLR0913 - the list query and its type filter, keyword-only

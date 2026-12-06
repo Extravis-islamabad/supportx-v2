@@ -4340,6 +4340,13 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
 - CSV export journey added after lane B's #91 (2026-10-28): the file turns ready live and
   downloads with labels; `reports.spec.ts` 4/4 on the shared stack.
 - 1M-row volume test: GitHub workflow `report-scale.yml` (see Session 3).
+- [~] **ADR-056 projections, lane B (REQ-RPT-025; migration 0234 on 0229, re-pointed at its turn;
+  branch `feat/adr-056-lane-b-projections` on lane C's port branch):** `rpt_identity_access_person`
+  (name only; erased people as their placeholder), `rpt_assets_asset` (money through
+  `view_financials` only) with the helper view `rpt_assets_product_type_tree`, and `rpt_cmdb_ci`;
+  registered as `identity_access.person`, `assets.asset`, `cmdb.ci`. `visible_rows` is the list's
+  own predicate (`asset_scope`, `ci_scope`) moved onto the view (`identity_access.rebound`). Unit
+  tests pass; the DB tests (`tests/db/test_report_projections_lane_b.py`) wait for a slot.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.
