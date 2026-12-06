@@ -167,3 +167,34 @@ async def test_d207_the_stored_log_never_holds_an_email_or_phone(world: World) -
         assert "ali.raza@bank.example" not in stored
         assert "1234567" not in stored
         assert "⟦EMAIL⟧" in (row["masked_input"] or "")  # removed, not kept
+
+
+async def test_d207_a_contact_the_model_writes_itself_is_never_logged(
+    world: World,
+    monkeypatch: Any,  # noqa: ANN401 - pytest's MonkeyPatch
+) -> None:
+    """Lane B's #667 review: a model that saw only placeholders may still write a contact detail
+    of its own; the log never keeps it, masking on or off."""
+    from app.modules.ai import GATEWAY_STATE  # noqa: PLC0415 - this test only
+    from app.modules.ai.service.providers import ChatRequest, ChatResult  # noqa: PLC0415
+
+    b = world.b
+    item = await world.create(b, b.tech_a, group_id=str(b.ga), description="<p>VPN drops.</p>")
+    provider = getattr(world.app.state, GATEWAY_STATE).provider
+
+    async def invents(request: ChatRequest) -> ChatResult:
+        if request.feature == "safety_check":
+            return ChatResult("SAFE", provider.model)
+        return ChatResult("Ask helpdesk@vendor.example or call +1 202 555 0147.", provider.model)
+
+    monkeypatch.setattr(provider, "chat", invents)
+    for mask_local in (False, True):
+        await ai_settings(world, b, mask_local=mask_local)
+        await _summarise(world, b, item)
+    rows = await _calls(world, b)
+    assert len(rows) >= 2
+    for row in rows[-2:]:
+        output = row["output"] or ""
+        assert "helpdesk@vendor.example" not in output
+        assert "555 0147" not in output
+        assert "⟦EMAIL⟧" in output

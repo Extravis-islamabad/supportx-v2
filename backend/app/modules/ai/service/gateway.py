@@ -86,9 +86,14 @@ class _Prepared:
     store_text: bool = True
 
     def log_output(self, text: str) -> str:
-        """The answer as the log keeps it: masked (an unmasked model may repeat personal data)."""
+        """The answer as the log keeps it: masked, and never an e-mail address or phone number.
+
+        An unmasked model may repeat personal data, so its answer is masked here; a masked one
+        saw only placeholders, but may still write a contact detail of its own, which the log
+        never keeps either (D-207, lane B's #667 review).
+        """
         if self.masked:
-            return text
+            return strip_contacts(text)
         [masked], _ = mask([text], names=self.names)
         return masked
 
