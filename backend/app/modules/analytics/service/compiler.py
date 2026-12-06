@@ -7,9 +7,10 @@ SQL text. PostgreSQL dialect only for now; ClickHouse comes as a second dialect 
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+from dataclasses import dataclass, replace
+from datetime import datetime, time, timedelta
 from typing import Any, NoReturn
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import (
     BigInteger,
@@ -32,6 +33,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 
 from app.core.errors import FieldError, PermissionDenied, ValidationFailed
+from app.modules.analytics.domain import people
 from app.modules.analytics.domain.definition import (
     AGE_BUCKETS,
     DateBucket,
@@ -65,6 +67,8 @@ class CompiledReport:
     # D-199: grouped and totals end with one more column, the protected contributions counted;
     # `withhold_small_groups` reads and drops it. None: the source has no such rule.
     minimum_group: int | None = None
+    # The zone the dates were read in: the caller's, or the tenant's for anonymous results.
+    zone: str | None = None
 
 
 @dataclass(frozen=True)
@@ -95,6 +99,110 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     hide_totals = withheld > 0 or small(totals[-1])
     shown = tuple(None for _ in compiled.measures) if hide_totals else tuple(totals)[:-1]
     return Withheld(kept, shown, withheld, totals_withheld=hide_totals)
+
+
+# D-202: the date conditions and groupings a whole-weeks source allows. "This week" went with
+# D-203: only closed weeks count, so it would always be empty.
+WHOLE_WEEK_OPS = frozenset({"last_week", "this_month", "last_month"})
+NOT_A_RANGE = frozenset({"is_null", "is_not_null"})
+WHOLE_WEEK_BUCKETS = frozenset(
+    {DateBucket.WEEK, DateBucket.MONTH, DateBucket.QUARTER, DateBucket.YEAR}
+)
+WHOLE_WEEKS = "survey_dates_whole_weeks"
+
+
+def filter_conditions(node: Any) -> list[dict[str, Any]]:  # noqa: ANN401 - filter DSL JSON tree
+    """Every `{field, op, value}` condition in a filter tree."""
+    if not isinstance(node, dict):
+        return []
+    for key in ("and", "or"):
+        if key in node:
+            return [c for child in node[key] for c in filter_conditions(child)]
+    return [node]
+
+
+def pinned_to(node: Any, exempt: tuple[str, frozenset[str]] | None) -> bool:  # noqa: ANN401 - filter DSL JSON tree
+    """Whether the filter as a whole keeps only `exempt`'s values (its top level, or an AND)."""
+    if exempt is None or not isinstance(node, dict):
+        return False
+    field, values = exempt
+    if "and" in node:
+        return any(pinned_to(child, exempt) for child in node["and"])
+    if node.get("field") != field:
+        return False
+    op, value = node.get("op"), node.get("value")
+    if op == "eq":
+        return str(value) in values
+    if op == "in" and isinstance(value, list) and value:
+        return all(str(v) in values for v in value)
+    return False
+
+
+def check_whole_weeks(definition: ReportDefinition, source: ReportingSource) -> None:
+    """D-202: on a whole-weeks source, dates only in whole calendar weeks or wider (422)."""
+    small = source.small_groups
+    if small is None or not small.whole_weeks:
+        return
+    tree = definition.filter_json()
+    if pinned_to(tree, small.exempt):
+        return
+    if definition.flow is not None:  # a created-vs-resolved flow counts by day
+        _invalid("flow", WHOLE_WEEKS)
+    dated = {FieldType.DATETIME, FieldType.DATE}
+    for condition in filter_conditions(tree):
+        found = source.fields.fields.get(str(condition.get("field")))
+        if found is None or found.type not in dated:
+            continue
+        if condition.get("op") not in WHOLE_WEEK_OPS | NOT_A_RANGE:
+            _invalid("filter", WHOLE_WEEKS)
+    for index, group in enumerate(definition.group_by):
+        dimension = source.dimensions.get(group.field)
+        dated_group = dimension is not None and dimension.kind == DimensionKind.DATETIME
+        if dated_group and group.bucket not in WHOLE_WEEK_BUCKETS:
+            _invalid(f"group_by[{index}]", WHOLE_WEEKS)
+
+
+def current_week_start(now: datetime, zone: str, week_start: str) -> datetime:
+    """The start of the current week in `zone`, by the tenant's first day of the week."""
+    local = now.astimezone(ZoneInfo(zone))
+    today = local.date()
+    offset = today.weekday() if week_start == "monday" else (today.weekday() + 1) % 7
+    return datetime.combine(today - timedelta(days=offset), time(0), tzinfo=ZoneInfo(zone))
+
+
+def whole_weeks_apply(definition: ReportDefinition, source: ReportingSource) -> bool:
+    """Whether D-202 and D-203 hold for this run (an anonymous survey may be in it)."""
+    small = source.small_groups
+    if small is None or not small.whole_weeks:
+        return False
+    return not pinned_to(definition.filter_json(), small.exempt)
+
+
+def date_zone(definition: ReportDefinition, source: ReportingSource, zone: str) -> str:
+    """The zone a run reads dates in: the tenant's where whole weeks apply, else `zone`.
+
+    Lane B's #725 review: the request's zone is the caller's to choose, so stepping it from
+    +14 to -12 would move every boundary by a day and let two runs isolate an answer.
+    """
+    if not whole_weeks_apply(definition, source):
+        return zone
+    small = source.small_groups
+    return (small.zone if small is not None else None) or "UTC"
+
+
+def closed_weeks_only(
+    definition: ReportDefinition, source: ReportingSource, now: datetime, zone: str, week_start: str
+) -> ColumnElement[bool] | None:
+    """D-203: on a whole-weeks source, only what falls before the current week counts.
+
+    None when it does not apply (no anonymous survey, or the report keeps to surveys that are
+    not anonymous, as for D-202).
+    """
+    small = source.small_groups
+    if small is None or small.closed_on is None or not whole_weeks_apply(definition, source):
+        return None
+    cut: ColumnElement[bool] = small.closed_on < current_week_start(now, zone, week_start)
+    return cut
 
 
 def _invalid(field: str, code: str) -> NoReturn:
@@ -134,6 +242,34 @@ def check_withheld(definition: ReportDefinition, source: ReportingSource) -> Non
     """
     if source.withheld and any(name in source.withheld for name in named_fields(definition)):
         raise PermissionDenied(code="field_not_permitted")
+
+
+def check_people(definition: ReportDefinition, source: ReportingSource) -> ReportingSource:
+    """REQ-DSH-040: measures about one person only for those who may see them.
+
+    Returns the source to compile against: as it is, or narrowed to the viewer's own support
+    groups' records (`reports.view_people_measures` at "group"; none when they have no group).
+    Raises 403 `people_measures_not_permitted` otherwise, which the report library and the
+    widget catalogue read as "not available to you" and leave the report out.
+    """
+    persons = frozenset(name for name, dim in source.dimensions.items() if dim.is_person)
+    access = source.people
+    found = people.verdict(
+        entity=source.entity,
+        persons=persons,
+        measures=list(definition.measures),
+        group_fields=[group.field for group in definition.group_by],
+        filter_tree=definition.filter_json() if definition.filter is not None else None,
+        viewer=access.viewer_id if access is not None else None,
+        scope=access.scope if access is not None else None,
+    )
+    if found is people.Verdict.ALLOWED:
+        return source
+    group = source.fields.fields.get("group_id")
+    if found is people.Verdict.OWN_GROUPS and access is not None and group is not None:
+        # The record's group, not the person's (see domain/people.py).
+        return replace(source, rows=source.rows.where(group.column.in_(list(access.group_ids))))
+    raise PermissionDenied(code=people.NOT_PERMITTED)
 
 
 def _filter_fields(tree: Any) -> list[str]:  # noqa: ANN401 - filter DSL JSON tree
@@ -397,6 +533,11 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
+    check_whole_weeks(definition, source)
+    source = check_people(definition, source)
+    chosen = date_zone(definition, source, zone)
+    if chosen != zone:  # anonymous results: every boundary in the tenant's zone
+        zone, now = chosen, now.astimezone(ZoneInfo(chosen))
     if definition.flow is not None:
         return compile_flow(definition, source, now=now, week_start=week_start)
     specs = _specs(definition, source)
@@ -408,6 +549,9 @@ def compile_report(
         if definition.filter is not None
         else true()
     )
+    closed = closed_weeks_only(definition, source, now, zone, week_start)
+    if closed is not None:
+        where = and_(where, closed)
     keys: list[ColumnElement[Any]] = []
     for index, group in enumerate(groups):
         column = source.fields.fields[group.field].column
@@ -443,6 +587,7 @@ def compile_report(
         tuple(groups),
         tuple(specs),
         minimum_group=small.minimum if small is not None else None,
+        zone=zone,
     )
 
 

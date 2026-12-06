@@ -299,6 +299,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/catalog/categories` | signed_in | - | `service_request` (module) |
 | DELETE | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/categories/{target_id}/audience` | signed_in | - | `service_request` (module) |
+| PUT | `/api/v1/catalog/categories/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items/names` | signed_in | - | `service_request` (module) |
@@ -308,6 +310,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items/{item_id}/copy` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
+| PUT | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/starter` | signed_in | - | `service_request` (module) |
@@ -436,6 +440,7 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/changes/{record_id}/followers/{user_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/freeze-override` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/history` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| GET | `/api/v1/changes/{record_id}/impact` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `cmdb` (route) |
 | GET | `/api/v1/changes/{record_id}/links` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/links` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | DELETE | `/api/v1/changes/{record_id}/links/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -1822,6 +1827,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `reports.export` | all | all |
 | service_desk_manager | `reports.schedule` | all | all |
 | service_desk_manager | `reports.view` | all | all |
+| service_desk_manager | `reports.view_people_measures` | group | group |
 | service_desk_manager | `requests.add_note` | all | all |
 | service_desk_manager | `requests.assign` | all | all |
 | service_desk_manager | `requests.cancel` | all | all |
@@ -2256,6 +2262,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `reports.manage_folders` | all | all |
 | tenant_admin | `reports.schedule` | all | all |
 | tenant_admin | `reports.view` | all | all |
+| tenant_admin | `reports.view_people_measures` | all | all |
 | tenant_admin | `requests.add_note` | all | all |
 | tenant_admin | `requests.approve` | all | all |
 | tenant_admin | `requests.assign` | all | all |

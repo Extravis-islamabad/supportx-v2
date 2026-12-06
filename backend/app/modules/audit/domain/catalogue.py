@@ -572,6 +572,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("report.settings_changed", AuditCategory.CONFIGURATION, "analytics"),
     ("report.exported", AuditCategory.DATA, "analytics"),
     ("report.export_downloaded", AuditCategory.DATA, "analytics"),
+    ("report.anonymous_survey_run", AuditCategory.DATA, "analytics"),
     # dashboards (WP-036): a role's home dashboard (what every holder of the role lands on)
     ("dashboard.role_home_set", AuditCategory.CONFIGURATION, "analytics"),
     # knowledge (WP-033 s2, REQ-KB-080): publishing, withdrawing, the trash and settings

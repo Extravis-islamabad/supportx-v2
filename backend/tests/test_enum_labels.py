@@ -18,6 +18,16 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # REQ-CAT-015: who may see and request a catalog item.
+    "AudienceRuleIn.effect": "catalog_audience_effect",
+    "AudienceRuleOut.effect": "catalog_audience_effect",
+    "AudienceRuleIn.principal_kind": "catalog_audience_kind",
+    "AudienceRuleOut.principal_kind": "catalog_audience_kind",
+    # REQ-CHG-082: which way a change's impact is walked.
+    "ChangeImpactOut.direction": "change_impact_direction",
+    # REQ-CAT-022: what happens to a request over its item's limit.
+    "CatalogItemIn.over_limit": "catalog_over_limit",
+    "CatalogItemOut.over_limit": "catalog_over_limit",
     # WP-060 S7 (REQ-KB-088): article imports.
     "KbImportMode": "kb_import_mode",
     "KbImportStatus": "kb_import_status",

@@ -1167,6 +1167,47 @@
         "type": "object"
       }
     },
+    "assets.booking.moved": {
+      "1": {
+        "description": "A merge moved a booking to the asset kept (REQ-AST-052, R1). IDs only.\n\n`asset_id` is the asset it now holds; `from_asset_id` the merged one (see AssetLoanMoved).",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "booking_id": {
+            "format": "uuid",
+            "title": "Booking Id",
+            "type": "string"
+          },
+          "borrower_id": {
+            "format": "uuid",
+            "title": "Borrower Id",
+            "type": "string"
+          },
+          "from_asset_id": {
+            "format": "uuid",
+            "title": "From Asset Id",
+            "type": "string"
+          },
+          "merge_id": {
+            "format": "uuid",
+            "title": "Merge Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "asset_id",
+          "from_asset_id",
+          "borrower_id",
+          "merge_id"
+        ],
+        "title": "AssetBookingMoved",
+        "type": "object"
+      }
+    },
     "assets.bulk_job.progressed": {
       "1": {
         "description": "A bulk job on assets moved on (REQ-AST-051): its requester's progress, one list refresh.\n\nSent when it is queued, after each batch and when it ends. Counts only.",
@@ -1605,6 +1646,73 @@
           "change"
         ],
         "title": "AssetLoanChanged",
+        "type": "object"
+      }
+    },
+    "assets.loan.moved": {
+      "1": {
+        "description": "A merge moved an open loan's asset to the asset kept (REQ-AST-052, R1). IDs only.\n\nA new event type, not a new `change` of `assets.loan.changed`: a value added to that Literal\nwould change a published schema (tooling/event_schemas.py). The same screens refresh.",
+        "properties": {
+          "borrower_id": {
+            "format": "uuid",
+            "title": "Borrower Id",
+            "type": "string"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Department Id"
+          },
+          "from_asset_id": {
+            "format": "uuid",
+            "title": "From Asset Id",
+            "type": "string"
+          },
+          "loan_id": {
+            "format": "uuid",
+            "title": "Loan Id",
+            "type": "string"
+          },
+          "merge_id": {
+            "format": "uuid",
+            "title": "Merge Id",
+            "type": "string"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Site Id"
+          },
+          "to_asset_id": {
+            "format": "uuid",
+            "title": "To Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loan_id",
+          "borrower_id",
+          "from_asset_id",
+          "to_asset_id",
+          "merge_id"
+        ],
+        "title": "AssetLoanMoved",
         "type": "object"
       }
     },

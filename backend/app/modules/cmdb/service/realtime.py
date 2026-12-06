@@ -26,9 +26,11 @@ from app.modules.cmdb.service import linked
 from app.modules.cmdb.service.business_views import visible_views
 from app.modules.cmdb.service.catalogue import VIEW
 from app.modules.cmdb.service.cis import CIS
-from app.modules.identity_access import authorize_stored
+from app.modules.identity_access import Subject, authorize_stored
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
+    QUEUE,
+    Channel,
     ChannelAccess,
     ChannelRequest,
     ChannelSpec,
@@ -36,13 +38,36 @@ from app.shared.realtime import (
     Publication,
     RealtimeEffects,
     RealtimeRoute,
+    ScopedSubject,
     broadcast,
     personal,
     record,
 )
 
 RECORD_KIND = "ci"
-LIST = LiveList("cmdb", VIEW)
+NARROWED_AS = "ci"  # the resource fine-grained access rules narrow (ADR-053)
+
+
+class _NarrowableList(LiveList):
+    """The CI list; a person narrowed by fine-grained access follows the signal only.
+
+    REQ-CMDB-029 AC2 (ADR-053 §3): the list's audiences (all, site, group, own) know nothing
+    of the rules, so a narrowed person follows the list's ID-free signal channel instead ("the
+    list changed") and refetches through the API, which applies the rules (rule c).
+    """
+
+    def channels_for(self, subject: ScopedSubject, tenant_id: uuid.UUID) -> list[Channel]:
+        """The plain audiences, or only the signal channel for a narrowed person."""
+        if (
+            isinstance(subject, Subject)
+            and NARROWED_AS in subject.resource_access
+            and subject.grants.get(self.permission)
+        ):
+            return [Channel(tenant_id, QUEUE, f"{self.name}.signal")]
+        return super().channels_for(subject, tenant_id)
+
+
+LIST = _NarrowableList("cmdb", VIEW)
 CHANGED = "cmdb.ci.changed"
 CONFIG_CHANGED = "cmdb.config_changed"
 RELATIONSHIPS = "relationships"  # the field a relationship change names on both CIs

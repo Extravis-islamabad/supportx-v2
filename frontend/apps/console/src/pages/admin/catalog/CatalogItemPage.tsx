@@ -56,6 +56,7 @@ import {
 import { UserPicker } from '../../incidents/pickers';
 import { fieldMessages, refusalMessages } from '../incidents/helpers';
 import { LabelsFields, Problems } from '../incidents/shared';
+import { AudienceEditor } from './AudienceEditor';
 import { StatusTag } from './CatalogAdminPage';
 import { ICONS } from './icons';
 import { PlanEditor } from './PlanEditor';
@@ -71,7 +72,16 @@ import { categoryPaths } from './tree';
 
 const LANGUAGES = ['en', 'ar', 'ur'] as const;
 const PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
-const TABS = ['details', 'form', 'approval', 'assignment', 'fulfilment', 'life'] as const;
+// REQ-CAT-015: who may see and request it.
+const TABS = [
+  'details',
+  'form',
+  'approval',
+  'assignment',
+  'fulfilment',
+  'audience',
+  'life',
+] as const;
 type Tab = (typeof TABS)[number];
 // The fields publishing needs, by their name on the form and the tab they are on: a refusal
 // names the field and opens its tab, never a bare "This field is required." (QA10-P3-08).
@@ -134,6 +144,10 @@ function draftOf(item: CatalogItem | undefined): Draft {
     auto_fulfil: item.auto_fulfil,
     max_quantity: item.max_quantity ?? null,
     asks_needed_by: item.asks_needed_by,
+    // REQ-CAT-022: a limit is sent whole (all three, or all null)
+    request_limit: item.request_limit ?? null,
+    request_limit_days: item.request_limit_days ?? null,
+    over_limit: item.over_limit ?? null,
     // WP-047b S1 (REQ-CAT-020, -021)
     price: item.price ?? null,
     price_period: item.price_period,
@@ -446,6 +460,9 @@ function ItemEditor({ id }: { id: string | undefined }) {
                   <PriceOptions draft={draft} set={set} />
                 </Flex>
               )}
+              {key === 'audience' && item !== undefined && (
+                <AudienceEditor kind="item" id={item.id} />
+              )}
               {key === 'life' && (
                 <LifeTab
                   item={item}
@@ -685,6 +702,63 @@ function RequestOptions({ draft, set }: TabProps) {
           data-testid="catalog-asks-needed-by"
         />
         <Typography.Text>{t('catalog_admin.asks_needed_by')}</Typography.Text>
+      </Flex>
+      {/* REQ-CAT-022: how often one person may request it, and what happens over that. */}
+      <Flex align="center" gap={12} wrap>
+        <Switch
+          checked={draft.request_limit != null}
+          onChange={(on) => {
+            set(
+              on
+                ? { request_limit: 1, request_limit_days: 365, over_limit: 'refuse' }
+                : { request_limit: null, request_limit_days: null, over_limit: null },
+            );
+          }}
+          aria-label={t('catalog_admin.request_limit')}
+          data-testid="catalog-request-limit"
+        />
+        <Typography.Text>{t('catalog_admin.request_limit')}</Typography.Text>
+        {draft.request_limit != null && (
+          <>
+            <InputNumber
+              min={1}
+              max={100}
+              precision={0}
+              value={draft.request_limit}
+              onChange={(value) => {
+                set({ request_limit: value ?? 1 });
+              }}
+              aria-label={t('catalog_admin.request_limit_count')}
+              data-testid="catalog-request-limit-count"
+            />
+            <Typography.Text>{t('catalog_admin.request_limit_per')}</Typography.Text>
+            <InputNumber
+              min={1}
+              max={3650}
+              precision={0}
+              value={draft.request_limit_days ?? 365}
+              onChange={(value) => {
+                set({ request_limit_days: value ?? 365 });
+              }}
+              aria-label={t('catalog_admin.request_limit_days')}
+              data-testid="catalog-request-limit-days"
+            />
+            <Typography.Text>{t('catalog_admin.request_limit_days')}</Typography.Text>
+            <Select
+              value={draft.over_limit ?? 'refuse'}
+              onChange={(over_limit: 'refuse' | 'extra_approval') => {
+                set({ over_limit });
+              }}
+              aria-label={t('catalog_admin.over_limit')}
+              options={(['refuse', 'extra_approval'] as const).map((v) => ({
+                value: v,
+                label: t(`catalog_over_limit.${v}`),
+              }))}
+              style={{ minWidth: 220 }}
+              data-testid="catalog-over-limit"
+            />
+          </>
+        )}
       </Flex>
     </Flex>
   );

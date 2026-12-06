@@ -204,18 +204,25 @@ async def test_d114_catalogue_lists_every_builtin_report_and_widget(reports: Wor
     money = {"report_assets_book_value_by_cost_centre", "report_assets_total_cost_of_ownership"}
     # Survey results only for surveys.view_results (lane C, D-195): a technician has none.
     surveys = {f"report_{code}" for code in BUILTIN if code.startswith("survey_")}
+    # Figures about one person only with reports.view_people_measures (REQ-DSH-040).
+    people = {
+        "sla_breaches_by_technician",
+        "report_incidents_sla_approaching_breach",
+        "report_releases_overdue_by_manager",
+    }
     catalogue = await _catalogue(world, a, a.tech_a)
     assert catalogue["sections"] == list(SECTIONS)
     codes = {e["code"] for e in catalogue["entries"]}
-    assert codes == set(CATALOGUE) - money - surveys
+    assert codes == set(CATALOGUE) - money - surveys - people
     everything = {e["code"] for e in (await _catalogue(world, a, a.admin))["entries"]}
     assert everything == set(CATALOGUE)
     assert {f"report_{code}" for code in BUILTIN} <= everything  # every built-in report
     later = {e["code"]: e["coming_with"] for e in catalogue["entries"] if e["coming_with"]}
     # Every planned entry is real now: SLA (REQ-RPT-016) and pending approvals (REQ-DSH-007).
     assert later == {}
-    sla = {"sla_breached", "sla_at_risk", "sla_breaches_by_technician", "first_response_sla"}
+    sla = {"sla_breached", "sla_at_risk", "first_response_sla"}
     assert sla <= codes
+    assert "sla_breaches_by_technician" in everything  # the admin may see people's figures
     # A requester may not use reports at all.
     denied = await world.call("GET", "/dashboards/widgets", a, a.requester)
     assert denied.status_code == 403
