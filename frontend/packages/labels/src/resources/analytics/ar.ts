@@ -360,6 +360,8 @@ export const ar: LabelResource = {
   'measure.survey_invite.count': 'الاستبيانات المرسلة',
   'measure.survey_invite.count.help':
     'كل إرسال فعلي لاستبيان يطابق عوامل التصفية (لا تُحتسب الإرسالات التجريبية).',
+  'measure.survey_invite.response_rate': 'معدل الاستجابة',
+  'measure.survey_invite.response_rate.help': 'نسبة الاستبيانات المرسلة التي تمت الإجابة عنها.',
   'measure.survey_response.count': 'ردود الاستبيانات',
   'measure.survey_response.count.help':
     'كل استبيان تمت الإجابة عنه ويطابق عوامل التصفية. دون ذكر من أجاب.',
