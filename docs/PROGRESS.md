@@ -41,6 +41,11 @@
 
 ### Known gaps
 
+- **AI harmful-output check on staff streams (REQ-AI-022, #668; chosen, lane B and the
+  coordinator 2026-12-06):** staff streams: the word list runs before every piece is sent (a
+  64-character tail held back); the model's verdict comes at the end and may withdraw text a
+  technician has already seen. Requester answers never stream (WP-059a Q6: they fail closed).
+
 - **Bulk actions on service requests** (QA10V-05, the coordinator, 2026-11-10). REQ-SR-002 gives
   requests the engine's bulk actions. The API route was already the engine's
   (`/service-requests/bulk`, the visibility-first runner); WP-047a S1 gives the requests list its
