@@ -4,6 +4,7 @@ The incident world: org A's admin holds everything; technicians hold assets.mana
 scope. Org A has sites s1 and s2.
 """
 
+import json
 import uuid
 from typing import Any
 
@@ -13,6 +14,7 @@ from sqlalchemy import text
 from app.core.tenancy import TenantContext
 from app.modules.assets.service.ownership import move_with_owner
 from tests.db import test_incidents_api
+from tests.db.test_asset_moves_api import _move, _states
 from tests.db.test_assets_api import _add, _product
 from tests.db.test_incidents_api import World, field_codes, problem
 from tests.db.test_knowledge_api import _match
@@ -380,3 +382,89 @@ async def test_refs_mark_gone_and_hidden_assets_never_naming_them(world: World) 
         assert await can_see(session, requester, ids[0])
         assert not await can_see(session, requester, ids[1])
         assert [r.id for r in await assets_of(session, a.requester)] == [ids[0]]
+
+
+# --- REQ-AST-015: the state follows the holder ---------------------------------------------------
+
+
+async def _state_events(world: World, asset_id: str) -> list[dict[str, Any]]:
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1 AND event_type = $2"
+        " AND aggregate_id = $3 ORDER BY created_at",
+        world.a.tenant,
+        "assets.asset.changed",
+        asset_id,
+    )
+    envelopes = [json.loads(r["envelope"]) for r in rows]
+    # The create's own event lists every field; only the moves after it count here.
+    return [
+        e
+        for e in envelopes
+        if e["payload"].get("action") != "created" and "state_id" in e["payload"]["changed_fields"]
+    ]
+
+
+async def test_giving_an_in_stock_asset_puts_it_in_use_and_back(world: World) -> None:
+    """015 AC1/AC2: assigned: in use; unassigned: in stock; each move automatic, with its event."""
+    a = world.a
+    states = await _states(world, a)
+    asset = await _asset(world, "Auto state laptop")
+    assert asset["state_id"] == states["in_stock"]
+    given = await _hold(world, asset, "user", a.requester)
+    assert given.status_code == 200, given.text
+    assert (given.json()["state_id"], given.json()["owner_user_id"]) == (
+        states["in_use"],
+        str(a.requester),
+    )
+    assert given.headers["ETag"] == f'"{given.json()["version"]}"'
+    history = (await world.call("GET", f"{BASE}/{asset['id']}/history", a, a.admin)).json()
+    latest = history["items"][0]
+    assert [c["field"] for c in latest["changes"]] == ["state_id"]
+    assert (latest["source"], latest["changes"][0]["new"]) == ("system", states["in_use"])
+    assert "owner_user_id" in [c["field"] for c in history["items"][1]["changes"]]
+    assert len(await _state_events(world, asset["id"])) == 1
+    # A department too, and a swap between holders leaves it in use.
+    swapped = await _hold(world, given.json(), "user", a.tech_a)
+    assert swapped.json()["state_id"] == states["in_use"]
+    back = await world.call(
+        "DELETE", f"{BASE}/{asset['id']}/holder", a, a.admin,
+        headers=_match(swapped.json()["version"]),
+    )  # fmt: skip
+    assert back.status_code == 200, back.text
+    assert (back.json()["state_id"], back.json()["owner_user_id"]) == (states["in_stock"], None)
+    history = (await world.call("GET", f"{BASE}/{asset['id']}/history", a, a.admin)).json()
+    assert history["items"][0]["source"] == "system"
+    assert history["items"][0]["changes"][0]["new"] == states["in_stock"]
+    assert len(await _state_events(world, asset["id"])) == 2
+
+
+async def test_assets_in_repair_or_disposed_keep_their_state(world: World) -> None:
+    """015 AC3: in repair keeps its state when assigned; a disposed asset never moves."""
+    a = world.a
+    states = await _states(world, a)
+    repair = await _asset(world, "Auto state repair")
+    repair = (await _move(world, a, repair, states["in_repair"], "Fan noise")).json()
+    held = await _hold(world, repair, "user", a.requester)
+    assert held.status_code == 200, held.text
+    assert held.json()["state_id"] == states["in_repair"]
+    gone = await _asset(world, "Auto state disposed")
+    gone = (await _move(world, a, gone, states["retired"], "Old")).json()
+    gone = (await _move(world, a, gone, states["disposed"], "Recycled")).json()
+    before = len(await _state_events(world, gone["id"]))
+    held = await _hold(world, gone, "user", a.requester)
+    assert held.status_code == 200, held.text
+    assert held.json()["state_id"] == states["disposed"]
+    assert len(await _state_events(world, gone["id"])) == before
+
+
+async def test_a_department_holder_moves_the_state_too(world: World) -> None:
+    a = world.a
+    states = await _states(world, a)
+    asset = await _asset(world, "Auto state shared printer")
+    dept = await world.call(
+        "POST", "/organization/departments", a, a.admin, json={"name": "Auto state print room"}
+    )
+    assert dept.status_code == 201, dept.text
+    held = await _hold(world, asset, "department", dept.json()["id"])
+    assert held.status_code == 200, held.text
+    assert held.json()["state_id"] == states["in_use"]

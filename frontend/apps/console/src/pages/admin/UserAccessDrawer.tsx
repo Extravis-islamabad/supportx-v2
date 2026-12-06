@@ -26,6 +26,8 @@ import {
   useLabel,
 } from '@supportx/ui';
 
+import { useRuleChoices } from './resourceAccessChoices';
+import { RuleSummary } from './RuleSummary';
 import { roleName } from './roleName';
 
 export interface UserAccessDrawerProps {
@@ -88,6 +90,7 @@ export function UserAccessPanel({ user }: { user: UserDetail }) {
 function RecordsSection({ userId }: { userId: string }) {
   const t = useLabel();
   const found = usePersonResourceAccess(userId);
+  const choices = useRuleChoices();
   if (found.data === undefined) return null;
   const { narrowed, tenant_admin: admin } = found.data;
   return (
@@ -119,11 +122,12 @@ function RecordsSection({ userId }: { userId: string }) {
                       </Typography.Text>
                     )}
                     {one.rules.map((rule, index) => (
-                      <Typography.Text key={index} code>
-                        {Object.keys(rule)
-                          .map((key) => t(`resource_access_criterion.${key}`))
-                          .join(' · ')}
-                      </Typography.Text>
+                      <RuleSummary
+                        key={index}
+                        resource={resource}
+                        criteria={rule}
+                        choices={choices}
+                      />
                     ))}
                   </Flex>
                 )}

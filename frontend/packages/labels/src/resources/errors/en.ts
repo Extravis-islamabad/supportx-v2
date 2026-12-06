@@ -124,12 +124,18 @@ export const en = {
   'errors.asset_link_exists': 'These two assets are already linked that way.',
   'errors.asset_link_not_found': 'That link no longer exists.',
   'errors.asset_loan_not_found': 'That loan is closed or no longer exists.',
-  'errors.asset_merge_booked': '{{asset}} is booked ahead. Cancel the booking before merging.',
+  'errors.asset_merge_booking_clash':
+    '{{asset}} is already booked from {{starts_at}} to {{ends_at}}, the same time as a loan or booking that would move to it. Change that booking before merging.',
+  'errors.asset_merge_both_on_loan':
+    '{{asset}} and {{merged}} are both on loan. Take one of them back before merging.',
+  'errors.asset_merge_loan_clash':
+    '{{asset}} is on loan {{loan}} until {{ends_at}}, the same time as a booking that would move to it. Change that booking or take the asset back before merging.',
   'errors.asset_merge_nested': 'One of these assets is fitted to the other. Take it out first.',
-  'errors.asset_merge_on_loan': '{{asset}} is on loan. Take it back before merging.',
   'errors.asset_merge_same': 'Choose two different assets.',
   'errors.asset_merge_site_not_managed':
     'You do not manage assets at both sites, so these cannot be merged.',
+  'errors.asset_merge_survivor_held':
+    '{{asset}} is already held by someone else. Take it back from them first, or keep the other asset.',
   'errors.asset_merged': 'This asset was merged into another one.',
   'errors.asset_move_not_allowed': "This asset can't move to that state from where it is now.",
   'errors.asset_move_not_allowed_through_ticket':
@@ -442,6 +448,10 @@ export const en = {
   'errors.field.cannot_link_itself': 'A record cannot be linked to itself.',
   'errors.field.cannot_merge_itself': 'A problem cannot be merged into itself.',
   'errors.field.cannot_see_record': 'This person cannot see this record, so they cannot follow it.',
+  'errors.field.catalog_item_limit_reached':
+    'You already asked for this within its limit ({{limit}} in {{days}} days): see {{earlier}}.',
+  'errors.field.catalog_item_limit_reached_unnamed':
+    "This item can't be requested for this person right now.",
   'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',
@@ -871,6 +881,8 @@ export const en = {
     'At most three support accesses can be open at once. End one first.',
   'errors.field.support_ip_list_too_long': 'List at most 20 addresses or ranges.',
   'errors.field.support_text_too_long': 'This is too long.',
+  'errors.field.survey_dates_whole_weeks':
+    'Anonymous survey results count only finished weeks: filter dates by last week, this month or last month, and group dates by week, month, quarter or year. This week shows once it is over.',
   'errors.field.survey_definition_conflict':
     'Another enabled survey already serves this record type.',
   'errors.field.system_calendar_fixed':
@@ -1274,6 +1286,8 @@ export const en = {
   'errors.people_import_file_too_large': 'The file is larger than 5 MB.',
   'errors.people_import_file_unsafe':
     'The workbook was not opened: it unpacks to far more than its size.',
+  'errors.people_measures_not_permitted':
+    'This report shows figures about individual people, which are not available to you.',
   'errors.permission_denied': 'You do not have permission to do this.',
   'errors.person_already_erased': 'This person has been erased.',
   'errors.person_erasure_in_progress':

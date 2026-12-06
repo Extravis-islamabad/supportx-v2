@@ -117,11 +117,17 @@ export const ar: LabelResource = {
   'errors.asset_link_exists': 'هذان الأصلان مرتبطان بهذه الطريقة بالفعل.',
   'errors.asset_link_not_found': 'هذا الرابط لم يعد موجودًا.',
   'errors.asset_loan_not_found': 'هذه الإعارة مغلقة أو لم تعد موجودة.',
-  'errors.asset_merge_booked': '{{asset}} محجوز مسبقًا. ألغِ الحجز قبل الدمج.',
+  'errors.asset_merge_booking_clash':
+    '{{asset}} محجوز من {{starts_at}} إلى {{ends_at}}، في وقت إعارة أو حجز سينتقل إليه. عدّل ذلك الحجز قبل الدمج.',
+  'errors.asset_merge_both_on_loan':
+    '{{asset}} و{{merged}} مُعاران كلاهما. استرجع أحدهما قبل الدمج.',
+  'errors.asset_merge_loan_clash':
+    '{{asset}} مُعار ({{loan}}) حتى {{ends_at}}، في وقت حجز سينتقل إليه. عدّل ذلك الحجز أو استرجع الأصل قبل الدمج.',
   'errors.asset_merge_nested': 'أحد هذين الأصلين مركّب في الآخر. افصله أولًا.',
-  'errors.asset_merge_on_loan': '{{asset}} مُعار. استرجعه قبل الدمج.',
   'errors.asset_merge_same': 'اختر أصلين مختلفين.',
   'errors.asset_merge_site_not_managed': 'لا تدير الأصول في كلا الموقعين، لذا لا يمكن دمجهما.',
+  'errors.asset_merge_survivor_held':
+    '{{asset}} في عهدة شخص آخر. استرجعه منه أولًا، أو احتفظ بالأصل الآخر.',
   'errors.asset_merged': 'دُمج هذا الأصل في أصل آخر.',
   'errors.asset_move_not_allowed': 'لا يمكن نقل هذا الأصل إلى تلك الحالة من حالته الحالية.',
   'errors.asset_move_not_allowed_through_ticket':
@@ -401,6 +407,9 @@ export const ar: LabelResource = {
   'errors.field.cannot_link_itself': 'لا يمكن ربط سجل بنفسه.',
   'errors.field.cannot_merge_itself': 'لا يمكن دمج مشكلة في نفسها.',
   'errors.field.cannot_see_record': 'لا يستطيع هذا الشخص رؤية هذا السجل، لذا لا يمكنه متابعته.',
+  'errors.field.catalog_item_limit_reached':
+    'سبق أن طلبت هذا ضمن الحد المسموح ({{limit}} خلال {{days}} يومًا): راجع {{earlier}}.',
+  'errors.field.catalog_item_limit_reached_unnamed': 'لا يمكن طلب هذا العنصر لهذا الشخص حاليًا.',
   'errors.field.catalog_item_not_found': 'اختر عنصرًا من الكتالوج متاحًا لك.',
   'errors.field.catalog_item_not_requestable': 'اختر عنصر خدمة منشورًا يمكن للأشخاص طلبه.',
   'errors.field.catalog_too_deep': 'لفئات الكتالوج أربعة مستويات كحد أقصى.',
@@ -808,6 +817,8 @@ export const ar: LabelResource = {
     'يمكن فتح ثلاثة وصولات دعم كحد أقصى في وقت واحد. أنهِ أحدها أولًا.',
   'errors.field.support_ip_list_too_long': 'اذكر 20 عنوانًا أو نطاقًا كحد أقصى.',
   'errors.field.support_text_too_long': 'هذا طويل جدًا.',
+  'errors.field.survey_dates_whole_weeks':
+    'تحتسب نتائج الاستبيانات المجهولة الأسابيع المنتهية فقط: صفِّ التواريخ بالأسبوع الماضي أو بهذا الشهر أو الشهر الماضي، وجمِّع التواريخ حسب الأسبوع أو الشهر أو الربع أو السنة. يظهر هذا الأسبوع بعد انتهائه.',
   'errors.field.survey_definition_conflict': 'يخدم استبيان مفعَّل آخر هذا النوع من السجلات.',
   'errors.field.system_calendar_fixed':
     'على مدار الساعة يحتسب دائمًا كل ساعة. يمكن تغيير اسمه فقط.',
@@ -1181,6 +1192,8 @@ export const ar: LabelResource = {
   'errors.people_import_file_not_readable': 'استخدم ملف CSV أو مصنف Excel بصيغة {{xlsx}}.',
   'errors.people_import_file_too_large': 'حجم الملف أكبر من 5 ميغابايت.',
   'errors.people_import_file_unsafe': 'لم يُفتح المصنف: يتضخم إلى حجم يفوق حجمه بكثير.',
+  'errors.people_measures_not_permitted':
+    'يعرض هذا التقرير أرقامًا عن أشخاص بأعينهم، وهي غير متاحة لك.',
   'errors.permission_denied': 'ليست لديك صلاحية للقيام بذلك.',
   'errors.person_already_erased': 'تم محو بيانات هذا الشخص.',
   'errors.person_erasure_in_progress': 'يجري محو هذا الشخص؛ لا يمكن إعادة تفعيله أو تغييره.',

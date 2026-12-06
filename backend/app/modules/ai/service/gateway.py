@@ -37,8 +37,8 @@ from app.core.database import Database
 from app.core.errors import EntitlementRequired, NotFound, PermissionDenied, ServiceUnavailable
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import feature as feature_spec
-from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore, scrub
-from app.modules.ai.domain.prompts import PLACEHOLDERS
+from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore, scrub, strip_contacts
+from app.modules.ai.domain.prompts import CONTACTS_REMOVED, PLACEHOLDERS
 from app.modules.ai.service import calls
 from app.modules.ai.service.embeddings import Embeddings, EmbeddingWidthError, Hit
 from app.modules.ai.service.providers import (
@@ -203,10 +203,14 @@ class Gateway:
         texts = [m.content for m in messages]
         masked_texts, values = mask(texts, names=names)
         masked = self.provider.external or settings.mask_local
-        sent = list(masked_texts if masked else texts)
+        # Never an e-mail address or phone number, masked or not (D-207).
+        sent = list(masked_texts if masked else [strip_contacts(t) for t in texts])
         logged = list(masked_texts)
-        if masked:  # only a masked call is told about placeholders (never one with none to keep)
-            sent, logged = _told(messages, sent), _told(messages, logged)
+        # Told only what applies: a masked call about its placeholders, an unmasked one only that
+        # contact details were removed, and only when some were (never a note with nothing in it).
+        note = PLACEHOLDERS if masked else CONTACTS_REMOVED if any(OPEN in t for t in sent) else ""
+        if note:
+            sent, logged = _told(messages, sent, note), _told(messages, logged, note)
             messages = _with_system(messages)
         request = ChatRequest(
             feature=feature,
@@ -480,9 +484,9 @@ def _with_system(messages: Sequence[Message]) -> list[Message]:
     return [Message("system", ""), *messages]
 
 
-def _told(messages: Sequence[Message], texts: list[str]) -> list[str]:
-    """`texts` (one per message) with PLACEHOLDERS added to the system message's text."""
+def _told(messages: Sequence[Message], texts: list[str], note: str) -> list[str]:
+    """`texts` (one per message) with `note` added to the system message's text."""
     if messages and messages[0].role == "system":
         first = texts[0]
-        return [f"{first} {PLACEHOLDERS}".strip(), *texts[1:]]
-    return [PLACEHOLDERS, *texts]
+        return [f"{first} {note}".strip(), *texts[1:]]
+    return [note, *texts]

@@ -11,8 +11,14 @@ RULES = (
 )
 # Told to the model only when its input was masked (the gateway adds it): an unmasked local call
 # that read this copied "⟦PERSON_1⟧" into Haider's summary, with nothing to restore it from.
+# Contact details are never sent (D-207): a call where any were removed is told so. An unmasked
+# call hears only this, never about ⟦PERSON_1⟧, which a small model would copy (#713).
+CONTACTS_REMOVED = (
+    "⟦EMAIL⟧ and ⟦PHONE⟧ mark contact details that were removed: never write any contact detail."
+)
 PLACEHOLDERS = (
-    "Placeholders such as ⟦PERSON_1⟧ stand for real values: keep them exactly as they are."
+    "Placeholders such as ⟦PERSON_1⟧ stand for real values: keep them exactly as they are. "
+    + CONTACTS_REMOVED
 )
 
 # A reply draft (Haider, 2026-12-03: a draft only restated the subject). The facts come from the

@@ -65,6 +65,9 @@ import { VersionsTab } from './map/VersionsTab';
 import { nameOf, typeTree } from './names';
 import { refText } from './refNames';
 import { SourceLabel } from './SourceLabel';
+import { CiHealthChip } from './health/CiHealthChip';
+import { healthShown } from './health/words';
+import { useLiveCiHealth } from './health/useLiveCiHealth';
 
 // The record's tabs (template A): its details and history, its map (WP-053 S2) and its versions.
 const TABS = ['details', 'map', 'impact', 'downtimes', 'associations', 'versions'] as const;
@@ -104,9 +107,13 @@ export function CiPage() {
     id,
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched every one
+      // Its health from MonetX changed (REQ-CMDB-012): only the health is read again.
+      const fields = message.fields ?? [];
+      if (fields.includes('health')) refreshQueries(queryClient, monitoringKeys.health);
+      if (fields.length > 0 && fields.every((f) => f === 'health')) return;
       for (const key of shown) void queryClient.invalidateQueries({ queryKey: key });
     },
-    { covers: shown },
+    { covers: [...shown, monitoringKeys.health] },
   );
   if (!has('cmdb')) return <NotInPlan titleKey="nav.cmdb" isAdmin={isAdmin} />;
   if (!can('cmdb.view')) return <NoAccess titleKey="nav.cmdb" />;
@@ -167,6 +174,9 @@ function CiRecord({ ci }: { ci: Ci }) {
   const typeOf = types.data?.items.find((x) => x.id === ci.type_id);
   const stateOf = states.data?.items.find((x) => x.id === ci.state_id);
   const dateTime = useDateTime();
+  // Its live health from MonetX (REQ-CMDB-012); the record channel above says when it changed.
+  const healthIds = useMemo(() => [ci.id], [ci.id]);
+  const health = useLiveCiHealth(healthIds, { listen: false });
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
   const tab: TabKey = TABS.find((key) => key === asked) ?? 'details';
@@ -232,6 +242,16 @@ function CiRecord({ ci }: { ci: Ci }) {
           typeLabel={typeOf === undefined ? undefined : nameOf(t, locale, typeOf, 'cmdb_ci_type')}
           displayId={ci.display_id}
           title={ci.name}
+          tags={
+            // Nothing for a CI MonetX doesn't watch: no empty chips row.
+            health.unavailable || healthShown(health.byId.get(ci.id)) ? (
+              <CiHealthChip
+                health={health.byId.get(ci.id)}
+                unavailable={health.unavailable}
+                focusable
+              />
+            ) : undefined
+          }
           meta={[t(`cmdb_ci_source.${ci.source}`)]}
         />
       }
