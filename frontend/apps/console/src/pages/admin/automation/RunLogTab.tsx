@@ -1,9 +1,10 @@
 import { Button, Checkbox, Empty, Flex, List, Space, Typography } from 'antd';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { queryKeys, useRunLog, type RunOut } from '@supportx/api-client';
-import { useListChannel, type RealtimeMessage } from '@supportx/realtime';
+import { refreshList, useListChannel, type RealtimeMessage } from '@supportx/realtime';
 import { ToneTag, useDateTime, useLabel, type Tone } from '@supportx/ui';
 
 import { AUTOMATION_TYPES, useAutomationType } from './automationTypes';
@@ -17,6 +18,44 @@ const TONE: Record<string, Tone> = {
 };
 const KNOWN = new Set(Object.keys(TONE));
 
+/** A busy desk's list events refresh the run log at most once every 2 s. */
+export const RUN_LOG_REFRESH_MS = 2000;
+
+/**
+ * Live run log (rule c): the record type's list channel (runs that changed a record) and the run
+ * log's own channel (failed or partly failed runs). A burst is one trailing refresh, and only
+ * the first page is fetched again: the loaded older pages are dropped, never refetched one by one
+ * (lane C's #769 notes).
+ */
+function useLiveRunLog(recordType: string, list: string | null): void {
+  const queryClient = useQueryClient();
+  const key = queryKeys.automation.runLogs(recordType);
+  const last = useRef(0);
+  const pending = useRef<number | null>(null);
+  const refresh = (message: RealtimeMessage) => {
+    if (message.covered === true || pending.current !== null) return;
+    const wait = Math.max(0, last.current + RUN_LOG_REFRESH_MS - Date.now());
+    pending.current = window.setTimeout(() => {
+      pending.current = null;
+      last.current = Date.now();
+      queryClient.setQueriesData<InfiniteData<unknown>>({ queryKey: key }, (data) =>
+        data === undefined
+          ? data
+          : { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) },
+      );
+      refreshList(queryClient, key);
+    }, wait);
+  };
+  useListChannel(list, refresh, { covers: [key] });
+  useListChannel(`automation_runs.${recordType}`, refresh, { covers: [key] });
+  useEffect(
+    () => () => {
+      if (pending.current !== null) window.clearTimeout(pending.current);
+    },
+    [],
+  );
+}
+
 /**
  * The trigger run log of the open record type (REQ-RUL-027 AC2; WP-048a S3): newest first, kept
  * 30 days, "Failed only" a quick filter. A failing-rule notice opens it on that rule
@@ -29,14 +68,10 @@ export function RunLogTab() {
   const t = useLabel();
   const dates = useDateTime();
   const recordType = useAutomationType();
-  const queryClient = useQueryClient();
-  const covers = [queryKeys.automation.runLogs(recordType)];
-  const refresh = (message: RealtimeMessage) => {
-    if (message.covered !== true) void queryClient.invalidateQueries({ queryKey: covers[0] });
-  };
-  const list = AUTOMATION_TYPES.find((type) => type.code === recordType)?.list ?? null;
-  useListChannel(list, refresh, { covers });
-  useListChannel(`automation_runs.${recordType}`, refresh, { covers });
+  useLiveRunLog(
+    recordType,
+    AUTOMATION_TYPES.find((type) => type.code === recordType)?.list ?? null,
+  );
   const [params, setParams] = useSearchParams();
   const automationId = params.get('automation') ?? undefined;
   const failedOnly = params.get('outcome') === 'failed';

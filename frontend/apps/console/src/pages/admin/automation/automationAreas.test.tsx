@@ -159,10 +159,15 @@ describe('Admin › Automation by record type and area (WP-048a S3)', () => {
     });
     const before = fake.find('GET', '/api/v1/automation/run-log').length;
     act(() => {
-      realtime.publish(channel, { type: 'automation_runs.changed', ids: [] });
+      // A burst (a busy desk): one trailing refresh, never one per event.
+      for (let i = 0; i < 3; i += 1) {
+        realtime.publish(channel, { type: 'automation_runs.changed', ids: [] });
+      }
     });
     await waitFor(() => {
-      expect(fake.find('GET', '/api/v1/automation/run-log').length).toBeGreaterThan(before);
+      expect(fake.find('GET', '/api/v1/automation/run-log').length).toBe(before + 1);
     });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(fake.find('GET', '/api/v1/automation/run-log').length).toBe(before + 1);
   });
 });
