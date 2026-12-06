@@ -15,6 +15,7 @@ export type ProblemPolicyRules = components['schemas']['PolicyRules'];
 export type NewWebhookSecret = components['schemas']['WebhookSecretOut'];
 export type MonitoringConnectionInput = components['schemas']['MonitoringConnectionIn'];
 export type MonitoringConnectionTest = components['schemas']['MonitoringConnectionTestOut'];
+export type UnmappedMonitoringGroup = components['schemas']['UnmappedGroupOut'];
 export type MonetxLinks = components['schemas']['MonetxLinksOut'];
 /** One CI's health from MonetX: `state` is a `monitoring_health.<code>`; `reason` set = unread. */
 export type CiHealth = components['schemas']['CiHealthOut'];
@@ -23,6 +24,7 @@ export const monitoringKeys = {
   all: ['monitoring'] as const,
   connections: ['monitoring', 'connections'] as const,
   policy: (connectionId: string) => ['monitoring', 'policy', connectionId] as const,
+  unmapped: (connectionId: string) => ['monitoring', 'unmapped', connectionId] as const,
   allLinks: ['monitoring', 'links'] as const,
   links: (ciIds: readonly string[], workItemIds: readonly string[]) =>
     ['monitoring', 'links', [...ciIds].sort(), [...workItemIds].sort()] as const,
@@ -30,6 +32,22 @@ export const monitoringKeys = {
   health: ['monitoring', 'health'] as const,
   healthOf: (ciIds: readonly string[]) => ['monitoring', 'health', ciIds] as const,
 };
+
+/**
+ * REQ-INT-045: MonetX groups this connection has seen (devices and problems) that its site map
+ * leaves out, most seen first (at most 200). Refetched with the rest on the tenant signal.
+ */
+export function useUnmappedMonitoringGroups(connectionId: string) {
+  return useQuery({
+    queryKey: monitoringKeys.unmapped(connectionId),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/monitoring/connections/{connection_id}/unmapped-groups', {
+          params: { path: { connection_id: connectionId } },
+        }),
+      ),
+  });
+}
 
 /** Most IDs of each kind one links request may carry (the API's limit). */
 export const MONETX_LINK_IDS_MAX = 200;
@@ -252,7 +270,11 @@ export function useUpdateMonitoringConnection() {
           body,
         }),
       ),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: monitoringKeys.connections }),
+    onSettled: (_data, _error, { id }) => {
+      void queryClient.invalidateQueries({ queryKey: monitoringKeys.connections });
+      // A changed site map changes which groups are unmapped (REQ-INT-045).
+      void queryClient.invalidateQueries({ queryKey: monitoringKeys.unmapped(id) });
+    },
   });
 }
 

@@ -415,6 +415,7 @@ export {
   useProblemPolicy,
   useRotateWebhookSecret,
   useSaveProblemPolicy,
+  useUnmappedMonitoringGroups,
   type MonetxLinks,
   type CiHealth,
   type CiHealthAnswer,
@@ -425,6 +426,7 @@ export {
   type ProblemPolicy,
   type ProblemPolicyInput,
   type ProblemPolicyRules,
+  type UnmappedMonitoringGroup,
 } from './monitoring';
 export {
   serviceAccountKeys,

@@ -3564,6 +3564,20 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   note (not in #647's closed note codes); a catch-up right after the breaker closes.
   **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
   can't arrive under a fresh delivery ID inside the five-minute window.
+- [~] **INT-045 — MonetX scope by site (lane B, migration 0227; REQ-INT-045, Release 1 part):**
+  sites only. AC1 needed no code: health already answers only for CIs the reader may see, and
+  topology places each CI on its site through the connection's `site_map` (a DB test proves a
+  site-scoped `cmdb.view` reader). AC3: `monitoring_policies.default_site_id` (checked through
+  organization's `existing_unit_ids`, 422 `site_not_found`); a problem's incident takes the
+  first mapped site of its devices' host groups, then of its own groups, else the policy's
+  default; work items' entry point sets it on create only and drops a site gone since with the
+  note `external_problem.site_unknown` (lane A's file, rule 8 OK); `GET
+  /monitoring/connections/{id}/unmapped-groups` and a console panel that maps a group in place.
+  Log: progress-log/2026-12-04-int-045-site-scope-lane-b.md. **R1 note:** AC2 ("customer B's
+  problem makes customer B's incident") is not applicable until customers exist: SupportX has no
+  customer entity yet (coordinator's ruling; Haider's item 48, 2026-12-04: fine for R1, and a
+  customer concept is needed for MSP customers later). **Open:** the unmapped list refreshes on the
+  tenant's monitoring signal (connections, topology runs, policies), not on each problem handled.
 - [~] **INT-047 — Open in MonetX (lane B, migration 0228; Release 1, D-196).** MonetX has no
   stable deep links yet (the coordinator's ruling (c), 2026-12-04): each connection keeps a
   problem and a device link template (`{problem_id}`, `{host_id}`) an admin sets, validated as

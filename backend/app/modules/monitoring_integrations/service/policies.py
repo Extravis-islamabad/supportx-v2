@@ -12,6 +12,9 @@
   resolves an untouched incident (on by default). Every group named must be a live support group
   of the tenant (`group_not_found` otherwise); priorities must be work items' codes. Simulating a
   policy is outside the basic scope (the domain keeps it dormant).
+- **The default site (INT-045, 0227)**: the incident's site when none of the problem's MonetX
+  groups maps to one through the connection's `site_map`. A live site of the tenant, checked
+  through organization's public port on save (`site_not_found` otherwise; rule e, no FK).
 - **The webhook secret** is made here (32 random bytes), stored in integrations' secret store
   under this connection, and shown **once** in the answer. A new one keeps the previous valid for
   a day (two-secret rotation), so MonetX can be updated without a missed delivery.
@@ -80,6 +83,7 @@ class PolicyView:
     enabled: bool
     service_account_id: uuid.UUID | None
     default_requester_id: uuid.UUID | None
+    default_site_id: uuid.UUID | None
     version: int
 
     @classmethod
@@ -93,6 +97,7 @@ class PolicyView:
             enabled=row.enabled,
             service_account_id=row.service_account_id,
             default_requester_id=row.default_requester_id,
+            default_site_id=row.default_site_id,
             version=row.version,
         )
 
@@ -135,6 +140,14 @@ async def _check_groups(session: AsyncSession, checked: Mapping[str, Any]) -> No
         errors.append(_problem("rules.fallback_group_id", "group_not_found"))
     if errors:
         raise ValidationFailed(errors=errors)
+
+
+async def _check_site(session: AsyncSession, site_id: uuid.UUID | None) -> None:
+    """The default site is a live site of this tenant (RLS), or 422 `site_not_found`."""
+    if site_id is not None and site_id not in await organization.existing_unit_ids(
+        session, "site", [site_id]
+    ):
+        raise ValidationFailed(errors=[_problem("default_site_id", "site_not_found")])
 
 
 async def _connection(session: AsyncSession, connection_id: uuid.UUID) -> MonitoringConnection:
@@ -185,7 +198,7 @@ def _fields(values: Mapping[str, Any]) -> dict[str, Any]:
             raise ValidationFailed(errors=[_problem("name", "invalid_value")])
     if "rules" in values:
         fields["rules"] = _checked_rules(values["rules"])
-    for key in ("service_account_id", "default_requester_id"):
+    for key in ("service_account_id", "default_requester_id", "default_site_id"):
         if key in values:
             fields[key] = uuid.UUID(str(values[key])) if values[key] else None
     if "enabled" in values:
@@ -206,6 +219,8 @@ async def save_policy(
     fields = _fields(values)
     if "rules" in fields:
         await _check_groups(session, fields["rules"])
+    if "default_site_id" in fields:
+        await _check_site(session, fields["default_site_id"])
     existing = await _live(session, connection_id)
     change: PolicyChange
     if existing is None:

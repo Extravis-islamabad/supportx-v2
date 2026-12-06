@@ -56,6 +56,7 @@ from app.modules.audit import (
 )
 from app.modules.identity_access import Subject, subject_for
 from app.modules.monitoring_integrations.domain import problems as rules
+from app.modules.monitoring_integrations.domain.monitoring import incident_site
 from app.modules.monitoring_integrations.domain.problems import Decision, Problem, ProblemState
 from app.modules.monitoring_integrations.events import ProblemHandled
 from app.modules.monitoring_integrations.infra.models import (
@@ -339,6 +340,14 @@ async def _first_incident(  # noqa: PLR0913, PLR0917 - the session, who, the pol
     # D-194: every problem makes an incident; the devices' host groups (S6's data) pick the
     # support group, then the problem's own, else the fallback.
     group_id = rules_.group_of([*host_groups, *problem.groups])
+    # INT-045: the same groups, through the connection's site map, pick the incident's site
+    # (first match), else the policy's default site. Never changed by a later version.
+    site = incident_site(
+        connection.site_map or {},
+        host_groups,
+        problem.groups,
+        str(policy.default_site_id) if policy.default_site_id else None,
+    )
     if rules_.template_id is None:
         return Handled(Decision.REFUSED, refusal_code="template_unusable")
     try:
@@ -358,6 +367,7 @@ async def _first_incident(  # noqa: PLR0913, PLR0917 - the session, who, the pol
                 requester_id=policy.default_requester_id,
                 problem_code=rules.kind_of(problem).value,
                 note_codes=(NOTE_OPENED,),
+                site_id=_uuid(site) if site else None,
             ),
         )
     except IncidentRefused as refused:

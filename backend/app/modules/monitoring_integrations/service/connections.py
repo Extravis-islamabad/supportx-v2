@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, select
+from sqlalchemy import true as sa_true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -34,9 +35,17 @@ from app.modules.monitoring_integrations.domain.links import (
     clean_template,
     template_ok,
 )
-from app.modules.monitoring_integrations.domain.monitoring import NO_SECRET
+from app.modules.monitoring_integrations.domain.monitoring import (
+    NO_SECRET,
+    UnmappedGroup,
+    unmapped_groups,
+)
 from app.modules.monitoring_integrations.events import ConnectionChange, ConnectionChanged
-from app.modules.monitoring_integrations.infra.models import MonitoringConnection
+from app.modules.monitoring_integrations.infra.models import (
+    MonitoredDevice,
+    MonitoringConnection,
+    MonitoringProblem,
+)
 from app.modules.monitoring_integrations.infra.monetx_client import (
     EgressTransport,
     MonetXClient,
@@ -320,6 +329,42 @@ async def remove_connection(
     )
     await integrations.forget_connector_secrets(session, owner_kind=OWNER_KIND, owner_id=row.id)
     await _event(session, row, "removed")
+
+
+async def list_unmapped_groups(
+    session: AsyncSession, connection_id: uuid.UUID
+) -> list[UnmappedGroup]:
+    """MonetX groups this connection has seen that its site map doesn't map (INT-045 AC3(a)).
+
+    From its devices' host groups (ended devices left out: MonetX no longer has them) and its
+    problems' groups, each with how many devices and problems carry it; most seen first, at most
+    200. The session's tenant only (RLS).
+    """
+    row = await ConnectionRepository(session).get(connection_id)
+    if row.deleted_at is not None:
+        raise NotFound(code="monitoring_connection_not_found")
+    device_rows = await session.execute(
+        select(MonitoredDevice.host_group, func.count())
+        .where(
+            MonitoredDevice.connection_id == connection_id,
+            MonitoredDevice.host_group.is_not(None),
+            MonitoredDevice.state != "ended",
+        )
+        .group_by(MonitoredDevice.host_group)
+    )
+    group = func.jsonb_array_elements_text(MonitoringProblem.groups).table_valued("value")
+    problem_rows = await session.execute(
+        select(group.c.value, func.count(func.distinct(MonitoringProblem.id)))
+        .select_from(MonitoringProblem)
+        .join(group, sa_true())
+        .where(MonitoringProblem.connection_id == connection_id)
+        .group_by(group.c.value)
+    )
+    return unmapped_groups(
+        row.site_map or {},
+        {str(name): int(count) for name, count in device_rows.all()},
+        {str(name): int(count) for name, count in problem_rows.all()},
+    )
 
 
 async def _event(
