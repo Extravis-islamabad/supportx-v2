@@ -400,8 +400,8 @@ announcement and a migration path that removes nothing silently (Haider's rule).
     later failover moves the primary and never the plugin.
   - **Measured end to end:** the HA smoke stops one node with both the primary and the Valkey
     master on it, on purpose (`make cluster-ha-combined-node-loss`), and prints the seconds from
-    the stop until the session writes again; the budget, 150 s at first, is tightened from those
-    measurements.
+    the stop until the session writes again: 86, 50 and 57 s in the first three runs, against a
+    budget of 120 s, tightened again as nightlies add measurements.
 
   **Valkey failover and readiness.** Sentinel learns a master's replicas only from the master's
   INFO, which it reads every 10 s (fixed in Valkey). A master stopped before its sentinels saw

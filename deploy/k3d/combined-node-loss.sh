@@ -29,9 +29,10 @@ BODY="$(mktemp)"     # the last API answer
 STOPPED=""
 WATCH=""                  # the background watcher's PID while the node is down
 WATCH_TRACE="$(mktemp)"   # its lines: "<what> <seconds after the stop>"
-# Seconds from the stop until the same session writes again. 150 is a first, generous value
-# while there are no measured runs yet; tighten it from the printed measurements.
-COMBINED_WRITE_BUDGET="${COMBINED_WRITE_BUDGET:-150}"
+# Seconds from the stop until the same session writes again. Measured 86, 50 and 57 s in the
+# three proof runs of 2026-12-06 (PostgreSQL promoted after 36-44 s); 120 keeps about 40% over
+# the worst. Tighten again from the printed measurements as nightlies add more.
+COMBINED_WRITE_BUDGET="${COMBINED_WRITE_BUDGET:-120}"
 SETTLE_BUDGET=600            # before the stop: the previous step's node has just come back
 FAILOVER_REQUEST_TIMEOUT=20  # each write's limit: a pooled connection to the lost primary stalls ~10.1 s
 # shellcheck source=deploy/k3d/ha-lib.sh
