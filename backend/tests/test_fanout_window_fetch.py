@@ -4,9 +4,10 @@ Losing a node can move the `realtime__fanout` consumer's leader while the fan-ou
 window. The fetch that fills the window then raises (ServiceUnavailableError), which used to end
 the worker; it then took longer than the HA smoke's 90 s to come back. Now the messages already
 gathered are sent and acked once, the bus is marked down, and the next long poll backs off.
-A message whose ack failed comes back after ack_wait and is published under the same idempotency
-key (test_fanout_units.test_idempotency_key_depends_on_the_events_not_the_attempt), so screens
-get it once.
+A message whose ack failed comes back after ack_wait and is published again: at least once,
+never lost. A repeat is harmless (rule c: screens refetch by ID) and is often deduplicated by the
+idempotency key (test_fanout_units.test_idempotency_key_depends_on_the_events_not_the_attempt),
+though not when the redelivered event lands in a window with other events for its channel.
 """
 
 import asyncio

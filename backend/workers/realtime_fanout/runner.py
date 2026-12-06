@@ -152,8 +152,9 @@ class FanoutRunner(ConsumerRunner):
                 # Mid-window the consumer's leader can move, or NATS go away (a node lost: the
                 # HA smoke's run 47674321457 ended the worker here). The messages already
                 # gathered are sent and acked as usual; one whose ack fails comes back after
-                # ack_wait and is published again under the same idempotency key, so screens
-                # get it once. The next long poll notices the outage and backs off.
+                # ack_wait and is published again: at least once, never lost. A repeat is
+                # harmless (rule c: screens refetch by ID), and often deduplicated by Centrifugo's
+                # idempotency key. The next long poll notices the outage and backs off.
                 log.warning("fanout_fetch_failed", gathered=len(messages), exc_info=True)
                 self.connectivity.down("bus", exc)
                 break
