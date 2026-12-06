@@ -656,6 +656,8 @@ export const ar: LabelResource = {
   'errors.field.mobile_out_of_range': 'استخدم ما بين 1 و60 دقيقة.',
   'errors.field.mobile_too_long': 'اجعل الرسالة في حدود 500 حرف.',
   'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
+  'errors.field.monitoring_link_template_invalid':
+    'أدخل عنوانًا على MonetX الخاص بهذا الاتصال (المضيف والمنفذ نفسيهما)، يبدأ بـ https:// أو http://، دون اسم مستخدم فيه، ولا يحوي إلا العنصر النائب المعروض.',
   'errors.field.monitoring_not_a_service_account': 'اختر حساب خدمة.',
   'errors.field.monitoring_policy_template_required': 'اختر قالب الحادث قبل تفعيل السياسة.',
   'errors.field.monitoring_service_account_rights': 'حساب الخدمة يفتقد هذه الصلاحيات: {{rights}}.',
