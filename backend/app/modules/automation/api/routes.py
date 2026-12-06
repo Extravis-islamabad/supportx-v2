@@ -259,7 +259,12 @@ async def create_rule(
         )
         note.skip = False
         note.object_id = str(rule.id)
-        return Created(_rule_out(rule), {"ETag": f'"{rule.version}"'})
+        out = _masked(
+            _rule_out(rule),
+            await sealed_fields.hidden_for(session, subject, rule.record_type),
+            "actions",
+        )
+        return Created(out, {"ETag": f'"{rule.version}"'})
 
     return await idempotency.run(body, operation)
 
@@ -284,7 +289,9 @@ async def update_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         session, rule_id, _dump(body), expected_version=version, author=subject
     )
     set_etag(response, rule.version)
-    return _rule_out(rule)
+    # Never the value of a sealed or withheld field, even in the saved definition (lane B, #770).
+    hidden = await sealed_fields.hidden_for(session, subject, rule.record_type)
+    return _masked(_rule_out(rule), hidden, "actions")
 
 
 @router.delete(
@@ -413,7 +420,6 @@ async def create_routing(
     note: Annotated[AuditNote, audited("automation.routing_created", object_type="routing_rule")],
 ) -> Response:
     """Last in the order."""
-    del subject
     note.skip = True
 
     async def operation() -> Created:
@@ -422,7 +428,10 @@ async def create_routing(
         )
         note.skip = False
         note.object_id = str(rule.id)
-        return Created(_routing_out(rule), {"ETag": f'"{rule.version}"'})
+        out = _masked(
+            _routing_out(rule), await sealed_fields.hidden_for(session, subject, rule.record_type)
+        )
+        return Created(out, {"ETag": f'"{rule.version}"'})
 
     return await idempotency.run(body, operation)
 
@@ -443,12 +452,12 @@ async def update_routing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     subject: Manage,
 ) -> RoutingOut:
     """Checked again as a whole."""
-    del subject
     rule = await routing.update_routing(
         session, rule_id, _routing_values(body), expected_version=version
     )
     set_etag(response, rule.version)
-    return _routing_out(rule)
+    hidden = await sealed_fields.hidden_for(session, subject, rule.record_type)
+    return _masked(_routing_out(rule), hidden)
 
 
 @router.delete(
@@ -850,7 +859,12 @@ async def create_trigger(
         )
         note.skip = False
         note.object_id = str(trigger.id)
-        return Created(_trigger_out(trigger), {"ETag": f'"{trigger.version}"'})
+        out = _masked(
+            _trigger_out(trigger),
+            await sealed_fields.hidden_for(session, subject, trigger.record_type),
+            "actions",
+        )
+        return Created(out, {"ETag": f'"{trigger.version}"'})
 
     return await idempotency.run(body, operation)
 
@@ -875,7 +889,8 @@ async def update_trigger(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         session, trigger_id, _dump(body), expected_version=version, author=subject
     )
     set_etag(response, trigger.version)
-    return _trigger_out(trigger)
+    hidden = await sealed_fields.hidden_for(session, subject, trigger.record_type)
+    return _masked(_trigger_out(trigger), hidden, "actions")
 
 
 @router.delete(
@@ -1002,7 +1017,6 @@ async def save_transition(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     record_type: RecordType,
 ) -> TransitionSettingsOut:
     """If-Match "0" the first time. 404 `transition_not_found` for an unknown action."""
-    del subject
     data = body.model_dump(mode="json")
     data["after_actions"] = [
         {k: v for k, v in a.items() if v is not None or k == "value"} for a in data["after_actions"]
@@ -1011,7 +1025,8 @@ async def save_transition(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         session, record_type, action, data, expected_version=version
     )
     set_etag(response, row.version)
-    return _transition_out(row)
+    hidden = await sealed_fields.hidden_for(session, subject, record_type)
+    return _masked(_transition_out(row), hidden, "after_actions")
 
 
 @router.delete(

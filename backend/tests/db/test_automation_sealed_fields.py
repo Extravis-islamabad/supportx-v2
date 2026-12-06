@@ -502,6 +502,12 @@ async def test_a_legacy_rule_or_trigger_can_be_switched_off_and_renamed_but_keep
         renamed = await _patched(world, a, path, off.json(), name="Pager, renamed")
         assert renamed.status_code == 200, (path, renamed.text)
         assert renamed.json()["name"] == "Pager, renamed"
+        # The save's response never echoes the sealed value either (lane B, #770): the field
+        # and operator are shown, the value is null.
+        for response in (off, renamed):
+            assert SECRET not in response.text, path
+            shown = response.json()["conditions"]
+            assert (shown["field"], shown["op"], shown["value"]) == (field, "eq", None), path
         # Changing the conditions while they still name the sealed field is refused ...
         kept = await _patched(world, a, path, renamed.json(), conditions=still)
         assert _sealed(kept) == [("body.conditions", {"field": field})], path
