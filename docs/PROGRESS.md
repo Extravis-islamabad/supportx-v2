@@ -440,6 +440,37 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
     usage statistics (its golden file unchanged here; fix in its own PR).
 - [ ] The monitoring bundle (VictoriaMetrics, VictoriaLogs, Jaeger, Perses on-prem; D-038).
+  **Plan (lane B, 2026-12-06):** a separate chart, `deploy/helm/supportx-monitoring`, in its own
+  namespace; never installed on SaaS (SaaS keeps its own Grafana stack, D-038).
+  - [ ] **R1 = PR 1, metrics and alerts:** VictoriaMetrics, vmalert, Alertmanager (if A1 is
+    approved), the alert rules, and the nightly k3d fault test proving the alerts fire.
+    - [~] **PR 1's backend gauges** (branch `feat/wp-014b-gauges`; no dependency, no migration):
+      `supportx_ready_degraded{dependency}` (set where /ready's report is built, ADR-051:
+      `keycloak` and the informational worker checks), `supportx_bff_backchannel_breaker_open`
+      (the BFF's breaker to Keycloak, on open and close), and, in the consumer worker,
+      `supportx_sign_in_addresses_failing_tenants` (the D-190 job is never scraped; read through
+      identity_access's public `sign_in_address_job_health`, a count only, at most every 60 s).
+      Failed Job runs of the address job come from Kubernetes' own Job status
+      (kube-state-metrics, A5) in the chart PR. Consumers also bind the event's `correlation_id`
+      as `request_id` (with `event_id`, `tenant_id`) in the log context while handling it.
+  - **Post-R1:** PR 2 logs (Fluent Bit + VictoriaLogs); PR 3 Perses dashboards; PR 4 traces
+    (OpenTelemetry Collector + Jaeger; needs the Python OTLP exporter approved).
+  - **Open product-owner questions:** for R1, A1 (Alertmanager), A3 (VictoriaMetrics components:
+    vmalert, vmagent, vmalert-tool), A4 (otelcol-k8s), A5 (kube-state-metrics), A6
+    (node-exporter); post-R1, A2, A8 and A9.
+  - [ ] **Follow-up (lane B), before any alert relies on them:** nothing calls
+    `opentelemetry.metrics.set_meter_provider`, so every counter made through the global meter
+    (`metrics.get_meter(...)`) is a silent no-op and never reaches `/metrics`:
+    `supportx.read_only.skipped_runs` (`app/shared/tenants.py`), the files scanner-problem
+    counter and `supportx_files_blocked` (`system/service/files.py`),
+    `supportx_audit_platform_verification_failures` (`audit/service/platform_chain.py`), the
+    audit retention archive failures (`audit/service/retention.py`), the integrations secret
+    fallbacks (`integrations/service/secrets.py`), the sign-in import counters
+    (`identity_access/service/sign_in_import.py`), the monitoring problems metrics
+    (`monitoring_integrations/service/problems.py`), and the counters in
+    `audit/service/integrity.py`, `system/infra/probes.py` and `app/shared/fields/cipher.py`.
+    Fix in its own PR: set the provider in the API lifespan and in
+    `workers/runtime.meter()`.
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
@@ -3485,6 +3516,7 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's loans and
   licence allocations moving to the survivor; AST-053's field mapping, imports of licences,
   contracts and POs, and Appendix A's 50 MB with no row cap (interim 25 MB and 20,000 rows).
+  - [ ] **Follow-up (lane B):** `/cmdb/cis` cannot filter on custom fields.
 - [x] **REQ-CMDB-029 Release 1 slice — a state criterion (no migration: `criteria` is JSONB
   with no key CHECK, 0183):** fine-grained rules (ADR-053) may name `state_ids` for assets
   (`assets.state_id`) and CIs (`cmdb_cis.state_id`), ANDed with the other criteria. On save each
@@ -3796,7 +3828,10 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   - the DB tests.
 - [ ] **Follow-up (WP-014b S3, the monitoring bundle):** a Prometheus alert rule for the sign-in
   address job (failed Job runs, and `failing` tenants), beside the screens and the event that carry
-  it today (D-190 condition 3; lane C).
+  it today (D-190 condition 3; lane C). `failing` tenants: the gauge
+  `supportx_sign_in_addresses_failing_tenants` (consumer worker, WP-014b PR 1's backend gauges);
+  failed Job runs: Kubernetes' own Job status (kube-state-metrics, WP-014b A5, pending Haider).
+  The rules come with the monitoring chart.
 - [ ] **Follow-up (ADR-054):** a platform-operator screen for the platform audit chain; until then
   it is read with `python -m tooling.platform_audit verify|export` only.
 - [ ] **Follow-up (ADR-054, the coordinator 2026-12-01):** an operator setting for the platform
