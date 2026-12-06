@@ -487,8 +487,19 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - **HA nightly watch list (lane B, 2026-12-06): reds seen once, not yet explained or fixed.**
   - The SeaweedFS-leader step (`make cluster-ha-objects-node-loss`), 12-01, run 46748271041.
   - The HA install (`make deploy-ha`), 11-19.
-  - The fan-out's NATS-connect hang, 12-06, run 47591517864 attempt 1 (attempt 2 green); the
-    bounded first connect is #588.
+  - [x] **The fan-out ending mid-window on a lost node (R1, fixed 12-06, branch
+    `fix/fanout-window-fetch-errors`).** Run 47674321457: losing a node moved the
+    `realtime__fanout` consumer's leader while the fan-out (on another node) was filling a window;
+    that fetch (runner.py `collect`) caught only timeouts, so `ServiceUnavailableError` ended the
+    worker, which then took longer than the HA smoke's 90 s to acknowledge again. Now the window
+    fetch treats NATS errors as the first fetch does: what was gathered is sent and acked once,
+    the bus is marked down, and the next long poll backs off (`tests/test_fanout_window_fetch.py`).
+  - [ ] **A moved fan-out copy starting slowly (R1, open).** Run 47591517864 attempt 1: the
+    fan-out was on the lost node; its new copy elsewhere logged the bus unavailable
+    (TimeoutError) 19 s after starting, its `/healthz` timed out once, and it was not ready
+    within the step's wait while JetStream re-elected its leaders (all three on one server).
+    Run 47674321457 also shows a `/healthz` timeout at start. Not #588's
+    first-connect hang (on main since 11-23); under investigation.
 - [x] **REQ-SEC-039 AC1 and AC3 (2026-12-06, lane B, branch `feat/sec-039-tls`).**
   **AC1, TLS 1.1 refused:** every shipped Traefik HelmChartConfig sets the `default` TLSOption
   (`minVersion: VersionTLS12`, ECDHE with AES-GCM/ChaCha20 for TLS 1.2), the only option
