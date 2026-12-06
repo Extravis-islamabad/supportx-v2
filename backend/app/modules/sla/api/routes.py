@@ -1521,6 +1521,8 @@ async def change_tenant_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependenci
 
 
 ReapplyStatus = Literal["queued", "running", "done", "failed"]
+# Why a job failed: the asking admin lost sla.manage or left, or an error (lane B, #757).
+ReapplyFailure = Literal["rights_lost", "error"]
 
 
 class SlaReapplyJobOut(BaseModel):
@@ -1537,6 +1539,9 @@ class SlaReapplyJobOut(BaseModel):
     skipped_count: int = Field(description="Records closed, trashed or gone since it was asked.")
     created_at: datetime
     finished_at: datetime | None
+    failure_code: ReapplyFailure | None = Field(
+        default=None, description="Why a failed job stopped; None unless failed."
+    )
     version: int
 
 
@@ -1559,6 +1564,7 @@ def _job_out(row: SlaReapplyJob) -> SlaReapplyJobOut:
         skipped_count=row.skipped_count,
         created_at=row.created_at,
         finished_at=row.finished_at,
+        failure_code=cast("ReapplyFailure | None", row.failure_code),
         version=row.version,
     )
 

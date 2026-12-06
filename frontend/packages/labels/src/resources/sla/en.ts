@@ -229,6 +229,10 @@ export const en = {
   'sla_policy.fallback': 'Default policy',
   'sla_priority_rule.recalculate': 'Recalculate from the start',
   'sla_priority_rule.restart': 'Start the new target from the change',
+  'sla_reapply_failure.error':
+    'Something went wrong part-way. The records already re-applied keep their new version; start it again to finish.',
+  'sla_reapply_failure.rights_lost':
+    'Stopped because the person who started it can no longer manage SLAs. Someone who can should start it again.',
   'sla_reapply_status.done':
     'Done: {{done}} of {{total}} re-applied, {{skipped}} closed since and skipped.',
   'sla_reapply_status.failed': 'Stopped: {{done}} of {{total}} re-applied, {{skipped}} skipped.',

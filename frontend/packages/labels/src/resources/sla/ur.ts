@@ -229,6 +229,10 @@ export const ur: LabelResource = {
   'sla_policy.fallback': 'ڈیفالٹ پالیسی',
   'sla_priority_rule.recalculate': 'شروع سے دوبارہ حساب',
   'sla_priority_rule.restart': 'نیا ہدف تبدیلی کے وقت سے شروع',
+  'sla_reapply_failure.error':
+    'درمیان میں کچھ غلط ہو گیا۔ جو ریکارڈ دوبارہ لاگو ہو چکے وہ نیا ورژن رکھیں گے؛ باقی مکمل کرنے کے لیے دوبارہ شروع کریں۔',
+  'sla_reapply_failure.rights_lost':
+    'رک گیا کیونکہ اسے شروع کرنے والا اب ایس ایل اے کا انتظام نہیں کر سکتا۔ جس کے پاس یہ اختیار ہو وہ دوبارہ شروع کرے۔',
   'sla_reapply_status.done':
     'مکمل: {{total}} میں سے {{done}} پر دوبارہ لاگو، {{skipped}} اس دوران بند ہونے پر چھوڑے گئے۔',
   'sla_reapply_status.failed':

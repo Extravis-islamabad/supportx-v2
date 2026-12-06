@@ -249,6 +249,10 @@ export const ar: LabelResource = {
   'sla_policy.fallback': 'السياسة الافتراضية',
   'sla_priority_rule.recalculate': 'إعادة الحساب من البداية',
   'sla_priority_rule.restart': 'بدء الهدف الجديد من وقت التغيير',
+  'sla_reapply_failure.error':
+    'حدث خطأ في منتصف التنفيذ. تحتفظ السجلات التي أُعيد تطبيقها بإصدارها الجديد؛ ابدأ من جديد لإكمال الباقي.',
+  'sla_reapply_failure.rights_lost':
+    'توقف لأن من بدأه لم يعد يملك صلاحية إدارة اتفاقيات مستوى الخدمة. يجب أن يبدأه من جديد شخص يملكها.',
   'sla_reapply_status.done':
     'اكتمل: أُعيد تطبيق {{done}} من {{total}}، وتُخطي {{skipped}} أُغلقت منذ ذلك.',
   'sla_reapply_status.failed': 'توقف: أُعيد تطبيق {{done}} من {{total}}، وتُخطي {{skipped}}.',

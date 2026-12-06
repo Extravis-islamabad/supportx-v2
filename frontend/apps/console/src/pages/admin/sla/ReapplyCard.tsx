@@ -66,7 +66,15 @@ export function ReapplyCard({ recordType, policyId }: { recordType: string; poli
           </div>
         )}
         {job?.status === 'failed' && (
-          <Alert type="error" showIcon message={t('sla.reapply.failed')} />
+          <Alert
+            type="error"
+            showIcon
+            message={t('sla.reapply.failed')}
+            description={
+              job.failure_code == null ? undefined : t(`sla_reapply_failure.${job.failure_code}`)
+            }
+            data-testid="sla-reapply-failed"
+          />
         )}
       </Space>
       <Modal

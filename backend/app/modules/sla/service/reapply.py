@@ -8,6 +8,10 @@ The job freezes those records when asked and runs in the consumers worker in bat
 recalculates its clocks from their start (D-205: the same "recalculate" rule) and writes one
 history entry. A record closed meanwhile is skipped, counted, never forced. Progress goes to the
 admin's personal channel after every batch; the job stays readable after.
+
+The admin's rights are compiled again from the database (`subject_for`) before the run and
+before each batch (lane B's #757 review): an admin who lost `sla.manage`, or was deactivated,
+since asking fails the job (`rights_lost`) and no further record is touched.
 """
 
 import uuid
@@ -21,7 +25,7 @@ from app.core.database import Database
 from app.core.errors import NotFound
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
-from app.modules.identity_access import Subject
+from app.modules.identity_access import Subject, subject_for
 from app.modules.sla.events import SlaReapplyProgressed
 from app.modules.sla.infra.models import SlaPolicy, SlaReapplyJob
 from app.modules.sla.service.access import MANAGE, require
@@ -34,6 +38,7 @@ log = get_logger(__name__)
 
 BATCH = 50
 QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
+RIGHTS_LOST, ERROR = "rights_lost", "error"  # why a job failed (failure_code)
 OPEN_STATES = ("running", "paused", "breached")  # a clock still counting (or past due, open)
 
 # ADR-055 (D-201): while the licence is read-only the job waits, untouched, until a restore.
@@ -160,12 +165,28 @@ async def _next(database: Database, tenant: uuid.UUID) -> tuple[uuid.UUID, uuid.
     return row.id, row.created_by
 
 
+async def _may_run(session: AsyncSession, found: SlaReapplyJob) -> bool:
+    """Whether the admin who asked still holds `sla.manage` now (a deactivated one holds none).
+
+    Otherwise the job fails here (`rights_lost`), with its progress event.
+    """
+    if found.created_by is not None:
+        subject = await subject_for(session, found.tenant_id, found.created_by)
+        if subject.holds(MANAGE):
+            return True
+    found.status, found.failure_code = FAILED, RIGHTS_LOST
+    found.finished_at = datetime.now(UTC)
+    found.version += 1
+    await _progress(session, found)
+    return False
+
+
 async def _run(database: Database, tenant: uuid.UUID, ref: tuple[uuid.UUID, uuid.UUID]) -> None:
     job_id, requester = ref
     context = TenantContext(tenant, requester)  # each record's history names the admin
     async with database.tenant_session(context) as session:
-        found = await session.get(SlaReapplyJob, job_id)
-        if found is None:
+        found = await session.get(SlaReapplyJob, job_id, with_for_update=True)
+        if found is None or not await _may_run(session, found):
             return
         remaining = list(found.record_ids[found.processed :])
         if found.status != RUNNING:
@@ -174,14 +195,18 @@ async def _run(database: Database, tenant: uuid.UUID, ref: tuple[uuid.UUID, uuid
             await _progress(session, found)
     for offset in range(0, len(remaining), BATCH):
         async with database.tenant_session(context) as session:
-            await _batch(session, job_id, remaining[offset : offset + BATCH])
+            if not await _batch(session, job_id, remaining[offset : offset + BATCH]):
+                return
     await _finish(database, tenant, ref)
 
 
-async def _batch(session: AsyncSession, job_id: uuid.UUID, record_ids: list[uuid.UUID]) -> None:
+async def _batch(session: AsyncSession, job_id: uuid.UUID, record_ids: list[uuid.UUID]) -> bool:
+    """One batch; False when the job stopped (the admin's rights went, or it is gone)."""
     found = await session.get(SlaReapplyJob, job_id, with_for_update=True)
     if found is None or found.created_by is None:  # pragma: no cover - never hard-deleted
-        return
+        return False
+    if not await _may_run(session, found):
+        return False
     rtype = record_type(found.record_type)
     hook = rtype.reapply if rtype else None
     for record_id in record_ids:
@@ -198,6 +223,7 @@ async def _batch(session: AsyncSession, job_id: uuid.UUID, record_ids: list[uuid
         found.processed += 1
     found.version += 1
     await _progress(session, found)
+    return True
 
 
 async def _finish(
@@ -212,6 +238,7 @@ async def _finish(
         if found is None or found.status in {DONE, FAILED}:
             return
         found.status = FAILED if failed else DONE
+        found.failure_code = ERROR if failed else None
         found.finished_at = datetime.now(UTC)
         found.version += 1
         await _progress(session, found)

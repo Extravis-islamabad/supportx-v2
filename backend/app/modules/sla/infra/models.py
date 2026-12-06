@@ -636,6 +636,10 @@ class SlaReapplyJob(TenantEntity):
         ),
         CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status_code"),
         CheckConstraint("processed <= total", name="progress"),
+        CheckConstraint(
+            "failure_code IS NULL OR failure_code IN ('rights_lost', 'error')",
+            name="failure_code",
+        ),
         Index("ix_sla_reapply_jobs_tenant_status", "tenant_id", "status", "created_at"),
     )
 
@@ -650,3 +654,6 @@ class SlaReapplyJob(TenantEntity):
     skipped_count: Mapped[int] = mapped_column(Integer, server_default="0")
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why it failed (lane B #757): "rights_lost" (the asking admin lost sla.manage or left),
+    # "error" (logged); None otherwise.
+    failure_code: Mapped[str | None] = mapped_column(String(20))

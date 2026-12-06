@@ -31,6 +31,8 @@ depends_on: str | Sequence[str] | None = None
 CHOSEN = ("catalog_item", "conditions", "default")
 JOBS = "sla_reapply_jobs"
 JOB_STATUSES = ("queued", "running", "done", "failed")
+# Why a job failed (lane B #757): the asking admin lost sla.manage or left, or an error.
+JOB_FAILURES = ("rights_lost", "error")
 
 
 def _stamps() -> list[sa.Column[Any]]:
@@ -106,6 +108,7 @@ def upgrade() -> None:
         sa.Column("skipped_count", sa.Integer(), server_default="0", nullable=False),
         sa.Column("started_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("failure_code", sa.String(length=20), nullable=True),
         *_stamps(),
         sa.Column("deleted_at", sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f(f"pk_{JOBS}")),
@@ -126,6 +129,12 @@ def upgrade() -> None:
             name=op.f(f"ck_{JOBS}_status_code"),
         ),
         sa.CheckConstraint("processed <= total", name=op.f(f"ck_{JOBS}_progress")),
+        sa.CheckConstraint(
+            "failure_code IS NULL OR failure_code IN ("
+            + ", ".join(f"'{c}'" for c in JOB_FAILURES)
+            + ")",
+            name=op.f(f"ck_{JOBS}_failure_code"),
+        ),
     )
     op.create_index(op.f(f"ix_{JOBS}_tenant_status"), JOBS, ["tenant_id", "status", "created_at"])
     enable_tenant_rls(JOBS)

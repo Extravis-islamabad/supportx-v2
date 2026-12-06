@@ -426,3 +426,109 @@ async def test_req_sla_018_ac3_paused_working_time_filters_the_list(world: World
     dsl = {"field": "sla_paused_seconds", "op": "gte", "value": 1}
     query = "?" + str(httpx.QueryParams({"filter": json.dumps(dsl)}))
     assert item["id"] in await ids(world, a, a.admin, query)
+
+
+# --- lane B's #757 review: rights at run time, and RLS on sla_reapply_jobs ------------------
+
+
+async def _queued_job(
+    world: World, org: Org, by: uuid.UUID
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """An open incident on an older version of the default policy, and a job `by` asked for."""
+    item = await _incident(world, org, "p1")
+    policy = await _default_incident_policy(world, org)
+    changed = await world.call(
+        "PATCH",
+        f"/sla/policies/{policy['id']}",
+        org,
+        org.admin,
+        json={"targets": [{"kind": "resolution", "priority": "p1", "amount": 2, "unit": "hours"}]},
+        headers={"If-Match": f'"{policy["version"]}"', **CONSOLE},
+    )
+    assert changed.status_code == 200, changed.text
+    started = await world.call(
+        "POST",
+        f"/sla/record-types/incident/policies/{policy['id']}/reapply",
+        org,
+        by,
+        json={},
+        headers={"Idempotency-Key": str(uuid.uuid4()), **CONSOLE},
+    )
+    assert started.status_code == 202, started.text
+    assert started.json()["status"] == "queued"
+    return item, dict(started.json())
+
+
+async def _panel_version(world: World, org: Org, item: dict[str, Any]) -> int:
+    return int((await _panel_incident(world, org, item))["policy_version"])
+
+
+async def test_a_job_stops_when_its_admin_loses_sla_manage(world: World) -> None:
+    from tests.db.test_incidents_api import role  # noqa: PLC0415
+
+    a = world.a
+    granted = await role(world, a, "SLA admin", [("sla.manage", "all"), ("sla.view", "all")])
+    put = await world.call("PUT", f"/users/{a.tech_a}/roles/{granted}", a, a.admin)
+    assert put.status_code in {200, 204}, put.text
+    item, job = await _queued_job(world, a, a.tech_a)
+    version = await _panel_version(world, a, item)
+    removed = await world.call("DELETE", f"/users/{a.tech_a}/roles/{granted}", a, a.admin)
+    assert removed.status_code in {200, 204}, removed.text
+    await _run_reapply(world)
+    done = (await world.call("GET", f"/sla/reapply-jobs/{job['id']}", a, a.admin)).json()
+    assert (done["status"], done["failure_code"], done["processed"]) == ("failed", "rights_lost", 0)
+    assert await _panel_version(world, a, item) == version  # untouched
+
+
+async def test_a_job_stops_when_its_admin_is_deactivated(world: World) -> None:
+    from tests.db.test_incidents_api import role  # noqa: PLC0415
+
+    a = world.a
+    granted = await role(world, a, "SLA admin 2", [("sla.manage", "all"), ("sla.view", "all")])
+    put = await world.call("PUT", f"/users/{a.tech_a}/roles/{granted}", a, a.admin)
+    assert put.status_code in {200, 204}, put.text
+    item, job = await _queued_job(world, a, a.tech_a)
+    version = await _panel_version(world, a, item)
+    await world.sql(  # superuser: the tenant filtered by hand
+        "UPDATE users SET status = 'disabled' WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        a.tech_a,
+    )
+    await _run_reapply(world)
+    done = (await world.call("GET", f"/sla/reapply-jobs/{job['id']}", a, a.admin)).json()
+    assert (done["status"], done["failure_code"]) == ("failed", "rights_lost")
+    assert await _panel_version(world, a, item) == version
+
+
+async def test_reapply_jobs_are_isolated_by_rls(world: World) -> None:
+    import pytest  # noqa: PLC0415
+    from sqlalchemy import text  # noqa: PLC0415
+
+    from app.core.tenancy import TenantContext  # noqa: PLC0415
+
+    a, b = world.a, world.b
+    _, job = await _queued_job(world, a, a.admin)
+    # Through the API: tenant B's admin never finds tenant A's job.
+    seen = await world.call("GET", f"/sla/reapply-jobs/{job['id']}", b, b.admin)
+    assert seen.status_code == 404, seen.text
+    assert seen.json()["code"] == "sla_reapply_job_not_found"
+    # As the app role in tenant B: nothing to read, update or delete, and no row for A.
+    async with world.app.state.db.tenant_session(TenantContext(b.tenant)) as session:
+        assert await session.scalar(text("SELECT count(*) FROM sla_reapply_jobs")) == 0
+        updated = await session.execute(text("UPDATE sla_reapply_jobs SET status = 'failed'"))
+        assert updated.rowcount == 0
+        with pytest.raises(Exception, match="row-level security"):
+            await session.execute(
+                text(
+                    "INSERT INTO sla_reapply_jobs (id, tenant_id, record_type, policy_id,"
+                    " policy_version, record_ids, total) VALUES (:id, :other, 'incident',"
+                    " :policy, 1, '{}', 0)"
+                ),
+                {"id": uuid.uuid4(), "other": a.tenant, "policy": job["policy_id"]},
+            )
+    # DELETE is never granted: a job is kept as the record of what ran.
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        with pytest.raises(Exception, match="permission denied"):
+            await session.execute(text("DELETE FROM sla_reapply_jobs"))
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await session.scalar(text("SELECT count(*) FROM sla_reapply_jobs")) == 1
