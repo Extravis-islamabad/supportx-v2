@@ -20,7 +20,8 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound, PermissionDenied, ValidationFailed
-from app.modules.ai.domain.features import USE_WRITING
+from app.modules.ai.domain.features import USE_WRITING, input_limit
+from app.modules.ai.domain.guardrails import keep_newest
 from app.modules.ai.events import AiSummaryChanged
 from app.modules.ai.infra.models import AiSummary
 from app.modules.ai.service.conversations import ConversationText, conversation_source
@@ -63,28 +64,37 @@ def level_of(sources: tuple[str, ...]) -> str:
     return WITH_PRIVATE if "private_notes" in sources else PUBLIC
 
 
-def prompt_text(conversation: ConversationText) -> str:
-    """The conversation as the prompt's text: the newest entries kept within the budget."""
+def prompt_parts(conversation: ConversationText, budget: int = TEXT_BUDGET) -> tuple[str, bool]:
+    """The conversation as the prompt's text, and whether older entries were left out.
+
+    REQ-AI-017: over the feature's input limit (`budget`, characters), the newest entries are
+    kept and the text says where the earlier ones went; the caller marks the answer.
+    """
     head = f"Record {conversation.display_id}: {conversation.title}"
     facts = context_lines(conversation)
     if facts:
         head += "\n" + facts
     if conversation.description:
         head += f"\n\nDescription:\n{conversation.description}"
-    lines: list[str] = []
-    used = len(head)
+    newest_first = []
     for entry in reversed(conversation.entries):
         kind = "Reply" if entry.kind == "reply" else "Note"
         if entry.visibility == "private":
             kind = f"Private {kind.lower()}"
-        line = f"[{entry.at:%Y-%m-%d %H:%M}] {kind} by {entry.author or 'someone'}:\n{entry.text}"
-        if used + len(line) > TEXT_BUDGET:
-            lines.append("[earlier entries left out]")
-            break
-        lines.append(line)
-        used += len(line)
-    body = "\n\n".join(reversed(lines))
-    return f"{head}\n\nConversation, oldest first:\n\n{body}" if body else head
+        newest_first.append(
+            f"[{entry.at:%Y-%m-%d %H:%M}] {kind} by {entry.author or 'someone'}:\n{entry.text}"
+        )
+    kept, cut = keep_newest(newest_first, max(budget - len(head), 0))
+    if cut:
+        kept.insert(0, "[earlier entries left out]")
+    body = "\n\n".join(kept)
+    text = f"{head}\n\nConversation, oldest first:\n\n{body}" if body else head
+    return text, cut
+
+
+def prompt_text(conversation: ConversationText) -> str:
+    """The conversation as the prompt's text, within the default budget."""
+    return prompt_parts(conversation)[0]
 
 
 # A "Next step" line the model writes although nothing names one ("Next step: None."): small
@@ -150,6 +160,9 @@ class SummaryCall:
     level: str
     messages: list[Message]
     record: Record
+    # REQ-AI-017: the conversation was over the feature's input limit and only its newest part
+    # was sent; the answer says so.
+    truncated: bool = False
 
 
 async def prepare(
@@ -163,11 +176,13 @@ async def prepare(
     conversation = await source(session, subject, record_id, sources)
     if not conversation.description and not conversation.entries:
         raise ValidationFailed(code="ai_summary_nothing")
+    text, truncated = prompt_parts(conversation, input_limit(FEATURE))
     return SummaryCall(
         conversation=conversation,
         level=level_of(sources),
-        messages=[Message("system", SYSTEM), Message("user", prompt_text(conversation))],
+        messages=[Message("system", SYSTEM), Message("user", text)],
         record=Record(record_type, conversation.record_id),
+        truncated=truncated,
     )
 
 
@@ -245,6 +260,7 @@ async def refresh(
         record=call.record,
         names=call.conversation.names,
         max_tokens=400,
+        truncated=call.truncated,
     )
     return await store(
         session, subject, call, text=answer.text, model=answer.model, call_id=answer.call_id

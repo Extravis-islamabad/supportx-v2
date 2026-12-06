@@ -13,7 +13,7 @@ down_revision is main's head when this was written (0222); it is re-pointed to m
 its queue turn.
 
 Revision ID: 0228
-Revises: 0222
+Revises: 0229
 Created: 2026-12-04
 """
 
@@ -23,7 +23,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0228"
-down_revision: str | None = "0222"
+down_revision: str | None = "0229"  # main's head at its queue turn (0222 → 0229 after #747)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

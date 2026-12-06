@@ -104,6 +104,50 @@ class SlaSettingsSaved(DomainEvent):
     changed_fields: list[str]
 
 
+class SlaBreachReasonSaved(DomainEvent):
+    """A breach reason was added or changed (REQ-SLA-021); IDs and field names only."""
+
+    event_type: ClassVar[str] = "sla.breach_reason.saved"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "sla_breach_reason"
+
+    reason_id: uuid.UUID
+    changed_fields: list[str]
+
+
+class SlaTenantSettingsSaved(DomainEvent):
+    """The tenant-wide SLA settings changed: asking for reasons, the message switch (-021, -026)."""
+
+    event_type: ClassVar[str] = "sla.tenant_settings.saved"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "sla_settings"
+
+    changed_fields: list[str]
+
+
+class SlaSiteModeSaved(DomainEvent):
+    """A site's SLA policies mode changed (REQ-SLA-007)."""
+
+    event_type: ClassVar[str] = "sla.site_mode.saved"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "site"
+
+    site_id: uuid.UUID
+    mode: str
+
+
+class SlaBreachReasonGiven(DomainEvent):
+    """A record's breach reason was given (REQ-SLA-021 AC3)."""
+
+    event_type: ClassVar[str] = "sla.breach_reason.given"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item"
+
+    record_type: str
+    record_id: uuid.UUID
+    reason_id: uuid.UUID
+
+
 class SlaApplied(DomainEvent):
     """A record got its SLA policy, or another one after a change (`kinds`: targets started)."""
 
@@ -199,6 +243,10 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     SlaPolicyDeleted,
     SlaPoliciesReordered,
     SlaSettingsSaved,
+    SlaBreachReasonSaved,
+    SlaTenantSettingsSaved,
+    SlaSiteModeSaved,
+    SlaBreachReasonGiven,
     SlaApplied,
     SlaPaused,
     SlaResumed,

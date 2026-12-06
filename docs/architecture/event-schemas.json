@@ -2928,6 +2928,34 @@
         "type": "object"
       }
     },
+    "cmdb.baseline.changed": {
+      "1": {
+        "description": "A CI baseline was saved or deleted (WP-053 S7b; IDs and the action only, never its name).",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "baseline_id": {
+            "format": "uuid",
+            "title": "Baseline Id",
+            "type": "string"
+          },
+          "ci_id": {
+            "format": "uuid",
+            "title": "Ci Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseline_id",
+          "ci_id",
+          "action"
+        ],
+        "title": "BaselineChanged",
+        "type": "object"
+      }
+    },
     "cmdb.business_view.changed": {
       "1": {
         "description": "A business view was created, changed or removed (WP-053 S2; field names only).",
@@ -6231,6 +6259,59 @@
         "type": "object"
       }
     },
+    "sla.breach_reason.given": {
+      "1": {
+        "description": "A record's breach reason was given (REQ-SLA-021 AC3).",
+        "properties": {
+          "reason_id": {
+            "format": "uuid",
+            "title": "Reason Id",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "record_type": {
+            "title": "Record Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_type",
+          "record_id",
+          "reason_id"
+        ],
+        "title": "SlaBreachReasonGiven",
+        "type": "object"
+      }
+    },
+    "sla.breach_reason.saved": {
+      "1": {
+        "description": "A breach reason was added or changed (REQ-SLA-021); IDs and field names only.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "reason_id": {
+            "format": "uuid",
+            "title": "Reason Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason_id",
+          "changed_fields"
+        ],
+        "title": "SlaBreachReasonSaved",
+        "type": "object"
+      }
+    },
     "sla.calendar.deleted": {
       "1": {
         "description": "A working calendar went to the trash (only when no site, group or policy uses it).",
@@ -6506,6 +6587,28 @@
         "type": "object"
       }
     },
+    "sla.site_mode.saved": {
+      "1": {
+        "description": "A site's SLA policies mode changed (REQ-SLA-007).",
+        "properties": {
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "mode"
+        ],
+        "title": "SlaSiteModeSaved",
+        "type": "object"
+      }
+    },
     "sla.target.breached": {
       "1": {
         "description": "The target's due moment passed while it was open (REQ-SLA-020); the stamp stays.",
@@ -6762,6 +6865,25 @@
           "kind"
         ],
         "title": "SlaWarning",
+        "type": "object"
+      }
+    },
+    "sla.tenant_settings.saved": {
+      "1": {
+        "description": "The tenant-wide SLA settings changed: asking for reasons, the message switch (-021, -026).",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed_fields"
+        ],
+        "title": "SlaTenantSettingsSaved",
         "type": "object"
       }
     },

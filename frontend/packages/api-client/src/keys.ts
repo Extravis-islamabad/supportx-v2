@@ -300,6 +300,10 @@ export const queryKeys = {
     policies: (recordType: string) => ['sla', 'policies', recordType] as const,
     settings: (recordType: string) => ['sla', 'settings', recordType] as const,
     openRecords: (calendarId: string) => ['sla', 'open-records', calendarId] as const,
+    // WP-048a S1: breach reasons, the tenant-wide settings, a site's mode.
+    breachReasons: ['sla', 'breach-reasons'] as const,
+    tenantSettings: ['sla', 'tenant-settings'] as const,
+    site: (siteId: string) => ['sla', 'sites', siteId] as const,
   },
   automation: {
     all: ['automation'] as const,

@@ -15,6 +15,8 @@ export const ar: LabelResource = {
   'errors.action_link_sign_in_required': 'سجّل الدخول للموافقة على هذا الطلب أو رفضه.',
   'errors.action_link_stale': 'تغيّر الطلب منذ إرسال هذا الرابط. افتحه في التطبيق.',
   'errors.action_link_used': 'تم استخدام هذا الرابط من قبل.',
+  'errors.ai_output_unsafe':
+    'حُجبت إجابة الذكاء الاصطناعي لأنها لم تجتز فحص المحتوى الضار. حاول مجددًا أو اكتبها بنفسك.',
   'errors.alias_not_found': 'لا يوجد سجل يمكنك فتحه بهذا الرقم الآن.',
   'errors.already_known_error': '{{display_id}} خطأ معروف بالفعل.',
   'errors.already_major': '{{display_id}} حادثة كبرى بالفعل.',
@@ -386,6 +388,9 @@ export const ar: LabelResource = {
   'errors.field.asset_type_not_consumable': 'اختر نوع منتج مستهلك.',
   'errors.field.assignment_from_identity_provider':
     'هذه الصلاحية مصدرها ربط مجموعة. تتغير عندما تتغير مجموعة الشخص، أو عندما يزيل مسؤول الربط.',
+  'errors.field.audience_principal_unknown':
+    'هذا الموقع أو القسم أو المجموعة أو الدور أو الشخص لم يعد موجودًا.',
+  'errors.field.audience_rule_duplicate': 'هذه القاعدة موجودة بالفعل في القائمة.',
   'errors.field.auto_close_needs_notifications':
     'يحتاج الإغلاق التلقائي إلى إشعارات مقدّمي الطلبات: لا توجد بعد قناة تُبلغ مقدّمي الطلبات بالحل.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',
@@ -398,6 +403,7 @@ export const ar: LabelResource = {
   'errors.field.brand_image_too_small': 'هذه الصورة صغيرة جدًا: 16 بكسل على الأقل في كل جانب.',
   'errors.field.brand_image_unreadable':
     'تعذّرت قراءة هذه الصورة. استخدم ملف PNG أو JPEG أو WebP أو ICO.',
+  'errors.field.breach_reason_required': 'تم تجاوز اتفاقية مستوى الخدمة: اذكر السبب قبل الحل.',
   'errors.field.bucket_not_allowed':
     'لا يمكن التجميع حسب اليوم أو الأسبوع أو الشهر إلا لحقول التاريخ.',
   'errors.field.bucket_required':
@@ -410,6 +416,7 @@ export const ar: LabelResource = {
   'errors.field.catalog_item_limit_reached':
     'سبق أن طلبت هذا ضمن الحد المسموح ({{limit}} خلال {{days}} يومًا): راجع {{earlier}}.',
   'errors.field.catalog_item_limit_reached_unnamed': 'لا يمكن طلب هذا العنصر لهذا الشخص حاليًا.',
+  'errors.field.catalog_item_not_for_person': 'هذا العنصر غير متاح للشخص الذي تطلب له.',
   'errors.field.catalog_item_not_found': 'اختر عنصرًا من الكتالوج متاحًا لك.',
   'errors.field.catalog_item_not_requestable': 'اختر عنصر خدمة منشورًا يمكن للأشخاص طلبه.',
   'errors.field.catalog_too_deep': 'لفئات الكتالوج أربعة مستويات كحد أقصى.',
@@ -504,6 +511,7 @@ export const ar: LabelResource = {
   'errors.field.end_before_start': 'تاريخ الانتهاء قبل تاريخ البدء.',
   'errors.field.end_or_duration_required': 'أدخل وقت انتهاء أو مدة.',
   'errors.field.english_label_required': 'الاسم بالإنجليزية مطلوب.',
+  'errors.field.english_required': 'أدخل اسمًا بالإنجليزية على الأقل.',
   'errors.field.english_text_required': 'أضف النص الإنجليزي: يظهر حيثما لا توجد ترجمة.',
   'errors.field.erasure_confirm_name_mismatch': 'اكتب اسم الشخص كما يظهر تمامًا.',
   'errors.field.erasure_keep_file_unknown': 'لم يرفع هذا الشخص هذا الملف.',
@@ -604,6 +612,8 @@ export const ar: LabelResource = {
   'errors.field.key_cannot_change': 'لا يمكن تغيير اسم الحقل في الواجهة البرمجية.',
   'errors.field.kind_changed': 'تغيّر نوع هذا السؤال. أُعطيت الإجابات السابقة للنوع القديم.',
   'errors.field.languages_invalid': 'الإنجليزية متاحة دائمًا؛ اختر العربية أو الأردية أيضًا.',
+  'errors.field.last_breach_reason':
+    'هذا آخر سبب معروض أثناء طلب الأسباب: أوقف الطلب أولًا أو أضف سببًا آخر.',
   'errors.field.last_value': 'يجب أن تبقى قيمة واحدة على الأقل قيد الاستخدام.',
   'errors.field.level_does_nothing':
     'هذا المستوى لا يُبلغ أحدًا ولا ينفذ شيئًا. أضف مستلمين أو إجراءً.',
@@ -661,6 +671,8 @@ export const ar: LabelResource = {
   'errors.field.name_taken': 'هذا الاسم مستخدم بالفعل.',
   'errors.field.needs_collapsible': 'يمكن أن يبدأ القسم القابل للطي فقط مغلقًا.',
   'errors.field.needs_scheduled_start': 'يحتاج التذكير قبل البدء إلى موعد بدء مجدول.',
+  'errors.field.no_breach_reasons':
+    'أضف سبب تجاوز أولًا: بدون سبب للاختيار لا يمكن حل السجلات المتجاوزة.',
   'errors.field.no_default_allowed': 'لا يمكن أن يكون لهذا الحقل قيمة أولية.',
   'errors.field.no_technician': 'لم يُعيَّن أحد لهذا الطلب بعد.',
   'errors.field.not_a_field': 'هذا الحقل غير موجود لهذا النوع.',
@@ -887,6 +899,7 @@ export const ar: LabelResource = {
   'errors.field.unknown_reference': 'لم يعد أحد الأشخاص أو المجموعات المذكورة هنا موجودًا.',
   'errors.field.unknown_role': 'هذا الدور غير موجود هنا. اختر دورًا من القائمة.',
   'errors.field.unknown_section': 'لا يحتوي هذا النموذج على هذا القسم.',
+  'errors.field.unknown_site': 'اختر موقعًا موجودًا وقيد الاستخدام.',
   'errors.field.unknown_sort_field': 'لا يمكن ترتيب القائمة حسب هذا الحقل.',
   'errors.field.unknown_stage': 'لا توجد مرحلة بهذا الاسم لهذا النوع.',
   'errors.field.unknown_time_zone': 'اختر منطقة زمنية من القائمة.',

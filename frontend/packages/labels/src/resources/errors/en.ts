@@ -13,6 +13,8 @@ export const en = {
   'errors.action_link_sign_in_required': 'Sign in to approve or reject this request.',
   'errors.action_link_stale': 'The request changed since this link was sent. Open it in the app.',
   'errors.action_link_used': 'This link has already been used.',
+  'errors.ai_output_unsafe':
+    "The AI's answer was withheld: it did not pass the check for harmful content. Try again, or write it yourself.",
   'errors.alias_not_found': 'No record you can open has this number now.',
   'errors.already_known_error': '{{display_id}} is already a known error.',
   'errors.already_major': '{{display_id}} is already a major incident.',
@@ -428,6 +430,9 @@ export const en = {
   'errors.field.asset_type_not_consumable': 'Choose a consumable product type.',
   'errors.field.assignment_from_identity_provider':
     "This access comes from a group mapping. It changes when the person's group changes, or when an admin removes the mapping.",
+  'errors.field.audience_principal_unknown':
+    'This site, department, group, role or person no longer exists.',
+  'errors.field.audience_rule_duplicate': 'This rule is already in the list.',
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
   'errors.field.before_publish': 'Retiring must come after publishing.',
@@ -440,6 +445,7 @@ export const en = {
   'errors.field.brand_image_too_small': 'This image is too small: at least 16 pixels on each side.',
   'errors.field.brand_image_unreadable':
     'This image cannot be read. Use a PNG, JPEG, WebP or ICO file.',
+  'errors.field.breach_reason_required': 'The SLA was breached: say why before resolving.',
   'errors.field.bucket_not_allowed': 'Only date fields can be grouped by day, week or month.',
   'errors.field.bucket_required':
     'Choose how to group the dates: by day, week, month, quarter, year or age.',
@@ -452,6 +458,8 @@ export const en = {
     'You already asked for this within its limit ({{limit}} in {{days}} days): see {{earlier}}.',
   'errors.field.catalog_item_limit_reached_unnamed':
     "This item can't be requested for this person right now.",
+  'errors.field.catalog_item_not_for_person':
+    "This item isn't available to the person you're requesting for.",
   'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',
@@ -552,6 +560,7 @@ export const en = {
   'errors.field.end_before_start': 'The end date is before the start date.',
   'errors.field.end_or_duration_required': 'Enter an end time or a duration.',
   'errors.field.english_label_required': 'An English name is required.',
+  'errors.field.english_required': 'Give an English name at least.',
   'errors.field.english_text_required':
     'Add the English text: it is shown wherever no translation exists.',
   'errors.field.erasure_confirm_name_mismatch': "Type the person's name exactly as shown.",
@@ -656,6 +665,8 @@ export const en = {
   'errors.field.kind_changed':
     "This question's kind changed. Past answers were given to the old kind.",
   'errors.field.languages_invalid': 'English is always offered; choose any of Arabic and Urdu too.',
+  'errors.field.last_breach_reason':
+    'This is the last reason offered while reasons are asked for: turn asking off first, or add another.',
   'errors.field.last_value': 'At least one value must stay in use.',
   'errors.field.level_does_nothing':
     'This level tells no one and does nothing. Add recipients or an action.',
@@ -716,6 +727,8 @@ export const en = {
   'errors.field.name_taken': 'Another one already uses this name.',
   'errors.field.needs_collapsible': 'Only a collapsible section can start closed.',
   'errors.field.needs_scheduled_start': 'A reminder before the start needs a scheduled start.',
+  'errors.field.no_breach_reasons':
+    'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
   'errors.field.not_a_field': 'This field does not exist for this type.',
@@ -955,6 +968,7 @@ export const en = {
   'errors.field.unknown_reference': 'A person or group named here no longer exists.',
   'errors.field.unknown_role': 'This role does not exist here. Choose one from the list.',
   'errors.field.unknown_section': 'This form has no such section.',
+  'errors.field.unknown_site': 'Choose a site that exists and is in use.',
   'errors.field.unknown_sort_field': 'The list cannot be sorted by this field.',
   'errors.field.unknown_stage': 'This type has no such stage.',
   'errors.field.unknown_time_zone': 'Choose a time zone from the list.',
