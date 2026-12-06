@@ -161,6 +161,15 @@ def strip_contacts(text: str) -> str:
     return _PHONE.sub(_phone_removed, _EMAIL.sub(EMAIL_REMOVED, _unplanted(text)))
 
 
+def without_contacts(text: str) -> str:
+    """`text` with its e-mail addresses and phone numbers removed, its placeholders untouched.
+
+    For what a masked model wrote (the log, D-207): its own ⟦…⟧ placeholders stay as they are,
+    unlike `strip_contacts`, which neutralises brackets in text that comes in.
+    """
+    return _PHONE.sub(_phone_removed, _EMAIL.sub(EMAIL_REMOVED, text))
+
+
 def restore(text: str, values: dict[str, str]) -> str:
     """Put the masked values back (placeholders the model invented are left as they are)."""
     for placeholder, value in values.items():

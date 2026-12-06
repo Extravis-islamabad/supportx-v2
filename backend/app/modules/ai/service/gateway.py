@@ -37,7 +37,15 @@ from app.core.database import Database
 from app.core.errors import EntitlementRequired, NotFound, PermissionDenied, ServiceUnavailable
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import feature as feature_spec
-from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore, scrub, strip_contacts
+from app.modules.ai.domain.masking import (
+    CLOSE,
+    OPEN,
+    mask,
+    restore,
+    scrub,
+    strip_contacts,
+    without_contacts,
+)
 from app.modules.ai.domain.prompts import CONTACTS_REMOVED, PLACEHOLDERS
 from app.modules.ai.service import calls
 from app.modules.ai.service.embeddings import Embeddings, EmbeddingWidthError, Hit
@@ -93,7 +101,7 @@ class _Prepared:
         never keeps either (D-207, lane B's #667 review).
         """
         if self.masked:
-            return strip_contacts(text)
+            return without_contacts(text)
         [masked], _ = mask([text], names=self.names)
         return masked
 
