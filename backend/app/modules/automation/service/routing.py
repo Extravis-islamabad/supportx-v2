@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, NotFound
 from app.modules.automation.domain.assignment import RoutingChoice, RoutingRuleDef, route
+from app.modules.automation.domain.field_refs import sealed_problems, sealed_untouched
 from app.modules.automation.domain.rules import (
     NAME_MAX,
     JsonValue,
@@ -54,7 +55,9 @@ async def _check(
         problems.append(("name", "value_too_long", {"max_length": NAME_MAX}))
     conditions = values.get("conditions")
     if conditions is not None:
-        problems += check_conditions(conditions, await kind.fields(session))
+        fields = await kind.fields(session)
+        problems += check_conditions(conditions, fields)
+        problems += sealed_problems(fields, {"conditions": conditions})
     group_id = values.get("group_id")
     if group_id is None:
         problems.append(("group_id", "required", {}))
@@ -136,6 +139,7 @@ async def update_routing(
         **{k: v for k, v in values.items() if k != "record_type"},
     }
     cleaned, problems = await _check(session, merged)
+    problems = sealed_untouched(problems, values, ("conditions",))
     if problems:
         raise _invalid(problems)
     cleaned.pop("record_type")

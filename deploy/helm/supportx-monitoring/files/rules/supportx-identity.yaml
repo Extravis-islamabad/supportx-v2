@@ -1,0 +1,39 @@
+# SupportX identity: Keycloak reachability, the BFF's breaker and the sign-in address job
+# (WP-014b, ADR-051, D-190). Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+# supportx_ready_degraded{dependency} (system/service/readiness.py) and
+# supportx_bff_backchannel_breaker_open (identity_access/infra/breaker.py) are set by the API;
+# supportx_sign_in_addresses_failing_tenants by the consumers worker (workers/metrics.py).
+groups:
+  - name: supportx-identity
+    rules:
+      - alert: KeycloakDegraded
+        expr: supportx_ready_degraded{dependency="keycloak"} == 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: The API cannot reach Keycloak for 5 minutes.
+          description: "{{ $labels.pod }} reports Keycloak unreachable. Existing sessions keep working; new sign-ins fail."
+          runbook_url: docs/runbooks/alerts.md#keycloakdegraded
+      - alert: BffBreakerOpen
+        # Paired with KeycloakDegraded: the breaker stays open after Keycloak returns until the next
+        # sign-in proves it, so on its own it would keep firing on a quiet night.
+        expr: |
+          supportx_bff_backchannel_breaker_open == 1
+            and on (namespace, pod) supportx_ready_degraded{dependency="keycloak"} == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The sign-in back-channel to Keycloak is failing fast while Keycloak is unreachable.
+          description: "{{ $labels.pod }}: sign-in, token refresh and sign-out calls are refused at once."
+          runbook_url: docs/runbooks/alerts.md#bffbreakeropen
+      - alert: SignInAddressesFailing
+        expr: max(supportx_sign_in_addresses_failing_tenants) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Some tenants' sign-in addresses cannot be registered in Keycloak.
+          description: "{{ $value }} tenants failed several runs in a row. Sign-in from their own addresses fails."
+          runbook_url: docs/runbooks/alerts.md#signinaddressesfailing

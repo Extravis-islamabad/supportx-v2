@@ -50,6 +50,18 @@ async def set_outcome(
     return call
 
 
+async def guardrail_flags(session: AsyncSession, call_id: uuid.UUID | None) -> tuple[bool, bool]:
+    """(checked, truncated) from a call's guardrail events (REQ-AI-022, 017).
+
+    For a stored answer (a summary) that is shown again later.
+    """
+    if call_id is None:
+        return True, False
+    events = await session.scalar(select(AiCall.guardrail_events).where(AiCall.id == call_id))
+    kinds = {e.get("type") for e in events or [] if isinstance(e, dict)}
+    return "not_checked" not in kinds, "input_truncated" in kinds
+
+
 PURGE_BATCH = 1000  # rows per statement: each stays short, even after a long outage
 
 

@@ -48,3 +48,57 @@ def refused(
 ) -> list[str]:
     """The fields the definitions name that the author may not see in clear, sorted."""
     return sorted(named_fields(*trees) & withheld(access, record_type))
+
+
+SEALED_CODE = "automation_field_sealed"
+
+
+def sealed_problems(
+    fields: Mapping[str, Any], parts: Mapping[str, Any]
+) -> list[tuple[str, str, dict[str, Any]]]:
+    """Each sealed field a definition names, under the part naming it (conditions, actions...).
+
+    A sealed or sensitive custom field's value would be stored in clear in the definition, so
+    automation never names one (lane B, 2026-12-06; the coordinator's option A).
+    """
+    sealed = {name for name, field in fields.items() if getattr(field, "sealed", False)}
+    return [
+        (path, SEALED_CODE, {"field": name})
+        for path, tree in parts.items()
+        for name in sorted(named_fields(tree) & sealed)
+    ]
+
+
+def sealed_untouched(
+    problems: list[tuple[str, str, Any]], changed: Iterable[str], parts: Iterable[str]
+) -> list[tuple[str, str, Any]]:
+    """An update's problems without the sealed-field ones of parts it does not change.
+
+    A definition saved before option A may still name a sealed field: switching it off or
+    renaming it stays possible (the report asks for the field to be removed), while any change
+    to its conditions or actions must leave the sealed field out.
+    """
+    untouched = set(parts) - set(changed)
+    return [p for p in problems if not (p[1] == SEALED_CODE and p[0] in untouched)]
+
+
+def workflow_fields(node: Any) -> set[str]:  # noqa: ANN401 - a workflow definition's node
+    """Every field a workflow step names, however deep (lane C, 2026-12-06).
+
+    `field`, `from_field` and the like (REFERENCE_KEYS), and the keys of any `values` map (a
+    field update), in branches and nested actions too.
+    """
+    found = set(named_fields(node))
+
+    def walk(item: Any) -> None:  # noqa: ANN401 - JSON
+        if isinstance(item, Mapping):
+            for key, value in item.items():
+                if key == "values" and isinstance(value, Mapping):
+                    found.update(str(k) for k in value)
+                walk(value)
+        elif isinstance(item, list | tuple):
+            for each in item:
+                walk(each)
+
+    walk(node)
+    return found

@@ -585,3 +585,50 @@ async def test_the_definers_envelope_is_a_valid_event(world: World, keycloak: Fa
     assert envelope.event_type == SignInAddressesChanged.event_type
     assert envelope.schema_version == SignInAddressesChanged.schema_version
     assert event.tenant_id == world.a.tenant
+
+
+# --- the job's health, for the consumer worker's gauge (WP-014b) ----------------------------------
+
+
+async def _health(world: World) -> client_addresses.JobHealth:
+    """Read as the consumer worker does: the app role, never the job's credential (D-190)."""
+    database = Database(
+        create_engine(world.db.app_url, application_name="tests", use_null_pool=True)
+    )
+    try:
+        return await client_addresses.job_health(database)
+    finally:
+        await database.dispose()
+
+
+async def test_the_health_read_counts_failing_tenants(world: World, keycloak: FakeKeycloak) -> None:
+    """A count only: three failed runs make tenant a failing; recovery lowers the count."""
+    a = world.a
+    await _run(world, keycloak, "deploy")
+    await _domain(world, a, _host())
+    assert await _deliver(world, _event(a, uuid.uuid4(), "verified"))
+    keycloak.down = True
+    for _ in range(rules.FAILING_AFTER):
+        assert await _run(world, keycloak) == "failed"
+    failing = await _health(world)
+    assert failing.failing_tenants >= 1  # tenant a, maybe others of the shared world
+
+    keycloak.down = False
+    assert await _run(world, keycloak) == "applied"
+    back = await _health(world)
+    assert back.failing_tenants <= failing.failing_tenants - 1
+
+
+async def test_the_health_read_needs_no_access_to_the_jobs_run_table(world: World) -> None:
+    """D-190: the run table stays the job's own; the read goes through RLS only."""
+    database = Database(
+        create_engine(world.db.app_url, application_name="tests", use_null_pool=True)
+    )
+    try:
+        with pytest.raises(Exception, match="permission denied"):  # no app grant (D-190)
+            async with database.platform_session() as session:
+                await session.execute(text("SELECT count(*) FROM sign_in_address_runs"))
+        health = await client_addresses.job_health(database)
+    finally:
+        await database.dispose()
+    assert health.failing_tenants >= 0

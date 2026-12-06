@@ -16,7 +16,15 @@ from app.modules.assets.service.realtime import ASSET_CHANGED, RECORD_KIND, ROUT
 from app.shared.events import EventEnvelope
 from app.shared.realtime import record
 from tests.db import test_incidents_api
-from tests.db.test_custom_fields_api import people, person_field, person_filter_finds
+from tests.db.test_custom_fields_api import (
+    TYPED_VALUES,
+    add_field,
+    comparable,
+    people,
+    person_field,
+    person_filter_finds,
+    sort_pages_through,
+)
 from tests.db.test_incidents_api import Org, World, field_codes, problem
 from tests.db.test_knowledge_api import _match, _new
 
@@ -234,6 +242,39 @@ async def test_a_person_field_filters_by_the_person(world: World) -> None:
         assert added.status_code == 201, added.text
         made.append(added.json()["id"])
     await person_filter_finds(world, a, BASE, key, *made)
+
+
+async def test_a_custom_field_sort_pages_on(world: World) -> None:
+    """A custom-field sort's second page was a 500: its cursor read the value off the row."""
+    a = world.a
+    laptop = await _product(world, a, "laptop", "Paged sort")
+    keys = {
+        kind: (
+            await add_field(
+                world, a, entity="asset", field_type=kind, labels={"en": f"Asset paged {kind}"}
+            )
+        )["key"]
+        for kind in TYPED_VALUES
+    }
+    rows = len(next(iter(TYPED_VALUES.values())))
+    made: list[str] = []
+    for n in range(rows):
+        custom = {
+            keys[kind]: values[n] for kind, values in TYPED_VALUES.items() if values[n] is not None
+        }
+        added = await _add(
+            world, a, {"name": f"Paged laptop {n}", "product_id": laptop, "custom": custom}
+        )
+        assert added.status_code == 201, added.text
+        made.append(added.json()["id"])
+    for kind, values in TYPED_VALUES.items():
+        await sort_pages_through(
+            world,
+            a,
+            BASE,
+            keys[kind],
+            {i: comparable(kind, v) for i, v in zip(made, values, strict=True)},
+        )
 
 
 async def test_saves_keep_history_events_audit_and_reach_screens(world: World) -> None:

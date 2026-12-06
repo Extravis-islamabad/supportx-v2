@@ -669,6 +669,7 @@ export const ur: LabelResource = {
   'report_field.resolution_sla_state': 'حل کا ایس ایل اے',
   'report_field.sent_at': 'بھیجنے کی تاریخ',
   'report_field.serial_number': 'سیریل نمبر',
+  'report_field.sla_breach_reason_id': 'ایس ایل اے خلاف ورزی کی وجہ',
   'report_field.sla_policy_id': 'SLA پالیسی',
   'report_field.state_id': 'حالت',
   'report_field.status_category': 'کیفیت',

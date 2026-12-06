@@ -60,6 +60,8 @@ DIMENSIONS: Mapping[str, Dimension] = {
     "resolution_sla_state": Dimension(_D.CODE, label_prefix="sla_target_state"),
     "first_response_breached": Dimension(_D.BOOLEAN),
     "resolution_breached": Dimension(_D.BOOLEAN),
+    # REQ-SLA-021 AC3: why it was breached (sla's list; names from sla's resolver).
+    "sla_breach_reason_id": Dimension(_D.REFERENCE, reference="sla_breach_reason"),
 }
 
 

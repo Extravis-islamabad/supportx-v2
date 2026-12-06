@@ -307,7 +307,8 @@ async def test_a_summary_stream_that_breaks_mid_way_keeps_nothing(
 
     async def breaks(request: Any) -> Any:  # noqa: ANN401 - the provider's own types
         del request
-        yield "Problem: "
+        # Longer than the held-back tail (HARM_HOLD, #668), so part of it is sent before the break.
+        yield "Problem: the user's mailbox stopped syncing after Monday's password change. "
         kind = "ReadTimeout"
         raise ProviderError(kind)
 
@@ -317,6 +318,6 @@ async def test_a_summary_stream_that_breaks_mid_way_keeps_nothing(
     )
     assert streamed.status_code == 200, streamed.text
     lines = _ndjson(streamed)
-    assert lines[0] == {"t": "Problem: "}
+    assert lines[0]["t"].startswith("Problem: ")
     assert lines[-1] == {"error": "ai_unavailable"}
     assert (await world.call("GET", summary_path(item), a, a.tech_a)).json()["summary"] is None

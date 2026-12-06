@@ -15,6 +15,7 @@ export type ProblemPolicyRules = components['schemas']['PolicyRules'];
 export type NewWebhookSecret = components['schemas']['WebhookSecretOut'];
 export type MonitoringConnectionInput = components['schemas']['MonitoringConnectionIn'];
 export type MonitoringConnectionTest = components['schemas']['MonitoringConnectionTestOut'];
+export type MonetxLinks = components['schemas']['MonetxLinksOut'];
 /** One CI's health from MonetX: `state` is a `monitoring_health.<code>`; `reason` set = unread. */
 export type CiHealth = components['schemas']['CiHealthOut'];
 
@@ -22,10 +23,45 @@ export const monitoringKeys = {
   all: ['monitoring'] as const,
   connections: ['monitoring', 'connections'] as const,
   policy: (connectionId: string) => ['monitoring', 'policy', connectionId] as const,
+  allLinks: ['monitoring', 'links'] as const,
+  links: (ciIds: readonly string[], workItemIds: readonly string[]) =>
+    ['monitoring', 'links', [...ciIds].sort(), [...workItemIds].sort()] as const,
   /** Every CI health answer (a prefix: a live health change refreshes them all). */
   health: ['monitoring', 'health'] as const,
   healthOf: (ciIds: readonly string[]) => ['monitoring', 'health', ciIds] as const,
 };
+
+/** Most IDs of each kind one links request may carry (the API's limit). */
+export const MONETX_LINK_IDS_MAX = 200;
+
+/**
+ * Links to the same CIs and work items in MonetX (REQ-INT-047): `{cis: {id: url}, work_items:
+ * {id: url}}`. An ID the reader may not see, or with no link set, is absent (no dead link).
+ * Under `monitoringKeys.all`, so `monitoring.connections_changed` (a template or a mapping
+ * changed) refetches it.
+ */
+export function useMonetxLinks({
+  ciIds = [],
+  workItemIds = [],
+}: {
+  ciIds?: readonly string[];
+  workItemIds?: readonly string[];
+}) {
+  const cis = ciIds.slice(0, MONETX_LINK_IDS_MAX);
+  const items = workItemIds.slice(0, MONETX_LINK_IDS_MAX);
+  return useQuery({
+    queryKey: monitoringKeys.links(cis, items),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/monitoring/links', {
+          params: { query: { ci_ids: cis, work_item_ids: items } },
+        }),
+      ),
+    enabled: cis.length > 0 || items.length > 0,
+    // A link is an extra: if it can't be read the page simply shows none (AC2), never a toast.
+    meta: { silent: true },
+  });
+}
 
 /** The server's limit of CIs per health read (`HEALTH_IDS_MAX`). */
 // 100 IDs keep the query string near 4.4 KB: a reverse proxy in front (nginx's 8 KB default
