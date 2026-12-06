@@ -281,7 +281,7 @@ jobs:
     needs: [decide]
     if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.valkey == 'true'))) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 80  # 60 before the combined node-loss step and the settle waits
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -344,6 +344,13 @@ jobs:
       - name: Losing the node with PostgreSQL's primary keeps a signed-in session writing
         if: ${{ steps.changes.outputs.run != 'false' }}
         run: make cluster-ha-node-loss
+      # Both failovers at once, placed so by the test (the Valkey master handed to the pod on the
+      # database primary's node; the red nightlies 45407944540 and 47020531675 had it by chance).
+      # The measured time-to-write is a notice on the run and a line in the job summary; its
+      # budget (COMBINED_WRITE_BUDGET, 150 s at first) is tightened from those measurements.
+      - name: Losing one node with both PostgreSQL's primary and the Valkey master keeps a signed-in session writing
+        if: ${{ steps.changes.outputs.run != 'false' }}
+        run: make cluster-ha-combined-node-loss
       # HA SeaweedFS (D-166): the node with the raft leader and a volume server (placed so by the
       # test, never by chance) is stopped; 20 attachments still download intact and 5 new ones
       # upload within 60 s; after the return every volume has its two copies again.

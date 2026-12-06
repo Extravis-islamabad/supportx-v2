@@ -95,6 +95,23 @@ spec:
         fsGroup: 0
         seccompProfile: {type: RuntimeDefault}
       initContainers:
+        # Keycloak 26 has no JDBC retry while it boots: a start that meets no database (a
+        # PostgreSQL failover; the -rw Service has no endpoint for about 24 s) ends the process
+        # into the crash back-off (nightlies 45407944540, 47020531675). So a new pod (one moved
+        # off a lost node) first waits until the primary answers (tooling/wait_for_db.py: the
+        # backend image this chart already runs, no new image). Init containers run once per
+        # pod: a container restart in place still relies on the kubelet's back-off.
+        - name: wait-for-database
+          image: {{ include "supportx.image" (dict "root" . "name" "backend") }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          command: ["python", "-m", "tooling.wait_for_db"]
+          env:
+            - {name: SUPPORTX_DB_HOST, value: {{ include "supportx.dbHost" . | quote }}}
+            - {name: SUPPORTX_DB_PORT, value: {{ include "supportx.dbPort" . | quote }}}
+          {{- include "supportx.containerSecurityContext" . | nindent 10 }}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 64Mi}
         # The build directory starts as the image's own copy; `start` rebuilds into it.
         - name: copy-build
           image: {{ include "supportx.thirdPartyImage" (dict "root" . "image" .Values.images.keycloak) }}
@@ -168,10 +185,12 @@ spec:
           ports:
             - {name: http, containerPort: 8080}
             - {name: management, containerPort: 9000}
+          # 6 min: the build at boot (plain `start`) plus a database that fails over while it
+          # boots (the init container only covers the moment the pod starts).
           startupProbe:
             httpGet: {path: /health/started, port: management}
             periodSeconds: 5
-            failureThreshold: 60
+            failureThreshold: 72
           livenessProbe:
             httpGet: {path: /health/live, port: management}
             periodSeconds: 15

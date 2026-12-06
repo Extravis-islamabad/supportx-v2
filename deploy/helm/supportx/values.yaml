@@ -237,6 +237,12 @@ postgresql:
       defaultPoolSize: "25"
       maxClientConn: "500"
       tcpUserTimeoutMs: ""          # PgBouncer tcp_user_timeout; values-ha.yaml sets it
+      # Failover settings (templates/postgresql.yaml says why); empty leaves PgBouncer's default.
+      serverLoginRetry: "2"         # seconds; PgBouncer's default 15
+      tcpKeepalive: "1"
+      tcpKeepidle: "5"              # seconds idle before the first probe
+      tcpKeepintvl: "2"             # seconds between probes
+      tcpKeepcnt: "3"               # unanswered probes before the connection is dropped
     # Backups (WP-014b): WAL archived continuously and a base backup on `schedule`, through
     # CloudNativePG's Barman Cloud plugin (a cluster prerequisite, like the operator), so the
     # database can be restored to any moment in `retentionPolicy` (point-in-time recovery).

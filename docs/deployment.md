@@ -129,14 +129,14 @@ announcement and a migration path that removes nothing silently (Haider's rule).
   | Temporal (bundled) | 2, spread | the server pods share the shards (membership) |
   | Valkey + Sentinel | 3, spread | Sentinel promotes a replica (below) |
   | PostgreSQL (CloudNativePG cluster) | 3 instances, required anti-affinity *(preflight)* | CloudNativePG promotes a standby |
-  | PgBouncer pooler | 2, spread | the other copy; dead server links dropped in 10 s |
+  | PgBouncer pooler | 2, spread | the other copy; dead server links dropped in 10 s (11 s when idle, keepalives); a failed login to the server retried after 2 s (below) |
   | NATS | 3 servers, required anti-affinity *(preflight)* | JetStream keeps quorum (2 of 3); streams keep 3 replicas |
   | ClamAV | 2, spread | the Service balances scans over both; their signature pulls are staggered |
   | CoreDNS (k3s) | 2, spread *(preflight)* | `deploy/k3s/cluster-dns-ha.sh` (below) |
   | Traefik (k3s) | 2, spread *(preflight)* | `deploy/k3s/traefik-ha.yaml` (below) |
   | NodeLocal DNSCache | 1 per node *(preflight)* | `deploy/k3s/node-local-dns.sh` (below); each node's pods use their own node's cache |
   | CloudNativePG operator | 2, hostname spread *(preflight)* | `deploy/k3d/prereqs.sh` shows how |
-  | Barman Cloud plugin | 2, hostname spread | the same; the operator blocks a cluster's changes, failover included, while its plugin is unreachable |
+  | Barman Cloud plugin | 2, hostname spread, preferably off any database primary's node | the same; the operator blocks a cluster's changes, failover included, while its plugin is unreachable (residual cost below) |
   | SeaweedFS masters (bundled object storage) | 3 (one raft group), required anti-affinity *(preflight)* | raft elects a new leader among the other two (2 of 3); PodDisruptionBudget keeps 2 |
   | SeaweedFS volume servers | 3, required anti-affinity *(preflight)* | every file has **2 copies** on two servers on two nodes (replication `001`, *preflight*); the leader re-makes missing copies (`volume.fix.replication`, every 17 minutes) |
   | SeaweedFS filers with the S3 gateway | 2, required anti-affinity | the other filer serves through the same `supportx-seaweedfs` Service; their metadata is in the PostgreSQL cluster above (own database and role) |
@@ -355,6 +355,48 @@ announcement and a migration path that removes nothing silently (Haider's rule).
   Measured on the k3d HA cluster (node-loss test, 2026-11-04): the agent with the primary is
   stopped; a standby is promoted after about 70 s, and the same signed-in session writes again
   about 30 s after that.
+
+  **Losing the node with PostgreSQL's primary (2026-12).** What is guaranteed: CloudNativePG
+  promotes a standby on another node; a signed-in session keeps its sign-in (sessions live in
+  Valkey) and writes again once the new primary takes connections. Replication is asynchronous
+  (no synchronous standbys configured), so a transaction committed in the last moments before
+  the loss and not yet streamed to the promoted standby can be lost. Requests made meanwhile get
+  a labelled "database unavailable" answer, never a hang past the request bound. What makes
+  that hold, and why (nightlies 45407944540 and 47020531675 failed here):
+  - **Pods that start during the failover wait instead of exiting.** The API's start-up retries
+    its one database step (the key check) while the database is not there yet (connection
+    refused or lost, PostgreSQL starting or shutting down, PgBouncer's SQLSTATE 08 answers, a
+    DNS miss), with back-off from 1 s up to 10 s, for at most `SUPPORTX_DB_STARTUP_WAIT_SECONDS`
+    (300 s by default); any other error, a removed key above all, still ends the start at once.
+    Its startupProbe allows 400 s. Keycloak 26 has no retry while it boots, so a new Keycloak
+    pod first waits until the primary answers (init container `wait-for-database`, the backend
+    image's `tooling/wait_for_db.py`: PostgreSQL's SSLRequest, no credentials); its startupProbe
+    allows 6 minutes. A Keycloak container that restarts in place still relies on the kubelet's
+    back-off. During a failover the `-rw` Service has no endpoint for about 24 s.
+  - **PgBouncer recovers within seconds** (`postgresql.cnpg.pooler`, every profile):
+    `server_login_retry: 2` (PgBouncer's default 15 s refused every new client for 15 s after
+    one failed login to the old primary), `tcp_keepalive: 1`, `tcp_keepidle: 5`,
+    `tcp_keepintvl: 2`, `tcp_keepcnt: 3` (an idle server connection to a vanished node is
+    dropped about 11 s after its last traffic), and in the HA profile `tcp_user_timeout: 10000`
+    (a query sent on such a connection gives up after 10 s, then the next one uses a live
+    server). All are in CloudNativePG 1.30's list of PgBouncer parameters a Pooler may set
+    (CloudNativePG docs, "Connection pooling", PgBouncer configuration options).
+  - **The Barman Cloud plugin's hand-over (backups on).** Only the plugin copy holding the leader
+    lease serves the operator, and the operator reconciles nothing, failover included, while it
+    cannot reach the plugin. Losing the leader's node costs the lease (controller-runtime's
+    defaults: 15 s lease, renewed every 2 s; neither the plugin's chart 0.8.1 nor its `operator`
+    command can change them) plus the operator's next attempt (a blocked plugin call ran into a
+    7 s deadline). That overlaps Kubernetes noticing the lost node (about 20 s), which failover
+    waits for anyway. **Residual cost: 0 s when the plugin leader is on another node; about
+    10 s when it shares the lost node (measured 9 s, nightly 47020531675: lease taken 17 s after
+    the stop, failover started 27 s after it); allow up to about 20 s.** The plugin is installed
+    with preferred anti-affinity to every CloudNativePG primary (`deploy/k3d/prereqs.sh`), which
+    narrows this but cannot rule it out: it applies when a plugin pod is scheduled, while a
+    later failover moves the primary and never the plugin.
+  - **Measured end to end:** the HA smoke stops one node with both the primary and the Valkey
+    master on it, on purpose (`make cluster-ha-combined-node-loss`), and prints the seconds from
+    the stop until the session writes again; the budget, 150 s at first, is tightened from those
+    measurements.
 
   **Valkey failover and readiness.** Sentinel learns a master's replicas only from the master's
   INFO, which it reads every 10 s (fixed in Valkey). A master stopped before its sentinels saw
@@ -706,7 +748,10 @@ geoip:
 prerequisite, installed like the operator: `deploy/k3d/prereqs.sh` with `BACKUP_PLUGIN=1` shows
 how). **On HA installs, run the plugin with two copies on different nodes too, like the
 operator:** the operator won't reconcile a cluster, failover included, while its plugin is
-unreachable. The database's WAL is archived continuously and a base backup is taken daily, so it can be
+unreachable. Give the plugin preferred anti-affinity to database primaries as `prereqs.sh` does
+(`affinity` on the plugin's chart: `cnpg.io/instanceRole: primary`, every namespace): a plugin
+leader lost with the primary's node adds about 10 s to that failover (Profiles, "Losing the node
+with PostgreSQL's primary"). The database's WAL is archived continuously and a base backup is taken daily, so it can be
 restored to any moment within `retentionPolicy` (30 days by default).
 
 **Production: back up to storage outside the cluster.** By default the backups go to this
@@ -751,7 +796,7 @@ Jaeger, Perses) come with WP-014b.
 | Cluster › `images` | PRs touching `deploy/` or the Makefile, nightly | build both images (not pushed), Trivy gate (fixable HIGH/CRITICAL fail), CycloneDX SBOMs as artifacts |
 | Cluster › `smoke` | same | k3d with the pinned k3s, `make deploy-dev` (incl. `helm test`), public routes through the gateway |
 | Cluster › `e2e` | nightly, on demand | everything above, then every Playwright journey against the cluster |
-| Cluster › `ha-smoke` | nightly, on demand, PRs labelled `full-ci` | a four-node k3d cluster with `values-ha.yaml`. The bring-up gives CoreDNS two copies on different nodes and runs the HA preflight (strict). First the Valkey master is killed (the session survives, no split brain). Then the node with the promoted Valkey master is stopped (`make cluster-ha-valkey-node-loss`): Sentinel promotes again within 60 s, the session writes again, the old master returns as a replica. The same again in the worst case, forced by the test (`make cluster-ha-valkey-node-loss-dns`): the stopped node holds the Valkey master and a CoreDNS copy. Then the agent with PostgreSQL's primary is stopped (`make cluster-ha-node-loss`): a standby is promoted, the session writes again, and the node rejoins as a standby. Then the node with SeaweedFS's raft leader and a volume server is stopped (`make cluster-ha-objects-node-loss`, D-166; the test hands the leadership to an agent without the database primary or the Valkey master): 20 attachments uploaded before still download intact and 5 new ones upload within 60 s, and after the return `volume.fix.replication` brings every volume back to two copies. Then the k3s server restarts (`make cluster-ha-dns-restart`): CoreDNS keeps two copies on two nodes and its anti-affinity |
+| Cluster › `ha-smoke` | nightly, on demand, PRs labelled `full-ci` | a four-node k3d cluster with `values-ha.yaml`. The bring-up gives CoreDNS two copies on different nodes and runs the HA preflight (strict). First the Valkey master is killed (the session survives, no split brain). Then the node with the promoted Valkey master is stopped (`make cluster-ha-valkey-node-loss`): Sentinel promotes again within 60 s, the session writes again, the old master returns as a replica. The same again in the worst case, forced by the test (`make cluster-ha-valkey-node-loss-dns`): the stopped node holds the Valkey master and a CoreDNS copy. Then, once the whole release has settled and the Valkey master is moved off it, the agent with PostgreSQL's primary is stopped (`make cluster-ha-node-loss`): a standby is promoted, the session writes again (each write may take 20 s), and the node rejoins as a standby. Then one node with both PostgreSQL's primary and the Valkey master, placed so by the test, is stopped (`make cluster-ha-combined-node-loss`): the session writes again within the budget, and the measured time is a notice on the run and a line in the job summary. Then the node with SeaweedFS's raft leader and a volume server is stopped (`make cluster-ha-objects-node-loss`, D-166; the test hands the leadership to an agent without the database primary or the Valkey master): 20 attachments uploaded before still download intact and 5 new ones upload within 60 s, and after the return `volume.fix.replication` brings every volume back to two copies. Then the k3s server restarts (`make cluster-ha-dns-restart`): CoreDNS keeps two copies on two nodes and its anti-affinity |
 
 ## Runbooks
 
