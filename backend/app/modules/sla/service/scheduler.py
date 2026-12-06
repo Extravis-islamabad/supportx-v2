@@ -25,6 +25,7 @@ from app.modules.sla.events import (
     SlaStopped,
 )
 from app.shared.events import ConsumerSpec, EventEnvelope
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -85,4 +86,5 @@ SCHEDULER = ConsumerSpec(
     handler=handler(),
     transactional=False,
     enabled=lambda settings: settings.temporal_address is not None,
+    when_read_only=Keep("D-201: SLA timers keep measuring and notifying"),
 )

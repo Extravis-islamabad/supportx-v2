@@ -20,6 +20,7 @@ import {
   useStructure,
   sharedListKeys,
   listSettingKey,
+  type AssetBulkMatching,
   type AssetRecord,
   type FilterExpression,
 } from '@supportx/api-client';
@@ -60,7 +61,8 @@ import { ALL_TYPES } from './typeCounts';
 import { isBuiltIn, TRASH, useAssetViewChoices } from './views';
 import { useSiteNames } from './live';
 import { AssetListExport } from './AssetExport';
-import { BulkActionsDialog, MergeDialog } from './BatchActions';
+import { BulkActionsDialog, MergeDialog, SelectAllOfferBar } from './BatchActions';
+import { selectAllOffer } from './batch';
 import { ImportWizard } from './ImportWizard';
 import { PrintLabelsButton } from './PrintLabels';
 import { AssetFields } from './AssetForm';
@@ -150,16 +152,14 @@ export function AssetsPage() {
   const savedView = saved(view);
   const [viewsOpen, setViewsOpen] = useState(false);
   const debounced = useDebounced(search, 300);
-  const list = useAssetRecords(
-    {
-      search: debounced,
-      productTypeId: typeId,
-      trash,
-      view: isBuiltIn(view) && view !== 'all' ? view : undefined,
-      filter: savedView?.filter == null ? undefined : JSON.stringify(savedView.filter),
-    },
-    allowed,
-  );
+  // The list's own query: what it shows, and what "select all N" asks a bulk job for.
+  const listQuery: AssetBulkMatching = {
+    search: debounced,
+    productTypeId: typeId,
+    view: isBuiltIn(view) && view !== 'all' ? view : undefined,
+    filter: savedView?.filter == null ? undefined : JSON.stringify(savedView.filter),
+  };
+  const list = useAssetRecords({ ...listQuery, trash }, allowed);
   const counts = useAssetTypeCounts(isBuiltIn(view) ? view : undefined, allowed && !trash);
   const ownCounts = useMemo(
     () => new Map((counts.data?.types ?? []).map((c) => [c.product_type_id, c.count])),
@@ -207,6 +207,15 @@ export function AssetsPage() {
   // rows to print; the other bulk actions stay with assets.manage.
   const selectable = !trash;
   const [selected, setSelected] = useState<string[]>([]);
+  // "Select all N" (REQ-AST-051, R1): chosen for this query only. Another search, view or tree
+  // node is another list, so the choice lapses by itself (no effect needed).
+  const [allFor, setAllFor] = useState<string | null>(null);
+  const listKey = JSON.stringify(listQuery);
+  const allMatching = bulkAllowed && allFor === listKey && selected.length > 0;
+  const clearSelection = () => {
+    setSelected([]);
+    setAllFor(null);
+  };
   const [bulkOpen, setBulkOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -363,26 +372,45 @@ export function AssetsPage() {
     list.data === undefined
       ? undefined
       : (list.data.pages[0]?.estimated_total ?? (list.hasNextPage ? undefined : rows.length));
+  // "Select all N": offered once every row shown is ticked and the list counts more (its own
+  // total, through the same visibility as the rows). Only the background job takes all N; the
+  // other actions work on the ticked rows, so they step aside while all N are chosen.
+  const offer = bulkAllowed
+    ? selectAllOffer({ selected: selected.length, shown: rows.length, total, max: BULK_MAX })
+    : ({ kind: 'none' } as const);
   // Rows selected: the selection bar takes the toolbar's place (D-155), so the list keeps one
   // control row; it goes once nothing is selected.
   const selectionBar =
     selectable && selected.length > 0 ? (
       <Flex gap={8} wrap align="center" data-testid="assets-selection">
-        <Typography.Text strong>
-          {t('assets.bulk_move.selected', { count: selected.length })}
+        <Typography.Text strong aria-live="polite" data-testid="assets-selected-count">
+          {allMatching
+            ? t('assets.bulk.all_selected', { total: total ?? selected.length })
+            : t('assets.bulk_move.selected', { count: selected.length })}
         </Typography.Text>
-        <PrintLabelsButton assetIds={selected} testId="assets-print-labels" />
+        {!allMatching && <PrintLabelsButton assetIds={selected} testId="assets-print-labels" />}
+        {/* REQ-AST-051: edit, change state, assign or trash, as a background job. */}
         {bulkAllowed && (
+          <WriteButton
+            onClick={() => {
+              setBulkOpen(true);
+            }}
+            data-testid="assets-bulk-open"
+          >
+            {t('assets.bulk.open')}
+          </WriteButton>
+        )}
+        {!allMatching && (
+          <SelectAllOfferBar
+            offer={offer}
+            shown={rows.length}
+            onChoose={() => {
+              setAllFor(listKey);
+            }}
+          />
+        )}
+        {bulkAllowed && !allMatching && (
           <>
-            {/* REQ-AST-051: edit, change state, assign or trash, as a background job. */}
-            <WriteButton
-              onClick={() => {
-                setBulkOpen(true);
-              }}
-              data-testid="assets-bulk-open"
-            >
-              {t('assets.bulk.open')}
-            </WriteButton>
             {/* REQ-AST-052: two duplicates, merged with a field-by-field choice. */}
             <WriteButton
               disabled={selected.length !== 2}
@@ -407,7 +435,7 @@ export function AssetsPage() {
                   {
                     onSuccess: (answer) => {
                       void message.success(t('assets.groups.added', { count: answer.added }));
-                      setSelected([]);
+                      clearSelection();
                     },
                     onError: reportError,
                   },
@@ -424,7 +452,7 @@ export function AssetsPage() {
                   {
                     onSuccess: () => {
                       void message.success(t('assets.loanable.done'));
-                      setSelected([]);
+                      clearSelection();
                     },
                     onError: reportError,
                   },
@@ -438,9 +466,7 @@ export function AssetsPage() {
         )}
         <Button
           type="link"
-          onClick={() => {
-            setSelected([]);
-          }}
+          onClick={clearSelection}
           style={{ marginInlineStart: 'auto' }}
           data-testid="assets-selection-clear"
         >
@@ -551,7 +577,7 @@ export function AssetsPage() {
               <AssetViewPicker
                 value={savedView !== undefined || isBuiltIn(view) || trash ? view : 'all'}
                 onChange={(key) => {
-                  setSelected([]);
+                  clearSelection();
                   setParam('view', key);
                 }}
                 choices={choices}
@@ -635,7 +661,7 @@ export function AssetsPage() {
               total={counts.data?.total}
               selected={typeId ?? ALL_TYPES}
               onSelect={(id) => {
-                setSelected([]);
+                clearSelection();
                 setParam('type', id === ALL_TYPES ? undefined : id);
               }}
             />
@@ -644,10 +670,13 @@ export function AssetsPage() {
         <Flex vertical gap={8} style={{ flex: '1 1 480px', minWidth: 0 }}>
           <BulkActionsDialog
             assetIds={selected}
+            matching={
+              allMatching ? { query: listQuery, count: total ?? selected.length } : undefined
+            }
             open={bulkOpen}
             onClose={() => {
               setBulkOpen(false);
-              setSelected([]);
+              clearSelection();
             }}
           />
           <MergeDialog
@@ -655,7 +684,7 @@ export function AssetsPage() {
             open={mergeOpen}
             onClose={() => {
               setMergeOpen(false);
-              setSelected([]);
+              clearSelection();
             }}
           />
           <Table<AssetRecord>
@@ -675,12 +704,14 @@ export function AssetsPage() {
                         checked={rows.length > 0 && selected.length === rows.length}
                         indeterminate={selected.length > 0 && selected.length < rows.length}
                         onChange={(checked) => {
+                          setAllFor(null); // a change to the ticks is a choice of rows again
                           setSelected(checked ? rows.map((r) => r.id).slice(0, BULK_MAX) : []);
                         }}
                         label={t('assets.bulk_move.select_page')}
                       />
                     ),
                     onChange: (keys) => {
+                      setAllFor(null);
                       setSelected(keys.map(String).slice(0, BULK_MAX));
                     },
                     getCheckboxProps: (row) => ({

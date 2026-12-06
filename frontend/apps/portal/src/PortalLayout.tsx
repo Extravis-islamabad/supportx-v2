@@ -11,7 +11,7 @@ import {
   useSetUiLocale,
   type Feature,
 } from '@supportx/api-client';
-import { useTenantChannel } from '@supportx/realtime';
+import { refreshQueries, usePersonalChannel, useTenantChannel } from '@supportx/realtime';
 import type { LabelKey } from '@supportx/labels';
 import {
   AnnouncementBanners,
@@ -40,9 +40,12 @@ const NAV: { path: string; labelKey: LabelKey; feature?: Feature }[] = [
   { path: '/approvals', labelKey: 'portal.approvals.title', feature: 'service_request' },
   // WP-047a S5: fulfilment tasks given to someone outside the desk (REQ-SR-050).
   { path: '/tasks', labelKey: 'portal.tasks.title', feature: 'service_request' },
+  // Survey engine SV2c: your open surveys, answerable without mail (REQ-PRT-012, ADM-076).
+  { path: '/surveys', labelKey: 'portal.surveys.title' },
   // WP-045d S4a: the changes a requester raised (REQ-CHG-109).
   { path: '/changes', labelKey: 'portal.changes.title', feature: 'change' },
   { path: '/catalog', labelKey: 'nav.catalog' },
+  { path: '/knowledge', labelKey: 'nav.knowledge', feature: 'knowledge' },
   { path: '/my-assets', labelKey: 'my_assets.title', feature: 'assets' },
 ];
 
@@ -86,6 +89,16 @@ export function PortalLayout() {
       }
     },
     { covers: [catalogKeys.all, portalSettingsKey] },
+  );
+  // REQ-CAT-015 AC3: the person's own access changed (a new department, site, group or role):
+  // the catalog shows what is now open to them, without signing in again.
+  usePersonalChannel(
+    (event) => {
+      if (event.type === 'access.changed') {
+        refreshQueries(queryClient, catalogKeys.all); // with the first-subscribe catch-up (lane C)
+      }
+    },
+    { covers: [catalogKeys.all] },
   );
   if (session === undefined || session === null) return null;
   return (

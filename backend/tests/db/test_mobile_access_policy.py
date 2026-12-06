@@ -289,6 +289,14 @@ async def test_a_switch_into_a_tenant_wanting_mobile_mfa_is_refused_without_it(b
             403,
             "mobile_mfa_enrolment_required",
         )
+        # In the target's sign-in log, like the switch's other refusals (lane B's #642 note).
+        logged = await _sql(
+            bff,
+            "SELECT outcome, reason FROM sign_in_events WHERE tenant_id = $1 AND reason = $2",
+            b,
+            "mobile_mfa_enrolment_required",
+        )
+        assert [tuple(r) for r in logged] == [("failed", "mobile_mfa_enrolment_required")]
 
 
 async def test_mobile_mfa_counts_only_a_second_factor_used_at_this_sign_in(bff: Bff) -> None:

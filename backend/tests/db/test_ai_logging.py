@@ -145,3 +145,25 @@ async def test_req_ai_033_the_log_needs_its_permission_and_opening_one_is_audite
     assert [str(r["object_id"]) for r in audited] == [entry["id"]]
     other = await world.call("GET", f"/ai/calls/{entry['id']}", world.b, world.b.admin)
     assert problem(other) == (404, "ai_call_not_found")
+
+
+async def test_d207_the_stored_log_never_holds_an_email_or_phone(world: World) -> None:
+    """The coordinator's #667 condition (D-207 at write): whatever the masking setting, the AI
+    log keeps neither what was sent nor what came back with an e-mail address or phone number."""
+    b = world.b
+    item = await world.create(
+        b,
+        b.tech_a,
+        group_id=str(b.ga),
+        description="<p>Call +92 300 1234567 or mail ali.raza@bank.example about the VPN.</p>",
+    )
+    for mask_local in (False, True):
+        await ai_settings(world, b, mask_local=mask_local)
+        await _summarise(world, b, item)
+    rows = await _calls(world, b)
+    assert len(rows) >= 2
+    for row in rows:
+        stored = f"{row['masked_input'] or ''}\n{row['output'] or ''}"
+        assert "ali.raza@bank.example" not in stored
+        assert "1234567" not in stored
+        assert "⟦EMAIL⟧" in (row["masked_input"] or "")  # removed, not kept

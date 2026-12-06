@@ -232,7 +232,8 @@ async def test_a_booking_refreshes_the_calendar_the_asset_and_the_booker_live(
         effects = await route.route(envelope, session)
     asset_id = uuid.UUID(projector["id"])
     assert {(p.channel, p.type, p.ids) for p in effects.publications} == {
-        (broadcast(a.tenant), BOOKINGS_CHANGED, (booking["id"], projector["id"])),
+        # The tenant channel carries the booking only, never the asset (REQ-CMDB-029 AC2).
+        (broadcast(a.tenant), BOOKINGS_CHANGED, (booking["id"],)),
         (record(a.tenant, "asset", asset_id), ASSET_CHANGED, (projector["id"],)),
         (personal(a.tenant, a.requester), MINE_CHANGED, (booking["id"],)),
     }

@@ -1,0 +1,808 @@
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Empty,
+  Flex,
+  Form,
+  Input,
+  Modal,
+  Select,
+  Space,
+  Switch,
+  Typography,
+} from 'antd';
+import { useState } from 'react';
+
+import {
+  ApiError,
+  monitoringKeys,
+  useCreateMonitoringConnection,
+  useIncidentTemplates,
+  useMonitoringConnections,
+  useProblemPolicy,
+  useRotateWebhookSecret,
+  useSaveProblemPolicy,
+  useServiceAccounts,
+  useTestMonitoringConnection,
+  useUpdateMonitoringConnection,
+  type MonitoringConnection,
+  type MonitoringConnectionTest,
+  type NewWebhookSecret,
+  type ProblemPolicy,
+  type ProblemPolicyRules,
+} from '@supportx/api-client';
+import { useListFormat } from '@supportx/labels';
+import { useTenantChannel } from '@supportx/realtime';
+import { lengthLimit, useAccess, useAppearance, useDateTime, useLabel } from '@supportx/ui';
+
+import { templateLabel } from '../../incidents/labels';
+import { GroupPicker, UserPicker } from '../../incidents/pickers';
+
+// WP-053 S7a, D-194: MonetX problems into incidents, Release 1's basic scope. Per connection:
+// the webhook address (not a secret), a new signing secret (shown once), the severity → priority
+// and host group → support group maps, the template, the service account, the default requester
+// and whether recovery resolves an untouched incident (on by default).
+
+const SEVERITIES = ['critical', 'major', 'minor', 'warning'] as const;
+type Severity = (typeof SEVERITIES)[number];
+const PRIORITIES = ['p1', 'p2', 'p3', 'p4'] as const;
+type Priority = (typeof PRIORITIES)[number];
+const DEFAULT_PRIORITY: Record<Severity, Priority> = {
+  critical: 'p1',
+  major: 'p2',
+  minor: 'p3',
+  warning: 'p4',
+};
+
+interface GroupRow {
+  key: number;
+  host: string;
+  group: string | null;
+}
+
+interface Draft {
+  priorities: Record<Severity, Priority>;
+  groups: GroupRow[];
+  fallback: string | null;
+  template: string | null;
+  account: string | null;
+  requester: string | null;
+  resolve: boolean;
+  enabled: boolean;
+}
+
+let rowKey = 0;
+
+function draftOf(policy: ProblemPolicy | null | undefined): Draft {
+  const rules: ProblemPolicyRules | undefined = policy?.rules;
+  return {
+    priorities: { ...DEFAULT_PRIORITY, ...(rules?.priorities ?? {}) },
+    groups: Object.entries(rules?.group_map ?? {}).map(([host, group]) => ({
+      key: ++rowKey,
+      host,
+      group,
+    })),
+    fallback: rules?.fallback_group_id ?? null,
+    template: rules?.template_id ?? null,
+    account: policy?.service_account_id ?? null,
+    requester: policy?.default_requester_id ?? null,
+    resolve: rules?.resolve_on_recovery ?? true,
+    enabled: policy?.enabled ?? false,
+  };
+}
+
+function rulesOf(draft: Draft): ProblemPolicyRules {
+  const groupMap: Record<string, string> = {};
+  for (const row of draft.groups) {
+    const host = row.host.trim();
+    if (host !== '' && row.group !== null) groupMap[host] = row.group;
+  }
+  return {
+    priorities: draft.priorities,
+    group_map: groupMap,
+    fallback_group_id: draft.fallback,
+    template_id: draft.template,
+    resolve_on_recovery: draft.resolve,
+  };
+}
+
+/** What a refused save says, each line through labels (the rights named by their labels). */
+function useRefusal(): (error: unknown) => string[] {
+  const t = useLabel();
+  const list = useListFormat();
+  return (error) => {
+    if (!(error instanceof ApiError)) return [t('errors.internal_error')];
+    const fields = error.fieldErrors;
+    if (fields.length === 0) return [t(error.messageKey, error.params)];
+    return fields.map((field) => {
+      if (field.code === 'monitoring_service_account_rights') {
+        const rights = String(field.params?.rights ?? '')
+          .split(',')
+          .filter((right) => right !== '')
+          .map((right) => t(`permission.${right}`));
+        return t('monitoring.policy.missing_rights', { rights: list(rights) });
+      }
+      if (field.code === 'group_not_found') {
+        // `body.rules.group_map.<host group>`: name the host group the admin typed.
+        const host = field.field.startsWith('body.rules.group_map.')
+          ? field.field.slice('body.rules.group_map.'.length)
+          : null;
+        return host === null
+          ? t('monitoring.policy.fallback_gone')
+          : t('monitoring.policy.group_gone', { host });
+      }
+      return t(`errors.field.${field.code}`, field.params);
+    });
+  };
+}
+
+function WebhookSection({ connection }: { connection: MonitoringConnection }) {
+  const t = useLabel();
+  const dates = useDateTime();
+  const rotate = useRotateWebhookSecret();
+  const refusal = useRefusal();
+  const [shown, setShown] = useState<NewWebhookSecret | null>(null);
+  const [error, setError] = useState<string[] | null>(null);
+  // Closing drops the secret from the mutation's state too (lane C's #660 note 4): it was
+  // shown once and must not linger in memory for a later render or a devtools peek.
+  const close = () => {
+    setShown(null);
+    rotate.reset();
+  };
+  const newSecret = () => {
+    setError(null);
+    rotate.mutate(
+      { connectionId: connection.id, version: connection.version },
+      {
+        onSuccess: setShown,
+        onError: (e) => {
+          setError(refusal(e));
+        },
+      },
+    );
+  };
+  return (
+    <Flex vertical gap={8} data-testid="monitoring-webhook">
+      <Typography.Text strong>{t('monitoring.webhook.address')}</Typography.Text>
+      {/* An address: isolated and left to right, so it never reorders in Arabic or Urdu. */}
+      <Typography.Paragraph
+        copyable={{ text: connection.webhook_url }}
+        style={{ marginBottom: 0 }}
+        data-testid="monitoring-webhook-url"
+      >
+        <bdi dir="ltr">{connection.webhook_url}</bdi>
+      </Typography.Paragraph>
+      <Typography.Text type="secondary">{t('monitoring.webhook.not_secret')}</Typography.Text>
+      <Space wrap>
+        <Typography.Text type="secondary" data-testid="monitoring-secret-state">
+          {connection.has_webhook_secret
+            ? t('monitoring.webhook.secret_set')
+            : t('monitoring.webhook.no_secret')}
+        </Typography.Text>
+        <Button onClick={newSecret} loading={rotate.isPending} data-testid="monitoring-new-secret">
+          {t('monitoring.webhook.new_secret')}
+        </Button>
+      </Space>
+      {error !== null && <Alert type="error" showIcon message={error.join(' ')} />}
+      <Modal
+        open={shown !== null}
+        title={t('monitoring.webhook.secret_title')}
+        onOk={close}
+        onCancel={close}
+        cancelButtonProps={{ style: { display: 'none' } }}
+        okText={t('monitoring.webhook.secret_done')}
+        destroyOnHidden
+      >
+        {shown !== null && (
+          <Flex vertical gap={8}>
+            <Alert type="warning" showIcon message={t('monitoring.webhook.shown_once')} />
+            <Typography.Paragraph
+              copyable={{ text: shown.secret }}
+              code
+              data-testid="monitoring-secret-value"
+            >
+              <bdi dir="ltr">{shown.secret}</bdi>
+            </Typography.Paragraph>
+            {shown.previous_valid_until !== null && (
+              <Typography.Text type="secondary">
+                {t('monitoring.webhook.previous_until', {
+                  when: dates.format(shown.previous_valid_until),
+                })}
+              </Typography.Text>
+            )}
+          </Flex>
+        )}
+      </Modal>
+    </Flex>
+  );
+}
+
+function PolicyForm({ connection }: { connection: MonitoringConnection }) {
+  const t = useLabel();
+  const policy = useProblemPolicy(connection.id);
+  if (policy.isLoading) return <Typography.Text>{t('shell.loading')}</Typography.Text>;
+  // Keyed on the version: a fresh read (ours after saving, or another admin's change heard
+  // live) starts the form again from what the server holds.
+  return (
+    <PolicyEditor
+      key={String(policy.data?.version ?? 0)}
+      connection={connection}
+      policy={policy.data ?? null}
+    />
+  );
+}
+
+function PolicyEditor({
+  connection,
+  policy,
+}: {
+  connection: MonitoringConnection;
+  policy: ProblemPolicy | null;
+}) {
+  const t = useLabel();
+  const { message } = App.useApp();
+  const templates = useIncidentTemplates();
+  const { locale } = useAppearance();
+  const accounts = useServiceAccounts();
+  const save = useSaveProblemPolicy();
+  const refusal = useRefusal();
+  const [draft, setDraft] = useState<Draft>(() => draftOf(policy));
+  const [errors, setErrors] = useState<string[] | null>(null);
+  const [key] = useState(() => crypto.randomUUID());
+  const set = (patch: Partial<Draft>) => {
+    setDraft((current) => ({ ...current, ...patch }));
+  };
+  const setRow = (key: number, patch: Partial<GroupRow>) => {
+    set({ groups: draft.groups.map((row) => (row.key === key ? { ...row, ...patch } : row)) });
+  };
+
+  const submit = () => {
+    setErrors(null);
+    save.mutate(
+      {
+        connectionId: connection.id,
+        version: policy?.version ?? null,
+        key,
+        body: {
+          name: connection.name,
+          rules: rulesOf(draft),
+          enabled: draft.enabled,
+          service_account_id: draft.account,
+          default_requester_id: draft.requester,
+        },
+      },
+      {
+        onSuccess: () => void message.success(t('monitoring.policy.saved')),
+        onError: (error) => {
+          setErrors(refusal(error));
+        },
+      },
+    );
+  };
+
+  const id = (part: string) => `monitoring-${connection.id}-${part}`;
+  return (
+    <Form layout="vertical" onFinish={submit} data-testid="monitoring-policy">
+      <Typography.Paragraph type="secondary">
+        {t('monitoring.policy.every_problem')}
+      </Typography.Paragraph>
+
+      <Typography.Title level={5}>{t('monitoring.policy.priorities')}</Typography.Title>
+      <Flex wrap gap={12}>
+        {SEVERITIES.map((severity) => (
+          <Form.Item
+            key={severity}
+            label={t(`monitoring.severity.${severity}`)}
+            htmlFor={id(severity)}
+          >
+            <Select
+              id={id(severity)}
+              value={draft.priorities[severity]}
+              onChange={(next: Priority) => {
+                set({ priorities: { ...draft.priorities, [severity]: next } });
+              }}
+              options={PRIORITIES.map((p) => ({ value: p, label: t(`priority.${p}`) }))}
+              style={{ minWidth: 160 }}
+              data-testid={`monitoring-priority-${severity}`}
+            />
+          </Form.Item>
+        ))}
+      </Flex>
+
+      <Typography.Title level={5}>{t('monitoring.policy.groups')}</Typography.Title>
+      <Typography.Paragraph type="secondary">
+        {t('monitoring.policy.groups_help')}
+      </Typography.Paragraph>
+      <Flex vertical gap={8}>
+        {draft.groups.map((row, index) => (
+          <Flex key={row.key} gap={8} wrap align="center" data-testid="monitoring-group-row">
+            <Input
+              value={row.host}
+              count={lengthLimit(200)}
+              onChange={(event) => {
+                setRow(row.key, { host: event.target.value });
+              }}
+              aria-label={t('monitoring.policy.host_group_n', { n: index + 1 })}
+              placeholder={t('monitoring.policy.host_group')}
+              style={{ flex: '1 1 180px' }}
+              data-testid="monitoring-host-group"
+            />
+            <div style={{ flex: '1 1 180px' }}>
+              <GroupPicker
+                value={row.group}
+                onChange={(group) => {
+                  setRow(row.key, { group });
+                }}
+                testId="monitoring-support-group"
+                ariaLabel={t('monitoring.policy.support_group_n', { n: index + 1 })}
+              />
+            </div>
+            <Button
+              onClick={() => {
+                set({ groups: draft.groups.filter((other) => other.key !== row.key) });
+              }}
+              aria-label={t('monitoring.policy.remove_row_n', { n: index + 1 })}
+            >
+              {t('monitoring.policy.remove_row')}
+            </Button>
+          </Flex>
+        ))}
+        <Button
+          onClick={() => {
+            set({ groups: [...draft.groups, { key: ++rowKey, host: '', group: null }] });
+          }}
+          style={{ alignSelf: 'flex-start' }}
+          data-testid="monitoring-add-group"
+        >
+          {t('monitoring.policy.add_group')}
+        </Button>
+      </Flex>
+      <Form.Item
+        label={t('monitoring.policy.fallback')}
+        htmlFor={id('fallback')}
+        style={{ marginTop: 12 }}
+      >
+        <GroupPicker
+          id={id('fallback')}
+          value={draft.fallback}
+          onChange={(fallback) => {
+            set({ fallback });
+          }}
+          testId="monitoring-fallback"
+          ariaLabel={t('monitoring.policy.fallback')}
+        />
+      </Form.Item>
+
+      <Form.Item label={t('monitoring.policy.template')} htmlFor={id('template')}>
+        <Select
+          id={id('template')}
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          value={draft.template}
+          onChange={(next: string | undefined) => {
+            set({ template: next ?? null });
+          }}
+          options={(templates.data ?? [])
+            .filter((template) => !template.disabled || template.id === draft.template)
+            .map((template) => ({ value: template.id, label: templateLabel(t, template, locale) }))}
+          placeholder={t('monitoring.policy.pick_template')}
+          data-testid="monitoring-template"
+        />
+      </Form.Item>
+      <Form.Item
+        label={t('monitoring.policy.account')}
+        htmlFor={id('account')}
+        extra={t('monitoring.policy.account_help')}
+      >
+        <Select
+          id={id('account')}
+          allowClear
+          showSearch
+          optionFilterProp="label"
+          value={draft.account}
+          onChange={(next: string | undefined) => {
+            set({ account: next ?? null });
+          }}
+          options={(accounts.data ?? [])
+            .filter((account) => account.active)
+            .map((account) => ({ value: account.id, label: account.name }))}
+          placeholder={t('monitoring.policy.pick_account')}
+          data-testid="monitoring-account"
+        />
+      </Form.Item>
+      <Form.Item label={t('monitoring.policy.requester')} htmlFor={id('requester')}>
+        <UserPicker
+          id={id('requester')}
+          value={draft.requester}
+          onChange={(requester) => {
+            set({ requester });
+          }}
+          testId="monitoring-requester"
+          ariaLabel={t('monitoring.policy.requester')}
+        />
+      </Form.Item>
+      <Form.Item extra={t('monitoring.policy.resolve_help')}>
+        <Space>
+          <Switch
+            checked={draft.resolve}
+            onChange={(resolve) => {
+              set({ resolve });
+            }}
+            aria-label={t('monitoring.policy.resolve')}
+            data-testid="monitoring-resolve"
+          />
+          <Typography.Text>{t('monitoring.policy.resolve')}</Typography.Text>
+        </Space>
+      </Form.Item>
+      <Form.Item extra={t('monitoring.policy.enabled_help')}>
+        <Space>
+          <Switch
+            checked={draft.enabled}
+            onChange={(enabled) => {
+              set({ enabled });
+            }}
+            aria-label={t('monitoring.policy.enabled')}
+            data-testid="monitoring-enabled"
+          />
+          <Typography.Text>{t('monitoring.policy.enabled')}</Typography.Text>
+        </Space>
+      </Form.Item>
+      {errors !== null && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          data-testid="monitoring-policy-errors"
+          message={
+            <Flex vertical>
+              {errors.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </Flex>
+          }
+        />
+      )}
+      <Button
+        type="primary"
+        htmlType="submit"
+        loading={save.isPending}
+        data-testid="monitoring-save"
+      >
+        {t('actions.save')}
+      </Button>
+    </Form>
+  );
+}
+
+/** An address MonetX can be read at: http(s), a host, no credentials in it. */
+function validBaseUrl(value: string): boolean {
+  try {
+    const url = new URL(value.trim());
+    return (
+      (url.protocol === 'https:' || url.protocol === 'http:') &&
+      url.hostname !== '' &&
+      url.username === '' &&
+      url.password === ''
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Add or change a MonetX connection (S6's API, `monitoring.manage`). The API token is
+ * write-only: the form never shows or pre-fills it, and sends it only when typed (new, or
+ * Replace); otherwise `token` is left out and the server keeps the current one.
+ */
+function ConnectionForm({
+  connection,
+  onDone,
+}: {
+  connection: MonitoringConnection | null;
+  onDone: () => void;
+}) {
+  const t = useLabel();
+  const { message } = App.useApp();
+  const create = useCreateMonitoringConnection();
+  const update = useUpdateMonitoringConnection();
+  const refusal = useRefusal();
+  const [key] = useState(() => crypto.randomUUID());
+  const [name, setName] = useState(connection?.name ?? '');
+  const [baseUrl, setBaseUrl] = useState(connection?.base_url ?? '');
+  const [enabled, setEnabled] = useState(connection?.enabled ?? true);
+  const [replacing, setReplacing] = useState(connection === null);
+  const [token, setToken] = useState('');
+  const [errors, setErrors] = useState<string[] | null>(null);
+  const urlOk = validBaseUrl(baseUrl);
+  const prefix = `monitoring-connection-${connection?.id ?? 'new'}`;
+
+  const submit = () => {
+    setErrors(null);
+    if (name.trim() === '' || !urlOk) {
+      setErrors([t('monitoring.connection.check_fields')]);
+      return;
+    }
+    const body = {
+      name: name.trim(),
+      base_url: baseUrl.trim(),
+      enabled,
+      site_map: connection?.site_map ?? {},
+      // Only a typed token is sent; an untouched form never sends one back.
+      ...(replacing && token !== '' ? { token } : {}),
+    };
+    const done = {
+      onSuccess: () => {
+        setToken('');
+        void message.success(t('monitoring.connection.saved'));
+        onDone();
+      },
+      onError: (error: unknown) => {
+        setErrors(refusal(error));
+      },
+    };
+    if (connection === null) create.mutate({ body, key }, done);
+    else update.mutate({ id: connection.id, version: connection.version, body }, done);
+  };
+
+  return (
+    <Form layout="vertical" onFinish={submit} data-testid="monitoring-connection-form">
+      <Form.Item label={t('monitoring.connection.name')} htmlFor={`${prefix}-name`} required>
+        <Input
+          id={`${prefix}-name`}
+          value={name}
+          count={lengthLimit(120)}
+          onChange={(event) => {
+            setName(event.target.value);
+          }}
+          data-testid="monitoring-connection-name"
+        />
+      </Form.Item>
+      <Form.Item
+        label={t('monitoring.connection.base_url')}
+        htmlFor={`${prefix}-url`}
+        required
+        validateStatus={baseUrl !== '' && !urlOk ? 'error' : undefined}
+        help={
+          baseUrl !== '' && !urlOk
+            ? t('monitoring.connection.base_url_invalid')
+            : t('monitoring.connection.base_url_help')
+        }
+      >
+        <Input
+          id={`${prefix}-url`}
+          dir="ltr"
+          value={baseUrl}
+          count={lengthLimit(500)}
+          onChange={(event) => {
+            setBaseUrl(event.target.value);
+          }}
+          placeholder={t('monitoring.connection.base_url_example')}
+          data-testid="monitoring-connection-url"
+        />
+      </Form.Item>
+      <Form.Item label={t('monitoring.connection.token')} htmlFor={`${prefix}-token`}>
+        {replacing ? (
+          <Input.Password
+            id={`${prefix}-token`}
+            dir="ltr"
+            value={token}
+            autoComplete="new-password"
+            count={lengthLimit(4000)}
+            onChange={(event) => {
+              setToken(event.target.value);
+            }}
+            placeholder={t('monitoring.connection.token_placeholder')}
+            data-testid="monitoring-connection-token"
+          />
+        ) : (
+          <Space wrap>
+            <Typography.Text data-testid="monitoring-connection-token-state">
+              {connection?.has_secret === true
+                ? t('monitoring.connection.token_set')
+                : t('monitoring.connection.token_not_set')}
+            </Typography.Text>
+            <Button
+              onClick={() => {
+                setReplacing(true);
+              }}
+              data-testid="monitoring-connection-replace-token"
+            >
+              {t('monitoring.connection.replace_token')}
+            </Button>
+          </Space>
+        )}
+      </Form.Item>
+      <Form.Item>
+        <Space>
+          <Switch
+            checked={enabled}
+            onChange={setEnabled}
+            aria-label={t('monitoring.connection.enabled')}
+            data-testid="monitoring-connection-enabled"
+          />
+          <Typography.Text>{t('monitoring.connection.enabled')}</Typography.Text>
+        </Space>
+      </Form.Item>
+      {errors !== null && (
+        <Alert
+          type="error"
+          showIcon
+          style={{ marginBottom: 12 }}
+          data-testid="monitoring-connection-errors"
+          message={
+            <Flex vertical>
+              {errors.map((line) => (
+                <span key={line}>{line}</span>
+              ))}
+            </Flex>
+          }
+        />
+      )}
+      <Space>
+        <Button
+          type="primary"
+          htmlType="submit"
+          loading={create.isPending || update.isPending}
+          data-testid="monitoring-connection-save"
+        >
+          {t('actions.save')}
+        </Button>
+        <Button onClick={onDone}>{t('actions.cancel')}</Button>
+      </Space>
+    </Form>
+  );
+}
+
+/** The connection's settings, its test, and an Edit that opens the form. */
+function ConnectionSection({ connection }: { connection: MonitoringConnection }) {
+  const t = useLabel();
+  const test = useTestMonitoringConnection();
+  const [editing, setEditing] = useState(false);
+  const [result, setResult] = useState<MonitoringConnectionTest | null>(null);
+  if (editing) {
+    return (
+      <ConnectionForm
+        connection={connection}
+        onDone={() => {
+          setEditing(false);
+        }}
+      />
+    );
+  }
+  return (
+    <Flex vertical gap={8} data-testid="monitoring-connection-settings">
+      <Typography.Text>
+        <bdi dir="ltr">{connection.base_url}</bdi>
+      </Typography.Text>
+      <Space wrap>
+        <Typography.Text type="secondary">
+          {connection.enabled
+            ? t('monitoring.connection.is_enabled')
+            : t('monitoring.connection.is_disabled')}
+        </Typography.Text>
+        <Typography.Text type="secondary" data-testid="monitoring-connection-token-state">
+          {connection.has_secret
+            ? t('monitoring.connection.token_set')
+            : t('monitoring.connection.token_not_set')}
+        </Typography.Text>
+      </Space>
+      <Space wrap>
+        <Button
+          onClick={() => {
+            setEditing(true);
+          }}
+          data-testid="monitoring-connection-edit"
+        >
+          {t('actions.edit')}
+        </Button>
+        <Button
+          loading={test.isPending}
+          onClick={() => {
+            setResult(null);
+            test.mutate(connection.id, {
+              onSuccess: setResult,
+              onError: () => {
+                setResult({ ok: false, reason: null });
+              },
+            });
+          }}
+          data-testid="monitoring-connection-test"
+        >
+          {t('monitoring.connection.test')}
+        </Button>
+      </Space>
+      {result !== null && (
+        <Alert
+          type={result.ok ? 'success' : 'error'}
+          showIcon
+          data-testid="monitoring-connection-test-result"
+          message={
+            result.ok
+              ? t('monitoring.connection.test_ok')
+              : result.reason != null
+                ? t(`monitoring_reason.${result.reason}`)
+                : t('monitoring.connection.test_failed')
+          }
+        />
+      )}
+    </Flex>
+  );
+}
+
+function ConnectionCard({ connection }: { connection: MonitoringConnection }) {
+  return (
+    <Card
+      title={<bdi>{connection.name}</bdi>}
+      data-testid={`monitoring-connection-${connection.id}`}
+    >
+      <Flex vertical gap={24}>
+        <ConnectionSection connection={connection} />
+        <WebhookSection connection={connection} />
+        <PolicyForm connection={connection} />
+      </Flex>
+    </Card>
+  );
+}
+
+export function MonitoringPage() {
+  const t = useLabel();
+  const manage = useAccess().can('monitoring.manage');
+  const [addingOpen, setAddingOpen] = useState(false);
+  const queryClient = useQueryClient();
+  const connections = useMonitoringConnections(manage);
+  useTenantChannel(
+    (event) => {
+      if (event.type === 'monitoring.connections_changed') {
+        void queryClient.invalidateQueries({ queryKey: monitoringKeys.all });
+      }
+    },
+    { covers: [monitoringKeys.all] },
+  );
+  if (!manage) {
+    return <Alert type="info" showIcon message={t('monitoring.page.no_access')} />;
+  }
+  const items = connections.data ?? [];
+  const adding = (
+    <Card title={t('monitoring.connection.add_title')} data-testid="monitoring-connection-new">
+      <ConnectionForm
+        connection={null}
+        onDone={() => {
+          setAddingOpen(false);
+        }}
+      />
+    </Card>
+  );
+  return (
+    <Flex vertical gap={16} data-testid="monitoring-page">
+      <Typography.Title level={3} style={{ margin: 0 }}>
+        {t('monitoring.page.title')}
+      </Typography.Title>
+      <Typography.Paragraph type="secondary">{t('monitoring.page.intro')}</Typography.Paragraph>
+      {addingOpen ? (
+        adding
+      ) : (
+        <Button
+          type="primary"
+          onClick={() => {
+            setAddingOpen(true);
+          }}
+          style={{ alignSelf: 'flex-start' }}
+          data-testid="monitoring-connection-add"
+        >
+          {t('monitoring.connection.add')}
+        </Button>
+      )}
+      {connections.isLoading ? (
+        <Typography.Text>{t('shell.loading')}</Typography.Text>
+      ) : items.length === 0 ? (
+        <Empty description={t('monitoring.page.none')} />
+      ) : (
+        items.map((connection) => <ConnectionCard key={connection.id} connection={connection} />)
+      )}
+    </Flex>
+  );
+}

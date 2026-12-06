@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import structlog
-from sqlalchemy import func, select, text, union_all, update
+from sqlalchemy import func, select, union_all, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -33,6 +33,7 @@ from app.modules.sla.service.clock import breach_if_overdue, current_clocks, sta
 from app.modules.sla.service.registry import Fired, RecordState, record_type
 from app.shared.clock import system_clock
 from app.shared.events import record_event
+from app.shared.tenants import REFUSED_CODE, Keep, each_tenant, write_state
 
 log = structlog.get_logger(__name__)
 
@@ -235,9 +236,20 @@ async def _run_level(  # noqa: PLR0913 - the run and its record, explicit
     if claimed.scalar_one_or_none() is None:  # pragma: no cover - the lock makes this unreachable
         return Fired("escalated", kind.value, level.position, run.id, skipped=True)
     outcomes: list[dict[str, object]] = []
+    actions_skipped = False
     rtype = record_type(code)
     if level.actions and rtype is not None and rtype.run_actions is not None:
-        outcomes = await rtype.run_actions(session, record_id, level, now=now)
+        # D-201 (answer 3): while the licence is read-only the level still runs and notifies
+        # (the event below), but its actions beyond notifications are skipped, each with the
+        # labelled reason, and the record's history says so (the owner's fired hook).
+        if (await write_state(run.tenant_id, session)).writable:
+            outcomes = await rtype.run_actions(session, record_id, level, now=now)
+        else:
+            outcomes = [
+                {"kind": action.kind.value, "ok": False, "code": REFUSED_CODE}
+                for action in level.actions
+            ]
+            actions_skipped = True
     await session.execute(
         update(SlaEscalationRun)
         .where(SlaEscalationRun.id == run.id)
@@ -256,7 +268,7 @@ async def _run_level(  # noqa: PLR0913 - the run and its record, explicit
         aggregate_id=record_id,
         aggregate_version=None,
     )
-    return Fired("escalated", kind.value, level.position, run.id)
+    return Fired("escalated", kind.value, level.position, run.id, actions_skipped=actions_skipped)
 
 
 async def escalation_run(
@@ -332,6 +344,11 @@ async def overdue_records(
     return list(rows)
 
 
+# ADR-055 (D-201): SLA timers keep measuring and their notifications keep going; this is the net
+# under them. Actions beyond notifications are skipped inside the firing (D-201 answer 3).
+WHEN_READ_ONLY = Keep("D-201: SLA timers keep measuring and notifying")
+
+
 async def safety_net(database: Database, settings: Settings) -> None:
     """Every minute: fire anything more than two minutes late, per tenant (D-115 D5).
 
@@ -340,9 +357,9 @@ async def safety_net(database: Database, settings: Settings) -> None:
     """
     del settings
     now = system_clock.now()
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="sla__safety_net", when_read_only=WHEN_READ_ONLY
+    ):
         try:  # one tenant never stops the others either
             await _sweep(database, tenant, now)
         except Exception:

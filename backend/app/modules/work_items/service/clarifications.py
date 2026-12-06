@@ -46,6 +46,7 @@ from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.followers import RECORD_TYPE
 from app.shared.events import ConsumerSpec, EventEnvelope
 from app.shared.history import Change, Source, record_changes
+from app.shared.tenants import Keep
 
 ASKED = "service_request.clarification_asked"
 ANSWERED = "service_request.clarification_answered"
@@ -260,6 +261,7 @@ ANSWERS = ConsumerSpec(
     name="work_items__clarification_answers",
     event_types=(WorkItemConversationAdded.event_type,),
     handler=on_conversation_added,
+    when_read_only=Keep("D-201: intake, answers that arrive"),
 )
 
 

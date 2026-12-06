@@ -271,25 +271,22 @@ def test_a_password_sign_in_never_carries_the_claim(private_keycloak: PrivateKey
                 )
                 for kind in ("access_token", "id_token"):
                     assert CLAIM not in _claims(tokens[kind]), (client, kind)
-                secret = (
-                    private_keycloak.console_secret
-                    if client == "supportx-console"
-                    else private_keycloak.portal_secret
-                )
-                direct = httpx.post(
-                    f"{private_keycloak.issuer}/protocol/openid-connect/token",
-                    data={
-                        "grant_type": "password",
-                        "client_id": client,
-                        "client_secret": secret,
-                        "username": email,
-                        "password": PASSWORD,
-                        "scope": "openid",
-                    },
-                )
-                assert direct.status_code == 200, direct.text
-                for kind in ("access_token", "id_token"):
-                    assert CLAIM not in _claims(direct.json()[kind]), (client, "direct", kind)
+            # The direct grant: only the dev quick-sign-in client allows it (D-200), with the same
+            # mappers as the console's; the console and portal refuse it.
+            direct = httpx.post(
+                f"{private_keycloak.issuer}/protocol/openid-connect/token",
+                data={
+                    "grant_type": "password",
+                    "client_id": "supportx-quick-sign-in",
+                    "client_secret": private_keycloak.quick_sign_in_secret,
+                    "username": email,
+                    "password": PASSWORD,
+                    "scope": "openid",
+                },
+            )
+            assert direct.status_code == 200, direct.text
+            for kind in ("access_token", "id_token"):
+                assert CLAIM not in _claims(direct.json()[kind]), ("direct", kind)
         finally:
             admin.delete(f"/users/{user_id}")
 

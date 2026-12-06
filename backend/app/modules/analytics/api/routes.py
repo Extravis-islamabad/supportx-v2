@@ -23,6 +23,7 @@ from app.core.entitlements import ENTITLEMENT_GATE_STATE, EntitlementGate, read_
 from app.core.errors import (
     AppError,
     FieldError,
+    NotFound,
     PermissionDenied,
     ProblemDetail,
     ServiceUnavailable,
@@ -34,6 +35,7 @@ from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.schedule import Frequency
 from app.modules.analytics.infra.models import ReportExport, ReportSchedule, ReportSettings
 from app.modules.analytics.service import capabilities, exports, library, schedules
+from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import available_measures, compile_report
 from app.modules.analytics.service.dashboards import for_viewer
 from app.modules.analytics.service.jobs import storage_or_none
@@ -45,7 +47,7 @@ from app.modules.analytics.service.runner import (
     run_report,
 )
 from app.modules.analytics.service.settings import limits_of, tenant_settings, update_settings
-from app.modules.audit import audited
+from app.modules.audit import RequestFacts, audited
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -122,6 +124,20 @@ class ReportResultOut(BaseModel):
     totals: list[float | int | None]
     truncated: bool
     drill_all: Any = Field(description="Filter DSL behind the totals.")
+    minimum_group: int | None = Field(
+        default=None,
+        description=(
+            "Anonymous survey results (D-199): the fewest responses a shown group holds. Null "
+            "when the entity has no such rule."
+        ),
+    )
+    withheld_groups: int = Field(
+        default=0, description="Groups left out for holding fewer than minimum_group responses."
+    )
+    totals_withheld: bool = Field(
+        default=False,
+        description="The totals are null because they, or a left-out group, hold too few.",
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -158,6 +174,9 @@ class ReportResultOut(BaseModel):
             totals=list(result.totals),
             truncated=result.truncated,
             drill_all=result.drill_all,
+            minimum_group=result.minimum_group,
+            withheld_groups=result.withheld_groups,
+            totals_withheld=result.totals_withheld,
         )
 
 
@@ -346,17 +365,22 @@ async def run(
     limits = limits_of(await tenant_settings(session), request.app.state.settings)
     slots: TenantSlots = getattr(request.app.state, SLOTS_STATE)
     source = await _source(request, session, context, subject, body.definition.entity)
+    definition = for_viewer(body.definition, subject)
     result = await run_report(
         session,
         _reporting_db(request),
         context,
         subject,
-        for_viewer(body.definition, subject),
+        definition,
         source=source,
         zone=_zone(request),
         timeout_seconds=limits.interactive_timeout_seconds,
         week_start=limits.week_start,
         slots=slots,
+    )
+    # D-202: a run over anonymous survey results is audited (IDs and codes only).
+    await audit_anonymous_run(
+        session, definition=definition, source=source, facts=RequestFacts.of(request), via="screen"
     )
     out = ReportResultOut.of(result)
     out.names = await _server_names(session, result, body.language)
@@ -755,6 +779,67 @@ async def create_schedule(
     return await idempotency.run(body, go, status_code=status.HTTP_201_CREATED)
 
 
+class ReportEmailIn(BaseModel):
+    """A report emailed now (REQ-RPT-057): what, to whom, as which file, with a note."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    report_ref: str = Field(
+        min_length=1, max_length=100, description="builtin:<code> or a saved report id"
+    )
+    title: str | None = Field(default=None, max_length=200)
+    time_zone: str = Field(min_length=1, max_length=64)
+    recipient_users: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    recipient_groups: list[uuid.UUID] = Field(default_factory=list, max_length=20)
+    format: Literal["csv", "xlsx", "pdf"] = "xlsx"
+    content: Literal["summary", "records"] = "summary"
+    message: str | None = Field(default=None, max_length=2000)
+
+    def values(self) -> schedules.EmailInput:
+        """For the service."""
+        return schedules.EmailInput(
+            report_ref=self.report_ref,
+            title=self.title,
+            recipient_users=tuple(self.recipient_users),
+            recipient_groups=tuple(self.recipient_groups),
+            format=self.format,
+            content=self.content,
+            time_zone=self.time_zone,
+            message=self.message,
+        )
+
+
+class ReportEmailOut(BaseModel):
+    """The email was accepted; the worker sends each recipient their own copy."""
+
+    id: uuid.UUID
+
+
+@router.post(
+    "/email",
+    summary="Email a report now",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ReportEmailOut,
+    responses={409: {"model": ProblemDetail, "description": "mail_not_configured"}},
+)
+async def email_report(
+    body: ReportEmailIn,
+    session: TenantSession,
+    subject: View,
+    idempotency: Idempotency,
+    request: Request,
+) -> Response:
+    """Needs `reports.schedule` and outgoing mail; each recipient gets their own result."""
+
+    async def go() -> Created:
+        email_id = await schedules.request_email(
+            session, subject, request.app.state.settings, body.values()
+        )
+        return Created(body=ReportEmailOut(id=email_id))
+
+    return await idempotency.run(body, go, status_code=status.HTTP_202_ACCEPTED)
+
+
 @router.put("/schedules/{schedule_id}", summary="Change a scheduled report", responses=CONFLICT)
 async def update_schedule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     schedule_id: uuid.UUID,
@@ -1036,8 +1121,16 @@ async def create_report(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 async def get_report(
     report_id: uuid.UUID, session: TenantSession, subject: View, response: Response
 ) -> SavedReportOut:
-    """Yours, or one in a shared folder; 404 otherwise."""
-    found = await library.get_report(session, subject, report_id)
+    """Yours, or one in a shared folder; 404 otherwise.
+
+    The 404 says `report_deleted` for a report you could open before it was deleted (DSH-010).
+    """
+    try:
+        found = await library.get_report(session, subject, report_id)
+    except NotFound:
+        if await library.deleted_for(session, subject, report_id):
+            raise NotFound(code="report_deleted") from None
+        raise
     set_etag(response, found.record.version)
     return SavedReportOut.of(found)
 

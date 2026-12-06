@@ -8,13 +8,14 @@
 - The call log is isolated per tenant (RLS), and its text is cleared after the retention period.
 """
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from contextlib import AbstractAsyncContextManager
 from datetime import timedelta
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import asyncpg
 import pytest
@@ -41,11 +42,12 @@ from app.modules.ai import (
     register_record_access,
     unregister_record_access,
 )
+from app.modules.ai.domain.features import USE_WRITING
 from app.modules.ai.infra.models import AiCall
 from app.modules.ai.service.calls import purge_text, set_outcome
 from app.modules.ai.service.erasure import erase_person
 from app.modules.ai.service.providers import ChatRequest, ChatResult, FakeProvider, ProviderError
-from app.modules.ai.service.settings import settings_row, update_settings
+from app.modules.ai.service.settings import saved_row, settings_row, update_settings
 from app.modules.identity_access.domain.policy import Grant, Subject
 from app.shared.clock import system_clock
 from app.shared.history import Source
@@ -56,6 +58,8 @@ if TYPE_CHECKING:
     from app.core.database import Database
 
 pytestmark = pytest.mark.db
+
+# REQ-AI-028: the AI access a role gives (writing help and summaries), beside the record's.
 
 ALL = (Grant(scope="all"),)
 SOURCE: Source = "ui"
@@ -84,10 +88,8 @@ class ExternalFake(FakeProvider):
     async def chat(self, request: ChatRequest) -> ChatResult:
         self.seen.append(request)
         # Answers with the masked placeholder, as a model would when it refers to the person.
-        mentioned = next(
-            p for p in ("⟦EMAIL_1⟧", "⟦PERSON_1⟧") if p in request.messages[-1].content
-        )
-        return ChatResult(f"Write to {mentioned} today.", self.model)
+        assert "⟦PERSON_1⟧" in request.messages[-1].content
+        return ChatResult("Write to ⟦PERSON_1⟧ today.", self.model)
 
 
 class Broken(FakeProvider):
@@ -104,7 +106,7 @@ class Chunked(FakeProvider):
 
     async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
         del request
-        for piece in ("Mail ", "⟦EMA", "IL_1⟧", " now."):
+        for piece in ("Mail ", "⟦PER", "SON_1⟧", " now."):
             yield piece
 
 
@@ -173,7 +175,7 @@ async def _audited(world: World, action: str) -> list[object]:
 async def test_the_gateway_is_started_with_the_fake_and_answers(world: World) -> None:
     gateway: Gateway = getattr(world.app.state, GATEWAY_STATE)
     assert gateway.provider.name == "fake"
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     incident = uuid.uuid4()
     world.visible.add(incident)
     async with world.session() as session:
@@ -205,7 +207,7 @@ async def test_refusals_come_in_order_and_are_logged_even_when_the_caller_rolls_
     with pytest.raises(PermissionDenied):
         async with world.session() as session:
             await gateway.chat(session, nobody, feature="conversation_summary", messages=SUMMARY)
-    admin = subject(world.tenant, "ai.manage", "incidents.view")
+    admin = subject(world.tenant, "ai.manage", "incidents.view", USE_WRITING)
     async with world.session() as session:
         row = await settings_row(session)
         await update_settings(
@@ -232,7 +234,7 @@ async def test_an_external_model_sees_only_placeholders_and_the_person_sees_the_
 ) -> None:
     provider = ExternalFake()
     gateway = world.gateway(provider)
-    tech = subject(world.tenant, "incidents.reply")
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
     async with world.session() as session:
         answer = await gateway.chat(
             session,
@@ -244,16 +246,17 @@ async def test_an_external_model_sees_only_placeholders_and_the_person_sees_the_
     sent = provider.seen[0].messages[0].content
     assert "Ali Raza" not in sent
     assert "ali@example.com" not in sent
-    assert answer.text == "Write to ali@example.com today."
+    assert "⟦EMAIL⟧" in sent  # removed, never restored (D-207)
+    assert answer.text == "Write to Ali Raza today."
     [call] = await world.calls()
     assert call.masked is True
-    assert call.masked_values == 2
+    assert call.masked_values == 1
     assert "ali@example.com" not in (call.masked_input or "") + (call.output or "")
 
 
 async def test_a_failing_model_is_logged_and_reported_without_detail(world: World) -> None:
     gateway = world.gateway(Broken())
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     with pytest.raises(ServiceUnavailable) as raised:
         async with world.session() as session:
             await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
@@ -264,7 +267,7 @@ async def test_a_failing_model_is_logged_and_reported_without_detail(world: Worl
 
 async def test_a_stream_never_shows_half_a_placeholder(world: World) -> None:
     gateway = world.gateway(Chunked())
-    tech = subject(world.tenant, "incidents.reply")
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
     async with world.session() as session:
         pieces = [
             piece
@@ -272,18 +275,40 @@ async def test_a_stream_never_shows_half_a_placeholder(world: World) -> None:
                 session,
                 tech,
                 feature="reply_draft",
-                messages=[Message("user", "Mail sara@example.com now.")],
+                messages=[Message("user", "Mail Sara Khan now.")],
+                names=["Sara Khan"],
             )
         ]
-    assert "".join(pieces) == "Mail sara@example.com now."
+    assert "".join(pieces) == "Mail Sara Khan now."
     assert all("⟦" not in piece and "⟧" not in piece for piece in pieces)
     [call] = await world.calls()
     assert call.status == "ok"
-    assert call.output == "Mail ⟦EMAIL_1⟧ now."
+    assert call.output == "Mail ⟦PERSON_1⟧ now."
+
+
+async def test_reading_settings_writes_nothing_and_matches_the_saved_defaults(world: World) -> None:
+    """A read never writes (a portal preview's read-only transaction, D-143; a read-only tenant,
+    D-201): before any change, readers get the defaults unsaved, the same as the row a change
+    first saves, version included, so an If-Match read from them still matches."""
+    fields = (
+        "enabled",
+        "disabled_features",
+        "mask_local",
+        "log_retention_days",
+        "summary_sources",
+        "version",
+    )
+    async with world.session(world.other) as session:
+        await session.execute(text("SET TRANSACTION READ ONLY"))
+        read = await settings_row(session)
+        assert await session.scalar(text("SELECT count(*) FROM ai_settings")) == 0
+    async with world.session(world.other) as session:
+        stored = await saved_row(session)
+        assert [getattr(stored, f) for f in fields] == [getattr(read, f) for f in fields]
 
 
 async def test_settings_need_the_right_the_version_and_valid_values(world: World) -> None:
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     admin = subject(world.tenant, "ai.manage")
     async with world.session() as session:
         row = await settings_row(session)
@@ -330,7 +355,7 @@ async def test_the_call_log_is_isolated_by_tenant(world: World) -> None:
     async with world.session() as session:
         await gateway.chat(
             session,
-            subject(world.tenant, "incidents.view"),
+            subject(world.tenant, "incidents.view", USE_WRITING),
             feature="conversation_summary",
             messages=SUMMARY,
         )
@@ -346,7 +371,7 @@ async def test_call_text_is_cleared_after_the_retention_period_and_the_row_stays
     world: World,
 ) -> None:
     gateway = world.gateway(FakeProvider())
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     async with world.session() as session:
         old = await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
         new = await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
@@ -384,7 +409,7 @@ async def test_call_text_is_cleared_after_the_retention_period_and_the_row_stays
 
 async def test_only_the_caller_records_what_they_did_with_the_answer(world: World) -> None:
     gateway = world.gateway(FakeProvider())
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     async with world.session() as session:
         answer = await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
     async with world.session() as session:
@@ -400,7 +425,7 @@ async def test_a_record_the_subject_cannot_see_or_no_module_vouches_for_is_refus
     world: World,
 ) -> None:
     gateway = world.gateway(FakeProvider())
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     for record in (Record("incident", uuid.uuid4()), Record("unvouched", uuid.uuid4())):
         with pytest.raises(NotFound):
             async with world.session() as session:
@@ -412,7 +437,7 @@ async def test_a_record_the_subject_cannot_see_or_no_module_vouches_for_is_refus
 
 async def test_the_log_is_masked_even_when_the_local_model_saw_plain_text(world: World) -> None:
     gateway = world.gateway(FakeProvider())  # local, local masking off
-    tech = subject(world.tenant, "incidents.reply")
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
     async with world.session() as session:
         answer = await gateway.chat(
             session,
@@ -421,7 +446,8 @@ async def test_the_log_is_masked_even_when_the_local_model_saw_plain_text(world:
             messages=[Message("user", "Reply to Ali Raza at ali@example.com")],
             names=["Ali Raza"],
         )
-    assert "ali@example.com" in answer.text  # the model saw it, the person sees it
+    assert "Ali Raza" in answer.text  # the model saw the name, the person sees it
+    assert "ali@example.com" not in answer.text  # never the address (D-207)
     [call] = await world.calls()
     assert call.masked is False
     for secret in ("ali@example.com", "Ali Raza"):
@@ -431,8 +457,8 @@ async def test_the_log_is_masked_even_when_the_local_model_saw_plain_text(world:
 
 async def test_an_erased_person_s_call_text_goes_at_once(world: World) -> None:
     gateway = world.gateway(FakeProvider())
-    tech = subject(world.tenant, "incidents.view")
-    other = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
+    other = subject(world.tenant, "incidents.view", USE_WRITING)
     async with world.session() as session:
         await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
         await gateway.chat(session, other, feature="conversation_summary", messages=SUMMARY)
@@ -448,9 +474,307 @@ async def test_an_erased_person_s_call_text_goes_at_once(world: World) -> None:
 async def test_another_configured_model_is_the_one_answering_and_logged(world: World) -> None:
     """D-131: a non-Qwen model by configuration only; the gateway and the log carry its name."""
     gateway = world.gateway(FakeProvider("mistral-small-3.1-24b-instruct"))
-    tech = subject(world.tenant, "incidents.view")
+    tech = subject(world.tenant, "incidents.view", USE_WRITING)
     async with world.session() as session:
         answer = await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
     assert answer.model == "mistral-small-3.1-24b-instruct"
     [call] = await world.calls()
     assert call.model == "mistral-small-3.1-24b-instruct"
+
+
+# --- Haider's ⟦PERSON_1⟧ (2026-12-03): the setting holds both ways; no placeholder ever shows ---
+
+
+class Recorder(FakeProvider):
+    """A model that records what it was sent and answers as told (local unless set external)."""
+
+    def __init__(self, answer: str, *, external: bool = False) -> None:
+        super().__init__("recorder")
+        self.answer, self.external = answer, external
+        self.seen: list[ChatRequest] = []
+
+    async def chat(self, request: ChatRequest) -> ChatResult:
+        self.seen.append(request)
+        return ChatResult(self.answer, self.model)
+
+
+class Pieces(FakeProvider):
+    """Streams the pieces given, as a model would."""
+
+    external = True
+
+    def __init__(self, pieces: Sequence[str]) -> None:
+        super().__init__("pieces")
+        self.pieces = pieces
+
+    async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
+        del request
+        for piece in self.pieces:
+            yield piece
+
+
+async def _mask_local(world: World, on: bool) -> None:
+    async with world.session() as session:
+        row = await saved_row(session)
+        row.mask_local = on
+        await session.flush()
+
+
+PROMPTS = {
+    "conversation_summary": [
+        Message("system", "You summarise an IT service desk conversation."),
+        Message("user", "Reply by Ali Raza: printer jams. Mail ali@example.com."),
+    ],
+    "reply_draft": [
+        Message("system", "You help an IT service desk technician write a reply."),
+        Message("user", "Ali Raza (ali@example.com) cannot print."),
+    ],
+}
+
+
+@pytest.mark.parametrize("feature", sorted(PROMPTS))
+async def test_local_masking_off_sends_real_names_never_contacts_and_scrubs_placeholders(
+    world: World, feature: str
+) -> None:
+    """Haider's stack: mask_local off, and a small model copied the prompt's ⟦PERSON_1⟧.
+
+    Names go as they are; contact details never do, whatever the setting (D-207).
+    """
+    await _mask_local(world, on=False)
+    provider = Recorder("⟦PERSON_1⟧ says the printer jams; Ali Raza was told.")
+    tech = subject(world.tenant, "incidents.view", "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        answer = await world.gateway(provider).chat(
+            session, tech, feature=feature, messages=PROMPTS[feature], names=["Ali Raza"]
+        )
+    sent = " ".join(m.content for m in provider.seen[0].messages)
+    assert "Ali Raza" in sent
+    assert "ali@example.com" not in sent
+    assert "⟦EMAIL⟧" in sent
+    assert "⟦PERSON" not in sent  # nothing masked, and never told about ⟦PERSON_1⟧ (#713)
+    assert "never write any contact detail" in sent  # told only about the removed contacts
+    assert "⟦" not in answer.text
+    assert "⟧" not in answer.text
+    assert answer.text == "says the printer jams; Ali Raza was told."
+    [call] = await world.calls()
+    assert call.masked is False
+
+
+@pytest.mark.parametrize("feature", sorted(PROMPTS))
+async def test_local_masking_on_masks_tells_the_model_and_restores(
+    world: World, feature: str
+) -> None:
+    await _mask_local(world, on=True)
+    provider = Recorder("Write to ⟦EMAIL⟧ for ⟦PERSON_1⟧.")
+    tech = subject(world.tenant, "incidents.view", "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        answer = await world.gateway(provider).chat(
+            session, tech, feature=feature, messages=PROMPTS[feature], names=["Ali Raza"]
+        )
+    system, user = provider.seen[0].messages
+    assert "Placeholders such as ⟦PERSON_1⟧" in system.content
+    assert "Ali Raza" not in user.content
+    assert "ali@example.com" not in user.content
+    assert "⟦EMAIL⟧" in user.content
+    assert answer.text == "Write to for Ali Raza."  # the address is never put back (D-207)
+    [call] = await world.calls()
+    assert call.masked is True
+
+
+async def test_an_external_model_always_masks_whatever_the_setting(world: World) -> None:
+    """REQ-AI-018: local masking off never reaches a provider outside the installation."""
+    await _mask_local(world, on=False)
+    provider = Recorder("Ask ⟦PERSON_1⟧.", external=True)
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        answer = await world.gateway(provider).chat(
+            session,
+            tech,
+            feature="reply_draft",
+            messages=PROMPTS["reply_draft"],
+            names=["Ali Raza"],
+        )
+    sent = " ".join(m.content for m in provider.seen[0].messages)
+    assert "Ali Raza" not in sent
+    assert "ali@example.com" not in sent
+    assert answer.text == "Ask Ali Raza."
+
+
+WHOLE = "Mail ⟦PERSON_1⟧ now."
+SPLITS = [[WHOLE[:i], WHOLE[i:]] for i in range(1, len(WHOLE))] + [
+    [WHOLE[:i], WHOLE[i:j], WHOLE[j:]] for i in range(5, 14) for j in range(i + 1, 15)
+]
+
+
+@pytest.mark.parametrize("pieces", SPLITS)
+async def test_a_placeholder_split_anywhere_is_never_shown_and_comes_back_whole(
+    world: World, pieces: list[str]
+) -> None:
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        shown = [
+            piece
+            async for piece in world.gateway(Pieces(pieces)).stream(
+                session,
+                tech,
+                feature="reply_draft",
+                messages=[Message("user", "Mail Sara Khan now.")],
+                names=["Sara Khan"],
+            )
+        ]
+    assert "".join(shown) == "Mail Sara Khan now."
+    assert all("⟦" not in piece and "⟧" not in piece for piece in shown)
+
+
+@pytest.mark.parametrize(
+    "pieces",
+    [["Mail ", "⟦EMA"], ["Mail ⟦"], ["Ask ⟦PERSON_9⟧ again."], ["Done ⟧ here."]],
+    ids=["ends mid-placeholder", "ends on the bracket", "invented", "stray close"],
+)
+async def test_a_stream_never_shows_a_placeholder_it_cannot_fill(
+    world: World, pieces: list[str]
+) -> None:
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        shown = "".join(
+            [
+                piece
+                async for piece in world.gateway(Pieces(pieces)).stream(
+                    session,
+                    tech,
+                    feature="reply_draft",
+                    messages=[Message("user", "Mail sara@example.com now.")],
+                )
+            ]
+        )
+    assert "⟦" not in shown
+    assert "⟧" not in shown
+
+
+# --- AI-quality PR 2: Stop, and the hold-back cap ------------------------------------------------
+
+
+class Endless(FakeProvider):
+    """Streams until told to stop, and records whether its stream was closed."""
+
+    def __init__(self) -> None:
+        super().__init__("endless")
+        self.closed = False
+
+    async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
+        del request
+        try:
+            while True:
+                yield "word "
+        finally:
+            self.closed = True  # the provider's `async with` exits: the model stops
+
+
+async def test_stop_closes_the_model_stream_and_logs_a_stopped_call_not_a_failure(
+    world: World,
+) -> None:
+    from app.modules.ai.service.calls import STOPPED, is_failure  # noqa: PLC0415 - this test
+
+    provider = Endless()
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        pieces = world.gateway(provider).stream(
+            session, tech, feature="reply_draft", messages=[Message("user", "Help")]
+        )
+        shown = [await anext(pieces) for _ in range(3)]
+        await pieces.aclose()  # what the server does when the browser aborts (Stop)
+    assert shown == ["word "] * 3
+    assert provider.closed
+    [call] = await world.calls()
+    assert (call.status, call.error_code) == ("failed", STOPPED)
+    assert not is_failure(call.status, call.error_code)
+
+
+async def test_an_opening_bracket_never_closed_holds_back_no_more_than_a_placeholder(
+    world: World,
+) -> None:
+    """Lane B's #713 note: a stray ⟦ must not hold the rest of the answer until the end."""
+    tail = "x" * 60
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    async with world.session() as session:
+        stream = world.gateway(Pieces(["Start ⟦ never closed ", tail, " end."])).stream(
+            session,
+            tech,
+            feature="reply_draft",
+            messages=[Message("user", "Help")],
+        )
+        first = await anext(stream)
+        second = await anext(stream)
+        rest = [piece async for piece in stream]
+    assert first == "Start "
+    assert tail in second  # released once past HOLD_MAX, not at the end
+    assert "⟦" not in "".join([first, second, *rest])
+
+
+# --- lane B's #723 review: no pooled connection held while the model writes ---------------------
+
+
+class Waiting(FakeProvider):
+    """Streams one piece, then waits until released (a long local answer)."""
+
+    def __init__(self) -> None:
+        super().__init__("waiting")
+        self.release = asyncio.Event()
+
+    async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
+        del request
+        yield "First words "
+        await self.release.wait()
+        yield "and the rest."
+
+
+async def test_a_streamed_answer_holds_no_pooled_connection_while_the_model_writes(
+    world: World,
+) -> None:
+    """With a pool of one connection, a plain request still gets it while a stream is open."""
+    from app.core.database import Database, create_engine  # noqa: PLC0415 - this test only
+    from app.modules.ai import (  # noqa: PLC0415
+        ConversationText,
+        register_conversation_source,
+        unregister_conversation_source,
+    )
+    from app.modules.ai.api.routes import WritingIn, stream_writing  # noqa: PLC0415
+
+    record = uuid.uuid4()
+    world.visible.add(record)
+
+    async def conversation(*_args: object) -> ConversationText:
+        return ConversationText(
+            record_id=record, display_id="INC-1", title="Printer jams", description="It jams.",
+            entries=(), last_entry_id=None, names=(), private_included=False,
+        )  # fmt: skip
+
+    one = Database(
+        create_engine(world.db.app_url, application_name="t", pool_size=1, max_overflow=0,
+                      pool_timeout=3.0)
+    )  # fmt: skip
+    provider = Waiting()
+    register_conversation_source("incident", conversation)
+    try:
+        response = await stream_writing(
+            record_type="incident",
+            record_id=record,
+            body=WritingIn(mode="draft", kind="note", instruction="Help"),
+            subject=subject(world.tenant, "incidents.view", "incidents.reply", USE_WRITING),
+            gateway=Gateway(provider, one),
+            database=one,
+            tenant=TenantContext(world.tenant),
+        )
+        # Our route yields bytes only (NDJSON lines).
+        body = cast("AsyncIterator[bytes]", aiter(response.body_iterator))
+        assert b"First words" in await anext(body)  # the stream is open, the model still writing
+        # The one connection is free: a plain request gets it at once (pool_timeout is 3 s).
+        async with one.tenant_session(TenantContext(world.tenant)) as session:
+            assert (await session.execute(text("SELECT 1"))).scalar() == 1
+        provider.release.set()
+        rest = b"".join([piece async for piece in body])
+        assert b"and the rest." in rest
+        assert b'"done": true' in rest
+    finally:
+        unregister_conversation_source("incident")
+        await one.dispose()

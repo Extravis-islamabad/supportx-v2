@@ -1,4 +1,4 @@
-import { Form, Modal, Select, Switch } from 'antd';
+import { Form, Modal, Select, Switch, Typography } from 'antd';
 import { useState } from 'react';
 
 import {
@@ -13,6 +13,7 @@ import { markHandled, reportError, useAppearance, useLabel, WriteButton } from '
 
 import { fieldMessages, refusalMessages } from '../incidents/helpers';
 import { LabelsFields, Problems } from '../incidents/shared';
+import { AudienceEditor } from './AudienceEditor';
 import { ICONS } from './icons';
 import { categoryPaths, possibleParents } from './tree';
 
@@ -151,6 +152,13 @@ export function CategoryDialog({
           />
         </Form.Item>
       </Form>
+      {/* REQ-CAT-015: who may see and request this category's items (its subcategories too). */}
+      {category !== undefined && (
+        <>
+          <Typography.Title level={5}>{t('catalog_admin.audience_title')}</Typography.Title>
+          <AudienceEditor kind="category" id={category.id} />
+        </>
+      )}
     </Modal>
   );
 }

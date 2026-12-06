@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import ClassVar
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -56,6 +56,7 @@ from app.shared.notifications.ports import (
     VariableValue,
     register_record_source,
 )
+from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
 RESTRICTED = "restricted_field"
@@ -341,18 +342,23 @@ VIEW_AUDIT = ConsumerSpec(
     name="work_items__view_audit",
     event_types=(FIELD_ACCESS_CHANGED, SEAL_CHANGED),
     handler=on_field_access_changed,
+    when_read_only=Keep("D-201: audit, views follow field rules"),
 )
 
 AUDIT_EVERY_SECONDS = 6 * 3600
 
 
+# ADR-055 (D-201): audit keeps running.
+WHEN_READ_ONLY = Keep("D-201: audit, views follow field rules")
+
+
 async def audit_schedule(database: Database, settings: Settings) -> None:
     """Every six hours, every tenant (as the drafts purge): the backstop and 0178's finish."""
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
     now = datetime.now(UTC)
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="work_items__view_audit", when_read_only=WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             await audit_all(session, now)
 

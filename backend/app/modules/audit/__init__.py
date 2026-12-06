@@ -73,6 +73,7 @@ from app.modules.audit.service.queries import (
     actor_entries,
     entries_for_changes,
 )
+from app.modules.audit.service.read_only_skips import record_skipped
 from app.modules.audit.service.realtime import CHANNELS, ROUTES
 from app.modules.audit.service.recording import (
     WORKER,
@@ -96,6 +97,10 @@ from app.modules.audit.service.system_log import (
 from app.shared.events import ConsumerSpec
 from app.shared.history import register_audit_sink
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep, register_skip_recorder
+
+# Read-only licences (ADR-055, D-201): what this module keeps running.
+_KEEP_SECURITY = Keep("D-201: security and audit keep running")
 
 AUDITOR = "auditor"
 MANAGE_HOLDS = "audit.manage_holds"
@@ -103,6 +108,8 @@ MANAGE_HOLDS = "audit.manage_holds"
 # Every save of a lifecycle record type gets its audit entry (WP-064). Set on import, like the
 # identity module's people names, so the API and every worker that loads the modules have it.
 register_audit_sink(LifecycleSink())
+# Events skipped while a licence is read-only reach the system log (ADR-055 §7), set on import too.
+register_skip_recorder(record_skipped)
 
 # Separation of duties (D-076): auditors read, search, export and verify, and change nothing;
 # settings stay with tenant administrators. Nobody can change or delete an entry.
@@ -141,44 +148,63 @@ module = ModuleSpec(
     consumers=[
         ConsumerSpec(
             name="audit__seal",
+            when_read_only=_KEEP_SECURITY,
             event_types=("audit.entry.recorded",),
             handler=on_entry_recorded,
         ),
         ConsumerSpec(
             name="audit__export",
+            when_read_only=Keep("D-201: people may export their data (architecture.md §13)"),
             event_types=("audit.export.requested",),
             handler=on_export_requested,
             ack_wait_seconds=900,
         ),
         ConsumerSpec(
             name="audit__verify_on_demand",
+            when_read_only=_KEEP_SECURITY,
             event_types=("audit.verification.requested",),
             handler=on_verification_requested,
             ack_wait_seconds=900,
         ),
         ConsumerSpec(
             name="audit__restore",
+            when_read_only=_KEEP_SECURITY,
             event_types=("audit.archive.restore_requested",),
             handler=on_restore_requested,
             ack_wait_seconds=900,
         ),
     ],
     schedules=[
-        ScheduleSpec("audit__seal_sweep", 60, seal_sweep),
-        ScheduleSpec("audit__anchor", 300, anchor_all),
-        ScheduleSpec("audit__verify", 900, verify_due),
-        ScheduleSpec("audit__partitions", 86400, ensure_partitions),
-        ScheduleSpec("audit__exports_expire", 3600, expire_all_exports),
-        ScheduleSpec("audit__retention", 86400, run_retention),
-        ScheduleSpec("audit__restored_expire", 3600, expire_all_restored),
-        ScheduleSpec("audit__siem_delivery", SIEM_EVERY_SECONDS, siem_delivery),
+        ScheduleSpec("audit__seal_sweep", 60, seal_sweep, when_read_only=_KEEP_SECURITY),
+        ScheduleSpec("audit__anchor", 300, anchor_all, when_read_only=_KEEP_SECURITY),
+        ScheduleSpec("audit__verify", 900, verify_due, when_read_only=_KEEP_SECURITY),
+        ScheduleSpec("audit__partitions", 86400, ensure_partitions, when_read_only=_KEEP_SECURITY),
+        ScheduleSpec(
+            "audit__exports_expire", 3600, expire_all_exports, when_read_only=_KEEP_SECURITY
+        ),
+        ScheduleSpec("audit__retention", 86400, run_retention, when_read_only=_KEEP_SECURITY),
+        ScheduleSpec(
+            "audit__restored_expire", 3600, expire_all_restored, when_read_only=_KEEP_SECURITY
+        ),
+        ScheduleSpec(
+            "audit__siem_delivery", SIEM_EVERY_SECONDS, siem_delivery, when_read_only=_KEEP_SECURITY
+        ),
     ],
 )
+
+# ADR-054: the platform audit chain's one way in, for platform writers (the sign-in address job).
+from app.modules.audit.domain.platform import (  # noqa: E402 - beside its __all__ entry
+    SIGN_IN_ADDRESSES_RUN,
+    SIGN_IN_CLIENT_DRIFT,
+)
+from app.modules.audit.service.platform_chain import append as append_platform  # noqa: E402
 
 __all__ = [
     "ACTOR_FIELDS",
     "AUDITOR",
     "MANAGE_HOLDS",
+    "SIGN_IN_ADDRESSES_RUN",
+    "SIGN_IN_CLIENT_DRIFT",
     "WORKER",
     "AccessAccessor",
     "ActorEntry",
@@ -194,6 +220,7 @@ __all__ = [
     "SystemLogObject",
     "SystemLogSeverity",
     "actor_entries",
+    "append_platform",
     "audit_read",
     "audited",
     "entries_for_changes",

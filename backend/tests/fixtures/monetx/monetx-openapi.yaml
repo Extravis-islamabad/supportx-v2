@@ -84,6 +84,43 @@ paths:
                         status: { type: string, description: "up, ok, warning, degraded, down, critical, unreachable" }
                         since: { type: string, format: date-time }
                         problem_count: { type: integer, minimum: 0 }
+  /api/v1/problems:
+    get:
+      summary: Problems changed since a time (SupportX's catch-up, WP-053 S7a)
+      parameters:
+        - { name: since, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 500 } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: One page of problems, each its latest version
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Problem" }
+                  next_cursor: { type: [string, "null"] }
 components:
+  schemas:
+    # The same shape MonetX posts to SupportX's signed webhook (an assumption until MonetX's
+    # docs exist, D-172 d): one problem's latest version.
+    Problem:
+      type: object
+      required: [id, version, state, severity]
+      properties:
+        id: { type: string }
+        version: { type: integer, minimum: 0 }
+        state: { type: string, enum: [open, updated, recovered] }
+        severity: { type: string, enum: [critical, major, minor, warning] }
+        category: { type: string }
+        title: { type: string }
+        device_ids: { type: array, items: { type: string } }
+        groups: { type: array, items: { type: string } }
+        opened_at: { type: string, format: date-time }
+        recovered_at: { type: string, format: date-time }
   securitySchemes:
     bearer: { type: http, scheme: bearer }

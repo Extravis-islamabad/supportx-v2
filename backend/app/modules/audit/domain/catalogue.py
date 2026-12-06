@@ -320,6 +320,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("cmdb.downtime_recorded", AuditCategory.RECORDS, "cmdb"),  # by hand on a CI (S5b, 0198)
     ("cmdb.downtime_changed", AuditCategory.RECORDS, "cmdb"),  # a hand-recorded one (S5b)
     ("cmdb.downtime_removed", AuditCategory.RECORDS, "cmdb"),  # a hand-recorded one (S5b)
+    ("cmdb.baseline_saved", AuditCategory.RECORDS, "cmdb"),  # S7b
+    ("cmdb.baseline_deleted", AuditCategory.RECORDS, "cmdb"),  # S7b
     ("cmdb.import_started", AuditCategory.DATA, "cmdb"),  # a CMDB import uploaded (S4b)
     ("cmdb.import_run", AuditCategory.DATA, "cmdb"),  # a checked dry run run for real (S4b)
     ("cmdb.relationship_type_created", AuditCategory.CONFIGURATION, "cmdb"),
@@ -361,6 +363,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("monitoring.connection_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.connection_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
     ("monitoring.topology_requested", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    # MonetX problems into incidents (WP-053 S7a).
+    ("monitoring.policy_created", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.policy_changed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.policy_removed", AuditCategory.CONFIGURATION, "monitoring_integrations"),
+    ("monitoring.webhook_secret_rotated", AuditCategory.SECURITY, "monitoring_integrations"),
     # record actions (REQ-WI-021)
     ("incident.deleted", AuditCategory.RECORDS, "work_items"),
     ("incident.restored", AuditCategory.RECORDS, "work_items"),
@@ -374,6 +381,15 @@ ACTIONS: dict[str, Action] = _actions(
     ("service_request.settings_changed", AuditCategory.CONFIGURATION, "work_items"),
     ("portal.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # WP-032 D8
     ("approvals.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # D-146 chair
+    ("surveys.definition_created", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_updated", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_published", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.draft_opened", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_enabled", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_disabled", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.definition_retired", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # D-199 threshold
+    ("surveys.test_sent", AuditCategory.CONFIGURATION, "work_items"),  # ADM-074, to self only
     ("service_request.category_created", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.category_changed", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.template_created", AuditCategory.CONFIGURATION, "work_items"),
@@ -438,6 +454,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("service_request.clarification_answered", AuditCategory.RECORDS, "work_items"),
     # WP-047a S3b (REQ-SR-035, -041)
     ("service_request.approval_restarted", AuditCategory.RECORDS, "work_items"),
+    ("service_request.approval_kept", AuditCategory.RECORDS, "work_items"),  # D-192
     ("approval_delegation.created", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.changed", AuditCategory.RECORDS, "work_items"),
     ("approval_delegation.ended", AuditCategory.RECORDS, "work_items"),
@@ -555,6 +572,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("report.settings_changed", AuditCategory.CONFIGURATION, "analytics"),
     ("report.exported", AuditCategory.DATA, "analytics"),
     ("report.export_downloaded", AuditCategory.DATA, "analytics"),
+    ("report.anonymous_survey_run", AuditCategory.DATA, "analytics"),
     # dashboards (WP-036): a role's home dashboard (what every holder of the role lands on)
     ("dashboard.role_home_set", AuditCategory.CONFIGURATION, "analytics"),
     # knowledge (WP-033 s2, REQ-KB-080): publishing, withdrawing, the trash and settings
@@ -565,6 +583,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("knowledge.settings_changed", AuditCategory.CONFIGURATION, "knowledge"),
     ("knowledge.type_created", AuditCategory.CONFIGURATION, "knowledge"),
     ("knowledge.type_changed", AuditCategory.CONFIGURATION, "knowledge"),
+    # knowledge (WP-060 S7, REQ-KB-088): article imports
+    ("knowledge.import_started", AuditCategory.DATA, "knowledge"),
+    ("knowledge.import_run", AuditCategory.DATA, "knowledge"),
+    ("knowledge.preview", AuditCategory.ACCESS, "knowledge"),  # REQ-KB-047 AC3
     # assets (WP-049a s1): the catalogue and the asset settings
     ("asset.settings_changed", AuditCategory.CONFIGURATION, "assets"),
     # Assets (WP-049a s2, REQ-AST-001 AC: privileged record actions).

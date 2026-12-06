@@ -23,7 +23,7 @@ from typing import Any
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import Conflict, NotFound
+from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules import licensing, sla
 from app.modules.identity_access import Subject, user_contacts
 from app.modules.organization import existing_unit_ids
@@ -47,10 +47,13 @@ from app.modules.service_catalog.domain.catalog import (
 )
 from app.modules.service_catalog.domain.items import (
     LANGUAGES,
+    LOOKUP_KINDS,
     ApprovalStage,
     Approver,
     ApproverKind,
+    AssetScope,
     AutoRule,
+    Column,
     EscalationTarget,
     ItemAudience,
     ItemRules,
@@ -60,6 +63,7 @@ from app.modules.service_catalog.domain.items import (
     QuestionAudience,
     QuestionKind,
     RestartOn,
+    Section,
     StageRule,
     TaskField,
     TaskFieldKind,
@@ -68,12 +72,13 @@ from app.modules.service_catalog.domain.items import (
     name_problems,
     needs_approval,
     request_again,
+    ruled_form,
     rules_problems,
     uses_stages,
 )
 from app.modules.service_catalog.events import CatalogItemChanged
 from app.modules.service_catalog.infra.models import CatalogItem
-from app.modules.service_catalog.service import categories, ports
+from app.modules.service_catalog.service import audiences, categories, ports
 from app.modules.service_catalog.service.common import (
     MANAGE,
     invalid,
@@ -114,6 +119,10 @@ ITEM_FIELDS = (
     # WP-047a S1
     "max_quantity",
     "asks_needed_by",
+    # REQ-CAT-022
+    "request_limit",
+    "request_limit_days",
+    "over_limit",
     # WP-031 s1
     "kind",
     "template_id",
@@ -133,6 +142,9 @@ ITEM_FIELDS = (
     "charge_to",
     "charge_question_key",
     "workflow_id",  # WP-047a S5 (REQ-SR-053)
+    # WP-047b S2a (REQ-CAT-011)
+    "form_sections",
+    "form_rules",
     "publish_at",
     "retire_at",
 )
@@ -175,7 +187,28 @@ def _question(q: Mapping[str, Any]) -> Question:
         ),
         restarts_approval=bool(q.get("restarts_approval", False)),
         option_prices={str(k): str(v) for k, v in (q.get("option_prices") or {}).items()},
+        section=q.get("section") or None,
+        columns=tuple(_column(c) for c in q.get("columns") or ()),
+        max_rows=q.get("max_rows"),
+        multiple=bool(q.get("multiple", False)),
+        scope=AssetScope(q["scope"]) if q.get("scope") in set(AssetScope) else None,
     )
+
+
+def _column(c: Mapping[str, Any]) -> Column:
+    kind = c.get("kind")
+    return Column(
+        str(c.get("key", "")),
+        dict(c.get("label") or {}),
+        QuestionKind(kind) if kind in set(QuestionKind) else QuestionKind.TEXT,
+        bool(c.get("required", False)),
+        tuple(c.get("options") or ()),
+        {str(k): dict(v) for k, v in (c.get("option_labels") or {}).items()},
+    )
+
+
+def _section(s: Mapping[str, Any]) -> Section:
+    return Section(str(s.get("key", "")), dict(s.get("label") or {}), dict(s.get("help") or {}))
 
 
 def rules_of(item: CatalogItem) -> ItemRules:
@@ -191,6 +224,8 @@ def rules_of(item: CatalogItem) -> ItemRules:
         auto_fulfil=item.auto_fulfil,
         stages=stages,
         restart_on=restart_on_of(item.approval),
+        sections=tuple(_section(s) for s in item.form_sections or []),
+        form_rules=tuple(item.form_rules or []),
     )
 
 
@@ -274,9 +309,30 @@ def stages_of(approval: Mapping[str, Any] | None) -> tuple[ApprovalStage, ...]:
     return (_stage(approval),)
 
 
+LIMIT_FIELDS = ("request_limit", "request_limit_days", "over_limit")
+
+
+def _limit_problems(values: Mapping[str, Any]) -> list[tuple[str, str]]:
+    """A request limit is whole (REQ-CAT-022): its three fields sent together, all set or none."""
+    sent = [name for name in LIMIT_FIELDS if name in values]
+    if not sent:
+        return []
+    if len(sent) != len(LIMIT_FIELDS):
+        return [(name, "required") for name in LIMIT_FIELDS if name not in values]
+    given = [values[name] is not None for name in LIMIT_FIELDS]
+    if any(given) and not all(given):
+        return [(name, "required") for name in LIMIT_FIELDS if values[name] is None]
+    if values["over_limit"] is not None and values["over_limit"] not in (
+        "refuse",
+        "extra_approval",
+    ):
+        return [("over_limit", "invalid_choice")]
+    return []
+
+
 def _shape_problems(values: Mapping[str, Any]) -> list[tuple[str, str]]:  # noqa: C901, PLR0912 - one rule per field, flat
     """Types and codes of the incoming fields (before the domain rules)."""
-    found: list[tuple[str, str]] = []
+    found: list[tuple[str, str]] = _limit_problems(values)
     if "audience" in values and values["audience"] not in set(ItemAudience):
         found.append(("audience", "invalid_choice"))
     if "kind" in values and values["kind"] not in set(ItemKind):
@@ -304,6 +360,14 @@ def _shape_problems(values: Mapping[str, Any]) -> list[tuple[str, str]]:  # noqa
             found.append((f"questions.{i}.kind", "invalid_choice"))
         elif any(a not in set(QuestionAudience) for a in q.get("shown_to") or []):
             found.append((f"questions.{i}.shown_to", "invalid_choice"))
+    for i, s in enumerate(values.get("form_sections") or []):
+        if not isinstance(s, Mapping) or not isinstance(s.get("key"), str):
+            found.append((f"form_sections.{i}", "invalid_value"))
+    rules = values.get("form_rules")
+    if rules is not None and (
+        not isinstance(rules, list) or not all(isinstance(r, Mapping) for r in rules)
+    ):
+        found.append(("form_rules", "invalid_value"))
     approval = values.get("approval")
     if approval is not None:
         if not isinstance(approval, Mapping):
@@ -369,6 +433,32 @@ def _stored_question(q: Mapping[str, Any]) -> dict[str, Any]:
             if q.get("option_prices")
             else {}
         ),
+        # WP-047b S2a (REQ-CAT-011): its form section, kept only when set.
+        **({"section": q["section"]} if q.get("section") else {}),
+        # WP-047b S2b (REQ-CAT-010): a table's columns and row limit, kept only when set.
+        **(
+            {
+                "columns": [
+                    {
+                        "key": c.get("key"),
+                        "label": dict(c.get("label") or {}),
+                        "kind": c.get("kind") or "text",
+                        "required": bool(c.get("required", False)),
+                        "options": list(c.get("options") or []),
+                        "option_labels": {
+                            k: dict(v) for k, v in (c.get("option_labels") or {}).items()
+                        },
+                    }
+                    for c in q["columns"]
+                ]
+            }
+            if q.get("columns")
+            else {}
+        ),
+        **({"max_rows": q["max_rows"]} if q.get("max_rows") is not None else {}),
+        # WP-047b S2c (REQ-CAT-009): a lookup's several records and an asset lookup's scope.
+        **({"multiple": True} if q.get("multiple") else {}),
+        **({"scope": q["scope"]} if q.get("scope") else {}),
     }
 
 
@@ -420,7 +510,7 @@ def _stored_approval(approval: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C9
     return {**stage(approval), **extra}
 
 
-def stored(values: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 - one rule per field, flat
+def stored(values: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901, PLR0912 - one rule per field, flat
     """The fields as the columns keep them (IDs as text inside the JSON, HTML sanitised)."""
     out = {k: values[k] for k in ITEM_FIELDS if k in values}
     if isinstance(out.get("approval"), Mapping):
@@ -448,6 +538,31 @@ def stored(values: Mapping[str, Any]) -> dict[str, Any]:  # noqa: C901 - one rul
         }
     if out.get("questions") is not None:
         out["questions"] = [_stored_question(q) for q in out["questions"]]
+    if "form_sections" in out:
+        out["form_sections"] = [
+            {
+                "key": s.get("key"),
+                "label": dict(s.get("label") or {}),
+                "help": dict(s.get("help") or {}),
+            }
+            for s in out["form_sections"] or []
+        ]
+    if "form_rules" in out:
+        # An action's unset parts (null in the API body) are left out, as the engine expects.
+        out["form_rules"] = [
+            {
+                **dict(r),
+                "then": [
+                    {k: v for k, v in dict(a).items() if v is not None}
+                    if isinstance(a, Mapping)
+                    else a
+                    for a in r.get("then") or []
+                ],
+            }
+            if isinstance(r, Mapping)
+            else r
+            for r in out["form_rules"] or []
+        ]
     if out.get("plan") is not None:
         out["plan"] = [
             {
@@ -595,14 +710,24 @@ class ItemView:
 
 
 async def offered(session: AsyncSession, subject: Subject) -> Select[CatalogItem]:
-    """The items a viewer may see: staff all live ones, others what is offered to them."""
+    """The items a viewer may see: staff all live ones, others what is offered to them.
+
+    For a requester, also only the items whose audience (and every category above them) lets
+    them in (REQ-CAT-015): the one check every path that shows an item goes through.
+    """
     query = select(CatalogItem).where(CatalogItem.deleted_at.is_(None))
     if is_staff(subject):
         return query
-    hidden = sorted(await categories.hidden_ids(session), key=str)
+    viewer = await audiences.viewer_of(session, subject)
+    hidden = sorted(
+        set(await categories.hidden_ids(session))
+        | set(await audiences.hidden_categories(session, viewer)),
+        key=str,
+    )
     query = query.where(
         CatalogItem.status == ItemStatus.PUBLISHED.value,
         CatalogItem.audience == ItemAudience.EVERYONE.value,
+        audiences.item_open(viewer),
     )
     if hidden:
         query = query.where(
@@ -748,7 +873,9 @@ async def _check(session: AsyncSession, item: CatalogItem, clock: Clock) -> None
         + pricing.option_price_problems(rules.questions)
         + _charge_problems(item, rules)
     )
-    if item.kind == ItemKind.INCIDENT_TEMPLATE.value and (rules.questions or rules.plan):
+    if item.kind == ItemKind.INCIDENT_TEMPLATE.value and (
+        rules.questions or rules.plan or rules.sections or rules.form_rules
+    ):
         problems.append(("kind", "not_allowed"))  # the template decides the incident's form
     status = ItemStatus(item.status)
     problems += schedule_problems(status, item.publish_at, item.retire_at, clock.now())
@@ -816,6 +943,22 @@ async def requester_question_keys(
     record is the requester's to see.
     """
     return await question_keys(session, item_ids, QuestionAudience.REQUESTER)
+
+
+async def requester_questions(session: AsyncSession, item_id: uuid.UUID) -> list[dict[str, Any]]:
+    """An item's questions its requesters see, as stored, in order (WP-047b S2b).
+
+    For a request's notices (its answers as a table, REQ-CAT-010 AC2): the same default deny as
+    `requester_question_keys`. Read as system data; the caller decided who reads the notice.
+    """
+    row = await session.get(CatalogItem, item_id)
+    if row is None:
+        return []
+    return [
+        dict(q)
+        for q in row.questions or []
+        if QuestionAudience.REQUESTER.value in (q.get("shown_to") or [QuestionAudience.REQUESTER])
+    ]
 
 
 async def approver_question_keys(
@@ -937,6 +1080,13 @@ async def _quantity_licensed(subject: Subject, values: Mapping[str, Any]) -> Non
     # WP-047b S1: prices, an internal cost, option prices and charge-back are Professional
     # (REQ-CAT-020, -021); clearing them is always allowed.
     if _priced(values):
+        await licensing.require_feature(subject.tenant_id, CATALOG_FEATURE)
+    # WP-047b S2c: lookup questions are Professional (REQ-CAT-009); removing them is allowed.
+    questions = values.get("questions")
+    if isinstance(questions, list) and any(
+        isinstance(q, Mapping) and q.get("kind") in {k.value for k in LOOKUP_KINDS}
+        for q in questions
+    ):
         await licensing.require_feature(subject.tenant_id, CATALOG_FEATURE)
 
 
@@ -1240,28 +1390,75 @@ class RequestItem:
     option_prices: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     charge_to: str = CHARGE_TO_DEPARTMENT
     charge_question_key: str | None = None
+    # WP-047b S2c (REQ-CAT-009): each lookup question as (key, kind, asset scope or None), so
+    # work_items checks the named records and links the chosen assets and CIs.
+    lookups: tuple[tuple[str, str, str | None], ...] = ()
+    # WP-047b S2a (REQ-CAT-011): answers the form rules fill in because they were empty; the
+    # request stores them with the given ones, as the browser shows them.
+    set_answers: Mapping[str, Any] = field(default_factory=dict)
+    # REQ-CAT-022: at most `request_limit` requests per person in `request_limit_days`, and what
+    # happens over it ("refuse" or "extra_approval"); work_items counts and decides. None: none.
+    request_limit: int | None = None
+    request_limit_days: int | None = None
+    over_limit: str | None = None
 
 
-async def request_item(
+async def request_item(  # noqa: PLR0913 - the item, answers and who it is for, explicit
     session: AsyncSession,
     subject: Subject,
     item_id: uuid.UUID,
     answers: Mapping[str, Any],
+    *,
+    quantity: int | None = None,
+    for_person: uuid.UUID | None = None,
 ) -> RequestItem:
     """The item a person raises a request from, if they may (published, open to them); else 404.
 
-    A "report a problem" entry is not a service request item (it raises an incident).
+    A "report a problem" entry is not a service request item (it raises an incident). A request
+    for someone else needs the item open to *them* (REQ-CAT-015 AC2), whoever asks, staff
+    included; it is checked when the request is submitted, as the rules may have changed since
+    the form opened. Refused as an unseen item (the same 404).
     """
     view = await get_item(session, subject, item_id)
     item = view.item
     if item.status != ItemStatus.PUBLISHED.value or item.kind != ItemKind.SERVICE.value:
         raise NotFound(code="catalog_item_not_found")
-    return _decides(item, answers)
+    if for_person is not None and for_person != subject.user_id:
+        # The requester sees the item (get_item passed), so saying why leaks nothing; and the
+        # person's audience is judged on the strict side, which may look narrower than when
+        # they sign in (lane C's note): a labelled 422, not a bare 404.
+        someone = await audiences.person_viewer(session, subject.tenant_id, for_person)
+        hidden = await categories.hidden_ids(session)
+        if (
+            someone is None
+            or not await audiences.open_to(session, item, someone)
+            or item.audience != ItemAudience.EVERYONE.value
+            or item.category_id in hidden
+        ):
+            raise ValidationFailed(
+                errors=[
+                    FieldError(
+                        field="body.for_person",
+                        code="catalog_item_not_for_person",
+                        message_key="errors.field.catalog_item_not_for_person",
+                    )
+                ]
+            )
+    return _decides(item, answers, quantity)
 
 
-def _decides(item: CatalogItem, answers: Mapping[str, Any]) -> RequestItem:
+def _decides(
+    item: CatalogItem, answers: Mapping[str, Any], quantity: int | None = None
+) -> RequestItem:
     rules = rules_of(item)
     stage = rules.approval
+    ruled = ruled_form(
+        rules.questions,
+        answers,
+        sections=rules.sections,
+        form_rules=rules.form_rules,
+        quantity=quantity,
+    )
     return RequestItem(
         item_id=item.id,
         needs_approval=needs_approval(rules),
@@ -1273,13 +1470,30 @@ def _decides(item: CatalogItem, answers: Mapping[str, Any]) -> RequestItem:
         count_approval_time=rules.count_approval_time,
         auto_fulfil=rules.auto_fulfil,
         max_quantity=item.max_quantity,
+        request_limit=item.request_limit,
+        request_limit_days=item.request_limit_days,
+        over_limit=item.over_limit,
         price=item.price,
         price_period=item.price_period,
         option_prices=pricing.priced_options(rules.questions),
         charge_to=item.charge_to,
         charge_question_key=item.charge_question_key,
         asks_needed_by=item.asks_needed_by,
-        answer_problems=tuple(answer_problems(rules.questions, answers)),
+        answer_problems=tuple(
+            answer_problems(
+                rules.questions,
+                answers,
+                sections=rules.sections,
+                form_rules=rules.form_rules,
+                quantity=quantity,
+            )
+        ),
+        set_answers=dict(ruled.set_answers),
+        lookups=tuple(
+            (q.key, q.kind.value, q.scope.value if q.scope else None)
+            for q in rules.questions
+            if q.kind in LOOKUP_KINDS
+        ),
         approvers=tuple(
             (a.kind is ApproverKind.REQUESTED_FOR_MANAGER, a.person_id)
             for a in (stage.approvers if stage else ())
@@ -1372,7 +1586,11 @@ async def item_decides(session: AsyncSession, item_id: uuid.UUID) -> RequestItem
 
 
 async def item_decides_with(
-    session: AsyncSession, item_id: uuid.UUID, answers: Mapping[str, Any]
+    session: AsyncSession,
+    item_id: uuid.UUID,
+    answers: Mapping[str, Any],
+    *,
+    quantity: int | None = None,
 ) -> RequestItem | None:
     """As `item_decides`, with `answers` checked against the item's form (`answer_problems`).
 
@@ -1380,7 +1598,7 @@ async def item_decides_with(
     checks them, against the item as it is now (items have no versions yet, the plan's Q8).
     """
     row = await session.get(CatalogItem, item_id)
-    return None if row is None else _decides(row, answers)
+    return None if row is None else _decides(row, answers, quantity)
 
 
 __all__ = [

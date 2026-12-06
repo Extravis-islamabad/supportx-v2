@@ -13,7 +13,7 @@
 import asyncio
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -27,15 +27,18 @@ from app.core.errors import NotFound, PermissionDenied, RateLimited, ValidationF
 from app.core.tenancy import TenantContext
 from app.modules.analytics.domain.definition import AGE_BUCKETS, DateBucket, ReportDefinition
 from app.modules.analytics.domain.measures import MeasureSpec
+from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
 from app.modules.analytics.service.compiler import (
     CompiledGroup,
     compile_report,
     drill_all,
     drill_filter,
+    withhold_small_groups,
 )
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType
 from app.shared.reporting import (
+    PeopleAccess,
     ReportingSource,
     SourceProvider,
     UnknownEntityError,
@@ -71,6 +74,11 @@ class ReportResult:
     totals: tuple[float | int | None, ...]
     truncated: bool
     drill_all: Any  # the list filter behind the totals
+    # D-199: the fewest protected contributions a shown group holds (None: no such rule), and
+    # how many groups, and whether the totals, were withheld for holding fewer.
+    minimum_group: int | None = None
+    withheld_groups: int = 0
+    totals_withheld: bool = False
 
 
 class TenantSlots:
@@ -100,7 +108,44 @@ def resolve_provider(entity: str, subject: Subject) -> SourceProvider:
         raise NotFound(code="report_entity_not_found") from None
     if not subject.holds(RUN) or not subject.holds(provider.permission):
         raise PermissionDenied(code="report_not_allowed")
-    return provider
+    return _WithPeople(provider, subject)
+
+
+@dataclass(frozen=True)
+class _WithPeople:
+    """The provider, with the viewer's right to per-person measures on every source (DSH-040).
+
+    Every report path asks for its provider here, so no caller can hand the compiler a source
+    without it; the compiler refuses a per-person report when it is missing.
+    """
+
+    inner: SourceProvider
+    subject: Subject
+
+    @property
+    def entity(self) -> str:
+        return self.inner.entity
+
+    @property
+    def feature(self) -> str:
+        return self.inner.feature
+
+    @property
+    def permission(self) -> str:
+        return self.inner.permission
+
+    async def source(self, session: AsyncSession, subject: Any) -> ReportingSource:  # noqa: ANN401 - identity_access.Subject, as the port
+        found = await self.inner.source(session, subject)
+        return replace(found, people=people_access(subject))
+
+
+def people_access(subject: Subject) -> PeopleAccess:
+    """The subject's `reports.view_people_measures` reach (REQ-DSH-040)."""
+    return PeopleAccess(
+        viewer_id=subject.user_id,
+        scope=subject.broadest_scope(VIEW_PEOPLE_MEASURES),
+        group_ids=frozenset(subject.group_ids),
+    )
 
 
 def _number(value: Any) -> float | int | None:  # noqa: ANN401 - a database aggregate
@@ -220,6 +265,9 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
     del session, subject  # the source already carries the viewer's scope
     now = datetime.now(zone)
     compiled = compile_report(definition, source, now=now, zone=zone.key, week_start=week_start)
+    if compiled.zone is not None and compiled.zone != zone.key:  # anonymous results: the tenant's
+        zone = ZoneInfo(compiled.zone)
+        now = now.astimezone(zone)
     slot = slots.of(context.tenant_id)
     try:
         await asyncio.wait_for(slot.acquire(), timeout=SLOT_WAIT_SECONDS)
@@ -240,6 +288,7 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
     truncated = definition.limit is not None and len(grouped) > definition.limit
     if truncated:
         grouped = grouped[: definition.limit]
+    shown = withhold_small_groups(compiled, grouped, totals)
     return ReportResult(
         entity=source.entity,
         list_path=source.list_path,
@@ -251,13 +300,16 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
             _rows(
                 definition,
                 compiled.groups,
-                grouped,
+                shown.rows,
                 zone,
                 now,
                 date_fields=_date_fields(source),
             )
         ),
-        totals=tuple(_number(v) for v in totals),
+        totals=tuple(_number(v) for v in shown.totals),
         truncated=truncated,
         drill_all=drill_all(definition),
+        minimum_group=compiled.minimum_group,
+        withheld_groups=shown.groups,
+        totals_withheld=shown.totals_withheld,
     )

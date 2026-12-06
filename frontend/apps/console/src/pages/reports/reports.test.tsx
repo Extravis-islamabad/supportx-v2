@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fakeIncident, fakeIncidentCatalogue } from '@supportx/api-client/testing';
@@ -146,6 +146,7 @@ describe('Reports', () => {
       'Releases',
       'Assets',
       'CMDB',
+      'Surveys',
     ]);
     expect(
       within(screen.getByTestId('reports-group-changes')).getByText(
@@ -216,7 +217,7 @@ describe('Reports', () => {
     expect(document.body.textContent).not.toMatch(/cmdb_ci|cmdb_relationship/);
   });
 
-  it('lists schedules with their next run and last result, and pauses one (REQ-RPT-052, 056)', async () => {
+  it('lists schedules with their next run and last result, and pauses one (REQ-RPT-052, REQ-RPT-056)', async () => {
     window.history.pushState({}, '', '/reports');
     const schedule = {
       id: '01900000-0000-7000-8000-00000000s001',
@@ -397,7 +398,26 @@ describe('Reports', () => {
       window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
     });
 
-    it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, 050)', async () => {
+    it('offers Email only with the scheduling right, and disables it while mail is not set up (REQ-RPT-057)', async () => {
+      api({ me: fakeSession(), routes: routes() });
+      const { unmount } = render(<App />);
+      await screen.findByTestId('report-table');
+      expect(screen.queryByTestId('report-email')).toBeNull(); // a technician cannot send it
+      unmount();
+      api({
+        me: fakeSession({ roles: ['tenant_admin', 'technician'] }),
+        routes: routes({
+          'GET /api/v1/reports/schedules': { body: { mail_configured: false, items: [] } },
+        }),
+      });
+      render(<App />);
+      const button = await screen.findByTestId('report-email');
+      await waitFor(() => {
+        expect(button.hasAttribute('disabled')).toBe(true);
+      });
+    });
+
+    it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, REQ-RPT-050)', async () => {
       const incident = fakeIncident({ display_id: 'INC-8', subject: 'Printer down' });
       const fake = api({
         me: fakeSession(),
@@ -487,6 +507,46 @@ describe('Reports', () => {
         expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0);
       },
     );
+
+    it('survey results name their values from the server and open nothing (lane C, D-195)', async () => {
+      // Survey results carry no record: no row, chart or total is clickable, and nothing lists.
+      const level = {
+        field: 'survey_level',
+        kind: 'reference',
+        label_prefix: null,
+        reference: 'survey_level',
+        bucket: null,
+      };
+      const survey = {
+        ...RESULT,
+        entity: 'survey_response',
+        list_path: 'survey_results',
+        groups: [level],
+        rows: [
+          {
+            keys: ['s1:5'],
+            values: [8],
+            drill: { field: 'survey_level', op: 'eq', value: 's1:5' },
+          },
+        ],
+        totals: [8],
+        names: { survey_level: { 's1:5': 'After-visit survey · Very satisfied' } },
+      };
+      const fake = api({
+        me: fakeSession(),
+        routes: routes({
+          'POST /api/v1/reports/run': { body: survey },
+          'GET /api/v1/realtime/lists/survey_results': { body: { channels: [] } },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      const cell = within(table).getByText('After-visit survey · Very satisfied');
+      expect(cell.closest('tr')?.getAttribute('tabindex')).toBeNull();
+      fireEvent.click(cell);
+      expect(screen.queryByTestId('report-drill-count')).toBeNull();
+      expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0);
+    });
 
     it('an asset money bucket says it cannot list yet, never a failed request', async () => {
       const money = {
@@ -721,6 +781,34 @@ describe('Reports', () => {
       expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/);
     });
 
+    it('D-199: says when anonymous survey groups or the totals are withheld, never otherwise', async () => {
+      const withheld = {
+        ...RESULT,
+        rows: [RESULT.rows[0]],
+        totals: [null],
+        minimum_group: 5,
+        withheld_groups: 1,
+        totals_withheld: true,
+      };
+      api({ routes: routes({ 'POST /api/v1/reports/run': { body: withheld } }) });
+      render(<App />);
+      const note = await screen.findByTestId('report-withheld');
+      expect(note.textContent).toContain('at least');
+      expect(note.textContent).toContain('5');
+      restore();
+      cleanup();
+      api({ me: ARABIC, routes: routes({ 'POST /api/v1/reports/run': { body: withheld } }) });
+      render(<App />);
+      const arabic = await screen.findByTestId('report-withheld');
+      expect(arabic.textContent).toContain('\u20685\u2069'); // the number isolated in RTL text
+      restore();
+      cleanup();
+      api({ routes: routes() });
+      render(<App />);
+      await screen.findByTestId('report-total');
+      expect(screen.queryByTestId('report-withheld')).toBeNull();
+    });
+
     it('BUG-04: values inside Arabic text are isolated, so numbers keep their place', async () => {
       api({ me: ARABIC, routes: routes() });
       render(<App />);
@@ -735,7 +823,8 @@ describe('Reports', () => {
       render(<App />);
       await screen.findByTestId('report-result');
       const chart = await waitFor(() => {
-        const found = document.querySelector('[data-testid="report-result"] [role="img"]');
+        // The chart itself (an application region since REQ-DSH-047, as it is reached by keyboard).
+        const found = document.querySelector('[data-testid="report-result"] [data-testid="chart"]');
         expect(found).not.toBeNull();
         return found;
       });
@@ -758,6 +847,72 @@ describe('Reports', () => {
       expect(getComputedStyle(content).overflowWrap).toBe('normal');
       expect(getComputedStyle(content).textOverflow).toBe('ellipsis');
       expect(option.getAttribute('title')).toBe('Stacked bar');
+    });
+
+    it('REQ-RPT-040 AC1: adds the report to a chosen dashboard, at the bottom', async () => {
+      const board = { ref: 'b0000000-0000-7000-8000-000000000001', name: 'Team board' };
+      const fake = api({
+        me: fakeSession(),
+        routes: routes({
+          'GET /api/v1/dashboards': {
+            body: {
+              items: [
+                { ...board, can_edit: true },
+                { ref: 'builtin:service_desk', name: 'Service desk', can_edit: false },
+                { ref: 'b0000000-0000-7000-8000-000000000002', name: 'Theirs', can_edit: false },
+              ],
+              favourites: [],
+              home: 'builtin:service_desk',
+            },
+          },
+          [`POST /api/v1/dashboards/${board.ref}/widgets`]: {
+            status: 201,
+            body: { dashboard: { ...board, version: 4 }, widget: { id: 'report-1' } },
+          },
+        }),
+      });
+      render(<App />);
+      await screen.findByTestId('report-table');
+      fireEvent.click(screen.getByTestId('report-add-to-dashboard'));
+      const target = await screen.findByTestId('add-to-dashboard-target');
+      fireEvent.mouseDown(target.querySelector('.ant-select-selector') ?? target);
+      // Only dashboards you may change are offered: never a built-in or someone else's.
+      expect(await screen.findAllByTitle('Team board')).not.toHaveLength(0);
+      expect(screen.queryByTitle('Service desk')).toBeNull();
+      expect(screen.queryByTitle('Theirs')).toBeNull();
+      fireEvent.click(screen.getAllByTitle('Team board').at(-1) ?? target);
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+      expect(await screen.findByTestId('added-to-dashboard')).toBeDefined();
+      const sent = fake.find('POST', `/api/v1/dashboards/${board.ref}/widgets`)[0];
+      expect(sent?.body).toEqual({
+        report_ref: 'builtin:incidents_open_by_priority',
+        title: 'Open incidents by priority',
+        size: 'm',
+      });
+    });
+
+    it('REQ-RPT-040: unsaved changes block adding to a dashboard, and AC2 leaving asks first', async () => {
+      api({ me: fakeSession(), routes: routes() });
+      render(<App />);
+      await screen.findByTestId('report-table');
+      expect(screen.getByTestId('report-add-to-dashboard').hasAttribute('disabled')).toBe(false);
+      const grouping = screen.getByTestId('report-group');
+      fireEvent.mouseDown(grouping.querySelector('.ant-select-selector') ?? grouping);
+      const options = await screen.findAllByTitle('State');
+      fireEvent.click(options[options.length - 1] ?? grouping);
+      await screen.findByTestId('report-modified');
+      // A dashboard shows the saved report: changes on screen must be saved first.
+      expect(screen.getByTestId('report-add-to-dashboard').hasAttribute('disabled')).toBe(true);
+
+      // Back to the reports list, inside the app (the breadcrumb).
+      const away = document.querySelector<HTMLAnchorElement>('a[href="/reports"]');
+      expect(away).not.toBeNull();
+      fireEvent.click(away ?? document.body);
+      expect(await screen.findAllByText('Leave without saving?')).not.toHaveLength(0);
+      fireEvent.click(screen.getByRole('button', { name: 'Stay' }));
+      // Stayed: the report and its changes are still on screen.
+      expect(window.location.pathname).toBe('/reports/builtin/incidents_open_by_priority');
+      expect(screen.getByTestId('report-modified')).toBeDefined();
     });
 
     it('BUG-08: a changed built-in report says so, with Reset and Save as my report', async () => {

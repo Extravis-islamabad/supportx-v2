@@ -16,11 +16,12 @@ import {
   Tooltip,
   Typography,
 } from 'antd';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
 
 import {
   ApiError,
+  isApiError,
   useCreateReport,
   useDeleteReport,
   useIncidentCatalogue,
@@ -81,8 +82,10 @@ import { PRIORITY_COLOURS } from '../incidents/priorityColours';
 import { DrillDrawer, type Drill } from './DrillDrawer';
 import { ExportButton, MyExportsButton } from './exports';
 import { useLiveReportRefresh } from './liveRefresh';
-import { ScheduleButton } from './schedules';
-import { reportFieldOffered, useReportWords, type ReportWords } from './names';
+import { useLeaveGuard } from '../admin/useLeaveGuard';
+import { AddToDashboardButton } from './addToDashboard';
+import { EmailButton, ScheduleButton } from './schedules';
+import { drillable, reportFieldOffered, useReportWords, type ReportWords } from './names';
 
 const CHARTS: ChartType[] = [
   'bar',
@@ -158,7 +161,11 @@ export function ReportPage() {
   if (!allowed) return <NoAccess titleKey="nav.reports" />;
   const loading = code !== undefined ? library.isPending : saved.isPending;
   if (base === null) {
-    return loading ? null : <Result status="404" title={t('errors.report_not_found')} />;
+    // A report the person could see that was deleted is named as such (DSH-010).
+    const gone = isApiError(saved.error) && saved.error.code === 'report_deleted';
+    return loading ? null : (
+      <Result status="404" title={t(gone ? 'errors.report_deleted' : 'errors.report_not_found')} />
+    );
   }
   // Keyed by report: another report starts from its definition; a newer save of this one is
   // taken by the view itself (kept edits meet it in the conflict dialog, QA WP-029 BUG-05).
@@ -209,6 +216,19 @@ function ReportView({ latest }: { latest: Base }) {
     setView(next.definition.chart === 'table' ? 'table' : 'chart');
   };
   const edited = JSON.stringify(definition) !== JSON.stringify(base.definition);
+  // REQ-RPT-040 AC2: leaving a report with unsaved changes asks first. The page's own moves
+  // (to the copy just saved, back to the list after deleting) go without asking.
+  const ownMove = useRef(false);
+  useLeaveGuard(edited, () => ownMove.current);
+  const goOwn = (to: string) => {
+    ownMove.current = true;
+    void navigate(to);
+  };
+  // The same page may show the next report: guard its own edits again.
+  const { pathname } = useLocation();
+  useEffect(() => {
+    ownMove.current = false;
+  }, [pathname]);
   // A newer save made elsewhere is taken while nothing is edited here; with edits, saving
   // meets it in the conflict dialog.
   if (latest.saved?.version !== base.saved?.version && !edited) load(latest);
@@ -271,6 +291,16 @@ function ReportView({ latest }: { latest: Base }) {
               title={base.name}
               changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
             />
+            <EmailButton
+              reportRef={base.ref}
+              title={base.name}
+              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
+            />
+            <AddToDashboardButton
+              reportRef={base.ref}
+              title={base.name}
+              changed={JSON.stringify(definition) !== JSON.stringify(base.definition)}
+            />
             <MyExportsButton />
             <Actions
               copying={copying}
@@ -280,8 +310,12 @@ function ReportView({ latest }: { latest: Base }) {
               onLoad={load}
               definition={definition}
               canSave={problems.size === 0 && can('reports.create')}
-              onSaved={(id) => void navigate(`/reports/${id}`)}
-              onDeleted={() => void navigate('/reports')}
+              onSaved={(id) => {
+                goOwn(`/reports/${id}`);
+              }}
+              onDeleted={() => {
+                goOwn('/reports');
+              }}
             />
           </>
         }
@@ -470,27 +504,46 @@ function ReportView({ latest }: { latest: Base }) {
           style={{ marginTop: SPACE.xs }}
           data-testid="report-result"
         >
+          {(result.withheld_groups > 0 || result.totals_withheld) && (
+            <Alert
+              type="info"
+              showIcon
+              message={t('reports.small_groups_withheld', {
+                minimum: isolate(String(result.minimum_group ?? '')),
+              })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-withheld"
+            />
+          )}
           <Results
             result={result}
             definition={toRun}
             words={words}
             view={view}
-            onDrill={(row) => {
-              setDrill({
-                title: rowTitle(row),
-                filter: row.drill,
-                count: typeof row.values[0] === 'number' ? row.values[0] : null,
-                listPath: result.list_path,
-              });
-            }}
-            onDrillAll={() => {
-              setDrill({
-                title: t('reports.all_records'),
-                filter: result.drill_all,
-                count: null,
-                listPath: result.list_path,
-              });
-            }}
+            onDrill={
+              !drillable(result.list_path)
+                ? undefined
+                : (row) => {
+                    setDrill({
+                      title: rowTitle(row),
+                      filter: row.drill,
+                      count: typeof row.values[0] === 'number' ? row.values[0] : null,
+                      listPath: result.list_path,
+                    });
+                  }
+            }
+            onDrillAll={
+              !drillable(result.list_path)
+                ? undefined
+                : () => {
+                    setDrill({
+                      title: t('reports.all_records'),
+                      filter: result.drill_all,
+                      count: null,
+                      listPath: result.list_path,
+                    });
+                  }
+            }
           />
           <Typography.Paragraph type="secondary" style={{ marginTop: 12, marginBottom: 0 }}>
             {t('reports.scope_note')}
@@ -644,15 +697,18 @@ export function Results({
   result: ReportResult;
   definition: ReportDefinition;
   words: ReportWords;
-  view: 'chart' | 'table';
-  onDrill: (row: ReportRow) => void;
-  onDrillAll: () => void;
+  /** Both (a dashboard viewer's choice, DSH-015): the chart with its table open below. */
+  view: 'chart' | 'table' | 'both';
+  /** Absent when the source has no list to open (survey results): nothing is clickable. */
+  onDrill?: (row: ReportRow) => void;
+  onDrillAll?: () => void;
   /** Dashboard widgets draw smaller charts than the report viewer. */
   chartHeight?: number;
   /** A narrow widget: names in the legend, not on the chart (QA WP-036 C1). */
   compact?: boolean;
 }) {
   const t = useLabels();
+  const joinParts = useJoinParts();
   const catalogue = useIncidentCatalogue();
   const chart = definition.chart;
   const measures = result.measures;
@@ -671,11 +727,15 @@ export function Results({
                 </Tooltip>
               </Space>
             }
-            valueRender={() => (
-              <Typography.Link onClick={onDrillAll} data-testid={`report-kpi-${m.code}`}>
-                {words.value(m, result.totals[i])}
-              </Typography.Link>
-            )}
+            valueRender={() =>
+              onDrillAll === undefined ? (
+                <span data-testid={`report-kpi-${m.code}`}>{words.value(m, result.totals[i])}</span>
+              ) : (
+                <Typography.Link onClick={onDrillAll} data-testid={`report-kpi-${m.code}`}>
+                  {words.value(m, result.totals[i])}
+                </Typography.Link>
+              )
+            }
           />
         ))}
       </Flex>
@@ -688,16 +748,20 @@ export function Results({
       rowKey={(row) => JSON.stringify(row.keys)}
       dataSource={result.rows}
       pagination={{ pageSize: 50, hideOnSinglePage: true }}
-      onRow={(row) => ({
-        onClick: () => {
-          onDrill(row);
-        },
-        onKeyDown: (event) => {
-          if (event.key === 'Enter') onDrill(row);
-        },
-        tabIndex: 0,
-        style: { cursor: 'pointer' },
-      })}
+      onRow={(row) =>
+        onDrill === undefined
+          ? {}
+          : {
+              onClick: () => {
+                onDrill(row);
+              },
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') onDrill(row);
+              },
+              tabIndex: 0,
+              style: { cursor: 'pointer' },
+            }
+      }
       columns={[
         ...result.groups.map((g, gi) => ({
           key: `k${String(gi)}`,
@@ -794,21 +858,39 @@ export function Results({
     count: result.rows.length,
     field: words.field(first.field),
   });
+  // What each point says by keyboard (REQ-DSH-047): its name, then each series' value, listed
+  // in the language's own way (never a hand join).
+  const said = (value: number | null) =>
+    value === null ? t('reports.no_value') : words.value({ unit }, value);
+  const points =
+    chart === 'gauge'
+      ? undefined
+      : categories.map((name, i) =>
+          series.length === 1
+            ? `${name}: ${said(series[0]?.values[i] ?? null)}`
+            : `${name}: ${joinParts(series.map((s) => `${s.name} ${said(s.values[i] ?? null)}`))}`,
+        );
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <Chart
         option={option}
         ariaLabel={summary}
+        points={points}
+        roleDescription={t('reports.chart_role')}
         height={chartHeight}
         onSelect={(index) => {
           const rows = rowsByCategory[index];
-          if (rows?.length === 1 && rows[0]) onDrill(rows[0]);
+          if (onDrill !== undefined && rows?.length === 1 && rows[0]) onDrill(rows[0]);
         }}
       />
-      <details>
-        <summary>{t('reports.data_table')}</summary>
-        {table}
-      </details>
+      {view === 'both' ? (
+        table
+      ) : (
+        <details>
+          <summary>{t('reports.data_table')}</summary>
+          {table}
+        </details>
+      )}
     </Space>
   );
 }

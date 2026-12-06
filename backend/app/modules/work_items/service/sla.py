@@ -172,6 +172,12 @@ def fired_changes(
         for f in fired
         if f.what == "escalated" and not f.skipped
     ]
+    # D-201 (answer 3): "skipped while read-only", beside the level that ran.
+    lines += [
+        Change("sla_actions_skipped", None, f"{f.kind}:{f.position}")
+        for f in fired
+        if f.what == "escalated" and not f.skipped and f.actions_skipped
+    ]
     return lines
 
 

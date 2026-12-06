@@ -256,6 +256,26 @@ spec:
       ports:
         - {port: 8080, protocol: TCP}
         - {port: 8000, protocol: TCP}
+{{- if eq .Values.ai.weights.source "bundle" }}
+---
+# Air-gapped AI (AI-005, D-197): with the weights from the offline bundle, the model servers and
+# their weights init containers need no network at all, so they get no egress, whatever the egress
+# allow-list holds: its egress-base rule leaves them out in bundle mode (`extra` never reaches
+# them), and the chart refuses networkPolicies.egress.components for them (ai-models.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $rel }}-llm-no-egress
+  labels:
+    {{- include "supportx.labels" (dict "root" . "component" "network") | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - {key: app.kubernetes.io/instance, operator: In, values: [{{ $rel | quote }}]}
+      - {key: app.kubernetes.io/component, operator: In, values: [llm-cpu, llm-embed, llm-gpu]}
+  policyTypes: [Egress]
+  egress: []
+{{- end }}
 {{- end }}
 {{- if eq .Values.postgresql.mode "cnpg" }}
 ---

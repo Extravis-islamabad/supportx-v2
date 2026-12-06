@@ -6,7 +6,8 @@ Session 2 adds the workflow event: submitted, approved, rejected, withdrawn and 
 """
 
 import uuid
-from typing import ClassVar
+from datetime import date
+from typing import ClassVar, Literal
 
 from app.shared.events import DomainEvent
 
@@ -52,7 +53,8 @@ class KbArticleSaved(DomainEvent):
 class KbArticleWorkflow(DomainEvent):
     """A step of an article's review life (D-108 (5)), for notifications and live screens.
 
-    Steps: submitted, approved, rejected, withdrawn, reviewed ("still correct"), deleted, restored.
+    Steps: submitted, approved, rejected, withdrawn, reviewed ("still correct"), deleted, restored,
+    review due, and the advance reminders review soon and expiry soon (WP-060 S4, REQ-KB-036).
     """
 
     event_type: ClassVar[str] = "knowledge.article.workflow"
@@ -69,6 +71,11 @@ class KbArticleWorkflow(DomainEvent):
     # Whether the change touched what readers see (approve, withdraw, delete, restore): the
     # requester-facing broadcast is sent only then.
     readers_affected: bool
+    # The version the step is about (submitted, approved, rejected; WP-060 S1): the AI index
+    # fetches an approved version's text by it. None for article-wide steps (withdrawn, deleted,
+    # restored, reviewed, review due), which concern every language's published version at once.
+    # Additive and optional, so schema_version stays 1.
+    version_id: uuid.UUID | None = None
 
 
 class KbSettingsChanged(DomainEvent):
@@ -124,6 +131,8 @@ class KbVoteSaved(DomainEvent):
     """Someone voted on whether an article helped, or changed their vote (REQ-KB-069).
 
     No person, answer or comment: the article page refetches the counts with its reader's rights.
+    `feedback` is true when this save is news for the article's owner (REQ-KB-070: a "no" with a
+    new or changed comment, `domain.feedback.tells_owner`); the voter is the envelope's actor.
     """
 
     event_type: ClassVar[str] = "knowledge.vote.saved"
@@ -132,6 +141,47 @@ class KbVoteSaved(DomainEvent):
 
     article_id: uuid.UUID
     version_id: uuid.UUID
+    feedback: bool = False  # optional: added in WP-060 S5, older events read as False
+
+
+class KbImportProgressed(DomainEvent):
+    """An article import moved on (REQ-KB-088): its importer's screen updates live.
+
+    Sent when it is queued, after each batch and when it ends (a dry run ends `checked`).
+    IDs and counts only.
+    """
+
+    event_type: ClassVar[str] = "knowledge.import.progressed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "kb_import"
+
+    import_id: uuid.UUID
+    requested_by: uuid.UUID
+    status: Literal["queued", "running", "checked", "done", "failed"]
+    processed: int
+    total: int
+    created_count: int
+    updated_count: int
+    failed_count: int
+
+
+class KbReminderDigest(DomainEvent):
+    """One owner's advance reminders of one day, as one message (REQ-KB-036 AC2; WP-060 S4).
+
+    Sent instead of single reminders when an owner has more than five in a day, claimed once per
+    owner and day. Counts per kind only, never titles or article IDs (rule c): the link opens the
+    console list, which reads the articles with the owner's own rights.
+    """
+
+    event_type: ClassVar[str] = "knowledge.reminder.digest"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "kb_reminder_digest"
+
+    digest_id: uuid.UUID  # one per tenant, owner and day (the claim's key)
+    owner_id: uuid.UUID
+    day: date
+    review_soon: int
+    expiry_soon: int
 
 
 EVENTS: tuple[type[DomainEvent], ...] = (
@@ -144,4 +194,6 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     KbLinkSaved,
     KbLinkRemoved,
     KbVoteSaved,
+    KbImportProgressed,
+    KbReminderDigest,
 )

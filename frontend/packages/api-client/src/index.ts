@@ -248,9 +248,12 @@ export {
 } from './errors';
 export {
   useEntitlements,
+  useReadOnlyPaused,
   type EntitlementState,
   type Entitlements,
   type Feature,
+  type PausedCategory,
+  type ReadOnlyPaused,
 } from './entitlements';
 export {
   usePermissionCatalogue,
@@ -399,6 +402,28 @@ export {
   type CustomFieldValidation,
 } from './customFields';
 export {
+  HEALTH_BATCH,
+  HEALTH_REFRESH_MS,
+  monitoringKeys,
+  useCiHealth,
+  useCreateMonitoringConnection,
+  useMonitoringConnections,
+  useTestMonitoringConnection,
+  useUpdateMonitoringConnection,
+  useProblemPolicy,
+  useRotateWebhookSecret,
+  useSaveProblemPolicy,
+  type CiHealth,
+  type CiHealthAnswer,
+  type MonitoringConnection,
+  type MonitoringConnectionInput,
+  type MonitoringConnectionTest,
+  type NewWebhookSecret,
+  type ProblemPolicy,
+  type ProblemPolicyInput,
+  type ProblemPolicyRules,
+} from './monitoring';
+export {
   serviceAccountKeys,
   useCreateServiceAccount,
   useKeyPolicyImpact,
@@ -514,9 +539,11 @@ export {
   usePublicBranding,
   useRemoveDomain,
   useSaveBranding,
+  useSignInAddresses,
   useUploadCertificate,
   useVerifyDomain,
   type CustomDomain,
+  type SignInAddresses,
   type DomainsResult,
   type BrandingCheckCode,
   type BrandingColourReport,
@@ -631,6 +658,13 @@ export {
   type AiSummary,
   type SummaryRecordType,
 } from './ai';
+export {
+  streamAi,
+  useStreamedSummary,
+  useStreamedWriting,
+  type AiStreamEnd,
+  type StreamedAnswer,
+} from './aiStream';
 export {
   useSaveTenantSettings,
   useTenantSettings,
@@ -793,6 +827,7 @@ export {
 export {
   exportFileUrl,
   useCreateReport,
+  useEmailReport,
   useDeleteReport,
   useMyExports,
   useReportSchedules,
@@ -816,6 +851,7 @@ export {
   type ReportExport,
   type ReportExportInput,
   type ReportSchedule,
+  type ReportEmailInput,
   type ReportScheduleInput,
   type ReportSettings,
   type ReportSettingsPatch,
@@ -834,6 +870,7 @@ export {
 export {
   DASHBOARD_ME,
   DASHBOARD_MY_GROUPS,
+  useAppendWidget,
   useCreateDashboard,
   useDashboard,
   useDashboards,
@@ -854,6 +891,7 @@ export {
   type DashboardRecords,
   type DashboardWidget,
   type WidgetCatalogue,
+  type WidgetAppendInput,
   type WidgetCatalogueEntry,
 } from './dashboards';
 export {
@@ -1152,13 +1190,28 @@ export {
   type KbFromRecord,
   type KbAudience,
   useKbSuggestions,
+  useKbFeedback,
   useKbScores,
   useKbVote,
   type KbVote,
   type KbVoteInput,
   type KbVoteReason,
+  type KbOwnerFeedback,
   type KbScores,
   type KbSnippetPart,
+  usePortalKbTopics,
+  usePortalKbHome,
+  usePortalKbArticle,
+  useKbPreview,
+  type KbPreviewAudience,
+  type KbPortalTopic,
+  type KbPortalHome,
+  usePortalKbTopicArticles,
+  type KbPortalArticle,
+  type KbPortalArticleRow,
+  type KbReaderVersion,
+  useLinkReadArticles,
+  type KbReadArticles,
 } from './knowledge';
 export {
   serviceRequestKeys,
@@ -1167,6 +1220,7 @@ export {
   useCatalogItemNames,
   useCatalogItems,
   useRaiseServiceRequest,
+  useServiceRequestAnswerNames,
   useServiceRequest,
   useServiceRequests,
   useServiceRequestViews,
@@ -1212,6 +1266,8 @@ export {
   type CatalogCategory,
   type CatalogItem,
   type CatalogQuestion,
+  type CatalogFormRule,
+  type CatalogFormSection,
   type ServiceRequest,
   type ServiceRequestInput,
   type ServiceRequestsQuery,
@@ -1296,6 +1352,8 @@ export {
   usePublishCatalogStarter,
   useUpdateCatalogCategory,
   useUpdateCatalogItem,
+  useCatalogAudience,
+  useSetCatalogAudience,
   type CatalogCategoryInput,
   type CatalogCategoryPatch,
   type CatalogItemInput,
@@ -1305,6 +1363,8 @@ export {
   type CatalogQuestionAudience,
   type CatalogQuestionKind,
   type CatalogSettings,
+  type CatalogAudience,
+  type CatalogAudienceRule,
   type CatalogStarter,
   type CatalogStarterPublished,
 } from './catalog';
@@ -1329,6 +1389,7 @@ export {
   usePortalTemplates,
   usePortalOnBehalfPeople,
   usePortalRequest,
+  usePortalRequestAnswerNames,
   usePortalRequests,
   usePortalRequestAgain,
   useCompletePortalAnswers,
@@ -1717,6 +1778,19 @@ export {
   type RecordAsset,
 } from './recordAssets';
 export {
+  KB_IMPORT_PROGRESS,
+  kbImportKeys,
+  useKbImport,
+  useKbImports,
+  useRunKbImport,
+  useStartKbImport,
+  type KbImport,
+  type KbImportMode,
+  type KbImportProblem,
+  type KbImportResult,
+  type KbImportStatus,
+} from './knowledgeImports';
+export {
   ASSET_BULK_MAX,
   ASSET_BULK_PROGRESS,
   ASSET_IMPORT_PROGRESS,
@@ -1733,6 +1807,8 @@ export {
   type AssetBulkAction,
   type AssetBulkChanges,
   type AssetBulkJob,
+  type AssetBulkMatching,
+  type AssetBulkRequest,
   type AssetBulkResult,
   type AssetImport,
   type AssetImportKind,
@@ -1864,3 +1940,27 @@ export {
   type CiMergeResult,
   type CiMergeSide,
 } from './cmdbMerge';
+export {
+  surveyKeys,
+  useAnswerSurvey,
+  usePendingSurveys,
+  usePublicAnswerSurvey,
+  usePublicPeekSurvey,
+  type PendingSurvey,
+  type ShownSurvey,
+  type ShownSurveyQuestion,
+  type SurveyAnswers,
+} from './surveys';
+export {
+  recordCiKeys,
+  useChangeImpact,
+  useLinkCis,
+  useRecordCis,
+  useUnlinkCi,
+  type ChangeImpact,
+  type ChangeImpactCi,
+  type CiBase,
+  type ImpactWay,
+  type RecordCi,
+  type RecordCis,
+} from './recordCis';

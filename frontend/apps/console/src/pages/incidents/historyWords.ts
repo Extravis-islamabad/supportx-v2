@@ -220,6 +220,14 @@ export function useHistoryWords(
         level: Number(level),
       });
     }
+    // D-201: a level that ran while the licence was read-only: its actions were skipped.
+    if (change.field === 'sla_actions_skipped' && typeof value === 'string') {
+      const [target = '', level = ''] = value.split(':');
+      return t('history.sla_actions_skipped', {
+        target: t(`sla_target_kind.${target}`),
+        level: Number(level),
+      });
+    }
     const prefix = CODED[change.field];
     if (prefix !== undefined && typeof value === 'string') return t(`${prefix}.${value}`);
     // A staged record's stage, by its name (QA-2026-11-11 re-check), never its code.
@@ -328,10 +336,24 @@ export function useHistoryWords(
     }
     // Commands written in a mail were set aside (WP-046a S6, lane B): say so, and why.
     if (
-      (change.field === 'mail_commands' || change.field === 'mail_cc') &&
+      (change.field === 'mail_commands' ||
+        change.field === 'mail_cc' ||
+        change.field === 'external_problem') && // WP-053 S7a: a monitoring problem's note
       typeof change.new === 'string'
     ) {
       return t(`work_item.history.${change.field}.${change.new}`);
+    }
+    // D-192: a material edit refused once fulfilment started; the keys, never their values.
+    if (change.field === 'edit_refused') {
+      return t('work_item.history.edit_refused');
+    }
+    // D-192: earlier stages' decisions kept into a new round by the system, never re-decided.
+    if (change.field === 'approval_kept' && change.new !== null && typeof change.new === 'object') {
+      const kept = change.new as { round?: number; stages?: number[] };
+      return t('work_item.history.approval_kept', {
+        round: kept.round ?? 0,
+        stages: listFormat((kept.stages ?? []).map(String)),
+      });
     }
     // Sent back for approval again (REQ-CHG-053): one sentence, naming what changed.
     if (change.field === 'reapproval_restarted') {

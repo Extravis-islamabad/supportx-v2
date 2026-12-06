@@ -41,7 +41,14 @@ export const ur: LabelResource = {
   'notice.sign_in_secret.expired': 'ختم ہو چکی ہے',
   'notice.sign_in_secret.item_certificate': 'دستخطی سرٹیفکیٹ',
   'notice.sign_in_secret.item_client_secret': 'کلائنٹ کی خفیہ کلید',
+  'notification.answers.answer': 'جواب',
+  'notification.answers.question': 'سوال',
+  'notification.answers.someone': 'کوئی شخص',
   'notification.open_record': '{{id}} کھولیں',
+  'notification.table_more_rows_one': 'اور 1 قطار جو یہاں نہیں دکھائی گئی',
+  'notification.table_more_rows_other': 'اور {{count}} قطاریں جو یہاں نہیں دکھائی گئیں',
+  'notification.table_rows_one': '1 قطار',
+  'notification.table_rows_other': '{{count}} قطاریں',
   'notification_area.announcement': 'اعلانات',
   'notification_area.approval_delegation': 'منظوری کی تفویضات',
   'notification_area.asset': 'اثاثے',
@@ -52,6 +59,8 @@ export const ur: LabelResource = {
   'notification_area.custom_field': 'اپنی مرضی کے خانے',
   'notification_area.incident': 'واقعات',
   'notification_area.kb_article': 'علمی ذخیرہ',
+  'notification_area.kb_reminder_digest': 'علمی ذخیرے کی یاد دہانیاں',
+  'notification_area.licence': 'لائسنس',
   'notification_area.mailbox': 'میل',
   'notification_area.outgoing_mail': 'جانے والی میل',
   'notification_area.problem': 'مسائل',
@@ -94,6 +103,7 @@ export const ur: LabelResource = {
   'notification_event.asset.mentioned': 'اثاثے کے نوٹ میں ذکر',
   'notification_event.asset.overdue_trash_paused':
     'تاخیر سے اسکین کے اصول کا ردی میں منتقل کرنا روک دیا گیا',
+  'notification_event.asset.state_changed': 'کسی اثاثے کی حالت بدل گئی',
   'notification_event.asset.stock_low': 'اسٹاک کم از کم پر',
   'notification_event.asset.warranty_expiring': 'وارنٹی جلد ختم ہو رہی ہے',
   'notification_event.break_glass.signed_in': 'ایک ہنگامی منتظم نے سائن اِن کیا',
@@ -145,13 +155,21 @@ export const ur: LabelResource = {
   'notification_event.incident.sla_breached': 'ایس ایل اے ہدف میں تاخیر',
   'notification_event.incident.sla_escalated': 'ایس ایل اے ایسکلیشن',
   'notification_event.incident.sla_warning': 'ایس ایل اے کی انتباہی حد آ گئی',
+  'notification_event.incident.source_recovered': 'مانیٹرنگ کا ذریعہ بحال، واقعہ کھلا رہا',
   'notification_event.incident.status_changed': 'حالت بدلی',
   'notification_event.incident.workflow_notice': 'ورک فلو کا پیغام',
   'notification_event.kb_article.approved': 'مضمون منظور ہوا',
+  'notification_event.kb_article.expiry_soon': 'مضمون کی میعاد جلد ختم ہو رہی ہے',
+  'notification_event.kb_article.feedback':
+    'ایک قاری نے تبصرے کے ساتھ کہا کہ مضمون مددگار نہیں تھا',
   'notification_event.kb_article.rejected': 'مضمون واپس بھیجا گیا',
   'notification_event.kb_article.review_due': 'مضمون کے جائزے کا وقت',
+  'notification_event.kb_article.review_soon': 'مضمون کا جائزہ قریب ہے',
   'notification_event.kb_article.submitted': 'مضمون جائزے کے لیے بھیجا گیا',
   'notification_event.kb_article.withdrawn': 'مضمون واپس لیا گیا',
+  'notification_event.kb_reminder_digest.daily': 'مضامین کی یاد دہانیوں کا روزانہ خلاصہ',
+  'notification_event.licence.expiry_warning': 'لائسنس جلد ختم ہو رہا ہے',
+  'notification_event.licence.limit_warning': 'پلان کی کوئی حد تقریباً پوری ہو چکی ہے',
   'notification_event.mailbox.credential_expiring':
     'میل باکس ایپ کا سیکرٹ یا سرٹیفکیٹ ختم ہونے والا ہے',
   'notification_event.mailbox.failing': 'میل باکس نے کام کرنا بند کر دیا',
@@ -245,6 +263,7 @@ export const ur: LabelResource = {
   'notification_recipient.group_head': 'گروپ لیڈ اور شعبے کا سربراہ',
   'notification_recipient.holder': 'جس کے پاس یہ ہے',
   'notification_recipient.implementer': 'نافذ کنندہ',
+  'notification_recipient.licence_admins': 'لائسنس سنبھالنے والے افراد',
   'notification_recipient.line_manager': 'براہِ راست مینیجر',
   'notification_recipient.linked_incident_technicians': 'منسلک واقعات کے تکنیکی ماہرین',
   'notification_recipient.loan_creator': 'جس نے ادھار دیا',
@@ -356,6 +375,12 @@ export const ur: LabelResource = {
     'تاخیر سے اسکین کے اصول کا ردی میں منتقل کرنا رکا ہوا ہے: اثاثہ حذف کرنے کا اختیار رکھنے والا اسے دوبارہ محفوظ کرے',
   'notification_template.asset.overdue_trash_paused.subject':
     'تاخیر سے اسکین کا اصول اثاثے ردی میں منتقل کرنے سے پہلے روک دیا گیا',
+  'notification_template.asset.state_changed.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" کی حالت اب {{ record.status }} ہے۔\n\n{{ record.link }}',
+  'notification_template.asset.state_changed.in_app':
+    '{{ record.display_id }} کی حالت اب {{ record.status }} ہے',
+  'notification_template.asset.state_changed.subject':
+    '{{ record.display_id }} {{ record.title }}: حالت اب {{ record.status }}',
   'notification_template.asset.stock_low.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} کا اسٹاک {{ stock.quantity }} تک گر گیا ہے، جو اس کی کم از کم حد {{ stock.minimum }} کے برابر یا اس سے کم ہے۔',
   'notification_template.asset.stock_low.in_app':
@@ -646,6 +671,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }}: {{ sla.target }} کا وقت قریب ہے',
   'notification_template.incident.sla_warning.subject':
     'جلد واجب: {{ record.display_id }} {{ record.title }}',
+  'notification_template.incident.source_recovered.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" کے پیچھے مانیٹرنگ کا مسئلہ بحال ہو گیا ہے۔ واقعہ کھلا رہے گا کیونکہ اس پر کام ہو رہا ہے: کام ختم ہونے پر اسے حل کریں۔\n\nحالت: {{ record.status }}',
+  'notification_template.incident.source_recovered.in_app':
+    '{{ record.display_id }} کا ذریعہ بحال ہو گیا، یہ کھلا رہے گا',
+  'notification_template.incident.source_recovered.subject':
+    'ذریعہ بحال: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.status_changed.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ record.display_id }} "{{ record.title }}" کی حالت {{ change.from_status }} سے {{ record.status }} ہو گئی۔',
   'notification_template.incident.status_changed.in_app':
@@ -661,6 +692,18 @@ export const ur: LabelResource = {
     '{{ record.display_id }} شائع ہو گیا: {{ record.title }}',
   'notification_template.kb_article.approved.subject':
     'شائع شدہ: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.expiry_soon.body':
+    'السلام علیکم {{ recipient.name }}،\n\nمضمون {{ record.display_id }} "{{ record.title }}" کی میعاد {{ article.expires_on }} کو ختم ہو رہی ہے۔ دیکھیں کہ کیا اسے رہنا چاہیے، اور ضرورت ہو تو اس کی میعاد کی تاریخ بدلیں۔',
+  'notification_template.kb_article.expiry_soon.in_app':
+    '{{ record.display_id }} کی میعاد {{ article.expires_on }} کو ختم ہو رہی ہے: {{ record.title }}',
+  'notification_template.kb_article.expiry_soon.subject':
+    'میعاد جلد ختم: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.feedback.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے کہا کہ مضمون {{ record.display_id }} "{{ record.title }}" مددگار نہیں تھا۔\n\nان کا تبصرہ: {{ article.comment }}\n\nتمام تبصرے دیکھنے کے لیے مضمون کا رائے والا ٹیب کھولیں۔',
+  'notification_template.kb_article.feedback.in_app':
+    '{{ actor.name }} نے کہا کہ {{ record.display_id }} مددگار نہیں تھا: {{ article.comment }}',
+  'notification_template.kb_article.feedback.subject':
+    'رائے: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.rejected.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے مضمون {{ record.display_id }} "{{ record.title }}" مسودے کے طور پر واپس بھیج دیا۔\n\nوجہ: {{ article.reason }}',
   'notification_template.kb_article.rejected.in_app':
@@ -673,6 +716,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }} کے جائزے کا وقت ہے: {{ record.title }}',
   'notification_template.kb_article.review_due.subject':
     'جائزے کا وقت: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_article.review_soon.body':
+    'السلام علیکم {{ recipient.name }}،\n\nمضمون {{ record.display_id }} "{{ record.title }}" کا جائزہ {{ article.review_on }} کو ہونا ہے۔ اس سے پہلے دیکھیں کہ یہ اب بھی درست ہے، یا اس میں ترمیم کریں۔',
+  'notification_template.kb_article.review_soon.in_app':
+    '{{ record.display_id }} کا جائزہ {{ article.review_on }} کو ہے: {{ record.title }}',
+  'notification_template.kb_article.review_soon.subject':
+    'جائزہ قریب ہے: {{ record.display_id }} {{ record.title }}',
   'notification_template.kb_article.submitted.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ actor.name }} نے مضمون {{ record.display_id }} "{{ record.title }}" جائزے کے لیے بھیجا ہے۔ اسے کھول کر منظور کریں یا واپس بھیجیں۔',
   'notification_template.kb_article.submitted.in_app':
@@ -685,6 +734,24 @@ export const ur: LabelResource = {
     '{{ record.display_id }} واپس لیا گیا: {{ article.reason }}',
   'notification_template.kb_article.withdrawn.subject':
     'واپس لیا گیا: {{ record.display_id }} {{ record.title }}',
+  'notification_template.kb_reminder_digest.daily.body':
+    'السلام علیکم {{ recipient.name }}،\n\nاگلے 14 دنوں میں آپ کے کئی مضامین توجہ چاہتے ہیں: {{ reminders.review_soon }} کا جائزہ اور {{ reminders.expiry_soon }} کی میعاد ختم ہو رہی ہے۔ انہیں دیکھنے کے لیے علمی ذخیرہ کھولیں۔',
+  'notification_template.kb_reminder_digest.daily.in_app':
+    'اگلے 14 دنوں میں آپ کے مضامین: {{ reminders.review_soon }} کا جائزہ، {{ reminders.expiry_soon }} کی میعاد ختم',
+  'notification_template.kb_reminder_digest.daily.subject':
+    'آپ کے علمی مضامین: قریب آتے جائزے اور میعادیں',
+  'notification_template.licence.expiry_warning.body':
+    'السلام علیکم {{ recipient.name }}،\n\nلائسنس {{ licence.expires_at }} کو ختم ہو جائے گا (باقی دن: {{ licence.days_left }})۔\n\nاس سے پہلے تجدید کریں۔ ختم ہونے کے بعد رعایتی مدت ہوتی ہے، پھر صرف پڑھنے کا موڈ، جس میں لوگ اپنا ڈیٹا دیکھ اور ایکسپورٹ کر سکتے ہیں۔ تفصیل کے لیے ایڈمن › لائسنس کھولیں۔',
+  'notification_template.licence.expiry_warning.in_app':
+    'لائسنس {{ licence.expires_at }} کو ختم ہو جائے گا (باقی دن: {{ licence.days_left }})۔ اس سے پہلے تجدید کریں۔',
+  'notification_template.licence.expiry_warning.subject':
+    'لائسنس {{ licence.expires_at }} کو ختم ہو جائے گا',
+  'notification_template.licence.limit_warning.body':
+    'السلام علیکم {{ recipient.name }}،\n\n{{ licence.limit }}: {{ licence.total }} میں سے {{ licence.used }} استعمال ہو چکے۔ سب استعمال ہونے پر مزید شامل کرنا رد ہو جائے گا۔\n\nکچھ خالی کریں یا Extravis سے حد بڑھانے کو کہیں۔ تمام حدیں دیکھنے کے لیے ایڈمن › لائسنس کھولیں۔',
+  'notification_template.licence.limit_warning.in_app':
+    '{{ licence.limit }}: {{ licence.total }} میں سے {{ licence.used }} استعمال ہو چکے۔ سب استعمال ہونے پر مزید شامل کرنا رد ہو جائے گا۔',
+  'notification_template.licence.limit_warning.subject':
+    '{{ licence.limit }}: {{ licence.total }} میں سے {{ licence.used }} استعمال ہو چکے',
   'notification_template.mailbox.credential_expiring.body':
     'السلام علیکم {{ recipient.name }}،\n\nجو سیکرٹ یا سرٹیفکیٹ SupportX {{ record.title }} پڑھنے کے لیے استعمال کرتا ہے، وہ {{ mailbox.expires_at }} کو ختم ہو رہا ہے۔ اپنے Microsoft یا Google ایڈمن کنسول میں نیا بنائیں، پھر ایڈمن › میل میں درج کریں تاکہ میل آتی رہے۔',
   'notification_template.mailbox.credential_expiring.in_app':
@@ -855,7 +922,7 @@ export const ur: LabelResource = {
   'notification_template.service_request.approval_fallback.subject':
     'منظوری منتظر: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.approval_requested.body':
-    'السلام علیکم {{ recipient.name }}،\n\n{{ requester.name }} نے {{ record.display_id }} «{{ record.title }}» کی درخواست کی ہے، اور یہ آپ کی منظوری کی منتظر ہے۔\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
+    'السلام علیکم {{ recipient.name }}،\n\n{{ requester.name }} نے {{ record.display_id }} «{{ record.title }}» کی درخواست کی ہے، اور یہ آپ کی منظوری کی منتظر ہے۔\n\n{{ service_request.answers }}\n\nمنظور یا مسترد کریں: {{ approval_link }}\n\nیہ لنک سائن ان کے بعد صرف آپ کے لیے، ایک بار کام کرتا ہے۔',
   'notification_template.service_request.approval_requested.in_app':
     '{{ record.display_id }} آپ کی منظوری کا منتظر ہے: {{ record.title }}',
   'notification_template.service_request.approval_requested.subject':
@@ -897,7 +964,7 @@ export const ur: LabelResource = {
   'notification_template.service_request.ready_to_fulfil.subject':
     'تکمیل کے لیے تیار: {{ record.display_id }} {{ record.title }}',
   'notification_template.service_request.received.body':
-    'السلام علیکم {{ recipient.name }}،\n\nہمیں آپ کی درخواست «{{ record.title }}» موصول ہوئی اور اسے {{ record.display_id }} کے طور پر درج کر لیا گیا۔ ہم آپ کو باخبر رکھیں گے۔',
+    'السلام علیکم {{ recipient.name }}،\n\nہمیں آپ کی درخواست «{{ record.title }}» موصول ہوئی اور اسے {{ record.display_id }} کے طور پر درج کر لیا گیا۔ ہم آپ کو باخبر رکھیں گے۔\n\n{{ service_request.answers }}',
   'notification_template.service_request.received.in_app':
     '{{ record.display_id }} موصول ہوئی: {{ record.title }}',
   'notification_template.service_request.received.subject':
@@ -988,6 +1055,8 @@ export const ur: LabelResource = {
   'notification_variable.actor.name': 'تبدیل کنندہ › نام',
   'notification_variable.approval.comment': 'منظوری دینے والے کا تبصرہ',
   'notification_variable.approval_link': 'منظوری › لنک',
+  'notification_variable.article.comment': 'مضمون › قاری کا تبصرہ',
+  'notification_variable.article.expires_on': 'مضمون › میعاد ختم ہونے کی تاریخ',
   'notification_variable.article.reason': 'مضمون › وجہ',
   'notification_variable.article.review_on': 'مضمون › جائزے کی تاریخ',
   'notification_variable.assignee.name': 'تکنیکی ماہر › نام',
@@ -1008,6 +1077,11 @@ export const ur: LabelResource = {
   'notification_variable.holdings.assets': 'ہولڈنگز › اثاثے',
   'notification_variable.holdings.count': 'ہولڈنگز › تعداد',
   'notification_variable.incident.count': 'واقعات کی تعداد',
+  'notification_variable.licence.days_left': 'لائسنس › باقی دن',
+  'notification_variable.licence.expires_at': 'لائسنس › ختم ہونے کی تاریخ',
+  'notification_variable.licence.limit': 'لائسنس › حد',
+  'notification_variable.licence.total': 'لائسنس › اجازت',
+  'notification_variable.licence.used': 'لائسنس › استعمال شدہ',
   'notification_variable.mail.count': 'میل › نہ بھیجی گئی ای میلز',
   'notification_variable.mail.oldest_at': 'میل › سب سے پرانی',
   'notification_variable.mailbox.address': 'میل باکس › پتہ',
@@ -1023,6 +1097,8 @@ export const ur: LabelResource = {
   'notification_variable.record.title': 'ریکارڈ › موضوع',
   'notification_variable.reminder.at': 'یاد دہانی کا وقت',
   'notification_variable.reminder.note': 'یاد دہانی کا نوٹ',
+  'notification_variable.reminders.expiry_soon': 'یاد دہانیاں › جلد ختم ہونے والی میعادیں',
+  'notification_variable.reminders.review_soon': 'یاد دہانیاں › قریب آتے جائزے',
   'notification_variable.report_schedule.fields': 'شیڈول › وہ فیلڈ جو وہ نہیں دیکھ سکتے',
   'notification_variable.report_schedule.name': 'شیڈول › نام',
   'notification_variable.report_schedule.skipped_count': 'شیڈول › چھوڑے گئے لوگ',
@@ -1035,6 +1111,7 @@ export const ur: LabelResource = {
   'notification_variable.security.place': 'سائن اِن › تقریبی مقام',
   'notification_variable.security.when': 'سائن اِن › وقت',
   'notification_variable.service_account.name': 'سروس اکاؤنٹ › نام',
+  'notification_variable.service_request.answers': 'درخواست › جوابات',
   'notification_variable.sign_in_secret.expires': 'سنگل سائن آن › ختم ہونے کی تاریخ',
   'notification_variable.sign_in_secret.item': 'سنگل سائن آن › کیا ختم ہو رہا ہے',
   'notification_variable.sign_in_secret.left': 'سنگل سائن آن › باقی وقت',

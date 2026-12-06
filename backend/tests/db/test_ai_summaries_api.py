@@ -15,6 +15,8 @@ import json
 import uuid
 from typing import Any
 
+import pytest
+
 from app.core.tenancy import TenantContext
 from app.modules.ai.infra.models import AiSummary
 from app.modules.ai.service.erasure import on_status_changed
@@ -23,7 +25,8 @@ from app.modules.ai.service.summaries import on_conversation_changed
 from app.shared.events import EventEnvelope
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_conversation_api import events_of, say
-from tests.db.test_incidents_api import BASE, CONSOLE, Org, World, problem
+from tests.db.test_incidents_api import BASE, CONSOLE, Org, World, problem, role
+from tests.db.test_users_api import seed_users
 
 pytestmark = MODULE_LOOP
 
@@ -216,3 +219,104 @@ async def test_erasing_a_person_deletes_the_summaries_audited(world: World) -> N
     )
     assert [json.loads(r["details"]) for r in audited] == [{"summaries": 1}]
     assert BASE  # the incidents API base, kept for readers of this file
+
+
+async def test_req_ai_028_reading_a_summary_needs_the_roles_ai_access(world: World) -> None:
+    """A role that may open the incident but not "use writing help and summaries" never reads a
+    summary another person made: 403 naming the permission (REQ-AI-028, REQ-ADM-029)."""
+    a = world.a
+    item = await incident_with_talk(world, a)
+    made = await world.call("POST", f"{summary_path(item)}/refresh", a, a.admin, headers=CONSOLE)
+    assert made.status_code in {200, 201}, made.text
+    (person,) = await seed_users(world.db, a.tenant, [{"user_type": "technician"}])
+    viewer = await role(world, a, "Views incidents, no AI", [("incidents.view", "all")])
+    given = await world.call("PUT", f"/users/{person}/roles/{viewer}", a, a.admin)
+    assert given.status_code == 204, given.text
+    refused = await world.call("GET", summary_path(item), a, person)
+    assert problem(refused) == (403, "permission_denied"), refused.text
+    assert refused.json()["params"]["permission"] == "ai.use_writing"
+
+
+async def test_a_summary_stored_with_a_placeholder_never_shows_it(world: World) -> None:
+    """Haider's incident: a summary stored before the fix held "⟦PERSON_1⟧"; it is never shown."""
+    a = world.a
+    item = await incident_with_talk(world, a)
+    made = await world.call("POST", f"{summary_path(item)}/refresh", a, a.tech_a, headers=CONSOLE)
+    assert made.status_code == 200, made.text
+    assert "⟦" not in made.json()["summary"]
+    await world.sql(
+        "UPDATE ai_summaries SET text = '- ⟦PERSON_1⟧ has tried restarting the laptop.'"
+        " WHERE tenant_id = $1 AND record_id = $2",
+        a.tenant,
+        uuid.UUID(item["id"]),
+    )
+    shown = await world.call("GET", summary_path(item), a, a.tech_a)
+    assert shown.status_code == 200, shown.text
+    assert shown.json()["summary"] == "- has tried restarting the laptop."
+
+
+# --- AI-quality PR 2: the summary streamed, kept only once complete ---------------------------
+
+
+def _ndjson(response: Any) -> list[dict[str, Any]]:  # noqa: ANN401 - an httpx response
+    return [json.loads(line) for line in response.text.splitlines() if line.strip()]
+
+
+async def test_a_streamed_summary_comes_in_pieces_and_is_kept_once_complete(world: World) -> None:
+    a = world.a
+    item = await incident_with_talk(world, a)
+    streamed = await world.call(
+        "POST", f"{summary_path(item)}/refresh/stream", a, a.tech_a, headers=CONSOLE
+    )
+    assert streamed.status_code == 200, streamed.text
+    assert streamed.headers["content-type"].startswith("application/x-ndjson")
+    lines = _ndjson(streamed)
+    pieces = [line["t"] for line in lines if "t" in line]
+    assert len(pieces) > 1  # word by word, not one block
+    done = lines[-1]
+    assert done["done"] is True
+    assert done["summary"]["summary"] == "".join(pieces)  # what was shown is what was kept
+    kept = await world.call("GET", summary_path(item), a, a.tech_a)
+    assert kept.json()["summary"] == done["summary"]["summary"]
+
+
+async def test_a_refused_stream_is_a_problem_before_any_byte(world: World) -> None:
+    a = world.a
+    item = await incident_with_talk(world, a)
+    (person,) = await seed_users(world.db, a.tenant, [{"user_type": "technician"}])
+    viewer = await role(world, a, "Views incidents, no AI (stream)", [("incidents.view", "all")])
+    given = await world.call("PUT", f"/users/{person}/roles/{viewer}", a, a.admin)
+    assert given.status_code == 204, given.text
+    refused = await world.call(
+        "POST", f"{summary_path(item)}/refresh/stream", a, person, headers=CONSOLE
+    )
+    assert problem(refused)[0] == 403, refused.text  # a problem document, not half a stream
+
+
+async def test_a_summary_stream_that_breaks_mid_way_keeps_nothing(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Never a partial summary (the coordinator's condition): the model failing after the first
+    words ends the stream with an error line, and the stored summary is untouched."""
+    from app.modules.ai import GATEWAY_STATE  # noqa: PLC0415 - this test only
+    from app.modules.ai.service.providers import ProviderError  # noqa: PLC0415
+
+    a = world.a
+    item = await incident_with_talk(world, a)
+    provider = getattr(world.app.state, GATEWAY_STATE).provider
+
+    async def breaks(request: Any) -> Any:  # noqa: ANN401 - the provider's own types
+        del request
+        yield "Problem: "
+        kind = "ReadTimeout"
+        raise ProviderError(kind)
+
+    monkeypatch.setattr(provider, "stream", breaks)
+    streamed = await world.call(
+        "POST", f"{summary_path(item)}/refresh/stream", a, a.tech_a, headers=CONSOLE
+    )
+    assert streamed.status_code == 200, streamed.text
+    lines = _ndjson(streamed)
+    assert lines[0] == {"t": "Problem: "}
+    assert lines[-1] == {"error": "ai_unavailable"}
+    assert (await world.call("GET", summary_path(item), a, a.tech_a)).json()["summary"] is None

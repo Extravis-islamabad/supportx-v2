@@ -37,6 +37,7 @@ from tests.db.test_incidents_api import Org, World, problem, role
 from tests.db.test_knowledge_api import _match, _new
 from tests.db.test_person_erasure_api import _name, _request
 from tests.db.test_person_erasure_mentions import _build, _mentions
+from tests.db.test_resource_access import _edition
 
 pytestmark = [pytest.mark.db, MODULE_LOOP]
 
@@ -487,3 +488,53 @@ async def test_erasure_moves_person_fields_to_the_successor(world: World) -> Non
     snaps = await _snapshots(world, a, ci["id"])
     assert snaps[-1]["snapshot"]["custom"][contact] == str(a.tech_a)
     assert snaps[0]["snapshot"]["custom"][contact] == str(a.requester2)
+
+
+# --- a person field filters by the person (AST-004) -----------------------------------------------
+
+
+async def test_a_person_field_filters_by_the_person(world: World) -> None:
+    """The CI list takes no custom filters (CI_FIELDS only); reports filter CIs on them.
+
+    A person value is text in the CI's JSONB and the DSL's value a UUID: they once met as
+    `text = uuid`, a 500. Counted through the report run, on these three CIs only (by name).
+    """
+    a = world.a
+    await _edition(world, a, "enterprise")
+    key = (await _field(world, a, "Duty manager", None, "person"))["key"]
+    tag = uuid.uuid4().hex[:8]
+    await _made(world, a, f"{tag} paged", "server", custom={key: str(a.tech_a)})
+    await _made(world, a, f"{tag} other", "server", custom={key: str(a.lead)})
+    await _made(world, a, f"{tag} quiet", "server")
+    tech, lead = str(a.tech_a), str(a.lead)
+
+    async def counted(op: str, value: Any = None) -> Any:  # noqa: ANN401 - JSON value; response
+        condition: dict[str, Any] = {"field": f"custom.{key}", "op": op}
+        if value is not None:
+            condition["value"] = value
+        mine = {"field": "name", "op": "starts_with", "value": tag}
+        definition = {"entity": "cmdb_ci", "filter": {"and": [mine, condition]}}
+        return await world.call(
+            "POST",
+            "/reports/run",
+            a,
+            a.admin,
+            json={"definition": {**definition, "measures": ["count"]}, "language": "en"},
+            headers=_new(),
+        )
+
+    for op, value, expected in (
+        ("eq", tech, 1),
+        ("eq", tech.upper(), 1),
+        ("ne", tech, 2),
+        ("in", [tech, lead], 2),
+        ("not_in", [tech], 2),
+        ("is_null", None, 1),
+        ("eq", str(uuid.uuid4()), 0),
+    ):
+        ran = await counted(op, value)
+        assert ran.status_code == 200, (op, ran.text)
+        assert ran.json()["totals"] == [expected], (op, value)
+    for op, value in (("eq", "not-a-person"), ("in", [tech, "nope"]), ("gt", tech)):
+        refused = await counted(op, value)
+        assert refused.status_code == 422, (op, refused.text)

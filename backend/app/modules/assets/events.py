@@ -117,6 +117,26 @@ class AssetLoanChanged(DomainEvent):
     site_id: uuid.UUID | None = None
 
 
+class AssetLoanMoved(DomainEvent):
+    """A merge moved an open loan's asset to the asset kept (REQ-AST-052, R1). IDs only.
+
+    A new event type, not a new `change` of `assets.loan.changed`: a value added to that Literal
+    would change a published schema (tooling/event_schemas.py). The same screens refresh.
+    """
+
+    event_type: ClassVar[str] = "assets.loan.moved"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "asset_loan"
+
+    loan_id: uuid.UUID
+    borrower_id: uuid.UUID
+    from_asset_id: uuid.UUID
+    to_asset_id: uuid.UUID
+    merge_id: uuid.UUID
+    department_id: uuid.UUID | None = None
+    site_id: uuid.UUID | None = None
+
+
 class WarrantyEnding(DomainEvent):
     """An asset's warranty ends within the tenant's notice days (REQ-AST-059 AC2), once per date."""
 
@@ -220,6 +240,23 @@ class AssetBookingChanged(DomainEvent):
     borrower_id: uuid.UUID
     change: BookingChange
     loan_id: uuid.UUID | None = None
+
+
+class AssetBookingMoved(DomainEvent):
+    """A merge moved a booking to the asset kept (REQ-AST-052, R1). IDs only.
+
+    `asset_id` is the asset it now holds; `from_asset_id` the merged one (see AssetLoanMoved).
+    """
+
+    event_type: ClassVar[str] = "assets.booking.moved"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "asset_booking"
+
+    booking_id: uuid.UUID
+    asset_id: uuid.UUID
+    from_asset_id: uuid.UUID
+    borrower_id: uuid.UUID
+    merge_id: uuid.UUID
 
 
 PartAction = Literal["created", "updated", "deleted"]
@@ -410,6 +447,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     AcknowledgementChanged,
     AssetGroupChanged,
     AssetLoanChanged,
+    AssetLoanMoved,
     WarrantyEnding,
     ErasedHolderItems,
     ConsumableChanged,
@@ -417,6 +455,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     StockLow,
     StockRuleChanged,
     AssetBookingChanged,
+    AssetBookingMoved,
     AssetCostChanged,
     AssetNoteChanged,
     LabelRequested,

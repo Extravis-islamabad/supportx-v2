@@ -12,6 +12,7 @@ import {
 import { textIn, useAppearance, useLabel, useLicence, useLiveAnnouncementFeed } from '@supportx/ui';
 
 import { useDebounced } from '../useDebounced';
+import { useRememberSearch } from './knowledge/visit';
 
 // The groups in their default order (D-143); the portal settings choose which and in what order.
 const GROUPS = ['items', 'articles', 'announcements', 'requests'] as const;
@@ -81,6 +82,7 @@ export function SearchPage() {
   const on = (g: Group) => order.includes(g);
   const items = useCatalogSearch(catalog && on('items') ? q : '');
   const articles = usePortalArticleSearch(on('articles') ? q : '', locale);
+  useRememberSearch(on('articles') ? q : ''); // for "Still need help?" (REQ-KB-083)
   const feed = useLiveAnnouncementFeed(licence.has('incident'));
   const incidents = usePortalIncidents({ q: q === '' ? undefined : q });
   const requests = usePortalRequests(undefined);
@@ -95,11 +97,11 @@ export function SearchPage() {
       detail: textIn(item.summaries, locale),
       to: `/catalog/items/${item.id}`,
     })),
-    // The portal's article page comes with WP-034 (lane C): titles and summaries until then.
     articles: (articles.data ?? []).map((row) => ({
       key: row.id,
       title: <bdi dir="auto">{row.title}</bdi>,
       detail: <span dir="ltr">{row.display_id}</span>,
+      to: `/knowledge/articles/${row.id}`, // WP-060 S2: the portal's article page
     })),
     announcements:
       q === ''

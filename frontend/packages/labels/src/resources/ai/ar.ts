@@ -2,7 +2,9 @@ import type { LabelResource } from '../en';
 
 // ai labels (see ../README.md).
 export const ar: LabelResource = {
-  'ai.summary.check': 'تحقّق منه مقابل المحادثة قبل الاعتماد عليه.',
+  'ai.in_progress': 'جارٍ الكتابة…',
+  'ai.notice.can_be_wrong': 'قد يخطئ الذكاء الاصطناعي. تحقّق منه قبل الاعتماد عليه.',
+  'ai.stop': 'إيقاف',
   'ai.summary.empty': 'لا يوجد ملخص بعد. لخّص المحادثة بالذكاء الاصطناعي.',
   'ai.summary.includes_private': 'يشمل الملاحظات الخاصة',
   'ai.summary.made_by': 'كتبه الذكاء الاصطناعي ({{model}})، {{when}}',
@@ -138,6 +140,9 @@ export const ar: LabelResource = {
   'permission.ai.manage': 'إدارة الذكاء الاصطناعي',
   'permission.ai.manage.description':
     'تشغيل الذكاء الاصطناعي وميزاته أو إيقافها، واختيار الإخفاء ومدة الاحتفاظ بنصوص طلبات الذكاء الاصطناعي.',
+  'permission.ai.use_writing': 'استخدام مساعدة الكتابة والملخصات',
+  'permission.ai.use_writing.description':
+    'صياغة الردود وتحسينها وتلخيص المحادثات بالذكاء الاصطناعي في السجلات التي يمكن لهذا الدور الرد عليها أو قراءتها.',
   // AI gateway (WP-037).
   'permission.ai.view_logs': 'عرض سجل الذكاء الاصطناعي',
   'permission.ai.view_logs.description':

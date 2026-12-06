@@ -11,7 +11,9 @@ in-process stand-in (tests/monetx_fake.py) behind the client's transport. Covers
   breaker answers `unknown` with `monitoring_unreachable`; without the licence feature every CI
   is `unmonitored` and MonetX is never asked; an address egress refuses is
   `monitoring_address_blocked`;
-- the health event carries the state code only.
+- the health event carries the state code only;
+- a read-only tenant's topology import is skipped by the schedule and resumes on restore
+  (D-201, ADR-055: it changes CIs in the background, so it pauses).
 """
 
 import json
@@ -42,6 +44,7 @@ from tests.db.test_files_api import audit_actions
 from tests.db.test_incidents_api import Org, World
 from tests.db.test_users_api import seed_users
 from tests.monetx_fake import FakeMonetX
+from tests.read_only import make_read_only
 
 __all__ = ["module_world", "shared_world"]  # the fixtures, re-used
 pytestmark = [pytest.mark.db, MODULE_LOOP]
@@ -332,6 +335,22 @@ async def test_the_import_makes_cis_keeps_a_persons_edit_and_never_deletes(
     states = await world.call("GET", "/cmdb/ci-states", a, a.admin)
     category = {s["id"]: s["category"] for s in states.json()["items"]}
     assert category[ci["state_id"]] == "end_of_life"
+
+
+async def test_a_read_only_tenants_topology_is_skipped_then_runs_on_restore(
+    world: World, monetx: FakeMonetX, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    a = world.a
+    monetx.devices = [{"id": "d1", "name": "core-sw-ro", "kind": "switch"}]
+    created = (await _add(world, a)).json()
+    await _run_now(world, a, created["id"])
+    db, settings = world.app.state.db, world.app.state.settings
+    with monkeypatch.context() as patch:
+        make_read_only(patch, world.app.state.entitlements, a.tenant)
+        await topology.topology_schedule(db, settings)
+        assert await _devices(world, a) == {}  # skipped: nothing read, no CI made
+    await topology.topology_schedule(db, settings)  # restored: the waiting run goes ahead
+    assert set(await _devices(world, a)) == {"d1"}
 
 
 async def test_only_links_the_import_made_are_ever_removed(

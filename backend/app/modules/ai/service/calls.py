@@ -119,3 +119,15 @@ async def purge_sweep(database: Database, settings: Settings) -> None:
             cleared = await purge_text(session)
         if cleared:
             log.info("ai_call_text_purged", tenant_id=str(tenant), calls=cleared)
+
+
+# A person pressing Stop is not a failure (the coordinator, 2026-12-03): anything that counts or
+# alerts on failed calls (the AI log's views, outcome reports, metrics) asks this, never
+# `status == "failed"` alone. Logged as failed + ai_stopped until a "stopped" status (post-R1).
+STOPPED = "ai_stopped"
+FAILURE_EXCLUDED = frozenset({STOPPED})
+
+
+def is_failure(status: str, error_code: str | None) -> bool:
+    """Whether a logged call counts as a failure (a stopped one never does)."""
+    return status == "failed" and error_code not in FAILURE_EXCLUDED

@@ -224,7 +224,11 @@ async def test_a_stale_edit_gets_an_explained_conflict(world: World) -> None:
 
 
 async def test_technicians_take_seats(world: World) -> None:
-    """A technician added beyond the licence is refused (D-092; REQ-ADM-002)."""
+    """A technician added beyond the licence is refused (D-092; REQ-ADM-002).
+
+    REQ-ADM-009: AC1, technician access beyond the seats is refused (new or promoted), and
+    requesters are not counted; AC2, deactivating a technician frees the seat at once.
+    """
     conn = await asyncpg.connect(world.db.migrator_url)
     try:
         await conn.execute(
@@ -246,12 +250,27 @@ async def test_technicians_take_seats(world: World) -> None:
         headers={"If-Match": f'"{requester["version"]}"'},
     )
     assert problem(promoted) == (403, "technician_limit_reached")
+    # AC2: deactivating a technician frees the seat at once; the new technician then fits.
+    current = await world.call("GET", f"/users/{world.a.tech}", world.a)
+    freed = await world.call(
+        "POST",
+        f"/users/{world.a.tech}/deactivate",
+        world.a,
+        headers={"If-Match": f'"{current.json()["version"]}"'},
+    )
+    assert freed.status_code == 200, freed.text
+    fits = await world.person(world.a, email="t2@a.test", user_type="technician")
+    assert fits.status_code == 201, fits.text
 
 
 async def test_deactivate_ends_sessions_and_keeps_roles_reactivate_keeps_what_is_confirmed(
     world: World,
 ) -> None:
-    """REQ-ADM-005: deactivation removes nothing; reactivation keeps only confirmed access."""
+    """REQ-ADM-005: deactivation removes nothing; reactivation keeps only confirmed access.
+
+    REQ-ADM-010: AC1, the deactivated technician's sessions are ended at once; AC3,
+    reactivating lists the roles they had and restores only those confirmed.
+    """
     org = world.a
     me = await world.call("GET", f"/users/{org.tech}", org)
     version = me.json()["version"]
@@ -442,6 +461,40 @@ async def test_csv_import_creates_updates_and_reports_rows(world: World) -> None
         assert all(r["content"] is None for r in kept)
     finally:
         await conn.close()
+
+
+async def test_a_read_only_tenant_s_queued_people_import_is_refused_and_another_runs(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-201, ADR-055: a queued import is refused while the licence is read-only (Refuse), with
+    the labelled code, and nobody is created; a writable tenant's import in the same run goes."""
+    from app.shared import tenants  # noqa: PLC0415 - patched for this test only
+
+    a, b = world.a, world.b
+
+    async def state(tenant: uuid.UUID, _session: object) -> tenants.WriteState:
+        if tenant == a.tenant:
+            return tenants.WriteState(writable=False, state="read_only", reason="suspended")
+        return tenants.WriteState(writable=True, state="active")
+
+    monkeypatch.setattr(tenants, "_write_state", [state])
+    monkeypatch.setattr(tenants, "_last_seen", {})
+    mark = uuid.uuid4().hex[:6]
+    started = {}
+    for org in (a, b):
+        csv = f"First name,Email\nPaused,p{mark}@{'a' if org is a else 'b'}.test\n".encode()
+        made = await world.call(
+            "POST", "/people-imports", org, params={"name": "people.csv"}, content=csv
+        )
+        assert made.status_code == 201, made.text
+        started[org.tenant] = made.json()["id"]
+    await _run_imports(world)
+    refused = (await world.call("GET", f"/people-imports/{started[a.tenant]}", a)).json()
+    assert (refused["status"], refused["failure"]) == ("failed", "read_only_mode")
+    nobody = await world.call("GET", "/users", a, params={"q": f"p{mark}@a.test"})
+    assert nobody.json()["items"] == []
+    ran = (await world.call("GET", f"/people-imports/{started[b.tenant]}", b)).json()
+    assert (ran["status"], ran["created_count"]) == ("done", 1)
 
 
 async def test_excel_import_and_rows_beyond_the_seats_are_refused(world: World) -> None:

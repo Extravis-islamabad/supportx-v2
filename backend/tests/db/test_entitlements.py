@@ -233,6 +233,64 @@ async def test_read_only_tenant_keeps_reading_but_cannot_change_users(
     assert (await client.get("/api/v1/entitlements", headers=headers)).json()["writable"] is False
 
 
+PAUSED = [
+    "reports",
+    "surveys",
+    "ai",
+    "automations",
+    "topology_import",
+    "reminders",
+    "queued_jobs",
+    "sla_actions",
+]
+
+
+async def _admin_and_tech(
+    db: ThrowawayDatabase, name: str, expired_at: datetime | None = None
+) -> tuple[dict[str, str], dict[str, str]]:
+    tenant = await create_tenant(db.migrator_url, name, edition="enterprise")
+    admin_id, tech_id = await seed_users(
+        db, tenant, [{"user_type": "technician"}, {"user_type": "technician"}]
+    )
+    await assign_system_role(db.admin_url, tenant, admin_id, "tenant_admin")
+    if expired_at is not None:
+        await set_term(db, tenant, expires_at=expired_at, grace_days=14)
+    return as_user(tenant, admin_id), as_user(tenant, tech_id, "technician")
+
+
+async def test_the_paused_list_is_empty_while_writable_and_for_licence_admins_only(
+    client: AsyncClient, migrated_db: ThrowawayDatabase
+) -> None:
+    """ADR-055 §8 (D-201): one banner for admins with what is paused; nothing while writable."""
+    admin, tech = await _admin_and_tech(migrated_db, "Writable")
+    writable = await client.get("/api/v1/entitlements/paused", headers=admin)
+    assert writable.status_code == 200, writable.text
+    assert writable.json() == {
+        "writable": True,
+        "state": "active",
+        "state_reason": None,
+        "paused": [],
+    }
+    refused = await client.get("/api/v1/entitlements/paused", headers=tech)
+    assert (refused.status_code, refused.json()["code"]) == (403, "permission_denied")
+
+
+async def test_the_paused_list_names_every_category_while_read_only(
+    client: AsyncClient, migrated_db: ThrowawayDatabase
+) -> None:
+    admin, tech = await _admin_and_tech(migrated_db, "Lapsed paused", NOW - timedelta(days=60))
+    read_only = await client.get("/api/v1/entitlements/paused", headers=admin)
+    assert read_only.status_code == 200, read_only.text
+    assert read_only.json() == {
+        "writable": False,
+        "state": "read_only",
+        "state_reason": "expired",
+        "paused": PAUSED,
+    }
+    refused = await client.get("/api/v1/entitlements/paused", headers=tech)
+    assert (refused.status_code, refused.json()["code"]) == (403, "permission_denied")
+
+
 async def set_term(
     db: ThrowawayDatabase, tenant: uuid.UUID, *, expires_at: datetime, grace_days: int
 ) -> None:

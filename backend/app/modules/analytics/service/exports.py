@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import IO, Any, Protocol
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -34,13 +34,19 @@ from app.core.database import Database
 from app.core.errors import AppError, Conflict, NotFound, PermissionDenied, ValidationFailed
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
+from app.modules.analytics.domain import people
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.measures import MeasureSpec, Unit
 from app.modules.analytics.domain.tables import CellKind, ChartData, Column, PdfInput, Value
 from app.modules.analytics.events import ReportExportFinished, ReportExportRequested
 from app.modules.analytics.infra.models import ReportExport
 from app.modules.analytics.infra.writers import CsvSink, XlsxSink
-from app.modules.analytics.service.compiler import CompiledReport, compile_report
+from app.modules.analytics.service.anonymity import audit_anonymous_run
+from app.modules.analytics.service.compiler import (
+    CompiledReport,
+    compile_report,
+    withhold_small_groups,
+)
 from app.modules.analytics.service.naming import Namer, field_label, measure_label
 from app.modules.analytics.service.runner import resolve_provider
 from app.modules.audit import WORKER, AuditActorType, record
@@ -55,6 +61,7 @@ from app.shared.storage import ObjectStorage, StorageNotConfigured, StorageUnava
 log = get_logger(__name__)
 
 FIELD_NOT_PERMITTED = "field_not_permitted"  # ADR-047 §5: the compiler's refusal code
+PEOPLE_NOT_PERMITTED = people.NOT_PERMITTED  # REQ-DSH-040: measures about one person
 EXPORT = "reports.export"
 FORMATS = ("csv", "xlsx", "pdf")
 CONTENTS = ("summary", "records")
@@ -244,8 +251,12 @@ class _Job:
     async def summary(self) -> tuple[list[Column], list[list[Value]], list[Value]]:
         """The report's groups and measures as on screen, with the totals row."""
         groups = self.compiled.groups
-        records = (await self.rs.execute(self.compiled.grouped)).all() if groups else []
-        totals = (await self.rs.execute(self.compiled.totals)).one()
+        found = (await self.rs.execute(self.compiled.grouped)).all() if groups else []
+        # D-199: an export never shows what the screen withholds.
+        shown = withhold_small_groups(
+            self.compiled, found, (await self.rs.execute(self.compiled.totals)).one()
+        )
+        records, totals = shown.rows, shown.totals
         for index, group in enumerate(groups):
             await self.namer.prepare(group.field, group.dimension, [r[index] for r in records])
         entity = self.source.entity
@@ -300,8 +311,12 @@ class _Job:
         """One row per record behind the report, in grouping order, at most `limit`."""
         names = self.record_names()
         fields = self.source.fields.fields
+        where = self.compiled.where
+        if self.source.small_groups is not None:
+            # D-199: one row is one person's answer; protected answers are never listed.
+            where = and_(where, self.source.small_groups.counted.is_(None))
         statement = (
-            self.source.rows.where(self.compiled.where)
+            self.source.rows.where(where)
             .with_only_columns(*[fields[n].column for n in names], maintain_column_froms=True)
             .order_by(*self._record_order(names))
             .limit(limit)
@@ -473,11 +488,24 @@ async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | 
         # Built with this person's rights: a report they may not run (assets' money without
         # view_financials, a field their roles hide or mask) is theirs alone to miss; a
         # schedule's other recipients still get it.
+        # A per-person report (REQ-DSH-040) is the same: theirs alone to miss, a skipped copy.
         return (
             FIELD_NOT_PERMITTED
-            if error.instance_code == FIELD_NOT_PERMITTED
+            if error.instance_code in {FIELD_NOT_PERMITTED, PEOPLE_NOT_PERMITTED}
             else "report_not_allowed"
         )
+    if compiled.zone is not None and compiled.zone != zone.key:  # anonymous results: the tenant's
+        zone = ZoneInfo(compiled.zone)
+        now = now.astimezone(zone)
+    # D-202: every file over anonymous survey results is audited, as the person it is built for.
+    await audit_anonymous_run(
+        session,
+        definition=definition,
+        source=source,
+        facts=WORKER,
+        via="file",
+        actor=(AuditActorType.PERSON, row.requested_by),
+    )
     namer = Namer(session, source.entity, row.language, zone)
     header = _header_lines(row, now, zone)
     # The reporting transaction is opened by build_export; rs is set there.

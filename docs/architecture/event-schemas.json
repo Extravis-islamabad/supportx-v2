@@ -392,6 +392,91 @@
         "type": "object"
       }
     },
+    "analytics.report_email.requested": {
+      "1": {
+        "description": "Someone emailed a report now (REQ-RPT-057); the worker sends each recipient their copy.\n\nCodes and IDs, and the sender's optional note (it goes into the mails as written).",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "email_id": {
+            "format": "uuid",
+            "title": "Email Id",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "recipient_groups": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Recipient Groups",
+            "type": "array"
+          },
+          "recipient_users": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Recipient Users",
+            "type": "array"
+          },
+          "report_ref": {
+            "title": "Report Ref",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "email_id",
+          "owner_id",
+          "report_ref",
+          "title",
+          "format",
+          "content",
+          "time_zone",
+          "message",
+          "recipient_users",
+          "recipient_groups"
+        ],
+        "title": "ReportEmailRequested",
+        "type": "object"
+      }
+    },
     "analytics.report_export.finished": {
       "1": {
         "description": "An export is ready or failed (`problem` says why).",
@@ -1082,6 +1167,47 @@
         "type": "object"
       }
     },
+    "assets.booking.moved": {
+      "1": {
+        "description": "A merge moved a booking to the asset kept (REQ-AST-052, R1). IDs only.\n\n`asset_id` is the asset it now holds; `from_asset_id` the merged one (see AssetLoanMoved).",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "booking_id": {
+            "format": "uuid",
+            "title": "Booking Id",
+            "type": "string"
+          },
+          "borrower_id": {
+            "format": "uuid",
+            "title": "Borrower Id",
+            "type": "string"
+          },
+          "from_asset_id": {
+            "format": "uuid",
+            "title": "From Asset Id",
+            "type": "string"
+          },
+          "merge_id": {
+            "format": "uuid",
+            "title": "Merge Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "asset_id",
+          "from_asset_id",
+          "borrower_id",
+          "merge_id"
+        ],
+        "title": "AssetBookingMoved",
+        "type": "object"
+      }
+    },
     "assets.bulk_job.progressed": {
       "1": {
         "description": "A bulk job on assets moved on (REQ-AST-051): its requester's progress, one list refresh.\n\nSent when it is queued, after each batch and when it ends. Counts only.",
@@ -1520,6 +1646,73 @@
           "change"
         ],
         "title": "AssetLoanChanged",
+        "type": "object"
+      }
+    },
+    "assets.loan.moved": {
+      "1": {
+        "description": "A merge moved an open loan's asset to the asset kept (REQ-AST-052, R1). IDs only.\n\nA new event type, not a new `change` of `assets.loan.changed`: a value added to that Literal\nwould change a published schema (tooling/event_schemas.py). The same screens refresh.",
+        "properties": {
+          "borrower_id": {
+            "format": "uuid",
+            "title": "Borrower Id",
+            "type": "string"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Department Id"
+          },
+          "from_asset_id": {
+            "format": "uuid",
+            "title": "From Asset Id",
+            "type": "string"
+          },
+          "loan_id": {
+            "format": "uuid",
+            "title": "Loan Id",
+            "type": "string"
+          },
+          "merge_id": {
+            "format": "uuid",
+            "title": "Merge Id",
+            "type": "string"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Site Id"
+          },
+          "to_asset_id": {
+            "format": "uuid",
+            "title": "To Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loan_id",
+          "borrower_id",
+          "from_asset_id",
+          "to_asset_id",
+          "merge_id"
+        ],
+        "title": "AssetLoanMoved",
         "type": "object"
       }
     },
@@ -2735,6 +2928,34 @@
         "type": "object"
       }
     },
+    "cmdb.baseline.changed": {
+      "1": {
+        "description": "A CI baseline was saved or deleted (WP-053 S7b; IDs and the action only, never its name).",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "baseline_id": {
+            "format": "uuid",
+            "title": "Baseline Id",
+            "type": "string"
+          },
+          "ci_id": {
+            "format": "uuid",
+            "title": "Ci Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseline_id",
+          "ci_id",
+          "action"
+        ],
+        "title": "BaselineChanged",
+        "type": "object"
+      }
+    },
     "cmdb.business_view.changed": {
       "1": {
         "description": "A business view was created, changed or removed (WP-053 S2; field names only).",
@@ -3751,6 +3972,54 @@
         "type": "object"
       }
     },
+    "identity_access.sign_in_addresses.changed": {
+      "1": {
+        "description": "A tenant's sign-in addresses changed state (#579 part 2, D-190): codes only, no hosts.\n\n`pending` when its wanted addresses moved; then the registration job's outcome. `failing`\nafter `FAILING_AFTER` consecutive failed runs (D-190 condition 3).",
+        "properties": {
+          "added": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "failing": {
+            "title": "Failing",
+            "type": "boolean"
+          },
+          "removed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Removed",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "registered",
+              "failed",
+              "refused",
+              "drift"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "title": "Tenant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "state",
+          "failing"
+        ],
+        "title": "SignInAddressesChanged",
+        "type": "object"
+      }
+    },
     "identity_access.sign_in_secret.expiring": {
       "1": {
         "description": "A sign-in certificate or client secret is about to run out, or has (REQ-SEC-011).\n\nWP-057 S2b-2: the tenant's admins are told, once per threshold (30, 7, 1 days; 0 = run out).\nIDs and codes only: the provider, which kind of item, the threshold and the date.",
@@ -4615,7 +4884,7 @@
     },
     "knowledge.article.workflow": {
       "1": {
-        "description": "A step of an article's review life (D-108 (5)), for notifications and live screens.\n\nSteps: submitted, approved, rejected, withdrawn, reviewed (\"still correct\"), deleted, restored.",
+        "description": "A step of an article's review life (D-108 (5)), for notifications and live screens.\n\nSteps: submitted, approved, rejected, withdrawn, reviewed (\"still correct\"), deleted, restored,\nreview due, and the advance reminders review soon and expiry soon (WP-060 S4, REQ-KB-036).",
         "properties": {
           "article_id": {
             "format": "uuid",
@@ -4663,6 +4932,19 @@
             "title": "Topic Id",
             "type": "string"
           },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Version Id"
+          },
           "version_number": {
             "anyOf": [
               {
@@ -4686,6 +4968,66 @@
           "readers_affected"
         ],
         "title": "KbArticleWorkflow",
+        "type": "object"
+      }
+    },
+    "knowledge.import.progressed": {
+      "1": {
+        "description": "An article import moved on (REQ-KB-088): its importer's screen updates live.\n\nSent when it is queued, after each batch and when it ends (a dry run ends `checked`).\nIDs and counts only.",
+        "properties": {
+          "created_count": {
+            "title": "Created Count",
+            "type": "integer"
+          },
+          "failed_count": {
+            "title": "Failed Count",
+            "type": "integer"
+          },
+          "import_id": {
+            "format": "uuid",
+            "title": "Import Id",
+            "type": "string"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "checked",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "updated_count": {
+            "title": "Updated Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "import_id",
+          "requested_by",
+          "status",
+          "processed",
+          "total",
+          "created_count",
+          "updated_count",
+          "failed_count"
+        ],
+        "title": "KbImportProgressed",
         "type": "object"
       }
     },
@@ -4759,6 +5101,45 @@
           "source"
         ],
         "title": "KbLinkSaved",
+        "type": "object"
+      }
+    },
+    "knowledge.reminder.digest": {
+      "1": {
+        "description": "One owner's advance reminders of one day, as one message (REQ-KB-036 AC2; WP-060 S4).\n\nSent instead of single reminders when an owner has more than five in a day, claimed once per\nowner and day. Counts per kind only, never titles or article IDs (rule c): the link opens the\nconsole list, which reads the articles with the owner's own rights.",
+        "properties": {
+          "day": {
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "digest_id": {
+            "format": "uuid",
+            "title": "Digest Id",
+            "type": "string"
+          },
+          "expiry_soon": {
+            "title": "Expiry Soon",
+            "type": "integer"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "review_soon": {
+            "title": "Review Soon",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "digest_id",
+          "owner_id",
+          "day",
+          "review_soon",
+          "expiry_soon"
+        ],
+        "title": "KbReminderDigest",
         "type": "object"
       }
     },
@@ -4872,12 +5253,17 @@
     },
     "knowledge.vote.saved": {
       "1": {
-        "description": "Someone voted on whether an article helped, or changed their vote (REQ-KB-069).\n\nNo person, answer or comment: the article page refetches the counts with its reader's rights.",
+        "description": "Someone voted on whether an article helped, or changed their vote (REQ-KB-069).\n\nNo person, answer or comment: the article page refetches the counts with its reader's rights.\n`feedback` is true when this save is news for the article's owner (REQ-KB-070: a \"no\" with a\nnew or changed comment, `domain.feedback.tells_owner`); the voter is the envelope's actor.",
         "properties": {
           "article_id": {
             "format": "uuid",
             "title": "Article Id",
             "type": "string"
+          },
+          "feedback": {
+            "default": false,
+            "title": "Feedback",
+            "type": "boolean"
           },
           "version_id": {
             "format": "uuid",
@@ -4918,6 +5304,66 @@
           "changed_fields"
         ],
         "title": "EntitlementChanged",
+        "type": "object"
+      }
+    },
+    "licensing.expiry_warning.raised": {
+      "1": {
+        "description": "The licence ends within 30, 7 or 1 days (REQ-ADM-110): tenant admins are told once.\n\nThe day count and the end date only. `claim_id`: domain.warnings.expiry_claim_key.",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "days_left",
+          "expires_at"
+        ],
+        "title": "LicenceExpiryWarning",
+        "type": "object"
+      }
+    },
+    "licensing.limit_warning.raised": {
+      "1": {
+        "description": "A counted limit reached 90 % use (REQ-ADM-110 AC1): tenant admins are told once.\n\nCounts only. `claim_id` is the once-only key (domain.warnings.limit_claim_key).",
+        "properties": {
+          "claim_id": {
+            "format": "uuid",
+            "title": "Claim Id",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "limit_key": {
+            "title": "Limit Key",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "claim_id",
+          "limit_key",
+          "used",
+          "limit"
+        ],
+        "title": "LicenceLimitWarning",
         "type": "object"
       }
     },
@@ -5147,6 +5593,95 @@
           "state"
         ],
         "title": "HealthChanged",
+        "type": "object"
+      }
+    },
+    "monitoring_integrations.policy.changed": {
+      "1": {
+        "description": "A connection's problem policy was added, changed or removed (never its rules' contents).",
+        "properties": {
+          "change": {
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "policy_id": {
+            "format": "uuid",
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "connection_id",
+          "policy_id",
+          "change",
+          "enabled",
+          "version"
+        ],
+        "title": "PolicyChanged",
+        "type": "object"
+      }
+    },
+    "monitoring_integrations.problem.handled": {
+      "1": {
+        "description": "A MonetX problem's version was handled (WP-053 S7a): IDs and the decision code only.",
+        "properties": {
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "problem_id": {
+            "format": "uuid",
+            "title": "Problem Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "work_item_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Work Item Id"
+          }
+        },
+        "required": [
+          "connection_id",
+          "problem_id",
+          "version",
+          "decision"
+        ],
+        "title": "ProblemHandled",
         "type": "object"
       }
     },
@@ -7894,6 +8429,172 @@
         "type": "object"
       }
     },
+    "work_items.survey.answered": {
+      "1": {
+        "description": "A survey was answered (SV2): the level's code only, never free text or a name.",
+        "properties": {
+          "channel": {
+            "enum": [
+              "portal",
+              "mail",
+              "mobile"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "requester_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Id"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "definition_id",
+          "work_item_id",
+          "level",
+          "channel",
+          "requester_id"
+        ],
+        "title": "SurveyAnswered",
+        "type": "object"
+      }
+    },
+    "work_items.survey.sent": {
+      "1": {
+        "description": "A survey invite was made for a closed record (survey engine SV2).\n\nIDs only. `requester_id` is None for an anonymous survey: the invite keeps the person\ninternally (erasure finds by it), never in an event (Haider, 2026-11-30).",
+        "properties": {
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "invite_id": {
+            "format": "uuid",
+            "title": "Invite Id",
+            "type": "string"
+          },
+          "requester_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requester Id"
+          },
+          "version_number": {
+            "title": "Version Number",
+            "type": "integer"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_id",
+          "definition_id",
+          "version_number",
+          "work_item_id",
+          "requester_id"
+        ],
+        "title": "SurveySent",
+        "type": "object"
+      }
+    },
+    "work_items.survey_definition.changed": {
+      "1": {
+        "description": "A survey definition changed (survey engine SV1): lists and open editors refetch.\n\nIDs and codes only: never the survey's texts. `change` says what happened.",
+        "properties": {
+          "change": {
+            "enum": [
+              "created",
+              "updated",
+              "published",
+              "draft_opened",
+              "enabled",
+              "disabled",
+              "retired"
+            ],
+            "title": "Change",
+            "type": "string"
+          },
+          "definition_id": {
+            "format": "uuid",
+            "title": "Definition Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "definition_id",
+          "change",
+          "version"
+        ],
+        "title": "SurveyDefinitionChanged",
+        "type": "object"
+      }
+    },
+    "work_items.survey_settings.changed": {
+      "1": {
+        "description": "The tenant's survey settings changed (D-199): open settings pages reload. Names only.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed_fields"
+        ],
+        "title": "WorkItemSurveySettingsChanged",
+        "type": "object"
+      }
+    },
     "work_items.task.assigned": {
       "1": {
         "description": "A task was given to someone (WP-046a S1; REQ-INC-076 AC1): its owner is told.\n\nRaised when a task is made with an owner or its owner changes to another person. IDs only;\nthe notification source reads the task and its record at send time.",
@@ -8426,6 +9127,43 @@
           "groups_after"
         ],
         "title": "WorkItemRolesChanged",
+        "type": "object"
+      }
+    },
+    "work_items.work_item.source_recovered": {
+      "1": {
+        "description": "An outside problem recovered but its incident stays open (WP-053 S7a, D-050).\n\nA person has worked on it (or the tenant's closure rules held it open), so it is not resolved:\nits assignee is told (`incident.source_recovered`). IDs and codes only.",
+        "properties": {
+          "source_kind": {
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "touched",
+              "not_asked",
+              "closure_rules"
+            ],
+            "title": "Why",
+            "type": "string"
+          },
+          "work_item_id": {
+            "format": "uuid",
+            "title": "Work Item Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_item_id",
+          "type",
+          "source_kind",
+          "why"
+        ],
+        "title": "WorkItemSourceRecovered",
         "type": "object"
       }
     },

@@ -14,7 +14,7 @@ Reversible: the downgrade drops the new columns and table and narrows the outcom
 while any call holds a new outcome (rule 5h).
 
 Revision ID: 0214
-Revises: 0206 (re-pointed to main's head at its queue turn)
+Revises: 0225 (main's head at the merge of main, 2026-12-06; re-pointed again at its queue turn)
 Created: 2026-12-01
 """
 
@@ -26,7 +26,7 @@ from alembic import op
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0214"
-down_revision: str | None = "0206"  # re-pointed to main's head at its queue turn
+down_revision: str | None = "0225"  # main's head now (re-pointed again at its queue turn)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

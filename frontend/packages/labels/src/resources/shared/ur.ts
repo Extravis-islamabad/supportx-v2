@@ -334,6 +334,7 @@ export const ur: LabelResource = {
   // WP-040: the connector catalogue.
   'nav.admin_integrations': 'انٹیگریشنز',
   'nav.admin_knowledge': 'نالج',
+  'nav.admin_knowledge_import': 'مضامین درآمد کریں',
   'nav.admin_licence': 'لائسنس اور پلان',
   'nav.admin_mail': 'میل',
   'nav.admin_notifications': 'اطلاعات',
@@ -827,6 +828,9 @@ export const ur: LabelResource = {
     'ٹائم زون، تاریخ کی شکل، ہفتے کا آغاز، مالی سال، کرنسی، زبانیں، ملک',
   'setup.page.integrations.description': 'کنیکٹرز اور ڈائریکٹریز جیسے Entra ID اور LDAP۔',
   'setup.page.integrations.keywords': 'انٹیگریشنز، کنیکٹرز، ڈائریکٹری، ہم آہنگی',
+  'setup.page.knowledge-import.description':
+    'CSV یا Excel فائل سے نالج کے مضامین درآمد کریں، پہلے آزمائشی جانچ کے ساتھ۔',
+  'setup.page.knowledge-import.keywords': 'نالج، مضامین، درآمد، CSV، Excel، اپ لوڈ، آزمائشی جانچ',
   'setup.page.knowledge.description': 'مضامین کی نمبرنگ، منظوریاں اور مضمون کی اقسام۔',
   'setup.page.knowledge.keywords': 'نالج، مضامین، منظوریاں، مضمون کی اقسام، نمبرنگ، سابقہ',
   'setup.page.licence.description':

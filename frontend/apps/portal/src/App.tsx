@@ -27,6 +27,7 @@ import {
 
 import { PublicApprovalPage } from './pages/approvals/PublicApprovalPage';
 import { StopMailsPage } from './pages/StopMailsPage';
+import { PublicSurveyPage } from './pages/surveys/PublicSurveyPage';
 
 import { createRouter } from './router';
 
@@ -43,6 +44,11 @@ function isStopMails(pathname: string): boolean {
 /** The public approval page, wherever the portal is served (`/approve`, `/portal/approve`). */
 function isPublicApproval(pathname: string): boolean {
   return pathname.replace(/\/$/, '').endsWith('/approve');
+}
+
+/** A mailed survey link (D-191), wherever the portal is served (`/survey`, `/portal/survey`). */
+function isPublicSurvey(pathname: string): boolean {
+  return pathname.replace(/\/$/, '').endsWith('/survey');
 }
 
 export function App({ navigate }: AppProps) {
@@ -73,6 +79,9 @@ export function App({ navigate }: AppProps) {
             ) : isPublicApproval(window.location.pathname) ? (
               // An e-mailed approval link without sign-in (D-132): its own page, no session.
               <PublicApprovalPage />
+            ) : isPublicSurvey(window.location.pathname) ? (
+              // A mailed survey link (D-191): no session; the token is the credential.
+              <PublicSurveyPage />
             ) : (
               <SessionGate app="portal" navigate={navigate}>
                 {(session) => (
