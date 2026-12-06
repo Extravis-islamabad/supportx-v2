@@ -374,6 +374,8 @@ export const en = {
   'measure.survey_invite.count': 'Surveys sent',
   'measure.survey_invite.count.help':
     'Every real survey sending that matches the filters (test sendings never count).',
+  'measure.survey_invite.response_rate': 'Response rate',
+  'measure.survey_invite.response_rate.help': 'Share of the surveys sent that were answered.',
   'measure.survey_response.count': 'Survey responses',
   'measure.survey_response.count.help':
     'Every answered survey that matches the filters. Never who answered.',
