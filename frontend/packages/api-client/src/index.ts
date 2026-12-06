@@ -643,6 +643,14 @@ export {
 } from './domains';
 export {
   useAiSettings,
+  useAddMaskPattern,
+  useMaskingReport,
+  useMaskPatterns,
+  useRemoveMaskPattern,
+  useToggleMaskPattern,
+  useTryMaskPattern,
+  type MaskPattern,
+  type MaskReportRow,
   useAiOutcome,
   useAiSummary,
   useRefreshAiSummary,
