@@ -1,6 +1,7 @@
 # ADR-056: Related entities in reports through owner-built projections
 
-- **Status:** Proposed (2026-12-06; R1 plan item 2, slice S6). Lane B blocks (data access); the
+- **Status:** Accepted (2026-12-06; lane B's blocking review, the coordinator; R1 plan item 2,
+  slice S6). Lane B blocks (data access); the
   owning lanes agree their projections under rule 8 (lane A: work items, organisation; lane B:
   identity_access (people), assets, CMDB). Lane A's review folded in (2026-12-06).
 - **Deciders:** Haider (Product Owner), through the coordinator
@@ -71,7 +72,10 @@
    shape gives.
 6. **People (D-199):** a projection of people (requester, technician) carries a person's name
    only where D-199 and DSH-040 already allow (`check_people`), and survey sources still name
-   no one. Small-group withholding (D-199) applies to the joined result as to any report.
+   no one. The person projection (identity_access's) carries the name only (D-180: never an
+   e-mail address, phone, username or identity-provider subject). An erased person (D-171)
+   shows the app's placeholder, never the old name, including in reports saved earlier;
+   deactivated people keep their names. Small-group withholding (D-199) applies to the joined result as to any report.
 7. **Depth:** one hop from the base entity in R1 (`requester.department`, not
    `requester.department.head`). Deeper paths are later.
 
