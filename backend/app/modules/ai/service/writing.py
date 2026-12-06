@@ -21,6 +21,7 @@ from typing import Literal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound, ValidationFailed
+from app.modules.ai.domain.features import input_limit
 from app.modules.ai.domain.prompts import REPLY_SHAPE, RULES
 from app.modules.ai.service.conversations import ConversationText, conversation_source
 from app.modules.ai.service.gateway import AiAnswer, Gateway, Record
@@ -28,7 +29,7 @@ from app.modules.ai.service.knowledge_source import SOURCE_TYPE as ARTICLE
 from app.modules.ai.service.knowledge_source import article_texts, readable_by
 from app.modules.ai.service.providers import Message
 from app.modules.ai.service.settings import settings_row, summary_sources
-from app.modules.ai.service.summaries import prompt_text
+from app.modules.ai.service.summaries import prompt_parts
 from app.modules.identity_access import Subject, subject_for
 
 Mode = Literal["draft", "improve"]
@@ -130,6 +131,9 @@ class GatewayCall:
     record: Record
     names: tuple[str, ...]
     max_tokens: int
+    # REQ-AI-017: the record's conversation was over the feature's input limit; only its newest
+    # part was sent, and the answer says so.
+    truncated: bool = False
 
 
 async def prepare(  # noqa: PLR0913 - the request's parts, explicit
@@ -164,12 +168,13 @@ async def prepare(  # noqa: PLR0913 - the request's parts, explicit
     if reply and language is None and conversation.requester_language in LANGUAGE_NAMES:
         language = conversation.requester_language
     articles = await _articles(session, subject, gateway, conversation) if reply else []
+    record_text, truncated = prompt_parts(conversation, input_limit(FEATURES[mode]))
     return GatewayCall(
         feature=FEATURES[mode],
         messages=messages_for(
             mode=mode,
             kind=kind,
-            record_text=prompt_text(conversation),
+            record_text=record_text,
             instruction=(instruction or "").strip()[:INSTRUCTION_MAX] or None,
             text=(text or "").strip()[:TEXT_MAX] or None,
             style=style,
@@ -182,6 +187,7 @@ async def prepare(  # noqa: PLR0913 - the request's parts, explicit
         # masked call would send "Ali" in the clear; caught by the context test).
         names=(*conversation.names, *_first_name(conversation.requester)),
         max_tokens=700,
+        truncated=truncated,
     )
 
 
@@ -212,6 +218,7 @@ async def write(  # noqa: PLR0913 - the request's parts, explicit
         record=call.record,
         names=call.names,
         max_tokens=call.max_tokens,
+        truncated=call.truncated,
     )
 
 

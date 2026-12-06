@@ -6,6 +6,10 @@
 #      the CRD schemas (CloudNativePG, Gateway API, Prometheus Operator) from a pinned catalog
 #   3. the single-node output is compared with the committed golden file, so every change to
 #      what customers would install shows up in review (UPDATE_GOLDEN=1 rewrites it)
+#   4. the same for the on-prem monitoring chart (deploy/helm/supportx-monitoring, WP-014b) per
+#      profile, with its own golden file, release-size budget, air-gap check and alert-rule check
+#   5. no profile's pods (either chart) carry a secret as a literal env value
+#      (deploy/scripts/check-secret-env.py)
 #
 # Rendered manifests are left in $CHART_RENDER_DIR (default: a temp dir) for the Trivy config scan.
 set -euo pipefail
@@ -125,6 +129,18 @@ echo "HA: every multi-copy component has a PodDisruptionBudget and anti-affinity
 { grep -q '{name: ndots, value: "1"}' "$OUT/ha.yaml" && grep -q 'supportx-valkey-headless\.\$DOMAIN' "$OUT/ha.yaml"; } ||
   { echo "HA: Valkey needs its dnsConfig (ndots 1) and fully qualified peer names"; exit 1; }
 echo "HA: Valkey resolves fully qualified peer names with short lookups"
+# HA Valkey metrics (WP-014b): each pod runs redis_exporter on 9121 (port `metrics`) beside the
+# server, over TLS to its own server, its password from the Secret; the bundled single-node
+# Valkey keeps its own chart's exporter.
+for p in ha ha-ci; do
+  vk="$(awk '/^kind: StatefulSet$/{s=1} s&&/^  name: supportx-valkey$/{f=1} /^---/{if(f)exit; s=0} f' "$OUT/$p.yaml")"
+  grep -q 'image: ghcr.io/oliver006/redis_exporter:v[0-9.]*@sha256:[0-9a-f]\{64\}$' <<<"$vk" || { echo "$p: HA Valkey needs its pinned exporter" >&2; exit 1; }
+  grep -q -- '- {name: metrics, containerPort: 9121}' <<<"$vk" || { echo "$p: the exporter serves 9121 as port metrics" >&2; exit 1; }
+  grep -q 'name: REDIS_PASSWORD$' <<<"$vk" && grep -A1 'name: REDIS_PASSWORD$' <<<"$vk" | grep -q 'secretKeyRef' ||
+    { echo "$p: the exporter's password comes from the Secret" >&2; exit 1; }
+  grep -q 'value: "rediss://localhost:6379"' <<<"$vk" || { echo "$p: the exporter speaks TLS to its own server" >&2; exit 1; }
+done
+echo "HA: every Valkey pod exports metrics on 9121 (pinned exporter, password from the Secret)"
 
 # HA SeaweedFS (D-166): the HA profile runs SeaweedFS's own replication (three masters in one raft
 # group with replication 001, three volume servers, two filers behind the app's unchanged S3
@@ -389,4 +405,97 @@ elif ! diff -u "$GOLDEN" "$OUT/single-node.installed.yaml"; then
   echo "single-node render differs from $GOLDEN: review, then UPDATE_GOLDEN=1 make chart-lint" >&2
   exit 1
 fi
+
+# --- The on-prem monitoring chart (WP-014b): its own namespace, its own golden file and budget ---
+MON="$ROOT/deploy/helm/supportx-monitoring"
+MON_NS=supportx-monitoring
+# helm template can't read the control plane's addresses: every profile states them.
+MON_API="--set networkPolicies.kubeApiCidrs={10.0.0.10/32}"
+MON_PROFILES=(
+  "single-node|-f $MON/values-single-node.yaml $MON_API"
+  "ha|-f $MON/values-ha.yaml $MON_API"
+  "ci|-f $MON/values-ci.yaml $MON_API"
+)
+mon_fail() { echo "monitoring: $*" >&2; exit 1; }
+for entry in "${MON_PROFILES[@]}"; do
+  name="monitoring-${entry%%|*}"
+  # shellcheck disable=SC2086 # the flags are meant to be split
+  args=(${entry#*|})
+  echo "== $name"
+  helm lint "$MON" --strict --namespace "$MON_NS" "${args[@]}" --quiet
+  helm template supportx-monitoring "$MON" --namespace "$MON_NS" "${args[@]}" > "$OUT/$name.yaml"
+  if command -v kubeconform >/dev/null 2>&1; then
+    cache=()
+    if [ -n "${KUBECONFORM_CACHE:-}" ]; then
+      mkdir -p "$KUBECONFORM_CACHE"
+      cache=(-cache "$KUBECONFORM_CACHE")
+    fi
+    kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" ${cache[@]+"${cache[@]}"} \
+      -schema-location default "$OUT/$name.yaml"
+  fi
+done
+MON_SN="$OUT/monitoring-single-node.yaml"
+# Its own release-size guard (the same Secret limit as above; this chart is small, so a jump
+# means data that belongs elsewhere was added).
+MON_BUDGET=250000
+MON_PKG="$(helm package "$MON" -d "$OUT" | awk '{print $NF}')"
+for name in single-node ha ci; do
+  size=$(( ($(wc -c <"$MON_PKG") + $(gzip -c "$OUT/monitoring-$name.yaml" | wc -c)) * 4 / 3 ))
+  [ "$size" -le "$MON_BUDGET" ] || mon_fail "$name: the Helm release would be about $size bytes (budget $MON_BUDGET)"
+done
+echo "monitoring: release size about $size bytes (budget $MON_BUDGET)"
+# The open-source VictoriaMetrics image, by tag and digest; no ClusterRole; the rules shipped.
+grep -q 'image: docker.io/victoriametrics/victoria-metrics:v[0-9.]*@sha256:[0-9a-f]\{64\}$' "$MON_SN" ||
+  mon_fail "VictoriaMetrics must be the open-source image pinned by tag and digest"
+grep -q 'enterprise' "$MON_SN" && mon_fail "no -enterprise image"
+grep -q '^kind: Cluster\(Role\|RoleBinding\)$' "$OUT"/monitoring-*.yaml && mon_fail "no ClusterRole in this chart (namespaced Roles only)"
+[ "$(grep -c '^kind: Role$' "$MON_SN")" = 2 ] || mon_fail "a discovery Role in the release namespace and the CloudNativePG namespace"
+for rules in "$MON"/files/rules/*.yaml; do
+  grep -q "^  $(basename "$rules"): |" "$MON_SN" || mon_fail "$(basename "$rules") missing from the rules ConfigMap"
+done
+grep -qE '^  name: .*(vmalert|alertmanager)' "$OUT"/monitoring-*.yaml && mon_fail "no vmalert or Alertmanager before A1/A3"
+# Refusals: no kube API addresses under helm template, the kubelet job (needs a ClusterRole), a
+# missing digest and an -enterprise tag.
+MON_BASE=(--namespace "$MON_NS" -f "$MON/values-single-node.yaml")
+# shellcheck disable=SC2086 # the flags are meant to be split
+helm template m "$MON" "${MON_BASE[@]}" >/dev/null 2>&1 && mon_fail "must refuse without networkPolicies.kubeApiCidrs under helm template"
+# shellcheck disable=SC2086
+helm template m "$MON" "${MON_BASE[@]}" $MON_API --set scrape.jobs.kubelet.enabled=true >/dev/null 2>&1 &&
+  mon_fail "must refuse the kubelet job (no ClusterRole yet)"
+# shellcheck disable=SC2086
+helm template m "$MON" "${MON_BASE[@]}" $MON_API --set images.victoriaMetrics.digest= >/dev/null 2>&1 &&
+  mon_fail "must refuse an image without a digest"
+# shellcheck disable=SC2086
+helm template m "$MON" "${MON_BASE[@]}" $MON_API --set images.victoriaMetrics.tag=v1.157.0-enterprise >/dev/null 2>&1 &&
+  mon_fail "must refuse an -enterprise image"
+# Air-gapped (D-038, WP-014c): with the mirror set, nothing is pulled from a public registry.
+# shellcheck disable=SC2086
+helm template supportx-monitoring "$MON" "${MON_BASE[@]}" $MON_API --set images.registry=zot.local > "$OUT/monitoring-airgap.yaml"
+grep -n 'docker\.io\|quay\.io\|ghcr\.io' "$OUT/monitoring-airgap.yaml" && mon_fail "images.registry=zot.local leaves a public registry reference"
+grep -q 'image: zot.local/victoriametrics/victoria-metrics:' "$OUT/monitoring-airgap.yaml" || mon_fail "the mirror must replace the registry"
+echo "monitoring: OSS image by digest, namespaced Roles only, rules shipped, refusals hold, air-gap clean"
+# The Python checks below run in the backend's locked environment (PyYAML); CI's chart job sets
+# it up before this script.
+command -v uv >/dev/null 2>&1 || { echo "chart-lint: uv is required (the backend's environment)" >&2; exit 1; }
+# Every rule has a severity, a summary and a runbook section.
+uv run --project "$ROOT/backend" python "$ROOT/deploy/scripts/check-alert-rules.py"
+# No secret as a literal env value in any profile's pods (lane A, #764): the monitoring chart's
+# discovery Roles, and anyone else who may read pods, see env values in the pod spec.
+SECRET_ENV_FILES=()
+for entry in "${PROFILES[@]}"; do SECRET_ENV_FILES+=("$OUT/${entry%%|*}.yaml"); done
+for entry in "${MON_PROFILES[@]}"; do SECRET_ENV_FILES+=("$OUT/monitoring-${entry%%|*}.yaml"); done
+uv run --project "$ROOT/backend" python "$ROOT/deploy/scripts/check-secret-env.py" "${SECRET_ENV_FILES[@]}"
+MON_GOLDEN="$MON/tests/golden/single-node.yaml"
+MON_SN_ARGS="${MON_PROFILES[0]#*|}"
+# shellcheck disable=SC2086 # the flags are meant to be split
+helm template supportx-monitoring "$MON" --namespace "$MON_NS" --skip-tests $MON_SN_ARGS > "$OUT/monitoring-single-node.installed.yaml"
+if [ "${UPDATE_GOLDEN:-0}" = "1" ]; then
+  mkdir -p "$(dirname "$MON_GOLDEN")"
+  cp "$OUT/monitoring-single-node.installed.yaml" "$MON_GOLDEN"
+  echo "golden file updated: $MON_GOLDEN"
+elif ! diff -u "$MON_GOLDEN" "$OUT/monitoring-single-node.installed.yaml"; then
+  echo "monitoring single-node render differs from $MON_GOLDEN: review, then UPDATE_GOLDEN=1 make chart-lint" >&2
+  exit 1
+fi
+
 echo "chart OK (rendered manifests in $OUT)"

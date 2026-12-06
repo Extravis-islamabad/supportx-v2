@@ -2,10 +2,10 @@
 
 A report is "per person" when a person field (every `reference="user"` dimension unless its
 source opts it out, `Dimension.is_person`) meets a protected figure: a protected measure, or a
-filter or grouping on a protected field. The protected figures are performance (the
-coordinator, 2026-12-04, until Haider rules on workload): SLA breaches and compliance, response
-and resolution times, reopens, a change's or release's outcome and timeliness. Plain workload
-("open incidents by technician") is not protected, and changing that is a line here.
+filter or grouping on a protected field. The protected figures are performance (D-204, Haider
+2026-12-04): SLA breaches and compliance, response and resolution times, reopens, a change's or
+release's outcome and timeliness, survey scores. Plain workload ("open incidents by technician")
+is not protected.
 
 Fields are protected as well as measures (lane B's review): "count where resolution_breached"
 grouped by technician gives the breach count back without naming the measure.

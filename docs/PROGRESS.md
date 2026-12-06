@@ -41,6 +41,14 @@
 
 ### Known gaps
 
+- **AI harmful-output check on staff streams (REQ-AI-022, #668; chosen, lane B and the
+  coordinator 2026-12-06):** staff streams: the word list runs before every piece is sent (a
+  64-character tail held back); the model's verdict comes at the end and may withdraw text a
+  technician has already seen. Requester answers never stream (WP-059a Q6: they fail closed).
+  Why not wait for the model's verdict: it needs the whole answer, so waiting would mean no
+  streaming at all, the full generation time (up to about 46 s on the local model) before the
+  first word; the word list before every piece keeps the plainly harmful from ever being shown.
+
 - **Bulk actions on service requests** (QA10V-05, the coordinator, 2026-11-10). REQ-SR-002 gives
   requests the engine's bulk actions. The API route was already the engine's
   (`/service-requests/bulk`, the visibility-first runner); WP-047a S1 gives the requests list its
@@ -458,7 +466,7 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   - **Open product-owner questions:** for R1, A1 (Alertmanager), A3 (VictoriaMetrics components:
     vmalert, vmagent, vmalert-tool), A4 (otelcol-k8s), A5 (kube-state-metrics), A6
     (node-exporter); post-R1, A2, A8 and A9.
-  - [ ] **Follow-up (lane B), before any alert relies on them:** nothing calls
+  - [x] **Done (#763, 2026-12-06), was a follow-up before any alert relies on them:** nothing called
     `opentelemetry.metrics.set_meter_provider`, so every counter made through the global meter
     (`metrics.get_meter(...)`) is a silent no-op and never reaches `/metrics`:
     `supportx.read_only.skipped_runs` (`app/shared/tenants.py`), the files scanner-problem
@@ -471,9 +479,46 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     `audit/service/integrity.py`, `system/infra/probes.py` and `app/shared/fields/cipher.py`.
     Fix in its own PR: set the provider in the API lifespan and in
     `workers/runtime.meter()`.
+  - [~] **PR 1 (Release 1), lane B, branch `feat/wp-014b-monitoring-chart`:** a separate chart
+    `deploy/helm/supportx-monitoring` in its own namespace (SaaS doesn't install it):
+    VictoriaMetrics single-node (open-source v1.157.0, tag and digest) scraping the SupportX pods
+    (9464), Keycloak (9000), CloudNativePG (9187, operator 8080), NATS (7777) and Valkey (9121)
+    through namespaced Roles only; NetworkPolicies (ingress from its own namespace, egress
+    allow-list); 18 alert rules in five groups as data, **not evaluated yet**, each with its
+    section in [runbooks/alerts.md](runbooks/alerts.md); `make chart-lint` lints, validates and
+    golden-checks it per profile, with its own size budget, an air-gap check and the rule check
+    (`deploy/scripts/check-alert-rules.py`). Waiting for the product owner: Alertmanager (A1),
+    vmalert/vmagent/vmalert-tool (A3), kube-state-metrics and node-exporter (A5/A6). Then the
+    k3d fault test; logs, dashboards and traces after Release 1. Open: AuditVerificationFailure
+    and ClamavSignaturesStale wait for their metrics to be exported (the global OpenTelemetry
+    meter has no provider); Centrifugo and Temporal scraping need app-chart ingress
+    rules. Log: progress-log/2026-12-06-wp-014b-monitoring-chart-lane-b.md.
+  - [~] **HA Valkey exports metrics (same PR #764):** each `valkeyHa` pod runs redis_exporter
+    1.79.0 (`images.redisExporter`, tag and digest) as a `metrics` sidecar on 9121, its password
+    from the Secret, TLS to its own server. There is no readiness probe, so `ready.sh` still
+    decides the pod's readiness (`valkeyHa.exporter`). ValkeyDown now also fires when no Valkey
+    reports at all. `make chart-lint` also refuses a secret-like env name with a literal value in
+    any profile's pods (`deploy/scripts/check-secret-env.py`; lane A's review of #764).
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
+- [ ] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
+  chart):** the app chart's subchart images ignore `images.registry`. Rendered with
+  `values-single-node.yaml --set images.registry=zot.local`, these still point at the internet,
+  so an air-gapped install pulls from it and fails on day one:
+  - `docker.io/valkey/valkey:9.1.2`: the Valkey server and its init container
+    (`valkey.image.registry` / `.repository`; also the subchart's `helm test` pod);
+  - `ghcr.io/oliver006/redis_exporter:v1.79.0`: the Valkey exporter
+    (`valkey.metrics.exporter.image.registry` / `.repository`);
+  - `nats:2.15.1-alpine` (no registry, so Docker Hub): the NATS server (`nats.container.image.*`);
+  - `natsio/nats-server-config-reloader:0.24.0` (no registry): `nats.reloader.image.*`;
+  - `natsio/prometheus-nats-exporter:0.20.2` (no registry): `nats.promExporter.image.*`.
+  The subcharts each have their own global (`valkey.global.imageRegistry`,
+  `nats.global.image.registry`) that `images.registry` doesn't set, and none of these is pinned by
+  digest. Fix: feed `images.registry` into those globals, or set each path, and add digests. Add a
+  chart-lint air-gap check like the monitoring chart's: no `docker.io`, `quay.io`, `ghcr.io` or
+  registry-less image with the mirror set. The HA profile's own Valkey (`images.valkey`,
+  `images.redisExporter`) already honours the override.
 - **Goal:** Signed, verifiable releases a customer can install with no internet.
 - **Scope:** multi-arch builds on native runners (amd64, arm64); push to GHCR as **private**
   packages only; cosign signing (password-protected key in GitHub secrets, moved to a KMS before
