@@ -45,7 +45,7 @@ from app.modules.automation.domain.workflows import (
 from app.modules.automation.events import WorkflowChanged, WorkflowDeleted, WorkflowRunAsChanged
 from app.modules.automation.infra.models import Workflow, WorkflowInstance, WorkflowVersion
 from app.modules.automation.service import functions
-from app.modules.automation.service.business_rules import _invalid, person_group_problems
+from app.modules.automation.service.business_rules import invalid_fields, person_group_problems
 from app.modules.automation.service.registry import record_type as registered
 from app.modules.identity_access import (
     PolicyService,
@@ -346,7 +346,7 @@ async def save_draft(
     definition = with_kept_secrets(definition, workflow.draft)
     sealed = await _sealed_problems(session, workflow.record_type, definition)
     if sealed:  # never stored: the value of a sealed field would sit in clear in the draft
-        raise _invalid(sealed)
+        raise invalid_fields(sealed)
     problems = await problems_of(session, workflow.record_type, definition, workflow.id)
     problems += _access_problems(author, workflow.record_type, definition)
     workflow.draft = dict(definition)

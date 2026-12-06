@@ -81,7 +81,8 @@ class RuleRepository(Repository[BusinessRule]):
     model = BusinessRule
 
 
-def _invalid(problems: Sequence[tuple[str, str, Mapping[str, Any]]]) -> ValidationFailed:
+def invalid_fields(problems: Sequence[tuple[str, str, Mapping[str, Any]]]) -> ValidationFailed:
+    """The 422 for (path, code, params) problems; shared by every automation admin service."""
     return ValidationFailed(
         errors=[
             FieldError(
@@ -205,7 +206,7 @@ async def create_rule(
     cleaned, problems = await check_rule(session, values)
     problems += _author_problems(author, values)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     count = await session.scalar(
         select(func.count())
         .select_from(BusinessRule)
@@ -254,7 +255,7 @@ async def update_rule(
     problems = sealed_untouched(problems, values, ("conditions", "actions"))
     problems += _author_problems(author, merged)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     cleaned.pop("record_type")
     rule = await RuleRepository(session).update(
         rule_id, expected_version=expected_version, changes=cleaned

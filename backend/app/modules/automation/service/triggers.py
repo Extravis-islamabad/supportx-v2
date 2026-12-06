@@ -54,8 +54,8 @@ from app.modules.automation.infra.models import (
 from app.modules.automation.service import workflow_runtime
 from app.modules.automation.service.business_rules import (
     DESCRIPTION_MAX,
-    _invalid,
     _text,
+    invalid_fields,
     person_group_problems,
 )
 from app.modules.automation.service.registry import (
@@ -273,7 +273,7 @@ async def create_trigger(
     cleaned, problems = await check(session, values)
     problems += _author_problems(author, values)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     existing = await list_triggers(session, cleaned["record_type"])
     if len(existing) >= MAX_RULES:
         raise Conflict(code="too_many_rules", params={"max": MAX_RULES})
@@ -315,7 +315,7 @@ async def update_trigger(
     problems = sealed_untouched(problems, values, ("conditions", "actions"))
     problems += _author_problems(author, merged)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     cleaned.pop("record_type")
     trigger = await TriggerRepository(session).update(
         trigger_id, expected_version=expected_version, changes=cleaned
