@@ -31,9 +31,9 @@ from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
 from app.modules.analytics.service.compiler import (
     CompiledGroup,
     compile_report,
+    cut_and_withhold,
     drill_all,
     drill_filter,
-    withhold_small_groups,
 )
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType
@@ -285,10 +285,7 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         raise
     finally:
         slot.release()
-    truncated = definition.limit is not None and len(grouped) > definition.limit
-    if truncated:
-        grouped = grouped[: definition.limit]
-    shown = withhold_small_groups(compiled, grouped, totals)
+    shown, truncated = cut_and_withhold(compiled, definition.limit, grouped, totals)
     return ReportResult(
         entity=source.entity,
         list_path=source.list_path,

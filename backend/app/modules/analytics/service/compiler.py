@@ -101,6 +101,27 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     return Withheld(kept, shown, withheld, totals_withheld=hide_totals)
 
 
+def cut_and_withhold(
+    compiled: CompiledReport,
+    limit: int | None,
+    grouped: Sequence[Any],
+    totals: Any,  # noqa: ANN401 - a result row
+) -> tuple[Withheld, bool]:
+    """The rows shown after a top-N cut and D-199's rule, and whether the result was cut.
+
+    `grouped` is the grouped query's rows, one more than `limit` when there are more. Every
+    caller (the run, exports, scheduled copies) goes through here, so none shows more than
+    `limit` rows. On a protected source a cut result shows no totals at all, whatever the cut
+    groups hold: only the groups shown were checked against the floor, and the totals less them
+    would give a cut group away (lane B's reading of the leak, 2026-12-06).
+    """
+    truncated = limit is not None and len(grouped) > limit
+    shown = withhold_small_groups(compiled, grouped[:limit] if truncated else grouped, totals)
+    if truncated and compiled.minimum_group is not None:
+        shown = replace(shown, totals=tuple(None for _ in compiled.measures), totals_withheld=True)
+    return shown, truncated
+
+
 # D-202: the date conditions and groupings a whole-weeks source allows. "This week" went with
 # D-203: only closed weeks count, so it would always be empty.
 WHOLE_WEEK_OPS = frozenset({"last_week", "this_month", "last_month"})
