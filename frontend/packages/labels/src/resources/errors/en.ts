@@ -424,6 +424,8 @@ export const en = {
     "This access comes from a group mapping. It changes when the person's group changes, or when an admin removes the mapping.",
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
+  'errors.field.automation_action_needs_manage':
+    'Only someone who manages all automation can add this step: it can reach beyond this kind of record.',
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',

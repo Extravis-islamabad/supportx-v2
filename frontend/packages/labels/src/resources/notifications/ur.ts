@@ -52,6 +52,7 @@ export const ur: LabelResource = {
   'notification_area.announcement': 'اعلانات',
   'notification_area.approval_delegation': 'منظوری کی تفویضات',
   'notification_area.asset': 'اثاثے',
+  'notification_area.automation_rule': 'آٹومیشن کے اصول',
   'notification_area.break_glass': 'ہنگامی سائن اِن',
   'notification_area.change': 'تبدیلیاں',
   'notification_area.cmdb_ci': 'کنفیگریشن آئٹمز',
@@ -106,6 +107,7 @@ export const ur: LabelResource = {
   'notification_event.asset.state_changed': 'کسی اثاثے کی حالت بدل گئی',
   'notification_event.asset.stock_low': 'اسٹاک کم از کم پر',
   'notification_event.asset.warranty_expiring': 'وارنٹی جلد ختم ہو رہی ہے',
+  'notification_event.automation_rule.failing': 'ایک اصول بار بار ناکام ہو رہا ہے',
   'notification_event.break_glass.signed_in': 'ایک ہنگامی منتظم نے سائن اِن کیا',
   'notification_event.change.approval_fallback': 'تبدیلی کی منظوری جس کا کوئی فیصلہ کرنے والا نہیں',
   'notification_event.change.approval_requested': 'تبدیلی کی منظوری درکار',
@@ -247,6 +249,7 @@ export const ur: LabelResource = {
   'notification_recipient.assigned_by': 'جس نے یہ دیا',
   'notification_recipient.assignee': 'تفویض شدہ تکنیکی ماہر',
   'notification_recipient.author': 'مصنف',
+  'notification_recipient.automation_admins': 'اس قسم کے ریکارڈ کی آٹومیشن کا انتظام کرنے والے',
   'notification_recipient.borrower': 'ادھار لینے والا',
   'notification_recipient.cab': 'تبدیلی بورڈ کے ارکان',
   'notification_recipient.cab_member': 'فیصلے کا منتظر بورڈ رکن',
@@ -392,6 +395,11 @@ export const ur: LabelResource = {
     '{{ record.display_id }} کی وارنٹی {{ warranty.ends_on }} کو ختم',
   'notification_template.asset.warranty_expiring.subject':
     'وارنٹی ختم ہو رہی ہے: {{ record.display_id }} {{ record.title }}',
+  'notification_template.automation_rule.failing.body':
+    'سلام {{ recipient.name }}،\n\nاصول {{ rule.name }} ({{ rule.area }}) پچھلے {{ rule.window_minutes }} منٹ میں {{ rule.failures }} بار ناکام ہوا۔\n\nیہ دیکھنے کے لیے کہ یہ کیا نہ کر سکا، رن لاگ کھولیں: {{ record.link }}',
+  'notification_template.automation_rule.failing.in_app':
+    'اصول {{ rule.name }} ({{ rule.area }}) پچھلے {{ rule.window_minutes }} منٹ میں {{ rule.failures }} بار ناکام ہوا۔',
+  'notification_template.automation_rule.failing.subject': 'اصول ناکام ہو رہا ہے: {{ rule.name }}',
   'notification_template.break_glass.signed_in.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ record.title }} نے ہنگامی ایڈمنسٹریٹر اکاؤنٹ سے سائن اِن کیا، جو سنگل سائن آن لازمی ہونے پر بھی کام کرتا ہے۔ اگر آپ کو اس کی توقع نہیں تھی تو ابھی سائن اِن اور سیکیورٹی دیکھیں: {{ record.link }}',
   'notification_template.break_glass.signed_in.in_app':
@@ -1103,7 +1111,10 @@ export const ur: LabelResource = {
   'notification_variable.report_schedule.name': 'شیڈول › نام',
   'notification_variable.report_schedule.skipped_count': 'شیڈول › چھوڑے گئے لوگ',
   'notification_variable.requester.name': 'درخواست گزار › نام',
+  'notification_variable.rule.area': 'اصول › ریکارڈ کی قسم',
+  'notification_variable.rule.failures': 'اصول › ناکامیاں',
   'notification_variable.rule.name': 'اصول',
+  'notification_variable.rule.window_minutes': 'اصول › منٹ کے اندر',
   'notification_variable.saved_view.field': 'محفوظ منظر › وہ فیلڈ جس پر فلٹر ہے',
   'notification_variable.saved_view.name': 'محفوظ منظر › نام',
   'notification_variable.security.device': 'سائن اِن › براؤزر اور آلہ',

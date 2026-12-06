@@ -382,6 +382,8 @@ export const ar: LabelResource = {
     'هذه الصلاحية مصدرها ربط مجموعة. تتغير عندما تتغير مجموعة الشخص، أو عندما يزيل مسؤول الربط.',
   'errors.field.auto_close_needs_notifications':
     'يحتاج الإغلاق التلقائي إلى إشعارات مقدّمي الطلبات: لا توجد بعد قناة تُبلغ مقدّمي الطلبات بالحل.',
+  'errors.field.automation_action_needs_manage':
+    'لا يضيف هذه الخطوة إلا من يدير الأتمتة كلها، لأنها قد تتجاوز هذا النوع من السجلات.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',
   'errors.field.before_start': 'لا يمكن أن تسبق النهاية البداية.',
   'errors.field.below_minimum': 'الحد الأدنى هو {{min}}.',

@@ -42,7 +42,12 @@ from app.modules.automation.domain.triggers import (
     loop_stop,
 )
 from app.modules.automation.domain.workflows import approvers_problem
-from app.modules.automation.events import AutomationChanged, AutomationStopped
+from app.modules.automation.events import (
+    AutomationChanged,
+    AutomationRuleFailing,
+    AutomationRunsChanged,
+    AutomationStopped,
+)
 from app.modules.automation.infra.models import (
     AutomationRun,
     AutomationTrigger,
@@ -51,6 +56,7 @@ from app.modules.automation.infra.models import (
     WorkflowInstance,
 )
 from app.modules.automation.service import workflow_runtime
+from app.modules.automation.service.access import action_problems, require_area
 from app.modules.automation.service.business_rules import (
     DESCRIPTION_MAX,
     _invalid,
@@ -71,6 +77,11 @@ from app.shared.events import EventEnvelope, record_event
 from app.shared.ids import new_id
 
 TOLD_AGAIN_AFTER = timedelta(hours=1)  # a loop stop is told once per record per hour
+# REQ-RUL-027: this many failed runs of one trigger within the window tell its admins, at most
+# once an hour per trigger. Constants in R1; tenant settings later (the coordinator, 12-06).
+FAILURES_TO_ALERT = 3
+_ALERT_LOCK = 724127  # first key of the two-int advisory lock: "failing-rule alert"
+FAILURE_WINDOW = timedelta(minutes=60)
 # Every work item event a trigger or a transition "after" may react to (the consumer's filter).
 TRIGGER_EVENT_TYPES = (
     "work_items.work_item.created",
@@ -249,23 +260,31 @@ async def _changed(session: AsyncSession, trigger: AutomationTrigger, change: st
 
 
 def _author_problems(
-    author: Subject | None, values: Mapping[str, Any]
+    author: Subject, values: Mapping[str, Any]
 ) -> list[tuple[str, str, Mapping[str, Any]]]:
-    """Fields the trigger names that its author does not see in clear (ADR-047 §8)."""
-    if author is None:
-        return []
+    """What the author may not put in this trigger.
+
+    Fields they do not see in clear (ADR-047 §8), and actions that reach beyond the record,
+    which only `automation.manage` saves (WP-048a S3: a workflow can call out).
+    """
     named = field_refs.refused(
         author.field_access,
         str(values.get("record_type", "")),
         [values.get("conditions"), values.get("actions")],
     )
-    return [("conditions", "field_not_permitted", {"field": f}) for f in named]
+    return [("conditions", "field_not_permitted", {"field": f}) for f in named] + action_problems(
+        author, values.get("actions")
+    )
 
 
 async def create_trigger(
-    session: AsyncSession, values: Mapping[str, Any], *, author: Subject | None
+    session: AsyncSession, values: Mapping[str, Any], *, author: Subject
 ) -> AutomationTrigger:
-    """A new trigger, last in its type's order; a draft unless switched on deliberately."""
+    """A new trigger, last in its type's order; a draft unless switched on deliberately.
+
+    The author's area is the body's record type (WP-048a S3).
+    """
+    require_area(author, str(values.get("record_type", "")))
     cleaned, problems = await check(session, values)
     problems += _author_problems(author, values)
     if problems:
@@ -291,10 +310,11 @@ async def update_trigger(
     values: Mapping[str, Any],
     *,
     expected_version: int,
-    author: Subject | None,
+    author: Subject,
 ) -> AutomationTrigger:
-    """Change a trigger (If-Match). Its record type never changes."""
+    """Change a trigger (If-Match). Its record type never changes, and decides the area."""
     current = await TriggerRepository(session).get(trigger_id)
+    require_area(author, current.record_type)
     merged = {
         "record_type": current.record_type,
         "name": current.name,
@@ -320,9 +340,10 @@ async def update_trigger(
 
 
 async def delete_trigger(
-    session: AsyncSession, trigger_id: uuid.UUID, *, expected_version: int
+    session: AsyncSession, trigger_id: uuid.UUID, *, expected_version: int, actor: Subject
 ) -> None:
-    """Remove a trigger (kept for the history and log entries that name it)."""
+    """Remove a trigger (kept for the history and log entries that name it); area: stored type."""
+    require_area(actor, (await TriggerRepository(session).get(trigger_id)).record_type)
     trigger = await TriggerRepository(session).soft_delete(
         trigger_id, expected_version=expected_version
     )
@@ -330,9 +351,10 @@ async def delete_trigger(
 
 
 async def reorder_triggers(
-    session: AsyncSession, record_type: str, trigger_ids: Sequence[uuid.UUID]
+    session: AsyncSession, record_type: str, trigger_ids: Sequence[uuid.UUID], *, actor: Subject
 ) -> list[AutomationTrigger]:
-    """The new order of a type's triggers; the list must name each trigger exactly once."""
+    """The new order of a type's triggers; the list must name each of them exactly once."""
+    require_area(actor, record_type)
     triggers = await list_triggers(session, record_type)
     if sorted(t.id for t in triggers) != sorted(trigger_ids) or len(set(trigger_ids)) != len(
         trigger_ids
@@ -597,6 +619,84 @@ async def _run(  # noqa: PLR0913 - one trigger's run and its context, explicit
         )
     )
     await session.flush()
+    if outcome in {"failed", "partial"}:
+        # The run log follows the record type's list for runs that changed the record; a failure
+        # changes nothing, so it says so itself (the coordinator, #769; same transaction, rule b).
+        await record_event(
+            session,
+            AutomationRunsChanged(record_type=happened.record_type),
+            aggregate_id=run_id,
+        )
+    if outcome == "failed" and not is_transition:
+        await _failing(session, happened, uuid.UUID(link.trigger_id), link.name)
+
+
+async def _failing(
+    session: AsyncSession, happened: RecordEvent, trigger_id: uuid.UUID, name: str
+) -> None:
+    """REQ-RUL-027: the trigger's admins are told once it keeps failing (once an hour at most).
+
+    Windows are measured on the database's clock, as `occurred_at` is written. Two deliveries
+    failing together are serialised on the trigger (a transaction lock) before the "already
+    told" check, so they never tell twice.
+    """
+    now = func.now()
+    failures = int(
+        await session.scalar(
+            select(func.count())
+            .select_from(AutomationRun)
+            .where(
+                AutomationRun.automation_id == trigger_id,
+                AutomationRun.kind == "trigger",
+                AutomationRun.outcome == "failed",
+                AutomationRun.occurred_at >= now - FAILURE_WINDOW,
+            )
+        )
+        or 0
+    )
+    if failures < FAILURES_TO_ALERT:
+        return
+    await session.execute(
+        select(func.pg_advisory_xact_lock(_ALERT_LOCK, func.hashtext(str(trigger_id))))
+    )
+    told = await session.scalar(
+        select(func.count())
+        .select_from(AutomationRun)
+        .where(
+            AutomationRun.automation_id == trigger_id,
+            AutomationRun.kind == "failure_alert",
+            AutomationRun.occurred_at >= now - TOLD_AGAIN_AFTER,
+        )
+    )
+    if told:
+        return
+    session.add(
+        AutomationRun(
+            tenant_id=_tenant(session),
+            record_type=happened.record_type,
+            record_id=happened.record_id,
+            kind="failure_alert",
+            automation_id=trigger_id,
+            automation_name=name,
+            outcome="failing",
+            detail={"failures": failures, "window_minutes": _minutes(FAILURE_WINDOW)},
+        )
+    )
+    await session.flush()
+    await record_event(
+        session,
+        AutomationRuleFailing(
+            automation_id=trigger_id,
+            record_type=happened.record_type,
+            failures=failures,
+            window_minutes=_minutes(FAILURE_WINDOW),
+        ),
+        aggregate_id=trigger_id,
+    )
+
+
+def _minutes(span: timedelta) -> int:
+    return int(span.total_seconds() // 60)
 
 
 def _overall(outcomes: Sequence[str]) -> str:

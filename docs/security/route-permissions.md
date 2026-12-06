@@ -235,32 +235,33 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/automation/availability` | signed_in | - | - |
 | PUT | `/api/v1/automation/availability/{user_id}` | signed_in | - | - |
 | GET | `/api/v1/automation/availability/{user_id}/history` | signed_in | - | - |
-| GET | `/api/v1/automation/fields` | `automation.view` | automation.view: all | `incident` (permission) |
+| GET | `/api/v1/automation/fields` | `automation.view` or `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.view: all; automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
 | GET | `/api/v1/automation/groups/{group_id}/assignment` | `automation.view` | automation.view: all | `incident` (permission) |
 | PUT | `/api/v1/automation/groups/{group_id}/assignment` | `automation.manage` | automation.manage: all | `incident` (permission) |
 | GET | `/api/v1/automation/loop-stops` | `automation.view` | automation.view: all | `incident` (permission) |
-| GET | `/api/v1/automation/routing` | `automation.view` | automation.view: all | `incident` (permission) |
-| POST | `/api/v1/automation/routing` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| PUT | `/api/v1/automation/routing-order` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| GET | `/api/v1/automation/routing-settings` | `automation.view` | automation.view: all | `incident` (permission) |
+| GET | `/api/v1/automation/routing` | `automation.view` or `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.view: all; automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| POST | `/api/v1/automation/routing` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| PUT | `/api/v1/automation/routing-order` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| GET | `/api/v1/automation/routing-settings` | `automation.view` or `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.view: all; automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
 | PUT | `/api/v1/automation/routing-settings` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| DELETE | `/api/v1/automation/routing/{rule_id}` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| PATCH | `/api/v1/automation/routing/{rule_id}` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| GET | `/api/v1/automation/rules` | `automation.view` | automation.view: all | `incident` (permission) |
-| POST | `/api/v1/automation/rules` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| PUT | `/api/v1/automation/rules-order` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| DELETE | `/api/v1/automation/rules/{rule_id}` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| PATCH | `/api/v1/automation/rules/{rule_id}` | `automation.manage` | automation.manage: all | `incident` (permission) |
+| DELETE | `/api/v1/automation/routing/{rule_id}` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| PATCH | `/api/v1/automation/routing/{rule_id}` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| GET | `/api/v1/automation/rules` | `automation.view` or `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.view: all; automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| POST | `/api/v1/automation/rules` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| PUT | `/api/v1/automation/rules-order` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| DELETE | `/api/v1/automation/rules/{rule_id}` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| PATCH | `/api/v1/automation/rules/{rule_id}` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| GET | `/api/v1/automation/run-log` | `automation.view` or `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.view: all; automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
 | GET | `/api/v1/automation/runs` | `automation.view` | automation.view: all | `incident` (permission) |
-| GET | `/api/v1/automation/transitions` | `automation.view` | automation.view: all | `incident` (permission) |
-| DELETE | `/api/v1/automation/transitions/{action}` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| PUT | `/api/v1/automation/transitions/{action}` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| GET | `/api/v1/automation/trigger-events` | `automation.view` | automation.view: all | `incident` (permission) |
-| GET | `/api/v1/automation/triggers` | `automation.view` | automation.view: all | `incident` (permission) |
-| POST | `/api/v1/automation/triggers` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| PUT | `/api/v1/automation/triggers-order` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| DELETE | `/api/v1/automation/triggers/{trigger_id}` | `automation.manage` | automation.manage: all | `incident` (permission) |
-| PATCH | `/api/v1/automation/triggers/{trigger_id}` | `automation.manage` | automation.manage: all | `incident` (permission) |
+| GET | `/api/v1/automation/transitions` | `automation.view` or `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.view: all; automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| DELETE | `/api/v1/automation/transitions/{action}` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| PUT | `/api/v1/automation/transitions/{action}` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| GET | `/api/v1/automation/trigger-events` | `automation.view` or `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.view: all; automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| GET | `/api/v1/automation/triggers` | `automation.view` or `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.view: all; automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| POST | `/api/v1/automation/triggers` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| PUT | `/api/v1/automation/triggers-order` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| DELETE | `/api/v1/automation/triggers/{trigger_id}` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
+| PATCH | `/api/v1/automation/triggers/{trigger_id}` | `automation.manage` or `incidents.manage_automation` or `requests.manage_automation` or `problems.manage_automation` or `changes.manage_automation` | automation.manage: all; incidents.manage_automation: all; requests.manage_automation: all; problems.manage_automation: all; changes.manage_automation: all | `change` (permission); `incident` (permission); `problem` (permission); `service_request` (permission) |
 | GET | `/api/v1/automation/workflows` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | POST | `/api/v1/automation/workflows` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
 | POST | `/api/v1/automation/workflows/import` | `workflows.manage` | workflows.manage: all | `workflows` (module, permission) |
@@ -1746,6 +1747,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `changes.delete` | all | all |
 | service_desk_manager | `changes.edit` | all | all |
 | service_desk_manager | `changes.edit_due_dates` | all | all |
+| service_desk_manager | `changes.manage_automation` | all | all |
 | service_desk_manager | `changes.manage_followers` | all | all |
 | service_desk_manager | `changes.reopen` | all | all |
 | service_desk_manager | `changes.reply` | all | all |
@@ -1774,6 +1776,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `incidents.edit` | all | all |
 | service_desk_manager | `incidents.edit_closed` | all | all |
 | service_desk_manager | `incidents.edit_due_dates` | all | all |
+| service_desk_manager | `incidents.manage_automation` | all | all |
 | service_desk_manager | `incidents.manage_followers` | all | all |
 | service_desk_manager | `incidents.reopen` | all | all |
 | service_desk_manager | `incidents.reply` | all | all |
@@ -1798,6 +1801,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `problems.edit_analysis` | all | all |
 | service_desk_manager | `problems.edit_due_dates` | all | all |
 | service_desk_manager | `problems.edit_solution` | all | all |
+| service_desk_manager | `problems.manage_automation` | all | all |
 | service_desk_manager | `problems.manage_followers` | all | all |
 | service_desk_manager | `problems.mark_known_error` | all | all |
 | service_desk_manager | `problems.reopen` | all | all |
@@ -1843,6 +1847,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `requests.delete` | all | all |
 | service_desk_manager | `requests.edit` | all | all |
 | service_desk_manager | `requests.edit_due_dates` | all | all |
+| service_desk_manager | `requests.manage_automation` | all | all |
 | service_desk_manager | `requests.manage_delegations` | all | all |
 | service_desk_manager | `requests.manage_followers` | all | all |
 | service_desk_manager | `requests.modify_approvers` | all | all |
@@ -2141,6 +2146,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `changes.edit` | all | all |
 | tenant_admin | `changes.edit_due_dates` | all | all |
 | tenant_admin | `changes.emergency_override` | all | all |
+| tenant_admin | `changes.manage_automation` | all | all |
 | tenant_admin | `changes.manage_boards` | all | all |
 | tenant_admin | `changes.manage_followers` | all | all |
 | tenant_admin | `changes.manage_windows` | all | all |
@@ -2188,6 +2194,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `incidents.edit` | all | all |
 | tenant_admin | `incidents.edit_closed` | all | all |
 | tenant_admin | `incidents.edit_due_dates` | all | all |
+| tenant_admin | `incidents.manage_automation` | all | all |
 | tenant_admin | `incidents.manage_followers` | all | all |
 | tenant_admin | `incidents.reopen` | all | all |
 | tenant_admin | `incidents.reply` | all | all |
@@ -2231,6 +2238,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `problems.edit_analysis` | all | all |
 | tenant_admin | `problems.edit_due_dates` | all | all |
 | tenant_admin | `problems.edit_solution` | all | all |
+| tenant_admin | `problems.manage_automation` | all | all |
 | tenant_admin | `problems.manage_followers` | all | all |
 | tenant_admin | `problems.mark_known_error` | all | all |
 | tenant_admin | `problems.reopen` | all | all |
@@ -2279,6 +2287,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `requests.delete` | all | all |
 | tenant_admin | `requests.edit` | all | all |
 | tenant_admin | `requests.edit_due_dates` | all | all |
+| tenant_admin | `requests.manage_automation` | all | all |
 | tenant_admin | `requests.manage_delegations` | all | all |
 | tenant_admin | `requests.manage_followers` | all | all |
 | tenant_admin | `requests.modify_approvers` | all | all |

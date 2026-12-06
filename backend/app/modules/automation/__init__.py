@@ -36,11 +36,13 @@ from app.modules.automation.events import (
 )
 from app.modules.automation.infra import models as _models  # noqa: F401 - registers the tables
 from app.modules.automation.service import (
+    failure_notifications,
     person_data,
     workflow_events,
     workflow_jobs,
     workflow_scheduler,
 )
+from app.modules.automation.service.access import area_right
 from app.modules.automation.service.assignment import (
     AssignmentResult,
     Member,
@@ -109,6 +111,18 @@ PERMISSIONS = (
     PermissionSpec(
         "automation.manage", feature=FEATURE, defaults=(("service_desk_manager", "all"),)
     ),
+    # WP-048a S3 (REQ-RUL-031): one record type's own automation (rules, routing, triggers,
+    # transitions). `automation.manage` stays "every area" plus the cross-area set-up; these are
+    # new, with the same default holders, so nobody's rights change on upgrade.
+    *(
+        PermissionSpec(right, feature=feature, defaults=(("service_desk_manager", "all"),))
+        for right, feature in (
+            ("incidents.manage_automation", "incident"),
+            ("requests.manage_automation", "service_request"),
+            ("problems.manage_automation", "problem"),
+            ("changes.manage_automation", "change"),
+        )
+    ),
     # WP-048b: designing and publishing workflows; starting one on a record and reading its runs.
     PermissionSpec(
         "workflows.manage", feature=WORKFLOWS, defaults=(("service_desk_manager", "all"),)
@@ -124,6 +138,8 @@ register_usage_checks()
 
 # Automation's slice of a person's erasure (ADR-052): at import.
 person_data.register()
+# REQ-RUL-027: a rule that keeps failing tells its admins (WP-048a S3).
+failure_notifications.register()
 
 module = ModuleSpec(
     name="automation",
@@ -224,6 +240,7 @@ __all__ = [
     "TraceLine",
     "TransitionAudience",
     "TriggerEvent",
+    "area_right",
     "auto_assign",
     "away_user_ids",
     "command_finished",
