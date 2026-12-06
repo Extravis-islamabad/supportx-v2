@@ -64,6 +64,11 @@ class CompiledReport:
     totals: Select[Any]  # one row: measures over every visible record
     groups: tuple[CompiledGroup, ...]
     measures: tuple[MeasureSpec, ...]
+    # The rows the report was compiled over: the source's, narrowed by `check_people` to the
+    # viewer's own groups when DSH-040 says so. A reader of the records behind the report (a
+    # records export, the records view) reads these, never the caller's un-narrowed source
+    # (lane B's review of #777 and #779). Required, so no compile path can leave it out.
+    rows: Select[Any]
     # D-199: grouped and totals end with one more column, the protected contributions counted;
     # `withhold_small_groups` reads and drops it. None: the source has no such rule.
     minimum_group: int | None = None
@@ -501,7 +506,7 @@ def compile_flow(
     )
     group = CompiledGroup("created_at", source.dimensions["created_at"], DateBucket(flow.bucket))
     specs = tuple(FLOW[code] for code in definition.measures)
-    return CompiledReport(grouped, where, totals, (group,), specs)
+    return CompiledReport(grouped, where, totals, (group,), specs, source.rows)
 
 
 def _specs(definition: ReportDefinition, source: ReportingSource) -> list[MeasureSpec]:
@@ -586,9 +591,15 @@ def compile_report(
         totals,
         tuple(groups),
         tuple(specs),
+        source.rows,
         minimum_group=small.minimum if small is not None else None,
         zone=zone,
     )
+
+
+def records_of(compiled: CompiledReport) -> Select[Any]:
+    """The rows behind a compiled report: as narrowed when it was compiled (DSH-040)."""
+    return compiled.rows
 
 
 def _order(
