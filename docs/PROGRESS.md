@@ -4345,8 +4345,10 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   (name only; erased people as their placeholder), `rpt_assets_asset` (money through
   `view_financials` only) with the helper view `rpt_assets_product_type_tree`, and `rpt_cmdb_ci`;
   registered as `identity_access.person`, `assets.asset`, `cmdb.ci`. `visible_rows` is the list's
-  own predicate (`asset_scope`, `ci_scope`) moved onto the view (`identity_access.rebound`). Unit
-  tests pass; the DB tests (`tests/db/test_report_projections_lane_b.py`) wait for a slot.
+  own predicate (`asset_scope`, `ci_scope`) moved onto the view (`identity_access.rebound`). The
+  asset reporting source's type subtree now reads the tree view too (a type-narrowed viewer's
+  asset report no longer fails). Unit tests pass; the DB tests
+  (`tests/db/test_report_projections_lane_b.py`, one in `test_asset_reports.py`) wait for a slot.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

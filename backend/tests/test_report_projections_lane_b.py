@@ -322,3 +322,26 @@ async def test_a_masked_names_request_is_offered_no_person_field() -> None:
     assert shown == frozenset({"name"})
     assert masked == frozenset()
     assert _sql(await projection.visible_rows(_session(mask_names=False), None)) == "true"
+
+
+async def test_the_asset_report_rows_read_the_type_tree_and_the_list_keeps_the_table(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """0234: supportx_report may not read `asset_product_types`; the list still does."""
+    from app.modules.assets.service import reporting  # noqa: PLC0415 - one test
+    from app.modules.assets.service.assets import staff_rows  # noqa: PLC0415 - as above
+
+    async def nothing(*_: object) -> Any:  # noqa: ANN401 - stands in for two metadata reads
+        return {}
+
+    monkeypatch.setattr(reporting, "not_plain", nothing)
+    monkeypatch.setattr("app.modules.metadata.filter_fields", nothing)
+    viewer = _narrowed("asset", "assets.view", {"product_type_ids": [TYPE]})
+    source = await reporting.AssetSource().source(cast("AsyncSession", None), viewer)
+    reported = _sql(source.rows)
+    assert "FROM rpt_assets_product_type_tree" in reported
+    assert "asset_product_types" not in reported
+    assert "FROM assets" in reported  # the asset rows themselves are unchanged
+    listed = _sql(staff_rows(viewer))
+    assert "FROM asset_product_types" in listed
+    assert "rpt_" not in listed

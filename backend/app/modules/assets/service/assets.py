@@ -663,11 +663,21 @@ def visible_ids(subject: Subject, permission: str = VIEW) -> Select[uuid.UUID]:
     return select(Asset.id).where(asset_scope(subject, permission))
 
 
-def staff_rows(subject: Subject, *, trash: bool = False) -> Select[Asset]:
-    """The assets the subject may see (or, `trash`, those in the trash)."""
+def staff_rows(
+    subject: Subject,
+    *,
+    trash: bool = False,
+    on: Mapping[Table, FromClause] | None = None,
+) -> Select[Asset]:
+    """The assets the subject may see (or, `trash`, those in the trash).
+
+    `on`: tables the scope predicate reads through a view instead (the reporting source reads
+    the product type tree through `rpt_assets_product_type_tree`, as supportx_report may not
+    read `asset_product_types`). None, the list's own path: the tables themselves.
+    """
     _require(subject, VIEW)
     deleted = Asset.deleted_at.is_not(None) if trash else Asset.deleted_at.is_(None)
-    return select(Asset).where(deleted, asset_scope(subject))
+    return select(Asset).where(deleted, asset_scope(subject, on=on))
 
 
 async def _visible(

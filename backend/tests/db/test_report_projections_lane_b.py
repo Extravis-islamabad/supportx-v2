@@ -174,6 +174,23 @@ async def test_the_reporting_role_reads_the_views_and_not_the_people_or_type_tab
     # Not new: the asset and CI reporting sources' own grants (0124, 0200). 0234 adds none.
     assert granted["assets"]
     assert granted["cmdb_cis"]
+    # The app never writes through a view (a simple view is updatable and runs as its owner);
+    # it reads only the type tree, which the asset source's rows may need in its session.
+    app = await world.sql(
+        "SELECT t, has_table_privilege('supportx_app', t, 'SELECT') AS reads,"
+        " has_table_privilege('supportx_app', t, 'INSERT,UPDATE,DELETE') AS writes"
+        " FROM unnest($1::text[]) AS t",
+        list(VIEWS),
+    )
+    assert {r["t"] for r in app if r["reads"]} == {TYPE_TREE}
+    assert not any(r["writes"] for r in app)
+    for view in VIEWS:
+        assert not (
+            await world.sql(
+                "SELECT has_table_privilege('supportx_report', $1, 'INSERT,UPDATE,DELETE') AS w",
+                view,
+            )
+        )[0]["w"], view
     # And as the role itself, in a report session: the view reads, the people table refuses.
     async with _report(world, world.a) as report:
         await report.execute(sa.text(f"SELECT count(*) FROM {PERSON}"))  # noqa: S608 - a fixed view name

@@ -18,12 +18,19 @@ The projections are registered at import as `identity_access.person`, `assets.as
 the lists) with the base table's columns swapped for the view's by `identity_access.rebound`.
 A column missing from the view raises instead of reading the base table.
 
-**Tests:** 39 unit tests in `tests/test_report_projections_lane_b.py` pass; they include the
+**Also fixed (the coordinator's go-ahead):** the asset reporting source's rows now read an
+ADR-053 type rule's subtree through the tree view (`staff_rows(..., on=REPORT_TABLES)`). Before,
+a type-narrowed viewer's asset report would have failed with "permission denied for table
+asset_product_types". The list keeps reading the table. The app may read the tree view (SELECT
+only), so source rows still run in an app session.
+
+**Tests:** 40 unit tests in `tests/test_report_projections_lane_b.py` pass; they include the
 no-drift SQL comparison for 19 subjects. `tests/db/test_report_projections_lane_b.py` has 12 DB
 tests and waits for a slot. They cover tenants, no tenant set, removed rows, grants, the real
 erasure job, money, the coordinator's state- and group-narrowed LEFT JOIN and correlated count,
 and the no-drift check against the lists.
 
-**Open:** see the session report. In short: the reporting role keeps its older grants on `assets`
-and `cmdb_cis` (0124, 0200). Asset reports for a viewer with a type rule likely fail today
-(no grant on `asset_product_types`).
+A DB test in `tests/db/test_asset_reports.py` (not run) covers a type-narrowed viewer's report
+run as supportx_report, mirroring the CMDB one.
+
+**Open:** the reporting role keeps its older grants on `assets` and `cmdb_cis` (0124, 0200).

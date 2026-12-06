@@ -17,7 +17,9 @@ read-only view of its own entity and the reporting role (supportx_report) reads 
   description.
 - `rpt_assets_product_type_tree`: the product types' tree (key and parent only), which an
   ADR-053 type rule's subtree reads. The reporting role has no grant on `asset_product_types`,
-  so the moved predicate reads this instead.
+  so the projection's moved predicate, and the asset reporting source's rows, read this
+  instead (before 0234 an asset report by a viewer with a type rule failed: "permission
+  denied for table asset_product_types"). The app may read it too (SELECT only).
 - `rpt_cmdb_ci`: the CI reporting source's fields, and as internal columns the rest of what
   the CI list's scope and grant conditions read. No attributes or custom values. (A CI type
   rule's subtree reads `cmdb_ci_types`, which 0200 already grants.)
@@ -37,7 +39,7 @@ from collections.abc import Sequence
 
 from alembic import op
 
-from migrations.helpers import grant_report, revoke_report
+from migrations.helpers import grant_app, grant_report, revoke_report
 
 revision: str = "0234"
 down_revision: str | None = "0229"  # main's head at its queue turn
@@ -121,6 +123,9 @@ def upgrade() -> None:
     for name, query in VIEWS.items():
         op.execute(f"CREATE VIEW {name} AS {query}")
         grant_report(name)
+    # The asset reporting source's type subtree reads the tree too, and a source's rows may be
+    # run in the app's session as well as the report's: the app reads it (SELECT only).
+    grant_app("rpt_assets_product_type_tree", ("SELECT",))
 
 
 def downgrade() -> None:
