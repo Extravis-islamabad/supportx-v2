@@ -64,8 +64,12 @@ class ReportProjection(Protocol):
         """Field names (never internal ones) `subject` may see: ADR-047, money rules."""
         ...
 
-    async def visible_rows(self, session: AsyncSession, subject: Any) -> ColumnElement[bool] | None:  # noqa: ANN401 - identity_access.Subject; shared code cannot import a module
-        """The rows `subject` may see, over `view`'s columns; None: every row (ADR-053)."""
+    async def visible_rows(self, session: AsyncSession, subject: Any) -> ColumnElement[bool]:  # noqa: ANN401 - identity_access.Subject; shared code cannot import a module
+        """The rows `subject` may see, over `view`'s columns (ADR-053).
+
+        Every row is an explicit `sqlalchemy.true()`: there is no "None means all", so a scope
+        left out by mistake fails the type check instead of showing everything (lane B).
+        """
         ...
 
 
@@ -91,17 +95,33 @@ class Relation:
     foreign_key: ColumnElement[Any] | str
     label: str  # label key, e.g. "relation.requester"
     child_entity: str | None = None  # MANY only
+    # MANY only: when each child row points at another scoped entity (work items' CI link rows
+    # point at a CI), the projection it points at and the child's column holding its key. The
+    # compiler then counts a child only when that entity's `visible_rows` lets the viewer see it,
+    # as well as the child projection's own `visible_rows` (lane A's review of the port).
+    points_at: tuple[str, str] | None = None
 
 
 class UnknownProjectionError(LookupError):
     """No module has registered this projection."""
 
 
+class DuplicateProjectionError(ValueError):
+    """Two different projections registered under one name: the second would win silently."""
+
+
 _PROJECTIONS: dict[str, ReportProjection] = {}
 
 
 def register_projection(projection: ReportProjection) -> None:
-    """Make a projection joinable (call from the owning module's startup)."""
+    """Make a projection joinable (call from the owning module's startup).
+
+    Registering the same object again is harmless (a restarted startup); a different object
+    under a taken name raises, so a module never replaces another's projection by mistake.
+    """
+    existing = _PROJECTIONS.get(projection.name)
+    if existing is not None and existing is not projection:
+        raise DuplicateProjectionError(projection.name)
     _PROJECTIONS[projection.name] = projection
 
 

@@ -21,6 +21,7 @@ from app.shared.reporting.ports import (
 )
 from app.shared.reporting.projections import (
     Cardinality,
+    DuplicateProjectionError,
     ProjectionField,
     Relation,
     ReportProjection,
@@ -36,6 +37,7 @@ __all__ = [
     "Cardinality",
     "Dimension",
     "DimensionKind",
+    "DuplicateProjectionError",
     "NameResolver",
     "PeopleAccess",
     "ProjectionField",

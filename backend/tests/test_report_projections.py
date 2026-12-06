@@ -4,11 +4,12 @@ from collections.abc import Iterator, Mapping
 from typing import Any
 
 import pytest
-from sqlalchemy import ColumnElement, FromClause, column, table
+from sqlalchemy import ColumnElement, FromClause, column, table, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.api.filters import FieldType
 from app.shared.reporting import (
+    DuplicateProjectionError,
     ProjectionField,
     ReportingSource,
     UnknownProjectionError,
@@ -40,8 +41,8 @@ class _Sites:
     async def visible_fields(self, session: AsyncSession, subject: Any) -> frozenset[str]:  # noqa: ANN401, ARG002 - test subject; the fake ignores both
         return frozenset({"name", "region"})
 
-    async def visible_rows(self, session: AsyncSession, subject: Any) -> ColumnElement[bool] | None:  # noqa: ANN401, ARG002 - test subject; the fake ignores both
-        return None
+    async def visible_rows(self, session: AsyncSession, subject: Any) -> ColumnElement[bool]:  # noqa: ANN401, ARG002 - test subject; the fake ignores both
+        return true()
 
 
 @pytest.fixture
@@ -70,3 +71,10 @@ def test_a_field_the_viewer_may_not_see_is_not_offered(sites: _Sites) -> None:
 
 def test_a_source_relates_to_nothing_by_default() -> None:
     assert ReportingSource.__dataclass_fields__["relations"].default == ()
+
+
+def test_another_projection_under_a_taken_name_is_refused(sites: _Sites) -> None:
+    register_projection(sites)  # the same object again: harmless
+    with pytest.raises(DuplicateProjectionError):
+        register_projection(_Sites())
+    assert projection_for("test.site") is sites
