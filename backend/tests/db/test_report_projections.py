@@ -122,6 +122,12 @@ async def test_the_registered_projections_match_their_views(world: World) -> Non
 async def test_the_reporting_role_reads_the_views_and_may_change_none(world: World) -> None:
     conn = await asyncpg.connect(world.db.app_url)
     try:
+        barriers = await conn.fetch(
+            "SELECT relname, reloptions FROM pg_class WHERE relname = ANY($1::text[])",
+            list(VIEWS),
+        )
+        assert {r["relname"] for r in barriers} == set(VIEWS)
+        assert all("security_barrier=true" in (r["reloptions"] or []) for r in barriers)
         async with conn.transaction():
             await conn.execute("SET LOCAL ROLE supportx_report")
             for view in VIEWS:

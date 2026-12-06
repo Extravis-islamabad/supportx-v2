@@ -17,7 +17,6 @@ from typing import Any
 from sqlalchemy import ColumnElement, FromClause, column, table, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.work_items.infra.models import WorkItem
 from app.shared.api.filters import FieldType
 from app.shared.reporting import (
     Cardinality,
@@ -116,16 +115,18 @@ PROJECTIONS = (TASK, CI_LINK, ASSET_LINK)
 
 _ONE = Cardinality.ONE
 _MANY = Cardinality.MANY
-# ADR-056 §4, lane A's list. Persons are lane B's projection and CIs and assets theirs too; a
-# relation whose projection is not registered yet is not joinable (UnknownProjectionError).
+# ADR-056 §4, lane A's list. ONE: the source's own field holding the key (the compiler joins on
+# that field's column and refuses the relation when ADR-047 withholds the field); MANY: the
+# projection's column holding the record's ID. Persons, CIs and assets are lane B's projections;
+# the compiler skips a relation whose projection is not registered yet.
 RELATIONS: tuple[Relation, ...] = (
-    Relation("requester", "identity_access.person", _ONE, WorkItem.requester_id.expression,
+    Relation("requester", "identity_access.person", _ONE, "requester_id",
              "relation.requester"),
-    Relation("technician", "identity_access.person", _ONE, WorkItem.technician_id.expression,
+    Relation("technician", "identity_access.person", _ONE, "technician_id",
              "relation.technician"),
-    Relation("group", "organization.group", _ONE, WorkItem.group_id.expression, "relation.group"),
-    Relation("site", "organization.site", _ONE, WorkItem.site_id.expression, "relation.site"),
-    Relation("department", "organization.department", _ONE, WorkItem.department_id.expression,
+    Relation("group", "organization.group", _ONE, "group_id", "relation.group"),
+    Relation("site", "organization.site", _ONE, "site_id", "relation.site"),
+    Relation("department", "organization.department", _ONE, "department_id",
              "relation.department"),
     # No task source yet: "one row per task" waits for it; the measures per record work now.
     Relation("tasks", TASK.name, _MANY, "work_item_id", "relation.tasks"),

@@ -23,6 +23,14 @@ def test_every_relation_an_incident_offers_and_how_it_joins() -> None:
         "site": "organization.site",
         "department": "organization.department",
     }
+    # ONE joins on the source's own field (refused when ADR-047 withholds it).
+    assert {n: relations[n].foreign_key for n in one} == {
+        "requester": "requester_id",
+        "technician": "technician_id",
+        "group": "group_id",
+        "site": "site_id",
+        "department": "department_id",
+    }
     for name in ("tasks", "cis", "assets"):
         assert relations[name].cardinality is Cardinality.MANY
         assert relations[name].foreign_key == "work_item_id"

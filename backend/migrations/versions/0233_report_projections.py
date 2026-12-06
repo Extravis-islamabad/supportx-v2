@@ -96,7 +96,8 @@ VIEWS: dict[str, str] = {
 def upgrade() -> None:
     """Creates the views and lets the reporting role read them (and nothing under them)."""
     for name, body in VIEWS.items():
-        op.execute(f"CREATE VIEW {name} AS {body}")
+        # security_barrier (lane B): the view's own filter runs before any condition a caller adds.
+        op.execute(f"CREATE VIEW {name} WITH (security_barrier) AS {body}")
         grant_report(name)  # SELECT only, through the code-owned helper (D-168)
 
 
