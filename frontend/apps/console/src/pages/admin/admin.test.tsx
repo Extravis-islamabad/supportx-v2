@@ -370,6 +370,56 @@ describe('Admin › Users access drawer', () => {
     });
   });
 
+  it('REQ-CMDB-029: the rules that apply name the states, never their IDs', async () => {
+    const target = fakeUser({ id: 'u-8', display_name: 'Tariq Tech', email: 't@demo.test' });
+    const inStore = 'a5000000-0000-7000-8000-000000000001';
+    adminRoutes({
+      routes: {
+        'GET /api/v1/users': { body: { items: [target], has_more: false, next_cursor: null } },
+        'GET /api/v1/users/u-8': { body: target },
+        'GET /api/v1/organization/departments': { body: [] },
+        'GET /api/v1/users/u-8/access': {
+          body: { user_id: 'u-8', role_ids: [], site_ids: [], group_ids: [] },
+        },
+        'GET /api/v1/organization/sites': { body: [] },
+        'GET /api/v1/organization/groups': { body: [] },
+        'GET /api/v1/people/u-8/access-rules': {
+          body: {
+            user_id: 'u-8',
+            tenant_admin: false,
+            narrowed: { asset: { rules: [{ state_ids: [inStore] }], whole_scope_roles: 0 } },
+          },
+        },
+        'GET /api/v1/assets/states': {
+          body: [
+            {
+              id: inStore,
+              code: 'in_store',
+              names: { en: 'In store' },
+              category: 'in_stock',
+              reason_required: false,
+              is_default_for_category: true,
+              system: true,
+              sort: 1,
+              version: 1,
+            },
+          ],
+        },
+        'GET /api/v1/assets/product-types': { body: [] },
+        'GET /api/v1/cmdb/ci-types': { body: { items: [] } },
+        'GET /api/v1/cmdb/ci-states': { body: { items: [] } },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByText('Tariq Tech'));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Access' }));
+    const assets = await screen.findByTestId('user-records-asset');
+    await waitFor(() => {
+      expect(assets.textContent).toContain('States: In store');
+    });
+    expect(assets.textContent).not.toContain(inStore);
+  });
+
   it('keeps a contact on one line and lets a keyboard reach the scrolling table', async () => {
     const contact = fakeUser({
       id: 'u-7',

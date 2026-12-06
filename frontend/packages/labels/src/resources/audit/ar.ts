@@ -1123,6 +1123,7 @@ export const ar: LabelResource = {
   'event_type.assets.audit.changed': 'تغيّر تدقيق أصول',
   'event_type.assets.audit.item_changed': 'تغيّر عنصر تدقيق أصول',
   'event_type.assets.booking.changed': 'تغيّر حجز أصل',
+  'event_type.assets.booking.moved': 'نُقل حجز أصل بالدمج',
   'event_type.assets.bulk_job.progressed': 'تقدّم تغيير جماعي للأصول',
   'event_type.assets.catalogue.changed': 'تغيّر إعداد الأصول',
   'event_type.assets.consumable.changed': 'تغيّر مستهلك',
@@ -1134,6 +1135,7 @@ export const ar: LabelResource = {
   'event_type.assets.label.printed': 'ملصقات الأصول جاهزة',
   'event_type.assets.label.requested': 'طُلبت ملصقات أصول',
   'event_type.assets.loan.changed': 'تغيّرت إعارة أصول',
+  'event_type.assets.loan.moved': 'نُقلت إعارة أصول بالدمج',
   'event_type.assets.note.changed': 'تغيّرت ملاحظة أصل',
   'event_type.assets.overdue_rule.changed': 'تغيّرت قاعدة المسح المتأخر أو شُغّلت',
   'event_type.assets.overdue_rule.trash_paused':

@@ -899,10 +899,8 @@ async def filter_fields(session: AsyncSession, entity: str, table: str) -> dict[
     out: dict[str, FilterField] = {}
     for row in await list_fields(session, entity):
         kind = FieldType(row.field_type)
-        if kind == FieldType.PERSON:
-            column = value_expression(table, row.key, FieldType.TEXT)
-        else:
-            column = value_expression(table, row.key, kind)
+        # A person is stored as text: the same expression as its index, the UUID bound as text.
+        column = value_expression(table, row.key, kind)
         out[f"custom.{row.key}"] = FilterField(
             column,
             _FILTER_TYPES.get(kind, FilterType.STRING),

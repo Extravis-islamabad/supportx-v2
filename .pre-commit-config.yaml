@@ -32,7 +32,9 @@ repos:
         name: eslint
         # Run from frontend/: Corepack picks the pnpm pinned there (`packageManager`). From the
         # repo root it took the newest pnpm, which then refused the pinned version (2026-10-28).
-        entry: bash -c 'cd frontend && pnpm lint'
+        # A bigger Node heap: ESLint's type-aware rules outgrew the default (exit 134, "heap out
+        # of memory", locally and in #762's merge group); any NODE_OPTIONS already set is kept.
+        entry: bash -c 'cd frontend && NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=8192" pnpm lint'
         language: system
         files: ^frontend/.*\.(ts|tsx|js)$
         pass_filenames: false

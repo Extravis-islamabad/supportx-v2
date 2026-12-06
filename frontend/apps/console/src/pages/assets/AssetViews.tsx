@@ -1,10 +1,16 @@
-import { DeleteOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, StarFilled, StarOutlined } from '@ant-design/icons';
 import { App, Button, Flex, Form, Input, List, Select, Typography } from 'antd';
 import { useState } from 'react';
 
-import { useFavouriteView, useSharedSavedViewChange } from '@supportx/api-client';
+import {
+  ApiError,
+  useFavouriteView,
+  useSharedSavedViewChange,
+  type ListColumn,
+} from '@supportx/api-client';
 import { Drawer, lengthLimit, reportError, useLabel } from '@supportx/ui';
 
+import { problemText } from './problemText';
 import { TRASH, type ViewChoice } from './views';
 
 /** The view picker on the asset list's toolbar: favourites first, then the rest. */
@@ -55,8 +61,10 @@ export function AssetViewPicker({
 
 /**
  * The views drawer (REQ-AST-047, after REQ-INC-106/107): star a view to put it first, save the
- * list as it is filtered now as a view of your own, or remove one of yours. Kept per person in
- * the shared list-settings store; your other windows follow live.
+ * list as it is filtered now (with its columns) as a view of your own, rename one of yours
+ * (If-Match: a change from another window first is refused, and saving again renames the newest)
+ * or remove it. Kept per person in the shared list-settings store; your other windows follow
+ * live.
  */
 export function AssetViewsDrawer({
   open,
@@ -64,6 +72,7 @@ export function AssetViewsDrawer({
   choices,
   current,
   filter,
+  columns,
   onSaved,
 }: {
   open: boolean;
@@ -72,6 +81,8 @@ export function AssetViewsDrawer({
   current: string;
   /** The list's filter as it is now (the tree node and the search), or null for everything. */
   filter: Record<string, unknown> | null;
+  /** The columns shown now, in order with their widths; empty: the default set. */
+  columns: ListColumn[];
   onSaved: (key: string) => void;
 }) {
   const t = useLabel();
@@ -80,9 +91,42 @@ export function AssetViewsDrawer({
   const change = useSharedSavedViewChange('assets');
   const [name, setName] = useState('');
   const [key, setKey] = useState(() => crypto.randomUUID());
+  // Renaming one of your views (REQ-AST-047): its ID, the name typed, and why it was refused.
+  const [renaming, setRenaming] = useState<{ id: string; name: string; problem?: string }>();
+  const rename = () => {
+    if (renaming === undefined) return;
+    // The version as the list holds it now: a change in another window has refreshed it live.
+    const saved = choices.find((c) => c.saved?.saved_view_id === renaming.id)?.saved;
+    if (saved?.version == null) {
+      setRenaming(undefined); // removed meanwhile (the list no longer has it)
+      return;
+    }
+    change.mutate(
+      {
+        kind: 'update',
+        id: renaming.id,
+        version: saved.version,
+        view: { name: renaming.name.trim() },
+      },
+      {
+        onSuccess: () => {
+          setRenaming(undefined);
+        },
+        onError: (error) => {
+          // Optimistic concurrency (rule 5g): another window changed it first. The list is
+          // refetched (onSettled), so saving again renames the newest version.
+          const problem =
+            error instanceof ApiError && error.status === 409
+              ? t('assets.views.rename_conflict')
+              : (problemText(t, error) ?? undefined);
+          setRenaming((now) => (now?.id === renaming.id ? { ...now, problem } : now));
+        },
+      },
+    );
+  };
   const save = () => {
     change.mutate(
-      { kind: 'create', key, view: { name: name.trim(), filter, columns: [], favourite: false } },
+      { kind: 'create', key, view: { name: name.trim(), filter, columns, favourite: false } },
       {
         onSuccess: (made) => {
           setName('');
@@ -112,6 +156,62 @@ export function AssetViewsDrawer({
             const label = t(choice.favourite ? 'assets.views.unstar' : 'assets.views.star', {
               name: choice.name,
             });
+            const viewId = choice.saved?.saved_view_id ?? undefined;
+            if (renaming !== undefined && viewId !== undefined && renaming.id === viewId) {
+              const fieldId = `assets-view-rename-${viewId}`;
+              return (
+                <List.Item data-testid={`assets-view-renaming-${viewId}`}>
+                  <Form layout="vertical" onFinish={rename} style={{ width: '100%' }}>
+                    <Form.Item
+                      label={t('assets.views.rename_label', { name: choice.name })}
+                      htmlFor={fieldId}
+                      validateStatus={renaming.problem === undefined ? undefined : 'error'}
+                      help={renaming.problem}
+                      style={{ marginBottom: 0 }}
+                    >
+                      <Flex gap={8} wrap>
+                        <Input
+                          id={fieldId}
+                          autoFocus
+                          value={renaming.name}
+                          count={lengthLimit(120)}
+                          onChange={(event) => {
+                            setRenaming({ id: viewId, name: event.target.value });
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Escape') {
+                              event.stopPropagation(); // closes the rename, not the drawer
+                              setRenaming(undefined);
+                            }
+                          }}
+                          style={{ flex: '1 1 160px' }}
+                          data-testid="assets-view-rename-name"
+                        />
+                        <Button
+                          type="primary"
+                          htmlType="submit"
+                          disabled={
+                            renaming.name.trim() === '' || renaming.name.trim() === choice.name
+                          }
+                          loading={change.isPending}
+                          data-testid="assets-view-rename-save"
+                        >
+                          {t('actions.save')}
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            setRenaming(undefined);
+                          }}
+                          data-testid="assets-view-rename-cancel"
+                        >
+                          {t('actions.cancel')}
+                        </Button>
+                      </Flex>
+                    </Form.Item>
+                  </Form>
+                </List.Item>
+              );
+            }
             return (
               <List.Item
                 actions={[
@@ -134,6 +234,18 @@ export function AssetViewsDrawer({
                   ...(choice.saved === undefined
                     ? []
                     : [
+                        <Button
+                          key="rename"
+                          type="text"
+                          aria-label={t('assets.views.rename', { name: choice.name })}
+                          title={t('assets.views.rename', { name: choice.name })}
+                          icon={<EditOutlined />}
+                          onClick={() => {
+                            if (viewId === undefined) return;
+                            setRenaming({ id: viewId, name: choice.name });
+                          }}
+                          data-testid={`assets-view-rename-${viewId ?? ''}`}
+                        />,
                         <Button
                           key="delete"
                           type="text"
