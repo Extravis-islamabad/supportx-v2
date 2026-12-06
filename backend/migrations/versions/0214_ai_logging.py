@@ -26,7 +26,7 @@ from alembic import op
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0214"
-down_revision: str | None = "0209"  # main's head now (re-pointed again at its queue turn)
+down_revision: str | None = "0229"  # main's head now (re-pointed again at its queue turn)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
