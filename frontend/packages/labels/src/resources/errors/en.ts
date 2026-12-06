@@ -126,12 +126,18 @@ export const en = {
   'errors.asset_link_exists': 'These two assets are already linked that way.',
   'errors.asset_link_not_found': 'That link no longer exists.',
   'errors.asset_loan_not_found': 'That loan is closed or no longer exists.',
-  'errors.asset_merge_booked': '{{asset}} is booked ahead. Cancel the booking before merging.',
+  'errors.asset_merge_booking_clash':
+    '{{asset}} is already booked from {{starts_at}} to {{ends_at}}, the same time as a loan or booking that would move to it. Change that booking before merging.',
+  'errors.asset_merge_both_on_loan':
+    '{{asset}} and {{merged}} are both on loan. Take one of them back before merging.',
+  'errors.asset_merge_loan_clash':
+    '{{asset}} is on loan {{loan}} until {{ends_at}}, the same time as a booking that would move to it. Change that booking or take the asset back before merging.',
   'errors.asset_merge_nested': 'One of these assets is fitted to the other. Take it out first.',
-  'errors.asset_merge_on_loan': '{{asset}} is on loan. Take it back before merging.',
   'errors.asset_merge_same': 'Choose two different assets.',
   'errors.asset_merge_site_not_managed':
     'You do not manage assets at both sites, so these cannot be merged.',
+  'errors.asset_merge_survivor_held':
+    '{{asset}} is already held by someone else. Take it back from them first, or keep the other asset.',
   'errors.asset_merged': 'This asset was merged into another one.',
   'errors.asset_move_not_allowed': "This asset can't move to that state from where it is now.",
   'errors.asset_move_not_allowed_through_ticket':
@@ -424,6 +430,9 @@ export const en = {
   'errors.field.asset_type_not_consumable': 'Choose a consumable product type.',
   'errors.field.assignment_from_identity_provider':
     "This access comes from a group mapping. It changes when the person's group changes, or when an admin removes the mapping.",
+  'errors.field.audience_principal_unknown':
+    'This site, department, group, role or person no longer exists.',
+  'errors.field.audience_rule_duplicate': 'This rule is already in the list.',
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
   'errors.field.before_publish': 'Retiring must come after publishing.',
@@ -448,6 +457,8 @@ export const en = {
     'You already asked for this within its limit ({{limit}} in {{days}} days): see {{earlier}}.',
   'errors.field.catalog_item_limit_reached_unnamed':
     "This item can't be requested for this person right now.",
+  'errors.field.catalog_item_not_for_person':
+    "This item isn't available to the person you're requesting for.",
   'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',

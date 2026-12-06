@@ -297,6 +297,35 @@ describe('RealtimeProvider and hooks', () => {
     expect(seen).toEqual([{ type: 'users.changed', ids: ['9'] }]);
   });
 
+  it('ADR-053: a rule change mid-session asks for the list channels again and re-subscribes', async () => {
+    // Narrowed by a new rule (REQ-CMDB-029): the API now names only the ID-free signal channel.
+    let narrowed = false;
+    api.restore();
+    api = fakeApi({
+      'GET /api/v1/realtime/lists/assets': () => ({
+        body: { channels: [narrowed ? `t:${T}:queue:assets.signal` : `t:${T}:queue:assets`] },
+      }),
+    });
+    renderHook(
+      () => {
+        useListChannel('assets', () => undefined);
+      },
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(client.subs.has(`t:${T}:queue:assets`)).toBe(true);
+    });
+    narrowed = true;
+    act(() => {
+      client.publish(`t:${T}:user:${U}`, { type: 'access.changed', ids: [U] });
+    });
+    await waitFor(() => {
+      expect(client.subs.has(`t:${T}:queue:assets.signal`)).toBe(true);
+    });
+    expect(client.subs.has(`t:${T}:queue:assets`)).toBe(false);
+    expect(api.find('GET', '/api/v1/realtime/lists/assets')).toHaveLength(2);
+  });
+
   it('a record channel is joined with presence and reports other viewers', async () => {
     client = undefined as unknown as FakeClient;
     const { result } = renderHook(() => useRecordChannel('users', 'u9', () => undefined), {

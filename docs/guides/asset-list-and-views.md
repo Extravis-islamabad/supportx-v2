@@ -26,18 +26,33 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
   days). Recently discovered stays empty until discovery is set up; the list says so.
 - **Views** opens the views drawer. There you can:
   - **star a view** to make it a favourite: favourites come first in the View box;
-  - **save the list as it is filtered now** (the type chosen in the tree and the search) as a
-    view of your own, with a name;
+  - **save the list as it is filtered now** (the type chosen in the tree, the search and the
+    columns shown) as a view of your own, with a name; opening the view later shows those
+    columns;
+  - **rename** a view you saved: if you changed it in another window first, the drawer says so
+    and keeps the name you typed, and saving again renames it;
   - **remove** a view you saved.
-- Your views, stars and column widths are yours only. They follow you to your other windows at
+- Your views, stars, columns and column widths are yours only. They follow you to your other windows at
   once.
 - The list's link keeps the view and the type, so you can bookmark or share it. Whoever opens it
   still sees only the assets they are allowed to see.
 
 ## Columns
 
-- The list shows the asset tag, name, user, department, parent asset, product, product type,
-  state, site and serial number.
+- Until you choose otherwise, the list shows the asset tag, name, user, department, parent
+  asset, product, product type, site, serial number and state.
+- **Columns** (beside **Views**) opens the column chooser for the view you are on:
+  - **Add a column**: search the other columns (barcode or QR value, location, acquired on,
+    warranty ends on, expires on, cost centre, GL code, loanable, added on, last changed) and add
+    one. People who may see asset costs can also add the purchase price, purchase tax and
+    purchase total; nobody else is offered them or sees them, even in a view that kept them.
+  - **Move a column earlier or later** with its arrow buttons, or **remove** it. The asset tag
+    always comes first, and the name always shows.
+  - **Default columns** goes back to the list above.
+- The choice is kept for you, per view, and shows at once in your other windows. The trash
+  always shows the default columns.
+- On wide screens the asset tag stays in place at the start of the row while you scroll
+  sideways, and so does the state at the end while it is the last column.
 - Drag a column's edge, or focus it and use the arrow keys, to make it wider or narrower. The
   widths are kept for you, per view. **Reset widths** puts them back.
 
@@ -82,6 +97,16 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
 - Pick rows (up to 1,000) and choose **Change selected**: edit a few shared fields (site,
   location, cost centre, GL code), change their state, assign them to a person or a department
   (or to no one), or move them to the trash.
+- To act on more than the rows you can see, tick every row on the page. When more assets match
+  the list, the bar says so and offers **Select all matching assets (N)**, where N is the list's
+  own count for your search, view, product type and filters. Choose it, then **Change
+  selected**: the change applies to every asset the list matches for you at the moment it
+  starts (assets added later are not included). **Clear selection**, or another search, view
+  or type, goes back to picking rows. Printing labels, merging, adding to a group and making
+  assets loanable still work on the rows you ticked.
+- One change takes at most 1,000 assets. When more match, the link shows the limit and is
+  turned off, with the reason beside it: narrow the list with a search, a view or the type tree
+  first. Nothing is cut short without telling you.
 - The change runs in the background, as you. You can keep working; the dialog shows how far it
   got, then lists every asset it skipped and why (an asset at a site you do not manage, a move
   its life cycle does not allow, a change someone else made first). Nothing is changed silently.
@@ -98,6 +123,16 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
 - After the merge, the duplicate is in the trash. Its tag, serial number and barcode still find
   the asset you kept, and opening the duplicate opens the asset you kept. Its linked records,
   costs, notes, fitted parts, groups and relationships move to the asset you kept.
+- Its open loan and its bookings still to come move to the asset you kept too: the borrower now
+  holds that asset, due back on the same date, and the bookings keep their dates and people.
+  The duplicate is no longer held by anyone, even if you restore it later, and any question
+  asking the borrower to acknowledge the duplicate is withdrawn.
+  The merge window says what will move before you merge. Returned loans and past or cancelled
+  bookings stay with the duplicate's history.
+- The merge waits, and says why, when the asset you keep is on loan too (take one back first),
+  when someone other than the borrower holds the asset you keep (take it back from them first),
+  or when one of its bookings or its loan falls in the same time as a loan or booking that would
+  move to it (change that booking first). Nothing is double-booked.
 - Restoring the duplicate from the trash asks first: it comes back on its own, and what moved
   stays with the asset you kept.
 
