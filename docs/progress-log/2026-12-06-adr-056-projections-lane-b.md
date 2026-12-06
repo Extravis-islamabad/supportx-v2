@@ -1,7 +1,7 @@
 ### 2026-12-06 — ADR-056 report projections, lane B (people, assets, CIs; migration 0234)
 
-**Built (branch `feat/adr-056-lane-b-projections`, on lane C's port branch; not committed).**
-Migration 0234 (on 0229; re-pointed at its queue turn) creates four plain views, each filtered by
+**Built (branch `feat/adr-056-lane-b-projections`, rebased onto main after the port #773 merged).**
+Migration 0234 (on 0228; re-pointed at its queue turn) creates four plain views, each filtered by
 `app.tenant_id` itself, as they run as their owner, and granted to `supportx_report` through
 `grant_report`:
 

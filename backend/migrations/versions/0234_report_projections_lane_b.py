@@ -31,7 +31,7 @@ then reads its tables as its owner (the migrator), whose maintenance policies ar
 the type tree, which keeps them exactly as the list's subtree query does.
 
 Revision ID: 0234
-Revises: 0229 (main's head when written; re-pointed at its queue turn)
+Revises: 0228 (main's head when written; re-pointed at its queue turn)
 Created: 2026-12-06
 """
 
@@ -42,7 +42,7 @@ from alembic import op
 from migrations.helpers import grant_app, grant_report, revoke_report
 
 revision: str = "0234"
-down_revision: str | None = "0229"  # main's head at its queue turn
+down_revision: str | None = "0228"  # main's head at its queue turn (0229 → 0228 after #744)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
