@@ -762,6 +762,10 @@ jobs:
         run: make mobile-install-check
       - name: Lint (ESLint, Prettier check)
         if: ${{ steps.changes.outputs.run == 'true' && steps.app.outputs.present == 'true' }}
+        # ESLint's type-aware rules outgrew Node's default heap (about 4 GB): #762's merge group
+        # died with "JavaScript heap out of memory" (exit 134). The runner has 16 GB.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: make mobile-lint
       - name: Type-check (tsc strict)
         if: ${{ steps.changes.outputs.run == 'true' && steps.app.outputs.present == 'true' }}
@@ -792,6 +796,10 @@ jobs:
         if: ${{ steps.changes.outputs.run == 'true' }}
       - name: Lint (ESLint, Prettier check)
         if: ${{ steps.changes.outputs.run == 'true' }}
+        # ESLint's type-aware rules outgrew Node's default heap (about 4 GB): #762's merge group
+        # died with "JavaScript heap out of memory" (exit 134). The runner has 16 GB.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: make frontend-lint
       - name: The channel-covers exemption list only shrinks against the target branch
         if: ${{ steps.changes.outputs.run == 'true' }}
