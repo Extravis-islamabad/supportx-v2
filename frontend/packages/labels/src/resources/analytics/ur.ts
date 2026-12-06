@@ -824,6 +824,8 @@ export const ur: LabelResource = {
   'reports.pause': 'روکیں',
   'reports.pdf_records_cut':
     'صرف پہلے 1,000 ریکارڈز درج ہیں۔ سب کے لیے Excel یا CSV میں ایکسپورٹ کریں۔',
+  'reports.periods_capped':
+    'جن ادوار میں کوئی ریکارڈ نہیں، وہ صرف پہلے {{periods}} ادوار تک صفر دکھائے جاتے ہیں؛ سب دیکھنے کے لیے تاریخیں محدود کریں۔',
   'reports.quarter_of': 'سہ ماہی {{quarter}} {{year}}',
   'reports.reset': 'ری سیٹ',
   'reports.resume': 'دوبارہ شروع کریں',

@@ -98,6 +98,8 @@ const CHARTS: ChartType[] = [
   'table',
 ];
 const BUCKETS: DateBucket[] = ['day', 'week', 'month', 'quarter', 'year', 'age'];
+/** Empty periods are filled as zero up to this many (backend analytics/service/fill.py). */
+const FILLED_PERIODS_MAX = 400;
 const RUN_DELAY_MS = 400;
 
 interface Base {
@@ -504,6 +506,17 @@ function ReportView({ latest }: { latest: Base }) {
           style={{ marginTop: SPACE.xs }}
           data-testid="report-result"
         >
+          {result.periods_capped && (
+            <Alert
+              type="info"
+              showIcon
+              message={t('reports.periods_capped', {
+                periods: isolate(String(FILLED_PERIODS_MAX)),
+              })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-periods-capped"
+            />
+          )}
           {(result.withheld_groups > 0 || result.totals_withheld) && (
             <Alert
               type="info"
