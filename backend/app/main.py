@@ -23,7 +23,7 @@ from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware, SecurityHeadersMiddleware
 from app.core.modules import ModuleRegistry, discover_modules
 from app.core.ops_server import OpsServer
-from app.core.telemetry import setup_tracing
+from app.core.telemetry import install_global_meter_provider, setup_tracing
 from app.core.valkey import client as valkey_client
 from app.shared.api.listing import CursorCodec
 from app.shared.api.openapi import add_filter_schema, add_security, route_access
@@ -147,6 +147,8 @@ async def _start_ops(settings: Settings, meter_provider: MeterProvider | None) -
     """
     if meter_provider is None:
         return None
+    # The modules' global-meter counters reach this /metrics too (they were silent no-ops).
+    install_global_meter_provider(meter_provider)
     ops = OpsServer(settings.metrics_host, settings.metrics_port)
     await ops.start()
     return ops
