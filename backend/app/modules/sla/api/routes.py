@@ -1522,7 +1522,7 @@ async def change_tenant_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependenci
 
 ReapplyStatus = Literal["queued", "running", "done", "failed"]
 # Why a job failed: the asking admin lost sla.manage or left, or an error (lane B, #757).
-ReapplyFailure = Literal["rights_lost", "error"]
+ReapplyFailure = Literal["rights_lost", "read_only", "error"]
 
 
 class SlaReapplyJobOut(BaseModel):

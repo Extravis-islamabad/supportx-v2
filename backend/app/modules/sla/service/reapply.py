@@ -38,10 +38,11 @@ log = get_logger(__name__)
 
 BATCH = 50
 QUEUED, RUNNING, DONE, FAILED = "queued", "running", "done", "failed"
-RIGHTS_LOST, ERROR = "rights_lost", "error"  # why a job failed (failure_code)
+RIGHTS_LOST, READ_ONLY, ERROR = "rights_lost", "read_only", "error"  # why a job failed
 OPEN_STATES = ("running", "paused", "breached")  # a clock still counting (or past due, open)
 
-# ADR-055 (D-201): while the licence is read-only the job waits, untouched, until a restore.
+# ADR-055 (D-201): a job that comes to run while the licence is read-only is refused, failed
+# with `read_only` (labelled); the admin starts it again once the licence is restored.
 WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
 
 
@@ -131,15 +132,29 @@ async def run_sla_reapply_jobs(database: Database, settings: Settings) -> None:
     async for turn in each_tenant(
         database, purpose="sla__reapply_jobs", when_read_only=WHEN_READ_ONLY
     ):
-        if not turn.writable:
-            continue  # it waits, untouched, for the restore
         tenant = turn.tenant_id
+        if not turn.writable:
+            await _refuse_all(database, tenant)
+            continue
         while (ref := await _next(database, tenant)) is not None:
             try:
                 await _run(database, tenant, ref)
             except Exception:  # one broken job must not stop the others; it is logged
                 log.exception("sla_reapply_job_failed", job_id=str(ref[0]))
                 await _finish(database, tenant, ref, failed=True)
+
+
+async def _refuse_all(database: Database, tenant: uuid.UUID) -> None:
+    """Every queued or running job of a read-only tenant fails with `read_only`, untouched."""
+    while (ref := await _next(database, tenant)) is not None:
+        async with database.tenant_session(TenantContext(tenant, ref[1])) as session:
+            found = await session.get(SlaReapplyJob, ref[0], with_for_update=True)
+            if found is None or found.status in {DONE, FAILED}:  # pragma: no cover - a race
+                continue
+            found.status, found.failure_code = FAILED, READ_ONLY
+            found.finished_at = datetime.now(UTC)
+            found.version += 1
+            await _progress(session, found)
 
 
 async def _next(database: Database, tenant: uuid.UUID) -> tuple[uuid.UUID, uuid.UUID] | None:

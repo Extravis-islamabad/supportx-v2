@@ -7,6 +7,8 @@ policy win instead. The record's SLA panel says which source chose the policy.
 import uuid
 from typing import Any
 
+import pytest
+
 from tests.db.test_catalog_delivery import POLICIES
 from tests.db.test_incidents_api import CONSOLE, Org, World, world
 from tests.db.test_service_requests_api import SR, an_item, raise_request
@@ -532,3 +534,59 @@ async def test_reapply_jobs_are_isolated_by_rls(world: World) -> None:
             await session.execute(text("DELETE FROM sla_reapply_jobs"))
     async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
         assert await session.scalar(text("SELECT count(*) FROM sla_reapply_jobs")) == 1
+
+
+async def test_a_read_only_tenant_s_job_is_refused_and_can_run_again(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-201 (lane C, #757): a job that comes to run while the licence is read-only fails with
+    `read_only`, the records untouched; once restored, the admin starts it again and it runs."""
+    from app.shared import tenants  # noqa: PLC0415
+
+    a, b = world.a, world.b
+    item, job = await _queued_job(world, a, a.admin)
+    _, other_job = await _queued_job(world, b, b.admin)
+    version = await _panel_version(world, a, item)
+
+    async def state(tenant: uuid.UUID, _session: object) -> tenants.WriteState:
+        if tenant == a.tenant:
+            return tenants.WriteState(writable=False, state="read_only", reason="suspended")
+        return tenants.WriteState(writable=True, state="active")
+
+    monkeypatch.setattr(tenants, "_write_state", [state])
+    await _run_reapply(world)
+    refused = (await world.call("GET", f"/sla/reapply-jobs/{job['id']}", a, a.admin)).json()
+    assert (refused["status"], refused["failure_code"], refused["processed"]) == (
+        "failed",
+        "read_only",
+        0,
+    )
+    assert await _panel_version(world, a, item) == version  # untouched
+    # Another tenant, writable, runs as normal in the same pass.
+    ran = (await world.call("GET", f"/sla/reapply-jobs/{other_job['id']}", b, b.admin)).json()
+    assert (ran["status"], ran["done_count"]) == ("done", 1)
+    # Restored: the refused job never restarts by itself (the admin decides, as the card says).
+    monkeypatch.setattr(tenants, "_write_state", [])
+    await _run_reapply(world)
+    still = (await world.call("GET", f"/sla/reapply-jobs/{job['id']}", a, a.admin)).json()
+    assert (still["status"], still["failure_code"], still["processed"]) == (
+        "failed",
+        "read_only",
+        0,
+    )
+    assert await _panel_version(world, a, item) == version
+    # Asked again, it runs.
+    policy = await _default_incident_policy(world, a)
+    again = await world.call(
+        "POST",
+        f"/sla/record-types/incident/policies/{policy['id']}/reapply",
+        a,
+        a.admin,
+        json={},
+        headers={"Idempotency-Key": str(uuid.uuid4()), **CONSOLE},
+    )
+    assert again.status_code == 202, again.text
+    await _run_reapply(world)
+    done = (await world.call("GET", f"/sla/reapply-jobs/{again.json()['id']}", a, a.admin)).json()
+    assert (done["status"], done["done_count"]) == ("done", 1)
+    assert await _panel_version(world, a, item) == version + 1

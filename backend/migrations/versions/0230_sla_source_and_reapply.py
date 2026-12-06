@@ -32,7 +32,7 @@ CHOSEN = ("catalog_item", "conditions", "default")
 JOBS = "sla_reapply_jobs"
 JOB_STATUSES = ("queued", "running", "done", "failed")
 # Why a job failed (lane B #757): the asking admin lost sla.manage or left, or an error.
-JOB_FAILURES = ("rights_lost", "error")
+JOB_FAILURES = ("rights_lost", "read_only", "error")
 
 
 def _stamps() -> list[sa.Column[Any]]:
@@ -65,6 +65,12 @@ BEGIN
         THEN
             RAISE EXCEPTION 'downgrade refused: tenant % changed an S2 SLA setting;'
                 ' dropping it would change which SLA or due date applies (rule 5h)', t;
+        END IF;
+        -- A re-apply an admin asked for and that has not finished is never dropped silently
+        -- (lane C, #757): let it finish, or wait for it, first.
+        IF EXISTS (SELECT 1 FROM sla_reapply_jobs WHERE status IN ('queued', 'running'))
+        THEN
+            RAISE EXCEPTION 'downgrade refused: tenant % has an SLA re-apply job not finished', t;
         END IF;
     END LOOP;
     PERFORM set_config('app.tenant_id', '', true);
@@ -143,7 +149,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    """Back to before (stops while a tenant lets conditions win)."""
+    """Back to before (stops while a tenant uses an S2 switch or a re-apply has not finished)."""
     op.execute(GUARD)
     op.drop_table(JOBS)  # the record of re-applies run; their effect stays on the records
     op.drop_constraint(

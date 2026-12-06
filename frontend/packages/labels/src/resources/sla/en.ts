@@ -231,6 +231,8 @@ export const en = {
   'sla_priority_rule.restart': 'Start the new target from the change',
   'sla_reapply_failure.error':
     'Something went wrong part-way. The records already re-applied keep their new version; start it again to finish.',
+  'sla_reapply_failure.read_only':
+    'Not run: the licence was read-only when it came to run. Start it again once the licence is restored.',
   'sla_reapply_failure.rights_lost':
     'Stopped because the person who started it can no longer manage SLAs. Someone who can should start it again.',
   'sla_reapply_status.done':
