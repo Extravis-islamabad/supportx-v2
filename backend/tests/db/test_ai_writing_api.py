@@ -331,7 +331,10 @@ async def test_d207_no_prompt_holds_an_email_or_phone_masked_or_not(
                 "POST", method_path, a, a.tech_a, json=body, headers=CONSOLE
             )
             assert answered.status_code == 200, answered.text
-    assert len(seen) == 8
+    # 8 answers, each followed by its own harmful-output check (REQ-AI-022): every request the
+    # model gets is checked, the checks' prompts included.
+    assert len([r for r in seen if r.feature != "safety_check"]) == 8
+    assert len([r for r in seen if r.feature == "safety_check"]) == 8
     for request in seen:
         for message in request.messages:
             for value in CONTACT_VALUES:
