@@ -30,18 +30,32 @@
    `security_invoker`) over its own tables, with an explicit
    `WHERE tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid` (an unset or
    empty setting matches nothing, never raises). Base tables force RLS, but the view runs as its
-   owner, so the filter is written into it as any definer's is, and every projection ships with a
-   cross-tenant test (tenant A's session sees none of tenant B's rows). Soft-deleted rows stay in
-   the view with a `removed` flag, so an old incident still names the site or person it had. Only the key and the columns the owner chooses to expose are in it; never
+   owner, so the filter is written into it as any definer's is, and every projection ships with
+   two tests: a cross-tenant one (tenant A's session sees none of tenant B's rows) and one with
+   `app.tenant_id` unset (every projection reads 0 rows).
+   **Removed rows** (lane A and lane B, reconciled): by default a view leaves out soft-deleted and
+   trashed rows, as it runs as its owner and no RLS or scope would hide them. An owner may keep
+   removed rows of a reference entity (organisation's sites, departments and groups, so an old
+   incident still names its site) with only the key, the name and a `removed` flag, never their
+   other columns. Assets and CIs keep none: a trashed asset is not reportable through a relation.
+   **Scope columns:** a view may carry the internal columns its owner's row predicate needs
+   (type, site, state, groups), marked internal in the port; they are never offered as fields,
+   grouped, filtered or returned. Only the key and the columns the owner chooses to expose are in it; never
    a sealed field's column, a secret, a contact detail (D-207's spirit) or a free-text body.
 2. **Grants:** `supportx_report` gets SELECT on projections only. A test lists the role's grants
    and fails on any base table outside the existing per-entity grants.
 3. **The owner registers it with a projection port** (`app/shared/reporting`):
    `register_projection(name, ReportProjection)`. That gives the view, its key column, its
-   fields (type, label key, dimension kind) and a `visible_fields(subject)` hook that returns
-   the fields this viewer may see, applying ADR-047 (hidden: absent; masked: absent from
-   grouping and filtering, shown masked) and ADR-053 (rows the viewer may not see are filtered
-   out by the owner's scope expression). Analytics never decides what a viewer may see.
+   fields (type, label key, dimension kind) and two hooks, so analytics never decides what a
+   viewer may see:
+   - `visible_fields(subject)`: the fields this viewer may see, applying ADR-047 (hidden: absent;
+     masked: absent from grouping and filtering, shown masked) and the owner's money rules (an
+     asset's cost only with `view_financials`);
+   - `visible_rows(subject) -> predicate`: the rows this viewer may see, applying the owner's
+     scope and ADR-053 (assets: `staff_rows`; CMDB: its `ci_rows`). The compiler puts it **in the
+     LEFT JOIN's ON clause**, so a related row the viewer may not see gives NULL columns and the
+     base row stays (an incident still counts; its hidden asset's model reads "not available"),
+     and **inside every `many` subquery**, so a hidden child is never counted (lane B's review).
 4. **A source names its relations, not their columns.** The owning source of the base entity
    declares `relations`. Who owns what: people are identity_access's (`rpt_identity_access_person`,
    lane B); sites (id, name, time zone), departments (id, name, site) and groups (id, name) are
@@ -66,9 +80,15 @@
 - No module reads another's tables; each owner decides exactly what it exposes, and a view is
   reviewable on its own. Adding a related entity is a migration plus a registration in the
   owning module, reviewed by that lane.
-- The viewer's field access is applied twice over: by the view's column choice (never sealed or
-  secret columns at all) and by `visible_fields(subject)` (per viewer). Exports and schedules
-  use the same compile, so they follow.
+- The viewer's access is applied at three levels: the view's column choice (never sealed or
+  secret columns at all), `visible_fields(subject)` per column and `visible_rows(subject)` per
+  row (ADR-053), in the join itself. Exports and schedules use the same compile, so they follow.
+- **First projections agreed (2026-12-06):** lane B, assets: tag, name, product, product type,
+  state, site, department, loanable, acquired and warranty dates, created, and the holder as a
+  person (D-199: names only); money only through `visible_fields`; no custom fields or free text
+  in R1. Lane B, CIs: the CI reporting source's fields (name, type, state, site, impact,
+  criticality, owner person and group, managing group, source, created). Lane A, organisation:
+  site (id, name, time zone), department (id, name, site), group (id, name).
 - A projection is a stable contract: changing or dropping a column is a breaking change for
   saved reports (reports referencing a missing field already say "no longer available").
 - Performance: joins are on indexed keys (`tenant_id, id`); the 1-million-incident preview
