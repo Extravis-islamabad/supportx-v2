@@ -447,6 +447,24 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     is a documented rclone copy ([deployment.md](deployment.md), Profiles). Still open: the
     file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
     usage statistics (its golden file unchanged here; fix in its own PR).
+- [x] **REQ-SEC-039 AC1 and AC3 (2026-12-06, lane B, branch `feat/sec-039-tls`).**
+  **AC1, TLS 1.1 refused:** every shipped Traefik HelmChartConfig sets the `default` TLSOption
+  (`minVersion: VersionTLS12`, ECDHE with AES-GCM/ChaCha20 for TLS 1.2), the only option
+  Traefik's Gateway provider applies to the HTTPS listener; `deploy/k3d/tls-check.sh`
+  (`make cluster-tls-check`) in the Cluster `smoke` and `ha-smoke` jobs; chart-lint and
+  `tests/test_traefik_tls_options.py` guard the files; [deployment.md](deployment.md) "TLS
+  versions and ciphers" states the install requirement for customer-managed gateways.
+  **AC3, encryption at rest check:** `deploy/scripts/encryption-check.sh` (`make
+  encryption-check`; logic in `encryption-check.py`, tested by `tests/test_encryption_check.py`)
+  reports volumes (LUKS under k3s local-path via `lsblk -s`; StorageClass parameters elsewhere;
+  attestation in `security.encryptionAtRest.attestedStorageClasses`), external S3 and the backup
+  bucket (`GetBucketEncryption` from a short-lived Job), the backups' SSE request, and a note
+  for per-tenant file encryption (ADR-028). Report mode never refuses; `--strict` fails on NOT
+  encrypted. `postgresql.cnpg.backup.encryption` defaults to `auto` (AES256 on outside targets;
+  [deployment.md](deployment.md) "Upgrade notes"). The LUKS step is in deployment.md and the
+  staging runbook. AC2 (HSTS) was already covered (audit row 15, nginx; HTTP redirected to
+  HTTPS). **Still open:** the installer preflight that runs the check (WP-014c, no installer
+  yet); the TLS handshake and the Job are proven on a cluster only by a later Cluster run.
 - [ ] The monitoring bundle (VictoriaMetrics, VictoriaLogs, Jaeger, Perses on-prem; D-038).
   - [~] **PR 1 (Release 1), lane B, branch `feat/wp-014b-monitoring-chart`:** a separate chart
     `deploy/helm/supportx-monitoring` in its own namespace (SaaS doesn't install it):

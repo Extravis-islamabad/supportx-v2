@@ -254,10 +254,14 @@ postgresql:
       retentionPolicy: "30d"
       schedule: "0 0 2 * * *"         # CloudNativePG's six fields (seconds first): daily at 02:00
       walCompression: gzip
-      # At rest, by the target (S3 server-side encryption): AES256 (SSE-S3) or aws:kms. Empty: the
-      # bucket's own policy. Production targets must encrypt, by this or by bucket policy; Barman
-      # Cloud has no client-side encryption (the offsite rclone copy adds it, WP-014b).
-      encryption: ""
+      # At rest, by the target (S3 server-side encryption on WAL and base backups): AES256 (SSE-S3)
+      # or aws:kms; "" leaves it to the bucket's own policy. auto (REQ-SEC-039 AC3): AES256 on a
+      # target outside this release unless encryptionByBucketPolicy is true, nothing in this
+      # release's SeaweedFS (its volumes hold the backups; deploy/scripts/encryption-check.sh).
+      # Applies to new backup objects only; existing ones stay restorable (docs/deployment.md,
+      # Upgrade notes). Barman Cloud has no client-side encryption (the offsite rclone copy adds
+      # it, WP-014b). A target that refuses SSE-S3 (MinIO without a KMS): set "" and the policy.
+      encryption: auto
       # A target outside this release must encrypt: set `encryption`, or set this to true to state
       # that the bucket's own policy encrypts every object. Otherwise the chart refuses to render.
       encryptionByBucketPolicy: false
@@ -692,6 +696,16 @@ metrics:
   # Every SupportX pod serves /metrics on 9464 (internal only). With the Prometheus Operator CRDs
   # present the chart creates PodMonitors, else it annotates the pods for plain Prometheus.
   podMonitors: auto                 # auto | true | false
+
+# --- encryption at rest (REQ-SEC-039 AC3) ----------------------------------------------------------
+# Read only by deploy/scripts/encryption-check.sh (`helm get values`); renders nothing.
+security:
+  encryptionAtRest:
+    # StorageClasses whose volumes you state are encrypted where the check cannot see it (for
+    # example EBS account default encryption, or a SAN encrypting its disks). Each: {name, reason}.
+    # Reported as "encrypted (attested)", never as verified, and only where the check would
+    # otherwise say "unknown": a verified "NOT encrypted" is never overridden.
+    attestedStorageClasses: []
 
 # --- tenant sign-in addresses (#579 part 2, D-190) ---------------------------------------------
 # A short job registers each tenant's addresses on the console and portal clients; no long-running

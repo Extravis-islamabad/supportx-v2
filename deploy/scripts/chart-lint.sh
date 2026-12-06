@@ -209,18 +209,33 @@ echo "egress: refused without the control plane's addresses; no open 0.0.0.0/0 r
 # encrypted at rest, by `encryption` or a stated bucket policy, or the chart refuses (fails closed).
 BK="helm template supportx $CHART --namespace supportx -f $CHART/values-dev.yaml --set postgresql.cnpg.backup.enabled=true"
 EXT="--set postgresql.cnpg.backup.endpointURL=https://s3.example.com --set postgresql.cnpg.backup.destinationPath=s3://backups/pg"
+sse_lines() { grep -c '^      encryption: ' "$1" || true; }  # the ObjectStore's wal and data lines
 # shellcheck disable=SC2086 # the flags are meant to be split
-$BK >/dev/null || { echo "backups: the in-cluster target must render" >&2; exit 1; }
+$BK > "$OUT/backup-in-cluster.yaml" || { echo "backups: the in-cluster target must render" >&2; exit 1; }
+[ "$(sse_lines "$OUT/backup-in-cluster.yaml")" = 0 ] ||
+  { echo "backups: encryption auto requests nothing in this release's SeaweedFS" >&2; exit 1; }
+# encryption auto (the default, REQ-SEC-039 AC3): an external target gets AES256 on WAL and data.
 # shellcheck disable=SC2086
-if $BK $EXT >/dev/null 2>"$OUT/backup-refused.txt"; then
+$BK $EXT > "$OUT/backup-external.yaml" || { echo "backups: an external target must render with auto" >&2; exit 1; }
+[ "$(grep -c '^      encryption: AES256$' "$OUT/backup-external.yaml" || true)" = 2 ] ||
+  { echo "backups: encryption auto must request AES256 for WAL and base backups off-cluster" >&2; exit 1; }
+# shellcheck disable=SC2086
+$BK $EXT --set postgresql.cnpg.backup.encryptionByBucketPolicy=true > "$OUT/backup-policy.yaml" ||
+  { echo "backups: a stated bucket policy must render" >&2; exit 1; }
+[ "$(sse_lines "$OUT/backup-policy.yaml")" = 0 ] ||
+  { echo "backups: with a stated bucket policy auto requests nothing (the policy may demand another header)" >&2; exit 1; }
+# shellcheck disable=SC2086
+if $BK $EXT --set-string postgresql.cnpg.backup.encryption= >/dev/null 2>"$OUT/backup-refused.txt"; then
   echo "backups: an unencrypted external target must be refused" >&2; exit 1
 fi
 grep -q "encrypted at rest" "$OUT/backup-refused.txt" || { echo "backups: the refusal must say why" >&2; exit 1; }
 # shellcheck disable=SC2086
-$BK $EXT --set postgresql.cnpg.backup.encryption=AES256 >/dev/null || { echo "backups: an encrypted external target must render" >&2; exit 1; }
+if $BK $EXT --set postgresql.cnpg.backup.encryption=AES128 >/dev/null 2>&1; then
+  echo "backups: an unknown encryption value must be refused" >&2; exit 1
+fi
 # shellcheck disable=SC2086
-$BK $EXT --set postgresql.cnpg.backup.encryptionByBucketPolicy=true >/dev/null || { echo "backups: a stated bucket policy must render" >&2; exit 1; }
-echo "backups: in-cluster renders; external refused unless encrypted (value or bucket policy)"
+$BK $EXT --set postgresql.cnpg.backup.encryption=aws:kms >/dev/null || { echo "backups: aws:kms must render" >&2; exit 1; }
+echo "backups: in-cluster renders without SSE; external gets AES256 by default, refused only when unencrypted on purpose"
 
 # Local AI (WP-037): off by default; on, every weight file is checked against its pinned sha256
 # before the server starts, only the gateway's pods reach the servers, and the GPU node needs its
@@ -272,6 +287,19 @@ ISSUED="$(helm template supportx "$CHART" --namespace supportx $SN --set publicU
   --show-only templates/routing.yaml)"
 grep -q "kind: Certificate" <<<"$ISSUED" || { echo "routing: issuerRef must render a cert-manager Certificate" >&2; exit 1; }
 echo "transport: HTTPS with an http redirect by default; dev plain http; misconfigurations refused"
+# TLS 1.2 or newer at Traefik (REQ-SEC-039 AC1): every Traefik HelmChartConfig the repo ships sets
+# the `default` TLSOption's floor, the only one the Gateway's HTTPS listener uses (the reasons in
+# deploy/k3d/traefik-config.yaml; backend/tests/test_traefik_tls_options.py checks the ciphers).
+# The k3d smoke proves the handshake (deploy/k3d/tls-check.sh).
+traefik_configs=0
+while IFS= read -r f; do
+  grep -q '^  name: traefik$' "$f" || continue
+  traefik_configs=$((traefik_configs + 1))
+  grep -A2 '^    tlsOptions:$' "$f" | grep -q '^        minVersion: VersionTLS12$' ||
+    { echo "${f#"$ROOT"/}: tlsOptions.default must set minVersion: VersionTLS12 (REQ-SEC-039)" >&2; exit 1; }
+done < <(grep -rl --include='*.yaml' '^kind: HelmChartConfig$' "$ROOT/deploy")
+[ "$traefik_configs" -ge 3 ] || { echo "tls: expected 3 or more Traefik configs, found $traefik_configs" >&2; exit 1; }
+echo "tls: all $traefik_configs Traefik configs refuse TLS below 1.2"
 # Valkey TLS in the HA profiles (values-ha.yaml): servers and sentinels TLS only, the app on
 # valkeys:// with the internal CA, the CA's key in no pod; nothing of it without valkeyHa.tls.
 for p in ha ha-ci; do

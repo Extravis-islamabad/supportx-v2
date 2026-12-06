@@ -245,6 +245,12 @@ jobs:
             [ "$code" = "200" ]
           done
           curl -fsS "$base/api/v1/ready"
+      # REQ-SEC-039 AC1: Traefik's HTTPS entry point refuses TLS 1.1 and a weak TLS 1.2 cipher,
+      # and accepts TLS 1.2 (deploy/k3d/traefik-config.yaml, tlsOptions.default). Exit 2
+      # (the runner's openssl cannot offer TLS 1.1) fails the step too: nothing was proven.
+      - name: TLS 1.1 refused, TLS 1.2 accepted at the HTTPS entry point
+        if: ${{ steps.changes.outputs.run != 'false' }}
+        run: make cluster-tls-check
       - &diagnostics
         name: Diagnostics on failure
         if: ${{ failure() && steps.changes.outputs.run != 'false' }}
@@ -327,6 +333,10 @@ jobs:
       - name: Egress allow-list (values-ha-ci turns it on) keeps the outside out
         if: ${{ steps.changes.outputs.run != 'false' }}
         run: make cluster-ha-egress
+      # The same TLS floor through the HA Traefik file customers install (deploy/k3s/traefik-ha.yaml).
+      - name: TLS 1.1 refused, TLS 1.2 accepted at the HTTPS entry point (HA Traefik)
+        if: ${{ steps.changes.outputs.run != 'false' }}
+        run: make cluster-tls-check
       - name: Valkey failover keeps a signed-in session (no split brain)
         if: ${{ steps.changes.outputs.run != 'false' }}
         run: make cluster-ha-smoke
