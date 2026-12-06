@@ -31,10 +31,11 @@ from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
 from app.modules.analytics.service.compiler import (
     CompiledGroup,
     compile_report,
+    cut_and_withhold,
     drill_all,
     drill_filter,
-    withhold_small_groups,
 )
+from app.modules.analytics.service.fill import fill_periods, fills, filter_bounds
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType
 from app.shared.reporting import (
@@ -79,6 +80,8 @@ class ReportResult:
     minimum_group: int | None = None
     withheld_groups: int = 0
     totals_withheld: bool = False
+    # REQ-RPT-028 AC1: empty periods were filled only up to fill.MAX_PERIODS (the screen says so).
+    periods_capped: bool = False
 
 
 class TenantSlots:
@@ -285,10 +288,21 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         raise
     finally:
         slot.release()
-    truncated = definition.limit is not None and len(grouped) > definition.limit
-    if truncated:
-        grouped = grouped[: definition.limit]
-    shown = withhold_small_groups(compiled, grouped, totals)
+    shown, truncated = cut_and_withhold(compiled, definition.limit, grouped, totals)
+    records: Sequence[Any] = shown.rows
+    periods_capped = False
+    bucket = compiled.groups[0].bucket if compiled.groups else None
+    if bucket is not None and fills(
+        definition, compiled.groups, protected=compiled.minimum_group is not None
+    ):
+        filled = fill_periods(
+            [tuple(r) for r in shown.rows],
+            bucket=bucket,
+            measures=compiled.measures,
+            bounds=filter_bounds(definition, compiled.groups[0].field, now),
+            week_start=week_start,
+        )
+        records, periods_capped = filled.rows, filled.capped
     return ReportResult(
         entity=source.entity,
         list_path=source.list_path,
@@ -300,7 +314,7 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
             _rows(
                 definition,
                 compiled.groups,
-                shown.rows,
+                records,
                 zone,
                 now,
                 date_fields=_date_fields(source),
@@ -312,4 +326,5 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         minimum_group=compiled.minimum_group,
         withheld_groups=shown.groups,
         totals_withheld=shown.totals_withheld,
+        periods_capped=periods_capped,
     )

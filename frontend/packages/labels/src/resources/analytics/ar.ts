@@ -360,6 +360,8 @@ export const ar: LabelResource = {
   'measure.survey_invite.count': 'الاستبيانات المرسلة',
   'measure.survey_invite.count.help':
     'كل إرسال فعلي لاستبيان يطابق عوامل التصفية (لا تُحتسب الإرسالات التجريبية).',
+  'measure.survey_invite.response_rate': 'معدل الاستجابة',
+  'measure.survey_invite.response_rate.help': 'نسبة الاستبيانات المرسلة التي تمت الإجابة عنها.',
   'measure.survey_response.count': 'ردود الاستبيانات',
   'measure.survey_response.count.help':
     'كل استبيان تمت الإجابة عنه ويطابق عوامل التصفية. دون ذكر من أجاب.',
@@ -815,6 +817,8 @@ export const ar: LabelResource = {
   'reports.or': 'أو',
   'reports.pause': 'إيقاف مؤقت',
   'reports.pdf_records_cut': 'تُعرض أول 1,000 سجل فقط. صدّر إلى Excel أو CSV للحصول عليها كلها.',
+  'reports.periods_capped':
+    'تُعرض الفترات التي لا سجلات فيها صفرًا لأول {{periods}} فترة فقط؛ ضيّق نطاق التواريخ لرؤيتها كلها.',
   'reports.quarter_of': 'الربع {{quarter}} {{year}}',
   'reports.reset': 'إعادة التعيين',
   'reports.resume': 'استئناف',

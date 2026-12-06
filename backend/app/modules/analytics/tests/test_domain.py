@@ -24,6 +24,7 @@ from app.modules.analytics.service.compiler import (
     closed_weeks_only,
     compile_report,
     current_week_start,
+    cut_and_withhold,
     date_zone,
     drill_all,
     drill_filter,
@@ -386,6 +387,41 @@ def test_without_the_rule_nothing_is_withheld_or_dropped() -> None:
     )
     shown = withhold_small_groups(compiled, [("a", 1)], (1,))
     assert (shown.rows, shown.totals, shown.groups) == ([("a", 1)], (1,), 0)
+
+
+def test_a_cut_protected_result_shows_no_totals_whatever_the_cut_groups_hold() -> None:
+    """D-199 top-N leak (lane B, 2026-12-06): the totals less the shown groups name the cut."""
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"], limit=2),
+        _guarded(5),
+        now=NOW,
+        zone="UTC",
+    )
+    # Two shown groups of 9 and 7, and one cut group of 2: 18 in all would give the 2 away.
+    found = [("a", 9, 9), ("b", 7, 7), ("c", 2, 2)]
+    shown, cut = cut_and_withhold(compiled, 2, found, (18, 18))
+    assert cut
+    assert shown.rows == [("a", 9), ("b", 7)]  # never limit + 1 rows
+    assert shown.totals == (None,)
+    assert shown.totals_withheld
+    # Not cut: the totals stand as before.
+    whole, cut = cut_and_withhold(compiled, 2, found[:2], (16, 16))
+    assert not cut
+    assert whole.totals == (16,)
+
+
+def test_a_cut_result_without_the_rule_keeps_its_totals() -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"], limit=2),
+        _source(),
+        now=NOW,
+        zone="UTC",
+    )
+    shown, cut = cut_and_withhold(compiled, 2, [("a", 9), ("b", 7), ("c", 2)], (18,))
+    assert cut
+    assert shown.rows == [("a", 9), ("b", 7)]
+    assert shown.totals == (18,)
+    assert not shown.totals_withheld
 
 
 # --- D-202: whole weeks or wider on anonymous survey sources --------------------------------

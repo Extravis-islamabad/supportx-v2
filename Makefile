@@ -512,6 +512,9 @@ cluster-ha-valkey-node-loss-dns: ## Worst case, forced: stop the node with the V
 cluster-ha-node-loss: ## Node-loss test: stop the agent with PostgreSQL's primary; the session keeps writing (WP-014b)
 	@bash deploy/k3d/node-loss.sh
 
+cluster-ha-combined-node-loss: ## Combined node loss, forced: stop the node with PostgreSQL's primary AND the Valkey master; prints the measured time until the session writes again
+	@bash deploy/k3d/combined-node-loss.sh
+
 cluster-ha-objects-node-loss: ## Object-storage node-loss test: stop the node with the SeaweedFS leader and a volume server; files still read and write, copies come back (D-166)
 	@bash deploy/k3d/objects-node-loss.sh
 

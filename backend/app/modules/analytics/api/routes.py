@@ -138,6 +138,13 @@ class ReportResultOut(BaseModel):
         default=False,
         description="The totals are null because they, or a left-out group, hold too few.",
     )
+    periods_capped: bool = Field(
+        default=False,
+        description=(
+            "Empty periods were added as zero only up to the cap (REQ-RPT-028 AC1); the screen "
+            "says which periods are filled."
+        ),
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -177,6 +184,7 @@ class ReportResultOut(BaseModel):
             minimum_group=result.minimum_group,
             withheld_groups=result.withheld_groups,
             totals_withheld=result.totals_withheld,
+            periods_capped=result.periods_capped,
         )
 
 
