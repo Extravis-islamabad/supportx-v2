@@ -240,6 +240,8 @@ export const ar: LabelResource = {
   'errors.currency_change_needs_confirmation':
     'يتطلب تغيير العملة الأساسية تأكيدًا: تبقى المبالغ المسجلة سابقًا بالعملة القديمة.',
   'errors.custom_field_entity_not_found': 'الحقول المخصصة غير متاحة لهذا النوع من السجلات.',
+  'errors.custom_field_in_automation':
+    'لا يمكن جعل هذا الحقل حساسًا ما دامت الأتمتة تستخدمه: {{names}} (المجموع {{total}}). أزِله من تلك القواعد أولًا.',
   'errors.custom_field_in_use':
     'تحمل سجلات قيمًا في هذا الحقل. أوقفه ليبقى ظاهرًا في السجلات القديمة، أو احذفه: تبقى القيم القديمة في السجل التاريخي.',
   'errors.custom_field_limit_reached':
@@ -393,6 +395,8 @@ export const ar: LabelResource = {
   'errors.field.audience_rule_duplicate': 'هذه القاعدة موجودة بالفعل في القائمة.',
   'errors.field.auto_close_needs_notifications':
     'يحتاج الإغلاق التلقائي إلى إشعارات مقدّمي الطلبات: لا توجد بعد قناة تُبلغ مقدّمي الطلبات بالحل.',
+  'errors.field.automation_field_sealed':
+    'لا يمكن للأتمتة استخدام هذا الحقل: قيمه مختومة، والقاعدة ستحفظها بلا تشفير.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',
   'errors.field.before_start': 'لا يمكن أن تسبق النهاية البداية.',
   'errors.field.below_minimum': 'الحد الأدنى هو {{min}}.',
@@ -656,6 +660,8 @@ export const ar: LabelResource = {
   'errors.field.mobile_out_of_range': 'استخدم ما بين 1 و60 دقيقة.',
   'errors.field.mobile_too_long': 'اجعل الرسالة في حدود 500 حرف.',
   'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
+  'errors.field.monitoring_link_template_invalid':
+    'أدخل عنوانًا على MonetX الخاص بهذا الاتصال (المضيف والمنفذ نفسيهما)، يبدأ بـ https:// أو http://، دون اسم مستخدم فيه، ولا يحوي إلا العنصر النائب المعروض.',
   'errors.field.monitoring_not_a_service_account': 'اختر حساب خدمة.',
   'errors.field.monitoring_policy_template_required': 'اختر قالب الحادث قبل تفعيل السياسة.',
   'errors.field.monitoring_service_account_rights': 'حساب الخدمة يفتقد هذه الصلاحيات: {{rights}}.',

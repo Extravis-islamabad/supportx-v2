@@ -5,6 +5,8 @@
 - The API token goes to integrations' secrets store; this module keeps only the reference, and
   no answer ever carries the token (`has_secret` says whether one is set).
 - Changes take If-Match; every change is audited by the route and emits `ConnectionChanged`.
+- Link templates (REQ-INT-047): optional, checked by `domain.links.template_ok` against the
+  connection's own address (also when only the address changes); empty is stored as None.
 - A connection test is one read (GET). Its failure is a labelled reason, e.g.
   `monitoring_address_blocked` when the installation's outbound rules refuse the address (a
   private MonetX from a hosted installation, until the relay exists, D-172).
@@ -25,6 +27,13 @@ from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules import integrations, licensing
 from app.modules.licensing import Feature
+from app.modules.monitoring_integrations.domain.links import (
+    DEVICE_PLACEHOLDER,
+    PROBLEM_PLACEHOLDER,
+    TEMPLATE_INVALID,
+    clean_template,
+    template_ok,
+)
 from app.modules.monitoring_integrations.domain.monitoring import NO_SECRET
 from app.modules.monitoring_integrations.events import ConnectionChange, ConnectionChanged
 from app.modules.monitoring_integrations.infra.models import MonitoringConnection
@@ -44,6 +53,11 @@ FEATURE = Feature.MONETX_INTEGRATION
 OWNER_KIND = "monitoring_connection"
 TOKEN_ROLE = "api_token"  # noqa: S105 - a role code
 NAME_MAX, URL_MAX, TOKEN_MAX, SITE_MAP_MAX = 120, 500, 4000, 500
+# A link template's field and the one placeholder it may hold (REQ-INT-047).
+TEMPLATES: dict[str, str] = {
+    "problem_url_template": PROBLEM_PLACEHOLDER,
+    "device_url_template": DEVICE_PLACEHOLDER,
+}
 
 TransportFactory = Callable[[MonitoringConnection, str, Settings], MonetXTransport]
 
@@ -85,6 +99,8 @@ class ConnectionView:
     site_map: dict[str, str]
     last_run_at: datetime | None
     last_error_code: str | None
+    problem_url_template: str | None
+    device_url_template: str | None
     version: int
 
     @classmethod
@@ -101,6 +117,8 @@ class ConnectionView:
             site_map={str(k): str(v) for k, v in (row.site_map or {}).items()},
             last_run_at=row.last_run_at,
             last_error_code=row.last_error_code,
+            problem_url_template=row.problem_url_template,
+            device_url_template=row.device_url_template,
             version=row.version,
         )
 
@@ -147,7 +165,32 @@ def _site_map(raw: object) -> dict[str, str] | None:
     return site_map
 
 
-def _checked(values: Mapping[str, Any]) -> dict[str, Any]:
+def _templates(
+    values: Mapping[str, Any], out: dict[str, Any], current: MonitoringConnection | None
+) -> list[FieldError]:
+    """Clean the link templates into `out`; the problems with them (REQ-INT-047).
+
+    Checked against the address the connection will have: a changed address re-checks the
+    stored templates too, so a link never points at a host the connection no longer reads.
+    """
+    base_url = out.get("base_url", current.base_url if current is not None else None)
+    problems: list[FieldError] = []
+    for field, placeholder in TEMPLATES.items():
+        if field in values:
+            out[field] = clean_template(values[field])
+            template = out[field]
+        elif "base_url" in out and current is not None:
+            template = getattr(current, field)
+        else:
+            continue
+        if template is not None and not (base_url and template_ok(template, base_url, placeholder)):
+            problems.append(_problem(field, TEMPLATE_INVALID))
+    return problems
+
+
+def _checked(
+    values: Mapping[str, Any], current: MonitoringConnection | None = None
+) -> dict[str, Any]:
     """The fields to store, or 422 with every problem (codes only)."""
     problems: list[FieldError] = []
     out: dict[str, Any] = {}
@@ -167,6 +210,8 @@ def _checked(values: Mapping[str, Any]) -> dict[str, Any]:
             out["site_map"] = site_map
     if "enabled" in values:
         out["enabled"] = bool(values["enabled"])
+    if not any(p.field == "body.base_url" for p in problems):
+        problems.extend(_templates(values, out, current))
     if problems:
         raise ValidationFailed(errors=problems)
     return out
@@ -245,10 +290,10 @@ async def update_connection(  # noqa: PLR0913 - the row, its changes, the token 
 ) -> ConnectionView:
     """Change a connection; a new token replaces the old one (rotated, same reference)."""
     await licensing.require_feature(_tenant(session), FEATURE)
-    fields = _checked(values)
+    repository = ConnectionRepository(session)
+    fields = _checked(values, await repository.get(connection_id))
     if "name" in fields and await _name_taken(session, fields["name"], connection_id):
         raise Conflict(code="monitoring_connection_name_taken")
-    repository = ConnectionRepository(session)
     row = await repository.update(connection_id, expected_version=expected_version, changes=fields)
     secret = _check_token(token)
     if secret is not None:

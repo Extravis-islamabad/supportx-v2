@@ -262,6 +262,8 @@ export const en = {
     'Changing the base currency needs a confirmation: amounts already recorded stay in the old one.',
   'errors.custom_field_entity_not_found':
     'Custom fields are not available for this kind of record.',
+  'errors.custom_field_in_automation':
+    "This field can't be made sensitive while automation uses it: {{names}} (in all {{total}}). Remove it from those rules first.",
   'errors.custom_field_in_use':
     'Records hold values in this field. Retire it to keep it on old records, or remove it: old values stay in the history.',
   'errors.custom_field_limit_reached':
@@ -435,6 +437,8 @@ export const en = {
   'errors.field.audience_rule_duplicate': 'This rule is already in the list.',
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
+  'errors.field.automation_field_sealed':
+    "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',
@@ -710,6 +714,8 @@ export const en = {
   'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_link_template_invalid':
+    "Enter an address on this connection's MonetX (the same host and port), starting with https:// or http://, with no user name in it and only the placeholder shown.",
   'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
   'errors.field.monitoring_policy_template_required':
     'Choose the incident template before enabling the policy.',
