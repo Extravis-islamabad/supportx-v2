@@ -15,6 +15,8 @@ export const ar: LabelResource = {
   'errors.action_link_sign_in_required': 'سجّل الدخول للموافقة على هذا الطلب أو رفضه.',
   'errors.action_link_stale': 'تغيّر الطلب منذ إرسال هذا الرابط. افتحه في التطبيق.',
   'errors.action_link_used': 'تم استخدام هذا الرابط من قبل.',
+  'errors.ai_output_unsafe':
+    'حُجبت إجابة الذكاء الاصطناعي لأنها لم تجتز فحص المحتوى الضار. حاول مجددًا أو اكتبها بنفسك.',
   'errors.alias_not_found': 'لا يوجد سجل يمكنك فتحه بهذا الرقم الآن.',
   'errors.already_known_error': '{{display_id}} خطأ معروف بالفعل.',
   'errors.already_major': '{{display_id}} حادثة كبرى بالفعل.',
