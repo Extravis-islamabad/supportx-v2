@@ -108,6 +108,16 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
 - After the merge, the duplicate is in the trash. Its tag, serial number and barcode still find
   the asset you kept, and opening the duplicate opens the asset you kept. Its linked records,
   costs, notes, fitted parts, groups and relationships move to the asset you kept.
+- Its open loan and its bookings still to come move to the asset you kept too: the borrower now
+  holds that asset, due back on the same date, and the bookings keep their dates and people.
+  The duplicate is no longer held by anyone, even if you restore it later, and any question
+  asking the borrower to acknowledge the duplicate is withdrawn.
+  The merge window says what will move before you merge. Returned loans and past or cancelled
+  bookings stay with the duplicate's history.
+- The merge waits, and says why, when the asset you keep is on loan too (take one back first),
+  when someone other than the borrower holds the asset you keep (take it back from them first),
+  or when one of its bookings or its loan falls in the same time as a loan or booking that would
+  move to it (change that booking first). Nothing is double-booked.
 - Restoring the duplicate from the trash asks first: it comes back on its own, and what moved
   stays with the asset you kept.
 
