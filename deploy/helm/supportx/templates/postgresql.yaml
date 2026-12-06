@@ -220,6 +220,28 @@ spec:
       # after this long, not after the kernel's minutes of retries (WP-014b node-loss test).
       tcp_user_timeout: {{ . | quote }}
       {{- end }}
+      # After a failed login to the server (the primary failing over), PgBouncer refuses new
+      # clients for server_login_retry seconds before trying again: 2, not its default 15, so
+      # the new primary is used within seconds (nightly 47020531675). Keepalives drop a dead
+      # idle server connection about tcp_keepidle + tcp_keepintvl x tcp_keepcnt (11 s) after its
+      # last traffic: tcp_user_timeout fires only once a query is sent on it, which then waits
+      # those 10 s (the node-loss test's 10.1 s writes). All five are in CloudNativePG 1.30's
+      # list of Pooler parameters (docs: connection_pooling, "PgBouncer configuration options").
+      {{- with $pg.pooler.serverLoginRetry }}
+      server_login_retry: {{ . | quote }}
+      {{- end }}
+      {{- with $pg.pooler.tcpKeepalive }}
+      tcp_keepalive: {{ . | quote }}
+      {{- end }}
+      {{- with $pg.pooler.tcpKeepidle }}
+      tcp_keepidle: {{ . | quote }}
+      {{- end }}
+      {{- with $pg.pooler.tcpKeepintvl }}
+      tcp_keepintvl: {{ . | quote }}
+      {{- end }}
+      {{- with $pg.pooler.tcpKeepcnt }}
+      tcp_keepcnt: {{ . | quote }}
+      {{- end }}
   {{- if and .Values.ha.enabled (gt (int $pg.pooler.instances) 1) }}
   # HA (WP-014b): the copies on different nodes, like every other multi-copy component.
   template:
