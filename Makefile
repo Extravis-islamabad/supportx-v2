@@ -7,7 +7,7 @@
 	dev-init dev-up dev-up-full dev-up-scan dev-down dev-ps dev-logs dev-check dev-reset \
 	backend-lint backend-typecheck backend-test frontend-lint frontend-typecheck frontend-test \
 	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync sign-in-addresses brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
-	deploy-dev cluster-test cluster-e2e cluster-down
+	deploy-dev cluster-test cluster-tls-check encryption-check cluster-e2e cluster-down
 
 BACKEND := cd backend &&
 FRONTEND := cd frontend &&
@@ -523,6 +523,12 @@ cluster-ha-restore: ## Restore drill: back up, restore into a new cluster to a c
 
 cluster-test: ## helm test: every internal route answers and Valkey enforces auth
 	$(HELM_TEST)
+
+cluster-tls-check: ## HTTPS entry point (Traefik websecure): TLS 1.1 refused, TLS 1.2 accepted, a weak cipher refused (REQ-SEC-039)
+	@bash deploy/k3d/tls-check.sh
+
+encryption-check: ## Encryption at rest of the installed release: volumes, object storage, backups (REQ-SEC-039; reports only, ARGS="--strict" fails on NOT encrypted)
+	@SUPPORTX_NAMESPACE=$(NAMESPACE) bash deploy/scripts/encryption-check.sh $(ARGS)
 
 cluster-e2e: ## Playwright journeys against the k3d cluster (ARGS="tests/login.spec.ts" for one file)
 	@bash deploy/k3d/e2e.sh $(ARGS)
