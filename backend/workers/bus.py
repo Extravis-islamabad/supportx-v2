@@ -199,7 +199,15 @@ async def connect(settings: Settings, component: str) -> Bus:
     )
     js = client.jetstream()
     names = bus_names(settings)
-    heartbeats = await provision(js, names, settings)
+    try:
+        heartbeats = await provision(js, names, settings)
+    except BaseException:
+        # Connected, but JetStream did not answer (a leader election after a node loss): close
+        # this client before `connect_until_ready` tries again, or each retry would leave one
+        # more live connection behind, with its own reconnect loop. Never mask the error.
+        with contextlib.suppress(Exception):
+            await client.close()
+        raise
     return Bus(client=client, js=js, names=names, heartbeats=heartbeats)
 
 
