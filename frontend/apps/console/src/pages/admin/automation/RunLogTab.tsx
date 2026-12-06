@@ -1,10 +1,12 @@
 import { Button, Checkbox, Empty, Flex, List, Space, Typography } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 
-import { useRunLog, type RunOut } from '@supportx/api-client';
+import { queryKeys, useRunLog, type RunOut } from '@supportx/api-client';
+import { useListChannel, type RealtimeMessage } from '@supportx/realtime';
 import { ToneTag, useDateTime, useLabel, type Tone } from '@supportx/ui';
 
-import { useAutomationType } from './automationTypes';
+import { AUTOMATION_TYPES, useAutomationType } from './automationTypes';
 
 const TONE: Record<string, Tone> = {
   applied: 'success',
@@ -19,12 +21,22 @@ const KNOWN = new Set(Object.keys(TONE));
  * The trigger run log of the open record type (REQ-RUL-027 AC2; WP-048a S3): newest first, kept
  * 30 days, "Failed only" a quick filter. A failing-rule notice opens it on that rule
  * (`?automation=…&outcome=failed`). Rows name the rule and the outcome, never a record's values;
- * the server shows only the record types the reader may see. It refreshes every 30 s.
+ * the server shows only the record types the reader may see. Live (rule c): a run that changed
+ * a record arrives with that record type's list event, a failed or partly failed one on the run
+ * log's own channel; a run that changed nothing and did not fail is the known gap.
  */
 export function RunLogTab() {
   const t = useLabel();
   const dates = useDateTime();
   const recordType = useAutomationType();
+  const queryClient = useQueryClient();
+  const covers = [queryKeys.automation.runLogs(recordType)];
+  const refresh = (message: RealtimeMessage) => {
+    if (message.covered !== true) void queryClient.invalidateQueries({ queryKey: covers[0] });
+  };
+  const list = AUTOMATION_TYPES.find((type) => type.code === recordType)?.list ?? null;
+  useListChannel(list, refresh, { covers });
+  useListChannel(`automation_runs.${recordType}`, refresh, { covers });
   const [params, setParams] = useSearchParams();
   const automationId = params.get('automation') ?? undefined;
   const failedOnly = params.get('outcome') === 'failed';
@@ -68,7 +80,6 @@ export function RunLogTab() {
             {t('automation.run_log.all_rules')}
           </Button>
         )}
-        <Typography.Text type="secondary">{t('automation.run_log.refreshes')}</Typography.Text>
       </Space>
       <List<RunOut>
         loading={log.isPending}

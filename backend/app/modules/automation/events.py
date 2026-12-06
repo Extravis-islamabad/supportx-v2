@@ -89,6 +89,22 @@ class AutomationRuleFailing(DomainEvent):
     window_minutes: int
 
 
+class AutomationRunsChanged(DomainEvent):
+    """A trigger run failed or partly failed: that record type's run log refreshes (rule c).
+
+    The record type only, never an ID or a value; coalesced on the way out. Runs that changed
+    the record reach the log through the record's own list event; this covers the failures,
+    which change nothing (the coordinator, #769). A run that changed nothing and did not fail
+    is the known gap (not shown live).
+    """
+
+    event_type: ClassVar[str] = "automation.runs.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "automation_trigger"
+
+    record_type: str
+
+
 class WorkflowInstanceChanged(DomainEvent):
     """A workflow instance moved on, waited, failed or ended (WP-048b, REQ-WF-023, -025).
 
@@ -258,4 +274,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     AssignmentWaiting,
     AutomationStopped,
     AutomationRuleFailing,
+    AutomationRunsChanged,
 )

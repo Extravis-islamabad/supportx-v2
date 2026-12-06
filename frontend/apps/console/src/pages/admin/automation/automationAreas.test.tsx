@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { RoutingSettingsOut, RunOut } from '@supportx/api-client';
 import { fakeIncidentCatalogue, fakeSession } from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from '../../../App';
 import { consoleApi } from '../../../test/api';
@@ -16,7 +17,12 @@ type Routes = NonNullable<NonNullable<Parameters<typeof consoleApi>[0]>['routes'
 const ANSWERED = { technician_scope: 'group', answered_at: '2026-10-27T08:00:00Z', version: 1 };
 
 function perms(...keys: string[]) {
-  return keys.map((key) => ({ key, scope: 'all', scopes: ['all'], conditional: false }));
+  return keys.map((key) => ({
+    key,
+    scope: 'all' as const,
+    scopes: ['all' as const],
+    conditional: false,
+  }));
 }
 
 function settings(recordType: string): RoutingSettingsOut {
@@ -133,5 +139,30 @@ describe('Admin › Automation by record type and area (WP-048a S3)', () => {
     expect(url).toContain('"automation_id"');
     expect(url).toContain('"failed"');
     expect(screen.getByTestId('run-log-failed')).toBeDefined();
+  });
+
+  it('a failed run refreshes the run log live, with no reload (rule c, #769)', async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    const channel = 't:demo:queue:automation_runs.incident';
+    const fake = routes(perms('automation.view', 'incidents.view'), {
+      'GET /api/v1/automation/run-log': {
+        body: { items: [], next_cursor: null, has_more: false, estimated_total: 0 },
+      },
+      'GET /api/v1/realtime/lists/automation_runs.incident': { body: { channels: [channel] } },
+      'GET /api/v1/realtime/lists/incidents': { body: { channels: [] } },
+    });
+    open('/admin/automation/run-log?type=incident');
+    await screen.findByTestId('run-log');
+    await waitFor(() => {
+      expect(realtime.channels()).toContain(channel);
+    });
+    const before = fake.find('GET', '/api/v1/automation/run-log').length;
+    act(() => {
+      realtime.publish(channel, { type: 'automation_runs.changed', ids: [] });
+    });
+    await waitFor(() => {
+      expect(fake.find('GET', '/api/v1/automation/run-log').length).toBeGreaterThan(before);
+    });
   });
 });

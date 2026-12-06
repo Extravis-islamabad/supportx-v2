@@ -2449,6 +2449,22 @@
         "type": "object"
       }
     },
+    "automation.runs.changed": {
+      "1": {
+        "description": "A trigger run failed or partly failed: that record type's run log refreshes (rule c).\n\nThe record type only, never an ID or a value; coalesced on the way out. Runs that changed\nthe record reach the log through the record's own list event; this covers the failures,\nwhich change nothing (the coordinator, #769). A run that changed nothing and did not fail\nis the known gap (not shown live).",
+        "properties": {
+          "record_type": {
+            "title": "Record Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_type"
+        ],
+        "title": "AutomationRunsChanged",
+        "type": "object"
+      }
+    },
     "automation.workflow.changed": {
       "1": {
         "description": "A workflow was made, its draft saved, published, enabled or disabled (WP-048b).\n\nThe workflows list and an open designer refresh; IDs and codes only.",

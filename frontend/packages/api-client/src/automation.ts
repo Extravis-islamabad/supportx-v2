@@ -405,8 +405,9 @@ export interface RunLogQuery {
 }
 
 /**
- * The tenant-wide trigger run log, newest first, cursor-paged (WP-048a S3). No event is
- * published per run (every rule step would be one), so the open log refreshes every 30 s.
+ * The tenant-wide trigger run log, newest first, cursor-paged (WP-048a S3). Live: the screen
+ * follows the record type's list (runs that changed a record) and the run log's own channel
+ * (failed or partly failed runs); a run that changed nothing and did not fail is the known gap.
  */
 export function useRunLog(query: RunLogQuery, enabled = true) {
   return useInfiniteQuery({
@@ -437,6 +438,5 @@ export function useRunLog(query: RunLogQuery, enabled = true) {
     initialPageParam: null as string | null,
     getNextPageParam: (page) => (page.has_more ? page.next_cursor : null),
     enabled,
-    refetchInterval: 30_000,
   });
 }

@@ -45,6 +45,7 @@ from app.modules.automation.domain.workflows import approvers_problem
 from app.modules.automation.events import (
     AutomationChanged,
     AutomationRuleFailing,
+    AutomationRunsChanged,
     AutomationStopped,
 )
 from app.modules.automation.infra.models import (
@@ -618,6 +619,14 @@ async def _run(  # noqa: PLR0913 - one trigger's run and its context, explicit
         )
     )
     await session.flush()
+    if outcome in {"failed", "partial"}:
+        # The run log follows the record type's list for runs that changed the record; a failure
+        # changes nothing, so it says so itself (the coordinator, #769; same transaction, rule b).
+        await record_event(
+            session,
+            AutomationRunsChanged(record_type=happened.record_type),
+            aggregate_id=run_id,
+        )
     if outcome == "failed" and not is_transition:
         await _failing(session, happened, uuid.UUID(link.trigger_id), link.name)
 

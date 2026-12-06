@@ -129,7 +129,6 @@ export const en = {
   'automation.run_log.empty': 'No trigger has run in the last 30 days.',
   'automation.run_log.failed_only': 'Failed only',
   'automation.run_log.more': 'Show more',
-  'automation.run_log.refreshes': 'Refreshes every 30 seconds.',
   'automation.site_gone': 'A removed site',
   'automation.someone': 'Someone',
   'automation.someone_rule': 'A removed rule',

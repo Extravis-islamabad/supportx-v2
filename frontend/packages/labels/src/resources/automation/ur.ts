@@ -132,7 +132,6 @@ export const ur: LabelResource = {
   'automation.run_log.empty': 'پچھلے 30 دنوں میں کوئی ٹرگر نہیں چلا۔',
   'automation.run_log.failed_only': 'صرف ناکام',
   'automation.run_log.more': 'مزید دکھائیں',
-  'automation.run_log.refreshes': 'ہر 30 سیکنڈ میں تازہ ہوتا ہے۔',
   'automation.site_gone': 'ہٹائی گئی سائٹ',
   'automation.someone': 'کوئی',
   'automation.someone_rule': 'ہٹایا گیا اصول',

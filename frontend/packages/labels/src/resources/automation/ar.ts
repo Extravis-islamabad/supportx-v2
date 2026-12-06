@@ -135,7 +135,6 @@ export const ar: LabelResource = {
   'automation.run_log.empty': 'لم يعمل أي مشغّل خلال آخر 30 يومًا.',
   'automation.run_log.failed_only': 'الفاشلة فقط',
   'automation.run_log.more': 'عرض المزيد',
-  'automation.run_log.refreshes': 'يُحدَّث كل 30 ثانية.',
   'automation.site_gone': 'موقع محذوف',
   'automation.someone': 'شخص',
   'automation.someone_rule': 'قاعدة محذوفة',

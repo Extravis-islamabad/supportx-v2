@@ -10,10 +10,20 @@ import { useAccess } from '@supportx/ui';
  * licensed). The server decides again on every call.
  */
 export const AUTOMATION_TYPES = [
-  { code: 'incident', view: 'incidents.view', right: 'incidents.manage_automation' },
-  { code: 'service_request', view: 'requests.view', right: 'requests.manage_automation' },
-  { code: 'problem', view: 'problems.view', right: 'problems.manage_automation' },
-  { code: 'change', view: 'changes.view', right: 'changes.manage_automation' },
+  {
+    code: 'incident',
+    view: 'incidents.view',
+    right: 'incidents.manage_automation',
+    list: 'incidents',
+  },
+  {
+    code: 'service_request',
+    view: 'requests.view',
+    right: 'requests.manage_automation',
+    list: 'service-requests',
+  },
+  { code: 'problem', view: 'problems.view', right: 'problems.manage_automation', list: 'problems' },
+  { code: 'change', view: 'changes.view', right: 'changes.manage_automation', list: 'changes' },
 ] as const;
 
 export type AutomationType = (typeof AUTOMATION_TYPES)[number]['code'];
