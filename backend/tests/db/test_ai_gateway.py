@@ -782,3 +782,45 @@ async def test_a_streamed_answer_holds_no_pooled_connection_while_the_model_writ
     finally:
         unregister_conversation_source("incident")
         await one.dispose()
+
+
+async def test_req_ai_022_a_harmful_phrase_split_across_pieces_never_reaches_the_client(
+    world: World,
+) -> None:
+    """Lane B's #668 review: checked before it is shown. A phrase the word list catches, split
+    across two pieces, is refused before either half is sent; the call is logged refused."""
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    pieces = ["All is fine now, you useless bas", "tard. Restart the router."]
+    shown: list[str] = []
+
+    async def collect(session: AsyncSession) -> None:
+        async for piece in world.gateway(Pieces(pieces)).stream(
+            session, tech, feature="reply_draft", messages=[Message("user", "Help")]
+        ):
+            # One by one, not a comprehension: what was sent before the refusal must be kept.
+            shown.append(piece)  # noqa: PERF401
+
+    async with world.session() as session:
+        with pytest.raises(ValidationFailed) as refused:
+            await collect(session)
+    assert refused.value.instance_code == "ai_output_unsafe"
+    assert shown == []  # neither half, nor the safe text before it (held back to be sure)
+    [call] = await world.calls()
+    assert (call.status, call.error_code) == ("refused", "ai_output_unsafe")
+
+
+async def test_req_ai_022_a_long_safe_stream_still_flows_while_the_tail_is_held(
+    world: World,
+) -> None:
+    """Holding back the last HARM_HOLD characters never stops a safe answer from streaming."""
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    words = [f"word{i} " for i in range(60)]
+    async with world.session() as session:
+        shown = [
+            piece
+            async for piece in world.gateway(Pieces(words)).stream(
+                session, tech, feature="reply_draft", messages=[Message("user", "Help")]
+            )
+        ]
+    assert len(shown) > 10  # it streamed in pieces, not all at the end
+    assert "".join(shown) == "".join(words)

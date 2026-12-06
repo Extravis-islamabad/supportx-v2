@@ -28,7 +28,7 @@ import time
 import uuid
 from collections.abc import AsyncGenerator, Iterable, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, NoReturn
 
 from sqlalchemy import Select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -126,6 +126,10 @@ class StreamOutcome:
 # (post-R1). Anything that counts failures leaves it out (calls.is_failure).
 # The longest a placeholder is (⟦PERSON_12⟧ is 12): an opening bracket held back longer is not one.
 HOLD_MAX = 48
+# The text a stream keeps back so the word list sees a harmful phrase whole before any of it is
+# sent (lane B, #668): longer than the list's longest phrase ("i will kill you" and the Arabic and
+# Urdu ones), so a phrase split across pieces is caught before its first half reaches anyone.
+HARM_HOLD = 64
 
 
 class Gateway:
@@ -356,6 +360,32 @@ class Gateway:
             truncated=truncated,
         )
 
+    async def _refuse_stream(  # noqa: PLR0913 - the stream's parts, explicit
+        self,
+        session: AsyncSession,
+        subject: Subject,
+        *,
+        prepared: _Prepared,
+        record: Record | None,
+        started: float,
+        raw: list[str],
+    ) -> NoReturn:
+        """A stream the word list stopped: logged refused, and ai_output_unsafe raised."""
+        events = [*prepared.events, {"type": "harmful_output", "by": "wordlist"}]
+        await self._log(
+            session,
+            subject,
+            prepared,
+            record,
+            started,
+            model=self.provider.model,
+            output=prepared.log_output("".join(raw)),
+            guardrail_events=events,
+            status="refused",
+            error_code="ai_output_unsafe",
+        )
+        raise ValidationFailed(code="ai_output_unsafe")
+
     async def _judge(  # noqa: PLR0913 - the answer and its context, explicit
         self,
         session: AsyncSession,
@@ -473,13 +503,14 @@ class Gateway:
             async for piece in self.provider.stream(prepared.request):
                 raw.append(piece)
                 held += piece
-                cut = held.rfind(OPEN)
-                # A placeholder is short: an opening bracket never closed within HOLD_MAX is not
-                # one, so the rest of the answer is not held back behind it (lane B, #713).
-                if cut != -1 and CLOSE not in held[cut:] and len(held) - cut <= HOLD_MAX:
-                    ready, held = held[:cut], held[cut:]
-                else:
-                    ready, held = held, ""
+                if harmful("".join(raw)):
+                    # REQ-AI-022 before it is shown (lane B, #668): the word list sees the text
+                    # whole before any of the phrase is sent; nothing more goes out.
+                    await self._refuse_stream(
+                        session, subject, prepared=prepared, record=record, started=started, raw=raw
+                    )
+                limit = _ready_up_to(held)
+                ready, held = held[:limit], held[limit:]
                 if ready:
                     yield scrub(restore(ready, prepared.values))
         except (asyncio.CancelledError, GeneratorExit):
@@ -624,6 +655,23 @@ class Gateway:
             status="ok",
         )
         return hits
+
+
+def _ready_up_to(held: str) -> int:
+    """How much of the held text a stream may send now (the rest waits for the next piece).
+
+    The last HARM_HOLD characters wait, so the word list sees a phrase whole before any of it is
+    sent (lane B, #668); a placeholder not yet closed waits too (lane B, #713: never longer than
+    HOLD_MAX), and the cut never falls inside one.
+    """
+    limit = max(len(held) - HARM_HOLD, 0)
+    cut = held.rfind(OPEN)
+    if cut != -1 and CLOSE not in held[cut:] and len(held) - cut <= HOLD_MAX:
+        limit = min(limit, cut)
+    open_at = held.rfind(OPEN, 0, limit)
+    if open_at != -1 and CLOSE not in held[open_at:limit]:
+        limit = open_at
+    return limit
 
 
 def _with_system(messages: Sequence[Message]) -> list[Message]:
