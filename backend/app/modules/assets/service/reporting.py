@@ -18,7 +18,7 @@ import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import FromClause, Table, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules import metadata
@@ -31,6 +31,7 @@ from app.modules.assets.infra.models import (
 )
 from app.modules.assets.service.assets import ASSET_FIELDS, VIEW, VIEW_FINANCIALS, staff_rows
 from app.modules.assets.service.assets import ENTITY as FIELDS_ENTITY  # the custom-field entity
+from app.modules.assets.service.projection import TYPE_TREE_TABLE
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.labels import label
@@ -84,6 +85,11 @@ MONEY_DIMENSIONS: Mapping[str, Dimension] = {
     "purchase_tax": Dimension(_D.NUMBER),
 }
 FREE_TEXT = ("cost_centre", "gl_code")
+# Reports run as supportx_report, which may not read `asset_product_types`: an ADR-053 type
+# rule's subtree reads the tree view (0234) instead. Only here; the list keeps the table.
+REPORT_TABLES: Mapping[Table, FromClause] = {
+    AssetProductType.__table__: TYPE_TREE_TABLE,  # type: ignore[dict-item]  # a mapped class's __table__ is its Table
+}
 
 
 def fields_for(subject: Subject) -> tuple[ResourceFields, Mapping[str, Dimension]]:
@@ -156,7 +162,7 @@ class AssetSource:
                 dimensions[name] = dimension
         return ReportingSource(
             entity=ENTITY,
-            rows=staff_rows(subject),
+            rows=staff_rows(subject, on=REPORT_TABLES),
             fields=ResourceFields(
                 name=own.name,
                 fields={**own.fields, **custom},
