@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_permission, require_signed_in
 from app.core.database import TenantSession
-from app.core.errors import BadRequest, ProblemDetail
+from app.core.errors import BadRequest, Conflict, ProblemDetail
 from app.core.recent_auth import RecentAuth
 from app.modules.ai import GATEWAY_STATE, Gateway
 from app.modules.audit import AuditNote, RequestFacts, audited, entries_for_changes
@@ -107,16 +107,19 @@ from app.modules.work_items.domain.types import (
 )
 from app.modules.work_items.infra.models import WorkItem, WorkItemCategory, WorkItemDowntime
 from app.modules.work_items.service import (
+    answer_names,
     asset_links,
     change_links,
     ci_links,
     custom_values,
     drafts,
+    form_links,
     reads,
     record_copies,
     release_links,
     requester_requests,
     resolution,
+    restarts,
     stage_approvals,
 )
 from app.modules.work_items.service import change_boards as board_service
@@ -667,6 +670,14 @@ class AnalysisChangeOut(BaseModel):
     changed_at: datetime
 
 
+class AnswerNamesOut(BaseModel):
+    """The records a request's lookup answers chose, by ID (WP-047b S2c)."""
+
+    names: dict[str, str | None] = Field(
+        description="Each chosen record's name; null: you may not see it (or it is gone)."
+    )
+
+
 class WorkItemOut(BaseModel):
     """A work item as staff see it."""
 
@@ -765,6 +776,11 @@ class WorkItemOut(BaseModel):
         default=None, description="Service requests: price x quantity, taken at submission."
     )
     estimate_period: str | None = Field(default=None, description="once, month or year.")
+    approved_estimate: Decimal | None = Field(
+        default=None,
+        description="Service requests: the estimate as approved, what fulfilment charges (D-189).",
+    )
+    approved_estimate_period: str | None = Field(default=None, description="once, month or year.")
     charged_amount: Decimal | None = Field(
         default=None, description="Service requests: what fulfilment charged (view_costs)."
     )
@@ -923,6 +939,8 @@ _RECORD_FIELDS = (
     # WP-047b S1 (D-184, REQ-CAT-021): withheld by the service when the reader may not see money.
     "estimated_cost",
     "estimate_period",
+    "approved_estimate",  # D-189
+    "approved_estimate_period",
     "charged_amount",
     "charge_department_id",
     "charge_cost_centre",
@@ -3227,6 +3245,10 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
                 await ci_links.link_new(
                     session, subject, view.record, ci_ids, source=source_of(request)
                 )
+            # WP-047b S2c (REQ-CAT-009 AC3): a request's chosen assets and CIs, linked.
+            await form_links.link_form_records(
+                session, subject, view.record, source=source_of(request)
+            )
             # REQ-INC-019: the sender's own kept draft of the form goes with the save (lane B 8).
             await drafts.saved(session, subject.user_id, draft_form_key)
             out = WorkItemOut.of(view)
@@ -3235,6 +3257,19 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
             )
 
         return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
+
+    if wtype.code is WorkItemTypeCode.SERVICE_REQUEST:
+
+        @router.get("/{record_id}/answer-names", summary="Names of the records the answers chose")
+        async def answer_names_route(
+            record_id: uuid.UUID, session: TenantSession, subject: View
+        ) -> AnswerNamesOut:
+            """WP-047b S2c (REQ-CAT-009): each chosen record's name, null when hidden from you."""
+            found = await service.get(session, subject, wtype, record_id)
+            names = await answer_names.answer_names(
+                session, subject, found.record, dict(found.record.answers or {})
+            )
+            return AnswerNamesOut(names={str(k): v for k, v in names.items()})
 
     @router.get("/{record_id}", summary=f"Get {'an' if name[0] in 'aeiou' else 'a'} {name}")
     async def get(
@@ -3258,17 +3293,27 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
         """Change the fields you send. Needs If-Match. Priority by hand needs a reason."""
         values = body.model_dump(include=body.model_fields_set)
         reason = values.pop("edit_reason", None)
-        view = await service.update(
-            session,
-            subject,
-            wtype,
-            record_id,
-            expected_version=version,
-            values=values,
-            source=source_of(request),
-            reason=reason,
-            facts=RequestFacts.of(request),
-        )
+        try:
+            view = await service.update(
+                session,
+                subject,
+                wtype,
+                record_id,
+                expected_version=version,
+                values=values,
+                source=source_of(request),
+                reason=reason,
+                facts=RequestFacts.of(request),
+            )
+        except Conflict as refused:  # D-192: a requested-for change in fulfilment; history says so
+            await restarts.note_refused_in_own_session(
+                request.app.state.db,
+                request.state.tenant_context,
+                record_id,
+                refused,
+                source=source_of(request),
+            )
+            raise
         set_etag(response, view.record.version)
         return WorkItemOut.of(view)
 

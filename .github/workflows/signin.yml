@@ -1,0 +1,143 @@
+# The sign-in journeys on every PR and in the merge queue (Haider's item 37, 2026-12-02).
+#
+# Only the Playwright journeys tagged `@signin` (sign-in and out, required MFA with codes and
+# recovery, an admin's MFA reset, confirming identity for a sensitive change, single sign-on):
+# the paths that let #658 through with every required check green. Short by design (target
+# under 10 minutes) so it can become a required check; making it one is a repository setting,
+# Haider's alone. The full journeys stay nightly and on `full-ci` (stack-smoke.yml).
+#
+# The stack starts exactly as in stack-smoke.yml's smoke job, without ClamAV (no sign-in journey
+# scans a file): keep the steps in step with it (actionlint refuses YAML aliases).
+name: Sign-in journeys
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read # the changes step reads the PR's file list
+
+# One group per PR and per queue branch: a new push cancels that PR's outdated run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'merge_group' && format('queue-{0}', github.event.merge_group.head_ref) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+
+jobs:
+  signin:
+    name: sign-in journeys (@signin)
+    runs-on: ubuntu-24.04
+    # Setup is about 3.5 min warm; the journeys have their own limit below, so a stuck run still
+    # prints its diagnostics and uploads its report.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A docs-only PR reports success without starting the stack (never skipped as a whole, so
+      # the check always reports once it is required).
+      - name: Changes (docs-only PRs skip the stack)
+        id: changes
+        uses: ./.github/actions/changes
+      - name: Playwright image (version checked, pulled, retried)
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        uses: ./.github/actions/playwright-in-image
+        with:
+          part: pull
+      - name: Generate throwaway .env
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: |
+          make dev-init
+          # Mask every generated secret so it can never appear in the job log.
+          grep -E '^[A-Z_]+=[0-9a-f]{32}$' deploy/compose/.env | cut -d= -f2 |
+            while read -r secret; do echo "::add-mask::$secret"; done
+      - name: Start core profile (incl. Keycloak with the supportx realm)
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: make dev-up
+      - name: dev-check
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: make dev-check
+      - uses: ./.github/actions/setup-backend
+        if: ${{ steps.changes.outputs.run == 'true' }}
+      - name: Keycloak identity service account
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: make keycloak-identity
+      - uses: ./.github/actions/setup-frontend
+        if: ${{ steps.changes.outputs.run == 'true' }}
+      - uses: ./.github/actions/generated
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        with:
+          frontend: "true"
+      - name: Configure, migrate and seed the dev database; RLS guard
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: make backend-env db-migrate db-seed db-guard
+      - name: Start the API, the event workers and the console
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        run: |
+          (cd backend && nohup uv run uvicorn app.main:create_app --factory \
+            --host 127.0.0.1 --port 8000 --no-access-log > ../api.log 2>&1 &)
+          (cd backend && nohup uv run python -m workers.outbox_relay > ../relay.log 2>&1 &)
+          (cd backend && nohup uv run python -m workers.consumers > ../consumers.log 2>&1 &)
+          (cd backend && nohup uv run python -m workers.realtime_fanout > ../fanout.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/console dev > ../console.log 2>&1 &)
+          (cd frontend && nohup pnpm --filter @supportx/portal dev > ../portal.log 2>&1 &)
+          for _ in $(seq 1 60); do
+            curl -fsS http://localhost:5173/api/v1/ready >/dev/null &&
+              curl -fsS http://localhost:5174/api/v1/ready >/dev/null && break
+            sleep 2
+          done
+          curl -fsS http://localhost:5173/api/v1/ready
+          curl -fsS http://localhost:5174/api/v1/ready
+      - name: Playwright (@signin journeys, in Chromium)
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        timeout-minutes: 8
+        uses: ./.github/actions/playwright-in-image
+        env:
+          E2E_GLOBAL_TIMEOUT_MINUTES: "7" # Playwright stops itself first, printing every failure
+          PLAYWRIGHT_JSON_OUTPUT_FILE: signin-results.json
+        with:
+          part: run
+          args: |
+            test
+            --grep
+            @signin
+            --reporter=list,html,json
+          env: |
+            E2E_GLOBAL_TIMEOUT_MINUTES
+            PLAYWRIGHT_JSON_OUTPUT_FILE
+      - name: Summary (total and per-test time)
+        if: ${{ always() && steps.changes.outputs.run == 'true' }}
+        working-directory: frontend/e2e
+        run: |
+          if [ ! -f signin-results.json ]; then
+            echo "### Sign-in journeys: no results (the run did not finish)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          jq -r '
+            .stats as $s
+            | "### Sign-in journeys: \(($s.duration / 1000) | floor) s in total",
+              "",
+              "Passed \($s.expected), failed \($s.unexpected), flaky \($s.flaky), skipped \($s.skipped).",
+              "",
+              "| Test | Result | Seconds |",
+              "|---|---|---|",
+              ( [.. | objects | select(has("specs")) | .specs[]] | .[]
+                | "| \(.file): \(.title) | \(.tests[0].status) | \(([.tests[0].results[].duration] | add // 0) / 1000 | floor) |" )
+          ' signin-results.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Diagnostics on failure
+        if: ${{ failure() }}
+        run: |
+          make dev-ps || true
+          tail -n 200 api.log relay.log consumers.log fanout.log console.log portal.log || true
+          docker compose --project-directory deploy/compose -f deploy/compose/docker-compose.yml \
+            --profile full logs --no-color --tail=200 keycloak postgres pgbouncer centrifugo || true
+      - name: Upload Playwright report
+        if: ${{ always() && steps.changes.outputs.run == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-signin
+          path: |
+            frontend/e2e/playwright-report
+            frontend/e2e/signin-results.json

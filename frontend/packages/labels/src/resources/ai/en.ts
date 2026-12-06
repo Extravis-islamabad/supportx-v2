@@ -1,5 +1,6 @@
 // ai labels (see ../README.md). English is the reference.
 export const en = {
+  'ai.in_progress': 'Writing…',
   'ai.mask.add': 'Add pattern',
   'ai.mask.added': 'Pattern added',
   'ai.mask.caught_one': '1 value would be hidden:',
@@ -24,7 +25,8 @@ export const en = {
   'ai.mask.sample': 'Sample text to try it on',
   'ai.mask.title': 'Masking patterns',
   'ai.mask.try': 'Try',
-  'ai.summary.check': 'Check it against the conversation before relying on it.',
+  'ai.notice.can_be_wrong': 'AI can be wrong. Check it before you rely on it.',
+  'ai.stop': 'Stop',
   'ai.summary.empty': 'No summary yet. Summarise the conversation with AI.',
   'ai.summary.includes_private': 'Includes private notes',
   'ai.summary.made_by': 'Written by AI ({{model}}), {{when}}',
@@ -140,5 +142,8 @@ export const en = {
   'permission.ai.manage': 'Manage AI',
   'permission.ai.manage.description':
     'Switch AI and its features on or off, choose masking and how long AI call text is kept.',
+  'permission.ai.use_writing': 'Use writing help and summaries',
+  'permission.ai.use_writing.description':
+    'Draft and improve replies, and summarise conversations, with AI on the records this role may already reply to or read.',
   'permission_module.ai': 'AI',
 } as const;

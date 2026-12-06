@@ -142,6 +142,7 @@ const SHELL_HEADED = new Set([
   'instance',
   'integrations',
   'knowledge',
+  'knowledge-import',
   'licence',
   'notifications',
   'organization',

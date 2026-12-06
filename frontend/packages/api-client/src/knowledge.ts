@@ -29,10 +29,16 @@ export type KbFromRecord = components['schemas']['FromRecordOut'];
 export type KbVote = components['schemas']['VoteOut'];
 export type KbVoteInput = components['schemas']['VoteIn'];
 export type KbScores = components['schemas']['ScoresOut'];
+export type KbOwnerFeedback = components['schemas']['OwnerFeedbackOut'];
 export type KbVoteReason = NonNullable<KbVoteInput['reason']>;
 export type KbSnippetPart = components['schemas']['SnippetOut'];
 /** Where knowledge goes into: a reply or note everyone on the record reads, or staff only. */
 export type KbAudience = 'public' | 'private';
+// What a requester gets from the same reads (WP-060 S2): reader shapes, never the staff ones.
+// Each field has its staff name and type, so a staff answer also reads as a reader's.
+export type KbPortalArticle = components['schemas']['PortalArticleOut'];
+export type KbPortalArticleRow = components['schemas']['PortalArticleRowOut'];
+export type KbReaderVersion = components['schemas']['ReaderVersionOut'];
 export type KbLanguage = 'en' | 'ar';
 
 /** The list views (REQ-KB-077). */
@@ -63,6 +69,23 @@ export interface KnowledgeQuery {
 
 const ifMatch = (version: number) => ({ 'If-Match': `"${String(version)}"` });
 
+/**
+ * Knowledge reads answer staff with the full schema and requesters with a reader one (WP-060 S2).
+ * The console's hooks are for staff (requesters never open the console), so they take the staff
+ * shape, recognised by a field only it has. A reader answer there fails as an error, so it is
+ * never shown as if it were staff data.
+ */
+function staffShaped<S extends object>(body: object, marker: keyof S): S {
+  // Narrowed by the marker check just above the cast: only the staff schema has that field.
+  if (marker in body) return body as S;
+  throw new Error('A reader-shaped knowledge answer reached a staff screen.');
+}
+
+/** The same for a list: an empty one is either shape. */
+function staffRows<S extends object>(rows: readonly object[], marker: keyof S): S[] {
+  return rows.map((row) => staffShaped<S>(row, marker));
+}
+
 export function useKbTopics(enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.topics,
@@ -83,22 +106,25 @@ export function useKbTypes(enabled = true) {
 export function useKbArticles(query: KnowledgeQuery, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.list(query),
-    queryFn: () =>
-      call(
-        api.GET('/api/v1/knowledge/articles', {
-          params: {
-            query: {
-              view: query.view,
-              language: query.language,
-              topic_id: query.topicId,
-              q: query.search === undefined || query.search === '' ? undefined : query.search,
-              type_code: query.typeCode,
-              owner_id: query.ownerId,
-              only_language: query.onlyLanguage,
-              limit: 100,
+    queryFn: async () =>
+      staffRows<KbArticleRow>(
+        await call(
+          api.GET('/api/v1/knowledge/articles', {
+            params: {
+              query: {
+                view: query.view,
+                language: query.language,
+                topic_id: query.topicId,
+                q: query.search === undefined || query.search === '' ? undefined : query.search,
+                type_code: query.typeCode,
+                owner_id: query.ownerId,
+                only_language: query.onlyLanguage,
+                limit: 100,
+              },
             },
-          },
-        }),
+          }),
+        ),
+        'owner_id',
       ),
     enabled,
     placeholderData: (previous) => previous,
@@ -109,11 +135,14 @@ export function useKbArticles(query: KnowledgeQuery, enabled = true) {
 export function useKbArticle(id: string | undefined) {
   return useQuery({
     queryKey: queryKeys.knowledge.detail(id ?? ''),
-    queryFn: () =>
-      call(
-        api.GET('/api/v1/knowledge/articles/{article_id}', {
-          params: { path: { article_id: id ?? '' } },
-        }),
+    queryFn: async () =>
+      staffShaped<KbArticle>(
+        await call(
+          api.GET('/api/v1/knowledge/articles/{article_id}', {
+            params: { path: { article_id: id ?? '' } },
+          }),
+        ),
+        'can_edit',
       ),
     enabled: id !== undefined,
     retry: false,
@@ -123,11 +152,14 @@ export function useKbArticle(id: string | undefined) {
 export function useKbVersions(id: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.versions(id),
-    queryFn: () =>
-      call(
-        api.GET('/api/v1/knowledge/articles/{article_id}/versions', {
-          params: { path: { article_id: id } },
-        }),
+    queryFn: async () =>
+      staffRows<KbVersion>(
+        await call(
+          api.GET('/api/v1/knowledge/articles/{article_id}/versions', {
+            params: { path: { article_id: id } },
+          }),
+        ),
+        'status',
       ),
     enabled,
   });
@@ -504,12 +536,15 @@ export function useKbArticleLinks(id: string, enabled = true) {
 export function useKbRecordArticles(recordType: string, recordId: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.recordArticles(recordType, recordId),
-    queryFn: () =>
-      call(
+    queryFn: async (): Promise<KbRecordArticles> => {
+      const found = await call(
         api.GET('/api/v1/knowledge/records/{record_type}/{record_id}/articles', {
           params: { path: { record_type: recordType, record_id: recordId } },
         }),
-      ),
+      );
+      type Line = KbRecordArticles['items'][number];
+      return { ...found, items: staffRows<Line>(found.items, 'source') };
+    },
     enabled,
   });
 }
@@ -674,11 +709,14 @@ export function useKbSuggestions(text: string, language: KbLanguage, enabled = t
   const typed = text.trim();
   return useQuery({
     queryKey: queryKeys.knowledge.suggestions(typed, language),
-    queryFn: () =>
-      call(
-        api.GET('/api/v1/knowledge/suggestions', {
-          params: { query: { text: typed, language, limit: 5 } },
-        }),
+    queryFn: async () =>
+      staffRows<KbArticleRow>(
+        await call(
+          api.GET('/api/v1/knowledge/suggestions', {
+            params: { query: { text: typed, language, limit: 5 } },
+          }),
+        ),
+        'owner_id',
       ),
     enabled: enabled && typed.length >= 3,
     placeholderData: (previous) => previous,
@@ -700,6 +738,25 @@ export function useKbScores(id: string, enabled = true) {
   });
 }
 
+/**
+ * Readers' "not helpful" with a comment, newest first, with who said it (REQ-KB-070): for the
+ * article's owner and those who may edit it (404 for anyone else). Refreshed live by realtime.
+ */
+export function useKbFeedback(id: string, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.knowledge.feedback(id),
+    queryFn: ({ pageParam }) =>
+      call(
+        api.GET('/api/v1/knowledge/articles/{article_id}/feedback', {
+          params: { path: { article_id: id }, query: { cursor: pageParam ?? undefined } },
+        }),
+      ),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.next_cursor,
+    enabled,
+  });
+}
+
 /** Say whether the version you read helped; voting again changes your vote. */
 export function useKbVote(id: string) {
   const queryClient = useQueryClient();
@@ -714,6 +771,145 @@ export function useKbVote(id: string) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.detail(id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.votes(id) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.feedback(id) });
     },
+  });
+}
+
+// --- the portal's knowledge area (WP-060 S2, REQ-KB-081) -------------------------------------
+// Each answers 404 `kb_requesters_off` while the tenant keeps knowledge from requesters (AC2):
+// the pages show that themselves, so these are silent.
+export type KbPortalTopic = components['schemas']['PortalTopicOut'];
+export type KbPortalHome = components['schemas']['PortalHomeOut'];
+
+/** Topics holding at least one article this reader may read, with how many (AC1). */
+export function usePortalKbTopics() {
+  return useQuery({
+    queryKey: queryKeys.knowledge.portalTopics,
+    queryFn: () => call(api.GET('/api/v1/knowledge/portal/topics')),
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+/** Recently updated, popular and featured articles, for the whole area or one topic. */
+export function usePortalKbHome(language: KbLanguage, topicId?: string) {
+  return useQuery({
+    queryKey: queryKeys.knowledge.portalHome(language, topicId),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/knowledge/portal/home', {
+          params: { query: { language, topic_id: topicId } },
+        }),
+      ),
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+/** One article for a requester: a 404 is an answer the page shows (not shared, withdrawn). */
+export function usePortalKbArticle(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.knowledge.detail(id ?? ''),
+    // Requesters get the reader shape; a staff answer has every reader field too.
+    queryFn: (): Promise<KbPortalArticle> =>
+      call(
+        api.GET('/api/v1/knowledge/articles/{article_id}', {
+          params: { path: { article_id: id ?? '' } },
+        }),
+      ),
+    enabled: id !== undefined && id !== '',
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+/** A topic's published articles this reader may read, newest first, as reader lines. */
+export function usePortalKbTopicArticles(topicId: string, language: KbLanguage) {
+  const query: KnowledgeQuery = { view: 'published', language, topicId };
+  return useQuery({
+    queryKey: queryKeys.knowledge.list(query),
+    queryFn: (): Promise<KbPortalArticleRow[]> =>
+      call(
+        api.GET('/api/v1/knowledge/articles', {
+          params: { query: { view: 'published', language, topic_id: topicId, limit: 100 } },
+        }),
+      ),
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+// --- from an article to a request (WP-060 S3, REQ-KB-083) ------------------------------------
+export type KbReadArticles = components['schemas']['ReadArticlesOut'];
+
+/**
+ * After the requester raised an incident: link the articles they read on this visit (at most
+ * 10). The server checks the record is theirs and drops articles they may not read; one key per
+ * form, so a retry links nothing twice. Silent: the record is saved either way.
+ */
+export function useLinkReadArticles() {
+  return useMutation({
+    mutationFn: ({
+      key,
+      recordId,
+      articleIds,
+    }: {
+      key: string;
+      recordId: string;
+      articleIds: string[];
+    }) =>
+      call(
+        api.POST('/api/v1/knowledge/portal/read-articles', {
+          params: { header: { 'Idempotency-Key': key } },
+          body: { record_type: 'incident', record_id: recordId, article_ids: articleIds },
+        }),
+      ),
+    meta: { silent: true },
+  });
+}
+
+// --- preview as a reader (WP-060 S6, REQ-KB-047) ---------------------------------------------
+
+/** The chosen audience: a requester at this site, in this group and department (each optional). */
+export interface KbPreviewAudience {
+  site: string | null;
+  group: string | null;
+  department: string | null;
+}
+
+/**
+ * The article as requesters of `audience` read it, or a 404 `kb_article_not_found` when they
+ * can't (an answer the panel shows). The server audits every fetch, so it is a snapshot: fetched
+ * when the audience is chosen (null: not yet), never refetched by itself.
+ */
+export function useKbPreview(id: string, audience: KbPreviewAudience | null) {
+  return useQuery({
+    queryKey: queryKeys.knowledge.preview(
+      id,
+      audience?.site ?? null,
+      audience?.group ?? null,
+      audience?.department ?? null,
+    ),
+    queryFn: (): Promise<KbPortalArticle> =>
+      call(
+        api.GET('/api/v1/knowledge/preview/articles/{article_id}', {
+          params: {
+            path: { article_id: id },
+            query: {
+              as_site: audience?.site ?? undefined,
+              as_group: audience?.group ?? undefined,
+              as_department: audience?.department ?? undefined,
+            },
+          },
+        }),
+      ),
+    enabled: audience !== null,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    meta: { silent: true },
   });
 }

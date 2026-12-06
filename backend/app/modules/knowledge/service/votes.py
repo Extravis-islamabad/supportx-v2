@@ -5,6 +5,11 @@ version, so a new version starts at zero and history keeps each version's score 
 who may read the article may vote; the scores and the feedback (reasons and comments, never who)
 are for those who may change or approve it, never for requesters. `KbVoteSaved` refreshes the
 counts live on the article's channel (AC4).
+
+A "no" with a comment is also feedback for the article's owner (REQ-KB-070, WP-060 S5): the save
+marks `KbVoteSaved.feedback` when it is news (`domain.feedback.tells_owner`), the owner is
+notified (`kb_article.feedback`), and the owner and those who may edit the article read the list
+with the reader's name (names are shown by default, D-180; never contact details).
 """
 
 import uuid
@@ -17,9 +22,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import FieldError, NotFound, PermissionDenied, ValidationFailed
-from app.modules.identity_access import Subject
+from app.modules.identity_access import Subject, user_names
+from app.modules.knowledge.domain.feedback import VoteState, tells_owner
 from app.modules.knowledge.events import KbVoteSaved
 from app.modules.knowledge.infra.models import VOTE_REASONS, KbArticleVersion, KbVote
+from app.modules.knowledge.service.access import is_staff
 from app.modules.knowledge.service.articles import ArticleView, get_article
 from app.shared.events import record_event
 
@@ -57,6 +64,18 @@ async def save_vote(  # noqa: PLR0913 - the vote, explicit
     text = (comment or "").strip() or None
     if text is not None and len(text) > COMMENT_MAX:
         raise _problem(field="comment", code="kb_vote_comment_too_long")
+    # What this reader said on this version before, to tell the owner only of news (REQ-KB-070).
+    before = (
+        await session.execute(
+            select(KbVote.helpful, KbVote.comment).where(
+                KbVote.version_id == version_id, KbVote.person_id == subject.user_id
+            )
+        )
+    ).first()
+    feedback = tells_owner(
+        None if before is None else VoteState(before.helpful, before.comment),
+        VoteState(helpful, text),
+    )
     values = {
         "tenant_id": view.article.tenant_id,
         "article_id": article_id,
@@ -84,7 +103,7 @@ async def save_vote(  # noqa: PLR0913 - the vote, explicit
     vote_id = (await session.execute(statement)).scalar_one()
     await record_event(
         session,
-        KbVoteSaved(article_id=article_id, version_id=version_id),
+        KbVoteSaved(article_id=article_id, version_id=version_id, feedback=feedback),
         aggregate_id=article_id,
     )
     vote = await session.get(KbVote, vote_id, populate_existing=True)
@@ -180,3 +199,74 @@ def current_score(view: ArticleView, by_version: Sequence[VersionScore]) -> tupl
     current = {v.id for v in view.published.values()}
     shown = [s for s in by_version if s.version_id in current]
     return sum(s.helpful for s in shown), sum(s.not_helpful for s in shown)
+
+
+# --- feedback for the owner (REQ-KB-070, WP-060 S5) ----------------------------------------------
+
+FEEDBACK_PAGE_MAX = 100
+
+
+def may_see_feedback(subject: Subject, view: ArticleView) -> bool:
+    """The article's owner and staff who may edit it; nobody else learns it exists (404)."""
+    return is_staff(subject) and (view.can_edit or view.article.owner_id == subject.user_id)
+
+
+@dataclass(frozen=True)
+class OwnerFeedback:
+    """One "not helpful" with a comment, and who said it (a name only, never contact details)."""
+
+    vote_id: uuid.UUID
+    version_number: int
+    language: str
+    reason: str | None
+    comment: str
+    at: datetime
+    voter_id: uuid.UUID
+    voter_name: str | None
+
+
+async def feedback_for_owner(
+    session: AsyncSession,
+    subject: Subject,
+    article_id: uuid.UUID,
+    *,
+    after: tuple[datetime, uuid.UUID] | None,
+    limit: int,
+) -> tuple[list[OwnerFeedback], bool]:
+    """The "no" votes with a comment, newest first, after `after`; and whether more follow."""
+    view = await get_article(session, subject, article_id)  # 404 for those who may not read it
+    if not may_see_feedback(subject, view):
+        raise NotFound(code="kb_article_not_found")  # the same answer as an unknown article
+    query = (
+        select(KbArticleVersion.number, KbArticleVersion.language, KbVote)
+        .join(KbVote, KbVote.version_id == KbArticleVersion.id)
+        .where(
+            KbVote.article_id == article_id,
+            KbVote.helpful.is_(False),
+            KbVote.comment.is_not(None),
+        )
+        .order_by(KbVote.updated_at.desc(), KbVote.id.desc())
+        .limit(min(limit, FEEDBACK_PAGE_MAX) + 1)
+    )
+    if after is not None:
+        at, last = after
+        query = query.where(
+            (KbVote.updated_at < at) | ((KbVote.updated_at == at) & (KbVote.id < last))
+        )
+    rows = (await session.execute(query)).all()
+    more = len(rows) > min(limit, FEEDBACK_PAGE_MAX)
+    rows = rows[: min(limit, FEEDBACK_PAGE_MAX)]
+    names = await user_names(session, [str(vote.person_id) for _, _, vote in rows])
+    return [
+        OwnerFeedback(
+            vote_id=vote.id,
+            version_number=number,
+            language=language,
+            reason=vote.reason,
+            comment=vote.comment or "",
+            at=vote.updated_at,
+            voter_id=vote.person_id,
+            voter_name=names.get(str(vote.person_id)),
+        )
+        for number, language, vote in rows
+    ], more

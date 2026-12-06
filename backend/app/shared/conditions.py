@@ -1,7 +1,7 @@
 """The small condition language shared by form rules and request stages (WP-046a S5b; WP-047a).
 
 One meaning everywhere, by construction (the coordinator, WP-047a S2 condition 4): the form
-rules (`work_items.domain.form_rules`, with their TypeScript twin and the shared vectors in
+rules (`app.shared.form_rules`, with their TypeScript twin and the shared vectors in
 `docs/architecture/form-rule-vectors.json`) and a catalogue item's approval stage conditions
 (REQ-SR-032) use this one evaluator and this one validator.
 

@@ -159,12 +159,18 @@ class MonetXClient:
     def __init__(self, transport: MonetXTransport) -> None:
         self._transport = transport
 
-    async def _pages(self, path: str) -> list[Mapping[str, Any]]:
+    async def _pages(
+        self, path: str, extra: Mapping[str, str] | None = None
+    ) -> list[Mapping[str, Any]]:
         items: list[Mapping[str, Any]] = []
         cursor: str | None = None
         seen = 0  # every item MonetX sent, readable or not
         while True:  # ends: every page adds items or stops, and MAX_ITEMS bounds the total
-            query = {"limit": str(PAGE), **({"cursor": cursor} if cursor else {})}
+            query = {
+                **(extra or {}),
+                "limit": str(PAGE),
+                **({"cursor": cursor} if cursor else {}),
+            }
             page = await self._transport.read(path, query)
             if not isinstance(page, Mapping) or not isinstance(page.get("items"), list):
                 raise MonitoringUnavailableError(INVALID_ANSWER)
@@ -206,6 +212,14 @@ class MonetXClient:
             )
             for item in await self._pages("/api/v1/links")
         ]
+
+    async def problems(self, since: datetime) -> list[Mapping[str, Any]]:
+        """Problems changed since `since` (S7a's catch-up), as MonetX sent them; GET only.
+
+        Raw items: the caller parses each (`domain.problems.parse`), so one bad item never
+        stops the rest. Bounded like every list (`MAX_ITEMS`).
+        """
+        return await self._pages("/api/v1/problems", {"since": since.isoformat()})
 
     async def health(self, device_ids: Sequence[str]) -> dict[str, DeviceHealth]:
         """Health of these devices; a device MonetX doesn't report is left out."""

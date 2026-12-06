@@ -155,6 +155,37 @@ describe('Admin › Service catalog', () => {
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
 
+  it('WP-047b S2a (REQ-CAT-011): a section is added, a question is put in it, and both are saved', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const fake = api({
+      [`PATCH /api/v1/catalog/items/${ITEM}`]: { body: { ...laptop, version: 4 } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Form' }));
+    expect(screen.queryByTestId('cat-question-0-section')).toBeNull(); // no sections yet
+    fireEvent.click(await screen.findByTestId('cat-section-add'));
+    fireEvent.change(screen.getByTestId('cat-section-section_1-label-en'), {
+      target: { value: 'Laptop options' },
+    });
+    const picker = await screen.findByTestId('cat-question-0-section');
+    fireEvent.mouseDown(within(picker).getByRole('combobox'));
+    fireEvent.click(await screen.findByTitle('Laptop options'));
+    expect(screen.getByTestId('tpl-frules')).toBeTruthy(); // the rules editor is offered
+    fireEvent.click(screen.getByTestId('cat-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`);
+    const body = sent?.body as {
+      form_sections: unknown[];
+      questions: { key: string; section?: string | null }[];
+    };
+    expect(body.form_sections).toEqual([
+      { key: 'section_1', label: { en: 'Laptop options' }, help: {} },
+    ]);
+    expect(body.questions.find((q) => q.key === 'model')?.section).toBe('section_1');
+  });
+
   it('publishing sends only the status, with If-Match on the version opened', async () => {
     window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
     const fake = api({

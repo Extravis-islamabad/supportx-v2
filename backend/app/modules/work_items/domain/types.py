@@ -323,6 +323,14 @@ def parse_display_id(value: str, prefix: str) -> tuple[str | None, int | None]:
 # tests/test_error_labels.py, which reads FIELD_PROBLEMS sets).
 FIELD_PROBLEMS = frozenset(
     {
+        # The survey engine (SV1, domain/surveys.py): a list's size, a value's form, the one
+        # rating a survey needs, one enabled survey per type, and republish warnings.
+        "invalid_count",
+        "invalid_type",
+        "one_rating_required",
+        "survey_definition_conflict",
+        "level_dropped",
+        "kind_changed",
         # REQ-AST-025: an asset that is not there or not yours to see, and the per-record cap.
         "asset_not_found",
         # WP-053 S5 (REQ-CMDB-019, -020): a CI the person may not link, the per-record cap, and

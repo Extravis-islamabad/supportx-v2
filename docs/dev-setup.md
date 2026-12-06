@@ -176,30 +176,45 @@ button per Showcase Company persona, so a browser-driving QA run signs in with o
 | New starter | newstarter@showcase.test: **sets up two-step sign-in**. The button e-mails Keycloak's own set-up link; open it in Mailpit within 15 minutes | Portal |
 
 1. Set `SHOWCASE_PASSWORD` in `deploy/compose/.env` (see Showcase Company above).
-2. `make dev-quick-sign-in`. This puts a random `SHOWCASE_TOTP_KEY` in `deploy/compose/.env` (only
-   if it has none; it is never shown), switches the quick sign-in on in `backend/.env`, and runs
+2. `make dev-quick-sign-in`. This puts a random `SHOWCASE_TOTP_KEY` and
+   `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET` in `deploy/compose/.env` (only if it has none; never
+   shown), switches the quick sign-in on in `backend/.env` with that client secret, and runs
    `make keycloak-dev-sync` (below).
 3. `make showcase-seed`: adds the personas and enrols their authenticators.
 4. Restart the API (`make backend-dev`) and open `/dev/sign-in`.
 
 How it works:
-- Each button signs the persona in through Keycloak (the password grant, on in the dev realm
-  only) and then the normal session path, so the session, MFA policy, revocation and logout are
-  the real ones.
+- Each button signs the persona in through Keycloak (the password grant) and then the normal
+  session path, so the session, MFA policy, revocation and logout are the real ones.
+- The password grant goes to the quick sign-in's **own client**, `supportx-quick-sign-in` (D-200),
+  which only the dev realm has. The console and portal clients never allow the password grant,
+  here or anywhere; the session refreshes and signs out through the client that signed it in.
 - The second step's code comes from the persona's authenticator secret, derived from
   `SHOWCASE_TOTP_KEY`.
 - Every quick sign-in is in the audit log ("Signed in with the dev quick sign-in").
 - It works only from `localhost` and only for the showcase tenant.
+- **Every persona refused with `mfa_not_used`?** The realm has no `amr` references yet: a freshly
+  imported or reset dev realm gets them only from `make keycloak-identity` (the sign-in steps'
+  `amr` values and the app clients' `amr` mapper). Run it after any realm import or reset. A
+  refusal after Keycloak said yes is logged as `quick_sign_in_refused` with the code, the token's
+  `amr` and the roles.
 
-**A dev stack made before D-151** has a realm without the quick sign-in's settings: Keycloak
-imports the realm file only when the realm does not exist yet, so a button says Keycloak doesn't
-allow this sign-in here. `make keycloak-dev-sync` (run by `make dev-quick-sign-in`) fixes it in
-place, with no reset and no data lost. Through the admin API it sets only:
-- the password grant on the console and portal clients;
+**A dev stack made before D-200** has a realm without the quick sign-in's own client (and, from
+D-151, the console and portal allowing the password grant): Keycloak imports the realm file only
+when the realm does not exist yet. `make keycloak-dev-sync` (run by `make dev-quick-sign-in`)
+fixes it in place, with no reset and no data lost. Through the admin API it sets only:
+- the `supportx-quick-sign-in` client, added with the realm file's settings, mappers and fixed ID,
+  and its secret from `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET`;
+- the password grant **off** on the console and portal clients;
 - remember-me, and SSO idle and max lifespans of at least 7 days.
-It never touches users or data and prints no secret. It refuses unless Keycloak is on this machine,
-the quick sign-in is switched on, and both clients redirect only to localhost. Running it again
-changes nothing.
+It never touches users or data and prints no secret, and reads every change back. It refuses
+unless Keycloak is on this machine, the quick sign-in is switched on, and both clients redirect
+only to localhost. Running it again changes nothing.
+
+On an existing stack, once: `make dev-init` (adds `KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET` to an
+older `deploy/compose/.env`), `make dev-quick-sign-in` (copies it into `backend/.env` as
+`SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET` and runs `make keycloak-dev-sync`), then restart the
+API. Until then a button says the quick sign-in isn't set up here.
 
 If a button says the password or key doesn't match, run `make showcase-seed` again; a changed key
 re-enrols the personas. A persona Keycloak locked after failed attempts unlocks after a few
@@ -517,6 +532,37 @@ at most 1 point below the newest nightly's (`backend-coverage-baseline`), 90% fo
 (`backend/tooling/coverage_compare.py`). `make ci-metrics DAYS=7` prints, read-only, the daily
 queue runs, merged pull requests, merge-group size and the PR shard minutes.
 `backend/tests/test_ci_triggers.py` guards that only an unlabelled pull request run selects.
+
+## Heavy optional jobs on pull requests: by what changed (the CI-load fix)
+
+GitHub Free runs about 20 jobs at once for the whole organisation, so a pull request starts only
+the heavy jobs its changes need. A small `decide` job (Cluster, Stack smoke) or `backend paths`
+(CI) reads the pull request's files once and asks `backend/tooling/ci_required.py`; the lists
+live only there, and the tests read the same lists.
+
+| Job | On a ready pull request, runs when it changed |
+|---|---|
+| Cluster `images`, `k3d install and smoke test`; CI `pdf (worker image)` | the deployment or its images: `deploy/`, Dockerfiles, `Makefile`, `licence-core/`, the backend's and frontend's dependency files, the API and worker entrypoints |
+| Cluster `k3d HA smoke`; CI `valkey failover` | the deployment, or the backend's Valkey and session code (`core/valkey.py`, the session store and key ring, `tests/ha/`) |
+| Stack smoke `core profile, integration and e2e` | sign-in, sessions or tenancy, front to back: `identity_access/`, the BFF, `core/recent_auth.py`, `core/tenancy.py`, the Keycloak realm and tooling, the console's, portal's and mobile app's sign-in and session code, the sign-in journeys; and (D-206) the console's and portal's sources, the `ui`, `api-client`, `realtime`, `forms`, `flow` and `charts` packages' sources and the e2e journeys (`frontend/e2e/`), not unit tests alone. Not a required check. |
+
+When the decide step fails or cannot read the files, these jobs run (never a skip). Drafts never
+run them. Nightly and manual runs always run them, and the merge queue is the full gate: every
+required check and all 8 backend shards, whatever a pull request ran before.
+
+**Docs checks.** A change of documentation only (`docs/`, Markdown) skips the shards' tests, on a
+pull request and in a docs-only queue group alike. The tests that validate committed docs
+(session-log and decision entries, the event schemas, the route-permission map, the accepted
+OpenAPI breaks, the brand files, `docs/api/keys.md`, this page) therefore run in `backend paths`,
+which every run has and the required `backend` check needs: on a pull request the ones its docs
+changes reach, in the queue, nightly and manual runs all of them (about 20 seconds). The list is
+`DOCS_TESTS` in `backend/tooling/ci_required.py`; a new top-level test that reads `docs/` must be
+added there (a test fails otherwise). #707's malformed session-log entry is why.
+
+**The `full-ci` label** runs everything on a pull request (all 8 shards and these jobs, except the
+HA jobs, which follow paths only). It is mandatory for a pull request that holds the migration
+turn (a dropped queue group costs the turn) and for changes to the CI gate or the workflows;
+otherwise add it when a reviewer asks, or when a change spans many modules.
 
 ## Merging
 

@@ -23,6 +23,7 @@ from app.modules.knowledge.service.articles import (
     ArticleView,
     get_article,
 )
+from app.modules.knowledge.service.portal import open_to
 from app.shared.events import record_event
 from app.shared.history import Change, Source, record_changes
 from app.shared.records.ports import (
@@ -34,6 +35,15 @@ from app.shared.records.ports import (
 )
 
 SOURCES = ("link", "insert", "created_from")
+REPORT = "report"  # read by the requester before reporting (REQ-KB-083; allowed since 0050)
+# Q5 (2026-12-02): incidents only for Release 1; service requests need their own facts first.
+REPORT_RECORD_TYPES = frozenset({"incident"})
+READ_ARTICLES_MAX = 10  # what the portal remembers of one visit
+
+
+def readable_order(article_ids: Sequence[uuid.UUID]) -> list[uuid.UUID]:
+    """The ids once each, in the order read, at most READ_ARTICLES_MAX (the first ones)."""
+    return list(dict.fromkeys(article_ids))[:READ_ARTICLES_MAX]
 
 
 def facts_for(record_type: str) -> RecordFacts:
@@ -98,6 +108,21 @@ async def link(  # noqa: PLR0913 - which article, which record, how, explicit
     require_staff(subject)
     view = await get_article(session, subject, article_id)
     await require_record(session, subject, record_type, record_id)
+    return await _link_once(session, subject, view, record_type, record_id, how=how, source=source)
+
+
+async def _link_once(  # noqa: PLR0913 - which article, which record, how, explicit
+    session: AsyncSession,
+    subject: Subject,
+    view: ArticleView,
+    record_type: str,
+    record_id: uuid.UUID,
+    *,
+    how: str,
+    source: Source,
+) -> tuple[KbRecordLink, bool]:
+    """The link and whether it is new; both ends already checked by the caller."""
+    article_id = view.article.id
     existing = await _live(session, article_id, record_type, record_id)
     if existing is not None:
         return existing, False
@@ -125,6 +150,41 @@ async def link(  # noqa: PLR0913 - which article, which record, how, explicit
         aggregate_id=article_id,
     )
     return row, True
+
+
+async def read_before_reporting(  # noqa: PLR0913 - the record, the articles, explicit
+    session: AsyncSession,
+    subject: Subject,
+    record_type: str,
+    record_id: uuid.UUID,
+    article_ids: Sequence[uuid.UUID],
+    *,
+    source: Source,
+) -> list[uuid.UUID]:
+    """The requester's own record gets the articles they read before reporting (REQ-KB-083).
+
+    The record must be theirs (the owner's `is_own`: requester or on behalf of them; the staff
+    read rule never answers for a requester); else 404, never saying whether it exists. Each
+    article must be one they may read now (published, their audience): the others are dropped
+    without a word. Linking again changes nothing, and a link staff made already is kept as it
+    is. Returns the ids now linked to the record, in the order asked.
+    """
+    if record_type not in REPORT_RECORD_TYPES:
+        raise NotFound(code="kb_record_not_found")
+    await open_to(session, subject)
+    if not await facts_for(record_type).is_own(session, subject, record_id):
+        raise NotFound(code="kb_record_not_found")
+    linked: list[uuid.UUID] = []
+    for article_id in readable_order(article_ids):
+        try:
+            view = await get_article(session, subject, article_id)
+        except (NotFound, PermissionDenied):
+            continue
+        if not view.published:  # a draft its author may see was never "read" in the portal
+            continue
+        await _link_once(session, subject, view, record_type, record_id, how=REPORT, source=source)
+        linked.append(article_id)
+    return linked
 
 
 async def unlink(

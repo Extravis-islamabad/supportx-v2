@@ -1,4 +1,4 @@
-import { Spin } from 'antd';
+import { Skeleton } from 'antd';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 
 import { PortalLayout } from './PortalLayout';
@@ -8,7 +8,12 @@ export const routes: RouteObject[] = [
   {
     path: '/',
     element: <PortalLayout />,
-    hydrateFallbackElement: <Spin />,
+    // REQ-PRT-023: the page's shape, not a spinner, while the first route loads.
+    hydrateFallbackElement: (
+      <div style={{ padding: 24 }} aria-busy="true" data-testid="portal-loading">
+        <Skeleton active paragraph={{ rows: 6 }} />
+      </div>
+    ),
     children: [
       {
         index: true,
@@ -67,6 +72,14 @@ export const routes: RouteObject[] = [
         handle: { titleKey: 'portal.tasks.title' },
         lazy: async () => ({
           Component: (await import('./pages/tasks/MyTasksPage')).MyTasksPage,
+        }),
+      },
+      {
+        // Survey engine SV2c (REQ-PRT-012): your open surveys.
+        path: 'surveys',
+        handle: { titleKey: 'portal.surveys.title' },
+        lazy: async () => ({
+          Component: (await import('./pages/surveys/SurveysPage')).SurveysPage,
         }),
       },
       {
@@ -136,6 +149,29 @@ export const routes: RouteObject[] = [
         handle: { titleKey: 'nav.catalog' },
         lazy: async () => ({
           Component: (await import('./pages/catalog/CatalogItemPage')).CatalogItemPage,
+        }),
+      },
+      {
+        // WP-060 S2 (REQ-KB-081, 082): knowledge for requesters; the article page is deep-linked
+        // from mails and catalogue items.
+        path: 'knowledge',
+        handle: { titleKey: 'nav.knowledge' },
+        lazy: async () => ({
+          Component: (await import('./pages/knowledge/KnowledgeHomePage')).KnowledgeHomePage,
+        }),
+      },
+      {
+        path: 'knowledge/topics/:id',
+        handle: { titleKey: 'nav.knowledge' },
+        lazy: async () => ({
+          Component: (await import('./pages/knowledge/KnowledgeTopicPage')).KnowledgeTopicPage,
+        }),
+      },
+      {
+        path: 'knowledge/articles/:id',
+        handle: { titleKey: 'nav.knowledge' },
+        lazy: async () => ({
+          Component: (await import('./pages/knowledge/KnowledgeArticlePage')).KnowledgeArticlePage,
         }),
       },
       {

@@ -41,6 +41,64 @@ moves from active to grace to read-only on time without any background job:
 | **read_only** | after the grace period, or the subscription is suspended | people can view and export everything; every change is refused. Nothing is deleted or hidden. |
 | **invalid** | no subscription or licence at all, or not valid yet | no features, no changes |
 
+## Read-only mode and background work (ADR-055, D-201)
+
+HTTP refuses changes from a read-only tenant in the route gate. Background work follows the same
+rule through `app/shared/tenants.py`, and declares what it does for a tenant whose licence does
+not allow writes (`licensing.may_write`: active or grace):
+
+| Policy | Meaning | Where it's applied |
+|---|---|---|
+| `Keep("D-201: <why>")` | runs as normal: an exception D-201 lists (intake, SLA measuring and notifications, backups, audit, security, directory sync) | nothing to do |
+| `Skip(PausedCategory.X)` | not run for that tenant; the admin banner lists `X` as paused | `each_tenant` leaves the tenant out; the consumer runner acks the event as `skipped_read_only` |
+| `Refuse(PausedCategory.QUEUED_JOBS)` | queued-job runners: each job is refused with `read_only_mode` and can be re-run after restore | `each_tenant` yields a `TenantTurn`; the runner stores `turn.refusal()` |
+
+**A new schedule** passes `when_read_only=` on its `ScheduleSpec` and walks tenants with the same
+policy, never with `SELECT audit_tenant_ids()` itself:
+
+```python
+WHEN_READ_ONLY = Skip(PausedCategory.REPORTS)
+
+async def report_schedule(database: Database, settings: Settings) -> None:
+    async for tenant in each_tenant(
+        database, purpose="analytics__report_schedules", when_read_only=WHEN_READ_ONLY
+    ):
+        async with database.tenant_session(TenantContext(tenant)) as session:
+            ...
+
+ScheduleSpec("analytics__report_schedules", 60, report_schedule, when_read_only=WHEN_READ_ONLY)
+```
+
+A `Keep` schedule only declares its policy (`ScheduleSpec(..., when_read_only=Keep("D-201: ..."))`):
+it runs for every tenant as before, so it may keep its own tenant loop, and many are not per
+tenant at all (audit partitions, the session-key announcement). The guard checks the walk for
+`Skip` and `Refuse` schedules only.
+
+**A new consumer** passes `ConsumerSpec(..., when_read_only=Skip(...))` or `Keep("D-201: ...")`.
+With `Skip` the handler is never called for a read-only tenant. The event is claimed in
+`processed_events` with the outcome `skipped_read_only` and its type, one coalesced line goes to
+the system log (`licensing.read_only.events_skipped`), and the event is acknowledged and never
+replayed. Only a transactional consumer can `Skip`, and no consumer can `Refuse`.
+
+**A Temporal activity** that changes records wraps itself with `workers/read_only.py`'s
+`guarded(policy, purpose=..., tenant_of=..., when_skipped=...)`, which returns a normal result the
+workflow understands. The workflow timers use it: `fire` answers False, and `next_wake` answers
+"in 15 minutes", so nothing spins. The SLA timers are `Keep`.
+
+- **The guard:** `backend/tests/test_read_only_guard.py` fails for a schedule or consumer that
+  doesn't declare a policy. Those that existed before D-201 are on its allow-list and count as
+  `Keep` until their lane converts them (the trim; no ratchet).
+- **Restore:** `RESTORE_WINDOW` (24 hours) and `stale_on_restore(due_at, now)` let an action that
+  came due long ago be recorded as skipped instead of run (ADR-055 §6).
+- **No licence check in a process** (licensing not imported, or no entitlement service
+  installed): every tenant counts as writable, with one warning. A tenant whose state can't be
+  read is left out of that run and asked again next time.
+- **Seeing it:** `GET /api/v1/entitlements/paused` (`licence.manage`) answers
+  `{writable, state, state_reason, paused}`. The read-only banner lists `paused` for licence
+  admins (`read_only_paused.*` labels). The metrics are
+  `supportx_read_only_skipped_runs_total{purpose,category}` and
+  `supportx_consumer_skipped_read_only_events_total{consumer}`.
+
 ## How a module declares its feature
 
 One line in the module's `ModuleSpec` (`backend/app/modules/<module>/__init__.py`):
@@ -115,6 +173,32 @@ During the grace period, responses to tenant admins carry `SupportX-Licence-Stat
 `SupportX-Licence-Grace-Ends` and `SupportX-Licence-Days-Left`, and `GET /api/v1/entitlements`
 returns `admin_warning: true`, so the console can show a banner ("Licence warning: renew before the
 grace period ends to avoid read-only mode.").
+
+## Warnings before limits and expiry (REQ-ADM-110)
+
+Tenant admins hear about a problem before it happens:
+
+- **In the console** (`packages/ui` `LicenceBanners`), admins only, each dismissible for the
+  browser session until it changes. It shows a counted limit at 90 % use (9 of 10 technicians)
+  and the licence ending 30, 7 and 1 days ahead. It only displays what `GET /api/v1/entitlements`
+  says (rule 5f).
+- **As a notification** (`licensing__warnings`, hourly), to the holders of `licence.manage` only,
+  with counts and dates only. The events are `licensing.limit_warning.raised` and
+  `licensing.expiry_warning.raised`, and the notifications are `licence.limit_warning` and
+  `licence.expiry_warning`. It runs in read-only mode too (D-201: licence notices are kept).
+
+Each notice is claimed once in `processed_events` (no table of its own), keyed in
+`licensing/domain/warnings.py`:
+
+- **Limit:** tenant, limit, the limit's value, the term and the UTC month. A raised limit or a
+  new or renewed term warns again at once. While use stays at 90 % or more, admins are told **at
+  most once a month**.
+- **Expiry:** tenant, term and step (30, 7, 1). Each step is told once per term.
+
+Claims live as long as `processed_events_retention_days` (30 by default, 7 at least). **If
+retention is set below 31 days, the limit notice can repeat about once per retention period**
+while use stays at 90 % or more, because the month's claim is pruned before the month ends. The
+console banner shows the ongoing state in between.
 
 ## GET /api/v1/entitlements
 

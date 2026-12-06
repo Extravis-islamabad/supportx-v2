@@ -17,12 +17,13 @@ out; the `notifications__mail_waiting` schedule hands the waiting ones over once
 
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from markupsafe import Markup
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -49,7 +50,21 @@ from app.modules.notifications.domain.rules import (
     held_back,
     recipients,
 )
-from app.modules.notifications.domain.templates import Rendered, html_body, render
+from app.modules.notifications.domain.templates import (
+    MARK,
+    TABLE_COLUMNS_MAX,
+    TABLE_ROWS_MAX,
+    TABLE_TOTAL_CELLS,
+    TABLE_TOTAL_CHARS,
+    LocalTable,
+    Rendered,
+    cut,
+    html_body,
+    marker,
+    render,
+    table_html,
+    table_text,
+)
 from app.modules.notifications.events import (
     DeliveryRecorded,
     MailNotSentSummary,
@@ -73,7 +88,7 @@ from app.shared.events import (
     ProcessedEvent,
     record_event,
 )
-from app.shared.labels import label
+from app.shared.labels import RTL_LANGUAGES, label
 from app.shared.mail import (
     Language,
     MailLink,
@@ -101,11 +116,13 @@ from app.shared.notifications.ports import (
     RecordAccess,
     RecordContext,
     RecordSource,
+    TableValue,
     VariableValue,
     find_event,
     record_source,
     record_sources,
 )
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 LANGUAGES: tuple[Language, ...] = ("en", "ar", "ur")
@@ -191,9 +208,11 @@ def _zone(name: str | None) -> ZoneInfo:
 
 
 def localise(value: VariableValue, language: Language, zone: ZoneInfo) -> str | None:  # noqa: PLR0911 - one return per kind of value
-    """A variable's value as the recipient reads it."""
+    """A variable's value as the recipient reads it (a table: one line, "3 rows")."""
     if value is None:
         return None
+    if isinstance(value, TableValue):
+        return label("notification.table_rows", language, count=len(value.rows))
     if isinstance(value, LabelRef):
         return label(value.key, language)
     if isinstance(value, Localised):
@@ -206,6 +225,67 @@ def localise(value: VariableValue, language: Language, zone: ZoneInfo) -> str | 
     if isinstance(value, datetime):
         return value.astimezone(zone).strftime("%Y-%m-%d %H:%M")
     return str(value)
+
+
+def _no_marks(text: str | None) -> str | None:
+    """A value without the table marker's separator, so no value can pose as a table's place."""
+    return None if text is None else text.replace(MARK, "")
+
+
+def _cell(value: object, language: Language) -> str:
+    """One cell's text in the recipient's language, cut to the cell limit; never a raw code."""
+    if value is None:
+        return ""
+    if isinstance(value, LabelRef):
+        return cut(label(value.key, language))
+    if isinstance(value, Localised):
+        own = value.texts.get(language) or value.texts.get("en")
+        return cut(own or (label(value.fallback, language) if value.fallback else ""))
+    return cut(str(value))
+
+
+@dataclass
+class _Budget:
+    """What one table variable may still add, across its inner tables too (lane B's #S2 review)."""
+
+    cells: int = TABLE_TOTAL_CELLS
+    chars: int = TABLE_TOTAL_CHARS
+
+
+def local_table(value: TableValue, language: Language, budget: _Budget | None = None) -> LocalTable:
+    """A table variable in one language, capped.
+
+    Per table: 50 rows, 20 columns, 500 characters a cell. Across the whole variable, inner
+    tables included: 1,000 cells and 100,000 characters. Rows past either cap are left out and
+    said in words ("and N more rows"); a short row is padded, so a bad source never fails a send.
+    """
+    budget = budget if budget is not None else _Budget()
+    columns = value.columns[:TABLE_COLUMNS_MAX]
+    headers = tuple(_cell(c, language) for c in columns)
+    budget.cells -= len(headers)
+    budget.chars -= sum(len(h) for h in headers)
+    rows: list[tuple[str | LocalTable, ...]] = []
+    for row in value.rows[:TABLE_ROWS_MAX]:
+        padded = (tuple(row) + ("",) * len(columns))[: len(columns)]
+        texts = [None if isinstance(c, TableValue) else _cell(c, language) for c in padded]
+        cost = sum(len(x) for x in texts if x is not None)
+        if budget.cells < len(columns) or budget.chars < cost:
+            break
+        budget.cells -= len(columns)
+        budget.chars -= cost
+        rows.append(
+            tuple(
+                local_table(c, language, budget) if isinstance(c, TableValue) else (x or "")
+                for c, x in zip(padded, texts, strict=True)
+            )
+        )
+    more = len(value.rows) - len(rows)
+    return LocalTable(
+        headers=headers,
+        rows=tuple(rows),
+        more_rows=more,
+        more_text=label("notification.table_more_rows", language, count=more) if more else "",
+    )
 
 
 def _template(code: str, part: str, language: Language) -> str:
@@ -222,6 +302,8 @@ class Message:
     email: Rendered
     link: str  # absolute, for e-mail
     path: str  # the app's own path, for the centre (console for FULL, portal otherwise)
+    # WP-047b S2b: the tables in the e-mail body, by marker (laid out only for e-mail).
+    tables: Mapping[str, LocalTable] = field(default_factory=dict)
 
 
 def compose(  # noqa: PLR0913 - the event, the record, the person and their reading of it
@@ -247,7 +329,9 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     chosen = {**chosen, **(own or {})}
     # Every offered variable exists, empty when this reader may not see it or it has no value.
     values: dict[str, str | None] = dict.fromkeys(offered)
-    values.update({name: localise(value, language, zone) for name, value in chosen.items()})
+    values.update(
+        {name: _no_marks(localise(value, language, zone)) for name, value in chosen.items()}
+    )
     base = origin(access)
     if access is RecordAccess.FULL:
         link = base + context.link.lstrip("/")
@@ -261,15 +345,31 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
         values[name] = SECRET_PLACEHOLDER
     in_app = render(_template(code, "in_app", language), "", values).subject
     secrets = dict(email_links or {})
+    # A table variable goes into the e-mail body as a marker the mail lays out (`_email`);
+    # the subject and the in-app text keep its one line ("3 rows").
+    tables: dict[str, LocalTable] = {}
+    marked: dict[str, str | None] = {}
+    for name, value in chosen.items():
+        if isinstance(value, TableValue):
+            spot = marker(len(tables))
+            tables[spot] = local_table(value, language)
+            marked[name] = spot
     email = render(
         _template(code, "subject", language),
         _template(code, "body", language),
-        {**values, **secrets},
+        {**values, **secrets, **marked},
     )
+    if tables:
+        subject = email.subject
+        for spot, table in tables.items():
+            subject = subject.replace(
+                spot, label("notification.table_rows", language, count=len(table.rows))
+            )
+        email = Rendered(subject, email.body)
     # The in-app centre opens the same place: the console path for FULL readers, else the
     # portal's (lane B review, #178).
     path = context.link if access is RecordAccess.FULL else context.public_link or "/"
-    return Message(language, in_app, email, link, path)
+    return Message(language, in_app, email, link, path, tables)
 
 
 # --- delivery --------------------------------------------------------------------------------
@@ -353,7 +453,25 @@ async def _record(  # noqa: PLR0913 - one delivery row, explicit
 
 
 def _text_with_link(message: Message, open_text: str) -> str:
-    return f"{message.email.body}\n\n{open_text}: {message.link}"
+    body = message.email.body
+    for spot, table in message.tables.items():  # WP-047b S2b: "Column: value" lines
+        body = body.replace(spot, table_text(table))
+    return f"{body}\n\n{open_text}: {message.link}"
+
+
+def _inline_tables(message: Message) -> str:
+    """The body for HTML: a table marker inside other text becomes its one line ("3 rows")."""
+    body = message.email.body
+    for spot, table in message.tables.items():
+        lines = body.split("\n\n")
+        words = label("notification.table_rows", message.language, count=len(table.rows))
+        body = "\n\n".join(p if p.strip() == spot else p.replace(spot, words) for p in lines)
+    return body
+
+
+def _html_tables(message: Message) -> dict[str, Markup]:
+    direction = "rtl" if message.language in RTL_LANGUAGES else "ltr"
+    return {spot: table_html(t, direction=direction) for spot, t in message.tables.items()}
 
 
 async def _email(  # noqa: PLR0913, PLR0917 - the delivery, its message and its links, explicit
@@ -370,7 +488,11 @@ async def _email(  # noqa: PLR0913, PLR0917 - the delivery, its message and its 
     brand = await email_branding(session, settings, tenant, message.language)
     open_text = label("notification.open_record", message.language, id=context.display_id)
     content = html_body(
-        message.email.body, link=message.link, link_text=open_text, colour=brand.primary_colour
+        _inline_tables(message),
+        link=message.link,
+        link_text=open_text,
+        colour=brand.primary_colour,
+        tables=_html_tables(message),
     )
     html = wrap_html(content, brand=brand, language=message.language, title=subject)
     plain = _text_with_link(message, open_text)
@@ -802,6 +924,7 @@ def handler(settings: Callable[[], Settings] = get_settings) -> Handler:
 
 DISPATCH = ConsumerSpec(
     name="notifications__dispatch",
+    when_read_only=Keep("D-201: notices of work that still runs are sent"),
     # Every module's events: record sources say at run time which they read (REQ-NTF-001 AC1).
     event_types=(">",),
     handler=handler(),

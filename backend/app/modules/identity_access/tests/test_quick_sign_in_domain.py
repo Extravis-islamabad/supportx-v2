@@ -4,8 +4,11 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.modules.identity_access.domain.identity import ClaimsError, validate_claims
 from app.modules.identity_access.domain.quick_sign_in import (
     PERSONAS,
+    QUICK_SIGN_IN_CLIENT,
+    accepted_client_id,
     candidate_steps,
     is_local,
     persona,
@@ -78,3 +81,48 @@ def test_only_loopback_with_a_localhost_host(
 def test_a_tunnel_naming_another_host_is_not_local() -> None:
     assert is_local("127.0.0.1", "localhost:5173", [], ["localhost:5173"]) is True
     assert is_local("127.0.0.1", "localhost:5173", [], ["abc.ngrok.example"]) is False
+
+
+# --- which client's tokens a session may hold (D-200) ---------------------------------------------
+
+CONSOLE = "supportx-console"
+QUICK = "supportx-quick-sign-in"
+ISSUER = "http://idp.test/realms/supportx"
+
+
+def _accepted(issued_by: str | None, *, dev: bool) -> str | None:
+    return accepted_client_id(
+        issued_by, app_client_id=CONSOLE, quick_client_id=QUICK, dev_quick_sign_in=dev
+    )
+
+
+def test_the_app_clients_tokens_are_always_accepted() -> None:
+    assert _accepted(None, dev=True) == CONSOLE
+    assert _accepted(None, dev=False) == CONSOLE
+
+
+def test_the_quick_sign_in_clients_tokens_only_with_the_dev_setting_on() -> None:
+    assert _accepted(QUICK_SIGN_IN_CLIENT, dev=True) == QUICK
+    assert _accepted(QUICK_SIGN_IN_CLIENT, dev=False) is None  # any other profile: refused
+    assert _accepted("supportx-other", dev=True) is None  # an unknown marker: refused
+
+
+def _claims(azp: str) -> dict[str, object]:
+    now = int(datetime.now(UTC).timestamp())
+    return {"iss": ISSUER, "aud": azp, "azp": azp, "sub": "s", "exp": now + 60, "iat": now}
+
+
+def test_a_quick_sign_in_token_passes_only_against_the_accepted_client() -> None:
+    """The ID token checks: `aud`/`azp` naming the quick client pass only as that client."""
+    token = _claims(QUICK)
+    now = datetime.now(UTC)
+    accepted = _accepted(QUICK_SIGN_IN_CLIENT, dev=True)
+    assert accepted is not None
+    validate_claims(token, issuer=ISSUER, client_id=accepted, nonce=None, now=now)
+    # Never as the console's: a console session can't be carried by the quick client's token.
+    with pytest.raises(ClaimsError, match="audience"):
+        validate_claims(token, issuer=ISSUER, client_id=CONSOLE, nonce=None, now=now)
+    # Two audiences: the authorized party must be the accepted client.
+    both = {**token, "aud": [CONSOLE, QUICK]}
+    with pytest.raises(ClaimsError, match="authorized party"):
+        validate_claims(both, issuer=ISSUER, client_id=CONSOLE, nonce=None, now=now)

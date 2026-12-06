@@ -85,9 +85,15 @@ class ProcessedEvent(TenantScoped, Base):
     consumer: Mapped[str] = mapped_column(String(100))
     event_id: Mapped[uuid.UUID]
     created_at: Mapped[datetime] = mapped_column(server_default=text("now()"))
+    # ADR-055 (0221): `skipped_read_only` = acknowledged without the handler, never replayed.
+    outcome: Mapped[str] = mapped_column(String(30), server_default=text("'applied'"))
+    event_type: Mapped[str | None] = mapped_column(String(200))  # kept for skipped events only
 
     # tenant_id leads the primary key (CLAUDE.md rule a: first column of every composite index).
-    __table_args__ = (PrimaryKeyConstraint("tenant_id", "consumer", "event_id"),)
+    __table_args__ = (
+        PrimaryKeyConstraint("tenant_id", "consumer", "event_id"),
+        CheckConstraint("outcome IN ('applied', 'skipped_read_only')", name="outcome_code"),
+    )
 
 
 def _traceparent() -> str | None:

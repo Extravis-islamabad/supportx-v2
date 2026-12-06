@@ -130,9 +130,21 @@ class EntitlementService:
         """State, reason and grace end at this moment."""
         return (await self.entitlement(tenant_id)).status(self.clock())
 
-    async def require_writable(self, tenant_id: uuid.UUID) -> Status:
+    async def writable_state(
+        self, tenant_id: uuid.UUID, session: AsyncSession | None = None
+    ) -> Status:
+        """State now, read through `session` if given (`allows_writes`: active or grace).
+
+        Background work asks this (ADR-055): a worker may hold a tenant session already, and the
+        subscription provider then reads the plan through it instead of opening another.
+        """
+        return (await self.entitlement(tenant_id, session)).status(self.clock())
+
+    async def require_writable(
+        self, tenant_id: uuid.UUID, session: AsyncSession | None = None
+    ) -> Status:
         """403 `read_only_mode` (params: reason) unless changes are allowed."""
-        status = await self.current_state(tenant_id)
+        status = await self.writable_state(tenant_id, session)
         if not status.allows_writes:
             raise ReadOnlyMode(params={"reason": _reason(status)})
         return status

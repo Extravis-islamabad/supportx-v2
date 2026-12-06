@@ -66,7 +66,9 @@ def test_a_tenant_pattern_is_masked_like_a_built_in_kind_and_counted_by_kind() -
     assert "CUST-12345" not in texts[0]
     assert "ACC-00112233" not in texts[0]
     assert "sara@bank.test" not in texts[0]
-    assert kinds_of(values) == {"SENSITIVE": 2, "EMAIL": 1}
+    # The address is removed, not masked (D-207): counted from its marker, with no value kept.
+    assert kinds_of(values, texts) == {"SENSITIVE": 2, "EMAIL": 1}
+    assert kinds_of(values) == {"SENSITIVE": 2}
 
 
 GUARD_ACCEPTED = [
@@ -89,3 +91,50 @@ def test_accepted_patterns_stay_fast_on_the_inputs_that_hang_the_refused_shapes(
             started = time.perf_counter()
             compiled_pattern.search(text)
             assert time.perf_counter() - started < 1.5, (pattern, text[:10])
+
+
+def test_d207_a_tenant_pattern_can_never_bring_an_email_or_phone_back() -> None:
+    """D-207 with REQ-AI-019: a tenant's own pattern adds masking, never weakens it.
+
+    A pattern that happens to capture a contact (a "staff line" with a phone number, an address
+    after a label) masks it as its placeholder like any value, and its restore never gives the
+    contact back: the model never sees it, and neither does the answer."""
+    import re  # noqa: PLC0415 - this test only
+
+    from app.modules.ai.domain.masking import mask, restore, scrub  # noqa: PLC0415
+
+    staff_line = re.compile(r"Line: \+?[\d ]{9,}")
+    contact = re.compile(r"Contact [\w.@]+")
+    text = "Line: +92 300 1234567 and Contact ali@bank.example today. Ref AB-1234."
+    [masked], values = mask([text], extra_patterns=[staff_line, contact])
+    assert "1234567" not in masked
+    assert "ali@bank.example" not in masked
+    answer = scrub(restore(masked, values))
+    assert "1234567" not in answer
+    assert "ali@bank.example" not in answer
+    assert "Ref AB-1234" in answer  # nothing else is lost
+    for value in values.values():
+        assert "1234567" not in value
+        assert "@" not in value
+
+
+def test_d207_a_tenant_pattern_can_never_unmask_a_contact() -> None:
+    """The coordinator's #669 condition: a tenant pattern can only add masking. One aimed at the
+    contact markers themselves, or at e-mail addresses and phone numbers again, never gets a
+    contact back to the model or into the answer: the built-in removal runs first and wins."""
+    import re  # noqa: PLC0415 - this test only
+
+    from app.modules.ai.domain.masking import mask, restore, scrub  # noqa: PLC0415
+
+    tries = [
+        re.compile(r"⟦EMAIL⟧|⟦PHONE⟧"),  # the markers themselves
+        re.compile(r"\S+@\S+"),  # an address again
+        re.compile(r"\+?\d[\d ]{6,}\d"),  # a phone number again
+    ]
+    text = "Write to sara@bank.example or call +92 300 1234567."
+    [masked], values = mask([text], extra_patterns=tries)
+    answer = scrub(restore(masked, values))
+    for secret in ("sara@bank.example", "1234567", "300 1234567"):
+        assert secret not in masked
+        assert secret not in answer
+        assert all(secret not in v for v in values.values())

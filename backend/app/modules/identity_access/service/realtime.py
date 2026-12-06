@@ -77,6 +77,8 @@ KEY_SETTINGS = frozenset(
 
 # Changes to these user fields change what the user may do: their connections are cut.
 ACCESS_FIELDS = frozenset({"status", "user_type"})
+# Fields that change what a person is offered without changing their permissions (CAT-015).
+AUDIENCE_FIELDS = frozenset({"department_id"})
 
 
 # --- who may join ---------------------------------------------------------------------------------
@@ -181,6 +183,10 @@ async def _user_changed(envelope: EventEnvelope, session: AsyncSession) -> Realt
     revoke = [user_id] if ACCESS_FIELDS & set(fields) else []
     if revoke:
         await _fresh_access(envelope)
+    if AUDIENCE_FIELDS & set(fields):
+        # Their own screens re-ask what they may see: a department decides which catalog items a
+        # requester is offered (CAT-015 AC3). Status and type changes end their sessions instead.
+        publications += _access_changed(tenant, [user_id])
     return RealtimeEffects(publications=publications, revoke_users=revoke)
 
 
@@ -477,6 +483,23 @@ async def _plan_changed(envelope: EventEnvelope, session: AsyncSession) -> Realt
     return RealtimeEffects(revoke_users=users)
 
 
+SIGN_IN_ADDRESSES_CHANGED = "identity.sign_in_addresses_changed"
+
+
+async def _sign_in_addresses_changed(
+    envelope: EventEnvelope, session: AsyncSession
+) -> RealtimeEffects:
+    """A tenant's sign-in addresses moved state (D-190): the Addresses card refetches.
+
+    The tenant-wide broadcast, as the card's domain list uses: no IDs, no state, no hosts; the
+    card asks the API, which checks who may see it.
+    """
+    del session
+    return RealtimeEffects(
+        publications=[Publication(broadcast(envelope.tenant_id), SIGN_IN_ADDRESSES_CHANGED)]
+    )
+
+
 ROUTES = [
     RealtimeRoute(
         (
@@ -518,4 +541,5 @@ ROUTES = [
     RealtimeRoute(("identity_access.user_cost_rate.changed",), _cost_rate_changed),
     RealtimeRoute(("identity_access.sign_in.recorded",), _sign_in_recorded),
     RealtimeRoute(("identity_access.person_erasure.changed",), _erasure_changed),
+    RealtimeRoute(("identity_access.sign_in_addresses.changed",), _sign_in_addresses_changed),
 ]

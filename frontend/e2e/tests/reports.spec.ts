@@ -6,7 +6,7 @@ import { expectAccessible, resetLanguage, signInAs } from './helpers';
 /**
  * WP-035 journeys (parity file 09): the reports home and a built-in report in English and
  * Arabic (RTL, labels only, axe); a CSV export that turns ready in "My exports" with no reload
- * (REQ-RPT-058); a scheduled report that appears, pauses and is deleted live (REQ-RPT-052, 056).
+ * (REQ-RPT-058); a scheduled report that appears, pauses and is deleted live (REQ-RPT-052, REQ-RPT-056).
  * Suite-owned data only: the export file expires on its own, the schedule is deleted at the end.
  */
 

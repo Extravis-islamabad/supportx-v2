@@ -1,15 +1,17 @@
-import { ReloadOutlined, RobotOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Flex, Typography } from 'antd';
+import { ReloadOutlined, RobotOutlined, StopOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Flex, Spin, Typography } from 'antd';
 import { useState } from 'react';
 
-import { isApiError, useAiSettings, useAiSummary, useRefreshAiSummary } from '@supportx/api-client';
+import { useAiSettings, useAiSummary, useStreamedSummary } from '@supportx/api-client';
 import {
+  AiNotice,
   describeError,
   markHandled,
   reportError,
   ToneTag,
   useDateTime,
   useLabel,
+  useAccess,
 } from '@supportx/ui';
 
 // The conversation summary at the top of the record's panel (WP-038, REQ-INC-137): made on
@@ -17,6 +19,8 @@ import {
 // the record channel). Shown only while the feature is on for the tenant; the answer is marked
 // as AI-written, with the model and the time. A refusal (nothing to summarise yet, the plan, the
 // switch) is said in the card itself, where the person clicked (QA9-F-01); failures still report.
+// Streamed (AI-quality PR 2): the words appear as the model writes them, with Stop; the card keeps
+// the stored summary until a complete new one replaces it (a stopped one is never kept).
 
 export const SUMMARY_FEATURE = 'conversation_summary';
 
@@ -24,32 +28,51 @@ export function SummaryCard({ recordId }: { recordId: string }) {
   const t = useLabel();
   const { relative, formatExact } = useDateTime();
   const settings = useAiSettings(true, true); // unreadable: the card stays hidden, no toast
-  const on = settings.data?.features.find((f) => f.code === SUMMARY_FEATURE)?.enabled === true;
+  // AI access per role (REQ-AI-028): summaries are part of "use writing help".
+  const { can } = useAccess();
+  const on =
+    can('ai.use_writing') &&
+    settings.data?.features.find((f) => f.code === SUMMARY_FEATURE)?.enabled === true;
   const summary = useAiSummary('incident', recordId, on);
-  const refresh = useRefreshAiSummary('incident', recordId);
+  const streamed = useStreamedSummary('incident', recordId);
   const [refused, setRefused] = useState<string | null>(null);
   if (!on) return null;
   const data = summary.data;
   const made = data?.summary !== null && data?.summary !== undefined;
+  // What went wrong is said where the person clicked: a refusal or a model that stopped answering
+  // in the card, anything else reported; Stop is the person's own choice and says nothing.
   const make = () => {
     setRefused(null);
-    refresh.mutate(undefined, {
-      onError: (error) => {
-        if (isApiError(error) && error.isRefusal) {
-          markHandled(error);
-          const { title, detail } = describeError(error, t);
-          setRefused(detail ?? title);
-          return;
-        }
-        reportError(error);
-      },
+    void streamed.start().then((failure) => {
+      if (failure === null || failure === 'ai_stopped') return;
+      if (typeof failure === 'string') {
+        setRefused(t(`errors.${failure}`));
+        return;
+      }
+      if (failure.isRefusal) {
+        markHandled(failure);
+        const { title, detail } = describeError(failure, t);
+        setRefused(detail ?? title);
+        return;
+      }
+      reportError(failure);
     });
   };
+  const action = streamed.running ? (
+    <Button
+      size="small"
+      icon={<StopOutlined />}
+      onClick={streamed.stop}
+      data-testid="ai-summary-stop"
+    >
+      {t('ai.stop')}
+    </Button>
+  ) : null;
   // Nothing until the first read is in: never a full card that then turns into a line (QA
   // fix-round C5).
   if (summary.isPending) return null;
   // Nothing summarised yet: one quiet line with its button, not an empty card (D-155).
-  if (!made && refused === null) {
+  if (!made && refused === null && !streamed.running) {
     return (
       // The icon stays beside the text and the link follows it flush, however narrow the column
       // (QA10V-20: the icon wrapped onto a row of its own; the link sat 8 px in).
@@ -60,7 +83,6 @@ export function SummaryCard({ recordId }: { recordId: string }) {
           <Button
             size="small"
             type="link"
-            loading={refresh.isPending}
             onClick={make}
             style={{ padding: 0, height: 'auto' }}
             data-testid="ai-summary-refresh"
@@ -82,15 +104,16 @@ export function SummaryCard({ recordId }: { recordId: string }) {
         </Flex>
       }
       extra={
-        <Button
-          size="small"
-          icon={<ReloadOutlined />}
-          loading={refresh.isPending}
-          onClick={make}
-          data-testid="ai-summary-refresh"
-        >
-          {t(made ? 'ai.summary.refresh' : 'ai.summary.make')}
-        </Button>
+        action ?? (
+          <Button
+            size="small"
+            icon={<ReloadOutlined />}
+            onClick={make}
+            data-testid="ai-summary-refresh"
+          >
+            {t(made ? 'ai.summary.refresh' : 'ai.summary.make')}
+          </Button>
+        )
       }
     >
       {refused !== null && (
@@ -102,7 +125,26 @@ export function SummaryCard({ recordId }: { recordId: string }) {
           data-testid="ai-summary-refused"
         />
       )}
-      {made ? (
+      {streamed.running ? (
+        <Flex vertical gap={8}>
+          {streamed.waiting ? (
+            <Flex align="center" gap={8} data-testid="ai-summary-waiting">
+              <Spin size="small" aria-label={t('ai.in_progress')} />
+              <Typography.Text type="secondary">{t('ai.in_progress')}</Typography.Text>
+            </Flex>
+          ) : (
+            <Typography.Paragraph
+              dir="auto"
+              aria-live="polite"
+              style={{ whiteSpace: 'pre-line', marginBottom: 0 }}
+              data-testid="ai-summary-streaming"
+            >
+              {streamed.text}
+            </Typography.Paragraph>
+          )}
+          <AiNotice />
+        </Flex>
+      ) : made ? (
         <Flex vertical gap={8}>
           <Flex gap={4} wrap>
             {data.stale && (
@@ -128,9 +170,7 @@ export function SummaryCard({ recordId }: { recordId: string }) {
           >
             {t('ai.summary.made_by', { model: data.model ?? '', when: relative(data.made_at) })}
           </Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {t('ai.summary.check')}
-          </Typography.Text>
+          <AiNotice />
         </Flex>
       ) : (
         <Typography.Text type="secondary" data-testid="ai-summary-empty">

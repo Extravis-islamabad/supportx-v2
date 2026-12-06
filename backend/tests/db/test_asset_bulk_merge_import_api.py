@@ -220,6 +220,89 @@ async def test_051_move_assign_and_delete_run_through_the_single_asset_rules(
     assert {j["id"] for j in listed.json()} >= {moved.json()["id"], deleted.json()["id"]}
 
 
+async def _three_hundred(world: World, org: Org, in_use: int) -> list[uuid.UUID]:
+    """300 laptops in stock, the first `in_use` of them already in use (seeded by SQL)."""
+    product = uuid.UUID(await _product(world, org, "laptop", f"Bulk 300 {uuid.uuid4().hex[:6]}"))
+    states = {
+        r["code"]: r["id"]
+        for r in await world.sql(
+            "SELECT code, id FROM asset_states WHERE tenant_id = $1 AND deleted_at IS NULL"
+            " AND code IN ('in_stock', 'in_use')",
+            org.tenant,
+        )
+    }
+    rows = await world.sql(
+        "INSERT INTO assets (tenant_id, id, name, product_id, product_type_id, state_id)"
+        " SELECT $1, gen_random_uuid(), 'Bulk 300 #' || n, p.id, p.product_type_id,"
+        "   CASE WHEN n <= $3 THEN $5::uuid ELSE $4::uuid END"
+        " FROM generate_series(1, 300) AS n, asset_products AS p"
+        " WHERE p.tenant_id = $1 AND p.id = $2"
+        " RETURNING id, name",
+        org.tenant, product, in_use, states["in_stock"], states["in_use"],
+    )  # fmt: skip
+    by_number = {int(str(r["name"]).rsplit("#", 1)[1]): r["id"] for r in rows}
+    return [by_number[n] for n in sorted(by_number)]
+
+
+async def test_051_ac1_ac2_three_hundred_assets_stream_and_refusals_are_listed_unchanged(
+    world: World,
+) -> None:
+    """AC1: changing the state of 300 assets streams progress, then a per-asset result. AC2: the
+    assets their life cycle does not let move are listed with the reason and left unchanged."""
+    a = world.a
+    ids = await _three_hundred(world, a, in_use=12)  # in use already: in_use -> in_use is no move
+    states = {
+        s["code"]: s["id"] for s in (await world.call("GET", f"{BASE}/states", a, a.admin)).json()
+    }
+    before = {
+        r["id"]: r["version"]
+        for r in await world.sql(
+            "SELECT id, version FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+            a.tenant,
+            ids[:12],
+        )
+    }
+    started = await _bulk(
+        world, a, a.admin,
+        {"action": "move", "asset_ids": [str(i) for i in ids],
+         "changes": {"to_state_id": states["in_use"]}},
+    )  # fmt: skip
+    assert started.status_code == 202, started.text
+    job = started.json()
+    assert (job["total"], job["processed"]) == (300, 0)
+    await _run(world, run_asset_bulk_jobs)
+    done = (await world.call("GET", f"{BASE}/bulk-jobs/{job['id']}", a, a.admin)).json()
+    assert (done["status"], done["processed"], done["done_count"], done["skipped_count"]) == (
+        "done", 300, 288, 12,
+    )  # fmt: skip
+    # One result per asset, in the order asked.
+    assert [r["id"] for r in done["results"]] == [str(i) for i in ids]
+    skipped = [r for r in done["results"] if r["outcome"] == "skipped"]
+    assert {r["id"] for r in skipped} == {str(i) for i in ids[:12]}
+    assert {r["code"] for r in skipped} == {"asset_move_not_allowed"}
+    after = await world.sql(
+        "SELECT id, version, state_id FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+        a.tenant, ids,
+    )  # fmt: skip
+    assert {r["id"]: r["version"] for r in after if r["id"] in before} == before  # unchanged
+    assert {str(r["state_id"]) for r in after} == {states["in_use"]}
+    # Progress streamed: queued, then after every batch of 50, counts rising to 300.
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'assets.bulk_job.progressed' ORDER BY id",
+        a.tenant,
+    )
+    mine = [
+        e.payload
+        for e in (EventEnvelope.model_validate(json.loads(r["envelope"])) for r in rows)
+        if e.payload["job_id"] == job["id"]
+    ]
+    processed = [p["processed"] for p in mine]
+    assert processed == sorted(processed)
+    assert {50, 100, 150, 200, 250, 300} <= set(processed)
+    assert mine[-1]["status"] == "done"
+
+
 # --- merging duplicates (REQ-AST-052) -----------------------------------------------------------
 
 
@@ -256,6 +339,12 @@ async def test_052_merge_keeps_the_choice_moves_links_and_writes_one_audit_entry
         world, a, "Dell from PO", serial_number="PO-77", purchase_price="1200.00",
         location="Store", barcode="BC-77",
     )  # fmt: skip
+    # Its purchase order (WP-054's link; procurement's POs are not built yet, so the ID alone).
+    po = uuid.uuid4()
+    await world.sql(
+        "UPDATE assets SET purchase_order_id = $2 WHERE tenant_id = $1 AND id = $3",
+        a.tenant, po, uuid.UUID(by_po["id"]),
+    )  # fmt: skip
     incident = await world.create(a, a.admin, asset_ids=[by_po["id"]])
     # The preview suggests the discovered one as the survivor, whichever order is asked.
     preview = await world.call(
@@ -267,6 +356,7 @@ async def test_052_merge_keeps_the_choice_moves_links_and_writes_one_audit_entry
     assert (shown["survivor"]["id"], shown["swapped"]) == (discovered["id"], True)
     sides = {f["field"]: f["side"] for f in shown["fields"]}
     assert sides["purchase_price"] == "merged"  # the survivor has none: the PO's cost is kept
+    assert sides["purchase_order_id"] == "merged"  # and its PO link
     assert sides["name"] == "survivor"
     done = await _merge(world, a, a.admin, discovered, by_po, {"location": "merged"})
     assert done.status_code == 201, done.text
@@ -274,6 +364,7 @@ async def test_052_merge_keeps_the_choice_moves_links_and_writes_one_audit_entry
     survivor = result["survivor"]
     assert survivor["purchase_price"] == "1200.00"  # AC1: PO cost kept, discovered hardware kept
     assert survivor["serial_number"] == "HW-1001"
+    assert survivor["purchase_order_id"] == str(po)  # AC1: the PO link kept
     assert survivor["location"] == "Store"
     assert result["moved"]["work_items"] == 1
     # The incident now links the survivor (lane A's repoint, through the port).

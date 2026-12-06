@@ -108,6 +108,33 @@ const PAGE_CSS =
   '@media print { .ant-layout-sider, .ant-layout-header, [data-sx-no-print], ' +
   '.ant-btn, .ant-dropdown, .ant-float-btn { display: none !important; } ' +
   'body, .ant-layout { background: #fff !important; } } ' +
+  // Text that only the printed copy carries (e.g. an article's version and date).
+  '[data-sx-print-only] { display: none; } ' +
+  '@media print { [data-sx-print-only] { display: revert !important; } } ' +
+  // Printing a knowledge article (WP-060 S8, REQ-KB-068): the article alone, as a document.
+  // Only while a page marked [data-sx-print-article] is shown, so other prints are unchanged:
+  // the shell around the content (navigation, banners) and floating layers are left out, the
+  // text is black on white with no coloured fills, and the direction and fonts stay the
+  // page's own (the bundled Noto Sans Arabic above for Arabic text, D-137).
+  '@media print { ' +
+  'body:has([data-sx-print-article]) .ant-layout > :not(.ant-layout-content):not(.ant-layout), ' +
+  'body:has([data-sx-print-article]) :is(.ant-drawer, .ant-modal-root, .ant-popover, ' +
+  '.ant-tooltip, .ant-message, .ant-notification) { display: none !important; } ' +
+  'body:has([data-sx-print-article]) .ant-layout-content { padding: 0 !important; ' +
+  'max-width: none !important; } ' +
+  '[data-sx-print-article] { page: sx-article; color: #000 !important; background: #fff !important; } ' +
+  '[data-sx-print-article] * { color: #000 !important; background-color: transparent !important; ' +
+  'box-shadow: none !important; } ' +
+  // A record page's columns (RecordPage): the article only, without the properties panel.
+  '[data-sx-print-article] [data-layout] { display: block !important; } ' +
+  '[data-sx-print-article] [data-layout] > :not(main) { display: none !important; } ' +
+  '[data-sx-print-article] :is(section, main) { border: 0 !important; padding: 0 !important; } ' +
+  '[data-sx-print-article] a { text-decoration: underline; } ' +
+  '[data-sx-print-article] img { max-width: 100% !important; break-inside: avoid; } ' +
+  '[data-sx-print-article] :is(h1, h2, h3, h4) { break-after: avoid; } ' +
+  '[data-sx-print-article] [lang="ar"] { font-family: \'Noto Sans Arabic\', Inter, sans-serif; } ' +
+  "[data-sx-print-article] [lang=\"ur\"] { font-family: 'Noto Nastaliq Urdu', 'Noto Sans Arabic', Inter, sans-serif; } } " +
+  '@page sx-article { margin: 18mm 16mm; } ' +
   // A table wider than its box shows that it scrolls: a real scrollbar, never an overlay one
   // that appears only while scrolling (QA 2026-11-05 V1: columns cut off with no cue).
   '.ant-table-content { scrollbar-width: thin; scrollbar-color: rgba(127, 127, 127, 0.55) transparent; } ' +

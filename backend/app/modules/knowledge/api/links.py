@@ -13,7 +13,13 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.database import TenantSession
 from app.modules.identity_access import user_names
-from app.modules.knowledge.api.routes import ArticleOut, Viewer, router
+from app.modules.knowledge.api.routes import (
+    ArticleOut,
+    PortalArticleOut,
+    Viewer,
+    reader_shaped,
+    router,
+)
 from app.modules.knowledge.service import apply, articles, links
 from app.modules.knowledge.service.articles import ArticleView
 from app.shared.api.idempotency import Created, Idempotency
@@ -89,6 +95,21 @@ class RecordArticlesOut(BaseModel):
     """A record's linked articles that you may read, and how many others."""
 
     items: list[LinkedArticleOut]
+    restricted: int
+
+
+class PortalLinkedArticleOut(BaseModel):
+    """An article linked to the requester's record, as a reader sees it (WP-060 S2)."""
+
+    link_id: uuid.UUID
+    linked_at: datetime
+    article: PortalArticleOut
+
+
+class PortalRecordArticlesOut(BaseModel):
+    """A record's linked articles for a requester: reader-shaped, and how many others."""
+
+    items: list[PortalLinkedArticleOut]
     restricted: int
 
 
@@ -185,9 +206,22 @@ async def _article_out(session: TenantSession, views: list[ArticleView]) -> list
 @router.get("/records/{record_type}/{record_id}/articles", summary="A record's linked articles")
 async def list_record_articles(
     record_type: RecordType, record_id: uuid.UUID, session: TenantSession, subject: Viewer
-) -> RecordArticlesOut:
-    """The articles you may read; the others are only counted. 404 without sight of the record."""
+) -> RecordArticlesOut | PortalRecordArticlesOut:
+    """The articles you may read; the others are only counted. 404 without sight of the record.
+
+    Requesters get the reader shape: no owner, audience, dates or rights (WP-060 S2).
+    """
     found = await links.record_articles(session, subject, record_type, record_id)
+    if reader_shaped(subject):
+        return PortalRecordArticlesOut(
+            items=[
+                PortalLinkedArticleOut(
+                    link_id=row.id, linked_at=row.created_at, article=PortalArticleOut.of(view)
+                )
+                for row, view in found.shown
+            ],
+            restricted=found.restricted,
+        )
     shown = await _article_out(session, [view for _, view in found.shown])
     return RecordArticlesOut(
         items=[
@@ -342,5 +376,51 @@ async def create_from_record(
             ),
             headers={"ETag": f'"{article.version}"'},
         )
+
+    return await idempotency.run(body, go, status_code=status.HTTP_201_CREATED)
+
+
+class ReadArticlesIn(BaseModel):
+    """The articles the requester read before reporting, for the record they just raised."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Release 1: incidents only (Q5); a type is added here when its owner answers `is_own`.
+    record_type: Literal["incident"]
+    record_id: uuid.UUID
+    article_ids: list[uuid.UUID] = Field(max_length=links.READ_ARTICLES_MAX)
+
+
+class ReadArticlesOut(BaseModel):
+    """The articles now linked to the record (ones you may not read are left out)."""
+
+    article_ids: list[uuid.UUID]
+
+
+@router.post(
+    "/portal/read-articles",
+    summary="Link the articles read before reporting",
+    status_code=status.HTTP_201_CREATED,
+    response_model=ReadArticlesOut,
+)
+async def link_read_articles(
+    body: ReadArticlesIn,
+    session: TenantSession,
+    subject: Viewer,
+    request: Request,
+    idempotency: Idempotency,
+) -> Response:
+    """REQ-KB-083: only on your own record (404 otherwise); repeating it changes nothing."""
+
+    async def go() -> Created:
+        linked = await links.read_before_reporting(
+            session,
+            subject,
+            body.record_type,
+            body.record_id,
+            body.article_ids,
+            source=source_of(request),
+        )
+        return Created(body=ReadArticlesOut(article_ids=linked))
 
     return await idempotency.run(body, go, status_code=status.HTTP_201_CREATED)

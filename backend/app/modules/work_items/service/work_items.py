@@ -39,7 +39,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
-from app.modules import cmdb, licensing, metadata, service_catalog, sla
+from app.modules import assets, cmdb, licensing, metadata, service_catalog, sla
 from app.modules.audit import WORKER as AUDIT_WORKER
 from app.modules.audit import AuditActorType, RequestFacts
 from app.modules.audit import record as record_audit
@@ -99,7 +99,12 @@ from app.modules.work_items.domain.classification import (
     Urgency,
     compute_priority,
 )
-from app.modules.work_items.domain.closure import MOVE_FIELDS, missing_fields, within_reopen_window
+from app.modules.work_items.domain.closure import (
+    MOVE_FIELDS,
+    RELEASE_CONDITIONS,
+    missing_fields,
+    within_reopen_window,
+)
 from app.modules.work_items.domain.conversation import FollowReason
 from app.modules.work_items.domain.lifecycle import (
     DONE_CATEGORIES,
@@ -184,6 +189,7 @@ from app.modules.work_items.service import (
     custom_values,
     followers,
     record_roles,
+    request_limits,
     templates,
 )
 from app.modules.work_items.service import catalogue as config
@@ -1947,7 +1953,10 @@ def require_writable(subject: Subject, wtype: WorkItemType, changed: Sequence[st
         raise PermissionDenied(code="field_read_only", params={"field": locked[0]})
 
 
-ESTIMATE_FIELDS = frozenset({"estimated_cost", "estimate_period"})
+# D-189: the approved estimate shows exactly as the estimate does (the coordinator's condition 2).
+ESTIMATE_FIELDS = frozenset(
+    {"estimated_cost", "estimate_period", "approved_estimate", "approved_estimate_period"}
+)
 CHARGE_FIELDS = frozenset(
     {"charged_amount", "charge_department_id", "charge_cost_centre", "charged_at"}
 )
@@ -2668,8 +2677,12 @@ async def _request_item(
             ]
         )
     try:
-        return await service_catalog.request_item(
-            session, subject, uuid.UUID(str(given)), values.get("answers") or {}
+        item = await service_catalog.request_item(
+            session,
+            subject,
+            uuid.UUID(str(given)),
+            values.get("answers") or {},
+            quantity=_quantity(values),
         )
     except NotFound as error:
         raise ValidationFailed(
@@ -2681,6 +2694,9 @@ async def _request_item(
                 )
             ]
         ) from error
+    # REQ-CAT-022: how often the person it is for may request it (refused, or an extra stage).
+    meant = values.get("on_behalf_of_id") or values.get("requester_id") or subject.user_id
+    return await request_limits.apply(session, subject, item, uuid.UUID(str(meant)))
 
 
 def _started(item: service_catalog.RequestItem | None, cat: Catalogue) -> sr_rules.Start | None:
@@ -2735,6 +2751,23 @@ def _answers_waiting(
     return [p for p in found if p not in missing], missing
 
 
+def _quantity(values: Mapping[str, Any]) -> int | None:
+    """The quantity as the item's form rules read it (a malformed one is refused elsewhere)."""
+    quantity = values.get("quantity")
+    return quantity if isinstance(quantity, int) and not isinstance(quantity, bool) else None
+
+
+def ruled_answers(
+    item: service_catalog.RequestItem | None, answers: Mapping[str, Any] | None
+) -> dict[str, Any]:
+    """The answers as stored: those given, plus what the item's form rules fill in when empty.
+
+    WP-047b S2a (REQ-CAT-011): the browser shows a rule's value in the empty field; the server
+    fills the same one, so an API or mail request is stored as the portal's would be.
+    """
+    return {**dict(answers or {}), **(dict(item.set_answers) if item is not None else {})}
+
+
 def _item_columns(
     item: service_catalog.RequestItem | None, values: Mapping[str, Any]
 ) -> dict[str, Any]:
@@ -2746,12 +2779,21 @@ def _item_columns(
         if item.needs_approval
         else sr_rules.ApprovalStatus.NOT_NEEDED
     )
+    # D-189: with no approval to wait for, the estimate is approved as it is submitted.
+    approved: dict[str, Any] = {}
+    if not item.needs_approval:
+        estimate = estimate_columns(item, values.get("answers") or {}, values.get("quantity"))
+        approved = {
+            "approved_estimate": estimate["estimated_cost"],
+            "approved_estimate_period": estimate["estimate_period"],
+        }
     return {
         "catalog_item_id": item.item_id,
-        "answers": dict(values.get("answers") or {}),
+        "answers": ruled_answers(item, values.get("answers")),
         "approval_status": status.value,
         "sla_counts_approval": item.needs_approval and item.count_approval_time,
         "item_sla_policy_id": item.sla_policy_id,
+        **approved,
     }
 
 
@@ -2779,6 +2821,81 @@ async def _subject_from_item(
         person=names.get(str(person), ""),
     )
     return values if filled is None else {**values, "subject": filled}
+
+
+NOT_VISIBLE = "not_visible"  # a lookup names a record the person may not see (REQ-CAT-009)
+
+
+async def lookup_answer_problems(
+    session: AsyncSession,
+    subject: Subject,
+    item: service_catalog.RequestItem | None,
+    values: Mapping[str, Any],
+) -> list[tuple[str, str]]:
+    """Each record a lookup answer names is one the person filling the form may see (REQ-CAT-009).
+
+    AC2: the server checks it, whatever the browser offered, through the owning modules' own
+    visibility (assets, cmdb) and organization's live sites and departments. An asset question
+    scoped to "mine" names only the requested-for person's own assets, and only those the
+    submitter may see (the coordinator's condition 1: nobody browses a colleague's assets by
+    naming them requested-for). Refused as `not_visible`, never saying whether the record exists.
+    """
+    if item is None or not item.lookups:
+        return []
+    answers = values.get("answers") or {}
+    person = values.get("on_behalf_of_id") or values.get("requester_id") or subject.user_id
+    found: list[tuple[str, str]] = []
+    for key, kind, scope in item.lookups:
+        value = answers.get(key)
+        given = value if isinstance(value, list) else [value]
+        try:
+            ids = [uuid.UUID(str(v)) for v in given if v not in (None, "")]
+        except ValueError:
+            continue  # the shape was refused by the form's own check
+        if ids and not await _lookups_visible(
+            session, subject, kind, scope=scope, ids=ids, person=person
+        ):
+            found.append((f"answers.{key}", NOT_VISIBLE))
+    return found
+
+
+async def _mine_offered(
+    session: AsyncSession, subject: Subject, person: uuid.UUID
+) -> set[uuid.UUID]:
+    """The assets a "mine" question offers (the coordinator's condition 1).
+
+    The requested-for person's own that the submitter may see; when the submitter may see none
+    of them (a requester naming a colleague), the submitter's own instead, never an empty choice.
+    """
+    held = [ref.id for ref in await assets.assets_of(session, person)]
+    seen = {a for a in held if await assets.can_see(session, subject, a)}
+    if person == subject.user_id or seen:
+        return seen
+    return {ref.id for ref in await assets.assets_of(session, subject.user_id)}
+
+
+async def _lookups_visible(  # noqa: PLR0913 - the lookup and who fills it, explicit
+    session: AsyncSession,
+    subject: Subject,
+    kind: str,
+    *,
+    scope: str | None,
+    ids: Sequence[uuid.UUID],
+    person: object,
+) -> bool:
+    if kind == "asset":
+        if not all([await assets.can_see(session, subject, a) for a in ids]):
+            return False
+        if scope == "mine":
+            return set(ids) <= await _mine_offered(session, subject, uuid.UUID(str(person)))
+        return True
+    if kind == "ci":
+        # can_link: can_see plus the tenant's "no end-of-life CIs in pickers" rule (lane B's
+        # #659 review), so the answer itself is refused, never the link after it.
+        return all([await cmdb.can_link(session, subject, c) for c in ids])
+    if kind == "site":
+        return set(ids) <= await existing_unit_ids(session, "site", list(ids))
+    return set(ids) <= await existing_departments(session, list(ids))
 
 
 async def _person_answer_problems(
@@ -2878,7 +2995,9 @@ async def _delivery_columns(  # noqa: PLR0913 - the request, its moment and its 
     return {
         "quantity": values.get("quantity"),
         "needed_by": values.get("needed_by"),
-        **estimate_columns(item, values.get("answers") or {}, values.get("quantity")),
+        **estimate_columns(
+            item, ruled_answers(item, values.get("answers")), values.get("quantity")
+        ),
         "expected_delivery_at": await sla.delivery_at(
             session,
             WorkItemTypeCode.SERVICE_REQUEST.value,
@@ -3043,6 +3162,7 @@ async def create(  # noqa: C901, PLR0913, PLR0915 - the new record's inputs and 
     item_problems, missing = _answers_waiting(item, answers_later=answers_later)
     problems += item_problems
     problems += await _person_answer_problems(session, item, values)
+    problems += await lookup_answer_problems(session, subject, item, values)
     problems += [
         p
         for p in await templates.required_problems(
@@ -3893,6 +4013,7 @@ async def stage_panel(
     record = await _visible(session, subject, wtype, record_id)
     model = await stage_service.load_model(session, wtype, record.lifecycle_version)
     may_edit = await _reason_for(session, subject, wtype, "edit", record.id)
+    cat = await config.load(session, wtype)
     moves: list[StageOffer] = []
     for t in model.moves_from(record.status, str(record.stage_path)):
         target = model.status(t.to_status)
@@ -3908,7 +4029,13 @@ async def stage_panel(
             session, subject, wtype, record, planned
         ):
             refused = STAGE_ACCESS
-        missing = tuple(await _move_missing(session, record, planned))
+        own = await _move_missing(session, record, planned)
+        missing = (
+            *own,
+            *await _closing_missing(
+                session, cat, record, planned, listed=frozenset(n for n, _ in own)
+            ),
+        )
         # Missing values do not disable the move: the dialog asks for them (REQ-REL-018 AC1).
         moves.append(
             StageOffer(t, target.stage, refused is None, refused, missing, planned.landed.code)
@@ -4086,6 +4213,33 @@ def _closing_action(record: WorkItem, move: Move) -> WorkItemAction:
     if new == StatusCategory.RESOLVED and old != StatusCategory.RESOLVED:
         return WorkItemAction.RESOLVE
     return WorkItemAction.START_WORK  # no closing rules
+
+
+async def _closing_missing(
+    session: AsyncSession,
+    cat: Catalogue,
+    record: WorkItem,
+    move: Move,
+    *,
+    listed: frozenset[str],
+) -> list[tuple[str, str]]:
+    """The closure-rule fields a move into a resolved or closed status still lacks.
+
+    The same rules the move enforces (closing.before_move), so the offer never says "nothing
+    missing" for a move that is then refused: a release's "Training completed" lands in a
+    resolved status, and resolving asks for the resolution by default (QA 2026-12-02). The
+    resolution and the closure code are the move's own fields (`required`); the others are the
+    record's. A release's review condition is not a field, so it is never listed.
+    """
+    action = _closing_action(record, move)
+    if action not in closing.DONE_MOVES:
+        return []
+    code = "required_to_resolve" if action == WorkItemAction.RESOLVE else "required_to_close"
+    return [
+        (name, "required" if name in MOVE_FIELDS else code)
+        for name in dict.fromkeys(await closing.missing_for(session, cat, record, action))
+        if name not in listed and name not in RELEASE_CONDITIONS
+    ]
 
 
 async def _stage_access_refused(
@@ -7149,16 +7303,23 @@ async def answers_completed(  # noqa: PLR0913 - the request, its answers and the
     if record.catalog_item_id is None:  # pragma: no cover - awaiting answers implies an item
         raise Conflict(code="request_not_awaiting_answers")
     merged = {**dict(record.answers or {}), **dict(answers)}
-    values = {"catalog_item_id": str(record.catalog_item_id), "answers": merged}
+    values = {
+        "catalog_item_id": str(record.catalog_item_id),
+        "answers": merged,
+        "quantity": record.quantity,  # the item's form rules may read it (REQ-CAT-011)
+    }
     item = await _request_item(session, subject, SERVICE_REQUEST, values)
     problems = [] if item is None else list(item.answer_problems)
     problems += await _person_answer_problems(session, item, values)
+    problems += await lookup_answer_problems(session, subject, item, values)
     if problems:
         raise await _value_errors(session, SERVICE_REQUEST, problems)
     cat = await config.load(session, SERVICE_REQUEST)
     started = _started(item, cat)
     columns = {k: v for k, v in _item_columns(item, values).items() if k == "approval_status"}
-    updated = await _update(session, record, expected_version, {"answers": merged, **columns})
+    updated = await _update(
+        session, record, expected_version, {"answers": ruled_answers(item, merged), **columns}
+    )
     await record_changes(
         session,
         record_type=RECORD_TYPE,

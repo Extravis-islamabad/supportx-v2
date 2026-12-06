@@ -40,7 +40,9 @@ inside a service is not shown here: declare it on the route too.
 | PATCH | `/api/v1/ai/settings` | signed_in | - | - |
 | GET | `/api/v1/ai/summaries/{record_type}/{record_id}` | signed_in | - | - |
 | POST | `/api/v1/ai/summaries/{record_type}/{record_id}/refresh` | signed_in | - | - |
+| POST | `/api/v1/ai/summaries/{record_type}/{record_id}/refresh/stream` | signed_in | - | - |
 | POST | `/api/v1/ai/writing/{record_type}/{record_id}` | signed_in | - | - |
+| POST | `/api/v1/ai/writing/{record_type}/{record_id}/stream` | signed_in | - | - |
 | GET | `/api/v1/announcements` | `announcements.view` | announcements.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/announcements` | `announcements.manage` | announcements.manage: all/site/group/own | `incident` (module, permission) |
 | GET | `/api/v1/announcements/feed` | signed_in | - | `incident` (module) |
@@ -440,6 +442,7 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/changes/{record_id}/followers/{user_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/freeze-override` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/history` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| GET | `/api/v1/changes/{record_id}/impact` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission); `cmdb` (route) |
 | GET | `/api/v1/changes/{record_id}/links` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/links` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | DELETE | `/api/v1/changes/{record_id}/links/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -569,10 +572,12 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | PATCH | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
+| POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
 | DELETE | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | PUT | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/entitlements` | signed_in | - | - |
+| GET | `/api/v1/entitlements/paused` | `licence.manage` | licence.manage: all | - |
 | GET | `/api/v1/erasures` | `people.erase` | people.erase: all | - |
 | GET | `/api/v1/erasures/{erasure_id}` | `people.erase` | people.erase: all | - |
 | POST | `/api/v1/erasures/{erasure_id}/approve` | `people.erase` | people.erase: all | - |
@@ -634,6 +639,7 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/identity/settings` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/settings/mobile` | `identity.manage` | identity.manage: all | - |
 | POST | `/api/v1/identity/settings/password-policy/apply` | `identity.manage` | identity.manage: all | - |
+| GET | `/api/v1/identity/sign-in-addresses` | `branding.manage` | branding.manage: all | - |
 | GET | `/api/v1/identity/sign-ins` | `identity.view_sign_ins` | identity.view_sign_ins: all | - |
 | GET | `/api/v1/identity/site-networks` | `identity.manage` | identity.manage: all | - |
 | PUT | `/api/v1/identity/site-networks` | `identity.manage` | identity.manage: all | - |
@@ -858,6 +864,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/knowledge/articles/{article_id}/drafts/{language}/approve` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/drafts/{language}/reject` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/drafts/{language}/submit` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
+| GET | `/api/v1/knowledge/articles/{article_id}/feedback` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/articles/{article_id}/history` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/articles/{article_id}/links` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/links` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
@@ -868,8 +875,15 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/knowledge/articles/{article_id}/vote` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/articles/{article_id}/votes` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | POST | `/api/v1/knowledge/articles/{article_id}/withdraw` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
+| GET | `/api/v1/knowledge/imports` | `knowledge.import` | knowledge.import: all | `knowledge` (module, permission) |
+| POST | `/api/v1/knowledge/imports` | `knowledge.import` | knowledge.import: all | `knowledge` (module, permission) |
+| GET | `/api/v1/knowledge/imports/{import_id}` | `knowledge.import` | knowledge.import: all | `knowledge` (module, permission) |
+| POST | `/api/v1/knowledge/imports/{import_id}/run` | `knowledge.import` | knowledge.import: all | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/portal/home` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
+| POST | `/api/v1/knowledge/portal/read-articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/portal/topics` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
+| GET | `/api/v1/knowledge/preview/articles/{article_id}` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
+| GET | `/api/v1/knowledge/preview/home` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/records/{record_type}/{record_id}/articles` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | GET | `/api/v1/knowledge/settings` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
 | PATCH | `/api/v1/knowledge/settings` | `knowledge.view` | knowledge.view: all/group/own | `knowledge` (module, permission) |
@@ -892,10 +906,16 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/monitoring/connections/{connection_id}` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/connections/{connection_id}` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | PUT | `/api/v1/monitoring/connections/{connection_id}` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| DELETE | `/api/v1/monitoring/connections/{connection_id}/policy` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| GET | `/api/v1/monitoring/connections/{connection_id}/policy` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| POST | `/api/v1/monitoring/connections/{connection_id}/policy` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| PUT | `/api/v1/monitoring/connections/{connection_id}/policy` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | POST | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/connections/{connection_id}/test` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| POST | `/api/v1/monitoring/connections/{connection_id}/webhook-secret` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/health` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (permission) |
+| POST | `/api/v1/monitoring/webhooks/{tenant_id}/{connection_id}` | public | - | - |
 | GET | `/api/v1/my-reminders` | signed_in | - | - |
 | DELETE | `/api/v1/my-reminders/{reminder_id}` | signed_in | - | - |
 | PATCH | `/api/v1/my-reminders/{reminder_id}` | signed_in | - | - |
@@ -972,6 +992,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/portal/incidents/{record_id}/resolution/reject` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/portal/service-requests` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests/{record_id}` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/portal/service-requests/{record_id}/answer-names` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests/{record_id}/conversation` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/service-requests/{record_id}/missing-answers` | signed_in | - | `service_request` (module) |
 | PUT | `/api/v1/portal/service-requests/{record_id}/missing-answers` | signed_in | - | `service_request` (module) |
@@ -983,6 +1004,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/portal/settings` | signed_in | - | `incident` (module) |
 | PATCH | `/api/v1/portal/settings` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/portal/summary` | signed_in | - | `incident` (module) |
+| GET | `/api/v1/portal/surveys` | signed_in | - | - |
+| POST | `/api/v1/portal/surveys/{invite_id}/answer` | signed_in | - | - |
 | GET | `/api/v1/portal/tasks` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/portal/tasks/{task_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/portal/tasks/{task_id}` | signed_in | - | `service_request` (module) |
@@ -1159,6 +1182,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/public/invite-links/peek` | public | - | - |
 | POST | `/api/v1/public/notify-links/peek` | public | - | `incident` (module) |
 | POST | `/api/v1/public/notify-links/stop` | public | - | `incident` (module) |
+| POST | `/api/v1/public/survey-links/answer` | public | - | - |
+| POST | `/api/v1/public/survey-links/peek` | public | - | - |
 | POST | `/api/v1/public/vendor-support/open` | public | - | - |
 | GET | `/api/v1/ready` | public | - | - |
 | POST | `/api/v1/realtime/connection-token` | signed_in | - | - |
@@ -1319,6 +1344,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/releases/{record_id}/worklogs/{worklog_id}` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | PATCH | `/api/v1/releases/{record_id}/worklogs/{worklog_id}` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | POST | `/api/v1/reports` | `reports.view` | reports.view: all/site/group | - |
+| POST | `/api/v1/reports/email` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/entities/{entity}` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/export-formats` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/exports` | `reports.view` | reports.view: all/site/group | - |
@@ -1436,6 +1462,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/service-requests/{record_id}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | PATCH | `/api/v1/service-requests/{record_id}` | `requests.edit` | requests.edit: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/actions/{action}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
+| GET | `/api/v1/service-requests/{record_id}/answer-names` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | PATCH | `/api/v1/service-requests/{record_id}/answers` | `requests.edit` | requests.edit: all/site/group/own | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/{record_id}/approvals` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/service-requests/{record_id}/approvals` | `requests.modify_approvers` | requests.modify_approvers: all/site/group/own | `service_request` (module, permission) |
@@ -1530,6 +1557,21 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/sla/record-types/{record_type}/policies/order` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PATCH | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| GET | `/api/v1/surveys/definitions` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/validate` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}` | signed_in | - | - |
+| PATCH | `/api/v1/surveys/definitions/{definition_id}` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/disable` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/draft` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/enable` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}/preview` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/publish` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/retire` | signed_in | - | - |
+| POST | `/api/v1/surveys/definitions/{definition_id}/send-test` | signed_in | - | - |
+| GET | `/api/v1/surveys/definitions/{definition_id}/versions/{number}` | signed_in | - | - |
+| GET | `/api/v1/surveys/settings` | signed_in | - | - |
+| PATCH | `/api/v1/surveys/settings` | signed_in | - | - |
 | GET | `/api/v1/users` | `users.view` | users.view: all/site/group/own | - |
 | POST | `/api/v1/users` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |
@@ -1601,6 +1643,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | knowledge_manager | `knowledge.delete` | all | all |
 | knowledge_manager | `knowledge.edit_any` | all | all |
 | knowledge_manager | `knowledge.edit_own` | own | own |
+| knowledge_manager | `knowledge.import` | all | all |
 | knowledge_manager | `knowledge.manage_settings` | all | all |
 | knowledge_manager | `knowledge.manage_topics` | all | all |
 | knowledge_manager | `knowledge.manage_types` | all | all |
@@ -1667,6 +1710,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | report_viewer | `reports.export` | all | all |
 | report_viewer | `reports.view` | all | all |
 | report_viewer | `requests.view` | all | all |
+| report_viewer | `surveys.view_results` | all | all |
 | requester | `knowledge.view` | own | own |
 | requester | `profile.edit` | own | own |
 | requester | `requests.approve` | all | all |
@@ -1678,6 +1722,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | security_admin | `profile.edit` | own | own |
 | security_admin | `roles.view` | all | all |
 | security_admin | `users.view` | all | all |
+| service_desk_manager | `ai.use_writing` | all | all |
 | service_desk_manager | `announcements.manage` | all | all |
 | service_desk_manager | `announcements.publish` | all | all |
 | service_desk_manager | `announcements.view` | all | all |
@@ -1780,6 +1825,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `reports.export` | all | all |
 | service_desk_manager | `reports.schedule` | all | all |
 | service_desk_manager | `reports.view` | all | all |
+| service_desk_manager | `reports.view_people_measures` | group | group |
 | service_desk_manager | `requests.add_note` | all | all |
 | service_desk_manager | `requests.assign` | all | all |
 | service_desk_manager | `requests.cancel` | all | all |
@@ -1803,6 +1849,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | service_desk_manager | `sites.view` | all | all |
 | service_desk_manager | `sla.manage` | all | all |
 | service_desk_manager | `sla.view` | all | all |
+| service_desk_manager | `surveys.manage` | all | all |
+| service_desk_manager | `surveys.view_results` | all | all |
 | service_desk_manager | `users.view` | all | all |
 | service_desk_manager | `workflows.manage` | all | all |
 | service_desk_manager | `workflows.run` | all | all |
@@ -1875,6 +1923,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | site_admin | `requests.view` | site | site |
 | site_admin | `sites.view` | all | all |
 | site_admin | `users.view` | site | site |
+| team_lead | `ai.use_writing` | all | all |
 | team_lead | `announcements.manage` | own | own |
 | team_lead | `announcements.view` | all | all |
 | team_lead | `assets.view` | all | all |
@@ -1965,6 +2014,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | team_lead | `users.view` | all | all |
 | team_lead | `vendors.view` | all | all |
 | team_lead | `workflows.run` | all | all |
+| technician | `ai.use_writing` | all | all |
 | technician | `announcements.manage` | own | own |
 | technician | `announcements.view` | all | all |
 | technician | `assets.view` | all | all |
@@ -2051,6 +2101,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | technician | `vendors.view` | all | all |
 | technician | `workflows.run` | all | all |
 | tenant_admin | `ai.manage` | all | all |
+| tenant_admin | `ai.use_writing` | all | all |
 | tenant_admin | `announcements.manage` | all | all |
 | tenant_admin | `announcements.publish` | all | all |
 | tenant_admin | `announcements.view` | all | all |
@@ -2147,6 +2198,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `knowledge.delete` | all | all |
 | tenant_admin | `knowledge.edit_any` | all | all |
 | tenant_admin | `knowledge.edit_own` | own | own |
+| tenant_admin | `knowledge.import` | all | all |
 | tenant_admin | `knowledge.manage_settings` | all | all |
 | tenant_admin | `knowledge.manage_topics` | all | all |
 | tenant_admin | `knowledge.manage_types` | all | all |
@@ -2208,6 +2260,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `reports.manage_folders` | all | all |
 | tenant_admin | `reports.schedule` | all | all |
 | tenant_admin | `reports.view` | all | all |
+| tenant_admin | `reports.view_people_measures` | all | all |
 | tenant_admin | `requests.add_note` | all | all |
 | tenant_admin | `requests.approve` | all | all |
 | tenant_admin | `requests.assign` | all | all |
@@ -2236,6 +2289,8 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | tenant_admin | `sites.view` | all | all |
 | tenant_admin | `sla.manage` | all | all |
 | tenant_admin | `sla.view` | all | all |
+| tenant_admin | `surveys.manage` | all | all |
+| tenant_admin | `surveys.view_results` | all | all |
 | tenant_admin | `users.manage` | all | all |
 | tenant_admin | `users.manage_cost_rates` | all | all |
 | tenant_admin | `users.view` | all | all |

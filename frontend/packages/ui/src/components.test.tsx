@@ -26,6 +26,73 @@ describe('licence banners', () => {
     expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
   });
 
+  it('read-only: licence admins also see what is paused, in labels (ADR-055)', async () => {
+    const entitlements = fakeEntitlements({
+      state: 'read_only',
+      state_reason: 'suspended',
+      writable: false,
+    });
+    const fake = fakeApi({
+      'GET /api/v1/entitlements/paused': {
+        body: {
+          writable: false,
+          state: 'read_only',
+          state_reason: 'suspended',
+          paused: ['reports', 'topology_import', 'queued_jobs'],
+        },
+      },
+    });
+    try {
+      renderUi(<LicenceBanners />, { licence: { entitlements, writable: false, isAdmin: true } });
+      const list = await screen.findByTestId('read-only-paused');
+      expect(list.textContent).toContain('Paused until the licence is renewed:');
+      expect(list.textContent).toContain('Scheduled reports');
+      expect(list.textContent).toContain('MonetX topology import');
+      expect(list.textContent).toContain('Imports and bulk jobs');
+      expect(list.textContent).not.toContain('topology_import'); // never the code
+      expect(fake.find('GET', '/api/v1/entitlements/paused')).toHaveLength(1);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('read-only: everyone else gets the banner without asking for the paused list', () => {
+    const entitlements = fakeEntitlements({ writable: false, state: 'read_only' });
+    const fake = fakeApi({});
+    try {
+      renderUi(<LicenceBanners />, { licence: { entitlements, writable: false, isAdmin: false } });
+      expect(screen.getByTestId('read-only-banner')).toBeDefined();
+      expect(screen.queryByTestId('read-only-paused')).toBeNull();
+      expect(fake.find('GET', '/api/v1/entitlements/paused')).toHaveLength(0);
+    } finally {
+      fake.restore();
+    }
+  });
+
+  it('read-only paused list in Arabic and Urdu', async () => {
+    const entitlements = fakeEntitlements({ writable: false, state: 'read_only' });
+    for (const [locale, text] of [
+      ['ar', 'التقارير المجدولة'],
+      ['ur', 'شیڈول شدہ رپورٹس'],
+    ] as const) {
+      const fake = fakeApi({
+        'GET /api/v1/entitlements/paused': {
+          body: { writable: false, state: 'read_only', state_reason: null, paused: ['reports'] },
+        },
+      });
+      try {
+        const { unmount } = renderUi(<LicenceBanners />, {
+          locale,
+          licence: { entitlements, writable: false, isAdmin: true },
+        });
+        expect((await screen.findByTestId('read-only-paused')).textContent).toContain(text);
+        unmount();
+      } finally {
+        fake.restore();
+      }
+    }
+  });
+
   it('grace: admins get a dismissible banner with the days left; others nothing', () => {
     const entitlements = fakeEntitlements({
       state: 'grace',
@@ -51,6 +118,81 @@ describe('licence banners', () => {
     const entitlements = fakeEntitlements({ state: 'grace', days_left: 2, admin_warning: true });
     renderUi(<LicenceBanners />, { locale: 'ar', licence: { entitlements, isAdmin: true } });
     expect(screen.getByTestId('grace-banner').textContent).toContain('تبقّى يومان');
+  });
+
+  it('REQ-ADM-110 AC1: at 9 of 10 technicians admins see a warning; others never do', () => {
+    const entitlements = fakeEntitlements({
+      limits: [
+        { key: 'technicians', limit: 10, used: 9, remaining: 1 },
+        { key: 'assets', limit: 100, used: 89, remaining: 11 },
+        { key: 'desks', limit: null, used: 40, remaining: null },
+      ],
+    });
+    const { unmount } = renderUi(<LicenceBanners />, { licence: { entitlements, isAdmin: true } });
+    expect(screen.getByTestId('limit-warning-technicians').textContent).toContain(
+      'Technicians: 9 of 10 used.',
+    );
+    expect(screen.queryByTestId('limit-warning-assets')).toBeNull(); // 89 %
+    expect(screen.queryByTestId('limit-warning-desks')).toBeNull(); // unlimited
+    fireEvent.click(screen.getByRole('button', { name: /close/i }));
+    expect(screen.queryByTestId('limit-warning-technicians')).toBeNull();
+    unmount();
+
+    // One more used is a new warning, even after dismissing the last one.
+    const more = fakeEntitlements({
+      limits: [{ key: 'technicians', limit: 10, used: 10, remaining: 0 }],
+    });
+    const again = renderUi(<LicenceBanners />, { licence: { entitlements: more, isAdmin: true } });
+    expect(screen.getByTestId('limit-warning-technicians').textContent).toContain('10 of 10');
+    again.unmount();
+
+    renderUi(<LicenceBanners />, { licence: { entitlements, isAdmin: false } });
+    expect(screen.queryByTestId('limit-warning-technicians')).toBeNull();
+  });
+
+  it('REQ-ADM-110: expiry warns admins 30, 7 and 1 days ahead, not earlier', () => {
+    const inDays = (days: number) =>
+      fakeEntitlements({
+        state: 'active',
+        term: {
+          starts_at: '2026-01-01T00:00:00Z',
+          expires_at: new Date(Date.now() + days * 86_400_000 - 60_000).toISOString(),
+          maintenance_until: null,
+          grace_days: 14,
+        },
+      });
+    const early = renderUi(<LicenceBanners />, {
+      licence: { entitlements: inDays(31), isAdmin: true },
+    });
+    expect(screen.queryByTestId('expiry-warning')).toBeNull();
+    early.unmount();
+
+    const month = renderUi(<LicenceBanners />, {
+      licence: { entitlements: inDays(30), isAdmin: true },
+    });
+    expect(screen.getByTestId('expiry-warning').textContent).toContain(
+      'Your licence ends in 30 days.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /close/i }));
+    month.unmount();
+
+    // Dismissed at 30 days; the 7-day step shows again.
+    renderUi(<LicenceBanners />, { licence: { entitlements: inDays(7), isAdmin: true } });
+    expect(screen.getByTestId('expiry-warning').textContent).toContain('7 days');
+  });
+
+  it('REQ-ADM-110 in Arabic: the expiry warning uses the right plural form', () => {
+    const entitlements = fakeEntitlements({
+      state: 'active',
+      term: {
+        starts_at: '2026-01-01T00:00:00Z',
+        expires_at: new Date(Date.now() + 2 * 86_400_000 - 60_000).toISOString(),
+        maintenance_until: null,
+        grace_days: 14,
+      },
+    });
+    renderUi(<LicenceBanners />, { locale: 'ar', licence: { entitlements, isAdmin: true } });
+    expect(screen.getByTestId('expiry-warning').textContent).toContain('بعد يومين');
   });
 
   it('write buttons are disabled with an explanation in read-only mode', async () => {

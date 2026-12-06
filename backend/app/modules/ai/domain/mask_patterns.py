@@ -16,7 +16,10 @@ Patterns run in the request path, so only a safe subset of regular expressions i
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
+
+from app.modules.ai.domain.masking import EMAIL_REMOVED, PHONE_REMOVED
 
 PATTERN_MAX = 200
 NAME_MAX = 80
@@ -148,13 +151,19 @@ def compiled(patterns: list[str]) -> list[re.Pattern[str]]:
     return [re.compile(p) for p in patterns if not problems(p)]
 
 
-def kinds_of(values: dict[str, str]) -> dict[str, int]:
-    """How many values of each kind were masked, from the placeholders (`⟦EMAIL_2⟧` → EMAIL).
+def kinds_of(values: dict[str, str], texts: Sequence[str] = ()) -> dict[str, int]:
+    """How many values of each kind were masked, from the placeholders (`⟦PERSON_2⟧` → PERSON).
 
-    For the masking report (REQ-AI-019 AC2): counts only, never the values.
+    For the masking report (REQ-AI-019 AC2): counts only, never the values. E-mail addresses and
+    phone numbers are removed, not masked (D-207), so they leave no restore value: they are
+    counted from their fixed markers in the masked `texts` instead.
     """
     counts: dict[str, int] = {}
     for placeholder in values:
         kind = placeholder.strip("⟦⟧").rsplit("_", 1)[0]
         counts[kind] = counts.get(kind, 0) + 1
+    for kind, marker in (("EMAIL", EMAIL_REMOVED), ("PHONE", PHONE_REMOVED)):
+        found = sum(text.count(marker) for text in texts)
+        if found:
+            counts[kind] = counts.get(kind, 0) + found
     return counts

@@ -2,6 +2,7 @@ import type { LabelResource } from '../en';
 
 // ai labels (see ../README.md).
 export const ur: LabelResource = {
+  'ai.in_progress': 'لکھا جا رہا ہے…',
   'ai.mask.add': 'پیٹرن شامل کریں',
   'ai.mask.added': 'پیٹرن شامل ہو گیا',
   'ai.mask.caught_one': '1 قدر چھپائی جائے گی:',
@@ -26,7 +27,8 @@ export const ur: LabelResource = {
   'ai.mask.sample': 'آزمانے کے لیے نمونے کا متن',
   'ai.mask.title': 'چھپانے کے پیٹرن',
   'ai.mask.try': 'آزمائیں',
-  'ai.summary.check': 'اس پر بھروسہ کرنے سے پہلے گفتگو سے ملا لیں۔',
+  'ai.notice.can_be_wrong': 'اے آئی غلط ہو سکتا ہے۔ اس پر بھروسہ کرنے سے پہلے اسے جانچ لیں۔',
+  'ai.stop': 'روکیں',
   'ai.summary.empty': 'ابھی کوئی خلاصہ نہیں۔ AI سے گفتگو کا خلاصہ بنائیں۔',
   'ai.summary.includes_private': 'نجی نوٹس شامل ہیں',
   'ai.summary.made_by': 'AI نے لکھا ({{model}})، {{when}}',
@@ -140,5 +142,8 @@ export const ur: LabelResource = {
   'permission.ai.manage': 'AI کا انتظام',
   'permission.ai.manage.description':
     'AI اور اس کی خصوصیات آن یا آف کریں، ماسکنگ اور AI کالز کا متن رکھنے کی مدت چنیں۔',
+  'permission.ai.use_writing': 'تحریری مدد اور خلاصے استعمال کریں',
+  'permission.ai.use_writing.description':
+    'اے آئی کے ساتھ جوابات کا مسودہ اور بہتری، اور گفتگو کے خلاصے، ان ریکارڈز پر جن پر یہ کردار پہلے سے جواب دے یا پڑھ سکتا ہے۔',
   'permission_module.ai': 'AI',
 };
