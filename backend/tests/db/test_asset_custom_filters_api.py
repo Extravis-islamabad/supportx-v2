@@ -143,14 +143,6 @@ async def test_every_filterable_type_filters_the_asset_list(world: World) -> Non
     assert await match("yes_no", "eq", False) == {small["id"]}  # noqa: FBT003 - a JSON value
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Open (lane A, metadata): a person field's filter compares the text value with a uuid "
-        "parameter ((custom ->> key) = $1::UUID), which PostgreSQL refuses (text = uuid). "
-        "The console's custom-field filter leaves person fields out until this is fixed."
-    ),
-)
 async def test_a_person_field_filters_by_the_person(world: World) -> None:
     a = world.a
     person = await add_field(

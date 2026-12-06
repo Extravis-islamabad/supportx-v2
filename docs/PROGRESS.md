@@ -3497,9 +3497,9 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
     the custom columns within the 40-column limit and names any left out. DB tests written, not
     yet run in a slot: tests/db/test_asset_custom_filters_api.py, test_asset_reports.py (export),
     test_cmdb_reports.py (CI headers). **Post-R1:** the full FilterBuilder on the asset list.
-    **Open (lane A, metadata):** a person custom field's filter compares text with a uuid
-    parameter, which PostgreSQL refuses (written as a strict xfail; the console leaves person
-    fields out of the simple filter). **Open (lane C, reports screen):** pages/reports/names.ts
+    The person custom field's filter (text compared with a uuid, refused by PostgreSQL) was
+    fixed by lane A's #760; its test here now runs plainly. The console's simple filter still
+    leaves person fields out (picking a person needs a search: post-R1). **Open (lane C, reports screen):** pages/reports/names.ts
     names custom fields from incident fields only, so an on-screen asset or CI report using a
     custom field reads "Unknown value" (files are named by the server). **Question for Haider:**
     do custom currency fields on assets fall under D-157 (costs only with
