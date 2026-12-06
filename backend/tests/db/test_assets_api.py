@@ -20,6 +20,9 @@ from tests.db.test_custom_fields_api import (
     TYPED_VALUES,
     add_field,
     comparable,
+    people,
+    person_field,
+    person_filter_finds,
     sort_pages_through,
 )
 from tests.db.test_incidents_api import Org, World, field_codes, problem
@@ -226,6 +229,19 @@ async def test_vendor_site_and_custom_fields_are_checked(world: World) -> None:
         "DELETE", f"/procurement/vendors/{v['id']}", a, a.admin, headers=_match(v["version"])
     )
     assert problem(blocked) == (409, "vendor_in_use")
+
+
+async def test_a_person_field_filters_by_the_person(world: World) -> None:
+    """AST-004: a person field's filter was `text = uuid`, a 500 on the asset list."""
+    a = world.a
+    laptop = await _product(world, a, "laptop", "Person filter")
+    key = await person_field(world, a, "asset")
+    made = []
+    for n, values in enumerate(people(a, key)):
+        added = await _add(world, a, {"name": f"Duty laptop {n}", "product_id": laptop, **values})
+        assert added.status_code == 201, added.text
+        made.append(added.json()["id"])
+    await person_filter_finds(world, a, BASE, key, *made)
 
 
 async def test_a_custom_field_sort_pages_on(world: World) -> None:

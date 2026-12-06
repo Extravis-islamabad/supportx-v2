@@ -1347,6 +1347,8 @@ export {
   usePublishCatalogStarter,
   useUpdateCatalogCategory,
   useUpdateCatalogItem,
+  useCatalogAudience,
+  useSetCatalogAudience,
   type CatalogCategoryInput,
   type CatalogCategoryPatch,
   type CatalogItemInput,
@@ -1356,6 +1358,8 @@ export {
   type CatalogQuestionAudience,
   type CatalogQuestionKind,
   type CatalogSettings,
+  type CatalogAudience,
+  type CatalogAudienceRule,
   type CatalogStarter,
   type CatalogStarterPublished,
 } from './catalog';

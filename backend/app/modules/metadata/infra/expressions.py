@@ -10,10 +10,12 @@ guarded by the JSON type or shape: a value of another type reads as NULL instead
 """
 
 import re
+import uuid
 from typing import Any
 
-from sqlalchemy import Boolean, Date, Numeric, String, literal_column
+from sqlalchemy import Boolean, Date, Dialect, Numeric, String, literal_column
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
+from sqlalchemy.types import TypeDecorator
 
 from app.modules.metadata.domain.fields import FieldType
 
@@ -56,10 +58,29 @@ def value_sql(table: str, key: str, kind: FieldType) -> tuple[str, Any]:
     return text, String()
 
 
+class PersonText(TypeDecorator[str]):
+    """A person's ID as the text it is stored as (`clean_value`: lowercase canonical UUID).
+
+    The value stays text, so a person field's filter is the same expression as its index
+    (D-087); the filter DSL hands over a `uuid.UUID`, bound here as that same text. Binding it
+    as a uuid compared `text = uuid`, which PostgreSQL has no operator for (lane B, AST-004).
+    """
+
+    impl = String
+    cache_ok = True
+
+    def process_bind_param(self, value: object, dialect: Dialect) -> str | None:
+        """The canonical text of a UUID (or of a string that is one); None stays None."""
+        del dialect
+        if value is None:
+            return None
+        return str(value if isinstance(value, uuid.UUID) else uuid.UUID(str(value)))
+
+
 def value_expression(table: str, key: str, kind: FieldType) -> Any:  # noqa: ANN401 - SQLAlchemy expression
     """The value as a typed SQLAlchemy expression (multiple choice: a JSONB array)."""
     sql, sql_type = value_sql(table, key, kind)
-    return literal_column(sql, type_=sql_type)
+    return literal_column(sql, type_=PersonText() if kind == FieldType.PERSON else sql_type)
 
 
 def index_name(entity: str, key: str, kind: FieldType) -> str:
