@@ -3485,6 +3485,12 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's licence
   allocations moving to the survivor (licences not built; loans and bookings done, below); AST-053's field mapping, imports of licences,
   contracts and POs, and Appendix A's 50 MB with no row cap (interim 25 MB and 20,000 rows).
+  **AST-047 follow-up (lane B, 2026-12-06, no migration, no API change):** the console's column
+  chooser (add, order with buttons, remove; per view in the shared list-settings store, which
+  already kept `columns`; money columns only with `assets.view_financials`; tag first and pinned,
+  name always shown) and renaming a saved view (PATCH with If-Match; a 409 says so in the drawer
+  and keeps the name typed) are closed; a saved view keeps the columns shown. **Open:** sharing
+  asset views with groups.
   - [x] **REQ-AST-004 AC3, Release 1 slice (lane B, 2026-12-06, no migration):** "a custom field
     can be filtered on in asset views and exported". The asset report source now carries the
     tenant's live custom asset fields (choice, yes/no and person group; sensitive or sealed
