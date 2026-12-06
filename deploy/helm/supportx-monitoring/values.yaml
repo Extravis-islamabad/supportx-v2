@@ -1,0 +1,115 @@
+# SupportX on-prem monitoring bundle (WP-014b, D-038 item 4). Installed in its own namespace:
+#   helm install supportx-monitoring deploy/helm/supportx-monitoring \
+#     --namespace supportx-monitoring --create-namespace -f values-single-node.yaml
+# SaaS does not install this chart (Extravis runs its own monitoring there); the app chart has no
+# switch for it, so nothing in SupportX branches on the deployment mode.
+#
+# This release (PR 1): VictoriaMetrics single-node scraping the SupportX release, and the alert
+# rules as data (a ConfigMap, NOT evaluated yet). Rule evaluation (vmalert) and notification
+# (Alertmanager) follow once the product owner has answered A1 and A3; see the TODO blocks below.
+
+# --- images -----------------------------------------------------------------------------------------
+images:
+  registry: ""          # overrides every image's registry (air-gapped mirror, e.g. Zot: zot.local)
+  pullSecrets: []
+  # The open-source image (Apache-2.0). Never the `-enterprise` tags: those need a licence key.
+  # Pinned by tag AND digest (the multi-arch index digest from registry-1.docker.io).
+  victoriaMetrics:
+    repository: docker.io/victoriametrics/victoria-metrics
+    tag: v1.157.0
+    digest: sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20
+    pullPolicy: IfNotPresent
+
+# --- what is scraped ----------------------------------------------------------------------------------
+supportx:
+  # The SupportX app chart's namespace and release name (its pods' app.kubernetes.io/instance).
+  namespace: supportx
+  release: supportx
+
+cnpg:
+  # The CloudNativePG operator's namespace (the app chart's postgresql.cnpg.operatorNamespace).
+  operatorNamespace: cnpg-system
+
+# Kubernetes service discovery is limited to supportx.namespace and cnpg.operatorNamespace (a
+# Role in each, no ClusterRole); VictoriaMetrics scrapes itself on localhost.
+scrape:
+  interval: 30s
+  timeout: 10s
+  jobs:
+    # Every SupportX pod's /metrics on 9464 (API and workers; app.kubernetes.io/name=supportx).
+    supportx: {enabled: true}
+    # Keycloak's management port (9000, /metrics).
+    keycloak: {enabled: true}
+    # CloudNativePG instances (9187) of this release's clusters (<release>-pg, <release>-pg-restore).
+    cnpg: {enabled: true}
+    # The CloudNativePG operator itself (8080, port name `metrics`) in cnpg.operatorNamespace.
+    cnpgOperator: {enabled: true}
+    # prometheus-nats-exporter sidecar (7777) of the bundled NATS chart.
+    nats: {enabled: true}
+    # redis_exporter sidecar (9121) of the bundled Valkey chart. The HA Valkey (valkeyHa) has no
+    # exporter yet, so in the HA profile ValkeyMemory and ValkeyDown see nothing.
+    valkey: {enabled: true}
+    # VictoriaMetrics' own metrics (localhost:8428).
+    victoriaMetrics: {enabled: true}
+    # Disabled until the app chart lets this namespace in: Centrifugo's 8000 accepts only the
+    # gateway and SupportX's own pods (app chart, networkpolicies.yaml, <release>-centrifugo-ingress).
+    # It also serves the client API on that port, so open /metrics only, e.g. a separate port.
+    centrifugo: {enabled: false}
+    # Disabled: the bundled Temporal's metrics (9090) have no ingress rule in the app chart yet.
+    temporal: {enabled: false}
+    # Disabled: kubelet and cAdvisor need a ClusterRole (nodes/metrics, nodes/proxy), which this
+    # chart does not have yet; the chart refuses `enabled: true` until it does.
+    kubelet: {enabled: false}
+
+# --- VictoriaMetrics single-node -------------------------------------------------------------------
+victoriaMetrics:
+  retentionPeriod: 30d
+  storage:
+    size: 20Gi
+    storageClassName: ""            # "" = the cluster's default StorageClass
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {cpu: "1", memory: 1Gi}
+  extraArgs: []                     # more VictoriaMetrics flags, e.g. ["-search.maxUniqueTimeseries=300000"]
+  nodeSelector: {}
+  tolerations: []
+
+podSecurity:
+  runAsUser: 65534
+  fsGroup: 65534
+
+# --- alert rules (data only) ---------------------------------------------------------------------------
+# files/rules/*.yaml in Prometheus rule-group format, shipped as the ConfigMap
+# <release>-rules. Nothing evaluates them in this release (no vmalert yet).
+rules:
+  enabled: true
+
+# --- network policies ----------------------------------------------------------------------------------
+networkPolicies:
+  enabled: true
+  # The Kubernetes API, for service discovery. Empty: read from the default/kubernetes
+  # EndpointSlice at install time. `helm template` and GitOps can't read it: set them, e.g.
+  # kubeApiCidrs: [10.0.0.10/32], kubeApiPorts: [6443]. The chart refuses to guess (no 0.0.0.0/0).
+  kubeApiCidrs: []
+  kubeApiPorts: [6443]
+  # More DNS server addresses as CIDRs (NodeLocal DNSCache, D-163), as in the app chart.
+  dnsAddresses: []
+
+# --- TODO(A3): vmalert ------------------------------------------------------------------------------
+# Waiting for the product owner: does "VictoriaMetrics" in D-038 cover vmalert, vmagent and
+# vmalert-tool (A3)? Once approved, `vmalert.enabled` adds a vmalert Deployment that mounts the
+# <release>-rules ConfigMap, queries VictoriaMetrics (-datasource.url) and writes its state back
+# (-remoteWrite.url); vmalert-tool unit-tests the rules in CI. No template exists for it yet.
+#   vmalert:
+#     enabled: false
+
+# --- TODO(A1): Alertmanager -------------------------------------------------------------------------
+# Waiting for the product owner on Alertmanager (A1). Once approved, `alertmanager.enabled` adds
+# an Alertmanager that vmalert notifies (-notifier.url), with the customer's receivers (mail
+# relay, webhook) from a Secret. No template exists for it yet.
+#   alertmanager:
+#     enabled: false
+
+# --- TODO(A5/A6): kube-state-metrics and node-exporter ------------------------------------------------
+# Not approved yet. kube-state-metrics would give failed Job runs (the sign-in address job,
+# D-190) and pod restarts; node-exporter disk and memory. Both need a ClusterRole or host access.

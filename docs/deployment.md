@@ -742,11 +742,27 @@ Operator installed the chart creates a PodMonitor; otherwise pods carry `prometh
 annotations. Dashboards, alerts and the on-prem monitoring bundle (VictoriaMetrics, VictoriaLogs,
 Jaeger, Perses) come with WP-014b.
 
+### Monitoring (on-prem)
+
+On-prem installs add a second chart, `deploy/helm/supportx-monitoring`, in its own namespace
+(`supportx-monitoring`). SaaS doesn't install it. See its
+[README](../deploy/helm/supportx-monitoring/README.md) for the install command.
+
+**In this release:** VictoriaMetrics single-node (open-source image, 30 days by default)
+scrapes the SupportX pods, Keycloak, CloudNativePG, NATS and Valkey. It discovers them through
+namespaced Roles only, and its NetworkPolicies limit what it may reach. The alert rules ship as
+data, each with a section in [runbooks/alerts.md](runbooks/alerts.md), but **nothing evaluates
+them or sends alerts yet**.
+
+**Next:** vmalert and Alertmanager, once the product owner has answered A1 and A3. Then a
+nightly k3d fault test that proves the alerts fire. After Release 1: logs (VictoriaLogs),
+dashboards (Perses) and traces (Jaeger).
+
 ## CI
 
 | Workflow | When | What |
 |---|---|---|
-| CI › `chart` | every PR | `make chart-lint`: helm lint, render for 5 profile variants, kubeconform (Kubernetes 1.36 + CRD schemas), golden single-node render |
+| CI › `chart` | every PR | `make chart-lint`: helm lint, render for 5 profile variants, kubeconform (Kubernetes 1.36 + CRD schemas), golden single-node render; the monitoring chart (`supportx-monitoring`) for its single-node, ha and ci profiles with its own golden file, guards, air-gap render and alert-rule check |
 | Security › `trivy` | every PR, push, nightly | filesystem scan incl. the Dockerfiles and the rendered single-node manifests (misconfigurations) |
 | Cluster › `images` | PRs touching `deploy/` or the Makefile, nightly | build both images (not pushed), Trivy gate (fixable HIGH/CRITICAL fail), CycloneDX SBOMs as artifacts |
 | Cluster › `smoke` | same | k3d with the pinned k3s, `make deploy-dev` (incl. `helm test`), public routes through the gateway |
@@ -758,6 +774,7 @@ Jaeger, Perses) come with WP-014b.
 | Runbook | What for |
 |---|---|
 | [restore.md](runbooks/restore.md) | Restore the database to a chosen moment from its backups (WP-014b) |
+| [alerts.md](runbooks/alerts.md) | What each monitoring alert means, the first checks and the likely fixes (WP-014b) |
 | [staging-laptop.md](runbooks/staging-laptop.md) | Staging on a spare laptop: OS, k3s, first install, the nightly pull-based upgrade (D-169) |
 
 ## Upgrading an existing install: the sign-in clients' fixed IDs

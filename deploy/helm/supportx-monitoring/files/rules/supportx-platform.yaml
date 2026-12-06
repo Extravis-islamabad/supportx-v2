@@ -1,0 +1,24 @@
+# Platform: the alerting pipeline itself and the scrape targets (WP-014b).
+# Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+groups:
+  - name: supportx-platform
+    rules:
+      - alert: Watchdog
+        # Always fires. Once Alertmanager exists (A1) it is routed to a dead man's switch: if it
+        # stops arriving, the alerting pipeline itself is broken.
+        expr: vector(1)
+        labels:
+          severity: warning
+        annotations:
+          summary: The alerting pipeline is working (this alert always fires).
+          runbook_url: docs/runbooks/alerts.md#watchdog
+      - alert: TargetDown
+        expr: |
+          100 * (count by (job, namespace) (up == 0) / count by (job, namespace) (up)) > 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 10% of a scrape job's targets are down.
+          description: "{{ $value | humanize }}% of {{ $labels.job }} targets in {{ $labels.namespace }} are not answering."
+          runbook_url: docs/runbooks/alerts.md#targetdown

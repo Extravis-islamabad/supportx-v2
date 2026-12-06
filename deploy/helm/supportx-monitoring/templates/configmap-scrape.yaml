@@ -1,0 +1,76 @@
+{{- /*
+Prometheus scrape_configs for VictoriaMetrics (-promscrape.config). Every job uses Kubernetes pod
+discovery limited to named namespaces (a Role there, rbac.yaml) and keeps only the pods of the
+SupportX release (app.kubernetes.io/instance) and the declared container port of the exporter.
+Each target is labelled with its namespace, pod, container and app.kubernetes.io/component, so
+the alert rules can say which pod is failing.
+*/ -}}
+{{- if .Values.scrape.jobs.kubelet.enabled }}
+{{- fail "scrape.jobs.kubelet needs a ClusterRole (nodes/metrics, nodes/proxy), which this chart does not have yet (WP-014b PR 1): leave it off" }}
+{{- end }}
+{{- $j := .Values.scrape.jobs }}
+{{- $rel := .Values.supportx.release }}
+{{- $ns := .Values.supportx.namespace }}
+{{- /* name | namespace | pod label (name=regex) pairs | container port | metrics path */ -}}
+{{- $jobs := list }}
+{{- if $j.supportx.enabled }}
+{{- $jobs = append $jobs (dict "name" "supportx" "ns" $ns "port" 9464 "keep" (list (dict "label" "app_kubernetes_io_name" "regex" "supportx") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
+{{- end }}
+{{- if $j.keycloak.enabled }}
+{{- $jobs = append $jobs (dict "name" "keycloak" "ns" $ns "port" 9000 "keep" (list (dict "label" "app_kubernetes_io_component" "regex" "keycloak") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
+{{- end }}
+{{- if $j.cnpg.enabled }}
+{{- /* CloudNativePG gives its pods no app.kubernetes.io labels: its cluster name instead. */}}
+{{- $jobs = append $jobs (dict "name" "cnpg" "ns" $ns "port" 9187 "keep" (list (dict "label" "cnpg_io_cluster" "regex" (printf "%s-pg(-restore)?" $rel)) (dict "label" "cnpg_io_podRole" "regex" "instance"))) }}
+{{- end }}
+{{- if $j.cnpgOperator.enabled }}
+{{- $jobs = append $jobs (dict "name" "cnpg-operator" "ns" .Values.cnpg.operatorNamespace "port" 8080 "keep" (list (dict "label" "app_kubernetes_io_name" "regex" "cloudnative-pg"))) }}
+{{- end }}
+{{- if $j.nats.enabled }}
+{{- $jobs = append $jobs (dict "name" "nats" "ns" $ns "port" 7777 "keep" (list (dict "label" "app_kubernetes_io_name" "regex" "nats") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
+{{- end }}
+{{- if $j.valkey.enabled }}
+{{- $jobs = append $jobs (dict "name" "valkey" "ns" $ns "port" 9121 "keep" (list (dict "label" "app_kubernetes_io_name" "regex" "valkey") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
+{{- end }}
+{{- if $j.centrifugo.enabled }}
+{{- $jobs = append $jobs (dict "name" "centrifugo" "ns" $ns "port" 8000 "keep" (list (dict "label" "app_kubernetes_io_component" "regex" "centrifugo") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
+{{- end }}
+{{- if $j.temporal.enabled }}
+{{- $jobs = append $jobs (dict "name" "temporal" "ns" $ns "port" 9090 "keep" (list (dict "label" "app_kubernetes_io_component" "regex" "temporal") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-scrape
+  labels:
+    {{- include "monitoring.labels" (dict "root" . "component" "victoria-metrics") | nindent 4 }}
+data:
+  scrape.yaml: |
+    global:
+      scrape_interval: {{ .Values.scrape.interval }}
+      scrape_timeout: {{ .Values.scrape.timeout }}
+    scrape_configs:
+    {{- if $j.victoriaMetrics.enabled }}
+      - job_name: victoriametrics
+        static_configs:
+          - targets: ["localhost:8428"]
+            labels: {namespace: {{ .Release.Namespace | quote }}, component: victoria-metrics}
+    {{- end }}
+    {{- range $jobs }}
+      - job_name: {{ .name }}
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: [{{ .ns | quote }}]}
+        relabel_configs:
+          # Running pods only, and only the exporter's declared port.
+          - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
+          - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "{{ .port }}", action: keep}
+          {{- range .keep }}
+          - {source_labels: [__meta_kubernetes_pod_label_{{ .label }}], regex: {{ .regex | quote }}, action: keep}
+          {{- end }}
+          - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+          - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+          - {source_labels: [__meta_kubernetes_pod_container_name], target_label: container}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], target_label: component}
+    {{- end }}

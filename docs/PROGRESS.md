@@ -440,6 +440,20 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
     usage statistics (its golden file unchanged here; fix in its own PR).
 - [ ] The monitoring bundle (VictoriaMetrics, VictoriaLogs, Jaeger, Perses on-prem; D-038).
+  - [~] **PR 1 (Release 1), lane B, branch `feat/wp-014b-monitoring-chart`:** a separate chart
+    `deploy/helm/supportx-monitoring` in its own namespace (SaaS doesn't install it):
+    VictoriaMetrics single-node (open-source v1.157.0, tag and digest) scraping the SupportX pods
+    (9464), Keycloak (9000), CloudNativePG (9187, operator 8080), NATS (7777) and Valkey (9121)
+    through namespaced Roles only; NetworkPolicies (ingress from its own namespace, egress
+    allow-list); 18 alert rules in five groups as data, **not evaluated yet**, each with its
+    section in [runbooks/alerts.md](runbooks/alerts.md); `make chart-lint` lints, validates and
+    golden-checks it per profile, with its own size budget, an air-gap check and the rule check
+    (`deploy/scripts/check-alert-rules.py`). Waiting for the product owner: Alertmanager (A1),
+    vmalert/vmagent/vmalert-tool (A3), kube-state-metrics and node-exporter (A5/A6). Then the
+    k3d fault test; logs, dashboards and traces after Release 1. Open: AuditVerificationFailure
+    and ClamavSignaturesStale wait for their metrics to be exported (the global OpenTelemetry
+    meter has no provider); the HA Valkey has no exporter; Centrifugo and Temporal scraping need
+    app-chart ingress rules. Log: progress-log/2026-12-06-wp-014b-monitoring-chart-lane-b.md.
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
