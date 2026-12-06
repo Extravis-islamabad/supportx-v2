@@ -199,6 +199,10 @@ FIELDS = ResourceFields(
         "resolution_sla_state": _enum(WorkItem.resolution_sla_state, SLA_STATES),
         "first_response_breached": FilterField(WorkItem.first_response_breached, FieldType.BOOLEAN),
         "resolution_breached": FilterField(WorkItem.resolution_breached, FieldType.BOOLEAN),
+        # REQ-SLA-018 AC3 (WP-048a S2): paused business time on the SLA, as a filter and column.
+        "sla_paused_seconds": FilterField(
+            WorkItem.sla_paused_seconds, FieldType.INTEGER, sortable=True
+        ),
         # Reporting needs these too (WP-035, D-100 D9); they filter the list just the same.
         "first_responded_at": FilterField(
             WorkItem.first_responded_at, FieldType.DATETIME, sortable=True, simple=False

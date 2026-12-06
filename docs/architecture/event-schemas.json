@@ -6515,6 +6515,44 @@
         "type": "object"
       }
     },
+    "sla.reapply.progressed": {
+      "1": {
+        "description": "A re-apply job moved on (REQ-SLA-031 AC2): counts only, to the person who asked.",
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "requested_by",
+          "status",
+          "processed",
+          "total"
+        ],
+        "title": "SlaReapplyProgressed",
+        "type": "object"
+      }
+    },
     "sla.record.applied": {
       "1": {
         "description": "A record got its SLA policy, or another one after a change (`kinds`: targets started).",

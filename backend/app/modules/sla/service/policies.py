@@ -7,7 +7,7 @@ policies are ordered; the first enabled one whose conditions match applies.
 """
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any
@@ -979,6 +979,26 @@ async def delete_policy(
 # --- settings -----------------------------------------------------------------------------------
 
 
+MERGEABLE = "incident"  # REQ-INC-088: the type whose merge this setting weighs
+ITEM_SOURCED = "service_request"  # REQ-SLA-008: the type whose catalog item may name a policy
+
+# The yes/no settings and the record types each means something for.
+_SWITCHES: dict[str, Callable[[str], bool]] = {
+    "full_sla": lambda code: _type(code).target_dates_only,  # D-140 Q3: every other type has it
+    # REQ-SLA-008: requests only. Other types keep the default (the item's policy wins), so the
+    # clock behaves for them as before this switch.
+    "item_policy_wins": lambda code: (
+        code == ITEM_SOURCED and _type(code).preferred_policy is not None
+    ),
+    "merge_takes_strictest": lambda code: code == MERGEABLE,  # REQ-SLA-030
+}
+
+
+async def merge_takes_strictest(session: AsyncSession, code: str) -> bool:
+    """REQ-SLA-030 AC2: whether a merge gives the survivor the strictest resolution due date."""
+    return code == MERGEABLE and (await settings_of(session, code)).merge_takes_strictest
+
+
 async def settings_of(session: AsyncSession, code: str) -> SlaSettings:
     """A record type's settings (created on first use)."""
     await ensure_defaults(session, code)
@@ -1021,10 +1041,11 @@ async def update_settings(  # noqa: PLR0913, C901 - the change, one rule per set
                 _field("warning_percent", "out_of_range", min=WARNING_MIN, max=WARNING_MAX)
             )
         columns["warning_percent"] = percent
-    if "full_sla" in values:
-        if not _type(code).target_dates_only:
-            errors.append(_field("full_sla", "not_allowed"))  # every other type has full SLAs
-        columns["full_sla"] = bool(values["full_sla"])
+    for name, applies in _SWITCHES.items():
+        if name in values:
+            if not applies(code):
+                errors.append(_field(name, "not_allowed"))  # it means nothing for this type
+            columns[name] = bool(values[name])
     for name, choices in (("priority_rule", PriorityRule), ("reopen_rule", ReopenRule)):
         if name in values:
             if values[name] not in {c.value for c in choices}:

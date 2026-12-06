@@ -212,6 +212,9 @@ ENUM_PREFIXES: dict[str, str] = {
     "SlaLevelRunOut.state": "sla_run_state",
     "SlaTargetOut.met_how": "sla_met_how",
     "WorkItemSlaOut.reason": "sla_applied_reason",
+    "WorkItemSlaOut.chosen_by": "sla_chosen_by",  # REQ-SLA-008 (WP-048a S2)
+    "SlaReapplyJobOut.status": "sla_reapply_status",  # REQ-SLA-031 (WP-048a S2)
+    "SlaReapplyJobOut.failure_code": "sla_reapply_failure",  # lane B, #757
     "TargetUnit": "sla_target_unit",
     "WeekPreset": "sla_week_preset",
     # Mailboxes (WP-024)

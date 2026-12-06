@@ -669,6 +669,7 @@ export const en = {
   'report_field.sent_at': 'Sent',
   'report_field.serial_number': 'Serial number',
   'report_field.sla_breach_reason_id': 'SLA breach reason',
+  'report_field.sla_paused_seconds': 'Time on hold (working time)',
   'report_field.sla_policy_id': 'SLA policy',
   'report_field.state_id': 'State',
   'report_field.status_category': 'State',
