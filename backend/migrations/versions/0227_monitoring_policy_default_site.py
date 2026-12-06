@@ -9,7 +9,7 @@ The downgrade stops (rule 5h) while any tenant has a policy with a default site,
 column would lose it silently; otherwise it drops it.
 
 Revision ID: 0227
-Revises: 0228
+Revises: 0217
 Created: 2026-12-04
 """
 
@@ -19,7 +19,9 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0227"
-down_revision: str | None = "0228"  # main's head at its queue turn (0225 → 0228 after #744)
+down_revision: str | None = (
+    "0217"  # main's head at its queue turn (0225 → 0228 after #744 → 0217 after #669)
+)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
