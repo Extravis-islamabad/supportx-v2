@@ -302,6 +302,9 @@ otherwise.
 - `python -m tooling.platform_audit verify` for the platform chain.
 - Who had database access at that time (the database's own logs).
 
+A restarted worker starts its counters again; a new series appears only when a check fails
+again, so this alert never fires on a restart alone.
+
 **Likely fixes.**
 - Don't delete or "repair" entries. Keep the database as it is and escalate to security.
 - A restore from backup that went back in time can break a chain: compare with the restore log.

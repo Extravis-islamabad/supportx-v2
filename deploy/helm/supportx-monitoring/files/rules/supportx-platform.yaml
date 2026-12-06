@@ -26,17 +26,18 @@ groups:
         # Global-meter counters reach /metrics since #763 (WP-014b). A failed verification means
         # an audit chain (a tenant's, or the platform's, ADR-054) no longer verifies: treat it as
         # possible tampering until shown otherwise.
-        # The counters' series appear only at their first failure (labelled by problem), and
-        # Prometheus's increase() misses a series' first sample (lane A's #764 note), so a series
-        # that exists now but did not an hour ago fires too: the very first failure is caught on
-        # Prometheus (SaaS) as on VictoriaMetrics.
+        # The counters' series appear only at a failure (labelled by problem), and Prometheus's
+        # increase() misses a series' first sample, so each label set that is new within the
+        # hour fires on its own, compared series by series BEFORE any sum (lane A's #764
+        # review: a new problem type must fire even while an older one exists). The increase()
+        # terms catch repeat failures on series that already existed.
         expr: |
-          sum(increase(supportx_audit_verification_failures_total[1h])) > 0
+          count(supportx_audit_verification_failures_total
+                unless supportx_audit_verification_failures_total offset 1h) > 0
+            or count(supportx_audit_platform_verification_failures_total
+                unless supportx_audit_platform_verification_failures_total offset 1h) > 0
+            or sum(increase(supportx_audit_verification_failures_total[1h])) > 0
             or sum(increase(supportx_audit_platform_verification_failures_total[1h])) > 0
-            or (sum(supportx_audit_verification_failures_total) > 0
-                unless sum(supportx_audit_verification_failures_total offset 1h))
-            or (sum(supportx_audit_platform_verification_failures_total) > 0
-                unless sum(supportx_audit_platform_verification_failures_total offset 1h))
         labels:
           severity: critical
         annotations:
