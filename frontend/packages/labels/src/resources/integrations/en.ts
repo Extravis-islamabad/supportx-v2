@@ -495,10 +495,16 @@ export const en = {
   'monitoring.connection.base_url_invalid':
     'Enter a web address starting with https:// or http://, without a user name or password in it.',
   'monitoring.connection.check_fields': 'Enter a name and a valid MonetX address.',
+  'monitoring.connection.device_link': 'Device link',
+  'monitoring.connection.device_link_help':
+    'Optional. The address of a device in MonetX, with {host_id} where the device ID goes, for example https://monetx.example.com/hosts/{host_id}. Leave it empty to show no link.',
   'monitoring.connection.enabled': 'Read from this MonetX',
   'monitoring.connection.is_disabled': 'Disabled',
   'monitoring.connection.is_enabled': 'Enabled',
   'monitoring.connection.name': 'Name',
+  'monitoring.connection.problem_link': 'Problem link',
+  'monitoring.connection.problem_link_help':
+    'Optional. The address of a problem in MonetX, with {problem_id} where the problem ID goes, for example https://monetx.example.com/problems/{problem_id}. Leave it empty to show no link.',
   'monitoring.connection.replace_token': 'Replace',
   'monitoring.connection.saved': 'Connection saved.',
   'monitoring.connection.test': 'Test connection',
@@ -508,6 +514,8 @@ export const en = {
   'monitoring.connection.token_not_set': 'API token: not set',
   'monitoring.connection.token_placeholder': 'Paste the MonetX API token',
   'monitoring.connection.token_set': 'API token: set',
+  'monitoring.open_in_monetx': 'Open in MonetX',
+  'monitoring.open_in_monetx_new_tab': 'Open in MonetX (opens in a new tab)',
   'monitoring.page.intro':
     'Every problem MonetX sends becomes one incident. Set where MonetX sends problems and how each incident is made.',
   'monitoring.page.no_access': 'You need the Monitoring right to set up MonetX.',

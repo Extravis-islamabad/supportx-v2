@@ -728,6 +728,8 @@ export const ur: LabelResource = {
   'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
+  'errors.field.monitoring_link_template_invalid':
+    'اس کنکشن کے MonetX پر (اسی ہوسٹ اور پورٹ کے ساتھ) ایسا پتہ درج کریں جو https:// یا http:// سے شروع ہو، اس میں صارف نام نہ ہو، اور صرف دکھایا گیا پلیس ہولڈر ہو۔',
   'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
   'errors.field.monitoring_policy_template_required':
     'پالیسی فعال کرنے سے پہلے واقعے کا سانچہ منتخب کریں۔',

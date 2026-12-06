@@ -4,6 +4,8 @@ import asyncio
 import time
 from collections.abc import Sequence
 
+from prometheus_client import Gauge
+
 from app.core.logging import get_logger
 from app.modules.system.domain.readiness import (
     CheckResult,
@@ -15,6 +17,21 @@ from app.modules.system.domain.readiness import (
 )
 
 log = get_logger(__name__)
+
+# supportx_ready_degraded{dependency}: 1 while an informational check fails, 0 once it passes.
+# WP-014b's alert rules fire on `supportx_ready_degraded{dependency="keycloak"} == 1` for 5 min
+# (ADR-051: Keycloak down stops new sign-ins only, so /ready stays 200 and nothing else pages);
+# the event workers' rows back the "event delivery stalled" alert. Set where the report is built
+# (every /ready call: the kubelet's readiness probe keeps it fresh), never by scraping /ready.
+# The label is a probe's fixed name from code (keycloak, outbox_relay, event_consumers,
+# realtime_fanout, malware_signatures, session_keys): bounded, never request data.
+# prometheus_client directly (D-023): the API's OpenTelemetry meter provider belongs to its app
+# instance, and the scrape endpoint serves this default registry (app/core/ops_server.py).
+READY_DEGRADED = Gauge(
+    "supportx_ready_degraded",
+    "1 while an informational readiness check (ADR-051) fails, by dependency; 0 once it passes",
+    ["dependency"],
+)
 
 
 class ReadinessService:
@@ -40,7 +57,12 @@ class ReadinessService:
             *(self._run(probe, critical=False) for probe in self._informational),
         )
         missing = [CheckResult(name, CheckStatus.NOT_CONFIGURED) for name in self._not_configured]
-        return ReadinessReport.of([*results, *missing])
+        report = ReadinessReport.of([*results, *missing])
+        degraded = set(report.degraded)
+        for name, result in report.checks.items():
+            if not result.critical:
+                READY_DEGRADED.labels(dependency=name).set(1 if name in degraded else 0)
+        return report
 
     async def _run(self, probe: DependencyProbe, *, critical: bool = True) -> CheckResult:
         started = time.perf_counter()

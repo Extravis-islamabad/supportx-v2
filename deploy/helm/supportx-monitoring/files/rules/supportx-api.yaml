@@ -1,0 +1,31 @@
+# SupportX API (WP-014b). Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+# Metrics: `up` from the scrape (job "supportx", component from the pod label) and the API's
+# OpenTelemetry HTTP histogram, http_server_duration_milliseconds (opentelemetry-instrumentation-
+# fastapi, old semantic conventions; backend/app/core/telemetry.py), served on 9464.
+groups:
+  - name: supportx-api
+    rules:
+      - alert: SupportXApiDown
+        expr: |
+          sum(up{job="supportx", component="api"}) == 0
+            or absent(up{job="supportx", component="api"})
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: No SupportX API pod has answered a scrape for 5 minutes.
+          description: The console, the portal and every integration are down.
+          runbook_url: docs/runbooks/alerts.md#supportxapidown
+      - alert: Api5xxRatio
+        expr: |
+          sum(rate(http_server_duration_milliseconds_count{job="supportx", component="api", http_status_code=~"5.."}[5m]))
+            / sum(rate(http_server_duration_milliseconds_count{job="supportx", component="api"}[5m]))
+            > 0.05
+          and sum(rate(http_server_duration_milliseconds_count{job="supportx", component="api"}[5m])) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5% of API requests have failed with a server error for 10 minutes.
+          description: "{{ $value | humanizePercentage }} of API requests return 5xx."
+          runbook_url: docs/runbooks/alerts.md#api5xxratio

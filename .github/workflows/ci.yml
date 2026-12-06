@@ -981,13 +981,15 @@ jobs:
           key: kubeconform-schemas-${{ hashFiles('deploy/scripts/chart-lint.sh') }}
           # A chart-lint.sh edit starts from the last schemas, never a full re-download (lane B).
           restore-keys: kubeconform-schemas-
+      # Before the lint: chart-lint.sh runs its Python checks (alert rules, no literal secrets in
+      # env) in the backend's locked environment.
+      - uses: ./.github/actions/setup-backend
+        if: ${{ steps.changes.outputs.run == 'true' }}
       - name: Lint, render and validate every profile
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: KUBECONFORM_CACHE="$HOME/.cache/kubeconform-schemas" make chart-lint
       # The chart's own tests (tests/test_chart_*.py: D-151's guards, the mobile links), which need
       # the fetched dependencies above and so skip in the backend shards.
-      - uses: ./.github/actions/setup-backend
-        if: ${{ steps.changes.outputs.run == 'true' }}
       - name: Chart guard tests
         if: ${{ steps.changes.outputs.run == 'true' }}
         working-directory: backend

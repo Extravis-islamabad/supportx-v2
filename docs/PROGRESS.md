@@ -447,10 +447,96 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     is a documented rclone copy ([deployment.md](deployment.md), Profiles). Still open: the
     file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
     usage statistics (its golden file unchanged here; fix in its own PR).
+- [x] **REQ-SEC-039 AC1 and AC3 (2026-12-06, lane B, branch `feat/sec-039-tls`).**
+  **AC1, TLS 1.1 refused:** every shipped Traefik HelmChartConfig sets the `default` TLSOption
+  (`minVersion: VersionTLS12`, ECDHE with AES-GCM/ChaCha20 for TLS 1.2), the only option
+  Traefik's Gateway provider applies to the HTTPS listener; `deploy/k3d/tls-check.sh`
+  (`make cluster-tls-check`) in the Cluster `smoke` and `ha-smoke` jobs; chart-lint and
+  `tests/test_traefik_tls_options.py` guard the files; [deployment.md](deployment.md) "TLS
+  versions and ciphers" states the install requirement for customer-managed gateways.
+  **AC3, encryption at rest check:** `deploy/scripts/encryption-check.sh` (`make
+  encryption-check`; logic in `encryption-check.py`, tested by `tests/test_encryption_check.py`)
+  reports volumes (LUKS under k3s local-path via `lsblk -s`; StorageClass parameters elsewhere;
+  attestation in `security.encryptionAtRest.attestedStorageClasses`), external S3 and the backup
+  bucket (`GetBucketEncryption` from a short-lived Job), the backups' SSE request, and a note
+  for per-tenant file encryption (ADR-028). Report mode never refuses; `--strict` fails on NOT
+  encrypted. `postgresql.cnpg.backup.encryption` defaults to `auto` (AES256 on outside targets;
+  [deployment.md](deployment.md) "Upgrade notes"). The LUKS step is in deployment.md and the
+  staging runbook. AC2 (HSTS) was already covered (audit row 15, nginx; HTTP redirected to
+  HTTPS). **Still open:** the installer preflight that runs the check (WP-014c, no installer
+  yet); the TLS handshake and the Job are proven on a cluster only by a later Cluster run.
 - [ ] The monitoring bundle (VictoriaMetrics, VictoriaLogs, Jaeger, Perses on-prem; D-038).
+  **Plan (lane B, 2026-12-06):** a separate chart, `deploy/helm/supportx-monitoring`, in its own
+  namespace; never installed on SaaS (SaaS keeps its own Grafana stack, D-038).
+  - [ ] **R1 = PR 1, metrics and alerts:** VictoriaMetrics, vmalert, Alertmanager (if A1 is
+    approved), the alert rules, and the nightly k3d fault test proving the alerts fire.
+    - [~] **PR 1's backend gauges** (branch `feat/wp-014b-gauges`; no dependency, no migration):
+      `supportx_ready_degraded{dependency}` (set where /ready's report is built, ADR-051:
+      `keycloak` and the informational worker checks), `supportx_bff_backchannel_breaker_open`
+      (the BFF's breaker to Keycloak, on open and close), and, in the consumer worker,
+      `supportx_sign_in_addresses_failing_tenants` (the D-190 job is never scraped; read through
+      identity_access's public `sign_in_address_job_health`, a count only, at most every 60 s).
+      Failed Job runs of the address job come from Kubernetes' own Job status
+      (kube-state-metrics, A5) in the chart PR. Consumers also bind the event's `correlation_id`
+      as `request_id` (with `event_id`, `tenant_id`) in the log context while handling it.
+  - **Post-R1:** PR 2 logs (Fluent Bit + VictoriaLogs); PR 3 Perses dashboards; PR 4 traces
+    (OpenTelemetry Collector + Jaeger; needs the Python OTLP exporter approved).
+  - **Open product-owner questions:** for R1, A1 (Alertmanager), A3 (VictoriaMetrics components:
+    vmalert, vmagent, vmalert-tool), A4 (otelcol-k8s), A5 (kube-state-metrics), A6
+    (node-exporter); post-R1, A2, A8 and A9.
+  - [x] **Done (#763, 2026-12-06), was a follow-up before any alert relies on them:** nothing called
+    `opentelemetry.metrics.set_meter_provider`, so every counter made through the global meter
+    (`metrics.get_meter(...)`) is a silent no-op and never reaches `/metrics`:
+    `supportx.read_only.skipped_runs` (`app/shared/tenants.py`), the files scanner-problem
+    counter and `supportx_files_blocked` (`system/service/files.py`),
+    `supportx_audit_platform_verification_failures` (`audit/service/platform_chain.py`), the
+    audit retention archive failures (`audit/service/retention.py`), the integrations secret
+    fallbacks (`integrations/service/secrets.py`), the sign-in import counters
+    (`identity_access/service/sign_in_import.py`), the monitoring problems metrics
+    (`monitoring_integrations/service/problems.py`), and the counters in
+    `audit/service/integrity.py`, `system/infra/probes.py` and `app/shared/fields/cipher.py`.
+    Fix in its own PR: set the provider in the API lifespan and in
+    `workers/runtime.meter()`.
+  - [~] **PR 1 (Release 1), lane B, branch `feat/wp-014b-monitoring-chart`:** a separate chart
+    `deploy/helm/supportx-monitoring` in its own namespace (SaaS doesn't install it):
+    VictoriaMetrics single-node (open-source v1.157.0, tag and digest) scraping the SupportX pods
+    (9464), Keycloak (9000), CloudNativePG (9187, operator 8080), NATS (7777) and Valkey (9121)
+    through namespaced Roles only; NetworkPolicies (ingress from its own namespace, egress
+    allow-list); 18 alert rules in five groups as data, **not evaluated yet**, each with its
+    section in [runbooks/alerts.md](runbooks/alerts.md); `make chart-lint` lints, validates and
+    golden-checks it per profile, with its own size budget, an air-gap check and the rule check
+    (`deploy/scripts/check-alert-rules.py`). Waiting for the product owner: Alertmanager (A1),
+    vmalert/vmagent/vmalert-tool (A3), kube-state-metrics and node-exporter (A5/A6). Then the
+    k3d fault test; logs, dashboards and traces after Release 1. Open: AuditVerificationFailure
+    and ClamavSignaturesStale wait for their metrics to be exported (the global OpenTelemetry
+    meter has no provider); Centrifugo and Temporal scraping need app-chart ingress
+    rules. Log: progress-log/2026-12-06-wp-014b-monitoring-chart-lane-b.md.
+  - [~] **HA Valkey exports metrics (same PR #764):** each `valkeyHa` pod runs redis_exporter
+    1.79.0 (`images.redisExporter`, tag and digest) as a `metrics` sidecar on 9121, its password
+    from the Secret, TLS to its own server. There is no readiness probe, so `ready.sh` still
+    decides the pod's readiness (`valkeyHa.exporter`). ValkeyDown now also fires when no Valkey
+    reports at all. `make chart-lint` also refuses a secret-like env name with a literal value in
+    any profile's pods (`deploy/scripts/check-secret-env.py`; lane A's review of #764).
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
+- [ ] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
+  chart):** the app chart's subchart images ignore `images.registry`. Rendered with
+  `values-single-node.yaml --set images.registry=zot.local`, these still point at the internet,
+  so an air-gapped install pulls from it and fails on day one:
+  - `docker.io/valkey/valkey:9.1.2`: the Valkey server and its init container
+    (`valkey.image.registry` / `.repository`; also the subchart's `helm test` pod);
+  - `ghcr.io/oliver006/redis_exporter:v1.79.0`: the Valkey exporter
+    (`valkey.metrics.exporter.image.registry` / `.repository`);
+  - `nats:2.15.1-alpine` (no registry, so Docker Hub): the NATS server (`nats.container.image.*`);
+  - `natsio/nats-server-config-reloader:0.24.0` (no registry): `nats.reloader.image.*`;
+  - `natsio/prometheus-nats-exporter:0.20.2` (no registry): `nats.promExporter.image.*`.
+  The subcharts each have their own global (`valkey.global.imageRegistry`,
+  `nats.global.image.registry`) that `images.registry` doesn't set, and none of these is pinned by
+  digest. Fix: feed `images.registry` into those globals, or set each path, and add digests. Add a
+  chart-lint air-gap check like the monitoring chart's: no `docker.io`, `quay.io`, `ghcr.io` or
+  registry-less image with the mirror set. The HA profile's own Valkey (`images.valkey`,
+  `images.redisExporter`) already honours the override.
 - **Goal:** Signed, verifiable releases a customer can install with no internet.
 - **Scope:** multi-arch builds on native runners (amd64, arm64); push to GHCR as **private**
   packages only; cosign signing (password-protected key in GitHub secrets, moved to a KMS before
@@ -3478,6 +3564,12 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   note (not in #647's closed note codes); a catch-up right after the breaker closes.
   **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
   can't arrive under a fresh delivery ID inside the five-minute window.
+- [~] **INT-047 — Open in MonetX (lane B, migration 0228; Release 1, D-196).** MonetX has no
+  stable deep links yet (the coordinator's ruling (c), 2026-12-04): each connection keeps a
+  problem and a device link template (`{problem_id}`, `{host_id}`) an admin sets, validated as
+  http(s) on the connection's own host and port, values percent-encoded; `GET /monitoring/links`
+  for CIs and incidents (viewer's visibility); the CI page's "Open in MonetX"; `MonetxLink` for
+  lane A's incident page. Haider is asked for real URL entry points in MonetX (then defaults).
 - [~] **R1 asset/CMDB gap audit, batch B (lane B, 2026-12-04, no migration; REQ-AST-047, 051,
   052, 053, REQ-CMDB-029):** every AC of AST-047, 051, 052 and 053 was already met (WP-049b S4a-c);
   closed here: CMDB-029 AC2 (a person narrowed by a fine-grained rule followed the whole asset or
@@ -3511,6 +3603,7 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
     the custom columns within the 40-column limit and names any left out. DB tests written, not
     yet run in a slot: tests/db/test_asset_custom_filters_api.py, test_asset_reports.py (export),
     test_cmdb_reports.py (CI headers). **Post-R1:** the full FilterBuilder on the asset list.
+    **Open (lane B):** `/cmdb/cis` cannot filter on custom fields (found by lane A with #760).
     The person custom field's filter (text compared with a uuid, refused by PostgreSQL) was
     fixed by lane A's #760; its test here now runs plainly. The console's simple filter still
     leaves person fields out (picking a person needs a search: post-R1). **Open (lane C, reports screen):** pages/reports/names.ts
@@ -3854,7 +3947,10 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   - the DB tests.
 - [ ] **Follow-up (WP-014b S3, the monitoring bundle):** a Prometheus alert rule for the sign-in
   address job (failed Job runs, and `failing` tenants), beside the screens and the event that carry
-  it today (D-190 condition 3; lane C).
+  it today (D-190 condition 3; lane C). `failing` tenants: the gauge
+  `supportx_sign_in_addresses_failing_tenants` (consumer worker, WP-014b PR 1's backend gauges);
+  failed Job runs: Kubernetes' own Job status (kube-state-metrics, WP-014b A5, pending Haider).
+  The rules come with the monitoring chart.
 - [ ] **Follow-up (ADR-054):** a platform-operator screen for the platform audit chain; until then
   it is read with `python -m tooling.platform_audit verify|export` only.
 - [ ] **Follow-up (ADR-054, the coordinator 2026-12-01):** an operator setting for the platform
