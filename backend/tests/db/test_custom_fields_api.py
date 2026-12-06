@@ -677,3 +677,150 @@ async def test_a_retried_create_replays_and_makes_one_field(world: World) -> Non
     items = listed["items"] if isinstance(listed, dict) else listed
     probes = [f["id"] for f in items if f["labels"].get("en") == "Retry probe"]
     assert probes == [first.json()["id"]]
+
+
+# --- a custom-field sort pages on (lane A, found with #760; lane B's three points) --------------
+
+
+def _order_key(value: Any, *, descending: bool) -> tuple[int, Any]:  # noqa: ANN401 - JSON
+    """Where a value sorts: empty values last ascending and first descending (NULLs largest)."""
+    if value is None:
+        return (0, 0) if descending else (1, 0)
+    return (1, value) if descending else (0, value)
+
+
+async def sort_pages_through(
+    world: World,
+    org: Org,
+    path: str,
+    key: str,
+    made: dict[str, Any],
+) -> None:
+    """Sorted by `custom.<key>` both ways, two rows a page: every record of `made` (ID →
+    comparable value, None for empty) once, in order, ties by ID; the cursor carries the typed
+    value from the row, so page 2 neither skips nor repeats (NULLs included)."""
+    field = f"custom.{key}"
+    ids_only = set(made)
+    for descending in (False, True):
+        sort = f"-{field}" if descending else field
+        walked: list[str] = []
+        params: dict[str, str] = {"sort": sort, "limit": "2"}
+        for _ in range(100):
+            page = await world.call("GET", path, org, org.admin, params=params)
+            assert page.status_code == 200, (sort, page.text)
+            walked += [row["id"] for row in page.json()["items"] if row["id"] in ids_only]
+            cursor = page.json().get("next_cursor")
+            if not cursor:
+                break
+            params = {"sort": sort, "limit": "2", "cursor": cursor}
+        assert len(walked) == len(set(walked)) == len(made), (sort, walked)
+        keys = [_order_key(made[i], descending=descending) for i in walked]
+        if descending:
+            # Descending on the value; the ID tie-break stays ascending (parse_sort).
+            assert keys == sorted(keys, key=lambda k: (k[0], _Desc(k[1]))), (sort, walked)
+        else:
+            assert keys == sorted(keys), (sort, walked)
+        for value in set(made.values()):
+            tied = [i for i in walked if made[i] == value]
+            assert tied == sorted(tied), (sort, value)  # ties keep the ID order
+
+
+class _Desc:
+    """Reverses the order of a value inside a sort key (None-free: NULLs are split out first)."""
+
+    def __init__(self, value: Any) -> None:  # noqa: ANN401 - any comparable
+        self.value = value
+
+    def __lt__(self, other: "_Desc") -> bool:
+        return bool(self.value > other.value)
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, _Desc) and self.value == other.value
+
+    def __hash__(self) -> int:
+        return hash(self.value)
+
+
+TYPED_VALUES: dict[str, list[Any]] = {
+    # Two equal values (a tie), two empty ones (NULLs on more than one page), others in between.
+    "decimal": ["10.50", None, "2.25", "10.50", None, "-3"],
+    "date": ["2026-11-02", None, "2025-01-31", "2026-11-02", None, "2026-12-24"],
+    "datetime": [
+        "2026-11-02T09:30:00+00:00",
+        None,
+        "2025-01-31T23:59:59+00:00",
+        "2026-11-02T09:30:00+00:00",
+        None,
+        "2026-12-24T00:00:00.5+00:00",
+    ],
+    "yes_no": [True, None, False, True, None, False],
+    # A quote and SQL in a value are data: bound, never part of the statement.
+    "text": ["bravo", None, "charlie'); DROP TABLE work_items; --", "bravo", None, "alpha"],
+}
+
+
+def comparable(field_type: str, value: Any) -> Any:  # noqa: ANN401 - JSON
+    """The value as the database orders it (None stays None)."""
+    if value is None:
+        return None
+    if field_type == "decimal":
+        from decimal import Decimal  # noqa: PLC0415
+
+        return Decimal(value)
+    if field_type == "datetime":
+        from datetime import datetime  # noqa: PLC0415
+
+        return datetime.fromisoformat(value)
+    return value
+
+
+async def test_a_custom_field_sort_pages_on_for_every_type(world: World) -> None:
+    a = world.a
+    keys = {
+        kind: (await add_field(world, a, field_type=kind, labels={"en": f"Paged {kind}"}))["key"]
+        for kind in TYPED_VALUES
+    }
+    rows = len(next(iter(TYPED_VALUES.values())))
+    made: list[str] = []
+    for n in range(rows):
+        custom = {
+            keys[kind]: values[n] for kind, values in TYPED_VALUES.items() if values[n] is not None
+        }
+        made.append((await world.create(a, a.admin, custom=custom))["id"])
+    for kind, values in TYPED_VALUES.items():
+        await sort_pages_through(
+            world,
+            a,
+            BASE,
+            keys[kind],
+            {i: comparable(kind, v) for i, v in zip(made, values, strict=True)},
+        )
+
+
+async def test_a_tampered_custom_sort_cursor_is_refused(world: World) -> None:
+    import base64  # noqa: PLC0415
+
+    a = world.a
+    key = (await add_field(world, a, field_type="text", labels={"en": "Paged tamper"}))["key"]
+    for value in ("one", "two", "three"):
+        await world.create(a, a.admin, custom={key: value})
+    first = await world.call(
+        "GET", BASE, a, a.admin, params={"sort": f"custom.{key}", "limit": "1"}
+    )
+    assert first.status_code == 200, first.text
+    cursor = str(first.json()["next_cursor"])
+    payload, _, signature = cursor.partition(".")
+    body = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    body["k"][0] = "zzz' OR 1=1 --"  # another value, the old signature
+    forged = base64.urlsafe_b64encode(json.dumps(body).encode()).decode().rstrip("=")
+    for bad in (f"{forged}.{signature}", cursor + "x", "not-a-cursor"):
+        refused = await world.call(
+            "GET", BASE, a, a.admin, params={"sort": f"custom.{key}", "limit": "1", "cursor": bad}
+        )
+        assert refused.status_code == 400, refused.text
+        assert refused.json()["code"] == "invalid_cursor"
+    # The genuine cursor still works, sorted on the same field.
+    second = await world.call(
+        "GET", BASE, a, a.admin, params={"sort": f"custom.{key}", "limit": "1", "cursor": cursor}
+    )
+    assert second.status_code == 200, second.text
