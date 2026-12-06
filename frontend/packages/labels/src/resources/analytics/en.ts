@@ -597,13 +597,13 @@ export const en = {
     'Service requests resolved each week, over six months.',
   'report.survey_answers_by_question': 'Survey answers by question',
   'report.survey_answers_by_question.description':
-    'Answers of the last 30 days to each survey question, by option. Written comments are not included.',
+    'Answers this month to each survey question, by option. Written comments are not included.',
   'report.survey_response_rate': 'Survey response rate',
   'report.survey_response_rate.description':
-    'Surveys sent in the last 30 days, answered and not answered, by survey. Test sendings are left out.',
+    'Surveys sent this month, answered and not answered, by survey. Test sendings are left out.',
   'report.survey_responses_by_level': 'Satisfaction by level',
   'report.survey_responses_by_level.description':
-    'Survey responses of the last 30 days by the level chosen, per survey. Never by person or record.',
+    'Survey responses this month by the level chosen, per survey. Never by person or record.',
   'report_bucket.age': 'By age',
   'report_bucket.day': 'By day',
   'report_bucket.month': 'By month',

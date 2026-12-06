@@ -299,6 +299,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/catalog/categories` | signed_in | - | `service_request` (module) |
 | DELETE | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/categories/{target_id}/audience` | signed_in | - | `service_request` (module) |
+| PUT | `/api/v1/catalog/categories/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items/names` | signed_in | - | `service_request` (module) |
@@ -308,6 +310,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items/{item_id}/copy` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
+| PUT | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/starter` | signed_in | - | `service_request` (module) |
@@ -502,6 +506,10 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/cmdb/cis/{ci_id}` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
 | PATCH | `/api/v1/cmdb/cis/{ci_id}` | `cmdb.edit` or `cmdb.manage` | cmdb.edit: all/site/group/own; cmdb.manage: all | `cmdb` (module, permission) |
 | GET | `/api/v1/cmdb/cis/{ci_id}/as-of` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
+| GET | `/api/v1/cmdb/cis/{ci_id}/baselines` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
+| POST | `/api/v1/cmdb/cis/{ci_id}/baselines` | `cmdb.manage` | cmdb.manage: all | `cmdb` (module, permission) |
+| DELETE | `/api/v1/cmdb/cis/{ci_id}/baselines/{baseline_id}` | `cmdb.manage` | cmdb.manage: all | `cmdb` (module, permission) |
+| GET | `/api/v1/cmdb/cis/{ci_id}/baselines/{baseline_id}/compare` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
 | POST | `/api/v1/cmdb/cis/{ci_id}/change-type` | `cmdb.edit` or `cmdb.manage` | cmdb.edit: all/site/group/own; cmdb.manage: all | `cmdb` (module, permission) |
 | GET | `/api/v1/cmdb/cis/{ci_id}/change-type-preview` | `cmdb.edit` or `cmdb.manage` | cmdb.edit: all/site/group/own; cmdb.manage: all | `cmdb` (module, permission) |
 | GET | `/api/v1/cmdb/cis/{ci_id}/compare` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |

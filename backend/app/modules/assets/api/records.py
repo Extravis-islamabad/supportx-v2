@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_permission
@@ -50,7 +50,6 @@ from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, Page, list_query, paginate
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import HistoryFilter, Source, history_page, source_of
-from app.shared.search import ENGINE, SearchDocument
 
 router = APIRouter(
     prefix="/assets",
@@ -87,8 +86,6 @@ AssetsQuery = Annotated[
         )
     ),
 ]
-_COLUMNS = Asset.__table__.c
-TEXT = SearchDocument(vector=_COLUMNS.search_vector, short_text=_COLUMNS.search_text)
 
 
 class AssetOut(BaseModel):
@@ -383,15 +380,10 @@ async def _page(  # noqa: PLR0913 - the list's parts, explicit
     view: AssetView | None = None,
     product_type: uuid.UUID | None = None,
 ) -> AssetListPage:
-    statement = await views.rows(
-        session, subject, view=view, product_type=product_type, trash=trash
+    # One builder with a bulk job's "select all N" (bulk_jobs.matching_ids), search included.
+    statement = await views.listed(
+        session, subject, search=search, view=view, product_type=product_type, trash=trash
     )
-    search = (search or "").strip()
-    if search:
-        words = await ENGINE.match(session, TEXT, search)
-        # REQ-AST-052 AC2: a merged asset's tag, serial or barcode finds its survivor.
-        alias = Asset.id.in_(merge.alias_survivors(search))
-        statement = statement.where(alias if words is None else or_(words.predicate, alias))
     page = await paginate(session, statement, query)
     people, parents, products = await _names(session, subject, list(page.rows))
     return AssetListPage(

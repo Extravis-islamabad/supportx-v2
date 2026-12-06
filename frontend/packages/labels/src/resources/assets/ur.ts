@@ -415,6 +415,7 @@ export const ur: LabelResource = {
   'assets.bookings.title': 'بکنگز',
   'assets.bookings.when': 'کب',
   'assets.bulk.action': 'کیا کرنا ہے',
+  'assets.bulk.all_selected': 'تمام مماثل اثاثے منتخب ہیں ({{total}})۔',
   'assets.bulk.close': 'بند کریں',
   'assets.bulk.delete_hint': 'اثاثے ردی میں چلے جائیں گے، جہاں سے انہیں بحال کیا جا سکتا ہے۔',
   'assets.bulk.edit_hint':
@@ -426,17 +427,26 @@ export const ur: LabelResource = {
   'assets.bulk.holder_user': 'ایک فرد',
   'assets.bulk.need_change': 'کم از کم ایک فیلڈ بھریں۔',
   'assets.bulk.open': 'منتخب کو بدلیں',
+  'assets.bulk.page_all': 'اس صفحے کے تمام اثاثے منتخب ہیں ({{total}})۔',
   'assets.bulk.progress': '{{total}} میں سے {{processed}} مکمل',
   'assets.bulk.reason': 'وجہ',
   'assets.bulk.result_asset': 'اثاثہ',
   'assets.bulk.result_outcome': 'نتیجہ',
   'assets.bulk.result_reason': 'وجہ',
+  'assets.bulk.select_all': 'تمام مماثل اثاثے منتخب کریں ({{total}})',
+  'assets.bulk.select_all_over': 'تمام مماثل اثاثے منتخب کریں (زیادہ سے زیادہ {{max}})',
   'assets.bulk.selected': 'منتخب اثاثے: {{total}}',
+  'assets.bulk.selected_matching':
+    'فہرست سے مماثل تمام اثاثے: {{total}}۔ تبدیلی چلتے وقت ہر اثاثہ دوبارہ جانچا جاتا ہے۔',
   'assets.bulk.start': 'شروع کریں',
   'assets.bulk.started': 'تبدیلی جاری ہے۔ آپ کام جاری رکھ سکتے ہیں۔',
   'assets.bulk.summary': 'مکمل: {{done}}۔ چھوڑے گئے: {{skipped}}۔',
   'assets.bulk.title': 'منتخب اثاثے بدلیں',
   'assets.bulk.to_state': 'نئی حالت',
+  'assets.bulk.too_many':
+    'مماثل اثاثے: {{total}}، اور ایک تبدیلی زیادہ سے زیادہ {{max}} لیتی ہے۔ تلاش، منظر یا اقسام کے درخت سے فہرست کو محدود کریں۔',
+  'assets.bulk.too_many_capped':
+    '{{total}} سے زیادہ اثاثے مماثل ہیں، اور ایک تبدیلی زیادہ سے زیادہ {{max}} لیتی ہے۔ تلاش، منظر یا اقسام کے درخت سے فہرست کو محدود کریں۔',
   'assets.bulk.unnamed': '(ٹیگ نہیں)',
   'assets.bulk_move.clear': 'انتخاب ختم کریں',
   'assets.bulk_move.open': 'حالت بدلیں',
@@ -697,6 +707,13 @@ export const ur: LabelResource = {
     'ہر فیلڈ کے لیے چنیں کہ کون سی قدر رہے۔ دہرا اثاثہ ردی میں چلا جائے گا؛ اس کا ٹیگ اور سیریل نمبر پھر رکھے گئے اثاثے کو کھولیں گے۔ اس کے لنک، لاگتیں اور نوٹس بھی منتقل ہوں گے۔',
   'assets.merge.keep': 'رکھیں',
   'assets.merge.linked': 'منسلک',
+  'assets.merge.moving': 'جو اثاثہ آپ رکھ رہے ہیں، اس پر منتقل ہوگا: {{what}}۔',
+  'assets.merge.moving_bookings_one': '1 بکنگ',
+  'assets.merge.moving_bookings_other': '{{count}} بکنگز',
+  'assets.merge.moving_both':
+    'جو اثاثہ آپ رکھ رہے ہیں، اس پر منتقل ہوگا: {{loans}} اور {{bookings}}۔',
+  'assets.merge.moving_loans_one': '1 کھلا ادھار',
+  'assets.merge.moving_loans_other': '{{count}} کھلے ادھار',
   'assets.merge.open': 'ضم کریں',
   'assets.merge.restore_body':
     'یہ اثاثہ {{asset}} میں ضم ہوا تھا۔ بحالی اسے الگ واپس لاتی ہے؛ جو کچھ {{asset}} میں منتقل ہوا وہیں رہے گا۔',
