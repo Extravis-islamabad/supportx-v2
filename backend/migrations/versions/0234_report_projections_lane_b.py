@@ -121,8 +121,9 @@ VIEWS: dict[str, str] = {
 def upgrade() -> None:
     """Creates the views; the reporting role may read them (and still not their tables)."""
     for name, query in VIEWS.items():
-        # security_barrier: a caller's condition never runs before the view's own tenant and
-        # scope filter, so a non-leakproof function in a report can't see other rows (#780).
+        # security_barrier: a caller's condition never runs before the view's own tenant filter,
+        # so a non-leakproof function in a report can't see another tenant's rows (#780). The
+        # viewer's scope is applied outside, in the compiler's join (visible_rows).
         op.execute(f"CREATE VIEW {name} WITH (security_barrier) AS {query}")
         grant_report(name)
     # The asset reporting source's type subtree reads the tree too, and a source's rows may be
