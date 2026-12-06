@@ -37,6 +37,26 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
 - The list's link keeps the view and the type, so you can bookmark or share it. Whoever opens it
   still sees only the assets they are allowed to see.
 
+## Filtering by a custom field
+
+- **Custom field** on the toolbar narrows the list to the assets whose custom field holds a
+  value. Pick a field, then the value:
+  - a pick list or multiple choice: choose one or more of its values (an asset matches when it
+    holds any of them);
+  - yes/no: Yes or No;
+  - a number: the number it equals;
+  - a date: the day (for a date and time, any time on that day, in your time);
+  - text, e-mail, phone or link: any part of it, in any case.
+- Only fields in use are offered: retired fields, fields marked sensitive and person fields are
+  not (a person field cannot be filtered on yet).
+- The condition is added to your view, the type chosen in the tree and your search. **Save the
+  list as it is filtered now** keeps it in the view, the export takes it, and **Select all
+  matching assets** counts it.
+- If the field is removed or retired while you use it, the condition is cleared and the list
+  tells you so.
+- Clear the field box to go back to the whole list. A richer filter builder for the asset list
+  is planned after Release 1.
+
 ## Columns
 
 - Until you choose otherwise, the list shows the asset tag, name, user, department, parent
@@ -155,3 +175,8 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
   Excel or CSV file; it is prepared in the background and appears under **My exports**.
 - Costs (purchase price, tax, book value, total cost) are included only for people who may see
   asset costs. A built-in view other than All assets cannot be exported; the button says so.
+- The file also holds the assets' custom fields in use, after the standard columns, with their
+  names as headers in your language. Pick-list and multiple-choice values show their names,
+  yes/no shows Yes or No and a person shows their name. Fields marked sensitive are left out.
+- A file holds at most 40 columns. When there are more custom fields than fit, the export
+  dialog names the ones left out.

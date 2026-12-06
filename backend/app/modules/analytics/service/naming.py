@@ -50,6 +50,15 @@ def _bucket_text(bucket: DateBucket, value: Any, language: str) -> str:  # noqa:
     return text() if text else day.isoformat()
 
 
+def _each(values: Iterable[Any]) -> Iterable[Any]:
+    """The values, with each element of a multiple choice (a list of codes) on its own."""
+    for value in values:
+        if isinstance(value, list):
+            yield from value
+        else:
+            yield value
+
+
 class Namer:
     """Names one grouping's values; resolves each kind once per export."""
 
@@ -81,7 +90,7 @@ class Namer:
         kind = self._kind(field, dimension)
         if kind is None:
             return
-        wanted = sorted({str(v) for v in values if v is not None})
+        wanted = sorted({str(v) for v in _each(values) if v is not None})
         if not wanted:
             return
         found: Mapping[str, str]
@@ -116,8 +125,11 @@ class Namer:
         self, field: str, dimension: Dimension, value: object, bucket: DateBucket | None
     ) -> str:
         """The value as a reader sees it."""
-        if value is None or value == "":
+        if value is None or value in ("", []):
             return plain_label("reports.not_set", self.language)
+        if isinstance(value, list):
+            # A multiple choice holds several codes: each named, joined in one cell.
+            return join_names([self.name(field, dimension, item, None) for item in value])
         if bucket is not None:
             return _bucket_text(bucket, value, self.language)
         return self._plain(field, dimension, value) or plain_label(
