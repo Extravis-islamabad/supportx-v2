@@ -338,7 +338,14 @@ async def test_one_client_spending_its_budget_never_blocks_another_tenants_links
     settings = world.app.state.settings.model_copy(
         update={"rate_limits": {"action_links_public": {"user": 3, "tenant": 5}}}
     )
-    limiter = RateLimiter(CountingValkey(), prefix="t:", provider=SettingsPolicyProvider(settings))
+    # A fixed clock: the limiter counts per 60 s window, and a run crossing a minute boundary
+    # would start a fresh budget mid-test (404 where 429 was due; #669's queue run 47663908198).
+    limiter = RateLimiter(
+        CountingValkey(),
+        prefix="t:",
+        provider=SettingsPolicyProvider(settings),
+        clock=lambda: 1_800_000_040.0,
+    )
     set_state(monkeypatch, world.app.state, RATE_LIMITER_STATE, limiter)
     await manager_of(world, b.requester, b.tech_b)
     record = await waiting(world, b)
