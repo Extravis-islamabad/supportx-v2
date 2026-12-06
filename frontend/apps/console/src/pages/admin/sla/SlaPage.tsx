@@ -57,9 +57,10 @@ import {
 
 import { PoliciesTab, SettingsTab } from './PoliciesTab';
 import { minutes, weekMinutes } from './week';
+import { BreachesTab, SitesTab } from './SlaS1Tabs';
 
 type Translate = ReturnType<typeof useLabel>;
-const SECTIONS = ['policies', 'calendars', 'holidays', 'settings'] as const;
+const SECTIONS = ['policies', 'calendars', 'holidays', 'settings', 'breaches', 'sites'] as const;
 const PRESETS: SlaWeekPreset[] = ['mon_fri', 'sun_thu', 'mon_sat'];
 // A half day keeps the first half by default (product owner, 2026-11-02): "afternoon off" first.
 const PARTS: SlaHolidayPart[] = ['full', 'afternoon', 'morning'];
@@ -129,6 +130,13 @@ export function SlaPage() {
           label: t('sla.settings.title'),
           children: <SettingsTab editable={editable} />,
         },
+        // WP-048a S1: breach reasons and the escalation-message switch; SLA policies by site.
+        {
+          key: 'breaches',
+          label: t('sla.breaches.title'),
+          children: <BreachesTab editable={editable} />,
+        },
+        { key: 'sites', label: t('sla.sites.title'), children: <SitesTab editable={editable} /> },
       ]}
     />
   );

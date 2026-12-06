@@ -3,7 +3,9 @@
 Connections need `monitoring.manage`: create, change and remove carry RecentAuth (they hold the
 API token), are audited and take Idempotency-Key / If-Match. The token goes in, never out: an
 answer only says `has_secret`. Health needs `cmdb.view` and answers only for the CIs the reader
-may see. Every route is rate-limited per user and per tenant (`monitoring`).
+may see. Links to the same item in MonetX (REQ-INT-047) need `cmdb.view` too and answer only
+for the CIs and work items the reader may see. Every route is rate-limited per user and per
+tenant (`monitoring`).
 """
 
 import uuid
@@ -20,10 +22,12 @@ from app.core.errors import ProblemDetail
 from app.core.recent_auth import RecentAuth
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
+from app.modules.monitoring_integrations.domain.links import TEMPLATE_MAX
 from app.modules.monitoring_integrations.domain.monitoring import HEALTH_IDS_MAX
 from app.modules.monitoring_integrations.infra.models import TopologyRun
 from app.modules.monitoring_integrations.service import connections as service
 from app.modules.monitoring_integrations.service import health as health_service
+from app.modules.monitoring_integrations.service import links as links_service
 from app.modules.monitoring_integrations.service import topology
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -31,6 +35,7 @@ from app.shared.api.ratelimit import rate_limit
 
 MANAGE = service.MANAGE
 CMDB_VIEW = "cmdb.view"
+LINK_IDS_MAX = HEALTH_IDS_MAX  # 200 CIs and 200 work items per request
 Responses = dict[int | str, dict[str, object]]
 RESPONSES: Responses = {
     401: {"model": ProblemDetail, "description": "Not signed in."},
@@ -49,6 +54,12 @@ connections_router = APIRouter(
 )
 health_router = APIRouter(
     prefix="/monitoring/health",
+    tags=["monitoring"],
+    dependencies=[Depends(rate_limit("monitoring"))],
+    responses=RESPONSES,
+)
+links_router = APIRouter(
+    prefix="/monitoring/links",
     tags=["monitoring"],
     dependencies=[Depends(rate_limit("monitoring"))],
     responses=RESPONSES,
@@ -77,6 +88,22 @@ class MonitoringConnectionIn(BaseModel):
     site_map: dict[str, uuid.UUID] = Field(
         default_factory=dict, description="MonetX group → SupportX site."
     )
+    problem_url_template: str | None = Field(
+        default=None,
+        max_length=TEMPLATE_MAX,
+        description=(
+            "Link to a problem in MonetX, with `{problem_id}`: an http(s) address on the "
+            "connection's own host and port. Empty or null shows no link (REQ-INT-047)."
+        ),
+    )
+    device_url_template: str | None = Field(
+        default=None,
+        max_length=TEMPLATE_MAX,
+        description=(
+            "Link to a device in MonetX, with `{host_id}`: an http(s) address on the "
+            "connection's own host and port. Empty or null shows no link (REQ-INT-047)."
+        ),
+    )
 
     def values(self) -> dict[str, Any]:
         """The stored fields (never the token)."""
@@ -85,6 +112,8 @@ class MonitoringConnectionIn(BaseModel):
             "base_url": self.base_url,
             "enabled": self.enabled,
             "site_map": {k: str(v) for k, v in self.site_map.items()},
+            "problem_url_template": self.problem_url_template,
+            "device_url_template": self.device_url_template,
         }
 
 
@@ -103,6 +132,8 @@ class MonitoringConnectionOut(BaseModel):
     site_map: dict[str, str]
     last_run_at: datetime | None
     last_error_code: str | None
+    problem_url_template: str | None = Field(description="Link to a problem; null: no link.")
+    device_url_template: str | None = Field(description="Link to a device; null: no link.")
     version: int
 
     @classmethod
@@ -156,6 +187,13 @@ class CiHealthList(BaseModel):
     """Health of the CIs asked for that the reader may see (others are absent)."""
 
     items: list[CiHealthOut]
+
+
+class MonetxLinksOut(BaseModel):
+    """Links to the same item in MonetX, by ID; an item without one is absent (no dead link)."""
+
+    cis: dict[uuid.UUID, str] = Field(description="CI → its device in MonetX.")
+    work_items: dict[uuid.UUID, str] = Field(description="Work item → its problem in MonetX.")
 
 
 @connections_router.get("", summary="List MonetX connections")
@@ -341,4 +379,19 @@ async def get_health(
     )
 
 
-ROUTERS = (connections_router, health_router)
+@links_router.get("", summary="Links to the same items in MonetX")
+async def get_links(
+    session: TenantSession,
+    subject: Viewer,
+    ci_ids: Annotated[list[uuid.UUID] | None, Query(max_length=LINK_IDS_MAX)] = None,
+    work_item_ids: Annotated[list[uuid.UUID] | None, Query(max_length=LINK_IDS_MAX)] = None,
+) -> MonetxLinksOut:
+    """Up to 200 of each. A CI or work item you may not see, or with no link set, is absent."""
+    found = await links_service.links_for(
+        session, subject, ci_ids=ci_ids or [], work_item_ids=work_item_ids or []
+    )
+    return MonetxLinksOut(cis=found.cis, work_items=found.work_items)
+
+
+# The links router is last: the module's `router_features` lists one entry per router in order.
+ROUTERS = (connections_router, health_router, links_router)

@@ -21,6 +21,7 @@ make deploy-dev      # build both images, import them, create secrets, install, 
 open http://supportx.localhost:8080            # console (sign in: admin@demo.test / Admin-Demo-2026!)
 open http://supportx.localhost:8080/portal/    # portal  (user@demo.test / User-Demo-2026!)
 make cluster-test    # helm test again: every internal route answers, Valkey enforces auth
+make cluster-tls-check  # Traefik's HTTPS entry point: TLS 1.1 refused, TLS 1.2 accepted (REQ-SEC-039)
 make cluster-e2e     # all Playwright journeys against the cluster (ARGS="tests/login.spec.ts" for one)
 make chart-lint      # lint + render + kubeconform for every profile, golden-file check
 make cluster-down    # deletes the cluster and its data (asks for "yes")
@@ -180,8 +181,9 @@ announcement and a migration path that removes nothing silently (Haider's rule).
 
   with the access keys in the app Secret (keys `s3-access-key`, `s3-secret-key`). With backups
   on, the database backups then go to that store too (`postgresql.cnpg.backup`, a separate bucket
-  and credentials recommended), and it must encrypt at rest (`postgresql.cnpg.backup.encryption`
-  or `encryptionByBucketPolicy: true`); the chart refuses otherwise (Backups).
+  and credentials recommended), and it must encrypt at rest: `postgresql.cnpg.backup.encryption`
+  (`auto`, the default, asks for AES256) or `encryptionByBucketPolicy: true`; the chart refuses a
+  target left unencrypted on purpose (Backups).
 
   **Replication is not a backup.** Two copies mean a lost server or disk loses nothing. A file
   deleted or overwritten (by a person, a bug or an attacker) is deleted or overwritten in every
@@ -445,7 +447,7 @@ server's certificate against a known CA and the host name it dialled.
 
 | Hop | dev (k3d) | single-node | HA |
 |---|---|---|---|
-| Browser to gateway | plain http (local only) | **HTTPS**, HTTP answers 301 to https | **HTTPS**, HTTP answers 301 to https |
+| Browser to gateway | plain http (local only) | **HTTPS** (TLS 1.2+), HTTP answers 301 to https | **HTTPS** (TLS 1.2+), HTTP answers 301 to https |
 | App, Centrifugo to Valkey (servers and sentinels) | plain (bundled single Valkey) | plain (bundled single Valkey) | **TLS only, verified** (internal CA) |
 | App to NATS; NATS server to server (routes) | plain | plain (one server) | **TLS, verified** (internal CA); routes mutual TLS |
 | App, workers, migrate Job to PostgreSQL (through PgBouncer, or direct) | encrypted, not verified (asyncpg's default) | encrypted, not verified (until the HA run proves verification) | **verify-full** (CloudNativePG's CA) |
@@ -482,6 +484,69 @@ since a first visit could otherwise sign in over http before HSTS applies:
   https.
 - Any other class: the chart refuses to render until you make that controller redirect or
   refuse http yourself and set `routing.ingress.enforcesHttps: true`.
+
+### TLS versions and ciphers (REQ-SEC-039)
+
+**Install requirement: SupportX needs TLS 1.2 or newer on every public endpoint; TLS 1.0 and 1.1
+are refused.** TLS ends at the gateway (or a load balancer in front of it). Behind it the web
+pods' nginx (`deploy/images/nginx.conf`, port 8080), the API, Keycloak and Centrifugo speak plain
+HTTP inside the cluster, so the gateway's settings are the ones a browser meets.
+
+**Bundled Traefik (k3s).** Each Traefik `HelmChartConfig` the repo ships sets Traefik's `default`
+TLS option: `minVersion: VersionTLS12`, and for TLS 1.2 only ECDHE key exchange with AES-GCM or
+ChaCha20-Poly1305 (TLS 1.3's suites are fixed). Install the file of your profile as
+`/var/lib/rancher/k3s/server/manifests/traefik-config.yaml` on every server (k3s re-applies it at
+each start; merge it into a `HelmChartConfig` named `traefik` you already keep there):
+
+| Profile | File |
+|---|---|
+| single-node (and the local k3d cluster) | `deploy/k3d/traefik-config.yaml` |
+| HA (and the k3d HA cluster) | `deploy/k3s/traefik-ha.yaml` (above, Profiles) |
+| staging laptop | `deploy/staging/traefik-config.yaml` |
+
+Why Traefik's `default` option and not a setting in this chart: Traefik's Gateway API provider
+(Traefik 3.7.1, which k3s v1.36.5 bundles as chart 40.1.0) ignores a Gateway listener's
+`tls.options`, and every route it builds for an HTTPS listener uses the `default` option
+([TLSOption reference](https://doc.traefik.io/traefik/v3.7/reference/routing-configuration/kubernetes/crd/tls/tlsoption/);
+Traefik's `pkg/provider/kubernetes/gateway`). That option is cluster-wide and belongs to
+Traefik's own configuration, so the chart has no `routing.tls.minVersion` value: it would set
+nothing. Only one TLSOption named `default` may exist in the whole cluster; with two, Traefik
+drops both and logs an error (its built-in default is still TLS 1.2, but the cipher list is
+lost). `sniStrict` stays off: it would close connections that send no server name or one no
+certificate covers (a load balancer's TLS health check, an address typed as an IP) and does
+nothing for the protocol floor.
+
+**Your own gateway, ingress or load balancer.** Set the same floor there:
+
+- **Traefik 3 elsewhere** (Gateway API or Ingress): a `TLSOption` named `default` in Traefik's
+  namespace (or `tlsOptions.default` in its Helm values, as in the files above):
+  ```yaml
+  apiVersion: traefik.io/v1alpha1
+  kind: TLSOption
+  metadata: {name: default, namespace: traefik}
+  spec:
+    minVersion: VersionTLS12
+    cipherSuites: [TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+      TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+      TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256, TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256]
+  ```
+- **ingress-nginx:** the controller's ConfigMap, for every Ingress it serves (there is no
+  per-Ingress annotation for it): `ssl-protocols: "TLSv1.2 TLSv1.3"` (its default; check nobody
+  added `TLSv1.1`) and, if you narrow the ciphers, `ssl-ciphers`.
+- **Another Gateway API implementation:** its own TLS policy (for example Envoy Gateway's
+  `ClientTrafficPolicy` with `tls.minVersion: "1.2"`).
+- **A cloud load balancer that terminates TLS:** a TLS policy with 1.2 as the minimum, for
+  example AWS `ELBSecurityPolicy-TLS13-1-2-2021-06`, a Google Cloud SSL policy with
+  `--min-tls-version=1.2`, Azure Application Gateway `AppGwSslPolicy20220101`.
+
+**Check it:** `bash deploy/k3d/tls-check.sh supportx.example.com:443` from any machine with
+OpenSSL. It makes three handshakes and judges each by the exit code and the TLS alert number:
+TLS 1.1 must be refused with alert 70 (protocol_version), TLS 1.2 must complete, and TLS 1.2
+with `AES128-SHA` must be refused with alert 40 (handshake_failure). Exit 0 all held, 1 one
+failed, 2 inconclusive (this OpenSSL cannot offer TLS 1.1, so nothing was proven). Without an
+argument it port-forwards k3s's Traefik (`make cluster-tls-check`); the Cluster workflow runs it
+in the `smoke` and `ha-smoke` jobs, and `make chart-lint` fails if a shipped Traefik file loses
+`minVersion: VersionTLS12`.
 
 ### PostgreSQL (postgresql.tls.verify)
 
@@ -775,11 +840,109 @@ archive also lost a copy in the node-loss test, and PostgreSQL's end-of-recovery
 stalled the promotion (Cluster run 43376122580). `make cluster-down` removes the store with the
 cluster.
 
-**Encrypted at rest.** The target encrypts (S3 server-side): set `encryption` to `AES256` or
-`aws:kms`, or use a bucket whose policy encrypts every object. Barman Cloud has no client-side
-encryption; the offsite copy of the object storage (rclone, WP-014b) adds it with its own key.
+**Encrypted at rest.** The target encrypts (S3 server-side). `encryption: auto` (the default,
+REQ-SEC-039 AC3) asks for `AES256` (SSE-S3) on WAL and base backups whenever the target is outside
+this release, unless `encryptionByBucketPolicy: true` says the bucket's own policy encrypts every
+object (a policy may demand another header, so nothing is added then). In this release's own
+SeaweedFS nothing is requested: the backups sit on its volumes, which the encryption check
+reports. Set `AES256` or `aws:kms` yourself to choose; `""` with no stated policy on an outside
+target is refused. A target that refuses SSE-S3 requests (MinIO without a KMS, for example):
+set `encryption: ""` and `encryptionByBucketPolicy: true` once the bucket encrypts by itself.
+Barman Cloud has no client-side encryption; the offsite copy of the object storage (rclone,
+WP-014b) adds it with its own key. `make encryption-check` reports what the target does
+(below, "Encryption at rest check").
 
 The restore runbook, and the CI drill that runs it, come with WP-014b session 2.
+
+## Encryption at rest check
+
+REQ-SEC-039 AC3. `deploy/scripts/encryption-check.sh` (also `make encryption-check`) looks at an
+installed release and **reports**; it never refuses an install and exits 0 whatever it finds.
+`--strict` (`make encryption-check ARGS=--strict`) exits 1 on any "NOT encrypted". It prints a
+table (item, state, how it was verified) and writes the same rows as JSON to `--json PATH`
+(default `$SUPPORTX_RUN_DIR/encryption-check.json`, else `~/.local/state/supportx/`), with stable
+state codes (`encrypted`, `encrypted_attested`, `not_encrypted`, `unknown`, `note`) for a future
+security-overview screen. It needs `kubectl` and `helm` with access to the release, and Python
+3.11+ (standard library only; on a developer machine it runs through the backend's uv
+environment). The installer's preflight (WP-014c) is to run it in report mode.
+
+| Row | How it is checked | States |
+|---|---|---|
+| Each volume claim of the namespace (database, SeaweedFS, NATS, ...) on k3s `local-path` | on the node, as root: the volume's directory to its block device (`findmnt`), then `lsblk -s` for a `crypt` (dm-crypt/LUKS) layer underneath | encrypted, or **NOT encrypted** (encrypt the disk: below); unknown when run off the node or without root |
+| Each volume claim on another StorageClass | the class's parameters: Amazon EBS, Ceph RBD and Longhorn with `encrypted: "true"` (encrypted) or `"false"` (NOT encrypted); Azure Disk and Google Persistent Disk are always encrypted by the platform (the provisioner is named) | anything else is unknown, unless attested |
+| Object storage | bundled SeaweedFS: the state of its volumes. External S3: `GetBucketEncryption` on the release's bucket, from a short-lived Job (below) | encrypted (the default algorithm named), NOT encrypted (no default encryption), unknown (no permission, bucket not found, the store does not answer) |
+| Files | a note: every file is also encrypted per tenant by the application before it reaches the store (ADR-028) | note |
+| Backups (`postgresql.cnpg.backup.enabled`) | the Barman Cloud target bucket the same way (in this release's SeaweedFS: its volumes), and whether the ObjectStore asks for `wal.encryption` and `data.encryption` | as above; attested with `encryptionByBucketPolicy` |
+
+**Attesting what the check cannot see.** EBS account-level default encryption, a SAN that
+encrypts its disks, and similar are invisible from the cluster. List such StorageClasses in the
+release's values; they then read "encrypted (attested)", never as verified, and only where the
+row would otherwise be "unknown" (a verified "NOT encrypted" stays):
+
+```yaml
+security:
+  encryptionAtRest:
+    attestedStorageClasses:
+      - {name: san-gold, reason: "the array encrypts every disk (change CHG-1234)"}
+```
+
+**The S3 Job.** One Job per bucket checked, named `<release>-encryption-check-<random>`, from
+the API's own image, with the S3 keys from the Secret the app or the backups already use (only
+through `valueFrom`: never in an argument, an env literal or a log). It asks for nothing but
+`GetBucketEncryption` and prints one line with the outcome and, on an error, its code. It has no
+service account token, gives up after 120 s, and is deleted when done
+(`ttlSecondsAfterFinished: 300` as well, if the delete never runs). Keys that may not call
+`GetBucketEncryption` give "unknown (no permission)", never a failure. `--no-job` skips it.
+
+### Encrypt the appliance's data disk (LUKS) before installing k3s
+
+On a k3s appliance the database, SeaweedFS and every other volume live under k3s's data
+directory (`/var/lib/rancher/k3s/storage`, or `<data-dir>/storage` when k3s's `data-dir` is
+set). Encrypt the disk that holds it with LUKS **before** installing k3s; encrypting it later
+means moving the data off and back.
+
+- **New VM or server (simplest):** in Ubuntu Server's installer, storage layout "Use an entire
+  disk", tick **Set up this disk as an LVM group** and **Encrypt the LVM group with LUKS**, and
+  keep the passphrase in your password manager. Every volume is then on the encrypted group.
+  Unattended reboots need the passphrase typed at the console, or a TPM-bound unlock
+  (`systemd-cryptenroll --tpm2-device=auto` on the LUKS partition).
+- **A second, empty data disk** (it is wiped; check the device name with `lsblk` first):
+  ```bash
+  sudo cryptsetup luksFormat --type luks2 /dev/sdb                     # CHECK the device
+  sudo cryptsetup open /dev/sdb sxdata
+  sudo mkfs.ext4 -L sxdata /dev/mapper/sxdata
+  echo "sxdata UUID=$(sudo blkid -s UUID -o value /dev/sdb) none luks,discard" | sudo tee -a /etc/crypttab
+  sudo mkdir -p /data && echo '/dev/mapper/sxdata /data ext4 defaults,noatime 0 2' | sudo tee -a /etc/fstab
+  sudo mount /data
+  ```
+  then `data-dir: /data/k3s` in `/etc/rancher/k3s/config.yaml` before installing k3s.
+- **Check after the install:** `sudo bash deploy/scripts/encryption-check.sh` on the node:
+  every volume row reads "encrypted", with the dm-crypt layer named.
+
+k3s's own Secrets are encrypted in its datastore separately (`secrets-encryption: true`, as the
+staging runbook and the k3d clusters set).
+
+## Upgrade notes
+
+No release-notes file exists yet (WP-014c); notes for upgrading an existing install go here.
+
+- **Backups: `postgresql.cnpg.backup.encryption` now defaults to `auto`** (REQ-SEC-039 AC3).
+  Existing installs see no change: in this release's SeaweedFS `auto` requests nothing (as
+  before), with `encryptionByBucketPolicy: true` it requests nothing (as before), and an explicit
+  value is kept. Only an outside target with neither set, which the chart used to refuse, now
+  renders with `AES256`. Turning SSE on or changing it affects **new backup objects only**:
+  Barman Cloud passes it as an upload header for WAL archiving and base backups (`--encryption`
+  in `barman-cloud-wal-archive` and `barman-cloud-backup`; the restore commands take no such
+  option), and S3 decrypts server-side encryption on read, so existing backups stay restorable
+  with the same credentials. Sources: Barman Cloud plugin v0.15.1 (our pinned chart 0.8.1)
+  through `github.com/cloudnative-pg/barman-cloud` v0.6.0, whose `encryption` field is "Whenever
+  to force the encryption of files (if the bucket is not already configured for that)",
+  allowed `AES256` and `aws:kms` (`pkg/api/config.go`), added only in `pkg/backup/backup.go` and
+  `pkg/archiver/command.go`, never in `pkg/restorer`; AWS, "Protecting data with server-side
+  encryption": "As long as you authenticate your request and you have access permissions, there
+  is no difference in the way you access encrypted or unencrypted objects", and a changed
+  default encryption leaves "the encryption type of the existing Amazon S3 objects" unchanged
+  (<https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html>).
 
 ## Observability
 
@@ -790,14 +953,30 @@ Operator installed the chart creates a PodMonitor; otherwise pods carry `prometh
 annotations. Dashboards, alerts and the on-prem monitoring bundle (VictoriaMetrics, VictoriaLogs,
 Jaeger, Perses) come with WP-014b.
 
+### Monitoring (on-prem)
+
+On-prem installs add a second chart, `deploy/helm/supportx-monitoring`, in its own namespace
+(`supportx-monitoring`). SaaS doesn't install it. See its
+[README](../deploy/helm/supportx-monitoring/README.md) for the install command.
+
+**In this release:** VictoriaMetrics single-node (open-source image, 30 days by default)
+scrapes the SupportX pods, Keycloak, CloudNativePG, NATS and Valkey. It discovers them through
+namespaced Roles only, and its NetworkPolicies limit what it may reach. The alert rules ship as
+data, each with a section in [runbooks/alerts.md](runbooks/alerts.md), but **nothing evaluates
+them or sends alerts yet**.
+
+**Next:** vmalert and Alertmanager, once the product owner has answered A1 and A3. Then a
+nightly k3d fault test that proves the alerts fire. After Release 1: logs (VictoriaLogs),
+dashboards (Perses) and traces (Jaeger).
+
 ## CI
 
 | Workflow | When | What |
 |---|---|---|
-| CI › `chart` | every PR | `make chart-lint`: helm lint, render for 5 profile variants, kubeconform (Kubernetes 1.36 + CRD schemas), golden single-node render |
+| CI › `chart` | every PR | `make chart-lint`: helm lint, render for 5 profile variants, kubeconform (Kubernetes 1.36 + CRD schemas), golden single-node render; the monitoring chart (`supportx-monitoring`) for its single-node, ha and ci profiles with its own golden file, guards, air-gap render and alert-rule check |
 | Security › `trivy` | every PR, push, nightly | filesystem scan incl. the Dockerfiles and the rendered single-node manifests (misconfigurations) |
 | Cluster › `images` | PRs touching `deploy/` or the Makefile, nightly | build both images (not pushed), Trivy gate (fixable HIGH/CRITICAL fail), CycloneDX SBOMs as artifacts |
-| Cluster › `smoke` | same | k3d with the pinned k3s, `make deploy-dev` (incl. `helm test`), public routes through the gateway |
+| Cluster › `smoke` | same | k3d with the pinned k3s, `make deploy-dev` (incl. `helm test`), public routes through the gateway, TLS 1.1 refused at Traefik's HTTPS entry point (`make cluster-tls-check`) |
 | Cluster › `e2e` | nightly, on demand | everything above, then every Playwright journey against the cluster |
 | Cluster › `ha-smoke` | nightly, on demand, PRs labelled `full-ci` | a four-node k3d cluster with `values-ha.yaml`. The bring-up gives CoreDNS two copies on different nodes and runs the HA preflight (strict). First the Valkey master is killed (the session survives, no split brain). Then the node with the promoted Valkey master is stopped (`make cluster-ha-valkey-node-loss`): Sentinel promotes again within 60 s, the session writes again, the old master returns as a replica. The same again in the worst case, forced by the test (`make cluster-ha-valkey-node-loss-dns`): the stopped node holds the Valkey master and a CoreDNS copy. Then, once the whole release has settled and the Valkey master is moved off it, the agent with PostgreSQL's primary is stopped (`make cluster-ha-node-loss`): a standby is promoted, the session writes again (each write may take 20 s), and the node rejoins as a standby. Then one node with both PostgreSQL's primary and the Valkey master, placed so by the test, is stopped (`make cluster-ha-combined-node-loss`): the session writes again within the budget, and the measured time is a notice on the run and a line in the job summary. Then the node with SeaweedFS's raft leader and a volume server is stopped (`make cluster-ha-objects-node-loss`, D-166; the test hands the leadership to an agent without the database primary or the Valkey master): 20 attachments uploaded before still download intact and 5 new ones upload within 60 s, and after the return `volume.fix.replication` brings every volume back to two copies. Then the k3s server restarts (`make cluster-ha-dns-restart`): CoreDNS keeps two copies on two nodes and its anti-affinity |
 
@@ -806,6 +985,7 @@ Jaeger, Perses) come with WP-014b.
 | Runbook | What for |
 |---|---|
 | [restore.md](runbooks/restore.md) | Restore the database to a chosen moment from its backups (WP-014b) |
+| [alerts.md](runbooks/alerts.md) | What each monitoring alert means, the first checks and the likely fixes (WP-014b) |
 | [staging-laptop.md](runbooks/staging-laptop.md) | Staging on a spare laptop: OS, k3s, first install, the nightly pull-based upgrade (D-169) |
 
 ## Upgrading an existing install: the sign-in clients' fixed IDs

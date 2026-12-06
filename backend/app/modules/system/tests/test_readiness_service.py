@@ -2,6 +2,7 @@ import asyncio
 import time
 
 import pytest
+from prometheus_client import REGISTRY
 
 from app.modules.system.domain.readiness import (
     CheckStatus,
@@ -96,3 +97,28 @@ async def test_informational_checks_are_reported_but_never_block_readiness() -> 
         FailureReason.NOT_RUNNING,
         False,
     )
+
+
+def _degraded(dependency: str) -> float | None:
+    return REGISTRY.get_sample_value("supportx_ready_degraded", {"dependency": dependency})
+
+
+async def test_the_degraded_gauge_follows_each_informational_check() -> None:
+    """WP-014b: `supportx_ready_degraded{dependency="keycloak"}` mirrors /ready's `degraded`."""
+    service = ReadinessService(
+        [FakeProbe("postgres")],
+        informational=[FakeProbe("keycloak", ConnectionRefusedError()), FakeProbe("outbox_relay")],
+        timeout=1.0,
+    )
+    report = await service.check()
+    assert report.ready
+    assert report.degraded == ["keycloak"]
+    assert _degraded("keycloak") == 1.0
+    assert _degraded("outbox_relay") == 0.0
+    assert _degraded("postgres") is None  # critical checks are /ready's status, not degraded
+
+    back = ReadinessService(
+        [FakeProbe("postgres")], informational=[FakeProbe("keycloak")], timeout=1.0
+    )
+    await back.check()
+    assert _degraded("keycloak") == 0.0

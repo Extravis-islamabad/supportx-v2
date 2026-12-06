@@ -65,6 +65,9 @@ class MonitoringConnection(TenantEntity):
     webhook_previous_until: Mapped[datetime | None]
     problems_cursor: Mapped[str | None] = mapped_column(String(200))
     problems_read_at: Mapped[datetime | None]
+    # REQ-INT-047 (0228): links to the same item in MonetX, set by the admin; None shows none.
+    problem_url_template: Mapped[str | None] = mapped_column(String(1000))
+    device_url_template: Mapped[str | None] = mapped_column(String(1000))
 
 
 def _connection_fk(table: str) -> ForeignKeyConstraint:

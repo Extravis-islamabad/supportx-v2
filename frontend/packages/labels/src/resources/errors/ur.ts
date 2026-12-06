@@ -261,6 +261,8 @@ export const ur: LabelResource = {
   'errors.currency_change_needs_confirmation':
     'بنیادی کرنسی بدلنے کے لیے تصدیق درکار ہے: پہلے سے درج رقمیں پرانی کرنسی میں رہیں گی۔',
   'errors.custom_field_entity_not_found': 'اس قسم کے ریکارڈ کے لیے اپنی مرضی کے خانے دستیاب نہیں۔',
+  'errors.custom_field_in_automation':
+    'جب تک آٹومیشن اسے استعمال کر رہی ہے یہ فیلڈ حساس نہیں بنائی جا سکتی: {{names}} (کل {{total}})۔ پہلے اسے ان اصولوں سے ہٹائیں۔',
   'errors.custom_field_in_use':
     'ریکارڈز میں اس خانے کی قدریں موجود ہیں۔ پرانے ریکارڈز پر رکھنے کے لیے اسے ریٹائر کریں، یا ہٹا دیں: پرانی قدریں تاریخچے میں رہیں گی۔',
   'errors.custom_field_limit_reached':
@@ -429,6 +431,8 @@ export const ur: LabelResource = {
   'errors.field.audience_rule_duplicate': 'یہ اصول پہلے ہی فہرست میں ہے۔',
   'errors.field.auto_close_needs_notifications':
     'خودکار بندش کے لیے درخواست گزاروں کو اطلاعات درکار ہیں: ابھی کوئی ذریعہ درخواست گزاروں کو حل کی اطلاع نہیں دے سکتا۔',
+  'errors.field.automation_field_sealed':
+    'آٹومیشن یہ فیلڈ استعمال نہیں کر سکتی: اس کی قدریں مہر بند ہیں، اور اصول انہیں کھلا رکھے گا۔',
   'errors.field.before_publish': 'ختم کرنے کا وقت شائع کرنے کے بعد ہونا چاہیے۔',
   'errors.field.before_start': 'اختتام آغاز سے پہلے نہیں ہو سکتا۔',
   'errors.field.below_minimum': 'کم از کم {{min}} ہے۔',
@@ -439,6 +443,8 @@ export const ur: LabelResource = {
   'errors.field.brand_image_too_small': 'یہ تصویر بہت چھوٹی ہے: ہر طرف کم از کم 16 پکسل۔',
   'errors.field.brand_image_unreadable':
     'یہ تصویر پڑھی نہیں جا سکی۔ PNG، JPEG، WebP یا ICO فائل استعمال کریں۔',
+  'errors.field.breach_reason_required':
+    'ایس ایل اے کی خلاف ورزی ہوئی: حل کرنے سے پہلے وجہ بتائیں۔',
   'errors.field.bucket_not_allowed':
     'صرف تاریخ والی فیلڈز کو دن، ہفتے یا مہینے کے مطابق گروپ کیا جا سکتا ہے۔',
   'errors.field.bucket_required':
@@ -557,6 +563,7 @@ export const ur: LabelResource = {
   'errors.field.end_before_start': 'اختتامی تاریخ آغاز کی تاریخ سے پہلے ہے۔',
   'errors.field.end_or_duration_required': 'اختتامی وقت یا دورانیہ درج کریں۔',
   'errors.field.english_label_required': 'انگریزی نام ضروری ہے۔',
+  'errors.field.english_required': 'کم از کم انگریزی نام دیں۔',
   'errors.field.english_text_required':
     'انگریزی متن شامل کریں: جہاں ترجمہ نہ ہو وہاں یہی دکھایا جاتا ہے۔',
   'errors.field.erasure_confirm_name_mismatch':
@@ -666,6 +673,8 @@ export const ur: LabelResource = {
   'errors.field.kind_changed':
     'اس سوال کی قسم بدل گئی ہے۔ پرانے جوابات پرانی قسم کے لیے دیے گئے تھے۔',
   'errors.field.languages_invalid': 'انگریزی ہمیشہ دستیاب ہے؛ عربی اور اردو میں سے بھی چنیں۔',
+  'errors.field.last_breach_reason':
+    'وجوہات پوچھے جانے کے دوران یہ آخری پیش کی جانے والی وجہ ہے: پہلے پوچھنا بند کریں، یا ایک اور شامل کریں۔',
   'errors.field.last_value': 'کم از کم ایک قدر استعمال میں رہنی چاہیے۔',
   'errors.field.level_does_nothing':
     'یہ درجہ نہ کسی کو بتاتا ہے نہ کچھ کرتا ہے۔ وصول کنندگان یا کوئی کارروائی شامل کریں۔',
@@ -708,6 +717,8 @@ export const ur: LabelResource = {
   'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
+  'errors.field.monitoring_link_template_invalid':
+    'اس کنکشن کے MonetX پر (اسی ہوسٹ اور پورٹ کے ساتھ) ایسا پتہ درج کریں جو https:// یا http:// سے شروع ہو، اس میں صارف نام نہ ہو، اور صرف دکھایا گیا پلیس ہولڈر ہو۔',
   'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
   'errors.field.monitoring_policy_template_required':
     'پالیسی فعال کرنے سے پہلے واقعے کا سانچہ منتخب کریں۔',
@@ -723,6 +734,8 @@ export const ur: LabelResource = {
   'errors.field.name_taken': 'یہ نام پہلے سے استعمال میں ہے۔',
   'errors.field.needs_collapsible': 'صرف سمیٹا جانے والا حصہ بند حالت میں شروع ہو سکتا ہے۔',
   'errors.field.needs_scheduled_start': 'آغاز سے پہلے یاد دہانی کے لیے طے شدہ آغاز ضروری ہے۔',
+  'errors.field.no_breach_reasons':
+    'پہلے خلاف ورزی کی ایک وجہ شامل کریں: انتخاب کے لیے کوئی وجہ نہ ہو تو خلاف ورزی والے ریکارڈ حل نہیں ہو سکیں گے۔',
   'errors.field.no_default_allowed': 'اس فیلڈ کی ابتدائی قدر نہیں ہو سکتی۔',
   'errors.field.no_technician': 'اس درخواست پر ابھی کسی کو مقرر نہیں کیا گیا۔',
   'errors.field.not_a_field': 'اس قسم کے لیے یہ فیلڈ موجود نہیں۔',
@@ -970,6 +983,7 @@ export const ur: LabelResource = {
   'errors.field.unknown_reference': 'یہاں بتایا گیا کوئی شخص یا گروپ اب موجود نہیں۔',
   'errors.field.unknown_role': 'یہ کردار یہاں موجود نہیں۔ فہرست میں سے کوئی منتخب کریں۔',
   'errors.field.unknown_section': 'اس فارم میں یہ حصہ نہیں ہے۔',
+  'errors.field.unknown_site': 'ایسی سائٹ منتخب کریں جو موجود ہو اور استعمال میں ہو۔',
   'errors.field.unknown_sort_field': 'فہرست کو اس فیلڈ کے لحاظ سے ترتیب نہیں دیا جا سکتا۔',
   'errors.field.unknown_stage': 'اس قسم میں ایسا کوئی مرحلہ نہیں۔',
   'errors.field.unknown_time_zone': 'فہرست سے ٹائم زون منتخب کریں۔',
