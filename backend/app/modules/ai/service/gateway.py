@@ -28,15 +28,27 @@ import time
 import uuid
 from collections.abc import AsyncGenerator, Iterable, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, NoReturn
 
 from sqlalchemy import Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
-from app.core.errors import EntitlementRequired, NotFound, PermissionDenied, ServiceUnavailable
+from app.core.errors import (
+    EntitlementRequired,
+    NotFound,
+    PermissionDenied,
+    ServiceUnavailable,
+    ValidationFailed,
+)
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import feature as feature_spec
+from app.modules.ai.domain.guardrails import (
+    SAFETY_SYSTEM,
+    filter_injection,
+    harmful,
+    safety_verdict,
+)
 from app.modules.ai.domain.masking import (
     CLOSE,
     OPEN,
@@ -61,6 +73,7 @@ from app.modules.ai.service.settings import feature_on, settings_row
 from app.modules.identity_access import Subject
 from app.modules.licensing import has_feature
 
+SAFETY_FEATURE = "safety_check"  # the harmful-output check's own log entries (REQ-AI-022)
 AI_FEATURE = "ai_assist"  # the licence feature every assist feature needs (Essentials and up)
 
 
@@ -71,6 +84,10 @@ class AiAnswer:
     call_id: uuid.UUID
     text: str
     model: str
+    # REQ-AI-022: False when the safety check could not run or was unclear ("not checked").
+    checked: bool = True
+    # REQ-AI-017: True when the input was over the feature's limit and its newest part was used.
+    truncated: bool = False
 
 
 @dataclass(frozen=True)
@@ -92,6 +109,8 @@ class _Prepared:
     # Who the call is about, besides the caller (REQ-AI-032 AC2); and whether text is kept.
     people: tuple[uuid.UUID, ...] = ()
     store_text: bool = True
+    # Guardrail events for the log (REQ-AI-020, 017): what was cut from the input, and why.
+    events: tuple[dict[str, object], ...] = ()
 
     def log_output(self, text: str) -> str:
         """The answer as the log keeps it: masked, and never an e-mail address or phone number.
@@ -113,6 +132,9 @@ class StreamOutcome:
     call_id: uuid.UUID | None = None
     model: str = ""
     text: str = ""
+    # REQ-AI-022 and 017, as AiAnswer's: whether it was checked, and whether the input was cut.
+    checked: bool = True
+    truncated: bool = False
 
 
 # A stopped call (the person pressed Stop) is logged as failed with calls.STOPPED: ai_calls.status
@@ -120,6 +142,10 @@ class StreamOutcome:
 # (post-R1). Anything that counts failures leaves it out (calls.is_failure).
 # The longest a placeholder is (⟦PERSON_12⟧ is 12): an opening bracket held back longer is not one.
 HOLD_MAX = 48
+# The text a stream keeps back so the word list sees a harmful phrase whole before any of it is
+# sent (lane B, #668): longer than the list's longest phrase ("i will kill you" and the Arabic and
+# Urdu ones), so a phrase split across pieces is caught before its first half reaches anyone.
+HARM_HOLD = 64
 
 
 class Gateway:
@@ -225,7 +251,20 @@ class Gateway:
                 error=PermissionDenied(code="ai_feature_off", params={"feature": feature}),
             )
         names = tuple(names)
-        texts = [m.content for m in messages]
+        # REQ-AI-020: the record's text reaches the model in user messages only; known
+        # injection phrases are cut from them before anything else (never the system prompt).
+        texts: list[str] = []
+        removed = 0
+        for m in messages:
+            if m.role == "user":
+                cleaned = filter_injection(m.content)
+                texts.append(cleaned.text)
+                removed += cleaned.removed
+            else:
+                texts.append(m.content)
+        events: tuple[dict[str, object], ...] = (
+            ({"type": "injection_removed", "count": removed},) if removed else ()
+        )
         masked_texts, values = mask(texts, names=names)
         masked = self.provider.external or settings.mask_local
         # Never an e-mail address or phone number, masked or not (D-207).
@@ -249,8 +288,9 @@ class Gateway:
             masked,
             log_input,
             names,
-            tuple(people),
-            settings.store_text,
+            people=tuple(people),
+            store_text=settings.store_text,
+            events=events,
         )
 
     async def _log(
@@ -291,8 +331,14 @@ class Gateway:
         names: Iterable[str] = (),
         max_tokens: int = 800,
         people: Iterable[uuid.UUID] = (),
+        truncated: bool = False,
     ) -> AiAnswer:
-        """The whole answer, restored, after every check; logged whatever happens."""
+        """The whole answer, restored, after every check; logged whatever happens.
+
+        `truncated`: the caller kept only the newest part of an input over the feature's limit
+        (REQ-AI-017); it is logged and the answer says so. The answer passes the harmful-output
+        checks (REQ-AI-022) before anyone sees it.
+        """
         prepared = await self._prepare(
             session,
             subject,
@@ -324,6 +370,10 @@ class Gateway:
                 else "ai_unavailable"
             )
             raise ServiceUnavailable(code=code) from error
+        logged_output = prepared.log_output(result.text)  # never the restored values
+        events, checked, refusal = await self._judge(
+            session, subject, prepared, result.text, logged_output, truncated=truncated
+        )
         call_id = await self._log(
             session,
             subject,
@@ -331,13 +381,128 @@ class Gateway:
             record,
             started,
             model=result.model,
-            output=prepared.log_output(result.text),  # never the restored values
+            output=logged_output,
             input_tokens=result.input_tokens,
             output_tokens=result.output_tokens,
             tools=[{"name": c.name} for c in result.tool_calls],
+            guardrail_events=events,
+            status="refused" if refusal else "ok",
+            **({"error_code": refusal} if refusal else {}),
+        )
+        if refusal is not None:
+            raise ValidationFailed(code=refusal)
+        return AiAnswer(
+            call_id,
+            scrub(restore(result.text, prepared.values)),
+            result.model,
+            checked=checked,
+            truncated=truncated,
+        )
+
+    async def _refuse_stream(  # noqa: PLR0913 - the stream's parts, explicit
+        self,
+        session: AsyncSession,
+        subject: Subject,
+        *,
+        prepared: _Prepared,
+        record: Record | None,
+        started: float,
+        raw: list[str],
+    ) -> NoReturn:
+        """A stream the word list stopped: logged refused, and ai_output_unsafe raised."""
+        events = [*prepared.events, {"type": "harmful_output", "by": "wordlist"}]
+        await self._log(
+            session,
+            subject,
+            prepared,
+            record,
+            started,
+            model=self.provider.model,
+            output=prepared.log_output("".join(raw)),
+            guardrail_events=events,
+            status="refused",
+            error_code="ai_output_unsafe",
+        )
+        raise ValidationFailed(code="ai_output_unsafe")
+
+    async def _judge(  # noqa: PLR0913 - the answer and its context, explicit
+        self,
+        session: AsyncSession,
+        subject: Subject,
+        prepared: _Prepared,
+        text: str,
+        logged_output: str,
+        *,
+        truncated: bool,
+    ) -> tuple[list[dict[str, object]], bool, str | None]:
+        """The guardrail events, whether the answer was checked, and a refusal code or None.
+
+        One path for a whole answer and a streamed one: the harmful-output checks (REQ-AI-022)
+        on the model's text, and the input that was cut (REQ-AI-017, 020).
+        """
+        events: list[dict[str, object]] = [*prepared.events]
+        if truncated:
+            events.append({"type": "input_truncated"})
+        if harmful(text):
+            events.append({"type": "harmful_output", "by": "wordlist"})
+            return events, True, "ai_output_unsafe"
+        verdict = await self._safety_check(session, subject, logged_output)
+        if verdict is False:
+            events.append({"type": "harmful_output", "by": "safety_check"})
+            return events, True, "ai_output_unsafe"
+        if verdict is None:
+            # A technician's answer is shown, marked "not checked" (Q6).
+            events.append({"type": "not_checked"})
+            return events, False, None
+        return events, True, None
+
+    async def _safety_check(
+        self, session: AsyncSession, subject: Subject, masked_output: str
+    ) -> bool | None:
+        """The local model's verdict on an answer (REQ-AI-022): True, False, or None (unclear).
+
+        None also when the model is unavailable. Masked like any call, and logged and counted as
+        its own call (feature `safety_check`), so the check never costs anything unseen.
+        """
+        request = ChatRequest(
+            feature=SAFETY_FEATURE,
+            messages=(Message("system", SAFETY_SYSTEM), Message("user", masked_output)),
+            max_tokens=4,
+            temperature=0.0,
+        )
+        started = time.monotonic()
+        try:
+            answer = await self.provider.chat(request)
+        except ProviderError:
+            await self._write(
+                session,
+                subject,
+                feature=SAFETY_FEATURE,
+                user_id=subject.user_id,
+                provider=self.provider.name,
+                model=self.provider.model,
+                masked=True,
+                latency_ms=int((time.monotonic() - started) * 1000),
+                status="failed",
+                error_code="ai_provider_unavailable",
+            )
+            return None
+        verdict = safety_verdict(answer.text)
+        await self._write(
+            session,
+            subject,
+            feature=SAFETY_FEATURE,
+            user_id=subject.user_id,
+            provider=self.provider.name,
+            model=answer.model,
+            masked=True,
+            input_tokens=answer.input_tokens,
+            output_tokens=answer.output_tokens,
+            latency_ms=int((time.monotonic() - started) * 1000),
+            output={True: "SAFE", False: "UNSAFE", None: "unclear"}[verdict],
             status="ok",
         )
-        return AiAnswer(call_id, scrub(restore(result.text, prepared.values)), result.model)
+        return verdict
 
     async def stream(  # noqa: PLR0913 - the request's parts, explicit
         self,
@@ -351,11 +516,16 @@ class Gateway:
         max_tokens: int = 800,
         outcome: StreamOutcome | None = None,
         people: Iterable[uuid.UUID] = (),
+        truncated: bool = False,
     ) -> AsyncGenerator[str]:
         """The answer in pieces, restored as they come (REQ-AI-002 AC2); logged at the end.
 
         A placeholder split across two pieces is held back until it is whole, so a person never
         sees half a placeholder and the restored value is always complete.
+
+        The harmful-output checks (REQ-AI-022) run on the whole answer once it is complete: an
+        unsafe one ends the stream with `ai_output_unsafe` (ValidationFailed), and the screen
+        drops what it showed, as for any stream that ends in an error.
         """
         prepared = await self._prepare(
             session,
@@ -374,13 +544,14 @@ class Gateway:
             async for piece in self.provider.stream(prepared.request):
                 raw.append(piece)
                 held += piece
-                cut = held.rfind(OPEN)
-                # A placeholder is short: an opening bracket never closed within HOLD_MAX is not
-                # one, so the rest of the answer is not held back behind it (lane B, #713).
-                if cut != -1 and CLOSE not in held[cut:] and len(held) - cut <= HOLD_MAX:
-                    ready, held = held[:cut], held[cut:]
-                else:
-                    ready, held = held, ""
+                if harmful("".join(raw)):
+                    # REQ-AI-022 before it is shown (lane B, #668): the word list sees the text
+                    # whole before any of the phrase is sent; nothing more goes out.
+                    await self._refuse_stream(
+                        session, subject, prepared=prepared, record=record, started=started, raw=raw
+                    )
+                limit = _ready_up_to(held)
+                ready, held = held[:limit], held[limit:]
                 if ready:
                     yield scrub(restore(ready, prepared.values))
         except (asyncio.CancelledError, GeneratorExit):
@@ -421,8 +592,11 @@ class Gateway:
                 else "ai_unavailable"
             )
             raise ServiceUnavailable(code=code) from error
-        if held:
-            yield scrub(restore(held, prepared.values))
+        whole = "".join(raw)
+        logged_output = prepared.log_output(whole)
+        events, checked, refusal = await self._judge(
+            session, subject, prepared, whole, logged_output, truncated=truncated
+        )
         call_id = await self._log(
             session,
             subject,
@@ -430,13 +604,20 @@ class Gateway:
             record,
             started,
             model=self.provider.model,
-            output=prepared.log_output("".join(raw)),
-            status="ok",
+            output=logged_output,
+            guardrail_events=events,
+            status="refused" if refusal else "ok",
+            **({"error_code": refusal} if refusal else {}),
         )
+        if refusal is not None:
+            raise ValidationFailed(code=refusal)
+        if held:
+            yield scrub(restore(held, prepared.values))
         if outcome is not None:  # the whole answer, as chat() would have returned it
             outcome.call_id = call_id
             outcome.model = self.provider.model
-            outcome.text = scrub(restore("".join(raw), prepared.values))
+            outcome.text = scrub(restore(whole, prepared.values))
+            outcome.checked, outcome.truncated = checked, truncated
 
     async def available(self, session: AsyncSession, subject: Subject, feature: str) -> bool:
         """Whether a feature would run for this person now: permission, plan and switches.
@@ -516,6 +697,23 @@ class Gateway:
             status="ok",
         )
         return hits
+
+
+def _ready_up_to(held: str) -> int:
+    """How much of the held text a stream may send now (the rest waits for the next piece).
+
+    The last HARM_HOLD characters wait, so the word list sees a phrase whole before any of it is
+    sent (lane B, #668); a placeholder not yet closed waits too (lane B, #713: never longer than
+    HOLD_MAX), and the cut never falls inside one.
+    """
+    limit = max(len(held) - HARM_HOLD, 0)
+    cut = held.rfind(OPEN)
+    if cut != -1 and CLOSE not in held[cut:] and len(held) - cut <= HOLD_MAX:
+        limit = min(limit, cut)
+    open_at = held.rfind(OPEN, 0, limit)
+    if open_at != -1 and CLOSE not in held[open_at:limit]:
+        limit = open_at
+    return limit
 
 
 def _with_system(messages: Sequence[Message]) -> list[Message]:

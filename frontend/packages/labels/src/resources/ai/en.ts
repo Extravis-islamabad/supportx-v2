@@ -1,5 +1,9 @@
 // ai labels (see ../README.md). English is the reference.
 export const en = {
+  'ai.guard.input_limit_one': 'Reads up to 1 character; past that, the most recent part',
+  'ai.guard.input_limit_other': 'Reads up to {{count}} characters; past that, the most recent part',
+  'ai.guard.not_checked': 'Not checked for harmful content',
+  'ai.guard.truncated': 'Based on the most recent part',
   'ai.in_progress': 'Writing…',
   'ai.notice.can_be_wrong': 'AI can be wrong. Check it before you rely on it.',
   'ai.stop': 'Stop',

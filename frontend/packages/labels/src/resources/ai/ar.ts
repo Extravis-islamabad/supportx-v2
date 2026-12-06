@@ -2,6 +2,14 @@ import type { LabelResource } from '../en';
 
 // ai labels (see ../README.md).
 export const ar: LabelResource = {
+  'ai.guard.input_limit_few': 'يقرأ حتى {{count}} أحرف؛ وبعد ذلك الجزء الأحدث',
+  'ai.guard.input_limit_many': 'يقرأ حتى {{count}} حرفًا؛ وبعد ذلك الجزء الأحدث',
+  'ai.guard.input_limit_one': 'يقرأ حتى حرف واحد؛ وبعد ذلك الجزء الأحدث',
+  'ai.guard.input_limit_other': 'يقرأ حتى {{count}} حرف؛ وبعد ذلك الجزء الأحدث',
+  'ai.guard.input_limit_two': 'يقرأ حتى حرفين؛ وبعد ذلك الجزء الأحدث',
+  'ai.guard.input_limit_zero': 'لا يقرأ أي حرف',
+  'ai.guard.not_checked': 'لم يُفحص بحثًا عن محتوى ضار',
+  'ai.guard.truncated': 'مبني على الجزء الأحدث',
   'ai.in_progress': 'جارٍ الكتابة…',
   'ai.notice.can_be_wrong': 'قد يخطئ الذكاء الاصطناعي. تحقّق منه قبل الاعتماد عليه.',
   'ai.stop': 'إيقاف',

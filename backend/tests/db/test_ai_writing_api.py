@@ -263,7 +263,9 @@ async def test_a_streamed_draft_comes_in_pieces_with_its_call_last(world: World)
     )  # fmt: skip
     assert streamed.status_code == 200, streamed.text
     lines = [json.loads(x) for x in streamed.text.splitlines() if x.strip()]
-    assert len([x for x in lines if "t" in x]) > 1
+    # A short answer may come as one piece: the stream holds its last 64 characters back for the
+    # word list (REQ-AI-022, #668) and sends them at the end. The words arrive whole, the call last.
+    assert "".join(x["t"] for x in lines if "t" in x).startswith("[reply_draft]")
     assert lines[-1]["done"] is True
     assert len(lines[-1]["call_id"]) == 36  # for the outcome (accepted, edited, discarded)
     refused = await world.call(
@@ -331,7 +333,10 @@ async def test_d207_no_prompt_holds_an_email_or_phone_masked_or_not(
                 "POST", method_path, a, a.tech_a, json=body, headers=CONSOLE
             )
             assert answered.status_code == 200, answered.text
-    assert len(seen) == 8
+    # 8 answers, each followed by its own harmful-output check (REQ-AI-022): every request the
+    # model gets is checked, the checks' prompts included.
+    assert len([r for r in seen if r.feature != "safety_check"]) == 8
+    assert len([r for r in seen if r.feature == "safety_check"]) == 8
     for request in seen:
         for message in request.messages:
             for value in CONTACT_VALUES:

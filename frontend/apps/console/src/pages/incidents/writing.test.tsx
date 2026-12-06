@@ -27,6 +27,7 @@ const settings = (off: string[] = []): AiSettings => ({
     code,
     area: 'writing' as const,
     enabled: !off.includes(code),
+    input_limit: 24000,
   })),
   provider: { name: 'fake', model: 'qwen3-4b', external: false },
 });
@@ -44,7 +45,16 @@ function wrap(node: ReactNode) {
   );
 }
 
-function api(off: string[] = [], { aiAccess = true }: { aiAccess?: boolean } = {}) {
+const DRAFTED = [
+  { t: 'We are testing the fix.\n\n' },
+  { t: 'Please try <again> tomorrow.' },
+  { done: true, model: 'qwen3-4b', call_id: CALL, checked: true, truncated: false },
+];
+
+function api(
+  off: string[] = [],
+  { aiAccess = true, lines = DRAFTED }: { aiAccess?: boolean; lines?: object[] } = {},
+) {
   const me = fakeSession({ roles: ['technician'] });
   const fake = consoleApi({
     me: aiAccess
@@ -54,11 +64,7 @@ function api(off: string[] = [], { aiAccess = true }: { aiAccess?: boolean } = {
       'GET /api/v1/ai/settings': { body: settings(off) },
       // Streamed (AI-quality PR 2): the words as the model writes them, the call last.
       [`POST /api/v1/ai/writing/incident/${RECORD}/stream`]: {
-        ndjson: [
-          { t: 'We are testing the fix.\n\n' },
-          { t: 'Please try <again> tomorrow.' },
-          { done: true, model: 'qwen3-4b', call_id: CALL },
-        ],
+        ndjson: lines,
       },
       [`POST /api/v1/ai/calls/${CALL}/outcome`]: { status: 204 },
     },
@@ -112,6 +118,47 @@ describe('writing help', () => {
         outcome: 'accepted',
       });
     });
+  });
+
+  it('REQ-AI-022: a streamed draft that fails the harmful-output check leaves nothing on screen', async () => {
+    api([], {
+      lines: [{ t: 'Something the check refuses' }, { error: 'ai_output_unsafe' }],
+    });
+    render(
+      wrap(
+        <WritingHelp recordId={RECORD} kind="reply" html="" insert={vi.fn()} replace={vi.fn()} />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Say something' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    await waitFor(() => {
+      expect(document.body.textContent).not.toContain('Something the check refuses');
+    });
+    expect(screen.queryByTestId('writing-help-insert')).toBeNull(); // nothing to insert
+  });
+
+  it('REQ-AI-017: a draft over the input limit says it read the most recent part', async () => {
+    api([], {
+      lines: [
+        { t: 'A draft.' },
+        { done: true, model: 'qwen3-4b', call_id: CALL, checked: false, truncated: true },
+      ],
+    });
+    render(
+      wrap(
+        <WritingHelp recordId={RECORD} kind="reply" html="" insert={vi.fn()} replace={vi.fn()} />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Draft it' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    expect(await screen.findByTestId('writing-help-truncated')).toBeTruthy();
+    expect(screen.getByTestId('writing-help-not-checked')).toBeTruthy(); // REQ-AI-022 Q6
   });
 
   it('improving the typed text: translate needs a language; Discard is recorded', async () => {

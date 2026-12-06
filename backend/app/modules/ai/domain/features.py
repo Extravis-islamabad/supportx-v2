@@ -35,6 +35,9 @@ class FeatureSpec:
     area: AiArea
     permission: str  # the record permission the feature works under (incidents.reply ...)
     ai_permission: str | None = None  # the AI access a role must give (REQ-AI-028)
+    # REQ-AI-017: the input a feature reads, in characters; over it, the newest part is kept and
+    # the answer says so. Shown on the settings page.
+    input_limit: int = 24_000
 
     @property
     def permissions(self) -> tuple[str, ...]:
@@ -66,3 +69,11 @@ INDEX_FEATURE = "possible_duplicates"
 def feature(code: str) -> FeatureSpec | None:
     """The feature with this code, or None."""
     return BY_CODE.get(code)
+
+
+def input_limit(code: str) -> int:
+    """A feature's stated input limit (characters); the default for an unknown code."""
+    found = BY_CODE.get(code)
+    return (
+        found.input_limit if found is not None else FeatureSpec("", AiArea.WRITING, "").input_limit
+    )
