@@ -1,9 +1,10 @@
 import {
+  useCatalogItemNames,
   useCustomFields,
   useIncidentCatalogue,
   useIncidentCategories,
+  useSlaBreachReasons,
   useStructure,
-  useCatalogItemNames,
   useUsers,
   type CustomField,
   type ReportField,
@@ -165,6 +166,8 @@ export function useReportWords(result?: ReportResult): ReportWords {
   const itemIds = referenceIds(result, 'catalog_item');
   const itemNames = useCatalogItemNames(itemIds);
   const items = new Map((itemNames.data ?? []).map((i) => [i.id, i.names]));
+  // REQ-SLA-021 AC3: breach reasons, disabled ones too (they still name old records').
+  const breachReasons = useSlaBreachReasons(referenceIds(result, 'sla_breach_reason').length > 0);
   const customFields = custom.data ?? [];
   const number = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat(intlLocale, { style: 'percent', maximumFractionDigits: 1 });
@@ -190,6 +193,10 @@ export function useReportWords(result?: ReportResult): ReportWords {
           : undefined;
       case 'user':
         return people.get(id);
+      case 'sla_breach_reason': {
+        const found = breachReasons.data?.find((r) => r.id === id);
+        return found === undefined ? undefined : (found.labels[locale] ?? found.labels.en);
+      }
       case 'catalog_item': {
         const names = items.get(id);
         if (names === undefined) return undefined;

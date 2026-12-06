@@ -3,6 +3,8 @@ import { useState } from 'react';
 
 import {
   ApiError,
+  useGiveBreachReason,
+  useSlaBreachReasons,
   fillReplyTemplate,
   useReplyTemplates,
   useSession,
@@ -64,6 +66,9 @@ function dialogWords(t: (key: string) => string, action: string) {
  * record fields the closure rules still need (REQ-INC-094) and asks before going ahead while
  * work is still open (REQ-INC-095). Refusals are shown here, where the user is looking.
  */
+/** The resolve's refusal field when the SLA was breached and the tenant asks why (REQ-SLA-021). */
+const BREACH_FIELD = 'sla_breach_reason';
+
 export function MoveDialog({
   state,
   current,
@@ -113,6 +118,9 @@ export function MoveDialog({
   );
   const [closureCode, setClosureCode] = useState<string>();
   const [touched, setTouched] = useState(false);
+  const [breachReason, setBreachReason] = useState<string>();
+  const reasons = useSlaBreachReasons(templates !== undefined);
+  const giveReason = useGiveBreachReason(templates?.base ?? 'incidents');
   const action = state.action;
   const resolving = action === 'resolve';
   const closing = action === 'close';
@@ -157,8 +165,14 @@ export function MoveDialog({
         .map(field),
     ]),
   ];
+  // REQ-SLA-021: the record breached its SLA and the tenant asks why before resolving: the
+  // reason is asked here, recorded, then the resolve is sent again.
+  const breachAsked = resolving && fieldErrors.some((e) => field(e) === BREACH_FIELD);
   const otherServer = fieldErrors
-    .filter((e) => !OWN_FIELDS.has(field(e)) && !RECORD_FIELD_CODES.has(e.code))
+    .filter(
+      (e) =>
+        !OWN_FIELDS.has(field(e)) && !RECORD_FIELD_CODES.has(e.code) && field(e) !== BREACH_FIELD,
+    )
     .map((e) => `${fieldName(field(e))}: ${t(e.message_key, e.params ?? {})}`);
   const words = dialogWords(t, action);
   // "Other" is only mentioned where there is a list to pick it from (QA C6).
@@ -187,12 +201,28 @@ export function MoveDialog({
       onOk={() => {
         setTouched(true);
         if (missingCode || missingText || missingResolution || missingClosureCode) return;
-        onConfirm({
+        const input = {
           reasonCode: code,
           reasonText: text,
           ...(asksResolution && resolution !== '' ? { resolution } : {}),
           ...(asksClosureCode && closureCode !== undefined ? { closureCode } : {}),
-        });
+        };
+        if (breachAsked) {
+          if (breachReason === undefined || templates === undefined) return;
+          giveReason.mutate(
+            { recordId: templates.recordId, reasonId: breachReason },
+            {
+              onSuccess: () => {
+                onConfirm(input);
+              },
+              onError: (failed) => {
+                problem.show(failed);
+              },
+            },
+          );
+          return;
+        }
+        onConfirm(input);
       }}
       okButtonProps={{
         // Nothing to send while the record lacks what the closure rules need.
@@ -204,6 +234,38 @@ export function MoveDialog({
     >
       <Space direction="vertical" style={{ width: '100%' }}>
         <FormProblem problem={problem} />
+        {breachAsked && (
+          <Space direction="vertical" style={{ width: '100%' }} data-testid="inc-breach-reason">
+            <label htmlFor="inc-breach-reason-select">
+              {t('sla.breach_reason.ask')} <span aria-hidden>*</span>
+            </label>
+            <Select
+              id="inc-breach-reason-select"
+              aria-required
+              aria-invalid={touched && breachReason === undefined}
+              aria-describedby="inc-breach-reason-help"
+              value={breachReason}
+              onChange={setBreachReason}
+              options={(reasons.data ?? [])
+                .filter((r) => r.enabled)
+                .map((r) => {
+                  const label = r.labels[locale] ?? r.labels.en ?? '';
+                  return { value: r.id, label, 'aria-label': label };
+                })}
+              placeholder={t('sla.breach_reason.choose')}
+              status={touched && breachReason === undefined ? 'error' : undefined}
+              style={{ width: '100%' }}
+              data-testid="inc-breach-reason-select"
+            />
+            {/* Words, not colour alone (lane C): what is missing, tied to the field. */}
+            <Typography.Text
+              id="inc-breach-reason-help"
+              type={touched && breachReason === undefined ? 'danger' : 'secondary'}
+            >
+              {t('sla.breach_reason.required')}
+            </Typography.Text>
+          </Space>
+        )}
         {recordFields.length > 0 && (
           <Alert
             type="warning"

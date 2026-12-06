@@ -187,6 +187,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("sla.policy_deleted", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policies_reordered", AuditCategory.CONFIGURATION, "sla"),
     ("sla.settings_changed", AuditCategory.CONFIGURATION, "sla"),
+    ("sla.site_mode_changed", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-007
+    ("sla.breach_reason_added", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-021
+    ("sla.breach_reason_changed", AuditCategory.CONFIGURATION, "sla"),
+    ("sla.tenant_settings_changed", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-026 switch
+    ("sla.breach_reason_given", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-021
     # people (WP-021)
     ("user.created", AuditCategory.ACCESS, "identity_access"),
     ("user.changed", AuditCategory.ACCESS, "identity_access"),

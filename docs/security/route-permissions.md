@@ -462,6 +462,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/changes/{record_id}/schedule` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | PATCH | `/api/v1/changes/{record_id}/schedule/{stage}` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/sla` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| PUT | `/api/v1/changes/{record_id}/sla/breach-reason` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/stages` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/take` | `changes.take` | changes.take: all/site/group | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/tasks` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -803,6 +804,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/incidents/{record_id}/resolution/reject` | signed_in | - | `incident` (module) |
 | POST | `/api/v1/incidents/{record_id}/restore` | `incidents.delete` | incidents.delete: all | `incident` (module, permission) |
 | GET | `/api/v1/incidents/{record_id}/sla` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
+| PUT | `/api/v1/incidents/{record_id}/sla/breach-reason` | `incidents.edit` | incidents.edit: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/{record_id}/take` | `incidents.take` | incidents.take: all/site/group | `incident` (module, permission) |
 | GET | `/api/v1/incidents/{record_id}/tasks` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/{record_id}/tasks` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
@@ -1149,6 +1151,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems/{record_id}/resolution/reject` | signed_in | - | `problem` (module) |
 | POST | `/api/v1/problems/{record_id}/restore` | `problems.delete` | problems.delete: all | `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}/sla` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
+| PUT | `/api/v1/problems/{record_id}/sla/breach-reason` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/take` | `problems.take` | problems.take: all/site/group | `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}/tasks` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/tasks` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
@@ -1324,6 +1327,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/releases/{record_id}/schedule` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | PATCH | `/api/v1/releases/{record_id}/schedule/{stage}` | `releases.edit` | releases.edit: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}/sla` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
+| PUT | `/api/v1/releases/{record_id}/sla/breach-reason` | `releases.edit` | releases.edit: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}/stages` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}/sub-releases` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | POST | `/api/v1/releases/{record_id}/take` | `releases.take` | releases.take: all/site/group | `release` (module, permission) |
@@ -1511,6 +1515,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/service-requests/{record_id}/resolution/reject` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/service-requests/{record_id}/restore` | `requests.delete` | requests.delete: all | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/{record_id}/sla` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
+| PUT | `/api/v1/service-requests/{record_id}/sla/breach-reason` | `requests.edit` | requests.edit: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/take` | `requests.take` | requests.take: all/site/group | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/{record_id}/tasks` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/{record_id}/tasks` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
@@ -1531,6 +1536,9 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/service-requests/{record_id}/worklogs` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | DELETE | `/api/v1/service-requests/{record_id}/worklogs/{worklog_id}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | PATCH | `/api/v1/service-requests/{record_id}/worklogs/{worklog_id}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
+| GET | `/api/v1/sla/breach-reasons` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| POST | `/api/v1/sla/breach-reasons` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| PATCH | `/api/v1/sla/breach-reasons/{reason_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/calendars` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | POST | `/api/v1/sla/calendars` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | DELETE | `/api/v1/sla/calendars/{calendar_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
@@ -1559,6 +1567,10 @@ inside a service is not shown here: declare it on the route too.
 | PUT | `/api/v1/sla/record-types/{record_type}/policies/order` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PATCH | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| GET | `/api/v1/sla/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| PATCH | `/api/v1/sla/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| GET | `/api/v1/sla/sites/{site_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| PUT | `/api/v1/sla/sites/{site_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/surveys/definitions` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions` | signed_in | - | - |
 | POST | `/api/v1/surveys/definitions/validate` | signed_in | - | - |
