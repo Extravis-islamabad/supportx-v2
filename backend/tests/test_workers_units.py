@@ -1,22 +1,29 @@
 """Worker helpers that need no running services (WP-007)."""
 
 import argparse
+import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
 import structlog
 from opentelemetry.sdk.metrics import MeterProvider
-from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader, NumberDataPoint
 
 from app.modules.system.service.dev_event_log import log_event
 from app.shared.events import Actor, ConsumerSpec, EventEnvelope
 from conftest import make_settings
 from workers import bus
+from workers.consumers import address_job_health
 from workers.consumers.runner import RetryPolicy
 from workers.events_cli import DeadLetter, build_parser, format_event, parse_since
 from workers.heartbeat import instance_id
-from workers.metrics import ConsumerMetrics, RelayMetrics, build_meter_provider
+from workers.metrics import (
+    ConsumerMetrics,
+    RelayMetrics,
+    SignInAddressMetrics,
+    build_meter_provider,
+)
 from workers.outbox_relay.relay import _describe
 
 
@@ -173,3 +180,69 @@ async def test_the_bus_notices_a_lost_server_within_about_30_s(
         await bus.connect(make_settings(nats_url="nats://bus:4222"), "fanout")
     assert (seen["ping_interval"], seen["max_outstanding_pings"]) == (10, 3)
     assert bus.PING_INTERVAL_SECONDS * bus.PING_MAX <= 30
+
+
+def _gauge_values(reader: InMemoryMetricReader) -> dict[str, float]:
+    data = reader.get_metrics_data()
+    if data is None:  # nothing observed
+        return {}
+    return {
+        metric.name: point.value
+        for resource in data.resource_metrics
+        for scope in resource.scope_metrics
+        for metric in scope.metrics
+        for point in metric.data.data_points
+        if isinstance(point, NumberDataPoint)
+    }
+
+
+def test_the_failing_tenants_gauge_follows_the_jobs_health() -> None:
+    """WP-014b: failing tenants from the cached read; back to 0 on recovery."""
+    reader = InMemoryMetricReader()
+    address = SignInAddressMetrics()
+    address.bind(MeterProvider(metric_readers=[reader]).get_meter("test"))
+    assert _gauge_values(reader) == {}  # nothing until the first read: never a false "0 failing"
+
+    address.update(0)
+    assert _gauge_values(reader) == {"supportx.sign_in_addresses.failing_tenants": 0}
+    address.update(2)
+    assert _gauge_values(reader) == {"supportx.sign_in_addresses.failing_tenants": 2}
+    address.update(0)  # recovered
+    assert _gauge_values(reader) == {"supportx.sign_in_addresses.failing_tenants": 0}
+
+
+def test_the_failing_tenants_gauge_keeps_its_prometheus_name() -> None:
+    """The name WP-014b's alert rule uses, as the scrape endpoint serves it."""
+    from prometheus_client import REGISTRY, generate_latest  # noqa: PLC0415 - local to this test
+
+    provider = build_meter_provider(make_settings(metrics_exporter="prometheus"))
+    try:
+        address = SignInAddressMetrics()
+        address.bind(provider.get_meter("test"))
+        address.update(1)
+        text = generate_latest(REGISTRY).decode()
+    finally:
+        provider.shutdown()
+    assert re.search(
+        r"^supportx_sign_in_addresses_failing_tenants(\{[^}]*\})? 1\.0$", text, re.MULTILINE
+    )
+
+
+async def test_a_failed_health_read_keeps_the_last_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.identity_access import SignInAddressJobHealth  # noqa: PLC0415
+
+    address = SignInAddressMetrics()
+
+    async def healthy(_database: object) -> SignInAddressJobHealth:
+        return SignInAddressJobHealth(failing_tenants=3)
+
+    async def broken(_database: object) -> SignInAddressJobHealth:
+        raise OSError
+
+    monkeypatch.setattr(address_job_health, "sign_in_address_job_health", healthy)
+    assert await address_job_health.refresh(address, None)  # type: ignore[arg-type]  # unused
+    monkeypatch.setattr(address_job_health, "sign_in_address_job_health", broken)
+    assert not await address_job_health.refresh(address, None)  # type: ignore[arg-type]
+    assert address.failing_tenants == 3

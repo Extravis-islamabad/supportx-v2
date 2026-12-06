@@ -12,7 +12,21 @@ breaker instead.
 import time
 from collections.abc import Callable
 
+from prometheus_client import Gauge
+
 COOL_DOWN_SECONDS = 15.0
+
+# supportx_bff_backchannel_breaker_open: 1 from the failure that opened the breaker until a call
+# proves Keycloak answers again, else 0. It stays 1 through the cool-down and a failed trial, so
+# with no sign-in traffic it keeps saying "not proven back"; WP-014b's alert pairs it with
+# `supportx_ready_degraded{dependency="keycloak"}` (the readiness probe checks Keycloak on its own
+# schedule). Per pod, like the breaker; no labels. prometheus_client directly (D-023): served by
+# the process's scrape endpoint (app/core/ops_server.py). One OIDC client per API process
+# (identity_access/__init__.py), so one breaker sets it.
+BREAKER_OPEN = Gauge(
+    "supportx_bff_backchannel_breaker_open",
+    "1 while the BFF's back-channel circuit breaker to Keycloak is open (ADR-051), else 0",
+)
 
 
 class CircuitBreaker:
@@ -50,8 +64,11 @@ class CircuitBreaker:
 
     def succeeded(self) -> None:
         """Keycloak answered (even with a refusal): close the breaker."""
+        if self._open_until is not None:  # a transition: closed again
+            BREAKER_OPEN.set(0)
         self._open_until = None
 
     def failed(self) -> None:
         """Keycloak could not be reached: fail fast for the cool-down."""
         self._open_until = self._monotonic() + self._cool_down_s
+        BREAKER_OPEN.set(1)

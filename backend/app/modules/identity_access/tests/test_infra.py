@@ -3,7 +3,9 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
+from prometheus_client import REGISTRY
 
+from app.modules.identity_access.infra.breaker import CircuitBreaker
 from app.modules.identity_access.infra.crypto import SessionCipher
 from app.modules.identity_access.infra.oidc import (
     ClientCredentials,
@@ -283,6 +285,28 @@ async def test_unreachable_keycloak_opens_the_breaker_for_fifteen_seconds() -> N
     with pytest.raises(TokenRejectedError):
         await oidc.refresh(CLIENT, "unknown")
     assert len(calls) == tried + 3  # closed: every call goes through again
+
+
+def _breaker_gauge() -> float | None:
+    return REGISTRY.get_sample_value("supportx_bff_backchannel_breaker_open")
+
+
+def test_the_breaker_gauge_follows_open_and_close() -> None:
+    """WP-014b: 1 from the failure that opened it until Keycloak answers again, then 0."""
+    ticker = _Ticker()
+    breaker = CircuitBreaker(monotonic=ticker)
+    breaker.failed()
+    assert _breaker_gauge() == 1.0
+    ticker.now += 15.1  # cool-down over, not yet proven back: still reported open
+    assert not breaker.is_open
+    assert _breaker_gauge() == 1.0
+    assert breaker.allow()  # the trial call...
+    breaker.failed()  # ...fails: open again
+    assert _breaker_gauge() == 1.0
+    breaker.succeeded()
+    assert _breaker_gauge() == 0.0
+    breaker.succeeded()  # closed stays closed
+    assert _breaker_gauge() == 0.0
 
 
 async def test_a_keycloak_refusal_never_opens_the_breaker() -> None:
