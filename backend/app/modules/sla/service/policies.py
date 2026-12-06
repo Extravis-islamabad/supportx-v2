@@ -236,6 +236,7 @@ def rules_of(policies: Sequence[SlaPolicy], matcher: Any = None) -> list[PolicyR
             fallback=p.fallback,
             has_conditions=p.conditions is not None,
             matches=matcher(p) if matcher is not None else (lambda _record: True),
+            site_ids=frozenset(p.site_ids),
         )
         for p in policies
     ]
@@ -700,9 +701,26 @@ def _snapshot(
         "conditions": row.conditions,
         "enabled": row.enabled,
         "pausing": sorted(row.pausing),
+        "site_ids": sorted(str(i) for i in row.site_ids),
+        "approval_pauses": row.approval_pauses,
         "targets": _target_snapshot(rows),
         "levels": [level.as_json() for level in levels],
     }
+
+
+async def _sites(
+    session: AsyncSession, value: Sequence[Any] | None, errors: list[FieldError]
+) -> list[uuid.UUID]:
+    """REQ-SLA-007: the sites a policy is limited to, each a live site of the tenant."""
+    try:
+        wanted = sorted({uuid.UUID(str(v)) for v in (value or ())})
+    except ValueError:
+        errors.append(_field("site_ids", "invalid_value"))
+        return []
+    live = await organization.active_unit_ids(session, "site", wanted)
+    if set(wanted) - set(live):
+        errors.append(_field("site_ids", "unknown_site"))
+    return wanted
 
 
 def _pausing(value: Sequence[str] | None, errors: list[FieldError]) -> list[str]:
@@ -726,6 +744,7 @@ async def create_policy(
     labels = _labels(values.get("labels"), errors)
     conditions = _conditions(values.get("conditions"), rtype, errors)
     pausing = _pausing(values.get("pausing", [k.value for k in TargetKind]), errors)
+    site_ids = await _sites(session, values.get("site_ids"), errors)
     rows = await _targets(session, values.get("targets") or [], rtype, errors)
     levels = await _levels(session, values.get("levels") or [], errors)
     if errors:
@@ -747,6 +766,8 @@ async def create_policy(
         fallback=False,
         enabled=bool(values.get("enabled", True)),
         pausing=pausing,
+        site_ids=site_ids,
+        approval_pauses=values.get("approval_pauses"),
     )
     try:
         async with session.begin_nested():
@@ -808,6 +829,13 @@ async def update_policy(  # noqa: C901, PLR0912, PLR0913, PLR0915 - one rule per
         columns["enabled"] = bool(values["enabled"])
     if "pausing" in values:
         columns["pausing"] = _pausing(values["pausing"], errors)
+    if "site_ids" in values:
+        if row.fallback:
+            errors.append(_field("site_ids", "fallback_fixed"))  # the fallback is tenant-wide
+        else:
+            columns["site_ids"] = await _sites(session, values["site_ids"], errors)
+    if "approval_pauses" in values:
+        columns["approval_pauses"] = values["approval_pauses"]
     rows = current
     if "targets" in values:
         rows = await _targets(session, values["targets"] or [], rtype, errors)
