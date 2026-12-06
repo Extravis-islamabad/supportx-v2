@@ -2700,12 +2700,20 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     dry run, modes, vendors, zip bomb, broken workbook, 20,001 rows, 5 MB, live progress),
     tests/db/test_asset_bulk_merge_import_migration.py, app/modules/assets/tests/test_batch_domain.py.
   - Guide: docs/guides/asset-list-and-views.md (bulk, merge, import, export).
-  - **Open:** "select all N" for bulk (picked rows only for now), the spec's other bulk actions
+  - **Done (Release 1, no migration, branch feat/ast-051-select-all):** "select all N". With
+    every row shown ticked and more matching, the bar offers all N (the list's own
+    `estimated_total`, no new count endpoint); `POST /assets/bulk-jobs` with `all_matching` takes
+    the list's query parameters and resolves the IDs once, through the list's own builder
+    (`views.listed`: scope, ADR-053 rules, view, tree node, search; then the filter DSL and sort),
+    frozen on the job like picked IDs. Over 1,000 is a 422 `asset_bulk_too_many` with
+    `{max, count}` and no job; the audit entry gains `all_matching` and `matched`. Tests:
+    tests/db/test_asset_bulk_select_all_api.py (6), Vitest 5 in batch.test.tsx.
+  - **Open:** the spec's other bulk actions
     (change product as such, add to group and loanable stay synchronous, depreciation, labels,
     scan now), ~~field mapping in the import wizard~~ (done 2026-12-05, see "R1 import field
     mapping" below), imports of licences,
-    CIs, contracts and POs (their modules), loans and bookings moving on merge (refused
-    instead), the e2e journey.
+    CIs, contracts and POs (their modules), the e2e journey. Loans and bookings moving on
+    merge: done (Release 1, below).
 - [x] **Session 4c (no migration; faster asset imports, the S4b follow-up; coordinator
   conditions 2026-11-12):** each row still goes through `create_asset` / `update_asset` (or the
   consumable and vendor calls) with its own permission check, history, outbox event and audit
@@ -3487,6 +3495,57 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   note (not in #647's closed note codes); a catch-up right after the breaker closes.
   **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
   can't arrive under a fresh delivery ID inside the five-minute window.
+- [~] **R1 asset/CMDB gap audit, batch B (lane B, 2026-12-04, no migration; REQ-AST-047, 051,
+  052, 053, REQ-CMDB-029):** every AC of AST-047, 051, 052 and 053 was already met (WP-049b S4a-c);
+  closed here: CMDB-029 AC2 (a person narrowed by a fine-grained rule followed the whole asset or
+  CI list channel, which names every changed record: now they follow only the list's ID-free
+  signal channel and refetch through the API; the booking message on the tenant channel no longer
+  names the asset), plus tests for what had none: a printer-only technician end to end (list,
+  both pickers, report source, 404, their access page, no laptop event:
+  tests/db/test_cmdb_029_printer_scope.py), 300 assets moved with the life-cycle refusals listed
+  and left unchanged and progress per batch (051 AC1-2), the PO link kept on a merge (052 AC1);
+  unit tests app/modules/{assets,cmdb}/tests/test_live_list_narrowing.py. **Open:** CMDB-029's
+  global search (no search module exists; the state criterion is closed below), user-attribute criteria ("their own department") and advanced
+  field/operator/value criteria (ADR-053 follow-up, large); AST-051's bulk depreciation, scan now
+  and loanable as a job (the synchronous call takes 50), "select all N"; AST-052's licence
+  allocations moving to the survivor (licences not built; loans and bookings done, below); AST-053's field mapping, imports of licences,
+  contracts and POs, and Appendix A's 50 MB with no row cap (interim 25 MB and 20,000 rows).
+- [x] **REQ-AST-052 Release 1 — loans and bookings move on merge (lane B, branch
+  feat/ast-052-merge-loans, 2026-12-05; no migration):** the duplicate's open loan and live
+  bookings (booked, not yet ended) move to the asset kept in the merge's transaction instead of
+  refusing it. The borrower (or the department lent to) then holds the survivor, put in use as a
+  new loan puts it, so "my assets" shows it with its due date; the duplicate's holder is cleared
+  through the holder path a return uses (holding ended, history), without the automatic move to
+  stock, so a restore never brings back a second held copy, and its pending acknowledgements are
+  withdrawn (soft delete, event; answered ones stay). A survivor held by someone other than the
+  borrower refuses the merge (409 `asset_merge_survivor_held`); held by the same borrower, only
+  the loan moves. Each moved loan and booking gets a
+  history line (`asset_merged`, the merge's request source) and a new event
+  `assets.loan.moved` / `assets.booking.moved` through the outbox (new types: a new `change`
+  value would have broken the published schemas), routed to the existing loan and booking
+  realtime handlers (tenant, asset and the borrower's own channel). Refused with nothing changed,
+  409: `asset_merge_both_on_loan` (the survivor is lent too), `asset_merge_booking_clash` (a
+  moving loan or booking shares a moment with one of the survivor's bookings, named by its
+  dates) and `asset_merge_loan_clash` (a moving booking over the survivor's open loan, named by
+  LN and due date); `asset_merge_on_loan` and `asset_merge_booked` are gone. Returned loans and
+  lapsed, cancelled or handed-over bookings stay on the merged asset as its history. The preview
+  returns `moving {loans, bookings}` and `refusal {code, params}`; the console dialog says what
+  will move (en/ar/ur, plurals) or what is in the way and holds Merge back, refetching live on
+  loan and booking changes. The `asset.merged` audit entry gains `loans_moved` and
+  `bookings_moved`. Tests: app/modules/assets/tests/test_merge_holds.py (9),
+  tests/db/test_asset_merge_loans_bookings.py (written, run in CI/slot), Vitest 2 in
+  batch.test.tsx. **Open:** licence allocations (not built).
+- [x] **REQ-CMDB-029 Release 1 slice — a state criterion (no migration: `criteria` is JSONB
+  with no key CHECK, 0183):** fine-grained rules (ADR-053) may name `state_ids` for assets
+  (`assets.state_id`) and CIs (`cmdb_cis.state_id`), ANDed with the other criteria. On save each
+  module checks its own states through the criteria port's new `check` (another tenant's or a
+  removed state: 422 `criterion_invalid`). The Records tab offers a States pick per resource
+  (asset states or CI states) and every rule summary, the person's "rules that apply" too, names
+  the values (en/ar/ur). A rule change already tells each holder of the role, directly or through
+  a group, `access.changed` on their own channel, and the console then asks for its list
+  channels again (vitest). "Managing group" was already on main (0183, D-172). The ID-free
+  `.signal` list channel for narrowed people came with #752. **Open:** an admin guide for the
+  rules (none covers them yet).
 
 ### [~] WP-058a — Releases: record, stages, templates, roles, planning, approvals (lane C; ADR-041; sessions 1-6 of 6 built 2026-11-05; #214 merged, #219)
 

@@ -62,6 +62,18 @@ class SmallGroups:
 
     counted: ColumnElement[Any]
     minimum: int
+    # D-202: dates only in whole calendar weeks or wider (this or last week or month; grouped by
+    # week, month, quarter or year), so two runs never differ by a day. Unless the filter pins
+    # `exempt[0]` to values in `exempt[1]` (a survey that is not anonymous).
+    whole_weeks: bool = False
+    exempt: tuple[str, frozenset[str]] | None = None
+    # D-203: with `whole_weeks`, only rows whose `closed_on` falls before the start of the current
+    # week count (closed periods only), so nothing answered this week shows until it is over.
+    closed_on: ColumnElement[Any] | None = None
+    # Lane B's #725 review: with `whole_weeks`, every date boundary (the cut-off, the week and
+    # month filters, the buckets) is in the tenant's zone, never the caller's, so moving the
+    # request's time zone cannot shift them. None: UTC.
+    zone: str | None = None
 
 
 @dataclass(frozen=True)

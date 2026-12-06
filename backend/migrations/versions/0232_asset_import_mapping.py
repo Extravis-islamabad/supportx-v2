@@ -21,7 +21,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "0232"
-down_revision: str | None = "0225"  # main's head when written; re-pointed at its queue turn
+down_revision: str | None = "0224"  # main's head now (re-pointed again at its queue turn)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

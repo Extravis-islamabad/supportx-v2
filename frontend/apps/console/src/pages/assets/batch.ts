@@ -14,6 +14,39 @@ import type { useLabel } from '@supportx/ui';
 
 type T = ReturnType<typeof useLabel>;
 
+/** The list's own count stops here (the server's `estimated_total` cap): "more than" beyond. */
+export const LIST_TOTAL_CAP = 10_000;
+
+/** What the selection bar offers once every row shown is ticked ("select all N", REQ-AST-051). */
+export type SelectAllOffer =
+  | { kind: 'none' }
+  /** All N can be chosen: one job on the list's filter. */
+  | { kind: 'offer'; count: number }
+  /** More than the cap match: said, and the link is disabled with the reason. */
+  | { kind: 'too_many'; count: number; capped: boolean };
+
+/**
+ * Whether to offer every matching asset: only when every row shown is ticked and more match
+ * than are shown (the list's total). Over `max` the offer stays, disabled, with the reason.
+ */
+export function selectAllOffer({
+  selected,
+  shown,
+  total,
+  max,
+}: {
+  selected: number;
+  shown: number;
+  total: number | undefined;
+  max: number;
+}): SelectAllOffer {
+  if (total === undefined || shown === 0 || selected !== shown || total <= shown) {
+    return { kind: 'none' };
+  }
+  if (total > max) return { kind: 'too_many', count: total, capped: total >= LIST_TOTAL_CAP };
+  return { kind: 'offer', count: total };
+}
+
 /** A skip's reason in words: the field's message where there is one, else the problem's. */
 export function reasonText(
   t: T,
@@ -67,6 +100,46 @@ export function bulkChanges(
     case 'delete':
       return {};
   }
+}
+
+/** What a merge moves from the duplicate to the asset kept (REQ-AST-052, R1). */
+export interface MergeMoving {
+  loans: number;
+  bookings: number;
+}
+
+/** "1 open loan and 2 bookings will move to the asset you keep", or null when nothing moves. */
+export function mergeMovingText(t: T, moving: MergeMoving | undefined): string | null {
+  if (moving === undefined) return null;
+  const loans = moving.loans > 0 ? t('assets.merge.moving_loans', { count: moving.loans }) : null;
+  const bookings =
+    moving.bookings > 0 ? t('assets.merge.moving_bookings', { count: moving.bookings }) : null;
+  if (loans !== null && bookings !== null) {
+    return t('assets.merge.moving_both', { loans, bookings });
+  }
+  const what = loans ?? bookings;
+  return what === null ? null : t('assets.merge.moving', { what });
+}
+
+const MERGE_DATES = ['starts_at', 'ends_at'] as const;
+
+/**
+ * Why a merge would be refused (the preview's `refusal`, or the merge's 409), in words: the
+ * booking or loan in the way, its dates in the person's format. Never a code (rule d).
+ */
+export function mergeRefusalText(
+  t: T,
+  refusal: { code: string; params?: Record<string, string> },
+  formatDate: (iso: string) => string,
+): string {
+  const key = `errors.${refusal.code}`;
+  if (!(key in en)) return t('errors.bad_request');
+  const params: Record<string, string> = { ...refusal.params };
+  for (const name of MERGE_DATES) {
+    const value = params[name];
+    if (value !== undefined && value !== '') params[name] = formatDate(value);
+  }
+  return t(key, params);
 }
 
 // File format names and the row cap, sent as values so labels isolate them (the people import's

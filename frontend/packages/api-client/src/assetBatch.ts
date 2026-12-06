@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { AssetRecordsQuery } from './assets';
 import { api, call } from './client';
 import { queryKeys } from './keys';
 import type { components } from './schema';
@@ -48,26 +49,55 @@ export const assetBatchKeys = {
 
 // --- bulk jobs -------------------------------------------------------------------------------
 
-/** Queue a bulk job on the picked assets; each is checked on the server as it runs. */
+/**
+ * Every asset the list shows ("select all N"): the list's own query, sent as the list sends it.
+ * The server resolves the assets as the list shows them to you, at most ASSET_BULK_MAX.
+ */
+export type AssetBulkMatching = Pick<
+  AssetRecordsQuery,
+  'search' | 'productTypeId' | 'view' | 'filter'
+>;
+
+/** A bulk job's request: the picked assets, or every asset the list shows (`matching`). */
+export type AssetBulkRequest = {
+  key: string;
+  action: AssetBulkAction;
+  changes: AssetBulkChanges;
+} & (
+  | { assetIds: string[]; matching?: undefined }
+  | { assetIds?: undefined; matching: AssetBulkMatching }
+);
+
+/** Queue a bulk job; each asset is checked on the server as it runs. */
 export function useStartAssetBulk() {
   const queryClient = useQueryClient();
   return useMutation({
     meta: { silent: true },
-    mutationFn: ({
-      key,
-      action,
-      assetIds,
-      changes,
-    }: {
-      key: string;
-      action: AssetBulkAction;
-      assetIds: string[];
-      changes: AssetBulkChanges;
-    }) =>
+    mutationFn: ({ key, action, assetIds, matching, changes }: AssetBulkRequest) =>
       call(
         api.POST('/api/v1/assets/bulk-jobs', {
-          params: { header: idempotent(key) },
-          body: { action, asset_ids: assetIds, changes },
+          params: {
+            header: idempotent(key),
+            // The list's own parameters (as useAssetRecords sends them), only for "all matching".
+            query:
+              matching === undefined
+                ? {}
+                : {
+                    search:
+                      matching.search === undefined || matching.search === ''
+                        ? undefined
+                        : matching.search,
+                    product_type: matching.productTypeId,
+                    view: matching.view,
+                    filter: matching.filter,
+                  },
+          },
+          body: {
+            action,
+            asset_ids: assetIds ?? [],
+            all_matching: matching !== undefined,
+            changes,
+          },
         }),
       ),
     onSuccess: (job) => {

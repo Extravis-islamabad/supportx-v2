@@ -1297,6 +1297,7 @@ export const ur: LabelResource = {
   'resource_access_criterion.owner_group_ids': 'مالک گروپس',
   'resource_access_criterion.product_type_ids': 'پروڈکٹ کی اقسام (اور ان کی ذیلی اقسام)',
   'resource_access_criterion.site_ids': 'سائٹس',
+  'resource_access_criterion.state_ids': 'حالتیں',
   'resource_access_criterion.type_ids': 'کنفیگریشن آئٹم کی اقسام (اور ان کی ذیلی اقسام)',
   'resource_access_resource.asset': 'اثاثے',
   'resource_access_resource.ci': 'کنفیگریشن آئٹمز',
