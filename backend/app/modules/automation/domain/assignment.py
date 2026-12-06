@@ -1,8 +1,9 @@
 """Routing and auto-assignment without I/O (WP-029; REQ-ASG-001..004, 006, 011).
 
 Routing picks the group: the first matching routing rule, else the category's suggested group,
-else the tenant's fallback group. Auto-assignment picks a technician **inside the record's group
-only**, among available members, by round robin or load balancing. Both say why, so history can
+else a group serving the record's site (REQ-ASG-013), else the tenant's fallback group.
+Auto-assignment picks a technician **inside the record's group only**, among available members,
+by round robin or load balancing. Both say why, so history can
 name the rule, the method and (for load balancing) the loads compared.
 """
 
@@ -49,23 +50,31 @@ class RoutingChoice:
     """The group to set, and why (for history)."""
 
     group_id: str
-    reason: str  # rule | category | fallback
+    reason: str  # rule | entry | category | site | fallback
     rule_id: str | None = None
     rule: str | None = None
+    # REQ-ASG-013: the record's site, and whether the chosen group serves it (None: no site, or
+    # not asked). A category group that does not serve the site is still the category's choice,
+    # and the explain line says so (the coordinator, 2026-12-06).
+    site_id: str | None = None
+    serves_site: bool | None = None
 
 
-def route(  # noqa: PLR0911 - one return per routing outcome
+def route(  # noqa: PLR0913 - the rules, the record and each keyword-only fallback by name
     rules: Sequence[RoutingRuleDef],
     record: Mapping[str, JsonValue],
     *,
     category_group: str | None,
     fallback_group: str | None,
     entry_group: str | None = None,
+    site_groups: Sequence[str] = (),
 ) -> RoutingChoice | None:
     """The group for a record (REQ-ASG-001).
 
     A group a person chose is kept, unless a matching rule says "overwrite". After the rules,
     the group of the way the record came in (a mailbox, WP-024) comes before the category's.
+    `site_groups`: the active groups serving the record's site, first by name (REQ-ASG-013); the
+    first is chosen when no rule, entry point or category decides.
     """
     has_group = record.get("group_id") is not None
     for rule in rules:
@@ -80,10 +89,32 @@ def route(  # noqa: PLR0911 - one return per routing outcome
         return RoutingChoice(rule.group_id, "rule", rule.id, rule.name)
     if has_group:
         return None
+    site = record.get("site_id")
+    return _after_rules(
+        site if isinstance(site, str) else None,
+        category_group=category_group,
+        fallback_group=fallback_group,
+        entry_group=entry_group,
+        site_groups=site_groups,
+    )
+
+
+def _after_rules(
+    site_id: str | None,
+    *,
+    category_group: str | None,
+    fallback_group: str | None,
+    entry_group: str | None,
+    site_groups: Sequence[str],
+) -> RoutingChoice | None:
+    """No rule decided: the entry point's group, the category's, the site's, the fallback."""
     if entry_group is not None:
         return RoutingChoice(entry_group, "entry")
     if category_group is not None:
-        return RoutingChoice(category_group, "category")
+        serves = None if site_id is None else category_group in site_groups
+        return RoutingChoice(category_group, "category", site_id=site_id, serves_site=serves)
+    if site_id is not None and site_groups:
+        return RoutingChoice(site_groups[0], "site", site_id=site_id, serves_site=True)
     if fallback_group is not None:
         return RoutingChoice(fallback_group, "fallback")
     return None

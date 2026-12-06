@@ -64,7 +64,7 @@ export const ur: LabelResource = {
   'automation.move_down': '“{{name}}” نیچے کریں',
   'automation.move_up': '“{{name}}” اوپر کریں',
   'automation.note_text': 'نوٹ کا متن',
-  'automation.page_title': 'واقعات کی آٹومیشن',
+  'automation.page_title': 'آٹومیشن',
   'automation.panel.history_hint':
     'ہر تبدیلی، اور اسے کس نے یا کس چیز نے کیا، تاریخ میں بھی موجود ہے۔',
   'automation.panel.none': 'آٹومیشن نے اس ریکارڈ پر کچھ نہیں کیا۔',
@@ -128,8 +128,14 @@ export const ur: LabelResource = {
   'automation.rules.explain':
     'کاروباری اصول ریکارڈ محفوظ ہوتے وقت اوپر سے نیچے چلتے ہیں۔ ہر لاگو اصول فیلڈز سیٹ کرتا ہے یا محفوظ کرنے سے انکار کرتا ہے، اور ریکارڈ کی تاریخ بتاتی ہے کہ کس اصول نے کیا بدلا۔',
   'automation.rules.none': 'ابھی کوئی کاروباری اصول نہیں۔',
+  'automation.run_log.all_rules': 'تمام اصول',
+  'automation.run_log.empty': 'پچھلے 30 دنوں میں کوئی ٹرگر نہیں چلا۔',
+  'automation.run_log.failed_only': 'صرف ناکام',
+  'automation.run_log.more': 'مزید دکھائیں',
+  'automation.run_log.refreshes': 'ہر 30 سیکنڈ میں تازہ ہوتا ہے۔',
   'automation.site_gone': 'ہٹائی گئی سائٹ',
   'automation.someone': 'کوئی',
+  'automation.someone_rule': 'ہٹایا گیا اصول',
   'automation.stop_marker': 'یہاں رکتا ہے',
   'automation.transitions.after': 'تبدیلی کے بعد',
   'automation.transitions.after_help':
@@ -170,6 +176,7 @@ export const ur: LabelResource = {
   'automation.triggers.none': 'ابھی کوئی ٹرگر نہیں۔',
   'automation.triggers.own_change': 'اپنی تبدیلی پر بھی چلائیں',
   'automation.triggers.own_change.help': 'بند: اس ٹرگر کی اپنی تبدیلی اسے دوبارہ نہیں چلاتی۔',
+  'automation.type_picker': 'ریکارڈ کی قسم',
   'automation.why.assigned': 'گروپ کے اندر {{method}} سے خودکار تفویض۔',
   'automation.why.assigned_loads':
     'گروپ کے اندر {{method}} سے خودکار تفویض؛ موازنہ شدہ بوجھ: {{loads}}۔',
@@ -187,9 +194,12 @@ export const ur: LabelResource = {
     'درخواست گزار نے دوبارہ کھولنے کی مدت میں جواب دیا، اس لیے یہ دوبارہ کھولا گیا۔',
   'automation.why.requester_reply_resumed': 'درخواست گزار نے جواب دیا، اس لیے کام دوبارہ شروع ہوا۔',
   'automation.why.routing_category': 'زمرے کے گروپ کی طرف روٹ کیا۔',
+  'automation.why.routing_category_other_site':
+    'زمرے کے گروپ کو بھیجا گیا، جو ریکارڈ کی سائٹ کو سروس نہیں دیتا۔',
   'automation.why.routing_entry': 'اس ذریعے کے گروپ کو بھیجا گیا جس سے یہ آیا (میل باکس یا پورٹل)۔',
   'automation.why.routing_fallback': 'متبادل گروپ کی طرف روٹ کیا (کوئی قاعدہ نہیں ملا)۔',
   'automation.why.routing_rule': 'قاعدے «{{name}}» نے روٹ کیا۔',
+  'automation.why.routing_site': 'ایسے گروپ کو بھیجا گیا جو ریکارڈ کی سائٹ کو سروس دیتا ہے۔',
   'automation.why.rule': 'کاروباری قاعدے «{{name}}» کے ذریعے۔',
   'automation.why.sla_escalation': 'ایس ایل اے ایسکلیشن سے: {{target}}، درجہ {{level}}',
   'automation.why.unavailable.away':

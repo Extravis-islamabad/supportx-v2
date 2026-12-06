@@ -1174,6 +1174,7 @@ export const ur: LabelResource = {
   'event_type.automation.availability.changed': 'دستیابی بدلی',
   'event_type.automation.definition.changed': 'آٹومیشن بدلی',
   'event_type.automation.loop.stopped': 'آٹومیشن رک گئی (لوپ سے حفاظت)',
+  'event_type.automation.rule.failing': 'اصول بار بار ناکام',
   'event_type.automation.workflow.changed': 'ورک فلو بدلا',
   'event_type.automation.workflow.command_finished': 'ورک فلو کا مرحلہ مکمل ہوا',
   'event_type.automation.workflow.deleted': 'ورک فلو حذف ہوا',

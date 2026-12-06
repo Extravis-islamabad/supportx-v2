@@ -72,6 +72,23 @@ class AutomationStopped(DomainEvent):
     automation_ids: list[uuid.UUID]
 
 
+class AutomationRuleFailing(DomainEvent):
+    """One trigger failed FAILURES_TO_ALERT times within the window (REQ-RUL-027).
+
+    Told at most once an hour per trigger: the rule and its record type only, never a record's
+    content (the coordinator, 2026-12-06). The admins open the run log filtered to it.
+    """
+
+    event_type: ClassVar[str] = "automation.rule.failing"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "automation_trigger"
+
+    automation_id: uuid.UUID
+    record_type: str
+    failures: int
+    window_minutes: int
+
+
 class WorkflowInstanceChanged(DomainEvent):
     """A workflow instance moved on, waited, failed or ended (WP-048b, REQ-WF-023, -025).
 
@@ -240,4 +257,5 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     AvailabilityChanged,
     AssignmentWaiting,
     AutomationStopped,
+    AutomationRuleFailing,
 )

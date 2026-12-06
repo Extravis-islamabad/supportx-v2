@@ -31,14 +31,17 @@ from app.modules.automation.service import (
     assignment,
     business_rules,
     routing,
+    run_log,
     transitions,
     triggers,
 )
+from app.modules.automation.service.access import AREA_RIGHTS, require_read
 from app.modules.automation.service.registry import offered_actions
 from app.modules.automation.service.registry import record_type as registered_type
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
+from app.shared.api.listing import ListQuery, Page, list_query
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 
@@ -52,6 +55,16 @@ RESPONSES: dict[int | str, dict[str, Any]] = {
 RATE = [Depends(rate_limit("automation"))]
 View = Annotated[Subject, Depends(require_permission("automation.view"))]
 Manage = Annotated[Subject, Depends(require_permission("automation.manage"))]
+# WP-048a S3 (REQ-RUL-031): a record type's own rules, routing, triggers and transitions open to
+# `automation.manage` or that area's right; the service decides the area from the stored row.
+# A record type's own set-up reads to `automation.view`, `automation.manage` or that type's right.
+TypeReader = Annotated[
+    Subject,
+    Depends(require_permission("automation.view", "automation.manage", *AREA_RIGHTS.values())),
+]
+AreaManage = Annotated[
+    Subject, Depends(require_permission("automation.manage", *AREA_RIGHTS.values()))
+]
 RecordType = Annotated[str, Query(min_length=1, max_length=30, description="e.g. incident")]
 
 router = APIRouter(
@@ -74,10 +87,10 @@ class RuleFieldOut(BaseModel):
 
 @router.get("/fields", summary="Fields rules may use for a record type")
 async def list_fields(
-    session: TenantSession, subject: View, record_type: RecordType
+    session: TenantSession, subject: TypeReader, record_type: RecordType
 ) -> list[RuleFieldOut]:
     """Standard and custom fields, with their operators' kind and allowed codes."""
-    del subject
+    require_read(subject, record_type)
     fields = await business_rules.rule_fields(session, record_type)
     return [
         RuleFieldOut(
@@ -101,9 +114,9 @@ class TriggerEventsOut(BaseModel):
 
 
 @router.get("/trigger-events", summary="Trigger events a record type offers")
-async def list_trigger_events(subject: View, record_type: RecordType) -> TriggerEventsOut:
+async def list_trigger_events(subject: TypeReader, record_type: RecordType) -> TriggerEventsOut:
     """A trigger naming another event is refused when saved and never runs."""
-    del subject
+    require_read(subject, record_type)
     kind = registered_type(record_type)
     if kind is None:
         raise NotFound(code="unknown_record_type")
@@ -208,10 +221,10 @@ def _dump(body: BaseModel) -> dict[str, Any]:
 
 @router.get("/rules", summary="Business rules of a record type, in order")
 async def list_rules(
-    session: TenantSession, subject: View, record_type: RecordType
+    session: TenantSession, subject: TypeReader, record_type: RecordType
 ) -> list[RuleOut]:
     """Drafts and disabled rules included (marked)."""
-    del subject
+    require_read(subject, record_type)
     return [_rule_out(r) for r in await business_rules.list_rules(session, record_type)]
 
 
@@ -225,7 +238,7 @@ async def list_rules(
 async def create_rule(
     body: RuleIn,
     session: TenantSession,
-    subject: Manage,
+    subject: AreaManage,
     idempotency: Idempotency,
     note: Annotated[AuditNote, audited("automation.rule_created", object_type="business_rule")],
 ) -> Response:
@@ -256,7 +269,7 @@ async def update_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     version: ExpectedVersion,
     response: Response,
     session: TenantSession,
-    subject: Manage,
+    subject: AreaManage,
 ) -> RuleOut:
     """Checked again as a whole; switching a draft on is a change like any other."""
     rule = await business_rules.update_rule(
@@ -275,11 +288,10 @@ async def update_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     ],
 )
 async def delete_rule(
-    rule_id: uuid.UUID, version: ExpectedVersion, session: TenantSession, subject: Manage
+    rule_id: uuid.UUID, version: ExpectedVersion, session: TenantSession, subject: AreaManage
 ) -> Response:
     """Records' history keeps naming it."""
-    del subject
-    await business_rules.delete_rule(session, rule_id, expected_version=version)
+    await business_rules.delete_rule(session, rule_id, expected_version=version, actor=subject)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -288,10 +300,9 @@ async def delete_rule(
     summary="Order the business rules of a record type",
     dependencies=[audited("automation.rules_reordered", object_type="business_rule")],
 )
-async def order_rules(body: OrderIn, session: TenantSession, subject: Manage) -> list[RuleOut]:
+async def order_rules(body: OrderIn, session: TenantSession, subject: AreaManage) -> list[RuleOut]:
     """409 `order_out_of_date` if the list does not name every rule exactly once."""
-    del subject
-    rules = await business_rules.reorder_rules(session, body.record_type, body.ids)
+    rules = await business_rules.reorder_rules(session, body.record_type, body.ids, actor=subject)
     return [_rule_out(r) for r in rules]
 
 
@@ -368,10 +379,10 @@ def _routing_values(body: BaseModel) -> dict[str, Any]:
 
 @router.get("/routing", summary="Routing rules of a record type, in order")
 async def list_routing(
-    session: TenantSession, subject: View, record_type: RecordType
+    session: TenantSession, subject: TypeReader, record_type: RecordType
 ) -> list[RoutingOut]:
     """Drafts and disabled ones included."""
-    del subject
+    require_read(subject, record_type)
     return [_routing_out(r) for r in await routing.list_routing(session, record_type)]
 
 
@@ -385,17 +396,16 @@ async def list_routing(
 async def create_routing(
     body: RoutingIn,
     session: TenantSession,
-    subject: Manage,
+    subject: AreaManage,
     idempotency: Idempotency,
     note: Annotated[AuditNote, audited("automation.routing_created", object_type="routing_rule")],
 ) -> Response:
     """Last in the order."""
-    del subject
     note.skip = True
 
     async def operation() -> Created:
         rule = await routing.create_routing(
-            session, _routing_values(body) | {"record_type": body.record_type}
+            session, _routing_values(body) | {"record_type": body.record_type}, author=subject
         )
         note.skip = False
         note.object_id = str(rule.id)
@@ -417,12 +427,11 @@ async def update_routing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     version: ExpectedVersion,
     response: Response,
     session: TenantSession,
-    subject: Manage,
+    subject: AreaManage,
 ) -> RoutingOut:
     """Checked again as a whole."""
-    del subject
     rule = await routing.update_routing(
-        session, rule_id, _routing_values(body), expected_version=version
+        session, rule_id, _routing_values(body), expected_version=version, author=subject
     )
     set_etag(response, rule.version)
     return _routing_out(rule)
@@ -437,11 +446,10 @@ async def update_routing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     ],
 )
 async def delete_routing(
-    rule_id: uuid.UUID, version: ExpectedVersion, session: TenantSession, subject: Manage
+    rule_id: uuid.UUID, version: ExpectedVersion, session: TenantSession, subject: AreaManage
 ) -> Response:
     """Records' history keeps naming it."""
-    del subject
-    await routing.delete_routing(session, rule_id, expected_version=version)
+    await routing.delete_routing(session, rule_id, expected_version=version, actor=subject)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -450,10 +458,11 @@ async def delete_routing(
     summary="Order the routing rules of a record type",
     dependencies=[audited("automation.routing_reordered", object_type="routing_rule")],
 )
-async def order_routing(body: OrderIn, session: TenantSession, subject: Manage) -> list[RoutingOut]:
+async def order_routing(
+    body: OrderIn, session: TenantSession, subject: AreaManage
+) -> list[RoutingOut]:
     """409 `order_out_of_date` if the list does not name every rule exactly once."""
-    del subject
-    rules = await routing.reorder_routing(session, body.record_type, body.ids)
+    rules = await routing.reorder_routing(session, body.record_type, body.ids, actor=subject)
     return [_routing_out(r) for r in rules]
 
 
@@ -463,10 +472,10 @@ def _settings_out(settings: RoutingSettings) -> RoutingSettingsOut:
 
 @router.get("/routing-settings", summary="Routing settings of a record type")
 async def get_routing_settings(
-    response: Response, session: TenantSession, subject: View, record_type: RecordType
+    response: Response, session: TenantSession, subject: TypeReader, record_type: RecordType
 ) -> RoutingSettingsOut:
     """Created with the defaults on first read."""
-    del subject
+    require_read(subject, record_type)
     settings = await routing.routing_settings(session, record_type)
     set_etag(response, settings.version)
     return _settings_out(settings)
@@ -485,10 +494,9 @@ async def put_routing_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     subject: Manage,
     record_type: RecordType,
 ) -> RoutingSettingsOut:
-    """The fallback group must be an active group."""
-    del subject
+    """The fallback group must be an active group (cross-area: `automation.manage` only)."""
     settings = await routing.save_routing_settings(
-        session, record_type, _routing_values(body), expected_version=version
+        session, record_type, _routing_values(body), expected_version=version, actor=subject
     )
     set_etag(response, settings.version)
     return _settings_out(settings)
@@ -572,13 +580,14 @@ async def put_assignment(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     session: TenantSession,
     subject: Manage,
 ) -> AssignmentSettingsOut:
-    """If-Match "0" for the first set-up."""
-    del subject
+    """If-Match "0" for the first set-up (cross-area: `automation.manage` only)."""
     values = {
         k: (v.value if hasattr(v, "value") else v)
         for k, v in body.model_dump(include=body.model_fields_set).items()
     }
-    row = await assignment.save_group_settings(session, group_id, values, expected_version=version)
+    row = await assignment.save_group_settings(
+        session, group_id, values, expected_version=version, actor=subject
+    )
     set_etag(response, row.version)
     return _assignment_out(group_id, row)
 
@@ -697,6 +706,34 @@ async def list_runs(
     return [RunOut.model_validate(r, from_attributes=True) for r in rows]
 
 
+class RunPage(Page[RunOut]):
+    """One page of the tenant-wide run log."""
+
+
+RunLogQuery = Annotated[ListQuery, Depends(list_query(run_log.RUN_FIELDS))]
+# REQ-RUL-027 AC2: the log reads to `automation.view`, `automation.manage` or an area's right
+# (that area's runs only).
+LogReader = Annotated[
+    Subject,
+    Depends(require_permission("automation.view", "automation.manage", *AREA_RIGHTS.values())),
+]
+
+
+@router.get("/run-log", summary="The automation run log, filtered")
+async def run_log_page(session: TenantSession, subject: LogReader, query: RunLogQuery) -> RunPage:
+    """Newest first (kept 30 days): one rule, a kind, an outcome ("failed"), a type, a time.
+
+    Rows of the record types the reader may see only (an area right: its own type).
+    """
+    page = await run_log.list_runs(session, subject, query)
+    return RunPage(
+        items=[RunOut.model_validate(r, from_attributes=True) for r in page.rows],
+        next_cursor=page.next_cursor,
+        has_more=page.has_more,
+        estimated_total=page.estimated_total,
+    )
+
+
 # --- triggers (WP-029 part 2) ------------------------------------------------------------------
 
 
@@ -794,10 +831,10 @@ def _trigger_out(trigger: AutomationTrigger) -> TriggerOut:
 
 @router.get("/triggers", summary="Triggers of a record type, in order")
 async def list_triggers(
-    session: TenantSession, subject: View, record_type: RecordType
+    session: TenantSession, subject: TypeReader, record_type: RecordType
 ) -> list[TriggerOut]:
     """Drafts and disabled triggers included (marked)."""
-    del subject
+    require_read(subject, record_type)
     return [_trigger_out(t) for t in await triggers.list_triggers(session, record_type)]
 
 
@@ -811,7 +848,7 @@ async def list_triggers(
 async def create_trigger(
     body: TriggerIn,
     session: TenantSession,
-    subject: Manage,
+    subject: AreaManage,
     idempotency: Idempotency,
     note: Annotated[AuditNote, audited("automation.trigger_created", object_type="trigger")],
 ) -> Response:
@@ -842,7 +879,7 @@ async def update_trigger(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     version: ExpectedVersion,
     response: Response,
     session: TenantSession,
-    subject: Manage,
+    subject: AreaManage,
 ) -> TriggerOut:
     """Checked again as a whole."""
     trigger = await triggers.update_trigger(
@@ -861,11 +898,10 @@ async def update_trigger(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     ],
 )
 async def delete_trigger(
-    trigger_id: uuid.UUID, version: ExpectedVersion, session: TenantSession, subject: Manage
+    trigger_id: uuid.UUID, version: ExpectedVersion, session: TenantSession, subject: AreaManage
 ) -> Response:
     """Records' history and the log keep naming it."""
-    del subject
-    await triggers.delete_trigger(session, trigger_id, expected_version=version)
+    await triggers.delete_trigger(session, trigger_id, expected_version=version, actor=subject)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -875,13 +911,12 @@ async def delete_trigger(
     dependencies=[audited("automation.triggers_reordered", object_type="trigger")],
 )
 async def order_triggers(
-    body: OrderIn, session: TenantSession, subject: Manage
+    body: OrderIn, session: TenantSession, subject: AreaManage
 ) -> list[TriggerOut]:
     """409 `order_out_of_date` if the list does not name every trigger exactly once."""
-    del subject
     return [
         _trigger_out(t)
-        for t in await triggers.reorder_triggers(session, body.record_type, body.ids)
+        for t in await triggers.reorder_triggers(session, body.record_type, body.ids, actor=subject)
     ]
 
 
@@ -949,10 +984,10 @@ def _transition_out(row: TransitionSetting) -> TransitionSettingsOut:
 
 @router.get("/transitions", summary="Transition settings of a record type")
 async def list_transitions(
-    session: TenantSession, subject: View, record_type: RecordType
+    session: TenantSession, subject: TypeReader, record_type: RecordType
 ) -> list[TransitionSettingsOut]:
     """Only actions that have settings; the others run on their permission alone."""
-    del subject
+    require_read(subject, record_type)
     return [_transition_out(r) for r in await transitions.list_settings(session, record_type)]
 
 
@@ -969,17 +1004,16 @@ async def save_transition(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     version: ExpectedVersion,
     response: Response,
     session: TenantSession,
-    subject: Manage,
+    subject: AreaManage,
     record_type: RecordType,
 ) -> TransitionSettingsOut:
     """If-Match "0" the first time. 404 `transition_not_found` for an unknown action."""
-    del subject
     data = body.model_dump(mode="json")
     data["after_actions"] = [
         {k: v for k, v in a.items() if v is not None or k == "value"} for a in data["after_actions"]
     ]
     row = await transitions.save_setting(
-        session, record_type, action, data, expected_version=version
+        session, record_type, action, data, expected_version=version, actor=subject
     )
     set_etag(response, row.version)
     return _transition_out(row)
@@ -997,10 +1031,11 @@ async def reset_transition(
     action: str,
     version: ExpectedVersion,
     session: TenantSession,
-    subject: Manage,
+    subject: AreaManage,
     record_type: RecordType,
 ) -> Response:
     """Removes the settings; the action is again offered to everyone permitted."""
-    del subject
-    await transitions.reset_setting(session, record_type, action, expected_version=version)
+    await transitions.reset_setting(
+        session, record_type, action, expected_version=version, actor=subject
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

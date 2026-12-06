@@ -182,6 +182,14 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         **_never("sharing", "dashboards.share", "dashboards.manage_defaults"),
         "automation.view": _V,
         **_never("no_draft_path", "automation.manage", "notifications.manage"),
+        # WP-048a S3: each area's automation, as automation.manage.
+        **_never(
+            "no_draft_path",
+            "incidents.manage_automation",
+            "requests.manage_automation",
+            "problems.manage_automation",
+            "changes.manage_automation",
+        ),
         "workflows.manage": _D,
         **_never("secrets_integrations", "workflows.run"),  # Runs-as acts as another identity
         # --- organisation: read only, enough to show records ---------------------------------

@@ -320,6 +320,8 @@ export const queryKeys = {
     triggerEvents: (recordType: string) => ['automation', 'trigger-events', recordType] as const,
     transitions: (recordType: string) => ['automation', 'transitions', recordType] as const,
     loopStops: ['automation', 'loop-stops'] as const,
+    runLog: (recordType: string, automationId?: string, outcome?: string) =>
+      ['automation', 'run-log', recordType, automationId ?? null, outcome ?? null] as const,
   },
   // Visual workflows (WP-048b S4): the list, one workflow, the palette, a test run.
   workflows: {

@@ -756,6 +756,9 @@ export const ar: LabelResource = {
   'permission.changes.emergency_override': 'تجاوز موافقة تغيير في حالة طارئة',
   'permission.changes.emergency_override.description':
     'مواصلة تغيير أُعيد للموافقة، مع ذكر السبب. يُسجَّل في سجل التدقيق، ويحتاج التغيير بعدها إلى مراجعته قبل الإغلاق.',
+  'permission.changes.manage_automation': 'إدارة أتمتة التغييرات',
+  'permission.changes.manage_automation.description':
+    'إضافة قواعد العمل والتوجيه والمشغّلات وإعدادات الانتقال للتغييرات فقط، وتعديلها وترتيبها وتفعيلها.',
   'permission.changes.manage_boards': 'إدارة مجالس استشارات التغيير',
   'permission.changes.manage_boards.description':
     'إضافة المجالس التي تراجع التغييرات وتعديلها وإزالتها، وتحديد أعضائها.',
@@ -865,6 +868,9 @@ export const ar: LabelResource = {
   'permission.incidents.edit_due_dates': 'تعيين مواعيد الاستحقاق يدويًا',
   'permission.incidents.edit_due_dates.description':
     'تعيين موعد استحقاق الاستجابة أو الحل لحادثة يدويًا أو مسحه، مع ذكر السبب. يبقى الموعد بعد ذلك حتى يُمسح.',
+  'permission.incidents.manage_automation': 'إدارة أتمتة الحوادث',
+  'permission.incidents.manage_automation.description':
+    'إضافة قواعد العمل والتوجيه والمشغّلات وإعدادات الانتقال للحوادث فقط، وتعديلها وترتيبها وتفعيلها.',
   'permission.incidents.manage_followers': 'إدارة المتابعين',
   'permission.incidents.manage_followers.description':
     'إضافة أشخاص آخرين كمتابعين للحوادث وإزالتهم.',
@@ -972,6 +978,9 @@ export const ar: LabelResource = {
     'تغيير الموعد المستهدف للمشكلة بدلًا من سياستها.',
   'permission.problems.edit_solution': 'تعديل حلول المشكلات',
   'permission.problems.edit_solution.description': 'تغيير الحل المؤقت للمشكلات.',
+  'permission.problems.manage_automation': 'إدارة أتمتة المشكلات',
+  'permission.problems.manage_automation.description':
+    'إضافة قواعد العمل والتوجيه والمشغّلات وإعدادات الانتقال للمشكلات فقط، وتعديلها وترتيبها وتفعيلها.',
   'permission.problems.manage_followers': 'إدارة متابعي المشكلات',
   'permission.problems.manage_followers.description': 'إضافة وإزالة من يتابعون مشكلة.',
   'permission.problems.mark_known_error': 'تحديد الأخطاء المعروفة',
@@ -1092,6 +1101,9 @@ export const ar: LabelResource = {
   'permission.requests.edit_due_dates': 'تعيين مواعيد استحقاق الطلبات يدويًا',
   'permission.requests.edit_due_dates.description':
     'تعيين موعد استحقاق الاستجابة أو التنفيذ لطلب خدمة يدويًا أو مسحه، مع ذكر السبب. يبقى الموعد بعد ذلك حتى يُمسح.',
+  'permission.requests.manage_automation': 'إدارة أتمتة الطلبات',
+  'permission.requests.manage_automation.description':
+    'إضافة قواعد العمل والتوجيه والمشغّلات وإعدادات الانتقال لطلبات الخدمة فقط، وتعديلها وترتيبها وتفعيلها.',
   'permission.requests.manage_delegations': 'إدارة تفويضات الموافقة للآخرين',
   'permission.requests.manage_delegations.description':
     'تعيين تفويض موافقة لشخص آخر أو تغييره أو إنهاؤه. يمكن لأي شخص إدارة تفويضه.',

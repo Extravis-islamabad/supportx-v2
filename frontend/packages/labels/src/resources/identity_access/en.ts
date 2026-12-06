@@ -752,6 +752,9 @@ export const en = {
   'permission.changes.emergency_override': 'Override the approval of a change in an emergency',
   'permission.changes.emergency_override.description':
     'Keep a change going that was sent back for approval, with a reason. It is audited, and the change then needs its review before closing.',
+  'permission.changes.manage_automation': 'Manage change automation',
+  'permission.changes.manage_automation.description':
+    'Add, change, order and switch on the business rules, routing, triggers and transition settings of changes only.',
   'permission.changes.manage_boards': 'Manage change advisory boards',
   'permission.changes.manage_boards.description':
     'Add, change and remove the boards that review changes, and who sits on them.',
@@ -867,6 +870,9 @@ export const en = {
   'permission.incidents.edit_due_dates': 'Set due dates by hand',
   'permission.incidents.edit_due_dates.description':
     "Set or clear an incident's response or resolution due date by hand, with a reason. The date then stays until cleared.",
+  'permission.incidents.manage_automation': 'Manage incident automation',
+  'permission.incidents.manage_automation.description':
+    'Add, change, order and switch on the business rules, routing, triggers and transition settings of incidents only.',
   'permission.incidents.manage_followers': 'Manage followers',
   'permission.incidents.manage_followers.description':
     'Add other people as followers of incidents and remove them.',
@@ -980,6 +986,9 @@ export const en = {
     "Change a problem's target date instead of its policy.",
   'permission.problems.edit_solution': 'Edit problem solutions',
   'permission.problems.edit_solution.description': 'Change the workaround of problems.',
+  'permission.problems.manage_automation': 'Manage problem automation',
+  'permission.problems.manage_automation.description':
+    'Add, change, order and switch on the business rules, routing, triggers and transition settings of problems only.',
   'permission.problems.manage_followers': 'Manage followers of problems',
   'permission.problems.manage_followers.description':
     'Add and remove the people who follow a problem.',
@@ -1105,6 +1114,9 @@ export const en = {
   'permission.requests.edit_due_dates': 'Set request due dates by hand',
   'permission.requests.edit_due_dates.description':
     "Set or clear a service request's response or fulfilment due time by hand, with a reason. It then stays until cleared.",
+  'permission.requests.manage_automation': 'Manage request automation',
+  'permission.requests.manage_automation.description':
+    'Add, change, order and switch on the business rules, routing, triggers and transition settings of service requests only.',
   'permission.requests.manage_delegations': "Manage others' approval delegations",
   'permission.requests.manage_delegations.description':
     'Set, change or end an approval delegation for someone else. Anyone may manage their own.',
