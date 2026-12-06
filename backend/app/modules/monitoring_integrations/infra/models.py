@@ -177,6 +177,9 @@ class MonitoringPolicy(TenantEntity):
     enabled: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     service_account_id: Mapped[uuid.UUID | None]
     default_requester_id: Mapped[uuid.UUID | None]
+    # INT-045 (0227): the incident's site when no MonetX group maps to one. organization's site,
+    # by ID only (rule e): checked on save, dropped on the incident if gone since.
+    default_site_id: Mapped[uuid.UUID | None]
 
 
 class MonitoringProblem(UuidPrimaryKey, TenantScoped, Timestamps, Actors, Base):

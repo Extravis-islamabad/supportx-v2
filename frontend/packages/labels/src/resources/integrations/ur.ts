@@ -525,6 +525,9 @@ export const ur: LabelResource = {
   'monitoring.policy.account_help':
     'انسیڈنٹس اسی اکاؤنٹ سے بنتے ہیں۔ اسے انسیڈنٹس بنانے، دیکھنے، ترمیم کرنے، تفویض کرنے، ترجیح بدلنے اور حل کرنے، اور CMDB دیکھنے کی ضرورت ہے۔',
   'monitoring.policy.add_group': 'ہوسٹ گروپ شامل کریں',
+  'monitoring.policy.default_site': 'طے شدہ سائٹ',
+  'monitoring.policy.default_site_help':
+    'واقعے کی سائٹ جب مسئلے کا کوئی MonetX گروپ کسی سائٹ سے منسلک نہ ہو۔',
   'monitoring.policy.enabled': 'اس کنکشن سے انسیڈنٹس بنائیں',
   'monitoring.policy.enabled_help':
     'اسے چالو کرنے کے لیے ٹیمپلیٹ اور ایسا سروس اکاؤنٹ درکار ہے جس کے پاس اوپر درج تمام اختیارات ہوں۔',
@@ -577,6 +580,15 @@ export const ur: LabelResource = {
   'monitoring.severity.major': 'بڑا',
   'monitoring.severity.minor': 'معمولی',
   'monitoring.severity.warning': 'انتباہ',
+  'monitoring.unmapped.counts': 'آلات: {{devices}}، مسائل: {{problems}}',
+  'monitoring.unmapped.help':
+    'وہ گروپ جو MonetX نے آلات یا مسائل پر بھیجے اور جن کی ابھی کوئی SupportX سائٹ نہیں۔ ان کے واقعات طے شدہ سائٹ لیتے ہیں۔',
+  'monitoring.unmapped.map': 'سائٹ سے منسلک کریں',
+  'monitoring.unmapped.mapped': 'گروپ سائٹ سے منسلک ہو گیا۔',
+  'monitoring.unmapped.none': 'اب تک دیکھے گئے ہر MonetX گروپ کی سائٹ موجود ہے۔',
+  'monitoring.unmapped.pick_site': 'سائٹ منتخب کریں',
+  'monitoring.unmapped.site_for': 'MonetX گروپ {{name}} کی سائٹ',
+  'monitoring.unmapped.title': 'غیر منسلک MonetX گروپ',
   'monitoring.webhook.address': 'ویب ہُک کا پتہ',
   'monitoring.webhook.new_secret': 'نیا دستخطی راز',
   'monitoring.webhook.no_secret':

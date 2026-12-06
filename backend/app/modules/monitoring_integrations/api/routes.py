@@ -173,6 +173,14 @@ class TopologyRunOut(BaseModel):
         )
 
 
+class UnmappedGroupOut(BaseModel):
+    """A MonetX group the connection has seen with no site in its map (REQ-INT-045)."""
+
+    name: str = Field(description="The MonetX group's name, as MonetX sends it.")
+    devices: int = Field(description="Devices of this connection in the group (not ended).")
+    problems: int = Field(description="Problems of this connection that name the group.")
+
+
 class CiHealthOut(BaseModel):
     """One CI's health: a state code, since when, how many problems, and why if unknown."""
 
@@ -354,6 +362,25 @@ async def request_run(
     """Starts within a minute; a run already waiting is returned instead of a second one."""
     del subject
     return TopologyRunOut.of(await topology.request_run(session, connection_id))
+
+
+@connections_router.get(
+    "/{connection_id}/unmapped-groups",
+    summary="MonetX groups with no SupportX site",
+    responses=NOT_FOUND,
+)
+async def list_unmapped_groups(
+    connection_id: uuid.UUID, session: TenantSession, subject: Manage
+) -> list[UnmappedGroupOut]:
+    """Groups seen on the connection's devices and problems that its site map leaves out.
+
+    Most seen first, at most 200. Map one by changing the connection's `site_map` (If-Match).
+    """
+    del subject
+    return [
+        UnmappedGroupOut(name=g.name, devices=g.devices, problems=g.problems)
+        for g in await service.list_unmapped_groups(session, connection_id)
+    ]
 
 
 @health_router.get("", summary="Health of CIs from MonetX")
