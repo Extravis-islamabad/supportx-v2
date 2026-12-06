@@ -228,6 +228,46 @@ def _number(value: Any) -> Value:  # noqa: ANN401 - a database aggregate
     return round(float(value), 4) if not isinstance(value, int) else value
 
 
+def record_field_names(
+    definition: ReportDefinition, compiled: CompiledReport, source: ReportingSource
+) -> list[str]:
+    """Fields of a records view or export (shared, so the screen and the files never differ).
+
+    The chosen columns (checked by the compiler), else the report's groupings first, then the
+    entity's list.
+    """
+    if definition.columns is not None:
+        return [n for n in definition.columns if source.fields.get(n) is not None]
+    grouped = [g.field for g in compiled.groups]
+    wanted = grouped + [f for f in RECORD_FIELDS.get(source.entity, ()) if f not in grouped]
+    return [n for n in wanted if source.fields.get(n) is not None]
+
+
+def cell_naming(source: ReportingSource, name: str) -> Dimension | None:
+    """How a column's values are named: its dimension, or a multiple choice's choices.
+
+    A multiple choice is not groupable, so it has no dimension; its codes are still named by
+    the entity's custom choice names, one by one, never printed as a list of codes.
+    """
+    dimension = source.dimensions.get(name)
+    field = source.fields.get(name)
+    if dimension is None and name.startswith("custom.") and field is not None and field.array:
+        return Dimension(DimensionKind.ADMIN_CODE)
+    return dimension
+
+
+def named_cell(source: ReportingSource, namer: Namer, name: str, value: object) -> Value:
+    """A record's cell, named in the reader's language (codes and references never raw)."""
+    dimension = cell_naming(source, name)
+    if dimension is None or dimension.kind == DimensionKind.DATETIME or isinstance(value, datetime):
+        return (
+            value
+            if isinstance(value, str | int | float | datetime) or value is None
+            else str(value)
+        )
+    return namer.name(name, dimension, value, None)
+
+
 @dataclass
 class _Job:
     """One export being built: its row, the compiled report, the source and the reader."""
@@ -286,13 +326,7 @@ class _Job:
         The chosen columns (checked by the compiler), else the report's groupings first, then
         the entity's list.
         """
-        if self.definition.columns is not None:
-            return [n for n in self.definition.columns if self.source.fields.get(n) is not None]
-        grouped = [g.field for g in self.compiled.groups]
-        wanted = grouped + [
-            f for f in RECORD_FIELDS.get(self.source.entity, ()) if f not in grouped
-        ]
-        return [n for n in wanted if self.source.fields.get(n) is not None]
+        return record_field_names(self.definition, self.compiled, self.source)
 
     def record_columns(self) -> list[Column]:
         """Their headers and kinds."""
@@ -349,20 +383,13 @@ class _Job:
         A multiple choice is not groupable, so it has no dimension; its codes are still named by
         the entity's custom choice names, one by one, never printed as a list of codes.
         """
-        dimension = self.source.dimensions.get(name)
-        field = self.source.fields.get(name)
-        if dimension is None and name.startswith("custom.") and field is not None and field.array:
-            return Dimension(DimensionKind.ADMIN_CODE)
-        return dimension
+        return cell_naming(self.source, name)
 
     def _cell(self, name: str, value: object) -> Value:
-        dimension = self._naming(name)
         if isinstance(value, datetime):
             # Spreadsheets have no zones: the wall-clock time of the export's zone.
             return wall_clock(value, self.namer.zone)
-        if dimension is None or dimension.kind == DimensionKind.DATETIME:
-            return value if isinstance(value, str | int | float) or value is None else str(value)
-        return self.namer.name(name, dimension, value, None)
+        return named_cell(self.source, self.namer, name, value)
 
     async def csv(self, out: IO[bytes]) -> int:
         """The summary or the records as CSV."""
