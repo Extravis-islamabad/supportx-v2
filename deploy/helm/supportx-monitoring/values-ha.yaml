@@ -9,7 +9,3 @@ victoriaMetrics:
   resources:
     requests: {cpu: 200m, memory: 512Mi}
     limits: {cpu: "2", memory: 2Gi}
-# The HA Valkey (valkeyHa) has no redis_exporter sidecar yet, so this job finds no targets there.
-scrape:
-  jobs:
-    valkey: {enabled: true}

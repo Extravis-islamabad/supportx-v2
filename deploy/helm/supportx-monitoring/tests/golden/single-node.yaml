@@ -202,8 +202,12 @@ data:
               description: "{{ $labels.pod }} at {{ $value | humanizePercentage }}. At 100% writes fail (noeviction): sign-ins and sessions stop."
               runbook_url: docs/runbooks/alerts.md#valkeymemory
           - alert: ValkeyDown
-            # No absent(): the HA Valkey (valkeyHa) has no exporter yet, so it would always fire there.
-            expr: redis_up == 0 or up{job="valkey"} == 0
+            # Both profiles export (single-node: the bundled chart's sidecar; HA: valkeyHa.exporter),
+            # so no Valkey target at all is an outage too, or the exporter is gone.
+            expr: |
+              redis_up == 0
+                or up{job="valkey"} == 0
+                or absent(redis_up{job="valkey"})
             for: 2m
             labels:
               severity: critical
@@ -460,7 +464,7 @@ data:
           # Running pods only, and only the exporter's declared port.
           - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
           - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "9121", action: keep}
-          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], regex: "valkey", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_label_app_kubernetes_io_component], regex: "valkey;.*|supportx;valkey", action: keep}
           - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_instance], regex: "supportx", action: keep}
           - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
           - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
@@ -622,7 +626,7 @@ spec:
         helm.sh/chart: supportx-monitoring-0.1.0
       annotations:
         # A scrape-config change restarts the pod (no -promscrape.configCheckInterval polling).
-        checksum/scrape: 3e3ba0fc6fbf58382b255138ffa141abb2636507660f0aa39e7e8dd3ce53bd6a
+        checksum/scrape: d9b93a0e0379f14d80cd8570459bee841d1ce9071c492234c56be8e3a9fff9ba
     spec:
       serviceAccountName: supportx-monitoring-victoria-metrics
       

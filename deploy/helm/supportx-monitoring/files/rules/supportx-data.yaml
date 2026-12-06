@@ -34,8 +34,12 @@ groups:
           description: "{{ $labels.pod }} at {{ $value | humanizePercentage }}. At 100% writes fail (noeviction): sign-ins and sessions stop."
           runbook_url: docs/runbooks/alerts.md#valkeymemory
       - alert: ValkeyDown
-        # No absent(): the HA Valkey (valkeyHa) has no exporter yet, so it would always fire there.
-        expr: redis_up == 0 or up{job="valkey"} == 0
+        # Both profiles export (single-node: the bundled chart's sidecar; HA: valkeyHa.exporter),
+        # so no Valkey target at all is an outage too, or the exporter is gone.
+        expr: |
+          redis_up == 0
+            or up{job="valkey"} == 0
+            or absent(redis_up{job="valkey"})
         for: 2m
         labels:
           severity: critical

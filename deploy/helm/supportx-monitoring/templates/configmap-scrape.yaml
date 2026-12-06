@@ -30,7 +30,9 @@ the alert rules can say which pod is failing.
 {{- $jobs = append $jobs (dict "name" "nats" "ns" $ns "port" 7777 "keep" (list (dict "label" "app_kubernetes_io_name" "regex" "nats") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
 {{- end }}
 {{- if $j.valkey.enabled }}
-{{- $jobs = append $jobs (dict "name" "valkey" "ns" $ns "port" 9121 "keep" (list (dict "label" "app_kubernetes_io_name" "regex" "valkey") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
+{{- /* The bundled chart's single Valkey (name=valkey) or the HA StatefulSet's pods
+(name=supportx, component=valkey): both run redis_exporter on 9121. */}}
+{{- $jobs = append $jobs (dict "name" "valkey" "ns" $ns "port" 9121 "keep" (list (dict "labels" (list "app_kubernetes_io_name" "app_kubernetes_io_component") "regex" "valkey;.*|supportx;valkey") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
 {{- end }}
 {{- if $j.centrifugo.enabled }}
 {{- $jobs = append $jobs (dict "name" "centrifugo" "ns" $ns "port" 8000 "keep" (list (dict "label" "app_kubernetes_io_component" "regex" "centrifugo") (dict "label" "app_kubernetes_io_instance" "regex" $rel))) }}
@@ -67,7 +69,11 @@ data:
           - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
           - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "{{ .port }}", action: keep}
           {{- range .keep }}
+          {{- if .labels }}
+          - {source_labels: [{{ range $i, $l := .labels }}{{ if $i }}, {{ end }}__meta_kubernetes_pod_label_{{ $l }}{{ end }}], regex: {{ .regex | quote }}, action: keep}
+          {{- else }}
           - {source_labels: [__meta_kubernetes_pod_label_{{ .label }}], regex: {{ .regex | quote }}, action: keep}
+          {{- end }}
           {{- end }}
           - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
           - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}

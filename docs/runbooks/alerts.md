@@ -219,7 +219,8 @@ with `noeviction`, so at 100% every write fails: sign-ins, sessions and rate lim
 
 **First checks.**
 - `kubectl -n supportx exec deploy/supportx-valkey -c supportx-valkey -- valkey-cli info memory`
-  (with the password from the app Secret).
+  (with the password from the app Secret); in HA, the pod the alert names, container `valkey`
+  (`valkeyHa.maxmemory` is the limit there).
 - Has the number of sessions grown (more users, a bot signing in repeatedly)?
 
 **Likely fixes.**
@@ -228,12 +229,17 @@ with `noeviction`, so at 100% every write fails: sign-ins, sessions and rate lim
 
 ## ValkeyDown
 
-**What it means.** Valkey has not answered for 2 minutes. Sessions, sign-ins, rate limits and
-caches fail. (The HA Valkey has no exporter yet, so this alert covers single-node installs only.)
+**What it means.** Valkey has not answered for 2 minutes, or no Valkey reports at all (no
+`redis_up` series). Sessions, sign-ins, rate limits and caches fail. In HA one pod down is
+survivable (Sentinel promotes a replica), but find out why.
 
 **First checks.**
-- `kubectl -n supportx get pods -l app.kubernetes.io/name=valkey`
-- `kubectl -n supportx logs deploy/supportx-valkey -c supportx-valkey --tail=200`
+- Single-node: `kubectl -n supportx get pods -l app.kubernetes.io/name=valkey` and
+  `kubectl -n supportx logs deploy/supportx-valkey -c supportx-valkey --tail=200`
+- HA: `kubectl -n supportx get pods -l app.kubernetes.io/component=valkey` and
+  `kubectl -n supportx logs supportx-valkey-0 -c valkey --tail=200` (the `metrics` container
+  is the exporter: read its log if only the exporter fails)
+- No series at all: is the exporter running and scraped (`/targets`, job `valkey`)?
 
 **Likely fixes.**
 - Out of memory and killed: see [ValkeyMemory](#valkeymemory).

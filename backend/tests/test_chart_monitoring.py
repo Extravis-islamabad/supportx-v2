@@ -51,3 +51,65 @@ def test_the_check_catches_a_bad_rule(tmp_path: Path) -> None:
     assert "WrongAnchor: runbook_url must be 'docs/runbooks/alerts.md#wronganchor'" in found
     assert "WrongAnchor: no section `## WrongAnchor`" in found
     assert "section `## Orphan` has no alert rule" in found
+
+
+def _secret_env() -> ModuleType:
+    path = ROOT / "deploy" / "scripts" / "check-secret-env.py"
+    spec = importlib.util.spec_from_file_location("check_secret_env", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+POD = """\
+apiVersion: apps/v1
+kind: Deployment
+metadata: {{name: x}}
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: init
+          env: [{{name: {init_name}, value: {init_value}}}]
+      containers:
+        - name: app
+          env:
+            - name: {name}
+              value: {value}
+"""
+
+
+def test_a_literal_password_in_a_pod_is_refused() -> None:
+    check = _secret_env()
+    render = POD.format(
+        init_name="LOG_LEVEL", init_value="info", name="DB_PASSWORD", value="hunter2"
+    )
+    expected = (
+        "<render>: Deployment/x container app env DB_PASSWORD: "
+        "a secret-like name with a literal value (use valueFrom)"
+    )
+    assert check.findings(render) == [expected]
+
+
+def test_literal_secrets_are_found_in_init_containers_and_urls() -> None:
+    check = _secret_env()
+    render = POD.format(
+        init_name="API_TOKEN", init_value="abc", name="DATABASE_URL", value="postgres://u:pw@db/x"
+    )
+    found = "\n".join(check.findings(render))
+    assert "container init env API_TOKEN: a secret-like name" in found
+    assert "container app env DATABASE_URL: a URL with a literal password" in found
+
+
+def test_references_files_and_lookalike_names_pass() -> None:
+    check = _secret_env()
+    ok = [
+        ("SUPPORTX_KEYCLOAK_URL", "http://keycloak:8080"),  # KEYCLOAK is not the word KEY
+        ("SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE", "/keys/private-key.pem"),  # a mounted file
+        ("NATS_URL", "nats://supportx:$(SUPPORTX_SECRET_NATS_PASSWORD)@nats:4222"),  # a reference
+    ]
+    for name, value in ok:
+        render = POD.format(init_name="LOG_LEVEL", init_value="info", name=name, value=value)
+        assert check.findings(render) == [], name

@@ -16,7 +16,7 @@ switch for it.
   | `cnpg` | the release's CloudNativePG instances | 9187 |
   | `cnpg-operator` | the CloudNativePG operator (`cnpg-system`) | 8080 |
   | `nats` | the NATS exporter sidecar | 7777 |
-  | `valkey` | the Valkey exporter sidecar (single-node Valkey only) | 9121 |
+  | `valkey` | the Valkey exporter sidecar (single-node, and each HA Valkey pod) | 9121 |
   | `victoriametrics` | itself (localhost) | 8428 |
 
   Off for now: `centrifugo` (the app chart doesn't admit other namespaces on 8000 yet),

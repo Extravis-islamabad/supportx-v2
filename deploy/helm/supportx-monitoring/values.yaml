@@ -46,8 +46,8 @@ scrape:
     cnpgOperator: {enabled: true}
     # prometheus-nats-exporter sidecar (7777) of the bundled NATS chart.
     nats: {enabled: true}
-    # redis_exporter sidecar (9121) of the bundled Valkey chart. The HA Valkey (valkeyHa) has no
-    # exporter yet, so in the HA profile ValkeyMemory and ValkeyDown see nothing.
+    # redis_exporter sidecar (9121): the bundled chart's single Valkey, or each HA Valkey pod
+    # (valkeyHa.exporter in the app chart).
     valkey: {enabled: true}
     # VictoriaMetrics' own metrics (localhost:8428).
     victoriaMetrics: {enabled: true}
