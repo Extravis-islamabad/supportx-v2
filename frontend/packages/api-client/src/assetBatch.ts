@@ -23,6 +23,12 @@ export type AssetImportKind = S['ImportKind'];
 export type AssetImportMode = S['ImportMode'];
 export type AssetImportMatch = S['ImportMatch'];
 export type AssetImportProblem = S['AssetImportProblemOut'];
+export type AssetImportPreview = S['AssetImportPreviewOut'];
+/**
+ * One field per file column, in order ('' : not imported); fields are the preview's `fields`
+ * and `custom.<key>`. By position, so the query string stays short and ASCII.
+ */
+export type AssetImportMapping = string[];
 
 /** The cap of one bulk job (architecture.md §10); the server says so too (422). */
 export const ASSET_BULK_MAX = 1000;
@@ -214,6 +220,7 @@ export function useStartAssetImport() {
       kind: AssetImportKind;
       mode: AssetImportMode;
       matchOn: AssetImportMatch;
+      mapping?: AssetImportMapping;
     }) =>
       call(
         api.POST('/api/v1/assets/imports', {
@@ -225,6 +232,7 @@ export function useStartAssetImport() {
               mode: input.mode,
               match_on: input.matchOn,
               dry_run: true,
+              ...(input.mapping === undefined ? {} : { mapping: JSON.stringify(input.mapping) }),
             },
           },
           // The raw file is the body (no multipart), like the people import.
@@ -238,6 +246,35 @@ export function useStartAssetImport() {
       void queryClient.invalidateQueries({ queryKey: assetBatchKeys.import(job.id) });
       void queryClient.invalidateQueries({ queryKey: assetBatchKeys.imports });
     },
+  });
+}
+
+/** A file's headings, a few sample values and a suggested mapping; the server stores nothing. */
+export function usePreviewAssetImport() {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (input: {
+      file: File;
+      kind: AssetImportKind;
+      mode: AssetImportMode;
+      matchOn: AssetImportMatch;
+    }) =>
+      call(
+        api.POST('/api/v1/assets/imports/preview', {
+          params: {
+            query: {
+              name: input.file.name,
+              kind: input.kind,
+              mode: input.mode,
+              match_on: input.matchOn,
+            },
+          },
+          // The raw file is the body, as for the import itself.
+          body: input.file as unknown as never,
+          bodySerializer: (body: unknown) => body as BodyInit,
+          headers: { 'Content-Type': 'application/octet-stream' },
+        }),
+      ),
   });
 }
 

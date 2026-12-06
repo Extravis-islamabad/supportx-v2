@@ -99,16 +99,30 @@ export const en = {
     "This asset is retired or disposed, so it can't be handed over.",
   'errors.asset_has_components':
     'It has fitted components ({{count}}): detach them or dispose of them too.',
+  'errors.asset_import_cell_too_long': 'A cell in row {{detail}} is longer than 5,000 characters.',
   'errors.asset_import_exists': 'A record with this key already exists, and the import only adds.',
+  'errors.asset_import_file_empty': 'The file has no rows to import.',
   'errors.asset_import_file_not_readable': 'Use a CSV file or an Excel workbook ({{xlsx}}).',
   'errors.asset_import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
   'errors.asset_import_file_too_large': 'The file is larger than {{max_mb}} MB.',
   'errors.asset_import_file_unsafe':
     'The workbook unpacks to far more than its size, so it was not opened.',
+  'errors.asset_import_mapping_columns':
+    'The file has {{expected}} columns, but {{found}} were matched. Choose the file again.',
+  'errors.asset_import_mapping_duplicate':
+    'Column {{column}} is matched to a field another column already fills.',
+  'errors.asset_import_mapping_invalid':
+    'The column matching could not be read. Match the columns again.',
+  'errors.asset_import_mapping_required': 'Match a column to each required field.',
+  'errors.asset_import_mapping_unknown_field':
+    'Column {{column}} is matched to a field this import cannot fill.',
   'errors.asset_import_match_invalid': 'This kind of file cannot be matched that way.',
+  'errors.asset_import_no_header': 'The first row must name the columns.',
   'errors.asset_import_no_match': 'No record matches this row, and the import only updates.',
   'errors.asset_import_not_checked': 'Only a checked file can be imported. Check it again.',
   'errors.asset_import_not_found': 'This import was not found.',
+  'errors.asset_import_too_many_columns': 'The file has more than 40 columns.',
+  'errors.asset_import_too_many_rows': 'More than {{max_rows}} rows. Split the file.',
   'errors.asset_label_job_not_found': "These labels don't exist, or someone else asked for them.",
   'errors.asset_label_job_not_ready': 'The labels are not ready to download.',
   'errors.asset_label_print_not_found': 'That print is no longer in the label history.',

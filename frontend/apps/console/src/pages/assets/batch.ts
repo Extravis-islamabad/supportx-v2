@@ -2,6 +2,8 @@ import type {
   AssetBulkAction,
   AssetBulkChanges,
   AssetImport,
+  AssetImportMapping,
+  AssetImportPreview,
   AssetImportProblem,
 } from '@supportx/api-client';
 import { en } from '@supportx/labels';
@@ -159,6 +161,59 @@ export function columnText(t: T, field: string | null | undefined): string {
   return key in en ? t(key) : t('assets.import.whole_row');
 }
 
+/**
+ * A problem's column: in a mapped import the file's own heading there, or "Column N" when that
+ * heading is blank; else the field in words.
+ */
+export function problemColumn(t: T, problem: AssetImportProblem): string {
+  if (problem.heading != null) return problem.heading;
+  if (problem.column != null) return t('assets.import.column_n', { n: problem.column });
+  return columnText(t, problem.field);
+}
+
+const plain = (text: string) =>
+  text.trim().toLocaleLowerCase().replaceAll('_', ' ').split(/\s+/).filter(Boolean).join(' ');
+
+/**
+ * The "match columns" step's start (REQ-AST-053), one field per file column by position: the
+ * server's suggestion, and a column it left open whose heading reads as a field's name in any
+ * of the UI's languages (`names`), once per field. Every other column starts as "Don't import"
+ * ('').
+ */
+export function initialMapping(
+  preview: AssetImportPreview,
+  names: (field: string) => string[],
+): AssetImportMapping {
+  const taken = new Set(preview.suggested.filter((field) => field !== ''));
+  return preview.headings.map((heading, index) => {
+    const suggested = preview.suggested[index] ?? '';
+    if (suggested !== '' || heading.trim() === '') return suggested;
+    const wanted = plain(heading);
+    const found = preview.fields.find(
+      (field) => !taken.has(field) && names(field).some((name) => plain(name) === wanted),
+    );
+    if (found !== undefined) taken.add(found);
+    return found ?? '';
+  });
+}
+
+/** A field chosen for one column: any other column that had it goes back to "Don't import". */
+export function chooseField(
+  mapping: AssetImportMapping,
+  index: number,
+  field: string,
+): AssetImportMapping {
+  return mapping.map((current, i) =>
+    i === index ? field : field !== '' && current === field ? '' : current,
+  );
+}
+
+/** The required fields no column is matched to yet (they block the next step). */
+export function missingRequired(preview: AssetImportPreview, mapping: AssetImportMapping) {
+  const used = new Set(mapping);
+  return preview.required.filter((field) => !used.has(field));
+}
+
 /** Why the whole file was refused, in words. */
 export function failureText(t: T, job: AssetImport): string {
   const code = job.failure ?? 'unexpected';
@@ -175,7 +230,7 @@ export function problemsCsv(t: T, problems: AssetImportProblem[]): string {
   const lines = [
     [t('assets.import.row'), t('assets.import.column'), t('assets.import.problem')].map(quote),
     ...problems.map((p) =>
-      [String(p.row ?? ''), columnText(t, p.field), reasonText(t, p.code, p.field)].map(quote),
+      [String(p.row ?? ''), problemColumn(t, p), reasonText(t, p.code, p.field)].map(quote),
     ),
   ];
   return `${BOM}${lines.map((cells) => cells.join(',')).join('\r\n')}\r\n`;
