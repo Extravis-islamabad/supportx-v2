@@ -809,6 +809,21 @@ describe('Reports', () => {
       expect(screen.queryByTestId('report-withheld')).toBeNull();
     });
 
+    it('REQ-RPT-031 AC3: a top-N table shows what the rest add up to as Others', async () => {
+      api({
+        routes: routes({
+          'POST /api/v1/reports/run': {
+            body: { ...RESULT, totals: [13], truncated: true, others: [3] },
+          },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      const others = within(table).getByTestId('report-others');
+      expect(others.textContent).toContain('Others');
+      expect(others.textContent).toContain('3');
+    });
+
     it('REQ-RPT-028: says when empty periods were filled only up to the cap, never otherwise', async () => {
       api({
         routes: routes({

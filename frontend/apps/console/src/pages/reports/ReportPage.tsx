@@ -755,11 +755,13 @@ export function Results({
     );
   }
   const categoryOf = (row: ReportRow) => words.key(first, row.keys[0]);
+  const shownRows = withSubtotals(result.rows, result.subtotals ?? []);
+  const others = result.others ?? null;
   const table = (
-    <Table<ReportRow>
+    <Table<ShownRow>
       size="small"
-      rowKey={(row) => JSON.stringify(row.keys)}
-      dataSource={result.rows}
+      rowKey={(row) => JSON.stringify([row.subtotal === true, row.keys])}
+      dataSource={shownRows}
       pagination={{ pageSize: 50, hideOnSinglePage: true }}
       onRow={(row) =>
         onDrill === undefined
@@ -779,7 +781,16 @@ export function Results({
         ...result.groups.map((g, gi) => ({
           key: `k${String(gi)}`,
           title: words.field(g.field),
-          render: (_: unknown, row: ReportRow) => words.key(g, row.keys[gi]),
+          render: (_: unknown, row: ShownRow) =>
+            row.subtotal === true ? (
+              gi === 0 ? (
+                <Typography.Text strong>{words.key(g, row.keys[0])}</Typography.Text>
+              ) : (
+                <Typography.Text strong>{t('reports.subtotal')}</Typography.Text>
+              )
+            ) : (
+              words.key(g, row.keys[gi])
+            ),
         })),
         ...measures.map((m, mi) => ({
           key: `m${String(mi)}`,
@@ -789,25 +800,48 @@ export function Results({
             </Tooltip>
           ),
           align: 'end' as const,
-          render: (_: unknown, row: ReportRow) =>
-            definition.percent && m.unit === 'count'
-              ? percentOf(row.values[mi], result.totals[mi])
-              : words.value(m, row.values[mi]),
+          render: (_: unknown, row: ShownRow) => {
+            const shown =
+              definition.percent && m.unit === 'count'
+                ? percentOf(row.values[mi], result.totals[mi])
+                : words.value(m, row.values[mi]);
+            return row.subtotal === true ? (
+              <Typography.Text strong>{shown}</Typography.Text>
+            ) : (
+              shown
+            );
+          },
         })),
       ]}
       summary={() => (
-        <Table.Summary.Row>
-          {result.groups.map((g, gi) => (
-            <Table.Summary.Cell key={g.field} index={gi}>
-              {gi === 0 ? t('reports.total') : ''}
-            </Table.Summary.Cell>
-          ))}
-          {measures.map((m, mi) => (
-            <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
-              {words.value(m, result.totals[mi])}
-            </Table.Summary.Cell>
-          ))}
-        </Table.Summary.Row>
+        <>
+          {others !== null && (
+            <Table.Summary.Row data-testid="report-others">
+              {result.groups.map((g, gi) => (
+                <Table.Summary.Cell key={g.field} index={gi}>
+                  {gi === 0 ? t('reports.others') : ''}
+                </Table.Summary.Cell>
+              ))}
+              {measures.map((m, mi) => (
+                <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
+                  {words.value(m, others[mi] ?? null)}
+                </Table.Summary.Cell>
+              ))}
+            </Table.Summary.Row>
+          )}
+          <Table.Summary.Row>
+            {result.groups.map((g, gi) => (
+              <Table.Summary.Cell key={g.field} index={gi}>
+                {gi === 0 ? t('reports.total') : ''}
+              </Table.Summary.Cell>
+            ))}
+            {measures.map((m, mi) => (
+              <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
+                {words.value(m, result.totals[mi])}
+              </Table.Summary.Cell>
+            ))}
+          </Table.Summary.Row>
+        </>
       )}
       data-testid="report-table"
     />
@@ -906,6 +940,26 @@ export function Results({
       )}
     </Space>
   );
+}
+
+/** A row of the table: a group, or a first grouping's subtotal (REQ-RPT-031 AC1). */
+type ShownRow = ReportRow & { subtotal?: boolean };
+
+/** The groups with each first-grouping value's subtotal after its own rows. */
+function withSubtotals(rows: readonly ReportRow[], subtotals: readonly ReportRow[]): ShownRow[] {
+  if (subtotals.length === 0) return [...rows];
+  const bySame = new Map(subtotals.map((s) => [JSON.stringify(s.keys[0] ?? null), s]));
+  const out: ShownRow[] = [];
+  rows.forEach((row, index) => {
+    out.push(row);
+    const key = JSON.stringify(row.keys[0] ?? null);
+    const next = rows[index + 1];
+    const sub = bySame.get(key);
+    if (sub !== undefined && (next === undefined || JSON.stringify(next.keys[0] ?? null) !== key)) {
+      out.push({ ...sub, subtotal: true });
+    }
+  });
+  return out;
 }
 
 function percentOf(value: number | null | undefined, total: number | null | undefined): string {

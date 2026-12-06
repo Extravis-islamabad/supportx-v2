@@ -74,6 +74,9 @@ class CompiledReport:
     minimum_group: int | None = None
     # The zone the dates were read in: the caller's, or the tenant's for anonymous results.
     zone: str | None = None
+    # REQ-RPT-031 AC1: with two groupings, one row per first-grouping value over all of its
+    # second ones (k0, measures..., and the D-199 guard column when the source has one).
+    subtotals: Select[Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -125,6 +128,27 @@ def cut_and_withhold(
     if truncated and compiled.minimum_group is not None:
         shown = replace(shown, totals=tuple(None for _ in compiled.measures), totals_withheld=True)
     return shown, truncated
+
+
+def withhold_subtotals(
+    compiled: CompiledReport, grouped: Sequence[Any], subtotals: Sequence[Any]
+) -> list[tuple[Any, ...]]:
+    """The subtotals shown, without the guard column (D-199, the coordinator's S3 condition).
+
+    A subtotal is left out when it counts too few itself, or when any of its own groups was
+    withheld: the subtotal less its groups shown would give that group away.
+    """
+    minimum = compiled.minimum_group
+    if minimum is None:
+        return [tuple(r) for r in subtotals]
+
+    def small(count: Any) -> bool:  # noqa: ANN401 - a COUNT result
+        return 0 < int(count or 0) < minimum
+
+    rows = [tuple(r) for r in grouped]
+    totals = [tuple(r) for r in subtotals]
+    hiding = {r[0] for r in rows if small(r[-1])}
+    return [r[:-1] for r in totals if not small(r[-1]) and r[0] not in hiding]
 
 
 # D-202: the date conditions and groupings a whole-weeks source allows. "This week" went with
@@ -378,14 +402,22 @@ def _measure_sql(
         return func.avg(_column(source, spec.field, path))
     if spec.kind == MeasureKind.TOTAL:
         return func.sum(_column(source, spec.field, path))
-    if spec.kind == MeasureKind.AVERAGE_DURATION:
-        end = _column(source, spec.end, path)
-        seconds: ColumnElement[Any] = func.extract("epoch", end - _column(source, spec.start, path))
-        if spec.minus is not None:
-            minus = _column(source, spec.minus, path)
-            seconds = seconds - func.coalesce(minus, literal(0, BigInteger))
-        return func.avg(seconds).filter(end.is_not(None))
+    if spec.kind in {MeasureKind.AVERAGE_DURATION, MeasureKind.PERCENTILE_DURATION}:
+        return _duration_sql(spec, source, path)
     return func.count()
+
+
+def _duration_sql(spec: MeasureSpec, source: ReportingSource, path: str) -> ColumnElement[Any]:
+    """Seconds from `start` to `end` less `minus`: their mean, or their percentile."""
+    end = _column(source, spec.end, path)
+    seconds: ColumnElement[Any] = func.extract("epoch", end - _column(source, spec.start, path))
+    if spec.minus is not None:
+        minus = _column(source, spec.minus, path)
+        seconds = seconds - func.coalesce(minus, literal(0, BigInteger))
+    if spec.kind == MeasureKind.PERCENTILE_DURATION and spec.percentile is not None:
+        # Records without an end are left out, as from the mean (REQ-RPT-031 AC2).
+        return func.percentile_cont(spec.percentile).within_group(seconds).filter(end.is_not(None))
+    return func.avg(seconds).filter(end.is_not(None))
 
 
 def _groups(definition: ReportDefinition, source: ReportingSource) -> list[CompiledGroup]:
@@ -626,6 +658,20 @@ def compile_report(
         source.rows,
         minimum_group=small.minimum if small is not None else None,
         zone=zone,
+        subtotals=_subtotals(base, keys, [*values, *guard]),
+    )
+
+
+def _subtotals(
+    base: Select[Any], keys: Sequence[ColumnElement[Any]], columns: Sequence[ColumnElement[Any]]
+) -> Select[Any] | None:
+    """With two groupings, the first one's subtotals (REQ-RPT-031 AC1); otherwise none."""
+    if len(keys) != 2:  # noqa: PLR2004 - a first and a second grouping
+        return None
+    return (
+        base.with_only_columns(keys[0], *columns, maintain_column_froms=True)
+        .group_by(keys[0].element)
+        .order_by(keys[0].asc().nulls_last())
     )
 
 
