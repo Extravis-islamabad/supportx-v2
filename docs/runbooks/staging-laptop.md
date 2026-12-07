@@ -718,24 +718,24 @@ before Release 1 is signed off. Record the outcome on its line in `docs/PROGRESS
    - **Nothing to keep (the simplest on staging):** uninstall, delete the old cluster and its
      volumes, and install again (step 6). The new initdb and the migrate Job make every
      database with `C.UTF-8`.
-   - **Keep the data:** dump first, as `postgres`, each database the release uses: `supportx`
-     with `pg_dump -Fc --data-only --exclude-table-data=alembic_version` (the migrate Job
-     writes its own row), and `keycloak`, `temporal` and `temporal_visibility` with
-     `pg_dump -Fc --no-owner --no-privileges`. Make the new cluster from the chart, let the
+   - **Keep the data:** first `helm upgrade` the live release to the chart with #805 (its migrate
+     Job brings the database to that chart's revision; the ctype stays `C`). Then dump, as
+     `postgres`, each database the release uses: `supportx` with `pg_dump -Fc --data-only
+     --exclude-table-data=alembic_version` (the migrate Job writes its own row), and `keycloak`,
+     `temporal` and `temporal_visibility` with `pg_dump -Fc --no-owner --no-privileges`. Make the
+     new cluster from **that same** chart and app version, never a newer one: the dump and the new
+     database must be at the same Alembic revision, or the tables differ from the dump. Let its
      migrate Job create `supportx` with its roles and grants (`tooling/sql/database.sql`), then
-     restore `supportx` **data only** (`pg_restore --data-only --disable-triggers --single-transaction -d supportx`,
-     as `postgres`), and the other three with `pg_restore --clean --if-exists --no-owner
-     --role=<their owner>` while Keycloak and Temporal are scaled to 0 (they make their own
-     tables when they start); then scale them back. Install the new cluster with the **same**
-     chart and app version as the source, never newer: the migrate Job must stop at the dump's
-     revision, or the tables differ from the dump. A few tables are seeded by the migrations
-     themselves (not per tenant), so they already have rows: if `pg_restore` stops on a
-     duplicate key (one transaction, so nothing was written), truncate that table in the new
-     database and run it again. The per-tenant
-     display-ID counters come with the data, so new IDs (INC-…) carry on from the old ones;
-     leave them as they are. Never restore a
-     full dump of `supportx` (it brings the old owner and grants); roles are cluster-wide and
-     are not in a dump. Check the ctype again: it must say `C.UTF-8`.
+     restore `supportx` **data only**, as `postgres`: `pg_restore --data-only --disable-triggers
+     --single-transaction -d supportx`. A few tables are seeded by the migrations themselves (not
+     per tenant), so they already have rows: if `pg_restore` stops on a duplicate key (one
+     transaction, so nothing was written), truncate that table in the new database and run it again.
+     Restore the other three with `pg_restore --clean --if-exists --no-owner --role=<their owner>`
+     while Keycloak and Temporal are scaled to 0 (they make their own tables when they start), then
+     scale them back. The per-tenant display-ID counters come with the data, so new IDs (INC-…)
+     carry on from the old ones; leave them as they are. Never restore a full dump of `supportx` (it
+     brings the old owner and grants); roles are cluster-wide and are not in a dump. Check the ctype
+     again: it must say `C.UTF-8`.
 1. Turn backups on (9.4) and let one nightly run finish. Check that a base backup exists and WAL
    archiving is on (`docs/runbooks/restore.md`, "Before you need it").
 2. Make known data. Sign in and create an incident whose subject carries a marker (e.g.
