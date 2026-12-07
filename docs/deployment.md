@@ -956,8 +956,10 @@ No release-notes file exists yet (WP-014c); notes for upgrading an existing inst
   warning (never unready) when the ctype is `C` or `POSIX`.
   **An existing database is never changed:** PostgreSQL fixes `LC_CTYPE` when a database is
   created, and every trigram and GIN index is built under it. The only path is a **fresh
-  cluster** (new initdb) and a **logical** restore into it (`pg_dump`/`pg_restore`), which
-  re-creates the database through the migrate Job and rebuilds every index. A physical or
+  cluster** (new initdb) and a **logical** restore into it: upgrade to this release first, dump
+  the data, let the new cluster's migrate Job create the database at the same revision, then
+  restore the data only, which rebuilds every index. The full procedure, with its flags and
+  checks, is in `docs/runbooks/staging-laptop.md` step 9.5, item 0 ("Keep the data"). A physical or
   Barman restore copies the old ctype and does not fix it. No in-place change is supported. R1
   has no customer installs; staging must be rebuilt. **External PostgreSQL:** create the
   database with a UTF-8 ctype (`C.UTF-8`, or a `*.UTF-8` locale) before the first install.
