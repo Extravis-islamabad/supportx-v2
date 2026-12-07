@@ -719,13 +719,20 @@ before Release 1 is signed off. Record the outcome on its line in `docs/PROGRESS
      volumes, and install again (step 6). The new initdb and the migrate Job make every
      database with `C.UTF-8`.
    - **Keep the data:** dump first, as `postgres`, each database the release uses: `supportx`
-     with `pg_dump -Fc --data-only`, and `keycloak`, `temporal` and `temporal_visibility` with
+     with `pg_dump -Fc --data-only --exclude-table-data=alembic_version` (the migrate Job
+     writes its own row), and `keycloak`, `temporal` and `temporal_visibility` with
      `pg_dump -Fc --no-owner --no-privileges`. Make the new cluster from the chart, let the
      migrate Job create `supportx` with its roles and grants (`tooling/sql/database.sql`), then
      restore `supportx` **data only** (`pg_restore --data-only --disable-triggers -d supportx`,
      as `postgres`), and the other three with `pg_restore --clean --if-exists --no-owner
      --role=<their owner>` while Keycloak and Temporal are scaled to 0 (they make their own
-     tables when they start); then scale them back. Never restore a
+     tables when they start); then scale them back. Install the new cluster with the **same**
+     chart and app version as the source, never newer: the migrate Job must stop at the dump's
+     revision, or the tables differ from the dump. A few tables are seeded by the migrations
+     themselves (not per tenant), so they already have rows: if `pg_restore` stops on a
+     duplicate key, truncate that table in the new database and run it again. The per-tenant
+     display-ID counters come with the data, so new IDs (INC-…) carry on from the old ones;
+     leave them as they are. Never restore a
      full dump of `supportx` (it brings the old owner and grants); roles are cluster-wide and
      are not in a dump. Check the ctype again: it must say `C.UTF-8`.
 1. Turn backups on (9.4) and let one nightly run finish. Check that a base backup exists and WAL
