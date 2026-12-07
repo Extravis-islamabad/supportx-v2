@@ -7,6 +7,7 @@ from app.modules.ai.events import AiCallLogged
 from app.modules.ai.service.realtime import CALLS_CHANGED, CHANNELS, ROUTES, calls_channels
 from app.modules.identity_access import Subject
 from app.shared.events import Actor, EventEnvelope
+from app.shared.realtime import ChannelRequest, queue
 
 
 def _subject(*grants: tuple[str, str]) -> Subject:
@@ -60,3 +61,23 @@ async def test_only_log_readers_follow_the_log_at_any_scope() -> None:
         assert calls_channels(other, tenant) == []
     (spec,) = CHANNELS
     assert spec.list_name == "ai_calls"
+
+
+async def test_the_log_channel_admits_only_a_holder_of_its_own_tenant() -> None:
+    """Lane B's #667 review: the authorize hook itself, not only the channel list."""
+    (spec,) = CHANNELS
+    tenant, other_tenant = uuid.uuid4(), uuid.uuid4()
+
+    def ask(subject: Subject, channel_tenant: uuid.UUID) -> ChannelRequest:
+        return ChannelRequest(
+            channel=queue(channel_tenant, "ai_calls"),
+            tenant_id=tenant,
+            user_id=uuid.uuid4(),
+            subject=subject,
+            session=None,  # type: ignore[arg-type]  # the hook reads no data
+        )
+
+    reader = _subject(("ai.view_logs", "own"))
+    assert await spec.authorize(ask(reader, tenant)) is not None
+    assert await spec.authorize(ask(reader, other_tenant)) is None  # another tenant's log
+    assert await spec.authorize(ask(_subject(("ai.manage", "all")), tenant)) is None

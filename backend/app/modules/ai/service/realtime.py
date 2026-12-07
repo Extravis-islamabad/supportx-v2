@@ -68,7 +68,12 @@ CALLS_CHANGED = "ai_calls.changed"
 
 
 def calls_channels(subject: Any, tenant_id: uuid.UUID) -> Sequence[Channel]:  # noqa: ANN401 - the identity module's Subject
-    """The AI log's one channel, for a holder of `ai.view_logs` at any scope (as the list)."""
+    """The AI log's one channel, for a holder of `ai.view_logs` at any scope (as the list).
+
+    One tenant-wide channel is right only while the log itself is tenant-wide at every scope
+    (call_log.list_calls). If the log is ever scoped, this channel must become per-scope in the
+    same change, or a scoped reader would be told of calls they may not list (lane B, #667).
+    """
     return [queue(tenant_id, CALLS_LIST)] if LOGS_VIEW in subject.grants else []
 
 
