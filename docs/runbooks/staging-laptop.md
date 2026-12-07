@@ -699,6 +699,28 @@ printf 'postgresql:\n  cnpg:\n    backup:\n      enabled: true\n' | sudo tee -a 
 instead of appending.) The next run backs up to the release's own SeaweedFS (the chart warns that this is in-cluster).
 Restore by following `docs/runbooks/restore.md`.
 
+**9.5 Release 1 install rehearsal: back up and restore the existing data (required; Haider's
+item 51, 2026-12-07).** The backup architecture for customers comes after Release 1, but the
+backup and restore that exist today must be exercised once in the R1 rehearsal, on this laptop,
+before Release 1 is signed off. Record the outcome on its line in `docs/PROGRESS.md` (WP-014b,
+"R1 install rehearsal"): pass or fail, the times, anything that needed a manual fix.
+
+1. Turn backups on (9.4) and let one nightly run finish. Check that a base backup exists and WAL
+   archiving is on (`docs/runbooks/restore.md`, "Before you need it").
+2. Make known data. Sign in and create an incident whose title carries a marker (e.g.
+   `R1 restore marker <date>`). Note the time in UTC, then wait a few minutes so the WAL
+   holding it is archived.
+3. Choose that moment plus a minute as the target time, then follow `docs/runbooks/restore.md`:
+   stop writes (2), restore into `supportx-pg-restore` (3), and check it (4). The marker incident
+   must be there: `SELECT title FROM work_items WHERE title LIKE 'R1 restore marker%'`.
+4. Switch to it (5), and after a restore reset the event stream as that runbook says. Then run
+   `helm test` and the smoke check from step 6, and sign in: the marker incident opens in the
+   console.
+5. Note what is not covered yet: uploaded files live in SeaweedFS, which has no backup of its
+   own today (PROGRESS, WP-014b audit gap #1). A restored incident's attachments open only while
+   the files are still in the same SeaweedFS. On a single laptop the backups share the disk with
+   the database (9.4), so this proves the procedure, not disaster recovery.
+
 ---
 
 ## 10. Updating the laptop itself
