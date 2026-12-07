@@ -586,8 +586,11 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - [ ] **R1 install rehearsal: the existing backup and restore exercised (Haider's item 51,
   2026-12-07).** The backup architecture is post-R1, but today's database backup and restore run
   once on the staging laptop before Release 1 is signed off: staging runbook step 9.5 (a marker
-  incident, restore to a target time, the marker back, helm test and the smoke check). Record the
-  outcome here. Known gap: uploaded files have no backup yet (audit gap #1).
+  incident, restored to a target time into a **new** cluster and checked there, the marker and
+  the row counts; the live cluster untouched). Record the outcome here. Known gaps: uploaded
+  files have no backup yet (audit gap #1); switching a release over to a restored cluster and
+  the event-stream reset are manual and not rehearsed for the sign-off (WP-014b session 2;
+  whether R1 needs them is with Haider through the coordinator, lane A's #796 review).
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
