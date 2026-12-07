@@ -20,11 +20,13 @@ from app.core.config import Settings
 from app.core.database import Database
 from app.core.errors import NotFound
 from app.core.tenancy import TenantContext
+from app.modules.ai.events import AiCallLogged
 from app.modules.ai.infra.models import AiCall, AiCallPerson, AiSettings
 from app.modules.ai.service.settings import session_tenant
 from app.modules.audit import WORKER, record
 from app.modules.identity_access import Subject
 from app.shared.clock import system_clock
+from app.shared.events import record_event
 
 log = structlog.get_logger(__name__)
 
@@ -35,13 +37,17 @@ Outcome = Literal["accepted", "edited", "rejected", "ignored", "discarded"]
 async def record_call(
     session: AsyncSession, people: Iterable[uuid.UUID] = (), /, **fields: object
 ) -> AiCall:
-    """Write one call and who it is about; returns it (its ID goes to the feature)."""
+    """Write one call and who it is about; returns it (its ID goes to the feature).
+
+    The log is told in the same transaction (rule b): the call's ID only.
+    """
     tenant = session_tenant(session)
     call = AiCall(tenant_id=tenant, **fields)
     session.add(call)
     await session.flush()
     for person in sorted(set(people)):
         session.add(AiCallPerson(tenant_id=tenant, call_id=call.id, person_id=person))
+    await record_event(session, AiCallLogged(call_id=call.id), aggregate_id=call.id)
     await session.flush()
     return call
 
@@ -67,6 +73,7 @@ async def set_outcome(  # noqa: PLR0913 - the call, what was done, how much, the
     call.edit_ratio = edit_ratio if call.outcome == "edited" else None
     if rating is not None:
         call.rating = rating
+    await record_event(session, AiCallLogged(call_id=call.id), aggregate_id=call.id)
     await session.flush()
     return call
 

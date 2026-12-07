@@ -10,8 +10,11 @@
   an accepted draft was changed, 0 to 100) and `rating` (-1 or 1, an answer's thumbs). The old
   `discarded` stays valid (expand only; the API now writes `rejected`).
 
-Reversible: the downgrade drops the new columns and table and narrows the outcomes, refusing
-while any call holds a new outcome (rule 5h).
+Reversible: the downgrade drops the new columns and table and narrows the outcomes. It refuses,
+tenant by tenant, while anything 0214 added holds a tenant's data or choice (rule 5h): a new
+outcome, a rating or edit ratio, a row of who a call is about (dropping it would leave erasure
+clearing only the calls a person made), or text storage switched off (dropping the column would
+silently start storing masked prompts and answers again; 0230 refuses the same way).
 
 Revision ID: 0214
 Revises: 0209 (main's head at the merge of main, 2026-12-06; re-pointed again at its queue turn)
@@ -88,6 +91,17 @@ BEGIN
         IF EXISTS (SELECT 1 FROM ai_calls WHERE outcome IN ('rejected', 'ignored')) THEN
             RAISE EXCEPTION 'downgrade refused: tenant % has AI outcomes 0214 added (rule 5h)', t;
         END IF;
+        IF EXISTS (
+            SELECT 1 FROM ai_calls WHERE rating IS NOT NULL OR edit_ratio IS NOT NULL
+        ) THEN
+            RAISE EXCEPTION 'downgrade refused: tenant % has rated or edited AI answers', t;
+        END IF;
+        IF EXISTS (SELECT 1 FROM ai_call_people) THEN
+            RAISE EXCEPTION 'downgrade refused: tenant % has AI calls linked to people', t;
+        END IF;
+        IF EXISTS (SELECT 1 FROM ai_settings WHERE NOT store_text) THEN
+            RAISE EXCEPTION 'downgrade refused: tenant % keeps no AI call text', t;
+        END IF;
     END LOOP;
     PERFORM set_config('app.tenant_id', '', true);
 END $$;
@@ -95,7 +109,7 @@ END $$;
 
 
 def downgrade() -> None:
-    """Back to 0206's shape, only while no call holds a new outcome (rule 5h)."""
+    """Back to the shape before 0214, only while no tenant holds anything it added (rule 5h)."""
     op.execute(_REFUSE_IF_ANY)
     op.drop_table(PEOPLE)
     op.drop_constraint(op.f("ck_ai_calls_rating_value"), "ai_calls", type_="check")

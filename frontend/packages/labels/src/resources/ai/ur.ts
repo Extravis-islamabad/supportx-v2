@@ -137,6 +137,7 @@ export const ur: LabelResource = {
   'errors.field.ai_retention_out_of_range': 'متن 1 سے 365 دن کے درمیان رکھیں۔',
   'errors.field.ai_summary_source_unknown': 'تفصیل، جوابات، عوامی نوٹس اور نجی نوٹس میں سے چنیں۔',
   'errors.field.ai_summary_sources_empty': 'خلاصوں کے پڑھنے کے لیے کم از کم ایک حصہ چنیں۔',
+  'event_type.ai.call.logged': 'AI کال یا اس کا نتیجہ درج ہوا',
   'event_type.ai.settings.changed': 'AI کی ترتیبات بدلیں',
   'event_type.ai.summary.changed': 'گفتگو کا خلاصہ بنا یا پرانا ہو گیا',
   'nav.admin_ai': 'AI',

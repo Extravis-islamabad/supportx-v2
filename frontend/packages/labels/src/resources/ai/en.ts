@@ -137,6 +137,7 @@ export const en = {
   'errors.field.ai_summary_source_unknown':
     'Choose from the description, replies, public notes and private notes.',
   'errors.field.ai_summary_sources_empty': 'Choose at least one part for summaries to read.',
+  'event_type.ai.call.logged': 'AI call logged or its outcome given',
   'event_type.ai.settings.changed': 'AI settings changed',
   'event_type.ai.summary.changed': 'Conversation summary made or out of date',
   'nav.admin_ai': 'AI',

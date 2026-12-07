@@ -142,6 +142,7 @@ export const ar: LabelResource = {
   'errors.field.ai_summary_source_unknown':
     'اختر من الوصف والردود والملاحظات العامة والملاحظات الخاصة.',
   'errors.field.ai_summary_sources_empty': 'اختر جزءًا واحدًا على الأقل لتقرأه الملخصات.',
+  'event_type.ai.call.logged': 'سُجّل طلب ذكاء اصطناعي أو نتيجته',
   'event_type.ai.settings.changed': 'تغيّرت إعدادات الذكاء الاصطناعي',
   'event_type.ai.summary.changed': 'أُعدّ ملخص المحادثة أو لم يعد حديثًا',
   'nav.admin_ai': 'الذكاء الاصطناعي',

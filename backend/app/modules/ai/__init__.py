@@ -48,7 +48,7 @@ from app.modules.ai.service.person_data import (
     unregister_requested_records,
 )
 from app.modules.ai.service.providers import Message, provider_from
-from app.modules.ai.service.realtime import ROUTES
+from app.modules.ai.service.realtime import CHANNELS, ROUTES
 from app.modules.ai.service.records import (
     RecordAccess,
     register_record_access,
@@ -160,6 +160,7 @@ module = ModuleSpec(
         ),
     ],
     realtime=ROUTES,
+    channels=CHANNELS,
     schedules=[
         ScheduleSpec(
             "ai__purge_text",

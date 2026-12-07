@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import type { AiCall } from '@supportx/api-client';
 import { fakePermissions } from '@supportx/api-client/testing';
+import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from '../../App';
 import { consoleApi, fakeSession } from '../../test/api';
@@ -10,8 +12,12 @@ import { consoleApi, fakeSession } from '../../test/api';
 // WP-059a S4b (REQ-AI-033): Admin › AI › Log, for `ai.view_logs` holders.
 
 let restore: () => void = () => undefined;
+beforeEach(() => {
+  setDefaultClientFactory(inertClientFactory);
+});
 afterEach(() => {
   restore();
+  setDefaultClientFactory(inertClientFactory);
 });
 
 const CALL: AiCall = {
@@ -49,6 +55,8 @@ const SETTINGS = {
   provider: { name: 'fake', model: 'qwen3-4b-q4', external: false },
 };
 
+const LOG_CHANNEL = 't:demo:queue:ai_calls';
+
 function api(withLogs: boolean) {
   const permissions = [
     ...fakePermissions('tenant_admin'),
@@ -62,6 +70,7 @@ function api(withLogs: boolean) {
       'GET /api/v1/ai/settings': { body: SETTINGS },
       'GET /api/v1/ai/calls': { body: { items: [CALL], next_cursor: null, has_more: false } },
       [`GET /api/v1/ai/calls/${CALL.id}`]: { body: CALL },
+      'GET /api/v1/realtime/lists/ai_calls': { body: { channels: [LOG_CHANNEL] } },
     },
   });
   restore = fake.restore;
@@ -93,6 +102,30 @@ describe('the AI log', () => {
     expect(fake.find('GET', `/api/v1/ai/calls/${CALL.id}`)).toHaveLength(1);
   });
 
+  it('a new call or outcome refreshes the log live, once per burst (rule c, #667)', async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    window.history.pushState({}, '', '/admin/ai/log');
+    const fake = api(true);
+    render(<App />);
+    await screen.findByTestId('ai-log');
+    await waitFor(() => {
+      expect(realtime.channels()).toContain(LOG_CHANNEL);
+    });
+    const before = fake.find('GET', '/api/v1/ai/calls').length;
+    act(() => {
+      // A busy tenant: one trailing refresh, never one per call.
+      for (let i = 0; i < 3; i += 1) {
+        realtime.publish(LOG_CHANNEL, { type: 'ai_calls.changed', ids: [] });
+      }
+    });
+    await waitFor(() => {
+      expect(fake.find('GET', '/api/v1/ai/calls').length).toBe(before + 1);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(fake.find('GET', '/api/v1/ai/calls').length).toBe(before + 1);
+  });
+
   it('without the right, the page says so and asks for nothing', async () => {
     window.history.pushState({}, '', '/admin/ai/log');
     const fake = api(false);
@@ -100,5 +133,6 @@ describe('the AI log', () => {
     await screen.findByText(/AI log/);
     expect(screen.queryByTestId('ai-log')).toBeNull();
     expect(fake.find('GET', '/api/v1/ai/calls')).toHaveLength(0);
+    expect(fake.find('GET', '/api/v1/realtime/lists/ai_calls')).toHaveLength(0); // no channel
   });
 });

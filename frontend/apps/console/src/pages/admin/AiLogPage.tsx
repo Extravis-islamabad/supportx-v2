@@ -1,14 +1,17 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Button, Descriptions, Flex, Select, Table, Typography } from 'antd';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import {
+  queryKeys,
   useAiCall,
   useAiCalls,
   useAiSettings,
   type AiCall,
   type AiCallStatus,
 } from '@supportx/api-client';
+import { refreshList, useListChannel, type RealtimeMessage } from '@supportx/realtime';
 import {
   Drawer,
   NoAccess,
@@ -30,6 +33,38 @@ const STATUS_TONES: Record<string, Tone> = { ok: 'success', failed: 'error', ref
 const PAGE = 50;
 const MAX_SHOWN = 200; // the server's page cap; past it, narrow the filters
 
+/** A busy tenant's AI calls refresh the log at most once every 2 s. */
+export const AI_LOG_REFRESH_MS = 2000;
+
+/**
+ * Live AI log (rule c; #667 review): a call written or its outcome given arrives on the log's
+ * own channel, which only `ai.view_logs` holders join, with no ID in it. A burst is one trailing
+ * refresh; the rows already shown, and an open entry, are fetched again in one pass, as #769's
+ * run log does.
+ */
+function useLiveAiLog(allowed: boolean): void {
+  const queryClient = useQueryClient();
+  const key = queryKeys.ai.calls;
+  const last = useRef(0);
+  const pending = useRef<number | null>(null);
+  const refresh = (message: RealtimeMessage) => {
+    if (message.covered === true || pending.current !== null) return;
+    const wait = Math.max(0, last.current + AI_LOG_REFRESH_MS - Date.now());
+    pending.current = window.setTimeout(() => {
+      pending.current = null;
+      last.current = Date.now();
+      refreshList(queryClient, key);
+    }, wait);
+  };
+  useListChannel(allowed ? 'ai_calls' : null, refresh, { covers: [key] });
+  useEffect(
+    () => () => {
+      if (pending.current !== null) window.clearTimeout(pending.current);
+    },
+    [],
+  );
+}
+
 export function AiLogPage() {
   const t = useLabel();
   const dates = useDateTime();
@@ -42,6 +77,7 @@ export function AiLogPage() {
   const [shown, setShown] = useState(PAGE);
   const [open, setOpen] = useState<string | null>(null);
   const page = useAiCalls({ feature, status, outcome, limit: shown }, allowed);
+  useLiveAiLog(allowed);
   if (!allowed) return <NoAccess titleKey="ai_log.title" />;
   const rows = page.data?.items ?? [];
   const more = page.data?.has_more === true;
