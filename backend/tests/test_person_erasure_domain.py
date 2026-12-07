@@ -1,5 +1,6 @@
 """Person erasure, the pure parts (D-171, ADR-052): the D6b code, states, retries, port registry."""
 
+import random
 import uuid
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
@@ -46,11 +47,14 @@ def test_d6b_code_is_four_stable_base32_characters_from_the_id_only() -> None:
 
 
 def test_the_code_spreads_and_hides_the_id() -> None:
-    codes = {rules.erased_code(uuid.uuid4()) for _ in range(2000)}
+    # Seeded IDs: the same 2,200 people every run. With random ones a 4-letter code could land in
+    # a 32-character hex ID by chance (about 1 run in 500), failing a merge queue for nothing.
+    seeded = random.Random(52)  # noqa: S311 - test data, not secrets
+    codes = {rules.erased_code(uuid.UUID(int=seeded.getrandbits(128))) for _ in range(2000)}
     assert len(codes) > 1990  # 32^4 values: collisions are rare
     # No part of the ID's text shows in the code (it is a hash, not an encoding of the ID).
     for _ in range(200):
-        person = uuid.uuid4()
+        person = uuid.UUID(int=seeded.getrandbits(128))
         assert rules.erased_code(person).lower() not in person.hex
 
 
