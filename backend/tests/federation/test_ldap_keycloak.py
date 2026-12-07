@@ -309,10 +309,14 @@ async def test_a_disabled_ad_account_cannot_sign_in_at_its_next_attempt(
 ) -> None:
     """REQ-SEC-012 AC1 and AC2 (and REQ-INT-064), on a throwaway Keycloak, never a real realm.
 
-    AC1: a person with an AD account signs in with their AD password (sAMAccountName, through
-    SupportX's AD component and mappers). AC2: once AD disables the account (userAccountControl
-    514), the very next attempt is refused, with no sync in between and Keycloak's default cache
-    on; enabling it again lets them back in, so it is the flag that refused them.
+    AC1: a person with an AD-style account signs in with their directory password
+    (sAMAccountName, through SupportX's AD component and mappers). AC2: once the account's
+    userAccountControl says disabled (514), the very next attempt is refused as "Account
+    disabled", with no sync in between and Keycloak's default cache on; 512 lets them back in.
+
+    What this proves is SupportX's `msad-user-account-control-mapper` refusing in Keycloak. The
+    test slapd ignores userAccountControl and would still accept the bind, so it does not prove
+    a real AD's own refusal of the bind (which a real AD adds on top).
     """
     directory = _ad_directory()
     component_id = await put_ldap_federation(
@@ -337,7 +341,9 @@ async def test_a_disabled_ad_account_cannot_sign_in_at_its_next_attempt(
         _account_control(stack, 514)  # disabled in AD; no sync runs before the next attempt
         refused = await _password_sign_in(stack, "aisha.raza", password)
         assert refused.status_code in {400, 401}, refused.text  # AC2
+        # Not only invalid_grant, which a wrong password or a lockout also gives: disabled.
         assert refused.json().get("error") == "invalid_grant", refused.text
+        assert refused.json().get("error_description") == "Account disabled", refused.text
 
         _account_control(stack, 512)
         again = await _password_sign_in(stack, "aisha.raza", password)

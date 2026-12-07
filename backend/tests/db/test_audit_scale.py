@@ -16,6 +16,7 @@ import asyncio
 import json
 import os
 import random
+import resource
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -247,10 +248,15 @@ async def _restore_one(app_db: Database, tenant: uuid.UUID, store: S3Storage) ->
         largest = max(archives, key=lambda a: a.entries)
         await request_restore(session, largest.id, storage_ready=True)
     began = time.perf_counter()
+    peak_before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     async with app_db.tenant_session(TenantContext(tenant)) as session:
         # restore() checks the stored hash and runs the full offline chain verification first.
         restored = await restore(session, largest.id, store)
     timings["restore_seconds"] = round(time.perf_counter() - began, 1)
+    # The process's peak resident memory, and how much the restore raised it (Linux: kB).
+    peak_after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    timings["restore_peak_rss_mb"] = round(peak_after / 1024, 1)
+    timings["restore_peak_rise_mb"] = round((peak_after - peak_before) / 1024, 1)
     assert restored is not None
     assert restored.restore_status == "ready", restored.restore_problem
     async with app_db.tenant_session(TenantContext(tenant)) as session:
@@ -264,6 +270,19 @@ async def _restore_one(app_db: Database, tenant: uuid.UUID, store: S3Storage) ->
             )
         ).one()
     assert (count, first, last) == (largest.entries, largest.first_seq, largest.last_seq)
+    async with app_db.tenant_session(TenantContext(tenant)) as session:
+        # The restored rows link up in SQL too: each entry's prev_hash is the chain hash before
+        # it, and no seq is missing (independent of the verification restore() ran).
+        breaks = await session.scalar(
+            text(
+                "SELECT count(*) FROM ("
+                " SELECT seq, prev_hash, lag(chain_hash) OVER w AS before, lag(seq) OVER w AS s"
+                " FROM audit_restored WHERE archive_id = :archive WINDOW w AS (ORDER BY seq)"
+                ") linked WHERE s IS NOT NULL AND (seq <> s + 1 OR prev_hash <> before)"
+            ),
+            {"archive": largest.id},
+        )
+    assert breaks == 0
     timings["restored_entries"] = count
     return timings
 
