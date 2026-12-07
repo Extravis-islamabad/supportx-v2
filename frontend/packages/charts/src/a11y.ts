@@ -2,13 +2,15 @@
 
 /**
  * The point a key moves to, or null when the key is not a move. Left and right follow the
- * reading direction (in right to left, right goes back); up and down are always back and on.
+ * reading direction (in right to left, right goes back); up and down are always back and on, by
+ * one point, or by a whole row in a grid of `stride` points a row (the heatmap).
  */
 export function nextPoint(
   key: string,
   current: number,
   count: number,
   rtl: boolean,
+  stride = 1,
 ): number | null {
   if (count === 0) return null;
   const last = count - 1;
@@ -19,9 +21,10 @@ export function nextPoint(
     case 'End':
       return last;
     case 'ArrowDown':
-      return Math.min(from + 1, last);
+      // In a grid, the first press lands on the first point, as in a list.
+      return from < 0 ? 0 : from + stride > last ? from : from + stride;
     case 'ArrowUp':
-      return Math.max(from - 1, 0);
+      return from < 0 ? 0 : from - stride < 0 ? from : from - stride;
     case 'ArrowRight':
       return rtl ? Math.max(from - 1, 0) : Math.min(from + 1, last);
     case 'ArrowLeft':
