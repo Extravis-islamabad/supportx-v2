@@ -15,6 +15,7 @@ import httpx
 import pytest
 
 from tests.db import test_reports_api
+from tests.db.test_custom_fields_api import add_field, choices
 from tests.db.test_field_access_reads import _custom_field, _rule
 from tests.db.test_incidents_api import CONSOLE, Org, World
 
@@ -133,3 +134,60 @@ async def test_requesters_may_not_read_records_and_the_page_size_is_capped(
     assert (await _records(world, a, a.requester, {"measures": ["count"]})).status_code == 403
     too_many = await _records(world, a, a.admin, {"measures": ["count"]}, limit=101)
     assert too_many.status_code == 422
+
+
+async def test_d199_records_never_list_an_anonymous_survey_s_responses(reports: World) -> None:
+    """Lane B's review of #777: one row is one person's answer, so an anonymous survey's
+    responses are never listed and count 0; a named survey's are listed as before."""
+    from app.modules.work_items.service.survey_reporting import RESPONSE  # noqa: PLC0415
+    from tests.db import test_survey_reports as surveys  # noqa: PLC0415 - its seeding helpers
+
+    world, a = reports, reports.a
+    viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
+    anonymous = await surveys._anonymous(world, a, ["portal"] * 6)  # noqa: SLF001
+    named = await surveys._seed(world, a)  # noqa: SLF001 - one response, not anonymous
+
+    async def page(survey: uuid.UUID) -> dict[str, Any]:
+        response = await world.call(
+            "POST",
+            RECORDS,
+            a,
+            viewer,
+            json={
+                "definition": {
+                    "entity": RESPONSE,
+                    "filter": {"field": "survey", "op": "eq", "value": str(survey)},
+                },
+                "language": "en",
+            },
+            headers=CONSOLE,
+        )
+        assert response.status_code == 200, response.text
+        return dict(response.json())
+
+    hidden = await page(anonymous)
+    assert hidden["records"] == []
+    assert hidden["total"] == 0
+    shown = await page(named)
+    assert len(shown["records"]) == 1
+    assert shown["total"] == 1
+
+
+async def test_a_multiple_choice_column_is_not_a_sort_key(reports: World) -> None:
+    """Lane B: a multiple choice has no one value to order by, nor a keyset to page on."""
+    world, a = reports, reports.a
+    await add_field(
+        world,
+        a,
+        field_type="multi_choice",
+        labels={"en": "Systems"},
+        choices=choices("Mail", "VPN"),
+    )
+    refused = await _records(
+        world,
+        a,
+        a.admin,
+        {"columns": ["display_id"], "sort": [{"field": "custom.systems"}], "measures": ["count"]},
+    )
+    assert refused.status_code == 422, refused.text
+    assert {e["code"] for e in refused.json()["errors"]} == {"column_not_sortable"}

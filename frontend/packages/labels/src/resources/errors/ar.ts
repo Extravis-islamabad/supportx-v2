@@ -459,6 +459,7 @@ export const ar: LabelResource = {
   'errors.field.choices_required': 'أضف خيارًا واحدًا على الأقل.',
   'errors.field.ci_not_linkable': 'لا يمكنك ربط عنصر التهيئة هذا، أو أنه غير موجود.',
   'errors.field.code_taken': 'هذا الرمز مستخدم بالفعل.',
+  'errors.field.column_not_sortable': 'لا يمكن ترتيب السجلات حسب هذا العمود، لأنه قد يحمل عدة قيم.',
   'errors.field.comment_required': 'أضف تعليقًا: هذا البند يتطلب تعليقًا.',
   'errors.field.condition_not_supported': 'القواعد غير متاحة لهذه الصلاحية بعد.',
   'errors.field.confirm_name_mismatch': 'اكتب اسم الحقل تمامًا كما يظهر.',

@@ -27,7 +27,7 @@ from app.core.errors import RateLimited, ValidationFailed
 from app.core.tenancy import TenantContext
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.tables import Value
-from app.modules.analytics.service.compiler import CompiledReport, compile_report
+from app.modules.analytics.service.compiler import CompiledReport, compile_report, records_of
 from app.modules.analytics.service.exports import cell_naming, named_cell, record_field_names
 from app.modules.analytics.service.naming import Namer, field_label
 from app.modules.analytics.service.runner import SLOT_WAIT_SECONDS, TenantSlots
@@ -95,7 +95,11 @@ async def records_page(  # noqa: PLR0913 - the report's parts and the page, expl
     after: Sequence[Any] | None,
     limit: int,
 ) -> RecordsPage:
-    """Read one page in the reporting transaction `rs`; `after`: the previous page's last keys."""
+    """Read one page in the reporting transaction `rs`; `after`: the previous page's last keys.
+
+    The rows are the compiled report's own (records_of): narrowed as the compiler narrowed them,
+    so the count, the cap and the pages never reach a record the report itself may not (DSH-040).
+    """
     fields = source.fields.fields
     names = record_field_names(definition, compiled, source)
     keys = sort_keys(definition, compiled, source)
@@ -104,7 +108,8 @@ async def records_page(  # noqa: PLR0913 - the report's parts and the page, expl
         # D-199: one row is one person's answer; protected answers are never listed.
         where = and_(where, source.small_groups.counted.is_(None))
     capped = (
-        source.rows.where(where)
+        records_of(compiled)
+        .where(where)
         .with_only_columns(source.fields.id_column, maintain_column_froms=True)
         .limit(TOTAL_CAP + 1)
         .subquery()
@@ -113,7 +118,8 @@ async def records_page(  # noqa: PLR0913 - the report's parts and the page, expl
     paged = where if after is None else and_(where, keyset_after(keys, list(after)))
     found = (
         await rs.execute(
-            source.rows.where(paged)
+            records_of(compiled)
+            .where(paged)
             .with_only_columns(
                 source.fields.id_column,
                 *[fields[n].column for n in names],
