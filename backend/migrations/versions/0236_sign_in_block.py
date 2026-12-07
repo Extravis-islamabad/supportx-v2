@@ -14,7 +14,7 @@ The downgrade refuses while any tenant has a blocked person: dropping the column
 sign in again (rule 5h), checked per tenant with app.tenant_id set (users forces RLS).
 
 Revision ID: 0236
-Revises: 0233
+Revises: 0235
 Created: 2026-12-07
 """
 
@@ -24,7 +24,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0236"
-down_revision: str | None = "0233"  # main's head at its queue turn
+down_revision: str | None = "0235"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
