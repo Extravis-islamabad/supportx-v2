@@ -120,6 +120,7 @@ from app.modules.identity_access.service import (
     person_projection,
     security_notices,
     service_account_handover,
+    sign_in_block_sessions,
     sign_in_import,
     sign_in_log,
     support_grant_job,
@@ -671,6 +672,13 @@ module = ModuleSpec(
             5,
             run_people_imports,
             when_read_only=PEOPLE_IMPORTS_WHEN_READ_ONLY,
+        ),
+        # D-209 condition 2: a blocked person's Keycloak sessions end, retried until done.
+        ScheduleSpec(
+            "identity_access__sign_in_block_sessions",
+            sign_in_block_sessions.INTERVAL_SECONDS,
+            sign_in_block_sessions.sweep,
+            when_read_only=sign_in_block_sessions.WHEN_READ_ONLY,
         ),
         # Keycloak's login errors into the sign-in log (WP-057 S1b; supportx-events, view-events).
         ScheduleSpec(

@@ -159,6 +159,17 @@ async def _find_person(session: AsyncSession, identity: Identity) -> tuple[User 
     return person, True
 
 
+def _refuse_sign_in(person: User) -> None:
+    """403 for a person who may not sign in here now, whatever Keycloak let through."""
+    if person.status != "active":
+        raise PermissionDenied(code="user_disabled")
+    if not person.can_sign_in:
+        raise PermissionDenied(code="sign_in_not_allowed")
+    if person.sign_in_blocked_at is not None:
+        # "Disable in SupportX now" (D-209): refused whatever the directory or Keycloak says.
+        raise PermissionDenied(code="sign_in_blocked")
+
+
 async def _create_person(
     session: AsyncSession, tenant_id: uuid.UUID, identity: Identity, now: datetime
 ) -> tuple[uuid.UUID, int, bool]:
@@ -241,10 +252,7 @@ async def _sign_in(  # noqa: PLR0913 - the sign-in and two keyword-only tenant p
         if person is None:
             raise NotFound
     # The refusals roll back the sign-in time and the link: no events.
-    if person.status != "active":
-        raise PermissionDenied(code="user_disabled")
-    if not person.can_sign_in:
-        raise PermissionDenied(code="sign_in_not_allowed")
+    _refuse_sign_in(person)
     person.last_login_at = now
     await session.flush()
     events: list[DomainEvent] = []

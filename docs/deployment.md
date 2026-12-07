@@ -800,6 +800,38 @@ for the model servers, the chart refuses `source: bundle` without its claim), an
 `app/modules/ai/tests/test_offline.py` (REQ-AI-005: every AI call reaches only the installation's
 model servers, at the socket; only the provider holds a network client).
 
+## Directory sign-in: how fast a disabled account stops (D-209)
+
+On-prem installs sign people in with their AD/LDAP password through Keycloak's user federation
+(REQ-SEC-012). SupportX sets the federation read-only, so Keycloak learns that an account was
+disabled in AD (`userAccountControl`) only when it syncs the person, never at the sign-in itself.
+
+- **The changed-users sync runs every 5 minutes** by default (Admin › Integrations › LDAP,
+  "Check for changes every"; 5 minutes is also the shortest allowed). From that sync on, the
+  person is refused as "Account disabled", and their refresh tokens stop working.
+- **Before that sync:** a real AD refuses a disabled account's own password at the next attempt,
+  so a password sign-in fails at once. A person who still has a live Keycloak single sign-on
+  session (idle up to 30 minutes) gets back in without a password until the sync. An access
+  token already issued lasts at most its 5 minutes. Worst case: about 5 minutes to the sync, then
+  up to 5 for an issued token.
+- **"Disable in SupportX now"** (person page, `users.manage`, a recent sign-in and a reason) closes
+  that window at once and holds whatever AD says, until "Allow sign-in again". It ends the
+  person's SupportX sessions and realtime connections, revokes their API keys and emailed links,
+  stops service accounts they answer for, moves their pending approvals to the administrators,
+  and signs them out of Keycloak in the background ("sessions are still being ended" until done).
+  Keycloak's user is shared by every tenant a person belongs to (D-094), so that sign-out ends
+  their Keycloak sessions everywhere; their SupportX sessions in other tenants are untouched.
+- **After Release 1:** a check of the directory at each sign-in, with no wait for the sync.
+
+**AD load.** Each changed-users sync is one indexed, paged search under the users DN for entries
+created or modified since the last run (AD answers it from `whenCreated` / `whenChanged`),
+asking for about ten attributes with a page size of 1000. It is a single round trip unless more
+than 1000 people changed since the last run, the same with 1,000, 10,000 or 50,000 people: 288
+small searches a day returning only the changed entries. The daily full sync reads everyone: 1,
+10 and 50 pages of 1000 at 1,000, 10,000 and 50,000 people, about 1 MB per 1,000 people. Each
+password sign-in adds one bind, as before. With a groups DN set, a changed person's group
+memberships are looked up too.
+
 ## Approximate sign-in place (GeoIP)
 
 Sessions and the sign-in log show roughly where a sign-in came from (WP-057 S2b, D-170). The order
