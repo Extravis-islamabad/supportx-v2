@@ -21,7 +21,7 @@ the compiler applies the CMDB's and assets' row rules through the link's `points
 No data step; nothing is copied.
 
 Revision ID: 0233
-Revises: 0228
+Revises: 0234
 Created: 2026-12-06
 """
 
@@ -33,7 +33,7 @@ from migrations.helpers import grant_report
 
 revision: str = "0233"
 # main's head when drafted; re-pointed at the queue turn.
-down_revision: str | None = "0228"
+down_revision: str | None = "0234"  # main's head at its queue turn (0228 → 0234)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
