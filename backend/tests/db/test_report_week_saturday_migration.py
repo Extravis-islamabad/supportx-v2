@@ -17,6 +17,16 @@ pytestmark = pytest.mark.db
 BEFORE = "0235-1"  # 0235's down revision, whichever head it is re-pointed onto
 
 
+async def _saturday_refused(admin_url: str) -> None:
+    """After the downgrade the old check is back: no row may say Saturday (lane B, #797)."""
+    conn = await asyncpg.connect(admin_url)
+    try:
+        with pytest.raises(asyncpg.CheckViolationError):
+            await conn.execute("UPDATE report_settings SET week_start = 'saturday'")
+    finally:
+        await conn.close()
+
+
 async def _saturday(admin_url: str, *, back_to_monday: bool = False) -> None:
     conn = await asyncpg.connect(admin_url)
     try:
@@ -50,5 +60,6 @@ def test_saturday_is_allowed_and_the_downgrade_refuses_while_a_tenant_uses_it(
             db_testing.downgrade(database.migrator_url, BEFORE)
         asyncio.run(_saturday(database.admin_url, back_to_monday=True))
         db_testing.downgrade(database.migrator_url, BEFORE)
+        asyncio.run(_saturday_refused(database.admin_url))
     finally:
         db_testing.destroy(db_config, database)
