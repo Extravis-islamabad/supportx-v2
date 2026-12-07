@@ -114,7 +114,7 @@ describe('Admin › Integrations › Directories › AD/LDAP', () => {
       allow_plain: true,
       bind_password: 'pw-made-in-this-test',
       groups_dn: null,
-      changed_sync_seconds: 1800,
+      changed_sync_seconds: 300, // D-209: every 5 minutes by default
     });
   });
 });
