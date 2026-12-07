@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.authorization import access_changed
 from app.core.database import after_commit
 from app.core.errors import Conflict, FieldError, PermissionDenied, ValidationFailed
 from app.modules.audit import RequestFacts
@@ -615,6 +616,9 @@ async def block_sign_in(  # noqa: PLR0913 - the record, the version, who asks an
         },
         "ui",
     )
+    # Compiled permissions of the tenant go stale at the commit in this process (as for a role
+    # change), and in the others when the saved person's event reaches the consumer (lane C).
+    access_changed(session)
     keys = await api_keys.revoke_owner_keys(session, actor_id, facts, user_id, now)
     links = await action_links.revoke_for_recipient(session, user_id)
     await clear_links(session, user_id)  # a copied invite link stops working (REQ-SEC-021)
@@ -655,6 +659,7 @@ async def allow_sign_in(
         },
         "ui",
     )
+    access_changed(session)
     await record_event(
         session,
         UserSignInUnblocked(user_id=user_id),

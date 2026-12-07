@@ -15,6 +15,7 @@ people whose block left `sign_in_block_sessions_pending` set.
   audit, and it stays pending (true: nothing ended them).
 """
 
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -51,62 +52,73 @@ async def sweep(database: Database, settings: Settings) -> None:
     async for tenant in each_tenant(
         database, purpose="identity_access__sign_in_block_sessions", when_read_only=WHEN_READ_ONLY
     ):
-        async with database.tenant_session(TenantContext(tenant)) as session:
-            if ended := await end_pending(session, settings):
-                log.info("sign_in_block_sessions_ended", tenant_id=str(tenant), people=ended)
+        if ended := await end_pending(database, tenant, settings):
+            log.info("sign_in_block_sessions_ended", tenant_id=str(tenant), people=ended)
 
 
-async def end_pending(session: AsyncSession, settings: Settings) -> int:
-    """One tenant's pending people (locked, skipping any another sweep holds); how many ended."""
-    people = list(
-        await session.scalars(
-            select(User)
-            .where(
-                User.sign_in_block_sessions_pending.is_(True),
-                User.sign_in_blocked_at.is_not(None),
+async def end_pending(database: Database, tenant: uuid.UUID, settings: Settings) -> int:
+    """One tenant's pending people, each in its own short transaction; how many ended.
+
+    The list is read without locks; each person is then locked (skipping one another sweep
+    holds), signed out and saved on their own, so no lock waits on Keycloak for anyone else.
+    """
+    context = TenantContext(tenant)
+    async with database.tenant_session(context) as session:
+        pending = list(
+            await session.scalars(
+                select(User.id)
+                .where(
+                    User.sign_in_block_sessions_pending.is_(True),
+                    User.sign_in_blocked_at.is_not(None),
+                )
+                .order_by(User.sign_in_blocked_at, User.id)
+                .limit(BATCH)
             )
-            .order_by(User.sign_in_blocked_at, User.id)
-            .limit(BATCH)
-            .with_for_update(skip_locked=True)
         )
-    )
-    if not people:
+    if not pending:
         return 0
     admin = admin_factory(settings)
     ended = 0
     try:
-        for person in people:
-            problem = await _sign_out(admin, person.external_subject)
-            if problem is None:
-                await save_system(
-                    session,
-                    person,
-                    {
-                        "sign_in_block_sessions_pending": False,
-                        "sign_in_block_sessions_failed_at": None,
-                    },
-                )
-                await _audit(
-                    session, person, AuditOutcome.DONE, "user.sign_in_block_sessions_ended"
-                )
-                ended += 1
-            elif person.sign_in_block_sessions_failed_at is None:
-                await save_system(
-                    session, person, {"sign_in_block_sessions_failed_at": datetime.now(UTC)}
-                )
-                await _audit(
-                    session,
-                    person,
-                    AuditOutcome.FAILED,
-                    "user.sign_in_block_sessions_failed",
-                    problem,
-                )
-            else:
-                log.info("sign_in_block_sessions_retry", user_id=str(person.id), problem=problem)
+        for user_id in pending:
+            async with database.tenant_session(context) as session:
+                ended += await _end_one(session, admin, user_id)
     finally:
         if admin is not None:
             await admin.close()
     return ended
+
+
+async def _end_one(session: AsyncSession, admin: KeycloakAdmin | None, user_id: uuid.UUID) -> int:
+    """Sign one person out; 1 when done. Still pending, or no longer blocked: 0, nothing done."""
+    person = await session.scalar(
+        select(User)
+        .where(
+            User.id == user_id,
+            User.sign_in_block_sessions_pending.is_(True),
+            User.sign_in_blocked_at.is_not(None),
+        )
+        .with_for_update(skip_locked=True)
+    )
+    if person is None:  # done meanwhile, allowed again, or another sweep holds it
+        return 0
+    problem = await _sign_out(admin, person.external_subject)
+    if problem is None:
+        await save_system(
+            session,
+            person,
+            {"sign_in_block_sessions_pending": False, "sign_in_block_sessions_failed_at": None},
+        )
+        await _audit(session, person, AuditOutcome.DONE, "user.sign_in_block_sessions_ended")
+        return 1
+    if person.sign_in_block_sessions_failed_at is None:
+        await save_system(session, person, {"sign_in_block_sessions_failed_at": datetime.now(UTC)})
+        await _audit(
+            session, person, AuditOutcome.FAILED, "user.sign_in_block_sessions_failed", problem
+        )
+    else:
+        log.info("sign_in_block_sessions_retry", user_id=str(person.id), problem=problem)
+    return 0
 
 
 async def _sign_out(admin: KeycloakAdmin | None, subject: str | None) -> str | None:

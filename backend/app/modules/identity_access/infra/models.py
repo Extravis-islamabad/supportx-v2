@@ -171,6 +171,12 @@ class User(TenantEntity):
             "(sign_in_blocked_at IS NULL) = (sign_in_block_reason_text IS NULL)",
             name="sign_in_block_complete",
         ),
+        # The Keycloak sign-out sweep every 15 s reads only the few still pending (lane C).
+        Index(
+            "ix_users_tenant_sign_in_block_pending",
+            "tenant_id",
+            postgresql_where=text("sign_in_block_sessions_pending"),
+        ),
         Index("ix_users_tenant_manager", "tenant_id", "manager_id"),
         # Keyset pagination for the sortable columns of GET /users (tenant first, ID last).
         Index("ix_users_tenant_created", "tenant_id", "created_at", "id"),

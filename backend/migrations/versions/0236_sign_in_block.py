@@ -53,6 +53,13 @@ def upgrade() -> None:
         "users",
         f"char_length(sign_in_block_reason_text) <= {MAX_REASON}",
     )
+    # The Keycloak sign-out sweep (every 15 s) reads only the few people still pending.
+    op.create_index(
+        "ix_users_tenant_sign_in_block_pending",
+        "users",
+        ["tenant_id"],
+        postgresql_where=sa.text("sign_in_block_sessions_pending"),
+    )
     # A block has its time and a reason; an unblocked person has neither (by may stay NULL for a
     # block made by the system, never today).
     op.create_check_constraint(
@@ -82,6 +89,7 @@ END $$;
 def downgrade() -> None:
     """Drops the columns only while no tenant has a blocked person."""
     op.execute(_REFUSE_IF_ANY)
+    op.drop_index("ix_users_tenant_sign_in_block_pending", table_name="users")
     op.drop_constraint(op.f("ck_users_sign_in_block_complete"), "users", type_="check")
     op.drop_constraint(op.f("ck_users_sign_in_block_reason_length"), "users", type_="check")
     for column in (

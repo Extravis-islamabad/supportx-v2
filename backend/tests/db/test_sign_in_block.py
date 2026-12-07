@@ -17,6 +17,7 @@ from app.core.tenancy import TenantContext
 from app.modules.identity_access import subject_for
 from app.modules.identity_access.infra.keycloak_admin import IdentityAdminUnavailable
 from app.modules.identity_access.service import sign_in_block_sessions
+from app.modules.identity_access.service.policy import ValkeySubjectCache
 from tests.db.test_api_keys import ADMIN, _as_key, _make, _signed_in
 from tests.db.test_auth_bff import Bff, bff  # noqa: F401 - the fixture, reused
 
@@ -96,6 +97,51 @@ async def test_disable_now_refuses_sign_in_keys_and_access_until_allowed_again(
         assert (await api.get("/api/v1/users")).status_code == 401
 
 
+class MemoryValkey:
+    """Just what the subject cache uses (mget, set, incr), in memory: a cache that keeps."""
+
+    def __init__(self) -> None:
+        self.data: dict[str, str] = {}
+
+    async def mget(self, *keys: str) -> list[str | None]:
+        return [self.data.get(key) for key in keys]
+
+    async def set(self, key: str, value: str, ex: int | None = None) -> None:
+        del ex
+        self.data[key] = value
+
+    async def incr(self, key: str) -> int:
+        self.data[key] = str(int(self.data.get(key, "0")) + 1)
+        return int(self.data[key])
+
+
+async def test_a_cached_subject_stops_at_the_commit_with_no_consumer_running(
+    bff: Bff,  # noqa: F811
+) -> None:
+    """Lane C's #801 review: the block makes the tenant's compiled subjects stale in the API
+    process at its commit (as a role change does), never only when the event's consumer runs:
+    a warm cache would let the blocked person's mobile session or realtime token act meanwhile."""
+    await _signed_in(bff, *ADMIN, email=VICTIM)
+    victim = await _row(bff, VICTIM)
+    policy = bff.app.state.policy
+    policy.cache = ValkeySubjectCache(MemoryValkey(), prefix="t:", ttl_seconds=600)
+    tenant = victim["tenant_id"]
+    async with bff.app.state.db.tenant_session(TenantContext(tenant)) as session:
+        assert (await policy.subject(tenant, victim["id"], session)).grants  # compiled, cached
+    async with bff.app.state.db.tenant_session(TenantContext(tenant)) as session:
+        assert (await policy.subject(tenant, victim["id"], session)).grants  # from the cache
+
+    csrf = await _signed_in(bff, *ADMIN)
+    blocked = await _post(
+        bff, csrf, f"{victim['id']}/block-sign-in", victim["version"], reason="Phone lost"
+    )
+    assert blocked.status_code == 200, blocked.text
+    # No consumer runs in this test: only the commit's own invalidation can make this empty.
+    async with bff.app.state.db.tenant_session(TenantContext(tenant)) as session:
+        after = await policy.subject(tenant, victim["id"], session)
+    assert not after.grants
+
+
 @dataclass
 class FlakyKeycloak:
     """Keycloak's admin API: unreachable for `failures` calls, then answering."""
@@ -147,8 +193,9 @@ async def test_keycloak_sign_outs_are_retried_until_done_and_the_failure_audited
     monkeypatch.setattr(sign_in_block_sessions, "admin_factory", lambda _settings: keycloak)
 
     async def sweep() -> int:
-        async with bff.app.state.db.tenant_session(TenantContext(victim["tenant_id"])) as session:
-            return await sign_in_block_sessions.end_pending(session, bff.settings)
+        return await sign_in_block_sessions.end_pending(
+            bff.app.state.db, victim["tenant_id"], bff.settings
+        )
 
     assert await sweep() == 0  # Keycloak down: still pending, the failure audited
     assert await sweep() == 0  # still down: retried, not audited again
