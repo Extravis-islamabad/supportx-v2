@@ -317,6 +317,8 @@ class ReportFieldOut(BaseModel):
     # own ("report_field.name"), so the builder shows "Requester > Name". None for the record's own.
     relation_label: str | None = None
     field_label: str | None = None
+    # A figure per record over a one-to-many relation (S6b): "count", "latest" or "earliest".
+    figure: str | None = None
 
 
 class ReportEntityOut(BaseModel):
@@ -611,6 +613,7 @@ async def entity_fields(
                 name=name,
                 relation_label=labels[0] if labels else None,
                 field_label=labels[1] if labels else None,
+                figure=labels[2] if labels else None,
                 type=_field_type(spec.type),
                 values=sorted(spec.values),
                 multiple=spec.array,

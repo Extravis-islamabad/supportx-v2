@@ -292,12 +292,15 @@ export function useReportWords(result?: ReportResult, entityName?: string): Repo
     }
     if (isRelated(name)) {
       const found = entity.data?.fields.find((f) => f.name === name);
-      return found?.relation_label && found.field_label
-        ? t('reports.related_field', {
-            relation: t(found.relation_label),
-            field: t(found.field_label),
-          })
-        : t('reports.unknown_value');
+      if (!found?.relation_label) return t('reports.unknown_value');
+      const relation = t(found.relation_label);
+      // A figure per record over a one-to-many relation (S6b): "Tasks (count)".
+      if (found.figure === 'count') return t('reports.related_count', { relation });
+      if (!found.field_label) return t('reports.unknown_value');
+      const field = t(found.field_label);
+      if (found.figure === 'latest') return t('reports.related_latest', { relation, field });
+      if (found.figure === 'earliest') return t('reports.related_earliest', { relation, field });
+      return t('reports.related_field', { relation, field });
     }
     return t(fieldLabelKey(name));
   };

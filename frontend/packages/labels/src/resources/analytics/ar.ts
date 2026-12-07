@@ -875,7 +875,11 @@ export const ar: LabelResource = {
   'reports.records_total_two': 'سجلان',
   'reports.records_total_zero': 'لا سجلات',
   // A related record's field (ADR-056): "Requester: Name".
+  // A figure per record over a one-to-many relation (ADR-056, S6b): "Tasks (count)".
+  'reports.related_count': '{{relation}} (العدد)',
+  'reports.related_earliest': '{{relation}}: {{field}} (الأقدم)',
   'reports.related_field': '{{relation}}: {{field}}',
+  'reports.related_latest': '{{relation}}: {{field}} (الأحدث)',
   'reports.reset': 'إعادة التعيين',
   'reports.resume': 'استئناف',
   'reports.save': 'حفظ',

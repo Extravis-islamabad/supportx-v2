@@ -22,7 +22,13 @@ from app.shared.reporting import Dimension, DimensionKind, names_resolver
 
 
 def field_label(name: str, language: str, custom_names: Mapping[str, str]) -> str:
-    """A field's name as the console shows it."""
+    """A field's name as the console shows it.
+
+    `custom_names` holds the names the caller worked out for this report: its custom fields'
+    and its related records' fields ("Requester: Name", related.related_names).
+    """
+    if name in custom_names:
+        return custom_names[name]
     if name.startswith("custom."):
         return custom_names.get(name) or plain_label("reports.unknown_value", language)
     # The record's own field name where it has one, otherwise the report's (QA WP-035 BUG-01).
