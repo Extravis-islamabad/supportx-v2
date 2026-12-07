@@ -167,3 +167,30 @@ async def test_d199_a_withheld_cell_drills_as_an_empty_one(reports: World) -> No
     assert withheld.status_code == empty.status_code == 200
     assert withheld.json() == empty.json()  # the same shape, no records, a total of 0
     assert withheld.json()["total"] == 0
+
+
+async def test_d202_an_anonymous_survey_is_never_cut_by_hour_or_weekday(reports: World) -> None:
+    """Lane B's #790 review: refused only because neither is a whole-weeks bucket, so tested."""
+    from app.modules.work_items.service.survey_reporting import RESPONSE  # noqa: PLC0415
+    from tests.db import test_survey_reports as surveys  # noqa: PLC0415 - its seeding helpers
+
+    world, a = reports, reports.a
+    viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
+    survey = await surveys._anonymous(world, a, ["portal"] * 6)  # noqa: SLF001
+    for bucket in ("hour_of_day", "day_of_week"):
+        response = await world.call(
+            "POST",
+            "/reports/run",
+            a,
+            viewer,
+            json={
+                "definition": {
+                    "entity": RESPONSE,
+                    "filter": {"field": "survey", "op": "in", "value": [str(survey)]},
+                    "group_by": [{"field": "answered_at", "bucket": bucket}],
+                }
+            },
+            headers=CONSOLE,
+        )
+        assert response.status_code == 422, response.text
+        assert response.json()["errors"][0]["code"] == "survey_dates_whole_weeks", bucket
