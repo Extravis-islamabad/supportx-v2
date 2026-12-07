@@ -41,18 +41,17 @@
 
 ### Known gaps
 
-- **A disabled AD account can sign in until the next changed-users sync (REQ-SEC-012 AC2,
-  Haider's item 57, lane B 2026-12-07, #791):** with SupportX's AD component read-only, Keycloak
-  applies `userAccountControl` only when it imports or syncs a person, never at sign-in (measured
-  with the default cache and with none). A real AD refuses a disabled account's own password bind
-  (LDAP 49, data 533), so the next attempt fails there; a directory that still accepts the bind
-  lets the person in until the next changed-users sync (every 30 minutes by default, D-118), after
-  which it is "Account disabled". A live Keycloak single sign-on session (idle up to 1800 s) also
-  gets back in with no bind until that sync (lane A). The sync does end open sessions: the refresh
-  token is refused from then on (lane A measured it; the test asserts it), so an access token
-  already issued lasts at most its 5 minutes. Worst case about 30 + 5 minutes. Options with
-  Haider: (a) accept for R1 with this window documented (the coordinator's recommendation), (b) a
-  shorter sync, (c) a check at each sign-in (post-R1). No product change until he answers.
+- **A disabled AD account can sign in until the next changed-users sync (REQ-SEC-012 AC2;
+  D-209, Haider's item 57, 2026-12-07):** with SupportX's AD component read-only, Keycloak applies
+  `userAccountControl` only when it syncs a person, never at sign-in (lane B measured it, #791).
+  D-209 narrows and closes it: the changed-users sync runs every 5 minutes by default (was 30),
+  and "Disable in SupportX now" blocks a person at once whatever AD says (migration 0236, lane B,
+  branch `feat/d209-sign-in-block`). What remains without a SupportX block: up to about 5
+  minutes to the sync for a directory that still accepts the bind or a live single sign-on
+  session, then up to 5 for an access token already issued ([deployment.md](deployment.md),
+  "Directory sign-in").
+  - [ ] **Post-R1 (D-209 option c):** check the directory at each sign-in, so a disabled account
+    is refused with no wait for the sync.
 
 - **A legacy workflow waiting on a now-sealed date field (option A, lane A and lane C,
   2026-12-06):** a wait timed by a field (`until_field`) keeps its wake-up time, derived from the

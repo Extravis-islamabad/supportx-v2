@@ -18,8 +18,8 @@ from app.core.authorization import require_permission
 from app.core.body_limit import body_limit
 from app.core.database import TenantSession
 from app.core.errors import ProblemDetail, ValidationFailed
-from app.core.recent_auth import require_recent_auth
-from app.modules.audit import AuditNote, audited
+from app.core.recent_auth import RecentAuth, require_recent_auth
+from app.modules.audit import AuditNote, RequestFacts, audited
 from app.modules.identity_access.api.routes import UserDetail
 from app.modules.identity_access.domain.identity import PersonType, UserType
 from app.modules.identity_access.domain.people_import import MAX_FILE_BYTES
@@ -263,6 +263,80 @@ async def deactivate(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     person = await people.deactivate(
         session, subject.user_id, user_id, expected_version=version, end_sessions=end_sessions
     )
+    set_etag(response, person.version)
+    return UserDetail.of(person, subject)
+
+
+class BlockSignInIn(BaseModel):
+    """Why the person is blocked: shown to administrators and kept in the audit log."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=people.MAX_BLOCK_REASON)
+
+
+@people_router.post(
+    "/{user_id}/block-sign-in",
+    summary="Disable in SupportX now",
+    dependencies=[RecentAuth],
+)
+async def block_sign_in(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    user_id: uuid.UUID,
+    body: BlockSignInIn,
+    version: ExpectedVersion,
+    response: Response,
+    session: TenantSession,
+    subject: Manage,
+    request: Request,
+    end_sessions: EndSessions,
+    note: Annotated[
+        AuditNote, audited("user.sign_in_blocked", object_type="user", object_param="user_id")
+    ],
+) -> UserDetail:
+    """Block the person here at once, whatever the directory says (D-209, REQ-SEC-012 AC2).
+
+    From the commit: sign-in is refused and every request, realtime connection, API key and
+    emailed link of theirs stops; their pending approvals go to the administrators. Their
+    Keycloak sessions are signed out in the background (`sign_in_block_sessions_pending`). A
+    directory sync never lifts it; only "allow sign-in again" does. Needs a recent sign-in.
+    """
+    done = await people.block_sign_in(
+        session,
+        subject.user_id,
+        RequestFacts.of(request),
+        user_id,
+        reason=body.reason,
+        expected_version=version,
+        end_sessions=end_sessions,
+    )
+    note.details.update(
+        {
+            "reason": done.person.sign_in_block_reason_text,
+            "api_keys_revoked": done.api_keys_revoked,
+            "action_links_revoked": done.action_links_revoked,
+        }
+    )
+    set_etag(response, done.person.version)
+    return UserDetail.of(done.person, subject)
+
+
+@people_router.post(
+    "/{user_id}/allow-sign-in",
+    summary="Allow sign-in again",
+    dependencies=[
+        RecentAuth,
+        audited("user.sign_in_unblocked", object_type="user", object_param="user_id"),
+    ],
+)
+async def allow_sign_in(
+    user_id: uuid.UUID,
+    version: ExpectedVersion,
+    response: Response,
+    session: TenantSession,
+    subject: Manage,
+) -> UserDetail:
+    """Lift SupportX's block (D-209); the directory's own state and revoked keys stay."""
+    person = await people.allow_sign_in(session, user_id, expected_version=version)
     set_etag(response, person.version)
     return UserDetail.of(person, subject)
 

@@ -278,6 +278,31 @@ class UserStatusChanged(DomainEvent):
     source: Literal["entra", "ldap"] | None = None
 
 
+class UserSignInBlocked(DomainEvent):
+    """An admin blocked a person from signing in, in SupportX (D-209, "Disable in SupportX now").
+
+    The block holds from the commit on; this event drives what comes after: the person's Keycloak
+    sessions and offline sessions are signed out, retried until done (D-209 condition 2). IDs
+    only: the consumer reads the Keycloak subject itself.
+    """
+
+    event_type: ClassVar[str] = "identity_access.user.sign_in_blocked"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "user"
+
+    user_id: uuid.UUID
+
+
+class UserSignInUnblocked(DomainEvent):
+    """An admin let a blocked person sign in again (D-209); AD's own state is untouched."""
+
+    event_type: ClassVar[str] = "identity_access.user.sign_in_unblocked"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "user"
+
+    user_id: uuid.UUID
+
+
 class PeopleImportProgressed(DomainEvent):
     """A people import moved on (WP-021): counts only, for the live progress bar."""
 
@@ -593,6 +618,8 @@ class SignInAddressesChanged(DomainEvent):
 
 
 EVENTS: tuple[type[DomainEvent], ...] = (
+    UserSignInBlocked,
+    UserSignInUnblocked,
     UserProvisioned,
     UserUpdated,
     UserLoggedIn,

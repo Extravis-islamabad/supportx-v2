@@ -84,6 +84,23 @@ class UserDetail(BaseModel):
     request_visibility: Literal["site"] | None
     user_type: UserType
     status: Literal["active", "disabled"]
+    # D-209 "Disable in SupportX now": set while SupportX blocks the person, whatever the
+    # directory says. The person's screens show that they are blocked; who did it, why and the
+    # Keycloak sign-outs still running are for `users.manage` only.
+    sign_in_blocked_at: datetime | None = Field(
+        default=None, description="Blocked from signing in, in SupportX (D-209); null: not."
+    )
+    sign_in_blocked_by: uuid.UUID | None = Field(
+        default=None, description="Only for `users.manage`."
+    )
+    sign_in_block_reason_text: str | None = Field(
+        default=None, description="Only for `users.manage`."
+    )
+    sign_in_block_sessions_pending: bool | None = Field(
+        default=None,
+        description="Only for `users.manage` (null otherwise): their Keycloak sessions are "
+        "still being ended.",
+    )
     locale: Literal["en", "ar", "ur"]
     time_zone: str | None
     signature: str | None

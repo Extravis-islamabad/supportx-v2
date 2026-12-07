@@ -88,7 +88,8 @@ function formFrom(directory: LdapDirectory | null): Form {
     user_filter: text(s.user_filter),
     department_from: text(s.department_from, 'department'),
     site_from: text(s.site_from, 'physicalDeliveryOfficeName'),
-    changed_minutes: typeof s.changed_sync_seconds === 'number' ? s.changed_sync_seconds / 60 : 30,
+    // D-209: every 5 minutes by default, as the server's (integrations/domain/ldap.py).
+    changed_minutes: typeof s.changed_sync_seconds === 'number' ? s.changed_sync_seconds / 60 : 5,
     full_hours: typeof s.full_sync_seconds === 'number' ? s.full_sync_seconds / 3600 : 24,
     enabled: directory?.enabled ?? true,
   };

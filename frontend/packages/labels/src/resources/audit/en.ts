@@ -640,7 +640,13 @@ export const en = {
   'audit.action.user.role_assigned': 'Gave a person a role',
   'audit.action.user.role_mapped': 'Role followed a group mapping',
   'audit.action.user.role_removed': 'Took a role from a person',
+  'audit.action.user.sign_in_block_sessions_ended':
+    "Ended a blocked person's identity provider sessions",
+  'audit.action.user.sign_in_block_sessions_failed':
+    "Could not yet end a blocked person's identity provider sessions",
+  'audit.action.user.sign_in_blocked': 'Blocked a person from signing in',
   'audit.action.user.sign_in_changed': 'Allowed or stopped a person’s sign-in',
+  'audit.action.user.sign_in_unblocked': 'Allowed a blocked person to sign in again',
   'audit.action.user.type_changed': 'Changed a person’s user type',
   'audit.action.vendor.created': 'Added a vendor',
   'audit.action.vendor.deleted': 'Deleted a vendor',
@@ -1221,6 +1227,8 @@ export const en = {
   'event_type.identity_access.user.logged_in': 'Signed in',
   'event_type.identity_access.user.logged_out': 'Signed out',
   'event_type.identity_access.user.provisioned': 'User added',
+  'event_type.identity_access.user.sign_in_blocked': 'Person blocked from signing in',
+  'event_type.identity_access.user.sign_in_unblocked': 'Person allowed to sign in again',
   'event_type.identity_access.user.status_changed': 'Person deactivated or reactivated',
   'event_type.identity_access.user.updated': 'User profile updated',
   'event_type.identity_access.user_cost_rate.changed': 'Cost per hour changed',

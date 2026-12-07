@@ -163,6 +163,14 @@ class User(TenantEntity):
         CheckConstraint(
             "(legal_hold_at IS NULL) = (legal_hold_reason IS NULL)", name="legal_hold_complete"
         ),
+        # D-209 (migration 0236): SupportX's own sign-in block has its time and a reason.
+        CheckConstraint(
+            "char_length(sign_in_block_reason_text) <= 500", name="sign_in_block_reason_length"
+        ),
+        CheckConstraint(
+            "(sign_in_blocked_at IS NULL) = (sign_in_block_reason_text IS NULL)",
+            name="sign_in_block_complete",
+        ),
         Index("ix_users_tenant_manager", "tenant_id", "manager_id"),
         # Keyset pagination for the sortable columns of GET /users (tenant first, ID last).
         Index("ix_users_tenant_created", "tenant_id", "created_at", "id"),
@@ -261,6 +269,16 @@ class User(TenantEntity):
     # GDPR erasure done (ADR-052 step 5): the row stays, anonymised, so IDs everywhere resolve.
     erased_at: Mapped[datetime | None]
     erased_by: Mapped[uuid.UUID | None]
+    # "Disable in SupportX now" (D-209, REQ-SEC-012 AC2; migration 0236): SupportX's own block,
+    # enforced at sign-in and in every subject from the commit on. Written only by the block and
+    # unblock actions, never by a directory sync, a connector or an import, so it survives a
+    # sync that says the account is enabled. `sessions_pending`: the Keycloak sign-outs are still
+    # being retried ("sessions are still being ended").
+    sign_in_blocked_at: Mapped[datetime | None]
+    sign_in_blocked_by: Mapped[uuid.UUID | None]
+    sign_in_block_reason_text: Mapped[str | None] = mapped_column(Text)
+    sign_in_block_sessions_pending: Mapped[bool] = mapped_column(server_default="false")
+    sign_in_block_sessions_failed_at: Mapped[datetime | None]  # audited once, then retried
 
 
 SCOPE_CODES = ("all", "site", "group", "own")

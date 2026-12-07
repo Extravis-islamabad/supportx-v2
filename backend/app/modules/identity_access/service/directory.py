@@ -155,6 +155,10 @@ def users_resource() -> ResourceType:
             "last_login_at": FieldRule("users.manage"),
             "description": FieldRule("users.manage"),
             "invited_at": FieldRule("users.manage"),
+            # D-209: who blocked them and why is for the people who may block or lift it.
+            "sign_in_blocked_by": FieldRule("users.manage"),
+            "sign_in_block_reason_text": FieldRule("users.manage"),
+            "sign_in_block_sessions_pending": FieldRule("users.manage"),
         },
     )
 

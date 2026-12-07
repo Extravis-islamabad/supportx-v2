@@ -441,6 +441,21 @@ export const ur: LabelResource = {
   'people.reset_mfa_explain':
     'پہلے تصدیق کریں کہ کون کہہ رہا ہے۔ ان کی تصدیقی ایپ اور ریکوری کوڈ کام کرنا بند کر دیں گے؛ وہ اگلے سائن اِن پر دوبارہ سیٹ اپ کریں گے اور انہیں ای میل ملے گی۔',
   'people.sign_in': 'سائن اِن',
+  'people.sign_in_block.action': 'ابھی SupportX میں غیر فعال کریں',
+  'people.sign_in_block.allow': 'دوبارہ سائن اِن کی اجازت دیں',
+  'people.sign_in_block.allow_confirm': 'کیا {{name}} کو دوبارہ سائن اِن کی اجازت دیں؟',
+  'people.sign_in_block.allow_explain':
+    'صرف SupportX کی روک ہٹائی جاتی ہے۔ ڈائریکٹری کی اپنی حالت، منسوخ شدہ API کیز اور استعمال شدہ لنک جوں کے توں رہتے ہیں۔',
+  'people.sign_in_block.blocked': '{{time}} سے SupportX میں روکا گیا',
+  'people.sign_in_block.by': 'روکنے والے',
+  'people.sign_in_block.explain':
+    'وہ یہاں نہ سائن اِن کر سکیں گے اور نہ کچھ اور کر سکیں گے، ڈائریکٹری کچھ بھی کہے۔ ان کے سیشن ختم ہو جاتے ہیں، ان کی API کیز منسوخ ہو جاتی ہیں، انہیں ای میل کیے گئے لنک کام کرنا بند کر دیتے ہیں، اور ان کی زیرِ التوا منظوریاں منتظمین کے پاس چلی جاتی ہیں۔ جن سروس اکاؤنٹس کے وہ ذمہ دار ہیں وہ تب تک رکے رہتے ہیں جب تک آپ دوبارہ سائن اِن کی اجازت نہ دیں یا انہیں کوئی اور مالک نہ دیں۔',
+  'people.sign_in_block.pending': 'ان کے شناختی فراہم کنندہ کے سیشن ابھی ختم کیے جا رہے ہیں۔',
+  'people.sign_in_block.reason': 'وجہ',
+  'people.sign_in_block.reason_help': 'منتظمین کو دکھائی جاتی ہے اور آڈٹ لاگ میں رکھی جاتی ہے۔',
+  'people.sign_in_block.reason_required': 'بتائیں کہ آپ انہیں کیوں روک رہے ہیں۔',
+  'people.sign_in_block.tag': 'روکا گیا',
+  'people.sign_in_block.title': 'کیا {{name}} کو ابھی SupportX میں غیر فعال کریں؟',
   'people.tab.access': 'رسائی',
   'people.tab.cost': 'فی گھنٹہ لاگت',
   'people.tab.details': 'تفصیلات',
