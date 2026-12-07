@@ -4,10 +4,11 @@ import { CONSOLE_URL, keycloakUrl, PORTAL_URL, SEEDED } from '../stack';
 import { signIn } from './helpers';
 
 /**
- * REQ-SEC-002 AC2: every host the page reaches (requests and WebSockets), and those outside the
- * install and the tenant's identity provider. The allowed hosts are the configured ones (console,
- * portal, Keycloak), compared exactly, never a pattern. By host name: the dev stack serves the
- * console, portal, API and Keycloak on localhost ports.
+ * REQ-SEC-002 AC2: every host the browser context reaches, and those outside the install and the
+ * tenant's identity provider. On the context, so popups and service workers count too: requests
+ * from every page and worker, WebSockets of every page, also pages opened later. The allowed
+ * hosts are the configured ones (console, portal, Keycloak), compared exactly, never a pattern.
+ * By host name: the dev stack serves the console, portal, API and Keycloak on localhost ports.
  */
 function recordHosts(page: Page): { outside: () => string[] } {
   const allowed = new Set(
@@ -17,12 +18,17 @@ function recordHosts(page: Page): { outside: () => string[] } {
   const note = (url: string): void => {
     if (/^(https?|wss?):/.test(url)) reached.add(new URL(url).hostname);
   };
-  page.on('request', (request) => {
+  const context = page.context();
+  context.on('request', (request) => {
     note(request.url());
   });
-  page.on('websocket', (socket) => {
-    note(socket.url());
-  });
+  const sockets = (opened: Page): void => {
+    opened.on('websocket', (socket) => {
+      note(socket.url());
+    });
+  };
+  context.pages().forEach(sockets);
+  context.on('page', sockets);
   return { outside: () => [...reached].filter((host) => !allowed.has(host)) };
 }
 
@@ -55,6 +61,16 @@ test('a technician logs in to the console, sees name and tenant, and logs out @s
   // The console sent us for credentials to the configured identity provider, and nothing,
   // page loads, scripts, fonts or WebSockets, went anywhere else.
   expect(new URL(page.url()).hostname).toBe(new URL(keycloakUrl()).hostname);
+  expect(hosts.outside()).toEqual([]);
+});
+
+test('a requester signs in to the portal reaching no outside host @signin', async ({ page }) => {
+  // REQ-SEC-002 AC2 on the portal too: the requester's sign-in reaches only the install and the
+  // tenant's identity provider.
+  const hosts = recordHosts(page);
+  await signIn(page, SEEDED.arabic.email, SEEDED.arabic.password, `${PORTAL_URL}/`);
+  const portal = PORTAL_URL.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  await expect(page).toHaveURL(new RegExp(`^${portal}/`));
   expect(hosts.outside()).toEqual([]);
 });
 
