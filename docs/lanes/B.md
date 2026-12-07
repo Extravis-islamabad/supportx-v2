@@ -1,7 +1,9 @@
 # Lane B
 
 This lane's own file (D-127): only this lane edits it, at every start and finish of a
-work package. The index and the rules are in [`docs/LANES.md`](../LANES.md).
+work package. The index and the rules are in [`docs/LANES.md`](../LANES.md). After the D-208
+split, lane B's status lines go in `docs/progress/status/lane-b.md` and each work package's lines
+in its own `docs/progress/<ID>.md` (LANES.md rule 4).
 
 ## Area
 
