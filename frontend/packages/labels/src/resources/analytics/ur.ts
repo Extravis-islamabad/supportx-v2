@@ -878,6 +878,8 @@ export const ur: LabelResource = {
   'reports.records_total_capped_other': '{{count}} سے زیادہ ریکارڈز',
   'reports.records_total_one': '{{count}} ریکارڈ',
   'reports.records_total_other': '{{count}} ریکارڈز',
+  // A related record's field (ADR-056): "Requester: Name".
+  'reports.related_field': '{{relation}}: {{field}}',
   'reports.reset': 'ری سیٹ',
   'reports.resume': 'دوبارہ شروع کریں',
   'reports.save': 'محفوظ کریں',
