@@ -23,16 +23,20 @@ from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from typing import Any
 
-from sqlalchemy import ColumnElement, FromClause, and_
+from sqlalchemy import ColumnElement, FromClause, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import False_
 from sqlalchemy.sql.util import ClauseAdapter
 
-from app.shared.api.filters import FilterField, ResourceFields
+from app.shared.api.filters import FieldType, FilterField, ResourceFields
+from app.shared.labels import plain_label
 from app.shared.reporting import (
     Cardinality,
     Dimension,
+    DimensionKind,
     Relation,
     ReportingSource,
+    ReportProjection,
     UnknownProjectionError,
     offered,
     projection_for,
@@ -116,12 +120,101 @@ async def _add(
             into.persons.add(full)
 
 
+_DATES = frozenset({FieldType.DATETIME, FieldType.DATE})
+
+
+async def _rows_of(
+    session: AsyncSession,
+    subject: Any,  # noqa: ANN401 - identity_access.Subject, as the port
+    projection: ReportProjection,
+    alias: FromClause,
+) -> ColumnElement[bool]:
+    """The owner's `visible_rows` for `subject`, over `alias` instead of the view."""
+    rows: ColumnElement[bool] = ClauseAdapter(alias).traverse(
+        await projection.visible_rows(session, subject)
+    )
+    return rows
+
+
+async def _add_many(
+    session: AsyncSession,
+    subject: Any,  # noqa: ANN401 - identity_access.Subject, as the port
+    source: ReportingSource,
+    relation: Relation,
+    into: _Widened,
+) -> None:
+    """One MANY relation as figures per record (S6b, REQ-RPT-025 AC2).
+
+    How many, and the latest and earliest of each date the viewer may see ("tasks.count",
+    "tasks.done_at.latest").
+
+    Each is a correlated subquery over the child's own view, keyed to the record's ID, counting
+    only the child rows the owner's `visible_rows` lets this viewer see, and with `points_at`
+    only those whose CI or asset that owner lets them see too (lane A's condition): a hidden
+    child is never counted (lane B's B6). Nothing is joined, so a record is never multiplied.
+    """
+    try:
+        projection = projection_for(relation.projection)
+        target = projection_for(relation.points_at[0]) if relation.points_at else None
+    except UnknownProjectionError:
+        return  # a child, or what it points at, nobody can vouch for: not offered at all
+    if not isinstance(relation.foreign_key, str):
+        return  # a MANY relation names the child's column holding the record's ID
+    figures = [f"{relation.name}.count"] + [
+        f"{relation.name}.{name}.{which}"
+        for name, spec in projection.fields.items()
+        if not spec.internal and spec.type in _DATES
+        for which in AGGREGATES
+    ]
+    child = projection.view.alias(f"rel_{relation.name}")
+    child_rows = await _rows_of(session, subject, projection, child)
+    rows: FromClause = child
+    target_rows: ColumnElement[bool] | None = None
+    if target is not None and relation.points_at is not None:
+        pointed = target.view.alias(f"rel_{relation.name}_target")
+        target_rows = await _rows_of(session, subject, target, pointed)
+        rows = child.join(
+            pointed, and_(pointed.c[target.key] == child.c[relation.points_at[1]], target_rows)
+        )
+    if isinstance(child_rows, False_) or isinstance(target_rows, False_):
+        # The viewer may read none of them (no CMDB or assets right): "0 linked CIs" would be
+        # false for them, so the figures are withheld, never 0 (the coordinator, #810): not
+        # offered, and a saved or shared report using one is refused as not permitted.
+        into.withheld.update(figures)
+        return
+    conditions = [child.c[relation.foreign_key] == source.fields.id_column, child_rows]
+    visible = offered(projection, await projection.visible_fields(session, subject))
+
+    def per_record(value: ColumnElement[Any]) -> ColumnElement[Any]:
+        return select(value).select_from(rows).where(*conditions).scalar_subquery()
+
+    count = f"{relation.name}.count"
+    into.fields[count] = FilterField(
+        per_record(func.count()), FieldType.INTEGER, sortable=True, simple=False
+    )
+    into.dimensions[count] = Dimension(DimensionKind.NUMBER)
+    for name, spec in projection.fields.items():
+        if spec.internal or spec.type not in _DATES:
+            continue  # only dates have a latest and an earliest; never a person or a code
+        for which, aggregate in (("latest", func.max), ("earliest", func.min)):
+            full = f"{relation.name}.{name}.{which}"
+            if name not in visible:
+                into.withheld.add(full)
+                continue
+            into.fields[full] = FilterField(
+                per_record(aggregate(child.c[spec.column])), spec.type, sortable=True, simple=False
+            )
+            into.dimensions[full] = Dimension(DimensionKind.DATETIME)
+
+
 async def widen(session: AsyncSession, subject: Any, source: ReportingSource) -> ReportingSource:  # noqa: ANN401 - identity_access.Subject, as the port
-    """The source with its ONE relations' fields, as `subject` may see them."""
+    """The source with its relations' fields, as `subject` may see them."""
     into = _Widened(dict(source.fields.fields), dict(source.dimensions), set(source.withheld))
     for relation in source.relations:
-        if relation.cardinality is Cardinality.ONE:  # MANY: measures per record (S6b)
+        if relation.cardinality is Cardinality.ONE:
             await _add(session, subject, source, relation, into)
+        else:
+            await _add_many(session, subject, source, relation, into)
     return replace(
         source,
         fields=ResourceFields(
@@ -146,19 +239,46 @@ def with_joins(source: ReportingSource, names: Iterable[str]) -> ReportingSource
     return replace(source, rows=rows, joins={})
 
 
-def related_labels(source: ReportingSource, name: str) -> tuple[str, str] | None:
-    """A related field's label keys: its relation's and its own; None for the record's own.
+AGGREGATES = ("latest", "earliest")
 
-    ("relation.requester", "report_field.name"): the builder groups it under its relation.
+
+def related_labels(source: ReportingSource, name: str) -> tuple[str, str | None, str | None] | None:
+    """A related field's label keys and figure; None for the record's own fields.
+
+    ("relation.requester", "report_field.name", None) for a related field; ("relation.tasks",
+    None, "count") for how many; ("relation.tasks", "report_field.task_done_at", "latest") for
+    the latest of a date. The builder groups each under its relation.
     """
     relation_name = relation_of(name)
-    if relation_name is None:
-        return None
     relation = next((r for r in source.relations if r.name == relation_name), None)
-    if relation is None:
+    if relation is None:  # the record's own field, or no such relation
+        return None
+    rest = name.split(".", 1)[1]
+    if relation.cardinality is Cardinality.MANY and rest == "count":
+        return (relation.label, None, "count")
+    field_name, _, figure = rest.partition(".")
+    if figure and figure not in AGGREGATES:
         return None
     try:
-        spec = projection_for(relation.projection).fields.get(name.split(".", 1)[1])
+        spec = projection_for(relation.projection).fields.get(field_name)
     except UnknownProjectionError:
         return None
-    return (relation.label, spec.label) if spec is not None else None
+    if spec is None:
+        return None
+    return (relation.label, spec.label, figure or None)
+
+
+def related_names(source: ReportingSource, language: str) -> dict[str, str]:
+    """Every related field's name as the console shows it, for files and emails."""
+    names: dict[str, str] = {}
+    for name in source.fields.fields:
+        labels = related_labels(source, name)
+        if labels is None:
+            continue
+        relation, field, figure = labels
+        words = {"relation": plain_label(relation, language)}
+        if field is not None:
+            words["field"] = plain_label(field, language)
+        key = f"reports.related_{figure}" if figure else "reports.related_field"
+        names[name] = plain_label(key, language, **words)
+    return names

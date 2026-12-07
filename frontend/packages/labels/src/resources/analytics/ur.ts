@@ -880,7 +880,11 @@ export const ur: LabelResource = {
   'reports.records_total_one': '{{count}} ریکارڈ',
   'reports.records_total_other': '{{count}} ریکارڈز',
   // A related record's field (ADR-056): "Requester: Name".
+  // A figure per record over a one-to-many relation (ADR-056, S6b): "Tasks (count)".
+  'reports.related_count': '{{relation}} (تعداد)',
+  'reports.related_earliest': '{{relation}}: {{field}} (قدیم ترین)',
   'reports.related_field': '{{relation}}: {{field}}',
+  'reports.related_latest': '{{relation}}: {{field}} (تازہ ترین)',
   'reports.reset': 'ری سیٹ',
   'reports.resume': 'دوبارہ شروع کریں',
   'reports.save': 'محفوظ کریں',

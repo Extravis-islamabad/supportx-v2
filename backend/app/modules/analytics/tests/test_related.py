@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from sqlalchemy import Boolean, ColumnElement, FromClause, Uuid, column, table
+from sqlalchemy import Boolean, ColumnElement, FromClause, Uuid, column, false, table
 from sqlalchemy.dialects import postgresql
 
 from app.core.errors import PermissionDenied, ValidationFailed
@@ -93,7 +93,7 @@ async def test_offered_fields_withheld_ones_and_never_the_internal_one() -> None
     assert "technician.visible" not in source.withheld  # internal: never named at all
     assert "technician.visible" not in source.fields.fields
     assert source.persons == {"technician.name"}  # every field of a person counts as one
-    assert related_labels(source, "technician.name") == ("relation.x", "report_field.name")
+    assert related_labels(source, "technician.name") == ("relation.x", "report_field.name", None)
     assert related_labels(source, "priority") is None
 
 
@@ -205,3 +205,141 @@ async def test_the_result_says_a_related_grouping_drills_by_cell() -> None:
     assert drills_by_cell(related.groups)
     assert drills_by_cell(hours.groups)
     assert not drills_by_cell(own.groups)
+
+
+# S6b: a one-to-many relation as figures per record. A stand-in child ("test.link": a link row
+# with a date and the CI it points at) and a stand-in CI projection that hides some CIs.
+LINK_VIEW = table(
+    "rpt_test_link",
+    column("id", Uuid()),
+    column("work_item_id", Uuid()),
+    column("ci_id", Uuid()),
+    column("made_at"),
+    column("kind"),
+    column("made_by", Uuid()),
+)
+CI_VIEW = table("rpt_test_ci", column("id", Uuid()), column("secret", Boolean()))
+
+
+class _Links:
+    name = "test.link"
+    view: FromClause = LINK_VIEW
+    key = "id"
+    fields: Mapping[str, ProjectionField] = {
+        "work_item_id": ProjectionField("work_item_id", FieldType.UUID, "x", internal=True),
+        "ci_id": ProjectionField("ci_id", FieldType.UUID, "report_field.ci_id"),
+        "made_at": ProjectionField("made_at", FieldType.DATETIME, "report_field.created_at"),
+        "kind": ProjectionField("kind", FieldType.ENUM, "report_field.kind"),
+        # A person on each child (who made the link): never a figure, latest or earliest.
+        "made_by": ProjectionField(
+            "made_by",
+            FieldType.UUID,
+            "report_field.made_by",
+            Dimension(DimensionKind.REFERENCE, reference="user"),
+        ),
+    }
+
+    async def visible_fields(self, session: Any, subject: Any) -> frozenset[str]:  # noqa: ANN401 - the port's shape
+        del session, subject
+        return frozenset({"ci_id", "made_at", "kind", "made_by"})
+
+    async def visible_rows(self, session: Any, subject: Any) -> ColumnElement[bool]:  # noqa: ANN401 - the port's shape
+        del session, subject
+        return LINK_VIEW.c.kind != "private"
+
+
+class _Cis:
+    name = "test.ci"
+    view: FromClause = CI_VIEW
+    key = "id"
+    fields: Mapping[str, ProjectionField] = {}
+
+    async def visible_fields(self, session: Any, subject: Any) -> frozenset[str]:  # noqa: ANN401 - the port's shape
+        del session, subject
+        return frozenset()
+
+    async def visible_rows(self, session: Any, subject: Any) -> ColumnElement[bool]:  # noqa: ANN401 - the port's shape
+        del session, subject
+        return CI_VIEW.c.secret.is_(False)
+
+
+LINKS = Relation(
+    "cis",
+    "test.link",
+    Cardinality.MANY,
+    "work_item_id",
+    "relation.cis",
+    points_at=("test.ci", "ci_id"),
+)
+
+
+@pytest.fixture
+def _links() -> Iterator[None]:
+    register_projection(_Links())
+    register_projection(_Cis())
+    yield
+    unregister_projection("test.link")
+    unregister_projection("test.ci")
+
+
+@pytest.mark.usefixtures("_links")
+async def test_a_one_to_many_relation_gives_figures_per_record_counting_only_visible_rows() -> None:
+    session: Any = None
+    source = await widen(session, None, replace(_source(), relations=(LINKS,)))
+    assert {"cis.count", "cis.made_at.latest", "cis.made_at.earliest"} <= set(source.fields.fields)
+    assert "cis.kind.latest" not in source.fields.fields  # only dates have a latest
+    assert "cis.ci_id.latest" not in source.fields.fields  # never a key or a person
+    # The coordinator's condition 3: a person on the children gives no figure at all, so no
+    # per-record figure names or counts a person (DSH-040, D-207), and none counts as one.
+    assert not any(name.startswith("cis.made_by") for name in source.fields.fields)
+    assert not any(name.startswith("cis.") for name in source.persons)
+    assert not any(d.is_person for n, d in source.dimensions.items() if n.startswith("cis."))
+    assert source.dimensions["cis.count"].kind == DimensionKind.NUMBER
+    assert related_labels(source, "cis.count") == ("relation.cis", None, "count")
+    assert related_labels(source, "cis.made_at.latest") == (
+        "relation.cis",
+        "report_field.created_at",
+        "latest",
+    )
+    compiled = compile_report(
+        _definition(group_by=[{"field": "cis.count"}]), source, now=NOW, zone="UTC"
+    )
+    sql = _sql(compiled.grouped)
+    outer = sql.rsplit(")", 1)[1]
+    assert "rpt_test_link" not in outer  # never joined to the records: no fan-out
+    # Correlated on the record's key, the child's own rows only, and the CI it points at only
+    # when that owner lets the viewer see it (lane A's condition, lane B's B6).
+    assert "items.id = rel_cis.work_item_id" in sql
+    assert "rel_cis.kind != " in sql
+    assert "JOIN rpt_test_ci AS rel_cis_target ON rel_cis_target.id = rel_cis.ci_id" in sql
+    assert "rel_cis_target.secret IS false" in sql
+
+
+@pytest.mark.usefixtures("_links")
+async def test_a_one_to_many_relation_whose_target_is_unregistered_offers_nothing() -> None:
+    unregister_projection("test.ci")
+    session: Any = None
+    source = await widen(session, None, replace(_source(), relations=(LINKS,)))
+    assert not any(name.startswith("cis.") for name in source.fields.fields)
+
+
+class _NoCis(_Cis):
+    """A viewer with no CMDB right at all: the owner's rows are FALSE."""
+
+    async def visible_rows(self, session: Any, subject: Any) -> ColumnElement[bool]:  # noqa: ANN401 - the port's shape
+        del session, subject
+        return false()
+
+
+@pytest.mark.usefixtures("_links")
+async def test_figures_the_viewer_may_not_read_at_all_are_withheld_never_zero() -> None:
+    """The coordinator on #810: "0 linked CIs" would be false for someone who reads no CIs."""
+    unregister_projection("test.ci")
+    register_projection(_NoCis())
+    session: Any = None
+    source = await widen(session, None, replace(_source(), relations=(LINKS,)))
+    assert not any(name.startswith("cis.") for name in source.fields.fields)  # not offered
+    assert {"cis.count", "cis.made_at.latest", "cis.made_at.earliest"} <= source.withheld
+    with pytest.raises(PermissionDenied) as refused:  # a saved report using one: not permitted
+        compile_report(_definition(group_by=[{"field": "cis.count"}]), source, now=NOW, zone="UTC")
+    assert refused.value.instance_code == "field_not_permitted"

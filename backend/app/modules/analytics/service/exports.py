@@ -52,6 +52,7 @@ from app.modules.analytics.service.compiler import (
     records_of,
 )
 from app.modules.analytics.service.naming import Namer, field_label, measure_label
+from app.modules.analytics.service.related import related_names
 from app.modules.analytics.service.runner import resolve_provider
 from app.modules.audit import WORKER, AuditActorType, record
 from app.modules.identity_access import Subject
@@ -566,7 +567,10 @@ async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | 
     namer = Namer(session, source.entity, row.language, zone)
     header = _header_lines(row, now, zone)
     # The reporting transaction is opened by build_export; rs is set there.
-    custom_names = await namer.custom_field_names()
+    custom_names = {
+        **await namer.custom_field_names(),
+        **related_names(source, row.language),  # "Requester: Name" (ADR-056)
+    }
     return _Job(
         row, session, compiled, definition, source, namer, header, worker.max_rows, custom_names
     )

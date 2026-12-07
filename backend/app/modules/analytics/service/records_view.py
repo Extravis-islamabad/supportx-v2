@@ -32,6 +32,7 @@ from app.modules.analytics.service.cells import CellKey, cell_condition
 from app.modules.analytics.service.compiler import CompiledReport, compile_report, records_of
 from app.modules.analytics.service.exports import cell_naming, named_cell, record_field_names
 from app.modules.analytics.service.naming import Namer, field_label
+from app.modules.analytics.service.related import related_names
 from app.modules.analytics.service.runner import SLOT_WAIT_SECONDS, TenantSlots
 from app.shared.api.filters import FieldType
 from app.shared.api.listing import (
@@ -220,7 +221,10 @@ async def read_records(  # noqa: PLR0913 - the read's inputs, explicit
     scope = _scope(request, definition, keys)
     after = codec.decode(request.cursor, scope, keys) if request.cursor else None
     namer = Namer(session, source.entity, request.language, zone)
-    custom_names = dict(await namer.custom_field_names())
+    custom_names = {
+        **await namer.custom_field_names(),
+        **related_names(source, request.language),  # "Requester: Name" (ADR-056)
+    }
     slot = slots.of(request.context.tenant_id)
     try:
         await asyncio.wait_for(slot.acquire(), timeout=SLOT_WAIT_SECONDS)
