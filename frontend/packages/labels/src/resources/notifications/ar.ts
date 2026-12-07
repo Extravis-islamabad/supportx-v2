@@ -204,8 +204,7 @@ export const ar: LabelResource = {
   'notification_event.service_request.answers_needed': 'طلب من البريد: إجابات مطلوبة',
   'notification_event.service_request.answers_needed_no_access':
     'طلب من البريد: إجابات مطلوبة، دون وصول إلى البوابة',
-  'notification_event.service_request.approval_decided_by_mail':
-    'بُتّ في موافقة عبر الرد على البريد',
+  'notification_event.service_request.approval_decided_by_mail': 'بُتّ في موافقة عبر الرد على البريد',
   'notification_event.service_request.approval_fallback': 'موافقة بانتظار المسؤولين',
   'notification_event.service_request.approval_requested': 'طلب موافقة',
   'notification_event.service_request.approval_restarted': 'بدأت موافقة طلب من جديد',
@@ -450,8 +449,7 @@ export const ar: LabelResource = {
   'notification_template.change.closed.body':
     'مرحبًا {{ recipient.name }}،\n\nأُغلق {{ record.display_id }} "{{ record.title }}".',
   'notification_template.change.closed.in_app': 'أُغلق {{ record.display_id }}: {{ record.title }}',
-  'notification_template.change.closed.subject':
-    'أُغلق: {{ record.display_id }} {{ record.title }}',
+  'notification_template.change.closed.subject': 'أُغلق: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.implementation_failed.body':
     'مرحبًا {{ recipient.name }}،\n\nفشل تنفيذ {{ record.display_id }} "{{ record.title }}". حالته الآن: {{ record.status }}.',
   'notification_template.change.implementation_failed.in_app':
@@ -496,8 +494,7 @@ export const ar: LabelResource = {
     'رد جديد على {{ record.display_id }}: {{ record.title }}',
   'notification_template.change.rejected.body':
     'مرحبًا {{ recipient.name }}،\n\nرُفض {{ record.display_id }} "{{ record.title }}". حالته الآن: {{ record.status }}.',
-  'notification_template.change.rejected.in_app':
-    'رُفض {{ record.display_id }}: {{ record.title }}',
+  'notification_template.change.rejected.in_app': 'رُفض {{ record.display_id }}: {{ record.title }}',
   'notification_template.change.rejected.subject':
     'مرفوض: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.review_due.body':
@@ -1037,14 +1034,12 @@ export const ar: LabelResource = {
     'مرحبًا {{ recipient.name }}،\n\nتعذّر على SupportX العثور على سجل التحقق للنطاق {{ record.title }} لمدة ثلاثة أيام، لذا لم يعد النطاق موثّقًا ولم تعد عمليات تسجيل الدخول فيه تُوجَّه إلى تسجيل الدخول الموحّد لديكم. انشروا السجل مرة أخرى وتحققوا منه في تسجيل الدخول والأمان: {{ record.link }}',
   'notification_template.verified_domain.lapsed.in_app':
     '{{ record.title }} لم يعد موثّقًا: توقّف توجيه تسجيل الدخول فيه',
-  'notification_template.verified_domain.lapsed.subject':
-    'النطاق {{ record.title }} لم يعد موثّقًا',
+  'notification_template.verified_domain.lapsed.subject': 'النطاق {{ record.title }} لم يعد موثّقًا',
   'notification_template.work_item_view.unshared.body':
     'مرحبًا {{ recipient.name }}،\nيُصفّي عرضك المحفوظ {{ record.title }} حسب {{ view.field }}، وقد لا يستطيع بعض من شاركته معهم رؤيته. أصبح خاصًا بك الآن ولم يتغير شيء آخر. لمشاركته مجددًا، أزِل هذا الشرط واختر من يراه. {{ record.link }}',
   'notification_template.work_item_view.unshared.in_app':
     '{{ record.title }} أصبح خاصًا: يُصفّي حسب {{ view.field }}',
-  'notification_template.work_item_view.unshared.subject':
-    'عرضك {{ record.title }} أصبح خاصًا الآن',
+  'notification_template.work_item_view.unshared.subject': 'عرضك {{ record.title }} أصبح خاصًا الآن',
   'notification_value.unnamed_requester': 'مقدّم الطلب',
   'notification_variable.acknowledgement.comment': 'الإقرار › التعليق',
   'notification_variable.actor.name': 'غيّره › الاسم',

@@ -214,8 +214,7 @@ export const ur: LabelResource = {
   'notification_event.service_request.rejected': 'درخواست نامنظور',
   'notification_event.service_request.withdrawn': 'درخواست واپس لی گئی',
   'notification_event.service_request.workflow_waiting': 'درخواست کا ورک فلو انتظار میں ہے',
-  'notification_event.sign_in_secret.expiring':
-    'سائن اِن کا سرٹیفکیٹ یا خفیہ کلید ختم ہونے والی ہے',
+  'notification_event.sign_in_secret.expiring': 'سائن اِن کا سرٹیفکیٹ یا خفیہ کلید ختم ہونے والی ہے',
   'notification_event.support_grant.ended': 'وینڈر سپورٹ رسائی ختم ہوئی',
   'notification_event.support_grant.extended': 'وینڈر سپورٹ رسائی میں توسیع',
   'notification_event.support_grant.first_used': 'سپورٹ انجینئر نے پہلی بار سائن اِن کیا',

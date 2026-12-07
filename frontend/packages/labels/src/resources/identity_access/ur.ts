@@ -1769,8 +1769,7 @@ export const ur: LabelResource = {
   'security_area.sign_in': 'واحد سائن اِن',
   'security_area.sign_in_events': 'سائن اِن سرگرمی',
   'security_area.vendor_support': 'وینڈر سپورٹ',
-  'security_flag.admins_without_mfa':
-    'ٹیننٹ منتظمین کثیر عنصری تصدیق کے بغیر سائن اِن کر سکتے ہیں۔',
+  'security_flag.admins_without_mfa': 'ٹیننٹ منتظمین کثیر عنصری تصدیق کے بغیر سائن اِن کر سکتے ہیں۔',
   'security_flag.api_open_network': 'API کلیدیں کسی بھی نیٹ ورک پتے سے کام کرتی ہیں۔',
   'security_flag.console_idle_long':
     'کنسول سیشن ایک گھنٹے سے زیادہ بغیر سرگرمی کے سائن اِن رہتے ہیں۔',
@@ -1980,8 +1979,7 @@ export const ur: LabelResource = {
   'vendor_support.activity.title': 'انجینئر نے کیا کیا',
   'vendor_support.banner.contacts': 'لوگوں کے ای میل پتے اور فون نمبر چھپے ہوئے ہیں۔',
   'vendor_support.banner.masked': 'لوگوں کے نام اور رابطے کی تفصیلات چھپی ہیں۔',
-  'vendor_support.banner.text':
-    'آپ Extravis سپورٹ کے طور پر سائن اِن ہیں۔ رسائی {{time}} ختم ہوگی۔',
+  'vendor_support.banner.text': 'آپ Extravis سپورٹ کے طور پر سائن اِن ہیں۔ رسائی {{time}} ختم ہوگی۔',
   'vendor_support.column.access': 'رسائی',
   'vendor_support.column.ends': 'ختم',
   'vendor_support.column.engineer': 'انجینئر',
@@ -1989,8 +1987,7 @@ export const ur: LabelResource = {
   'vendor_support.column.verification': 'انجینئر کی تصدیق کیسے ہوئی',
   'vendor_support.empty': 'وینڈر سپورٹ کو کوئی رسائی نہیں دی گئی۔',
   'vendor_support.end.action': 'رسائی ابھی ختم کریں',
-  'vendor_support.end.confirm':
-    '{{name}} کی رسائی ابھی ختم کریں؟ ان کے سیشن فوراً ختم ہو جائیں گے۔',
+  'vendor_support.end.confirm': '{{name}} کی رسائی ابھی ختم کریں؟ ان کے سیشن فوراً ختم ہو جائیں گے۔',
   'vendor_support.end.done': 'رسائی ختم ہو گئی۔',
   'vendor_support.extend.action': 'توسیع کریں',
   'vendor_support.extend.at_ceiling': 'رسائی پہلے ہی کل {{max}} گھنٹے تک پہنچ چکی ہے۔',

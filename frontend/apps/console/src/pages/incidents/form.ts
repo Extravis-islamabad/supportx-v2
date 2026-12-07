@@ -38,7 +38,7 @@ export const schema = z
   })
   .refine((v) => v.priority === null || v.priority_reason.trim() !== '', {
     path: ['priority_reason'],
-    message: 'errors.field.required',
+    error: 'errors.field.required',
   });
 export type Values = z.infer<typeof schema>;
 export const FIELDS = [

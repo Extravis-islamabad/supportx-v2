@@ -275,8 +275,7 @@ export const ar: LabelResource = {
   'errors.database_unavailable': 'قاعدة البيانات لا تستجيب الآن. يرجى المحاولة مرة أخرى بعد لحظات.',
   'errors.default_board_kept':
     'لا يمكن إزالة المجلس الاستشاري الافتراضي للتغييرات، فهو يراجع التغييرات التي لا يراجعها مجلس آخر.',
-  'errors.default_site_required':
-    'لا يمكن إزالة الموقع الافتراضي. اجعل موقعًا آخر افتراضيًا أولًا.',
+  'errors.default_site_required': 'لا يمكن إزالة الموقع الافتراضي. اجعل موقعًا آخر افتراضيًا أولًا.',
   'errors.delivery_not_failed': 'لم يفشل هذا الرد، فلا شيء لإعادة إرساله.',
   'errors.department_not_found': 'هذا القسم لم يعد موجودًا.',
   'errors.desk_limit_reached': 'لا يسمح ترخيصك بمزيد من المكاتب.',
@@ -502,11 +501,9 @@ export const ar: LabelResource = {
   'errors.field.default_cannot_be_disabled':
     'لا يمكن إيقاف القالب الافتراضي. عيّن قالبًا آخر كافتراضي أولًا.',
   'errors.field.default_cannot_be_inactive': 'لا يمكن جعل الافتراضي غير نشط.',
-  'errors.field.default_cannot_be_removed':
-    'لا يمكن إزالة القاعدة الافتراضية. أوقفها بدلًا من ذلك.',
+  'errors.field.default_cannot_be_removed': 'لا يمكن إزالة القاعدة الافتراضية. أوقفها بدلًا من ذلك.',
   'errors.field.default_language_not_offered': 'يجب أن تكون اللغة الافتراضية إحدى اللغات المتاحة.',
-  'errors.field.default_required':
-    'يوجد دائمًا قالب افتراضي. عيّن قالبًا آخر كافتراضي بدلًا من ذلك.',
+  'errors.field.default_required': 'يوجد دائمًا قالب افتراضي. عيّن قالبًا آخر كافتراضي بدلًا من ذلك.',
   'errors.field.delegate_is_delegator': 'لا يمكنك تفويض الموافقات إلى نفسك.',
   'errors.field.delegate_not_eligible':
     'لا يمكن لهذا الشخص تولي الموافقات: يجب أن يكون نشطًا وقادرًا على تسجيل الدخول.',
@@ -657,8 +654,7 @@ export const ar: LabelResource = {
     'سيُحذف هذا المستوى. تحتفظ به الإجابات السابقة، لكن لن تمنحه الاستبيانات الجديدة.',
   'errors.field.level_too_many_actions': 'يُسمح بـ {{max}} إجراءات على الأكثر لكل مستوى.',
   'errors.field.level_too_many_recipients': 'يُسمح بـ {{max}} مستلمًا على الأكثر لكل مستوى.',
-  'errors.field.levels_same_moment':
-    'مستويان يعملان في اللحظة نفسها. حدّد لكل منهما وقتًا خاصًا به.',
+  'errors.field.levels_same_moment': 'مستويان يعملان في اللحظة نفسها. حدّد لكل منهما وقتًا خاصًا به.',
   'errors.field.limited_template_for_requesters':
     'القالب المخصص لمقدمي الطلبات متاح للجميع: لا يمكن قصره على مجموعات.',
   'errors.field.list_too_long': 'هذه القائمة تحتوي على قيم كثيرة جدًا.',
@@ -679,8 +675,7 @@ export const ar: LabelResource = {
   'errors.field.mapping_in_use_choice_required':
     'يملك أشخاص صلاحيات عبر ربط المجموعة هذا. اختر ما إذا كانوا سيحتفظون بها أو سيفقدونها الآن.',
   'errors.field.mapping_not_found': 'لم يعد ربط المجموعة هذا موجودًا.',
-  'errors.field.mapping_source_not_found':
-    'لم يعد ذلك الدليل أو إعداد تسجيل الدخول الموحد موجودًا.',
+  'errors.field.mapping_source_not_found': 'لم يعد ذلك الدليل أو إعداد تسجيل الدخول الموحد موجودًا.',
   'errors.field.matrix_incomplete': 'كل زوج من التأثير والإلحاح يحتاج إلى أولوية.',
   'errors.field.matrix_needs_two_groupings':
     'تحتاج المصفوفة إلى تجميعين: أحدهما لصفوفها والآخر لأعمدتها.',
@@ -740,8 +735,7 @@ export const ar: LabelResource = {
   'errors.field.one_rating_required': 'يحتاج الاستبيان إلى سؤال تقييم واحد بالضبط.',
   'errors.field.one_target_required': 'اختر دورًا أو مجموعة دعم.',
   'errors.field.operator_not_allowed': 'لا يمكن استخدام هذه المقارنة مع هذا الحقل.',
-  'errors.field.order_incomplete':
-    'تغيّرت القائمة أثناء إعادة الترتيب. أعد التحميل وحاول مرة أخرى.',
+  'errors.field.order_incomplete': 'تغيّرت القائمة أثناء إعادة الترتيب. أعد التحميل وحاول مرة أخرى.',
   'errors.field.order_must_list_every_value':
     'تغيّرت القائمة في الأثناء. أعد التحميل وحاول مرة أخرى.',
   'errors.field.out_of_range': 'هذا الرقم خارج النطاق المسموح به.',
@@ -790,8 +784,7 @@ export const ar: LabelResource = {
   'errors.field.record_not_found': 'لا يوجد سجل يمكنك رؤيته بهذا المعرّف.',
   'errors.field.replies_are_public': 'تذهب الردود إلى أشخاص خارج الفريق، لذا فهي عامة دائمًا.',
   'errors.field.report_not_found': 'هذا التقرير غير موجود أو غير مشارك معك.',
-  'errors.field.requester_always_needed':
-    'يرى مقدمو الطلبات الموضوع ومقدم الطلب ويملؤونهما دائمًا.',
+  'errors.field.requester_always_needed': 'يرى مقدمو الطلبات الموضوع ومقدم الطلب ويملؤونهما دائمًا.',
   'errors.field.requester_audience_empty':
     'اختر مجموعة أو موقعًا أو قسمًا واحدًا على الأقل لمقدمي الطلبات.',
   'errors.field.requester_only': 'لا يعيّن هذا الرمز إلا تأكيد مقدم الطلب.',
@@ -855,8 +848,7 @@ export const ar: LabelResource = {
   'errors.field.sso_issuer_required': 'أدخل عنوان جهة الإصدار.',
   'errors.field.sso_metadata_required':
     'ارفع البيانات الوصفية أو أدخل عنوانها أو املأ عنوان تسجيل الدخول.',
-  'errors.field.sso_metadata_unreachable':
-    'تعذّر على SupportX جلب البيانات الوصفية من هذا العنوان.',
+  'errors.field.sso_metadata_unreachable': 'تعذّر على SupportX جلب البيانات الوصفية من هذا العنوان.',
   'errors.field.sso_metadata_unreadable': 'هذا الملف ليس بيانات وصفية SAML مقروءة.',
   'errors.field.sso_name_length': 'استخدم من 1 إلى {{max}} حرفًا.',
   'errors.field.sso_protocol_fixed': 'يحتفظ الإعداد ببروتوكوله. أضف إعدادًا جديدًا بدلًا من ذلك.',
@@ -881,8 +873,7 @@ export const ar: LabelResource = {
     'تقارير نتائج الاستبيانات المجهولة لها تجميع واحد، كي لا تُقارن تقارير ببعضها لكشف مجموعة مخفية.',
   'errors.field.survey_one_required':
     'اختر استبيانًا واحدًا: تقارير نتائج الاستبيانات المجهولة تشمل استبيانًا واحدًا في كل مرة.',
-  'errors.field.system_calendar_fixed':
-    'على مدار الساعة يحتسب دائمًا كل ساعة. يمكن تغيير اسمه فقط.',
+  'errors.field.system_calendar_fixed': 'على مدار الساعة يحتسب دائمًا كل ساعة. يمكن تغيير اسمه فقط.',
   'errors.field.target_amount_invalid': 'أدخل عددًا صحيحًا من 1 إلى 100000.',
   'errors.field.target_duplicate': 'هذا الهدف محدد بالفعل لهذه الأولوية.',
   'errors.field.task_field_required': 'املأ هذا الحقل قبل إكمال المهمة.',
@@ -1014,8 +1005,7 @@ export const ar: LabelResource = {
   'errors.holiday_not_found': 'هذه العطلة غير موجودة أو حُذفت.',
   'errors.ical_too_large': 'حجم الملف أكبر من 1 ميغابايت.',
   'errors.idempotency_key_reused': 'استُخدم هذا الطلب سابقًا لبيانات مختلفة. ابدأ طلبًا جديدًا.',
-  'errors.idempotency_request_in_progress':
-    'لا تزال معالجة الطلب نفسه جارية. يرجى الانتظار قليلًا.',
+  'errors.idempotency_request_in_progress': 'لا تزال معالجة الطلب نفسه جارية. يرجى الانتظار قليلًا.',
   'errors.identity_admin_not_configured':
     'إعدادات تسجيل الدخول غير مهيأة في هذا التثبيت بعد. اطلب من المسؤول تشغيل خطوة إعداد الهوية.',
   'errors.identity_admin_unavailable':
@@ -1320,8 +1310,7 @@ export const ar: LabelResource = {
   'errors.request_in_fulfilment':
     'يجري تنفيذ هذا الطلب بالفعل، لذا لا يمكن إجراء هذا التغيير. يتبع التنفيذ الطلب المعتمد.',
   'errors.request_not_awaiting_answers': 'لم يعد هذا الطلب بانتظار الإجابات.',
-  'errors.request_too_slow':
-    'استغرق هذا وقتًا طويلًا فأُوقف. جرّب بحثًا أو تصفية أضيق، أو حاول لاحقًا.',
+  'errors.request_too_slow': 'استغرق هذا وقتًا طويلًا فأُوقف. جرّب بحثًا أو تصفية أضيق، أو حاول لاحقًا.',
   'errors.requester_action_closed': 'لم يعد بإمكانك تغيير هذا: فقد حُلّ أو أُغلق أو أُلغي بالفعل.',
   'errors.requester_cancel_not_possible':
     'لا يمكن إلغاء هذا في هذه المرحلة. أرسل ردًا لإبلاغ الفريق.',
@@ -1382,8 +1371,7 @@ export const ar: LabelResource = {
   'errors.sso_provider_not_this_tenant':
     'سجّلت الدخول عبر موفّر هوية تابع لمؤسسة أخرى. سجّل الدخول من صفحة تسجيل الدخول الخاصة بمؤسستك.',
   'errors.sso_provider_refused': 'رفضت خدمة تسجيل الدخول هذه الإعدادات. راجعها وحاول مجددًا.',
-  'errors.sso_required':
-    'تشترط مؤسستك الدخول الموحد. سجّل الدخول بحساب مؤسستك بدلًا من كلمة المرور.',
+  'errors.sso_required': 'تشترط مؤسستك الدخول الموحد. سجّل الدخول بحساب مؤسستك بدلًا من كلمة المرور.',
   'errors.sso_required_needs_break_glass':
     'عيّن مسؤول طوارئ واحدًا على الأقل لديه تسجيل الدخول بخطوتين قبل اشتراط الدخول الموحد.',
   'errors.sso_secret_not_kept':

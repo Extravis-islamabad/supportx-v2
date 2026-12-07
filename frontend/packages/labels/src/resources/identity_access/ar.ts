@@ -424,8 +424,7 @@ export const ar: LabelResource = {
   'people.invite_sent': 'أُرسلت الدعوة إلى {{email}}.',
   'people.invited_until': 'مدعو: يعمل الرابط حتى {{date}}',
   'people.make_technician': 'جعله فنيًا',
-  'people.make_technician.explain':
-    'يستخدم هذا مقعد ترخيص فني واحد. إعادته مقدم طلب تُحرّر المقعد.',
+  'people.make_technician.explain': 'يستخدم هذا مقعد ترخيص فني واحد. إعادته مقدم طلب تُحرّر المقعد.',
   'people.make_technician.title': 'جعل {{name}} فنيًا؟',
   'people.managed_by_directory':
     'يأتي الاسم والعنوان والوظيفة والهاتف والموقع والقسم والمدير من الدليل. غيّرها هناك؛ وتبقى أولوية كبار الشخصيات واللغة والملاحظات لك.',
@@ -768,8 +767,7 @@ export const ar: LabelResource = {
   'permission.changes.edit': 'العمل على التغييرات',
   'permission.changes.edit.description': 'تغيير تفاصيل التغييرات وتحليلها ومهامها.',
   'permission.changes.edit_due_dates': 'تعيين المواعيد المستهدفة للمشكلات يدويًا',
-  'permission.changes.edit_due_dates.description':
-    'تغيير الموعد المستهدف للتغيير بدلًا من سياستها.',
+  'permission.changes.edit_due_dates.description': 'تغيير الموعد المستهدف للتغيير بدلًا من سياستها.',
   'permission.changes.emergency_override': 'تجاوز موافقة تغيير في حالة طارئة',
   'permission.changes.emergency_override.description':
     'مواصلة تغيير أُعيد للموافقة، مع ذكر السبب. يُسجَّل في سجل التدقيق، ويحتاج التغيير بعدها إلى مراجعته قبل الإغلاق.',
@@ -809,8 +807,7 @@ export const ar: LabelResource = {
   'permission.cmdb.view': 'عرض قاعدة بيانات التهيئة',
   'permission.cmdb.view.description': 'رؤية عناصر التهيئة وعلاقاتها.',
   'permission.config.announcements': 'إعداد الإعلانات',
-  'permission.config.announcements.description':
-    'من يمكنه النشر، وما إذا كان يلزم موافقة شخص ثانٍ.',
+  'permission.config.announcements.description': 'من يمكنه النشر، وما إذا كان يلزم موافقة شخص ثانٍ.',
   'permission.config.assets': 'تهيئة الأصول',
   'permission.config.assets.description':
     'تغيير أنواع المنتجات والمنتجات وحالات الأصول ودورات حياتها وإعدادات الأصول.',
@@ -1620,8 +1617,7 @@ export const ar: LabelResource = {
   'security.password.passwords': 'كلمات مرور',
   'security.password.platform':
     'تتشارك عدة مؤسسات هذا التثبيت، لذا تحدد المنصة سياسة كلمات المرور. لا يمكن تغييرها هنا.',
-  'security.password.saved':
-    'حُفظت سياسة كلمات المرور. تسري على كلمات المرور التي تُعيَّن من الآن.',
+  'security.password.saved': 'حُفظت سياسة كلمات المرور. تسري على كلمات المرور التي تُعيَّن من الآن.',
   'security.password.special': 'رمز خاص، مثل ! أو #',
   'security.password.title': 'سياسة كلمات المرور',
   'security.password.upper': 'حرف كبير',
@@ -1679,8 +1675,7 @@ export const ar: LabelResource = {
   'security.sso.issuer': 'عنوان جهة الإصدار',
   'security.sso.issuer_hint.entra': 'https://login.microsoftonline.com/<your tenant ID>/v2.0',
   'security.sso.issuer_hint.google': 'https://accounts.google.com',
-  'security.sso.issuer_hint.oidc':
-    'العنوان الذي يصف /.well-known/openid-configuration فيه المزوّد.',
+  'security.sso.issuer_hint.oidc': 'العنوان الذي يصف /.well-known/openid-configuration فيه المزوّد.',
   'security.sso.issuer_hint.okta': 'https://<your organisation>.okta.com',
   'security.sso.map.department': 'القسم',
   'security.sso.map.email': 'البريد الإلكتروني',
@@ -2065,8 +2060,7 @@ export const ar: LabelResource = {
   'vendor_support.start.after':
     'الصقها مباشرة في تسجيل الدخول. ستختار كلمة مرورك، ثم تعدّ رمزًا لمرة واحدة. لن تُعرض مرة أخرى.',
   'vendor_support.start.failed': 'لا يمكن استخدام هذا الرابط. اطلب رابطًا جديدًا من مسؤول العميل.',
-  'vendor_support.start.intro':
-    'منحك عميل وصولًا مؤقتًا. افتح رابطك للحصول على كلمة المرور المؤقتة.',
+  'vendor_support.start.intro': 'منحك عميل وصولًا مؤقتًا. افتح رابطك للحصول على كلمة المرور المؤقتة.',
   'vendor_support.start.login': 'اسم تسجيل الدخول',
   'vendor_support.start.no_link': 'افتح الرابط من بريدك الإلكتروني للمتابعة.',
   'vendor_support.start.open': 'الحصول على كلمة المرور المؤقتة',

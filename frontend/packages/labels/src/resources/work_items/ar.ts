@@ -50,8 +50,7 @@ export const ar: LabelResource = {
     'أنهِ مهام هذه المرحلة المفتوحة أولًا: {{task}} و{{more}} مهام أخرى.',
   'action_reason.stage_tasks_open_named_many':
     'أنهِ مهام هذه المرحلة المفتوحة أولًا: {{task}} و{{more}} مهمة أخرى.',
-  'action_reason.stage_tasks_open_named_one':
-    'أنهِ المهمة المفتوحة في هذه المرحلة أولًا: {{task}}.',
+  'action_reason.stage_tasks_open_named_one': 'أنهِ المهمة المفتوحة في هذه المرحلة أولًا: {{task}}.',
   'action_reason.stage_tasks_open_named_other':
     'أنهِ مهام هذه المرحلة المفتوحة أولًا: {{task}} و{{more}} مهمة أخرى.',
   'action_reason.stage_tasks_open_named_two':
@@ -674,8 +673,7 @@ export const ar: LabelResource = {
   'changes.boards.why.last': 'إنه الأخير بالفعل.',
   'changes.boards.why.members': 'أضف عضوًا واحدًا على الأقل.',
   'changes.boards.why.name': 'أدخل اسمًا أولًا.',
-  'changes.bulk.as_you':
-    'يُعدَّل كل تغيير باسمك ووفق قواعده. ما لا يمكن تعديله يُتخطّى ويُذكر مع السبب.',
+  'changes.bulk.as_you': 'يُعدَّل كل تغيير باسمك ووفق قواعده. ما لا يمكن تعديله يُتخطّى ويُذكر مع السبب.',
   'changes.bulk.cancel_ok_few': 'ألغها',
   'changes.bulk.cancel_ok_many': 'ألغها',
   'changes.bulk.cancel_ok_one': 'ألغه',
@@ -1673,8 +1671,7 @@ export const ar: LabelResource = {
   'incidents.sla.level_failed_zero': 'لم يتعذر تنفيذ أي إجراء',
   'incidents.sla.level_held': 'معلّق أثناء الإيقاف المؤقت',
   'incidents.sla.levels': 'مستويات التصعيد',
-  'incidents.sla.manual_note':
-    'يبقى الموعد المعيّن يدويًا عند تغيير الأولوية أو السياسة، حتى يُمسح.',
+  'incidents.sla.manual_note': 'يبقى الموعد المعيّن يدويًا عند تغيير الأولوية أو السياسة، حتى يُمسح.',
   'incidents.sla.met_at': 'تحقق',
   'incidents.sla.new_due': 'موعد الاستحقاق الجديد',
   'incidents.sla.overdue_by': 'متأخر بمقدار {{time}}',
@@ -2463,8 +2460,7 @@ export const ar: LabelResource = {
   'releases.board.no_move': 'لا يمكن نقل هذا الإصدار إلى {{stage}} من مكانه الحالي.',
   'releases.board.open': 'اللوحة',
   'releases.board.title': 'الإصدارات حسب المرحلة',
-  'releases.bulk.as_you':
-    'يُعدَّل كل إصدار باسمك وفق قواعده. يُتخطّى ما لا يمكن تعديله ويُذكر مع السبب.',
+  'releases.bulk.as_you': 'يُعدَّل كل إصدار باسمك وفق قواعده. يُتخطّى ما لا يمكن تعديله ويُذكر مع السبب.',
   'releases.bulk.cancel_ok': 'ألغها',
   'releases.bulk.cancel_reason': 'سبب الإلغاء',
   'releases.bulk.cancel_title_few': 'إلغاء: {{count}} إصدارات',
