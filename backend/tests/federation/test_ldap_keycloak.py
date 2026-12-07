@@ -304,19 +304,24 @@ async def _password_sign_in(stack: Stack, username: str, password: str) -> httpx
         )
 
 
-async def test_a_disabled_ad_account_cannot_sign_in_at_its_next_attempt(
+async def test_a_disabled_ad_account_is_refused_once_keycloak_reads_the_change(
     settings: Settings, stack: Stack
 ) -> None:
-    """REQ-SEC-012 AC1 and AC2 (and REQ-INT-064), on a throwaway Keycloak, never a real realm.
+    """REQ-SEC-012 AC1, and AC2 as far as a test directory can show it (REQ-INT-064).
 
     AC1: a person with an AD-style account signs in with their directory password
-    (sAMAccountName, through SupportX's AD component and mappers). AC2: once the account's
-    userAccountControl says disabled (514), the very next attempt is refused as "Account
-    disabled", with no sync in between and Keycloak's default cache on; 512 lets them back in.
+    (sAMAccountName, through SupportX's AD component and mappers), on a throwaway Keycloak,
+    never a real realm.
 
-    What this proves is SupportX's `msad-user-account-control-mapper` refusing in Keycloak. The
-    test slapd ignores userAccountControl and would still accept the bind, so it does not prove
-    a real AD's own refusal of the bind (which a real AD adds on top).
+    AC2: once the account's userAccountControl says disabled (514), SupportX's
+    `msad-user-account-control-mapper` refuses it as "Account disabled" from the next
+    changed-users sync on (every CHANGED_SYNC_SECONDS by default, D-118); 512 lets it back in.
+
+    What this does not show (lane B, 2026-12-07, measured here): with the component read-only,
+    Keycloak applies userAccountControl only when it imports or syncs the user, never at sign-in,
+    with or without its cache. Before that sync, "at its next attempt" rests on the directory
+    refusing the disabled account's own password bind, which a real AD does (LDAP 49, data 533)
+    and this test slapd does not: here the attempt before the sync still signs in.
     """
     directory = _ad_directory()
     component_id = await put_ldap_federation(
@@ -338,7 +343,9 @@ async def test_a_disabled_ad_account_cannot_sign_in_at_its_next_attempt(
         signed_in = await _password_sign_in(stack, "aisha.raza", password)
         assert signed_in.status_code == 200, signed_in.text  # AC1
 
-        _account_control(stack, 514)  # disabled in AD; no sync runs before the next attempt
+        _account_control(stack, 514)  # disabled in the directory
+        changed = await sync_ldap_federation(settings, component_id, full=False)
+        assert changed.get("updated") == 1, changed  # the periodic changed-users sync
         refused = await _password_sign_in(stack, "aisha.raza", password)
         assert refused.status_code in {400, 401}, refused.text  # AC2
         # Not only invalid_grant, which a wrong password or a lockout also gives: disabled.
@@ -346,6 +353,7 @@ async def test_a_disabled_ad_account_cannot_sign_in_at_its_next_attempt(
         assert refused.json().get("error_description") == "Account disabled", refused.text
 
         _account_control(stack, 512)
+        await sync_ldap_federation(settings, component_id, full=False)
         again = await _password_sign_in(stack, "aisha.raza", password)
         assert again.status_code == 200, again.text
     finally:
