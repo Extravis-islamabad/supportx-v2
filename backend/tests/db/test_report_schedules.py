@@ -79,13 +79,19 @@ async def _run_due(
         create_engine(migrated_db.app_url, application_name="t", use_null_pool=True)
     )
     week = datetime.now(UTC) + timedelta(days=8)
-    latest = await world.sql(
-        "SELECT max(next_run_at) AS at FROM report_schedules WHERE tenant_id = $1"
-        " AND status = 'active' AND deleted_at IS NULL AND next_run_at <= $2",
+    window = await world.sql(
+        "SELECT min(next_run_at) AS first, max(next_run_at) AS at FROM report_schedules"
+        " WHERE tenant_id = $1 AND status = 'active' AND deleted_at IS NULL"
+        " AND next_run_at <= $2",
         org.tenant,
         week,
     )
-    clock = (latest[0]["at"] + timedelta(minutes=1)) if latest and latest[0]["at"] else week
+    if window[0]["at"] is None:
+        clock = week
+    else:
+        # One clock for all: runs due more than a day apart would skip the earlier ones (lane B).
+        assert window[0]["at"] - window[0]["first"] <= timedelta(hours=24), "due runs a day apart"
+        clock = window[0]["at"] + timedelta(minutes=1)
     try:
         async with database.tenant_session(TenantContext(org.tenant)) as session:
             await enqueue_due(session, clock)
