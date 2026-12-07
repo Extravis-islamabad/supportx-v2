@@ -4261,6 +4261,9 @@ spec:
             - -s3.port=8333
             - -s3.config=/etc/seaweedfs/s3.json
             - -master.volumeSizeLimitMB=1024
+            # No usage statistics to the internet (air-gapped and sovereign installs, §1.2), as
+            # the HA masters (seaweedfs-ha.yaml). SeaweedFS reports them by default.
+            - -master.telemetry=false
           ports:
             - {name: s3, containerPort: 8333}
           readinessProbe:

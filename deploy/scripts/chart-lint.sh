@@ -413,6 +413,12 @@ if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set netwo
 fi
 echo "ai-bundle: weights only from the read-only bundle, no egress for the model servers (whatever egress.extra holds), guards hold"
 
+# No SeaweedFS usage statistics to the internet (§1.2): every bundled master opts out, the
+# single-node `weed server` (-master.telemetry=false) and the HA masters (-telemetry=false).
+grep -q -- '- -master.telemetry=false' "$OUT/single-node.yaml" || { echo "single-node: SeaweedFS must not report usage statistics" >&2; exit 1; }
+grep -q -- '- -telemetry=false' "$OUT/ha.yaml" || { echo "ha: SeaweedFS masters must not report usage statistics" >&2; exit 1; }
+grep -q 'telemetry.url' "$OUT"/*.yaml && { echo "no SeaweedFS telemetry URL in any profile" >&2; exit 1; }
+
 # The golden file is what an install creates: without `helm test` pods (those run on demand).
 GOLDEN="$CHART/tests/golden/single-node.yaml"
 SN_ARGS="${PROFILES[1]#*|}"
