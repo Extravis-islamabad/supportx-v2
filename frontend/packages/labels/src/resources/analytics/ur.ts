@@ -747,7 +747,11 @@ export const ur: LabelResource = {
   'reports.cancel': 'منسوخ کریں',
   'reports.cannot_export':
     'آپ کو رپورٹس ایکسپورٹ کرنے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
-  'reports.cannot_save': 'آپ کو رپورٹس بنانے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
+  'reports.cannot_save_filter':
+    'یہ رپورٹ محفوظ کرنے کے لیے بغیر قدر والی شرطیں مکمل کریں یا ہٹا دیں۔',
+  'reports.cannot_save_permission':
+    'رپورٹ محفوظ کرنے کے لیے آپ کو رپورٹیں بنانے کی اجازت درکار ہے۔',
+  'reports.cannot_save_refused': 'یہ رپورٹ ابھی محفوظ نہیں ہو سکتی: {{reason}}',
   'reports.cannot_schedule':
     'آپ کو رپورٹس شیڈول کرنے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
   'reports.changed_from': '{{name}} سے تبدیل شدہ',

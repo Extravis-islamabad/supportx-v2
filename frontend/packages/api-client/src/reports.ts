@@ -75,9 +75,11 @@ export function useReportRun(definition: ReportDefinition | undefined, enabled =
   const language = screenLanguage();
   return useQuery({
     queryKey: [...queryKeys.reports.run(definition), language],
-    queryFn: () => {
+    // The signal: a run the builder has moved past is cancelled, never left holding one of the
+    // tenant's report slots (REQ-RPT-039, reports S5).
+    queryFn: ({ signal }) => {
       if (definition === undefined) throw new Error('report run without a definition');
-      return call(api.POST('/api/v1/reports/run', { body: { definition, language } }));
+      return call(api.POST('/api/v1/reports/run', { body: { definition, language }, signal }));
     },
     enabled: enabled && definition !== undefined,
     placeholderData: keepPreviousData,
@@ -112,10 +114,11 @@ export function useReportRecords(
       language,
       cell,
     ],
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       if (definition === undefined) throw new Error('report records without a definition');
       return call(
         api.POST('/api/v1/reports/records', {
+          signal,
           body: {
             definition,
             language,
