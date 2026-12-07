@@ -29,6 +29,15 @@ app.kubernetes.io/component: {{ .component }}
 {{- fail (printf "%s is for the local dev stack only (D-151): never set it in the chart" $name) }}
 {{- end }}
 {{- end }}
+{{- /* Air-gapped installs (WP-014c): the bundled NATS and Valkey charts read only their own
+   globals, never images.registry. One mirror in three keys, or none: a half-set mirror would pull
+   those images from the internet. */}}
+{{- $mirror := .Values.images.registry | default "" }}
+{{- $valkeyMirror := .Values.global.imageRegistry | default "" }}
+{{- $natsMirror := .Values.global.image.registry | default "" }}
+{{- if not (and (eq $mirror $valkeyMirror) (eq $mirror $natsMirror)) }}
+{{- fail (printf "an image mirror goes in images.registry, global.imageRegistry and global.image.registry alike (the bundled NATS and Valkey charts read only the globals); got %q, %q, %q" $mirror $valkeyMirror $natsMirror) }}
+{{- end }}
 {{- if and .Values.valkeyHa.enabled .Values.valkey.enabled }}
 {{- fail "valkeyHa (HA, ADR-038) replaces the bundled valkey chart: set valkey.enabled=false" }}
 {{- end }}
