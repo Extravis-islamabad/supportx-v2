@@ -45,6 +45,9 @@ class ConversationText:
     # Everyone named in it, for masking.
     names: tuple[str, ...]
     private_included: bool
+    # The people it is about (the requester and everyone named, by user ID): erasing one clears
+    # the text of the calls made from it (REQ-AI-032 AC2, WP-059a S4).
+    people: tuple[uuid.UUID, ...] = ()
     # The record's context for writing help and summaries (Haider, 2026-12-03): names and labels
     # only, never a contact detail. Empty when the owning module does not give it.
     requester: str = ""

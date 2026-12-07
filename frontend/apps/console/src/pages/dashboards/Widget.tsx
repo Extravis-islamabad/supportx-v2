@@ -57,6 +57,7 @@ const CHART_ICONS: Record<ChartType, typeof BarChartOutlined> = {
   gauge: DashboardOutlined,
   kpi: NumberOutlined,
   table: TableOutlined,
+  matrix: AppstoreOutlined, // reports S4a (RPT-033): a grid of cells
 };
 
 // Chart types a viewer may switch a widget to (REQ-DSH-015): for that viewer only. "Both" is a
@@ -127,9 +128,10 @@ export function Widget({
   const queryClient = useQueryClient();
   const [type, setType] = useState<Shown | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const both = type === BOTH;
+  const both = type === BOTH && definition?.chart !== 'matrix'; // a stale choice yields to a matrix
   const shown = useMemo(() => {
-    if (!definition || type === null) return definition;
+    // A matrix is never switched (lane A, #789): a choice made before the report became one goes.
+    if (!definition || type === null || definition.chart === 'matrix') return definition;
     // Both: the report's own chart above its table; a table report draws bars above.
     const chart = type === BOTH ? (definition.chart === 'table' ? 'bar' : definition.chart) : type;
     return { ...definition, chart };
@@ -157,6 +159,9 @@ export function Widget({
   // No groupings means one number, except a created-vs-resolved report (its own buckets).
   const kpi =
     shown?.chart === 'kpi' || (shown !== null && shown.group_by?.length === 0 && !shown.flow);
+  // A matrix is its own shape (RPT-033): never switched to a chart, nor a chart to it, and
+  // never shown with a table below it (lane A, S4a).
+  const matrix = definition?.chart === 'matrix';
   const ref = widget.report_ref;
   const report = ref?.startsWith('builtin:')
     ? `/reports/builtin/${ref.slice('builtin:'.length)}`
@@ -238,7 +243,7 @@ export function Widget({
               // A refresh failed: the numbers shown may be old (REQ-DSH-017).
               <Tag color="warning">{t('dashboards.stale')}</Tag>
             )}
-            {!kpi && shown !== null && (
+            {!kpi && !matrix && shown !== null && (
               <Select
                 size="small"
                 variant="borderless"

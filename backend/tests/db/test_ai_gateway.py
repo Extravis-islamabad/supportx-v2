@@ -299,6 +299,7 @@ async def test_reading_settings_writes_nothing_and_matches_the_saved_defaults(wo
         "mask_local",
         "log_retention_days",
         "summary_sources",
+        "store_text",
         "version",
     )
     async with world.session(world.other) as session:

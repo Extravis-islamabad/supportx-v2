@@ -415,11 +415,18 @@ async def merge_assets(  # noqa: PLR0913 - FastAPI dependencies
 
 
 class AssetImportProblemOut(BaseModel):
-    """One refused row: its number in the file, the column and the reason code."""
+    """One refused row: its number in the file, the column and the reason code.
+
+    In a mapped import, `column` is the column's position in the file (1 = the first) and
+    `heading` the file's own heading there (show it as it is; none when the heading is blank).
+    """
 
     row: int | None
     field: str | None
     code: str
+    # Left out when None: a file read by its fixed headings answers exactly as before.
+    column: int | None = Field(default=None, exclude_if=lambda value: value is None)
+    heading: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class AssetImportOut(BaseModel):
@@ -439,6 +446,12 @@ class AssetImportOut(BaseModel):
     updated_count: int
     failed_count: int
     problems: list[AssetImportProblemOut]
+    mapping: list[str] | None = Field(
+        default=None,
+        description='The field mapping, one field per file column ("": not imported); left'
+        " out when the file's headings name the fields.",
+        exclude_if=lambda value: value is None,
+    )
     failure: str | None
     failure_detail: str | None
     created_at: datetime
@@ -452,6 +465,28 @@ class AssetImportOut(BaseModel):
         return cls.model_validate(row, from_attributes=True)
 
 
+class AssetImportCustomFieldOut(BaseModel):
+    """An asset custom field an import may fill: its key (`custom.<key>`) and its names."""
+
+    key: str
+    labels: dict[str, str]
+
+
+class AssetImportPreviewOut(BaseModel):
+    """A file's first row, a few sample values per column and a suggested mapping."""
+
+    headings: list[str] = Field(
+        description="The file's first row, one entry per column in order (blank ones too)."
+    )
+    samples: list[list[str]] = Field(description="Per column, up to 5 values (text, capped).")
+    suggested: list[str] = Field(
+        description='Per column, the field it seems to fill ("": none); a mapping to start from.'
+    )
+    fields: list[str] = Field(description="The fixed fields this kind of file can fill.")
+    custom_fields: list[AssetImportCustomFieldOut]
+    required: list[str] = Field(description="Fields a mapping must fill for this mode and match.")
+
+
 class AssetImportTarget(BaseModel):
     """The Idempotency-Key fingerprint of an upload."""
 
@@ -461,6 +496,7 @@ class AssetImportTarget(BaseModel):
     match_on: str
     dry_run: bool
     size: int
+    mapping: str | None = None
 
 
 @router.post(
@@ -469,7 +505,12 @@ class AssetImportTarget(BaseModel):
     dependencies=[Depends(body_limit(IMPORT_LIMITS.max_file_bytes + 1))],  # it checks its own
     status_code=status.HTTP_201_CREATED,
     response_model=AssetImportOut,
-    responses={422: {"model": ProblemDetail, "description": "asset_import_file_too_large"}},
+    responses={
+        422: {
+            "model": ProblemDetail,
+            "description": "asset_import_file_too_large, asset_import_mapping_* (before any row)",
+        }
+    },
 )
 async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
     *,
@@ -483,12 +524,26 @@ async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
     mode: Annotated[ImportMode, Query()] = ImportMode.ADD_UPDATE,
     match_on: Annotated[ImportMatch, Query()] = ImportMatch.TAG,
     dry_run: Annotated[bool, Query(description="Check every row and change nothing.")] = True,
+    mapping: Annotated[
+        str | None,
+        Query(
+            description=(
+                'A JSON array, one field per file column in order: "" = not imported; the'
+                " preview's `fields`, and for assets `custom.<key>`. Example:"
+                ' ["name","","product","custom.cost_centre"]. Without it the file\'s headings'
+                " must be the fixed ones."
+            ),
+        ),
+    ] = None,
 ) -> Response:
     """The raw file as the body (up to 25 MB, 20,000 rows); it is read in the background.
 
     Assets and consumables need assets.manage; vendors vendors.create (to add) and
-    vendors.manage (to update). A dry run (the default) changes nothing.
+    vendors.manage (to update). A dry run (the default) changes nothing. A mapping is checked
+    before any row is read (an unknown field, a field in two columns, a required field left
+    out, not one entry per column of the file: 422, and no import is made).
     """
+    wanted = None if mapping is None else imports.read_mapping(mapping)
     content = bytearray()
     async for piece in request.stream():
         content += piece
@@ -496,8 +551,9 @@ async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
             raise ValidationFailed(code="asset_import_file_too_large", params=imports.FORMAT_WORDS)
     note.skip = True
     target = AssetImportTarget(
-        name=name, kind=kind, mode=mode, match_on=match_on, dry_run=dry_run, size=len(content)
-    )
+        name=name, kind=kind, mode=mode, match_on=match_on, dry_run=dry_run, size=len(content),
+        mapping=mapping,
+    )  # fmt: skip
 
     async def operation() -> Created:
         job = await imports.start_import(
@@ -509,6 +565,7 @@ async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
             file_name=name,
             content=bytes(content),
             dry_run=dry_run,
+            mapping=wanted,
         )
         note.skip = False
         note.object_id = str(job.id)
@@ -517,10 +574,53 @@ async def start_import(  # noqa: PLR0913 - the upload's facts, explicit
             "mode": mode.value,
             "dry_run": dry_run,
             "file_bytes": len(content),
+            "mapped_columns": 0 if wanted is None else sum(1 for f in wanted if f),
         }
         return Created(AssetImportOut.of(job), headers={"ETag": f'"{job.version}"'})
 
     return await idempotency.run(target, operation)
+
+
+@router.post(
+    "/imports/preview",
+    summary="A file's headings, sample values and a suggested field mapping",
+    dependencies=[Depends(body_limit(IMPORT_LIMITS.max_file_bytes + 1))],  # it checks its own
+    responses={422: {"model": ProblemDetail, "description": "asset_import_file_too_large"}},
+)
+async def preview_import(  # noqa: PLR0913 - the upload's facts, explicit
+    *,
+    request: Request,
+    session: TenantSession,
+    subject: View,
+    name: Annotated[str, Query(min_length=1, max_length=255)],
+    kind: Annotated[ImportKind, Query()],
+    mode: Annotated[ImportMode, Query()] = ImportMode.ADD_UPDATE,
+    match_on: Annotated[ImportMatch, Query()] = ImportMatch.TAG,
+) -> AssetImportPreviewOut:
+    """The raw file as the body, as for an import; only its first rows are read. Stores nothing.
+
+    The same rights as the import itself. Samples are text, at most 5 rows of 100 characters.
+    """
+    content = bytearray()
+    async for piece in request.stream():
+        content += piece
+        if len(content) > IMPORT_LIMITS.max_file_bytes:
+            raise ValidationFailed(code="asset_import_file_too_large", params=imports.FORMAT_WORDS)
+    found = await imports.preview_import(
+        session, subject, kind=kind, mode=mode, match_on=match_on, file_name=name,
+        content=bytes(content),
+    )  # fmt: skip
+    return AssetImportPreviewOut(
+        headings=found.headings,
+        samples=found.samples,
+        suggested=found.suggested,
+        fields=found.fields,
+        custom_fields=[
+            AssetImportCustomFieldOut(key=key, labels=labels)
+            for key, labels in found.custom.items()
+        ],
+        required=found.required,
+    )
 
 
 @router.get("/imports", summary="Your latest imports")

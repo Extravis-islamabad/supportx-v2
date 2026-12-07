@@ -8,7 +8,7 @@ SQL text. PostgreSQL dialect only for now; ClickHouse comes as a second dialect 
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from typing import Any, NoReturn
 from zoneinfo import ZoneInfo
 
@@ -17,6 +17,7 @@ from sqlalchemy import (
     ColumnElement,
     DateTime,
     Float,
+    Integer,
     Select,
     and_,
     case,
@@ -36,6 +37,8 @@ from app.core.errors import FieldError, PermissionDenied, ValidationFailed
 from app.modules.analytics.domain import people
 from app.modules.analytics.domain.definition import (
     AGE_BUCKETS,
+    CYCLIC_BUCKETS,
+    ChartType,
     DateBucket,
     FlowSpec,
     ReportDefinition,
@@ -64,11 +67,22 @@ class CompiledReport:
     totals: Select[Any]  # one row: measures over every visible record
     groups: tuple[CompiledGroup, ...]
     measures: tuple[MeasureSpec, ...]
+    # The rows the report was compiled over: the source's, narrowed by `check_people` to the
+    # viewer's own groups when DSH-040 says so. A reader of the records behind the report (a
+    # records export, the records view) reads these, never the caller's un-narrowed source
+    # (lane B's review of #777 and #779). Required, so no compile path can leave it out.
+    rows: Select[Any]
     # D-199: grouped and totals end with one more column, the protected contributions counted;
     # `withhold_small_groups` reads and drops it. None: the source has no such rule.
     minimum_group: int | None = None
     # The zone the dates were read in: the caller's, or the tenant's for anonymous results.
     zone: str | None = None
+    # REQ-RPT-031 AC1: with two groupings, one row per first-grouping value over all of its
+    # second ones (k0, measures..., and the D-199 guard column when the source has one).
+    subtotals: Select[Any] | None = None
+    # RPT-033 (S4a): a matrix's column totals, one row per second-grouping value over all of the
+    # first ones (k1, measures..., and the D-199 guard column when the source has one).
+    column_totals: Select[Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -99,6 +113,48 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     hide_totals = withheld > 0 or small(totals[-1])
     shown = tuple(None for _ in compiled.measures) if hide_totals else tuple(totals)[:-1]
     return Withheld(kept, shown, withheld, totals_withheld=hide_totals)
+
+
+def cut_and_withhold(
+    compiled: CompiledReport,
+    limit: int | None,
+    grouped: Sequence[Any],
+    totals: Any,  # noqa: ANN401 - a result row
+) -> tuple[Withheld, bool]:
+    """The rows shown after a top-N cut and D-199's rule, and whether the result was cut.
+
+    `grouped` is the grouped query's rows, one more than `limit` when there are more. Every
+    caller (the run, exports, scheduled copies) goes through here, so none shows more than
+    `limit` rows. On a protected source a cut result shows no totals at all, whatever the cut
+    groups hold: only the groups shown were checked against the floor, and the totals less them
+    would give a cut group away (lane B's reading of the leak, 2026-12-06).
+    """
+    truncated = limit is not None and len(grouped) > limit
+    shown = withhold_small_groups(compiled, grouped[:limit] if truncated else grouped, totals)
+    if truncated and compiled.minimum_group is not None:
+        shown = replace(shown, totals=tuple(None for _ in compiled.measures), totals_withheld=True)
+    return shown, truncated
+
+
+def withhold_subtotals(
+    compiled: CompiledReport, grouped: Sequence[Any], subtotals: Sequence[Any]
+) -> list[tuple[Any, ...]]:
+    """The subtotals shown, without the guard column (D-199, the coordinator's S3 condition).
+
+    A subtotal is left out when it counts too few itself, or when any of its own groups was
+    withheld: the subtotal less its groups shown would give that group away.
+    """
+    minimum = compiled.minimum_group
+    if minimum is None:
+        return [tuple(r) for r in subtotals]
+
+    def small(count: Any) -> bool:  # noqa: ANN401 - a COUNT result
+        return 0 < int(count or 0) < minimum
+
+    rows = [tuple(r) for r in grouped]
+    totals = [tuple(r) for r in subtotals]
+    hiding = {r[0] for r in rows if small(r[-1])}
+    return [r[:-1] for r in totals if not small(r[-1]) and r[0] not in hiding]
 
 
 # D-202: the date conditions and groupings a whole-weeks source allows. "This week" went with
@@ -162,11 +218,21 @@ def check_whole_weeks(definition: ReportDefinition, source: ReportingSource) -> 
             _invalid(f"group_by[{index}]", WHOLE_WEEKS)
 
 
+# Python's weekday() of each first day of the week (Monday 0). Saturday is the users' setting
+# already (0067); a tenant's report setting may name it too (REQ-RPT-028 AC2).
+FIRST_WEEKDAY = {"monday": 0, "saturday": 5, "sunday": 6}
+
+
+def days_into_week(day: date, week_start: str) -> int:
+    """How many days `day` is past its week's first day (0 on that day)."""
+    return (day.weekday() - FIRST_WEEKDAY.get(week_start, 0)) % 7
+
+
 def current_week_start(now: datetime, zone: str, week_start: str) -> datetime:
     """The start of the current week in `zone`, by the tenant's first day of the week."""
     local = now.astimezone(ZoneInfo(zone))
     today = local.date()
-    offset = today.weekday() if week_start == "monday" else (today.weekday() + 1) % 7
+    offset = days_into_week(today, week_start)
     return datetime.combine(today - timedelta(days=offset), time(0), tzinfo=ZoneInfo(zone))
 
 
@@ -223,6 +289,9 @@ def _check_records(definition: ReportDefinition, source: ReportingSource) -> Non
     for index, key in enumerate(definition.sort):
         if key.field not in fields:
             _invalid(f"sort[{index}].field", "unknown_column")
+        elif fields[key.field].array:
+            # A multiple choice has no one value to order by, nor a keyset to page on (lane B).
+            _invalid(f"sort[{index}].field", "column_not_sortable")
 
 
 def named_fields(definition: ReportDefinition) -> list[str]:
@@ -305,13 +374,36 @@ def _aged(column: Any, now: datetime) -> ColumnElement[Any]:  # noqa: ANN401 - S
 def _bucketed(column: Any, bucket: DateBucket, zone: str, week_start: str) -> ColumnElement[Any]:  # noqa: ANN401 - SQLAlchemy column
     # The day, week... of the viewer's zone: `timezone(zone, t)` turns the UTC instant into the
     # zone's wall-clock time, which date_trunc then cuts (REQ-DSH-044 AC1, AC3). PostgreSQL weeks
-    # start on Monday; a Sunday week (the tenant setting, Appendix A) is the Monday week of the
-    # next day, moved back one day.
+    # start on Monday; a week starting on another day (the tenant setting, Appendix A) is the
+    # Monday week of the day that many days later, moved back by them (Sunday: 1, Saturday: 2).
     local = func.timezone(zone, column)
-    if bucket == DateBucket.WEEK and week_start == "sunday":
-        day = timedelta(days=1)
-        return func.date_trunc("week", local + day) - day
+    if bucket == DateBucket.HOUR_OF_DAY:  # 0 to 23 on the zone's clock (S4b)
+        return cast(func.extract("hour", local), Integer)
+    if bucket == DateBucket.DAY_OF_WEEK:  # ISO: 1 Monday to 7 Sunday, on the zone's calendar
+        return cast(func.extract("isodow", local), Integer)
+    shift = (7 - FIRST_WEEKDAY.get(week_start, 0)) % 7
+    if bucket == DateBucket.WEEK and shift:
+        days = timedelta(days=shift)
+        return func.date_trunc("week", local + days) - days
     return func.date_trunc(bucket.value, local)
+
+
+def key_expression(
+    source: ReportingSource, group: "CompiledGroup", *, now: datetime, zone: str, week_start: str
+) -> ColumnElement[Any]:
+    """A grouping's value per record, as the run groups by it (and a cell drill matches it)."""
+    column = source.fields.fields[group.field].column
+    if group.bucket == DateBucket.AGE:
+        return _aged(column, now)
+    if group.bucket is not None:
+        return _bucketed(column, group.bucket, zone, week_start)
+    expression: ColumnElement[Any] = column  # an ORM column attribute
+    return expression
+
+
+def week_position(weekday: ColumnElement[Any], week_start: str) -> ColumnElement[Any]:
+    """0 for the tenant's first day of the week, 6 for its last (from an ISO weekday 1 to 7)."""
+    return (weekday - 1 - FIRST_WEEKDAY.get(week_start, 0) + 7) % 7
 
 
 def _column(source: ReportingSource, name: str | None, path: str) -> Any:  # noqa: ANN401 - SQLAlchemy column
@@ -341,28 +433,38 @@ def _measure_sql(
         return func.avg(_column(source, spec.field, path))
     if spec.kind == MeasureKind.TOTAL:
         return func.sum(_column(source, spec.field, path))
-    if spec.kind == MeasureKind.AVERAGE_DURATION:
-        end = _column(source, spec.end, path)
-        seconds: ColumnElement[Any] = func.extract("epoch", end - _column(source, spec.start, path))
-        if spec.minus is not None:
-            minus = _column(source, spec.minus, path)
-            seconds = seconds - func.coalesce(minus, literal(0, BigInteger))
-        return func.avg(seconds).filter(end.is_not(None))
+    if spec.kind in {MeasureKind.AVERAGE_DURATION, MeasureKind.PERCENTILE_DURATION}:
+        return _duration_sql(spec, source, path)
     return func.count()
+
+
+def _duration_sql(spec: MeasureSpec, source: ReportingSource, path: str) -> ColumnElement[Any]:
+    """Seconds from `start` to `end` less `minus`: their mean, or their percentile."""
+    end = _column(source, spec.end, path)
+    seconds: ColumnElement[Any] = func.extract("epoch", end - _column(source, spec.start, path))
+    if spec.minus is not None:
+        minus = _column(source, spec.minus, path)
+        seconds = seconds - func.coalesce(minus, literal(0, BigInteger))
+    if spec.kind == MeasureKind.PERCENTILE_DURATION and spec.percentile is not None:
+        # Records without an end are left out, as from the mean (REQ-RPT-031 AC2).
+        return func.percentile_cont(spec.percentile).within_group(seconds).filter(end.is_not(None))
+    return func.avg(seconds).filter(end.is_not(None))
 
 
 def _groups(definition: ReportDefinition, source: ReportingSource) -> list[CompiledGroup]:
     groups: list[CompiledGroup] = []
-    seen: set[str] = set()
+    # One field twice only with two different buckets: a weekday by hour of the same time is the
+    # busy-hours heatmap (S4b); the same grouping twice is no second axis.
+    seen: set[tuple[str, DateBucket | None]] = set()
     for index, group in enumerate(definition.group_by):
         path = f"group_by[{index}]"
         field = source.fields.get(group.field)
         dimension = source.dimensions.get(group.field)
         if field is None or dimension is None:
             _invalid(f"{path}.field", "unknown_dimension")
-        if group.field in seen:
+        if (group.field, group.bucket) in seen:
             _invalid(f"{path}.field", "duplicate_dimension")
-        seen.add(group.field)
+        seen.add((group.field, group.bucket))
         if field.array:
             # Multiple choice counts a record once per chosen value; grouping by it needs the
             # report to say so on screen. Not at MVP (REQ-RPT-013 covers single choice).
@@ -395,7 +497,7 @@ def flow_buckets(flow: FlowSpec, now: datetime, week_start: str) -> list[tuple[d
     if flow.bucket == "day":
         start, step = first_day, "day"
     elif flow.bucket == "week":
-        weekday = first_day.weekday() if week_start == "monday" else (first_day.weekday() + 1) % 7
+        weekday = days_into_week(first_day.date(), week_start)
         start, step = first_day - timedelta(days=weekday), "week"
     else:
         start, step = first_day.replace(day=1), "month"
@@ -501,7 +603,7 @@ def compile_flow(
     )
     group = CompiledGroup("created_at", source.dimensions["created_at"], DateBucket(flow.bucket))
     specs = tuple(FLOW[code] for code in definition.measures)
-    return CompiledReport(grouped, where, totals, (group,), specs)
+    return CompiledReport(grouped, where, totals, (group,), specs, source.rows)
 
 
 def _specs(definition: ReportDefinition, source: ReportingSource) -> list[MeasureSpec]:
@@ -533,6 +635,7 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
+    check_matrix(definition)
     check_whole_weeks(definition, source)
     source = check_people(definition, source)
     chosen = date_zone(definition, source, zone)
@@ -553,15 +656,16 @@ def compile_report(
     if closed is not None:
         where = and_(where, closed)
     keys: list[ColumnElement[Any]] = []
+    in_order: list[ColumnElement[Any]] = []
     for index, group in enumerate(groups):
-        column = source.fields.fields[group.field].column
-        if group.bucket == DateBucket.AGE:
-            expression = _aged(column, now)
-        elif group.bucket is not None:
-            expression = _bucketed(column, group.bucket, zone, week_start)
-        else:
-            expression = column
+        expression = key_expression(source, group, now=now, zone=zone, week_start=week_start)
         keys.append(expression.label(f"k{index}"))
+        # Weekdays run from the tenant's first day of the week (Appendix A), not from Monday.
+        in_order.append(
+            week_position(expression, week_start)
+            if group.bucket == DateBucket.DAY_OF_WEEK
+            else keys[-1]
+        )
     values = [
         _measure_sql(spec, source, now, f"measures[{i}]").label(f"m{i}")
         for i, spec in enumerate(specs)
@@ -576,7 +680,9 @@ def compile_report(
         grouped = base.with_only_columns(
             *keys, *values, *guard, maintain_column_froms=True
         ).group_by(*[k.element for k in keys])
-        grouped = grouped.order_by(*_order(definition.order, keys, values))
+        # A matrix reads its cells in key order: its axes are the groupings' values, not a ranking.
+        order = ResultOrder.KEY if definition.chart == ChartType.MATRIX else definition.order
+        grouped = grouped.order_by(*_order(order, in_order, values))
         limit = definition.limit
         if limit is not None:
             grouped = grouped.limit(limit + 1)  # one extra row tells the caller it was cut
@@ -586,9 +692,63 @@ def compile_report(
         totals,
         tuple(groups),
         tuple(specs),
+        source.rows,
         minimum_group=small.minimum if small is not None else None,
         zone=zone,
+        subtotals=_subtotals(base, keys, [*values, *guard]),
+        column_totals=(
+            _column_totals(base, keys, [*values, *guard])
+            if definition.chart == ChartType.MATRIX
+            else None
+        ),
     )
+
+
+def _subtotals(
+    base: Select[Any], keys: Sequence[ColumnElement[Any]], columns: Sequence[ColumnElement[Any]]
+) -> Select[Any] | None:
+    """With two groupings, the first one's subtotals (REQ-RPT-031 AC1); otherwise none."""
+    if len(keys) != 2:  # noqa: PLR2004 - a first and a second grouping
+        return None
+    return (
+        base.with_only_columns(keys[0], *columns, maintain_column_froms=True)
+        .group_by(keys[0].element)
+        .order_by(keys[0].asc().nulls_last())
+    )
+
+
+def _column_totals(
+    base: Select[Any], keys: Sequence[ColumnElement[Any]], columns: Sequence[ColumnElement[Any]]
+) -> Select[Any] | None:
+    """A matrix's column totals: the second grouping's own totals (RPT-033)."""
+    if len(keys) != 2:  # noqa: PLR2004 - check_matrix makes a matrix's groupings two
+        return None
+    return (
+        base.with_only_columns(keys[1], *columns, maintain_column_froms=True)
+        .group_by(keys[1].element)
+        .order_by(keys[1].asc().nulls_last())
+    )
+
+
+def check_matrix(definition: ReportDefinition) -> None:
+    """A matrix has exactly two groupings and no top-N cut (RPT-033; 422 before any query).
+
+    A cut would leave rows and columns half there and their totals meaningless; a flow report has
+    its own shape.
+    """
+    if definition.chart != ChartType.MATRIX:
+        return
+    if definition.flow is not None:
+        _invalid("chart", "matrix_not_for_flow")
+    if len(definition.group_by) != 2:  # noqa: PLR2004 - rows and columns
+        _invalid("group_by", "matrix_needs_two_groupings")
+    if definition.limit is not None:
+        _invalid("limit", "matrix_no_limit")
+
+
+def records_of(compiled: CompiledReport) -> Select[Any]:
+    """The rows behind a compiled report: as narrowed when it was compiled (DSH-040)."""
+    return compiled.rows
 
 
 def _order(
@@ -634,6 +794,10 @@ def drill_filter(
     bucket as ISO instants. A first measure that counts only some records ("open incidents")
     adds its condition too, so the list holds what the number counts (QA10-P4-22).
     """
+    if any(group.bucket in CYCLIC_BUCKETS for group in groups):
+        # An hour of any day, a weekday of any week: the list's filter has no words for it
+        # (S4 option B). Such a row drills to the report's own records by its cell instead.
+        return None
     parts: list[Any] = []
     base = drill_all(definition)
     if base is not None:

@@ -45,7 +45,8 @@ from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import (
     CompiledReport,
     compile_report,
-    withhold_small_groups,
+    cut_and_withhold,
+    records_of,
 )
 from app.modules.analytics.service.naming import Namer, field_label, measure_label
 from app.modules.analytics.service.runner import resolve_provider
@@ -228,6 +229,46 @@ def _number(value: Any) -> Value:  # noqa: ANN401 - a database aggregate
     return round(float(value), 4) if not isinstance(value, int) else value
 
 
+def record_field_names(
+    definition: ReportDefinition, compiled: CompiledReport, source: ReportingSource
+) -> list[str]:
+    """Fields of a records view or export (shared, so the screen and the files never differ).
+
+    The chosen columns (checked by the compiler), else the report's groupings first, then the
+    entity's list.
+    """
+    if definition.columns is not None:
+        return [n for n in definition.columns if source.fields.get(n) is not None]
+    grouped = list(dict.fromkeys(g.field for g in compiled.groups))  # a field twice: once
+    wanted = grouped + [f for f in RECORD_FIELDS.get(source.entity, ()) if f not in grouped]
+    return [n for n in wanted if source.fields.get(n) is not None]
+
+
+def cell_naming(source: ReportingSource, name: str) -> Dimension | None:
+    """How a column's values are named: its dimension, or a multiple choice's choices.
+
+    A multiple choice is not groupable, so it has no dimension; its codes are still named by
+    the entity's custom choice names, one by one, never printed as a list of codes.
+    """
+    dimension = source.dimensions.get(name)
+    field = source.fields.get(name)
+    if dimension is None and name.startswith("custom.") and field is not None and field.array:
+        return Dimension(DimensionKind.ADMIN_CODE)
+    return dimension
+
+
+def named_cell(source: ReportingSource, namer: Namer, name: str, value: object) -> Value:
+    """A record's cell, named in the reader's language (codes and references never raw)."""
+    dimension = cell_naming(source, name)
+    if dimension is None or dimension.kind == DimensionKind.DATETIME or isinstance(value, datetime):
+        return (
+            value
+            if isinstance(value, str | int | float | datetime) or value is None
+            else str(value)
+        )
+    return namer.name(name, dimension, value, None)
+
+
 @dataclass
 class _Job:
     """One export being built: its row, the compiled report, the source and the reader."""
@@ -252,9 +293,13 @@ class _Job:
         """The report's groups and measures as on screen, with the totals row."""
         groups = self.compiled.groups
         found = (await self.rs.execute(self.compiled.grouped)).all() if groups else []
-        # D-199: an export never shows what the screen withholds.
-        shown = withhold_small_groups(
-            self.compiled, found, (await self.rs.execute(self.compiled.totals)).one()
+        # D-199: an export never shows what the screen withholds, and shows the top N as the
+        # screen does (the query reads one more row to tell that it was cut).
+        shown, _cut = cut_and_withhold(
+            self.compiled,
+            self.definition.limit,
+            found,
+            (await self.rs.execute(self.compiled.totals)).one(),
         )
         records, totals = shown.rows, shown.totals
         for index, group in enumerate(groups):
@@ -286,13 +331,7 @@ class _Job:
         The chosen columns (checked by the compiler), else the report's groupings first, then
         the entity's list.
         """
-        if self.definition.columns is not None:
-            return [n for n in self.definition.columns if self.source.fields.get(n) is not None]
-        grouped = [g.field for g in self.compiled.groups]
-        wanted = grouped + [
-            f for f in RECORD_FIELDS.get(self.source.entity, ()) if f not in grouped
-        ]
-        return [n for n in wanted if self.source.fields.get(n) is not None]
+        return record_field_names(self.definition, self.compiled, self.source)
 
     def record_columns(self) -> list[Column]:
         """Their headers and kinds."""
@@ -316,7 +355,8 @@ class _Job:
             # D-199: one row is one person's answer; protected answers are never listed.
             where = and_(where, self.source.small_groups.counted.is_(None))
         statement = (
-            self.source.rows.where(where)
+            records_of(self.compiled)
+            .where(where)
             .with_only_columns(*[fields[n].column for n in names], maintain_column_froms=True)
             .order_by(*self._record_order(names))
             .limit(limit)
@@ -349,20 +389,13 @@ class _Job:
         A multiple choice is not groupable, so it has no dimension; its codes are still named by
         the entity's custom choice names, one by one, never printed as a list of codes.
         """
-        dimension = self.source.dimensions.get(name)
-        field = self.source.fields.get(name)
-        if dimension is None and name.startswith("custom.") and field is not None and field.array:
-            return Dimension(DimensionKind.ADMIN_CODE)
-        return dimension
+        return cell_naming(self.source, name)
 
     def _cell(self, name: str, value: object) -> Value:
-        dimension = self._naming(name)
         if isinstance(value, datetime):
             # Spreadsheets have no zones: the wall-clock time of the export's zone.
             return wall_clock(value, self.namer.zone)
-        if dimension is None or dimension.kind == DimensionKind.DATETIME:
-            return value if isinstance(value, str | int | float) or value is None else str(value)
-        return self.namer.name(name, dimension, value, None)
+        return named_cell(self.source, self.namer, name, value)
 
     async def csv(self, out: IO[bytes]) -> int:
         """The summary or the records as CSV."""

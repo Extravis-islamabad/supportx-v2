@@ -5,6 +5,7 @@ import re
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import nats.errors
 import pytest
 import structlog
 from opentelemetry.sdk.metrics import MeterProvider
@@ -180,6 +181,34 @@ async def test_the_bus_notices_a_lost_server_within_about_30_s(
         await bus.connect(make_settings(nats_url="nats://bus:4222"), "fanout")
     assert (seen["ping_interval"], seen["max_outstanding_pings"]) == (10, 3)
     assert bus.PING_INTERVAL_SECONDS * bus.PING_MAX <= 30
+
+
+async def test_a_connect_whose_jetstream_does_not_answer_closes_its_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Connected, but provisioning timed out (a JetStream election after a node loss, R1).
+
+    The client used to stay open: each retry of `connect_until_ready` left one more live
+    connection with its own reconnect loop. It is closed now, and the error still reaches the
+    retry loop.
+    """
+    closed: list[bool] = []
+
+    async def fake_connect(*_args: object, **_kwargs: object) -> None:
+        return None
+
+    async def fake_close(_self: object) -> None:
+        closed.append(True)
+
+    async def no_jetstream(*_args: object) -> object:
+        raise nats.errors.TimeoutError
+
+    monkeypatch.setattr("workers.bus.NatsClient.connect", fake_connect)
+    monkeypatch.setattr("workers.bus.NatsClient.close", fake_close)
+    monkeypatch.setattr("workers.bus.provision", no_jetstream)
+    with pytest.raises(nats.errors.TimeoutError):
+        await bus.connect(make_settings(nats_url="nats://bus:4222"), "fanout")
+    assert closed == [True]
 
 
 def _gauge_values(reader: InMemoryMetricReader) -> dict[str, float]:

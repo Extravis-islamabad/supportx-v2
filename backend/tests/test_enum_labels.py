@@ -288,6 +288,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "WidgetAppendIn.size": "widget_size",
     "ExportFormatsOut.formats[]": "report_export_format",
     "ReportExportIn.language": "locale",
+    "ReportRecordsIn.language": "locale",
     "ReportRunIn.language": "locale",
     "ArchiveIn.language": "locale",  # WP-046a S2: the zip manifest's language
     "ReportExportOut.status": "report_export_status",

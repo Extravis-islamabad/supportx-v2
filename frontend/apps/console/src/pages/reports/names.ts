@@ -232,6 +232,18 @@ export function useReportWords(result?: ReportResult): ReportWords {
       }
       case 'year':
         return key.slice(0, 4);
+      // S4b: an hour of the day (0 to 23) and an ISO weekday (1 Monday to 7 Sunday), named in
+      // the viewer's language and clock (12 or 24 hours) by the browser, never as a number.
+      case 'hour_of_day':
+        return new Intl.DateTimeFormat(intlLocale, {
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZone: 'UTC',
+        }).format(new Date(Date.UTC(2026, 0, 5, Number(key))));
+      case 'day_of_week':
+        return new Intl.DateTimeFormat(intlLocale, { weekday: 'long', timeZone: 'UTC' }).format(
+          new Date(Date.UTC(2026, 0, 4 + Number(key))), // 2026-01-05 is a Monday (ISO 1)
+        );
       default:
         return dates.formatDay(key.slice(0, 10));
     }
@@ -322,4 +334,13 @@ export function useReportWords(result?: ReportResult): ReportWords {
     ready: !groups.isLoading && !sites.isLoading && !categories.isLoading && !users.isLoading,
     customFields,
   };
+}
+
+/** A count as a share of the total, one decimal place; a dash when there is no share to give. */
+export function percentOf(
+  value: number | null | undefined,
+  total: number | null | undefined,
+): string {
+  if (value === null || value === undefined || !total) return '–';
+  return `${((value / total) * 100).toFixed(1)}%`;
 }

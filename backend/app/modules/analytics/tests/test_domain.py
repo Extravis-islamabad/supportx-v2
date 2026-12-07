@@ -24,9 +24,11 @@ from app.modules.analytics.service.compiler import (
     closed_weeks_only,
     compile_report,
     current_week_start,
+    cut_and_withhold,
     date_zone,
     drill_all,
     drill_filter,
+    records_of,
     withhold_small_groups,
 )
 from app.modules.analytics.service.runner import age_bounds, bucket_bounds
@@ -387,6 +389,41 @@ def test_without_the_rule_nothing_is_withheld_or_dropped() -> None:
     assert (shown.rows, shown.totals, shown.groups) == ([("a", 1)], (1,), 0)
 
 
+def test_a_cut_protected_result_shows_no_totals_whatever_the_cut_groups_hold() -> None:
+    """D-199 top-N leak (lane B, 2026-12-06): the totals less the shown groups name the cut."""
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"], limit=2),
+        _guarded(5),
+        now=NOW,
+        zone="UTC",
+    )
+    # Two shown groups of 9 and 7, and one cut group of 2: 18 in all would give the 2 away.
+    found = [("a", 9, 9), ("b", 7, 7), ("c", 2, 2)]
+    shown, cut = cut_and_withhold(compiled, 2, found, (18, 18))
+    assert cut
+    assert shown.rows == [("a", 9), ("b", 7)]  # never limit + 1 rows
+    assert shown.totals == (None,)
+    assert shown.totals_withheld
+    # Not cut: the totals stand as before.
+    whole, cut = cut_and_withhold(compiled, 2, found[:2], (16, 16))
+    assert not cut
+    assert whole.totals == (16,)
+
+
+def test_a_cut_result_without_the_rule_keeps_its_totals() -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"], limit=2),
+        _source(),
+        now=NOW,
+        zone="UTC",
+    )
+    shown, cut = cut_and_withhold(compiled, 2, [("a", 9), ("b", 7), ("c", 2)], (18,))
+    assert cut
+    assert shown.rows == [("a", 9), ("b", 7)]
+    assert shown.totals == (18,)
+    assert not shown.totals_withheld
+
+
 # --- D-202: whole weeks or wider on anonymous survey sources --------------------------------
 
 
@@ -536,3 +573,31 @@ def test_725_anonymous_results_read_dates_in_the_tenant_s_zone_never_the_caller_
     assert date_zone(plain, unset, "Etc/GMT+12") == "UTC"
     pinned = _definition(measures=["count"], filter=_on("priority", "eq", "p2"))
     assert date_zone(pinned, weeks, "Etc/GMT+12") == "Etc/GMT+12"
+
+
+def test_every_compile_carries_the_rows_it_was_compiled_over_flows_included() -> None:
+    """Lane B's review of #779: a records reader gets the narrowed rows from every compile path
+    (records_of), never the caller's source; a flow compile carried none before."""
+    source = _source()
+    # A flow reads two more times; any datetime column stands in, as only the rows are checked.
+    when = source.fields.fields["created_at"]
+    fields = {**source.fields.fields, "closed_at": when, "status_changed_at": when}
+    source = replace(
+        source,
+        fields=ResourceFields("items", fields, source.fields.id_column),
+    )
+    narrowed = replace(source, rows=source.rows.where(source.fields.id_column.is_not(None)))
+    flow = compile_report(
+        _definition(measures=["flow_created", "flow_resolved"], flow={"days": 7, "bucket": "day"}),
+        narrowed,
+        now=NOW,
+        zone="UTC",
+    )
+    assert records_of(flow) is narrowed.rows
+    grouped = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"]),
+        narrowed,
+        now=NOW,
+        zone="UTC",
+    )
+    assert records_of(grouped) is narrowed.rows

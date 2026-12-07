@@ -179,3 +179,32 @@ async def test_a_records_export_of_figures_about_people_is_refused_too(
     mine = {"field": "technician_id", "op": "eq", "value": str(a.tech_a)}
     own = await _export(world, a, a.tech_a, {"entity": "incident", **BREACHES, "filter": mine})
     assert own.status_code == 202, own.text
+
+
+async def test_a_group_scoped_records_export_lists_only_their_groups_records(
+    exporting: tuple[World, Any], migrated_db: ThrowawayDatabase
+) -> None:
+    """Lane B's review of #777: the rows behind a report narrowed to the viewer's own groups
+    (DSH-040 at "group") are the rows a records export lists, never their whole scope. Before
+    the fix the file read the un-narrowed source: tech A's S1 queue incident was listed too."""
+    world, storage = exporting
+    a = world.a
+    await test_reports_api.seed(world)
+    await _grant(world, a, a.tech_a, [("reports.view_people_measures", "group")])
+    in_ga = await test_reports_api.listed(
+        world, a, a.tech_a, {"field": "group_id", "op": "eq", "value": str(a.ga)}
+    )
+    in_scope = await test_reports_api.listed(world, a, a.tech_a, None)
+    assert len(in_scope) > len(in_ga)  # the seed gives tech A more than GA's records
+    requested = await _export(world, a, a.tech_a, {"entity": "incident", **BREACHES})
+    assert requested.status_code == 202, requested.text
+    await test_report_exports._build(  # noqa: SLF001 - the exports tests' worker step
+        migrated_db, storage, a, requested.json()["id"]
+    )
+    mine = next(
+        e
+        for e in (await world.call("GET", "/reports/exports", a, a.tech_a)).json()
+        if e["id"] == requested.json()["id"]
+    )
+    assert mine["status"] == "ready", mine
+    assert mine["row_count"] == len(in_ga)

@@ -140,6 +140,23 @@
     "type": "object"
   },
   "events": {
+    "ai.call.logged": {
+      "1": {
+        "description": "A call was written to the AI log, or its outcome or rating was given (WP-059a S4).\n\nThe call's ID only, never its feature, person, text or outcome: the log page refetches\nthrough the API, which checks `ai.view_logs` again (rule b, rule c; #667 review).",
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "title": "AiCallLogged",
+        "type": "object"
+      }
+    },
     "ai.settings.changed": {
       "1": {
         "description": "The tenant's AI switches or retention changed: screens hide or show AI features live.",
