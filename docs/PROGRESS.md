@@ -4518,6 +4518,13 @@ Branch `feat/wp-027-search`. REQ-INC-085.
   - search in the incidents list (WP-020d, lane A) can switch from the `contains` filter to the
     port;
   - custom-field text joins the vector in WP-026 (lane A, migration 0021).
+  - 2026-12-07 (nightly search.spec:40): cluster installs inherited CloudNativePG's `C` ctype, so
+    pg_trgm saw no Arabic or Urdu letters. Fixed: the database is created with `C.UTF-8`, `/ready`
+    warns on `C`/`POSIX`, and tests/db/test_text_locale.py pins it (existing installs: fresh
+    cluster and logical restore only, docs/deployment.md "Upgrade notes");
+  - **known gap:** an indefinite Arabic plural typed against a definite singular ("طابعات" for
+    "الطابعة") is not found. The stemmer gives "طابعا" against "طابعه", and the trigram score is
+    under 0.5. `KNOWN_ARABIC_GAPS` in tests/db/test_search_api.py lists it.
 
 ### [x] WP-022 — Files and safe attachments (lane B; D-082; ADR-028; done 2026-10-26, 3 sessions)
 Plan: ~/Desktop/wp-022-plan.md (approved with D-082). Branch `feat/wp-022-files`.

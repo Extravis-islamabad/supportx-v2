@@ -1024,6 +1024,8 @@ export const en = {
   'failure_reason.not_running': 'Not running',
   'failure_reason.stale_heartbeat': 'No recent heartbeat',
   'failure_reason.stale_signatures': 'Virus signatures are out of date',
+  'failure_reason.text_locale':
+    'The database cannot classify Arabic or Urdu letters, so their search is limited',
   'failure_reason.timeout': 'Timed out',
   'failure_reason.too_many_keys': 'More sign-in keys are listed than needed',
   'failure_reason.unexpected_response': 'Unexpected response',

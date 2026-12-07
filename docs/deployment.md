@@ -946,6 +946,22 @@ staging runbook and the k3d clusters set).
 
 No release-notes file exists yet (WP-014c); notes for upgrading an existing install go here.
 
+- **PostgreSQL text locale: Arabic and Urdu search needs a Unicode `LC_CTYPE`** (nightly
+  2026-12-07). CloudNativePG's initdb defaults to the `C` locale, and SupportX's database used to
+  inherit it. Under `C` or `POSIX`, PostgreSQL treats Arabic and Urdu characters as non-letters:
+  pg_trgm makes no trigrams from them, so their typo and word-form search finds nothing (only
+  exact stems match), and `lower()` leaves non-ASCII letters unchanged. New installs now create
+  the SupportX database with `C.UTF-8` ctype and collation (`tooling/sql/database.sql`; byte
+  order, as before), and the cluster's initdb matches. `/ready` lists `database_locale` as a
+  warning (never unready) when the ctype is `C` or `POSIX`.
+  **An existing database is never changed:** PostgreSQL fixes `LC_CTYPE` when a database is
+  created, and every trigram and GIN index is built under it. The only path is a **fresh
+  cluster** (new initdb) and a **logical** restore into it (`pg_dump`/`pg_restore`), which
+  re-creates the database through the migrate Job and rebuilds every index. A physical or
+  Barman restore copies the old ctype and does not fix it. No in-place change is supported. R1
+  has no customer installs; staging must be rebuilt. **External PostgreSQL:** create the
+  database with a UTF-8 ctype (`C.UTF-8`, or a `*.UTF-8` locale) before the first install.
+
 - **Backups: `postgresql.cnpg.backup.encryption` now defaults to `auto`** (REQ-SEC-039 AC3).
   Existing installs see no change: in this release's SeaweedFS `auto` requests nothing (as
   before), with `encryptionByBucketPolicy: true` it requests nothing (as before), and an explicit
