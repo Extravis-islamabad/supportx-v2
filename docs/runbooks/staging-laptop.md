@@ -716,7 +716,10 @@ before Release 1 is signed off. Record the outcome on its line in `docs/PROGRESS
    not stop writes for the rehearsal. In the restored cluster, the marker must be there:
    `SELECT subject FROM work_items WHERE subject LIKE 'R1 restore marker%'`, and the row counts
    of `work_items`, `users` and `audit_entries` must match the live cluster's at the target
-   time (no newer rows, none missing before it). Skip restore.md's `seaweedfs_filer` check on
+   time (no newer rows, none missing before it). Run the same query on both clusters, for
+   example `SELECT count(*) FROM work_items WHERE created_at <= '<target>'` (and the same for
+   `users` and `audit_entries`, by `created_at` and `occurred_at`). A live count lower than the
+   restored one is not a failure when an erasure since the target time explains it. Skip restore.md's `seaweedfs_filer` check on
    this single-node laptop: it applies to the HA SeaweedFS only.
 4. This restore into a new cluster, checked there, is the Release 1 sign-off. Switching the
    release over to the restored cluster and resetting the event stream (restore.md steps 5 and
