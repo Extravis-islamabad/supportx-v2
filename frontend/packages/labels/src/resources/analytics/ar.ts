@@ -712,6 +712,7 @@ export const ar: LabelResource = {
   'report_schedule_status.finished': 'منتهٍ',
   'report_schedule_status.paused': 'متوقف مؤقتًا',
   'report_week_start.monday': 'الاثنين',
+  'report_week_start.saturday': 'السبت',
   'report_week_start.sunday': 'الأحد',
   'reports.add_to_dashboard': 'إضافة إلى لوحة معلومات',
   'reports.add_to_dashboard_none':

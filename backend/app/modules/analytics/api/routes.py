@@ -1086,7 +1086,7 @@ async def delete_schedule(
 class ReportSettingsOut(BaseModel):
     """The tenant's reporting defaults (D-041: editable by an admin)."""
 
-    week_start: Literal["monday", "sunday"]
+    week_start: Literal["monday", "sunday", "saturday"]
     interactive_timeout_seconds: int
     export_link_days: int
     max_export_rows: int
@@ -1098,15 +1098,23 @@ class ReportSettingsPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    week_start: Literal["monday", "sunday"] | None = None
+    week_start: Literal["monday", "sunday", "saturday"] | None = None
     interactive_timeout_seconds: int | None = Field(default=None, ge=5, le=60)
     export_link_days: int | None = Field(default=None, ge=1, le=30)
     max_export_rows: int | None = Field(default=None, ge=1000, le=1_000_000)
 
 
+# The stored code as the API's choice (an unknown code reads as Monday, never a 500).
+_WEEK_STARTS: dict[str, Literal["monday", "sunday", "saturday"]] = {
+    "monday": "monday",
+    "sunday": "sunday",
+    "saturday": "saturday",
+}
+
+
 def _settings_out(row: ReportSettings) -> ReportSettingsOut:
     return ReportSettingsOut(
-        week_start="sunday" if row.week_start == "sunday" else "monday",
+        week_start=_WEEK_STARTS.get(row.week_start, "monday"),
         interactive_timeout_seconds=row.interactive_timeout_seconds,
         export_link_days=row.export_link_days,
         max_export_rows=row.max_export_rows,

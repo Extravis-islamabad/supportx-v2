@@ -731,6 +731,7 @@ export const en = {
   'report_schedule_status.finished': 'Finished',
   'report_schedule_status.paused': 'Paused',
   'report_week_start.monday': 'Monday',
+  'report_week_start.saturday': 'Saturday',
   'report_week_start.sunday': 'Sunday',
   'reports.add_to_dashboard': 'Add to dashboard',
   'reports.add_to_dashboard_none':
