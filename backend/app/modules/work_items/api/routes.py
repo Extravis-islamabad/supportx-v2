@@ -500,7 +500,8 @@ SlaState = Literal["running", "paused", "met", "breached", "stopped"]
 # A target as lists show it: `warning` is a running target past its warning point.
 SlaShownState = Literal["running", "warning", "paused", "met", "breached", "stopped"]
 SlaMetHow = Literal["on_time", "late", "at_resolution"]
-SlaReason = Literal["created", "priority_changed", "condition_changed"]
+SlaReason = Literal["created", "priority_changed", "condition_changed", "policy_changed"]
+SlaChosenBy = Literal["catalog_item", "conditions", "default"]
 
 
 class SlaManualOut(BaseModel):
@@ -527,6 +528,16 @@ class SlaLevelRunOut(BaseModel):
     due_at: datetime | None = Field(description="None while waiting: held by a pause.")
     ran_at: datetime | None
     failed_actions: int = Field(description="Actions that could not be done (REQ-SLA-024 AC3).")
+
+
+class SlaPauseOut(BaseModel):
+    """One pause (REQ-SLA-018): its cause is the record's status code then (a label in the UI)."""
+
+    started_at: datetime
+    ended_at: datetime | None
+    cause: str | None
+    business_seconds: int | None = Field(description="None while it lasts.")
+    calendar_seconds: int | None
 
 
 class SlaTargetOut(BaseModel):
@@ -556,6 +567,12 @@ class SlaTargetOut(BaseModel):
         default=None, description="When it reached its warning point (REQ-SLA-019)."
     )
     levels: list[SlaLevelRunOut] = Field(default_factory=list)
+    pauses: list[SlaPauseOut] = Field(
+        default_factory=list, description="Each pause with its cause (REQ-SLA-018 AC2)."
+    )
+    paused_calendar_seconds: int = Field(
+        default=0, description="Calendar time paused; `paused_seconds` is business time."
+    )
 
 
 class WorkItemSlaOut(BaseModel):
@@ -567,6 +584,14 @@ class WorkItemSlaOut(BaseModel):
     applied_at: datetime | None
     targets: list[SlaTargetOut]
     may_set_due_dates: bool
+    chosen_by: SlaChosenBy | None = Field(
+        default=None,
+        description="Which source chose the policy: the catalog item, conditions or the default"
+        " (REQ-SLA-008).",
+    )
+    policy_version: int | None = Field(
+        default=None, description="The policy version the clocks run on (REQ-SLA-031 AC3)."
+    )
 
     @classmethod
     def of(cls, panel: service.SlaPanel) -> "WorkItemSlaOut":
@@ -577,6 +602,8 @@ class WorkItemSlaOut(BaseModel):
             policy_name=view.policy_name,
             reason=cast("SlaReason | None", view.reason),
             applied_at=view.applied_at,
+            chosen_by=cast("SlaChosenBy | None", view.chosen_by),
+            policy_version=view.policy_version,
             may_set_due_dates=panel.may_set_due_dates,
             targets=[
                 SlaTargetOut(
@@ -618,6 +645,17 @@ class WorkItemSlaOut(BaseModel):
                         )
                         for lv in t.levels
                     ],
+                    pauses=[
+                        SlaPauseOut(
+                            started_at=p.started_at,
+                            ended_at=p.ended_at,
+                            cause=p.cause,
+                            business_seconds=p.business_seconds,
+                            calendar_seconds=p.calendar_seconds,
+                        )
+                        for p in t.pauses
+                    ],
+                    paused_calendar_seconds=t.paused_calendar_seconds,
                 )
                 for t in view.targets
             ],
@@ -846,6 +884,9 @@ class WorkItemOut(BaseModel):
     resolution_sla_state: SlaShownState | None = None
     first_response_breached: bool = Field(default=False, description="Ever breached (stays).")
     resolution_breached: bool = False
+    sla_paused_seconds: int = Field(
+        default=0, description="Working time paused on the SLA (REQ-SLA-018); 0 without one."
+    )
     created_at: datetime
     created_by: uuid.UUID | None
     updated_at: datetime
@@ -1020,6 +1061,7 @@ _RECORD_FIELDS = (
     "resolution_sla_state",
     "first_response_breached",
     "resolution_breached",
+    "sla_paused_seconds",
     "created_at",
     "created_by",
     "updated_at",
@@ -1086,6 +1128,9 @@ class WorkItemListItem(BaseModel):
     resolution_sla_state: SlaShownState | None = None
     first_response_breached: bool = False
     resolution_breached: bool = False
+    sla_paused_seconds: int = Field(
+        default=0, description="Working time paused on the SLA (REQ-SLA-018); 0 without one."
+    )
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None

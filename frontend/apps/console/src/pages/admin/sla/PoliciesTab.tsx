@@ -21,6 +21,7 @@ import {
   Typography,
 } from 'antd';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
 import {
   ApiError,
@@ -54,6 +55,7 @@ import {
 import { builderFields } from '../../incidents/list/model';
 import { useReportWords } from '../../reports/names';
 import { LevelsEditor } from './LevelsEditor';
+import { ReapplyCard } from './ReapplyCard';
 import { calendarNameOf, policyName } from './names';
 
 type Translate = ReturnType<typeof useLabel>;
@@ -103,12 +105,25 @@ function amountText(t: Translate, row: SlaTargetRow): string {
 export function PoliciesTab({ editable }: { editable: boolean }) {
   const t = useLabel();
   const { message } = App.useApp();
-  const [recordType, setRecordType] = useState<PolicyType>('incident');
+  // REQ-SLA-031 AC3: a record's SLA panel links here as ?type=…&policy=… (the policy opens).
+  const [params] = useSearchParams();
+  const asked = POLICY_TYPES.find((type) => type === params.get('type'));
+  const [recordType, setRecordType] = useState<PolicyType>(asked ?? 'incident');
   // Live: changes arrive as `sla.setup.changed` on the tenant channel (ConsoleLayout).
   const policies = useSlaPolicies(recordType);
   const { remove, reorder } = useSlaPolicyChange(recordType);
-  const [editing, setEditing] = useState<SlaPolicy | 'new'>();
+  const [chosen, setEditing] = useState<SlaPolicy | 'new'>();
+  const [linkClosed, setLinkClosed] = useState(false);
   const rows = policies.data ?? [];
+  const linked =
+    editable && !linkClosed
+      ? rows.find((r) => r.id === params.get('policy') && r.can_manage)
+      : undefined;
+  const editing = chosen ?? linked;
+  const close = () => {
+    setEditing(undefined);
+    setLinkClosed(true);
+  };
   const movable = rows.filter((p) => !p.fallback);
   const live = editing === 'new' ? undefined : rows.find((r) => r.id === editing?.id);
 
@@ -137,7 +152,7 @@ export function PoliciesTab({ editable }: { editable: boolean }) {
         value={recordType}
         onChange={(value) => {
           setRecordType(value);
-          setEditing(undefined);
+          close();
         }}
         options={POLICY_TYPES.map((code) => ({
           value: code,
@@ -291,7 +306,7 @@ export function PoliciesTab({ editable }: { editable: boolean }) {
           row={editing === 'new' ? undefined : editing}
           latest={live}
           onClose={() => {
-            setEditing(undefined);
+            close();
           }}
         />
       )}
@@ -650,6 +665,7 @@ function PolicyEditor({
             <LevelsEditor levels={levels} onChange={setLevels} />
           </Form.Item>
         </Form>
+        {row !== undefined && <ReapplyCard recordType={recordType} policyId={row.id} />}
       </Drawer>
       <ConflictDialog
         open={conflict !== undefined}
@@ -671,8 +687,59 @@ function PolicyEditor({
 // --- settings ------------------------------------------------------------------------------------
 
 /** Admin › SLA › Settings: the warning point and what priority changes and reopens do. */
-const SETTING_FIELDS = ['warning_percent', 'priority_rule', 'reopen_rule'] as const;
+const SETTING_FIELDS = [
+  'warning_percent',
+  'priority_rule',
+  'reopen_rule',
+  'merge_takes_strictest',
+] as const;
 type SlaSettingsValues = Pick<SlaSettings, (typeof SETTING_FIELDS)[number]>;
+
+/** REQ-SLA-008: for service requests, whether the catalog item's SLA or the conditions win. */
+function RequestSourceCard({ editable }: { editable: boolean }) {
+  const t = useLabel();
+  const { message } = App.useApp();
+  const settings = useSlaSettings('service_request');
+  const change = useSlaSettingsChange('service_request');
+  const problem = useFormProblem();
+  const current = settings.data;
+  if (current === undefined) return null;
+  return (
+    <SettingsCard title={t('sla.settings.requests_title')} testId="sla-settings-requests">
+      <FormProblem problem={problem} />
+      <Space align="start">
+        <Switch
+          id="sla-item-policy-wins"
+          checked={current.item_policy_wins}
+          disabled={!editable}
+          loading={change.isPending}
+          aria-describedby="sla-item-policy-wins-help"
+          data-testid="sla-item-policy-wins"
+          onChange={(on) => {
+            problem.clear();
+            change.mutate(
+              { version: current.version, body: { item_policy_wins: on } },
+              {
+                onSuccess: () => void message.success(t('common.saved')),
+                onError: (error) => {
+                  problem.show(error);
+                },
+              },
+            );
+          }}
+        />
+        <div>
+          <label htmlFor="sla-item-policy-wins">{t('sla.settings.item_policy_wins')}</label>
+          <div>
+            <Typography.Text type="secondary" id="sla-item-policy-wins-help">
+              {t('sla.settings.item_policy_wins_help')}
+            </Typography.Text>
+          </div>
+        </div>
+      </Space>
+    </SettingsCard>
+  );
+}
 
 /** The SLA settings (template E, D-147): one card, one save bar sending only what changed. */
 export function SettingsTab({ editable }: { editable: boolean }) {
@@ -748,8 +815,18 @@ export function SettingsTab({ editable }: { editable: boolean }) {
               }))}
             />
           </Form.Item>
+          {/* REQ-SLA-030: what a merge does to the surviving incident's due date. */}
+          <Form.Item
+            name="merge_takes_strictest"
+            label={t('sla.settings.merge_takes_strictest')}
+            extra={t('sla.settings.merge_takes_strictest_help')}
+            valuePropName="checked"
+          >
+            <Switch data-testid="sla-settings-merge-strictest" />
+          </Form.Item>
         </div>
       </SettingsCard>
+      <RequestSourceCard editable={editable} />
       {editable && (
         <StickySaveBar
           changes={changed.length}

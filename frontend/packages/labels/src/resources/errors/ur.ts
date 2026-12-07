@@ -1488,6 +1488,7 @@ export const ur: LabelResource = {
   'errors.sla_fallback_required':
     'ڈیفالٹ پالیسی حذف نہیں ہو سکتی: یہ تب لاگو ہوتی ہے جب کوئی اور پالیسی لاگو نہ ہو۔',
   'errors.sla_policy_not_found': 'یہ ایس ایل اے پالیسی موجود نہیں یا حذف کر دی گئی ہے۔',
+  'errors.sla_reapply_job_not_found': 'دوبارہ لاگو کرنے کا یہ کام موجود نہیں یا ہٹا دیا گیا ہے۔',
   'errors.sla_record_type_not_found': 'اس قسم کے ریکارڈ کے لیے سروس کے اہداف دستیاب نہیں۔',
   'errors.sla_target_done':
     'یہ SLA ہدف پورا ہو چکا ہے یا رک چکا ہے، اس لیے اس کی مقررہ تاریخ اب نہیں بدل سکتی۔',

@@ -138,8 +138,26 @@ export const ur: LabelResource = {
     'اسے ان سائٹس تک محدود کریں؛ اپنی پالیسیوں والی سائٹ انہیں پہلے دیکھتی ہے۔',
   'sla.policy.field.targets': 'اہداف',
   'sla.policy.field.unit': 'اکائی',
+  'sla.reapply.confirm_body':
+    'پرانے ورژن والا ہر کھلا ریکارڈ اپنے آغاز سے دوبارہ حساب ہوتا ہے، اور جو ہدف گزر چکا ہو وہ فوراً خلاف ورزی بنتا ہے۔ ہر ریکارڈ کی ہسٹری میں ایک اندراج ہوتا ہے۔',
+  'sla.reapply.confirm_title': 'یہ ورژن کھلے ریکارڈز پر دوبارہ لاگو کریں؟',
+  'sla.reapply.failed':
+    'دوبارہ لاگو کرنا رک گیا۔ جن ریکارڈز تک پہنچا وہ نیا ورژن رکھتے ہیں؛ باقی کے لیے دوبارہ کہیں۔',
+  'sla.reapply.help':
+    'پہلے سے چلنے والے ریکارڈز اپنا ابتدائی ورژن رکھتے ہیں۔ دوبارہ لاگو کرنے سے کھلے ریکارڈز اس ورژن پر آ جاتے ہیں، ان کے آغاز سے دوبارہ حساب کے ساتھ۔',
+  'sla.reapply.progress': 'دوبارہ لاگو کرنے کی پیش رفت',
+  'sla.reapply.running': 'دوبارہ لاگو ہو رہا ہے: {{total}} میں سے {{processed}}',
+  'sla.reapply.start': 'کھلے ریکارڈز پر دوبارہ لاگو کریں',
+  'sla.reapply.title': 'کھلے ریکارڈز',
+  'sla.settings.item_policy_wins': 'کیٹلاگ آئٹم کا SLA شرائط پر غالب ہے',
+  'sla.settings.item_policy_wins_help':
+    'بند ہو تو: جس پالیسی کی شرائط پوری ہوں وہ غالب ہے، اور آئٹم کا SLA صرف تب لاگو ہوتا ہے جب کوئی پوری نہ ہو۔',
+  'sla.settings.merge_takes_strictest': 'ضم کرنے پر پہلی مقررہ تاریخ لی جائے',
+  'sla.settings.merge_takes_strictest_help':
+    'آن ہو تو: ضم میں باقی رہنے والا واقعہ دونوں میں سے حل کی پہلی کھلی مقررہ تاریخ لیتا ہے۔ آف ہو تو: اپنی ہی رکھتا ہے۔',
   'sla.settings.priority_rule': 'جب ترجیح بدلے',
   'sla.settings.reopen_rule': 'جب حل شدہ واقعہ دوبارہ کھولا جائے',
+  'sla.settings.requests_title': 'سروس کی درخواستیں',
   'sla.settings.title': 'ترتیبات',
   'sla.settings.warning_percent': 'انتباہ پر',
   'sla.settings.warning_percent_help': 'ہدف کا وہ حصہ جو انتباہ کے وقت گزر چکا ہو۔',
@@ -178,6 +196,7 @@ export const ur: LabelResource = {
   'sla_action_kind.reassign_person': 'کسی شخص کو دوبارہ سونپیں',
   'sla_applied_reason.condition_changed': 'جس فیلڈ پر یہ منحصر ہے اس کے بدلنے کے بعد',
   'sla_applied_reason.created': 'بننے پر',
+  'sla_applied_reason.policy_changed': 'اس کی پالیسی دوبارہ لاگو ہونے کے بعد',
   'sla_applied_reason.priority_changed': 'ترجیح بدلنے کے بعد',
   'sla_calendar.around_the_clock': 'چوبیس گھنٹے',
   'sla_calendar.operating_hours': 'کام کے اوقات',
@@ -187,6 +206,9 @@ export const ur: LabelResource = {
   'sla_calendar_source.fixed': 'مقررہ کیلنڈر',
   'sla_calendar_source.group': 'سپورٹ گروپ کا کیلنڈر',
   'sla_calendar_source.site': 'سائٹ کا کیلنڈر',
+  'sla_chosen_by.catalog_item': 'کیٹلاگ آئٹم کا SLA',
+  'sla_chosen_by.conditions': 'ایسی پالیسی جس کی شرائط پوری ہوئیں',
+  'sla_chosen_by.default': 'ڈیفالٹ پالیسی',
   'sla_holiday_origin.copy': 'پچھلے سال سے نقل کی گئی',
   'sla_holiday_origin.import': 'درآمد شدہ',
   'sla_holiday_origin.manual': 'ہاتھ سے شامل کی گئی',
@@ -208,6 +230,18 @@ export const ur: LabelResource = {
   'sla_policy.fallback': 'ڈیفالٹ پالیسی',
   'sla_priority_rule.recalculate': 'شروع سے دوبارہ حساب',
   'sla_priority_rule.restart': 'نیا ہدف تبدیلی کے وقت سے شروع',
+  'sla_reapply_failure.error':
+    'درمیان میں کچھ غلط ہو گیا۔ جو ریکارڈ دوبارہ لاگو ہو چکے وہ نیا ورژن رکھیں گے؛ باقی مکمل کرنے کے لیے دوبارہ شروع کریں۔',
+  'sla_reapply_failure.read_only':
+    'نہیں چلا: چلنے کے وقت لائسنس صرف پڑھنے کے لیے تھا۔ لائسنس بحال ہونے کے بعد دوبارہ شروع کریں۔',
+  'sla_reapply_failure.rights_lost':
+    'رک گیا کیونکہ اسے شروع کرنے والا اب ایس ایل اے کا انتظام نہیں کر سکتا۔ جس کے پاس یہ اختیار ہو وہ دوبارہ شروع کرے۔',
+  'sla_reapply_status.done':
+    'مکمل: {{total}} میں سے {{done}} پر دوبارہ لاگو، {{skipped}} اس دوران بند ہونے پر چھوڑے گئے۔',
+  'sla_reapply_status.failed':
+    'رک گیا: {{total}} میں سے {{done}} پر دوبارہ لاگو، {{skipped}} چھوڑے گئے۔',
+  'sla_reapply_status.queued': 'قطار میں',
+  'sla_reapply_status.running': 'جاری',
   'sla_recipient_kind.assignee': 'ذمہ دار',
   'sla_recipient_kind.assignee_manager': 'ذمہ دار کا مینیجر',
   'sla_recipient_kind.department_head': 'شعبے کا سربراہ',

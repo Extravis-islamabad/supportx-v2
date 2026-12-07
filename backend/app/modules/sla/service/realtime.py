@@ -5,12 +5,15 @@ and group forms that pick a calendar) refetch what they show. It carries the IDs
 calendars and lists that changed, never names or dates (rule c).
 """
 
+import uuid
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.events import EventEnvelope
-from app.shared.realtime import Publication, RealtimeEffects, RealtimeRoute, broadcast
+from app.shared.realtime import Publication, RealtimeEffects, RealtimeRoute, broadcast, personal
 
 CHANGED = "sla.setup.changed"
+REAPPLY = "sla.reapply.changed"  # WP-048a S2: the admin's re-apply job moved on (IDs only)
 
 
 def _ids(envelope: EventEnvelope) -> tuple[str, ...]:
@@ -33,6 +36,17 @@ async def _changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEf
     )
 
 
+async def _reapply(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    payload = envelope.payload
+    who = uuid.UUID(str(payload["requested_by"]))
+    return RealtimeEffects(
+        publications=[
+            Publication(personal(envelope.tenant_id, who), REAPPLY, ids=(str(payload["job_id"]),))
+        ]
+    )
+
+
 ROUTES = [
     RealtimeRoute(
         (
@@ -50,5 +64,6 @@ ROUTES = [
             "sla.site_mode.saved",
         ),
         _changed,
-    )
+    ),
+    RealtimeRoute(("sla.reapply.progressed",), _reapply),
 ]

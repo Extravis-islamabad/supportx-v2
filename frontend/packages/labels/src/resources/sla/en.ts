@@ -136,8 +136,26 @@ export const en = {
     'Limit it to these sites; a site with its own policies checks them first.',
   'sla.policy.field.targets': 'Targets',
   'sla.policy.field.unit': 'Unit',
+  'sla.reapply.confirm_body':
+    'Each open record on an older version is recalculated from its start, and a target already passed is breached at once. Each record gets a history entry.',
+  'sla.reapply.confirm_title': 'Re-apply this version to open records?',
+  'sla.reapply.failed':
+    'The re-apply stopped. The records it reached keep the new version; ask again for the rest.',
+  'sla.reapply.help':
+    'Records already running keep the version they started with. Re-apply moves the open ones to this version, recalculated from their start.',
+  'sla.reapply.progress': 'Re-apply progress',
+  'sla.reapply.running': 'Re-applying: {{processed}} of {{total}}',
+  'sla.reapply.start': 'Re-apply to open records',
+  'sla.reapply.title': 'Open records',
+  'sla.settings.item_policy_wins': "The catalog item's SLA wins over conditions",
+  'sla.settings.item_policy_wins_help':
+    "Off: a policy whose conditions match wins, and the item's SLA applies only when none does.",
+  'sla.settings.merge_takes_strictest': 'Merging takes the earlier due date',
+  'sla.settings.merge_takes_strictest_help':
+    'On: the incident kept in a merge takes the earlier open resolution due date of the two. Off: it keeps its own.',
   'sla.settings.priority_rule': 'When the priority changes',
   'sla.settings.reopen_rule': 'When a resolved incident is reopened',
+  'sla.settings.requests_title': 'Service requests',
   'sla.settings.title': 'Settings',
   'sla.settings.warning_percent': 'Warn at',
   'sla.settings.warning_percent_help':
@@ -178,6 +196,7 @@ export const en = {
   'sla_action_kind.reassign_person': 'Reassign to a person',
   'sla_applied_reason.condition_changed': 'After a field it depends on changed',
   'sla_applied_reason.created': 'When it was created',
+  'sla_applied_reason.policy_changed': 'After its policy was re-applied',
   'sla_applied_reason.priority_changed': 'After a priority change',
   'sla_calendar.around_the_clock': 'Around the clock',
   'sla_calendar.operating_hours': 'Operating hours',
@@ -187,6 +206,9 @@ export const en = {
   'sla_calendar_source.fixed': 'A fixed calendar',
   'sla_calendar_source.group': 'Support group calendar',
   'sla_calendar_source.site': 'Site calendar',
+  'sla_chosen_by.catalog_item': "The catalog item's SLA",
+  'sla_chosen_by.conditions': 'A policy whose conditions matched',
+  'sla_chosen_by.default': 'The default policy',
   'sla_holiday_origin.copy': 'Copied from last year',
   'sla_holiday_origin.import': 'Imported',
   'sla_holiday_origin.manual': 'Added by hand',
@@ -208,6 +230,17 @@ export const en = {
   'sla_policy.fallback': 'Default policy',
   'sla_priority_rule.recalculate': 'Recalculate from the start',
   'sla_priority_rule.restart': 'Start the new target from the change',
+  'sla_reapply_failure.error':
+    'Something went wrong part-way. The records already re-applied keep their new version; start it again to finish.',
+  'sla_reapply_failure.read_only':
+    'Not run: the licence was read-only when it came to run. Start it again once the licence is restored.',
+  'sla_reapply_failure.rights_lost':
+    'Stopped because the person who started it can no longer manage SLAs. Someone who can should start it again.',
+  'sla_reapply_status.done':
+    'Done: {{done}} of {{total}} re-applied, {{skipped}} closed since and skipped.',
+  'sla_reapply_status.failed': 'Stopped: {{done}} of {{total}} re-applied, {{skipped}} skipped.',
+  'sla_reapply_status.queued': 'Queued',
+  'sla_reapply_status.running': 'Running',
   'sla_recipient_kind.assignee': 'Assignee',
   'sla_recipient_kind.assignee_manager': "Assignee's manager",
   'sla_recipient_kind.department_head': 'Department head',
