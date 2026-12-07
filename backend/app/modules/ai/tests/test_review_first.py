@@ -33,7 +33,9 @@ READ_ONLY_PORTS = {
         "visible_article_ids",
     },
 }
-# Shared services that deliver something to people or change records.
+# Shared services that deliver something to people or change records. Egress (app.shared.egress,
+# the outbound HTTP guard) is not here: the providers reach the configured model through it, and
+# a model's answer goes back to the person who asked, never on to anyone else.
 SENDING_SHARED = (
     "app.shared.mail",
     "app.shared.notifications",
@@ -89,13 +91,22 @@ def test_req_ai_044_ac1_the_ai_module_reaches_nothing_that_sends_or_publishes() 
 def test_req_ai_044_ac1_from_read_only_modules_it_calls_only_their_read_ports() -> None:
     called: set[str] = set()
     for path in _sources(AI):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        # The names a read-only module goes by in this file, `knowledge as kb` included.
+        aliases = {
+            alias.asname or alias.name: alias.name
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module == "app.modules"
+            for alias in node.names
+            if alias.name in READ_ONLY_PORTS
+        }
+        for node in ast.walk(tree):
             if (
                 isinstance(node, ast.Attribute)
                 and isinstance(node.value, ast.Name)
-                and node.value.id in READ_ONLY_PORTS
+                and node.value.id in aliases
             ):
-                if node.attr not in READ_ONLY_PORTS[node.value.id]:
+                if node.attr not in READ_ONLY_PORTS[aliases[node.value.id]]:
                     called.add(f"{path.name}: {node.value.id}.{node.attr}")
             elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
                 parts = node.module.split(".")
@@ -124,21 +135,21 @@ def test_req_ai_044_ac1_ai_events_are_its_own_and_nothing_acts_on_them() -> None
     ]
     assert types, "no event types found: the test no longer reads ai/events.py"
     assert all(str(t).startswith("ai.") for t in types), types
+    # Any mention of an AI event type outside the AI module, however it is written (inside
+    # ConsumerSpec(...), or in a named tuple such as automation's TRIGGER_EVENT_TYPES), could
+    # subscribe to it: none may exist (lane B's review of #815).
     listeners: list[str] = []
     for path in _sources(APP):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not (isinstance(node, ast.Call) and getattr(node.func, "id", "") == "ConsumerSpec"):
-                continue
-            for keyword in node.keywords:
-                if keyword.arg == "event_types" and isinstance(keyword.value, ast.Tuple):
-                    listeners += [
-                        f"{path.relative_to(APP)}: {e.value}"
-                        for e in keyword.value.elts
-                        if isinstance(e, ast.Constant)
-                        and isinstance(e.value, str)
-                        and e.value in types
-                    ]
-    assert listeners == [], f"a consumer acts on an AI event: {listeners}"
+        if path.is_relative_to(AI):
+            continue
+        listeners += [
+            f"{path.relative_to(APP)}:{node.lineno}: {node.value}"
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            if isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and node.value in types
+        ]
+    assert listeners == [], f"an AI event type is named outside the AI module: {listeners}"
 
 
 def test_req_ai_044_ac1_every_ai_write_route_is_reviewed() -> None:
