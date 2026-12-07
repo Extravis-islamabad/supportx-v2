@@ -17,6 +17,7 @@ Public interface: `register_record_type(RecordType(...))`; inside a save
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
+from app.modules import metadata
 from app.modules.automation.api.routes import router
 from app.modules.automation.api.workflows import router as workflows_router
 from app.modules.automation.domain.assignment import AssignmentChoice, RoutingChoice
@@ -37,6 +38,7 @@ from app.modules.automation.events import (
 from app.modules.automation.infra import models as _models  # noqa: F401 - registers the tables
 from app.modules.automation.service import (
     person_data,
+    sealed_fields,
     workflow_events,
     workflow_jobs,
     workflow_scheduler,
@@ -124,6 +126,10 @@ register_usage_checks()
 
 # Automation's slice of a person's erasure (ADR-052): at import.
 person_data.register()
+sealed_report = sealed_fields.report  # the one-off report of definitions naming sealed fields
+SealedReference = sealed_fields.SealedReference
+# Option A (2026-12-06): a field automation names is never sealed (see sealed_fields).
+metadata.register_field_users(sealed_fields.field_users)
 
 module = ModuleSpec(
     name="automation",
@@ -220,6 +226,7 @@ __all__ = [
     "RuleField",
     "RulesOutcome",
     "RulesRun",
+    "SealedReference",
     "TemplateCheck",
     "TraceLine",
     "TransitionAudience",
@@ -237,6 +244,7 @@ __all__ = [
     "register_record_type",
     "route_record",
     "run_business_rules",
+    "sealed_report",
     "start_workflow",
     "step_owner",
     "transition_audience",

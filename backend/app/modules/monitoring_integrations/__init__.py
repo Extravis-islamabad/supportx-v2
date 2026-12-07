@@ -80,7 +80,8 @@ module = ModuleSpec(
     # Health stays open without the feature: it answers `unmonitored` and never asks MonetX
     # (the service checks `has_feature`), so CI pages need no licence branch. The problem
     # webhook is public and checks the licence itself once its tenant is known (S7a).
-    router_features=[FEATURE.value, None, FEATURE.value, None],
+    # Links (REQ-INT-047) likewise: no licence answers no links, checked in the service.
+    router_features=[FEATURE.value, None, None, FEATURE.value, None],
     # Tenant admins hold every permission, as for integrations.manage (the coordinator's Q2).
     permissions=(PermissionSpec(MANAGE),),
     schedules=[

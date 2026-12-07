@@ -329,6 +329,9 @@ export const en = {
     'Incidents that are open or waiting: not yet resolved, closed or cancelled.',
   'measure.incident.overdue_count': 'Overdue',
   'measure.incident.overdue_count.help': 'Open records past their resolution due time.',
+  'measure.incident.p90_time_to_resolve': '90th percentile time to resolve',
+  'measure.incident.p90_time_to_resolve.help':
+    'The time within which 9 in 10 resolved incidents were resolved: calendar time from creation to resolution, minus time spent waiting.',
   'measure.incident.reassigned_count': 'Reassigned incidents',
   'measure.incident.reassigned_count.help':
     'Incidents moved to another group or technician at least once.',
@@ -374,6 +377,8 @@ export const en = {
   'measure.survey_invite.count': 'Surveys sent',
   'measure.survey_invite.count.help':
     'Every real survey sending that matches the filters (test sendings never count).',
+  'measure.survey_invite.response_rate': 'Response rate',
+  'measure.survey_invite.response_rate.help': 'Share of the surveys sent that were answered.',
   'measure.survey_response.count': 'Survey responses',
   'measure.survey_response.count.help':
     'Every answered survey that matches the filters. Never who answered.',
@@ -836,11 +841,14 @@ export const en = {
   'reports.not_set': 'Not set',
   'reports.open_dashboard': 'Open the dashboard',
   'reports.or': 'or',
+  'reports.others': 'Others',
   'reports.page_next': 'Next page',
   'reports.page_previous': 'Previous page',
   'reports.pause': 'Pause',
   'reports.pdf_records_cut':
     'Only the first 1,000 records are listed. Export to Excel or CSV for all of them.',
+  'reports.periods_capped':
+    'Periods with no records are shown as zero for the first {{periods}} periods only; narrow the dates to see them all.',
   'reports.quarter_of': 'Q{{quarter}} {{year}}',
   'reports.records_total_capped': 'More than {{count}} records',
   'reports.records_total_one': '{{count}} record',
@@ -884,6 +892,7 @@ export const en = {
   'reports.small_groups_withheld':
     'Some results are hidden to protect anonymous survey answers: a group shows only with at least {{minimum}} responses, and totals are hidden when they would reveal a hidden group.',
   'reports.star': 'Add to favourites',
+  'reports.subtotal': 'Subtotal',
   'reports.then_by': 'Then by',
   'reports.timeout_seconds': 'Time limit for a report on screen (seconds)',
   'reports.times_in': 'Times in {{zone}}',

@@ -495,10 +495,16 @@ export const ur: LabelResource = {
   'monitoring.connection.base_url_invalid':
     'ایسا ویب پتہ درج کریں جو https:// یا http:// سے شروع ہو، اور اس میں صارف نام یا پاس ورڈ نہ ہو۔',
   'monitoring.connection.check_fields': 'نام اور درست MonetX پتہ درج کریں۔',
+  'monitoring.connection.device_link': 'ڈیوائس کا لنک',
+  'monitoring.connection.device_link_help':
+    'اختیاری۔ MonetX میں ڈیوائس کا پتہ، جہاں ڈیوائس کی شناخت آئے وہاں {host_id} کے ساتھ، جیسے https://monetx.example.com/hosts/{host_id}۔ کوئی لنک نہ دکھانے کے لیے خالی چھوڑ دیں۔',
   'monitoring.connection.enabled': 'اس MonetX سے پڑھیں',
   'monitoring.connection.is_disabled': 'غیر فعال',
   'monitoring.connection.is_enabled': 'فعال',
   'monitoring.connection.name': 'نام',
+  'monitoring.connection.problem_link': 'مسئلے کا لنک',
+  'monitoring.connection.problem_link_help':
+    'اختیاری۔ MonetX میں مسئلے کا پتہ، جہاں مسئلے کی شناخت آئے وہاں {problem_id} کے ساتھ، جیسے https://monetx.example.com/problems/{problem_id}۔ کوئی لنک نہ دکھانے کے لیے خالی چھوڑ دیں۔',
   'monitoring.connection.replace_token': 'تبدیل کریں',
   'monitoring.connection.saved': 'کنکشن محفوظ ہو گیا۔',
   'monitoring.connection.test': 'کنکشن جانچیں',
@@ -508,6 +514,8 @@ export const ur: LabelResource = {
   'monitoring.connection.token_not_set': 'API ٹوکن: مقرر نہیں',
   'monitoring.connection.token_placeholder': 'MonetX کا API ٹوکن چسپاں کریں',
   'monitoring.connection.token_set': 'API ٹوکن: مقرر ہے',
+  'monitoring.open_in_monetx': 'MonetX میں کھولیں',
+  'monitoring.open_in_monetx_new_tab': 'MonetX میں کھولیں (نئے ٹیب میں کھلتا ہے)',
   'monitoring.page.intro':
     'MonetX کا بھیجا ہوا ہر مسئلہ ایک انسیڈنٹ بنتا ہے۔ طے کریں کہ MonetX مسائل کہاں بھیجے اور ہر انسیڈنٹ کیسے بنے۔',
   'monitoring.page.no_access': 'MonetX ترتیب دینے کے لیے آپ کو مانیٹرنگ کا اختیار درکار ہے۔',

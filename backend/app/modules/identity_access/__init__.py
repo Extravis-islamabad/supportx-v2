@@ -729,6 +729,9 @@ register_people_usage()
 # that writes tenant addresses to Keycloak.
 run_sign_in_address_job = client_addresses.run_with_key_file
 SIGN_IN_ADDRESS_JOB_MODES = client_addresses.MODES
+# WP-014b: the job is never scraped; the consumer worker's gauges read its health here (counts).
+sign_in_address_job_health = client_addresses.job_health
+SignInAddressJobHealth = client_addresses.JobHealth
 
 __all__ = [
     "ASSET_MANAGER",
@@ -779,6 +782,7 @@ __all__ = [
     "ServiceRole",
     "ServiceRoleOut",
     "ServiceRolesOut",
+    "SignInAddressJobHealth",
     "SodRule",
     "Subject",
     "SyncedPerson",
@@ -852,6 +856,7 @@ __all__ = [
     "service_identity",
     "service_roles_out",
     "set_service_identity_active",
+    "sign_in_address_job_health",
     "subject_for",
     "sync_directory_person",
     "sync_ldap_federation",

@@ -30,6 +30,12 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/action-links/peek` | signed_in | - | - |
 | POST | `/api/v1/action-links/use` | signed_in | - | - |
 | POST | `/api/v1/ai/calls/{call_id}/outcome` | signed_in | - | - |
+| GET | `/api/v1/ai/mask-patterns` | signed_in | - | - |
+| POST | `/api/v1/ai/mask-patterns` | signed_in | - | - |
+| POST | `/api/v1/ai/mask-patterns/try` | signed_in | - | - |
+| DELETE | `/api/v1/ai/mask-patterns/{pattern_id}` | signed_in | - | - |
+| PATCH | `/api/v1/ai/mask-patterns/{pattern_id}` | signed_in | - | - |
+| GET | `/api/v1/ai/masking-report` | signed_in | - | - |
 | GET | `/api/v1/ai/settings` | signed_in | - | - |
 | PATCH | `/api/v1/ai/settings` | signed_in | - | - |
 | GET | `/api/v1/ai/summaries/{record_type}/{record_id}` | signed_in | - | - |
@@ -919,6 +925,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/monitoring/connections/{connection_id}/test` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | POST | `/api/v1/monitoring/connections/{connection_id}/webhook-secret` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/health` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (permission) |
+| GET | `/api/v1/monitoring/links` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (permission) |
 | POST | `/api/v1/monitoring/webhooks/{tenant_id}/{connection_id}` | public | - | - |
 | GET | `/api/v1/my-reminders` | signed_in | - | - |
 | DELETE | `/api/v1/my-reminders/{reminder_id}` | signed_in | - | - |
