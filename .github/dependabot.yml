@@ -27,6 +27,11 @@ updates:
     ignore:
       - dependency-name: "*" # no majors until after the pilot (security updates still come)
         update-types: [version-update:semver-major]
+      # temporalio 1.37.x bundles aws-smithy-json 0.62.3 in its Rust bridge (CVE-2026-18140, HIGH,
+      # fixed in 0.62.7), which fails the image gate. Lift this once a temporalio release bundles
+      # aws-smithy-json >= 0.62.7 (check the wheel's temporalio/bridge/sdk-core/Cargo.lock).
+      - dependency-name: temporalio
+        versions: ["1.37.x"]
     groups:
       backend-minor-patch:
         update-types: [minor, patch]
