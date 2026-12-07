@@ -261,6 +261,15 @@ class ReportRecordsIn(BaseModel):
     language: Literal["en", "ar", "ur"] = "en"
     cursor: str | None = Field(default=None, max_length=2048)
     limit: int = Field(default=PAGE_DEFAULT, ge=1, le=PAGE_MAX)
+    cell: list[int | float | str | bool | None] | None = Field(
+        default=None,
+        max_length=2,
+        description=(
+            "Only the records of one cell: one key per grouping, as the run returned it (an "
+            "hour 0-23, an ISO weekday 1-7, a period start, a code, an ID, or null for no "
+            "value). Each key is checked against its grouping (422 invalid_cell_key)."
+        ),
+    )
 
 
 class ReportRecordOut(BaseModel):
@@ -516,6 +525,7 @@ async def records(
             cursor=body.cursor,
             limit=body.limit,
             language=body.language,
+            cell=tuple(body.cell) if body.cell is not None else None,
         ),
         codec=get_cursor_codec(request),
         zone=_zone(request),

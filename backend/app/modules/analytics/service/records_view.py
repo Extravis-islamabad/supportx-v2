@@ -11,6 +11,7 @@ total is exact up to the list cap (TOTAL_CAP) and says when it is more.
 
 import asyncio
 import hashlib
+import json
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import ColumnElement, and_, func, select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +28,7 @@ from app.core.errors import RateLimited, ValidationFailed
 from app.core.tenancy import TenantContext
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.tables import Value
+from app.modules.analytics.service.cells import CellKey, cell_condition
 from app.modules.analytics.service.compiler import CompiledReport, compile_report, records_of
 from app.modules.analytics.service.exports import cell_naming, named_cell, record_field_names
 from app.modules.analytics.service.naming import Namer, field_label
@@ -94,6 +96,7 @@ async def records_page(  # noqa: PLR0913 - the report's parts and the page, expl
     custom_names: dict[str, str],
     after: Sequence[Any] | None,
     limit: int,
+    cell: ColumnElement[bool] | None = None,
 ) -> RecordsPage:
     """Read one page in the reporting transaction `rs`; `after`: the previous page's last keys.
 
@@ -103,7 +106,7 @@ async def records_page(  # noqa: PLR0913 - the report's parts and the page, expl
     fields = source.fields.fields
     names = record_field_names(definition, compiled, source)
     keys = sort_keys(definition, compiled, source)
-    where = compiled.where
+    where = compiled.where if cell is None else and_(compiled.where, cell)
     if source.small_groups is not None:
         # D-199: one row is one person's answer; protected answers are never listed.
         where = and_(where, source.small_groups.counted.is_(None))
@@ -164,6 +167,8 @@ class RecordsRequest:
     cursor: str | None
     limit: int
     language: str
+    # S4b: one key per grouping, the records behind that one cell (checked by cells.py).
+    cell: tuple[CellKey, ...] | None = None
 
 
 def _scope(
@@ -179,7 +184,10 @@ def _scope(
         tenant_id=request.context.tenant_id,
         user_id=request.user_id,
         sort=sort_signature(keys),
-        filter_fingerprint=hashlib.sha256(definition.model_dump_json().encode()).hexdigest(),
+        # The cell too (S4b): a cursor of one cell's records never pages another's.
+        filter_fingerprint=hashlib.sha256(
+            json.dumps([definition.model_dump(mode="json"), request.cell]).encode()
+        ).hexdigest(),
     )
 
 
@@ -201,6 +209,13 @@ async def read_records(  # noqa: PLR0913 - the read's inputs, explicit
     compiled = compile_report(definition, source, now=now, zone=zone.key, week_start=week_start)
     if compiled.zone is not None and compiled.zone != zone.key:  # anonymous results: the tenant's
         zone = ZoneInfo(compiled.zone)
+    cell = (
+        cell_condition(
+            definition, source, request.cell, now=now, zone=zone.key, week_start=week_start
+        )
+        if request.cell is not None
+        else None
+    )
     keys = sort_keys(definition, compiled, source)
     scope = _scope(request, definition, keys)
     after = codec.decode(request.cursor, scope, keys) if request.cursor else None
@@ -224,6 +239,7 @@ async def read_records(  # noqa: PLR0913 - the read's inputs, explicit
                 custom_names=custom_names,
                 after=after,
                 limit=request.limit,
+                cell=cell,
             )
     except DBAPIError as error:
         if getattr(error.orig, "sqlstate", None) == _QUERY_CANCELED:

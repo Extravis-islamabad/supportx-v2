@@ -17,9 +17,14 @@ from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.modules.analytics.domain.definition import DateBucket, ReportDefinition, ResultOrder
+from app.modules.analytics.domain.definition import (
+    CYCLIC_BUCKETS,
+    DateBucket,
+    ReportDefinition,
+    ResultOrder,
+)
 from app.modules.analytics.domain.measures import MeasureKind, MeasureSpec
-from app.modules.analytics.service.compiler import CompiledGroup, days_into_week
+from app.modules.analytics.service.compiler import FIRST_WEEKDAY, CompiledGroup, days_into_week
 from app.shared.api.filters import FilterAnd, FilterCondition, FilterNode, Op, relative_range
 
 MAX_PERIODS = 400
@@ -33,6 +38,34 @@ _ZERO_WHEN_EMPTY = frozenset({MeasureKind.COUNT, MeasureKind.COUNT_WHERE, Measur
 def empty_values(measures: Sequence[MeasureSpec]) -> tuple[int | None, ...]:
     """What a period, or a matrix cell, with no records shows: 0 for counts and sums, else none."""
     return tuple(0 if m.kind in _ZERO_WHEN_EMPTY else None for m in measures)
+
+
+def cycle(bucket: DateBucket, week_start: str) -> list[int]:
+    """Every value of a repeating bucket, in order.
+
+    Hours 0 to 23; ISO weekdays from the tenant's first day of the week (Saturday: 6, 7, 1 ... 5).
+    """
+    if bucket == DateBucket.HOUR_OF_DAY:
+        return list(range(24))
+    first = FIRST_WEEKDAY.get(week_start, 0) + 1
+    return [(first - 1 + i) % 7 + 1 for i in range(7)]
+
+
+def fill_cycle(
+    rows: Sequence[tuple[Any, ...]],
+    *,
+    bucket: DateBucket,
+    measures: Sequence[MeasureSpec],
+    week_start: str,
+) -> list[tuple[Any, ...]]:
+    """`rows` (key, measures...) with every hour or weekday, in the cycle's order.
+
+    An empty one shows `empty_values`; a no-value row (null key) stays last.
+    """
+    found = {row[0]: row for row in rows}
+    empty = empty_values(measures)
+    out = [found.get(value, (value, *empty)) for value in cycle(bucket, week_start)]
+    return out + [row for row in rows if row[0] is None]
 
 
 @dataclass(frozen=True)
@@ -49,7 +82,7 @@ def fills(
     """Whether this report's rows get their empty periods."""
     return (
         len(groups) == 1
-        and groups[0].bucket in CALENDAR
+        and (groups[0].bucket in CALENDAR or groups[0].bucket in CYCLIC_BUCKETS)
         and definition.order == ResultOrder.KEY
         and definition.limit is None
         and not protected

@@ -611,6 +611,8 @@ export const ur: LabelResource = {
     'اس مہینے کے سروے جوابات، منتخب سطح کے لحاظ سے، ہر سروے کے لیے۔ کبھی بھی فرد یا ریکارڈ کے لحاظ سے نہیں۔',
   'report_bucket.age': 'عمر کے مطابق',
   'report_bucket.day': 'دن کے مطابق',
+  'report_bucket.day_of_week': 'ہفتے کے دن کے مطابق',
+  'report_bucket.hour_of_day': 'دن کے گھنٹے کے مطابق',
   'report_bucket.month': 'مہینے کے مطابق',
   'report_bucket.quarter': 'سہ ماہی کے مطابق',
   'report_bucket.week': 'ہفتے کے مطابق',

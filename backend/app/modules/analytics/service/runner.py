@@ -27,6 +27,7 @@ from app.core.errors import NotFound, PermissionDenied, RateLimited, ValidationF
 from app.core.tenancy import TenantContext
 from app.modules.analytics.domain.definition import (
     AGE_BUCKETS,
+    CYCLIC_BUCKETS,
     ChartType,
     DateBucket,
     ReportDefinition,
@@ -44,7 +45,7 @@ from app.modules.analytics.service.compiler import (
     drill_filter,
     withhold_subtotals,
 )
-from app.modules.analytics.service.fill import fill_periods, fills, filter_bounds
+from app.modules.analytics.service.fill import fill_cycle, fill_periods, fills, filter_bounds
 from app.modules.analytics.service.matrix import (
     Axis,
     MatrixShape,
@@ -200,8 +201,8 @@ def _next_start(start: datetime, bucket: DateBucket) -> datetime:
             return start + timedelta(days=1)
         case DateBucket.WEEK:
             return start + timedelta(days=7)
-        case DateBucket.AGE:  # pragma: no cover - ageing uses age_bounds()
-            return start
+        case DateBucket.AGE | DateBucket.HOUR_OF_DAY | DateBucket.DAY_OF_WEEK:  # pragma: no cover
+            return start  # ageing uses age_bounds(); an hour or a weekday is no range of time
         case DateBucket.MONTH | DateBucket.QUARTER | DateBucket.YEAR:
             months = {DateBucket.MONTH: 1, DateBucket.QUARTER: 3, DateBucket.YEAR: 12}[bucket]
             index = start.year * 12 + start.month - 1 + months
@@ -290,6 +291,9 @@ def _rows(  # noqa: PLR0913 - the report, its groups, the records and how to rea
                 bounds[i] = age_bounds(raw, now)
                 keys_out.append(AGE_BUCKETS[raw][0])
                 continue
+            if group.bucket in CYCLIC_BUCKETS:
+                keys_out.append(raw)  # an hour 0 to 23, an ISO weekday 1 to 7: no bounds
+                continue
             if group.bucket is not None and raw is not None:
                 bounds[i] = (
                     date_bounds(raw, group.bucket)
@@ -370,7 +374,16 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
     records: Sequence[Any] = shown.rows
     periods_capped = False
     bucket = compiled.groups[0].bucket if compiled.groups else None
-    if bucket is not None and fills(
+    if bucket in CYCLIC_BUCKETS and fills(
+        definition, compiled.groups, protected=compiled.minimum_group is not None
+    ):
+        records = fill_cycle(
+            [tuple(r) for r in shown.rows],
+            bucket=bucket,
+            measures=compiled.measures,
+            week_start=week_start,
+        )
+    elif bucket is not None and fills(
         definition, compiled.groups, protected=compiled.minimum_group is not None
     ):
         filled = fill_periods(

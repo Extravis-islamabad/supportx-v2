@@ -19,9 +19,9 @@ from datetime import datetime
 from typing import Any
 
 from app.core.errors import FieldError, ValidationFailed
-from app.modules.analytics.domain.definition import MAX_MATRIX_COLUMNS, DateBucket
+from app.modules.analytics.domain.definition import CYCLIC_BUCKETS, MAX_MATRIX_COLUMNS, DateBucket
 from app.modules.analytics.domain.measures import MeasureSpec
-from app.modules.analytics.service.fill import CALENDAR, empty_values, fill_periods
+from app.modules.analytics.service.fill import CALENDAR, cycle, empty_values, fill_periods
 
 
 @dataclass(frozen=True)
@@ -53,6 +53,11 @@ def _axis_keys(
     keys: Sequence[Any], axis: Axis, *, fill: bool, week_start: str
 ) -> tuple[list[Any], bool]:
     ordered = _ordered(keys)
+    if axis.bucket in CYCLIC_BUCKETS:
+        assert axis.bucket is not None  # noqa: S101 - CYCLIC_BUCKETS holds no None
+        values = cycle(axis.bucket, week_start)
+        found = [k for k in values if k in ordered] if not fill else values
+        return [*found, *([None] if None in ordered else [])], False
     if not fill or axis.bucket not in CALENDAR:
         return ordered, False
     assert axis.bucket is not None  # noqa: S101 - CALENDAR holds no None

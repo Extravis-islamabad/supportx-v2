@@ -35,6 +35,10 @@ def field_label(name: str, language: str, custom_names: Mapping[str, str]) -> st
 def _bucket_text(bucket: DateBucket, value: Any, language: str) -> str:  # noqa: ANN401 - a database value
     if bucket == DateBucket.AGE:
         return plain_label(f"age_bucket.{AGE_BUCKETS[int(value)][0]}", language)
+    if bucket == DateBucket.HOUR_OF_DAY:  # S4b: the hour on the clock, as files show times
+        return f"{int(value):02d}:00"
+    if bucket == DateBucket.DAY_OF_WEEK:  # ISO 1 Monday ... 7; the labels count from Monday = 0
+        return plain_label(f"weekday.{int(value) - 1}", language)
     day = value.date() if isinstance(value, datetime) else value
     if not isinstance(day, date):
         return str(value)

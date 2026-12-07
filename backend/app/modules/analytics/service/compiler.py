@@ -17,6 +17,7 @@ from sqlalchemy import (
     ColumnElement,
     DateTime,
     Float,
+    Integer,
     Select,
     and_,
     case,
@@ -36,6 +37,7 @@ from app.core.errors import FieldError, PermissionDenied, ValidationFailed
 from app.modules.analytics.domain import people
 from app.modules.analytics.domain.definition import (
     AGE_BUCKETS,
+    CYCLIC_BUCKETS,
     ChartType,
     DateBucket,
     FlowSpec,
@@ -375,11 +377,33 @@ def _bucketed(column: Any, bucket: DateBucket, zone: str, week_start: str) -> Co
     # start on Monday; a week starting on another day (the tenant setting, Appendix A) is the
     # Monday week of the day that many days later, moved back by them (Sunday: 1, Saturday: 2).
     local = func.timezone(zone, column)
+    if bucket == DateBucket.HOUR_OF_DAY:  # 0 to 23 on the zone's clock (S4b)
+        return cast(func.extract("hour", local), Integer)
+    if bucket == DateBucket.DAY_OF_WEEK:  # ISO: 1 Monday to 7 Sunday, on the zone's calendar
+        return cast(func.extract("isodow", local), Integer)
     shift = (7 - FIRST_WEEKDAY.get(week_start, 0)) % 7
     if bucket == DateBucket.WEEK and shift:
         days = timedelta(days=shift)
         return func.date_trunc("week", local + days) - days
     return func.date_trunc(bucket.value, local)
+
+
+def key_expression(
+    source: ReportingSource, group: "CompiledGroup", *, now: datetime, zone: str, week_start: str
+) -> ColumnElement[Any]:
+    """A grouping's value per record, as the run groups by it (and a cell drill matches it)."""
+    column = source.fields.fields[group.field].column
+    if group.bucket == DateBucket.AGE:
+        return _aged(column, now)
+    if group.bucket is not None:
+        return _bucketed(column, group.bucket, zone, week_start)
+    expression: ColumnElement[Any] = column  # an ORM column attribute
+    return expression
+
+
+def week_position(weekday: ColumnElement[Any], week_start: str) -> ColumnElement[Any]:
+    """0 for the tenant's first day of the week, 6 for its last (from an ISO weekday 1 to 7)."""
+    return (weekday - 1 - FIRST_WEEKDAY.get(week_start, 0) + 7) % 7
 
 
 def _column(source: ReportingSource, name: str | None, path: str) -> Any:  # noqa: ANN401 - SQLAlchemy column
@@ -429,16 +453,18 @@ def _duration_sql(spec: MeasureSpec, source: ReportingSource, path: str) -> Colu
 
 def _groups(definition: ReportDefinition, source: ReportingSource) -> list[CompiledGroup]:
     groups: list[CompiledGroup] = []
-    seen: set[str] = set()
+    # One field twice only with two different buckets: a weekday by hour of the same time is the
+    # busy-hours heatmap (S4b); the same grouping twice is no second axis.
+    seen: set[tuple[str, DateBucket | None]] = set()
     for index, group in enumerate(definition.group_by):
         path = f"group_by[{index}]"
         field = source.fields.get(group.field)
         dimension = source.dimensions.get(group.field)
         if field is None or dimension is None:
             _invalid(f"{path}.field", "unknown_dimension")
-        if group.field in seen:
+        if (group.field, group.bucket) in seen:
             _invalid(f"{path}.field", "duplicate_dimension")
-        seen.add(group.field)
+        seen.add((group.field, group.bucket))
         if field.array:
             # Multiple choice counts a record once per chosen value; grouping by it needs the
             # report to say so on screen. Not at MVP (REQ-RPT-013 covers single choice).
@@ -630,15 +656,16 @@ def compile_report(
     if closed is not None:
         where = and_(where, closed)
     keys: list[ColumnElement[Any]] = []
+    in_order: list[ColumnElement[Any]] = []
     for index, group in enumerate(groups):
-        column = source.fields.fields[group.field].column
-        if group.bucket == DateBucket.AGE:
-            expression = _aged(column, now)
-        elif group.bucket is not None:
-            expression = _bucketed(column, group.bucket, zone, week_start)
-        else:
-            expression = column
+        expression = key_expression(source, group, now=now, zone=zone, week_start=week_start)
         keys.append(expression.label(f"k{index}"))
+        # Weekdays run from the tenant's first day of the week (Appendix A), not from Monday.
+        in_order.append(
+            week_position(expression, week_start)
+            if group.bucket == DateBucket.DAY_OF_WEEK
+            else keys[-1]
+        )
     values = [
         _measure_sql(spec, source, now, f"measures[{i}]").label(f"m{i}")
         for i, spec in enumerate(specs)
@@ -655,7 +682,7 @@ def compile_report(
         ).group_by(*[k.element for k in keys])
         # A matrix reads its cells in key order: its axes are the groupings' values, not a ranking.
         order = ResultOrder.KEY if definition.chart == ChartType.MATRIX else definition.order
-        grouped = grouped.order_by(*_order(order, keys, values))
+        grouped = grouped.order_by(*_order(order, in_order, values))
         limit = definition.limit
         if limit is not None:
             grouped = grouped.limit(limit + 1)  # one extra row tells the caller it was cut
@@ -767,6 +794,10 @@ def drill_filter(
     bucket as ISO instants. A first measure that counts only some records ("open incidents")
     adds its condition too, so the list holds what the number counts (QA10-P4-22).
     """
+    if any(group.bucket in CYCLIC_BUCKETS for group in groups):
+        # An hour of any day, a weekday of any week: the list's filter has no words for it
+        # (S4 option B). Such a row drills to the report's own records by its cell instead.
+        return None
     parts: list[Any] = []
     base = drill_all(definition)
     if base is not None:
