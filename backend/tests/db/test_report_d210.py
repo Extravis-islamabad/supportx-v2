@@ -68,6 +68,13 @@ async def test_one_grouping_and_survey_or_date_filters_on_anonymous_results(worl
             group_by=[{"field": "channel"}],
         )  # fmt: skip
         assert _code(unpinned) == code
+    # Lane B's #800 re-check: "survey A, or any survey's answers last month" pins nothing.
+    either = await _call(
+        world, a, viewer, "/reports/run", RESPONSE,
+        filter={"or": [of_it, {"field": "answered_at", "op": "last_month"}]},
+        group_by=[{"field": "channel"}],
+    )  # fmt: skip
+    assert _code(either) == "survey_filter_limited"
     allowed = await _call(
         world, a, viewer, "/reports/run", RESPONSE,
         filter={"and": [of_it, {"field": "answered_at", "op": "last_month"}]},

@@ -73,6 +73,18 @@ def test_exactly_one_survey_by_eq() -> None:
         group_by=by, filter={"or": [PIN, {"field": "group_id", "op": "eq", "value": NAMED}]}
     )
     assert _refused(either, _protected()) == "filter:survey_filter_limited"
+    # Lane B's re-check: under an `or` the pin leaves every survey's answers in week W in.
+    last_month = {"field": "created_at", "op": "last_month"}
+    loose = _definition(group_by=by, filter={"or": [PIN, last_month]})
+    assert _refused(loose, _protected()) == "filter:survey_filter_limited"
+    deep = _definition(group_by=by, filter={"and": [{"or": [PIN, last_month]}, PIN]})
+    assert _refused(deep, _protected()) == "filter:survey_filter_limited"
+    # A pin in a nested AND still binds the whole filter, and an OR of dates is only dates.
+    nested = _definition(group_by=by, filter={"and": [{"and": [PIN, last_month]}]})
+    compile_report(nested, _protected(), now=NOW, zone="UTC")
+    this_month = {"field": "created_at", "op": "this_month"}
+    dates = _definition(group_by=by, filter={"and": [PIN, {"or": [last_month, this_month]}]})
+    compile_report(dates, _protected(), now=NOW, zone="UTC")
 
 
 def test_filters_on_the_survey_and_dates_only() -> None:

@@ -226,6 +226,15 @@ def pinned_to(node: Any, exempt: tuple[str, frozenset[str]] | None) -> bool:  # 
     return False
 
 
+def _conjuncts(node: Any) -> list[dict[str, Any]]:  # noqa: ANN401 - filter DSL JSON tree
+    """The parts a filter's rows must all meet: its top level, through nested ANDs only."""
+    if not isinstance(node, dict):
+        return []
+    if "and" in node:
+        return [c for child in node["and"] for c in _conjuncts(child)]
+    return [node]
+
+
 ONE_GROUPING = "survey_one_grouping"
 FILTER_LIMITED = "survey_filter_limited"
 ONE_SURVEY = "survey_one_required"
@@ -251,15 +260,17 @@ def check_anonymous_shape(definition: ReportDefinition, source: ReportingSource)
     survey_field = next(iter(sorted(small.filter_fields)), None)  # the survey (one field)
     dated = {FieldType.DATETIME, FieldType.DATE}
     surveys = 0
-    for condition in filter_conditions(definition.filter_json()):
-        name = str(condition.get("field"))
-        found = source.fields.fields.get(name)
-        if found is not None and found.type in dated:
-            continue
-        if name == survey_field and condition.get("op") == "eq":
+    for part in _conjuncts(definition.filter_json()):
+        # Only a survey `eq` the whole filter must meet pins it: under an `or` ("survey A, or
+        # any survey's answers in week W") it would leave every survey in, so it is refused
+        # (lane B's #800 re-check). Dates may sit anywhere, an `or` of dates too.
+        if part.get("field") == survey_field and part.get("op") == "eq":
             surveys += 1
             continue
-        _invalid("filter", FILTER_LIMITED)  # another field, or a survey by in / not / or
+        for condition in filter_conditions(part):
+            found = source.fields.fields.get(str(condition.get("field")))
+            if found is None or found.type not in dated:
+                _invalid("filter", FILTER_LIMITED)  # another field, or a survey by in / not / or
     if survey_field is not None and surveys != 1:
         _invalid("filter", ONE_SURVEY if surveys == 0 else FILTER_LIMITED)
 
