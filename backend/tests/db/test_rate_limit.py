@@ -18,7 +18,7 @@ from httpx import ASGITransport, AsyncClient
 
 from app.core.tenancy import SESSION_RESOLVER_STATE
 from app.main import create_app
-from app.shared.api.ratelimit import RateLimiter, SettingsPolicyProvider
+from app.shared.api.ratelimit import RATE_LIMITER_STATE, RateLimiter, SettingsPolicyProvider
 from conftest import create_tenant, make_settings
 from tests.db.test_users_api import fake_session, seed_users
 from tooling import db_testing
@@ -127,6 +127,11 @@ async def limited_app(
     app: FastAPI = create_app(settings)
     async with app.router.lifespan_context(app):
         setattr(app.state, SESSION_RESOLVER_STATE, fake_session)
+        # A fixed moment mid-window: four real requests can straddle a minute's rollover, and the
+        # fourth then starts a fresh window and passes (about 1 run in 15 under CI load). The
+        # budget is unchanged; only the window the requests fall in is pinned.
+        limiter: RateLimiter = getattr(app.state, RATE_LIMITER_STATE)
+        limiter.clock = FakeClock()
         transport = ASGITransport(app=app, raise_app_exceptions=False)
         async with AsyncClient(transport=transport, base_url="http://test") as client:
             yield client, {"X-Test-Tenant": str(tenant), "X-Test-User": str(tech)}
