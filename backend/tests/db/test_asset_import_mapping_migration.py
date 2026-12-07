@@ -6,7 +6,9 @@ file is read on its real run; with none, it goes back cleanly and up again works
 """
 
 import asyncio
+import importlib.util
 import uuid
+from pathlib import Path
 
 import asyncpg
 import pytest
@@ -14,6 +16,19 @@ import pytest
 from tooling import db_testing
 
 pytestmark = pytest.mark.db
+
+
+def _down_revision() -> str:
+    """0232's own parent, so a re-point at its queue turn needs no edit here (lane A, #756)."""
+    path = Path(__file__).parents[2] / "migrations" / "versions" / "0232_asset_import_mapping.py"
+    spec = importlib.util.spec_from_file_location("migration_0232", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    parent = module.down_revision
+    assert isinstance(parent, str)
+    return parent
 
 
 async def _mapped(admin_url: str) -> uuid.UUID:
@@ -75,10 +90,10 @@ def test_up_down_up_and_the_downgrade_refuses_while_an_import_has_a_mapping(
         assert asyncio.run(_has_column(database.admin_url))
         asyncio.run(_mapped(database.admin_url))
         with pytest.raises(Exception, match="field mapping"):
-            db_testing.downgrade(database.migrator_url, "0225")
+            db_testing.downgrade(database.migrator_url, _down_revision())
         assert asyncio.run(_has_column(database.admin_url))  # nothing was dropped
         asyncio.run(_clear(database.admin_url))
-        db_testing.downgrade(database.migrator_url, "0225")
+        db_testing.downgrade(database.migrator_url, _down_revision())
         assert not asyncio.run(_has_column(database.admin_url))
         db_testing.migrate(database.migrator_url, "0232")
         assert asyncio.run(_has_column(database.admin_url))
