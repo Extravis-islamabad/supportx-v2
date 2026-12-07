@@ -849,6 +849,7 @@ async def _snapshot(
 @MODULE_LOOP
 async def test_req_rul_031_upgrade_to_0231_changes_no_roles_automation_decisions(
     db_config: db_testing.DbTestConfig,
+    world: World,
 ) -> None:
     """Lane B's blocking snapshot (#757 S3, condition "the snapshot").
 
@@ -865,6 +866,9 @@ async def test_req_rul_031_upgrade_to_0231_changes_no_roles_automation_decisions
     migration touches no grants, and the old-vs-new comparison proves the rights themselves are
     a no-op for the built-in roles and a view-only custom role.
     """
+    # The module's app is up, so the licensing module's entitlement service is installed: the
+    # snapshot compiles subjects outside any request (alone, the test found none installed).
+    del world
     # On the module's loop, as the other tests: shared caches bind to the loop that made them.
     database = await asyncio.to_thread(db_testing.create, db_config, migrate_to=BEFORE_UPGRADE)
     try:
