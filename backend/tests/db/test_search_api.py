@@ -177,16 +177,16 @@ async def test_arabic_word_forms_without_diacritics(world: World) -> None:
 
 # Arabic word forms, both ways (search.spec:40): each subject must be found by every typed form.
 # Singular and plural, with and without the article, teh marbuta typed as heh, the hamza forms of
-# alef typed any way, and alef maqsura typed as yeh.
+# alef typed any way, alef maqsura typed as yeh, and Urdu-keyboard yeh and kaf (ی, ک; lane C).
 ARABIC_FORMS: list[tuple[str, tuple[str, ...]]] = [
     ("الطابعات معطلة", ("طابعة", "الطابعة", "طابعه", "الطابعه", "طابعات")),
     ("الطابعة معطلة", ("الطابعات", "طابعات", "طابعة", "طابعه")),
     ("طابعة جديدة", ("الطابعة", "الطابعات", "جديده")),
     ("إدارة الأنظمة", ("ادارة", "أدارة", "آدارة", "إدارة", "الانظمة", "انظمة")),
     ("ادارة الانظمة", ("إدارة", "أدارة", "الأنظمة", "أنظمة")),
-    ("مستشفى المدينة", ("مستشفي", "المستشفى", "المستشفي", "مستشفى")),
+    ("مستشفى المدينة", ("مستشفي", "المستشفى", "المستشفي", "مستشفى", "مستشفی")),
     ("مستشفي المدينه", ("مستشفى", "المدينة")),
-    ("شبكة الانترنت بطيئة", ("شبكه", "الشبكة", "بطيئه")),
+    ("شبكة الانترنت بطيئة", ("شبكه", "الشبكة", "بطيئه", "شبکة", "شبکه")),
     ("شبكه الانترنت بطيئه", ("شبكة", "بطيئة")),
 ]
 

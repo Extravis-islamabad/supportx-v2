@@ -4524,7 +4524,8 @@ Branch `feat/wp-027-search`. REQ-INC-085.
     cluster and logical restore only, docs/deployment.md "Upgrade notes");
   - **known gap:** an indefinite Arabic plural typed against a definite singular ("طابعات" for
     "الطابعة") is not found. The stemmer gives "طابعا" against "طابعه", and the trigram score is
-    under 0.5. `KNOWN_ARABIC_GAPS` in tests/db/test_search_api.py lists it.
+    under 0.5. `KNOWN_ARABIC_GAPS` in tests/db/test_search_api.py lists it. Lane C's idea: on the trigram side, after stemming,
+    fold the plural ending ـات to ـه.
 
 ### [x] WP-022 — Files and safe attachments (lane B; D-082; ADR-028; done 2026-10-26, 3 sessions)
 Plan: ~/Desktop/wp-022-plan.md (approved with D-082). Branch `feat/wp-022-files`.
