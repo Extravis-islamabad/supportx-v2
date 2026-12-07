@@ -360,3 +360,50 @@ async def test_custom_asset_fields_are_named_for_files_and_sealed_ones_are_withh
     # A sensitive field is never a field of the report: refused as not permitted, never blank.
     assert f"custom.{sensitive['key']}" in found.withheld
     assert f"custom.{sensitive['key']}" not in found.fields.fields
+
+
+async def test_a_type_narrowed_viewer_s_asset_report_runs_as_the_reporting_role(
+    world: World,
+) -> None:
+    """ADR-053 type rule (0234): the subtree reads the type tree view, never the type table.
+
+    Before 0234 the reporting role could not read `asset_product_types`, so the report of a
+    viewer with a type rule failed with "permission denied". As the CMDB test does for CIs: the
+    narrowed rows run as supportx_report, and hold only that type's assets.
+    """
+    from tests.db.test_assets_api import _types  # noqa: PLC0415 - this test only
+    from tests.db.test_resource_access import _edition, _holding, _rule  # noqa: PLC0415 - as above
+
+    a = world.a
+    await _edition(world, a, "enterprise")
+    tag = uuid.uuid4().hex[:6]
+    laptop = await _product(world, a, "laptop", f"Typed laptop {tag}")
+    phone = await _product(world, a, "phone", f"Typed phone {tag}")
+    made = {}
+    for name, product in (("laptop", laptop), ("phone", phone)):
+        added = await _add(world, a, {"name": f"Typed {name} {tag}", "product_id": product})
+        assert added.status_code == 201, added.text
+        made[name] = uuid.UUID(added.json()["id"])
+    laptop_type = (await _types(world, a))["laptop"]["id"]
+    async with _holding(world, a, a.requester, [("assets.view", "all")]) as narrowed:
+        rule = await _rule(world, a, narrowed, "asset", {"product_type_ids": [laptop_type]})
+        assert rule.status_code == 201, rule.text
+        await _edition(world, a, "enterprise")  # drops the cached subjects
+        context = TenantContext(a.tenant, a.requester)
+        async with world.app.state.db.tenant_session(context) as session:
+            subject = await subject_for(session, a.tenant, a.requester)
+            found = await provider_for("asset").source(session, subject)
+        rows = found.rows.subquery()
+        async with world.app.state.db.reporting_session(context, timeout_seconds=30) as report:
+            seen = set(await report.scalars(select(rows.c.id)))
+            counted = await report.scalar(select(func.count()).select_from(rows))
+    assert made["laptop"] in seen
+    assert made["phone"] not in seen
+    assert counted == len(seen)
+    types = await world.sql(
+        "SELECT DISTINCT product_type_id FROM assets WHERE tenant_id = $1 AND id = ANY($2::uuid[])",
+        a.tenant,
+        list(seen),
+    )
+    assert {str(r["product_type_id"]) for r in types} == {laptop_type}
+    await _edition(world, a, "enterprise")  # the role is gone: drop the cached subject

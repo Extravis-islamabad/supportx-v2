@@ -119,6 +119,11 @@ class Settings(BaseSettings):
     # give up REQUEST_BACKSTOP_SECONDS later on a server that stopped answering
     # (`database_unavailable`). Workers, jobs and reports keep db_command_timeout_seconds.
     db_request_statement_timeout_seconds: float = Field(default=15.0, gt=0, le=600)
+    # The API's start-up waits this long in all for the database (a pod started during a
+    # failover: -rw has no endpoint for about 24 s, PgBouncer may still hold a failed login)
+    # instead of exiting into Kubernetes' crash back-off. 0: one try. The chart's API
+    # startupProbe allows more than the default (deploy/helm/supportx/templates/api.yaml).
+    db_startup_wait_seconds: float = Field(default=300.0, ge=0, le=3600)
 
     # Reporting (WP-035, ADR-033). Reports run as supportx_app switched to the read-only
     # supportx_report role, on their own small pool so a burst of reports can never take the

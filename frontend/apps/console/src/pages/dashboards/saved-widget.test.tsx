@@ -234,4 +234,45 @@ describe('a live update is announced politely (REQ-DSH-047)', () => {
       expect(said.textContent).toBe('Saved live updated');
     });
   });
+
+  it('S4a: a matrix widget draws its grid, offers no switch or chart-and-table, and follows its list live', async () => {
+    const STATE = {
+      field: 'status_category',
+      bucket: null,
+      kind: 'enum',
+      label_prefix: 'status_category',
+    };
+    const matrix = {
+      ...SAVED,
+      definition: {
+        ...DEFINITION,
+        chart: 'matrix',
+        group_by: [
+          { field: 'priority', bucket: null },
+          { field: 'status_category', bucket: null },
+        ],
+      },
+    };
+    const result = {
+      ...RESULT,
+      groups: [RESULT.groups[0], STATE],
+      rows: [{ keys: ['p1', 'open'], values: [4], drill: null }],
+      subtotals: [{ keys: ['p1'], values: [4], drill: null }],
+      column_totals: [{ keys: ['open'], values: [4], drill: null }],
+      matrix_rows: ['p1'],
+      matrix_columns: ['open'],
+      matrix_empty: [0],
+    };
+    const { fake } = start(() => ({ body: matrix }), { body: result });
+    const card = await screen.findByTestId('widget-live');
+    const grid = await within(card).findByTestId('report-matrix');
+    expect(within(grid).getByTestId('matrix-cell-0').textContent).toBe('4');
+    expect(within(grid).getByTestId('matrix-grand-total').textContent).toBe('4');
+    // Never switched to a chart, nor shown with a table below it (lane A's S4a review).
+    expect(within(card).queryByTestId('widget-type-live')).toBeNull();
+    // The same live path as every widget: the report's list channel.
+    await waitFor(() => {
+      expect(fake.find('GET', '/api/v1/realtime/lists/incidents').length).toBeGreaterThan(0);
+    });
+  });
 });

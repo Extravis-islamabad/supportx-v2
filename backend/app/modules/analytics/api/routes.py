@@ -40,6 +40,12 @@ from app.modules.analytics.service.compiler import available_measures, compile_r
 from app.modules.analytics.service.dashboards import for_viewer
 from app.modules.analytics.service.jobs import storage_or_none
 from app.modules.analytics.service.naming import Namer
+from app.modules.analytics.service.records_view import (
+    PAGE_DEFAULT,
+    PAGE_MAX,
+    RecordsRequest,
+    read_records,
+)
 from app.modules.analytics.service.runner import (
     ReportResult,
     TenantSlots,
@@ -51,7 +57,7 @@ from app.modules.audit import RequestFacts, audited
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
-from app.shared.api.listing import request_zone
+from app.shared.api.listing import get_cursor_codec, request_zone
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 from app.shared.mail import mail_configured
@@ -138,6 +144,49 @@ class ReportResultOut(BaseModel):
         default=False,
         description="The totals are null because they, or a left-out group, hold too few.",
     )
+    subtotals: list[ReportRowOut] = Field(
+        default_factory=list,
+        description=(
+            "With two groupings, one row per first-grouping value over all of its second ones "
+            "(REQ-RPT-031 AC1); a subtotal is left out where a group of it was withheld (D-199)."
+        ),
+    )
+    others: list[float | int | None] | None = Field(
+        default=None,
+        description=(
+            "A top-N report's groups left out, added up per measure (REQ-RPT-031 AC3): null for "
+            "measures that do not add up (averages, rates) and when the totals are withheld."
+        ),
+    )
+    periods_capped: bool = Field(
+        default=False,
+        description=(
+            "Empty periods were added as zero only up to the cap (REQ-RPT-028 AC1); the screen "
+            "says which periods are filled."
+        ),
+    )
+    column_totals: list[ReportRowOut] = Field(
+        default_factory=list,
+        description=(
+            "A matrix (RPT-033): one row per second-grouping value over all of the first ones. "
+            "On an anonymous survey's results, none at all when any cell was withheld (D-199)."
+        ),
+    )
+    matrix_rows: list[Any] = Field(
+        default_factory=list,
+        description="A matrix: its row keys (first grouping) in order, empty periods included.",
+    )
+    matrix_columns: list[Any] = Field(
+        default_factory=list,
+        description="A matrix: its column keys (second grouping) in order, empty periods included.",
+    )
+    matrix_empty: list[int | None] = Field(
+        default_factory=list,
+        description=(
+            "A matrix: what a cell with no row shows, per measure (0 for counts and sums, else "
+            "null; null for every measure on anonymous results, where a cell may be withheld)."
+        ),
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -177,6 +226,19 @@ class ReportResultOut(BaseModel):
             minimum_group=result.minimum_group,
             withheld_groups=result.withheld_groups,
             totals_withheld=result.totals_withheld,
+            subtotals=[
+                ReportRowOut(keys=list(r.keys), values=list(r.values), drill=r.drill)
+                for r in result.subtotals
+            ],
+            others=list(result.others) if result.others is not None else None,
+            periods_capped=result.periods_capped,
+            column_totals=[
+                ReportRowOut(keys=list(r.keys), values=list(r.values), drill=r.drill)
+                for r in result.column_totals
+            ],
+            matrix_rows=list(result.matrix_rows),
+            matrix_columns=list(result.matrix_columns),
+            matrix_empty=list(result.matrix_empty),
         )
 
 
@@ -188,6 +250,45 @@ class ReportRunIn(BaseModel):
     definition: ReportDefinition
     # The reader's language for the names of other modules' records (asset states, vendors ...).
     language: Literal["en", "ar", "ur"] = "en"
+
+
+class ReportRecordsIn(BaseModel):
+    """A page of the records behind a definition (REQ-RPT-032 AC1)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    definition: ReportDefinition
+    language: Literal["en", "ar", "ur"] = "en"
+    cursor: str | None = Field(default=None, max_length=2048)
+    limit: int = Field(default=PAGE_DEFAULT, ge=1, le=PAGE_MAX)
+    cell: list[int | float | str | bool | None] | None = Field(
+        default=None,
+        max_length=2,
+        description=(
+            "Only the records of one cell: one key per grouping, as the run returned it (an "
+            "hour 0-23, an ISO weekday 1-7, a period start, a code, an ID, or null for no "
+            "value). Each key is checked against its grouping (422 invalid_cell_key)."
+        ),
+    )
+
+
+class ReportRecordOut(BaseModel):
+    """One record: its ID (for the row's link) and its cells, in the columns' order."""
+
+    id: str
+    cells: list[str | int | float | None]
+
+
+class ReportRecordsOut(BaseModel):
+    """A page of records; `total` is exact up to `total_capped`."""
+
+    fields: list[str]
+    headers: list[str]
+    records: list[ReportRecordOut]
+    total: int
+    total_capped: bool
+    next_cursor: str | None
+    list_path: str
 
 
 class ReportFieldOut(BaseModel):
@@ -385,6 +486,75 @@ async def run(
     out = ReportResultOut.of(result)
     out.names = await _server_names(session, result, body.language)
     return out
+
+
+@router.post(
+    "/records",
+    summary="A page of the records behind a report definition",
+    responses={
+        400: {"model": ProblemDetail, "description": "invalid_cursor."},
+        422: {"model": ProblemDetail, "description": "invalid_report or report_timeout."},
+        429: {"model": ProblemDetail, "description": "report_queue_full: try again shortly."},
+    },
+)
+@read_only_exempt
+async def records(
+    body: ReportRecordsIn,
+    session: TenantSession,
+    subject: View,
+    context: Tenant,
+    request: Request,
+) -> ReportRecordsOut:
+    """The records you may see behind a definition, a page at a time, named in your language.
+
+    The same checks as a run and a records export: the entity's permission and licence, your
+    scope, field access (a withheld field is refused), never an anonymous survey's responses.
+    """
+    limits = limits_of(await tenant_settings(session), request.app.state.settings)
+    slots: TenantSlots = getattr(request.app.state, SLOTS_STATE)
+    source = await _source(request, session, context, subject, body.definition.entity)
+    definition = for_viewer(body.definition, subject)
+    page, following = await read_records(
+        session,
+        _reporting_db(request),
+        definition,
+        source=source,
+        request=RecordsRequest(
+            context=context,
+            user_id=subject.user_id,
+            cursor=body.cursor,
+            limit=body.limit,
+            language=body.language,
+            cell=tuple(body.cell) if body.cell is not None else None,
+        ),
+        codec=get_cursor_codec(request),
+        zone=_zone(request),
+        timeout_seconds=limits.interactive_timeout_seconds,
+        week_start=limits.week_start,
+        slots=slots,
+    )
+    # D-202: reading anonymous survey results is audited (IDs and codes only).
+    await audit_anonymous_run(
+        session, definition=definition, source=source, facts=RequestFacts.of(request), via="screen"
+    )
+    return ReportRecordsOut(
+        fields=page.fields,
+        headers=page.headers,
+        records=[
+            ReportRecordOut(id=record_id, cells=[_json_cell(c) for c in cells])
+            for record_id, cells in page.rows
+        ],
+        total=page.total,
+        total_capped=page.total_capped,
+        next_cursor=following,
+        list_path=source.list_path,
+    )
+
+
+def _json_cell(value: object) -> str | int | float | None:
+    if value is None or isinstance(value, str | int | float):
+        return value
+    return str(value)
 
 
 # References the console names itself (from lists it already holds); the others are named here

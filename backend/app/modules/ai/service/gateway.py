@@ -49,10 +49,20 @@ from app.modules.ai.domain.guardrails import (
     harmful,
     safety_verdict,
 )
-from app.modules.ai.domain.masking import CLOSE, OPEN, mask, restore, scrub, strip_contacts
+from app.modules.ai.domain.mask_patterns import kinds_of
+from app.modules.ai.domain.masking import (
+    CLOSE,
+    OPEN,
+    mask,
+    restore,
+    scrub,
+    strip_contacts,
+    without_contacts,
+)
 from app.modules.ai.domain.prompts import CONTACTS_REMOVED, PLACEHOLDERS
 from app.modules.ai.service import calls
 from app.modules.ai.service.embeddings import Embeddings, EmbeddingWidthError, Hit
+from app.modules.ai.service.mask_patterns import active_patterns
 from app.modules.ai.service.providers import (
     ChatRequest,
     Message,
@@ -98,13 +108,23 @@ class _Prepared:
     # What the log keeps: always masked, whatever the model saw.
     log_input: str
     names: tuple[str, ...]
+    # Who the call is about, besides the caller (REQ-AI-032 AC2); and whether text is kept.
+    people: tuple[uuid.UUID, ...] = ()
+    store_text: bool = True
+    # REQ-AI-019 AC2: how many values of each kind were masked (counts only, for the report).
+    counts: dict[str, int] | None = None
     # Guardrail events for the log (REQ-AI-020, 017): what was cut from the input, and why.
     events: tuple[dict[str, object], ...] = ()
 
     def log_output(self, text: str) -> str:
-        """The answer as the log keeps it: masked (an unmasked model may repeat personal data)."""
+        """The answer as the log keeps it: masked, and never an e-mail address or phone number.
+
+        An unmasked model may repeat personal data, so its answer is masked here; a masked one
+        saw only placeholders, but may still write a contact detail of its own, which the log
+        never keeps either (D-207, lane B's #667 review).
+        """
         if self.masked:
-            return text
+            return without_contacts(text)
         [masked], _ = mask([text], names=self.names)
         return masked
 
@@ -140,14 +160,22 @@ class Gateway:
         # The log's own transactions; without a database (unit tests) the caller's session.
         self.database = database
 
-    async def _write(self, session: AsyncSession, subject: Subject, **fields: object) -> uuid.UUID:
+    async def _write(
+        self,
+        session: AsyncSession,
+        subject: Subject,
+        people: Iterable[uuid.UUID] = (),
+        /,
+        **fields: object,
+    ) -> uuid.UUID:
+        about = {subject.user_id, *people}
         # Its own transaction whenever the app has a database: a streamed answer's caller has
         # closed its session by the time the call is logged (the streaming routes, #723).
         if self.database is None:
-            return (await calls.record_call(session, **fields)).id
+            return (await calls.record_call(session, about, **fields)).id
         context = TenantContext(subject.tenant_id, subject.user_id)
         async with self.database.tenant_session(context) as own:
-            return (await calls.record_call(own, **fields)).id
+            return (await calls.record_call(own, about, **fields)).id
 
     async def _refuse(  # noqa: PLR0913 - the log entry's facts
         self,
@@ -183,6 +211,7 @@ class Gateway:
         record: Record | None,
         names: Iterable[str],
         max_tokens: int,
+        people: Iterable[uuid.UUID] = (),
     ) -> _Prepared:
         spec = feature_spec(feature)
         if spec is None:
@@ -240,7 +269,9 @@ class Gateway:
         events: tuple[dict[str, object], ...] = (
             ({"type": "injection_removed", "count": removed},) if removed else ()
         )
-        masked_texts, values = mask(texts, names=names)
+        # REQ-AI-019 (WP-059a S2b): the tenant's own patterns too, like the built-in kinds.
+        patterns = await active_patterns(session)
+        masked_texts, values = mask(texts, names=names, extra_patterns=patterns)
         masked = self.provider.external or settings.mask_local
         # Never an e-mail address or phone number, masked or not (D-207).
         sent = list(masked_texts if masked else [strip_contacts(t) for t in texts])
@@ -257,7 +288,17 @@ class Gateway:
             max_tokens=max_tokens,
         )
         log_input = "\n\n".join(f"[{m.role}]\n{t}" for m, t in zip(messages, logged, strict=True))
-        return _Prepared(request, values if masked else {}, masked, log_input, names, events)
+        return _Prepared(
+            request,
+            values if masked else {},
+            masked,
+            log_input,
+            names,
+            people=tuple(people),
+            store_text=settings.store_text,
+            counts=kinds_of(values, masked_texts),
+            events=events,
+        )
 
     async def _log(
         self,
@@ -268,9 +309,12 @@ class Gateway:
         started: float,
         **result: object,
     ) -> uuid.UUID:
+        if not prepared.store_text:  # REQ-AI-032 AC3: the facts only, never the text
+            result = {**result, "output": None}
         return await self._write(
             session,
             subject,
+            prepared.people,
             feature=prepared.request.feature,
             user_id=subject.user_id,
             record_type=None if record is None else record.type,
@@ -278,7 +322,8 @@ class Gateway:
             provider=self.provider.name,
             masked=prepared.masked,
             masked_values=len(prepared.values),
-            masked_input=prepared.log_input,
+            masked_counts=prepared.counts or {},
+            masked_input=prepared.log_input if prepared.store_text else None,
             latency_ms=int((time.monotonic() - started) * 1000),
             **result,
         )
@@ -293,6 +338,7 @@ class Gateway:
         record: Record | None = None,
         names: Iterable[str] = (),
         max_tokens: int = 800,
+        people: Iterable[uuid.UUID] = (),
         truncated: bool = False,
     ) -> AiAnswer:
         """The whole answer, restored, after every check; logged whatever happens.
@@ -309,6 +355,7 @@ class Gateway:
             record=record,
             names=names,
             max_tokens=max_tokens,
+            people=people,
         )
         started = time.monotonic()
         try:
@@ -476,6 +523,7 @@ class Gateway:
         names: Iterable[str] = (),
         max_tokens: int = 800,
         outcome: StreamOutcome | None = None,
+        people: Iterable[uuid.UUID] = (),
         truncated: bool = False,
     ) -> AsyncGenerator[str]:
         """The answer in pieces, restored as they come (REQ-AI-002 AC2); logged at the end.
@@ -495,6 +543,7 @@ class Gateway:
             record=record,
             names=names,
             max_tokens=max_tokens,
+            people=people,
         )
         started = time.monotonic()
         raw: list[str] = []
@@ -613,8 +662,11 @@ class Gateway:
         """
         if not await self.available(session, subject, feature):
             return None
-        masked_texts, values = mask([query], names=())
+        masked_texts, values = mask(
+            [query], names=(), extra_patterns=await active_patterns(session)
+        )
         started = time.monotonic()
+        keep_text = (await settings_row(session)).store_text  # REQ-AI-032 AC3
         fields: dict[str, object] = {
             "feature": feature,
             "user_id": subject.user_id,
@@ -622,7 +674,8 @@ class Gateway:
             "model": self.provider.embedding_model,
             "masked": bool(values),
             "masked_values": len(values),
-            "masked_input": masked_texts[0],
+            "masked_counts": kinds_of(values, masked_texts),
+            "masked_input": masked_texts[0] if keep_text else None,
         }
         try:
             settings = await settings_row(session)

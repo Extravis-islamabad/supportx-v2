@@ -27,6 +27,8 @@ NoteCode = Literal[
     "external_problem.recovered_kept_open",
     # Lane B's S7a (#660): some of the problem's devices have no matching CI (no count, no names).
     "external_problem.unmapped_device",
+    # INT-045 (lane B, rule 8 OK from lane A): the problem's mapped site is gone; no site set.
+    "external_problem.site_unknown",
 ]
 NOTE_CODES: frozenset[str] = frozenset(
     {
@@ -35,6 +37,7 @@ NOTE_CODES: frozenset[str] = frozenset(
         "external_problem.recovered",
         "external_problem.recovered_kept_open",
         "external_problem.unmapped_device",
+        "external_problem.site_unknown",  # INT-045 (lane B, rule 8 OK from lane A)
     }
 )
 

@@ -520,6 +520,9 @@ export const ar: LabelResource = {
   'monitoring.policy.account_help':
     'تُنشأ الحوادث باسم هذا الحساب. يحتاج إلى إنشاء الحوادث وعرضها وتعديلها وإسنادها وتغيير أولويتها وحلّها، وإلى عرض CMDB.',
   'monitoring.policy.add_group': 'إضافة مجموعة مضيفين',
+  'monitoring.policy.default_site': 'الموقع الافتراضي',
+  'monitoring.policy.default_site_help':
+    'موقع الحادثة عندما لا تكون أي من مجموعات MonetX للمشكلة مرتبطة بموقع.',
   'monitoring.policy.enabled': 'إنشاء حوادث من هذا الاتصال',
   'monitoring.policy.enabled_help':
     'يتطلب التفعيل قالبًا وحساب خدمة يملك كل الصلاحيات المذكورة أعلاه.',
@@ -570,6 +573,15 @@ export const ar: LabelResource = {
   'monitoring.severity.major': 'رئيسي',
   'monitoring.severity.minor': 'ثانوي',
   'monitoring.severity.warning': 'تحذير',
+  'monitoring.unmapped.counts': 'الأجهزة: {{devices}}، المشكلات: {{problems}}',
+  'monitoring.unmapped.help':
+    'مجموعات أرسلها MonetX على أجهزة أو مشكلات وليس لها موقع في SupportX بعد. تأخذ حوادثها الموقع الافتراضي.',
+  'monitoring.unmapped.map': 'ربط بموقع',
+  'monitoring.unmapped.mapped': 'تم ربط المجموعة بالموقع.',
+  'monitoring.unmapped.none': 'كل مجموعات MonetX التي ظهرت حتى الآن لها موقع.',
+  'monitoring.unmapped.pick_site': 'اختر موقعًا',
+  'monitoring.unmapped.site_for': 'موقع مجموعة MonetX {{name}}',
+  'monitoring.unmapped.title': 'مجموعات MonetX غير المرتبطة',
   'monitoring.webhook.address': 'عنوان الـ Webhook',
   'monitoring.webhook.new_secret': 'سرّ توقيع جديد',
   'monitoring.webhook.no_secret': 'لا يوجد سرّ توقيع بعد: تُرفض إرسالات MonetX حتى تنشئ واحدًا.',

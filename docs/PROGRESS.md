@@ -41,6 +41,19 @@
 
 ### Known gaps
 
+- **A disabled AD account can sign in until the next changed-users sync (REQ-SEC-012 AC2,
+  Haider's item 57, lane B 2026-12-07, #791):** with SupportX's AD component read-only, Keycloak
+  applies `userAccountControl` only when it imports or syncs a person, never at sign-in (measured
+  with the default cache and with none). A real AD refuses a disabled account's own password bind
+  (LDAP 49, data 533), so the next attempt fails there; a directory that still accepts the bind
+  lets the person in until the next changed-users sync (every 30 minutes by default, D-118), after
+  which it is "Account disabled". A live Keycloak single sign-on session (idle up to 1800 s) also
+  gets back in with no bind until that sync (lane A). The sync does end open sessions: the refresh
+  token is refused from then on (lane A measured it; the test asserts it), so an access token
+  already issued lasts at most its 5 minutes. Worst case about 30 + 5 minutes. Options with
+  Haider: (a) accept for R1 with this window documented (the coordinator's recommendation), (b) a
+  shorter sync, (c) a check at each sign-in (post-R1). No product change until he answers.
+
 - **A legacy workflow waiting on a now-sealed date field (option A, lane A and lane C,
   2026-12-06):** a wait timed by a field (`until_field`) keeps its wake-up time, derived from the
   record's opened date, in the instance state and the step log; the scheduler needs it. New or
@@ -452,6 +465,54 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     is a documented rclone copy ([deployment.md](deployment.md), Profiles). Still open: the
     file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
     usage statistics (its golden file unchanged here; fix in its own PR).
+- [ ] **R1: PG primary node-loss failover (lane B, 2026-12-06, branch `fix/pg-failover-ha`).**
+  The HA smoke step "Losing the node with PostgreSQL's primary keeps a signed-in session
+  writing" failed in nightlies **45407944540** (11-24) and **47020531675** (12-03). Causes: the
+  Valkey master sat on the stopped node in every red run (node-loss.sh never placed it); the
+  node was stopped while the previous step's returned node was still starting copies; the API
+  (its start-up key check) and Keycloak (JDBC at boot) exited when the database was briefly
+  unreachable (`-rw` has no endpoint for about 24 s); PgBouncer kept a failed login for 15 s
+  (`server_login_retry`) and its pooled connections to the dead primary stalled 10.1 s, past
+  the test's 10 s request limit; the Barman Cloud plugin's leader hand-over held the operator's
+  reconcile about 9 s. Fixes:
+  - [x] the API's start-up waits for the database (`wait_for_database`, capped back-off, at most
+    `db_startup_wait_seconds` = 300; RemovedKeysInUse and other errors still end the start);
+    API startupProbe 400 s;
+  - [x] Keycloak: init container `wait-for-database` (`tooling/wait_for_db.py`, backend image, no
+    new image) and a 6-minute startupProbe;
+  - [x] Pooler: `server_login_retry 2`, `tcp_keepalive 1`, `tcp_keepidle 5`, `tcp_keepintvl 2`,
+    `tcp_keepcnt 3` (values `postgresql.cnpg.pooler.*`; all in CloudNativePG 1.30's allowed list);
+  - [x] the plugin preferably off database primaries' nodes (`prereqs.sh`); its lease can't be
+    shortened (no chart value, no flag). Residual: 0 s, or about 10 s (up to ~20 s) when its
+    leader shares the lost node ([deployment.md](deployment.md), Profiles);
+  - [x] tests: node-loss.sh waits for the whole release to settle and moves the Valkey master off
+    the node first; failover writes get a 20 s request limit (the trace keeps each duration);
+    new `make cluster-ha-combined-node-loss` stops one node with both the primary and the Valkey
+    master on purpose and prints the measured time-to-write (budget 150 s for now);
+  - [x] proof: three green HA dispatches in a row on this branch (47651465354, 47660213949,
+    47664329233; the last two HA-only through the new `only: ha-smoke` dispatch input). Combined
+    node loss wrote again after 86 s, 50 s and 57 s (PostgreSQL promoted after 36–44 s, Valkey
+    after 12–13 s); the combined budget is tightened from 150 s to 120 s. The HA job takes about
+    5.5 minutes longer than before (33 against 28).
+  - **Question for the product owner (post-R1, backup architecture):** WAL archiving without the
+    Barman Cloud plugin (for example CloudNativePG's volume snapshots plus an archiver outside the
+    operator's reconcile path), so a plugin outage can never hold a failover.
+- **HA nightly watch list (lane B, 2026-12-06): reds seen once, not yet explained or fixed.**
+  - The SeaweedFS-leader step (`make cluster-ha-objects-node-loss`), 12-01, run 46748271041.
+  - The HA install (`make deploy-ha`), 11-19.
+  - [x] **The fan-out ending mid-window on a lost node (R1, fixed 12-06, branch
+    `fix/fanout-window-fetch-errors`).** Run 47674321457: losing a node moved the
+    `realtime__fanout` consumer's leader while the fan-out (on another node) was filling a window;
+    that fetch (runner.py `collect`) caught only timeouts, so `ServiceUnavailableError` ended the
+    worker, which then took longer than the HA smoke's 90 s to acknowledge again. Now the window
+    fetch treats NATS errors as the first fetch does: what was gathered is sent and acked once,
+    the bus is marked down, and the next long poll backs off (`tests/test_fanout_window_fetch.py`).
+  - [ ] **A moved fan-out copy starting slowly (R1, open).** Run 47591517864 attempt 1: the
+    fan-out was on the lost node; its new copy elsewhere logged the bus unavailable
+    (TimeoutError) 19 s after starting, its `/healthz` timed out once, and it was not ready
+    within the step's wait while JetStream re-elected its leaders (all three on one server).
+    Run 47674321457 also shows a `/healthz` timeout at start. Not #588's
+    first-connect hang (on main since 11-23); under investigation.
 - [x] **REQ-SEC-039 AC1 and AC3 (2026-12-06, lane B, branch `feat/sec-039-tls`).**
   **AC1, TLS 1.1 refused:** every shipped Traefik HelmChartConfig sets the `default` TLSOption
   (`minVersion: VersionTLS12`, ECDHE with AES-GCM/ChaCha20 for TLS 1.2), the only option
@@ -2809,7 +2870,8 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     tests/db/test_asset_bulk_select_all_api.py (6), Vitest 5 in batch.test.tsx.
   - **Open:** the spec's other bulk actions
     (change product as such, add to group and loanable stay synchronous, depreciation, labels,
-    scan now), field mapping in the import wizard (fixed headings for now), imports of licences,
+    scan now), ~~field mapping in the import wizard~~ (done 2026-12-05, see "R1 import field
+    mapping" below), imports of licences,
     CIs, contracts and POs (their modules), the e2e journey. Loans and bookings moving on
     merge: done (Release 1, below).
 - [x] **Session 4c (no migration; faster asset imports, the S4b follow-up; coordinator
@@ -2863,6 +2925,30 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   `asset.state_changed` switched on, a holder change tells the new holder twice (the assignment
   and its automatic move): fold the automatic move into the assignment notice (lane A's #749
   review).
+- [x] **R1 import field mapping (REQ-AST-053 "with field mapping"; lane B's R1 gap "fixed
+  headings, no field mapping"; branch feat/ast-053-field-mapping, 2026-12-05; migration 0232):**
+  an import may carry a mapping by position: the `mapping` query parameter is a JSON array with
+  one field key per file column, in order (`""` = not imported, `custom.<key>` = an asset
+  custom field), so the URL stays short and ASCII whatever language the headings are in, and
+  blank or repeated headings are fine. Kept in the new nullable `asset_imports.mapping` JSONB
+  column (CHECK: an array; NULL = the fixed headings, answers unchanged; `problems` holds only
+  row problems, as before). Checked before any row is read: at most 40 entries (4,000
+  characters as a backstop), each a known field or `""`, no field twice, the required fields
+  present (the match key; name and product when rows may add), one entry per column of the
+  file's first row (`asset_import_mapping_columns` with `{expected, found}`); each a labelled
+  422 with no import made. Custom cells are read per field type (yes/no words, a choice by its
+  code or name in any language, `;` between choices, dates, numbers) and checked by metadata as
+  on a create. A row's problem carries `column` (position) and the file's `heading` (left out
+  when blank; the UI then says "Column N"). `POST /assets/imports/preview` (raw file, the
+  import's rights and limits, stores nothing): every heading in order, up to 5 samples per
+  column (100 characters), a suggested mapping by position (fixed headings, custom field keys
+  and names in en/ar/ur), the fields and the required ones. The console wizard has a "Match
+  columns" step (prefilled; also matches a fixed field's label in en/ar/ur; "Don't import";
+  required fields left open block the check). Limits unchanged (25 MB / 20,000 rows). 0232's
+  downgrade refuses while any import has a mapping (rule 5h). Tests:
+  app/modules/assets/tests/test_import_mapping_domain.py, tests/db/test_asset_import_mapping_api.py,
+  tests/db/test_asset_import_mapping_migration.py, the wizard in pages/assets/batch.test.tsx.
+  **Open:** a stored per-tenant mapping template.
 
 ### [~] WP-057 — Security and audit: sign-in policy, network rules, sign-in log, encryption, service accounts (lane C; D-149; plan approved 2026-11-12; 6 sessions; lane B blocks every PR)
 
@@ -3569,6 +3655,20 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   note (not in #647's closed note codes); a catch-up right after the breaker closes.
   **Post-R1:** sign the delivery ID with the body (lane C's #660 note 1), so a replayed body
   can't arrive under a fresh delivery ID inside the five-minute window.
+- [~] **INT-045 — MonetX scope by site (lane B, migration 0227; REQ-INT-045, Release 1 part):**
+  sites only. AC1 needed no code: health already answers only for CIs the reader may see, and
+  topology places each CI on its site through the connection's `site_map` (a DB test proves a
+  site-scoped `cmdb.view` reader). AC3: `monitoring_policies.default_site_id` (checked through
+  organization's `existing_unit_ids`, 422 `site_not_found`); a problem's incident takes the
+  first mapped site of its devices' host groups, then of its own groups, else the policy's
+  default; work items' entry point sets it on create only and drops a site gone since with the
+  note `external_problem.site_unknown` (lane A's file, rule 8 OK); `GET
+  /monitoring/connections/{id}/unmapped-groups` and a console panel that maps a group in place.
+  Log: progress-log/2026-12-04-int-045-site-scope-lane-b.md. **R1 note:** AC2 ("customer B's
+  problem makes customer B's incident") is not applicable until customers exist: SupportX has no
+  customer entity yet (coordinator's ruling; Haider's item 48, 2026-12-04: fine for R1, and a
+  customer concept is needed for MSP customers later). **Open:** the unmapped list refreshes on the
+  tenant's monitoring signal (connections, topology runs, policies), not on each problem handled.
 - [~] **INT-047 — Open in MonetX (lane B, migration 0228; Release 1, D-196).** MonetX has no
   stable deep links yet (the coordinator's ruling (c), 2026-12-04): each connection keeps a
   problem and a device link template (`{problem_id}`, `{host_id}`) an admin sets, validated as
@@ -4345,6 +4445,31 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
 - CSV export journey added after lane B's #91 (2026-10-28): the file turns ready live and
   downloads with labels; `reports.spec.ts` 4/4 on the shared stack.
 - 1M-row volume test: GitHub workflow `report-scale.yml` (see Session 3).
+- [~] **ADR-056 projections, lane B (REQ-RPT-025; migration 0234 on 0214, re-pointed at its turn;
+  branch `feat/adr-056-lane-b-projections`, on main after the port #773):** `rpt_identity_access_person`
+  (name only; erased people as their placeholder), `rpt_assets_asset` (money through
+  `view_financials` only) with the helper view `rpt_assets_product_type_tree`, and `rpt_cmdb_ci`;
+  registered as `identity_access.person`, `assets.asset`, `cmdb.ci`. `visible_rows` is the list's
+  own predicate (`asset_scope`, `ci_scope`) moved onto the view (`identity_access.rebound`). The
+  asset reporting source's type subtree now reads the tree view too (a type-narrowed viewer's
+  asset report no longer fails). Unit tests pass (40); the DB tests
+  (`tests/db/test_report_projections_lane_b.py`, one in `test_asset_reports.py`) passed 20/20 with
+  38 regression tests (slot 2026-12-06 12:08Z, before the rebase onto main).
+- R1 visual builder, S4a (2026-12-07, lane C, plan approved by the coordinator): the matrix view
+  (RPT-033), two groupings as rows and columns with row, column and grand totals, a date axis
+  with its empty periods, at most 24 columns. D-199: one withheld cell hides every total and an
+  empty cell is blank, not 0 (lane B blocks); the matrix inherits Haider's answer on
+  cross-report differencing (open item 56).
+  - **Post-R1 follow-up (S4 option A):** `hour_of_day` / `day_of_week` operators in the shared
+    filter DSL (with the viewer's zone), so those buckets drill to the entity's list as other
+    groupings do. R1 drills them to the report's own records view with a typed cell instead
+    (option B, S4b).
+- S4b (2026-12-07, lane C): hour of the day and day of the week buckets (DSH-044) on the viewer's
+  clock, weekdays from the tenant's first day, every hour and day shown; one time may be grouped
+  twice with two buckets (the busy-hours heatmap). Their rows drill to the report's records by a
+  typed `cell` (`POST /reports/records`), each key checked against its grouping (lane B's four
+  conditions; the cell is in the cursor's fingerprint). Exports name an hour as "09:00" and a
+  weekday by its label.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

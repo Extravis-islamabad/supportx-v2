@@ -15,6 +15,8 @@ export const ar: LabelResource = {
   'errors.action_link_sign_in_required': 'سجّل الدخول للموافقة على هذا الطلب أو رفضه.',
   'errors.action_link_stale': 'تغيّر الطلب منذ إرسال هذا الرابط. افتحه في التطبيق.',
   'errors.action_link_used': 'تم استخدام هذا الرابط من قبل.',
+  'errors.ai_mask_pattern_name_taken': 'يوجد نمط آخر بهذا الاسم.',
+  'errors.ai_mask_patterns_too_many': 'يمكنك إضافة {{max}} نمط إخفاء كحد أقصى.',
   'errors.ai_output_unsafe':
     'حُجبت إجابة الذكاء الاصطناعي لأنها لم تجتز فحص المحتوى الضار. حاول مجددًا أو اكتبها بنفسك.',
   'errors.alias_not_found': 'لا يوجد سجل يمكنك فتحه بهذا الرقم الآن.',
@@ -95,15 +97,27 @@ export const ar: LabelResource = {
   'errors.asset_group_not_found': 'هذه المجموعة لم تعد موجودة.',
   'errors.asset_handover_end_of_life': 'هذا الأصل متقاعد أو مستبعد، لذا لا يمكن تسليمه.',
   'errors.asset_has_components': 'عليه مكوّنات مركّبة ({{count}}): افصلها أو تخلّص منها أيضًا.',
+  'errors.asset_import_cell_too_long': 'خلية في الصف {{detail}} أطول من 5000 حرف.',
   'errors.asset_import_exists': 'يوجد سجل بهذا المفتاح، والاستيراد يضيف فقط.',
+  'errors.asset_import_file_empty': 'لا يحتوي الملف على صفوف للاستيراد.',
   'errors.asset_import_file_not_readable': 'استخدم ملف CSV أو مصنف Excel ({{xlsx}}).',
   'errors.asset_import_file_not_utf8': 'احفظ ملف CSV بترميز UTF-8 وحاول مجددًا.',
   'errors.asset_import_file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'errors.asset_import_file_unsafe': 'يتضخم المصنف إلى حجم يفوق حجمه بكثير، لذا لم يُفتح.',
+  'errors.asset_import_mapping_columns':
+    'يحتوي الملف على {{expected}} أعمدة، لكن طوبق {{found}}. اختر الملف مجددًا.',
+  'errors.asset_import_mapping_duplicate': 'العمود {{column}} مطابق لحقل يملؤه عمود آخر بالفعل.',
+  'errors.asset_import_mapping_invalid': 'تعذّرت قراءة مطابقة الأعمدة. طابق الأعمدة مجددًا.',
+  'errors.asset_import_mapping_required': 'طابق عمودًا مع كل حقل مطلوب.',
+  'errors.asset_import_mapping_unknown_field':
+    'العمود {{column}} مطابق لحقل لا يمكن لهذا الاستيراد ملؤه.',
   'errors.asset_import_match_invalid': 'لا يمكن مطابقة هذا النوع من الملفات بهذه الطريقة.',
+  'errors.asset_import_no_header': 'يجب أن يسمّي الصف الأول الأعمدة.',
   'errors.asset_import_no_match': 'لا يطابق هذا الصف أي سجل، والاستيراد يحدّث فقط.',
   'errors.asset_import_not_checked': 'لا يمكن استيراد إلا ملف تم فحصه. افحصه مجددًا.',
   'errors.asset_import_not_found': 'لم يُعثر على هذا الاستيراد.',
+  'errors.asset_import_too_many_columns': 'يحتوي الملف على أكثر من 40 عمودًا.',
+  'errors.asset_import_too_many_rows': 'أكثر من {{max_rows}} صف. قسّم الملف.',
   'errors.asset_label_job_not_found': 'هذه الملصقات غير موجودة، أو طلبها شخص آخر.',
   'errors.asset_label_job_not_ready': 'الملصقات غير جاهزة للتنزيل.',
   'errors.asset_label_print_not_found': 'لم تعد عملية الطباعة هذه في سجل الملصقات.',
@@ -332,6 +346,19 @@ export const ar: LabelResource = {
   'errors.field.action_not_offered': 'لا يمكن تطبيق هذا الإجراء على هذا النوع من السجلات.',
   'errors.field.address_not_allowed':
     'لا يمكن استخدام عنوان الخادم هذا. استخدم الاسم العام لخادم البريد.',
+  'errors.field.ai_mask_pattern_backreference': 'المراجع الخلفية مثل \\1 غير مسموح بها.',
+  'errors.field.ai_mask_pattern_empty': 'أدخل نمطًا.',
+  'errors.field.ai_mask_pattern_invalid': 'هذا ليس تعبيرًا نمطيًا صالحًا.',
+  'errors.field.ai_mask_pattern_matches_empty': 'يجب ألا يطابق النمط نصًا فارغًا.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'لا يمكن أن يحتوي الجزء المتكرر على تكرار آخر أو خيار (|) أو مجموعة، مثل (a+)+ أو (a|b)+: قد يكون ذلك بطيئًا جدًا.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'يمكن أن يصل التكرار المعدود إلى 64 كحد أقصى، مثل {1,64}.',
+  'errors.field.ai_mask_pattern_too_long': 'يمكن أن يتكون النمط من 200 حرف كحد أقصى.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'استخدم تكرارًا مفتوحًا واحدًا على الأكثر (* أو + أو {n,})؛ وحدّد للبقية حدًا، مثل {1,20}.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'النظر إلى الخلف والعلامات المضمّنة مثل (?i) غير مسموح بها.',
   'errors.field.already_has_parent': 'لهذا الحادث حادث رئيسي بالفعل؛ أزله من هناك أولًا.',
   'errors.field.already_linked': 'هذان السجلان مرتبطان بالفعل.',
   'errors.field.announcement_message_required': 'اكتب الرسالة التي سيراها الناس.',
@@ -427,6 +454,8 @@ export const ar: LabelResource = {
   'errors.field.category_disabled': 'هذه الفئة لم تعد مستخدمة.',
   'errors.field.category_loop': 'لا يمكن وضع الفئة داخل نفسها أو داخل إحدى فئاتها الفرعية.',
   'errors.field.category_not_found': 'هذه الفئة غير موجودة.',
+  'errors.field.cell_does_not_match':
+    'لا تطابق هذه الخلية تجميعات التقرير. افتحها مجددًا من التقرير.',
   'errors.field.certificate_key_mismatch': 'المفتاح الخاص لا يخص هذه الشهادة.',
   'errors.field.certificate_not_valid_now': 'انتهت صلاحية الشهادة أو لم تصبح صالحة بعد.',
   'errors.field.certificate_unreadable': 'تعذّرت قراءة الشهادة: الصقها بصيغة PEM.',
@@ -444,6 +473,7 @@ export const ar: LabelResource = {
   'errors.field.choices_required': 'أضف خيارًا واحدًا على الأقل.',
   'errors.field.ci_not_linkable': 'لا يمكنك ربط عنصر التهيئة هذا، أو أنه غير موجود.',
   'errors.field.code_taken': 'هذا الرمز مستخدم بالفعل.',
+  'errors.field.column_not_sortable': 'لا يمكن ترتيب السجلات حسب هذا العمود، لأنه قد يحمل عدة قيم.',
   'errors.field.comment_required': 'أضف تعليقًا: هذا البند يتطلب تعليقًا.',
   'errors.field.condition_not_supported': 'القواعد غير متاحة لهذه الصلاحية بعد.',
   'errors.field.confirm_name_mismatch': 'اكتب اسم الحقل تمامًا كما يظهر.',
@@ -576,6 +606,7 @@ export const ar: LabelResource = {
   'errors.field.idp_groups_saml_unsupported':
     'متابعة المجموعات تعمل مع إعدادات OpenID Connect فقط حاليًا.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
+  'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',
   'errors.field.invalid_code': 'استخدم حروفًا أو أرقامًا أو نقاطًا أو شرطات (حتى 50).',
   'errors.field.invalid_colour': 'اختر لونًا مثل #1677ff.',
@@ -650,6 +681,13 @@ export const ar: LabelResource = {
   'errors.field.mapping_source_not_found':
     'لم يعد ذلك الدليل أو إعداد تسجيل الدخول الموحد موجودًا.',
   'errors.field.matrix_incomplete': 'كل زوج من التأثير والإلحاح يحتاج إلى أولوية.',
+  'errors.field.matrix_needs_two_groupings':
+    'تحتاج المصفوفة إلى تجميعين: أحدهما لصفوفها والآخر لأعمدتها.',
+  'errors.field.matrix_no_limit':
+    'تعرض المصفوفة كل الصفوف والأعمدة، فلا يمكنها الاحتفاظ بالأعلى فقط.',
+  'errors.field.matrix_not_for_flow': 'لا يمكن عرض تقرير التدفق كمصفوفة.',
+  'errors.field.matrix_too_wide':
+    'تعرض المصفوفة حتى {{max}} عمودًا. بدّل صفوفها وأعمدتها، أو ضيّق عامل التصفية.',
   'errors.field.measure_not_available': 'هذا المقياس غير متاح بعد.',
   'errors.field.message_required': 'اكتب الرسالة بالإنجليزية على الأقل.',
   'errors.field.mfa_grace_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',

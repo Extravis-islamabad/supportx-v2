@@ -159,15 +159,34 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
 ## Importing from a file
 
 - **Import** in the list's header takes a CSV (UTF-8) or Excel file of assets, consumables or
-  vendors, up to 5 MB and 20,000 rows. The first row names the columns (for assets: Name,
+  vendors, up to 25 MB and 20,000 rows. The first row holds the column headings.
+- Choose whether rows only add, only update, or both, and how an existing record is found
+  (asset tag or serial number; a consumable by its product; a vendor by its name), then
+  **Next**.
+- **Match columns:** each column of your file is listed, in order, with its heading (or
+  "Column 3" when the heading is blank) and a few of its values. Pick the field it fills (for
+  assets also your asset custom fields), or **Don't import** to skip the column. Columns are
+  matched by their position, so headings may be in any language, blank or repeated. Headings that already name a field (in English, Arabic or Urdu, or a custom field's
+  name) are matched for you; check them. Fields marked **Required** need a column before you
+  can go on: the record's key (asset tag or serial number, a consumable's product, a vendor's
+  name) and, when rows may add records, an asset's name and product. A field can be matched
+  to one column only; choosing it again moves it.
+- Custom field values are read as the field expects: yes/no as Yes or No, a choice by its
+  name in any language, several choices separated by `;`, dates as 2026-11-30.
+- **Check the file** first: nothing changes. You see how many records would be added and
+  updated and every row with a problem, named by your file's own column (its heading, or its
+  position when the heading is blank); **Download
+  the rows with problems** saves them as a file. **Import now** then applies the same file
+  with the same matching.
+- API: `POST /api/v1/assets/imports/preview` returns a file's headings, samples and a suggested
+  mapping by position; `POST /api/v1/assets/imports?mapping=...` takes the mapping as a JSON
+  array with one field per file column, in order (`""` = don't import, `custom.<key>` for a
+  custom field), for example `["name","","product","custom.cost_centre"]`. It must have one
+  entry per column of the file's first row, empty cells at its end included (send `""` for
+  each; the preview's headings show how many there are). Without it the headings must be the standard ones (Name,
   Product, Asset tag, Serial number, Barcode, Site, Location, Vendor, Acquired on, Warranty
   expires on, Expires on, Description, Cost centre, GL code, Purchase price, Purchase tax,
   Currency).
-- Choose whether rows only add, only update, or both, and how an existing record is found
-  (asset tag or serial number; a consumable by its product; a vendor by its name).
-- **Check the file** first: nothing changes. You see how many records would be added and
-  updated and every row with a problem; **Download the rows with problems** saves them as a
-  file. **Import now** then applies the same file.
 
 ## Exporting the list
 

@@ -11,10 +11,14 @@ import {
   useReleases,
   useServiceRequests,
   type FilterExpression,
+  type ReportCell,
+  type ReportDefinition,
+  type ReportField,
 } from '@supportx/api-client';
 import { useLabels } from '@supportx/labels';
 
 import { StatusTag } from '../incidents/tags';
+import { RecordsView } from './RecordsView';
 
 export interface Drill {
   title: string;
@@ -23,15 +27,42 @@ export interface Drill {
   count: number | null;
   /** The list the report's entity drills to (`list_path`, e.g. "changes"); incidents if unset. */
   listPath?: string;
+  /**
+   * An hour or a weekday is no range of time the list could filter by (reports S4b, option B):
+   * such a row or cell opens the report's own records of that one cell, checked by the server.
+   */
+  cell?: { definition: ReportDefinition; keys: ReportCell; fields: readonly ReportField[] };
 }
 
 const PAGE = 50;
+// A cell's records keep the report's columns; the drawer chooses none of its own.
+const noColumns = () => undefined;
 
 /**
  * The records behind a number, beside the report so the user keeps their place (REQ-DSH-024).
  * It is the incident list itself with the row's filter: same scope, same count.
  */
 export function DrillDrawer({ drill, onClose }: { drill: Drill | null; onClose: () => void }) {
+  if (drill?.cell !== undefined) {
+    const { cell } = drill;
+    return (
+      <Drawer
+        open
+        onClose={onClose}
+        title={drill.title}
+        width={720}
+        destroyOnHidden
+        data-testid="report-drill"
+      >
+        <RecordsView
+          definition={cell.definition}
+          fields={cell.fields}
+          onColumns={noColumns}
+          cell={cell.keys}
+        />
+      </Drawer>
+    );
+  }
   // Each work item type drills to its own list (WP-045d S4c for changes; WP-058b S5b for
   // releases, problems and requests): the same scope and count as the chart.
   const own = drill?.listPath === undefined ? undefined : LISTS[drill.listPath];
