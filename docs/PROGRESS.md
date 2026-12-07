@@ -4515,6 +4515,11 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   latest/earliest, never a person or a code. They group, filter, sort and fill records and
   exports, headed "Tasks (count)"; files and the records view name related fields as the screen
   does. Survey sources have no relations (pinned on the real sources).
+  A figure the viewer may read none of (no CMDB or assets right) is withheld, never shown as 0
+  (the coordinator on #810).
+  - **Cost note (lane B):** each figure is one correlated subquery per record, so an export of
+    many records with several figures runs that many index lookups on `work_item_id`; the
+    1M-incident check (RPT-066's k6 run) should include an export with `tasks.count`.
   - **Follow-up:** "one row per task" waits for a task reporting source.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)

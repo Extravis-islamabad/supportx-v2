@@ -25,6 +25,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, FromClause, and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import False_
 from sqlalchemy.sql.util import ClauseAdapter
 
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
@@ -159,21 +160,29 @@ async def _add_many(
         return  # a child, or what it points at, nobody can vouch for: not offered at all
     if not isinstance(relation.foreign_key, str):
         return  # a MANY relation names the child's column holding the record's ID
-    child = projection.view.alias(f"rel_{relation.name}")
-    conditions = [
-        child.c[relation.foreign_key] == source.fields.id_column,
-        await _rows_of(session, subject, projection, child),
+    figures = [f"{relation.name}.count"] + [
+        f"{relation.name}.{name}.{which}"
+        for name, spec in projection.fields.items()
+        if not spec.internal and spec.type in _DATES
+        for which in AGGREGATES
     ]
+    child = projection.view.alias(f"rel_{relation.name}")
+    child_rows = await _rows_of(session, subject, projection, child)
     rows: FromClause = child
+    target_rows: ColumnElement[bool] | None = None
     if target is not None and relation.points_at is not None:
         pointed = target.view.alias(f"rel_{relation.name}_target")
+        target_rows = await _rows_of(session, subject, target, pointed)
         rows = child.join(
-            pointed,
-            and_(
-                pointed.c[target.key] == child.c[relation.points_at[1]],
-                await _rows_of(session, subject, target, pointed),
-            ),
+            pointed, and_(pointed.c[target.key] == child.c[relation.points_at[1]], target_rows)
         )
+    if isinstance(child_rows, False_) or isinstance(target_rows, False_):
+        # The viewer may read none of them (no CMDB or assets right): "0 linked CIs" would be
+        # false for them, so the figures are withheld, never 0 (the coordinator, #810): not
+        # offered, and a saved or shared report using one is refused as not permitted.
+        into.withheld.update(figures)
+        return
+    conditions = [child.c[relation.foreign_key] == source.fields.id_column, child_rows]
     visible = offered(projection, await projection.visible_fields(session, subject))
 
     def per_record(value: ColumnElement[Any]) -> ColumnElement[Any]:

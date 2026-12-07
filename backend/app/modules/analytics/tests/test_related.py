@@ -11,7 +11,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
-from sqlalchemy import Boolean, ColumnElement, FromClause, Uuid, column, table
+from sqlalchemy import Boolean, ColumnElement, FromClause, Uuid, column, false, table
 from sqlalchemy.dialects import postgresql
 
 from app.core.errors import PermissionDenied, ValidationFailed
@@ -321,3 +321,25 @@ async def test_a_one_to_many_relation_whose_target_is_unregistered_offers_nothin
     session: Any = None
     source = await widen(session, None, replace(_source(), relations=(LINKS,)))
     assert not any(name.startswith("cis.") for name in source.fields.fields)
+
+
+class _NoCis(_Cis):
+    """A viewer with no CMDB right at all: the owner's rows are FALSE."""
+
+    async def visible_rows(self, session: Any, subject: Any) -> ColumnElement[bool]:  # noqa: ANN401 - the port's shape
+        del session, subject
+        return false()
+
+
+@pytest.mark.usefixtures("_links")
+async def test_figures_the_viewer_may_not_read_at_all_are_withheld_never_zero() -> None:
+    """The coordinator on #810: "0 linked CIs" would be false for someone who reads no CIs."""
+    unregister_projection("test.ci")
+    register_projection(_NoCis())
+    session: Any = None
+    source = await widen(session, None, replace(_source(), relations=(LINKS,)))
+    assert not any(name.startswith("cis.") for name in source.fields.fields)  # not offered
+    assert {"cis.count", "cis.made_at.latest", "cis.made_at.earliest"} <= source.withheld
+    with pytest.raises(PermissionDenied) as refused:  # a saved report using one: not permitted
+        compile_report(_definition(group_by=[{"field": "cis.count"}]), source, now=NOW, zone="UTC")
+    assert refused.value.instance_code == "field_not_permitted"

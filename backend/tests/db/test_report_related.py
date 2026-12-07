@@ -32,9 +32,12 @@ from app.shared.reporting import (
     register_projection,
     unregister_projection,
 )
+from tests.db import test_cmdb_api as cmdb_test
 from tests.db import test_report_exports as exports_test
 from tests.db import test_reports_api
+from tests.db import test_resource_access as access_test
 from tests.db import test_survey_reports as surveys
+from tests.db import test_work_item_cis_api as cis_test
 from tests.db.test_incidents_api import CONSOLE, World
 from tooling.db_testing import ThrowawayDatabase
 
@@ -366,3 +369,75 @@ async def test_figures_per_record_and_related_names_reach_an_export(
     assert rows[at] == ["Subject", "Tasks (count)", "Group: Group"]
     two = next(r for r in rows[at + 1 :] if r[0] == "Two steps")
     assert two[1] == "2"
+
+
+# --- #810 lane B: points_at on the REAL CMDB projection --------------------------------------
+
+
+async def _records_cis(world: World, user: uuid.UUID, subject: str) -> Any:  # noqa: ANN401 - JSON
+    a = world.a
+    response = await world.call(
+        "POST",
+        "/reports/records",
+        a,
+        user,
+        json={
+            "definition": {"entity": "incident", "columns": ["subject", "cis.count"]},
+            "language": "en",
+        },
+        headers=CONSOLE,
+    )
+    assert response.status_code == 200, response.text
+    return next(r["cells"][1] for r in response.json()["records"] if r["cells"][0] == subject)
+
+
+async def test_a_ci_the_real_cmdb_scope_hides_is_never_counted(reports: World) -> None:
+    """Lane B's #810 block: an incident linked to two CIs, one hidden by an ADR-053 rule."""
+    world, a = reports, reports.a
+    await access_test._edition(world, a, "enterprise")  # noqa: SLF001 - its own helpers
+    states = await cmdb_test._states(world, a)  # noqa: SLF001
+    live, other = (s["id"] for s in list(states.values())[:2])
+    tag = uuid.uuid4().hex[:6]
+    shown = (await access_test._made(world, a, f"Shown {tag}", "server"))["id"]  # noqa: SLF001
+    hidden = (await access_test._made(world, a, f"Hidden {tag}", "server"))["id"]  # noqa: SLF001
+    for ci, state in ((shown, live), (hidden, other)):
+        await world.sql(
+            "UPDATE cmdb_cis SET state_id = $3 WHERE tenant_id = $1 AND id = $2",
+            a.tenant, uuid.UUID(ci), uuid.UUID(state),
+        )  # fmt: skip
+    subject = f"Two CIs {tag}"
+    item = await world.create(a, a.admin, subject=subject)
+    linked = await cis_test._link(world, a, a.admin, f"/incidents/{item['id']}", [shown, hidden])  # noqa: SLF001
+    assert linked.status_code in (200, 201), linked.text
+    assert await _records_cis(world, a.admin, subject) == "2"
+    grants = [("incidents.view", "all"), ("reports.view", "all"), ("cmdb.view", "all")]
+    async with access_test._holding(world, a, a.requester, grants) as narrowed:  # noqa: SLF001
+        made = await access_test._rule(world, a, narrowed, "ci", {"state_ids": [live]})  # noqa: SLF001
+        assert made.status_code == 201, made.text
+        await access_test._edition(world, a, "enterprise")  # noqa: SLF001 - drop cached subjects
+        assert await _records_cis(world, a.requester, subject) == "1"
+    await access_test._edition(world, a, "enterprise")  # noqa: SLF001
+
+
+async def test_a_viewer_who_reads_no_cis_is_never_told_zero(reports: World) -> None:
+    """The coordinator on #810: withheld, not 0. Not offered, and refused on a saved report."""
+    world, a = reports, reports.a
+    grants = [("incidents.view", "all"), ("reports.view", "all")]  # no cmdb.view at all
+    async with access_test._holding(world, a, a.requester, grants):  # noqa: SLF001
+        await access_test._edition(world, a, "enterprise")  # noqa: SLF001 - drop cached subjects
+        listed = await world.call("GET", "/reports/entities/incident", a, a.requester)
+        assert listed.status_code == 200, listed.text
+        names = {f["name"] for f in listed.json()["fields"]}
+        assert "cis.count" not in names
+        assert "tasks.count" in names  # tasks are the record's own: still there
+        refused = await world.call(
+            "POST",
+            "/reports/run",
+            a,
+            a.requester,
+            json={"definition": {"entity": "incident", "group_by": [{"field": "cis.count"}]}},
+            headers=CONSOLE,
+        )
+        assert refused.status_code == 403, refused.text
+        assert refused.json()["code"] == "field_not_permitted"
+    await access_test._edition(world, a, "enterprise")  # noqa: SLF001
