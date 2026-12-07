@@ -629,6 +629,12 @@ export const ar: LabelResource = {
   'report_export_problem.storage_not_configured': 'لم يتم إعداد تخزين الملفات. اسأل المسؤول.',
   'report_export_problem.storage_unavailable':
     'تعذّر الوصول إلى تخزين الملفات. حاول مرة أخرى بعد قليل.',
+  'report_export_problem.survey_filter_limited':
+    'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_export_problem.survey_one_grouping':
+    'فيه أكثر من تجميع واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_export_problem.survey_one_required':
+    'يشمل أكثر من استبيان واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_export_status.expired': 'منتهي الصلاحية',
   'report_export_status.failed': 'فشل',
   'report_export_status.ready': 'جاهز',
@@ -713,11 +719,18 @@ export const ar: LabelResource = {
   'report_schedule_result.report_removed': 'حُذف التقرير أو لم يعد مشاركًا مع مالكه.',
   'report_schedule_result.report_timeout': 'استغرق إنشاء التقرير وقتًا طويلًا.',
   'report_schedule_result.sent': 'أُرسل',
+  'report_schedule_result.survey_filter_limited':
+    'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_schedule_result.survey_one_grouping':
+    'فيه أكثر من تجميع واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_schedule_result.survey_one_required':
+    'يشمل أكثر من استبيان واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_schedule_result.too_many_failures': 'توقف مؤقتًا بعد 3 محاولات فاشلة متتالية.',
   'report_schedule_status.active': 'نشط',
   'report_schedule_status.finished': 'منتهٍ',
   'report_schedule_status.paused': 'متوقف مؤقتًا',
   'report_week_start.monday': 'الاثنين',
+  'report_week_start.saturday': 'السبت',
   'report_week_start.sunday': 'الأحد',
   'reports.add_to_dashboard': 'إضافة إلى لوحة معلومات',
   'reports.add_to_dashboard_none':

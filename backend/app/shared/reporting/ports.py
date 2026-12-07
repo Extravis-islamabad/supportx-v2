@@ -9,7 +9,7 @@ names another module's tables (CLAUDE.md rule e).
 """
 
 import uuid
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol
@@ -82,6 +82,18 @@ class SmallGroups:
     # month filters, the buckets) is in the tenant's zone, never the caller's, so moving the
     # request's time zone cannot shift them. None: UTC.
     zone: str | None = None
+    # D-210 (Haider, 2026-12-07; lane B's item 56): with `whole_weeks`, a report keeps to ONE
+    # grouping, pins exactly one value of this field with `eq` (the survey; lane B's #800
+    # review), and filters on nothing else but dates. Empty: no such limit.
+    filter_fields: frozenset[str] = frozenset()
+    # The survey a built-in report opens on where D-210 asks for one (the coordinator, #800):
+    # the tenant's most recent published survey. A pin the user can change; None: no survey yet.
+    default_pin: str | None = None
+    # D-210's complementary rule: per grouping field, which part of the result a group's key adds
+    # up within (an answer value: its question). A part is never left with exactly one withheld
+    # group, or the part's total less the groups shown would give it away. A field absent here:
+    # the whole result is one part.
+    partitions: Mapping[str, Callable[[Any], Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

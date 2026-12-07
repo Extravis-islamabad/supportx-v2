@@ -468,8 +468,10 @@ BUILTIN_REPORTS += (
         SURVEYS,
         "survey_answers_by_question",
         filter=_ANSWERED_MONTH,
-        group_by=[{"field": "survey_question"}, {"field": "survey_answer_value"}],
-        chart="stacked_bar",
+        # D-210: one grouping on an anonymous survey's results. The answer value names its
+        # survey and question too ("<survey>:<question>:<code>"), so nothing is lost.
+        group_by=[{"field": "survey_answer_value"}],
+        chart="bar",
     ),
 )
 

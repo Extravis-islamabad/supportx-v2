@@ -40,6 +40,7 @@ from app.modules.analytics.service.compiler import (
     available_measures,
     compile_report,
     drills_by_cell,
+    with_default_survey,
 )
 from app.modules.analytics.service.dashboards import for_viewer
 from app.modules.analytics.service.jobs import storage_or_none
@@ -654,12 +655,14 @@ async def get_library(
         source = sources.get(report.definition.entity)
         if source is None:
             continue
+        # D-210: on anonymous survey results a built-in opens on the latest survey (changeable).
+        definition = with_default_survey(report.definition, source)
         try:
-            compile_report(report.definition, source, now=now, zone=zone.key)
+            compile_report(definition, source, now=now, zone=zone.key)
         except (ValidationFailed, PermissionDenied):
             continue  # its data arrives later, or is not this viewer's to see
         builtin.append(
-            BuiltinReportOut(code=report.code, folder=report.folder, definition=report.definition)
+            BuiltinReportOut(code=report.code, folder=report.folder, definition=definition)
         )
     return ReportLibraryOut(
         builtin=builtin,
@@ -1106,7 +1109,7 @@ async def delete_schedule(
 class ReportSettingsOut(BaseModel):
     """The tenant's reporting defaults (D-041: editable by an admin)."""
 
-    week_start: Literal["monday", "sunday"]
+    week_start: Literal["monday", "sunday", "saturday"]
     interactive_timeout_seconds: int
     export_link_days: int
     max_export_rows: int
@@ -1118,15 +1121,23 @@ class ReportSettingsPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    week_start: Literal["monday", "sunday"] | None = None
+    week_start: Literal["monday", "sunday", "saturday"] | None = None
     interactive_timeout_seconds: int | None = Field(default=None, ge=5, le=60)
     export_link_days: int | None = Field(default=None, ge=1, le=30)
     max_export_rows: int | None = Field(default=None, ge=1000, le=1_000_000)
 
 
+# The stored code as the API's choice (an unknown code reads as Monday, never a 500).
+_WEEK_STARTS: dict[str, Literal["monday", "sunday", "saturday"]] = {
+    "monday": "monday",
+    "sunday": "sunday",
+    "saturday": "saturday",
+}
+
+
 def _settings_out(row: ReportSettings) -> ReportSettingsOut:
     return ReportSettingsOut(
-        week_start="sunday" if row.week_start == "sunday" else "monday",
+        week_start=_WEEK_STARTS.get(row.week_start, "monday"),
         interactive_timeout_seconds=row.interactive_timeout_seconds,
         export_link_days=row.export_link_days,
         max_export_rows=row.max_export_rows,

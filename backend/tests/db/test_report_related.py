@@ -20,6 +20,7 @@ from app.core.errors import PermissionDenied
 from app.core.tenancy import TenantContext
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.service.compiler import compile_report
+from app.modules.analytics.service.related import relation_of
 from app.modules.analytics.service.runner import resolve_provider
 from app.shared.reporting import (
     ProjectionField,
@@ -181,3 +182,28 @@ async def test_d180_masked_names_are_refused_as_not_permitted(reports: World) ->
     with pytest.raises(PermissionDenied) as refused:
         compile_report(definition, source, now=datetime.now(UTC), zone="UTC")
     assert refused.value.instance_code == "field_not_permitted"
+
+
+async def test_a_survey_source_offers_no_related_fields_and_refuses_one(reports: World) -> None:
+    """Lane B's pin (#803, with D-210): survey sources declare no relations, so no related field
+    reaches anonymous results; a definition naming one is refused as unknown before any query.
+    """
+    world, a = reports, reports.a
+    policy = world.app.state.policy
+    async with policy.database.tenant_session(TenantContext(a.tenant)) as session:
+        subject = await policy.compile(session, a.tenant, a.admin)
+        for entity in ("survey_invite", "survey_response", "survey_answer"):
+            source = await resolve_provider(entity, subject).source(session, subject)
+            assert source.relations == (), entity
+            assert not source.joins, entity
+            assert not any(relation_of(name) for name in source.fields.fields), entity
+    for field in ("requester.name", "technician.name", "group.id", "tasks.count"):
+        refused = await world.call(
+            "POST",
+            "/reports/run",
+            a,
+            a.admin,
+            json={"definition": {"entity": "survey_response", "group_by": [{"field": field}]}},
+            headers=CONSOLE,
+        )
+        assert refused.status_code == 422, (field, refused.text)

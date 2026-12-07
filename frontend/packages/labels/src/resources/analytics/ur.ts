@@ -646,6 +646,12 @@ export const ur: LabelResource = {
   'report_export_problem.storage_not_configured': 'فائل اسٹوریج سیٹ نہیں ہے۔ اپنے منتظم سے پوچھیں۔',
   'report_export_problem.storage_unavailable':
     'فائل اسٹوریج تک رسائی نہیں ہو سکی۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
+  'report_export_problem.survey_filter_limited':
+    'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_export_problem.survey_one_grouping':
+    'اس میں ایک سے زیادہ گروپ بندی ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_export_problem.survey_one_required':
+    'یہ ایک سے زیادہ سروے کا احاطہ کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_export_status.expired': 'میعاد ختم',
   'report_export_status.failed': 'ناکام',
   'report_export_status.ready': 'تیار',
@@ -730,11 +736,18 @@ export const ur: LabelResource = {
   'report_schedule_result.report_removed': 'رپورٹ حذف ہو گئی یا اب اس کے مالک کے ساتھ شیئر نہیں۔',
   'report_schedule_result.report_timeout': 'رپورٹ بنانے میں بہت وقت لگا۔',
   'report_schedule_result.sent': 'بھیج دیا گیا',
+  'report_schedule_result.survey_filter_limited':
+    'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_schedule_result.survey_one_grouping':
+    'اس میں ایک سے زیادہ گروپ بندی ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_schedule_result.survey_one_required':
+    'یہ ایک سے زیادہ سروے کا احاطہ کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_schedule_result.too_many_failures': 'مسلسل 3 ناکام کوششوں کے بعد روک دیا گیا۔',
   'report_schedule_status.active': 'فعال',
   'report_schedule_status.finished': 'مکمل',
   'report_schedule_status.paused': 'روکا ہوا',
   'report_week_start.monday': 'پیر',
+  'report_week_start.saturday': 'ہفتہ',
   'report_week_start.sunday': 'اتوار',
   'reports.add_to_dashboard': 'ڈیش بورڈ میں شامل کریں',
   'reports.add_to_dashboard_none':

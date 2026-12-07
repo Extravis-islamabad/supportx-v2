@@ -322,7 +322,32 @@ class _SurveySource:
             closed_on=self._closed_on,
             # Lane B's #725 review: boundaries in the tenant's zone, never the caller's.
             zone=(await organization.regional_defaults(session, None)).time_zone,
+            # D-210 (Haider, 2026-12-07): besides dates, a report filters on the survey only;
+            # an answer value adds up within its question ("<survey>:<question>:<code>").
+            filter_fields=frozenset({SURVEY}),
+            partitions={SURVEY_ANSWER: _question_of},
+            default_pin=await _latest_survey(session),
         )
+
+
+async def _latest_survey(session: AsyncSession) -> str | None:
+    """The tenant's most recent published survey still in use: a built-in report opens on it."""
+    latest = await session.scalar(
+        select(SurveyDefinition.id)
+        .where(
+            SurveyDefinition.published_version.is_not(None),
+            SurveyDefinition.retired_at.is_(None),
+            SurveyDefinition.deleted_at.is_(None),
+        )
+        .order_by(SurveyDefinition.created_at.desc(), SurveyDefinition.id.desc())
+        .limit(1)
+    )
+    return str(latest) if latest is not None else None
+
+
+def _question_of(key: Any) -> Any:  # noqa: ANN401 - a grouping key from the database
+    """The question an answer value belongs to (its "<survey>:<question>" part)."""
+    return key.rsplit(":", 1)[0] if isinstance(key, str) else key
 
 
 SOURCES = (

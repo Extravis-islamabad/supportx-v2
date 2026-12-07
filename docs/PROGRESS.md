@@ -463,8 +463,10 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     object-storage node-loss test (`make cluster-ha-objects-node-loss`) stops the node with the
     raft leader and a volume server. External S3 stays supported. Moving a single-copy install
     is a documented rclone copy ([deployment.md](deployment.md), Profiles). Still open: the
-    file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
-    usage statistics (its golden file unchanged here; fix in its own PR).
+    file-store backup (audit gap #1). Done (lane B, 2026-12-07, branch
+    `fix/seaweedfs-no-usage-stats`): the single-node `weed server` no longer sends SeaweedFS's
+    anonymous usage statistics (`-master.telemetry=false`, as the HA masters); chart-lint checks
+    both profiles and that no profile names a telemetry URL.
 - [ ] **R1: PG primary node-loss failover (lane B, 2026-12-06, branch `fix/pg-failover-ha`).**
   The HA smoke step "Losing the node with PostgreSQL's primary keeps a signed-in session
   writing" failed in nightlies **45407944540** (11-24) and **47020531675** (12-03). Causes: the
@@ -4480,6 +4482,13 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   filter left without a value, or the server's own reason for refusing the definition (a busy
   queue or a slow run never blocks saving). The 1M-incident 2 s target stays with RPT-066's k6
   run on the seeded perf DB.
+- D-210 (2026-12-07, lane C; Haider's answer to open item 56, closed): where D-202 applies, a
+  report on anonymous survey results pins exactly one survey (lane B's #800 review), has one
+  grouping (a matrix is refused) and filters otherwise on dates only, refused with a reason
+  before any query in every path (run, records,
+  export, schedule, saved report, widget); saved definitions are never changed. No part of a
+  result (all of it, or an answer value's question) keeps exactly one withheld group: its next
+  smallest goes too. The built-in answers report groups by the answer value alone. No migration.
 - S6a (2026-12-07, lane C; REQ-RPT-025 AC1, ADR-056; plan approved by the coordinator, lane B
   blocks): related records' fields in reports, one hop ("requester.name", "group.id",
   "department.site_id"). Analytics widens every source (the one place each path takes it) with

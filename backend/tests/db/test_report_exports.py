@@ -325,6 +325,43 @@ async def test_d041_report_settings_are_editable_by_admins_and_shape_weeks(repor
     assert len(audit) == 4
 
 
+async def test_req_rpt_028_ac2_a_saturday_week_starts_on_saturday(reports: World) -> None:
+    world = reports
+    a = world.a
+    version = (await world.call("GET", "/reports/settings", a, a.admin)).json()["version"]
+    changed = await world.call(
+        "PATCH",
+        "/reports/settings",
+        a,
+        a.admin,
+        json={"week_start": "saturday"},
+        headers={**CONSOLE, "If-Match": f'"{version}"'},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["week_start"] == "saturday"
+    # A Wednesday incident counts in the week that starts on the Saturday before it.
+    item = await world.create(a, a.admin)
+    await world.sql(
+        "UPDATE work_items SET created_at = '2026-10-21T10:00:00+00' WHERE id = $1",
+        uuid.UUID(item["id"]),
+    )
+    weeks = await test_reports_api.ran(
+        world,
+        a,
+        a.admin,
+        filter={
+            "field": "created_at",
+            "op": "between",
+            "value": ["2026-10-17T00:00:00Z", "2026-10-24T00:00:00Z"],
+        },
+        group_by=[{"field": "created_at", "bucket": "week"}],
+    )
+    assert [r["keys"][0][:10] for r in weeks["rows"]] == ["2026-10-17"]  # a Saturday
+    assert weeks["rows"][0]["values"] == [1]
+    drilled = await test_reports_api.listed(world, a, a.admin, weeks["rows"][0]["drill"])
+    assert len(drilled) == 1
+
+
 async def test_categories_are_named_by_their_full_path_like_the_screens(
     exporting: tuple[World, MemoryStorage], migrated_db: ThrowawayDatabase
 ) -> None:
