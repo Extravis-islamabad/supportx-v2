@@ -1241,6 +1241,7 @@ export const ar: LabelResource = {
   'profile.time_zone_help': 'تُستخدم لعرض التواريخ والأوقات، مثل Asia/Dubai.',
   'profile.title': 'ملفي الشخصي',
   'profile.who': 'أنت',
+  'readiness_check.database_locale': 'إعدادات النصوص في قاعدة البيانات',
   'readiness_check.event_consumers': 'معالجة الأحداث',
   'readiness_check.malware_signatures': 'تواقيع الفيروسات',
   'readiness_check.nats': 'ناقل الرسائل',

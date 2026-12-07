@@ -878,6 +878,8 @@ export const en = {
   'reports.records_total_capped_other': 'More than {{count}} records',
   'reports.records_total_one': '{{count}} record',
   'reports.records_total_other': '{{count}} records',
+  // A related record's field (ADR-056): "Requester: Name".
+  'reports.related_field': '{{relation}}: {{field}}',
   'reports.reset': 'Reset',
   'reports.resume': 'Resume',
   'reports.save': 'Save',

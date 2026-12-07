@@ -35,6 +35,7 @@ from app.modules.analytics.domain.definition import (
 )
 from app.modules.analytics.domain.measures import MeasureKind, MeasureSpec
 from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
+from app.modules.analytics.service import related
 from app.modules.analytics.service.compiler import (
     CompiledGroup,
     CompiledReport,
@@ -167,7 +168,8 @@ class _WithPeople:
 
     async def source(self, session: AsyncSession, subject: Any) -> ReportingSource:  # noqa: ANN401 - identity_access.Subject, as the port
         found = await self.inner.source(session, subject)
-        return replace(found, people=people_access(subject))
+        # ADR-056: the related records' fields this subject may see, on every report path.
+        return await related.widen(session, subject, replace(found, people=people_access(subject)))
 
 
 def people_access(subject: Subject) -> PeopleAccess:

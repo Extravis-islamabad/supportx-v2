@@ -960,6 +960,7 @@ describe('Reports', () => {
         };
         const heat = {
           ...RESULT,
+          drill_by_cell: true, // the server's word: rows drill by their cell
           groups: [
             { ...CREATED, bucket: 'day_of_week' },
             { ...CREATED, bucket: 'hour_of_day' },
@@ -1412,5 +1413,109 @@ describe('Reports › grouped by catalog item', () => {
     });
     expect(table.textContent).toContain('Old phone');
     expect(table.textContent).toContain('قيمة غير معروفة');
+  });
+});
+
+// Reports S6a (ADR-056): a related record's field, grouped. The column says whose field it is,
+// and a name (TEXT) is shown as it is, in its own direction, never as an unknown code.
+describe('Reports › grouped by a related field', () => {
+  afterEach(() => {
+    restore();
+  });
+  const NAME_GROUP = {
+    field: 'requester.name',
+    kind: 'text',
+    label_prefix: null,
+    reference: null,
+    bucket: null,
+  };
+  const BY_REQUESTER = {
+    ...RESULT,
+    groups: [NAME_GROUP],
+    rows: [
+      { keys: ['سارة أحمد'], values: [3], drill: null },
+      { keys: ['Sam Lee'], values: [2], drill: null },
+      { keys: [null], values: [1], drill: null },
+    ],
+    totals: [6],
+  };
+  const RELATED = {
+    'POST /api/v1/reports/run': { body: BY_REQUESTER },
+    'GET /api/v1/reports/entities/incident': {
+      body: {
+        ...ENTITY,
+        fields: [
+          ...ENTITY.fields,
+          {
+            name: 'requester.name',
+            type: 'string',
+            values: [],
+            multiple: false,
+            dimension: NAME_GROUP,
+            relation_label: 'relation.requester',
+            field_label: 'report_field.name',
+          },
+        ],
+      },
+    },
+  };
+
+  beforeEach(() => {
+    window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
+  });
+
+  it('names the column by its relation and shows each name as it is', async () => {
+    api({ me: fakeSession(), routes: routes(RELATED) });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain('Requester: Name');
+    });
+    expect(table.textContent).toContain('Sam Lee');
+    expect(table.textContent).toContain('Not set'); // no requester, or one this viewer may not see
+    expect(table.textContent).not.toContain('Unknown value');
+  });
+
+  it("drills a row by its cell, as the server says, never to the entity's list", async () => {
+    const fake = api({
+      me: fakeSession(),
+      routes: routes({
+        ...RELATED,
+        'POST /api/v1/reports/run': { body: { ...BY_REQUESTER, drill_by_cell: true } },
+        'POST /api/v1/reports/records': {
+          body: {
+            fields: ['display_id'],
+            headers: ['ID'],
+            records: [{ id: 'r9', cells: ['INC-9'] }],
+            total: 1,
+            total_capped: false,
+            next_cursor: null,
+            list_path: 'incidents',
+          },
+        },
+      }),
+    });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain('Sam Lee');
+    });
+    fireEvent.click(within(table).getByText('Sam Lee'));
+    await screen.findByText('INC-9');
+    const asked = fake.find('POST', '/api/v1/reports/records').at(-1);
+    expect((asked?.body as { cell: unknown }).cell).toEqual(['Sam Lee']);
+    expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0); // never the list (lane A, #803)
+  });
+
+  it('keeps an Arabic name in its own direction (RTL)', async () => {
+    api({ me: fakeSession({ locale: 'ar' }), routes: routes(RELATED) });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain('سارة أحمد');
+    });
+    const name = [...table.querySelectorAll('bdi')].find((b) => b.textContent === 'سارة أحمد');
+    expect(name?.getAttribute('dir')).toBe('auto');
+    expect(table.textContent).toContain('Sam Lee');
   });
 });

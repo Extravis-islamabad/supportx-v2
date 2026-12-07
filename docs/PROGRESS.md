@@ -4497,6 +4497,17 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   export, schedule, saved report, widget); saved definitions are never changed. No part of a
   result (all of it, or an answer value's question) keeps exactly one withheld group: its next
   smallest goes too. The built-in answers report groups by the answer value alone. No migration.
+- S6a (2026-12-07, lane C; REQ-RPT-025 AC1, ADR-056; plan approved by the coordinator, lane B
+  blocks): related records' fields in reports, one hop ("requester.name", "group.id",
+  "department.site_id"). Analytics widens every source (the one place each path takes it) with
+  what the owners' projections offer the viewer, and LEFT-joins a relation only when a definition
+  names it, on the owner's `visible_rows`: a related row the viewer may not see reads exactly as
+  none (the "Not set" bucket, never found by a filter). A field the owner withholds (D-180 masked
+  names, ADR-047) is refused as not permitted; a deeper path is unknown. Person relations count in
+  DSH-040's per-person check. A related grouping drills by its cell. New `DimensionKind.TEXT`
+  (a name shown as it is; an allow-list test keeps codes out). The builder names them "Requester:
+  Name". S6b next: measures per record over MANY relations (tasks, CIs, assets); "one row per
+  task" waits for a task source.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.
@@ -4533,6 +4544,14 @@ Branch `feat/wp-027-search`. REQ-INC-085.
   - search in the incidents list (WP-020d, lane A) can switch from the `contains` filter to the
     port;
   - custom-field text joins the vector in WP-026 (lane A, migration 0021).
+  - 2026-12-07 (nightly search.spec:40): cluster installs inherited CloudNativePG's `C` ctype, so
+    pg_trgm saw no Arabic or Urdu letters. Fixed: the database is created with `C.UTF-8`, `/ready`
+    warns on `C`/`POSIX`, and tests/db/test_text_locale.py pins it (existing installs: fresh
+    cluster and logical restore only, docs/deployment.md "Upgrade notes");
+  - **known gap:** an indefinite Arabic plural typed against a definite singular ("طابعات" for
+    "الطابعة") is not found. The stemmer gives "طابعا" against "طابعه", and the trigram score is
+    under 0.5. `KNOWN_ARABIC_GAPS` in tests/db/test_search_api.py lists it. Lane C's idea: on the trigram side, after stemming,
+    fold the plural ending ـات to ـه.
 
 ### [x] WP-022 — Files and safe attachments (lane B; D-082; ADR-028; done 2026-10-26, 3 sessions)
 Plan: ~/Desktop/wp-022-plan.md (approved with D-082). Branch `feat/wp-022-files`.
