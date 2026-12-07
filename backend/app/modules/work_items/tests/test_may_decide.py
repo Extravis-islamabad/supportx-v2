@@ -5,32 +5,35 @@ the subject of a deactivated person keeps their id (lane B's finding, 2026-12-07
 """
 
 import uuid
-from types import MappingProxyType, SimpleNamespace
+from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from app.modules.identity_access import Subject
-from app.modules.identity_access.domain.policy import Grant
 from app.modules.work_items.domain import approvals as rules
 from app.modules.work_items.domain.types import SERVICE_REQUEST
 from app.modules.work_items.service.access import APPROVE
 from app.modules.work_items.service.approvals import _may_decide
 
-TENANT = uuid.uuid4()
 ME = uuid.uuid4()
 
 
-def _subject(*, active: bool = True, permissions: tuple[str, ...] = ()) -> Subject:
-    grants = {key: (Grant("all"),) for key in permissions}
-    return Subject(
-        tenant_id=TENANT,
-        user_id=ME,
-        role_keys=frozenset(),
-        is_tenant_admin=False,
-        grants=MappingProxyType(grants),
-        active=active,
-    )
+@dataclass(frozen=True)
+class _Subject:
+    """What _may_decide reads of identity_access's Subject (its id, `active` and `holds`); a
+    stand-in, as modules import only each other's package root (import-linter)."""
+
+    user_id: uuid.UUID
+    active: bool
+    permissions: frozenset[str]
+
+    def holds(self, permission: str) -> bool:
+        return permission in self.permissions
+
+
+def _subject(*, active: bool = True, permissions: tuple[str, ...] = ()) -> Any:  # noqa: ANN401 - the stand-in, typed as the Subject it replaces
+    return _Subject(user_id=ME, active=active, permissions=frozenset(permissions))
 
 
 def _row(**kind: Any) -> Any:  # noqa: ANN401 - a stand-in for WorkItemApproval's fields read here
