@@ -315,6 +315,18 @@ CURATED: tuple[WidgetTemplate, ...] = (
         measures=["mean_time_to_resolve"],
         chart="bar",
     ),
+    # Busy hours (REQ-RPT-028 AC3, REQ-DSH-044): one time grouped twice, weekday by hour, in the
+    # viewer's zone; the dashboard draws this shape as a heatmap.
+    _chart(
+        "busy_hours",
+        TIME,
+        filter={"field": "created_at", "op": "last_n_days", "value": 30},
+        group_by=[
+            {"field": "created_at", "bucket": "day_of_week"},
+            {"field": "created_at", "bucket": "hour_of_day"},
+        ],
+        chart="matrix",
+    ),
     # SLA (REQ-RPT-016's measures on REQ-SLA-039's fields; D-114's planned entries made real).
     _kpi("sla_breached", "count", filter=_SLA_BREACHED_OPEN),
     _kpi("sla_at_risk", "count", filter=_SLA_AT_RISK),

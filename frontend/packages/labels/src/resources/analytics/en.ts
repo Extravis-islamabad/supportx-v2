@@ -32,6 +32,9 @@ export const en = {
   'dashboard_widget.backlog_trend': 'Backlog trend',
   'dashboard_widget.backlog_trend.description':
     'Incidents still open at the end of each week, the last 90 days.',
+  'dashboard_widget.busy_hours': 'Busy hours',
+  'dashboard_widget.busy_hours.description':
+    'Incidents received by weekday and hour of the day, the last 30 days, in your time zone.',
   'dashboard_widget.change_emergency_share': 'Emergency changes',
   'dashboard_widget.change_emergency_share.description':
     'Share of changes raised in the last 90 days that took the emergency path.',
@@ -199,6 +202,9 @@ export const en = {
   'dashboards.group_removed': 'Group removed',
   'dashboards.group_shared': 'Shared with me',
   'dashboards.group_shared_empty': 'Nobody has shared a dashboard with you yet.',
+  'dashboards.heatmap_blank': 'no figure',
+  'dashboards.heatmap_cell': '{{day}}, {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} by weekday and hour of the day',
   'dashboards.is_home': 'Your home',
   'dashboards.last_days_one': 'Last day',
   'dashboards.last_days_other': 'Last {{count}} days',
