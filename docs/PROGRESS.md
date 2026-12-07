@@ -463,8 +463,10 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     object-storage node-loss test (`make cluster-ha-objects-node-loss`) stops the node with the
     raft leader and a volume server. External S3 stays supported. Moving a single-copy install
     is a documented rclone copy ([deployment.md](deployment.md), Profiles). Still open: the
-    file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
-    usage statistics (its golden file unchanged here; fix in its own PR).
+    file-store backup (audit gap #1). Done (lane B, 2026-12-07, branch
+    `fix/seaweedfs-no-usage-stats`): the single-node `weed server` no longer sends SeaweedFS's
+    anonymous usage statistics (`-master.telemetry=false`, as the HA masters); chart-lint checks
+    both profiles and that no profile names a telemetry URL.
 - [ ] **R1: PG primary node-loss failover (lane B, 2026-12-06, branch `fix/pg-failover-ha`).**
   The HA smoke step "Losing the node with PostgreSQL's primary keeps a signed-in session
   writing" failed in nightlies **45407944540** (11-24) and **47020531675** (12-03). Causes: the

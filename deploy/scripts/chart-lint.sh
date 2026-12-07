@@ -360,6 +360,12 @@ grep -q "selfSigned" <<<"$OWN" && { echo "internalTls: with your own issuer the 
 grep -q "secretName: corp-ca, items" <<<"$OWN" || { echo "internalTls: pods must trust caSecret" >&2; exit 1; }
 echo "transport: Valkey and NATS TLS in the HA profiles, the internal CA's key in no pod; own issuer works"
 
+# No SeaweedFS usage statistics to the internet (§1.2): every bundled master opts out, the
+# single-node `weed server` (-master.telemetry=false) and the HA masters (-telemetry=false).
+grep -q -- '- -master.telemetry=false' "$OUT/single-node.yaml" || { echo "single-node: SeaweedFS must not report usage statistics" >&2; exit 1; }
+grep -q -- '- -telemetry=false' "$OUT/ha.yaml" || { echo "ha: SeaweedFS masters must not report usage statistics" >&2; exit 1; }
+grep -q 'telemetry.url' "$OUT"/*.yaml && { echo "no SeaweedFS telemetry URL in any profile" >&2; exit 1; }
+
 # Air-gapped AI (AI-005, D-197): with ai.weights.source=bundle every model server's weights come
 # from the read-only bundle volume, never a download, and the model servers get no egress; the
 # chart refuses a bundle source without its volume, and an unknown source.
