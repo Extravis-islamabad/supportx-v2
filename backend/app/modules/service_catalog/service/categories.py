@@ -25,6 +25,7 @@ from app.modules.service_catalog.domain.catalog import (
 from app.modules.service_catalog.domain.items import name_problems
 from app.modules.service_catalog.events import ServiceCategoryChanged
 from app.modules.service_catalog.infra.models import CatalogItem, ServiceCategory
+from app.modules.service_catalog.service import audiences
 from app.modules.service_catalog.service.common import invalid, is_staff, require_manage
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
@@ -60,7 +61,9 @@ async def list_categories(session: AsyncSession, subject: Subject) -> list[Servi
     rows = sorted((await tree(session)).values(), key=lambda c: (c.sort_order, str(c.id)))
     if is_staff(subject):
         return rows
-    hidden = await hidden_ids(session)
+    # Disabled ones, and those whose audience (or an ancestor's) leaves them out (REQ-CAT-015).
+    viewer = await audiences.viewer_of(session, subject)
+    hidden = await hidden_ids(session) | await audiences.hidden_categories(session, viewer)
     return [row for row in rows if row.id not in hidden]
 
 
@@ -93,6 +96,13 @@ async def _check_parent(
     problems = category_problems(category_id, parent_id, {k: v.parent_id for k, v in rows.items()})
     if problems:
         raise invalid(problems)
+
+
+async def record_category_change(
+    session: AsyncSession, row: ServiceCategory, changes: list[Change], *, source: Source
+) -> None:
+    """History and the changed event of a category change made elsewhere (its audience)."""
+    await _emit(session, row, changes, kind="updated", source=source)
 
 
 async def _emit(

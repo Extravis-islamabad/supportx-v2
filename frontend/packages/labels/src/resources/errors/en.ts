@@ -13,6 +13,10 @@ export const en = {
   'errors.action_link_sign_in_required': 'Sign in to approve or reject this request.',
   'errors.action_link_stale': 'The request changed since this link was sent. Open it in the app.',
   'errors.action_link_used': 'This link has already been used.',
+  'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
+  'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
+  'errors.ai_output_unsafe':
+    "The AI's answer was withheld: it did not pass the check for harmful content. Try again, or write it yourself.",
   'errors.alias_not_found': 'No record you can open has this number now.',
   'errors.already_known_error': '{{display_id}} is already a known error.',
   'errors.already_major': '{{display_id}} is already a major incident.',
@@ -99,16 +103,30 @@ export const en = {
     "This asset is retired or disposed, so it can't be handed over.",
   'errors.asset_has_components':
     'It has fitted components ({{count}}): detach them or dispose of them too.',
+  'errors.asset_import_cell_too_long': 'A cell in row {{detail}} is longer than 5,000 characters.',
   'errors.asset_import_exists': 'A record with this key already exists, and the import only adds.',
+  'errors.asset_import_file_empty': 'The file has no rows to import.',
   'errors.asset_import_file_not_readable': 'Use a CSV file or an Excel workbook ({{xlsx}}).',
   'errors.asset_import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
   'errors.asset_import_file_too_large': 'The file is larger than {{max_mb}} MB.',
   'errors.asset_import_file_unsafe':
     'The workbook unpacks to far more than its size, so it was not opened.',
+  'errors.asset_import_mapping_columns':
+    'The file has {{expected}} columns, but {{found}} were matched. Choose the file again.',
+  'errors.asset_import_mapping_duplicate':
+    'Column {{column}} is matched to a field another column already fills.',
+  'errors.asset_import_mapping_invalid':
+    'The column matching could not be read. Match the columns again.',
+  'errors.asset_import_mapping_required': 'Match a column to each required field.',
+  'errors.asset_import_mapping_unknown_field':
+    'Column {{column}} is matched to a field this import cannot fill.',
   'errors.asset_import_match_invalid': 'This kind of file cannot be matched that way.',
+  'errors.asset_import_no_header': 'The first row must name the columns.',
   'errors.asset_import_no_match': 'No record matches this row, and the import only updates.',
   'errors.asset_import_not_checked': 'Only a checked file can be imported. Check it again.',
   'errors.asset_import_not_found': 'This import was not found.',
+  'errors.asset_import_too_many_columns': 'The file has more than 40 columns.',
+  'errors.asset_import_too_many_rows': 'More than {{max_rows}} rows. Split the file.',
   'errors.asset_label_job_not_found': "These labels don't exist, or someone else asked for them.",
   'errors.asset_label_job_not_ready': 'The labels are not ready to download.',
   'errors.asset_label_print_not_found': 'That print is no longer in the label history.',
@@ -124,12 +142,18 @@ export const en = {
   'errors.asset_link_exists': 'These two assets are already linked that way.',
   'errors.asset_link_not_found': 'That link no longer exists.',
   'errors.asset_loan_not_found': 'That loan is closed or no longer exists.',
-  'errors.asset_merge_booked': '{{asset}} is booked ahead. Cancel the booking before merging.',
+  'errors.asset_merge_booking_clash':
+    '{{asset}} is already booked from {{starts_at}} to {{ends_at}}, the same time as a loan or booking that would move to it. Change that booking before merging.',
+  'errors.asset_merge_both_on_loan':
+    '{{asset}} and {{merged}} are both on loan. Take one of them back before merging.',
+  'errors.asset_merge_loan_clash':
+    '{{asset}} is on loan {{loan}} until {{ends_at}}, the same time as a booking that would move to it. Change that booking or take the asset back before merging.',
   'errors.asset_merge_nested': 'One of these assets is fitted to the other. Take it out first.',
-  'errors.asset_merge_on_loan': '{{asset}} is on loan. Take it back before merging.',
   'errors.asset_merge_same': 'Choose two different assets.',
   'errors.asset_merge_site_not_managed':
     'You do not manage assets at both sites, so these cannot be merged.',
+  'errors.asset_merge_survivor_held':
+    '{{asset}} is already held by someone else. Take it back from them first, or keep the other asset.',
   'errors.asset_merged': 'This asset was merged into another one.',
   'errors.asset_move_not_allowed': "This asset can't move to that state from where it is now.",
   'errors.asset_move_not_allowed_through_ticket':
@@ -208,6 +232,7 @@ export const en = {
   'errors.cancellation_already_asked':
     'You have already asked to cancel this. The team will decide.',
   'errors.cancellation_request_not_found': 'There is no ask to cancel waiting on this record.',
+  'errors.cannot_block_own_sign_in': 'You cannot block your own sign-in.',
   'errors.cannot_deactivate_self': 'You cannot deactivate yourself.',
   'errors.cannot_publish': 'This announcement cannot be published yet.',
   'errors.cannot_stop_own_sign_in': 'You cannot stop your own sign-in.',
@@ -254,6 +279,8 @@ export const en = {
     'Changing the base currency needs a confirmation: amounts already recorded stay in the old one.',
   'errors.custom_field_entity_not_found':
     'Custom fields are not available for this kind of record.',
+  'errors.custom_field_in_automation':
+    "This field can't be made sensitive while automation uses it: {{names}} (in all {{total}}). Remove it from those rules first.",
   'errors.custom_field_in_use':
     'Records hold values in this field. Retire it to keep it on old records, or remove it: old values stay in the history.',
   'errors.custom_field_limit_reached':
@@ -355,6 +382,19 @@ export const en = {
   'errors.field.action_not_offered': 'This kind of record cannot take this action.',
   'errors.field.address_not_allowed':
     "This server address can't be used. Use the mail server's public name.",
+  'errors.field.ai_mask_pattern_backreference': 'Back-references such as \\1 are not allowed.',
+  'errors.field.ai_mask_pattern_empty': 'Enter a pattern.',
+  'errors.field.ai_mask_pattern_invalid': 'This is not a valid regular expression.',
+  'errors.field.ai_mask_pattern_matches_empty': 'The pattern must not match empty text.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'A repeated part cannot hold another repeat, a choice (|) or a group, such as (a+)+ or (a|b)+: it can be very slow.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'A counted repeat can be at most 64, such as {1,64}.',
+  'errors.field.ai_mask_pattern_too_long': 'A pattern can be at most 200 characters.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'Use at most one open-ended repeat (*, + or {n,}); give the others a limit, such as {1,20}.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'Look-behind and inline flags such as (?i) are not allowed.',
   'errors.field.already_has_parent': 'That incident already has a parent; remove it there first.',
   'errors.field.already_linked': 'These records are already linked.',
   'errors.field.announcement_message_required': 'Write the message people will see.',
@@ -422,10 +462,15 @@ export const en = {
   'errors.field.asset_type_not_consumable': 'Choose a consumable product type.',
   'errors.field.assignment_from_identity_provider':
     "This access comes from a group mapping. It changes when the person's group changes, or when an admin removes the mapping.",
+  'errors.field.audience_principal_unknown':
+    'This site, department, group, role or person no longer exists.',
+  'errors.field.audience_rule_duplicate': 'This rule is already in the list.',
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
   'errors.field.automation_action_needs_manage':
     'Only someone who manages all automation can add this step: it can reach beyond this kind of record.',
+  'errors.field.automation_field_sealed':
+    "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',
@@ -449,6 +494,8 @@ export const en = {
     'You already asked for this within its limit ({{limit}} in {{days}} days): see {{earlier}}.',
   'errors.field.catalog_item_limit_reached_unnamed':
     "This item can't be requested for this person right now.",
+  'errors.field.catalog_item_not_for_person':
+    "This item isn't available to the person you're requesting for.",
   'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',
@@ -457,6 +504,8 @@ export const en = {
   'errors.field.category_loop':
     'A category cannot sit inside itself or one of its own subcategories.',
   'errors.field.category_not_found': 'This category does not exist.',
+  'errors.field.cell_does_not_match':
+    "This cell doesn't match the report's groupings. Open it again from the report.",
   'errors.field.certificate_key_mismatch': 'The private key does not belong to this certificate.',
   'errors.field.certificate_not_valid_now': 'The certificate has expired or is not valid yet.',
   'errors.field.certificate_unreadable': 'The certificate cannot be read: paste it in PEM format.',
@@ -474,6 +523,8 @@ export const en = {
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
   'errors.field.code_taken': 'Another one already uses this code.',
+  'errors.field.column_not_sortable':
+    "Records can't be sorted by this column, as it can hold several values.",
   'errors.field.comment_required': 'Add a comment: this item requires one.',
   'errors.field.condition_not_supported': 'Rules are not available for this permission yet.',
   'errors.field.confirm_name_mismatch': "Type the field's name exactly as it is shown.",
@@ -613,6 +664,7 @@ export const en = {
     'Following groups works with OpenID Connect set-ups only for now.',
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
+  'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",
   'errors.field.invalid_choice': 'This is not one of the allowed values.',
   'errors.field.invalid_code': 'Use letters, digits, dots, dashes or underscores (up to 50).',
   'errors.field.invalid_colour': 'Choose a colour such as #1677ff.',
@@ -688,6 +740,13 @@ export const en = {
   'errors.field.mapping_source_not_found':
     'That directory or single sign-on set-up no longer exists.',
   'errors.field.matrix_incomplete': 'Every impact and urgency pair needs a priority.',
+  'errors.field.matrix_needs_two_groupings':
+    'A matrix needs two groupings: one for its rows and one for its columns.',
+  'errors.field.matrix_no_limit':
+    "A matrix shows every row and column, so it can't keep only the top few.",
+  'errors.field.matrix_not_for_flow': "A flow report can't be shown as a matrix.",
+  'errors.field.matrix_too_wide':
+    'A matrix shows up to {{max}} columns. Swap its rows and columns, or narrow the filter.',
   'errors.field.measure_not_available': 'This measure is not available yet.',
   'errors.field.message_required': 'Write the message in English at least.',
   'errors.field.mfa_grace_out_of_range': 'Use between {{min}} and {{max}} days.',
@@ -699,6 +758,8 @@ export const en = {
   'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_link_template_invalid':
+    "Enter an address on this connection's MonetX (the same host and port), starting with https:// or http://, with no user name in it and only the placeholder shown.",
   'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
   'errors.field.monitoring_policy_template_required':
     'Choose the incident template before enabling the policy.',
@@ -881,8 +942,16 @@ export const en = {
     'At most three support accesses can be open at once. End one first.',
   'errors.field.support_ip_list_too_long': 'List at most 20 addresses or ranges.',
   'errors.field.support_text_too_long': 'This is too long.',
+  'errors.field.survey_dates_whole_weeks':
+    'Anonymous survey results count only finished weeks: filter dates by last week, this month or last month, and group dates by week, month, quarter or year. This week shows once it is over.',
   'errors.field.survey_definition_conflict':
     'Another enabled survey already serves this record type.',
+  'errors.field.survey_filter_limited':
+    'Reports on anonymous survey results filter on one survey and by date only.',
+  'errors.field.survey_one_grouping':
+    'Reports on anonymous survey results have one grouping, so no two reports can be compared to reveal a hidden group.',
+  'errors.field.survey_one_required':
+    'Choose one survey: reports on anonymous survey results cover one survey at a time.',
   'errors.field.system_calendar_fixed':
     'Around the clock always counts every hour. Only its name can change.',
   'errors.field.target_amount_invalid': 'Enter a whole number from 1 to 100,000.',
@@ -1396,6 +1465,8 @@ export const en = {
   'errors.siem_destination_not_found': 'This destination no longer exists.',
   'errors.siem_destinations_limit': 'At most {{max}} destinations.',
   'errors.siem_rotation_open': 'A rotation is already under way: retire the old secret first.',
+  'errors.sign_in_blocked':
+    'An administrator has blocked your account here. Ask them if you think this is wrong.',
   'errors.sign_in_not_allowed': 'Sign-in is turned off for your account. Ask your administrator.',
   'errors.sign_in_unavailable':
     'Sign-in is temporarily unavailable. If you’re already signed in, you can keep working.',

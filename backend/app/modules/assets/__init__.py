@@ -52,6 +52,7 @@ from app.modules.assets.service import (
     erasure_mentions,
     notifications,
     person_data,
+    projection,
     reporting,
     type_tree,
 )
@@ -155,6 +156,7 @@ register_vendor_usage(assets_naming_vendor)
 # Assets in the reports library, with their states, product types and products named (lane C's
 # P6 review): at import, so the consumers worker that runs report exports has them too.
 reporting.register()
+projection.register()  # assets joinable in other modules' reports (ADR-056)
 access_criteria.register()  # what fine-grained access rules may narrow assets to (ADR-053)
 
 

@@ -20,8 +20,10 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.authorization import access_changed
 from app.core.database import after_commit
 from app.core.errors import Conflict, FieldError, PermissionDenied, ValidationFailed
+from app.modules.audit import RequestFacts
 from app.modules.identity_access.domain import erasure as erasure_rules
 from app.modules.identity_access.domain.identity import PERSON_TYPES, UserType
 from app.modules.identity_access.domain.people import (
@@ -35,8 +37,15 @@ from app.modules.identity_access.domain.people import (
     person_problems,
 )
 from app.modules.identity_access.domain.support_grants import SUPPORT_USER_TYPE
-from app.modules.identity_access.events import UserCreatedV3, UserStatusChanged, UserUpdated
+from app.modules.identity_access.events import (
+    UserCreatedV3,
+    UserSignInBlocked,
+    UserSignInUnblocked,
+    UserStatusChanged,
+    UserUpdated,
+)
 from app.modules.identity_access.infra.models import PersonErasure, Role, User, UserRole
+from app.modules.identity_access.service import api_keys
 from app.modules.identity_access.service.directory import (
     USER_RECORD_TYPE,
     UserRepository,
@@ -57,6 +66,7 @@ from app.modules.organization import (
     memberships,
     register_usage,
 )
+from app.shared.action_links import revoke_for_recipient
 from app.shared.events import record_event
 from app.shared.history import Change, Source, record_changes
 
@@ -100,6 +110,9 @@ class Placement:
     user_type: str | None = None
     active: bool = True  # an active, not deleted person (lane B review, #182)
     can_sign_in: bool = True
+    # Blocked in SupportX (D-209): still a person records may name and be raised for, but one who
+    # may not act. Approvals waiting on them move to the administrators.
+    sign_in_blocked: bool = False
 
     @property
     def vendor_support(self) -> bool:
@@ -533,7 +546,129 @@ async def deactivate(  # noqa: PLR0913 - the record, the version and who asks, e
         aggregate_version=updated.version,
     )
     await clear_links(session, user_id)  # a copied invite link stops working (REQ-SEC-021)
+    # Their e-mailed action links (approve or reject) stop working too, as on erasure: a decision
+    # re-checks the person now, and this makes a forwarded or old link open nothing at all.
+    await revoke_for_recipient(session, user_id)
     _end_after_commit(session, user_id, end_sessions)
+    return updated
+
+
+async def save_system(session: AsyncSession, current: User, values: Mapping[str, Any]) -> User:
+    """A change the system makes to a person (no If-Match): versioned, history `system`, live."""
+    return await _save(session, current, current.version, values, "system")
+
+
+MAX_BLOCK_REASON = 500  # migration 0236's check
+
+
+@dataclass(frozen=True)
+class Blocked:
+    """The blocked person, and what the block revoked with them (for the audit entry)."""
+
+    person: User
+    api_keys_revoked: int = 0
+    action_links_revoked: int = 0
+
+
+async def block_sign_in(  # noqa: PLR0913 - the record, the version, who asks and why, explicit
+    session: AsyncSession,
+    actor_id: uuid.UUID | None,
+    facts: RequestFacts,
+    user_id: uuid.UUID,
+    *,
+    reason: str,
+    expected_version: int,
+    end_sessions: EndSessions | None = None,
+) -> "Blocked":
+    """Disable in SupportX now (D-209): the person may not sign in or act here, from the commit.
+
+    SupportX's own block, enforced at sign-in and in every subject (policy.compile), so it holds
+    whatever the directory or Keycloak says, and a sync never lifts it. In the same transaction:
+    their API keys are revoked, their emailed action links and invite links stop working, and
+    the block event moves their pending approvals to the administrators. After the commit their
+    SupportX sessions end and their realtime connections close; their Keycloak sessions and
+    offline sessions are signed out by the sweep (`sign_in_block_sessions`), retried until done.
+    Blocking again changes nothing.
+    """
+    current = await _person(session, user_id)
+    if current.sign_in_blocked_at is not None:
+        return Blocked(await _save(session, current, expected_version, {}, "ui"))
+    if current.erased_at is not None:
+        raise Conflict(code="person_already_erased")
+    if user_id == actor_id:
+        raise PermissionDenied(code="cannot_block_own_sign_in")
+    clean = reason.strip()
+    if not clean:
+        raise _invalid([("reason", "required", {})])
+    if len(clean) > MAX_BLOCK_REASON:
+        raise _invalid([("reason", "too_long", {"max": MAX_BLOCK_REASON})])
+    if await holds_tenant_admin(session, user_id):
+        await guard_last_admin(session, user_id)  # never the last administrator
+    now = datetime.now(UTC)
+    updated = await _save(
+        session,
+        current,
+        expected_version,
+        {
+            "sign_in_blocked_at": now,
+            "sign_in_blocked_by": actor_id,
+            "sign_in_block_reason_text": clean,
+            # Only a person who has signed in has Keycloak sessions to end.
+            "sign_in_block_sessions_pending": current.external_subject is not None,
+            "sign_in_block_sessions_failed_at": None,
+        },
+        "ui",
+    )
+    # Compiled permissions of the tenant go stale at the commit in this process (as for a role
+    # change), and in the others when the saved person's event reaches the consumer (lane C).
+    access_changed(session)
+    keys = await api_keys.revoke_owner_keys(session, actor_id, facts, user_id, now)
+    links = await revoke_for_recipient(session, user_id)
+    await clear_links(session, user_id)  # a copied invite link stops working (REQ-SEC-021)
+    await record_event(
+        session,
+        UserSignInBlocked(user_id=user_id),
+        aggregate_id=user_id,
+        aggregate_version=updated.version,
+    )
+    _end_after_commit(session, user_id, end_sessions)
+    return Blocked(updated, api_keys_revoked=keys, action_links_revoked=links)
+
+
+async def allow_sign_in(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    *,
+    expected_version: int,
+) -> User:
+    """Lift SupportX's block (D-209). AD's own state, revoked keys and used links stay as they are.
+
+    Allowing again changes nothing for a person who is not blocked. Keycloak sign-outs still
+    pending stop being retried: there is nothing left to end once the person may sign in.
+    """
+    current = await _person(session, user_id)
+    if current.sign_in_blocked_at is None:
+        return await _save(session, current, expected_version, {}, "ui")
+    updated = await _save(
+        session,
+        current,
+        expected_version,
+        {
+            "sign_in_blocked_at": None,
+            "sign_in_blocked_by": None,
+            "sign_in_block_reason_text": None,
+            "sign_in_block_sessions_pending": False,
+            "sign_in_block_sessions_failed_at": None,
+        },
+        "ui",
+    )
+    access_changed(session)
+    await record_event(
+        session,
+        UserSignInUnblocked(user_id=user_id),
+        aggregate_id=user_id,
+        aggregate_version=updated.version,
+    )
     return updated
 
 
@@ -655,6 +790,7 @@ async def person_placement(session: AsyncSession, user_id: uuid.UUID | None) -> 
                 User.status,
                 User.deleted_at,
                 User.can_sign_in,
+                User.sign_in_blocked_at,
             ).where(User.id == user_id)
         )
     ).one_or_none()
@@ -671,6 +807,7 @@ async def person_placement(session: AsyncSession, user_id: uuid.UUID | None) -> 
         row.user_type,
         active=row.status == "active" and row.deleted_at is None,
         can_sign_in=bool(row.can_sign_in),
+        sign_in_blocked=row.sign_in_blocked_at is not None,
     )
 
 

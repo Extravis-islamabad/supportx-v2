@@ -8,6 +8,7 @@ the text and keeps the row, so usage and outcome reporting still work.
 """
 
 import uuid
+from collections.abc import Iterable
 from datetime import timedelta
 from typing import Literal
 
@@ -19,35 +20,74 @@ from app.core.config import Settings
 from app.core.database import Database
 from app.core.errors import NotFound
 from app.core.tenancy import TenantContext
-from app.modules.ai.infra.models import AiCall, AiSettings
+from app.modules.ai.events import AiCallLogged
+from app.modules.ai.infra.models import AiCall, AiCallPerson, AiSettings
 from app.modules.ai.service.settings import session_tenant
 from app.modules.audit import WORKER, record
 from app.modules.identity_access import Subject
 from app.shared.clock import system_clock
+from app.shared.events import record_event
 
 log = structlog.get_logger(__name__)
 
-Outcome = Literal["accepted", "edited", "discarded"]
+# REQ-AI-034 (WP-059a S4): `discarded` is the old word for `rejected`, kept for older clients.
+Outcome = Literal["accepted", "edited", "rejected", "ignored", "discarded"]
 
 
-async def record_call(session: AsyncSession, **fields: object) -> AiCall:
-    """Write one call; returns it (its ID goes back to the feature for the outcome)."""
-    call = AiCall(tenant_id=session_tenant(session), **fields)
+async def record_call(
+    session: AsyncSession, people: Iterable[uuid.UUID] = (), /, **fields: object
+) -> AiCall:
+    """Write one call and who it is about; returns it (its ID goes to the feature).
+
+    The log is told in the same transaction (rule b): the call's ID only.
+    """
+    tenant = session_tenant(session)
+    call = AiCall(tenant_id=tenant, **fields)
     session.add(call)
+    await session.flush()
+    for person in sorted(set(people)):
+        session.add(AiCallPerson(tenant_id=tenant, call_id=call.id, person_id=person))
+    await record_event(session, AiCallLogged(call_id=call.id), aggregate_id=call.id)
     await session.flush()
     return call
 
 
-async def set_outcome(
-    session: AsyncSession, subject: Subject, call_id: uuid.UUID, outcome: Outcome
+async def set_outcome(  # noqa: PLR0913 - the call, what was done, how much, the rating
+    session: AsyncSession,
+    subject: Subject,
+    call_id: uuid.UUID,
+    outcome: Outcome,
+    *,
+    edit_ratio: int | None = None,
+    rating: int | None = None,
 ) -> AiCall:
-    """What the person did with the answer. Only the person who made the call says so."""
+    """What the person did with the answer. Only the person who made the call says so.
+
+    `edit_ratio` (0 to 100): how much of an edited draft changed; `rating` (-1 or 1): the
+    answer's thumbs (REQ-AI-034). Each kept only where it means something.
+    """
     call = await session.get(AiCall, call_id)
     if call is None or call.user_id != subject.user_id:
         raise NotFound(code="ai_call_not_found")
-    call.outcome = outcome
+    call.outcome = "rejected" if outcome == "discarded" else outcome
+    call.edit_ratio = edit_ratio if call.outcome == "edited" else None
+    if rating is not None:
+        call.rating = rating
+    await record_event(session, AiCallLogged(call_id=call.id), aggregate_id=call.id)
     await session.flush()
     return call
+
+
+async def guardrail_flags(session: AsyncSession, call_id: uuid.UUID | None) -> tuple[bool, bool]:
+    """(checked, truncated) from a call's guardrail events (REQ-AI-022, 017).
+
+    For a stored answer (a summary) that is shown again later.
+    """
+    if call_id is None:
+        return True, False
+    events = await session.scalar(select(AiCall.guardrail_events).where(AiCall.id == call_id))
+    kinds = {e.get("type") for e in events or [] if isinstance(e, dict)}
+    return "not_checked" not in kinds, "input_truncated" in kinds
 
 
 PURGE_BATCH = 1000  # rows per statement: each stays short, even after a long outage

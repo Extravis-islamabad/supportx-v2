@@ -14,7 +14,8 @@ export function SlaMessagesBanner() {
   const dates = useDateTime(); // D-035: the person's own date and time format
   const { can } = useAccess();
   const allowed = can('sla.manage');
-  const settings = useSlaTenantSettings(allowed);
+  // Silent: a banner on every page; if its read fails it shows nothing, never an error toast.
+  const settings = useSlaTenantSettings(allowed, true);
   const [openedAt] = useState(Date.now);
   const until = settings.data?.escalations_paused_until;
   if (!allowed || until == null || Date.parse(until) <= openedAt) return null;

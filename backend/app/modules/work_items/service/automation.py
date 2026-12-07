@@ -123,6 +123,12 @@ def _fields_for(
             )
         if wtype.code.value not in set(metadata.CustomFieldEntity):
             return found
+        # Sensitive or sealed fields (ADR-050) are marked: automation refuses to name them.
+        sealed = {
+            m.key
+            for m in await metadata.field_marks(session, wtype.code.value, retired=True)
+            if m.sensitive or m.seal_state != "plain"
+        }
         for key, definition in (await metadata.definitions(session, wtype.code.value)).items():
             if definition.retired:
                 continue
@@ -132,7 +138,7 @@ def _fields_for(
                 if kind in {FieldKind.CODE, FieldKind.CODES}
                 else None
             )
-            found[f"custom.{key}"] = RuleField(kind, choices, settable=True)
+            found[f"custom.{key}"] = RuleField(kind, choices, settable=True, sealed=key in sealed)
         return found
 
     return fields

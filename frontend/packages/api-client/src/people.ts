@@ -33,7 +33,7 @@ function useSettle() {
 
 /**
  * People administration (WP-021): add, edit the record, technician or requester, sign-in,
- * deactivate and reactivate. Each change sends the version the editor started from (If-Match);
+ * deactivate and reactivate, and block or allow sign-in in SupportX (D-209). Each change sends the version the editor started from (If-Match);
  * errors are shown by the editor (fields, conflict dialog, seat limit), so no global toast.
  */
 export function usePersonChange() {
@@ -115,7 +115,39 @@ export function usePersonChange() {
       ),
     onSuccess: settle,
   });
-  return { create, update, setType, setSignIn, deactivate, reactivate };
+  // D-209 "Disable in SupportX now": blocks at once whatever the directory says; needs a recent
+  // sign-in (the client asks for it and retries).
+  const blockSignIn = useMutation({
+    meta: { silent: true },
+    mutationFn: ({ id, version, reason }: { id: string; version: number; reason: string }) =>
+      call(
+        api.POST('/api/v1/users/{user_id}/block-sign-in', {
+          params: { path: { user_id: id }, header: ifMatch(version) },
+          body: { reason },
+        }),
+      ),
+    onSuccess: settle,
+  });
+  const allowSignIn = useMutation({
+    meta: { silent: true },
+    mutationFn: ({ id, version }: { id: string; version: number }) =>
+      call(
+        api.POST('/api/v1/users/{user_id}/allow-sign-in', {
+          params: { path: { user_id: id }, header: ifMatch(version) },
+        }),
+      ),
+    onSuccess: settle,
+  });
+  return {
+    create,
+    update,
+    setType,
+    setSignIn,
+    deactivate,
+    reactivate,
+    blockSignIn,
+    allowSignIn,
+  };
 }
 
 /** What a deactivated person still holds (roles, groups), offered before reactivating. */

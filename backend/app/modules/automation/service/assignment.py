@@ -37,7 +37,7 @@ from app.modules.automation.infra.models import (
     Workflow,
 )
 from app.modules.automation.service.access import require_manage
-from app.modules.automation.service.business_rules import _invalid
+from app.modules.automation.service.business_rules import invalid_fields
 from app.modules.identity_access import Subject
 from app.modules.organization import (
     GroupActor,
@@ -101,7 +101,7 @@ async def save_group_settings(
     # A group's auto-assignment is not one record type's: cross-area set-up (WP-048a S3).
     require_manage(actor)
     if not await active_unit_ids(session, "group", [group_id]):
-        raise _invalid([("group_id", "group_not_found", {})])
+        raise invalid_fields([("group_id", "group_not_found", {})])
     problems: list[tuple[str, str, Mapping[str, Any]]] = []
     method = values.get("method", AssignMethod.ROUND_ROBIN.value)
     if method not in {m.value for m in AssignMethod}:
@@ -112,7 +112,7 @@ async def save_group_settings(
     ):
         problems.append(("load_cap", "out_of_range", {"min": 1, "max": LOAD_CAP_MAX}))
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     current = await group_settings(session, group_id)
     version = current.version if current is not None else 0
     if version != expected_version:

@@ -2,6 +2,7 @@
 
 import asyncio
 import sys
+from typing import TYPE_CHECKING
 
 import nats.errors
 
@@ -14,11 +15,15 @@ from app.shared.events import ConsumerSpec, EventRegistry, install_registry
 from app.shared.events.consumers import consumers_from_modules
 from workers import bus, runtime
 from workers.bus import watch_bus
+from workers.consumers import address_job_health
 from workers.consumers.runner import ConsumerRunner, RetryPolicy
 from workers.consumers.schedules import concurrency, run_schedule, schedules_from_modules
 from workers.heartbeat import Heartbeat
-from workers.metrics import ConsumerMetrics
+from workers.metrics import ConsumerMetrics, SignInAddressMetrics
 from workers.resilience import Connectivity
+
+if TYPE_CHECKING:
+    from collections.abc import Awaitable
 
 log = get_logger("workers.consumers")
 
@@ -93,6 +98,12 @@ async def main(stop: asyncio.Event) -> None:
         if database is not None and settings.worker_schedules_enabled
         else []
     )
+    # The sign-in address job's health (WP-014b): only read when metrics leave the process.
+    address_health: list[Awaitable[None]] = []
+    if database is not None and settings.metrics_exporter != "none":
+        address_metrics = SignInAddressMetrics()
+        address_metrics.bind(meter)
+        address_health.append(address_job_health.watch(address_metrics, database, stop))
     # One gate for every schedule of this worker: their runs stay well under the pool.
     gate = asyncio.Semaphore(concurrency(settings))
     log.info(
@@ -103,6 +114,7 @@ async def main(stop: asyncio.Event) -> None:
     try:
         await asyncio.gather(
             observe(),
+            *address_health,
             *(runner.run(stop) for runner in runners),
             *(
                 run_schedule(spec, database, settings, stop, gate=gate)

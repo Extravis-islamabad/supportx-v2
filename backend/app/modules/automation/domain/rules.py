@@ -105,6 +105,9 @@ class RuleField:
     settable: bool = False
     # Read-only facts about related records (requester.vip): never set by a rule.
     derived: bool = False
+    # A sealed (ADR-050) or sensitive custom field: never named by automation, as a definition
+    # would keep its value in clear (lane B's confirmed finding, 2026-12-06).
+    sealed: bool = False
 
 
 Problem = tuple[str, str, dict[str, Any]]  # (path, code, params)

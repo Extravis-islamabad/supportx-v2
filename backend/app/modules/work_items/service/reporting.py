@@ -13,7 +13,7 @@ from app.modules import metadata
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain import field_access as field_rules
 from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
-from app.modules.work_items.service import custom_values, survey_reporting
+from app.modules.work_items.service import custom_values, report_projections, survey_reporting
 from app.modules.work_items.service.access import (
     FIELDS,
     money_withheld,
@@ -171,6 +171,7 @@ class WorkItemSource:
             dimensions={n: d for n, d in dimensions.items() if n not in withheld},
             list_path=self._wtype.path,
             withheld=withheld,
+            relations=report_projections.RELATIONS,
         )
 
 
@@ -179,6 +180,7 @@ def register_sources() -> None:
     for wtype in TYPES.values():
         register_source(WorkItemSource(wtype))
     survey_reporting.register()
+    report_projections.register()
 
 
 def unregister_sources() -> None:
@@ -186,3 +188,4 @@ def unregister_sources() -> None:
     for wtype in TYPES.values():
         unregister_source(wtype.code.value)
     survey_reporting.unregister()
+    report_projections.unregister()

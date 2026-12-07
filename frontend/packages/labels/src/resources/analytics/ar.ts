@@ -33,6 +33,9 @@ export const ar: LabelResource = {
   'dashboard_widget.backlog_trend': 'اتجاه المتراكم',
   'dashboard_widget.backlog_trend.description':
     'الحوادث التي بقيت مفتوحة في نهاية كل أسبوع خلال آخر 90 يومًا.',
+  'dashboard_widget.busy_hours': 'ساعات الذروة',
+  'dashboard_widget.busy_hours.description':
+    'الحوادث المستلمة حسب يوم الأسبوع وساعة اليوم، آخر 30 يومًا، بتوقيتك.',
   'dashboard_widget.change_emergency_share': 'التغييرات الطارئة',
   'dashboard_widget.change_emergency_share.description':
     'نسبة التغييرات المطلوبة في آخر 90 يومًا التي سلكت المسار الطارئ.',
@@ -190,6 +193,9 @@ export const ar: LabelResource = {
   'dashboards.group_removed': 'أُزيلت المجموعة',
   'dashboards.group_shared': 'مشتركة معي',
   'dashboards.group_shared_empty': 'لم يشارك أحد معك لوحة معلومات بعد.',
+  'dashboards.heatmap_blank': 'لا يوجد رقم',
+  'dashboards.heatmap_cell': '{{day}}، {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} حسب يوم الأسبوع وساعة اليوم',
   'dashboards.is_home': 'صفحتك الرئيسية',
   'dashboards.last_days_few': 'آخر {{count}} أيام',
   'dashboards.last_days_many': 'آخر {{count}} يومًا',
@@ -319,6 +325,9 @@ export const ar: LabelResource = {
     'الحوادث المفتوحة أو قيد الانتظار: التي لم تُحل أو تُغلق أو تُلغَ بعد.',
   'measure.incident.overdue_count': 'متأخرة',
   'measure.incident.overdue_count.help': 'سجلات مفتوحة تجاوزت موعد حلها.',
+  'measure.incident.p90_time_to_resolve': 'المئين التسعون لوقت الحل',
+  'measure.incident.p90_time_to_resolve.help':
+    'الوقت الذي حُلّت خلاله 9 من كل 10 حوادث محلولة: الوقت التقويمي من الإنشاء إلى الحل، مطروحًا منه وقت الانتظار.',
   'measure.incident.reassigned_count': 'الحوادث المعاد إسنادها',
   'measure.incident.reassigned_count.help':
     'الحوادث التي نُقلت إلى مجموعة أو فني آخر مرة واحدة على الأقل.',
@@ -360,6 +369,8 @@ export const ar: LabelResource = {
   'measure.survey_invite.count': 'الاستبيانات المرسلة',
   'measure.survey_invite.count.help':
     'كل إرسال فعلي لاستبيان يطابق عوامل التصفية (لا تُحتسب الإرسالات التجريبية).',
+  'measure.survey_invite.response_rate': 'معدل الاستجابة',
+  'measure.survey_invite.response_rate.help': 'نسبة الاستبيانات المرسلة التي تمت الإجابة عنها.',
   'measure.survey_response.count': 'ردود الاستبيانات',
   'measure.survey_response.count.help':
     'كل استبيان تمت الإجابة عنه ويطابق عوامل التصفية. دون ذكر من أجاب.',
@@ -580,15 +591,17 @@ export const ar: LabelResource = {
     'طلبات الخدمة التي حُلّت كل أسبوع على مدى ستة أشهر.',
   'report.survey_answers_by_question': 'إجابات الاستبيان حسب السؤال',
   'report.survey_answers_by_question.description':
-    'الإجابات خلال آخر 30 يومًا على كل سؤال في الاستبيان، حسب الخيار. لا تُضمَّن التعليقات المكتوبة.',
+    'الإجابات خلال هذا الشهر على كل سؤال في الاستبيان، حسب الخيار. لا تُضمَّن التعليقات المكتوبة.',
   'report.survey_response_rate': 'معدل الاستجابة للاستبيانات',
   'report.survey_response_rate.description':
-    'الاستبيانات المرسلة خلال آخر 30 يومًا، المُجاب عنها وغير المُجاب عنها، حسب الاستبيان. لا تُحتسب الإرسالات التجريبية.',
+    'الاستبيانات المرسلة خلال هذا الشهر، المُجاب عنها وغير المُجاب عنها، حسب الاستبيان. لا تُحتسب الإرسالات التجريبية.',
   'report.survey_responses_by_level': 'الرضا حسب المستوى',
   'report.survey_responses_by_level.description':
-    'ردود الاستبيانات خلال آخر 30 يومًا حسب المستوى المختار، لكل استبيان. لا تُعرض أبدًا حسب الشخص أو السجل.',
+    'ردود الاستبيانات خلال هذا الشهر حسب المستوى المختار، لكل استبيان. لا تُعرض أبدًا حسب الشخص أو السجل.',
   'report_bucket.age': 'حسب العمر',
   'report_bucket.day': 'حسب اليوم',
+  'report_bucket.day_of_week': 'حسب يوم الأسبوع',
+  'report_bucket.hour_of_day': 'حسب ساعة اليوم',
   'report_bucket.month': 'حسب الشهر',
   'report_bucket.quarter': 'حسب الربع',
   'report_bucket.week': 'حسب الأسبوع',
@@ -599,6 +612,7 @@ export const ar: LabelResource = {
   'report_chart.gauge': 'مقياس',
   'report_chart.kpi': 'رقم رئيسي',
   'report_chart.line': 'خطي',
+  'report_chart.matrix': 'مصفوفة',
   'report_chart.stacked_bar': 'أعمدة متراكمة',
   'report_chart.table': 'جدول',
   'report_export_content.records': 'جميع السجلات خلفه',
@@ -615,6 +629,12 @@ export const ar: LabelResource = {
   'report_export_problem.storage_not_configured': 'لم يتم إعداد تخزين الملفات. اسأل المسؤول.',
   'report_export_problem.storage_unavailable':
     'تعذّر الوصول إلى تخزين الملفات. حاول مرة أخرى بعد قليل.',
+  'report_export_problem.survey_filter_limited':
+    'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_export_problem.survey_one_grouping':
+    'فيه أكثر من تجميع واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_export_problem.survey_one_required':
+    'يشمل أكثر من استبيان واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_export_status.expired': 'منتهي الصلاحية',
   'report_export_status.failed': 'فشل',
   'report_export_status.ready': 'جاهز',
@@ -700,11 +720,18 @@ export const ar: LabelResource = {
   'report_schedule_result.report_removed': 'حُذف التقرير أو لم يعد مشاركًا مع مالكه.',
   'report_schedule_result.report_timeout': 'استغرق إنشاء التقرير وقتًا طويلًا.',
   'report_schedule_result.sent': 'أُرسل',
+  'report_schedule_result.survey_filter_limited':
+    'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_schedule_result.survey_one_grouping':
+    'فيه أكثر من تجميع واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_schedule_result.survey_one_required':
+    'يشمل أكثر من استبيان واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_schedule_result.too_many_failures': 'توقف مؤقتًا بعد 3 محاولات فاشلة متتالية.',
   'report_schedule_status.active': 'نشط',
   'report_schedule_status.finished': 'منتهٍ',
   'report_schedule_status.paused': 'متوقف مؤقتًا',
   'report_week_start.monday': 'الاثنين',
+  'report_week_start.saturday': 'السبت',
   'report_week_start.sunday': 'الأحد',
   'reports.add_to_dashboard': 'إضافة إلى لوحة معلومات',
   'reports.add_to_dashboard_none':
@@ -722,7 +749,9 @@ export const ar: LabelResource = {
   'reports.bucket': 'تجميع التاريخ',
   'reports.cancel': 'إلغاء',
   'reports.cannot_export': 'تحتاج إلى صلاحية تصدير التقارير، ويجب أن يكون لكل شرط قيمة.',
-  'reports.cannot_save': 'تحتاج إلى صلاحية إنشاء التقارير، ويجب أن يكون لكل شرط قيمة.',
+  'reports.cannot_save_filter': 'أكمل الشروط التي بلا قيمة أو أزلها لحفظ هذا التقرير.',
+  'reports.cannot_save_permission': 'تحتاج إلى صلاحية إنشاء التقارير لحفظ تقرير.',
+  'reports.cannot_save_refused': 'لا يمكن حفظ هذا التقرير بعد: {{reason}}',
   'reports.cannot_schedule': 'تحتاج إلى صلاحية جدولة التقارير، ويجب أن يكون لكل شرط قيمة.',
   'reports.changed_from': 'معدّل عن {{name}}',
   'reports.changed_from_hint':
@@ -741,6 +770,18 @@ export const ar: LabelResource = {
     'مخطط لمجموعتين حسب {{field}}؛ يحتوي الجدول أدناه على الأرقام نفسها.',
   'reports.chart_summary_zero':
     'مخطط بلا مجموعات حسب {{field}}؛ يحتوي الجدول أدناه على الأرقام نفسها.',
+  'reports.column_down': 'نقل {{name}} إلى الأسفل',
+  'reports.column_group.custom': 'الحقول المخصّصة',
+  'reports.column_group.dates': 'التواريخ',
+  'reports.column_group.people': 'الأشخاص',
+  'reports.column_group.record': 'السجل',
+  'reports.column_remove': 'إزالة {{name}}',
+  'reports.column_up': 'نقل {{name}} إلى الأعلى',
+  'reports.columns': 'الأعمدة',
+  'reports.columns_chosen': 'المعروضة، بهذا الترتيب',
+  'reports.columns_none_found': 'لا يوجد عمود مطابق.',
+  'reports.columns_reset': 'الأعمدة القياسية',
+  'reports.columns_search': 'ابحث عن عمود',
   'reports.copy_of': 'نسخة من {{name}}',
   'reports.create': 'إنشاء',
   'reports.data_table': 'عرض الأرقام كجدول',
@@ -814,9 +855,28 @@ export const ar: LabelResource = {
   'reports.not_set': 'غير محدد',
   'reports.open_dashboard': 'فتح لوحة المعلومات',
   'reports.or': 'أو',
+  'reports.others': 'غير ذلك',
+  'reports.page_next': 'الصفحة التالية',
+  'reports.page_previous': 'الصفحة السابقة',
   'reports.pause': 'إيقاف مؤقت',
   'reports.pdf_records_cut': 'تُعرض أول 1,000 سجل فقط. صدّر إلى Excel أو CSV للحصول عليها كلها.',
+  'reports.periods_capped':
+    'تُعرض الفترات التي لا سجلات فيها صفرًا لأول {{periods}} فترة فقط؛ ضيّق نطاق التواريخ لرؤيتها كلها.',
   'reports.quarter_of': 'الربع {{quarter}} {{year}}',
+  'reports.records_total_capped_few': 'أكثر من {{count}} سجلات',
+  'reports.records_total_capped_many': 'أكثر من {{count}} سجلًا',
+  'reports.records_total_capped_one': 'أكثر من سجل واحد',
+  'reports.records_total_capped_other': 'أكثر من {{count}} سجل',
+  'reports.records_total_capped_two': 'أكثر من سجلين',
+  'reports.records_total_capped_zero': 'أكثر من {{count}} سجل',
+  'reports.records_total_few': '{{count}} سجلات',
+  'reports.records_total_many': '{{count}} سجلًا',
+  'reports.records_total_one': 'سجل واحد',
+  'reports.records_total_other': '{{count}} سجل',
+  'reports.records_total_two': 'سجلان',
+  'reports.records_total_zero': 'لا سجلات',
+  // A related record's field (ADR-056): "Requester: Name".
+  'reports.related_field': '{{relation}}: {{field}}',
   'reports.reset': 'إعادة التعيين',
   'reports.resume': 'استئناف',
   'reports.save': 'حفظ',
@@ -849,10 +909,14 @@ export const ar: LabelResource = {
   'reports.shared_save_hint': 'سيراه كل من يمكنه تشغيل التقارير، كلٌّ بالسجلات التي يحق له رؤيتها.',
   'reports.sheet_records': 'السجلات',
   'reports.sheet_summary': 'الملخص',
+  'reports.show': 'العرض',
   'reports.show_more': 'عرض المزيد',
+  'reports.show_records': 'السجلات',
+  'reports.show_summary': 'الملخّص',
   'reports.small_groups_withheld':
     'أُخفيت بعض النتائج لحماية إجابات الاستبيانات المجهولة: لا تظهر المجموعة إلا إذا ضمّت {{minimum}} ردود على الأقل، وتُخفى المجاميع إذا كانت ستكشف مجموعة مخفية.',
   'reports.star': 'إضافة إلى المفضلة',
+  'reports.subtotal': 'المجموع الفرعي',
   'reports.then_by': 'ثم حسب',
   'reports.timeout_seconds': 'الحد الزمني للتقرير على الشاشة (ثوانٍ)',
   'reports.times_in': 'الأوقات بتوقيت {{zone}}',

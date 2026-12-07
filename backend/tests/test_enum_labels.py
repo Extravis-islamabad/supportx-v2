@@ -21,6 +21,11 @@ ENUM_PREFIXES: dict[str, str] = {
     # REQ-SLA-007: a site's SLA policies mode.
     "SlaSiteModeIn.mode": "sla_site_mode",
     "SlaSiteModeOut.mode": "sla_site_mode",
+    # REQ-CAT-015: who may see and request a catalog item.
+    "AudienceRuleIn.effect": "catalog_audience_effect",
+    "AudienceRuleOut.effect": "catalog_audience_effect",
+    "AudienceRuleIn.principal_kind": "catalog_audience_kind",
+    "AudienceRuleOut.principal_kind": "catalog_audience_kind",
     # REQ-CHG-082: which way a change's impact is walked.
     "ChangeImpactOut.direction": "change_impact_direction",
     # REQ-CAT-022: what happens to a request over its item's limit.
@@ -286,6 +291,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "WidgetAppendIn.size": "widget_size",
     "ExportFormatsOut.formats[]": "report_export_format",
     "ReportExportIn.language": "locale",
+    "ReportRecordsIn.language": "locale",
     "ReportRunIn.language": "locale",
     "ArchiveIn.language": "locale",  # WP-046a S2: the zip manifest's language
     "ReportExportOut.status": "report_export_status",

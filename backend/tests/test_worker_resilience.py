@@ -237,3 +237,52 @@ def test_a_worker_that_gives_up_exits_with_code_1() -> None:
 
     assert runtime.run(gives_up) == 1
     assert runtime.run(stops) == 0
+
+
+async def test_handling_binds_the_events_correlation_as_request_id() -> None:
+    """Worker log lines join the API's on `request_id` (the envelope's correlation ID)."""
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    import structlog  # noqa: PLC0415 - local to this test
+
+    seen: list[dict[str, Any]] = []
+
+    async def handler(_envelope: EventEnvelope, _session: Any) -> None:  # noqa: ANN401 - unused
+        seen.append(dict(structlog.contextvars.get_contextvars()))
+
+    spec = ConsumerSpec(
+        name="probe__context",
+        event_types=("probe.item.happened",),
+        handler=handler,
+        transactional=False,
+    )
+    runner = ConsumerRunner(
+        spec,
+        js=None,  # type: ignore[arg-type]  # not used by this path
+        names=BusNames(""),
+        database=None,
+        retry=RetryPolicy(max_attempts=3, initial=1, maximum=1),
+        ack_wait=30,
+    )
+    event = _envelope().model_copy(update={"correlation_id": "req-abc"})
+    acked: list[bool] = []
+
+    async def ack() -> None:
+        acked.append(True)
+
+    message = SimpleNamespace(
+        data=event.to_json(), metadata=SimpleNamespace(num_delivered=2), ack=ack
+    )
+    structlog.contextvars.clear_contextvars()
+    structlog.contextvars.bind_contextvars(request_id=None)
+    await runner.handle(message)  # type: ignore[arg-type]  # the fields handle() reads
+    assert seen == [
+        {
+            "request_id": "req-abc",
+            "event_id": str(event.event_id),
+            "tenant_id": str(event.tenant_id),
+        }
+    ]
+    assert acked == [True]
+    assert structlog.contextvars.get_contextvars() == {"request_id": None}  # restored
+    structlog.contextvars.clear_contextvars()

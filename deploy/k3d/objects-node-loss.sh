@@ -84,6 +84,11 @@ all_copies() {  # all_copies <master pod>: every volume has $COPIES copies, and 
   copies="$(volume_copies "$1")"
   [ -n "$copies" ] && ! echo "$copies" | awk -v want="$COPIES" '$2 != want { bad = 1 } END { exit !bad }'
 }
+no_missing() {  # no_missing <master pod>: every volume has at least $COPIES copies, and there are volumes
+  local copies
+  copies="$(volume_copies "$1")"
+  [ -n "$copies" ] && ! echo "$copies" | awk -v want="$COPIES" '$2 < want { bad = 1 } END { exit !bad }'
+}
 # One pass adds a missing copy or removes a surplus one (a returned server's copies of volumes
 # re-made meanwhile); new copies take a few seconds to register with the master.
 fix_replication() {  # fix_replication <master pod>: re-make or trim copies, then check them
@@ -162,8 +167,15 @@ REPLICATION="$(kubectl -n "$NAMESPACE" get pod "$leader_pod" -o json | jq -r '[.
   | ltrimstr("-defaultReplication=")] | first // "000"')"
 COPIES=$((1 + ${REPLICATION:2:1} + ${REPLICATION:1:1} + ${REPLICATION:0:1}))
 [ "$COPIES" -ge 2 ] || { echo "SeaweedFS runs with replication $REPLICATION: one copy, nothing to test"; exit 1; }
-until_ok 60 all_copies "$leader_pod" >/dev/null ||
-  { echo "not every volume has $COPIES copies before the stop:"; volume_copies "$leader_pod"; exit 1; }
+# The earlier node-loss steps bring servers back holding copies of volumes re-made meanwhile, so a
+# volume can start with a surplus copy (nightly 47833431169: four volumes at 3 of 2). A missing
+# copy before the stop is the failure this check exists for, so it is checked first and never
+# healed here (volume.fix.replication -apply would re-make it; lane A's #804 review); only then is
+# a surplus trimmed, and exactly $COPIES required.
+until_ok 60 no_missing "$leader_pod" >/dev/null ||
+  { echo "a volume has fewer than $COPIES copies before the stop:"; volume_copies "$leader_pod"; exit 1; }
+until_ok 60 fix_replication "$leader_pod" >/dev/null ||
+  { echo "not every volume has exactly $COPIES copies before the stop:"; volume_copies "$leader_pod"; exit 1; }
 echo "replication $REPLICATION: every volume has $COPIES copies ($(volume_copies "$leader_pod" | wc -l | tr -d ' ') volumes)"
 
 echo "== choose the node: the SeaweedFS leader and a volume server, not the database primary or the Valkey master"

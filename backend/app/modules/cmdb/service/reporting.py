@@ -17,8 +17,9 @@ WP-053 condition 4 and the coordinator's S5 conditions):
   reference the screens name themselves, with vendor support masking (D-180); the CMDB never
   names a person here.
 
-The CMDB's own values (CI types, states, relationship types, CI custom choices) are named by
-resolvers registered here, in the reader's language, for report files and e-mails (rule d).
+The CMDB's own values (CI types, states, relationship types, CI custom choices) and its custom
+field names are named by resolvers registered here, in the reader's language, for report files
+and e-mails (rule d).
 Registered when the module is imported, like the assets source: the consumers worker runs
 report exports without startup hooks.
 """
@@ -296,11 +297,25 @@ async def custom_choice_names(
     return out
 
 
+async def custom_field_names(
+    session: AsyncSession, values: Sequence[str], language: str, field: str
+) -> Mapping[str, str]:
+    """Every CI custom field's name ("custom.<key>"), retired ones too: export headers."""
+    del values, field
+    out: dict[str, str] = {}
+    for mark in await metadata.field_marks(session, cis.ENTITY, retired=True):
+        name = mark.labels.get(language) or mark.labels.get("en")
+        if name:
+            out[f"custom.{mark.key}"] = name
+    return out
+
+
 _RESOLVERS = {
     "ci_type": type_names,
     "ci_state": state_names,
     "ci_relationship_type": relationship_type_names,
     f"{CI_ENTITY}.custom": custom_choice_names,
+    f"{CI_ENTITY}.custom_field": custom_field_names,
 }
 
 

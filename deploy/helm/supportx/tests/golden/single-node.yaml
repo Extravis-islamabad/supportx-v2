@@ -2226,7 +2226,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: supportx-valkey-init
-          image: docker.io/valkey/valkey:9.1.2
+          image: docker.io/valkey/valkey:9.1.2@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -2252,7 +2252,7 @@ spec:
               readOnly: true
       containers:
         - name: supportx-valkey
-          image: docker.io/valkey/valkey:9.1.2
+          image: docker.io/valkey/valkey:9.1.2@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
           imagePullPolicy: IfNotPresent
           command: [ "valkey-server" ]
           args: [ "/data/conf/valkey.conf" ]
@@ -2302,7 +2302,7 @@ spec:
             - name: valkey-acl
               mountPath: /etc/valkey
         - name: metrics
-          image: ghcr.io/oliver006/redis_exporter:v1.79.0
+          image: ghcr.io/oliver006/redis_exporter:v1.79.0@sha256:67e175f144212fe5796b3134dae1f3db33782b57dc53f7c6f5d938f8f70d9754
           imagePullPolicy: "IfNotPresent"
           securityContext:
             allowPrivilegeEscalation: false
@@ -2467,10 +2467,13 @@ spec:
           ports:
             - {name: http, containerPort: 8000}
             - {name: metrics, containerPort: 9464}
+          # 400 s: the start-up waits up to SUPPORTX_DB_STARTUP_WAIT_SECONDS (300 by default) for
+          # a database that is failing over instead of exiting (app/core/database.py
+          # wait_for_database), plus the boot itself. Raise both together.
           startupProbe:
             httpGet: {path: /api/v1/health, port: http}
             periodSeconds: 2
-            failureThreshold: 60
+            failureThreshold: 200
           livenessProbe:
             httpGet: {path: /api/v1/health, port: http}
             periodSeconds: 10
@@ -2626,6 +2629,27 @@ spec:
         fsGroup: 0
         seccompProfile: {type: RuntimeDefault}
       initContainers:
+        # Keycloak 26 has no JDBC retry while it boots: a start that meets no database (a
+        # PostgreSQL failover; the -rw Service has no endpoint for about 24 s) ends the process
+        # into the crash back-off (nightlies 45407944540, 47020531675). So a new pod (one moved
+        # off a lost node) first waits until the primary answers (tooling/wait_for_db.py: the
+        # backend image this chart already runs, no new image). Init containers run once per
+        # pod: a container restart in place still relies on the kubelet's back-off.
+        - name: wait-for-database
+          image: ghcr.io/extravis-islamabad/supportx-backend:0.1.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "tooling.wait_for_db"]
+          env:
+            - {name: SUPPORTX_DB_HOST, value: "supportx-pg-rw"}
+            - {name: SUPPORTX_DB_PORT, value: "5432"}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 64Mi}
         # The build directory starts as the image's own copy; `start` rebuilds into it.
         - name: copy-build
           image: quay.io/keycloak/keycloak:26.8.1
@@ -2705,10 +2729,12 @@ spec:
           ports:
             - {name: http, containerPort: 8080}
             - {name: management, containerPort: 9000}
+          # 6 min: the build at boot (plain `start`) plus a database that fails over while it
+          # boots (the init container only covers the moment the pod starts).
           startupProbe:
             httpGet: {path: /health/started, port: management}
             periodSeconds: 5
-            failureThreshold: 60
+            failureThreshold: 72
           livenessProbe:
             httpGet: {path: /health/live, port: management}
             periodSeconds: 15
@@ -3928,7 +3954,7 @@ spec:
             secretKeyRef:
               key: nats-password
               name: supportx-app
-        image: nats:2.15.1-alpine
+        image: nats@sha256:7ae34c25dfd6fe2e01c6483eabef20d796690fdcac6c4d94ca780a6cf9877fde
         lifecycle:
           preStop:
             exec:
@@ -3993,7 +4019,7 @@ spec:
         - /var/run/nats/nats.pid
         - -config
         - /etc/nats-config/nats.conf
-        image: natsio/nats-server-config-reloader:0.24.0
+        image: natsio/nats-server-config-reloader@sha256:d758a82a9c20337e46c2f7356a413faa52cf4d6b02497c3ad81f72f1ba106464
         name: reloader
         securityContext:
           allowPrivilegeEscalation: false
@@ -4016,7 +4042,7 @@ spec:
         - -use_internal_server_id
         - -jsz=all
         - http://localhost:8222/
-        image: natsio/prometheus-nats-exporter:0.20.2
+        image: natsio/prometheus-nats-exporter@sha256:c623b608e148e31e1c1c878673a197f1828e58ce90de4f01d22f1baa84c8fee9
         name: prom-exporter
         ports:
         - containerPort: 7777
@@ -4235,6 +4261,9 @@ spec:
             - -s3.port=8333
             - -s3.config=/etc/seaweedfs/s3.json
             - -master.volumeSizeLimitMB=1024
+            # No usage statistics to the internet (air-gapped and sovereign installs, §1.2), as
+            # the HA masters (seaweedfs-ha.yaml). SeaweedFS reports them by default.
+            - -master.telemetry=false
           ports:
             - {name: s3, containerPort: 8333}
           readinessProbe:
@@ -4840,6 +4869,12 @@ spec:
     initdb:
       database: keycloak
       owner: keycloak
+      # CloudNativePG's default is the C locale, where pg_trgm sees no Arabic or Urdu letters.
+      # SupportX's own database sets this itself (tooling/sql/database.sql); the cluster's
+      # template matches it, so every database here classifies Unicode letters.
+      encoding: UTF8
+      localeCollate: C.UTF-8
+      localeCType: C.UTF-8
       secret:
         name: supportx-db-keycloak
   postgresql:
@@ -5002,6 +5037,18 @@ spec:
     parameters:
       default_pool_size: "25"
       max_client_conn: "500"
+      # After a failed login to the server (the primary failing over), PgBouncer refuses new
+      # clients for server_login_retry seconds before trying again: 2, not its default 15, so
+      # the new primary is used within seconds (nightly 47020531675). Keepalives drop a dead
+      # idle server connection about tcp_keepidle + tcp_keepintvl x tcp_keepcnt (11 s) after its
+      # last traffic: tcp_user_timeout fires only once a query is sent on it, which then waits
+      # those 10 s (the node-loss test's 10.1 s writes). All five are in CloudNativePG 1.30's
+      # list of Pooler parameters (docs: connection_pooling, "PgBouncer configuration options").
+      server_login_retry: "2"
+      tcp_keepalive: "1"
+      tcp_keepidle: "5"
+      tcp_keepintvl: "2"
+      tcp_keepcnt: "3"
 ---
 # Source: supportx/templates/sign-in-addresses.yaml
 apiVersion: batch/v1

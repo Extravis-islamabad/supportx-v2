@@ -203,6 +203,8 @@ FIELDS = ResourceFields(
         "sla_paused_seconds": FilterField(
             WorkItem.sla_paused_seconds, FieldType.INTEGER, sortable=True
         ),
+        # REQ-SLA-021 AC3: the reason given for a breach, a report dimension and a list filter.
+        "sla_breach_reason_id": FilterField(WorkItem.sla_breach_reason_id, FieldType.UUID),
         # Reporting needs these too (WP-035, D-100 D9); they filter the list just the same.
         "first_responded_at": FilterField(
             WorkItem.first_responded_at, FieldType.DATETIME, sortable=True, simple=False

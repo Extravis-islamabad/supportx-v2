@@ -218,7 +218,7 @@ jobs:
         if: ${{ steps.changes.outputs.run == 'true' }}
       - uses: ./.github/actions/generated
         if: ${{ steps.changes.outputs.run == 'true' }}
-      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         if: ${{ steps.changes.outputs.run == 'true' }}
         with:
           version: v4.3.1
@@ -762,6 +762,10 @@ jobs:
         run: make mobile-install-check
       - name: Lint (ESLint, Prettier check)
         if: ${{ steps.changes.outputs.run == 'true' && steps.app.outputs.present == 'true' }}
+        # ESLint's type-aware rules outgrew Node's default heap (about 4 GB): #762's merge group
+        # died with "JavaScript heap out of memory" (exit 134). The runner has 16 GB.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: make mobile-lint
       - name: Type-check (tsc strict)
         if: ${{ steps.changes.outputs.run == 'true' && steps.app.outputs.present == 'true' }}
@@ -792,6 +796,10 @@ jobs:
         if: ${{ steps.changes.outputs.run == 'true' }}
       - name: Lint (ESLint, Prettier check)
         if: ${{ steps.changes.outputs.run == 'true' }}
+        # ESLint's type-aware rules outgrew Node's default heap (about 4 GB): #762's merge group
+        # died with "JavaScript heap out of memory" (exit 134). The runner has 16 GB.
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: make frontend-lint
       - name: The channel-covers exemption list only shrinks against the target branch
         if: ${{ steps.changes.outputs.run == 'true' }}
@@ -933,7 +941,7 @@ jobs:
         with:
           # The mobile app has its own job (`mobile`): a mobile-only PR skips this one.
           light: '^(docs/|mobile/|.*\.(md|mdx)$)'
-      - uses: azure/setup-helm@9bc31f4ebc9c6b171d7bfbaa5d006ae7abdb4310 # v5.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         if: ${{ steps.changes.outputs.run == 'true' }}
         with:
           version: v4.3.1
@@ -973,13 +981,15 @@ jobs:
           key: kubeconform-schemas-${{ hashFiles('deploy/scripts/chart-lint.sh') }}
           # A chart-lint.sh edit starts from the last schemas, never a full re-download (lane B).
           restore-keys: kubeconform-schemas-
+      # Before the lint: chart-lint.sh runs its Python checks (alert rules, no literal secrets in
+      # env) in the backend's locked environment.
+      - uses: ./.github/actions/setup-backend
+        if: ${{ steps.changes.outputs.run == 'true' }}
       - name: Lint, render and validate every profile
         if: ${{ steps.changes.outputs.run == 'true' }}
         run: KUBECONFORM_CACHE="$HOME/.cache/kubeconform-schemas" make chart-lint
       # The chart's own tests (tests/test_chart_*.py: D-151's guards, the mobile links), which need
       # the fetched dependencies above and so skip in the backend shards.
-      - uses: ./.github/actions/setup-backend
-        if: ${{ steps.changes.outputs.run == 'true' }}
       - name: Chart guard tests
         if: ${{ steps.changes.outputs.run == 'true' }}
         working-directory: backend

@@ -29,7 +29,15 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/account/security` | signed_in | - | - |
 | POST | `/api/v1/action-links/peek` | signed_in | - | - |
 | POST | `/api/v1/action-links/use` | signed_in | - | - |
+| GET | `/api/v1/ai/calls` | `ai.view_logs` | ai.view_logs: all | `ai_assist` (permission) |
+| GET | `/api/v1/ai/calls/{call_id}` | `ai.view_logs` | ai.view_logs: all | `ai_assist` (permission) |
 | POST | `/api/v1/ai/calls/{call_id}/outcome` | signed_in | - | - |
+| GET | `/api/v1/ai/mask-patterns` | signed_in | - | - |
+| POST | `/api/v1/ai/mask-patterns` | signed_in | - | - |
+| POST | `/api/v1/ai/mask-patterns/try` | signed_in | - | - |
+| DELETE | `/api/v1/ai/mask-patterns/{pattern_id}` | signed_in | - | - |
+| PATCH | `/api/v1/ai/mask-patterns/{pattern_id}` | signed_in | - | - |
+| GET | `/api/v1/ai/masking-report` | signed_in | - | - |
 | GET | `/api/v1/ai/settings` | signed_in | - | - |
 | PATCH | `/api/v1/ai/settings` | signed_in | - | - |
 | GET | `/api/v1/ai/summaries/{record_type}/{record_id}` | signed_in | - | - |
@@ -113,6 +121,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/assets/held-by` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/imports` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/imports` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
+| POST | `/api/v1/assets/imports/preview` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/imports/{import_id}` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/imports/{import_id}/run` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/labels` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
@@ -300,6 +309,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/catalog/categories` | signed_in | - | `service_request` (module) |
 | DELETE | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/categories/{category_id}` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/categories/{target_id}/audience` | signed_in | - | `service_request` (module) |
+| PUT | `/api/v1/catalog/categories/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/items/names` | signed_in | - | `service_request` (module) |
@@ -309,6 +320,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/items/{item_id}` | signed_in | - | `service_request` (module) |
 | POST | `/api/v1/catalog/items/{item_id}/copy` | signed_in | - | `service_request` (module) |
+| GET | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
+| PUT | `/api/v1/catalog/items/{target_id}/audience` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | PATCH | `/api/v1/catalog/settings` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/catalog/starter` | signed_in | - | `service_request` (module) |
@@ -503,6 +516,10 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/cmdb/cis/{ci_id}` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
 | PATCH | `/api/v1/cmdb/cis/{ci_id}` | `cmdb.edit` or `cmdb.manage` | cmdb.edit: all/site/group/own; cmdb.manage: all | `cmdb` (module, permission) |
 | GET | `/api/v1/cmdb/cis/{ci_id}/as-of` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
+| GET | `/api/v1/cmdb/cis/{ci_id}/baselines` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
+| POST | `/api/v1/cmdb/cis/{ci_id}/baselines` | `cmdb.manage` | cmdb.manage: all | `cmdb` (module, permission) |
+| DELETE | `/api/v1/cmdb/cis/{ci_id}/baselines/{baseline_id}` | `cmdb.manage` | cmdb.manage: all | `cmdb` (module, permission) |
+| GET | `/api/v1/cmdb/cis/{ci_id}/baselines/{baseline_id}/compare` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
 | POST | `/api/v1/cmdb/cis/{ci_id}/change-type` | `cmdb.edit` or `cmdb.manage` | cmdb.edit: all/site/group/own; cmdb.manage: all | `cmdb` (module, permission) |
 | GET | `/api/v1/cmdb/cis/{ci_id}/change-type-preview` | `cmdb.edit` or `cmdb.manage` | cmdb.edit: all/site/group/own; cmdb.manage: all | `cmdb` (module, permission) |
 | GET | `/api/v1/cmdb/cis/{ci_id}/compare` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (module, permission) |
@@ -910,8 +927,10 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | POST | `/api/v1/monitoring/connections/{connection_id}/runs` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/connections/{connection_id}/test` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
+| GET | `/api/v1/monitoring/connections/{connection_id}/unmapped-groups` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | POST | `/api/v1/monitoring/connections/{connection_id}/webhook-secret` | `monitoring.manage` | monitoring.manage: all | `monetx_integration` (module) |
 | GET | `/api/v1/monitoring/health` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (permission) |
+| GET | `/api/v1/monitoring/links` | `cmdb.view` | cmdb.view: all/site/group/own | `cmdb` (permission) |
 | POST | `/api/v1/monitoring/webhooks/{tenant_id}/{connection_id}` | public | - | - |
 | GET | `/api/v1/my-reminders` | signed_in | - | - |
 | DELETE | `/api/v1/my-reminders/{reminder_id}` | signed_in | - | - |
@@ -1355,6 +1374,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/reports/folders/{folder_id}` | `reports.view` | reports.view: all/site/group | - |
 | PATCH | `/api/v1/reports/folders/{folder_id}` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/library` | `reports.view` | reports.view: all/site/group | - |
+| POST | `/api/v1/reports/records` | `reports.view` | reports.view: all/site/group | - |
 | POST | `/api/v1/reports/run` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/schedules` | `reports.view` | reports.view: all/site/group | - |
 | POST | `/api/v1/reports/schedules` | `reports.view` | reports.view: all/site/group | - |
@@ -1586,6 +1606,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |
 | PATCH | `/api/v1/users/{user_id}` | `profile.edit` | profile.edit: own | - |
 | GET | `/api/v1/users/{user_id}/access` | `users.view` | users.view: all/site/group/own | - |
+| POST | `/api/v1/users/{user_id}/allow-sign-in` | `users.manage` | users.manage: all | - |
+| POST | `/api/v1/users/{user_id}/block-sign-in` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}/cost-rates` | `users.view_cost_rates` | users.view_cost_rates: all | - |
 | POST | `/api/v1/users/{user_id}/cost-rates` | `users.manage_cost_rates` | users.manage_cost_rates: all | - |
 | DELETE | `/api/v1/users/{user_id}/cost-rates/{rate_id}` | `users.manage_cost_rates` | users.manage_cost_rates: all | - |
@@ -2115,6 +2137,7 @@ Pinned separately by app/modules/identity_access/tests/role_matrix.json.
 | technician | `workflows.run` | all | all |
 | tenant_admin | `ai.manage` | all | all |
 | tenant_admin | `ai.use_writing` | all | all |
+| tenant_admin | `ai.view_logs` | all | all |
 | tenant_admin | `announcements.manage` | all | all |
 | tenant_admin | `announcements.publish` | all | all |
 | tenant_admin | `announcements.view` | all | all |

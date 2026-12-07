@@ -12,6 +12,7 @@ import urllib.parse
 from typing import Any
 
 from fastapi import FastAPI
+from opentelemetry import metrics
 from opentelemetry.exporter.prometheus import PrometheusMetricReader
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.sdk.metrics import MeterProvider
@@ -80,6 +81,26 @@ def build_meter_provider(settings: Settings) -> MeterProvider | None:
             {"service.name": settings.service_name, "service.version": __version__}
         ),
     )
+
+
+_GLOBAL_METERS = {"installed": False}
+
+
+def install_global_meter_provider(provider: MeterProvider) -> bool:
+    """Make `provider` the process's global meter provider, once (WP-014b).
+
+    Modules count through `opentelemetry.metrics.get_meter(...)` (audit integrity, files, secrets
+    fallback, sign-in import...). Until a global provider is set those are proxies that record
+    nothing, so `/metrics` never showed them and no alert on them could fire. Only the process
+    that serves `/metrics` installs it (the API's lifespan, each worker's start); `create_app`
+    keeps its own isolated pipeline, so tests are unaffected. The API cannot set it twice: a
+    second call (another app in the same process) keeps the first and returns False.
+    """
+    if _GLOBAL_METERS["installed"]:
+        return False
+    metrics.set_meter_provider(provider)
+    _GLOBAL_METERS["installed"] = True
+    return True
 
 
 def setup_tracing(
