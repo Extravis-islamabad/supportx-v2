@@ -99,7 +99,9 @@ def _may_decide(subject: Subject, wtype: WorkItemType, row: WorkItemApproval) ->
         # A staged record's approval (WP-058a s5; the coordinator's and lane B's rule): the person
         # named on it decides it by being named, with no extra permission. The type's approve
         # permission, or approve_any, is for deciding an approval one is not named on.
-        if row.approver_id == subject.user_id:
+        # Only while they may act at all: a deactivated person's subject keeps their id (an
+        # e-mailed link or a reply mail compiles it), so being named is not enough on its own.
+        if row.approver_id == subject.user_id and subject.active:
             return True
         return subject.holds(APPROVE_ANY) or subject.holds(wtype.permission(APPROVE))
     if row.approver_id is None:
