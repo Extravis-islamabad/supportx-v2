@@ -110,6 +110,18 @@ function notPermitted(error: unknown): boolean {
   return isApiError(error) && NOT_PERMITTED.has(error.code);
 }
 
+/**
+ * Why the server refuses the widget's report, in its own words, or undefined. A saved widget built
+ * before a rule (D-210: one grouping and survey or date filters on anonymous survey results) stops
+ * with that rule's reason, never a bare "could not load" (lane C, rule 8 told to lane A). "Not
+ * available to you" keeps its precedence; filled values are isolated by `t` (Arabic).
+ */
+function refusedFor(error: unknown, t: ReturnType<typeof useLabels>): string | undefined {
+  if (!isApiError(error) || error.code !== 'invalid_report') return undefined;
+  const first = error.fieldErrors[0];
+  return first === undefined ? undefined : t(first.message_key, first.params ?? {});
+}
+
 export function Widget({
   widget,
   definition,
@@ -180,12 +192,10 @@ export function Widget({
       )
     ) : result === undefined ? (
       run.isError ? (
-        <Typography.Text type="secondary">
-          {t(
-            notPermitted(run.error)
-              ? 'dashboards.widget_not_permitted'
-              : 'dashboards.widget_failed',
-          )}
+        <Typography.Text type="secondary" data-testid={`widget-error-${widget.id}`}>
+          {notPermitted(run.error)
+            ? t('dashboards.widget_not_permitted')
+            : (refusedFor(run.error, t) ?? t('dashboards.widget_failed'))}
         </Typography.Text>
       ) : (
         <Spin />

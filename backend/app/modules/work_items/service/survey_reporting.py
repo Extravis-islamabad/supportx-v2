@@ -322,7 +322,16 @@ class _SurveySource:
             closed_on=self._closed_on,
             # Lane B's #725 review: boundaries in the tenant's zone, never the caller's.
             zone=(await organization.regional_defaults(session, None)).time_zone,
+            # D-210 (Haider, 2026-12-07): besides dates, a report filters on the survey only;
+            # an answer value adds up within its question ("<survey>:<question>:<code>").
+            filter_fields=frozenset({SURVEY}),
+            partitions={SURVEY_ANSWER: _question_of},
         )
+
+
+def _question_of(key: Any) -> Any:  # noqa: ANN401 - a grouping key from the database
+    """The question an answer value belongs to (its "<survey>:<question>" part)."""
+    return key.rsplit(":", 1)[0] if isinstance(key, str) else key
 
 
 SOURCES = (

@@ -6,7 +6,7 @@ resolved against the source; user input becomes bound parameters through the fil
 SQL text. PostgreSQL dialect only for now; ClickHouse comes as a second dialect at V1 (ADR-008).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any, NoReturn
@@ -80,6 +80,9 @@ class CompiledReport:
     # REQ-RPT-031 AC1: with two groupings, one row per first-grouping value over all of its
     # second ones (k0, measures..., and the D-199 guard column when the source has one).
     subtotals: Select[Any] | None = None
+    # D-210: the part of the result a group's first key adds up within (an answer value: its
+    # question); None: the whole result is one part. Read by withhold_small_groups.
+    partition: Callable[[Any], Any] | None = None
     # RPT-033 (S4a): a matrix's column totals, one row per second-grouping value over all of the
     # first ones (k1, measures..., and the D-199 guard column when the source has one).
     column_totals: Select[Any] | None = None
@@ -99,7 +102,10 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     """Drop each group counting 1 to minimum - 1 protected contributions, and the guard column.
 
     The totals are withheld (None) when they count too few themselves, or when any group was
-    withheld: the totals less the groups shown would give that group away.
+    withheld: the totals less the groups shown would give that group away. D-210: no part of
+    the result (all of it, or an answer value's question) is left with exactly one withheld
+    group, or that part's total, known from another report, less its groups shown would name
+    it; its next smallest group goes too.
     """
     minimum = compiled.minimum_group
     if minimum is None:
@@ -108,11 +114,37 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     def small(count: Any) -> bool:  # noqa: ANN401 - a COUNT result
         return 0 < int(count or 0) < minimum
 
-    kept = [tuple(r)[:-1] for r in rows if not small(r[-1])]
+    hidden = complement([tuple(r) for r in rows], small, compiled.partition)
+    kept = [tuple(r)[:-1] for i, r in enumerate(rows) if i not in hidden]
     withheld = len(rows) - len(kept)
     hide_totals = withheld > 0 or small(totals[-1])
     shown = tuple(None for _ in compiled.measures) if hide_totals else tuple(totals)[:-1]
     return Withheld(kept, shown, withheld, totals_withheld=hide_totals)
+
+
+def complement(
+    rows: Sequence[tuple[Any, ...]],
+    small: Callable[[Any], bool],
+    partition: Callable[[Any], Any] | None,
+) -> set[int]:
+    """The indexes of the rows to withhold: the small ones, and D-210's complements.
+
+    Rows are (key, ..., guard). Within each part (by `partition` of the first key; None: one
+    part), exactly one small row would be worked out from the part's total, so the part's next
+    smallest row by its guard count is withheld with it (lane B's item 56; the coordinator's
+    condition on the one-grouping answers report).
+    """
+    hidden = {i for i, r in enumerate(rows) if small(r[-1])}
+    parts: dict[Any, list[int]] = {}
+    for index, row in enumerate(rows):
+        parts.setdefault(partition(row[0]) if partition is not None else None, []).append(index)
+    for members in parts.values():
+        if sum(1 for i in members if i in hidden) != 1:
+            continue
+        shown = [i for i in members if i not in hidden]
+        if shown:
+            hidden.add(min(shown, key=lambda i: (int(rows[i][-1] or 0), i)))
+    return hidden
 
 
 def cut_and_withhold(
@@ -192,6 +224,33 @@ def pinned_to(node: Any, exempt: tuple[str, frozenset[str]] | None) -> bool:  # 
     if op == "in" and isinstance(value, list) and value:
         return all(str(v) in values for v in value)
     return False
+
+
+ONE_GROUPING = "survey_one_grouping"
+FILTER_LIMITED = "survey_filter_limited"
+
+
+def check_anonymous_shape(definition: ReportDefinition, source: ReportingSource) -> None:
+    """D-210: where D-202 holds, ONE grouping and filters only on the source's own fields (422).
+
+    Haider, 2026-12-07 (lane B's item 56): two reports set side by side could work out a group
+    one of them withholds (a report by priority less one by group and priority). With a single
+    grouping and a filter on the survey and the dates only, no two runs differ by one
+    condition. A saved report or widget built before is never changed: it is refused with this
+    reason when it runs.
+    """
+    small = source.small_groups
+    if small is None or not whole_weeks_apply(definition, source):
+        return
+    if len(definition.group_by) > 1:
+        _invalid("group_by[1]", ONE_GROUPING)
+    dated = {FieldType.DATETIME, FieldType.DATE}
+    for condition in filter_conditions(definition.filter_json()):
+        name = str(condition.get("field"))
+        found = source.fields.fields.get(name)
+        if name in small.filter_fields or (found is not None and found.type in dated):
+            continue
+        _invalid("filter", FILTER_LIMITED)
 
 
 def check_whole_weeks(definition: ReportDefinition, source: ReportingSource) -> None:
@@ -635,6 +694,7 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
+    check_anonymous_shape(definition, source)
     check_matrix(definition)
     check_whole_weeks(definition, source)
     source = check_people(definition, source)
@@ -696,6 +756,11 @@ def compile_report(
         minimum_group=small.minimum if small is not None else None,
         zone=zone,
         subtotals=_subtotals(base, keys, [*values, *guard]),
+        partition=(
+            small.partitions.get(groups[0].field)
+            if small is not None and len(groups) == 1
+            else None
+        ),
         column_totals=(
             _column_totals(base, keys, [*values, *guard])
             if definition.chart == ChartType.MATRIX

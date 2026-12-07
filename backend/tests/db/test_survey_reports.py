@@ -463,10 +463,12 @@ async def test_d203_the_caller_s_time_zone_never_moves_an_anonymous_report_s_wee
     viewer = await _viewer(world, b, "all")
     await _minimum(world, b, 3)
     survey = await _anonymous(world, b, ["portal"] * 16)
-    # Spread over a week and a half, every 12 hours: some answers sit near a week boundary.
+    # Spread over three weeks and more, one a day: some answers sit near a week boundary, and
+    # enough weeks count three or more that D-210's complement (a lone withheld week takes the
+    # next smallest with it) still leaves weeks to compare.
     await world.sql(
         "UPDATE survey_responses r SET answered_at = now() - make_interval(days => 7)"
-        " - make_interval(hours => (12 * s.n)::int)"
+        " - make_interval(hours => (24 * s.n)::int)"
         " FROM (SELECT id, row_number() OVER (ORDER BY id) AS n FROM survey_responses"
         " WHERE tenant_id = $1 AND definition_id = $2) s WHERE r.id = s.id",
         b.tenant, survey,

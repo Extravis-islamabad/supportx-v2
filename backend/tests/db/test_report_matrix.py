@@ -8,7 +8,6 @@ the query did not return is blank, never 0.
 
 import uuid
 from datetime import datetime
-from typing import Any
 
 import pytest
 
@@ -104,19 +103,21 @@ async def test_a_matrix_with_a_cut_or_one_grouping_is_refused(reports: World) ->
         assert response.json()["errors"][0]["code"] == code
 
 
-async def test_d199_one_withheld_cell_hides_every_total_and_nothing_is_filled(
-    reports: World,
-) -> None:
+async def test_d210_a_matrix_on_anonymous_results_is_refused(reports: World) -> None:
+    """D-210 (Haider, 2026-12-07) supersedes the protected matrix: anonymous survey results take
+    one grouping, so a matrix over them is refused before any query, with its reason. (Its
+    withholding rules stay in the unit tests, for the day a protected matrix is allowed again.)
+    """
     from app.modules.work_items.service.survey_reporting import RESPONSE  # noqa: PLC0415
     from tests.db import test_survey_reports as surveys  # noqa: PLC0415 - its seeding helpers
 
     world, a = reports, reports.a
     viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
     split = await surveys._anonymous(world, a, ["portal"] * 6 + ["mail"] * 2)  # noqa: SLF001
-    whole = await surveys._anonymous(world, a, ["portal"] * 5)  # noqa: SLF001
-    both = {"field": "survey", "op": "in", "value": [str(split), str(whole)]}
-
-    async def run(group_by: list[dict[str, str]]) -> dict[str, Any]:
+    for group_by in (
+        [{"field": "survey"}, {"field": "channel"}],
+        [{"field": "channel"}, {"field": "answered_at", "bucket": "week"}],
+    ):
         response = await world.call(
             "POST",
             "/reports/run",
@@ -125,28 +126,12 @@ async def test_d199_one_withheld_cell_hides_every_total_and_nothing_is_filled(
             json={
                 "definition": {
                     "entity": RESPONSE,
-                    "filter": both,
+                    "filter": {"field": "survey", "op": "eq", "value": str(split)},
                     "group_by": group_by,
                     "chart": "matrix",
                 }
             },
             headers=CONSOLE,
         )
-        assert response.status_code == 200, response.text
-        return dict(response.json())
-
-    channels = await run([{"field": "survey"}, {"field": "channel"}])
-    assert channels["withheld_groups"] == 1  # split by mail: two responses
-    assert channels["subtotals"] == []  # every row total, even whole's, which counts five
-    assert channels["column_totals"] == []  # every column total, even portal's
-    assert channels["totals"] == [None]
-    assert channels["matrix_empty"] == [None]  # a missing cell may be a withheld one
-
-    # A date axis on protected results: nothing is filled (a filled zero is no withheld cell,
-    # and never stands in for one), and the withheld cell still hides every total.
-    weeks = await run([{"field": "channel"}, {"field": "answered_at", "bucket": "week"}])
-    assert len(weeks["matrix_columns"]) == 1  # the one closed week the answers fall in
-    assert weeks["withheld_groups"] == 1
-    assert weeks["subtotals"] == []
-    assert weeks["column_totals"] == []
-    assert weeks["totals"] == [None]
+        assert response.status_code == 422, response.text
+        assert response.json()["errors"][0]["code"] == "survey_one_grouping"
