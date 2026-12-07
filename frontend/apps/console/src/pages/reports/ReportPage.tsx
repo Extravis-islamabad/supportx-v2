@@ -33,6 +33,7 @@ import {
   useUpdateReport,
   type ChartType,
   type DateBucket,
+  type ReportCell,
   type ReportDefinition,
   type ReportField,
   type ReportResult,
@@ -107,9 +108,22 @@ const CHARTS: ChartType[] = [
   'table',
   'matrix',
 ];
+/** A report grouped by an hour of the day or a weekday: its rows drill by cell (S4b). */
+const cyclic = (result: ReportResult) =>
+  result.groups.some((g) => g.bucket === 'hour_of_day' || g.bucket === 'day_of_week');
+
 /** A table or a matrix: drawn as a table, so there is no chart/table switch. */
 const tabular = (chart: ChartType) => chart === 'table' || chart === 'matrix';
-const BUCKETS: DateBucket[] = ['day', 'week', 'month', 'quarter', 'year', 'age'];
+const BUCKETS: DateBucket[] = [
+  'day',
+  'week',
+  'month',
+  'quarter',
+  'year',
+  'age',
+  'hour_of_day',
+  'day_of_week',
+];
 /** Empty periods are filled as zero up to this many (backend analytics/service/fill.py). */
 const FILLED_PERIODS_MAX = 400;
 const RUN_DELAY_MS = 400;
@@ -288,7 +302,12 @@ function ReportView({ latest }: { latest: Base }) {
   const setGroup = (index: 0 | 1, field: string | undefined) => {
     const groups = [...(draft.group_by ?? [])];
     if (field === undefined) groups.splice(index, 1);
-    else groups[index] = { field, bucket: isDate(field) ? 'day' : null };
+    else if (!isDate(field)) groups[index] = { field, bucket: null };
+    else if (index === 1 && field === groups[0]?.field) {
+      // The same time twice is the busy-hours heatmap (S4b): its other repeating bucket.
+      const first = groups[0].bucket;
+      groups[index] = { field, bucket: first === 'hour_of_day' ? 'day_of_week' : 'hour_of_day' };
+    } else groups[index] = { field, bucket: 'day' };
     setDraft({ ...draft, group_by: groups.slice(0, index === 0 && field === undefined ? 0 : 2) });
   };
 
@@ -430,10 +449,24 @@ function ReportView({ latest }: { latest: Base }) {
                   setGroup(1, value);
                 }}
                 options={groupable
-                  .filter((f) => f.name !== group.field && !isDate(f.name))
+                  // A date may come twice, with two buckets (a weekday by hour, S4b).
+                  .filter((f) => f.name !== group.field || isDate(f.name))
                   .map((f) => ({ value: f.name, label: words.field(f.name) }))}
                 style={{ minWidth: 200 }}
                 data-testid="report-group-2"
+              />
+            )}
+            {group && second && isDate(second.field) && (
+              <Select
+                aria-label={t('reports.bucket')}
+                value={second.bucket ?? 'day'}
+                onChange={(bucket: DateBucket) => {
+                  setDraft({ ...draft, group_by: [group, { field: second.field, bucket }] });
+                }}
+                options={BUCKETS.filter(
+                  (b) => second.field !== group.field || b !== (group.bucket ?? 'day'),
+                ).map((b) => ({ value: b, label: t(`report_bucket.${b}`) }))}
+                data-testid="report-bucket-2"
               />
             )}
             <Select
@@ -598,10 +631,23 @@ function ReportView({ latest }: { latest: Base }) {
               !drillable(result.list_path)
                 ? undefined
                 : (row, title) => {
+                    const count = typeof row.values[0] === 'number' ? row.values[0] : null;
+                    if (cyclic(result)) {
+                      // S4b: the cell's own records; a total spans cells and opens nothing.
+                      if (row.keys.length !== result.groups.length) return;
+                      setDrill({
+                        title: title ?? rowTitle(row),
+                        filter: null,
+                        count,
+                        listPath: result.list_path,
+                        cell: { definition: toRun, keys: row.keys as ReportCell, fields },
+                      });
+                      return;
+                    }
                     setDrill({
                       title: title ?? rowTitle(row),
                       filter: row.drill,
-                      count: typeof row.values[0] === 'number' ? row.values[0] : null,
+                      count,
                       listPath: result.list_path,
                     });
                   }
@@ -837,7 +883,7 @@ export function Results({
       dataSource={shownRows}
       pagination={{ pageSize: 50, hideOnSinglePage: true }}
       onRow={(row) =>
-        onDrill === undefined
+        onDrill === undefined || (cyclic(result) && row.keys.length !== result.groups.length)
           ? {}
           : {
               onClick: () => {

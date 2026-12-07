@@ -875,7 +875,14 @@ describe('Reports', () => {
         matrix_columns: ['open', 'paused'],
         matrix_empty: [0],
       };
-      const matrixRoutes = (body: unknown) =>
+      const matrixRoutes = (
+        body: unknown,
+        groupBy: unknown[] = [
+          { field: 'priority', bucket: null },
+          { field: 'status_category', bucket: null },
+        ],
+        extra: Record<string, unknown> = {},
+      ) =>
         routes({
           'GET /api/v1/reports/library': {
             body: {
@@ -884,10 +891,7 @@ describe('Reports', () => {
                   ...BUILTIN,
                   definition: {
                     ...BUILTIN.definition,
-                    group_by: [
-                      { field: 'priority', bucket: null },
-                      { field: 'status_category', bucket: null },
-                    ],
+                    group_by: groupBy,
                     chart: 'matrix',
                     order: 'key',
                   },
@@ -900,6 +904,7 @@ describe('Reports', () => {
           },
           'POST /api/v1/reports/run': { body },
           'GET /api/v1/incidents': { body: { ...EMPTY_LIST, estimated_total: 5, people: [] } },
+          ...extra,
         });
 
       it('rows by the first grouping, columns by the second, totals both ways; a cell opens its records', async () => {
@@ -944,6 +949,64 @@ describe('Reports', () => {
         // p3 × open: not returned on anonymous results, so it may be withheld: never "0".
         expect(within(grid).getAllByTestId('matrix-cell-0')[1]?.textContent).not.toBe('0');
         expect(screen.getByTestId('report-withheld')).toBeDefined();
+      });
+
+      it('S4b: weekdays by hours, named; a cell opens its own records by its keys; totals open nothing', async () => {
+        const CREATED = {
+          ...PRIORITY_GROUP,
+          field: 'created_at',
+          kind: 'datetime',
+          label_prefix: null,
+        };
+        const heat = {
+          ...RESULT,
+          groups: [
+            { ...CREATED, bucket: 'day_of_week' },
+            { ...CREATED, bucket: 'hour_of_day' },
+          ],
+          rows: [{ keys: [3, 9], values: [4], drill: null }],
+          totals: [4],
+          subtotals: [{ keys: [3], values: [4], drill: null }],
+          column_totals: [{ keys: [9], values: [4], drill: null }],
+          matrix_rows: [1, 2, 3, 4, 5, 6, 7],
+          matrix_columns: [9, 10],
+          matrix_empty: [0],
+        };
+        const fake = api({
+          routes: matrixRoutes(
+            heat,
+            [
+              { field: 'created_at', bucket: 'day_of_week' },
+              { field: 'created_at', bucket: 'hour_of_day' },
+            ],
+            {
+              'POST /api/v1/reports/records': {
+                body: {
+                  fields: ['display_id'],
+                  headers: ['ID'],
+                  records: [{ id: 'r1', cells: ['INC-7'] }],
+                  total: 1,
+                  total_capped: false,
+                  next_cursor: null,
+                  list_path: 'incidents',
+                },
+              },
+            },
+          ),
+        });
+        render(<App />);
+        const grid = await screen.findByTestId('report-matrix');
+        expect(within(grid).getByText('Wednesday')).toBeDefined(); // ISO 3, by the browser
+        expect(grid.textContent).toContain('By day of the week / By hour of the day');
+        expect(grid.textContent).toMatch(/9:00/);
+        expect(within(grid).getByTestId('matrix-grand-total').tagName).not.toBe('A');
+        const wednesday = within(grid).getAllByTestId('matrix-cell-0')[2];
+        if (wednesday === undefined) throw new Error('no Wednesday cell');
+        fireEvent.click(wednesday);
+        await screen.findByText('INC-7');
+        const asked = fake.find('POST', '/api/v1/reports/records').at(-1);
+        expect((asked?.body as { cell: unknown }).cell).toEqual([3, 9]);
+        expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0); // never the list
       });
     });
 

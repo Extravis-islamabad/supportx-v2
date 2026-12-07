@@ -43,6 +43,11 @@ export function MatrixTable({
   const measure = result.measures[0];
   if (first === undefined || second === undefined || measure === undefined) return null;
   const empty = result.matrix_empty?.[0] ?? null;
+  // An hour or a weekday drills by its cell (S4b): a total spans cells, so it opens nothing.
+  const byCell = [first, second].some(
+    (g) => g.bucket === 'hour_of_day' || g.bucket === 'day_of_week',
+  );
+  const totalRow = (row: ReportRow | undefined) => (byCell ? undefined : row);
   const shown = (value: number | null | undefined) =>
     definition.percent && measure.unit === 'count'
       ? percentOf(value, result.totals[0])
@@ -79,6 +84,11 @@ export function MatrixTable({
     );
   };
 
+  // One time by two buckets (a weekday by hour): the axes are named by their buckets.
+  const axis = (group: typeof first) =>
+    first.field === second.field && group.bucket
+      ? t(`report_bucket.${group.bucket}`)
+      : words.field(group.field);
   const rowName = (pivot: PivotRow) => words.key(first, pivot.key);
   const columnName = (key: unknown) => words.key(second, key);
   const rows = [...byRow.values()];
@@ -94,7 +104,7 @@ export function MatrixTable({
       columns={[
         {
           key: 'row',
-          title: `${words.field(first.field)} / ${words.field(second.field)}`,
+          title: `${axis(first)} / ${axis(second)}`,
           fixed: 'left' as const,
           render: (_: unknown, pivot: PivotRow) => rowName(pivot),
         },
@@ -120,7 +130,7 @@ export function MatrixTable({
             <Typography.Text strong>
               {number(
                 shown(pivot.total?.values[0] ?? null),
-                pivot.total,
+                totalRow(pivot.total),
                 rowName(pivot),
                 'matrix-row-total',
               )}
@@ -141,7 +151,7 @@ export function MatrixTable({
                   <Typography.Text strong>
                     {number(
                       shown(total?.values[0] ?? null),
-                      total,
+                      totalRow(total),
                       columnName(column),
                       `matrix-column-total-${String(ci)}`,
                     )}
@@ -151,7 +161,7 @@ export function MatrixTable({
             })}
             <Table.Summary.Cell index={columnKeys.length + 1} align="end">
               <Typography.Text strong>
-                {onDrillAll === undefined || result.totals[0] === null ? (
+                {onDrillAll === undefined || byCell || result.totals[0] === null ? (
                   <span data-testid="matrix-grand-total">{shown(result.totals[0] ?? null)}</span>
                 ) : (
                   <Typography.Link onClick={onDrillAll} data-testid="matrix-grand-total">

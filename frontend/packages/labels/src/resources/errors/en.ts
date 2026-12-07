@@ -501,6 +501,8 @@ export const en = {
   'errors.field.category_loop':
     'A category cannot sit inside itself or one of its own subcategories.',
   'errors.field.category_not_found': 'This category does not exist.',
+  'errors.field.cell_does_not_match':
+    "This cell doesn't match the report's groupings. Open it again from the report.",
   'errors.field.certificate_key_mismatch': 'The private key does not belong to this certificate.',
   'errors.field.certificate_not_valid_now': 'The certificate has expired or is not valid yet.',
   'errors.field.certificate_unreadable': 'The certificate cannot be read: paste it in PEM format.',
@@ -659,6 +661,7 @@ export const en = {
     'Following groups works with OpenID Connect set-ups only for now.',
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
+  'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",
   'errors.field.invalid_choice': 'This is not one of the allowed values.',
   'errors.field.invalid_code': 'Use letters, digits, dots, dashes or underscores (up to 50).',
   'errors.field.invalid_colour': 'Choose a colour such as #1677ff.',

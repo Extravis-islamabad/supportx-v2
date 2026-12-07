@@ -861,6 +861,7 @@ export {
   useReportFolderChange,
   useReportLibrary,
   useReportRecords,
+  type ReportCell,
   useReportRun,
   useSavedReport,
   useStarReport,

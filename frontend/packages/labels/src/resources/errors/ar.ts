@@ -454,6 +454,8 @@ export const ar: LabelResource = {
   'errors.field.category_disabled': 'هذه الفئة لم تعد مستخدمة.',
   'errors.field.category_loop': 'لا يمكن وضع الفئة داخل نفسها أو داخل إحدى فئاتها الفرعية.',
   'errors.field.category_not_found': 'هذه الفئة غير موجودة.',
+  'errors.field.cell_does_not_match':
+    'لا تطابق هذه الخلية تجميعات التقرير. افتحها مجددًا من التقرير.',
   'errors.field.certificate_key_mismatch': 'المفتاح الخاص لا يخص هذه الشهادة.',
   'errors.field.certificate_not_valid_now': 'انتهت صلاحية الشهادة أو لم تصبح صالحة بعد.',
   'errors.field.certificate_unreadable': 'تعذّرت قراءة الشهادة: الصقها بصيغة PEM.',
@@ -604,6 +606,7 @@ export const ar: LabelResource = {
   'errors.field.idp_groups_saml_unsupported':
     'متابعة المجموعات تعمل مع إعدادات OpenID Connect فقط حاليًا.',
   'errors.field.incident_actual_only': 'يسجّل الحادث فترة التوقف التي تسبب بها: أوقات فعلية فقط.',
+  'errors.field.invalid_cell_key': 'لا يمكن فتح هذه الخلية. افتحها مجددًا من التقرير.',
   'errors.field.invalid_choice': 'هذه ليست إحدى القيم المسموح بها.',
   'errors.field.invalid_code': 'استخدم حروفًا أو أرقامًا أو نقاطًا أو شرطات (حتى 50).',
   'errors.field.invalid_colour': 'اختر لونًا مثل #1677ff.',

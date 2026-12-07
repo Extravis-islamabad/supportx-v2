@@ -594,6 +594,8 @@ export const ar: LabelResource = {
     'ردود الاستبيانات خلال هذا الشهر حسب المستوى المختار، لكل استبيان. لا تُعرض أبدًا حسب الشخص أو السجل.',
   'report_bucket.age': 'حسب العمر',
   'report_bucket.day': 'حسب اليوم',
+  'report_bucket.day_of_week': 'حسب يوم الأسبوع',
+  'report_bucket.hour_of_day': 'حسب ساعة اليوم',
   'report_bucket.month': 'حسب الشهر',
   'report_bucket.quarter': 'حسب الربع',
   'report_bucket.week': 'حسب الأسبوع',

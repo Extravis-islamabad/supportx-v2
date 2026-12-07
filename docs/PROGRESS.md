@@ -4441,6 +4441,12 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
     filter DSL (with the viewer's zone), so those buckets drill to the entity's list as other
     groupings do. R1 drills them to the report's own records view with a typed cell instead
     (option B, S4b).
+- S4b (2026-12-07, lane C): hour of the day and day of the week buckets (DSH-044) on the viewer's
+  clock, weekdays from the tenant's first day, every hour and day shown; one time may be grouped
+  twice with two buckets (the busy-hours heatmap). Their rows drill to the report's records by a
+  typed `cell` (`POST /reports/records`), each key checked against its grouping (lane B's four
+  conditions; the cell is in the cursor's fingerprint). Exports name an hour as "09:00" and a
+  weekday by its label.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

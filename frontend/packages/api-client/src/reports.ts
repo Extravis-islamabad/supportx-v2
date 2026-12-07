@@ -91,20 +91,38 @@ export function useReportRun(definition: ReportDefinition | undefined, enabled =
  * same live refresh that refetches a report's numbers refetches the page on screen (rule c).
  * `cursor` is the page's own cursor from the previous answer (`next_cursor`); undefined: the first.
  */
+/** One key per grouping of a report: the records behind that one cell (reports S4b). */
+export type ReportCell = readonly (string | number | boolean | null)[];
+
 export function useReportRecords(
   definition: ReportDefinition | undefined,
   cursor: string | undefined,
   limit: number,
   enabled = true,
+  cell: ReportCell | null = null,
 ) {
   const language = screenLanguage();
   return useQuery({
-    queryKey: [...queryKeys.reports.runs, 'records', definition, cursor ?? null, limit, language],
+    queryKey: [
+      ...queryKeys.reports.runs,
+      'records',
+      definition,
+      cursor ?? null,
+      limit,
+      language,
+      cell,
+    ],
     queryFn: () => {
       if (definition === undefined) throw new Error('report records without a definition');
       return call(
         api.POST('/api/v1/reports/records', {
-          body: { definition, language, cursor: cursor ?? null, limit },
+          body: {
+            definition,
+            language,
+            cursor: cursor ?? null,
+            limit,
+            cell: cell ? [...cell] : null,
+          },
         }),
       );
     },

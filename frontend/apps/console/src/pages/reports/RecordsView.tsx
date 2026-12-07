@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import {
   ApiError,
   useReportRecords,
+  type ReportCell,
   type ReportDefinition,
   type ReportField,
 } from '@supportx/api-client';
@@ -156,10 +157,13 @@ export function RecordsView({
   definition,
   fields,
   onColumns,
+  cell: onlyCell = null,
 }: {
   definition: ReportDefinition;
   fields: readonly ReportField[];
   onColumns: (fields: string[]) => void;
+  /** Only one cell's records (an hour or a weekday drill, reports S4b). */
+  cell?: ReportCell | null;
 }) {
   const t = useLabels();
   const isolate = useIsolate();
@@ -168,7 +172,7 @@ export function RecordsView({
   const [cursors, setCursors] = useState<(string | undefined)[]>([undefined]);
   const [page, setPage] = useState(0);
   // A changed definition starts again at page one: the report page keys this view by it.
-  const records = useReportRecords(definition, cursors[page], RECORDS_PAGE);
+  const records = useReportRecords(definition, cursors[page], RECORDS_PAGE, true, onlyCell);
   const data = records.data;
   const refused = records.error instanceof ApiError && records.error.isRefusal;
   useEffect(() => {

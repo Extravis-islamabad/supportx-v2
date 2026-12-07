@@ -128,9 +128,10 @@ export function Widget({
   const queryClient = useQueryClient();
   const [type, setType] = useState<Shown | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const both = type === BOTH;
+  const both = type === BOTH && definition?.chart !== 'matrix'; // a stale choice yields to a matrix
   const shown = useMemo(() => {
-    if (!definition || type === null) return definition;
+    // A matrix is never switched (lane A, #789): a choice made before the report became one goes.
+    if (!definition || type === null || definition.chart === 'matrix') return definition;
     // Both: the report's own chart above its table; a table report draws bars above.
     const chart = type === BOTH ? (definition.chart === 'table' ? 'bar' : definition.chart) : type;
     return { ...definition, chart };

@@ -611,6 +611,8 @@ export const en = {
     'Survey responses this month by the level chosen, per survey. Never by person or record.',
   'report_bucket.age': 'By age',
   'report_bucket.day': 'By day',
+  'report_bucket.day_of_week': 'By day of the week',
+  'report_bucket.hour_of_day': 'By hour of the day',
   'report_bucket.month': 'By month',
   'report_bucket.quarter': 'By quarter',
   'report_bucket.week': 'By week',

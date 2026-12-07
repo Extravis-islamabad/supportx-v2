@@ -239,7 +239,7 @@ def record_field_names(
     """
     if definition.columns is not None:
         return [n for n in definition.columns if source.fields.get(n) is not None]
-    grouped = [g.field for g in compiled.groups]
+    grouped = list(dict.fromkeys(g.field for g in compiled.groups))  # a field twice: once
     wanted = grouped + [f for f in RECORD_FIELDS.get(source.entity, ()) if f not in grouped]
     return [n for n in wanted if source.fields.get(n) is not None]
 
