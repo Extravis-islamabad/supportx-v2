@@ -183,10 +183,7 @@ export function Chart({
 
   useEffect(() => {
     chart.current?.setOption(themed, { notMerge: true });
-    // ECharts' aria component writes role="img" on the container at every setOption, after
-    // React's render, so a keyboard chart lost its application role (F2): the role is set again.
-    ref.current?.setAttribute('role', role);
-  }, [themed, role]);
+  }, [themed]);
   const point = (index: number) => {
     const instance = chart.current;
     if (instance === null) return;
@@ -222,9 +219,10 @@ export function Chart({
   return (
     <div style={{ position: 'relative' }}>
       <div
-        ref={ref}
         // A keyboard chart is an application region, so screen readers in browse mode pass it the
-        // arrow keys (lane C's #726 review); a chart with nothing to reach stays an image.
+        // arrow keys (lane C's #726 review); a chart with nothing to reach stays an image. Held
+        // here, on a box ECharts never touches: its aria stage writes role="img" on its own
+        // container at every setOption and resize (F2, lane A's #802 review).
         role={role}
         aria-roledescription={count > 0 ? roleDescription : undefined}
         aria-label={ariaLabel}
@@ -243,7 +241,15 @@ export function Chart({
           outlineOffset: ring ? 2 : undefined,
         }}
         data-testid="chart"
-      />
+      >
+        {/* ECharts' own box: what its aria stage writes here is hidden, the wrapper speaks. */}
+        <div
+          ref={ref}
+          aria-hidden="true"
+          style={{ width: '100%', height }}
+          data-testid="chart-canvas"
+        />
+      </div>
       {count > 0 && (
         <span aria-live="polite" style={HIDDEN} data-testid="chart-point">
           {active >= 0 ? (points?.[active] ?? '') : ''}

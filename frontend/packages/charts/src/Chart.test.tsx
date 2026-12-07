@@ -15,7 +15,10 @@ vi.mock('echarts/core', () => ({
   use: () => undefined,
   init: (dom: HTMLElement) => ({
     on: () => undefined,
-    resize: fake.resize,
+    resize: () => {
+      fake.resize();
+      dom.setAttribute('role', 'img'); // ECharts' aria stage runs again on a resize
+    },
     dispose: () => {
       fake.disposed = true;
       fake.dispose();
@@ -72,7 +75,7 @@ describe('Chart', () => {
   it('follows its own box, once per frame, and lets go on unmount (F1)', async () => {
     const { unmount } = render(<Chart option={option} ariaLabel="Tickets" />);
     const observer = FakeObserver.last;
-    expect(observer?.observed).toEqual([screen.getByTestId('chart')]);
+    expect(observer?.observed).toEqual([screen.getByTestId('chart-canvas')]);
     await act(async () => {
       observer?.callback(); // the card grew in edit mode, the window did not
       observer?.callback(); // several changes in one frame…
@@ -100,6 +103,20 @@ describe('Chart', () => {
     );
     expect(fake.setOption).toHaveBeenCalledTimes(2);
     expect(chart.getAttribute('role')).toBe('application');
+  });
+
+  it('keeps it an application after a resize too (lane A, #802)', async () => {
+    render(<Chart option={option} ariaLabel="Tickets" points={['a: 1']} roleDescription="chart" />);
+    await act(async () => {
+      FakeObserver.last?.callback();
+      await Promise.resolve();
+    });
+    expect(fake.resize).toHaveBeenCalledTimes(1);
+    const chart = screen.getByTestId('chart');
+    expect(chart.getAttribute('role')).toBe('application');
+    expect(chart.getAttribute('aria-label')).toBe('Tickets');
+    // ECharts' own box says "img" but is hidden: only the wrapper is read.
+    expect(screen.getByTestId('chart-canvas').getAttribute('aria-hidden')).toBe('true');
   });
 
   it('leaves a chart with nothing to reach an image', () => {
