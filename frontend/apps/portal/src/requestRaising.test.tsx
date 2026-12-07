@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CatalogItem, Feature } from '@supportx/api-client';
@@ -234,6 +234,116 @@ describe('request again on a past request (REQ-SR-016)', () => {
     render(<App />);
     const disabled = await screen.findByTestId('portal-request-again-disabled');
     expect(disabled.querySelector('button')?.disabled).toBe(true);
+  });
+});
+
+describe('after submitting, what happens next (REQ-PRT-006)', () => {
+  it("names the manager, gives the SLA's delivery date and offers to view the request", async () => {
+    const MANAGER = '01a1a2b3-0000-7000-8000-00000000aa01';
+    window.history.pushState({}, '', `/service-requests/${SR}?submitted=1`);
+    api({
+      [`GET /api/v1/portal/service-requests/${SR}`]: {
+        body: {
+          id: SR,
+          display_id: 'SR-72',
+          subject: 'Laptop',
+          portal_status: 'waiting_for_approval',
+          reach: 'own',
+          requester_id: session.user.id,
+          on_behalf_of_id: null,
+          catalog_item_id: ITEM,
+          answers: {},
+          approval_status: 'pending',
+          quantity: null,
+          needed_by: null,
+          expected_delivery_at: '2026-12-10T09:00:00Z',
+          needed_earlier: false,
+          created_at: '2026-12-04T09:00:00Z',
+          updated_at: '2026-12-04T09:00:00Z',
+          resolution: null,
+          resolution_due_at: null,
+          version: 1,
+        },
+      },
+      [`GET /api/v1/portal/service-requests/${SR}/steps`]: {
+        body: { items: [], done: 0, total: 0 },
+      },
+      [`GET /api/v1/service-requests/${SR}/approvals`]: {
+        body: {
+          items: [{ id: 'ap-1', state: 'pending', approver_id: MANAGER, origin: 'manager' }],
+          people: { [MANAGER]: { id: MANAGER, display_name: 'Sara Khan' } },
+        },
+      },
+      [`GET /api/v1/portal/service-requests/${SR}/conversation`]: { body: { items: [] } },
+    });
+    render(<App />);
+    expect((await screen.findByTestId('portal-next-approval')).textContent).toContain(
+      'your manager, Sara Khan',
+    );
+    expect(screen.getByTestId('portal-next-due')).toBeDefined(); // the SLA's delivery (AC2)
+    expect(screen.getByTestId('portal-next-view').getAttribute('href')).toBe(
+      `/service-requests/${SR}`,
+    );
+  });
+});
+
+describe('report an issue from My assets (REQ-PRT-011 AC1)', () => {
+  it('opens the report form with the asset filled in', async () => {
+    window.history.pushState({}, '', '/requests/new?asset=01a1a2b3-0000-7000-8000-00000000ab01');
+    const fake = api({
+      'GET /api/v1/assets/picker': {
+        body: [{ id: '01a1a2b3-0000-7000-8000-00000000ab01', tag: 'AST-9', name: 'Laptop' }],
+      },
+    });
+    render(<App />);
+    const field = await screen.findByTestId('portal-report-assets');
+    // Named by its tag and name at once, never by its ID (rule 5d).
+    expect(await within(field).findByText('AST-9 · Laptop')).toBeDefined();
+    expect(field.textContent).not.toContain('01a1a2b3-0000-7000-8000-00000000ab01');
+    expect(fake.find('GET', '/api/v1/assets/picker').length).toBeGreaterThan(0);
+  });
+});
+
+describe("an asset link that is not the person's (lane C, rule 5d)", () => {
+  it('shows no ID and preselects nothing', async () => {
+    const UNKNOWN = '01a1a2b3-0000-7000-8000-00000000ab99';
+    window.history.pushState({}, '', `/requests/new?asset=${UNKNOWN}`);
+    api({
+      'GET /api/v1/assets/picker': {
+        body: [{ id: '01a1a2b3-0000-7000-8000-00000000ab01', tag: 'AST-9', name: 'Laptop' }],
+      },
+    });
+    render(<App />);
+    const field = await screen.findByTestId('portal-report-assets');
+    await waitFor(() => {
+      expect(field.querySelector('.ant-select-selection-item')).toBeNull();
+    });
+    expect(document.body.textContent).not.toContain(UNKNOWN);
+  });
+});
+
+describe('the announcements page (REQ-PRT-009)', () => {
+  it('lists what is live for the person, on its own page', async () => {
+    window.history.pushState({}, '', '/announcements');
+    api({
+      'GET /api/v1/announcements/feed': {
+        body: {
+          items: [
+            {
+              id: 'an-1',
+              title: 'Mail is slow',
+              body: 'We are on it.',
+              severity: 'warning',
+              published_at: '2026-12-04T08:00:00Z',
+              following: false,
+            },
+          ],
+          next_change_in_seconds: null,
+        },
+      },
+    });
+    render(<App />);
+    expect(await screen.findByTestId('portal-announcement-an-1')).toBeDefined();
   });
 });
 

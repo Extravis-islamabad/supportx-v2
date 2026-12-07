@@ -18,6 +18,8 @@ vi.mock('../../../../../packages/charts/node_modules/echarts/core', async (origi
     setOption: () => undefined,
     resize: () => undefined,
     dispose: () => undefined,
+    // The heatmap's cells are reached by keyboard (REQ-DSH-047).
+    dispatchAction: () => undefined,
   }),
 }));
 
@@ -102,7 +104,11 @@ const problem = (code: string) => ({
   },
 });
 
-function start(saved: () => unknown = () => ({ body: SAVED }), run: unknown = { body: RESULT }) {
+function start(
+  saved: () => unknown = () => ({ body: SAVED }),
+  run: unknown = { body: RESULT },
+  extra: Record<string, unknown> = {},
+) {
   const realtime = scriptedRealtime();
   setDefaultClientFactory(realtime.factory);
   window.history.pushState({}, '', `/dashboards/${BOARD.ref}`);
@@ -131,6 +137,7 @@ function start(saved: () => unknown = () => ({ body: SAVED }), run: unknown = { 
       'GET /api/v1/organization/departments': { body: [] },
       'GET /api/v1/organization/desks': { body: [] },
       'GET /api/v1/realtime/lists/incidents': { body: { channels: [] } },
+      ...extra,
     } as never,
   });
   restore = fake.restore;
@@ -233,5 +240,155 @@ describe('a live update is announced politely (REQ-DSH-047)', () => {
     await waitFor(() => {
       expect(said.textContent).toBe('Saved live updated');
     });
+  });
+
+  it('S4a: a matrix widget draws its grid, offers no switch or chart-and-table, and follows its list live', async () => {
+    const STATE = {
+      field: 'status_category',
+      bucket: null,
+      kind: 'enum',
+      label_prefix: 'status_category',
+    };
+    const matrix = {
+      ...SAVED,
+      definition: {
+        ...DEFINITION,
+        chart: 'matrix',
+        group_by: [
+          { field: 'priority', bucket: null },
+          { field: 'status_category', bucket: null },
+        ],
+      },
+    };
+    const result = {
+      ...RESULT,
+      groups: [RESULT.groups[0], STATE],
+      rows: [{ keys: ['p1', 'open'], values: [4], drill: null }],
+      subtotals: [{ keys: ['p1'], values: [4], drill: null }],
+      column_totals: [{ keys: ['open'], values: [4], drill: null }],
+      matrix_rows: ['p1'],
+      matrix_columns: ['open'],
+      matrix_empty: [0],
+    };
+    const { fake } = start(() => ({ body: matrix }), { body: result });
+    const card = await screen.findByTestId('widget-live');
+    const grid = await within(card).findByTestId('report-matrix');
+    expect(within(grid).getByTestId('matrix-cell-0').textContent).toBe('4');
+    expect(within(grid).getByTestId('matrix-grand-total').textContent).toBe('4');
+    // Never switched to a chart, nor shown with a table below it (lane A's S4a review).
+    expect(within(card).queryByTestId('widget-type-live')).toBeNull();
+    // The same live path as every widget: the report's list channel.
+    await waitFor(() => {
+      expect(fake.find('GET', '/api/v1/realtime/lists/incidents').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('D-210: a saved widget a new rule refuses says why, never a bare "could not load"', async () => {
+    start(undefined, {
+      status: 422,
+      body: {
+        type: 'about:blank',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'invalid_report',
+        message_key: 'errors.invalid_report',
+        params: {},
+        errors: [
+          {
+            field: 'group_by[1]',
+            code: 'survey_one_grouping',
+            message_key: 'errors.field.survey_one_grouping',
+            params: {},
+          },
+        ],
+      },
+    });
+    const error = await screen.findByTestId('widget-error-live');
+    expect(error.textContent).toContain('anonymous survey results have one grouping');
+  });
+});
+
+describe('the busy-hours heatmap (REQ-RPT-028 AC3, REQ-DSH-044; lane A)', () => {
+  const CREATED = { field: 'created_at', kind: 'datetime', label_prefix: null };
+  const heat = {
+    ...SAVED,
+    definition: {
+      ...DEFINITION,
+      measures: ['count'],
+      chart: 'matrix',
+      group_by: [
+        { field: 'created_at', bucket: 'day_of_week' },
+        { field: 'created_at', bucket: 'hour_of_day' },
+      ],
+    },
+  };
+  const result = {
+    ...RESULT,
+    time_zone: 'Asia/Karachi',
+    groups: [
+      { ...CREATED, bucket: 'day_of_week' },
+      { ...CREATED, bucket: 'hour_of_day' },
+    ],
+    measures: [{ code: 'count', unit: 'count', better: 'neutral' }],
+    // Sparse: only the cell the query found; the axes carry every weekday and hour.
+    rows: [{ keys: [3, 9], values: [4], drill: null }],
+    totals: [4],
+    subtotals: [{ keys: [3], values: [4], drill: null }],
+    column_totals: [{ keys: [9], values: [4], drill: null }],
+    matrix_rows: [1, 2, 3, 4, 5, 6, 7],
+    matrix_columns: [9, 10],
+    matrix_empty: [0],
+  };
+  const records = {
+    'POST /api/v1/reports/records': {
+      body: {
+        fields: ['display_id'],
+        headers: ['ID'],
+        records: [{ id: 'r1', cells: ['INC-7'] }],
+        total: 1,
+        total_capped: false,
+        next_cursor: null,
+        list_path: 'incidents',
+      },
+    },
+  };
+
+  it('a weekday-by-hour matrix draws as a heatmap: the zone said, each cell in words, a cell drills', async () => {
+    const { fake } = start(() => ({ body: heat }), { body: result }, records);
+    const card = await screen.findByTestId('widget-live');
+    const map = await within(card).findByTestId('busy-hours');
+    // DSH-044: the header says which zone the hours are in.
+    expect(within(map).getByTestId('busy-hours-zone').textContent).toContain('Asia/Karachi');
+    // Never a table of numbers instead, and never a type switch.
+    expect(within(card).queryByTestId('report-matrix')).toBeNull();
+    expect(within(card).queryByTestId('widget-type-live')).toBeNull();
+    const chart = within(map).getByTestId('chart');
+    expect(chart.getAttribute('role')).toBe('application');
+    fireEvent.focus(chart);
+    // Down moves a whole row (two hours a row here): Monday, Tuesday, then Wednesday at 9.
+    fireEvent.keyDown(chart, { key: 'ArrowDown' });
+    const said = within(map).getByTestId('chart-point');
+    expect(said.textContent).toMatch(/^Monday, .*9.*: 0$/); // an empty cell is 0 for a count
+    fireEvent.keyDown(chart, { key: 'ArrowDown' });
+    fireEvent.keyDown(chart, { key: 'ArrowDown' });
+    expect(said.textContent).toMatch(/^Wednesday, .*9.*: 4$/);
+    fireEvent.keyDown(chart, { key: 'Enter' });
+    await screen.findByText('INC-7');
+    // S4b's cell drill: the cell's own records, never the incident list.
+    const asked = fake.find('POST', '/api/v1/reports/records').at(-1);
+    expect((asked?.body as { cell: unknown }).cell).toEqual([3, 9]);
+  });
+
+  it('an empty cell opens nothing: it has no records behind it', async () => {
+    const { fake } = start(() => ({ body: heat }), { body: result }, records);
+    const map = await screen.findByTestId('busy-hours');
+    const chart = within(map).getByTestId('chart');
+    fireEvent.focus(chart);
+    fireEvent.keyDown(chart, { key: 'ArrowDown' }); // Monday at 9: none
+    fireEvent.keyDown(chart, { key: 'Enter' });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(fake.find('POST', '/api/v1/reports/records')).toHaveLength(0);
   });
 });

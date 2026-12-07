@@ -1,9 +1,10 @@
 """Fine-grained access to assets and CIs: the criteria port, the rules, enforcement (ADR-053).
 
 - **The criteria port.** cmdb and assets register their criteria (`register_access_criteria`):
-  which criteria a rule may name (type with its subtree, site, groups, a criticality ceiling),
-  and how one rule's criteria compile into SQL on their own table. This module never knows
-  their columns.
+  which criteria a rule may name (type with its subtree, state, site, groups, a criticality
+  ceiling), how one rule's criteria compile into SQL on their own table, and (optionally) which
+  named IDs of their own tables don't exist in the tenant. This module never knows their
+  columns.
 - **Enforcement** is inside `scope_filter` (service/policy.py): a resource type that declares
   `narrowed_as` gets the person's rules ANDed onto its scope predicate, so every list, search,
   picker, lookup, export, report source, realtime check and mention passage that already uses
@@ -17,7 +18,7 @@
 """
 
 import uuid
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -59,12 +60,15 @@ class AccessCriteria:
 
     `fields`: criterion -> kind (`ids`: a list of IDs; `ceiling`: one code of `ceilings[name]`,
     lowest first). `compile` turns one rule's criteria into a predicate on the module's table;
-    every criterion named must hold (AND within a rule).
+    every criterion named must hold (AND within a rule). `check`, when given, answers the
+    problems of IDs the module owns (`criterion_invalid:<name>` for an ID that is not a live row
+    of the tenant), run on save after the shape checks pass, in the caller's transaction.
     """
 
     fields: Mapping[str, CriterionKind]
     compile: Callable[[rules.Criteria], ColumnElement[bool]]
     ceilings: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    check: Callable[[AsyncSession, uuid.UUID, rules.Criteria], Awaitable[list[str]]] | None = None
 
 
 _CRITERIA: dict[str, AccessCriteria] = {}
@@ -168,18 +172,39 @@ def _clean(resource: str, criteria: Mapping[str, Any]) -> dict[str, Any]:
         if name in criteria and criteria[name] not in values:
             problems.append(f"criterion_invalid:{name}")
     if problems:
-        raise ValidationFailed(
-            errors=[
-                FieldError(
-                    field=f"body.criteria.{p.split(':', 1)[1]}" if ":" in p else "body.criteria",
-                    code=p.split(":", 1)[0],
-                    message_key=f"errors.field.{p.split(':', 1)[0]}",
-                )
-                for p in problems
-            ]
-        )
+        raise _refused(problems)
     return {k: [str(v) for v in value] if isinstance(value, list) else value
             for k, value in criteria.items()}  # fmt: skip
+
+
+def _refused(problems: list[str]) -> ValidationFailed:
+    return ValidationFailed(
+        errors=[
+            FieldError(
+                field=f"body.criteria.{p.split(':', 1)[1]}" if ":" in p else "body.criteria",
+                code=p.split(":", 1)[0],
+                message_key=f"errors.field.{p.split(':', 1)[0]}",
+            )
+            for p in problems
+        ]
+    )
+
+
+async def _checked(
+    session: AsyncSession, subject: Subject, resource: str, criteria: Mapping[str, Any]
+) -> dict[str, Any]:
+    """`_clean`, then the owning module's own check of the IDs it holds.
+
+    Another tenant's or a removed row's ID is refused (422 `criterion_invalid`); the check is the
+    module's, offered through the port (rule e).
+    """
+    cleaned = _clean(resource, criteria)
+    registered = _CRITERIA[resource]
+    if registered.check is not None:
+        problems = await registered.check(session, subject.tenant_id, cleaned)
+        if problems:
+            raise _refused(problems)
+    return cleaned
 
 
 async def list_rules(
@@ -231,7 +256,7 @@ async def add_rule(
     _require(subject, VIEW, MANAGE)
     await _entitled(subject)
     await _role(session, role_id)
-    cleaned = _clean(resource, criteria)
+    cleaned = await _checked(session, subject, resource, criteria)
     live = await session.scalar(
         select(func.count())
         .select_from(RoleResourceAccess)
@@ -287,7 +312,7 @@ async def change_rule(
     await _entitled(subject)
     row = await _rule(session, rule_id)
     await _fresh(session, row, expected_version)
-    cleaned = _clean(row.resource, criteria)
+    cleaned = await _checked(session, subject, row.resource, criteria)
     old = dict(row.criteria)
     if old == cleaned:
         return RuleChange(row, "updated", old, old)

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # The node-loss test (WP-014b, plan decision 1b) on the four-node k3d cluster with values-ha.yaml:
 #   1. sign in as a dev user through the BFF and save a preference (a real write);
-#   2. wait (60 s) until Valkey's sentinels have settled (ha-lib.sh) and check cluster DNS
-#      survives the node; then stop the agent node that holds PostgreSQL's primary, as a node
-#      that loses power: every pod on it goes at once (copies of the API, web, Keycloak, NATS and
-#      Valkey too);
+#   2. wait until the release has settled (ha-lib.sh cluster_settled: three ready database
+#      instances, cluster DNS on two nodes, every Deployment and StatefulSet whole, the poolers,
+#      API and Keycloak included) and Valkey's sentinels too; move the Valkey master off the
+#      primary's node (Sentinel's hand-over, as valkey-node-loss.sh does), so only the database
+#      fails over here (both at once is combined-node-loss.sh); check cluster DNS survives the
+#      node; then stop the agent node that holds PostgreSQL's primary, as a node that loses
+#      power: every pod on it goes at once (copies of the API, web, Keycloak and NATS too);
 #   3. CloudNativePG promotes a standby on another node;
 #   4. the same session still works and the same write succeeds, through the public URL (and
 #      which Valkey pod is master then is printed);
@@ -28,12 +31,11 @@ STOPPED=""
 . "$ROOT/deploy/k3d/ha-lib.sh"
 cleanup() {
   rm -f "$COOKIES" "$BODY" "$SETTLE_REASON" "$PHASES"
+  restore_replica_priorities  # a Valkey hand-over cut short leaves a replica at priority 0
   # Never leave a node stopped (a local cluster is reused).
   if [ -n "$STOPPED" ]; then k3d node start "$STOPPED" >/dev/null 2>&1 || true; fi
 }
 trap cleanup EXIT
-
-pg() { kubectl -n "$NAMESPACE" get "clusters.postgresql.cnpg.io/$PG_CLUSTER" -o "jsonpath=$1"; }
 
 # The fan-out's durable consumer (backend/workers/realtime_fanout/runner.py CONSUMER_NAME) on the
 # events stream (app/shared/events/subjects.py). Read from NATS's monitoring endpoint inside each
@@ -111,23 +113,34 @@ fanout_acked_past() {  # fanout_acked_past <sequence> <node to leave out>
   [ "$(nats_max '.consumer_detail[]? | select(.name == $c) | .ack_floor.stream_seq' "$2")" -gt "$1" ]
 }
 promoted() { [ "$(pg '{.status.currentPrimary}')" != "$1" ]; }
-three_ready() { [ "$(pg '{.status.readyInstances}')" = 3 ]; }
+# How long the release may take to settle before the stop: the previous step's node has just
+# come back, and a Keycloak copy built at boot alone takes minutes there.
+SETTLE_BUDGET=600
+# Each failover write's request limit (ha-lib.sh with_api_timeout): a pooled connection to the
+# lost primary stalls about 10.1 s first, so a 200 after 10.1 s counts.
+FAILOVER_REQUEST_TIMEOUT=20
 
 echo "== sign in as $USER_NAME through the BFF; save a preference"
 sign_in "$USER_NAME"
 save_locale null || { echo "the write failed before any node was stopped"; exit 1; }
 echo "signed in; the write works"
 
+# Settled first: the whole release (nightlies 45407944540 and 47020531675 stopped the node while
+# the previous step's returned node was still starting copies of the API, Keycloak, a database
+# instance and NATS), and Sentinel, which a node stopped while still converging can leave
+# without a quorum or a promotable replica.
+wait_cluster_settled "$SETTLE_BUDGET" || { kubectl -n "$NAMESPACE" get pods -o wide; exit 1; }
+wait_settled 60 || exit 1
 primary="$(pg '{.status.currentPrimary}')"
 node="$(kubectl -n "$NAMESPACE" get pod "$primary" -o jsonpath='{.spec.nodeName}')"
 case "$node" in
   *agent*) ;;
   *) echo "the primary $primary is on $node, not an agent: the server taint is missing"; exit 1 ;;
 esac
-# Settled first: a node stopped while Sentinel is still converging (after the earlier tests'
-# failovers) can leave it without a quorum or a promotable replica. Then cluster DNS must
-# survive this node (Cluster run 43082299609 stopped the node with the only CoreDNS copy).
-wait_settled 60 || exit 1
+# Only the database under test: in every red nightly the Valkey master sat on this node too.
+valkey_master_off "$node" || { echo "could not move the Valkey master off $node"; exit 1; }
+# Cluster DNS must survive this node (Cluster run 43082299609 stopped the node with the only
+# CoreDNS copy).
 dns_guard "$node" || exit 1
 fanout_node="$(kubectl -n "$NAMESPACE" get pods -l "$FANOUT_LABELS" -o jsonpath='{.items[0].spec.nodeName}')"
 js_leaders ""  # before the stop: which leaders the test is about to take away
@@ -146,9 +159,9 @@ echo "promoted after ${took}s: $(pg '{.status.currentPrimary}')"
 # into TILT (a fixed 30 s pause). Before it, failover took about 50 s and this was 90 s
 # (runs 43153098860 and 43157246881: 37-54 s).
 WRITE_BUDGET=60
-took="$(until_ok "$WRITE_BUDGET" save_locale '"ar"')" ||
+took="$(until_ok "$WRITE_BUDGET" with_api_timeout "$FAILOVER_REQUEST_TIMEOUT" save_locale '"ar"')" ||
   { echo "the session or the write did not come back within ${WRITE_BUDGET} s of the promotion (last answer: $(head -c 300 "$BODY"))"; show_write_trace; exit 1; }
-echo "the same session writes again after ${took}s more"
+echo "the same session writes again after ${took}s more ($(last_request))"
 show_write_trace
 
 # Live updates (ADR-023): the fan-out runs one copy on purpose, so after a node loss it must come
@@ -177,10 +190,10 @@ mark="$(nats_max '.state.last_seq' "$node")"
 # (nightly 45179819016 failed on that single try). The time it took is printed, and any failed
 # attempt is in the trace, so a slow recovery stays visible instead of hidden by the retry.
 AFTER_FANOUT_BUDGET=30
-took="$(until_ok "$AFTER_FANOUT_BUDGET" save_locale '"en"')" ||
+took="$(until_ok "$AFTER_FANOUT_BUDGET" with_api_timeout "$FAILOVER_REQUEST_TIMEOUT" save_locale '"en"')" ||
   { echo "the write after the fan-out check did not succeed within ${AFTER_FANOUT_BUDGET} s (last answer: $(head -c 300 "$BODY"))"
     show_write_trace; exit 1; }
-echo "the write after the fan-out check succeeded after ${took}s"
+echo "the write after the fan-out check succeeded after ${took}s ($(last_request))"
 show_write_trace
 took="$(until_ok "$FANOUT_BUDGET" fanout_acked_past "$mark" "$node")" ||
   { echo "the fan-out did not acknowledge an event past stream sequence $mark within ${FANOUT_BUDGET} s"

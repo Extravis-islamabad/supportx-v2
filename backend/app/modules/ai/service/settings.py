@@ -24,6 +24,8 @@ from app.shared.events import record_event
 from app.shared.history import Change, Source, record_changes
 
 MANAGE = "ai.manage"
+# REQ-AI-033 (WP-059a S4): reading the AI call log, its own permission; every opening audited.
+LOGS_VIEW = "ai.view_logs"
 RETENTION_DAYS = range(1, 366)
 EDITABLE = (
     "enabled",
@@ -31,6 +33,7 @@ EDITABLE = (
     "mask_local",
     "log_retention_days",
     "summary_sources",
+    "store_text",
 )
 
 
@@ -52,6 +55,7 @@ def defaults(tenant_id: uuid.UUID) -> AiSettings:
         mask_local=False,
         log_retention_days=30,
         summary_sources=None,
+        store_text=True,  # 0214's server default: call text kept (REQ-AI-032 AC3 turns it off)
         version=1,
         updated_by=None,
     )

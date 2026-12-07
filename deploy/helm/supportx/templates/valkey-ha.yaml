@@ -369,6 +369,36 @@ spec:
             - {name: tls-ca, mountPath: /tls-ca, readOnly: true}
             {{- end }}
         {{- end }}
+        {{- if $ha.exporter.enabled }}
+        # Metrics (WP-014b): redis_exporter on this pod's own server over loopback, TLS with the
+        # internal CA when the server speaks only TLS (its certificate names localhost). The
+        # password comes from the Secret as an environment variable, never an argument. No
+        # readiness probe: the pod's readiness stays the server's and the sentinel's (ready.sh),
+        # so an exporter problem never holds up a failover, a drain or a rollout.
+        - name: metrics
+          image: {{ include "supportx.thirdPartyImage" (dict "root" . "image" .Values.images.redisExporter) }}
+          env:
+            - name: REDIS_ADDR
+              value: {{ ternary "rediss://localhost:6379" "redis://localhost:6379" $tls | quote }}
+            - name: REDIS_PASSWORD
+              valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: valkey-password}}
+            {{- if $tls }}
+            - name: REDIS_EXPORTER_TLS_CA_CERT_FILE
+              value: /tls-ca/ca.crt
+            {{- end }}
+          ports:
+            - {name: metrics, containerPort: 9121}
+          livenessProbe:
+            tcpSocket: {port: metrics}
+            periodSeconds: 20
+          resources:
+            {{- toYaml $ha.exporter.resources | nindent 12 }}
+          {{- include "supportx.containerSecurityContext" . | nindent 10 }}
+          {{- if $tls }}
+          volumeMounts:
+            - {name: tls-ca, mountPath: /tls-ca, readOnly: true}
+          {{- end }}
+        {{- end }}
       volumes:
         - name: scripts
           configMap: {name: {{ $name }}-scripts}

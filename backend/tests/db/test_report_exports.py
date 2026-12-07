@@ -325,6 +325,43 @@ async def test_d041_report_settings_are_editable_by_admins_and_shape_weeks(repor
     assert len(audit) == 4
 
 
+async def test_req_rpt_028_ac2_a_saturday_week_starts_on_saturday(reports: World) -> None:
+    world = reports
+    a = world.a
+    version = (await world.call("GET", "/reports/settings", a, a.admin)).json()["version"]
+    changed = await world.call(
+        "PATCH",
+        "/reports/settings",
+        a,
+        a.admin,
+        json={"week_start": "saturday"},
+        headers={**CONSOLE, "If-Match": f'"{version}"'},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["week_start"] == "saturday"
+    # A Wednesday incident counts in the week that starts on the Saturday before it.
+    item = await world.create(a, a.admin)
+    await world.sql(
+        "UPDATE work_items SET created_at = '2026-10-21T10:00:00+00' WHERE id = $1",
+        uuid.UUID(item["id"]),
+    )
+    weeks = await test_reports_api.ran(
+        world,
+        a,
+        a.admin,
+        filter={
+            "field": "created_at",
+            "op": "between",
+            "value": ["2026-10-17T00:00:00Z", "2026-10-24T00:00:00Z"],
+        },
+        group_by=[{"field": "created_at", "bucket": "week"}],
+    )
+    assert [r["keys"][0][:10] for r in weeks["rows"]] == ["2026-10-17"]  # a Saturday
+    assert weeks["rows"][0]["values"] == [1]
+    drilled = await test_reports_api.listed(world, a, a.admin, weeks["rows"][0]["drill"])
+    assert len(drilled) == 1
+
+
 async def test_categories_are_named_by_their_full_path_like_the_screens(
     exporting: tuple[World, MemoryStorage], migrated_db: ThrowawayDatabase
 ) -> None:
@@ -568,6 +605,75 @@ async def test_d199_exports_never_reach_a_withheld_anonymous_group(
     assert await exported(four, "records") == 0  # one row is one person's anonymous answer
     assert await exported(four, "summary") == 0  # the group of four is withheld
     assert await exported(named, "records") == 1  # not anonymous: listed as before
+    # D-202: each file over anonymous results is audited when it is built, as its requester.
+    files = await world.sql(
+        "SELECT actor_id, details FROM audit_entries WHERE tenant_id = $1"
+        " AND action = 'report.anonymous_survey_run' AND details->>'via' = 'file'",
+        a.tenant,
+    )
+    assert len(files) == 2  # the two runs over the anonymous survey; the named one is free
+    assert {r["actor_id"] for r in files} == {viewer}
+
+
+async def test_d199_a_cut_top_n_shows_no_totals_on_screen_or_in_a_file(
+    exporting: tuple[World, MemoryStorage], migrated_db: ThrowawayDatabase
+) -> None:
+    """The top-N leak (lane C found, lane B confirmed, 2026-12-06): with a limit of N and N + 1
+    groups, the cut group holding fewer than the floor, the totals less the groups shown would
+    give it away. On a protected source a cut result shows no totals, on screen and in a file,
+    and a file never holds more than N groups. A source without the rule keeps its totals."""
+    from tests.db import test_survey_reports as surveys  # noqa: PLC0415 - its seeding helpers
+
+    world, storage = exporting
+    a = world.a
+    viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
+    survey = await surveys._anonymous(  # noqa: SLF001
+        world, a, ["portal"] * 6 + ["mail"] * 5 + ["link"] * 2
+    )
+    definition = {
+        "entity": RESPONSE,
+        "filter": {"field": "survey", "op": "eq", "value": str(survey)},
+        "group_by": [{"field": "channel"}],
+        "order": "value_desc",
+        "limit": 2,
+    }
+    ran = await world.call("POST", "/reports/run", a, viewer, json={"definition": definition})
+    assert ran.status_code == 200, ran.text
+    result = ran.json()
+    assert result["truncated"]
+    assert [r["values"] for r in result["rows"]] == [[6], [5]]
+    assert result["totals"] == [None]  # 13 less 11 would name the two by link
+    assert result["totals_withheld"]
+
+    requested = await _request(
+        world, a, viewer, format="csv", content="summary", definition=definition
+    )
+    assert requested.status_code == 202, requested.text
+    await _build(migrated_db, storage, a, requested.json()["id"])
+    mine = next(
+        e
+        for e in (await world.call("GET", "/reports/exports", a, viewer)).json()
+        if e["id"] == requested.json()["id"]
+    )
+    assert mine["status"] == "ready", mine
+    assert mine["row_count"] == 2  # the top two, never three
+    file = await world.call("GET", f"/reports/exports/{mine['id']}/file", a, viewer)
+    rows = [r for r in csv.reader(io.StringIO(file.content.decode("utf-8-sig"))) if r]
+    assert rows[-1][-1] == ""  # the totals row holds no number
+    assert "13" not in rows[-1]
+
+    # The same shape without the rule (incidents): the totals stand.
+    await world.create(a, a.admin, group_id=str(a.ga))
+    await world.create(a, a.admin, group_id=str(a.ga))
+    await world.create(a, a.admin, group_id=str(a.gb))
+    await world.create(a, a.admin)
+    open_cut = await test_reports_api.ran(
+        world, a, a.admin, group_by=[{"field": "group_id"}], order="value_desc", limit=2
+    )
+    whole = await test_reports_api.ran(world, a, a.admin, group_by=[{"field": "group_id"}])
+    assert open_cut["truncated"]
+    assert open_cut["totals"] == whole["totals"]  # every incident, the survey's one included
+    assert not open_cut["totals_withheld"]
 
 
 async def test_d201_a_read_only_tenant_s_export_still_completes(

@@ -215,10 +215,13 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
     expected_version: int,
     source: Source,
     reason: str | None = None,
+    follow_state: bool = True,
 ) -> Asset:
     """Give the asset to `holder` (None: back to no one), with history and one holding row.
 
     `reason`: kept in the history (WP-047a S5: a fulfilment hand-over names its request).
+    `follow_state` False: no automatic state move (REQ-AST-015), for an asset a merge is about to
+    put in the trash (its state stays as the merge leaves it).
 
     `assets.manage` on the asset, or (D-157) a technician fitting a free component into, or
     taking one out of, an asset its own ticket allows it to change (`_component_write`).
@@ -265,6 +268,8 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
             aggregate_id=row.id,
             aggregate_version=row.version,
         )
+    if not follow_state:
+        return row
     return await _state_follows_holder(session, subject, row, previous, holder)
 
 

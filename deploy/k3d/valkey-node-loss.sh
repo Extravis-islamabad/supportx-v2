@@ -54,7 +54,7 @@ cleanup() {
   stop_lookups
   rm -f "$COOKIES" "$BODY" "$SETTLE_REASON" "$PHASES" "$LOOKUP_TRACE"
   for n in $CORDONED; do kubectl uncordon "$n" >/dev/null 2>&1 || true; done
-  for pod in $VALKEY_PODS; do vcli "$pod" valkey CONFIG SET replica-priority 100 >/dev/null 2>&1 || true; done
+  restore_replica_priorities
   # Never leave a node stopped (a local cluster is reused, and node-loss.sh runs next).
   if [ -n "$STOPPED" ]; then
     echo "starting $STOPPED again (cleanup)"
@@ -62,8 +62,6 @@ cleanup() {
   fi
 }
 trap cleanup EXIT
-
-pg() { kubectl -n "$NAMESPACE" get "clusters.postgresql.cnpg.io/$PG_CLUSTER" -o "jsonpath=$1"; }
 
 # A diagnostic, never a check (it cannot fail the test): while the node is down, every 3 s, the
 # master's host name as a live sentinel announces it, looked up from each API pod on a live node
@@ -103,11 +101,6 @@ show_lookups() {  # the watcher's lines, each change once per pod
   echo "master lookups from the API pods while the node was down (pod, name: time, result):"
   awk '{key=$2" "$3" "$5} key!=last[$2] {print "  "$0; last[$2]=key}' "$LOOKUP_TRACE" | tail -n 40
 }
-three_ready() { [ "$(pg '{.status.readyInstances}')" = 3 ]; }
-valkey_ready() {
-  kubectl -n "$NAMESPACE" wait --for=condition=Ready pod -l app.kubernetes.io/component=valkey \
-    --timeout=5s >/dev/null
-}
 # The live sentinels (pods off the stopped node) all name the same master, not the old one, and
 # it runs on a live node.
 failed_over() {  # failed_over <old master> <stopped node>
@@ -129,38 +122,10 @@ rejoined() {  # rejoined <old master>: a replica again, and exactly one master
   done
   [ "$masters" = 1 ]
 }
-dns_nodes() {  # the nodes of ready, non-terminating CoreDNS pods, one per line
-  kubectl -n kube-system get pods -l k8s-app=kube-dns -o json | jq -r '[.items[]
-    | select(.metadata.deletionTimestamp == null)
-    | select(any(.status.conditions[]?; .type == "Ready" and .status == "True"))
-    | .spec.nodeName] | unique | .[]'
-}
 no_dns_pod_on() {  # no CoreDNS pod (any state) left on <node>
   [ -z "$(kubectl -n kube-system get pods -l k8s-app=kube-dns --field-selector "spec.nodeName=$1" -o name)" ]
 }
-dns_two_nodes() { [ "$(dns_nodes | grep -c .)" -ge 2 ]; }
-is_master() { [ "$(master_of supportx-valkey-0 || true)" = "$1" ]; }
-# Hand the master to <target>, deterministically: every other replica gets replica-priority 0
-# (never promoted) for the hand-over; Sentinel reads it from their INFO within 10 s.
-hand_master_to() {  # hand_master_to <current master> <target>
-  local pod tries
-  for tries in 1 2 3; do
-    for pod in $VALKEY_PODS; do
-      [ "$pod" = "$1" ] || [ "$pod" = "$2" ] && continue
-      vcli "$pod" valkey CONFIG SET replica-priority 0 >/dev/null
-    done
-    sleep 12
-    vcli "$1" sentinel SENTINEL FAILOVER supportx >/dev/null || true
-    if until_ok 60 is_master "$2" >/dev/null; then break; fi
-    echo "hand-over to $2 not done (try $tries; the master is $(master_of supportx-valkey-0 || true))"
-    [ "$tries" = 3 ] && return 1
-    set -- "$(master_of supportx-valkey-0 || true)" "$2"
-  done
-  for pod in $VALKEY_PODS; do vcli "$pod" valkey CONFIG SET replica-priority 100 >/dev/null; done
-  # The new master and the demoted pod pass ready.sh's gate in their new roles first.
-  until_ok 120 valkey_ready >/dev/null || { echo "Valkey pods not Ready after the hand-over"; return 1; }
-  wait_settled 60
-}
+# three_ready, dns_nodes, dns_two_nodes and hand_master_to (Sentinel's hand-over): ha-lib.sh.
 
 echo "== sign in as $USER_NAME through the BFF; save a preference"
 sign_in "$USER_NAME"

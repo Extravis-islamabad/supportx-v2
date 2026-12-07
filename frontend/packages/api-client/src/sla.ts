@@ -434,8 +434,10 @@ export function useSlaBreachReasonChange() {
   });
 }
 
-export function useSlaTenantSettings(enabled = true) {
+/** `silent`: the every-page banner only adapts to the settings, so a failed read shows no toast. */
+export function useSlaTenantSettings(enabled = true, silent = false) {
   return useQuery({
+    meta: silent ? { silent: true } : undefined,
     queryKey: queryKeys.sla.tenantSettings,
     queryFn: () => call(api.GET('/api/v1/sla/settings')),
     enabled,

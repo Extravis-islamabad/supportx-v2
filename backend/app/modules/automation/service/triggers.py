@@ -23,6 +23,7 @@ from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import AppError, Conflict, PermissionDenied
 from app.modules import licensing
 from app.modules.automation.domain import field_refs
+from app.modules.automation.domain.field_refs import sealed_problems, sealed_untouched
 from app.modules.automation.domain.rules import (
     MAX_RULES,
     NAME_MAX,
@@ -53,8 +54,8 @@ from app.modules.automation.infra.models import (
 from app.modules.automation.service import workflow_runtime
 from app.modules.automation.service.business_rules import (
     DESCRIPTION_MAX,
-    _invalid,
     _text,
+    invalid_fields,
     person_group_problems,
 )
 from app.modules.automation.service.registry import (
@@ -114,6 +115,9 @@ async def check(
     if description is not None and len(description) > DESCRIPTION_MAX:
         problems.append(("description", "value_too_long", {"max_length": DESCRIPTION_MAX}))
     problems += check_trigger(values, fields, kind.offered_events)
+    problems += sealed_problems(
+        fields, {"conditions": values.get("conditions"), "actions": values.get("actions")}
+    )
     if kind.add_note is None:  # WP-053 S5d: a type with no notes (a CI) is never given one
         problems += [
             (f"actions.{i}.kind", "action_not_offered", {"kind": TriggerActionKind.NOTE.value})
@@ -269,7 +273,7 @@ async def create_trigger(
     cleaned, problems = await check(session, values)
     problems += _author_problems(author, values)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     existing = await list_triggers(session, cleaned["record_type"])
     if len(existing) >= MAX_RULES:
         raise Conflict(code="too_many_rules", params={"max": MAX_RULES})
@@ -308,9 +312,10 @@ async def update_trigger(
         **{k: v for k, v in values.items() if k != "record_type"},
     }
     cleaned, problems = await check(session, merged)
+    problems = sealed_untouched(problems, values, ("conditions", "actions"))
     problems += _author_problems(author, merged)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     cleaned.pop("record_type")
     trigger = await TriggerRepository(session).update(
         trigger_id, expected_version=expected_version, changes=cleaned

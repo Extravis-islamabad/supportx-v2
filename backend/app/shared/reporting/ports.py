@@ -9,15 +9,18 @@ names another module's tables (CLAUDE.md rule e).
 """
 
 import uuid
-from collections.abc import Mapping
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from sqlalchemy import ColumnElement, Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.api.filters import ResourceFields
+
+if TYPE_CHECKING:
+    from app.shared.reporting.projections import Relation
 
 
 class DimensionKind(StrEnum):
@@ -62,6 +65,30 @@ class SmallGroups:
 
     counted: ColumnElement[Any]
     minimum: int
+    # D-202: dates only in whole calendar weeks or wider (this or last week or month; grouped by
+    # week, month, quarter or year), so two runs never differ by a day. Unless the filter pins
+    # `exempt[0]` to values in `exempt[1]` (a survey that is not anonymous).
+    whole_weeks: bool = False
+    exempt: tuple[str, frozenset[str]] | None = None
+    # D-203: with `whole_weeks`, only rows whose `closed_on` falls before the start of the current
+    # week count (closed periods only), so nothing answered this week shows until it is over.
+    closed_on: ColumnElement[Any] | None = None
+    # Lane B's #725 review: with `whole_weeks`, every date boundary (the cut-off, the week and
+    # month filters, the buckets) is in the tenant's zone, never the caller's, so moving the
+    # request's time zone cannot shift them. None: UTC.
+    zone: str | None = None
+    # D-210 (Haider, 2026-12-07; lane B's item 56): with `whole_weeks`, a report keeps to ONE
+    # grouping, pins exactly one value of this field with `eq` (the survey; lane B's #800
+    # review), and filters on nothing else but dates. Empty: no such limit.
+    filter_fields: frozenset[str] = frozenset()
+    # The survey a built-in report opens on where D-210 asks for one (the coordinator, #800):
+    # the tenant's most recent published survey. A pin the user can change; None: no survey yet.
+    default_pin: str | None = None
+    # D-210's complementary rule: per grouping field, which part of the result a group's key adds
+    # up within (an answer value: its question). A part is never left with exactly one withheld
+    # group, or the part's total less the groups shown would give it away. A field absent here:
+    # the whole result is one part.
+    partitions: Mapping[str, Callable[[Any], Any]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -99,6 +126,8 @@ class ReportingSource:
     # REQ-DSH-040: the viewer's right to measures about one person. None: not known, which
     # counts as no right at all (the compiler refuses a per-person report outright).
     people: PeopleAccess | None = None
+    # ADR-056: the projections this entity links to, declared by its owner; none by default.
+    relations: tuple["Relation", ...] = ()
 
 
 class SourceProvider(Protocol):

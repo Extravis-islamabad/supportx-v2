@@ -126,7 +126,10 @@ class World:
 
     async def calls(self, tenant: uuid.UUID | None = None) -> Sequence[AiCall]:
         async with self.session(tenant) as session:
-            found = await session.scalars(select(AiCall).order_by(AiCall.created_at))
+            # The features' calls; each answer's own safety check (WP-059a S2a) is apart.
+            found = await session.scalars(
+                select(AiCall).where(AiCall.feature != "safety_check").order_by(AiCall.created_at)
+            )
             return list(found.all())
 
 
@@ -296,6 +299,7 @@ async def test_reading_settings_writes_nothing_and_matches_the_saved_defaults(wo
         "mask_local",
         "log_retention_days",
         "summary_sources",
+        "store_text",
         "version",
     )
     async with world.session(world.other) as session:
@@ -463,8 +467,9 @@ async def test_an_erased_person_s_call_text_goes_at_once(world: World) -> None:
         await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
         await gateway.chat(session, other, feature="conversation_summary", messages=SUMMARY)
     async with world.session() as session:
-        assert await erase_person(session, tech.user_id) == 1
-    assert await _audited(world, "ai.calls_erased") == [{"calls": 1}]  # D-131
+        # Their call and its answer's safety check (WP-059a S2a), both theirs.
+        assert await erase_person(session, tech.user_id) == 2
+    assert await _audited(world, "ai.calls_erased") == [{"calls": 2}]  # D-131
     by_user = {c.user_id: c for c in await world.calls()}
     assert by_user[tech.user_id].masked_input is None
     assert by_user[tech.user_id].output is None
@@ -683,7 +688,9 @@ async def test_stop_closes_the_model_stream_and_logs_a_stopped_call_not_a_failur
         )
         shown = [await anext(pieces) for _ in range(3)]
         await pieces.aclose()  # what the server does when the browser aborts (Stop)
-    assert shown == ["word "] * 3
+    # The answer streams, its last HARM_HOLD characters held back for the word list (#668).
+    assert "".join(shown) == ("word " * 100)[: len("".join(shown))]
+    assert len("".join(shown)) > 0
     assert provider.closed
     [call] = await world.calls()
     assert (call.status, call.error_code) == ("failed", STOPPED)
@@ -723,7 +730,8 @@ class Waiting(FakeProvider):
 
     async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
         del request
-        yield "First words "
+        # Longer than the stream's held-back tail (HARM_HOLD), so its start goes out at once.
+        yield "First words of a long local answer, written slowly by a small model on a laptop. "
         await self.release.wait()
         yield "and the rest."
 
@@ -778,3 +786,45 @@ async def test_a_streamed_answer_holds_no_pooled_connection_while_the_model_writ
     finally:
         unregister_conversation_source("incident")
         await one.dispose()
+
+
+async def test_req_ai_022_a_harmful_phrase_split_across_pieces_never_reaches_the_client(
+    world: World,
+) -> None:
+    """Lane B's #668 review: checked before it is shown. A phrase the word list catches, split
+    across two pieces, is refused before either half is sent; the call is logged refused."""
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    pieces = ["All is fine now, you useless bas", "tard. Restart the router."]
+    shown: list[str] = []
+
+    async def collect(session: AsyncSession) -> None:
+        async for piece in world.gateway(Pieces(pieces)).stream(
+            session, tech, feature="reply_draft", messages=[Message("user", "Help")]
+        ):
+            # One by one, not a comprehension: what was sent before the refusal must be kept.
+            shown.append(piece)  # noqa: PERF401
+
+    async with world.session() as session:
+        with pytest.raises(ValidationFailed) as refused:
+            await collect(session)
+    assert refused.value.instance_code == "ai_output_unsafe"
+    assert shown == []  # neither half, nor the safe text before it (held back to be sure)
+    [call] = await world.calls()
+    assert (call.status, call.error_code) == ("refused", "ai_output_unsafe")
+
+
+async def test_req_ai_022_a_long_safe_stream_still_flows_while_the_tail_is_held(
+    world: World,
+) -> None:
+    """Holding back the last HARM_HOLD characters never stops a safe answer from streaming."""
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    words = [f"word{i} " for i in range(60)]
+    async with world.session() as session:
+        shown = [
+            piece
+            async for piece in world.gateway(Pieces(words)).stream(
+                session, tech, feature="reply_draft", messages=[Message("user", "Help")]
+            )
+        ]
+    assert len(shown) > 10  # it streamed in pieces, not all at the end
+    assert "".join(shown) == "".join(words)

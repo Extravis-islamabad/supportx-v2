@@ -125,6 +125,10 @@ class Subject:
     # Permissions the person holds only through access this sign-in leaves out (WP-057 S5c-1b,
     # D-188): a refusal of one says why ("from your sign-in group"). Cached with the subject.
     held_elsewhere: frozenset[str] = frozenset()
+    # False only for the subject of a person who may do nothing now (deactivated, deleted, a
+    # vendor account outside its grant): `_nobody` keeps their user_id, so a check that matches
+    # a person by id alone (a named approver) must also ask this. A cached subject: active.
+    active: bool = True
     extra: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     def holds(self, permission: str) -> bool:
@@ -170,6 +174,7 @@ class Subject:
             "mask_contacts": self.mask_contacts,
             "mask_names": self.mask_names,
             "held_elsewhere": sorted(self.held_elsewhere),
+            "active": self.active,
         }
 
     @classmethod
@@ -202,6 +207,7 @@ class Subject:
             mask_contacts=bool(data.get("mask_contacts", False)),
             mask_names=bool(data.get("mask_names", False)),
             held_elsewhere=frozenset(data.get("held_elsewhere", ())),
+            active=bool(data.get("active", True)),
         )
 
     @property

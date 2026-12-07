@@ -57,6 +57,7 @@ from app.modules.organization import (
     memberships,
     register_usage,
 )
+from app.shared.action_links import revoke_for_recipient
 from app.shared.events import record_event
 from app.shared.history import Change, Source, record_changes
 
@@ -533,6 +534,9 @@ async def deactivate(  # noqa: PLR0913 - the record, the version and who asks, e
         aggregate_version=updated.version,
     )
     await clear_links(session, user_id)  # a copied invite link stops working (REQ-SEC-021)
+    # Their e-mailed action links (approve or reject) stop working too, as on erasure: a decision
+    # re-checks the person now, and this makes a forwarded or old link open nothing at all.
+    await revoke_for_recipient(session, user_id)
     _end_after_commit(session, user_id, end_sessions)
     return updated
 

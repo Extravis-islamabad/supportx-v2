@@ -71,6 +71,7 @@ async def test_admin_role_is_carried_into_the_session(session: Session) -> None:
 
 
 async def test_logout_ends_the_bff_and_keycloak_sessions(session: Session) -> None:
+    """REQ-SEC-001 AC3, against a real Keycloak: both sessions end on sign-out."""
     await session.login("tech@demo.test")
     # While logged in, Keycloak has an SSO session: a new authorization skips the login form.
     sso = session.browser.open((await session.client.get("/api/v1/auth/login")).headers["location"])

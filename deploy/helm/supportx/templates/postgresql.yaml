@@ -113,7 +113,19 @@ spec:
 {{- /* In this release's own SeaweedFS (dev, CI) or anywhere else (production): elsewhere it must
 be encrypted at rest, by us or by the bucket's stated policy (fails closed). */ -}}
 {{- $inCluster := and (not $b.endpointURL) (eq .Values.objectStorage.mode "seaweedfs") }}
-{{- if and (not $inCluster) (not $b.encryption) (not $b.encryptionByBucketPolicy) }}
+{{- /* encryption "auto" (the default, REQ-SEC-039 AC3): AES256 (SSE-S3) on a target outside this
+release, unless its bucket policy is stated to encrypt (a policy may demand another header). In
+this release's SeaweedFS nothing is requested: the backups sit on its volumes, which the
+encryption check reports (deploy/scripts/encryption-check.sh). Only new backup objects change:
+Barman Cloud sends it as an upload header, restores read either kind. */ -}}
+{{- $enc := toString $b.encryption }}
+{{- if eq $enc "auto" }}
+{{- $enc = ternary "" "AES256" (or $inCluster $b.encryptionByBucketPolicy) }}
+{{- end }}
+{{- if not (has $enc (list "" "AES256" "aws:kms")) }}
+{{- fail (printf "postgresql.cnpg.backup.encryption must be auto, AES256, aws:kms or \"\" (got %q)" $enc) }}
+{{- end }}
+{{- if and (not $inCluster) (not $enc) (not $b.encryptionByBucketPolicy) }}
 {{- fail "postgresql.cnpg.backup: an external backup target must be encrypted at rest. Set postgresql.cnpg.backup.encryption (AES256 or aws:kms), or postgresql.cnpg.backup.encryptionByBucketPolicy: true if the bucket's own policy encrypts every object." }}
 {{- end }}
 {{- $secret := $b.credentialsSecret | default .Values.secrets.app }}
@@ -143,12 +155,12 @@ spec:
         key: {{ $keyKey }}
     wal:
       compression: {{ $b.walCompression }}
-      {{- with $b.encryption }}
+      {{- with $enc }}
       encryption: {{ . }}
       {{- end }}
     data:
       compression: {{ $b.walCompression }}
-      {{- with $b.encryption }}
+      {{- with $enc }}
       encryption: {{ . }}
       {{- end }}
 ---
@@ -207,6 +219,28 @@ spec:
       # A server connection to a primary whose node vanished (no reset ever comes) is dropped
       # after this long, not after the kernel's minutes of retries (WP-014b node-loss test).
       tcp_user_timeout: {{ . | quote }}
+      {{- end }}
+      # After a failed login to the server (the primary failing over), PgBouncer refuses new
+      # clients for server_login_retry seconds before trying again: 2, not its default 15, so
+      # the new primary is used within seconds (nightly 47020531675). Keepalives drop a dead
+      # idle server connection about tcp_keepidle + tcp_keepintvl x tcp_keepcnt (11 s) after its
+      # last traffic: tcp_user_timeout fires only once a query is sent on it, which then waits
+      # those 10 s (the node-loss test's 10.1 s writes). All five are in CloudNativePG 1.30's
+      # list of Pooler parameters (docs: connection_pooling, "PgBouncer configuration options").
+      {{- with $pg.pooler.serverLoginRetry }}
+      server_login_retry: {{ . | quote }}
+      {{- end }}
+      {{- with $pg.pooler.tcpKeepalive }}
+      tcp_keepalive: {{ . | quote }}
+      {{- end }}
+      {{- with $pg.pooler.tcpKeepidle }}
+      tcp_keepidle: {{ . | quote }}
+      {{- end }}
+      {{- with $pg.pooler.tcpKeepintvl }}
+      tcp_keepintvl: {{ . | quote }}
+      {{- end }}
+      {{- with $pg.pooler.tcpKeepcnt }}
+      tcp_keepcnt: {{ . | quote }}
       {{- end }}
   {{- if and .Values.ha.enabled (gt (int $pg.pooler.instances) 1) }}
   # HA (WP-014b): the copies on different nodes, like every other multi-copy component.

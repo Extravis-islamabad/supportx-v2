@@ -1,0 +1,11 @@
+# HA on-prem, beside the app chart's values-ha.yaml. RENDER-ONLY FOR NOW: VictoriaMetrics still
+# runs one copy here (losing its node pauses metrics, never SupportX). Its HA design (two copies
+# scraping the same targets behind one query address, or the cluster version) comes later in
+# WP-014b. More storage and memory: three nodes' worth of pods, CNPG replicas and NATS routes.
+victoriaMetrics:
+  retentionPeriod: 30d
+  storage:
+    size: 50Gi
+  resources:
+    requests: {cpu: 200m, memory: 512Mi}
+    limits: {cpu: "2", memory: 2Gi}

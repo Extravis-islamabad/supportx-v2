@@ -27,6 +27,7 @@ from typing import Any
 from sqlalchemy import Select, String, and_, case, cast, false, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules import organization
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain.surveys import text_in
 from app.modules.work_items.infra.models import (
@@ -252,19 +253,21 @@ def answer_rows(subject: Subject) -> Select[Any]:
 class _SurveySource:
     """One survey entity for reports."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913, PLR0917 - a source's parts, explicit, built once per entity
         self,
         entity: str,
         rows: Any,  # noqa: ANN401 - Callable[[Subject], Select[Any]]
         fields: ResourceFields,
         dimensions: Mapping[str, Dimension],
         protected: Any,  # noqa: ANN401 - SQL expression: an anonymous survey's response, or NULL
+        closed_on: Any,  # noqa: ANN401 - SQL column: the date that must fall in a closed week
     ) -> None:
         self._entity = entity
         self._rows = rows
         self._fields = fields
         self._dimensions = dimensions
         self._protected = protected
+        self._closed_on = closed_on
 
     @property
     def entity(self) -> str:
@@ -285,7 +288,9 @@ class _SurveySource:
         """The entity as `subject` may report on it (all of it at scope all, else nothing).
 
         D-199: a group holding fewer than the tenant's minimum of anonymous surveys' responses
-        (default 5, never below 3; lane A's survey settings) is withheld.
+        (default 5, never below 3; lane A's survey settings) is withheld. D-202: dates only in
+        whole calendar weeks or wider, unless the report keeps to surveys that are not anonymous.
+        D-203: and then only closed weeks count, up to the start of the current one.
         """
         if not isinstance(subject, Subject):
             raise TypeError(subject)
@@ -295,8 +300,54 @@ class _SurveySource:
             fields=self._fields,
             dimensions=self._dimensions,
             list_path=LIST_PATH,
-            small_groups=SmallGroups(self._protected, await anonymous_min_group(session)),
+            small_groups=await self._small_groups(session),
         )
+
+    async def _small_groups(self, session: AsyncSession) -> SmallGroups | None:
+        """D-199, D-202 and D-203 while the tenant has an anonymous survey, else None.
+
+        Deleted surveys count too: their results stay protected.
+        """
+        rows = (
+            await session.execute(select(SurveyDefinition.id, SurveyDefinition.anonymous))
+        ).all()
+        if not any(anonymous for _, anonymous in rows):
+            return None
+        named = frozenset(str(survey) for survey, anonymous in rows if not anonymous)
+        return SmallGroups(
+            self._protected,
+            await anonymous_min_group(session),
+            whole_weeks=True,
+            exempt=(SURVEY, named),
+            closed_on=self._closed_on,
+            # Lane B's #725 review: boundaries in the tenant's zone, never the caller's.
+            zone=(await organization.regional_defaults(session, None)).time_zone,
+            # D-210 (Haider, 2026-12-07): besides dates, a report filters on the survey only;
+            # an answer value adds up within its question ("<survey>:<question>:<code>").
+            filter_fields=frozenset({SURVEY}),
+            partitions={SURVEY_ANSWER: _question_of},
+            default_pin=await _latest_survey(session),
+        )
+
+
+async def _latest_survey(session: AsyncSession) -> str | None:
+    """The tenant's most recent published survey still in use: a built-in report opens on it."""
+    latest = await session.scalar(
+        select(SurveyDefinition.id)
+        .where(
+            SurveyDefinition.published_version.is_not(None),
+            SurveyDefinition.retired_at.is_(None),
+            SurveyDefinition.deleted_at.is_(None),
+        )
+        .order_by(SurveyDefinition.created_at.desc(), SurveyDefinition.id.desc())
+        .limit(1)
+    )
+    return str(latest) if latest is not None else None
+
+
+def _question_of(key: Any) -> Any:  # noqa: ANN401 - a grouping key from the database
+    """The question an answer value belongs to (its "<survey>:<question>" part)."""
+    return key.rsplit(":", 1)[0] if isinstance(key, str) else key
 
 
 SOURCES = (
@@ -307,13 +358,26 @@ SOURCES = (
         INVITE_FIELDS,
         INVITE_DIMENSIONS,
         _protected(SurveyInvite.id, SurveyInvite.answered_at.is_not(None)),
+        # D-203: sendings of closed weeks. Whether one was answered is as of now (the guide says
+        # so): an answer says only that someone answered, never what.
+        SurveyInvite.sent_at,
     ),
     _SurveySource(
-        RESPONSE, response_rows, RESPONSE_FIELDS, RESPONSE_DIMENSIONS, _protected(SurveyResponse.id)
+        RESPONSE,
+        response_rows,
+        RESPONSE_FIELDS,
+        RESPONSE_DIMENSIONS,
+        _protected(SurveyResponse.id),
+        SurveyResponse.answered_at,
     ),
     # Answers count their responses: one person's answers to several questions are one.
     _SurveySource(
-        ANSWER, answer_rows, ANSWER_FIELDS, ANSWER_DIMENSIONS, _protected(SurveyResponse.id)
+        ANSWER,
+        answer_rows,
+        ANSWER_FIELDS,
+        ANSWER_DIMENSIONS,
+        _protected(SurveyResponse.id),
+        SurveyResponse.answered_at,
     ),
 )
 

@@ -326,6 +326,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("cmdb.downtime_recorded", AuditCategory.RECORDS, "cmdb"),  # by hand on a CI (S5b, 0198)
     ("cmdb.downtime_changed", AuditCategory.RECORDS, "cmdb"),  # a hand-recorded one (S5b)
     ("cmdb.downtime_removed", AuditCategory.RECORDS, "cmdb"),  # a hand-recorded one (S5b)
+    ("cmdb.baseline_saved", AuditCategory.RECORDS, "cmdb"),  # S7b
+    ("cmdb.baseline_deleted", AuditCategory.RECORDS, "cmdb"),  # S7b
     ("cmdb.import_started", AuditCategory.DATA, "cmdb"),  # a CMDB import uploaded (S4b)
     ("cmdb.import_run", AuditCategory.DATA, "cmdb"),  # a checked dry run run for real (S4b)
     ("cmdb.relationship_type_created", AuditCategory.CONFIGURATION, "cmdb"),
@@ -576,6 +578,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("report.settings_changed", AuditCategory.CONFIGURATION, "analytics"),
     ("report.exported", AuditCategory.DATA, "analytics"),
     ("report.export_downloaded", AuditCategory.DATA, "analytics"),
+    ("report.anonymous_survey_run", AuditCategory.DATA, "analytics"),
     # dashboards (WP-036): a role's home dashboard (what every holder of the role lands on)
     ("dashboard.role_home_set", AuditCategory.CONFIGURATION, "analytics"),
     # knowledge (WP-033 s2, REQ-KB-080): publishing, withdrawing, the trash and settings
@@ -670,6 +673,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("asset.product_deleted", AuditCategory.CONFIGURATION, "assets"),
     # ai (WP-037)
     ("ai.settings_changed", AuditCategory.CONFIGURATION, "ai"),
+    # REQ-AI-033 (WP-059a S4): opening one AI call log entry (who and when).
+    ("ai.call_viewed", AuditCategory.DATA, "ai"),
+    # REQ-AI-019 (WP-059a S2b): a tenant's masking patterns.
+    ("ai.mask_pattern_added", AuditCategory.CONFIGURATION, "ai"),
+    ("ai.mask_pattern_changed", AuditCategory.CONFIGURATION, "ai"),
+    ("ai.mask_pattern_removed", AuditCategory.CONFIGURATION, "ai"),
     # D-131: every deletion of AI conversation text is audited (retention purge, erasure)
     ("ai.calls_purged", AuditCategory.DATA, "ai"),
     ("ai.calls_erased", AuditCategory.DATA, "ai"),

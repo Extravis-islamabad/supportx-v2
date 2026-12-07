@@ -579,6 +579,9 @@ export const ur: LabelResource = {
   'people_erasure.record_type_of.announcement': 'اعلان',
   'people_erasure.record_type_of.asset': 'اثاثہ',
   'people_erasure.record_type_of.ci': 'کنفیگریشن آئٹم',
+  'people_erasure.record_type_of.ci_baseline': 'کنفیگریشن آئٹم کی بیس لائن',
+  'people_erasure.record_type_of.ci_baseline_snapshot':
+    'کنفیگریشن آئٹم، جیسا بیس لائن نے محفوظ کیا',
   'people_erasure.record_type_of.ci_business_view': 'کاروباری منظر',
   'people_erasure.record_type_of.ci_version': 'کنفیگریشن آئٹم، پچھلا ورژن',
   'people_erasure.record_type_of.file': 'فائل',
@@ -1297,6 +1300,7 @@ export const ur: LabelResource = {
   'resource_access_criterion.owner_group_ids': 'مالک گروپس',
   'resource_access_criterion.product_type_ids': 'پروڈکٹ کی اقسام (اور ان کی ذیلی اقسام)',
   'resource_access_criterion.site_ids': 'سائٹس',
+  'resource_access_criterion.state_ids': 'حالتیں',
   'resource_access_criterion.type_ids': 'کنفیگریشن آئٹم کی اقسام (اور ان کی ذیلی اقسام)',
   'resource_access_resource.asset': 'اثاثے',
   'resource_access_resource.ci': 'کنفیگریشن آئٹمز',
