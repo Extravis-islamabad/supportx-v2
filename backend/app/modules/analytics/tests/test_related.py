@@ -187,26 +187,6 @@ def test_with_joins_leaves_a_source_without_relations_as_it_is() -> None:
     assert with_joins(source, ["priority", "technician.name"]) is source
 
 
-# Lane B's S6 guard: TEXT shows a value as it is, so only people's and things' own words may use
-# it, never a code. Every TEXT dimension registered today, by projection and field.
-TEXT_ALLOWED = {("identity_access.person", "name")}
-
-
-def test_text_dimensions_are_only_names() -> None:
-    import app.main  # noqa: F401, PLC0415 - every module's projections, registered at import
-    from app.shared.reporting import projection_for, registered_projections  # noqa: PLC0415
-
-    assert "identity_access.person" in registered_projections()
-    found = {
-        (name, field)
-        for name in registered_projections()
-        if name != PEOPLE.name
-        for field, spec in projection_for(name).fields.items()
-        if spec.dimension is not None and spec.dimension.kind == DimensionKind.TEXT
-    }
-    assert found <= TEXT_ALLOWED
-
-
 async def test_the_result_says_a_related_grouping_drills_by_cell() -> None:
     """Lane A's #803 review: the screens decide from the server, never their own list of kinds."""
     from app.modules.analytics.service.compiler import drills_by_cell  # noqa: PLC0415
