@@ -35,6 +35,9 @@ app.kubernetes.io/component: {{ .component }}
 {{- $mirror := .Values.images.registry | default "" }}
 {{- $valkeyMirror := .Values.global.imageRegistry | default "" }}
 {{- $natsMirror := .Values.global.image.registry | default "" }}
+{{- if hasSuffix "/" $mirror }}
+{{- fail (printf "images.registry is a registry host (and path), with no trailing slash: %q" $mirror) }}
+{{- end }}
 {{- if not (and (eq $mirror $valkeyMirror) (eq $mirror $natsMirror)) }}
 {{- fail (printf "an image mirror goes in images.registry, global.imageRegistry and global.image.registry alike (the bundled NATS and Valkey charts read only the globals); got %q, %q, %q" $mirror $valkeyMirror $natsMirror) }}
 {{- end }}

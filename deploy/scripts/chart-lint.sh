@@ -437,6 +437,11 @@ for half in "--set images.registry=zot.local" "--set global.imageRegistry=zot.lo
     airgap_fail "a mirror in only one key ($half) must not render"
   fi
 done
+# A trailing slash would render zot.local//nats in the subcharts (they don't trim it): refused.
+# shellcheck disable=SC2086
+if helm template supportx "$CHART" --namespace supportx "${SN_ARGS[@]}" --set images.registry=zot.local/ --set global.imageRegistry=zot.local/ --set global.image.registry=zot.local/ >/dev/null 2>&1; then
+  airgap_fail "a mirror with a trailing slash must not render"
+fi
 echo "air-gap: every image from the mirror (single-node and HA, helm test pods included), subchart images by digest, a half-set mirror refused"
 
 # The golden file is what an install creates: without `helm test` pods (those run on demand).
