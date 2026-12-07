@@ -232,6 +232,7 @@ export const en = {
   'errors.cancellation_already_asked':
     'You have already asked to cancel this. The team will decide.',
   'errors.cancellation_request_not_found': 'There is no ask to cancel waiting on this record.',
+  'errors.cannot_block_own_sign_in': 'You cannot block your own sign-in.',
   'errors.cannot_deactivate_self': 'You cannot deactivate yourself.',
   'errors.cannot_publish': 'This announcement cannot be published yet.',
   'errors.cannot_stop_own_sign_in': 'You cannot stop your own sign-in.',
@@ -1462,6 +1463,8 @@ export const en = {
   'errors.siem_destination_not_found': 'This destination no longer exists.',
   'errors.siem_destinations_limit': 'At most {{max}} destinations.',
   'errors.siem_rotation_open': 'A rotation is already under way: retire the old secret first.',
+  'errors.sign_in_blocked':
+    'An administrator has blocked your account here. Ask them if you think this is wrong.',
   'errors.sign_in_not_allowed': 'Sign-in is turned off for your account. Ask your administrator.',
   'errors.sign_in_unavailable':
     'Sign-in is temporarily unavailable. If you’re already signed in, you can keep working.',

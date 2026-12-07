@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Protocol
 
-from sqlalchemy import ColumnElement, Select
+from sqlalchemy import ColumnElement, FromClause, Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.api.filters import ResourceFields
@@ -32,6 +32,11 @@ class DimensionKind(StrEnum):
     DATETIME = "datetime"  # grouped by day, week, month, quarter or year in the viewer's zone
     NUMBER = "number"  # grouped by value; summed and averaged by measures
     BOOLEAN = "boolean"
+    # The value is its own words, shown as it is (rule d holds: it is data, not a code). ONLY for
+    # people's or things' own words (a name, a title); never a code, an enum or a status, which
+    # keep CODE or ADMIN_CODE. Every TEXT dimension is on an allow-list in analytics' tests (lane
+    # B's #S6 condition), so a code field cannot quietly use it.
+    TEXT = "text"
 
 
 @dataclass(frozen=True)
@@ -128,6 +133,12 @@ class ReportingSource:
     people: PeopleAccess | None = None
     # ADR-056: the projections this entity links to, declared by its owner; none by default.
     relations: tuple["Relation", ...] = ()
+    # Set by analytics (ADR-056), never by a source's owner: per ONE relation, the projection's
+    # alias and the LEFT JOIN's ON clause (key = foreign key AND the owner's visible_rows), joined
+    # only when a definition names one of its fields; and the related fields about one person
+    # (any field of a person projection), which count as persons in check_people (REQ-DSH-040).
+    joins: Mapping[str, tuple[FromClause, ColumnElement[bool]]] = field(default_factory=dict)
+    persons: frozenset[str] = frozenset()
 
 
 class SourceProvider(Protocol):

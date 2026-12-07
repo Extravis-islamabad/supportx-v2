@@ -231,6 +231,7 @@ export const ur: LabelResource = {
     'آپ پہلے ہی اسے منسوخ کرنے کی درخواست کر چکے ہیں۔ ٹیم فیصلہ کرے گی۔',
   'errors.cancellation_request_not_found':
     'اس ریکارڈ پر منسوخی کی کوئی درخواست فیصلے کی منتظر نہیں۔',
+  'errors.cannot_block_own_sign_in': 'آپ اپنا سائن اِن خود نہیں روک سکتے۔',
   'errors.cannot_deactivate_self': 'آپ خود کو غیر فعال نہیں کر سکتے۔',
   'errors.cannot_publish': 'یہ اعلان ابھی شائع نہیں کیا جا سکتا۔',
   'errors.cannot_stop_own_sign_in': 'آپ اپنا سائن اِن خود بند نہیں کر سکتے۔',
@@ -1475,6 +1476,7 @@ export const ur: LabelResource = {
   'errors.siem_destination_not_found': 'یہ منزل اب موجود نہیں۔',
   'errors.siem_destinations_limit': 'زیادہ سے زیادہ {{max}} منزلیں۔',
   'errors.siem_rotation_open': 'ایک تبدیلی پہلے سے جاری ہے: پہلے پرانا راز ختم کریں۔',
+  'errors.sign_in_blocked': 'منتظم نے یہاں آپ کا اکاؤنٹ روک دیا ہے۔ اپنے منتظم سے رابطہ کریں۔',
   'errors.sign_in_not_allowed': 'آپ کے اکاؤنٹ کے لیے سائن اِن بند ہے۔ اپنے منتظم سے رابطہ کریں۔',
   'errors.sign_in_unavailable':
     'سائن اِن عارضی طور پر دستیاب نہیں۔ اگر آپ پہلے سے سائن اِن ہیں تو کام جاری رکھ سکتے ہیں۔',

@@ -34,11 +34,12 @@ from app.modules.analytics.domain.builtin import BUILTIN_REPORTS
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.schedule import Frequency
 from app.modules.analytics.infra.models import ReportExport, ReportSchedule, ReportSettings
-from app.modules.analytics.service import capabilities, exports, library, schedules
+from app.modules.analytics.service import capabilities, exports, library, related, schedules
 from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import (
     available_measures,
     compile_report,
+    drills_by_cell,
     with_default_survey,
 )
 from app.modules.analytics.service.dashboards import for_viewer
@@ -191,6 +192,14 @@ class ReportResultOut(BaseModel):
             "null; null for every measure on anonymous results, where a cell may be withheld)."
         ),
     )
+    drill_by_cell: bool = Field(
+        default=False,
+        description=(
+            "Rows drill to the report's own records by their cell (POST /reports/records with "
+            "`cell`), never to the entity's list: an hour or weekday grouping, or a related "
+            "record's field. Totals then open nothing."
+        ),
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -226,6 +235,7 @@ class ReportResultOut(BaseModel):
             ],
             totals=list(result.totals),
             truncated=result.truncated,
+            drill_by_cell=drills_by_cell(result.groups),
             drill_all=result.drill_all,
             minimum_group=result.minimum_group,
             withheld_groups=result.withheld_groups,
@@ -303,6 +313,10 @@ class ReportFieldOut(BaseModel):
     values: list[str]
     multiple: bool
     dimension: ReportGroupOut | None
+    # A related record's field (ADR-056): its relation's label key ("relation.requester") and its
+    # own ("report_field.name"), so the builder shows "Requester > Name". None for the record's own.
+    relation_label: str | None = None
+    field_label: str | None = None
 
 
 class ReportEntityOut(BaseModel):
@@ -591,9 +605,12 @@ async def entity_fields(
         if not spec.filterable:
             continue
         dimension = source.dimensions.get(name)
+        labels = related.related_labels(source, name)
         fields.append(
             ReportFieldOut(
                 name=name,
+                relation_label=labels[0] if labels else None,
+                field_label=labels[1] if labels else None,
                 type=_field_type(spec.type),
                 values=sorted(spec.values),
                 multiple=spec.array,

@@ -875,6 +875,8 @@ export const ar: LabelResource = {
   'reports.records_total_other': '{{count}} سجل',
   'reports.records_total_two': 'سجلان',
   'reports.records_total_zero': 'لا سجلات',
+  // A related record's field (ADR-056): "Requester: Name".
+  'reports.related_field': '{{relation}}: {{field}}',
   'reports.reset': 'إعادة التعيين',
   'reports.resume': 'استئناف',
   'reports.save': 'حفظ',

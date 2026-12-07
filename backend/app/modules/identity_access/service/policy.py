@@ -675,10 +675,16 @@ class PolicyService:
         """Build the subject from the database (no cache), with the access `source` admits."""
         user = (
             await session.execute(
-                select(User.status, User.user_type, User.roles_mapped_at).where(User.id == user_id)
+                select(
+                    User.status,
+                    User.user_type,
+                    User.roles_mapped_at,
+                    User.sign_in_blocked_at,
+                    User.service_owner_id,
+                ).where(User.id == user_id)
             )
         ).one_or_none()
-        if user is None or user.status != "active":
+        if user is None or await _holds_nothing(session, user):
             return _nobody(tenant_id, user_id)
         if user.user_type == SUPPORT_USER_TYPE:
             # A vendor support account's permissions are its grant's only (D-173, lane B): never
@@ -1060,6 +1066,23 @@ async def _support_fields(session: AsyncSession, *, unmask_personal: bool) -> fi
 def _broadest(scopes: Sequence[Scope]) -> Scope:
     """The widest scope a permission allows (`all` wherever it has one)."""
     return max(scopes, key=SCOPE_RANK.__getitem__)
+
+
+async def _holds_nothing(session: AsyncSession, user: Any) -> bool:  # noqa: ANN401 - a result row
+    """Whether this person or account holds no access at all, whatever its roles say.
+
+    Not active; or blocked in SupportX (D-209), whichever way they arrive (a session from before,
+    the mobile app, an API key, a realtime token); or a service account answered for by a blocked
+    person (D-209 condition 1), until the block is lifted or the account gets another owner.
+    """
+    if user.status != "active" or user.sign_in_blocked_at is not None:
+        return True
+    if user.service_owner_id is None:
+        return False
+    owner_blocked = await session.scalar(
+        select(User.sign_in_blocked_at).where(User.id == user.service_owner_id)
+    )
+    return owner_blocked is not None
 
 
 def _nobody(tenant_id: uuid.UUID, user_id: uuid.UUID) -> Subject:

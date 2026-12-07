@@ -4436,6 +4436,40 @@
         "type": "object"
       }
     },
+    "identity_access.user.sign_in_blocked": {
+      "1": {
+        "description": "An admin blocked a person from signing in, in SupportX (D-209, \"Disable in SupportX now\").\n\nThe block holds from the commit on; this event drives what comes after: the person's Keycloak\nsessions and offline sessions are signed out, retried until done (D-209 condition 2). IDs\nonly: the consumer reads the Keycloak subject itself.",
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "UserSignInBlocked",
+        "type": "object"
+      }
+    },
+    "identity_access.user.sign_in_unblocked": {
+      "1": {
+        "description": "An admin let a blocked person sign in again (D-209); AD's own state is untouched.",
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "UserSignInUnblocked",
+        "type": "object"
+      }
+    },
     "identity_access.user.status_changed": {
       "1": {
         "description": "A person was deactivated or reactivated (WP-021); a deactivated person cannot sign in.\n\nWP-040 (agreed with lane A, 2026-10-29) adds two defaulted fields, so the contract stays v1\nand older events still read: `reason` says who made the change (an admin, the directory sync\nor a privacy erasure) and `source` which directory, when it was the sync. Lane A's\n\"needs reassignment\" view flags a leaver's open incidents from `reason = \"directory\"`.",

@@ -699,6 +699,72 @@ printf 'postgresql:\n  cnpg:\n    backup:\n      enabled: true\n' | sudo tee -a 
 instead of appending.) The next run backs up to the release's own SeaweedFS (the chart warns that this is in-cluster).
 Restore by following `docs/runbooks/restore.md`.
 
+**9.5 Release 1 install rehearsal: back up and restore the existing data (required; Haider's
+item 51, 2026-12-07).** The backup architecture for customers comes after Release 1, but the
+backup and restore that exist today must be exercised once in the R1 rehearsal, on this laptop,
+before Release 1 is signed off. Record the outcome on its line in `docs/PROGRESS.md` (WP-014b,
+"R1 install rehearsal"): pass or fail, the times, anything that needed a manual fix.
+
+0. **Check the live database's text locale first** (#805: Arabic and Urdu search,
+   docs/deployment.md "Upgrade notes", PostgreSQL text locale). This rehearsal restores
+   physically (Barman), and a physical restore keeps the source database's `LC_CTYPE`, so it
+   must start from a database made with `C.UTF-8`:
+   ```bash
+   kubectl -n supportx exec supportx-pg-1 -c postgres -- \
+     psql -U postgres -tAc "SELECT datctype FROM pg_database WHERE datname = 'supportx'"
+   ```
+   `C.UTF-8`: go on to step 1. `C` (a cluster made before #805): never rehearse from it; first
+   make a new cluster from a chart with #805, in one of two ways:
+   - **Nothing to keep (the simplest on staging):** uninstall, delete the old cluster and its
+     volumes, and install again (step 6). The new initdb and the migrate Job make every
+     database with `C.UTF-8`.
+   - **Keep the data:** first `helm upgrade` the live release to the chart with #805 (its migrate
+     Job brings the database to that chart's revision; the ctype stays `C`). Then dump, as
+     `postgres`, each database the release uses: `supportx` with `pg_dump -Fc --data-only
+     --exclude-table-data=alembic_version` (the migrate Job writes its own row), and `keycloak`,
+     `temporal` and `temporal_visibility` with `pg_dump -Fc --no-owner --no-privileges`. Make the
+     new cluster from **that same** chart and app version, never a newer one: the dump and the new
+     database must be at the same Alembic revision, or the tables differ from the dump. Let its
+     migrate Job create `supportx` with its roles and grants (`tooling/sql/database.sql`), then
+     restore `supportx` **data only**, as `postgres`: `pg_restore --data-only --disable-triggers
+     --single-transaction -d supportx`. A few tables are seeded by the migrations themselves (not
+     per tenant), so they already have rows: if `pg_restore` stops on a duplicate key (one
+     transaction, so nothing was written), truncate that table in the new database and run it again.
+     Restore the other three with `pg_restore --clean --if-exists --no-owner --role=<their owner>`
+     while Keycloak and Temporal are scaled to 0 (they make their own tables when they start), then
+     scale them back. The per-tenant display-ID counters come with the data, so new IDs (INC-…)
+     carry on from the old ones; leave them as they are. Never restore a full dump of `supportx` (it
+     brings the old owner and grants); roles are cluster-wide and are not in a dump. Check the ctype
+     again: it must say `C.UTF-8`.
+1. Turn backups on (9.4) and let one nightly run finish. Check that a base backup exists and WAL
+   archiving is on (`docs/runbooks/restore.md`, "Before you need it").
+2. Make known data. Sign in and create an incident whose subject carries a marker (e.g.
+   `R1 restore marker <date>`). Note the time in UTC, then wait a few minutes so the WAL
+   holding it is archived.
+3. Choose that moment plus a minute as the target time, then follow `docs/runbooks/restore.md`
+   up to its step 4: restore into a **new** cluster, `supportx-pg-restore` (its step 3), and
+   check the data **there** (its step 4). The live cluster `supportx-pg` is never touched, so do
+   not stop writes for the rehearsal. In the restored cluster, the marker must be there:
+   `SELECT subject FROM work_items WHERE subject LIKE 'R1 restore marker%'`, and the row counts
+   of `work_items`, `users` and `audit_entries` must match the live cluster's at the target
+   time (no newer rows, none missing before it). Run the same query on both clusters, for
+   example `SELECT count(*) FROM work_items WHERE created_at <= '<target>'` (and the same for
+   `users` and `audit_entries`, by `created_at` and `occurred_at`). A live count lower than the
+   restored one is not a failure when an erasure since the target time explains it. Also check
+   the restored database's ctype; it must say `C.UTF-8`, as on the live cluster (step 0):
+   `kubectl -n supportx exec supportx-pg-restore-1 -c postgres -- psql -U postgres -tAc
+   "SELECT datctype FROM pg_database WHERE datname = 'supportx'"`. Skip restore.md's `seaweedfs_filer` check on
+   this single-node laptop: it applies to the HA SeaweedFS only.
+4. This restore into a new cluster, checked there, is the Release 1 sign-off. Switching the
+   release over to the restored cluster and resetting the event stream (restore.md steps 5 and
+   "After a restore") are WP-014b session 2's and not automated yet: don't do them on staging
+   for the sign-off. Remove `supportx-pg-restore` afterwards
+   (`kubectl -n supportx delete clusters.postgresql.cnpg.io supportx-pg-restore`).
+5. Note what is not covered yet: uploaded files live in SeaweedFS, which has no backup of its
+   own today (PROGRESS, WP-014b audit gap #1). A restored incident's attachments open only while
+   the files are still in the same SeaweedFS. On a single laptop the backups share the disk with
+   the database (9.4), so this proves the procedure, not disaster recovery.
+
 ---
 
 ## 10. Updating the laptop itself

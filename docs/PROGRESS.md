@@ -41,18 +41,17 @@
 
 ### Known gaps
 
-- **A disabled AD account can sign in until the next changed-users sync (REQ-SEC-012 AC2,
-  Haider's item 57, lane B 2026-12-07, #791):** with SupportX's AD component read-only, Keycloak
-  applies `userAccountControl` only when it imports or syncs a person, never at sign-in (measured
-  with the default cache and with none). A real AD refuses a disabled account's own password bind
-  (LDAP 49, data 533), so the next attempt fails there; a directory that still accepts the bind
-  lets the person in until the next changed-users sync (every 30 minutes by default, D-118), after
-  which it is "Account disabled". A live Keycloak single sign-on session (idle up to 1800 s) also
-  gets back in with no bind until that sync (lane A). The sync does end open sessions: the refresh
-  token is refused from then on (lane A measured it; the test asserts it), so an access token
-  already issued lasts at most its 5 minutes. Worst case about 30 + 5 minutes. Options with
-  Haider: (a) accept for R1 with this window documented (the coordinator's recommendation), (b) a
-  shorter sync, (c) a check at each sign-in (post-R1). No product change until he answers.
+- **A disabled AD account can sign in until the next changed-users sync (REQ-SEC-012 AC2;
+  D-209, Haider's item 57, 2026-12-07):** with SupportX's AD component read-only, Keycloak applies
+  `userAccountControl` only when it syncs a person, never at sign-in (lane B measured it, #791).
+  D-209 narrows and closes it: the changed-users sync runs every 5 minutes by default (was 30),
+  and "Disable in SupportX now" blocks a person at once whatever AD says (migration 0236, lane B,
+  branch `feat/d209-sign-in-block`). What remains without a SupportX block: up to about 5
+  minutes to the sync for a directory that still accepts the bind or a live single sign-on
+  session, then up to 5 for an access token already issued ([deployment.md](deployment.md),
+  "Directory sign-in").
+  - [ ] **Post-R1 (D-209 option c):** check the directory at each sign-in, so a disabled account
+    is refused with no wait for the sync.
 
 - **A legacy workflow waiting on a now-sealed date field (option A, lane A and lane C,
   2026-12-06):** a wait timed by a field (`until_field`) keeps its wake-up time, derived from the
@@ -585,6 +584,14 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     decides the pod's readiness (`valkeyHa.exporter`). ValkeyDown now also fires when no Valkey
     reports at all. `make chart-lint` also refuses a secret-like env name with a literal value in
     any profile's pods (`deploy/scripts/check-secret-env.py`; lane A's review of #764).
+- [ ] **R1 install rehearsal: the existing backup and restore exercised (Haider's item 51,
+  2026-12-07).** The backup architecture is post-R1, but today's database backup and restore run
+  once on the staging laptop before Release 1 is signed off: staging runbook step 9.5 (a marker
+  incident, restored to a target time into a **new** cluster and checked there, the marker and
+  the row counts; the live cluster untouched). Record the outcome here. Known gaps: uploaded
+  files have no backup yet (audit gap #1); switching a release over to a restored cluster and
+  the event-stream reset are manual and not rehearsed for the sign-off (WP-014b session 2;
+  whether R1 needs them is with Haider through the coordinator, lane A's #796 review).
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
@@ -4489,6 +4496,17 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   export, schedule, saved report, widget); saved definitions are never changed. No part of a
   result (all of it, or an answer value's question) keeps exactly one withheld group: its next
   smallest goes too. The built-in answers report groups by the answer value alone. No migration.
+- S6a (2026-12-07, lane C; REQ-RPT-025 AC1, ADR-056; plan approved by the coordinator, lane B
+  blocks): related records' fields in reports, one hop ("requester.name", "group.id",
+  "department.site_id"). Analytics widens every source (the one place each path takes it) with
+  what the owners' projections offer the viewer, and LEFT-joins a relation only when a definition
+  names it, on the owner's `visible_rows`: a related row the viewer may not see reads exactly as
+  none (the "Not set" bucket, never found by a filter). A field the owner withholds (D-180 masked
+  names, ADR-047) is refused as not permitted; a deeper path is unknown. Person relations count in
+  DSH-040's per-person check. A related grouping drills by its cell. New `DimensionKind.TEXT`
+  (a name shown as it is; an allow-list test keeps codes out). The builder names them "Requester:
+  Name". S6b next: measures per record over MANY relations (tasks, CIs, assets); "one row per
+  task" waits for a task source.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.
@@ -4525,6 +4543,14 @@ Branch `feat/wp-027-search`. REQ-INC-085.
   - search in the incidents list (WP-020d, lane A) can switch from the `contains` filter to the
     port;
   - custom-field text joins the vector in WP-026 (lane A, migration 0021).
+  - 2026-12-07 (nightly search.spec:40): cluster installs inherited CloudNativePG's `C` ctype, so
+    pg_trgm saw no Arabic or Urdu letters. Fixed: the database is created with `C.UTF-8`, `/ready`
+    warns on `C`/`POSIX`, and tests/db/test_text_locale.py pins it (existing installs: fresh
+    cluster and logical restore only, docs/deployment.md "Upgrade notes");
+  - **known gap:** an indefinite Arabic plural typed against a definite singular ("طابعات" for
+    "الطابعة") is not found. The stemmer gives "طابعا" against "طابعه", and the trigram score is
+    under 0.5. `KNOWN_ARABIC_GAPS` in tests/db/test_search_api.py lists it. Lane C's idea: on the trigram side, after stemming,
+    fold the plural ending ـات to ـه.
 
 ### [x] WP-022 — Files and safe attachments (lane B; D-082; ADR-028; done 2026-10-26, 3 sessions)
 Plan: ~/Desktop/wp-022-plan.md (approved with D-082). Branch `feat/wp-022-files`.

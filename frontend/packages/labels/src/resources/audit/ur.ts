@@ -638,7 +638,13 @@ export const ur: LabelResource = {
   'audit.action.user.role_assigned': 'کسی فرد کو کردار دیا',
   'audit.action.user.role_mapped': 'کردار گروپ میپنگ کے مطابق بدلا',
   'audit.action.user.role_removed': 'کسی فرد سے کردار واپس لیا',
+  'audit.action.user.sign_in_block_sessions_ended':
+    'روکے گئے فرد کے شناختی فراہم کنندہ کے سیشن ختم کیے',
+  'audit.action.user.sign_in_block_sessions_failed':
+    'روکے گئے فرد کے شناختی فراہم کنندہ کے سیشن ابھی ختم نہیں ہو سکے',
+  'audit.action.user.sign_in_blocked': 'کسی فرد کا سائن اِن روکا',
   'audit.action.user.sign_in_changed': 'کسی فرد کا سائن اِن کھولا یا بند کیا',
+  'audit.action.user.sign_in_unblocked': 'روکے گئے فرد کو دوبارہ سائن اِن کی اجازت دی',
   'audit.action.user.type_changed': 'کسی فرد کی صارف کی قسم تبدیل کی',
   'audit.action.vendor.created': 'وینڈر شامل کیا',
   'audit.action.vendor.deleted': 'وینڈر حذف کیا',
@@ -1220,6 +1226,8 @@ export const ur: LabelResource = {
   'event_type.identity_access.user.logged_in': 'سائن اِن کیا',
   'event_type.identity_access.user.logged_out': 'سائن آؤٹ کیا',
   'event_type.identity_access.user.provisioned': 'صارف شامل کیا گیا',
+  'event_type.identity_access.user.sign_in_blocked': 'کسی فرد کا سائن اِن روکا گیا',
+  'event_type.identity_access.user.sign_in_unblocked': 'کسی فرد کو دوبارہ سائن اِن کی اجازت دی گئی',
   'event_type.identity_access.user.status_changed': 'فرد غیر فعال یا دوبارہ فعال کیا گیا',
   'event_type.identity_access.user.updated': 'صارف کی پروفائل اپ ڈیٹ ہوئی',
   'event_type.identity_access.user_cost_rate.changed': 'فی گھنٹہ لاگت بدلی',

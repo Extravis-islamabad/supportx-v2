@@ -87,3 +87,18 @@ def test_dev_stack_init_runs_the_same_files() -> None:
     # The old hand-written copies must not come back.
     assert "CREATE ROLE supportx_app" not in init
     assert "ALTER DEFAULT PRIVILEGES" not in init
+
+
+def test_databases_classify_unicode_letters() -> None:
+    """LC_CTYPE C or POSIX leaves pg_trgm blind to Arabic and Urdu (nightly 47833431169).
+
+    SupportX's database sets its ctype itself; CloudNativePG's initdb (whose default is C) and
+    the dev stack's initdb match it.
+    """
+    database = (SQL_DIR / "database.sql").read_text()
+    assert "TEMPLATE template0" in database
+    assert "'C.UTF-8', 'C.UTF-8'" in database
+    cnpg = (REPO / "deploy/helm/supportx/templates/postgresql.yaml").read_text()
+    assert "localeCType: C.UTF-8" in cnpg
+    compose = (REPO / "deploy/compose/docker-compose.yml").read_text()
+    assert "--locale=C.UTF-8" in compose

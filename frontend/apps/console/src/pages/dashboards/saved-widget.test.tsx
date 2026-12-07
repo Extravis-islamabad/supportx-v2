@@ -325,6 +325,7 @@ describe('the busy-hours heatmap (REQ-RPT-028 AC3, REQ-DSH-044; lane A)', () => 
   const result = {
     ...RESULT,
     time_zone: 'Asia/Karachi',
+    drill_by_cell: true, // the server's word: rows drill by their cell
     groups: [
       { ...CREATED, bucket: 'day_of_week' },
       { ...CREATED, bucket: 'hour_of_day' },
