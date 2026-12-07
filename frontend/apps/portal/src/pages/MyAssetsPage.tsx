@@ -1,4 +1,5 @@
 import { Alert, App, Button, Card, Input, List, Modal, Space, Typography } from 'antd';
+import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -107,6 +108,16 @@ export function MyAssetsPage() {
           locale={{ emptyText: <EmptyText>{t('my_assets.none')}</EmptyText> }}
           renderItem={(row) => {
             const ack = row.acknowledgement;
+            // REQ-PRT-011 AC1: report an issue about this asset, with the asset filled in.
+            const report = (id: string) => (
+              <Link
+                key="report"
+                to={`/requests/new?asset=${id}`}
+                data-testid={`my-asset-report-${id}`}
+              >
+                {t('my_assets.report_issue')}
+              </Link>
+            );
             return (
               <List.Item
                 key={row.id}
@@ -140,8 +151,9 @@ export function MyAssetsPage() {
                         >
                           {t('my_assets.dispute')}
                         </Button>,
+                        report(row.id),
                       ]
-                    : []
+                    : [report(row.id)]
                 }
               >
                 <List.Item.Meta

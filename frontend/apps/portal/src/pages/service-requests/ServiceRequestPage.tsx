@@ -121,11 +121,12 @@ export function ServiceRequestPage() {
   const decided = (approvals.data?.items ?? []).filter((a) => a.state !== 'pending');
   const waitingOn = (approvals.data?.items ?? [])
     .filter((a) => a.state === 'pending')
-    .map((a) =>
-      a.approver_id === null
-        ? t('portal.next.approval_admins')
-        : (approvals.data?.people[a.approver_id]?.display_name ?? ''),
-    )
+    .map((a) => {
+      if (a.approver_id === null) return t('portal.next.approval_admins');
+      const name = approvals.data?.people[a.approver_id]?.display_name ?? '';
+      // REQ-PRT-006 AC1: the requester's manager is named as such.
+      return a.origin === 'manager' && name !== '' ? t('portal.next.your_manager', { name }) : name;
+    })
     .filter((name) => name !== '');
   return (
     <Flex vertical gap={16}>
@@ -142,13 +143,19 @@ export function ServiceRequestPage() {
                   {t('portal.next.waiting_for', { names: listFormat(waitingOn, 'conjunction') })}
                 </Typography.Text>
               )}
-              {r.resolution_due_at != null && (
+              {/* AC2: the delivery the item's SLA promises; else the record's due time. */}
+              {(r.expected_delivery_at ?? r.resolution_due_at) != null && (
                 <Typography.Text data-testid="portal-next-due">
-                  {t('portal.next.expected', { date: format(r.resolution_due_at) })}
+                  {t('portal.next.expected', {
+                    date: format(r.expected_delivery_at ?? r.resolution_due_at ?? ''),
+                  })}
                 </Typography.Text>
               )}
               <Typography.Text>{t('portal.next.follow')}</Typography.Text>
               <Flex gap={8} wrap>
+                <Link to={`/service-requests/${r.id}`} data-testid="portal-next-view">
+                  {t('portal.next.view')}
+                </Link>
                 <Link to="/catalog" data-testid="portal-next-another">
                   {t('portal.next.another')}
                 </Link>
