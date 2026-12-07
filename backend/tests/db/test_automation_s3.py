@@ -48,7 +48,6 @@ from tests.db.test_automation_api import add_routing, category, set_, switch_on
 from tests.db.test_automation_triggers_api import add_trigger, drain, note
 from tests.db.test_incidents_api import CONSOLE, Org, World, problem, role
 from tests.db.test_users_api import seed_users
-from tests.db.test_view_filters_api import _sealed_field
 from tests.db.test_workflow_trigger_action import NOTE_THEN_END, _start, _workflow
 from tooling import db_testing
 from tooling.route_permissions import PERMISSION_PREFIX, access_table, build_app
@@ -602,24 +601,16 @@ async def _withhold(world: World, org: Org, role_id: uuid.UUID, field: str, mode
 
 
 @in_world
-@pytest.mark.parametrize("sealed", [False, True], ids=["withheld", "sealed"])
-async def test_req_rul_031_routing_refuses_a_field_its_author_may_not_see(
-    world: World, sealed: bool
-) -> None:
+async def test_req_rul_031_routing_refuses_a_field_its_author_may_not_see(world: World) -> None:
     """Lane B's gap: routing now checks its author like rules and triggers (ADR-047 §8).
 
-    `withheld`: a plain custom field the author's role hides. `sealed`: an ADR-050 sealed
-    (sensitive) field the author's role masks; a sealed field is withheld from an author only
-    through such a rule (or as vendor support), so that is the case that can be refused. Both:
-    422 `field_not_permitted` {field} on create and on update; the admin, who sees the field in
-    clear, saves the same conditions.
+    A plain custom field the author's role hides: 422 `field_not_permitted` {field} on create
+    and on update; the admin, who sees the field in clear, saves the same conditions. A sealed
+    field is no longer a case here: since option A (2026-12-06) no automation definition may
+    name one, for any author (`automation_field_sealed`, test_automation_sealed_fields.py).
     """
     org = world.a
-    field = (
-        await _sealed_field(world, org, "Badge")
-        if sealed
-        else await _custom_field(world, org, "Codename")
-    )
+    field = await _custom_field(world, org, "Codename")
     await _area_user(world, org, org.tech_b, (INCIDENT_AREA, "all"), ("incidents.view", "all"))
     # Clearest wins (ADR-047 §3): a field is withheld only when EVERY role the author holds has
     # a rule for it, so the technician role tech B also holds gets the same rule.
@@ -629,7 +620,7 @@ async def test_req_rul_031_routing_refuses_a_field_its_author_may_not_see(
         org.tech_b,
     )
     for row in held:
-        await _withhold(world, org, row["role_id"], field, "masked" if sealed else "hidden")
+        await _withhold(world, org, row["role_id"], field, "hidden")
     body = {
         "record_type": "incident",
         "name": "By the field",
