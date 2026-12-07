@@ -838,7 +838,12 @@ export const ar: LabelResource = {
   'reports.periods_capped':
     'تُعرض الفترات التي لا سجلات فيها صفرًا لأول {{periods}} فترة فقط؛ ضيّق نطاق التواريخ لرؤيتها كلها.',
   'reports.quarter_of': 'الربع {{quarter}} {{year}}',
-  'reports.records_total_capped': 'أكثر من {{count}} سجل',
+  'reports.records_total_capped_few': 'أكثر من {{count}} سجلات',
+  'reports.records_total_capped_many': 'أكثر من {{count}} سجلًا',
+  'reports.records_total_capped_one': 'أكثر من سجل واحد',
+  'reports.records_total_capped_other': 'أكثر من {{count}} سجل',
+  'reports.records_total_capped_two': 'أكثر من سجلين',
+  'reports.records_total_capped_zero': 'أكثر من {{count}} سجل',
   'reports.records_total_few': '{{count}} سجلات',
   'reports.records_total_many': '{{count}} سجلًا',
   'reports.records_total_one': 'سجل واحد',

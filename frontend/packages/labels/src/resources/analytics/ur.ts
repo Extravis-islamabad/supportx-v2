@@ -848,7 +848,8 @@ export const ur: LabelResource = {
   'reports.periods_capped':
     'جن ادوار میں کوئی ریکارڈ نہیں، وہ صرف پہلے {{periods}} ادوار تک صفر دکھائے جاتے ہیں؛ سب دیکھنے کے لیے تاریخیں محدود کریں۔',
   'reports.quarter_of': 'سہ ماہی {{quarter}} {{year}}',
-  'reports.records_total_capped': '{{count}} سے زیادہ ریکارڈز',
+  'reports.records_total_capped_one': '{{count}} سے زیادہ ریکارڈ',
+  'reports.records_total_capped_other': '{{count}} سے زیادہ ریکارڈز',
   'reports.records_total_one': '{{count}} ریکارڈ',
   'reports.records_total_other': '{{count}} ریکارڈز',
   'reports.reset': 'ری سیٹ',

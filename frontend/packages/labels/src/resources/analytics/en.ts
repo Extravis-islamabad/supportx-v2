@@ -850,7 +850,8 @@ export const en = {
   'reports.periods_capped':
     'Periods with no records are shown as zero for the first {{periods}} periods only; narrow the dates to see them all.',
   'reports.quarter_of': 'Q{{quarter}} {{year}}',
-  'reports.records_total_capped': 'More than {{count}} records',
+  'reports.records_total_capped_one': 'More than {{count}} record',
+  'reports.records_total_capped_other': 'More than {{count}} records',
   'reports.records_total_one': '{{count}} record',
   'reports.records_total_other': '{{count}} records',
   'reports.reset': 'Reset',
