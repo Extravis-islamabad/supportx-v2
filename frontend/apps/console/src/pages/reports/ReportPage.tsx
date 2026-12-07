@@ -108,6 +108,9 @@ const CHARTS: ChartType[] = [
   'table',
   'matrix',
 ];
+/** The words saying why a report cannot be saved now, named by the save buttons. */
+const SAVE_BLOCKED_ID = 'report-save-blocked';
+
 /** A report grouped by an hour of the day or a weekday: its rows drill by cell (S4b). */
 const cyclic = (result: ReportResult) =>
   result.groups.some((g) => g.bucket === 'hour_of_day' || g.bucket === 'day_of_week');
@@ -276,6 +279,26 @@ function ReportView({ latest }: { latest: Base }) {
   // A run the server refused (time limit, queue full) is a notice here; a failure (an outage, a
   // server error) is the app's error toast with its reference, once (D-105).
   const refused = run.error instanceof ApiError && run.error.isRefusal;
+  // Why this definition cannot be saved, in words, or undefined when it can (REQ-RPT-039 AC3,
+  // reports S5): the right, a filter left half done, or the server's own reason for refusing
+  // the definition (a matrix with one grouping, a field the viewer may not see ...). A busy
+  // queue or a slow run says nothing about the definition and never blocks saving.
+  const invalid =
+    run.error instanceof ApiError && run.error.code === 'invalid_report'
+      ? run.error.fieldErrors[0]
+      : undefined;
+  const saveBlock = !can('reports.create')
+    ? t('reports.cannot_save_permission')
+    : problems.size > 0
+      ? t('reports.cannot_save_filter')
+      : run.error instanceof ApiError && run.error.code === 'invalid_report'
+        ? t('reports.cannot_save_refused', {
+            reason:
+              invalid === undefined
+                ? t(run.error.messageKey, run.error.params)
+                : t(invalid.message_key, invalid.params ?? {}),
+          })
+        : undefined;
   useEffect(() => {
     if (run.error && !refused) reportError(run.error);
   }, [run.error, refused]);
@@ -347,7 +370,7 @@ function ReportView({ latest }: { latest: Base }) {
               latest={latest}
               onLoad={load}
               definition={definition}
-              canSave={problems.size === 0 && can('reports.create')}
+              saveBlock={saveBlock}
               onSaved={(id) => {
                 goOwn(`/reports/${id}`);
               }}
@@ -373,7 +396,8 @@ function ReportView({ latest }: { latest: Base }) {
               </Button>
               {/* The header holds the page's one primary Save (QA10-P4-26): this one is secondary. */}
               <WriteButton
-                disabled={problems.size > 0 || !can('reports.create')}
+                disabled={saveBlock !== undefined}
+                aria-describedby={saveBlock === undefined ? undefined : SAVE_BLOCKED_ID}
                 onClick={() => {
                   setCopying(true);
                 }}
@@ -1088,7 +1112,7 @@ function Actions({
   latest,
   onLoad,
   definition,
-  canSave,
+  saveBlock,
   onSaved,
   onDeleted,
 }: {
@@ -1102,7 +1126,8 @@ function Actions({
   /** Show a saved version (theirs, or this save's), edits dropped. */
   onLoad: (next: Base) => void;
   definition: ReportDefinition;
-  canSave: boolean;
+  /** Why saving is not possible now, in words (shown, and named by the buttons); undefined: it is. */
+  saveBlock: string | undefined;
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
@@ -1142,27 +1167,28 @@ function Actions({
       },
     );
   };
-  const whyNot = canSave ? undefined : t('reports.cannot_save');
+  const canSave = saveBlock === undefined;
+  const describedBy = canSave ? undefined : SAVE_BLOCKED_ID;
 
   return (
     <>
-      <Tooltip title={whyNot}>
-        <WriteButton
-          type={base.saved?.canEdit ? 'default' : 'primary'}
-          disabled={!canSave}
-          onClick={() => {
-            onCopying(true);
-          }}
-          data-testid="report-save-copy"
-        >
-          {t('reports.save_copy')}
-        </WriteButton>
-      </Tooltip>
+      <WriteButton
+        type={base.saved?.canEdit ? 'default' : 'primary'}
+        disabled={!canSave}
+        aria-describedby={describedBy}
+        onClick={() => {
+          onCopying(true);
+        }}
+        data-testid="report-save-copy"
+      >
+        {t('reports.save_copy')}
+      </WriteButton>
       {base.saved?.canEdit && (
         <>
           <WriteButton
             type="primary"
             disabled={!canSave || !changed}
+            aria-describedby={describedBy}
             loading={update.isPending}
             onClick={() => {
               saveChanges(base.saved?.version ?? 0);
@@ -1190,6 +1216,13 @@ function Actions({
       )}
       {base.saved !== null && !base.saved.canEdit && (
         <Typography.Text type="secondary">{t('reports.not_editable_hint')}</Typography.Text>
+      )}
+      {/* Seen, not only a tooltip: a disabled button takes no focus, so a keyboard or screen
+          reader user would never reach a tooltip on it (REQ-RPT-039 AC3). */}
+      {saveBlock !== undefined && (
+        <Typography.Text type="secondary" id={SAVE_BLOCKED_ID} data-testid="report-save-blocked">
+          {saveBlock}
+        </Typography.Text>
       )}
       {problem.error !== null && (
         <div style={{ flexBasis: '100%' }}>

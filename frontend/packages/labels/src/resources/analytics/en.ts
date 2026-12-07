@@ -32,6 +32,9 @@ export const en = {
   'dashboard_widget.backlog_trend': 'Backlog trend',
   'dashboard_widget.backlog_trend.description':
     'Incidents still open at the end of each week, the last 90 days.',
+  'dashboard_widget.busy_hours': 'Busy hours',
+  'dashboard_widget.busy_hours.description':
+    'Incidents received by weekday and hour of the day, the last 30 days, in your time zone.',
   'dashboard_widget.change_emergency_share': 'Emergency changes',
   'dashboard_widget.change_emergency_share.description':
     'Share of changes raised in the last 90 days that took the emergency path.',
@@ -199,6 +202,9 @@ export const en = {
   'dashboards.group_removed': 'Group removed',
   'dashboards.group_shared': 'Shared with me',
   'dashboards.group_shared_empty': 'Nobody has shared a dashboard with you yet.',
+  'dashboards.heatmap_blank': 'no figure',
+  'dashboards.heatmap_cell': '{{day}}, {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} by weekday and hour of the day',
   'dashboards.is_home': 'Your home',
   'dashboards.last_days_one': 'Last day',
   'dashboards.last_days_other': 'Last {{count}} days',
@@ -641,6 +647,12 @@ export const en = {
     'File storage is not set up. Ask your administrator.',
   'report_export_problem.storage_unavailable':
     'File storage could not be reached. Try again shortly.',
+  'report_export_problem.survey_filter_limited':
+    "It filters on more than the survey and dates, which anonymous survey results don't allow.",
+  'report_export_problem.survey_one_grouping':
+    "It has more than one grouping, which anonymous survey results don't allow.",
+  'report_export_problem.survey_one_required':
+    "It covers more than one survey, which anonymous survey results don't allow.",
   'report_export_status.expired': 'Expired',
   'report_export_status.failed': 'Failed',
   'report_export_status.ready': 'Ready',
@@ -726,6 +738,12 @@ export const en = {
     'The report was deleted or is no longer shared with its owner.',
   'report_schedule_result.report_timeout': 'The report took too long to build.',
   'report_schedule_result.sent': 'Sent',
+  'report_schedule_result.survey_filter_limited':
+    "It filters on more than the survey and dates, which anonymous survey results don't allow.",
+  'report_schedule_result.survey_one_grouping':
+    "It has more than one grouping, which anonymous survey results don't allow.",
+  'report_schedule_result.survey_one_required':
+    "It covers more than one survey, which anonymous survey results don't allow.",
   'report_schedule_result.too_many_failures': 'Paused after 3 failed runs in a row.',
   'report_schedule_status.active': 'Active',
   'report_schedule_status.finished': 'Finished',
@@ -749,7 +767,9 @@ export const en = {
   'reports.bucket': 'Date grouping',
   'reports.cancel': 'Cancel',
   'reports.cannot_export': 'You need permission to export reports, and every filter needs a value.',
-  'reports.cannot_save': 'You need permission to create reports, and every filter needs a value.',
+  'reports.cannot_save_filter': 'Finish or remove the filters with no value to save this report.',
+  'reports.cannot_save_permission': 'You need permission to create reports to save one.',
+  'reports.cannot_save_refused': "This report can't be saved yet: {{reason}}",
   'reports.cannot_schedule':
     'You need permission to schedule reports, and every filter needs a value.',
   'reports.changed_from': 'Changed from {{name}}',

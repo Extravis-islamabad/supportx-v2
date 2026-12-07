@@ -1074,5 +1074,6 @@ export const en = {
   'my_assets.no_bookings': 'You have no bookings ahead.',
   'my_assets.none': 'You hold no assets.',
   'my_assets.none_bookable': 'Nothing to book.',
+  'my_assets.report_issue': 'Report an issue',
   'my_assets.title': 'My assets',
 } as const;

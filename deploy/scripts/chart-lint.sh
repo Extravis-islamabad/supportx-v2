@@ -360,6 +360,12 @@ grep -q "selfSigned" <<<"$OWN" && { echo "internalTls: with your own issuer the 
 grep -q "secretName: corp-ca, items" <<<"$OWN" || { echo "internalTls: pods must trust caSecret" >&2; exit 1; }
 echo "transport: Valkey and NATS TLS in the HA profiles, the internal CA's key in no pod; own issuer works"
 
+# No SeaweedFS usage statistics to the internet (§1.2): every bundled master opts out, the
+# single-node `weed server` (-master.telemetry=false) and the HA masters (-telemetry=false).
+grep -q -- '- -master.telemetry=false' "$OUT/single-node.yaml" || { echo "single-node: SeaweedFS must not report usage statistics" >&2; exit 1; }
+grep -q -- '- -telemetry=false' "$OUT/ha.yaml" || { echo "ha: SeaweedFS masters must not report usage statistics" >&2; exit 1; }
+grep -q 'telemetry.url' "$OUT"/*.yaml && { echo "no SeaweedFS telemetry URL in any profile" >&2; exit 1; }
+
 # Air-gapped AI (AI-005, D-197): with ai.weights.source=bundle every model server's weights come
 # from the read-only bundle volume, never a download, and the model servers get no egress; the
 # chart refuses a bundle source without its volume, and an unknown source.
@@ -412,6 +418,37 @@ if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set netwo
   ai_fail "the chart must refuse bundle mode without the network policies"
 fi
 echo "ai-bundle: weights only from the read-only bundle, no egress for the model servers (whatever egress.extra holds), guards hold"
+
+# Air-gapped (D-038, WP-014c, a Release 1 blocker found 2026-12-06): with the mirror set, every
+# image of the app chart, its NATS and Valkey subcharts and their `helm test` pods comes from it,
+# none from a public registry or Docker Hub by default. The subcharts read only their globals, so
+# the mirror goes in three keys, and a half-set mirror must not render.
+MIRROR=(--set images.registry=zot.local --set global.imageRegistry=zot.local --set global.image.registry=zot.local)
+airgap_fail() { echo "air-gap: $*" >&2; exit 1; }
+for entry in "single-node|-f $CHART/values-single-node.yaml --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls" \
+  "ha|-f $CHART/values-ha.yaml --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls"; do
+  name="airgap-${entry%%|*}"
+  # shellcheck disable=SC2086 # the flags are meant to be split
+  args=(${entry#*|})
+  helm template supportx "$CHART" --namespace supportx "${args[@]}" "${MIRROR[@]}" > "$OUT/$name.yaml"
+  outside=$(grep -E '^[[:space:]]*(- )?image: ' "$OUT/$name.yaml" | sed -E 's/^[[:space:]]*(- )?image: "?//; s/"$//' | grep -v '^zot\.local/' || true)
+  [ -z "$outside" ] || airgap_fail "$name: images not from the mirror:"$'\n'"$outside"
+done
+grep -q 'image: zot.local/nats@sha256:' "$OUT/airgap-single-node.yaml" || airgap_fail "the NATS image must come from the mirror, by digest"
+grep -q 'image: zot.local/valkey/valkey:9.1.2@sha256:' "$OUT/airgap-single-node.yaml" || airgap_fail "the Valkey image must come from the mirror, by digest"
+SN_ARGS=(-f "$CHART/values-single-node.yaml" --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls)
+for half in "--set images.registry=zot.local" "--set global.imageRegistry=zot.local" "--set global.image.registry=zot.local"; do
+  # shellcheck disable=SC2086
+  if helm template supportx "$CHART" --namespace supportx "${SN_ARGS[@]}" $half >/dev/null 2>&1; then
+    airgap_fail "a mirror in only one key ($half) must not render"
+  fi
+done
+# A trailing slash would render zot.local//nats in the subcharts (they don't trim it): refused.
+# shellcheck disable=SC2086
+if helm template supportx "$CHART" --namespace supportx "${SN_ARGS[@]}" --set images.registry=zot.local/ --set global.imageRegistry=zot.local/ --set global.image.registry=zot.local/ >/dev/null 2>&1; then
+  airgap_fail "a mirror with a trailing slash must not render"
+fi
+echo "air-gap: every image from the mirror (single-node and HA, helm test pods included), subchart images by digest, a half-set mirror refused"
 
 # The golden file is what an install creates: without `helm test` pods (those run on demand).
 GOLDEN="$CHART/tests/golden/single-node.yaml"

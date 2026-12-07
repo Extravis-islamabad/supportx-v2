@@ -43,6 +43,9 @@ from app.modules.analytics.infra.models import ReportExport
 from app.modules.analytics.infra.writers import CsvSink, XlsxSink
 from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import (
+    FILTER_LIMITED,
+    ONE_GROUPING,
+    ONE_SURVEY,
     CompiledReport,
     compile_report,
     cut_and_withhold,
@@ -62,6 +65,8 @@ from app.shared.storage import ObjectStorage, StorageNotConfigured, StorageUnava
 log = get_logger(__name__)
 
 FIELD_NOT_PERMITTED = "field_not_permitted"  # ADR-047 §5: the compiler's refusal code
+# D-210's refusals, kept as the problem of an export or a scheduled run (labelled on screen).
+SHAPE_REFUSALS = frozenset({ONE_GROUPING, FILTER_LIMITED, ONE_SURVEY})
 PEOPLE_NOT_PERMITTED = people.NOT_PERMITTED  # REQ-DSH-040: measures about one person
 EXPORT = "reports.export"
 FORMATS = ("csv", "xlsx", "pdf")
@@ -504,6 +509,17 @@ class Worker:
     week_start: str = "monday"
 
 
+def _refusal(error: PermissionDenied | ValidationFailed) -> str:
+    """The problem code a refused file keeps: a skipped copy, D-210's reason, or not allowed."""
+    if error.instance_code in {FIELD_NOT_PERMITTED, PEOPLE_NOT_PERMITTED}:
+        return FIELD_NOT_PERMITTED
+    # D-210: a report saved before the rule names it, so the export or the schedule says why it
+    # stopped ("one grouping on anonymous survey results"), not just that it did.
+    first = error.errors[0] if isinstance(error, ValidationFailed) and error.errors else None
+    reason = first.code if first is not None else ""
+    return reason if reason in SHAPE_REFUSALS else "report_not_allowed"
+
+
 async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | str":
     """The job for `row`, or the problem code that stops it before any query runs."""
     if row.format == "pdf" and worker.render_pdf is None:
@@ -534,11 +550,7 @@ async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | 
         # view_financials, a field their roles hide or mask) is theirs alone to miss; a
         # schedule's other recipients still get it.
         # A per-person report (REQ-DSH-040) is the same: theirs alone to miss, a skipped copy.
-        return (
-            FIELD_NOT_PERMITTED
-            if error.instance_code in {FIELD_NOT_PERMITTED, PEOPLE_NOT_PERMITTED}
-            else "report_not_allowed"
-        )
+        return _refusal(error)
     if compiled.zone is not None and compiled.zone != zone.key:  # anonymous results: the tenant's
         zone = ZoneInfo(compiled.zone)
         now = now.astimezone(zone)

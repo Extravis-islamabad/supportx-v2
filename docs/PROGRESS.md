@@ -462,8 +462,10 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     object-storage node-loss test (`make cluster-ha-objects-node-loss`) stops the node with the
     raft leader and a volume server. External S3 stays supported. Moving a single-copy install
     is a documented rclone copy ([deployment.md](deployment.md), Profiles). Still open: the
-    file-store backup (audit gap #1); the single-node pod still sends SeaweedFS's anonymous
-    usage statistics (its golden file unchanged here; fix in its own PR).
+    file-store backup (audit gap #1). Done (lane B, 2026-12-07, branch
+    `fix/seaweedfs-no-usage-stats`): the single-node `weed server` no longer sends SeaweedFS's
+    anonymous usage statistics (`-master.telemetry=false`, as the HA masters); chart-lint checks
+    both profiles and that no profile names a telemetry URL.
 - [ ] **R1: PG primary node-loss failover (lane B, 2026-12-06, branch `fix/pg-failover-ha`).**
   The HA smoke step "Losing the node with PostgreSQL's primary keeps a signed-in session
   writing" failed in nightlies **45407944540** (11-24) and **47020531675** (12-03). Causes: the
@@ -585,8 +587,12 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
-- [ ] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
-  chart):** the app chart's subchart images ignore `images.registry`. Rendered with
+- [x] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
+  chart; fixed 2026-12-07, branch `fix/airgap-subchart-images`: the mirror in `images.registry`,
+  `global.imageRegistry` and `global.image.registry` alike, refused when they differ; the five
+  images pinned by digest, `images.valkey` too; `make chart-lint` renders single-node and HA with
+  a mirror and fails on any image not from it; [deployment.md](deployment.md), "Images from a
+  private mirror"):** the app chart's subchart images ignore `images.registry`. Rendered with
   `values-single-node.yaml --set images.registry=zot.local`, these still point at the internet,
   so an air-gapped install pulls from it and fails on day one:
   - `docker.io/valkey/valkey:9.1.2`: the Valkey server and its init container
@@ -4469,6 +4475,19 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   typed `cell` (`POST /reports/records`), each key checked against its grouping (lane B's four
   conditions; the cell is in the cursor's fingerprint). Exports name an hour as "09:00" and a
   weekday by its label.
+- S5 (2026-12-07, lane C; REQ-RPT-039): the builder's live preview cancels a run it has moved
+  past (the query's AbortSignal, so no stale run holds a tenant report slot), and saving says why
+  it waits, in words the save buttons name (aria-describedby): no right to create reports, a
+  filter left without a value, or the server's own reason for refusing the definition (a busy
+  queue or a slow run never blocks saving). The 1M-incident 2 s target stays with RPT-066's k6
+  run on the seeded perf DB.
+- D-210 (2026-12-07, lane C; Haider's answer to open item 56, closed): where D-202 applies, a
+  report on anonymous survey results pins exactly one survey (lane B's #800 review), has one
+  grouping (a matrix is refused) and filters otherwise on dates only, refused with a reason
+  before any query in every path (run, records,
+  export, schedule, saved report, widget); saved definitions are never changed. No part of a
+  result (all of it, or an answer value's question) keeps exactly one withheld group: its next
+  smallest goes too. The built-in answers report groups by the answer value alone. No migration.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

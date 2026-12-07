@@ -734,6 +734,26 @@ CI runs the HA cluster with egress on (`values-ha-ci.yaml`), and `make cluster-h
 that the namespace answers and the outside doesn't. chart-lint checks that the chart refuses to
 render without the control plane's addresses, and that no egress rule opens `0.0.0.0/0`.
 
+## Images from a private mirror (air-gapped; WP-014c)
+
+An air-gapped install pulls every image from its own mirror (Zot, D-038). The mirror goes in
+three values alike, because the bundled NATS and Valkey charts read only their own globals:
+
+```yaml
+images:
+  registry: zot.example.internal   # the app's images and the other third-party ones
+global:
+  imageRegistry: zot.example.internal   # the bundled Valkey chart (server, exporter, test pod)
+  image:
+    registry: zot.example.internal      # the bundled NATS chart (server, reloader, exporter)
+```
+
+The chart refuses to render when the three differ, so a half-set mirror can't send those
+images to the internet. The mirror keeps each image's path (`zot.example.internal/nats`,
+`/valkey/valkey`, `/natsio/...`, `/oliver006/redis_exporter`). NATS and Valkey images are pinned
+by digest in `values.yaml`, so the mirror must carry those exact images. CI's chart check renders
+single-node and HA with a mirror and fails on any image not from it, `helm test` pods included.
+
 ## Local AI models offline (air-gapped; AI-005, D-197)
 
 Basic AI (writing help, summaries, similar incidents, embeddings) runs on the installation's own
@@ -1005,7 +1025,7 @@ dashboards (Perses) and traces (Jaeger).
 
 | Workflow | When | What |
 |---|---|---|
-| CI › `chart` | every PR | `make chart-lint`: helm lint, render for 5 profile variants, kubeconform (Kubernetes 1.36 + CRD schemas), golden single-node render; the monitoring chart (`supportx-monitoring`) for its single-node, ha and ci profiles with its own golden file, guards, air-gap render and alert-rule check |
+| CI › `chart` | every PR | `make chart-lint`: helm lint, render for 5 profile variants, kubeconform (Kubernetes 1.36 + CRD schemas), golden single-node render; an air-gap render (single-node and HA: every image from the mirror, a half-set mirror refused); the monitoring chart (`supportx-monitoring`) for its single-node, ha and ci profiles with its own golden file, guards, air-gap render and alert-rule check |
 | Security › `trivy` | every PR, push, nightly | filesystem scan incl. the Dockerfiles and the rendered single-node manifests (misconfigurations) |
 | Cluster › `images` | PRs touching `deploy/` or the Makefile, nightly | build both images (not pushed), Trivy gate (fixable HIGH/CRITICAL fail), CycloneDX SBOMs as artifacts |
 | Cluster › `smoke` | same | k3d with the pinned k3s, `make deploy-dev` (incl. `helm test`), public routes through the gateway, TLS 1.1 refused at Traefik's HTTPS entry point (`make cluster-tls-check`) |

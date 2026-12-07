@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeIncident, fakeIncidentCatalogue } from '@supportx/api-client/testing';
+import { fakeIncident, fakeIncidentCatalogue, fakePermissions } from '@supportx/api-client/testing';
 
 import { App } from '../../App';
 import { consoleApi, fakeSession, problem, listCalls } from '../../test/api';
@@ -1007,6 +1007,92 @@ describe('Reports', () => {
         const asked = fake.find('POST', '/api/v1/reports/records').at(-1);
         expect((asked?.body as { cell: unknown }).cell).toEqual([3, 9]);
         expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0); // never the list
+      });
+    });
+
+    describe('REQ-RPT-039: live preview and why saving waits (S5)', () => {
+      it('a run the builder has moved past is cancelled, never left running', async () => {
+        let first = true;
+        const fake = api({
+          routes: routes({
+            'POST /api/v1/reports/run': async () => {
+              if (first) {
+                first = false;
+                return { body: RESULT };
+              }
+              // The second run (the chart changed) is slow, longer than the builder's 400 ms pause:
+              // the third (changed again) supersedes it while it runs.
+              await new Promise((resolve) => setTimeout(resolve, 3000));
+              return { body: RESULT };
+            },
+          }),
+        });
+        render(<App />);
+        await screen.findByTestId('report-table');
+        const chartType = screen.getByTestId('report-chart-type');
+        fireEvent.mouseDown(chartType.querySelector('.ant-select-selector') ?? chartType);
+        fireEvent.click(await screen.findByTitle('Bar'));
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run')).toHaveLength(2);
+        });
+        fireEvent.mouseDown(chartType.querySelector('.ant-select-selector') ?? chartType);
+        fireEvent.click(await screen.findByTitle('Line'));
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run')).toHaveLength(3);
+        });
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run')[1]?.signal.aborted).toBe(true);
+        });
+      });
+
+      it("a definition the server refuses can't be saved, and the page says why in words", async () => {
+        api({
+          routes: routes({
+            'POST /api/v1/reports/run': {
+              status: 422,
+              body: problem(422, 'invalid_report', {
+                errors: [
+                  {
+                    field: 'group_by',
+                    code: 'matrix_needs_two_groupings',
+                    message_key: 'errors.field.matrix_needs_two_groupings',
+                    params: {},
+                  },
+                ],
+              }),
+            },
+          }),
+        });
+        render(<App />);
+        const why = await screen.findByTestId('report-save-blocked');
+        expect(why.textContent).toContain("This report can't be saved yet");
+        expect(why.textContent).toContain('A matrix needs two groupings');
+        const save = screen.getByTestId('report-save-copy');
+        expect(save.hasAttribute('disabled')).toBe(true);
+        expect(save.getAttribute('aria-describedby')).toBe('report-save-blocked');
+      });
+
+      it('a slow or busy run never blocks saving; a missing right says so', async () => {
+        api({
+          routes: routes({
+            'POST /api/v1/reports/run': {
+              status: 422,
+              body: problem(422, 'report_timeout', { params: { seconds: 30 } }),
+            },
+          }),
+        });
+        render(<App />);
+        await screen.findByTestId('report-save-copy');
+        await waitFor(() => {
+          expect(screen.queryByTestId('report-save-blocked')).toBeNull();
+        });
+        restore();
+        cleanup();
+        const noCreate = fakePermissions('technician').filter((g) => g.key !== 'reports.create');
+        api({ me: fakeSession({}, { permissions: noCreate }), routes: routes() });
+        render(<App />);
+        const why = await screen.findByTestId('report-save-blocked');
+        expect(why.textContent).toContain('permission to create reports');
       });
     });
 

@@ -33,6 +33,9 @@ export const ur: LabelResource = {
   'dashboard_widget.backlog_trend': 'زیر التوا رجحان',
   'dashboard_widget.backlog_trend.description':
     'پچھلے 90 دن میں ہر ہفتے کے آخر تک کھلے رہنے والے واقعات۔',
+  'dashboard_widget.busy_hours': 'مصروف اوقات',
+  'dashboard_widget.busy_hours.description':
+    'ہفتے کے دن اور دن کے گھنٹے کے لحاظ سے موصول واقعات، پچھلے 30 دن، آپ کے وقت کے مطابق۔',
   'dashboard_widget.change_emergency_share': 'ہنگامی تبدیلیاں',
   'dashboard_widget.change_emergency_share.description':
     'پچھلے 90 دنوں میں مانگی گئی تبدیلیوں میں سے ہنگامی راستہ لینے والی کا حصہ۔',
@@ -198,6 +201,9 @@ export const ur: LabelResource = {
   'dashboards.group_removed': 'گروپ ہٹا دیا گیا',
   'dashboards.group_shared': 'میرے ساتھ شیئر شدہ',
   'dashboards.group_shared_empty': 'ابھی کسی نے آپ کے ساتھ ڈیش بورڈ شیئر نہیں کیا۔',
+  'dashboards.heatmap_blank': 'کوئی عدد نہیں',
+  'dashboards.heatmap_cell': '{{day}}، {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} ہفتے کے دن اور دن کے گھنٹے کے لحاظ سے',
   'dashboards.is_home': 'آپ کا ہوم',
   'dashboards.last_days_one': 'آخری دن',
   'dashboards.last_days_other': 'آخری {{count}} دن',
@@ -640,6 +646,12 @@ export const ur: LabelResource = {
   'report_export_problem.storage_not_configured': 'فائل اسٹوریج سیٹ نہیں ہے۔ اپنے منتظم سے پوچھیں۔',
   'report_export_problem.storage_unavailable':
     'فائل اسٹوریج تک رسائی نہیں ہو سکی۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
+  'report_export_problem.survey_filter_limited':
+    'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_export_problem.survey_one_grouping':
+    'اس میں ایک سے زیادہ گروپ بندی ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_export_problem.survey_one_required':
+    'یہ ایک سے زیادہ سروے کا احاطہ کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_export_status.expired': 'میعاد ختم',
   'report_export_status.failed': 'ناکام',
   'report_export_status.ready': 'تیار',
@@ -724,6 +736,12 @@ export const ur: LabelResource = {
   'report_schedule_result.report_removed': 'رپورٹ حذف ہو گئی یا اب اس کے مالک کے ساتھ شیئر نہیں۔',
   'report_schedule_result.report_timeout': 'رپورٹ بنانے میں بہت وقت لگا۔',
   'report_schedule_result.sent': 'بھیج دیا گیا',
+  'report_schedule_result.survey_filter_limited':
+    'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_schedule_result.survey_one_grouping':
+    'اس میں ایک سے زیادہ گروپ بندی ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_schedule_result.survey_one_required':
+    'یہ ایک سے زیادہ سروے کا احاطہ کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_schedule_result.too_many_failures': 'مسلسل 3 ناکام کوششوں کے بعد روک دیا گیا۔',
   'report_schedule_status.active': 'فعال',
   'report_schedule_status.finished': 'مکمل',
@@ -747,7 +765,11 @@ export const ur: LabelResource = {
   'reports.cancel': 'منسوخ کریں',
   'reports.cannot_export':
     'آپ کو رپورٹس ایکسپورٹ کرنے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
-  'reports.cannot_save': 'آپ کو رپورٹس بنانے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
+  'reports.cannot_save_filter':
+    'یہ رپورٹ محفوظ کرنے کے لیے بغیر قدر والی شرطیں مکمل کریں یا ہٹا دیں۔',
+  'reports.cannot_save_permission':
+    'رپورٹ محفوظ کرنے کے لیے آپ کو رپورٹیں بنانے کی اجازت درکار ہے۔',
+  'reports.cannot_save_refused': 'یہ رپورٹ ابھی محفوظ نہیں ہو سکتی: {{reason}}',
   'reports.cannot_schedule':
     'آپ کو رپورٹس شیڈول کرنے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
   'reports.changed_from': '{{name}} سے تبدیل شدہ',

@@ -6,7 +6,7 @@ resolved against the source; user input becomes bound parameters through the fil
 SQL text. PostgreSQL dialect only for now; ClickHouse comes as a second dialect at V1 (ADR-008).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any, NoReturn
@@ -80,6 +80,9 @@ class CompiledReport:
     # REQ-RPT-031 AC1: with two groupings, one row per first-grouping value over all of its
     # second ones (k0, measures..., and the D-199 guard column when the source has one).
     subtotals: Select[Any] | None = None
+    # D-210: the part of the result a group's first key adds up within (an answer value: its
+    # question); None: the whole result is one part. Read by withhold_small_groups.
+    partition: Callable[[Any], Any] | None = None
     # RPT-033 (S4a): a matrix's column totals, one row per second-grouping value over all of the
     # first ones (k1, measures..., and the D-199 guard column when the source has one).
     column_totals: Select[Any] | None = None
@@ -99,7 +102,10 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     """Drop each group counting 1 to minimum - 1 protected contributions, and the guard column.
 
     The totals are withheld (None) when they count too few themselves, or when any group was
-    withheld: the totals less the groups shown would give that group away.
+    withheld: the totals less the groups shown would give that group away. D-210: no part of
+    the result (all of it, or an answer value's question) is left with exactly one withheld
+    group, or that part's total, known from another report, less its groups shown would name
+    it; its next smallest group goes too.
     """
     minimum = compiled.minimum_group
     if minimum is None:
@@ -108,11 +114,37 @@ def withhold_small_groups(compiled: CompiledReport, rows: Sequence[Any], totals:
     def small(count: Any) -> bool:  # noqa: ANN401 - a COUNT result
         return 0 < int(count or 0) < minimum
 
-    kept = [tuple(r)[:-1] for r in rows if not small(r[-1])]
+    hidden = complement([tuple(r) for r in rows], small, compiled.partition)
+    kept = [tuple(r)[:-1] for i, r in enumerate(rows) if i not in hidden]
     withheld = len(rows) - len(kept)
     hide_totals = withheld > 0 or small(totals[-1])
     shown = tuple(None for _ in compiled.measures) if hide_totals else tuple(totals)[:-1]
     return Withheld(kept, shown, withheld, totals_withheld=hide_totals)
+
+
+def complement(
+    rows: Sequence[tuple[Any, ...]],
+    small: Callable[[Any], bool],
+    partition: Callable[[Any], Any] | None,
+) -> set[int]:
+    """The indexes of the rows to withhold: the small ones, and D-210's complements.
+
+    Rows are (key, ..., guard). Within each part (by `partition` of the first key; None: one
+    part), exactly one small row would be worked out from the part's total, so the part's next
+    smallest row by its guard count is withheld with it (lane B's item 56; the coordinator's
+    condition on the one-grouping answers report).
+    """
+    hidden = {i for i, r in enumerate(rows) if small(r[-1])}
+    parts: dict[Any, list[int]] = {}
+    for index, row in enumerate(rows):
+        parts.setdefault(partition(row[0]) if partition is not None else None, []).append(index)
+    for members in parts.values():
+        if sum(1 for i in members if i in hidden) != 1:
+            continue
+        shown = [i for i in members if i not in hidden]
+        if shown:
+            hidden.add(min(shown, key=lambda i: (int(rows[i][-1] or 0), i)))
+    return hidden
 
 
 def cut_and_withhold(
@@ -192,6 +224,78 @@ def pinned_to(node: Any, exempt: tuple[str, frozenset[str]] | None) -> bool:  # 
     if op == "in" and isinstance(value, list) and value:
         return all(str(v) in values for v in value)
     return False
+
+
+def _conjuncts(node: Any) -> list[dict[str, Any]]:  # noqa: ANN401 - filter DSL JSON tree
+    """The parts a filter's rows must all meet: its top level, through nested ANDs only."""
+    if not isinstance(node, dict):
+        return []
+    if "and" in node:
+        return [c for child in node["and"] for c in _conjuncts(child)]
+    return [node]
+
+
+ONE_GROUPING = "survey_one_grouping"
+FILTER_LIMITED = "survey_filter_limited"
+ONE_SURVEY = "survey_one_required"
+
+
+def check_anonymous_shape(definition: ReportDefinition, source: ReportingSource) -> None:
+    """D-210: where D-202 holds, ONE survey, ONE grouping and only date filters besides (422).
+
+    Haider, 2026-12-07 (lane B's item 56): two reports set side by side could work out a group
+    one of them withholds (a report by priority less one by group and priority). A single
+    grouping takes away the finer report; pinning exactly one survey (`eq`, lane B's #800
+    review) takes away "all surveys" less "survey A", which would give the other surveys'
+    withheld groups. It narrows the comparison, it does not end it: two date ranges that
+    overlap (a quarter and two of its months) still differ by one period, which is with Haider.
+    A saved report or widget built before is never changed: it is refused with this reason
+    when it runs.
+    """
+    small = source.small_groups
+    if small is None or not whole_weeks_apply(definition, source):
+        return
+    if len(definition.group_by) > 1:
+        _invalid("group_by[1]", ONE_GROUPING)
+    survey_field = next(iter(sorted(small.filter_fields)), None)  # the survey (one field)
+    dated = {FieldType.DATETIME, FieldType.DATE}
+    surveys = 0
+    for part in _conjuncts(definition.filter_json()):
+        # Only a survey `eq` the whole filter must meet pins it: under an `or` ("survey A, or
+        # any survey's answers in week W") it would leave every survey in, so it is refused
+        # (lane B's #800 re-check). Dates may sit anywhere, an `or` of dates too.
+        if part.get("field") == survey_field and part.get("op") == "eq":
+            surveys += 1
+            continue
+        for condition in filter_conditions(part):
+            found = source.fields.fields.get(str(condition.get("field")))
+            if found is None or found.type not in dated:
+                _invalid("filter", FILTER_LIMITED)  # another field, or a survey by in / not / or
+    if survey_field is not None and surveys != 1:
+        _invalid("filter", ONE_SURVEY if surveys == 0 else FILTER_LIMITED)
+
+
+def with_default_survey(definition: ReportDefinition, source: ReportingSource) -> ReportDefinition:
+    """A built-in report as it opens where D-210 asks for one survey: on the latest one.
+
+    The coordinator (#800): a pinned `eq` the user can change, so the rule still holds and the
+    built-ins stay usable. Unchanged where D-210 does not apply, where a survey is already
+    pinned, or when the tenant has no published survey (the report then asks for one).
+    """
+    small = source.small_groups
+    if small is None or small.default_pin is None or not whole_weeks_apply(definition, source):
+        return definition
+    field = next(iter(sorted(small.filter_fields)), None)
+    if field is None:
+        return definition
+    tree = definition.filter_json()
+    if any(c.get("field") == field for c in filter_conditions(tree)):
+        return definition
+    pin = {"field": field, "op": "eq", "value": small.default_pin}
+    pinned = pin if tree is None else {"and": [tree, pin]}
+    return ReportDefinition.model_validate(
+        {**definition.model_dump(by_alias=True), "filter": pinned}
+    )
 
 
 def check_whole_weeks(definition: ReportDefinition, source: ReportingSource) -> None:
@@ -635,8 +739,10 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
-    check_matrix(definition)
+    # D-202's dates first (a day filter is refused for its dates), then D-210's shape.
     check_whole_weeks(definition, source)
+    check_anonymous_shape(definition, source)
+    check_matrix(definition)
     source = check_people(definition, source)
     chosen = date_zone(definition, source, zone)
     if chosen != zone:  # anonymous results: every boundary in the tenant's zone
@@ -696,6 +802,11 @@ def compile_report(
         minimum_group=small.minimum if small is not None else None,
         zone=zone,
         subtotals=_subtotals(base, keys, [*values, *guard]),
+        partition=(
+            small.partitions.get(groups[0].field)
+            if small is not None and len(groups) == 1
+            else None
+        ),
         column_totals=(
             _column_totals(base, keys, [*values, *guard])
             if definition.chart == ChartType.MATRIX

@@ -33,6 +33,9 @@ export const ar: LabelResource = {
   'dashboard_widget.backlog_trend': 'اتجاه المتراكم',
   'dashboard_widget.backlog_trend.description':
     'الحوادث التي بقيت مفتوحة في نهاية كل أسبوع خلال آخر 90 يومًا.',
+  'dashboard_widget.busy_hours': 'ساعات الذروة',
+  'dashboard_widget.busy_hours.description':
+    'الحوادث المستلمة حسب يوم الأسبوع وساعة اليوم، آخر 30 يومًا، بتوقيتك.',
   'dashboard_widget.change_emergency_share': 'التغييرات الطارئة',
   'dashboard_widget.change_emergency_share.description':
     'نسبة التغييرات المطلوبة في آخر 90 يومًا التي سلكت المسار الطارئ.',
@@ -190,6 +193,9 @@ export const ar: LabelResource = {
   'dashboards.group_removed': 'أُزيلت المجموعة',
   'dashboards.group_shared': 'مشتركة معي',
   'dashboards.group_shared_empty': 'لم يشارك أحد معك لوحة معلومات بعد.',
+  'dashboards.heatmap_blank': 'لا يوجد رقم',
+  'dashboards.heatmap_cell': '{{day}}، {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} حسب يوم الأسبوع وساعة اليوم',
   'dashboards.is_home': 'صفحتك الرئيسية',
   'dashboards.last_days_few': 'آخر {{count}} أيام',
   'dashboards.last_days_many': 'آخر {{count}} يومًا',
@@ -623,6 +629,12 @@ export const ar: LabelResource = {
   'report_export_problem.storage_not_configured': 'لم يتم إعداد تخزين الملفات. اسأل المسؤول.',
   'report_export_problem.storage_unavailable':
     'تعذّر الوصول إلى تخزين الملفات. حاول مرة أخرى بعد قليل.',
+  'report_export_problem.survey_filter_limited':
+    'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_export_problem.survey_one_grouping':
+    'فيه أكثر من تجميع واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_export_problem.survey_one_required':
+    'يشمل أكثر من استبيان واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_export_status.expired': 'منتهي الصلاحية',
   'report_export_status.failed': 'فشل',
   'report_export_status.ready': 'جاهز',
@@ -707,6 +719,12 @@ export const ar: LabelResource = {
   'report_schedule_result.report_removed': 'حُذف التقرير أو لم يعد مشاركًا مع مالكه.',
   'report_schedule_result.report_timeout': 'استغرق إنشاء التقرير وقتًا طويلًا.',
   'report_schedule_result.sent': 'أُرسل',
+  'report_schedule_result.survey_filter_limited':
+    'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_schedule_result.survey_one_grouping':
+    'فيه أكثر من تجميع واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_schedule_result.survey_one_required':
+    'يشمل أكثر من استبيان واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_schedule_result.too_many_failures': 'توقف مؤقتًا بعد 3 محاولات فاشلة متتالية.',
   'report_schedule_status.active': 'نشط',
   'report_schedule_status.finished': 'منتهٍ',
@@ -729,7 +747,9 @@ export const ar: LabelResource = {
   'reports.bucket': 'تجميع التاريخ',
   'reports.cancel': 'إلغاء',
   'reports.cannot_export': 'تحتاج إلى صلاحية تصدير التقارير، ويجب أن يكون لكل شرط قيمة.',
-  'reports.cannot_save': 'تحتاج إلى صلاحية إنشاء التقارير، ويجب أن يكون لكل شرط قيمة.',
+  'reports.cannot_save_filter': 'أكمل الشروط التي بلا قيمة أو أزلها لحفظ هذا التقرير.',
+  'reports.cannot_save_permission': 'تحتاج إلى صلاحية إنشاء التقارير لحفظ تقرير.',
+  'reports.cannot_save_refused': 'لا يمكن حفظ هذا التقرير بعد: {{reason}}',
   'reports.cannot_schedule': 'تحتاج إلى صلاحية جدولة التقارير، ويجب أن يكون لكل شرط قيمة.',
   'reports.changed_from': 'معدّل عن {{name}}',
   'reports.changed_from_hint':

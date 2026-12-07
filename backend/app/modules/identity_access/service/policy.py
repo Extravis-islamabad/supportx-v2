@@ -519,8 +519,17 @@ class NoSubjectCache:
 _VALKEY_ERRORS = (valkey.exceptions.ValkeyError, OSError)
 
 
+# The cached subject's shape. A new field whose default would be wrong for subjects cached before
+# it raises this, so every older entry is a miss, compiled afresh, and expires on its TTL: v2 adds
+# `Subject.active`, which a nobody subject cached before it would otherwise read as True (the
+# coordinator's point on the inactive-approver fix, 2026-12-07).
+SUBJECT_SHAPE = "v2"
+
+
 class ValkeySubjectCache:
-    """`<prefix>authz:<tenant>:<user>:<source>` = {gen, subject}; `<prefix>authz:gen:<tenant>`.
+    """`<prefix>authz:<shape>:<tenant>:<user>:<source>` = {gen, subject}.
+
+    The tenant's generation is `<prefix>authz:gen:<tenant>`.
 
     One compile per access source (WP-057 S5c-1b, D-188): a password and an SSO session of the
     same person never share one. The generation stays per tenant, so every invalidation still
@@ -533,7 +542,7 @@ class ValkeySubjectCache:
         self.ttl_seconds = ttl_seconds
 
     def _key(self, tenant_id: uuid.UUID, user_id: uuid.UUID, tag: str) -> str:
-        return f"{self.prefix}authz:{tenant_id}:{user_id}:{tag}"
+        return f"{self.prefix}authz:{SUBJECT_SHAPE}:{tenant_id}:{user_id}:{tag}"
 
     def generation_key(self, tenant_id: uuid.UUID) -> str:
         """Key of the tenant's generation counter."""
@@ -1083,4 +1092,5 @@ def _nobody(tenant_id: uuid.UUID, user_id: uuid.UUID) -> Subject:
         role_keys=frozenset(),
         is_tenant_admin=False,
         grants=MappingProxyType({}),
+        active=False,  # matched by id alone (a named approver), it still decides nothing
     )

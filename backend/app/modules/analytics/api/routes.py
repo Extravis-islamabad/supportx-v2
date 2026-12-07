@@ -36,7 +36,11 @@ from app.modules.analytics.domain.schedule import Frequency
 from app.modules.analytics.infra.models import ReportExport, ReportSchedule, ReportSettings
 from app.modules.analytics.service import capabilities, exports, library, schedules
 from app.modules.analytics.service.anonymity import audit_anonymous_run
-from app.modules.analytics.service.compiler import available_measures, compile_report
+from app.modules.analytics.service.compiler import (
+    available_measures,
+    compile_report,
+    with_default_survey,
+)
 from app.modules.analytics.service.dashboards import for_viewer
 from app.modules.analytics.service.jobs import storage_or_none
 from app.modules.analytics.service.naming import Namer
@@ -634,12 +638,14 @@ async def get_library(
         source = sources.get(report.definition.entity)
         if source is None:
             continue
+        # D-210: on anonymous survey results a built-in opens on the latest survey (changeable).
+        definition = with_default_survey(report.definition, source)
         try:
-            compile_report(report.definition, source, now=now, zone=zone.key)
+            compile_report(definition, source, now=now, zone=zone.key)
         except (ValidationFailed, PermissionDenied):
             continue  # its data arrives later, or is not this viewer's to see
         builtin.append(
-            BuiltinReportOut(code=report.code, folder=report.folder, definition=report.definition)
+            BuiltinReportOut(code=report.code, folder=report.folder, definition=definition)
         )
     return ReportLibraryOut(
         builtin=builtin,

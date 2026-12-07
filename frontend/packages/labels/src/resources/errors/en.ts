@@ -944,6 +944,12 @@ export const en = {
     'Anonymous survey results count only finished weeks: filter dates by last week, this month or last month, and group dates by week, month, quarter or year. This week shows once it is over.',
   'errors.field.survey_definition_conflict':
     'Another enabled survey already serves this record type.',
+  'errors.field.survey_filter_limited':
+    'Reports on anonymous survey results filter on one survey and by date only.',
+  'errors.field.survey_one_grouping':
+    'Reports on anonymous survey results have one grouping, so no two reports can be compared to reveal a hidden group.',
+  'errors.field.survey_one_required':
+    'Choose one survey: reports on anonymous survey results cover one survey at a time.',
   'errors.field.system_calendar_fixed':
     'Around the clock always counts every hour. Only its name can change.',
   'errors.field.target_amount_invalid': 'Enter a whole number from 1 to 100,000.',
