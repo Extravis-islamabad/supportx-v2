@@ -17,7 +17,7 @@ clearing only the calls a person made), or text storage switched off (dropping t
 silently start storing masked prompts and answers again; 0230 refuses the same way).
 
 Revision ID: 0214
-Revises: 0227 (main's head at its queue turn, 2026-12-07, after #748)
+Revises: 0232 (main's head at its queue turn, 2026-12-07, after #756)
 Created: 2026-12-01
 """
 
@@ -29,7 +29,7 @@ from alembic import op
 from migrations.helpers import enable_tenant_rls, grant_app
 
 revision: str = "0214"
-down_revision: str | None = "0227"  # main's head at its queue turn (after #748)
+down_revision: str | None = "0232"  # main's head at its queue turn (after #756)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

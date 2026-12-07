@@ -40,6 +40,12 @@ from app.modules.analytics.service.compiler import available_measures, compile_r
 from app.modules.analytics.service.dashboards import for_viewer
 from app.modules.analytics.service.jobs import storage_or_none
 from app.modules.analytics.service.naming import Namer
+from app.modules.analytics.service.records_view import (
+    PAGE_DEFAULT,
+    PAGE_MAX,
+    RecordsRequest,
+    read_records,
+)
 from app.modules.analytics.service.runner import (
     ReportResult,
     TenantSlots,
@@ -51,7 +57,7 @@ from app.modules.audit import RequestFacts, audited
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
-from app.shared.api.listing import request_zone
+from app.shared.api.listing import get_cursor_codec, request_zone
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 from app.shared.mail import mail_configured
@@ -215,6 +221,36 @@ class ReportRunIn(BaseModel):
     definition: ReportDefinition
     # The reader's language for the names of other modules' records (asset states, vendors ...).
     language: Literal["en", "ar", "ur"] = "en"
+
+
+class ReportRecordsIn(BaseModel):
+    """A page of the records behind a definition (REQ-RPT-032 AC1)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    definition: ReportDefinition
+    language: Literal["en", "ar", "ur"] = "en"
+    cursor: str | None = Field(default=None, max_length=2048)
+    limit: int = Field(default=PAGE_DEFAULT, ge=1, le=PAGE_MAX)
+
+
+class ReportRecordOut(BaseModel):
+    """One record: its ID (for the row's link) and its cells, in the columns' order."""
+
+    id: str
+    cells: list[str | int | float | None]
+
+
+class ReportRecordsOut(BaseModel):
+    """A page of records; `total` is exact up to `total_capped`."""
+
+    fields: list[str]
+    headers: list[str]
+    records: list[ReportRecordOut]
+    total: int
+    total_capped: bool
+    next_cursor: str | None
+    list_path: str
 
 
 class ReportFieldOut(BaseModel):
@@ -412,6 +448,74 @@ async def run(
     out = ReportResultOut.of(result)
     out.names = await _server_names(session, result, body.language)
     return out
+
+
+@router.post(
+    "/records",
+    summary="A page of the records behind a report definition",
+    responses={
+        400: {"model": ProblemDetail, "description": "invalid_cursor."},
+        422: {"model": ProblemDetail, "description": "invalid_report or report_timeout."},
+        429: {"model": ProblemDetail, "description": "report_queue_full: try again shortly."},
+    },
+)
+@read_only_exempt
+async def records(
+    body: ReportRecordsIn,
+    session: TenantSession,
+    subject: View,
+    context: Tenant,
+    request: Request,
+) -> ReportRecordsOut:
+    """The records you may see behind a definition, a page at a time, named in your language.
+
+    The same checks as a run and a records export: the entity's permission and licence, your
+    scope, field access (a withheld field is refused), never an anonymous survey's responses.
+    """
+    limits = limits_of(await tenant_settings(session), request.app.state.settings)
+    slots: TenantSlots = getattr(request.app.state, SLOTS_STATE)
+    source = await _source(request, session, context, subject, body.definition.entity)
+    definition = for_viewer(body.definition, subject)
+    page, following = await read_records(
+        session,
+        _reporting_db(request),
+        definition,
+        source=source,
+        request=RecordsRequest(
+            context=context,
+            user_id=subject.user_id,
+            cursor=body.cursor,
+            limit=body.limit,
+            language=body.language,
+        ),
+        codec=get_cursor_codec(request),
+        zone=_zone(request),
+        timeout_seconds=limits.interactive_timeout_seconds,
+        week_start=limits.week_start,
+        slots=slots,
+    )
+    # D-202: reading anonymous survey results is audited (IDs and codes only).
+    await audit_anonymous_run(
+        session, definition=definition, source=source, facts=RequestFacts.of(request), via="screen"
+    )
+    return ReportRecordsOut(
+        fields=page.fields,
+        headers=page.headers,
+        records=[
+            ReportRecordOut(id=record_id, cells=[_json_cell(c) for c in cells])
+            for record_id, cells in page.rows
+        ],
+        total=page.total,
+        total_capped=page.total_capped,
+        next_cursor=following,
+        list_path=source.list_path,
+    )
+
+
+def _json_cell(value: object) -> str | int | float | None:
+    if value is None or isinstance(value, str | int | float):
+        return value
+    return str(value)
 
 
 # References the console names itself (from lists it already holds); the others are named here

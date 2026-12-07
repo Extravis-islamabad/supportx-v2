@@ -283,6 +283,9 @@ def _check_records(definition: ReportDefinition, source: ReportingSource) -> Non
     for index, key in enumerate(definition.sort):
         if key.field not in fields:
             _invalid(f"sort[{index}].field", "unknown_column")
+        elif fields[key.field].array:
+            # A multiple choice has no one value to order by, nor a keyset to page on (lane B).
+            _invalid(f"sort[{index}].field", "column_not_sortable")
 
 
 def named_fields(definition: ReportDefinition) -> list[str]:

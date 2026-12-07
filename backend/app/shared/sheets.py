@@ -13,7 +13,7 @@ Each import keeps WP-021's limits; only the row cap may differ by import (`Sheet
 import csv
 import io
 import zipfile
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
 from dataclasses import dataclass
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -68,7 +68,7 @@ def file_format(file_name: str, content: bytes) -> str:
     raise SheetRefused(FILE_NOT_READABLE)
 
 
-def raw_rows(file_format_code: str, content: bytes, limits: SheetLimits) -> Iterator[list[str]]:
+def raw_rows(file_format_code: str, content: bytes, limits: SheetLimits) -> Generator[list[str]]:
     """Every row of the file as text cells (the header included), checked against `limits`.
 
     The data rows are counted as they come (blank rows skipped), so a file one row over the cap

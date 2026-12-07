@@ -36,7 +36,7 @@ from app.modules.automation.infra.models import (
     TechnicianAvailability,
     Workflow,
 )
-from app.modules.automation.service.business_rules import _invalid
+from app.modules.automation.service.business_rules import invalid_fields
 from app.modules.organization import (
     GroupActor,
     active_unit_ids,
@@ -96,7 +96,7 @@ async def save_group_settings(
 ) -> AssignmentSettings:
     """Switch a group's auto-assignment on or off and set it up (If-Match; 0 for the first)."""
     if not await active_unit_ids(session, "group", [group_id]):
-        raise _invalid([("group_id", "group_not_found", {})])
+        raise invalid_fields([("group_id", "group_not_found", {})])
     problems: list[tuple[str, str, Mapping[str, Any]]] = []
     method = values.get("method", AssignMethod.ROUND_ROBIN.value)
     if method not in {m.value for m in AssignMethod}:
@@ -107,7 +107,7 @@ async def save_group_settings(
     ):
         problems.append(("load_cap", "out_of_range", {"min": 1, "max": LOAD_CAP_MAX}))
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     current = await group_settings(session, group_id)
     version = current.version if current is not None else 0
     if version != expected_version:

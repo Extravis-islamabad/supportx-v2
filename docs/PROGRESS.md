@@ -2857,7 +2857,8 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     tests/db/test_asset_bulk_select_all_api.py (6), Vitest 5 in batch.test.tsx.
   - **Open:** the spec's other bulk actions
     (change product as such, add to group and loanable stay synchronous, depreciation, labels,
-    scan now), field mapping in the import wizard (fixed headings for now), imports of licences,
+    scan now), ~~field mapping in the import wizard~~ (done 2026-12-05, see "R1 import field
+    mapping" below), imports of licences,
     CIs, contracts and POs (their modules), the e2e journey. Loans and bookings moving on
     merge: done (Release 1, below).
 - [x] **Session 4c (no migration; faster asset imports, the S4b follow-up; coordinator
@@ -2911,6 +2912,30 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   `asset.state_changed` switched on, a holder change tells the new holder twice (the assignment
   and its automatic move): fold the automatic move into the assignment notice (lane A's #749
   review).
+- [x] **R1 import field mapping (REQ-AST-053 "with field mapping"; lane B's R1 gap "fixed
+  headings, no field mapping"; branch feat/ast-053-field-mapping, 2026-12-05; migration 0232):**
+  an import may carry a mapping by position: the `mapping` query parameter is a JSON array with
+  one field key per file column, in order (`""` = not imported, `custom.<key>` = an asset
+  custom field), so the URL stays short and ASCII whatever language the headings are in, and
+  blank or repeated headings are fine. Kept in the new nullable `asset_imports.mapping` JSONB
+  column (CHECK: an array; NULL = the fixed headings, answers unchanged; `problems` holds only
+  row problems, as before). Checked before any row is read: at most 40 entries (4,000
+  characters as a backstop), each a known field or `""`, no field twice, the required fields
+  present (the match key; name and product when rows may add), one entry per column of the
+  file's first row (`asset_import_mapping_columns` with `{expected, found}`); each a labelled
+  422 with no import made. Custom cells are read per field type (yes/no words, a choice by its
+  code or name in any language, `;` between choices, dates, numbers) and checked by metadata as
+  on a create. A row's problem carries `column` (position) and the file's `heading` (left out
+  when blank; the UI then says "Column N"). `POST /assets/imports/preview` (raw file, the
+  import's rights and limits, stores nothing): every heading in order, up to 5 samples per
+  column (100 characters), a suggested mapping by position (fixed headings, custom field keys
+  and names in en/ar/ur), the fields and the required ones. The console wizard has a "Match
+  columns" step (prefilled; also matches a fixed field's label in en/ar/ur; "Don't import";
+  required fields left open block the check). Limits unchanged (25 MB / 20,000 rows). 0232's
+  downgrade refuses while any import has a mapping (rule 5h). Tests:
+  app/modules/assets/tests/test_import_mapping_domain.py, tests/db/test_asset_import_mapping_api.py,
+  tests/db/test_asset_import_mapping_migration.py, the wizard in pages/assets/batch.test.tsx.
+  **Open:** a stored per-tenant mapping template.
 
 ### [~] WP-057 — Security and audit: sign-in policy, network rules, sign-in log, encryption, service accounts (lane C; D-149; plan approved 2026-11-12; 6 sessions; lane B blocks every PR)
 

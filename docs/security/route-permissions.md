@@ -121,6 +121,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/assets/held-by` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/imports` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/imports` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
+| POST | `/api/v1/assets/imports/preview` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/imports/{import_id}` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/imports/{import_id}/run` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/labels` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
@@ -1372,6 +1373,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/reports/folders/{folder_id}` | `reports.view` | reports.view: all/site/group | - |
 | PATCH | `/api/v1/reports/folders/{folder_id}` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/library` | `reports.view` | reports.view: all/site/group | - |
+| POST | `/api/v1/reports/records` | `reports.view` | reports.view: all/site/group | - |
 | POST | `/api/v1/reports/run` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/reports/schedules` | `reports.view` | reports.view: all/site/group | - |
 | POST | `/api/v1/reports/schedules` | `reports.view` | reports.view: all/site/group | - |
