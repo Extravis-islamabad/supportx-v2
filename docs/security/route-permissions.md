@@ -1574,9 +1574,11 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/sla/policies/{policy_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/policies/{policy_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PATCH | `/api/v1/sla/policies/{policy_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| GET | `/api/v1/sla/reapply-jobs/{job_id}` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/record-types/{record_type}/policies` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | POST | `/api/v1/sla/record-types/{record_type}/policies` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PUT | `/api/v1/sla/record-types/{record_type}/policies/order` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| POST | `/api/v1/sla/record-types/{record_type}/policies/{policy_id}/reapply` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PATCH | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |
@@ -1603,6 +1605,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |
 | PATCH | `/api/v1/users/{user_id}` | `profile.edit` | profile.edit: own | - |
 | GET | `/api/v1/users/{user_id}/access` | `users.view` | users.view: all/site/group/own | - |
+| POST | `/api/v1/users/{user_id}/allow-sign-in` | `users.manage` | users.manage: all | - |
+| POST | `/api/v1/users/{user_id}/block-sign-in` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}/cost-rates` | `users.view_cost_rates` | users.view_cost_rates: all | - |
 | POST | `/api/v1/users/{user_id}/cost-rates` | `users.manage_cost_rates` | users.manage_cost_rates: all | - |
 | DELETE | `/api/v1/users/{user_id}/cost-rates/{rate_id}` | `users.manage_cost_rates` | users.manage_cost_rates: all | - |

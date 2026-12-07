@@ -43,7 +43,8 @@ FIELDS: Mapping[str, ProjectionField] = {
         "name",
         FieldType.STRING,
         "report_field.name",
-        Dimension(DimensionKind.ADMIN_CODE, person=True),
+        # The name is its own words, shown as it is (TEXT: lane B's OK for reports S6).
+        Dimension(DimensionKind.TEXT, person=True),
     ),
 }
 VIEW_TABLE = sa.table(

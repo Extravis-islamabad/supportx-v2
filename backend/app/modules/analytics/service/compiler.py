@@ -45,6 +45,7 @@ from app.modules.analytics.domain.definition import (
     ResultOrder,
 )
 from app.modules.analytics.domain.measures import FLOW, MeasureKind, MeasureSpec, measures_of
+from app.modules.analytics.service.related import relation_of, with_joins
 from app.shared.api.filters import FieldType, compile_filter
 from app.shared.reporting import Dimension, DimensionKind, ReportingSource
 
@@ -425,7 +426,9 @@ def check_people(definition: ReportDefinition, source: ReportingSource) -> Repor
     Raises 403 `people_measures_not_permitted` otherwise, which the report library and the
     widget catalogue read as "not available to you" and leave the report out.
     """
-    persons = frozenset(name for name, dim in source.dimensions.items() if dim.is_person)
+    persons = source.persons | frozenset(
+        name for name, dim in source.dimensions.items() if dim.is_person
+    )
     access = source.people
     found = people.verdict(
         entity=source.entity,
@@ -739,9 +742,12 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
-    # D-202's dates first (a day filter is refused for its dates), then D-210's shape.
+    # D-202's dates first (a day filter is refused for its dates), then D-210's shape: before
+    # anything else is built, as approved (the coordinator, #803's merge with #800).
     check_whole_weeks(definition, source)
     check_anonymous_shape(definition, source)
+    # ADR-056: the relations this definition names, LEFT-joined on the owner's visible rows.
+    source = with_joins(source, named_fields(definition))
     check_matrix(definition)
     source = check_people(definition, source)
     chosen = date_zone(definition, source, zone)
@@ -891,6 +897,18 @@ def drill_all(definition: ReportDefinition) -> Any:  # noqa: ANN401 - filter DSL
     return parts[0] if len(parts) == 1 else {"and": parts}
 
 
+def drills_by_cell(groups: Sequence[CompiledGroup]) -> bool:
+    """Whether a row's records are reached by its cell, as the entity's list has no filter for it.
+
+    An hour of any day or a weekday of any week (S4 option B), or a related record's field
+    (ADR-056, lane B's B3). The result says so (`drill_by_cell`), so every screen that drills
+    decides from the server, never from its own list of kinds (lane A's #803 review).
+    """
+    return any(
+        group.bucket in CYCLIC_BUCKETS or relation_of(group.field) is not None for group in groups
+    )
+
+
 def drill_filter(
     definition: ReportDefinition,
     groups: Sequence[CompiledGroup],
@@ -905,9 +923,7 @@ def drill_filter(
     bucket as ISO instants. A first measure that counts only some records ("open incidents")
     adds its condition too, so the list holds what the number counts (QA10-P4-22).
     """
-    if any(group.bucket in CYCLIC_BUCKETS for group in groups):
-        # An hour of any day, a weekday of any week: the list's filter has no words for it
-        # (S4 option B). Such a row drills to the report's own records by its cell instead.
+    if drills_by_cell(groups):
         return None
     parts: list[Any] = []
     base = drill_all(definition)

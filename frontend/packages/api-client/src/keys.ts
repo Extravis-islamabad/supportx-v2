@@ -309,6 +309,8 @@ export const queryKeys = {
     breachReasons: ['sla', 'breach-reasons'] as const,
     tenantSettings: ['sla', 'tenant-settings'] as const,
     site: (siteId: string) => ['sla', 'sites', siteId] as const,
+    // WP-048a S2: a re-apply job (REQ-SLA-031).
+    reapplyJob: (jobId: string) => ['sla', 'reapply-jobs', jobId] as const,
   },
   automation: {
     all: ['automation'] as const,

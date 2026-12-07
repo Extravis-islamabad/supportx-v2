@@ -215,6 +215,7 @@ export const ar: LabelResource = {
   'errors.calendar_not_found': 'هذا التقويم غير موجود أو حُذف.',
   'errors.cancellation_already_asked': 'لقد طلبت الإلغاء بالفعل. سيقرر الفريق.',
   'errors.cancellation_request_not_found': 'لا يوجد طلب إلغاء بانتظار القرار على هذا السجل.',
+  'errors.cannot_block_own_sign_in': 'لا يمكنك حظر تسجيل دخولك بنفسك.',
   'errors.cannot_deactivate_self': 'لا يمكنك إلغاء تفعيل حسابك بنفسك.',
   'errors.cannot_publish': 'لا يمكن نشر هذا الإعلان بعد.',
   'errors.cannot_stop_own_sign_in': 'لا يمكنك إيقاف تسجيل دخولك بنفسك.',
@@ -1356,6 +1357,7 @@ export const ar: LabelResource = {
   'errors.siem_destination_not_found': 'لم تعد هذه الوجهة موجودة.',
   'errors.siem_destinations_limit': '{{max}} وجهات كحد أقصى.',
   'errors.siem_rotation_open': 'هناك تدوير جارٍ بالفعل: أوقف السر القديم أولًا.',
+  'errors.sign_in_blocked': 'حسابك محظور هنا من قِبل المسؤول. تواصل مع المسؤول.',
   'errors.sign_in_not_allowed': 'تسجيل الدخول متوقف لحسابك. تواصل مع المسؤول.',
   'errors.sign_in_unavailable':
     'تسجيل الدخول غير متاح مؤقتًا. إذا كنت مسجّل الدخول بالفعل، يمكنك متابعة العمل.',
@@ -1367,6 +1369,7 @@ export const ar: LabelResource = {
   'errors.sla_fallback_required':
     'لا يمكن حذف السياسة الافتراضية: فهي تُطبَّق عندما لا تنطبق أي سياسة أخرى.',
   'errors.sla_policy_not_found': 'سياسة اتفاقية مستوى الخدمة هذه غير موجودة أو حُذفت.',
+  'errors.sla_reapply_job_not_found': 'مهمة إعادة التطبيق هذه غير موجودة أو أُزيلت.',
   'errors.sla_record_type_not_found': 'أهداف الخدمة غير متاحة لهذا النوع من السجلات.',
   'errors.sla_target_done':
     'تحقق هدف اتفاقية مستوى الخدمة هذا أو توقف، لذا لم يعد بالإمكان تغيير موعد استحقاقه.',

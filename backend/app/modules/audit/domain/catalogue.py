@@ -184,6 +184,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("sla.holidays_copied", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policy_created", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policy_changed", AuditCategory.CONFIGURATION, "sla"),
+    ("sla.policy_reapplied", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-031
     ("sla.policy_deleted", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policies_reordered", AuditCategory.CONFIGURATION, "sla"),
     ("sla.settings_changed", AuditCategory.CONFIGURATION, "sla"),
@@ -203,6 +204,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("user.sign_in_changed", AuditCategory.ACCESS, "identity_access"),
     ("user.deactivated", AuditCategory.ACCESS, "identity_access"),
     ("user.reactivated", AuditCategory.ACCESS, "identity_access"),
+    # D-209 "Disable in SupportX now": the block, its lifting, and its Keycloak sign-outs (the
+    # first failure only; the retries are not audited again)
+    ("user.sign_in_blocked", AuditCategory.ACCESS, "identity_access"),
+    ("user.sign_in_unblocked", AuditCategory.ACCESS, "identity_access"),
+    ("user.sign_in_block_sessions_ended", AuditCategory.SESSION, "identity_access"),
+    ("user.sign_in_block_sessions_failed", AuditCategory.SESSION, "identity_access"),
     ("people.import_started", AuditCategory.ACCESS, "identity_access"),
     ("access.settings_changed", AuditCategory.ACCESS, "identity_access"),
     # GDPR person erasure and legal hold (D-171, ADR-052): every step, with the reason

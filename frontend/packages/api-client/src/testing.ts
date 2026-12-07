@@ -535,6 +535,7 @@ export function fakeIncident(overrides: Partial<Incident> = {}): Incident {
     resolution_sla_state: null,
     first_response_breached: false,
     resolution_breached: false,
+    sla_paused_seconds: 0,
     created_at: '2026-10-24T09:00:00Z',
     created_by: requester,
     updated_at: '2026-10-24T09:00:00Z',

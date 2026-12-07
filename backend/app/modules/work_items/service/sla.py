@@ -42,6 +42,7 @@ _NOT_CONDITIONS = frozenset(
         "resolution_sla_state",
         "first_response_breached",
         "resolution_breached",
+        "sla_paused_seconds",
         "first_responded_at",
         "paused_seconds",
         "created_at",
@@ -104,6 +105,7 @@ def register_sla() -> None:
                 run_actions=_run_actions,
                 record_state=record_state,
                 preferred_policy=_item_policy,
+                reapply=_reapply,
                 default_targets=_DEFAULT_TARGETS.get(code),
                 target_dates_only=code is WorkItemTypeCode.PROBLEM,
             )
@@ -154,6 +156,14 @@ async def _on_fired(
     await items.sla_fired(session, record_id, columns, fired, now=now)
 
 
+async def _reapply(
+    session: AsyncSession, record_id: uuid.UUID, *, actor: uuid.UUID, now: datetime
+) -> bool:
+    from app.modules.work_items.service import work_items as items  # noqa: PLC0415 - as `_on_fired`
+
+    return await items.reapply_sla(session, record_id, actor=actor, now=now)
+
+
 async def _run_actions(
     session: AsyncSession, record_id: uuid.UUID, level: sla.Level, *, now: datetime
 ) -> list[dict[str, object]]:
@@ -200,6 +210,7 @@ STAMP_COLUMNS = (
     "resolution_sla_state",
     "first_response_breached",
     "resolution_breached",
+    "sla_paused_seconds",
 )
 
 

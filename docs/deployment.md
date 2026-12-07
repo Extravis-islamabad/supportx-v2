@@ -800,6 +800,38 @@ for the model servers, the chart refuses `source: bundle` without its claim), an
 `app/modules/ai/tests/test_offline.py` (REQ-AI-005: every AI call reaches only the installation's
 model servers, at the socket; only the provider holds a network client).
 
+## Directory sign-in: how fast a disabled account stops (D-209)
+
+On-prem installs sign people in with their AD/LDAP password through Keycloak's user federation
+(REQ-SEC-012). SupportX sets the federation read-only, so Keycloak learns that an account was
+disabled in AD (`userAccountControl`) only when it syncs the person, never at the sign-in itself.
+
+- **The changed-users sync runs every 5 minutes** by default (Admin › Integrations › LDAP,
+  "Check for changes every"; 5 minutes is also the shortest allowed). From that sync on, the
+  person is refused as "Account disabled", and their refresh tokens stop working.
+- **Before that sync:** a real AD refuses a disabled account's own password at the next attempt,
+  so a password sign-in fails at once. A person who still has a live Keycloak single sign-on
+  session (idle up to 30 minutes) gets back in without a password until the sync. An access
+  token already issued lasts at most its 5 minutes. Worst case: about 5 minutes to the sync, then
+  up to 5 for an issued token.
+- **"Disable in SupportX now"** (person page, `users.manage`, a recent sign-in and a reason) closes
+  that window at once and holds whatever AD says, until "Allow sign-in again". It ends the
+  person's SupportX sessions and realtime connections, revokes their API keys and emailed links,
+  stops service accounts they answer for, moves their pending approvals to the administrators,
+  and signs them out of Keycloak in the background ("sessions are still being ended" until done).
+  Keycloak's user is shared by every tenant a person belongs to (D-094), so that sign-out ends
+  their Keycloak sessions everywhere; their SupportX sessions in other tenants are untouched.
+- **After Release 1:** a check of the directory at each sign-in, with no wait for the sync.
+
+**AD load.** Each changed-users sync is one indexed, paged search under the users DN for entries
+created or modified since the last run (AD answers it from `whenCreated` / `whenChanged`),
+asking for about ten attributes with a page size of 1000. It is a single round trip unless more
+than 1000 people changed since the last run, the same with 1,000, 10,000 or 50,000 people: 288
+small searches a day returning only the changed entries. The daily full sync reads everyone: 1,
+10 and 50 pages of 1000 at 1,000, 10,000 and 50,000 people, about 1 MB per 1,000 people. Each
+password sign-in adds one bind, as before. With a groups DN set, a changed person's group
+memberships are looked up too.
+
 ## Approximate sign-in place (GeoIP)
 
 Sessions and the sign-in log show roughly where a sign-in came from (WP-057 S2b, D-170). The order
@@ -945,6 +977,24 @@ staging runbook and the k3d clusters set).
 ## Upgrade notes
 
 No release-notes file exists yet (WP-014c); notes for upgrading an existing install go here.
+
+- **PostgreSQL text locale: Arabic and Urdu search needs a Unicode `LC_CTYPE`** (nightly
+  2026-12-07). CloudNativePG's initdb defaults to the `C` locale, and SupportX's database used to
+  inherit it. Under `C` or `POSIX`, PostgreSQL treats Arabic and Urdu characters as non-letters:
+  pg_trgm makes no trigrams from them, so their typo and word-form search finds nothing (only
+  exact stems match), and `lower()` leaves non-ASCII letters unchanged. New installs now create
+  the SupportX database with `C.UTF-8` ctype and collation (`tooling/sql/database.sql`; byte
+  order, as before), and the cluster's initdb matches. `/ready` lists `database_locale` as a
+  warning (never unready) when the ctype is `C` or `POSIX`.
+  **An existing database is never changed:** PostgreSQL fixes `LC_CTYPE` when a database is
+  created, and every trigram and GIN index is built under it. The only path is a **fresh
+  cluster** (new initdb) and a **logical** restore into it: upgrade to this release first, dump
+  the data, let the new cluster's migrate Job create the database at the same revision, then
+  restore the data only, which rebuilds every index. The full procedure, with its flags and
+  checks, is in `docs/runbooks/staging-laptop.md` step 9.5, item 0 ("Keep the data"). A physical or
+  Barman restore copies the old ctype and does not fix it. No in-place change is supported. R1
+  has no customer installs; staging must be rebuilt. **External PostgreSQL:** create the
+  database with a UTF-8 ctype (`C.UTF-8`, or a `*.UTF-8` locale) before the first install.
 
 - **Backups: `postgresql.cnpg.backup.encryption` now defaults to `auto`** (REQ-SEC-039 AC3).
   Existing installs see no change: in this release's SeaweedFS `auto` requests nothing (as

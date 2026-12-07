@@ -231,6 +231,7 @@ export const ur: LabelResource = {
     'آپ پہلے ہی اسے منسوخ کرنے کی درخواست کر چکے ہیں۔ ٹیم فیصلہ کرے گی۔',
   'errors.cancellation_request_not_found':
     'اس ریکارڈ پر منسوخی کی کوئی درخواست فیصلے کی منتظر نہیں۔',
+  'errors.cannot_block_own_sign_in': 'آپ اپنا سائن اِن خود نہیں روک سکتے۔',
   'errors.cannot_deactivate_self': 'آپ خود کو غیر فعال نہیں کر سکتے۔',
   'errors.cannot_publish': 'یہ اعلان ابھی شائع نہیں کیا جا سکتا۔',
   'errors.cannot_stop_own_sign_in': 'آپ اپنا سائن اِن خود بند نہیں کر سکتے۔',
@@ -1475,6 +1476,7 @@ export const ur: LabelResource = {
   'errors.siem_destination_not_found': 'یہ منزل اب موجود نہیں۔',
   'errors.siem_destinations_limit': 'زیادہ سے زیادہ {{max}} منزلیں۔',
   'errors.siem_rotation_open': 'ایک تبدیلی پہلے سے جاری ہے: پہلے پرانا راز ختم کریں۔',
+  'errors.sign_in_blocked': 'منتظم نے یہاں آپ کا اکاؤنٹ روک دیا ہے۔ اپنے منتظم سے رابطہ کریں۔',
   'errors.sign_in_not_allowed': 'آپ کے اکاؤنٹ کے لیے سائن اِن بند ہے۔ اپنے منتظم سے رابطہ کریں۔',
   'errors.sign_in_unavailable':
     'سائن اِن عارضی طور پر دستیاب نہیں۔ اگر آپ پہلے سے سائن اِن ہیں تو کام جاری رکھ سکتے ہیں۔',
@@ -1486,6 +1488,7 @@ export const ur: LabelResource = {
   'errors.sla_fallback_required':
     'ڈیفالٹ پالیسی حذف نہیں ہو سکتی: یہ تب لاگو ہوتی ہے جب کوئی اور پالیسی لاگو نہ ہو۔',
   'errors.sla_policy_not_found': 'یہ ایس ایل اے پالیسی موجود نہیں یا حذف کر دی گئی ہے۔',
+  'errors.sla_reapply_job_not_found': 'دوبارہ لاگو کرنے کا یہ کام موجود نہیں یا ہٹا دیا گیا ہے۔',
   'errors.sla_record_type_not_found': 'اس قسم کے ریکارڈ کے لیے سروس کے اہداف دستیاب نہیں۔',
   'errors.sla_target_done':
     'یہ SLA ہدف پورا ہو چکا ہے یا رک چکا ہے، اس لیے اس کی مقررہ تاریخ اب نہیں بدل سکتی۔',

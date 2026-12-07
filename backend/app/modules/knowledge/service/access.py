@@ -121,7 +121,9 @@ def staff_may_edit(subject: Subject, article: KbArticle, topic: KbTopic) -> bool
 
 def may_approve(subject: Subject, article: KbArticle, topic: KbTopic) -> bool:
     """The topic's owner, or `knowledge.approve` within its scope (REQ-KB-027)."""
-    if topic.owner_id == subject.user_id:
+    # D-209 / #798: an owner who may not act now (blocked, deactivated) keeps their ID on a
+    # subject with nothing in it; being named is not enough on its own.
+    if topic.owner_id == subject.user_id and subject.active:
         return True
     scope = subject.broadest_scope(APPROVE)
     if scope == "all":
@@ -135,7 +137,10 @@ def may_approve(subject: Subject, article: KbArticle, topic: KbTopic) -> bool:
 def sees_drafts(subject: Subject, article: KbArticle, topic: KbTopic) -> bool:
     """Drafts and versions in review: their author, owners and approvers only (D-108 (1))."""
     return (
-        subject.user_id in (article.owner_id, article.created_by, topic.owner_id)
+        (
+            subject.active
+            and subject.user_id in (article.owner_id, article.created_by, topic.owner_id)
+        )
         or staff_may_edit(subject, article, topic)
         or may_approve(subject, article, topic)
     )
@@ -170,7 +175,7 @@ def owner_ids(*ids: uuid.UUID | None) -> set[uuid.UUID]:
 
 def may_withdraw(subject: Subject, article: KbArticle, topic: KbTopic) -> bool:
     """`knowledge.withdraw` within its scope, or the topic's owner (REQ-KB-031)."""
-    if topic.owner_id == subject.user_id:
+    if topic.owner_id == subject.user_id and subject.active:  # D-209 / #798, as may_approve
         return True
     scope = subject.broadest_scope(WITHDRAW)
     if scope == "all":

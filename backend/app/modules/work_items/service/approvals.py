@@ -751,8 +751,15 @@ async def reroute_from(
 
 
 async def on_user_status_changed(envelope: EventEnvelope, session: AsyncSession | None) -> None:
-    """A deactivated approver's pending approvals go to the fallback (REQ-SR-023 AC2)."""
-    if session is None or envelope.payload.get("status") != "disabled":
+    """A deactivated approver's pending approvals go to the fallback (REQ-SR-023 AC2).
+
+    So do a blocked approver's, at the block (D-209): they may not decide, so nothing waits on
+    them.
+    """
+    if session is None:
+        return
+    blocked = envelope.event_type == "identity_access.user.sign_in_blocked"
+    if not blocked and envelope.payload.get("status") != "disabled":
         return
     await reroute_from(session, uuid.UUID(str(envelope.payload["user_id"])))
 
@@ -776,7 +783,10 @@ async def reroute_inactive(session: AsyncSession) -> int:
     )
     moved = 0
     for approver in approvers:
-        if approver is not None and not (await person_placement(session, approver)).active:
+        if approver is None:
+            continue
+        placement = await person_placement(session, approver)
+        if not placement.active or placement.sign_in_blocked:  # D-209: a blocked one too
             moved += await reroute_from(session, approver)
     return moved
 
@@ -896,7 +906,7 @@ action_links.register_handler(LINK_ACTION, ApprovalLinkHandler())
 
 APPROVER_LEFT = ConsumerSpec(
     name="work_items__approver_left",
-    event_types=("identity_access.user.status_changed",),
+    event_types=("identity_access.user.status_changed", "identity_access.user.sign_in_blocked"),
     handler=on_user_status_changed,
     when_read_only=Keep("D-201: security, a leaver's approvals move"),
 )

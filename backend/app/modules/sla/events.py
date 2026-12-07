@@ -104,6 +104,20 @@ class SlaSettingsSaved(DomainEvent):
     changed_fields: list[str]
 
 
+class SlaReapplyProgressed(DomainEvent):
+    """A re-apply job moved on (REQ-SLA-031 AC2): counts only, to the person who asked."""
+
+    event_type: ClassVar[str] = "sla.reapply.progressed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "sla_reapply_job"
+
+    job_id: uuid.UUID
+    requested_by: uuid.UUID
+    status: str
+    processed: int
+    total: int
+
+
 class SlaBreachReasonSaved(DomainEvent):
     """A breach reason was added or changed (REQ-SLA-021); IDs and field names only."""
 
@@ -244,6 +258,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     SlaPoliciesReordered,
     SlaSettingsSaved,
     SlaBreachReasonSaved,
+    SlaReapplyProgressed,
     SlaTenantSettingsSaved,
     SlaSiteModeSaved,
     SlaBreachReasonGiven,

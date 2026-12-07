@@ -19,7 +19,13 @@ from app.modules.system.domain.readiness import (
     FailureReason,
     ProbeFailedError,
 )
-from app.modules.system.infra.probes import NatsProbe, PostgresProbe, ValkeyProbe
+from app.modules.system.infra.probes import (
+    DatabaseLocaleProbe,
+    NatsProbe,
+    PostgresProbe,
+    ValkeyProbe,
+    ascii_only_ctype,
+)
 from app.modules.system.service.readiness import ReadinessService
 
 
@@ -130,3 +136,33 @@ async def test_unreachable_keycloak_is_degraded_not_unready(
     assert report.checks["keycloak"].status is CheckStatus.FAILED
     assert report.checks["keycloak"].reason is FailureReason.UNREACHABLE
     assert report.checks["keycloak"].critical is False
+
+
+def test_database_locale_flags_only_ascii_only_ctypes() -> None:
+    """C and POSIX see no Arabic or Urdu letters; any UTF-8 ctype does (Arabic search)."""
+    for ctype in ("C", "c", "POSIX", " posix "):
+        assert ascii_only_ctype(ctype), ctype
+    for ctype in ("C.UTF-8", "C.utf8", "en_US.utf8", "ar_SA.UTF-8"):
+        assert not ascii_only_ctype(ctype), ctype
+
+
+async def test_database_locale_reads_the_ctype_once_and_warns() -> None:
+    probe = DatabaseLocaleProbe("postgresql://unused@127.0.0.1:1/none")
+    probe._ctype = "C"  # noqa: SLF001 - read once; this stands for the first read
+    with pytest.raises(ProbeFailedError) as raised:
+        await probe.check(0.5)
+    assert raised.value.reason is FailureReason.TEXT_LOCALE
+    probe._ctype = "C.UTF-8"  # noqa: SLF001
+    await probe.check(0.5)  # no connection is made: port 1 would refuse one
+
+
+def test_database_locale_is_informational_when_postgres_is_configured(
+    settings_factory: Callable[..., Settings],
+) -> None:
+    service = build_readiness_service(
+        settings_factory(database_url="postgresql://app:pw@127.0.0.1:5432/supportx")
+    )
+    assert "database_locale" in [p.name for p in service._informational]  # noqa: SLF001
+    assert "database_locale" not in [p.name for p in service._probes]  # noqa: SLF001
+    bare = build_readiness_service(settings_factory())
+    assert "database_locale" not in [p.name for p in bare._informational]  # noqa: SLF001
