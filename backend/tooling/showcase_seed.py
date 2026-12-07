@@ -1057,6 +1057,20 @@ class Catalogue:
                 return body
         return {}
 
+    def reassign_reason(self) -> dict[str, Any]:
+        """A reassignment reason: moving a record that already has a group to another needs one.
+
+        Routing may already have placed a new incident (by site, REQ-ASG-013), so the seed's own
+        assignment can be a move between groups.
+        """
+        codes = [
+            r["code"] for r in self.reasons if r.get("list") == "reassign" and not r.get("disabled")
+        ]
+        if not codes:
+            msg = "no reassign reason is enabled: the seed cannot move a routed incident"
+            raise SeedError(msg)
+        return {"reason_code": codes[0], "reason_text": "Moved to its team by the showcase seed."}
+
 
 async def catalogue(api: Api, base: str = "/api/v1/incidents") -> Catalogue:
     """The type's settings the seed's moves need (incidents unless `base` says otherwise)."""
@@ -1132,6 +1146,12 @@ async def ensure_incidents(  # noqa: C901 - one branch per state, flat
                 "group_id": groups[group],
                 "technician_id": technician,
                 **rules.reason("assign", record["status"]),
+                # Routing may have placed it already (by site, REQ-ASG-013): a move needs a reason.
+                **(
+                    rules.reassign_reason()
+                    if record.get("group_id") not in (None, groups[group])
+                    else {}
+                ),
             },
             version=record["version"],
         )
