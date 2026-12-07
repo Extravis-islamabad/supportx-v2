@@ -25,6 +25,12 @@ spec:
     initdb:
       database: keycloak
       owner: keycloak
+      # CloudNativePG's default is the C locale, where pg_trgm sees no Arabic or Urdu letters.
+      # SupportX's own database sets this itself (tooling/sql/database.sql); the cluster's
+      # template matches it, so every database here classifies Unicode letters.
+      encoding: UTF8
+      localeCollate: C.UTF-8
+      localeCType: C.UTF-8
       secret:
         name: {{ .Values.secrets.keycloakDb }}
   postgresql:
