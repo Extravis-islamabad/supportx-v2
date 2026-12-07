@@ -31,7 +31,7 @@ updates:
       # fixed in 0.62.7), which fails the image gate. Lift this once a temporalio release bundles
       # aws-smithy-json >= 0.62.7 (check the wheel's temporalio/bridge/sdk-core/Cargo.lock).
       - dependency-name: temporalio
-        versions: ["1.37.x"]
+        versions: [">=1.37.0, <1.38.0"] # PEP 440: uv's ignore syntax, not npm's "1.37.x"
     groups:
       backend-minor-patch:
         update-types: [minor, patch]
