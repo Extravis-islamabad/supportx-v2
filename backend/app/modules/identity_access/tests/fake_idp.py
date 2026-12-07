@@ -66,6 +66,11 @@ class FakeIdp:
     # None), and each grant's form as received.
     passwords: dict[str, tuple[FakeUser, str, str | None]] = field(default_factory=dict)
     password_grants: list[dict[str, str]] = field(default_factory=list)
+    # The clients allowed the password grant (D-200): only the dev quick-sign-in client, as in the
+    # dev realm file; Keycloak answers any other `unauthorized_client`.
+    password_grant_clients: set[str] = field(default_factory=lambda: {"supportx-quick-sign-in"})
+    # The client of each logout that ended a session, in order (D-200: the issuing client's).
+    ended_by: list[str] = field(default_factory=list)
 
     # --- token minting -------------------------------------------------------------------------
 
@@ -134,6 +139,14 @@ class FakeIdp:
     def _password_grant(self, form: dict[str, str]) -> httpx.Response:
         from app.modules.identity_access.domain.quick_sign_in import totp  # noqa: PLC0415 - test only
 
+        if form.get("client_id") not in self.password_grant_clients:
+            return httpx.Response(
+                400,
+                json={
+                    "error": "unauthorized_client",
+                    "error_description": "Client not allowed for direct access grants",
+                },
+            )
         found = self.passwords.get(form.get("username", ""))
         refused = {"error": "invalid_grant", "error_description": "Invalid user credentials"}
         if found is None or form.get("password") != found[1]:
@@ -147,7 +160,7 @@ class FakeIdp:
 
     # --- HTTP ----------------------------------------------------------------------------------
 
-    def handler(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911 - one return per endpoint
+    def handler(self, request: httpx.Request) -> httpx.Response:  # noqa: C901, PLR0911 - one branch per endpoint
         if not self.available:
             msg = "keycloak down"
             raise httpx.ConnectError(msg, request=request)
@@ -190,10 +203,17 @@ class FakeIdp:
             entry2 = self.refresh_tokens.get(presented)
             if entry2 is None or not self.refresh_ok or presented in self.spent_refresh_tokens:
                 return httpx.Response(400, json={"error": "invalid_grant"})
+            if entry2[1] != form.get("client_id"):
+                # Keycloak: "Token client and authorized client don't match" (D-200).
+                return httpx.Response(400, json={"error": "invalid_grant"})
             self.spent_refresh_tokens.add(presented)
             return httpx.Response(200, json=self._tokens(entry2[0], entry2[1], None))
         if path.endswith("/logout"):
+            issued = self.refresh_tokens.get(form.get("refresh_token", ""))
+            if issued is not None and issued[1] != form.get("client_id"):
+                return httpx.Response(400, json={"error": "invalid_grant"})  # another client's
             self.ended_sessions.append(form.get("refresh_token", ""))
+            self.ended_by.append(form.get("client_id", ""))
             return httpx.Response(204)
         return httpx.Response(404)
 

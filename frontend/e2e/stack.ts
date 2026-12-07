@@ -100,11 +100,18 @@ export function centrifugoTokenSecret(): string {
   );
 }
 
+/** Keycloak's URL: the browser's identity provider too (Compose .env, or `<cluster>/auth`). */
+export function keycloakUrl(): string {
+  return (
+    process.env.SUPPORTX_E2E_KEYCLOAK_URL ??
+    `http://localhost:${stackEnv().KEYCLOAK_PORT ?? '28080'}`
+  );
+}
+
 /** Keycloak admin API on the dev realm (Compose .env, or SUPPORTX_E2E_KEYCLOAK_* for k3d). */
 export async function keycloakAdmin(): Promise<KeycloakAdmin> {
   const env = stackEnv();
-  const base =
-    process.env.SUPPORTX_E2E_KEYCLOAK_URL ?? `http://localhost:${env.KEYCLOAK_PORT ?? '28080'}`;
+  const base = keycloakUrl();
   const tokenResponse = await fetch(`${base}/realms/master/protocol/openid-connect/token`, {
     method: 'POST',
     body: new URLSearchParams({

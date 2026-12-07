@@ -15,6 +15,7 @@ interface only (CLAUDE.md rule f).
 import ipaddress
 import json
 import re
+import uuid
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Self
@@ -39,6 +40,16 @@ SESSION_KEY_MIN_BYTES = 32
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = BACKEND_DIR / ".env"
+
+
+# The sign-in clients' default internal IDs (#655): also in values.yaml (keycloak.clientIds) and
+# both realm files' placeholders; tests/test_keycloak_client_ids.py pins them all equal.
+CONSOLE_CLIENT_UUID = uuid.UUID("8de88900-7d39-4e6b-98e0-afcb031951dc")
+PORTAL_CLIENT_UUID = uuid.UUID("b54a904d-5704-4fca-85ac-b41fa0814172")
+# The dev-only quick sign-in's own client (D-200): only in the dev realm file, with this fixed
+# internal ID; `make keycloak-dev-sync` adds it to an older dev realm with the same ID.
+DEV_QUICK_SIGN_IN_CLIENT_ID = "supportx-quick-sign-in"
+DEV_QUICK_SIGN_IN_CLIENT_UUID = uuid.UUID("41dd38b4-1b6e-4477-813b-de9079909fd4")
 
 
 class Settings(BaseSettings):
@@ -108,6 +119,11 @@ class Settings(BaseSettings):
     # give up REQUEST_BACKSTOP_SECONDS later on a server that stopped answering
     # (`database_unavailable`). Workers, jobs and reports keep db_command_timeout_seconds.
     db_request_statement_timeout_seconds: float = Field(default=15.0, gt=0, le=600)
+    # The API's start-up waits this long in all for the database (a pod started during a
+    # failover: -rw has no endpoint for about 24 s, PgBouncer may still hold a failed login)
+    # instead of exiting into Kubernetes' crash back-off. 0: one try. The chart's API
+    # startupProbe allows more than the default (deploy/helm/supportx/templates/api.yaml).
+    db_startup_wait_seconds: float = Field(default=300.0, ge=0, le=3600)
 
     # Reporting (WP-035, ADR-033). Reports run as supportx_app switched to the read-only
     # supportx_report role, on their own small pool so a burst of reports can never take the
@@ -133,6 +149,11 @@ class Settings(BaseSettings):
     oidc_console_client_secret: SecretStr | None = None
     oidc_portal_client_id: str = "supportx-portal"
     oidc_portal_client_secret: SecretStr | None = None
+    # The two sign-in clients' fixed Keycloak internal IDs (#655): the realm files create them
+    # with these, and the sign-in address job reads and writes them by ID only (it may not search
+    # clients). The chart's keycloak.clientIds.console / .portal; these are its defaults.
+    oidc_console_client_uuid: uuid.UUID = CONSOLE_CLIENT_UUID
+    oidc_portal_client_uuid: uuid.UUID = PORTAL_CLIENT_UUID
     oidc_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     # Identity administration (WP-039, ADR-036): the service account SupportX manages SSO,
     # sessions and MFA with through Keycloak's admin API (tooling/keycloak_identity.py sets it up).
@@ -452,6 +473,11 @@ class Settings(BaseSettings):
     # The dev-only key the personas' authenticator secrets are derived from (D-151): in the dev
     # .env only, never committed, never logged or shown.
     showcase_totp_key: SecretStr | None = None
+    # The quick sign-in's own dev-only Keycloak client (D-200): only the dev realm file has it,
+    # and only it allows the password grant (the console and portal never do). Its secret is the
+    # dev .env's (make dev-init), never committed. Refused outside the dev profile.
+    dev_quick_sign_in_client_id: str = DEV_QUICK_SIGN_IN_CLIENT_ID
+    dev_quick_sign_in_client_secret: SecretStr | None = None
 
     @model_validator(mode="after")
     def _dev_quick_sign_in_is_dev_only(self) -> Self:
@@ -465,6 +491,24 @@ class Settings(BaseSettings):
             msg = (
                 "SUPPORTX_SHOWCASE_PASSWORD and SUPPORTX_SHOWCASE_TOTP_KEY are for the local dev "
                 f"stack only: not with the {self.profile} profile (D-151)"
+            )
+            raise ValueError(msg)
+        if self.profile != "dev" and (
+            self.dev_quick_sign_in_client_secret is not None
+            or self.dev_quick_sign_in_client_id != DEV_QUICK_SIGN_IN_CLIENT_ID
+        ):
+            msg = (
+                "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID and SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET "
+                f"are for the local dev stack only: not with the {self.profile} profile (D-200)"
+            )
+            raise ValueError(msg)
+        if self.dev_quick_sign_in_client_id in {
+            self.oidc_console_client_id,
+            self.oidc_portal_client_id,
+        }:
+            msg = (
+                "SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_ID must be the quick sign-in's own client, "
+                "never the console's or portal's: they never allow the password grant (D-200)"
             )
             raise ValueError(msg)
         if self.dev_quick_sign_in and (

@@ -27,7 +27,7 @@ import time
 import uuid
 from dataclasses import dataclass
 
-from sqlalchemy import delete, func, literal, select, text, update
+from sqlalchemy import delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -42,6 +42,7 @@ from app.modules.work_items.infra.models import WorkItem, WorkItemFieldIndex
 from app.modules.work_items.service import custom_values, search_rebuild
 from app.shared.crypto.codec import TEXT_PREFIX
 from app.shared.fields import FieldKeysUnavailable, field_cipher_for
+from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
 BATCH = 500
@@ -221,11 +222,15 @@ async def _again(session: AsyncSession, field: metadata.Moving) -> metadata.Movi
     return None
 
 
+# ADR-055 (D-201): security keeps running.
+WHEN_READ_ONLY = Keep("D-201: security, sensitive values follow the mark")
+
+
 async def seal_schedule(database: Database, settings: Settings) -> None:
     """Every tenant with a field being sealed or opened (`work_items__custom_field_seal`)."""
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="work_items__custom_field_seal", when_read_only=WHEN_READ_ONLY
+    ):
         try:
             moved = await run_tenant(database, tenant, settings)
         except FieldKeysUnavailable:

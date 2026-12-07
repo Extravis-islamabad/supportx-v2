@@ -72,6 +72,7 @@ async def test_bad_values_are_named_at_their_fields_and_english_stays(world: Wor
 
 
 async def test_a_set_currency_changes_only_when_confirmed(world: World) -> None:  # noqa: F811
+    """REQ-ADM-050 AC2: changing the base currency asks for confirmation first."""
     a = world.a
     _, etag = await _read(world, a.admin)
     first = await world.call(

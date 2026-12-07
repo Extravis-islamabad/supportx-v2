@@ -13,13 +13,17 @@ knowledge module's own rules:
   draft, so they get nothing (`RecordAccess.NONE`), not even word that it happened.
 
 The review-due reminder comes from an hourly sweep (`review_due_sweep`): each review date
-reminds its owner once.
+reminds its owner once. The same sweep sends the advance reminders, 14 days before a review or
+expiry date, and an owner with more than five in a day gets one digest instead
+(`service.reminders`, REQ-KB-036; the digest is its own small source,
+`ReminderDigestNotifications`).
 """
 
 import uuid
 from collections.abc import Mapping
+from typing import ClassVar
 
-from sqlalchemy import and_, select, text, update
+from sqlalchemy import and_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -29,11 +33,13 @@ from app.core.logging import get_logger
 from app.core.tenancy import ANY_SOURCE, TenantContext
 from app.modules.identity_access import subject_for, user_names, worker_policy
 from app.modules.knowledge.domain.knowledge import VersionStatus, WorkflowStep
-from app.modules.knowledge.events import KbArticleWorkflow, KbVoteSaved
+from app.modules.knowledge.domain.reminders import SWEEP_CAP
+from app.modules.knowledge.events import KbArticleWorkflow, KbReminderDigest, KbVoteSaved
 from app.modules.knowledge.infra.models import KbArticle, KbArticleVersion, KbTopic, KbVote
 from app.modules.knowledge.service.access import APPROVE, is_staff, may_approve
 from app.modules.knowledge.service.articles import RECORD_TYPE, get_article
 from app.modules.knowledge.service.realtime import RECORD_KIND
+from app.modules.knowledge.service.reminders import digest_owned_by, remind_soon
 from app.shared.clock import system_clock
 from app.shared.events import EventEnvelope, record_event
 from app.shared.notifications.ports import (
@@ -46,6 +52,7 @@ from app.shared.notifications.ports import (
     VariableValue,
     register_record_source,
 )
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = get_logger(__name__)
 
@@ -54,6 +61,7 @@ APPROVER_LIMIT = 500
 
 _REASON = Variable("article.reason", "notification_variable.article.reason")
 _REVIEW_ON = Variable("article.review_on", "notification_variable.article.review_on")
+_EXPIRES_ON = Variable("article.expires_on", "notification_variable.article.expires_on")
 _COMMENT = Variable("article.comment", "notification_variable.article.comment")
 FEEDBACK = "kb_article.feedback"
 
@@ -87,6 +95,19 @@ EVENTS: tuple[NotificationEvent, ...] = (
         EventDefault(enabled=True, recipients=("owner",)),
         variables=(_REVIEW_ON,),
     ),
+    # REQ-KB-036: 14 days ahead (fixed by the approved trim, `domain.reminders`).
+    NotificationEvent(
+        "kb_article.review_soon",
+        NotificationCategory.ASSIGNMENT,
+        EventDefault(enabled=True, recipients=("owner",)),
+        variables=(_REVIEW_ON,),
+    ),
+    NotificationEvent(
+        "kb_article.expiry_soon",
+        NotificationCategory.ASSIGNMENT,
+        EventDefault(enabled=True, recipients=("owner",)),
+        variables=(_EXPIRES_ON,),
+    ),
     NotificationEvent(
         FEEDBACK,
         NotificationCategory.ASSIGNMENT,
@@ -100,6 +121,8 @@ _CODES: Mapping[str, str] = {
     WorkflowStep.REJECTED: "kb_article.rejected",
     WorkflowStep.WITHDRAWN: "kb_article.withdrawn",
     WorkflowStep.REVIEW_DUE: "kb_article.review_due",
+    WorkflowStep.REVIEW_SOON: "kb_article.review_soon",
+    WorkflowStep.EXPIRY_SOON: "kb_article.expiry_soon",
 }
 
 RECIPIENT_KINDS = ("approvers", "author", "owner", "topic_owner")
@@ -253,9 +276,13 @@ class ArticleNotifications:
             variables["article.reason"] = version.reject_reason if version else None
         if event_code == "kb_article.withdrawn":
             variables["article.reason"] = article.withdrawn_reason
-        if event_code == "kb_article.review_due":
+        if event_code in ("kb_article.review_due", "kb_article.review_soon"):
             variables["article.review_on"] = (
                 article.review_on.isoformat() if article.review_on else None
+            )
+        if event_code == "kb_article.expiry_soon":
+            variables["article.expires_on"] = (
+                article.expires_on.isoformat() if article.expires_on else None
             )
         if event_code == FEEDBACK:
             variables["article.comment"] = comment
@@ -291,9 +318,88 @@ class ArticleNotifications:
 SOURCE = ArticleNotifications()
 
 
+# --- the owner's reminder digest (REQ-KB-036 AC2) ----------------------------------------------
+
+DIGEST_RECORD_TYPE = "kb_reminder_digest"
+DIGEST_EVENT = "kb_reminder_digest.daily"
+# The console's "review in the next 15 days" list: the closest existing view (no new screen in
+# the trim). Its rows are read with the owner's own rights; the digest itself names no article.
+DIGEST_LINK = "/knowledge?view=review_due"
+
+_DIGEST_VARIABLES = (
+    Variable("reminders.review_soon", "notification_variable.reminders.review_soon"),
+    Variable("reminders.expiry_soon", "notification_variable.reminders.expiry_soon"),
+    Variable("record.link", "notification_variable.record.link"),
+    Variable("recipient.name", "notification_variable.recipient.name"),
+)
+
+
+class ReminderDigestNotifications:
+    """`RecordSource` of an owner's daily reminder digest (counts only, no titles)."""
+
+    record_type: ClassVar[str] = DIGEST_RECORD_TYPE
+    channel_kind: ClassVar[str] = DIGEST_RECORD_TYPE
+    events: ClassVar[tuple[NotificationEvent, ...]] = (
+        NotificationEvent(
+            DIGEST_EVENT,
+            NotificationCategory.ASSIGNMENT,
+            EventDefault(enabled=True, recipients=("owner",)),
+        ),
+    )
+    recipient_kinds: ClassVar[tuple[str, ...]] = ("owner",)
+    variables: ClassVar[tuple[Variable, ...]] = _DIGEST_VARIABLES
+    conditions: ClassVar[tuple[str, ...]] = ()
+    event_types: ClassVar[tuple[str, ...]] = (KbReminderDigest.event_type,)
+
+    def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:
+        """The one digest event."""
+        del envelope
+        return (DIGEST_EVENT,)
+
+    async def context(
+        self, session: AsyncSession, event_code: str, envelope: EventEnvelope
+    ) -> RecordContext | None:
+        """The day's counts, for the owner the digest was made for."""
+        del session
+        payload = envelope.payload
+        values: dict[str, VariableValue] = {
+            "reminders.review_soon": int(payload["review_soon"]),
+            "reminders.expiry_soon": int(payload["expiry_soon"]),
+            "record.link": DIGEST_LINK,
+        }
+        return RecordContext(
+            record_id=uuid.UUID(str(payload["digest_id"])),
+            display_id="",
+            link=DIGEST_LINK,
+            variables=values,
+            public_variables=values,
+            relatives={"owner": frozenset({uuid.UUID(str(payload["owner_id"]))})},
+            conditions={},
+            event_code=event_code,
+        )
+
+    async def access(
+        self, session: AsyncSession, user_id: uuid.UUID, record_id: uuid.UUID
+    ) -> RecordAccess:
+        """FULL for the digest's own owner while they are staff; NONE for everyone else.
+
+        A personal reminder: another person, staff or not, gets the same not-found as an unknown
+        ID (lane B's review of #684).
+        """
+        tenant = session.info[SESSION_TENANT_KEY].tenant_id
+        if not digest_owned_by(record_id, tenant, user_id, system_clock.now().date()):
+            return RecordAccess.NONE
+        subject = await subject_for(session, tenant, user_id, source=ANY_SOURCE)
+        return RecordAccess.FULL if is_staff(subject) else RecordAccess.NONE
+
+
+DIGEST_SOURCE = ReminderDigestNotifications()
+
+
 def register() -> None:
-    """Make knowledge articles notify (idempotent; called when knowledge is imported)."""
+    """Make knowledge articles and the reminder digest notify (idempotent; at import)."""
     register_record_source(SOURCE)
+    register_record_source(DIGEST_SOURCE)
 
 
 # --- review due -----------------------------------------------------------------------------------
@@ -342,13 +448,33 @@ async def remind_due_reviews(session: AsyncSession) -> int:
     return len(due)
 
 
+REVIEW_DUE_WHEN_READ_ONLY = Skip(PausedCategory.REMINDERS)
+
+
 async def review_due_sweep(database: Database, settings: Settings) -> None:
-    """Hourly, in every tenant: owners hear of reviews that came due (one reminder per date)."""
+    """Hourly, in every tenant: owners hear of reviews that came due, and of dates coming up.
+
+    One reminder per review date on the day, and the advance reminders 14 days before a review
+    or expiry date (REQ-KB-036, `service.reminders`).
+    """
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    # Read-only licence (ADR-055, D-201): reminders pause, so a read-only tenant never comes up.
+    async for tenant in each_tenant(
+        database, purpose="knowledge__review_due", when_read_only=REVIEW_DUE_WHEN_READ_ONLY
+    ):
         async with database.tenant_session(TenantContext(tenant)) as session:
             count = await remind_due_reviews(session)
+            # Rows and outbox events in this one transaction (rule b).
+            sent = await remind_soon(session, system_clock.now().date())
         if count:
             log.info("knowledge_review_due_reminded", tenant_id=str(tenant), articles=count)
+        if sent.recorded:
+            log.info(
+                "knowledge_reminders_sent",
+                tenant_id=str(tenant),
+                recorded=sent.recorded,
+                singles=sent.singles,
+                digests=sent.digests,
+            )
+        if sent.capped:
+            log.warning("knowledge_reminders_capped", tenant_id=str(tenant), cap=SWEEP_CAP)

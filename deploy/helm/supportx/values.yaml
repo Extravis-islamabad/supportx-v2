@@ -38,6 +38,9 @@ images:
   clamav: clamav/clamav:1.5.4-debian
   mailpit: axllent/mailpit:v1.31.6   # dev profile only (mailCatcher)
   valkey: valkey/valkey:9.1.2        # HA only (valkeyHa, ADR-038); the bundled chart's own otherwise
+  # HA only (valkeyHa.exporter): the metrics sidecar of each HA Valkey pod, the same exporter and
+  # version the bundled chart runs beside the single-node Valkey (WP-014b monitoring).
+  redisExporter: ghcr.io/oliver006/redis_exporter:v1.79.0@sha256:67e175f144212fe5796b3134dae1f3db33782b57dc53f7c6f5d938f8f70d9754
   # HA on k3s only (D-163): NodeLocal DNSCache, a cluster add-on that deploy/k3s/node-local-dns.sh
   # installs (the chart never deploys it). Listed here so the air-gapped mirror carries it.
   nodeLocalDns: registry.k8s.io/dns/k8s-dns-node-cache:1.27.1@sha256:6748acde83ac08626a27a554da5364e8cac64bc950c6a1b6b939a3d27b364ae7
@@ -237,6 +240,12 @@ postgresql:
       defaultPoolSize: "25"
       maxClientConn: "500"
       tcpUserTimeoutMs: ""          # PgBouncer tcp_user_timeout; values-ha.yaml sets it
+      # Failover settings (templates/postgresql.yaml says why); empty leaves PgBouncer's default.
+      serverLoginRetry: "2"         # seconds; PgBouncer's default 15
+      tcpKeepalive: "1"
+      tcpKeepidle: "5"              # seconds idle before the first probe
+      tcpKeepintvl: "2"             # seconds between probes
+      tcpKeepcnt: "3"               # unanswered probes before the connection is dropped
     # Backups (WP-014b): WAL archived continuously and a base backup on `schedule`, through
     # CloudNativePG's Barman Cloud plugin (a cluster prerequisite, like the operator), so the
     # database can be restored to any moment in `retentionPolicy` (point-in-time recovery).
@@ -251,10 +260,14 @@ postgresql:
       retentionPolicy: "30d"
       schedule: "0 0 2 * * *"         # CloudNativePG's six fields (seconds first): daily at 02:00
       walCompression: gzip
-      # At rest, by the target (S3 server-side encryption): AES256 (SSE-S3) or aws:kms. Empty: the
-      # bucket's own policy. Production targets must encrypt, by this or by bucket policy; Barman
-      # Cloud has no client-side encryption (the offsite rclone copy adds it, WP-014b).
-      encryption: ""
+      # At rest, by the target (S3 server-side encryption on WAL and base backups): AES256 (SSE-S3)
+      # or aws:kms; "" leaves it to the bucket's own policy. auto (REQ-SEC-039 AC3): AES256 on a
+      # target outside this release unless encryptionByBucketPolicy is true, nothing in this
+      # release's SeaweedFS (its volumes hold the backups; deploy/scripts/encryption-check.sh).
+      # Applies to new backup objects only; existing ones stay restorable (docs/deployment.md,
+      # Upgrade notes). Barman Cloud has no client-side encryption (the offsite rclone copy adds
+      # it, WP-014b). A target that refuses SSE-S3 (MinIO without a KMS): set "" and the policy.
+      encryption: auto
       # A target outside this release must encrypt: set `encryption`, or set this to true to state
       # that the bucket's own policy encrypts every object. Otherwise the chart refuses to render.
       encryptionByBucketPolicy: false
@@ -543,6 +556,13 @@ valkeyHa:
   resources:
     requests: {cpu: 50m, memory: 96Mi}
     limits: {cpu: 500m, memory: 384Mi}
+  # redis_exporter beside each server (WP-014b): /metrics on 9121 (port name `metrics`), which the
+  # app chart's metrics-ingress policy opens to the cluster and the monitoring chart scrapes.
+  exporter:
+    enabled: true
+    resources:
+      requests: {cpu: 10m, memory: 24Mi}
+      limits: {cpu: 100m, memory: 64Mi}
 
 # --- Internal TLS (audit row 5; templates/internal-tls.yaml) -----------------------------------------
 # cert-manager signs the in-cluster servers' certificates (valkeyHa.tls, NATS) when any of them has
@@ -567,6 +587,14 @@ keycloak:
   replicas: 1
   # base = settings, roles and clients only (production); dev = plus demo users/orgs (never prod).
   realmImport: base
+  # The console and portal clients' fixed internal IDs (#655): the realm import creates them with
+  # these, the realm Job checks them, and the sign-in address job reads and writes the two clients
+  # by them (its account may not search clients). Upgrading an install whose realm already
+  # existed: set these to the existing clients' IDs; the realm Job's refusal prints them
+  # (docs/deployment.md, "Upgrading an existing install"). Never recreate a client to change one.
+  clientIds:
+    console: 8de88900-7d39-4e6b-98e0-afcb031951dc
+    portal: b54a904d-5704-4fca-85ac-b41fa0814172
   # Route /auth/admin publicly (gateway mode). Off in production: SupportX manages its users;
   # the dev profile turns it on for the e2e suite. Plain Ingress cannot block it (WP-014b).
   exposeAdmin: false
@@ -674,6 +702,34 @@ metrics:
   # Every SupportX pod serves /metrics on 9464 (internal only). With the Prometheus Operator CRDs
   # present the chart creates PodMonitors, else it annotates the pods for plain Prometheus.
   podMonitors: auto                 # auto | true | false
+
+# --- encryption at rest (REQ-SEC-039 AC3) ----------------------------------------------------------
+# Read only by deploy/scripts/encryption-check.sh (`helm get values`); renders nothing.
+security:
+  encryptionAtRest:
+    # StorageClasses whose volumes you state are encrypted where the check cannot see it (for
+    # example EBS account default encryption, or a SAN encrypting its disks). Each: {name, reason}.
+    # Reported as "encrypted (attested)", never as verified, and only where the check would
+    # otherwise say "unknown": a verified "NOT encrypted" is never overridden.
+    attestedStorageClasses: []
+
+# --- tenant sign-in addresses (#579 part 2, D-190) ---------------------------------------------
+# A short job registers each tenant's addresses on the console and portal clients; no long-running
+# pod holds that Keycloak credential (templates/sign-in-addresses.yaml).
+signInAddresses:
+  enabled: true
+  # client-jwt (D-190): its PRIVATE key is its own Secret (key `private-key.pem`), mounted only
+  # into the job's pods as a read-only file; its PUBLIC JWKS is a ConfigMap (key `jwks.json`) the
+  # realm Job registers. deploy/scripts/secrets.sh makes both (or takes your own key:
+  # --sign-in-key-file). Until they exist every run says "not set up".
+  secret: supportx-sign-in-addresses
+  jwks: supportx-sign-in-addresses-jwks
+  schedule: "*/2 * * * *"
+  # An external database only: its addresses for the job's egress rule (else its port, any address).
+  databaseCidrs: []
+  resources:
+    requests: {cpu: 10m, memory: 96Mi}
+    limits: {cpu: 300m, memory: 256Mi}
 
 networkPolicies:
   enabled: true

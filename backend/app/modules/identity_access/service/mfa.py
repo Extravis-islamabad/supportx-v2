@@ -57,6 +57,7 @@ from app.shared.history import stale_version
 from app.shared.ids import new_id
 from app.shared.labels import LANGUAGES, html_label, plain_label
 from app.shared.mail import Language, OutgoingMail, mail_configured, queue_mail, wrap_html
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -521,6 +522,7 @@ async def on_roles_changed(envelope: EventEnvelope, session: AsyncSession | None
 
 MFA_ROLES = ConsumerSpec(
     name="identity_access__mfa_roles",
+    when_read_only=Keep("D-201: security and audit keep running"),
     event_types=("identity_access.user_role.changed", "identity_access.user.created"),
     handler=on_roles_changed,
 )

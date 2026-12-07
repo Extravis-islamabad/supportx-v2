@@ -16,6 +16,10 @@ export const ur: LabelResource = {
   'errors.action_link_sign_in_required': 'اس درخواست کو منظور یا مسترد کرنے کے لیے سائن ان کریں۔',
   'errors.action_link_stale': 'یہ لنک بھیجے جانے کے بعد درخواست بدل گئی۔ اسے ایپ میں کھولیں۔',
   'errors.action_link_used': 'یہ لنک پہلے ہی استعمال ہو چکا ہے۔',
+  'errors.ai_mask_pattern_name_taken': 'اس نام کا ایک اور پیٹرن پہلے سے موجود ہے۔',
+  'errors.ai_mask_patterns_too_many': 'آپ زیادہ سے زیادہ {{max}} چھپانے کے پیٹرن رکھ سکتے ہیں۔',
+  'errors.ai_output_unsafe':
+    'AI کا جواب روک دیا گیا: یہ نقصان دہ مواد کی جانچ میں کامیاب نہیں ہوا۔ دوبارہ کوشش کریں یا خود لکھیں۔',
   'errors.alias_not_found': 'اس نمبر کا کوئی ریکارڈ نہیں جو آپ کھول سکیں۔',
   'errors.already_known_error': '{{display_id}} پہلے ہی معلوم خرابی ہے۔',
   'errors.already_major': '{{display_id}} پہلے ہی بڑا واقعہ ہے۔',
@@ -101,16 +105,29 @@ export const ur: LabelResource = {
     'یہ اثاثہ ریٹائر یا تلف ہو چکا ہے، اس لیے حوالے نہیں کیا جا سکتا۔',
   'errors.asset_has_components':
     'اس پر پرزے لگے ہیں ({{count}}): انہیں الگ کریں یا انہیں بھی تلف کریں۔',
+  'errors.asset_import_cell_too_long': 'قطار {{detail}} کا ایک خانہ 5,000 حروف سے لمبا ہے۔',
   'errors.asset_import_exists': 'اس کلید والا ریکارڈ پہلے سے موجود ہے، اور درآمد صرف شامل کرتی ہے۔',
+  'errors.asset_import_file_empty': 'فائل میں درآمد کے لیے کوئی قطار نہیں ہے۔',
   'errors.asset_import_file_not_readable': 'CSV فائل یا Excel ورک بُک ({{xlsx}}) استعمال کریں۔',
   'errors.asset_import_file_not_utf8': 'CSV فائل کو UTF-8 میں محفوظ کر کے دوبارہ کوشش کریں۔',
   'errors.asset_import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
   'errors.asset_import_file_unsafe':
     'ورک بُک کھلنے پر اپنے سائز سے کہیں بڑی ہو جاتی ہے، اس لیے نہیں کھولی گئی۔',
+  'errors.asset_import_mapping_columns':
+    'فائل میں {{expected}} کالم ہیں، لیکن {{found}} ملائے گئے۔ فائل دوبارہ منتخب کریں۔',
+  'errors.asset_import_mapping_duplicate':
+    'کالم {{column}} ایسے فیلڈ سے ملایا گیا ہے جسے دوسرا کالم پہلے ہی بھرتا ہے۔',
+  'errors.asset_import_mapping_invalid': 'کالموں کا ملان پڑھا نہیں جا سکا۔ کالم دوبارہ ملائیں۔',
+  'errors.asset_import_mapping_required': 'ہر لازمی فیلڈ سے ایک کالم ملائیں۔',
+  'errors.asset_import_mapping_unknown_field':
+    'کالم {{column}} ایسے فیلڈ سے ملایا گیا ہے جسے یہ درآمد نہیں بھر سکتی۔',
   'errors.asset_import_match_invalid': 'اس قسم کی فائل کو اس طرح نہیں ملایا جا سکتا۔',
+  'errors.asset_import_no_header': 'پہلی قطار میں کالموں کے نام ہونے چاہئیں۔',
   'errors.asset_import_no_match': 'کوئی ریکارڈ اس قطار سے نہیں ملتا، اور درآمد صرف اپ ڈیٹ کرتی ہے۔',
   'errors.asset_import_not_checked': 'صرف جانچی ہوئی فائل درآمد ہو سکتی ہے۔ اسے دوبارہ جانچیں۔',
   'errors.asset_import_not_found': 'یہ درآمد نہیں ملی۔',
+  'errors.asset_import_too_many_columns': 'فائل میں 40 سے زیادہ کالم ہیں۔',
+  'errors.asset_import_too_many_rows': '{{max_rows}} سے زیادہ قطاریں۔ فائل تقسیم کریں۔',
   'errors.asset_label_job_not_found': 'یہ لیبل موجود نہیں، یا کسی اور نے مانگے تھے۔',
   'errors.asset_label_job_not_ready': 'لیبل ڈاؤن لوڈ کے لیے تیار نہیں۔',
   'errors.asset_label_print_not_found': 'یہ پرنٹ اب لیبل کی تاریخ میں نہیں۔',
@@ -126,12 +143,18 @@ export const ur: LabelResource = {
   'errors.asset_link_exists': 'یہ دونوں اثاثے پہلے ہی اس طرح جڑے ہوئے ہیں۔',
   'errors.asset_link_not_found': 'یہ ربط اب موجود نہیں۔',
   'errors.asset_loan_not_found': 'یہ ادھار بند ہو چکا ہے یا اب موجود نہیں۔',
-  'errors.asset_merge_booked': '{{asset}} پیشگی بک ہے۔ ضم کرنے سے پہلے بکنگ منسوخ کریں۔',
+  'errors.asset_merge_booking_clash':
+    '{{asset}} پہلے ہی {{starts_at}} سے {{ends_at}} تک بک ہے، اسی وقت جب ایک ادھار یا بکنگ اس پر منتقل ہوگی۔ ضم کرنے سے پہلے وہ بکنگ بدلیں۔',
+  'errors.asset_merge_both_on_loan':
+    '{{asset}} اور {{merged}} دونوں ادھار پر ہیں۔ ضم کرنے سے پہلے ان میں سے ایک واپس لیں۔',
+  'errors.asset_merge_loan_clash':
+    '{{asset}} ادھار {{loan}} پر {{ends_at}} تک ہے، اسی وقت جب ایک بکنگ اس پر منتقل ہوگی۔ ضم کرنے سے پہلے وہ بکنگ بدلیں یا اثاثہ واپس لیں۔',
   'errors.asset_merge_nested': 'ان میں سے ایک اثاثہ دوسرے میں لگا ہے۔ پہلے اسے نکالیں۔',
-  'errors.asset_merge_on_loan': '{{asset}} ادھار پر ہے۔ ضم کرنے سے پہلے اسے واپس لیں۔',
   'errors.asset_merge_same': 'دو مختلف اثاثے منتخب کریں۔',
   'errors.asset_merge_site_not_managed':
     'آپ دونوں سائٹس کے اثاثوں کا انتظام نہیں کرتے، اس لیے یہ ضم نہیں ہو سکتے۔',
+  'errors.asset_merge_survivor_held':
+    '{{asset}} پہلے ہی کسی اور کے پاس ہے۔ پہلے اسے ان سے واپس لیں، یا دوسرا اثاثہ رکھیں۔',
   'errors.asset_merged': 'یہ اثاثہ کسی دوسرے میں ضم ہو چکا ہے۔',
   'errors.asset_move_not_allowed': 'یہ اثاثہ اپنی موجودہ حالت سے اس حالت میں نہیں جا سکتا۔',
   'errors.asset_move_not_allowed_through_ticket':
@@ -253,6 +276,8 @@ export const ur: LabelResource = {
   'errors.currency_change_needs_confirmation':
     'بنیادی کرنسی بدلنے کے لیے تصدیق درکار ہے: پہلے سے درج رقمیں پرانی کرنسی میں رہیں گی۔',
   'errors.custom_field_entity_not_found': 'اس قسم کے ریکارڈ کے لیے اپنی مرضی کے خانے دستیاب نہیں۔',
+  'errors.custom_field_in_automation':
+    'جب تک آٹومیشن اسے استعمال کر رہی ہے یہ فیلڈ حساس نہیں بنائی جا سکتی: {{names}} (کل {{total}})۔ پہلے اسے ان اصولوں سے ہٹائیں۔',
   'errors.custom_field_in_use':
     'ریکارڈز میں اس خانے کی قدریں موجود ہیں۔ پرانے ریکارڈز پر رکھنے کے لیے اسے ریٹائر کریں، یا ہٹا دیں: پرانی قدریں تاریخچے میں رہیں گی۔',
   'errors.custom_field_limit_reached':
@@ -353,6 +378,19 @@ export const ur: LabelResource = {
   'errors.field.action_not_offered': 'اس قسم کے ریکارڈ پر یہ کارروائی نہیں ہو سکتی۔',
   'errors.field.address_not_allowed':
     'یہ سرور ایڈریس استعمال نہیں ہو سکتا۔ میل سرور کا عوامی نام استعمال کریں۔',
+  'errors.field.ai_mask_pattern_backreference': 'بیک ریفرنس جیسے \\1 کی اجازت نہیں۔',
+  'errors.field.ai_mask_pattern_empty': 'پیٹرن درج کریں۔',
+  'errors.field.ai_mask_pattern_invalid': 'یہ درست ریگولر ایکسپریشن نہیں۔',
+  'errors.field.ai_mask_pattern_matches_empty': 'پیٹرن خالی متن سے میل نہیں کھانا چاہیے۔',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'دہرایا جانے والا حصہ کوئی اور دہراؤ، انتخاب (|) یا گروپ نہیں رکھ سکتا، جیسے (a+)+ یا (a|b)+: یہ بہت سست ہو سکتا ہے۔',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'گنا ہوا دہراؤ زیادہ سے زیادہ 64 ہو سکتا ہے، جیسے {1,64}۔',
+  'errors.field.ai_mask_pattern_too_long': 'پیٹرن زیادہ سے زیادہ 200 حروف کا ہو سکتا ہے۔',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'زیادہ سے زیادہ ایک کھلا دہراؤ (*، + یا {n,}) استعمال کریں؛ باقیوں کی حد مقرر کریں، جیسے {1,20}۔',
+  'errors.field.ai_mask_pattern_unsupported':
+    'لُک بی ہائنڈ اور اِن لائن فلیگ جیسے (?i) کی اجازت نہیں۔',
   'errors.field.already_has_parent':
     'اس واقعے کا پہلے سے ایک مرکزی واقعہ ہے؛ پہلے اسے وہاں سے ہٹائیں۔',
   'errors.field.already_linked': 'یہ ریکارڈ پہلے سے منسلک ہیں۔',
@@ -417,8 +455,12 @@ export const ur: LabelResource = {
   'errors.field.asset_type_not_consumable': 'قابلِ صرف پروڈکٹ کی قسم منتخب کریں۔',
   'errors.field.assignment_from_identity_provider':
     'یہ رسائی گروپ میپنگ سے آتی ہے۔ یہ تب بدلتی ہے جب فرد کا گروپ بدلے، یا کوئی منتظم میپنگ ہٹا دے۔',
+  'errors.field.audience_principal_unknown': 'یہ سائٹ، شعبہ، گروپ، کردار یا شخص اب موجود نہیں۔',
+  'errors.field.audience_rule_duplicate': 'یہ اصول پہلے ہی فہرست میں ہے۔',
   'errors.field.auto_close_needs_notifications':
     'خودکار بندش کے لیے درخواست گزاروں کو اطلاعات درکار ہیں: ابھی کوئی ذریعہ درخواست گزاروں کو حل کی اطلاع نہیں دے سکتا۔',
+  'errors.field.automation_field_sealed':
+    'آٹومیشن یہ فیلڈ استعمال نہیں کر سکتی: اس کی قدریں مہر بند ہیں، اور اصول انہیں کھلا رکھے گا۔',
   'errors.field.before_publish': 'ختم کرنے کا وقت شائع کرنے کے بعد ہونا چاہیے۔',
   'errors.field.before_start': 'اختتام آغاز سے پہلے نہیں ہو سکتا۔',
   'errors.field.below_minimum': 'کم از کم {{min}} ہے۔',
@@ -429,6 +471,8 @@ export const ur: LabelResource = {
   'errors.field.brand_image_too_small': 'یہ تصویر بہت چھوٹی ہے: ہر طرف کم از کم 16 پکسل۔',
   'errors.field.brand_image_unreadable':
     'یہ تصویر پڑھی نہیں جا سکی۔ PNG، JPEG، WebP یا ICO فائل استعمال کریں۔',
+  'errors.field.breach_reason_required':
+    'ایس ایل اے کی خلاف ورزی ہوئی: حل کرنے سے پہلے وجہ بتائیں۔',
   'errors.field.bucket_not_allowed':
     'صرف تاریخ والی فیلڈز کو دن، ہفتے یا مہینے کے مطابق گروپ کیا جا سکتا ہے۔',
   'errors.field.bucket_required':
@@ -439,6 +483,12 @@ export const ur: LabelResource = {
   'errors.field.cannot_merge_itself': 'کسی مسئلے کو خود میں ضم نہیں کیا جا سکتا۔',
   'errors.field.cannot_see_record':
     'یہ شخص یہ ریکارڈ نہیں دیکھ سکتا، اس لیے اسے فالو نہیں کر سکتا۔',
+  'errors.field.catalog_item_limit_reached':
+    'آپ اس کی حد کے اندر پہلے ہی درخواست کر چکے ہیں ({{days}} دنوں میں {{limit}}): {{earlier}} دیکھیں۔',
+  'errors.field.catalog_item_limit_reached_unnamed':
+    'یہ چیز اس وقت اس شخص کے لیے طلب نہیں کی جا سکتی۔',
+  'errors.field.catalog_item_not_for_person':
+    'یہ آئٹم اس شخص کے لیے دستیاب نہیں جس کے لیے آپ درخواست کر رہے ہیں۔',
   'errors.field.catalog_item_not_found': 'کیٹلاگ سے ایسا آئٹم منتخب کریں جو آپ کے لیے دستیاب ہو۔',
   'errors.field.catalog_item_not_requestable':
     'ایسی شائع شدہ سروس آئٹم منتخب کریں جس کی لوگ درخواست کر سکیں۔',
@@ -447,6 +497,8 @@ export const ur: LabelResource = {
   'errors.field.category_loop':
     'کوئی کیٹیگری خود اپنے اندر یا اپنی ذیلی کیٹیگری کے اندر نہیں رکھی جا سکتی۔',
   'errors.field.category_not_found': 'یہ زمرہ موجود نہیں۔',
+  'errors.field.cell_does_not_match':
+    'یہ خانہ رپورٹ کی گروپ بندیوں سے میل نہیں کھاتا۔ اسے رپورٹ سے دوبارہ کھولیں۔',
   'errors.field.certificate_key_mismatch': 'نجی کلید اس سرٹیفکیٹ کی نہیں ہے۔',
   'errors.field.certificate_not_valid_now':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے یا ابھی درست نہیں ہوا۔',
@@ -466,6 +518,8 @@ export const ur: LabelResource = {
   'errors.field.choices_required': 'کم از کم ایک انتخاب شامل کریں۔',
   'errors.field.ci_not_linkable': 'آپ یہ کنفیگریشن آئٹم منسلک نہیں کر سکتے، یا یہ موجود نہیں۔',
   'errors.field.code_taken': 'یہ کوڈ پہلے سے استعمال میں ہے۔',
+  'errors.field.column_not_sortable':
+    'ریکارڈز کو اس کالم کے مطابق ترتیب نہیں دیا جا سکتا، کیونکہ اس میں کئی قدریں ہو سکتی ہیں۔',
   'errors.field.comment_required': 'تبصرہ شامل کریں: اس آئٹم کے لیے تبصرہ لازمی ہے۔',
   'errors.field.condition_not_supported': 'اس اجازت کے لیے ابھی قواعد دستیاب نہیں۔',
   'errors.field.confirm_name_mismatch': 'فیلڈ کا نام بالکل ویسا ہی لکھیں جیسا دکھایا گیا ہے۔',
@@ -483,6 +537,8 @@ export const ur: LabelResource = {
     'اس قسم کے ریکارڈ کی کوئی اقسام نہیں جن تک فیلڈ محدود کی جا سکے۔',
   'errors.field.custom_field_sensitive_unsupported':
     'اس قسم کے ریکارڈ کی فیلڈز کو حساس نشان زد نہیں کیا جا سکتا۔',
+  'errors.field.dashboard_full':
+    'یہ ڈیش بورڈ بھر چکا ہے ({{max}} ویجٹ)۔ ایک ہٹائیں یا دوسرا ڈیش بورڈ منتخب کریں۔',
   'errors.field.dashboard_not_shared':
     'کسی کردار کا ہوم صرف بلٹ اِن یا شیئر شدہ ڈیش بورڈ ہو سکتا ہے۔',
   'errors.field.date_format_unknown': 'فہرست میں سے تاریخ کی شکل چنیں۔',
@@ -539,6 +595,7 @@ export const ur: LabelResource = {
   'errors.field.end_before_start': 'اختتامی تاریخ آغاز کی تاریخ سے پہلے ہے۔',
   'errors.field.end_or_duration_required': 'اختتامی وقت یا دورانیہ درج کریں۔',
   'errors.field.english_label_required': 'انگریزی نام ضروری ہے۔',
+  'errors.field.english_required': 'کم از کم انگریزی نام دیں۔',
   'errors.field.english_text_required':
     'انگریزی متن شامل کریں: جہاں ترجمہ نہ ہو وہاں یہی دکھایا جاتا ہے۔',
   'errors.field.erasure_confirm_name_mismatch':
@@ -607,6 +664,7 @@ export const ur: LabelResource = {
     'گروپس کی پیروی فی الحال صرف OpenID Connect سیٹ اپ کے ساتھ کام کرتی ہے۔',
   'errors.field.incident_actual_only':
     'انسیڈنٹ اپنی وجہ سے ہونے والا ڈاؤن ٹائم درج کرتا ہے: صرف اصل اوقات۔',
+  'errors.field.invalid_cell_key': 'یہ خانہ نہیں کھولا جا سکتا۔ اسے رپورٹ سے دوبارہ کھولیں۔',
   'errors.field.invalid_choice': 'یہ اجازت یافتہ قدروں میں سے نہیں ہے۔',
   'errors.field.invalid_code': 'حروف، اعداد، نقطے یا ڈیش استعمال کریں (زیادہ سے زیادہ 50)۔',
   'errors.field.invalid_colour': '#1677ff جیسا رنگ منتخب کریں۔',
@@ -648,6 +706,8 @@ export const ur: LabelResource = {
   'errors.field.kind_changed':
     'اس سوال کی قسم بدل گئی ہے۔ پرانے جوابات پرانی قسم کے لیے دیے گئے تھے۔',
   'errors.field.languages_invalid': 'انگریزی ہمیشہ دستیاب ہے؛ عربی اور اردو میں سے بھی چنیں۔',
+  'errors.field.last_breach_reason':
+    'وجوہات پوچھے جانے کے دوران یہ آخری پیش کی جانے والی وجہ ہے: پہلے پوچھنا بند کریں، یا ایک اور شامل کریں۔',
   'errors.field.last_value': 'کم از کم ایک قدر استعمال میں رہنی چاہیے۔',
   'errors.field.level_does_nothing':
     'یہ درجہ نہ کسی کو بتاتا ہے نہ کچھ کرتا ہے۔ وصول کنندگان یا کوئی کارروائی شامل کریں۔',
@@ -669,6 +729,8 @@ export const ur: LabelResource = {
   'errors.field.managed_by_directory': 'یہ فیلڈ آپ کی ڈائریکٹری رکھتی ہے۔ اسے وہیں تبدیل کریں۔',
   'errors.field.manager_loop':
     'یہ فرد پہلے ہی اس مینیجر کا مینیجر ہے (براہِ راست یا دوسروں کے ذریعے)۔',
+  'errors.field.manager_not_changed':
+    'اس فرد کا پہلے سے کوئی اور مینیجر ہے، اس لیے فائل والا مینیجر مقرر نہیں کیا گیا۔',
   'errors.field.mapping_exists': 'یہ گروپ پہلے ہی اس کردار یا سپورٹ گروپ سے منسلک ہے۔',
   'errors.field.mapping_grants_privileged_access':
     'اس سے SupportX کے باہر سے منتظم سطح کی رسائی ملے گی۔ پہلے گروپ میپنگ کی ترتیبات میں اس کی اجازت دیں۔',
@@ -677,6 +739,13 @@ export const ur: LabelResource = {
   'errors.field.mapping_not_found': 'وہ گروپ میپنگ اب موجود نہیں۔',
   'errors.field.mapping_source_not_found': 'وہ ڈائریکٹری یا سنگل سائن آن سیٹ اپ اب موجود نہیں۔',
   'errors.field.matrix_incomplete': 'اثر اور فوریت کے ہر جوڑے کو ترجیح درکار ہے۔',
+  'errors.field.matrix_needs_two_groupings':
+    'میٹرکس کو دو گروپ بندیاں درکار ہیں: ایک قطاروں کے لیے اور ایک کالموں کے لیے۔',
+  'errors.field.matrix_no_limit':
+    'میٹرکس ہر قطار اور کالم دکھاتا ہے، اس لیے صرف سب سے اوپر والے نہیں رکھ سکتا۔',
+  'errors.field.matrix_not_for_flow': 'فلو رپورٹ کو میٹرکس کے طور پر نہیں دکھایا جا سکتا۔',
+  'errors.field.matrix_too_wide':
+    'میٹرکس زیادہ سے زیادہ {{max}} کالم دکھاتا ہے۔ قطاریں اور کالم بدلیں، یا فلٹر محدود کریں۔',
   'errors.field.measure_not_available': 'یہ پیمانہ ابھی دستیاب نہیں۔',
   'errors.field.message_required': 'کم از کم انگریزی میں پیغام لکھیں۔',
   'errors.field.mfa_grace_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',
@@ -688,6 +757,8 @@ export const ur: LabelResource = {
   'errors.field.mobile_too_long': 'پیغام 500 حروف تک رکھیں۔',
   'errors.field.monitoring_base_url_invalid':
     'MonetX کا پتا درج کریں، جیسے https://monetx.example.com۔',
+  'errors.field.monitoring_link_template_invalid':
+    'اس کنکشن کے MonetX پر (اسی ہوسٹ اور پورٹ کے ساتھ) ایسا پتہ درج کریں جو https:// یا http:// سے شروع ہو، اس میں صارف نام نہ ہو، اور صرف دکھایا گیا پلیس ہولڈر ہو۔',
   'errors.field.monitoring_not_a_service_account': 'سروس اکاؤنٹ منتخب کریں۔',
   'errors.field.monitoring_policy_template_required':
     'پالیسی فعال کرنے سے پہلے واقعے کا سانچہ منتخب کریں۔',
@@ -703,6 +774,8 @@ export const ur: LabelResource = {
   'errors.field.name_taken': 'یہ نام پہلے سے استعمال میں ہے۔',
   'errors.field.needs_collapsible': 'صرف سمیٹا جانے والا حصہ بند حالت میں شروع ہو سکتا ہے۔',
   'errors.field.needs_scheduled_start': 'آغاز سے پہلے یاد دہانی کے لیے طے شدہ آغاز ضروری ہے۔',
+  'errors.field.no_breach_reasons':
+    'پہلے خلاف ورزی کی ایک وجہ شامل کریں: انتخاب کے لیے کوئی وجہ نہ ہو تو خلاف ورزی والے ریکارڈ حل نہیں ہو سکیں گے۔',
   'errors.field.no_default_allowed': 'اس فیلڈ کی ابتدائی قدر نہیں ہو سکتی۔',
   'errors.field.no_technician': 'اس درخواست پر ابھی کسی کو مقرر نہیں کیا گیا۔',
   'errors.field.not_a_field': 'اس قسم کے لیے یہ فیلڈ موجود نہیں۔',
@@ -875,6 +948,8 @@ export const ur: LabelResource = {
     'ایک وقت میں زیادہ سے زیادہ تین سپورٹ رسائیاں کھلی رہ سکتی ہیں۔ پہلے ایک ختم کریں۔',
   'errors.field.support_ip_list_too_long': 'زیادہ سے زیادہ 20 پتے یا رینجز درج کریں۔',
   'errors.field.support_text_too_long': 'یہ بہت طویل ہے۔',
+  'errors.field.survey_dates_whole_weeks':
+    'گمنام سروے کے نتائج صرف مکمل ہو چکے ہفتے شمار کرتے ہیں: تاریخوں کو پچھلے ہفتے، اس مہینے یا پچھلے مہینے سے فلٹر کریں، اور ہفتے، مہینے، سہ ماہی یا سال کے لحاظ سے گروپ کریں۔ یہ ہفتہ ختم ہونے کے بعد دکھائی دے گا۔',
   'errors.field.survey_definition_conflict':
     'ایک اور فعال سروے پہلے ہی اس قسم کے ریکارڈ کے لیے ہے۔',
   'errors.field.system_calendar_fixed':
@@ -948,6 +1023,7 @@ export const ur: LabelResource = {
   'errors.field.unknown_reference': 'یہاں بتایا گیا کوئی شخص یا گروپ اب موجود نہیں۔',
   'errors.field.unknown_role': 'یہ کردار یہاں موجود نہیں۔ فہرست میں سے کوئی منتخب کریں۔',
   'errors.field.unknown_section': 'اس فارم میں یہ حصہ نہیں ہے۔',
+  'errors.field.unknown_site': 'ایسی سائٹ منتخب کریں جو موجود ہو اور استعمال میں ہو۔',
   'errors.field.unknown_sort_field': 'فہرست کو اس فیلڈ کے لحاظ سے ترتیب نہیں دیا جا سکتا۔',
   'errors.field.unknown_stage': 'اس قسم میں ایسا کوئی مرحلہ نہیں۔',
   'errors.field.unknown_time_zone': 'فہرست سے ٹائم زون منتخب کریں۔',
@@ -1044,6 +1120,8 @@ export const ur: LabelResource = {
   'errors.invalid_choice': 'یہ قدر دستیاب انتخاب میں سے نہیں۔',
   'errors.invalid_cursor': 'یہ صفحہ لنک اب درست نہیں۔ پہلے صفحے سے شروع کریں۔',
   'errors.invalid_date': 'تاریخ لکھیں، جیسے 2026-11-30۔',
+  'errors.invalid_display_id': 'یہ KB-12 جیسی مضمون کی آئی ڈی نہیں ہے۔',
+  'errors.invalid_email': 'یہ ای میل پتہ نہیں ہے۔',
   'errors.invalid_etag':
     'اس تبدیلی کے ساتھ بھیجا گیا آئٹم کا ورژن درست نہیں۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
   'errors.invalid_filter': 'فلٹر لاگو نہیں ہو سکا۔ نمایاں کی گئی شرط دیکھیں۔',
@@ -1090,6 +1168,15 @@ export const ur: LabelResource = {
   'errors.kb_draft_exists': 'اس زبان میں ایک مسودہ پہلے سے کھلا ہے۔ اسی پر کام جاری رکھیں۔',
   'errors.kb_draft_in_review': 'یہ نسخہ جائزے میں ہے اور ابھی بدلا نہیں جا سکتا۔',
   'errors.kb_draft_not_found': 'اس زبان میں اس مضمون کا کوئی مسودہ نہیں۔',
+  'errors.kb_import_file_not_readable': '{{csv}} یا {{xlsx}} فائل استعمال کریں۔',
+  'errors.kb_import_file_purged': 'اس درآمد کی فائل 90 دن بعد ہٹا دی گئی۔ اسے دوبارہ اپ لوڈ کریں۔',
+  'errors.kb_import_file_too_large': 'فائل {{max_mb}} MB سے بڑی ہے۔',
+  'errors.kb_import_no_match': 'اس آئی ڈی کا کوئی مضمون نہیں۔',
+  'errors.kb_import_not_checked': 'صرف مکمل آزمائشی جانچ چلائی جا سکتی ہے۔',
+  'errors.kb_import_not_found': 'یہ درآمد موجود نہیں۔',
+  'errors.kb_import_not_yours': 'یہ فائل صرف وہی چلا سکتا ہے جس نے اسے جانچا۔',
+  'errors.kb_import_update_not_allowed':
+    'اس درآمد میں تازہ کاری بند ہے: مضمون کی آئی ڈی خالی چھوڑیں۔',
   'errors.kb_link_not_found': 'یہ ربط اب موجود نہیں۔',
   'errors.kb_not_a_draft': 'صرف مسودہ جائزے کے لیے بھیجا جا سکتا ہے۔',
   'errors.kb_not_in_review': 'یہ ورژن جائزے کا منتظر نہیں ہے۔',
@@ -1271,6 +1358,8 @@ export const ur: LabelResource = {
   'errors.people_import_file_too_large': 'فائل 5 MB سے بڑی ہے۔',
   'errors.people_import_file_unsafe':
     'ورک بُک نہیں کھولی گئی: یہ اپنے سائز سے کہیں بڑی ہو جاتی ہے۔',
+  'errors.people_measures_not_permitted':
+    'یہ رپورٹ انفرادی افراد کے اعداد دکھاتی ہے، جو آپ کے لیے دستیاب نہیں۔',
   'errors.permission_denied': 'آپ کو یہ کرنے کی اجازت نہیں ہے۔',
   'errors.person_already_erased': 'اس فرد کا ڈیٹا مٹایا جا چکا ہے۔',
   'errors.person_erasure_in_progress':
@@ -1321,6 +1410,7 @@ export const ur: LabelResource = {
   'errors.repeat_hit_not_found': 'بار بار واقعات کا یہ مجموعہ اب موجود نہیں۔',
   'errors.repeat_rule_not_found': 'بار بار واقعات کا یہ اصول اب موجود نہیں۔',
   'errors.reply_template_not_found': 'جواب کا یہ سانچہ اب موجود نہیں ہے۔',
+  'errors.report_deleted': 'یہ رپورٹ حذف کر دی گئی ہے۔',
   'errors.report_entity_not_found': 'اس قسم کی کوئی چیز رپورٹ کے لیے موجود نہیں۔',
   'errors.report_export_not_found': 'یہ ایکسپورٹ موجود نہیں یا آپ کا نہیں۔',
   'errors.report_export_not_ready':
@@ -1439,6 +1529,7 @@ export const ur: LabelResource = {
     'نیا لنک صرف انجینئر کے پہلے سائن اِن سے پہلے، اور ای میل سے تصدیق شدہ رسائی کے لیے بھیجا جا سکتا ہے۔',
   'errors.support_sign_in_brokered':
     'Extravis سپورٹ اکاؤنٹ صرف اپنے پاس ورڈ اور دوسرے مرحلے سے سائن اِن کرتا ہے، آپ کے ادارے کے سائن اِن فراہم کنندہ سے کبھی نہیں۔',
+  'errors.survey_already_answered': 'اس سروے کا جواب پہلے ہی دیا جا چکا ہے۔ شکریہ۔',
   'errors.survey_anonymity_locked':
     'اس سروے نے جواب دینے والوں سے گمنامی کا وعدہ کیا تھا، اس لیے یہ گمنام رہے گا۔',
   'errors.survey_definition_conflict':
@@ -1446,9 +1537,16 @@ export const ur: LabelResource = {
   'errors.survey_definition_not_found': 'یہ سروے موجود نہیں یا آپ اسے نہیں دیکھ سکتے۔',
   'errors.survey_draft_exists':
     'اس سروے کا ایک مسودہ پہلے ہی کھلا ہے۔ اسی مسودے میں ترمیم جاری رکھیں۔',
+  'errors.survey_expired': 'یہ سروے بند ہو چکا ہے۔',
+  'errors.survey_invite_not_found':
+    'اس سروے کا لنک کام نہیں کرتا۔ ہو سکتا ہے اس کا جواب پہلے ہی دیا جا چکا ہو۔',
   'errors.survey_no_draft': 'اس سروے کا کوئی مسودہ کھلا نہیں ہے۔ تبدیلیوں کے لیے ایک کھولیں۔',
   'errors.survey_not_published': 'فعال کرنے سے پہلے اس سروے کو شائع کریں۔',
   'errors.survey_retired': 'یہ سروے ریٹائر ہو چکا ہے اور اب بدل نہیں سکتا۔',
+  'errors.survey_test_mail_off':
+    'باہر جانے والی ای میل ترتیب نہیں دی گئی، اس لیے آزمائش نہیں بھیجی جا سکتی۔',
+  'errors.survey_test_no_address': 'آپ کے اکاؤنٹ میں آزمائش بھیجنے کے لیے کوئی ای میل پتہ نہیں ہے۔',
+  'errors.survey_test_not_published': 'آزمائش بھیجنے سے پہلے اس سروے کو شائع کریں۔',
   'errors.survey_version_not_found': 'سروے کا یہ ورژن موجود نہیں۔',
   'errors.survivor_is_a_child':
     '{{display_id}} کسی اور واقعے کا ذیلی ہے، اس لیے یہ ذیلی واقعات نہیں لے سکتا۔',
@@ -1475,15 +1573,20 @@ export const ur: LabelResource = {
   'errors.timer_running': 'اس ریکارڈ پر آپ کا ٹائمر پہلے سے چل رہا ہے۔',
   'errors.too_many_favourites': 'آپ زیادہ سے زیادہ {{max}} رپورٹس کو ستارہ لگا سکتے ہیں۔',
   'errors.too_many_files': 'ایک ساتھ بہت زیادہ فائلیں: زیادہ سے زیادہ {{max}}۔',
+  'errors.too_many_keywords': 'زیادہ سے زیادہ 30 کلیدی الفاظ لکھیں۔',
   'errors.too_many_moves': 'ایک لائف سائیکل میں زیادہ سے زیادہ {{max}} منتقلیاں ہو سکتی ہیں۔',
   'errors.too_many_reminders':
     'اس درخواست کے منظور کنندگان کو پہلے ہی {{max}} بار یاد دلایا جا چکا ہے۔',
   'errors.too_many_rules': 'ہر ریکارڈ قسم کے لیے زیادہ سے زیادہ {{max}} قاعدے۔',
+  'errors.topic_name_too_long': 'کسی موضوع کا نام 120 حروف سے لمبا ہے۔',
+  'errors.topic_path_empty_part': 'موضوع کے راستے میں دو ترچھی لکیروں کے بیچ خالی حصہ ہے۔',
+  'errors.topic_too_deep': 'موضوعات زیادہ سے زیادہ 6 درجے گہرے ہو سکتے ہیں۔',
   'errors.transition_condition_not_met':
     'حالت کی یہ تبدیلی اس وقت اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_allowed': 'حالت کی یہ تبدیلی اس ریکارڈ پر آپ کے لیے دستیاب نہیں۔',
   'errors.transition_not_found': 'حالت کی یہ تبدیلی لائف سائیکل کا حصہ نہیں۔',
   'errors.unauthenticated': 'جاری رکھنے کے لیے براہِ کرم سائن اِن کریں۔',
+  'errors.unknown_article_type': 'مضمون کی یہ قسم موجود نہیں یا بند ہے۔',
   'errors.unknown_record_type': 'اس قسم کے ریکارڈ کے لیے آٹومیشن دستیاب نہیں۔',
   'errors.unsupported_media_type': 'یہ فائل یا مواد کی قسم معاون نہیں۔',
   'errors.user_disabled':
@@ -1492,6 +1595,7 @@ export const ur: LabelResource = {
     'آپ کے ادارے میں ایک اور اکاؤنٹ پہلے سے یہ ای میل پتہ استعمال کرتا ہے۔',
   'errors.user_not_found': 'صارف نہیں ملا۔',
   'errors.validation_failed': 'کچھ فیلڈز پر توجہ درکار ہے۔',
+  'errors.value_too_long': 'یہ قدر بہت لمبی ہے۔',
   'errors.vendor_in_use':
     'ریکارڈز ابھی بھی اس وینڈر کا نام لیتے ہیں ({{used}})۔ اس کے بجائے اسے غیر فعال کریں۔',
   'errors.vendor_not_found': 'یہ وینڈر اب موجود نہیں۔',

@@ -25,10 +25,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.authorization import PermissionSpec
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, ValidationFailed
-from app.modules.identity_access import SERVICE_DESK_MANAGER, Subject
+from app.modules.identity_access import REPORT_VIEWER, SERVICE_DESK_MANAGER, Subject
 from app.modules.work_items.domain import surveys as rules
 from app.modules.work_items.events import SurveyDefinitionChanged
-from app.modules.work_items.infra.models import SurveyDefinition, SurveyVersion
+from app.modules.work_items.infra.models import (
+    SurveyDefinition,
+    SurveyVersion,
+    WorkItemSurveySettings,
+)
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 
@@ -36,7 +40,13 @@ MANAGE = "surveys.manage"
 VIEW_RESULTS = "surveys.view_results"
 PERMISSIONS = (
     PermissionSpec(MANAGE, "incident", defaults=((SERVICE_DESK_MANAGER, "all"),)),
-    PermissionSpec(VIEW_RESULTS, "incident", defaults=((SERVICE_DESK_MANAGER, "all"),)),
+    # Report viewers read results too (REQ-DSH-004: satisfaction on the executive dashboard; the
+    # coordinator, 2026-12-04): aggregates only, small groups withheld (D-199), no free text.
+    PermissionSpec(
+        VIEW_RESULTS,
+        "incident",
+        defaults=((SERVICE_DESK_MANAGER, "all"), (REPORT_VIEWER, "all")),
+    ),
 )
 NOT_FOUND = "survey_definition_not_found"
 CONFLICT = "survey_definition_conflict"
@@ -440,12 +450,22 @@ async def retire(
     return updated
 
 
+async def anonymous_min_group(session: AsyncSession) -> int:
+    """D-199: the fewest responses an anonymous survey's report group shows (5 until saved).
+
+    Lane C's survey report sources call it; the settings live in `survey_settings`.
+    """
+    found: int | None = await session.scalar(select(WorkItemSurveySettings.anonymous_min_group))
+    return rules.ANONYMOUS_MIN_GROUP_DEFAULT if found is None else int(found)
+
+
 __all__ = [
     "CONFLICT",
     "DRAFT_OPEN",
     "MANAGE",
     "PERMISSIONS",
     "VIEW_RESULTS",
+    "anonymous_min_group",
     "content",
     "create",
     "definition",

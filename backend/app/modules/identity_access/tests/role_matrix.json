@@ -253,6 +253,9 @@
   "knowledge.edit_own": [
    "own"
   ],
+  "knowledge.import": [
+   "all"
+  ],
   "knowledge.manage_settings": [
    "all"
   ],
@@ -290,6 +293,9 @@
   ],
   "knowledge.edit_own": [
    "own"
+  ],
+  "knowledge.import": [
+   "all"
   ],
   "knowledge.manage_settings": [
    "all"
@@ -655,6 +661,9 @@
   ],
   "requests.view": [
    "all"
+  ],
+  "surveys.view_results": [
+   "all"
   ]
  },
  "report_viewer@group": {
@@ -680,6 +689,9 @@
    "all"
   ],
   "requests.view": [
+   "all"
+  ],
+  "surveys.view_results": [
    "all"
   ]
  },
@@ -758,6 +770,9 @@
   ]
  },
  "service_desk_manager@all": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "all"
   ],
@@ -1063,6 +1078,9 @@
   ],
   "reports.view": [
    "all"
+  ],
+  "reports.view_people_measures": [
+   "group"
   ],
   "requests.add_note": [
    "all"
@@ -1150,6 +1168,9 @@
   ]
  },
  "service_desk_manager@group": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "all"
   ],
@@ -1455,6 +1476,9 @@
   ],
   "reports.view": [
    "all"
+  ],
+  "reports.view_people_measures": [
+   "group"
   ],
   "requests.add_note": [
    "all"
@@ -1960,6 +1984,9 @@
   ]
  },
  "team_lead@all": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "own"
   ],
@@ -2250,6 +2277,9 @@
   ]
  },
  "team_lead@group": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "own"
   ],
@@ -2540,6 +2570,9 @@
   ]
  },
  "technician@all": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "own"
   ],
@@ -2815,6 +2848,9 @@
   ]
  },
  "technician@group": {
+  "ai.use_writing": [
+   "all"
+  ],
   "announcements.manage": [
    "own"
   ],

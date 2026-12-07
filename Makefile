@@ -1,13 +1,13 @@
 # SupportX v2 task runner. `make check` must be green before any task is reported done (CLAUDE.md).
 .DEFAULT_GOAL := help
-.PHONY: ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
+.PHONY: bundle-budget ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
 	backend-dev backend-env generated generated-backend generated-frontend openapi openapi-check openapi-diff \
 	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
 	dev-init dev-up dev-up-full dev-up-scan dev-down dev-ps dev-logs dev-check dev-reset \
 	backend-lint backend-typecheck backend-test frontend-lint frontend-typecheck frontend-test \
-	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
-	deploy-dev cluster-test cluster-e2e cluster-down
+	frontend-install-check keys-check labels-sort mobile-install-check mobile-lint mobile-typecheck mobile-test keycloak-realm keycloak-theme keycloak-identity keycloak-dev-sync sign-in-addresses brand-assets chart-deps chart-lint images cluster-up cluster-secrets \
+	deploy-dev cluster-test cluster-tls-check encryption-check cluster-e2e cluster-down
 
 BACKEND := cd backend &&
 FRONTEND := cd frontend &&
@@ -31,6 +31,8 @@ DEV_DIR := deploy/compose
 # Through the guard: a second project never mounts the shared stack's volumes (scripts/compose.sh).
 COMPOSE := $(DEV_DIR)/scripts/compose.sh
 DEV_ENV := $(DEV_DIR)/.env
+# The dev sign-in address job's key pair (D-190; deploy/scripts/sign-in-key.sh), never committed.
+SIGN_IN_KEY_DIR := $(CURDIR)/$(DEV_DIR)/.sign-in-key
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-20s %s\n", $$1, $$2}'
@@ -104,12 +106,13 @@ dev-quick-sign-in: $(DEV_ENV) ## DEV ONLY: one-click sign-in per showcase person
 	@bash $(DEV_DIR)/scripts/dev-quick-sign-in.sh
 	@$(MAKE) --no-print-directory keycloak-dev-sync
 
-keycloak-dev-sync: $(DEV_ENV) ## DEV ONLY: give an existing local dev realm the quick sign-in's settings, keeping its data (idempotent)
+keycloak-dev-sync: $(DEV_ENV) ## DEV ONLY: give an existing local dev realm the quick sign-in's own client (D-200), keeping its data (idempotent)
 	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
 	cd backend && SUPPORTX_KEYCLOAK_URL="http://localhost:$$(env_value KEYCLOAK_PORT || echo 28080)" \
 	SUPPORTX_KEYCLOAK_ADMIN_USER="$$(env_value KEYCLOAK_ADMIN_USER)" \
 	SUPPORTX_KEYCLOAK_ADMIN_PASSWORD="$$(env_value KEYCLOAK_ADMIN_PASSWORD)" \
 	SUPPORTX_DEV_QUICK_SIGN_IN="$$(env_value DEV_QUICK_SIGN_IN)" \
+	SUPPORTX_DEV_QUICK_SIGN_IN_CLIENT_SECRET="$$(env_value KEYCLOAK_QUICK_SIGN_IN_CLIENT_SECRET)" \
 	uv run python -m tooling.keycloak_dev_sync
 	@$(MAKE) --no-print-directory showcase-seed
 	@echo "Restart the API (make backend-dev), then open http://localhost:5173/dev/sign-in"
@@ -224,6 +227,9 @@ e2e-signin: ## The @signin journeys only (sign-in, MFA, confirm identity, SSO), 
 
 build: generated-frontend ## Production builds of the console and portal
 	$(FRONTEND) pnpm build
+
+bundle-budget: ## The portal's first-load budget (REQ-PRT-023); run after `make build`
+	cd backend && uv run python -m tooling.bundle_budget ../frontend/apps/portal/dist portal
 
 precommit: ## Run every pre-commit hook against all files (as CI does)
 	uv run --project backend pre-commit run --all-files --show-diff-on-failure
@@ -411,15 +417,28 @@ keycloak-theme: $(DEV_ENV) ## Give the dev realm the SupportX login theme if it 
 
 keycloak-identity: $(DEV_ENV) ## Set up the service account SupportX manages SSO and sessions with (idempotent)
 	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
+	[ -e $(SIGN_IN_KEY_DIR)/private-key.pem ] || bash deploy/scripts/sign-in-key.sh $(SIGN_IN_KEY_DIR) >/dev/null; \
+	jwks="$$(cat $(SIGN_IN_KEY_DIR)/jwks.json)"; \
 	cd backend && SUPPORTX_KEYCLOAK_URL="http://localhost:$$(env_value KEYCLOAK_PORT || echo 28080)" \
 	SUPPORTX_KEYCLOAK_ADMIN_USER="$$(env_value KEYCLOAK_ADMIN_USER)" \
 	SUPPORTX_KEYCLOAK_ADMIN_PASSWORD="$$(env_value KEYCLOAK_ADMIN_PASSWORD)" \
 	SUPPORTX_KEYCLOAK_IDENTITY_CLIENT_SECRET="$$(env_value KEYCLOAK_IDENTITY_CLIENT_SECRET)" \
 	SUPPORTX_KEYCLOAK_REALM_CLIENT_SECRET="$$(env_value KEYCLOAK_REALM_CLIENT_SECRET)" \
+	SUPPORTX_KEYCLOAK_ADDRESSES_JWKS="$$jwks" \
+	SUPPORTX_KEYCLOAK_CONSOLE_CLIENT_UUID="$$(grep '^SUPPORTX_OIDC_CONSOLE_CLIENT_UUID=' $(CURDIR)/backend/.env 2>/dev/null | cut -d= -f2-)" \
+	SUPPORTX_KEYCLOAK_PORTAL_CLIENT_UUID="$$(grep '^SUPPORTX_OIDC_PORTAL_CLIENT_UUID=' $(CURDIR)/backend/.env 2>/dev/null | cut -d= -f2-)" \
+	SUPPORTX_PLATFORM_AUDIT_DATABASE_URL="postgresql://supportx_platform_audit_writer:$$(env_value SUPPORTX_PLATFORM_AUDIT_WRITER_PASSWORD)@127.0.0.1:$$(env_value POSTGRES_PORT)/supportx" \
 	SUPPORTX_MAIL_SMTP_HOST=127.0.0.1 SUPPORTX_MAIL_SMTP_SECURITY=none \
 	SUPPORTX_MAIL_FROM_ADDRESS=support@supportx.localhost \
 	SUPPORTX_KEYCLOAK_SMTP_HOST=mailpit SUPPORTX_KEYCLOAK_SMTP_PORT=1025 \
 	SUPPORTX_KEYCLOAK_WAIT_SECONDS=60 uv run python -m tooling.keycloak_identity
+
+sign-in-addresses: $(DEV_ENV) ## Register tenant sign-in addresses once, as the cluster's job does (mode=deploy|cron, D-190)
+	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
+	[ -e $(SIGN_IN_KEY_DIR)/private-key.pem ] || { echo "run make keycloak-identity first"; exit 1; }; \
+	cd backend && SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE=$(SIGN_IN_KEY_DIR)/private-key.pem \
+	SUPPORTX_DATABASE_URL="postgresql://supportx_addresses:$$(env_value SUPPORTX_ADDRESSES_PASSWORD)@127.0.0.1:$$(env_value POSTGRES_PORT)/supportx" \
+	uv run python -m workers.sign_in_addresses $${mode:-cron}
 
 brand-assets: ## Regenerate logos, favicons and the Keycloak theme from docs/brand (branding.md)
 	$(BACKEND) uv run python -m tooling.brand_assets
@@ -493,6 +512,9 @@ cluster-ha-valkey-node-loss-dns: ## Worst case, forced: stop the node with the V
 cluster-ha-node-loss: ## Node-loss test: stop the agent with PostgreSQL's primary; the session keeps writing (WP-014b)
 	@bash deploy/k3d/node-loss.sh
 
+cluster-ha-combined-node-loss: ## Combined node loss, forced: stop the node with PostgreSQL's primary AND the Valkey master; prints the measured time until the session writes again
+	@bash deploy/k3d/combined-node-loss.sh
+
 cluster-ha-objects-node-loss: ## Object-storage node-loss test: stop the node with the SeaweedFS leader and a volume server; files still read and write, copies come back (D-166)
 	@bash deploy/k3d/objects-node-loss.sh
 
@@ -504,6 +526,12 @@ cluster-ha-restore: ## Restore drill: back up, restore into a new cluster to a c
 
 cluster-test: ## helm test: every internal route answers and Valkey enforces auth
 	$(HELM_TEST)
+
+cluster-tls-check: ## HTTPS entry point (Traefik websecure): TLS 1.1 refused, TLS 1.2 accepted, a weak cipher refused (REQ-SEC-039)
+	@bash deploy/k3d/tls-check.sh
+
+encryption-check: ## Encryption at rest of the installed release: volumes, object storage, backups (REQ-SEC-039; reports only, ARGS="--strict" fails on NOT encrypted)
+	@SUPPORTX_NAMESPACE=$(NAMESPACE) bash deploy/scripts/encryption-check.sh $(ARGS)
 
 cluster-e2e: ## Playwright journeys against the k3d cluster (ARGS="tests/login.spec.ts" for one file)
 	@bash deploy/k3d/e2e.sh $(ARGS)

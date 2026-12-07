@@ -764,6 +764,7 @@ class PolicyService:
             entitled_features=features,
             site_ids=site_ids,
             group_ids=group_ids,
+            role_ids=frozenset(role_ids),
             is_tenant_admin=TENANT_ADMIN in role_keys,
             fields=await field_access_of(session, role_ids),
             resources=await resource_access_of(

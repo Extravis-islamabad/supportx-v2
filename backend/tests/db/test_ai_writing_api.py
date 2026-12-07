@@ -7,7 +7,10 @@
   someone who may not open the record gets 404, and someone who may not reply is refused.
 """
 
+import uuid
 from typing import Any
+
+import pytest
 
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_ai_summaries_api import (
@@ -16,7 +19,9 @@ from tests.db.test_ai_summaries_api import (
     ai_settings,
     incident_with_talk,
 )
-from tests.db.test_incidents_api import CONSOLE, Org, World, problem
+from tests.db.test_conversation_api import say
+from tests.db.test_incidents_api import CONSOLE, Org, World, problem, role
+from tests.db.test_users_api import seed_users
 
 pytestmark = MODULE_LOOP
 
@@ -36,7 +41,8 @@ async def write(world: World, org: Org, user: Any, item: dict[str, Any], **body:
 async def prompts(world: World, org: Org, feature: str) -> list[str]:
     rows = await world.sql(
         "SELECT masked_input FROM ai_calls WHERE tenant_id = $1 AND feature = $2"
-        " ORDER BY created_at",
+        # The prompts only: a reply draft's knowledge search is logged under its feature too.
+        " AND masked_input LIKE '[system]%' ORDER BY created_at",
         org.tenant,
         feature,
     )
@@ -132,3 +138,209 @@ async def test_not_visible_is_404_and_requesters_are_refused(world: World) -> No
     # Refused before any prompt: the staff record is not theirs to open (404, no existence leak).
     assert refused.status_code in {403, 404}, refused.text
     assert await prompts(world, a, "reply_draft") == []
+
+
+async def test_req_ai_028_writing_help_needs_the_roles_ai_access(world: World) -> None:
+    """REQ-AI-028 AC1, REQ-ADM-029 AC1: a role that may reply but not "use writing help" is
+    refused with the permission named; giving the role that access lets it draft."""
+    a = world.a
+    item = await incident_with_talk(world, a)
+    (person,) = await seed_users(world.db, a.tenant, [{"user_type": "technician"}])
+    replies = await role(
+        world, a, "Replies, no AI", [("incidents.view", "all"), ("incidents.reply", "all")]
+    )
+    given = await world.call("PUT", f"/users/{person}/roles/{replies}", a, a.admin)
+    assert given.status_code == 204, given.text
+    refused = await write(world, a, person, item, mode="draft", kind="reply", instruction="Hi")
+    assert problem(refused) == (403, "permission_denied"), refused.text
+    assert refused.json()["params"]["permission"] == "ai.use_writing"
+    ai = await role(world, a, "Writing help", [("ai.use_writing", "all")])
+    assert (await world.call("PUT", f"/users/{person}/roles/{ai}", a, a.admin)).status_code == 204
+    drafted = await write(world, a, person, item, mode="draft", kind="reply", instruction="Hi")
+    assert drafted.status_code == 200, drafted.text
+
+
+# --- Haider, 2026-12-03: a reply draft greets, uses the record's context and the articles ------
+
+
+async def test_a_reply_draft_greets_by_name_in_the_requesters_language_with_context(
+    world: World,
+) -> None:
+    a = world.a
+    item = await incident_with_talk(world, a)
+    (before,) = await world.sql(
+        "SELECT ui_locale FROM users WHERE tenant_id = $1 AND id = $2", a.tenant, a.requester
+    )
+    await world.sql(
+        "UPDATE users SET ui_locale = 'ar' WHERE tenant_id = $1 AND id = $2", a.tenant, a.requester
+    )
+    try:
+        made = await write(world, a, a.tech_a, item, mode="draft", kind="reply", instruction="Help")
+        assert made.status_code == 200, made.text
+    finally:
+        await world.sql(
+            "UPDATE users SET ui_locale = $3 WHERE tenant_id = $1 AND id = $2",
+            a.tenant, a.requester, before["ui_locale"],
+        )  # fmt: skip
+    sent = (await prompts(world, a, "reply_draft"))[-1]
+    assert "Write in Arabic." in sent  # no language chosen: the requester's
+    assert "The requester's first name is ⟦PERSON_" in sent  # the log keeps it masked
+    assert "greet the requester by first name" in sent
+    assert "Never just restate the problem" in sent
+    for line in ("Priority: ", "Status: ", "Group: "):
+        assert line in sent, line
+    note = await write(world, a, a.tech_a, item, mode="draft", kind="note", instruction="Help")
+    assert note.status_code == 200, note.text
+    assert "greet the requester" not in (await prompts(world, a, "reply_draft"))[-1]
+
+
+async def test_the_record_context_never_says_what_the_persons_field_rules_withhold(
+    world: World,
+) -> None:
+    """ADR-047 (lane A's condition): a hidden or masked field is left out of the context."""
+    from dataclasses import replace  # noqa: PLC0415 - this test only
+    from types import MappingProxyType  # noqa: PLC0415
+
+    from app.core.tenancy import TenantContext  # noqa: PLC0415
+    from app.modules.identity_access import subject_for  # noqa: PLC0415
+    from app.modules.work_items.service.ai_sources import conversation_for  # noqa: PLC0415
+
+    a = world.a
+    item = await world.create(a, a.tech_a, group_id=str(a.ga), technician_id=str(a.tech_a))
+    record = uuid.UUID(item["id"])
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant, a.tech_a)) as session:
+        tech = await subject_for(session, a.tenant, a.tech_a)
+        seen = await conversation_for(session, tech, record, ALL_SOURCES)
+        rules = {
+            "incident": {"technician_id": "hidden", "group_id": "masked", "priority": "hidden"}
+        }
+        narrowed = replace(tech, field_access=MappingProxyType(rules))
+        hidden = await conversation_for(session, narrowed, record, ALL_SOURCES)
+    assert seen.owner
+    assert seen.group
+    assert seen.priority
+    assert (hidden.owner, hidden.group, hidden.priority) == ("", "", "")
+    assert hidden.status == seen.status  # what no rule withholds stays
+
+
+async def test_a_reply_draft_draws_only_on_articles_the_requester_may_read_too(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reply reaches the requester: a technician-only article never feeds it (lane B's review,
+    as private notes never do; REQ-AI-025, D-077), an article for all requesters does."""
+    from app.modules.ai.service import writing  # noqa: PLC0415 - this test only
+    from tests.db.test_ai_knowledge_index import _index  # noqa: PLC0415
+    from tests.db.test_knowledge_api import _topic  # noqa: PLC0415
+    from tests.db.test_knowledge_visibility import _published  # noqa: PLC0415
+
+    # The fake model's vectors are not about meaning: take any article the search returns.
+    monkeypatch.setattr(writing, "ARTICLE_MIN_SCORE", -1.0)
+    a = world.a
+    mark = uuid.uuid4().hex[:6]
+    staff = await _topic(world, a, f"Internal {mark}")
+    everyone = await _topic(world, a, f"Remote {mark}", requesters="all")
+    internal = await _published(world, a, a.tech_a, staff, title=f"Staff only {mark}")
+    public = await _published(world, a, a.tech_a, everyone, title=f"For everyone {mark}")
+    for article in (internal, public):
+        assert await _index(world, a, uuid.UUID(article["id"])) >= 1
+    item = await incident_with_talk(world, a)
+    made = await write(world, a, a.tech_a, item, mode="draft", kind="reply", instruction="Help")
+    assert made.status_code == 200, made.text
+    sent = (await prompts(world, a, "reply_draft"))[-1]
+    assert "Knowledge articles that may help" in sent
+    assert f"For everyone {mark}" in sent
+    assert f"Staff only {mark}" not in sent  # the technician may read it; the requester may not
+
+
+async def test_a_streamed_draft_comes_in_pieces_with_its_call_last(world: World) -> None:
+    import json  # noqa: PLC0415 - this test only
+
+    a = world.a
+    item = await incident_with_talk(world, a)
+    streamed = await world.call(
+        "POST", f"{path(item)}/stream", a, a.tech_a, headers=CONSOLE,
+        json={"mode": "draft", "kind": "reply", "instruction": "Say we are on it"},
+    )  # fmt: skip
+    assert streamed.status_code == 200, streamed.text
+    lines = [json.loads(x) for x in streamed.text.splitlines() if x.strip()]
+    # A short answer may come as one piece: the stream holds its last 64 characters back for the
+    # word list (REQ-AI-022, #668) and sends them at the end. The words arrive whole, the call last.
+    assert "".join(x["t"] for x in lines if "t" in x).startswith("[reply_draft]")
+    assert lines[-1]["done"] is True
+    assert len(lines[-1]["call_id"]) == 36  # for the outcome (accepted, edited, discarded)
+    refused = await world.call(
+        "POST", f"{path(item)}/stream", a, a.tech_a, headers=CONSOLE,
+        json={"mode": "draft", "kind": "reply", "instruction": " "},
+    )  # fmt: skip
+    assert problem(refused) == (422, "ai_writing_instruction_required"), refused.text
+
+
+# --- D-207: no e-mail address or phone number reaches any model ----------------------------------
+
+CONTACT_VALUES = ("ali.raza@example.com", "sara@example.org", "300 1234567", "0300-7654321")
+_ANY_EMAIL = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+
+
+async def test_d207_no_prompt_holds_an_email_or_phone_masked_or_not(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Haider, 2026-12-04: never an e-mail address or phone number to any model, whatever the
+    masking setting. Summaries and drafts, whole and streamed, with local masking off and on:
+    every request the model gets is checked, the texts written into the record included."""
+    import re  # noqa: PLC0415 - this test only
+
+    from app.modules.ai import GATEWAY_STATE  # noqa: PLC0415 - this test only
+    from app.modules.ai.service.providers import ChatRequest, ChatResult  # noqa: PLC0415
+
+    a = world.a
+    item = await world.create(
+        a,
+        a.tech_a,
+        group_id=str(a.ga),
+        description="<p>Call me on +92 300 1234567 or mail ali.raza@example.com.</p>",
+    )
+    reply = await say(
+        world, a, a.tech_a, item, kind="reply", body="<p>Reach sara@example.org, 0300-7654321.</p>"
+    )
+    assert reply.status_code == 201, reply.text
+    provider = getattr(world.app.state, GATEWAY_STATE).provider
+    seen: list[ChatRequest] = []
+    chat, stream = provider.chat, provider.stream
+
+    async def recording_chat(request: ChatRequest) -> ChatResult:
+        seen.append(request)
+        result: ChatResult = await chat(request)
+        return result
+
+    async def recording_stream(request: ChatRequest) -> Any:  # noqa: ANN401 - an async generator
+        seen.append(request)
+        async for piece in stream(request):
+            yield piece
+
+    monkeypatch.setattr(provider, "chat", recording_chat)
+    monkeypatch.setattr(provider, "stream", recording_stream)
+    summary = f"/ai/summaries/incident/{item['id']}/refresh"
+    draft = {"mode": "draft", "kind": "reply", "instruction": "Tell them we are on it"}
+    for mask_local in (False, True):
+        await ai_settings(world, a, mask_local=mask_local)
+        for method_path, body in (
+            (summary, None),
+            (f"{summary}/stream", None),
+            (path(item), draft),
+            (f"{path(item)}/stream", draft),
+        ):
+            answered = await world.call(
+                "POST", method_path, a, a.tech_a, json=body, headers=CONSOLE
+            )
+            assert answered.status_code == 200, answered.text
+    # 8 answers, each followed by its own harmful-output check (REQ-AI-022): every request the
+    # model gets is checked, the checks' prompts included.
+    assert len([r for r in seen if r.feature != "safety_check"]) == 8
+    assert len([r for r in seen if r.feature == "safety_check"]) == 8
+    for request in seen:
+        for message in request.messages:
+            for value in CONTACT_VALUES:
+                assert value not in message.content, (request.feature, message.content)
+            assert not re.search(_ANY_EMAIL, message.content), message.content
+    # The record's own texts did reach the model, with the contact details taken out.
+    assert any("Call me on ⟦PHONE⟧" in m.content for r in seen for m in r.messages)

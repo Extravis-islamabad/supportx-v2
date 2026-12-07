@@ -11,6 +11,7 @@
     POST  /api/v1/surveys/definitions/{id}/disable       stop sending (If-Match)
     POST  /api/v1/surveys/definitions/{id}/retire        no new invites (If-Match)
     GET   /api/v1/surveys/definitions/{id}/preview       as the requester sees it (?language=)
+    POST  /api/v1/surveys/definitions/{id}/send-test     mail yourself a test (ADM-074)
 
 Every call needs `surveys.manage` (the service checks it); every change is audited and raises
 `work_items.survey_definition.changed`. Lane C's designer is a screen on these (P2).
@@ -20,18 +21,22 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
+from app.core.errors import PermissionDenied
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
-from app.modules.work_items.infra.models import SurveyDefinition
+from app.modules.work_items.domain import surveys as rules
+from app.modules.work_items.infra.models import SurveyDefinition, WorkItemSurveySettings
+from app.modules.work_items.service import survey_sending, survey_settings
 from app.modules.work_items.service import surveys as service
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
+from app.shared.history import source_of
 
 router = APIRouter(
     prefix="/surveys", tags=["surveys"], dependencies=[Depends(rate_limit("work_items"))]
@@ -399,3 +404,106 @@ async def preview_definition(
     return await service.preview(
         session, subject, definition_id, language=language, version_number=version
     )
+
+
+class SurveyTestOut(BaseModel):
+    """The test invite just mailed to you."""
+
+    invite_id: uuid.UUID
+
+
+@router.post(
+    "/definitions/{definition_id}/send-test",
+    summary="Send yourself a test of a survey",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SurveyTestOut,
+)
+async def send_test(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    definition_id: uuid.UUID,
+    request: Request,
+    session: TenantSession,
+    subject: SignedIn,
+    idempotency: Idempotency,
+    note: Annotated[AuditNote, _note("test_sent")],
+) -> Response:
+    """The published version, mailed only to your own address (no address is taken here).
+
+    Its answer is marked a test and counts in no result (ADM-074 AC2); a few per hour (429).
+    With an Idempotency-Key a retried click replays the first answer and mails nothing more.
+    """
+    note.object_id = str(definition_id)
+
+    async def run() -> Created:
+        made = await survey_sending.send_test(
+            session, request.app.state.settings, subject, definition_id
+        )
+        note.details = {"invite_id": str(made)}
+        return Created(body=SurveyTestOut(invite_id=made))
+
+    return await idempotency.run(
+        {"definition_id": str(definition_id)}, run, status_code=status.HTTP_201_CREATED
+    )
+
+
+class SurveySettingsOut(BaseModel):
+    """The tenant's survey settings (the defaults until changed)."""
+
+    anonymous_min_group: int = Field(
+        description="D-199: the fewest responses an anonymous survey's report group shows."
+    )
+    version: int
+
+
+class SurveySettingsPatch(BaseModel):
+    """What to change (only what is sent)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    anonymous_min_group: int = Field(
+        ge=rules.ANONYMOUS_MIN_GROUP_MIN, le=rules.ANONYMOUS_MIN_GROUP_MAX
+    )
+
+
+def _settings_out(row: WorkItemSurveySettings) -> SurveySettingsOut:
+    return SurveySettingsOut(anonymous_min_group=row.anonymous_min_group, version=row.version)
+
+
+@router.get("/settings", summary="The survey settings")
+async def get_survey_settings(
+    session: TenantSession, subject: SignedIn, response: Response
+) -> SurveySettingsOut:
+    """The reporting threshold for anonymous surveys (D-199); `surveys.manage`."""
+    if not subject.holds(service.MANAGE):
+        raise PermissionDenied(params={"permission": service.MANAGE, "reason": "no_permission"})
+    row = await survey_settings.read(session)
+    set_etag(response, row.version)
+    return _settings_out(row)
+
+
+@router.patch("/settings", summary="Change the survey settings")
+async def patch_survey_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    body: SurveySettingsPatch,
+    session: TenantSession,
+    subject: SignedIn,
+    version: ExpectedVersion,
+    request: Request,
+    response: Response,
+    note: Annotated[AuditNote, audited("surveys.settings_changed", object_type="survey_settings")],
+) -> SurveySettingsOut:
+    """Takes effect on the next report run; every change is audited with the old and new value."""
+    before = (await survey_settings.read(session)).anonymous_min_group
+    row = await survey_settings.update(
+        session,
+        subject,
+        expected_version=version,
+        values=body.model_dump(include=body.model_fields_set),
+        source=source_of(request),
+    )
+    if row.anonymous_min_group != before:
+        note.details = {
+            "changed_fields": [survey_settings.FIELD],
+            "old": {survey_settings.FIELD: before},
+            "new": {survey_settings.FIELD: row.anonymous_min_group},
+        }
+    set_etag(response, row.version)
+    return _settings_out(row)

@@ -24,6 +24,7 @@ import type { UsersQuery } from './users';
 export const queryKeys = {
   session: ['auth', 'me'] as const,
   entitlements: ['entitlements'] as const,
+  entitlementsPaused: ['entitlements', 'paused'] as const, // ADR-055: the read-only banner's list
   health: ['system', 'health'] as const,
   eventDelivery: ['system', 'event-delivery'] as const,
   // The server version for the About dialog (same endpoint as health, different data shape).
@@ -44,6 +45,11 @@ export const queryKeys = {
   ai: {
     settings: ['ai', 'settings'] as const,
     summary: (recordType: string, id: string) => ['ai', 'summary', recordType, id] as const,
+    calls: ['ai', 'calls'] as const,
+    callList: (filters: object) => ['ai', 'calls', 'list', filters] as const,
+    call: (id: string) => ['ai', 'calls', 'one', id] as const,
+    maskPatterns: ['ai', 'mask-patterns'] as const,
+    maskingReport: (days: number) => ['ai', 'masking-report', days] as const,
   },
   apiKeys: {
     all: ['api-keys'] as const,
@@ -59,6 +65,7 @@ export const queryKeys = {
     // WP-057 S5c-1b: a source's group mappings (under `access`'s refresh too: they give access).
     groupMappings: (kind: string, id: string) => ['identity', 'group-mappings', kind, id] as const,
     domains: ['identity', 'domains'] as const,
+    signInAddresses: ['identity', 'sign-in-addresses'] as const,
     invitations: ['identity', 'invitations'] as const,
     personInvitations: (userId: string) => ['identity', 'invitations', userId] as const,
     mfa: ['identity', 'mfa'] as const,
@@ -298,6 +305,10 @@ export const queryKeys = {
     policies: (recordType: string) => ['sla', 'policies', recordType] as const,
     settings: (recordType: string) => ['sla', 'settings', recordType] as const,
     openRecords: (calendarId: string) => ['sla', 'open-records', calendarId] as const,
+    // WP-048a S1: breach reasons, the tenant-wide settings, a site's mode.
+    breachReasons: ['sla', 'breach-reasons'] as const,
+    tenantSettings: ['sla', 'tenant-settings'] as const,
+    site: (siteId: string) => ['sla', 'sites', siteId] as const,
   },
   automation: {
     all: ['automation'] as const,
@@ -373,6 +384,10 @@ export const queryKeys = {
     portalTopics: ['knowledge', 'portal', 'topics'] as const,
     portalHome: (language: string, topicId: string | undefined) =>
       ['knowledge', 'portal', 'home', language, topicId ?? null] as const,
+    // The preview (WP-060 S6): its own root, so no knowledge refresh refetches it (each fetch
+    // is audited; a preview is a snapshot taken when asked).
+    preview: (id: string, site: string | null, group: string | null, department: string | null) =>
+      ['knowledge-preview', id, site, group, department] as const,
   },
   organization: {
     all: ['organization'] as const,

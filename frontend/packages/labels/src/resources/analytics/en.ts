@@ -8,6 +8,9 @@ export const en = {
   'dashboard.changes': 'Changes',
   'dashboard.changes.description':
     'How changes go and where they stand: success rate, emergencies, outcomes, risk and reasons.',
+  'dashboard.executive': 'Executive',
+  'dashboard.executive.description':
+    'Service health at a glance: SLA results and their trend, satisfaction, major incidents and how changes go. Figures only, no records.',
   'dashboard.my_work': 'My work',
   'dashboard.my_work.description':
     'Your open incidents, what you resolved this week and the queue.',
@@ -29,6 +32,9 @@ export const en = {
   'dashboard_widget.backlog_trend': 'Backlog trend',
   'dashboard_widget.backlog_trend.description':
     'Incidents still open at the end of each week, the last 90 days.',
+  'dashboard_widget.busy_hours': 'Busy hours',
+  'dashboard_widget.busy_hours.description':
+    'Incidents received by weekday and hour of the day, the last 30 days, in your time zone.',
   'dashboard_widget.change_emergency_share': 'Emergency changes',
   'dashboard_widget.change_emergency_share.description':
     'Share of changes raised in the last 90 days that took the emergency path.',
@@ -53,7 +59,9 @@ export const en = {
     'Average time to the first answer, by group, the last 30 days.',
   'dashboard_widget.first_response_sla': 'First response on time',
   'dashboard_widget.first_response_sla.description':
-    'Share of incidents answered within their service level.',
+    'Share of incidents in the last 30 days answered within their service level.',
+  'dashboard_widget.major_open': 'Open major incidents',
+  'dashboard_widget.major_open.description': 'Major incidents not yet resolved.',
   'dashboard_widget.my_groups_queue': "My groups' queue",
   'dashboard_widget.my_groups_queue.description':
     'Open incidents of your groups, by group and priority.',
@@ -96,7 +104,8 @@ export const en = {
   'dashboard_widget.overdue_list.description':
     'Open incidents past their due time, the most overdue first.',
   'dashboard_widget.pending_approvals': 'Pending approvals',
-  'dashboard_widget.pending_approvals.description': 'Approvals waiting for a decision.',
+  'dashboard_widget.pending_approvals.description':
+    'Service requests waiting for an approval decision.',
   'dashboard_widget.received_per_day': 'Received per day',
   'dashboard_widget.received_per_day.description': 'Incidents logged each day of the last 20 days.',
   'dashboard_widget.received_today': 'Received today',
@@ -123,18 +132,26 @@ export const en = {
   'dashboard_widget.resolution_by_priority': 'Resolution time by priority',
   'dashboard_widget.resolution_by_priority.description':
     'Average time to resolve, by priority, the last 30 days.',
+  'dashboard_widget.resolution_sla': 'Resolved on time',
+  'dashboard_widget.resolution_sla.description':
+    'Share of incidents resolved in the last 30 days within their resolution SLA.',
+  'dashboard_widget.resolution_sla_per_month': 'Resolution SLA per month',
+  'dashboard_widget.resolution_sla_per_month.description':
+    'Share of incidents resolved on time, month by month, over the last year.',
   'dashboard_widget.resolved_per_day': 'Resolved per day',
   'dashboard_widget.resolved_per_day.description':
     'Incidents resolved each day of the last 20 days.',
   'dashboard_widget.resolved_today': 'Resolved today',
   'dashboard_widget.resolved_today.description': 'Incidents resolved in the last 24 hours.',
   'dashboard_widget.sla_at_risk': 'SLA at risk',
-  'dashboard_widget.sla_at_risk.description': 'Incidents close to missing their service level.',
+  'dashboard_widget.sla_at_risk.description':
+    'Open incidents close to missing their service level.',
   'dashboard_widget.sla_breached': 'SLA breached',
-  'dashboard_widget.sla_breached.description': 'Incidents that missed their service level.',
+  'dashboard_widget.sla_breached.description':
+    'Open incidents that have missed their service level.',
   'dashboard_widget.sla_breaches_by_technician': 'SLA breaches by technician',
   'dashboard_widget.sla_breaches_by_technician.description':
-    'Missed service levels, by technician.',
+    'Incidents resolved in the last 30 days that missed their service level, by technician.',
   'dashboard_widget.time_to_resolve_30_days': 'Time to resolve (30 days)',
   'dashboard_widget.time_to_resolve_30_days.description':
     'Average time to resolve, paused time left out.',
@@ -185,6 +202,9 @@ export const en = {
   'dashboards.group_removed': 'Group removed',
   'dashboards.group_shared': 'Shared with me',
   'dashboards.group_shared_empty': 'Nobody has shared a dashboard with you yet.',
+  'dashboards.heatmap_blank': 'no figure',
+  'dashboards.heatmap_cell': '{{day}}, {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} by weekday and hour of the day',
   'dashboards.is_home': 'Your home',
   'dashboards.last_days_one': 'Last day',
   'dashboards.last_days_other': 'Last {{count}} days',
@@ -232,13 +252,16 @@ export const en = {
   'dashboards.trend_same': '{{delta}} from the period before',
   'dashboards.undo': 'Undo',
   'dashboards.unstar': 'Remove from favourites',
+  'dashboards.view_both': 'Chart and table',
   'dashboards.wider': 'Wider',
   'dashboards.wider_named': 'Wider: {{name}}',
   'dashboards.widget_failed': 'This widget could not be loaded.',
   'dashboards.widget_not_permitted':
     'Not available to you: this widget uses data your role does not show.',
+  'dashboards.widget_report_deleted': 'The report behind this widget has been deleted.',
   'dashboards.widget_title': 'Title',
   'dashboards.widget_unavailable': 'The report behind this widget is not available to you.',
+  'dashboards.widget_updated': '{{title}} updated',
   'dashboards.your_home': 'Your home',
   'errors.pdf_not_available': 'PDF export is not available on this server.',
   'measure.asset.book_value_total': 'Book value',
@@ -312,6 +335,9 @@ export const en = {
     'Incidents that are open or waiting: not yet resolved, closed or cancelled.',
   'measure.incident.overdue_count': 'Overdue',
   'measure.incident.overdue_count.help': 'Open records past their resolution due time.',
+  'measure.incident.p90_time_to_resolve': '90th percentile time to resolve',
+  'measure.incident.p90_time_to_resolve.help':
+    'The time within which 9 in 10 resolved incidents were resolved: calendar time from creation to resolution, minus time spent waiting.',
   'measure.incident.reassigned_count': 'Reassigned incidents',
   'measure.incident.reassigned_count.help':
     'Incidents moved to another group or technician at least once.',
@@ -357,6 +383,8 @@ export const en = {
   'measure.survey_invite.count': 'Surveys sent',
   'measure.survey_invite.count.help':
     'Every real survey sending that matches the filters (test sendings never count).',
+  'measure.survey_invite.response_rate': 'Response rate',
+  'measure.survey_invite.response_rate.help': 'Share of the surveys sent that were answered.',
   'measure.survey_response.count': 'Survey responses',
   'measure.survey_response.count.help':
     'Every answered survey that matches the filters. Never who answered.',
@@ -580,15 +608,17 @@ export const en = {
     'Service requests resolved each week, over six months.',
   'report.survey_answers_by_question': 'Survey answers by question',
   'report.survey_answers_by_question.description':
-    'Answers of the last 30 days to each survey question, by option. Written comments are not included.',
+    'Answers this month to each survey question, by option. Written comments are not included.',
   'report.survey_response_rate': 'Survey response rate',
   'report.survey_response_rate.description':
-    'Surveys sent in the last 30 days, answered and not answered, by survey. Test sendings are left out.',
+    'Surveys sent this month, answered and not answered, by survey. Test sendings are left out.',
   'report.survey_responses_by_level': 'Satisfaction by level',
   'report.survey_responses_by_level.description':
-    'Survey responses of the last 30 days by the level chosen, per survey. Never by person or record.',
+    'Survey responses this month by the level chosen, per survey. Never by person or record.',
   'report_bucket.age': 'By age',
   'report_bucket.day': 'By day',
+  'report_bucket.day_of_week': 'By day of the week',
+  'report_bucket.hour_of_day': 'By hour of the day',
   'report_bucket.month': 'By month',
   'report_bucket.quarter': 'By quarter',
   'report_bucket.week': 'By week',
@@ -599,6 +629,7 @@ export const en = {
   'report_chart.gauge': 'Gauge',
   'report_chart.kpi': 'Key figure',
   'report_chart.line': 'Line',
+  'report_chart.matrix': 'Matrix',
   'report_chart.stacked_bar': 'Stacked bar',
   'report_chart.table': 'Table',
   'report_export_content.records': 'Every record behind it',
@@ -645,11 +676,13 @@ export const en = {
   'report_field.product_type_id': 'Product type',
   'report_field.purchase_price': 'Purchase price',
   'report_field.purchase_tax': 'Purchase tax',
+  'report_field.record_type': 'Record type',
   'report_field.resolution_breached': 'Resolution overdue',
   'report_field.resolution_due_at': 'Resolve by',
   'report_field.resolution_sla_state': 'Resolution SLA',
   'report_field.sent_at': 'Sent',
   'report_field.serial_number': 'Serial number',
+  'report_field.sla_breach_reason_id': 'SLA breach reason',
   'report_field.sla_policy_id': 'SLA policy',
   'report_field.state_id': 'State',
   'report_field.status_category': 'State',
@@ -691,6 +724,8 @@ export const en = {
   'report_schedule_result.owner_not_allowed': 'Its owner may no longer schedule reports.',
   'report_schedule_result.paused_by_owner': 'Paused by its owner.',
   'report_schedule_result.pdf_not_available': 'PDF is not available on this server.',
+  'report_schedule_result.people_measures_not_permitted':
+    'Paused: the report shows figures about individual people, which its owner may no longer see.',
   'report_schedule_result.report_failed': 'The report could not be built.',
   'report_schedule_result.report_not_allowed': 'The recipient may not run this report.',
   'report_schedule_result.report_removed':
@@ -703,23 +738,49 @@ export const en = {
   'report_schedule_status.paused': 'Paused',
   'report_week_start.monday': 'Monday',
   'report_week_start.sunday': 'Sunday',
+  'reports.add_to_dashboard': 'Add to dashboard',
+  'reports.add_to_dashboard_none':
+    'There is no dashboard you can change. Create one under Dashboards first.',
+  'reports.add_to_dashboard_ok': 'Add',
+  'reports.add_to_dashboard_save_first':
+    'Save the report first: a dashboard shows the saved report.',
+  'reports.add_to_dashboard_size': 'Size',
+  'reports.add_to_dashboard_title': 'Add this report to a dashboard',
+  'reports.add_to_dashboard_which': 'Dashboard',
+  'reports.add_to_dashboard_widget_title': 'Widget title',
+  'reports.added_to_dashboard': 'Added to {{name}}.',
   'reports.all_records': 'All records in this report',
   'reports.applied_filters': 'Filters applied',
   'reports.as_of': 'Data as of {{time}}',
   'reports.bucket': 'Date grouping',
   'reports.cancel': 'Cancel',
   'reports.cannot_export': 'You need permission to export reports, and every filter needs a value.',
-  'reports.cannot_save': 'You need permission to create reports, and every filter needs a value.',
+  'reports.cannot_save_filter': 'Finish or remove the filters with no value to save this report.',
+  'reports.cannot_save_permission': 'You need permission to create reports to save one.',
+  'reports.cannot_save_refused': "This report can't be saved yet: {{reason}}",
   'reports.cannot_schedule':
     'You need permission to schedule reports, and every filter needs a value.',
   'reports.changed_from': 'Changed from {{name}}',
   'reports.changed_from_hint':
     'These changes are not saved. Reset to go back, or save them as your own report.',
   'reports.chart': 'Chart',
+  'reports.chart_role': 'Chart',
   'reports.chart_summary_one':
     'Chart of {{count}} group by {{field}}; the table below has the same numbers.',
   'reports.chart_summary_other':
     'Chart of {{count}} groups by {{field}}; the table below has the same numbers.',
+  'reports.column_down': 'Move {{name}} down',
+  'reports.column_group.custom': 'Custom fields',
+  'reports.column_group.dates': 'Dates',
+  'reports.column_group.people': 'People',
+  'reports.column_group.record': 'Record',
+  'reports.column_remove': 'Remove {{name}}',
+  'reports.column_up': 'Move {{name}} up',
+  'reports.columns': 'Columns',
+  'reports.columns_chosen': 'Shown, in this order',
+  'reports.columns_none_found': 'No column matches.',
+  'reports.columns_reset': 'Standard columns',
+  'reports.columns_search': 'Find a column',
   'reports.copy_of': 'Copy of {{name}}',
   'reports.create': 'Create',
   'reports.data_table': 'Show the numbers as a table',
@@ -789,11 +850,21 @@ export const en = {
   'reports.not_editable_hint':
     'Only its owner can change this report. Save it as your own to adjust it.',
   'reports.not_set': 'Not set',
+  'reports.open_dashboard': 'Open the dashboard',
   'reports.or': 'or',
+  'reports.others': 'Others',
+  'reports.page_next': 'Next page',
+  'reports.page_previous': 'Previous page',
   'reports.pause': 'Pause',
   'reports.pdf_records_cut':
     'Only the first 1,000 records are listed. Export to Excel or CSV for all of them.',
+  'reports.periods_capped':
+    'Periods with no records are shown as zero for the first {{periods}} periods only; narrow the dates to see them all.',
   'reports.quarter_of': 'Q{{quarter}} {{year}}',
+  'reports.records_total_capped_one': 'More than {{count}} record',
+  'reports.records_total_capped_other': 'More than {{count}} records',
+  'reports.records_total_one': '{{count}} record',
+  'reports.records_total_other': '{{count}} records',
   'reports.reset': 'Reset',
   'reports.resume': 'Resume',
   'reports.save': 'Save',
@@ -826,8 +897,14 @@ export const en = {
     'Everyone who can run reports will see it, each with the records they may see.',
   'reports.sheet_records': 'Records',
   'reports.sheet_summary': 'Summary',
+  'reports.show': 'Show',
   'reports.show_more': 'Show more',
+  'reports.show_records': 'Records',
+  'reports.show_summary': 'Summary',
+  'reports.small_groups_withheld':
+    'Some results are hidden to protect anonymous survey answers: a group shows only with at least {{minimum}} responses, and totals are hidden when they would reveal a hidden group.',
   'reports.star': 'Add to favourites',
+  'reports.subtotal': 'Subtotal',
   'reports.then_by': 'Then by',
   'reports.timeout_seconds': 'Time limit for a report on screen (seconds)',
   'reports.times_in': 'Times in {{zone}}',
@@ -852,4 +929,7 @@ export const en = {
   'widget_section.reports': 'Built-in reports',
   'widget_section.time': 'Time',
   'widget_section.trends': 'Trends',
+  'widget_size.l': 'Full width',
+  'widget_size.m': 'Medium',
+  'widget_size.s': 'Small',
 } as const;

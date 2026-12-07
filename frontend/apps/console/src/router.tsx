@@ -612,6 +612,13 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // WP-059a S4b (REQ-AI-033): what the AI did, for `ai.view_logs` holders.
+            path: 'ai/log',
+            lazy: async () => ({
+              Component: (await import('./pages/admin/AiLogPage')).AiLogPage,
+            }),
+          },
+          {
             path: 'api-keys',
             lazy: async () => ({
               Component: (await import('./pages/admin/ApiKeysPage')).ApiKeysPage,
@@ -662,6 +669,13 @@ export const routes: RouteObject[] = [
             lazy: async () => ({
               Component: (await import('./pages/admin/knowledge/KnowledgeSettingsPage'))
                 .KnowledgeSettingsPage,
+            }),
+          },
+          {
+            path: 'knowledge-import',
+            lazy: async () => ({
+              Component: (await import('./pages/admin/knowledge/KnowledgeImportPage'))
+                .KnowledgeImportPage,
             }),
           },
         ],

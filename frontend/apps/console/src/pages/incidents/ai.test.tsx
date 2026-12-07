@@ -25,10 +25,13 @@ const settings = (summaryOn: boolean): AiSettings => ({
   enabled: true,
   disabled_features: summaryOn ? [] : ['conversation_summary'],
   mask_local: false,
+  store_text: true,
   log_retention_days: 30,
   summary_sources: ['description', 'replies', 'public_notes'],
   version: 1,
-  features: [{ code: 'conversation_summary', area: 'summaries', enabled: summaryOn }],
+  features: [
+    { code: 'conversation_summary', area: 'summaries', enabled: summaryOn, input_limit: 24000 },
+  ],
   provider: { name: 'fake', model: 'qwen3-4b', external: false },
 });
 const NONE: AiSummary = {
@@ -37,6 +40,8 @@ const NONE: AiSummary = {
   made_at: null,
   stale: false,
   includes_private: false,
+  checked: true,
+  truncated: false,
   call_id: null,
   version: null,
 };
@@ -46,6 +51,8 @@ const MADE: AiSummary = {
   made_at: '2026-11-04T10:00:00Z',
   stale: true,
   includes_private: false,
+  checked: true,
+  truncated: false,
   call_id: '01900000-0000-7000-8000-00000000c001',
   version: 2,
 };
@@ -74,10 +81,26 @@ function record(summaryOn: boolean, summary: AiSummary, extra = {}) {
 }
 
 describe('the conversation summary card', () => {
+  it('WP-059a S2a: a summary of the newest part, not checked, says both (REQ-AI-017, 022)', async () => {
+    record(true, { ...MADE, stale: false, truncated: true, checked: false });
+    render(<App />);
+    expect((await screen.findByTestId('ai-summary-truncated')).textContent).toBe(
+      'Based on the most recent part',
+    );
+    expect(screen.getByTestId('ai-summary-not-checked').textContent).toBe(
+      'Not checked for harmful content',
+    );
+  });
+
   it('REQ-INC-137: offers to summarise, then shows the answer marked as AI-written', async () => {
     const fake = record(true, NONE, {
-      [`POST /api/v1/ai/summaries/incident/${ITEM.id}/refresh`]: {
-        body: { ...MADE, stale: false },
+      // Streamed (AI-quality PR 2): the words as they come, then the kept summary.
+      [`POST /api/v1/ai/summaries/incident/${ITEM.id}/refresh/stream`]: {
+        ndjson: [
+          { t: 'Outlook asks ' },
+          { t: 'again.' },
+          { done: true, summary: { ...MADE, stale: false } },
+        ],
       },
     });
     render(<App />);
@@ -88,7 +111,9 @@ describe('the conversation summary card', () => {
     await waitFor(() => {
       expect(screen.getByTestId('ai-summary-text').textContent).toContain('Outlook asks');
     });
-    expect(fake.find('POST', `/api/v1/ai/summaries/incident/${ITEM.id}/refresh`)).toHaveLength(1);
+    expect(
+      fake.find('POST', `/api/v1/ai/summaries/incident/${ITEM.id}/refresh/stream`),
+    ).toHaveLength(1);
     expect(screen.getByTestId('ai-summary').textContent).toContain('Written by AI (qwen3-4b)');
     // REQ-AI-047: the one shared notice, part of the answer's layout.
     expect(within(screen.getByTestId('ai-summary')).getByTestId('ai-notice').textContent).toBe(
@@ -97,9 +122,38 @@ describe('the conversation summary card', () => {
     expect(screen.queryByTestId('ai-summary-stale')).toBeNull();
   });
 
+  it('AI-quality PR 2: shows progress and a Stop button while the summary is written', async () => {
+    let finish: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    record(true, NONE, {
+      [`POST /api/v1/ai/summaries/incident/${ITEM.id}/refresh/stream`]: async () => {
+        await answered; // the model is still writing
+        return {
+          ndjson: [
+            { t: 'Outlook asks again.' },
+            { done: true, summary: { ...MADE, stale: false } },
+          ],
+        };
+      },
+    });
+    render(<App />);
+    await screen.findByTestId('ai-summary-empty');
+    fireEvent.click(screen.getByTestId('ai-summary-refresh'));
+    expect((await screen.findByTestId('ai-summary-waiting')).textContent).toContain('Writing');
+    expect(screen.getByTestId('ai-summary-stop').textContent).toContain('Stop');
+    expect(within(screen.getByTestId('ai-summary')).getByTestId('ai-notice')).toBeDefined();
+    finish();
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-summary-text').textContent).toContain('Outlook asks');
+    });
+    expect(screen.queryByTestId('ai-summary-stop')).toBeNull();
+  });
+
   it('QA9-F-01: nothing to summarise yet is said in the card, not lost', async () => {
     record(true, NONE, {
-      [`POST /api/v1/ai/summaries/incident/${ITEM.id}/refresh`]: {
+      [`POST /api/v1/ai/summaries/incident/${ITEM.id}/refresh/stream`]: {
         status: 422,
         body: problem(422, 'ai_summary_nothing'),
       },

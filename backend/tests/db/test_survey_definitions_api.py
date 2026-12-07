@@ -31,6 +31,7 @@ TABLES = (
     "survey_responses",
     "survey_answers",
     "survey_free_text",
+    "work_item_survey_settings",  # SV2 (0216, D-199)
 )
 
 
@@ -243,6 +244,10 @@ async def test_every_survey_table_is_isolated_by_rls(world: World, table: str) -
         " VALUES ($1, $2, $3, 'why', 'all good')",
         ids["text"], a.tenant, ids["response"],
     )  # fmt: skip
+    await world.sql(
+        "INSERT INTO work_item_survey_settings (tenant_id) VALUES ($1) ON CONFLICT DO NOTHING",
+        a.tenant,
+    )
     async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
         assert (await session.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one() > 0  # noqa: S608 - fixed table names
     async with world.app.state.db.tenant_session(TenantContext(b.tenant)) as session:

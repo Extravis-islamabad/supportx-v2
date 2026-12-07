@@ -52,6 +52,7 @@ from app.modules.assets.service import (
     erasure_mentions,
     notifications,
     person_data,
+    projection,
     reporting,
     type_tree,
 )
@@ -62,6 +63,7 @@ from app.modules.assets.service.assets import (
     assets_naming_vendor,
     count_managed_assets,
 )
+from app.modules.assets.service.bulk_jobs import WHEN_READ_ONLY as BULK_JOBS_READ_ONLY
 from app.modules.assets.service.bulk_jobs import run_asset_bulk_jobs
 from app.modules.assets.service.catalogue import CONFIGURE, DELETE, MANAGE, REINSTATE, VIEW
 from app.modules.assets.service.consumables import (
@@ -72,6 +74,7 @@ from app.modules.assets.service.consumables import (
 from app.modules.assets.service.disposals import register_disposal_guard, unregister_disposal_guard
 from app.modules.assets.service.file_access import FILE_ACCESS
 from app.modules.assets.service.handover import HANDED_OVER, AssetHandover, handover_asset
+from app.modules.assets.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.assets.service.imports import run_asset_imports
 from app.modules.assets.service.labels import on_label_requested
 from app.modules.assets.service.linked import (
@@ -82,6 +85,7 @@ from app.modules.assets.service.linked import (
     register_linked_records,
     unregister_linked_records,
 )
+from app.modules.assets.service.loans import WHEN_READ_ONLY as NOTICES_READ_ONLY
 from app.modules.assets.service.loans import loan_sweep, on_loan_guard
 from app.modules.assets.service.ownership import OWNER_SITE_CHANGED
 from app.modules.assets.service.realtime import CHANNELS, ROUTES
@@ -92,6 +96,8 @@ from app.modules.assets.service.refs import (
     can_see,
     email_includes_assets,
 )
+from app.modules.assets.service.scans import CLEANUP_WHEN_READ_ONLY as SCAN_CLEANUP_READ_ONLY
+from app.modules.assets.service.scans import OVERDUE_WHEN_READ_ONLY as OVERDUE_SCANS_READ_ONLY
 from app.modules.assets.service.scans import overdue_sweep, record_scan, scan_cleanup_sweep
 from app.modules.assets.service.sync_source import (
     SyncedAsset,
@@ -112,6 +118,7 @@ from app.modules.assets.service.ticket_access import (
     register_ticket_requesters,
     unregister_ticket_requesters,
 )
+from app.modules.assets.service.valuations import WHEN_READ_ONLY as VALUATIONS_READ_ONLY
 from app.modules.assets.service.valuations import valuation_sweep
 from app.modules.assets.service.views import LIST_SPECS
 from app.modules.procurement import register_vendor_usage
@@ -119,6 +126,7 @@ from app.shared.events import ConsumerSpec
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 from app.shared.list_settings import register_list
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 FEATURE = "assets"
 _NOT_OWN: tuple[Scope, ...] = ("all", "site", "group")
@@ -148,6 +156,7 @@ register_vendor_usage(assets_naming_vendor)
 # Assets in the reports library, with their states, product types and products named (lane C's
 # P6 review): at import, so the consumers worker that runs report exports has them too.
 reporting.register()
+projection.register()  # assets joinable in other modules' reports (ADR-056)
 access_criteria.register()  # what fine-grained access rules may narrow assets to (ADR-053)
 
 
@@ -192,27 +201,37 @@ module = ModuleSpec(
             event_types=("assets.label.requested",),
             handler=on_label_requested,
             ack_wait_seconds=600,
+            when_read_only=Keep("D-201: output someone asked for, like exports"),
         ),
         # REQ-AST-045: a work item raised with an asset adds a line to the asset's history.
         ConsumerSpec(
             name="assets__raised_from",
             event_types=("work_items.asset_link.changed",),
             handler=on_asset_link_changed,
+            when_read_only=Keep("D-201: consistency, the asset's history"),
         ),
     ],
     # Loan due and overdue, and warranty notices (REQ-AST-059), claimed once per tenant.
     schedules=[
-        ScheduleSpec("assets__notices", 60, loan_sweep),
+        ScheduleSpec("assets__notices", 60, loan_sweep, when_read_only=NOTICES_READ_ONLY),
         # Book values move with time (REQ-AST-037): each asset is valued once a day for reports;
         # hourly, so a day is never missed (each run values only what is not valued today).
-        ScheduleSpec("assets__valuations", 3600, valuation_sweep),
+        ScheduleSpec(
+            "assets__valuations", 3600, valuation_sweep, when_read_only=VALUATIONS_READ_ONLY
+        ),
         # Scan history past its retention, once a day (REQ-AST-054 AC2): the only hard delete.
-        ScheduleSpec("assets__scan_cleanup", 86400, scan_cleanup_sweep),
+        ScheduleSpec(
+            "assets__scan_cleanup", 86400, scan_cleanup_sweep, when_read_only=SCAN_CLEANUP_READ_ONLY
+        ),
         # The overdue-scan rule (REQ-AST-056), hourly: each run acts only on what is newly due.
-        ScheduleSpec("assets__overdue_scans", 3600, overdue_sweep),
+        ScheduleSpec(
+            "assets__overdue_scans", 3600, overdue_sweep, when_read_only=OVERDUE_SCANS_READ_ONLY
+        ),
         # WP-049b S4b: bulk jobs (REQ-AST-051) and imports (053), as work items' and people's.
-        ScheduleSpec("assets__bulk_jobs", 5, run_asset_bulk_jobs),
-        ScheduleSpec("assets__imports", 5, run_asset_imports),
+        ScheduleSpec(
+            "assets__bulk_jobs", 5, run_asset_bulk_jobs, when_read_only=BULK_JOBS_READ_ONLY
+        ),
+        ScheduleSpec("assets__imports", 5, run_asset_imports, when_read_only=IMPORTS_READ_ONLY),
     ],
     on_startup=[_startup],
     on_shutdown=[_shutdown],

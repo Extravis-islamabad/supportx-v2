@@ -48,6 +48,10 @@ from app.modules.integrations.service.secret_store import (
 )
 from app.shared.connectors.ports import ConnectorCategory
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
+
+# Read-only licences (ADR-055, D-201): what this module keeps running.
+_KEEP_DIRECTORY = Keep("D-201: directory sync keeps sign-in and leavers right")
 
 notifications.register()  # mail admins hear about failing mailboxes (WP-024 session 2)
 catalogue.register()  # mailboxes are the catalogue's first connectors (WP-040)
@@ -95,12 +99,26 @@ module = ModuleSpec(
         ),
     ),
     schedules=[
-        ScheduleSpec("integrations__mail_fetch", 60, fetch_schedule),
-        ScheduleSpec("integrations__connector_purge", 86400, runs.purge_schedule),
+        ScheduleSpec(
+            "integrations__mail_fetch",
+            60,
+            fetch_schedule,
+            when_read_only=Keep("D-201: inbound mail is intake"),
+        ),
+        ScheduleSpec(
+            "integrations__connector_purge",
+            86400,
+            runs.purge_schedule,
+            when_read_only=Keep("D-201: housekeeping keeps running"),
+        ),
         # Directory sync: every minute, each connector when due (every 30 minutes, D-118).
-        ScheduleSpec("integrations__directory_sync", 60, sync_schedule),
+        ScheduleSpec(
+            "integrations__directory_sync", 60, sync_schedule, when_read_only=_KEEP_DIRECTORY
+        ),
         # AD/LDAP: the people Keycloak imported, into SupportX when due (D-118).
-        ScheduleSpec("integrations__ldap_people", 60, ldap_people_schedule),
+        ScheduleSpec(
+            "integrations__ldap_people", 60, ldap_people_schedule, when_read_only=_KEEP_DIRECTORY
+        ),
     ],
     # AD/LDAP: the consumers worker writes each directory into Keycloak (WP-040, D-118).
     consumers=[LDAP_FEDERATION_APPLY],

@@ -17,6 +17,7 @@ export type DashboardHome = components['schemas']['HomeOut'];
 export type DashboardRecords = components['schemas']['RecordsSpec-Input'];
 export type WidgetCatalogue = components['schemas']['WidgetCatalogueOut'];
 export type WidgetCatalogueEntry = components['schemas']['WidgetCatalogueEntryOut'];
+export type WidgetAppendInput = components['schemas']['WidgetAppendIn'];
 
 /** In a widget filter value: the viewer (replace with their id before running). */
 export const DASHBOARD_ME = '@me';
@@ -91,6 +92,29 @@ export function useUpdateDashboard(ref: string) {
       ),
     onSuccess: (saved) => {
       queryClient.setQueryData(queryKeys.dashboards.detail(ref), saved);
+      changed();
+    },
+  });
+}
+
+/**
+ * Add a saved or built-in report to a dashboard you may edit, at the bottom (REQ-RPT-040).
+ * The server places it under a lock, so no If-Match; the dashboard's detail takes the result.
+ */
+export function useAppendWidget() {
+  const queryClient = useQueryClient();
+  const changed = useListChanged();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ ref, body, key }: { ref: string; body: WidgetAppendInput; key: string }) =>
+      call(
+        api.POST('/api/v1/dashboards/{ref}/widgets', {
+          params: { path: { ref }, header: { 'Idempotency-Key': key } },
+          body,
+        }),
+      ),
+    onSuccess: (saved, { ref }) => {
+      queryClient.setQueryData(queryKeys.dashboards.detail(ref), saved.dashboard);
       changed();
     },
   });

@@ -13,6 +13,10 @@ export const en = {
   'errors.action_link_sign_in_required': 'Sign in to approve or reject this request.',
   'errors.action_link_stale': 'The request changed since this link was sent. Open it in the app.',
   'errors.action_link_used': 'This link has already been used.',
+  'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
+  'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
+  'errors.ai_output_unsafe':
+    "The AI's answer was withheld: it did not pass the check for harmful content. Try again, or write it yourself.",
   'errors.alias_not_found': 'No record you can open has this number now.',
   'errors.already_known_error': '{{display_id}} is already a known error.',
   'errors.already_major': '{{display_id}} is already a major incident.',
@@ -99,16 +103,30 @@ export const en = {
     "This asset is retired or disposed, so it can't be handed over.",
   'errors.asset_has_components':
     'It has fitted components ({{count}}): detach them or dispose of them too.',
+  'errors.asset_import_cell_too_long': 'A cell in row {{detail}} is longer than 5,000 characters.',
   'errors.asset_import_exists': 'A record with this key already exists, and the import only adds.',
+  'errors.asset_import_file_empty': 'The file has no rows to import.',
   'errors.asset_import_file_not_readable': 'Use a CSV file or an Excel workbook ({{xlsx}}).',
   'errors.asset_import_file_not_utf8': 'Save the CSV file as UTF-8 and try again.',
   'errors.asset_import_file_too_large': 'The file is larger than {{max_mb}} MB.',
   'errors.asset_import_file_unsafe':
     'The workbook unpacks to far more than its size, so it was not opened.',
+  'errors.asset_import_mapping_columns':
+    'The file has {{expected}} columns, but {{found}} were matched. Choose the file again.',
+  'errors.asset_import_mapping_duplicate':
+    'Column {{column}} is matched to a field another column already fills.',
+  'errors.asset_import_mapping_invalid':
+    'The column matching could not be read. Match the columns again.',
+  'errors.asset_import_mapping_required': 'Match a column to each required field.',
+  'errors.asset_import_mapping_unknown_field':
+    'Column {{column}} is matched to a field this import cannot fill.',
   'errors.asset_import_match_invalid': 'This kind of file cannot be matched that way.',
+  'errors.asset_import_no_header': 'The first row must name the columns.',
   'errors.asset_import_no_match': 'No record matches this row, and the import only updates.',
   'errors.asset_import_not_checked': 'Only a checked file can be imported. Check it again.',
   'errors.asset_import_not_found': 'This import was not found.',
+  'errors.asset_import_too_many_columns': 'The file has more than 40 columns.',
+  'errors.asset_import_too_many_rows': 'More than {{max_rows}} rows. Split the file.',
   'errors.asset_label_job_not_found': "These labels don't exist, or someone else asked for them.",
   'errors.asset_label_job_not_ready': 'The labels are not ready to download.',
   'errors.asset_label_print_not_found': 'That print is no longer in the label history.',
@@ -124,12 +142,18 @@ export const en = {
   'errors.asset_link_exists': 'These two assets are already linked that way.',
   'errors.asset_link_not_found': 'That link no longer exists.',
   'errors.asset_loan_not_found': 'That loan is closed or no longer exists.',
-  'errors.asset_merge_booked': '{{asset}} is booked ahead. Cancel the booking before merging.',
+  'errors.asset_merge_booking_clash':
+    '{{asset}} is already booked from {{starts_at}} to {{ends_at}}, the same time as a loan or booking that would move to it. Change that booking before merging.',
+  'errors.asset_merge_both_on_loan':
+    '{{asset}} and {{merged}} are both on loan. Take one of them back before merging.',
+  'errors.asset_merge_loan_clash':
+    '{{asset}} is on loan {{loan}} until {{ends_at}}, the same time as a booking that would move to it. Change that booking or take the asset back before merging.',
   'errors.asset_merge_nested': 'One of these assets is fitted to the other. Take it out first.',
-  'errors.asset_merge_on_loan': '{{asset}} is on loan. Take it back before merging.',
   'errors.asset_merge_same': 'Choose two different assets.',
   'errors.asset_merge_site_not_managed':
     'You do not manage assets at both sites, so these cannot be merged.',
+  'errors.asset_merge_survivor_held':
+    '{{asset}} is already held by someone else. Take it back from them first, or keep the other asset.',
   'errors.asset_merged': 'This asset was merged into another one.',
   'errors.asset_move_not_allowed': "This asset can't move to that state from where it is now.",
   'errors.asset_move_not_allowed_through_ticket':
@@ -254,6 +278,8 @@ export const en = {
     'Changing the base currency needs a confirmation: amounts already recorded stay in the old one.',
   'errors.custom_field_entity_not_found':
     'Custom fields are not available for this kind of record.',
+  'errors.custom_field_in_automation':
+    "This field can't be made sensitive while automation uses it: {{names}} (in all {{total}}). Remove it from those rules first.",
   'errors.custom_field_in_use':
     'Records hold values in this field. Retire it to keep it on old records, or remove it: old values stay in the history.',
   'errors.custom_field_limit_reached':
@@ -355,6 +381,19 @@ export const en = {
   'errors.field.action_not_offered': 'This kind of record cannot take this action.',
   'errors.field.address_not_allowed':
     "This server address can't be used. Use the mail server's public name.",
+  'errors.field.ai_mask_pattern_backreference': 'Back-references such as \\1 are not allowed.',
+  'errors.field.ai_mask_pattern_empty': 'Enter a pattern.',
+  'errors.field.ai_mask_pattern_invalid': 'This is not a valid regular expression.',
+  'errors.field.ai_mask_pattern_matches_empty': 'The pattern must not match empty text.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'A repeated part cannot hold another repeat, a choice (|) or a group, such as (a+)+ or (a|b)+: it can be very slow.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'A counted repeat can be at most 64, such as {1,64}.',
+  'errors.field.ai_mask_pattern_too_long': 'A pattern can be at most 200 characters.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'Use at most one open-ended repeat (*, + or {n,}); give the others a limit, such as {1,20}.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'Look-behind and inline flags such as (?i) are not allowed.',
   'errors.field.already_has_parent': 'That incident already has a parent; remove it there first.',
   'errors.field.already_linked': 'These records are already linked.',
   'errors.field.announcement_message_required': 'Write the message people will see.',
@@ -422,8 +461,13 @@ export const en = {
   'errors.field.asset_type_not_consumable': 'Choose a consumable product type.',
   'errors.field.assignment_from_identity_provider':
     "This access comes from a group mapping. It changes when the person's group changes, or when an admin removes the mapping.",
+  'errors.field.audience_principal_unknown':
+    'This site, department, group, role or person no longer exists.',
+  'errors.field.audience_rule_duplicate': 'This rule is already in the list.',
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
+  'errors.field.automation_field_sealed':
+    "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',
@@ -434,6 +478,7 @@ export const en = {
   'errors.field.brand_image_too_small': 'This image is too small: at least 16 pixels on each side.',
   'errors.field.brand_image_unreadable':
     'This image cannot be read. Use a PNG, JPEG, WebP or ICO file.',
+  'errors.field.breach_reason_required': 'The SLA was breached: say why before resolving.',
   'errors.field.bucket_not_allowed': 'Only date fields can be grouped by day, week or month.',
   'errors.field.bucket_required':
     'Choose how to group the dates: by day, week, month, quarter, year or age.',
@@ -442,6 +487,12 @@ export const en = {
   'errors.field.cannot_link_itself': 'A record cannot be linked to itself.',
   'errors.field.cannot_merge_itself': 'A problem cannot be merged into itself.',
   'errors.field.cannot_see_record': 'This person cannot see this record, so they cannot follow it.',
+  'errors.field.catalog_item_limit_reached':
+    'You already asked for this within its limit ({{limit}} in {{days}} days): see {{earlier}}.',
+  'errors.field.catalog_item_limit_reached_unnamed':
+    "This item can't be requested for this person right now.",
+  'errors.field.catalog_item_not_for_person':
+    "This item isn't available to the person you're requesting for.",
   'errors.field.catalog_item_not_found': 'Choose an item from the catalog that is open to you.',
   'errors.field.catalog_item_not_requestable':
     'Choose a published service item that people can request.',
@@ -450,6 +501,8 @@ export const en = {
   'errors.field.category_loop':
     'A category cannot sit inside itself or one of its own subcategories.',
   'errors.field.category_not_found': 'This category does not exist.',
+  'errors.field.cell_does_not_match':
+    "This cell doesn't match the report's groupings. Open it again from the report.",
   'errors.field.certificate_key_mismatch': 'The private key does not belong to this certificate.',
   'errors.field.certificate_not_valid_now': 'The certificate has expired or is not valid yet.',
   'errors.field.certificate_unreadable': 'The certificate cannot be read: paste it in PEM format.',
@@ -467,6 +520,8 @@ export const en = {
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
   'errors.field.code_taken': 'Another one already uses this code.',
+  'errors.field.column_not_sortable':
+    "Records can't be sorted by this column, as it can hold several values.",
   'errors.field.comment_required': 'Add a comment: this item requires one.',
   'errors.field.condition_not_supported': 'Rules are not available for this permission yet.',
   'errors.field.confirm_name_mismatch': "Type the field's name exactly as it is shown.",
@@ -485,6 +540,8 @@ export const en = {
     'This kind of record has no types to limit a field to.',
   'errors.field.custom_field_sensitive_unsupported':
     'Fields of this kind of record cannot be marked sensitive.',
+  'errors.field.dashboard_full':
+    'This dashboard is full ({{max}} widgets). Remove one or choose another dashboard.',
   'errors.field.dashboard_not_shared': "Only a built-in or shared dashboard can be a role's home.",
   'errors.field.date_format_unknown': 'Choose a date format from the list.',
   'errors.field.date_in_future': 'Choose today or an earlier date.',
@@ -540,6 +597,7 @@ export const en = {
   'errors.field.end_before_start': 'The end date is before the start date.',
   'errors.field.end_or_duration_required': 'Enter an end time or a duration.',
   'errors.field.english_label_required': 'An English name is required.',
+  'errors.field.english_required': 'Give an English name at least.',
   'errors.field.english_text_required':
     'Add the English text: it is shown wherever no translation exists.',
   'errors.field.erasure_confirm_name_mismatch': "Type the person's name exactly as shown.",
@@ -603,6 +661,7 @@ export const en = {
     'Following groups works with OpenID Connect set-ups only for now.',
   'errors.field.incident_actual_only':
     'An incident records the downtime it caused: actual times only.',
+  'errors.field.invalid_cell_key': "This cell can't be opened. Open it again from the report.",
   'errors.field.invalid_choice': 'This is not one of the allowed values.',
   'errors.field.invalid_code': 'Use letters, digits, dots, dashes or underscores (up to 50).',
   'errors.field.invalid_colour': 'Choose a colour such as #1677ff.',
@@ -644,6 +703,8 @@ export const en = {
   'errors.field.kind_changed':
     "This question's kind changed. Past answers were given to the old kind.",
   'errors.field.languages_invalid': 'English is always offered; choose any of Arabic and Urdu too.',
+  'errors.field.last_breach_reason':
+    'This is the last reason offered while reasons are asked for: turn asking off first, or add another.',
   'errors.field.last_value': 'At least one value must stay in use.',
   'errors.field.level_does_nothing':
     'This level tells no one and does nothing. Add recipients or an action.',
@@ -665,6 +726,8 @@ export const en = {
   'errors.field.managed_by_directory': 'Your directory keeps this field. Change it there.',
   'errors.field.manager_loop':
     'This person already manages that manager (directly or through others).',
+  'errors.field.manager_not_changed':
+    'This person already has a different manager, so the one in the file was not set.',
   'errors.field.mapping_exists': 'That group is already mapped to this role or support group.',
   'errors.field.mapping_grants_privileged_access':
     'This would give administrator-level access from outside SupportX. Allow it in the group mapping settings first.',
@@ -674,6 +737,13 @@ export const en = {
   'errors.field.mapping_source_not_found':
     'That directory or single sign-on set-up no longer exists.',
   'errors.field.matrix_incomplete': 'Every impact and urgency pair needs a priority.',
+  'errors.field.matrix_needs_two_groupings':
+    'A matrix needs two groupings: one for its rows and one for its columns.',
+  'errors.field.matrix_no_limit':
+    "A matrix shows every row and column, so it can't keep only the top few.",
+  'errors.field.matrix_not_for_flow': "A flow report can't be shown as a matrix.",
+  'errors.field.matrix_too_wide':
+    'A matrix shows up to {{max}} columns. Swap its rows and columns, or narrow the filter.',
   'errors.field.measure_not_available': 'This measure is not available yet.',
   'errors.field.message_required': 'Write the message in English at least.',
   'errors.field.mfa_grace_out_of_range': 'Use between {{min}} and {{max}} days.',
@@ -685,6 +755,8 @@ export const en = {
   'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_link_template_invalid':
+    "Enter an address on this connection's MonetX (the same host and port), starting with https:// or http://, with no user name in it and only the placeholder shown.",
   'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
   'errors.field.monitoring_policy_template_required':
     'Choose the incident template before enabling the policy.',
@@ -700,6 +772,8 @@ export const en = {
   'errors.field.name_taken': 'Another one already uses this name.',
   'errors.field.needs_collapsible': 'Only a collapsible section can start closed.',
   'errors.field.needs_scheduled_start': 'A reminder before the start needs a scheduled start.',
+  'errors.field.no_breach_reasons':
+    'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
   'errors.field.not_a_field': 'This field does not exist for this type.',
@@ -865,6 +939,8 @@ export const en = {
     'At most three support accesses can be open at once. End one first.',
   'errors.field.support_ip_list_too_long': 'List at most 20 addresses or ranges.',
   'errors.field.support_text_too_long': 'This is too long.',
+  'errors.field.survey_dates_whole_weeks':
+    'Anonymous survey results count only finished weeks: filter dates by last week, this month or last month, and group dates by week, month, quarter or year. This week shows once it is over.',
   'errors.field.survey_definition_conflict':
     'Another enabled survey already serves this record type.',
   'errors.field.system_calendar_fixed':
@@ -937,6 +1013,7 @@ export const en = {
   'errors.field.unknown_reference': 'A person or group named here no longer exists.',
   'errors.field.unknown_role': 'This role does not exist here. Choose one from the list.',
   'errors.field.unknown_section': 'This form has no such section.',
+  'errors.field.unknown_site': 'Choose a site that exists and is in use.',
   'errors.field.unknown_sort_field': 'The list cannot be sorted by this field.',
   'errors.field.unknown_stage': 'This type has no such stage.',
   'errors.field.unknown_time_zone': 'Choose a time zone from the list.',
@@ -1033,6 +1110,8 @@ export const en = {
   'errors.invalid_choice': 'This value is not one of the choices.',
   'errors.invalid_cursor': 'This page link is no longer valid. Please reload the list.',
   'errors.invalid_date': 'Enter a date such as 2026-11-30.',
+  'errors.invalid_display_id': 'This is not an article ID such as KB-12.',
+  'errors.invalid_email': 'This is not an e-mail address.',
   'errors.invalid_etag':
     'The item version sent with this change is not valid. Reload and try again.',
   'errors.invalid_filter': 'The filter could not be applied. Check the highlighted condition.',
@@ -1080,6 +1159,16 @@ export const en = {
   'errors.kb_draft_exists': 'A draft in this language is already open. Continue that one.',
   'errors.kb_draft_in_review': 'This version is in review and cannot be changed now.',
   'errors.kb_draft_not_found': 'There is no draft of this article in that language.',
+  'errors.kb_import_file_not_readable': 'Use a {{csv}} or {{xlsx}} file.',
+  'errors.kb_import_file_purged':
+    'The file of this import was removed after 90 days. Upload it again.',
+  'errors.kb_import_file_too_large': 'The file is larger than {{max_mb}} MB.',
+  'errors.kb_import_no_match': 'No article has this ID.',
+  'errors.kb_import_not_checked': 'Only a finished dry run can be run.',
+  'errors.kb_import_not_found': 'This import does not exist.',
+  'errors.kb_import_not_yours': 'Only the person who checked this file can run it.',
+  'errors.kb_import_update_not_allowed':
+    'Updating is off for this import: leave the article ID empty.',
   'errors.kb_link_not_found': 'This link no longer exists.',
   'errors.kb_not_a_draft': 'Only a draft can be sent for review.',
   'errors.kb_not_in_review': 'This version is not waiting for review.',
@@ -1256,6 +1345,8 @@ export const en = {
   'errors.people_import_file_too_large': 'The file is larger than 5 MB.',
   'errors.people_import_file_unsafe':
     'The workbook was not opened: it unpacks to far more than its size.',
+  'errors.people_measures_not_permitted':
+    'This report shows figures about individual people, which are not available to you.',
   'errors.permission_denied': 'You do not have permission to do this.',
   'errors.person_already_erased': 'This person has been erased.',
   'errors.person_erasure_in_progress':
@@ -1307,6 +1398,7 @@ export const en = {
   'errors.repeat_hit_not_found': 'This set of repeated incidents no longer exists.',
   'errors.repeat_rule_not_found': 'This repeat incident rule no longer exists.',
   'errors.reply_template_not_found': 'This reply template no longer exists.',
+  'errors.report_deleted': 'This report has been deleted.',
   'errors.report_entity_not_found': 'There is nothing of this kind to report on.',
   'errors.report_export_not_found': 'This export does not exist or is not yours.',
   'errors.report_export_not_ready':
@@ -1424,6 +1516,7 @@ export const en = {
     "A new link can only be sent before the engineer's first sign-in, for access confirmed by e-mail.",
   'errors.support_sign_in_brokered':
     "An Extravis support account signs in with its own password and second step, never through your organisation's sign-in provider.",
+  'errors.survey_already_answered': 'This survey has already been answered. Thank you.',
   'errors.survey_anonymity_locked':
     'This survey promised its respondents anonymity, so it stays anonymous.',
   'errors.survey_definition_conflict':
@@ -1431,9 +1524,15 @@ export const en = {
   'errors.survey_definition_not_found': 'This survey does not exist or you cannot see it.',
   'errors.survey_draft_exists':
     'This survey already has a draft open. Continue editing that draft.',
+  'errors.survey_expired': 'This survey has closed.',
+  'errors.survey_invite_not_found':
+    'This survey link does not work. It may have been answered already.',
   'errors.survey_no_draft': 'This survey has no open draft. Open one to make changes.',
   'errors.survey_not_published': 'Publish this survey before enabling it.',
   'errors.survey_retired': 'This survey is retired and can no longer change.',
+  'errors.survey_test_mail_off': 'Outgoing mail is not set up, so a test cannot be sent.',
+  'errors.survey_test_no_address': 'Your account has no email address to send the test to.',
+  'errors.survey_test_not_published': 'Publish this survey before sending a test.',
   'errors.survey_version_not_found': 'This version of the survey does not exist.',
   'errors.survivor_is_a_child':
     '{{display_id}} is a child of another incident, so it cannot take children.',
@@ -1461,15 +1560,20 @@ export const en = {
   'errors.timer_running': 'Your timer is already running on this record.',
   'errors.too_many_favourites': 'You can star up to {{max}} reports.',
   'errors.too_many_files': 'Too many files at once: at most {{max}}.',
+  'errors.too_many_keywords': 'Use at most 30 keywords.',
   'errors.too_many_moves': 'A life cycle can have at most {{max}} moves.',
   'errors.too_many_reminders':
     'The approvers of this request have already been reminded {{max}} times.',
   'errors.too_many_rules': 'At most {{max}} rules per record type.',
+  'errors.topic_name_too_long': 'A topic name is longer than 120 characters.',
+  'errors.topic_path_empty_part': 'The topic path has an empty part between slashes.',
+  'errors.topic_too_deep': 'Topics can be at most 6 levels deep.',
   'errors.transition_condition_not_met':
     'This status change is not available to you on this record now.',
   'errors.transition_not_allowed': 'This status change is not available to you on this record.',
   'errors.transition_not_found': 'That status change is not part of the life cycle.',
   'errors.unauthenticated': 'Please sign in to continue.',
+  'errors.unknown_article_type': 'This article type does not exist or is retired.',
   'errors.unknown_record_type': 'Automation is not available for this kind of record.',
   'errors.unsupported_media_type': 'This file or content type is not supported.',
   'errors.user_disabled': 'Your account has been disabled. Please contact your administrator.',
@@ -1477,6 +1581,7 @@ export const en = {
     'Another account in your organisation already uses this email address.',
   'errors.user_not_found': 'The user was not found.',
   'errors.validation_failed': 'Some fields need your attention.',
+  'errors.value_too_long': 'This value is too long.',
   'errors.vendor_in_use': 'Records still name this vendor ({{used}}). Make it inactive instead.',
   'errors.vendor_not_found': 'This vendor no longer exists.',
   'errors.vendor_support_drafts_only':

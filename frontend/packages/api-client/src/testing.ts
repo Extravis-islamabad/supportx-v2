@@ -22,6 +22,7 @@ type Grant = [
 ];
 
 const TECHNICIAN: Grant[] = [
+  ['ai.use_writing', 'all'], // REQ-AI-028: the built-in technician role's AI access
   ['integrations.view', 'all'],
   ['profile.edit', 'own'],
   ['users.view', 'all'],
@@ -393,10 +394,15 @@ export interface RecordedCall {
   url: URL;
   headers: Headers;
   body: unknown;
+  /** The request's abort signal: a test can see a superseded request was cancelled. */
+  signal: AbortSignal;
 }
 
 export type FakeReply =
-  { status?: number; body?: unknown; headers?: Record<string, string> } | 'network-error';
+  | { status?: number; body?: unknown; headers?: Record<string, string> }
+  // A streamed AI answer (AI-quality PR 2): one JSON object a line.
+  | { ndjson: unknown[] }
+  | 'network-error';
 export type FakeRoute = FakeReply | ((call: RecordedCall) => FakeReply | Promise<FakeReply>);
 
 /**
@@ -416,6 +422,7 @@ export function fakeApi(routes: Record<string, FakeRoute>) {
       url,
       headers: request.headers,
       body: text === '' ? undefined : (JSON.parse(text) as unknown),
+      signal: init?.signal ?? request.signal,
     };
     calls.push(call);
     const route = routes[`${request.method} ${url.pathname}`];
@@ -423,6 +430,13 @@ export function fakeApi(routes: Record<string, FakeRoute>) {
     if (reply === 'network-error') throw new TypeError('Failed to fetch');
     if (reply === undefined) {
       return new Response(JSON.stringify(problem(404, 'not_found')), { status: 404 });
+    }
+    if ('ndjson' in reply) {
+      const lines = reply.ndjson.map((line) => JSON.stringify(line)).join('\n') + '\n';
+      return new Response(lines, {
+        status: 200,
+        headers: { 'Content-Type': 'application/x-ndjson', 'X-Request-ID': 'req-0001' },
+      });
     }
     const status = reply.status ?? 200;
     const body = status === 204 || reply.body === undefined ? null : JSON.stringify(reply.body);

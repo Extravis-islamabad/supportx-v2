@@ -118,6 +118,12 @@ ignore_missing_imports = true
 module = ["barcode", "barcode.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# PyYAML comes with pre-commit (dev group) and ships no type hints; only the chart tests read
+# rendered manifests with it (tests/test_chart_*.py, WP-014b), never app code.
+module = ["yaml"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests", "app"]

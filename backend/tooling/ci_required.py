@@ -45,6 +45,80 @@ SECURITY = re.compile(
     r"|mobile/pnpm-lock\.yaml$)"
     r"|(^|/)bff/|(^|/)package\.json$"
 )
+# What changes the deployment and its images (Cluster: images, k3d smoke, k3d HA smoke; CI's pdf
+# image), so those run on a PR only when one of these changed (the CI-load fix, Haider
+# 2026-12-03). Not only deploy/: a new dependency, an entrypoint or the licence core is exactly
+# what breaks an image (lane B's review).
+DEPLOYMENT = re.compile(
+    r"^(deploy/|\.dockerignore$|Makefile$|licence-core/"
+    r"|\.github/workflows/cluster\.yml$|\.github/actions/"
+    r"|backend/pyproject\.toml$|backend/uv\.lock$|backend/app/main\.py$|backend/workers/"
+    r"|frontend/pnpm-lock\.yaml$|frontend/pnpm-workspace\.yaml$)"
+    r"|(^|/)[^/]*Dockerfile[^/]*$|^frontend/(.*/)?package\.json$"
+)
+# CI's `valkey failover` (the chart's Valkey and Sentinel scripts): the deployment, plus the
+# backend code that talks to Valkey and keeps sessions in it.
+VALKEY = re.compile(
+    r"^(backend/app/core/valkey\.py$|backend/app/modules/identity_access/infra/store\.py$"
+    r"|backend/app/modules/identity_access/service/session_keys\.py$|backend/tests/ha/"
+    r"|\.github/workflows/ci\.yml$)"
+)
+# Sign-in, sessions and tenancy end to end (Stack smoke's core profile and e2e run on a PR only
+# when one of these changed). The back end, the BFF, the Keycloak realm and tooling, and the
+# front ends' and mobile app's sign-in and session code (lane B's review). The Sign-in journeys
+# check (signin.yml) still runs on every non-docs PR and in the queue.
+SIGN_IN = re.compile(
+    r"^(backend/app/modules/identity_access/|backend/app/core/(recent_auth|tenancy|config)\.py$"
+    r"|backend/tooling/keycloak[^/]*\.py$|deploy/helm/supportx/files/keycloak/"
+    r"|deploy/helm/supportx/templates/keycloak[^/]*$|deploy/compose/|Makefile$"
+    r"|\.github/workflows/stack-smoke\.yml$|\.github/workflows/signin\.yml$"
+    r"|frontend/packages/api-client/src/(client|session)\.ts$"
+    r"|frontend/packages/ui/src/(SessionGate|DevSignInPage|SignedInSessionsCard)\.tsx$"
+    r"|frontend/packages/ui/src/(devSignIn\.ts$|reauth/)"
+    r"|frontend/apps/(console|portal)/src/(App|main|router)\.tsx$"
+    r"|frontend/e2e/tests/(login|sign-in-security|confirm-identity|sso)\.spec\.ts$"
+    r"|mobile/src/(auth|session)\.ts$|mobile/app/signin\.tsx$|mobile/src/screens/SignInScreen\.tsx$)"
+    r"|(^|/)bff/"
+)
+
+# The console and portal journeys end to end (D-206, Haider 2026-12-04, option C): Stack smoke's
+# core profile and e2e also run on a ready PR that changes the front ends' or their shared
+# packages' sources, or the e2e journeys themselves. Unit tests alone don't need them. Stack
+# smoke stays a check that is not required, and the queue rule is unchanged.
+UI = re.compile(
+    r"^frontend/(apps/(console|portal)/src/"
+    r"|packages/(ui|api-client|realtime|forms|flow|charts)/src/|e2e/)"
+)
+UNIT_TEST = re.compile(r"\.test\.tsx?$")
+# The tests that validate committed files under docs/, by the paths each one reads. Docs-only
+# changes skip the backend shards, on a PR and in a docs-only queue group alike, so `backend
+# paths` runs these itself: on a PR the ones its docs changes reach, everywhere else all of them
+# (#707 merged a malformed progress-log entry and every later queue group failed on main).
+# tests/test_ci_required_jobs.py fails when a top-level test reading docs/ is missing here.
+DOCS_TESTS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(r"^docs/(decisions/|progress-log/|lanes/|(DECISIONS|PROGRESS|LANES)\.md$)"),
+        "tests/test_docs_entries.py",
+    ),
+    (re.compile(r"^docs/architecture/event-schemas\.json$"), "tests/test_event_schemas.py"),
+    (
+        re.compile(r"^docs/architecture/openapi-accepted-breaks\.json$"),
+        "tests/test_openapi_diff.py",
+    ),
+    (re.compile(r"^docs/security/route-permissions\.md$"), "tests/test_route_permission_map.py"),
+    (re.compile(r"^docs/api/keys\.md$"), "tests/test_gitleaks_rules.py"),
+    (re.compile(r"^docs/brand/"), "tests/test_brand_assets.py"),
+    (re.compile(r"^docs/dev-setup\.md$"), "tests/test_qa_wp035.py"),
+)
+
+
+def docs_tests(paths: Sequence[str] | None) -> list[str]:
+    """The docs-validating test files `paths` reach (None: unknown, which means all of them)."""
+    if paths is None or len(paths) >= MAX_FILES:
+        return sorted({test for _, test in DOCS_TESTS})
+    return sorted({test for rule, test in DOCS_TESTS if any(rule.match(p) for p in paths)})
+
+
 # The pull request files API lists at most 3000 files (the compare API 300): a change that big,
 # or an unknown list, needs everything.
 MAX_FILES = 3000
@@ -57,6 +131,11 @@ class Required:
 
     backend_tests: bool  # every selected backend shard (all 8 on a full run)
     security_scan: bool  # Semgrep, the dependency audit and Trivy
+    # Not required checks: what a PR's optional heavy jobs need (the CI-load fix).
+    deployment: bool = True  # Cluster's images, k3d smoke and HA smoke; CI's pdf image
+    valkey: bool = True  # CI's valkey failover
+    sign_in: bool = True  # Stack smoke's core profile and e2e
+    ui: bool = True  # the same, for the front ends' journeys (D-206)
 
 
 EVERYTHING = Required(backend_tests=True, security_scan=True)
@@ -72,7 +151,55 @@ def required_jobs(paths: Sequence[str] | None) -> Required:
     # mobile/, so the frontend and the mobile app are scanned too; Semgrep ran on every ready PR
     # before this gate (lane C's #693 review). Any heavy path needs the scans.
     security = bool(heavy)
-    return Required(backend_tests=backend, security_scan=security)
+    deployment = any(DEPLOYMENT.match(p) for p in heavy)
+    return Required(
+        backend_tests=backend,
+        security_scan=security,
+        deployment=deployment,
+        valkey=deployment or any(VALKEY.match(p) for p in heavy),
+        sign_in=any(SIGN_IN.match(p) for p in heavy),
+        ui=any(UI.match(p) and not UNIT_TEST.search(p) for p in heavy),
+    )
+
+
+@dataclass(frozen=True)
+class Expected:
+    """What one run is expected to do: the CI-load fix's table (tests/test_ci_required_jobs.py).
+
+    `shards`: "all" (every one of the 8), "selection" (the PR's test selection) or "none".
+    The merge queue, nightly and manual runs are always full: whatever the paths, every shard
+    and every scan. (A docs-only queue group's shards skip their test steps; its docs are
+    tested by the docs checks in `backend paths` instead, DOCS_TESTS.)
+    A PR runs its selection; its subset is never the last test before a merge,
+    because a merge only happens through the queue.
+    """
+
+    shards: str
+    security_scan: bool
+    deployment: bool
+    valkey: bool
+    sign_in: bool
+    ui: bool
+
+
+def expected_work(event: str, paths: Sequence[str] | None, *, full_label: bool) -> Expected:
+    """The work `event` must do for `paths` (None: unknown, which means everything)."""
+    if event != "pull_request":
+        return Expected(
+            "all", security_scan=True, deployment=True, valkey=True, sign_in=True, ui=True
+        )
+    needed = required_jobs(paths)
+    shards = "all" if full_label else ("selection" if needed.backend_tests else "none")
+    if full_label and not needed.backend_tests:
+        shards = "all"  # the label asks for everything
+    return Expected(
+        shards,
+        security_scan=needed.security_scan,
+        deployment=needed.deployment or full_label,
+        valkey=needed.valkey or full_label,
+        sign_in=needed.sign_in or full_label,
+        ui=needed.ui or full_label,
+    )
 
 
 @dataclass(frozen=True)
@@ -107,7 +234,10 @@ def backend_gate(run: BackendRun) -> list[str]:
     if run.pdf not in ("success", "skipped"):  # pdf runs nightly, manually and with full-ci
         errors.append(f"pdf (worker image): {run.pdf}")
     if run.paths_job != "success":
-        errors.append(f"backend paths: {run.paths_job} (the shards' decision is unknown)")
+        errors.append(
+            f"backend paths: {run.paths_job} "
+            "(the shards' decision is unknown, or the docs checks failed)"
+        )
     full = run.event != "pull_request" or run.full_live
     if full and (run.shards != str(ALL_SHARDS) or run.partial):
         errors.append(
@@ -202,6 +332,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     paths = commands.add_parser("paths", help="print the needed work as key=value lines")
     paths.add_argument("--changed", required=True, help="file with one changed path a line")
 
+    docs = commands.add_parser(
+        "docs-tests", help="print the docs-validating test files (no --changed: all of them)"
+    )
+    docs.add_argument("--changed", default="", help="file with one changed path a line")
+
     backend = commands.add_parser("backend-gate", help="decide the required backend check")
     backend.add_argument("--event", required=True)
     backend.add_argument("--draft-live", required=True)
@@ -232,6 +367,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         needed = required_jobs(_read_paths(args.changed))
         sys.stdout.write(f"backend_tests={str(needed.backend_tests).lower()}\n")
         sys.stdout.write(f"security_scan={str(needed.security_scan).lower()}\n")
+        sys.stdout.write(f"deployment={str(needed.deployment).lower()}\n")
+        sys.stdout.write(f"valkey={str(needed.valkey).lower()}\n")
+        sys.stdout.write(f"sign_in={str(needed.sign_in).lower()}\n")
+        sys.stdout.write(f"ui={str(needed.ui).lower()}\n")
+        return 0
+    if args.command == "docs-tests":
+        sys.stdout.write(" ".join(docs_tests(_read_paths(args.changed))) + "\n")
         return 0
     if args.command == "backend-gate":
         return _report(

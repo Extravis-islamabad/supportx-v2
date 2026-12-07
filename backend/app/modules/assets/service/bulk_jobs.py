@@ -8,6 +8,10 @@ life cycle, disposed read-only, D-157 money, licence slot, If-Match on the versi
 in its own savepoint: an asset that refuses is skipped with the reason code, never forced and
 never silently left out. Delete is the trash (soft delete); nothing here deletes a row.
 
+"Select all N" (R1): instead of picked IDs, a job may be asked for every asset the list shows for
+its filter, search, view and tree node (`matching_ids`). They are resolved once, at the start,
+through the list's own builder and frozen on the job like picked IDs; the rest is the same path.
+
 Each asset's history names the job (`field_changes.batch_id`). Progress goes to the requester's
 personal channel after every batch; the job and its per-asset results stay readable after.
 """
@@ -17,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, date, datetime
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -35,15 +39,18 @@ from app.modules.assets.domain.batch import (
     bulk_change_problems,
 )
 from app.modules.assets.domain.catalogue import Problem
+from app.modules.assets.domain.views import AssetView
 from app.modules.assets.events import AssetBulkJobProgressed
 from app.modules.assets.infra.models import Asset, AssetBulkJob
 from app.modules.assets.service import assets as records
-from app.modules.assets.service import moves, ownership
+from app.modules.assets.service import moves, ownership, views
 from app.modules.assets.service.assets import DELETE, MANAGE, _refuse, _require, _visible
 from app.modules.identity_access import Subject, subject_for
+from app.shared.api.listing import TOTAL_CAP, ListQuery, order_by
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Source, in_batch
+from app.shared.tenants import PausedCategory, ReadOnlyRefused, Refuse, each_tenant
 
 log = get_logger(__name__)
 
@@ -58,6 +65,48 @@ def _clean_changes(action: AssetBulkAction, changes: Mapping[str, Any]) -> dict[
     _refuse(bulk_change_problems(action, changes))
     # JSON as stored: IDs and dates as text, as the single-asset calls are given them.
     return {k: (str(v) if isinstance(v, uuid.UUID) else v) for k, v in changes.items()}
+
+
+async def matching_ids(  # noqa: PLR0913 - the list's query, explicit
+    session: AsyncSession,
+    subject: Subject,
+    query: ListQuery,
+    *,
+    search: str | None,
+    view: AssetView | None,
+    product_type: uuid.UUID | None,
+    picked: Sequence[uuid.UUID] = (),
+) -> list[uuid.UUID]:
+    """Every asset the list shows for this query ("select all N"), in the list's order.
+
+    Through the list's own builder (`views.listed`: the caller's scope and ADR-053 rules, the
+    view, the tree node, the search) and its own filter and sort, never a query of its own. More
+    than MAX_BULK is refused with how many matched (`count`, capped as the list's total is), never
+    cut short: the person narrows the list instead. Picked IDs as well are refused (`picked`):
+    the request means one or the other.
+    """
+    _require(subject, MANAGE)
+    if picked:
+        _refuse([Problem("asset_ids", "not_allowed")])
+    statement = (
+        await views.listed(
+            session, subject, search=search, view=view, product_type=product_type, trash=False
+        )
+    ).where(query.where)
+    found = list(
+        await session.scalars(
+            statement.with_only_columns(Asset.id)
+            .order_by(*order_by(query.sort))
+            .limit(MAX_BULK + 1)
+        )
+    )
+    if len(found) > MAX_BULK:
+        capped = statement.with_only_columns(Asset.id).limit(TOTAL_CAP).subquery()
+        count = int(await session.scalar(select(func.count()).select_from(capped)) or 0)
+        raise ValidationFailed(code=BULK_TOO_MANY, params={"max": MAX_BULK, "count": count})
+    if not found:
+        _refuse([Problem("asset_ids", "required")])  # nothing matches: nothing to queue
+    return found
 
 
 async def start(  # noqa: PLR0913 - the job's inputs, explicit
@@ -145,12 +194,22 @@ async def _progress(session: AsyncSession, found: AssetBulkJob) -> None:
 # --- the worker -----------------------------------------------------------------------------------
 
 
+# ADR-055 (D-201): a job asked for while the licence is read-only is refused, item by item, with
+# `read_only_mode` (labelled), and can be asked for again after a restore.
+WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
+
+
 async def run_asset_bulk_jobs(database: Database, settings: Settings) -> None:
     """Schedule: every tenant's queued jobs (and any a stopped run left running), oldest first."""
     del settings
-    async with database.platform_session() as session:
-        tenants = list((await session.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for turn in each_tenant(
+        database, purpose="assets__bulk_jobs", when_read_only=WHEN_READ_ONLY
+    ):
+        tenant = turn.tenant_id
+        if not turn.writable:
+            while (ref := await _next(database, tenant)) is not None:
+                await _refuse_read_only(database, tenant, ref, turn.refusal())
+            continue
         while (ref := await _next(database, tenant)) is not None:
             try:
                 await _run(database, tenant, ref)
@@ -312,6 +371,40 @@ def _values(changes: Mapping[str, Any]) -> dict[str, Any]:
         else:
             values[name] = value
     return values
+
+
+async def _refuse_read_only(
+    database: Database,
+    tenant: uuid.UUID,
+    ref: tuple[uuid.UUID, uuid.UUID],
+    refusal: ReadOnlyRefused,
+) -> None:
+    """A read-only tenant's job: each item not yet done is skipped with the refusal; it fails."""
+    async with database.tenant_session(TenantContext(tenant, ref[1])) as session:
+        found = await session.get(AssetBulkJob, ref[0], with_for_update=True)
+        if found is None or found.status in {AssetBulkStatus.DONE, AssetBulkStatus.FAILED}:
+            return
+        results = list(found.results)
+        seen = {str(r.get("id")) for r in results}
+        for item in found.asset_ids:
+            if str(item) in seen:
+                continue
+            results.append(
+                {
+                    "id": str(item),
+                    "tag": None,
+                    "outcome": AssetBulkOutcome.SKIPPED,
+                    "code": refusal.code,
+                    "params": refusal.params,
+                }
+            )
+            found.skipped_count += 1
+            found.processed += 1
+        found.results = results
+        found.status = AssetBulkStatus.FAILED.value
+        found.finished_at = datetime.now(UTC)
+        found.version += 1
+        await _progress(session, found)
 
 
 async def _finish(

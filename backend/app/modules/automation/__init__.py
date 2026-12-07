@@ -17,6 +17,7 @@ Public interface: `register_record_type(RecordType(...))`; inside a save
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
+from app.modules import metadata
 from app.modules.automation.api.routes import router
 from app.modules.automation.api.workflows import router as workflows_router
 from app.modules.automation.domain.assignment import AssignmentChoice, RoutingChoice
@@ -37,6 +38,7 @@ from app.modules.automation.events import (
 from app.modules.automation.infra import models as _models  # noqa: F401 - registers the tables
 from app.modules.automation.service import (
     person_data,
+    sealed_fields,
     workflow_events,
     workflow_jobs,
     workflow_scheduler,
@@ -60,6 +62,7 @@ from app.modules.automation.service.functions import (
     FunctionRunner,
     register_function_runner,
 )
+from app.modules.automation.service.jobs import WHEN_READ_ONLY as PURGE_RUNS_READ_ONLY
 from app.modules.automation.service.jobs import purge_runs
 from app.modules.automation.service.realtime import CHANNELS, ROUTES
 from app.modules.automation.service.registry import (
@@ -87,7 +90,9 @@ from app.modules.automation.service.transitions import list_settings as transiti
 from app.modules.automation.service.transitions import refusal as transition_refusal
 from app.modules.automation.service.triggers import TRIGGER_EVENT_TYPES, on_record_event
 from app.modules.automation.service.usage import register_usage_checks
+from app.modules.automation.service.workflow_events import WHEN_READ_ONLY as WORKFLOW_WAKE_READ_ONLY
 from app.modules.automation.service.workflow_events import command_finished
+from app.modules.automation.service.workflow_jobs import WHEN_READ_ONLY as WORKFLOW_JOBS_READ_ONLY
 from app.modules.automation.service.workflow_runtime import (
     start_workflow,
     wait_kind,
@@ -95,6 +100,7 @@ from app.modules.automation.service.workflow_runtime import (
 )
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import PausedCategory, Skip
 
 FEATURE = "incident"  # rules work on incidents first; other types join with their modules
 
@@ -120,6 +126,10 @@ register_usage_checks()
 
 # Automation's slice of a person's erasure (ADR-052): at import.
 person_data.register()
+sealed_report = sealed_fields.report  # the one-off report of definitions naming sealed fields
+SealedReference = sealed_fields.SealedReference
+# Option A (2026-12-06): a field automation names is never sealed (see sealed_fields).
+metadata.register_field_users(sealed_fields.field_users)
 
 module = ModuleSpec(
     name="automation",
@@ -135,6 +145,7 @@ module = ModuleSpec(
             name="automation__triggers",
             event_types=TRIGGER_EVENT_TYPES,
             handler=on_record_event,
+            when_read_only=Skip(PausedCategory.AUTOMATIONS),
         ),
         # An instance that moved on wakes its Temporal waker (off without Temporal).
         workflow_scheduler.SCHEDULER,
@@ -143,32 +154,48 @@ module = ModuleSpec(
             name="automation__workflow_events",
             event_types=TRIGGER_EVENT_TYPES,
             handler=workflow_events.on_record_event,
+            when_read_only=Skip(PausedCategory.AUTOMATIONS),
         ),
         # A webhook node's call, sent by the worker through the guarded client (ADR-043 §8).
         ConsumerSpec(
             name="automation__workflow_webhooks",
             event_types=(WorkflowWebhookRequested.event_type,),
             handler=workflow_events.on_webhook_requested,
+            when_read_only=Skip(PausedCategory.AUTOMATIONS),
         ),
         # A function node's request, run by the worker through the runner port (§6.7).
         ConsumerSpec(
             name="automation__workflow_functions",
             event_types=(WorkflowFunctionRequested.event_type,),
             handler=workflow_events.on_function_requested,
+            when_read_only=Skip(PausedCategory.AUTOMATIONS),
         ),
         # A command decided later (an approval node) continues its node (REQ-WF-014).
         ConsumerSpec(
             name="automation__workflow_commands",
             event_types=(WorkflowCommandFinished.event_type,),
             handler=workflow_events.on_command_finished,
+            when_read_only=Skip(PausedCategory.AUTOMATIONS),
         ),
     ],
     schedules=[
-        ScheduleSpec("automation__purge_runs", 3600, purge_runs),
+        ScheduleSpec(
+            "automation__purge_runs", 3600, purge_runs, when_read_only=PURGE_RUNS_READ_ONLY
+        ),
         # Due workflow timers, the net beneath Temporal's waker (ADR-043 §5).
-        ScheduleSpec("automation__workflow_wake", 60, workflow_events.wake_due),
+        ScheduleSpec(
+            "automation__workflow_wake",
+            60,
+            workflow_events.wake_due,
+            when_read_only=WORKFLOW_WAKE_READ_ONLY,
+        ),
         # Bulk retry and cancel of instances (WP-048b S3b, REQ-WF-025 AC2).
-        ScheduleSpec("automation__workflow_jobs", 5, workflow_jobs.run_jobs),
+        ScheduleSpec(
+            "automation__workflow_jobs",
+            5,
+            workflow_jobs.run_jobs,
+            when_read_only=WORKFLOW_JOBS_READ_ONLY,
+        ),
     ],
 )
 
@@ -199,6 +226,7 @@ __all__ = [
     "RuleField",
     "RulesOutcome",
     "RulesRun",
+    "SealedReference",
     "TemplateCheck",
     "TraceLine",
     "TransitionAudience",
@@ -216,6 +244,7 @@ __all__ = [
     "register_record_type",
     "route_record",
     "run_business_rules",
+    "sealed_report",
     "start_workflow",
     "step_owner",
     "transition_audience",

@@ -6,15 +6,22 @@ it groups by that are this module's records (states, product types, products) ar
 resolvers registered here, in the reader's language, for report files and e-mails (rule d).
 Registered when the module is imported: the consumers worker runs report exports without
 startup hooks.
+
+Custom fields (REQ-AST-004 AC3): the tenant's live custom asset fields are fields of the source,
+as on the list. A choice groups by its admin label, yes/no by Yes and No, a person by their name
+(an asset's person field gives holdings, not performance: people.NOT_ABOUT_PEOPLE). A field that
+is sensitive or whose values are not all plain (sealed at rest, ADR-050) is never a field and is
+named in `withheld`, so a definition using one is refused as not permitted, as for CIs.
 """
 
 import uuid
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import FromClause, Table, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules import metadata
 from app.modules.assets.infra.models import (
     Asset,
     AssetProduct,
@@ -23,8 +30,11 @@ from app.modules.assets.infra.models import (
     AssetValuation,
 )
 from app.modules.assets.service.assets import ASSET_FIELDS, VIEW, VIEW_FINANCIALS, staff_rows
+from app.modules.assets.service.assets import ENTITY as FIELDS_ENTITY  # the custom-field entity
+from app.modules.assets.service.projection import TYPE_TREE_TABLE
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
+from app.shared.labels import label
 from app.shared.reporting import (
     Dimension,
     DimensionKind,
@@ -75,6 +85,11 @@ MONEY_DIMENSIONS: Mapping[str, Dimension] = {
     "purchase_tax": Dimension(_D.NUMBER),
 }
 FREE_TEXT = ("cost_centre", "gl_code")
+# Reports run as supportx_report, which may not read `asset_product_types`: an ADR-053 type
+# rule's subtree reads the tree view (0234) instead. Only here; the list keeps the table.
+REPORT_TABLES: Mapping[Table, FromClause] = {
+    AssetProductType.__table__: TYPE_TREE_TABLE,  # type: ignore[dict-item]  # a mapped class's __table__ is its Table
+}
 
 
 def fields_for(subject: Subject) -> tuple[ResourceFields, Mapping[str, Dimension]]:
@@ -88,6 +103,26 @@ def fields_for(subject: Subject) -> tuple[ResourceFields, Mapping[str, Dimension
         default_sort=ASSET_FIELDS.default_sort,
     )
     return fields, {**DIMENSIONS, **MONEY_DIMENSIONS}
+
+
+def custom_dimension(field: FilterField) -> Dimension | None:
+    """How a custom field groups: choice, yes/no and person; multi-choice and the rest do not."""
+    if field.type == FieldType.ENUM and not field.array:
+        return Dimension(_D.ADMIN_CODE)
+    if field.type == FieldType.BOOLEAN:
+        return Dimension(_D.BOOLEAN)
+    if field.type == FieldType.UUID:  # a person: the only custom field holding an ID
+        return Dimension(_D.REFERENCE, reference="user")
+    return None
+
+
+async def not_plain(session: AsyncSession) -> frozenset[str]:
+    """Custom asset fields marked sensitive or not all plain at rest: never in a report."""
+    return frozenset(
+        f"custom.{mark.key}"
+        for mark in await metadata.field_marks(session, FIELDS_ENTITY, retired=True)
+        if mark.sensitive or mark.seal_state != metadata.PLAIN
+    )
 
 
 class AssetSource:
@@ -109,17 +144,34 @@ class AssetSource:
         return VIEW
 
     async def source(self, session: AsyncSession, subject: Any) -> ReportingSource:  # noqa: ANN401 - Subject; the port is typed for shared code
-        """Assets as `subject` may list them, with the list's filter fields."""
-        del session
+        """Assets as `subject` may list them, with the list's filter fields (custom ones too)."""
         if not isinstance(subject, Subject):
             raise TypeError(subject)
-        fields, dimensions = fields_for(subject)
+        own, own_dimensions = fields_for(subject)
+        withheld = await not_plain(session)
+        custom = {
+            name: field
+            for name, field in (
+                await metadata.filter_fields(session, FIELDS_ENTITY, "assets")
+            ).items()
+            if name not in withheld
+        }
+        dimensions = dict(own_dimensions)
+        for name, field in custom.items():
+            if (dimension := custom_dimension(field)) is not None:
+                dimensions[name] = dimension
         return ReportingSource(
             entity=ENTITY,
-            rows=staff_rows(subject),
-            fields=fields,
+            rows=staff_rows(subject, on=REPORT_TABLES),
+            fields=ResourceFields(
+                name=own.name,
+                fields={**own.fields, **custom},
+                id_column=own.id_column,
+                default_sort=own.default_sort,
+            ),
             dimensions=dimensions,
             list_path="assets",
+            withheld=withheld,
         )
 
 
@@ -183,24 +235,62 @@ async def as_typed(
     return {value: value for value in values}
 
 
+async def custom_choice_names(
+    session: AsyncSession, values: Sequence[str], language: str, field: str
+) -> Mapping[str, str]:
+    """Choice labels of one custom asset field ("custom.<key>"); retired ones say so."""
+    definition = (await metadata.definitions(session, FIELDS_ENTITY)).get(
+        field.removeprefix("custom.")
+    )
+    if definition is None:
+        return {}
+    wanted = set(values)
+    out: dict[str, str] = {}
+    for choice in definition.choices:
+        if choice.code not in wanted:
+            continue
+        name = choice.labels.get(language) or choice.labels.get("en")
+        if name:
+            out[choice.code] = (
+                label("custom_fields.retired_value", language, name=name)
+                if choice.retired
+                else name
+            )
+    return out
+
+
+async def custom_field_names(
+    session: AsyncSession, values: Sequence[str], language: str, field: str
+) -> Mapping[str, str]:
+    """Every custom asset field's name ("custom.<key>"), retired ones too (old reports)."""
+    del values, field
+    out: dict[str, str] = {}
+    for mark in await metadata.field_marks(session, FIELDS_ENTITY, retired=True):
+        name = mark.labels.get(language) or mark.labels.get("en")
+        if name:
+            out[f"custom.{mark.key}"] = name
+    return out
+
+
+_RESOLVERS = {
+    "asset_state": state_names,
+    "asset_product_type": product_type_names,
+    "asset_product": product_names,
+    **{f"{ENTITY}.{field}": as_typed for field in FREE_TEXT},
+    f"{ENTITY}.custom": custom_choice_names,
+    f"{ENTITY}.custom_field": custom_field_names,
+}
+
+
 def register() -> None:
     """Make assets reportable and their values nameable (at import)."""
     register_source(AssetSource())
-    register_names("asset_state", state_names)
-    register_names("asset_product_type", product_type_names)
-    register_names("asset_product", product_names)
-    for field in FREE_TEXT:
-        register_names(f"{ENTITY}.{field}", as_typed)
+    for kind, resolver in _RESOLVERS.items():
+        register_names(kind, resolver)
 
 
 def unregister() -> None:
     """Undo `register` (tests)."""
     unregister_source(ENTITY)
-    for kind in (
-        "asset_state",
-        "asset_product_type",
-        "asset_product",
-        "asset.cost_centre",
-        "asset.gl_code",
-    ):
+    for kind in _RESOLVERS:
         unregister_names(kind)

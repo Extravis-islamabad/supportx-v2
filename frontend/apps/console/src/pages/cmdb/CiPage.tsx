@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
+  monitoringKeys,
   queryKeys,
   useChangeCiType,
   useCi,
@@ -15,16 +16,19 @@ import {
   useCopyCi,
   useCustomFields,
   useDeleteCi,
+  useMonetxLinks,
   useUpdateCi,
   ApiError,
   type Ci,
 } from '@supportx/api-client';
 import { applyServerErrors, useForm, zodResolver } from '@supportx/forms';
 import { useListFormat } from '@supportx/labels';
-import { useRecordChannel } from '@supportx/realtime';
+import { refreshQueries, useRecordChannel, useTenantChannel } from '@supportx/realtime';
 import {
   ConflictDialog,
   HeaderActions,
+  MonetxLink,
+  isSafeExternalUrl,
   NoAccess,
   NotInPlan,
   PropertiesPanel,
@@ -61,6 +65,9 @@ import { VersionsTab } from './map/VersionsTab';
 import { nameOf, typeTree } from './names';
 import { refText } from './refNames';
 import { SourceLabel } from './SourceLabel';
+import { CiHealthChip } from './health/CiHealthChip';
+import { healthShown } from './health/words';
+import { useLiveCiHealth } from './health/useLiveCiHealth';
 
 // The record's tabs (template A): its details and history, its map (WP-053 S2) and its versions.
 const TABS = ['details', 'map', 'impact', 'downtimes', 'associations', 'versions'] as const;
@@ -100,9 +107,13 @@ export function CiPage() {
     id,
     (message) => {
       if (message.covered === true) return; // a refresh: `covers` refetched every one
+      // Its health from MonetX changed (REQ-CMDB-012): only the health is read again.
+      const fields = message.fields ?? [];
+      if (fields.includes('health')) refreshQueries(queryClient, monitoringKeys.health);
+      if (fields.length > 0 && fields.every((f) => f === 'health')) return;
       for (const key of shown) void queryClient.invalidateQueries({ queryKey: key });
     },
-    { covers: shown },
+    { covers: [...shown, monitoringKeys.health] },
   );
   if (!has('cmdb')) return <NotInPlan titleKey="nav.cmdb" isAdmin={isAdmin} />;
   if (!can('cmdb.view')) return <NoAccess titleKey="nav.cmdb" />;
@@ -136,6 +147,19 @@ function CiRecord({ ci }: { ci: Ci }) {
   const [merging, setMerging] = useState(false);
   const [raising, setRaising] = useState<RaiseKind>();
   const { can } = useAccess();
+  const queryClient = useQueryClient();
+  // REQ-INT-047: the same device in MonetX, only when the server returns a link (AC2). A changed
+  // template or device mapping is heard on the tenant channel and the link refetches.
+  const monetx = useMonetxLinks({ ciIds: [ci.id] });
+  const monetxUrl = monetx.data?.cis[ci.id];
+  useTenantChannel(
+    (event) => {
+      if (event.type === 'monitoring.connections_changed') {
+        refreshQueries(queryClient, monitoringKeys.allLinks);
+      }
+    },
+    { covers: [monitoringKeys.allLinks] },
+  );
   // The CI as it read when the edit began: its version is the one the save sends (If-Match).
   const [opened, setOpened] = useState<Ci>(ci);
   const conflict = useConflict();
@@ -150,6 +174,9 @@ function CiRecord({ ci }: { ci: Ci }) {
   const typeOf = types.data?.items.find((x) => x.id === ci.type_id);
   const stateOf = states.data?.items.find((x) => x.id === ci.state_id);
   const dateTime = useDateTime();
+  // Its live health from MonetX (REQ-CMDB-012); the record channel above says when it changed.
+  const healthIds = useMemo(() => [ci.id], [ci.id]);
+  const health = useLiveCiHealth(healthIds, { listen: false });
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
   const tab: TabKey = TABS.find((key) => key === asked) ?? 'details';
@@ -215,6 +242,16 @@ function CiRecord({ ci }: { ci: Ci }) {
           typeLabel={typeOf === undefined ? undefined : nameOf(t, locale, typeOf, 'cmdb_ci_type')}
           displayId={ci.display_id}
           title={ci.name}
+          tags={
+            // Nothing for a CI MonetX doesn't watch: no empty chips row.
+            health.unavailable || healthShown(health.byId.get(ci.id)) ? (
+              <CiHealthChip
+                health={health.byId.get(ci.id)}
+                unavailable={health.unavailable}
+                focusable
+              />
+            ) : undefined
+          }
           meta={[t(`cmdb_ci_source.${ci.source}`)]}
         />
       }
@@ -236,6 +273,24 @@ function CiRecord({ ci }: { ci: Ci }) {
                 {t('actions.edit')}
               </WriteButton>
             ) : undefined
+          }
+          buttons={
+            monetxUrl === undefined || !isSafeExternalUrl(monetxUrl)
+              ? []
+              : [
+                  {
+                    key: 'monetx',
+                    node: <MonetxLink url={monetxUrl} testId="ci-monetx-link" />,
+                    overflow: {
+                      key: 'monetx',
+                      label: t('monitoring.open_in_monetx'),
+                      testId: 'ci-monetx-link-more',
+                      onClick: () => {
+                        window.open(monetxUrl, '_blank', 'noopener,noreferrer');
+                      },
+                    },
+                  },
+                ]
           }
           more={[
             // Raise a work item about this CI (WP-053 S5c; REQ-CMDB-019): only the kinds the

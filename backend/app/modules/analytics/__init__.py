@@ -20,6 +20,7 @@ from app.core.database import Database
 from app.core.modules import ModuleSpec
 from app.modules.analytics.api.dashboards import router as dashboards_router
 from app.modules.analytics.api.routes import REPORTING_DB_STATE, SLOTS_STATE, router
+from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
 from app.modules.analytics.events import EVENTS
 from app.modules.analytics.service import (
     capabilities,
@@ -27,6 +28,7 @@ from app.modules.analytics.service import (
     person_data,
     schedule_notifications,
 )
+from app.modules.analytics.service import schedules as schedules_service
 from app.modules.analytics.service.exports import EXPORT
 from app.modules.analytics.service.jobs import (
     on_email_requested,
@@ -41,6 +43,7 @@ from app.modules.analytics.service.schedules import SCHEDULE, due_sweep
 from app.modules.identity_access import subject_for
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep, PausedCategory, Skip
 
 _NOT_OWN: tuple[Scope, ...] = ("all", "site", "group")
 _OWN: tuple[Scope, ...] = ("own",)
@@ -83,6 +86,14 @@ PERMISSIONS = (
     PermissionSpec(dashboards.SHARE, None, ("all",), defaults=(("service_desk_manager", "all"),)),
     PermissionSpec(dashboards.MANAGE_DEFAULTS, None, ("all",)),
     PermissionSpec("config.reports", None, ("all",)),
+    # REQ-DSH-040: measures about one named person (SLA, times, outcomes per technician).
+    # Group managers for their own groups' records by default; everyone sees their own.
+    PermissionSpec(
+        VIEW_PEOPLE_MEASURES,
+        None,
+        ("all", "group"),
+        defaults=(("service_desk_manager", "group"),),
+    ),
 )
 
 
@@ -114,12 +125,16 @@ module = ModuleSpec(
             event_types=("analytics.report_export.requested",),
             handler=on_export_requested,
             ack_wait_seconds=900,
+            # Read-only users "can view and export their data" (architecture.md §13): an export a
+            # person asked for runs (the coordinator, D-201); only scheduled reports pause.
+            when_read_only=Keep("D-201: viewing and exporting keep running"),
         ),
         ConsumerSpec(
             name="analytics__report_schedule",
             event_types=("analytics.report_schedule.due",),
             handler=on_schedule_due,
             ack_wait_seconds=900,
+            when_read_only=Skip(PausedCategory.REPORTS),  # D-201: scheduled reports pause
         ),
         # A report emailed now (REQ-RPT-057): the same per-recipient sending as a schedule's run.
         ConsumerSpec(
@@ -127,12 +142,29 @@ module = ModuleSpec(
             event_types=("analytics.report_email.requested",),
             handler=on_email_requested,
             ack_wait_seconds=900,
+            when_read_only=Skip(PausedCategory.REPORTS),  # D-201: reports pause
         ),
     ],
     schedules=[
-        ScheduleSpec("analytics__report_schedules", 60, due_sweep),
+        ScheduleSpec(
+            "analytics__report_schedules",
+            60,
+            due_sweep,
+            when_read_only=schedules_service.SCHEDULES_WHEN_READ_ONLY,
+        ),
+        ScheduleSpec(
+            "analytics__exports_stalled",
+            60,
+            schedules_service.stalled_sweep,
+            when_read_only=schedules_service.STALLED_WHEN_READ_ONLY,
+        ),
         # The worker says it can make PDFs; the export dialog offers PDF only then (QA6-RPT-01).
-        ScheduleSpec("analytics__pdf_heartbeat", 60, capabilities.pdf_heartbeat),
+        ScheduleSpec(
+            "analytics__pdf_heartbeat",
+            60,
+            capabilities.pdf_heartbeat,
+            when_read_only=Keep("D-201: housekeeping keeps running"),
+        ),
     ],
     on_startup=[_startup],
     on_shutdown=[_shutdown],

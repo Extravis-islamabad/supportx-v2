@@ -1,0 +1,724 @@
+---
+# Source: supportx-monitoring/templates/networkpolicies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: supportx-monitoring-default-deny-ingress
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: network
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+
+---
+# Source: supportx-monitoring/templates/networkpolicies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: supportx-monitoring-victoria-metrics-ingress
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: network
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: supportx-monitoring
+      app.kubernetes.io/instance: supportx-monitoring
+      app.kubernetes.io/component: victoria-metrics
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - {port: 8428, protocol: TCP}
+
+---
+# Source: supportx-monitoring/templates/networkpolicies.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: supportx-monitoring-egress
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: network
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        - ipBlock: {cidr: "10.0.0.10/32"}
+      ports:
+        - {protocol: TCP, port: 6443}
+    # This namespace's own pods (vmalert and Alertmanager later).
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: supportx
+      ports:
+        - {protocol: TCP, port: 9464}
+        - {protocol: TCP, port: 9000}
+        - {protocol: TCP, port: 9187}
+        - {protocol: TCP, port: 7777}
+        - {protocol: TCP, port: 9121}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - {protocol: TCP, port: 8080}
+
+---
+# Source: supportx-monitoring/templates/rbac.yaml
+# VictoriaMetrics' service account. It discovers scrape targets through the Kubernetes API, so
+# its token is mounted; it may only read pods, endpoints and services, and only in the scraped
+# namespaces (a Role in each, never a ClusterRole).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: supportx-monitoring-victoria-metrics
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+automountServiceAccountToken: true
+
+---
+# Source: supportx-monitoring/templates/configmap-rules.yaml
+# The alert rules (files/rules/*.yaml, Prometheus rule-group format), shipped as data. NOTHING
+# EVALUATES THEM YET: rule evaluation (vmalert) and notification (Alertmanager) wait for the
+# product owner's answers (A1, A3; values.yaml). Copied verbatim, never through Helm's template
+# engine, so the rules' own {{ $labels }} templates stay as written.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supportx-monitoring-rules
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: alert-rules
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+data:
+  supportx-api.yaml: |
+    # SupportX API (WP-014b). Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+    # Metrics: `up` from the scrape (job "supportx", component from the pod label) and the API's
+    # OpenTelemetry HTTP histogram, http_server_duration_milliseconds (opentelemetry-instrumentation-
+    # fastapi, old semantic conventions; backend/app/core/telemetry.py), served on 9464.
+    groups:
+      - name: supportx-api
+        rules:
+          - alert: SupportXApiDown
+            expr: |
+              sum(up{job="supportx", component="api"}) == 0
+                or absent(up{job="supportx", component="api"})
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: No SupportX API pod has answered a scrape for 5 minutes.
+              description: The console, the portal and every integration are down.
+              runbook_url: docs/runbooks/alerts.md#supportxapidown
+          - alert: Api5xxRatio
+            expr: |
+              sum(rate(http_server_duration_milliseconds_count{job="supportx", component="api", http_status_code=~"5.."}[5m]))
+                / sum(rate(http_server_duration_milliseconds_count{job="supportx", component="api"}[5m]))
+                > 0.05
+              and sum(rate(http_server_duration_milliseconds_count{job="supportx", component="api"}[5m])) > 0.1
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: More than 5% of API requests have failed with a server error for 10 minutes.
+              description: "{{ $value | humanizePercentage }} of API requests return 5xx."
+              runbook_url: docs/runbooks/alerts.md#api5xxratio
+  supportx-data.yaml: |
+    # SupportX data stores: PostgreSQL (CloudNativePG) and Valkey (WP-014b).
+    # Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+    # CloudNativePG 1.30 default monitoring queries (cnpg_pg_replication_lag, cnpg_pg_stat_archiver_*);
+    # redis_exporter 1.79 (redis_up, redis_memory_used_bytes, redis_memory_max_bytes).
+    groups:
+      - name: supportx-data
+        rules:
+          - alert: PgReplicationLag
+            expr: max by (namespace, pod) (cnpg_pg_replication_lag) > 30
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: A PostgreSQL standby is more than 30 seconds behind the primary.
+              description: "{{ $labels.pod }} is {{ $value | humanizeDuration }} behind. A failover now would lose that much."
+              runbook_url: docs/runbooks/alerts.md#pgreplicationlag
+          - alert: PgArchiveFailing
+            expr: |
+              max by (namespace, pod) (cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time) > 1
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: PostgreSQL cannot archive its WAL to the backup store.
+              description: "{{ $labels.pod }}: the last WAL archive attempt failed. Point-in-time recovery is not possible past the last success, and WAL piles up on disk."
+              runbook_url: docs/runbooks/alerts.md#pgarchivefailing
+          - alert: ValkeyMemory
+            expr: max by (namespace, pod) (redis_memory_used_bytes / (redis_memory_max_bytes > 0)) > 0.85
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: Valkey is using more than 85% of its memory limit.
+              description: "{{ $labels.pod }} at {{ $value | humanizePercentage }}. At 100% writes fail (noeviction): sign-ins and sessions stop."
+              runbook_url: docs/runbooks/alerts.md#valkeymemory
+          - alert: ValkeyDown
+            # Both profiles export (single-node: the bundled chart's sidecar; HA: valkeyHa.exporter),
+            # so no Valkey target at all is an outage too, or the exporter is gone.
+            expr: |
+              redis_up == 0
+                or up{job="valkey"} == 0
+                or absent(redis_up{job="valkey"})
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: Valkey is down or unreachable.
+              description: "{{ $labels.pod }}: Valkey has not answered for 2 minutes. Sessions, sign-ins and rate limits fail."
+              runbook_url: docs/runbooks/alerts.md#valkeydown
+  supportx-events.yaml: |
+    # SupportX events: outbox, relay, consumers, realtime fan-out and NATS JetStream (WP-014b).
+    # Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+    # Worker metrics: backend/workers/metrics.py (OpenTelemetry names as the Prometheus exporter
+    # writes them). NATS: prometheus-nats-exporter 0.20.2 run with -prefix=nats -varz -jsz=all.
+    groups:
+      - name: supportx-events
+        rules:
+          - alert: OutboxBacklog
+            expr: max(supportx_outbox_oldest_unpublished_age_seconds) > 300
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: The oldest unpublished outbox event is more than 5 minutes old.
+              description: "Oldest unpublished event: {{ $value | humanizeDuration }}. Live updates, notifications and automation are delayed."
+              runbook_url: docs/runbooks/alerts.md#outboxbacklog
+          - alert: RelayPublishFailures
+            expr: sum by (namespace, pod) (rate(supportx_relay_publish_failures_total[5m])) > 0
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: The outbox relay has failed to publish to NATS for 10 minutes.
+              description: "{{ $labels.pod }} keeps failing to publish events (they stay in the outbox)."
+              runbook_url: docs/runbooks/alerts.md#relaypublishfailures
+          - alert: ConsumerLag
+            expr: max by (consumer) (supportx_consumer_lag) > 1000
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: An event consumer is more than 1,000 messages behind for 15 minutes.
+              description: "Consumer {{ $labels.consumer }} has {{ $value }} messages waiting."
+              runbook_url: docs/runbooks/alerts.md#consumerlag
+          - alert: DlqMessages
+            expr: max(supportx_dlq_messages) > 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: Events are in the dead-letter queue.
+              description: "{{ $value }} events gave up after their retries and wait in the dead-letter queue."
+              runbook_url: docs/runbooks/alerts.md#dlqmessages
+          - alert: FanoutDropped
+            expr: sum(increase(supportx_realtime_dropped_total[15m])) > 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: The realtime fan-out has dropped live updates in the last 15 minutes.
+              description: "{{ $value }} updates were replaced by list refreshes (a tenant's backlog limit was reached)."
+              runbook_url: docs/runbooks/alerts.md#fanoutdropped
+          - alert: NatsDown
+            # The exporter is a sidecar in the NATS pod: its scrape failing, or answering without the
+            # server's varz, both mean the NATS server is unreachable.
+            expr: |
+              up{job="nats"} == 0
+                or (up{job="nats"} == 1 unless on (namespace, pod) nats_varz_connections)
+                or absent(up{job="nats"})
+            for: 2m
+            labels:
+              severity: critical
+            annotations:
+              summary: A NATS server is down or unreachable.
+              description: "{{ $labels.pod }}: no NATS server metrics for 2 minutes. Events stop flowing."
+              runbook_url: docs/runbooks/alerts.md#natsdown
+          - alert: JetStreamPending
+            expr: max by (stream_name, consumer_name) (nats_consumer_num_pending) > 10000
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: A JetStream consumer has more than 10,000 pending messages for 15 minutes.
+              description: "{{ $labels.stream_name }}/{{ $labels.consumer_name }}: {{ $value }} pending."
+              runbook_url: docs/runbooks/alerts.md#jetstreampending
+  supportx-identity.yaml: |
+    # SupportX identity: Keycloak reachability, the BFF's breaker and the sign-in address job
+    # (WP-014b, ADR-051, D-190). Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+    # supportx_ready_degraded{dependency} (system/service/readiness.py) and
+    # supportx_bff_backchannel_breaker_open (identity_access/infra/breaker.py) are set by the API;
+    # supportx_sign_in_addresses_failing_tenants by the consumers worker (workers/metrics.py).
+    groups:
+      - name: supportx-identity
+        rules:
+          - alert: KeycloakDegraded
+            expr: supportx_ready_degraded{dependency="keycloak"} == 1
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: The API cannot reach Keycloak for 5 minutes.
+              description: "{{ $labels.pod }} reports Keycloak unreachable. Existing sessions keep working; new sign-ins fail."
+              runbook_url: docs/runbooks/alerts.md#keycloakdegraded
+          - alert: BffBreakerOpen
+            # Paired with KeycloakDegraded: the breaker stays open after Keycloak returns until the next
+            # sign-in proves it, so on its own it would keep firing on a quiet night.
+            expr: |
+              supportx_bff_backchannel_breaker_open == 1
+                and on (namespace, pod) supportx_ready_degraded{dependency="keycloak"} == 1
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: The sign-in back-channel to Keycloak is failing fast while Keycloak is unreachable.
+              description: "{{ $labels.pod }}: sign-in, token refresh and sign-out calls are refused at once."
+              runbook_url: docs/runbooks/alerts.md#bffbreakeropen
+          - alert: SignInAddressesFailing
+            expr: max(supportx_sign_in_addresses_failing_tenants) > 0
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: Some tenants' sign-in addresses cannot be registered in Keycloak.
+              description: "{{ $value }} tenants failed several runs in a row. Sign-in from their own addresses fails."
+              runbook_url: docs/runbooks/alerts.md#signinaddressesfailing
+  supportx-platform.yaml: |
+    # Platform: the alerting pipeline itself and the scrape targets (WP-014b).
+    # Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+    groups:
+      - name: supportx-platform
+        rules:
+          - alert: Watchdog
+            # Always fires. Once Alertmanager exists (A1) it is routed to a dead man's switch: if it
+            # stops arriving, the alerting pipeline itself is broken.
+            expr: vector(1)
+            labels:
+              severity: warning
+            annotations:
+              summary: The alerting pipeline is working (this alert always fires).
+              runbook_url: docs/runbooks/alerts.md#watchdog
+          - alert: TargetDown
+            expr: |
+              100 * (count by (job, namespace) (up == 0) / count by (job, namespace) (up)) > 10
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: More than 10% of a scrape job's targets are down.
+              description: "{{ $value | humanize }}% of {{ $labels.job }} targets in {{ $labels.namespace }} are not answering."
+              runbook_url: docs/runbooks/alerts.md#targetdown
+          - alert: AuditVerificationFailure
+            # Global-meter counters reach /metrics since #763 (WP-014b). A failed verification means
+            # an audit chain (a tenant's, or the platform's, ADR-054) no longer verifies: treat it as
+            # possible tampering until shown otherwise.
+            # The counters' series appear only at a failure (labelled by problem), and Prometheus's
+            # increase() misses a series' first sample, so each label set that is new within the
+            # hour fires on its own, compared series by series BEFORE any sum (lane A's #764
+            # review: a new problem type must fire even while an older one exists). The increase()
+            # terms catch repeat failures on series that already existed.
+            expr: |
+              count(supportx_audit_verification_failures_total
+                    unless supportx_audit_verification_failures_total offset 1h) > 0
+                or count(supportx_audit_platform_verification_failures_total
+                    unless supportx_audit_platform_verification_failures_total offset 1h) > 0
+                or sum(increase(supportx_audit_verification_failures_total[1h])) > 0
+                or sum(increase(supportx_audit_platform_verification_failures_total[1h])) > 0
+            labels:
+              severity: critical
+            annotations:
+              summary: An audit chain failed verification in the last hour.
+              runbook_url: docs/runbooks/alerts.md#auditverificationfailure
+          - alert: ClamavSignaturesStale
+            # The scanner's signature age (system probes, since #763 on /metrics). 48 h matches the
+            # readiness warning's default (files_signature_ready_warn_hours).
+            expr: max(supportx_files_signature_age_seconds) > 48 * 3600
+            for: 30m
+            labels:
+              severity: warning
+            annotations:
+              summary: The malware scanner's signatures are more than 48 hours old.
+              description: "Signatures are {{ $value | humanizeDuration }} old."
+              runbook_url: docs/runbooks/alerts.md#clamavsignaturesstale
+
+---
+# Source: supportx-monitoring/templates/configmap-scrape.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: supportx-monitoring-scrape
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+data:
+  scrape.yaml: |
+    global:
+      scrape_interval: 30s
+      scrape_timeout: 10s
+    scrape_configs:
+      - job_name: victoriametrics
+        static_configs:
+          - targets: ["localhost:8428"]
+            labels: {namespace: "supportx-monitoring", component: victoria-metrics}
+      - job_name: supportx
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: ["supportx"]}
+        relabel_configs:
+          # Running pods only, and only the exporter's declared port.
+          - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
+          - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "9464", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], regex: "supportx", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_instance], regex: "supportx", action: keep}
+          - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+          - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+          - {source_labels: [__meta_kubernetes_pod_container_name], target_label: container}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], target_label: component}
+      - job_name: keycloak
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: ["supportx"]}
+        relabel_configs:
+          # Running pods only, and only the exporter's declared port.
+          - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
+          - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "9000", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], regex: "keycloak", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_instance], regex: "supportx", action: keep}
+          - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+          - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+          - {source_labels: [__meta_kubernetes_pod_container_name], target_label: container}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], target_label: component}
+      - job_name: cnpg
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: ["supportx"]}
+        relabel_configs:
+          # Running pods only, and only the exporter's declared port.
+          - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
+          - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "9187", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_cnpg_io_cluster], regex: "supportx-pg(-restore)?", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_cnpg_io_podRole], regex: "instance", action: keep}
+          - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+          - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+          - {source_labels: [__meta_kubernetes_pod_container_name], target_label: container}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], target_label: component}
+      - job_name: cnpg-operator
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: ["cnpg-system"]}
+        relabel_configs:
+          # Running pods only, and only the exporter's declared port.
+          - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
+          - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "8080", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], regex: "cloudnative-pg", action: keep}
+          - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+          - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+          - {source_labels: [__meta_kubernetes_pod_container_name], target_label: container}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], target_label: component}
+      - job_name: nats
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: ["supportx"]}
+        relabel_configs:
+          # Running pods only, and only the exporter's declared port.
+          - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
+          - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "7777", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name], regex: "nats", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_instance], regex: "supportx", action: keep}
+          - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+          - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+          - {source_labels: [__meta_kubernetes_pod_container_name], target_label: container}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], target_label: component}
+      - job_name: valkey
+        metrics_path: /metrics
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces: {names: ["supportx"]}
+        relabel_configs:
+          # Running pods only, and only the exporter's declared port.
+          - {source_labels: [__meta_kubernetes_pod_phase], regex: "Pending|Succeeded|Failed|Unknown", action: drop}
+          - {source_labels: [__meta_kubernetes_pod_container_port_number], regex: "9121", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_label_app_kubernetes_io_component], regex: "valkey;.*|supportx;valkey", action: keep}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_instance], regex: "supportx", action: keep}
+          - {source_labels: [__meta_kubernetes_namespace], target_label: namespace}
+          - {source_labels: [__meta_kubernetes_pod_name], target_label: pod}
+          - {source_labels: [__meta_kubernetes_pod_container_name], target_label: container}
+          - {source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_component], target_label: component}
+
+---
+# Source: supportx-monitoring/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: supportx-monitoring-discovery
+  namespace: supportx
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "endpoints", "services"]
+    verbs: ["get", "list", "watch"]
+
+---
+# Source: supportx-monitoring/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: supportx-monitoring-discovery
+  namespace: cnpg-system
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "endpoints", "services"]
+    verbs: ["get", "list", "watch"]
+
+---
+# Source: supportx-monitoring/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: supportx-monitoring-discovery
+  namespace: supportx
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: supportx-monitoring-discovery
+subjects:
+  - kind: ServiceAccount
+    name: supportx-monitoring-victoria-metrics
+    namespace: supportx-monitoring
+
+---
+# Source: supportx-monitoring/templates/rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: supportx-monitoring-discovery
+  namespace: cnpg-system
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: supportx-monitoring-discovery
+subjects:
+  - kind: ServiceAccount
+    name: supportx-monitoring-victoria-metrics
+    namespace: supportx-monitoring
+
+---
+# Source: supportx-monitoring/templates/victoria-metrics.yaml
+# In-namespace only (its NetworkPolicy admits only this namespace): later vmalert and the
+# dashboards query it here. Use `kubectl port-forward` to look at it by hand.
+apiVersion: v1
+kind: Service
+metadata:
+  name: supportx-monitoring-victoria-metrics
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+  ports:
+    - {name: http, port: 8428, targetPort: http}
+
+---
+# Source: supportx-monitoring/templates/victoria-metrics.yaml
+# VictoriaMetrics single-node (open-source image, Apache-2.0; D-037/D-038). One copy: a
+# PodDisruptionBudget would only block node drains, so there is none. Its HA design (two copies
+# scraping the same targets, or the cluster version) comes with the HA monitoring work.
+#
+# Usage reporting: the open-source single-node binary pinned here (v1.157.0) has no anonymous
+# usage reporting or telemetry to switch off. Its full flag list
+# (docs/victoriametrics/victoria_metrics_common_flags.md at tag v1.157.0) has no such flag, and
+# its source has no reporting client. Recheck on every version bump.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: supportx-monitoring-victoria-metrics
+  labels:
+    app.kubernetes.io/name: supportx-monitoring
+    app.kubernetes.io/instance: supportx-monitoring
+    app.kubernetes.io/component: victoria-metrics
+    app.kubernetes.io/version: "0.1.0"
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/part-of: supportx
+    helm.sh/chart: supportx-monitoring-0.1.0
+spec:
+  replicas: 1
+  serviceName: supportx-monitoring-victoria-metrics
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: supportx-monitoring
+      app.kubernetes.io/instance: supportx-monitoring
+      app.kubernetes.io/component: victoria-metrics
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: supportx-monitoring
+        app.kubernetes.io/instance: supportx-monitoring
+        app.kubernetes.io/component: victoria-metrics
+        app.kubernetes.io/version: "0.1.0"
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/part-of: supportx
+        helm.sh/chart: supportx-monitoring-0.1.0
+      annotations:
+        # A scrape-config change restarts the pod (no -promscrape.configCheckInterval polling).
+        checksum/scrape: d9b93a0e0379f14d80cd8570459bee841d1ce9071c492234c56be8e3a9fff9ba
+    spec:
+      serviceAccountName: supportx-monitoring-victoria-metrics
+      
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: victoria-metrics
+          image: docker.io/victoriametrics/victoria-metrics:v1.157.0@sha256:322a7a92fdcc269280e9c38af94c83bc76827a31b792acbc60e44394e7f29c20
+          imagePullPolicy: IfNotPresent
+          args:
+            - -storageDataPath=/storage
+            - -retentionPeriod=30d
+            - -httpListenAddr=:8428
+            - -promscrape.config=/etc/victoria-metrics/scrape.yaml
+            # Reject unknown scrape-config fields, so a typo fails the start instead of being ignored.
+            - -promscrape.config.strictParse=true
+          ports:
+            - {name: http, containerPort: 8428}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: storage, mountPath: /storage}
+            - {name: scrape, mountPath: /etc/victoria-metrics, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: scrape
+          configMap:
+            name: supportx-monitoring-scrape
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+        labels:
+          app.kubernetes.io/name: supportx-monitoring
+          app.kubernetes.io/instance: supportx-monitoring
+          app.kubernetes.io/component: victoria-metrics
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 20Gi

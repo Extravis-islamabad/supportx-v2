@@ -12,8 +12,17 @@ data:
   {{- if eq .Values.keycloak.realmImport "dev" }}
   supportx-realm.json: |
     {{- /* The password grant and the week-long "remember me" sessions are the local Compose stack's
-    quick sign-in only (D-151): never in a realm this chart renders, the dev profile included. */}}
-    {{- .Files.Get "files/keycloak/dev/supportx-realm.json"
+    quick sign-in only (D-151): never in a realm this chart renders, the dev profile included.
+    Its own client, supportx-quick-sign-in (D-200), is left out of the realm entirely. */}}
+    {{- $realm := .Files.Get "files/keycloak/dev/supportx-realm.json" | fromJson }}
+    {{- $clients := list }}
+    {{- range $client := $realm.clients }}
+    {{- if ne $client.clientId "supportx-quick-sign-in" }}
+    {{- $clients = append $clients $client }}
+    {{- end }}
+    {{- end }}
+    {{- $_ := set $realm "clients" $clients }}
+    {{- $realm | toPrettyJson
       | replace "\"directAccessGrantsEnabled\": true" "\"directAccessGrantsEnabled\": false"
       | replace "\"rememberMe\": true" "\"rememberMe\": false"
       | replace "\"ssoSessionIdleTimeout\": 604800" "\"ssoSessionIdleTimeout\": 1800"
@@ -86,6 +95,23 @@ spec:
         fsGroup: 0
         seccompProfile: {type: RuntimeDefault}
       initContainers:
+        # Keycloak 26 has no JDBC retry while it boots: a start that meets no database (a
+        # PostgreSQL failover; the -rw Service has no endpoint for about 24 s) ends the process
+        # into the crash back-off (nightlies 45407944540, 47020531675). So a new pod (one moved
+        # off a lost node) first waits until the primary answers (tooling/wait_for_db.py: the
+        # backend image this chart already runs, no new image). Init containers run once per
+        # pod: a container restart in place still relies on the kubelet's back-off.
+        - name: wait-for-database
+          image: {{ include "supportx.image" (dict "root" . "name" "backend") }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          command: ["python", "-m", "tooling.wait_for_db"]
+          env:
+            - {name: SUPPORTX_DB_HOST, value: {{ include "supportx.dbHost" . | quote }}}
+            - {name: SUPPORTX_DB_PORT, value: {{ include "supportx.dbPort" . | quote }}}
+          {{- include "supportx.containerSecurityContext" . | nindent 10 }}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 64Mi}
         # The build directory starts as the image's own copy; `start` rebuilds into it.
         - name: copy-build
           image: {{ include "supportx.thirdPartyImage" (dict "root" . "image" .Values.images.keycloak) }}
@@ -149,6 +175,9 @@ spec:
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: oidc-console-secret}}
             - name: SUPPORTX_KC_PORTAL_SECRET
               valueFrom: {secretKeyRef: {name: {{ .Values.secrets.app }}, key: oidc-portal-secret}}
+            # The two sign-in clients' fixed internal IDs (#655), used when the realm is imported.
+            - {name: SUPPORTX_KC_CONSOLE_ID, value: {{ include "supportx.signInClientId" (dict "root" . "name" "console") | quote }}}
+            - {name: SUPPORTX_KC_PORTAL_ID, value: {{ include "supportx.signInClientId" (dict "root" . "name" "portal") | quote }}}
             - {name: SUPPORTX_KC_CONSOLE_ORIGIN, value: {{ .Values.publicUrl | quote }}}
             - {name: SUPPORTX_KC_PORTAL_ORIGIN, value: {{ .Values.publicUrl | quote }}}
             # "Forgot password?" on the sign-in page: the portal's reset page (WP-039, D-099).
@@ -156,10 +185,12 @@ spec:
           ports:
             - {name: http, containerPort: 8080}
             - {name: management, containerPort: 9000}
+          # 6 min: the build at boot (plain `start`) plus a database that fails over while it
+          # boots (the init container only covers the moment the pod starts).
           startupProbe:
             httpGet: {path: /health/started, port: management}
             periodSeconds: 5
-            failureThreshold: 60
+            failureThreshold: 72
           livenessProbe:
             httpGet: {path: /health/live, port: management}
             periodSeconds: 15

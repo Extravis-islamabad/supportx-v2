@@ -302,6 +302,60 @@ describe('Resolving', () => {
     );
   });
 
+  it('REQ-SLA-021: a breached record asks why, records it, then resolves', async () => {
+    let calls = 0;
+    const fake = api({
+      routes: {
+        ...COMMON,
+        ...record(inProgress()),
+        'GET /api/v1/sla/breach-reasons': {
+          body: [
+            {
+              id: 'r-1',
+              labels: { en: 'Waiting on vendor' },
+              enabled: true,
+              position: 0,
+              version: 1,
+            },
+            { id: 'r-2', labels: { en: 'Old reason' }, enabled: false, position: 1, version: 1 },
+          ],
+        },
+        [`PUT ${PATH}/sla/breach-reason`]: { status: 204 },
+        [`POST ${PATH}/actions/resolve`]: () => {
+          calls += 1;
+          return calls === 1
+            ? {
+                status: 422,
+                body: problem(422, 'closure_rules', {
+                  errors: [
+                    {
+                      field: 'sla_breach_reason',
+                      code: 'breach_reason_required',
+                      message_key: 'errors.field.breach_reason_required',
+                      params: {},
+                    },
+                  ],
+                }),
+              }
+            : { body: resolvedItem() };
+        },
+      },
+    });
+    render(<App />);
+    await clickAction('inc-action-resolve');
+    await typeRichText('inc-resolution-editor', 'Fixed');
+    fireEvent.click(screen.getByTestId('inc-reason-confirm'));
+    const asked = await screen.findByTestId('inc-breach-reason');
+    fireEvent.mouseDown(within(asked).getByRole('combobox'));
+    expect(screen.queryByText('Old reason')).toBeNull(); // a disabled reason is not offered
+    fireEvent.click(await screen.findByText('Waiting on vendor'));
+    fireEvent.click(screen.getByTestId('inc-reason-confirm'));
+    await waitFor(() => {
+      expect(calls).toBe(2);
+    });
+    expect(fake.find('PUT', `${PATH}/sla/breach-reason`)[0]?.body).toEqual({ reason_id: 'r-1' });
+  });
+
   it('REQ-INC-095: open work is listed; confirming resends with confirm_open_work', async () => {
     let calls = 0;
     const fake = api({

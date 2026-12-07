@@ -29,13 +29,14 @@ from app.core.config import Settings
 from app.core.database import Database
 from app.core.tenancy import TenantContext
 from app.modules.ai.domain.features import INDEX_FEATURE
-from app.modules.ai.domain.masking import mask
+from app.modules.ai.domain.masking import mask, strip_contacts
 from app.modules.ai.infra.models import EMBEDDING_DIMENSION, AiEmbedding
 from app.modules.ai.service.providers import Provider, ProviderError
 from app.modules.ai.service.records import may_see, visible_ids
 from app.modules.ai.service.settings import session_tenant
 from app.modules.identity_access import Subject
 from app.shared.events import EventEnvelope
+from app.shared.tenants import PausedCategory, Skip, each_tenant
 
 log = structlog.get_logger(__name__)
 
@@ -119,7 +120,12 @@ class Embeddings:
         return self.provider.embedding_model
 
     async def _embed(self, pieces: Sequence[str]) -> list[list[float]]:
-        sent = mask(list(pieces), names=())[0] if self.masked else list(pieces)
+        # Never an e-mail address or phone number to the embedding model, masked or not (D-207).
+        sent = (
+            mask(list(pieces), names=())[0]
+            if self.masked
+            else [strip_contacts(piece) for piece in pieces]
+        )
         vectors: list[list[float]] = []
         for start in range(0, len(sent), BATCH):
             vectors.extend(await self.provider.embed(sent[start : start + BATCH]))
@@ -314,6 +320,10 @@ async def backfill(
     return done
 
 
+# D-201: AI pauses while a licence is read-only (ADR-055); the backfill catches up once writable.
+REEMBED_WHEN_READ_ONLY = Skip(PausedCategory.AI)
+
+
 async def reembed_job(database: Database, settings: Settings) -> None:
     """The daily schedule: the sweep with the installation's provider."""
     from app.modules.ai.service.providers import provider_from  # noqa: PLC0415 - one place
@@ -332,9 +342,9 @@ async def reembed_sweep(database: Database, settings: Settings, provider: Provid
     records with no vector yet are indexed (after a switch back on).
     """
     del settings
-    async with database.platform_session() as platform:
-        tenants = list((await platform.scalars(text("SELECT audit_tenant_ids()"))).all())
-    for tenant in tenants:
+    async for tenant in each_tenant(
+        database, purpose="ai__reembed", when_read_only=REEMBED_WHEN_READ_ONLY
+    ):
         try:
             async with database.tenant_session(TenantContext(tenant)) as session:
                 service = Embeddings(provider, mask_local=await _mask_local(session))

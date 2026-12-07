@@ -11,6 +11,7 @@ export const en = {
   'file_owner_type.conversation_entry': 'Reply or note',
   'file_owner_type.draft': 'Draft',
   'file_owner_type.kb_article': 'Knowledge article',
+  'file_owner_type.kb_import': 'Knowledge import',
   'file_owner_type.work_item': 'Record',
   'file_state.clean': 'Ready',
   'file_state.deleted': 'Deleted',

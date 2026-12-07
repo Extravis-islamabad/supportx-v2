@@ -7,6 +7,9 @@
 - A lapse keeps every rule applying; rules can still be viewed and removed, not added.
 - The assets' managing group is the real `group` scope in every edition.
 - The rules table is isolated per tenant (RLS).
+- REQ-CMDB-029: a rule may name states (asset states, CI states); only live states of the
+  tenant are accepted, and a rule change tells each holder (direct or through a group) that
+  their access changed, so their console asks for its channels again.
 
 Real PostgreSQL and Valkey on the incident world: every organisation is new (rule 5h). Each test
 makes its own roles and takes them away again, as the world is shared by the module.
@@ -24,8 +27,8 @@ from app.modules.cmdb import visible_ci_ids
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_assets_api import _add as add_asset
 from tests.db.test_assets_api import _product
-from tests.db.test_cmdb_api import _ci, _types
-from tests.db.test_incidents_api import Org, World, problem, role, unit
+from tests.db.test_cmdb_api import _ci, _states, _types
+from tests.db.test_incidents_api import Org, World, field_codes, problem, role, unit
 from tests.db.test_knowledge_api import _match, _new
 
 pytestmark = [pytest.mark.db, MODULE_LOOP]
@@ -349,3 +352,154 @@ async def test_an_api_keys_scopes_still_apply_under_narrowing(world: World) -> N
             assert await visible_ci_ids(session, full, wanted) == {wanted[0]}  # the control
             other = for_key(owner, frozenset({"incidents:read"}))
             assert await visible_ci_ids(session, other, wanted) == frozenset()  # no cmdb scope
+
+
+async def _asset_states(world: World, org: Org) -> dict[str, str]:
+    found = await world.call("GET", "/assets/states", org, org.admin)
+    assert found.status_code == 200, found.text
+    return {s["code"]: s["id"] for s in found.json()}
+
+
+async def test_a_state_rule_narrows_assets_to_those_states(world: World) -> None:
+    """REQ-CMDB-029: list, record (404 outside) and picker keep to the named states."""
+    a = world.a
+    await _edition(world, a, "enterprise")
+    states = await _asset_states(world, a)
+    tag = uuid.uuid4().hex[:6]
+    product = await _product(world, a, "laptop", f"State laptop {tag}")
+    stocked = await add_asset(world, a, {"name": f"Stocked {tag}", "product_id": product})
+    used = await add_asset(world, a, {"name": f"Used {tag}", "product_id": product})
+    assert stocked.status_code == 201, stocked.text
+    assert used.status_code == 201, used.text
+    # Fresh rows of this test (rule 5h): one moves to "in use" directly, as no route sets it.
+    await world.sql(
+        "UPDATE assets SET state_id = $3 WHERE tenant_id = $1 AND id = $2",
+        a.tenant, uuid.UUID(used.json()["id"]), uuid.UUID(states["in_use"]),
+    )  # fmt: skip
+    async with _holding(world, a, a.requester, [("assets.view", "all")]) as narrowed:
+        rule = await _rule(world, a, narrowed, "asset", {"state_ids": [states["in_stock"]]})
+        assert rule.status_code == 201, rule.text
+        me = a.requester
+        seen = await world.call("GET", f"/assets/{stocked.json()['id']}", a, me)
+        assert seen.status_code == 200, seen.text
+        hidden = await world.call("GET", f"/assets/{used.json()['id']}", a, me)
+        assert hidden.status_code == 404, hidden.text
+        listed = await world.call("GET", "/assets", a, me, params={"search": tag})
+        assert listed.status_code == 200, listed.text
+        assert stocked.json()["id"] in listed.text
+        assert used.json()["id"] not in listed.text
+        picked = await world.call("GET", "/assets/picker", a, me, params={"q": tag})
+        assert picked.status_code == 200, picked.text
+        assert {p["id"] for p in picked.json()} == {stocked.json()["id"]}
+        # The rule reads back with the state's ID (the console names it); the person's view too.
+        rules = await world.call("GET", RULES, a, a.admin, params={"role_id": str(narrowed)})
+        assert rules.json()[0]["criteria"] == {"state_ids": [states["in_stock"]]}
+        mine = await world.call("GET", f"/people/{me}/access-rules", a, a.admin)
+        assert mine.status_code == 200, mine.text
+        assert mine.json()["narrowed"]["asset"]["rules"] == [{"state_ids": [states["in_stock"]]}]
+
+
+async def test_a_state_rule_narrows_cis_to_those_states(world: World) -> None:
+    """REQ-CMDB-029: the same for CIs, by their CI state."""
+    a = world.a
+    await _edition(world, a, "enterprise")
+    states = await _states(world, a)
+    tag = uuid.uuid4().hex[:6]
+    live = await _made(world, a, f"State live {tag}", "server")
+    old = await _made(world, a, f"State old {tag}", "server", state_id=states["retired"]["id"])
+    async with _holding(world, a, a.requester, [("cmdb.view", "all")]) as narrowed:
+        rule = await _rule(world, a, narrowed, "ci", {"state_ids": [live["state_id"]]})
+        assert rule.status_code == 201, rule.text
+        me = a.requester
+        assert (await world.call("GET", f"/cmdb/cis/{live['id']}", a, me)).status_code == 200
+        hidden = await world.call("GET", f"/cmdb/cis/{old['id']}", a, me)
+        assert problem(hidden) == (404, "cmdb_ci_not_found")
+        listed = (await world.call("GET", "/cmdb/cis?limit=200", a, me)).json()["items"]
+        ids = {c["id"] for c in listed}
+        assert live["id"] in ids
+        assert old["id"] not in ids
+        picked = await world.call("GET", "/cmdb/cis/picker", a, me, params={"search": tag})
+        assert picked.status_code == 200, picked.text
+        assert old["id"] not in picked.text
+
+
+async def test_unknown_and_other_tenants_states_are_refused(world: World) -> None:
+    """REQ-CMDB-029: only live states of the tenant (422 `criterion_invalid` on `state_ids`)."""
+    a, b = world.a, world.b
+    await _edition(world, a, "enterprise")
+    theirs_asset = (await _asset_states(world, b))["in_stock"]
+    theirs_ci = next(iter((await _states(world, b)).values()))["id"]
+    ours_ci = next(iter((await _states(world, a)).values()))["id"]
+    grants = [("assets.view", "all"), ("cmdb.view", "all")]
+    async with _holding(world, a, a.requester, grants) as narrowed:
+        for resource, criteria in (
+            ("asset", {"state_ids": [str(uuid.uuid4())]}),
+            ("asset", {"state_ids": [theirs_asset]}),
+            ("ci", {"state_ids": [theirs_ci]}),
+            ("ci", {"state_ids": [ours_ci, str(uuid.uuid4())]}),
+        ):
+            refused = await _rule(world, a, narrowed, resource, criteria)
+            assert field_codes(refused) == {"criteria.state_ids": "criterion_invalid"}, criteria
+        made = await _rule(world, a, narrowed, "ci", {"state_ids": [ours_ci]})
+        assert made.status_code == 201, made.text
+        # A change is checked the same way.
+        changed = await world.call(
+            "PATCH", f"{RULES}/{made.json()['id']}", a, a.admin,
+            json={"criteria": {"state_ids": [theirs_ci]}}, headers=_match(1),
+        )  # fmt: skip
+        assert field_codes(changed) == {"criteria.state_ids": "criterion_invalid"}
+
+
+async def test_a_rule_change_tells_every_holder_their_access_changed(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A rule added, changed or removed: each holder of the role, directly or through a group,
+    gets their personal `access.changed`, so the console asks for its list channels again
+    (a narrowed person follows only the ID-free signal channel)."""
+    from app.modules.identity_access.service import realtime  # noqa: PLC0415 - this test only
+    from app.modules.identity_access.service.authz_consumer import (  # noqa: PLC0415
+        handler as authz_handler,
+    )
+    from app.shared.events import EventEnvelope  # noqa: PLC0415
+
+    settings = world.app.state.settings
+
+    async def fresh(envelope: EventEnvelope) -> None:
+        # The route makes subjects stale first: on this world's Valkey, never the process's own.
+        await authz_handler(lambda: settings)(envelope, None)
+
+    monkeypatch.setattr(realtime, "_fresh_access", fresh)
+    a = world.a
+    await _edition(world, a, "enterprise")
+    states = await _states(world, a)
+    group = await unit(world, a, "groups", f"S029 {uuid.uuid4().hex[:6]}", [a.tech_c])
+    async with _holding(world, a, a.requester, [("cmdb.view", "all")]) as narrowed:
+        given = await world.call("PUT", f"/roles/{narrowed}/groups/{group}", a, a.admin)
+        assert given.status_code in {200, 204}, given.text
+        made = await _rule(world, a, narrowed, "ci", {"state_ids": [states["retired"]["id"]]})
+        assert made.status_code == 201, made.text
+        gone = await world.call(
+            "DELETE", f"{RULES}/{made.json()['id']}", a, a.admin, headers=_match(1)
+        )
+        assert gone.status_code == 204, gone.text
+        rows = await world.sql(
+            "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
+            " AND event_type = 'identity_access.resource_access.changed'"
+            " AND envelope->'payload'->>'rule_id' = $2 ORDER BY created_at",
+            a.tenant, made.json()["id"],
+        )  # fmt: skip
+        assert len(rows) == 2  # added, removed: each in the same transaction as the rule
+        for row in rows:
+            raw = row["envelope"]  # jsonb: text or already decoded, by the connection's codec
+            envelope = (
+                EventEnvelope.model_validate_json(raw)
+                if isinstance(raw, str)
+                else EventEnvelope.model_validate(raw)
+            )
+            async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+                effects = await realtime._resource_access_changed(envelope, session)  # noqa: SLF001
+            told = {p.ids for p in effects.publications if p.type == "access.changed"}
+            assert {(str(a.requester),), (str(a.tech_c),)} <= told
+            assert (str(a.tech_a),) not in told
+        taken = await world.call("DELETE", f"/roles/{narrowed}/groups/{group}", a, a.admin)
+        assert taken.status_code in {200, 204}, taken.text

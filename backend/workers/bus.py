@@ -138,6 +138,10 @@ def _error_logger(component: str) -> Callable[[Exception], Awaitable[None]]:
     return on_error
 
 
+# A half-made client's close never holds a stop or a retry: with NATS away, close() could wait
+# on its own flush and drain timeouts (lane C's #785 review).
+CLOSE_SECONDS = 2.0
+
 # Dead-peer detection for the long-lived bus connection (the chart's nats ping_interval/ping_max).
 PING_INTERVAL_SECONDS = 10
 PING_MAX = 3
@@ -168,7 +172,7 @@ async def _first_connect(url: str, within: float, **options: Any) -> NatsClient:
     except BaseException:
         # Never mask the timeout (or a cancellation) with a close error.
         with contextlib.suppress(Exception):
-            await client.close()
+            await asyncio.wait_for(client.close(), CLOSE_SECONDS)
         raise
     return client
 
@@ -199,7 +203,15 @@ async def connect(settings: Settings, component: str) -> Bus:
     )
     js = client.jetstream()
     names = bus_names(settings)
-    heartbeats = await provision(js, names, settings)
+    try:
+        heartbeats = await provision(js, names, settings)
+    except BaseException:
+        # Connected, but JetStream did not answer (a leader election after a node loss): close
+        # this client before `connect_until_ready` tries again, or each retry would leave one
+        # more live connection behind, with its own reconnect loop. Never mask the error.
+        with contextlib.suppress(Exception):
+            await asyncio.wait_for(client.close(), CLOSE_SECONDS)
+        raise
     return Bus(client=client, js=js, names=names, heartbeats=heartbeats)
 
 

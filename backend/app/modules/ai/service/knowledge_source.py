@@ -121,6 +121,13 @@ async def may_read_article(session: AsyncSession, subject: Subject, article_id: 
     return article_id in await knowledge.readable_article_ids(session, subject, [article_id])
 
 
+async def readable_by(
+    session: AsyncSession, subject: Subject, ids: Sequence[uuid.UUID]
+) -> set[uuid.UUID]:
+    """The subset of `ids` the subject may read now (the knowledge base's reader rule)."""
+    return await knowledge.readable_article_ids(session, subject, ids)
+
+
 async def visible_article_ids(session: AsyncSession, subject: Subject) -> Select[uuid.UUID]:
     """The articles the subject may read now, composed into the search before ranking."""
     return await knowledge.visible_article_ids(session, subject)

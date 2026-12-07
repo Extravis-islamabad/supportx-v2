@@ -107,6 +107,8 @@ class ConsumerMetrics:
     duplicates: dict[str, int] = field(default_factory=dict)
     retried: dict[str, int] = field(default_factory=dict)
     dead_lettered: dict[str, int] = field(default_factory=dict)
+    # ADR-055: events acknowledged without the handler because the tenant was read-only.
+    skipped_read_only: dict[str, int] = field(default_factory=dict)
     lag: dict[str, int] = field(default_factory=dict)
     dlq_messages: int = 0
     _event_lag: Histogram | None = field(default=None, init=False, repr=False)
@@ -136,6 +138,12 @@ class ConsumerMetrics:
             callbacks=[self._observe_processed],
             unit="{event}",
         )
+        meter.create_observable_counter(
+            "supportx.consumer.skipped_read_only_events",
+            callbacks=[self._observe_skipped],
+            unit="{event}",
+            description="Events acknowledged without the handler: the tenant was read-only",
+        )
 
     def event_lag(self, stage: str, consumer: str, seconds: float) -> None:
         """Record one first delivery's lag (no-op until bound to a meter)."""
@@ -153,6 +161,10 @@ class ConsumerMetrics:
         for name, value in self.processed.items():
             yield Observation(value, {"consumer": name})
 
+    def _observe_skipped(self, _options: CallbackOptions) -> Iterable[Observation]:
+        for name, value in self.skipped_read_only.items():
+            yield Observation(value, {"consumer": name})
+
     @staticmethod
     def bump(counter: dict[str, int], consumer: str) -> None:
         """Add one to a per-consumer counter."""
@@ -165,6 +177,7 @@ class ConsumerMetrics:
             "duplicates_skipped": dict(self.duplicates),
             "retried": dict(self.retried),
             "dead_lettered": dict(self.dead_lettered),
+            "skipped_read_only": dict(self.skipped_read_only),
             "lag": dict(self.lag),
             "dlq_messages": self.dlq_messages,
         }
@@ -257,3 +270,41 @@ class FanoutMetrics:
             "failures_total": self.failures_total,
             "lag": self.lag_percentiles(),
         }
+
+
+@dataclass
+class SignInAddressMetrics:
+    """The sign-in address job's failing tenants, reported by the consumer worker (WP-014b, D-190).
+
+    The job is a short CronJob holding its own Keycloak credential, so it is never scraped (D-190);
+    this long-running worker reads its health instead (identity_access's public
+    `sign_in_address_job_health`: a count only) at most every `REFRESH_SECONDS`, and the scrape
+    reads the cached value. WP-014b's alert rule fires on
+    `supportx_sign_in_addresses_failing_tenants > 0`: tenants whose addresses failed to register
+    `FAILING_AFTER` runs in a row (the same rule as the screens' `failing` flag). The other half
+    of D-190's follow-up, failed Job runs, comes from Kubernetes' own Job status
+    (kube-state-metrics, WP-014b A5) in the monitoring chart, not from here.
+    Nothing is observed until the first read succeeds, so a worker that cannot read reports nothing
+    rather than a false "0 failing".
+    """
+
+    failing_tenants: int | None = None
+
+    REFRESH_SECONDS = 60.0
+
+    def bind(self, meter: Meter) -> None:
+        """Register the observable gauge (it reads the field above)."""
+        meter.create_observable_gauge(
+            "supportx.sign_in_addresses.failing_tenants",
+            callbacks=[self._observe_failing],
+            unit="{tenant}",
+            description="Tenants whose sign-in addresses failed to register several runs in a row",
+        )
+
+    def update(self, failing_tenants: int) -> None:
+        """A fresh read."""
+        self.failing_tenants = failing_tenants
+
+    def _observe_failing(self, _options: CallbackOptions) -> Iterable[Observation]:
+        if self.failing_tenants is not None:
+            yield Observation(self.failing_tenants)

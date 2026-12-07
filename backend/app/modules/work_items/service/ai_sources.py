@@ -13,6 +13,7 @@ start-up:
 
 import uuid
 from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import Select, false, select
@@ -20,13 +21,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFound
 from app.modules.ai import ConversationEntry, ConversationText
-from app.modules.identity_access import Subject
+from app.modules.identity_access import Subject, notifiable_people, user_names
+from app.modules.organization import support_group_names
+from app.modules.work_items.domain import field_access as field_rules
 from app.modules.work_items.domain.conversation import EntryKind, Visibility
 from app.modules.work_items.domain.plain import plain_text
 from app.modules.work_items.domain.types import INCIDENT
 from app.modules.work_items.infra.models import WorkItem
 from app.modules.work_items.service import conversations
 from app.modules.work_items.service import work_items as items
+from app.modules.work_items.service.report_names import category_names, status_names
+from app.shared.labels import label
 
 
 async def may_view_incident(session: AsyncSession, subject: Subject, record_id: uuid.UUID) -> bool:
@@ -81,6 +86,7 @@ async def conversation_for(
     )
     last = timeline.entries[-1].id if timeline.entries else None
     record = timeline.record
+    context = await _context(session, subject, record, names)
     return ConversationText(
         record_id=record.id,
         display_id=record.display_id,
@@ -88,9 +94,90 @@ async def conversation_for(
         description=plain_text(record.description) if "description" in sources else "",
         entries=entries,
         last_entry_id=last,
-        names=tuple(sorted({n for n in names.values() if n})),
+        names=tuple(sorted({n for n in (*names.values(), context.owner) if n})),
         private_included="private_notes" in sources,
+        people=_people(names, record.requester_id),
+        requester=context.requester,
+        requester_id=record.requester_id,
+        requester_language=context.requester_language,
+        category=context.category,
+        priority=context.priority,
+        status=context.status,
+        owner=context.owner,
+        group=context.group,
     )
+
+
+@dataclass(frozen=True)
+class _Context:
+    requester: str
+    requester_language: str | None
+    category: str
+    priority: str
+    status: str
+    owner: str
+    group: str
+
+
+async def _context(
+    session: AsyncSession, subject: Subject, record: WorkItem, names: Mapping[str, str]
+) -> _Context:
+    """Who asked, in which language, what it is filed as, and who has it.
+
+    Names and labels only, read through the owners' public ports; the prompt is in English, so
+    are the labels.
+    """
+    # English on purpose (lane A agreed): these labels are data inside an English prompt, and
+    # the model writes in the conversation's or the requester's language. In the viewer's
+    # language they could leak into a reply in another language (Arabic names in English text).
+    language = "en"
+    # Never more than the record page shows this person: a field their roles hide or mask
+    # (ADR-047) is left out (lane A's review).
+    unseen = field_rules.unseen(subject.field_access, INCIDENT.code.value).all
+    requester, requester_language = "", None
+    if "requester_id" not in unseen:
+        requester = names.get(str(record.requester_id), "")
+        # The requester's chosen language only; their address never leaves this function.
+        person = (await notifiable_people(session, [record.requester_id])).get(record.requester_id)
+        requester_language = person.language if person is not None else None
+    owner = ""
+    if record.technician_id is not None and "technician_id" not in unseen:
+        owner = (await user_names(session, [str(record.technician_id)])).get(
+            str(record.technician_id), ""
+        )
+    group = ""
+    if record.group_id is not None and "group_id" not in unseen:
+        group = (await support_group_names(session, [record.group_id])).get(record.group_id, "")
+    category = ""
+    if record.category_id is not None and "category_id" not in unseen:
+        found = await category_names(session, [str(record.category_id)], language, "category")
+        category = found.get(str(record.category_id), "")
+    status = ""
+    if "status" not in unseen:
+        status = (await status_names(session, [record.status], language, "status")).get(
+            record.status, ""
+        )
+    priority = "" if "priority" in unseen else label(f"priority.{record.priority}", language)
+    return _Context(
+        requester=requester,
+        requester_language=requester_language,
+        category=category,
+        priority=priority,
+        status=status,
+        owner=owner,
+        group=group,
+    )
+
+
+def _people(names: Mapping[str, str], requester: uuid.UUID | None) -> tuple[uuid.UUID, ...]:
+    """The requester and everyone named, by user ID (WP-059a S4: erasure follows them)."""
+    found: set[uuid.UUID] = {requester} if requester is not None else set()
+    for key in names:
+        try:
+            found.add(uuid.UUID(key))
+        except ValueError:
+            continue
+    return tuple(sorted(found))
 
 
 async def incident_texts(

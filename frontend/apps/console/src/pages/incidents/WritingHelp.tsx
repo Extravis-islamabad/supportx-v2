@@ -1,15 +1,23 @@
-import { EditOutlined } from '@ant-design/icons';
-import { Alert, Button, Flex, Input, Segmented, Select, Space, Typography } from 'antd';
+import { EditOutlined, StopOutlined } from '@ant-design/icons';
+import { Alert, Button, Flex, Input, Segmented, Select, Space, Spin, Typography } from 'antd';
 import { useState } from 'react';
 
 import {
   useAiOutcome,
   useAiSettings,
-  useWritingHelp,
+  useStreamedWriting,
   type WritingAnswer,
   type WritingRequest,
 } from '@supportx/api-client';
-import { AiNotice, describeError, Drawer, lengthLimit, useLabel } from '@supportx/ui';
+import {
+  AiNotice,
+  describeError,
+  Drawer,
+  lengthLimit,
+  ToneTag,
+  useAccess,
+  useLabel,
+} from '@supportx/ui';
 
 import { asParagraphs, plainText } from './writingText';
 
@@ -39,8 +47,10 @@ export function WritingHelp({
 }) {
   const t = useLabel();
   const settings = useAiSettings(true, true);
+  // AI access per role (REQ-AI-028): only for a role given "use writing help", live as roles change.
+  const { can } = useAccess();
   const on = (code: string) =>
-    settings.data?.features.find((f) => f.code === code)?.enabled === true;
+    can('ai.use_writing') && settings.data?.features.find((f) => f.code === code)?.enabled === true;
   const draftOn = on('reply_draft');
   const improveOn = on('text_improve');
   const [open, setOpen] = useState(false);
@@ -51,7 +61,7 @@ export function WritingHelp({
   const [style, setStyle] = useState<Style>('correct');
   const [language, setLanguage] = useState<Language | undefined>(undefined);
   const [answer, setAnswer] = useState<WritingAnswer | null>(null);
-  const help = useWritingHelp('incident', recordId);
+  const help = useStreamedWriting('incident', recordId);
   const outcome = useAiOutcome();
   if (!draftOn && !improveOn) return null;
   const current = plainText(html);
@@ -60,21 +70,30 @@ export function WritingHelp({
     setAnswer(null);
     if (result === 'accepted') setOpen(false);
   };
+  // Streamed (AI-quality PR 2): the words appear as the model writes them, with Stop; the review
+  // buttons come only with a complete answer (a stopped one offers nothing to insert).
   const ask = () => {
     setAnswer(null);
-    help.mutate(
-      mode === 'draft'
-        ? { mode, kind, instruction, language }
-        : {
-            mode,
-            kind,
-            text: current,
-            style,
-            language: style === 'translate' ? language : undefined,
-          },
-      { onSuccess: setAnswer },
-    );
+    void help
+      .start(
+        mode === 'draft'
+          ? { mode, kind, instruction, language }
+          : {
+              mode,
+              kind,
+              text: current,
+              style,
+              language: style === 'translate' ? language : undefined,
+            },
+      )
+      .then(setAnswer);
   };
+  const failure =
+    help.error === null || help.error === 'ai_stopped'
+      ? null
+      : typeof help.error === 'string'
+        ? t(`errors.${help.error}`)
+        : describeError(help.error, t).title;
   const ready =
     mode === 'draft'
       ? instruction.trim() !== ''
@@ -159,23 +178,54 @@ export function WritingHelp({
               data-testid="writing-help-language"
             />
           )}
-          <Button
-            type="primary"
-            disabled={!ready}
-            loading={help.isPending}
-            onClick={ask}
-            data-testid="writing-help-ask"
-          >
-            {t('ai.writing.ask')}
-          </Button>
-          {help.error !== null && (
-            <Alert type="error" showIcon message={describeError(help.error, t).title} />
+          {help.running ? (
+            <Button icon={<StopOutlined />} onClick={help.stop} data-testid="writing-help-stop">
+              {t('ai.stop')}
+            </Button>
+          ) : (
+            <Button type="primary" disabled={!ready} onClick={ask} data-testid="writing-help-ask">
+              {t('ai.writing.ask')}
+            </Button>
+          )}
+          {failure !== null && <Alert type="error" showIcon message={failure} />}
+          {help.running && (
+            <Flex vertical gap={8} data-testid="writing-help-streaming">
+              <AiNotice />
+              {help.waiting ? (
+                <Flex align="center" gap={8}>
+                  <Spin size="small" aria-label={t('ai.in_progress')} />
+                  <Typography.Text type="secondary">{t('ai.in_progress')}</Typography.Text>
+                </Flex>
+              ) : (
+                <Typography.Paragraph
+                  dir="auto"
+                  aria-live="polite"
+                  style={{ whiteSpace: 'pre-line', marginBottom: 0 }}
+                >
+                  {help.text}
+                </Typography.Paragraph>
+              )}
+            </Flex>
           )}
           {answer !== null && (
             <Flex vertical gap={8} data-testid="writing-help-answer">
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                 {t('ai.writing.review', { model: answer.model })}
               </Typography.Text>
+              {(answer.truncated || !answer.checked) && (
+                <Flex gap={4} wrap>
+                  {answer.truncated && (
+                    <ToneTag tone="default" testId="writing-help-truncated">
+                      {t('ai.guard.truncated')}
+                    </ToneTag>
+                  )}
+                  {!answer.checked && (
+                    <ToneTag tone="warning" testId="writing-help-not-checked">
+                      {t('ai.guard.not_checked')}
+                    </ToneTag>
+                  )}
+                </Flex>
+              )}
               <AiNotice />
               <Typography.Paragraph
                 dir="auto"

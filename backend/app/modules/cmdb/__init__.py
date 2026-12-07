@@ -30,6 +30,7 @@ links on a merge (IDs only).
 
 from app.core.authorization import ALL_SCOPES, PermissionSpec, Scope
 from app.core.modules import ModuleSpec
+from app.modules.cmdb.api.baseline_routes import router as baseline_router
 from app.modules.cmdb.api.downtime_routes import router as downtime_router
 from app.modules.cmdb.api.graph_routes import router as graph_router
 from app.modules.cmdb.api.linked_routes import router as linked_router
@@ -44,6 +45,7 @@ from app.modules.cmdb.service import field_catalogue as _field_catalogue
 from app.modules.cmdb.service import notifications as _notifications
 from app.modules.cmdb.service import person_data as _person_data
 from app.modules.cmdb.service import person_mentions as _person_mentions
+from app.modules.cmdb.service import projection as _projection
 from app.modules.cmdb.service import reporting as _reporting
 from app.modules.cmdb.service import type_tree as _type_tree
 from app.modules.cmdb.service.approver_owners import Owner, owners_of
@@ -56,6 +58,7 @@ from app.modules.cmdb.service.catalogue import (
     RECORD_DOWNTIME,
     VIEW,
 )
+from app.modules.cmdb.service.downtimes import WHEN_READ_ONLY as DOWNTIME_STATES_READ_ONLY
 from app.modules.cmdb.service.downtimes import on_downtime_changed, run_downtime_states
 from app.modules.cmdb.service.impact import (
     AffectedUsers,
@@ -64,6 +67,7 @@ from app.modules.cmdb.service.impact import (
     ImpactService,
     impact_of,
 )
+from app.modules.cmdb.service.imports import WHEN_READ_ONLY as IMPORTS_READ_ONLY
 from app.modules.cmdb.service.imports import run_cmdb_imports
 from app.modules.cmdb.service.linked import (
     CiLinkedRecord,
@@ -89,9 +93,11 @@ from app.modules.cmdb.service.open_counts import (
 )
 from app.modules.cmdb.service.realtime import CHANNELS, ROUTES, ci_field_publications
 from app.modules.cmdb.service.refs import CiRef, can_link, can_see, ci_refs, visible_ci_ids
+from app.modules.cmdb.service.sync import WHEN_READ_ONLY as SYNC_RUNS_READ_ONLY
 from app.modules.cmdb.service.sync import on_asset_changed, run_sync_rules
 from app.shared.events import ConsumerSpec
 from app.shared.schedules import ScheduleSpec
+from app.shared.tenants import Keep
 
 FEATURE = "cmdb"
 _ASSET_MANAGER: tuple[tuple[str, Scope], ...] = (("asset_manager", "all"),)
@@ -124,7 +130,15 @@ module = ModuleSpec(
     name="cmdb",
     # The sync routes first: /cmdb/sync-rules is not under /cmdb/cis/{id}, but keep fixed paths
     # ahead of the parameterised ones as the other modules do.
-    routers=[sync_router, router, graph_router, merge_router, downtime_router, linked_router],
+    routers=[
+        sync_router,
+        router,
+        graph_router,
+        merge_router,
+        downtime_router,
+        linked_router,
+        baseline_router,
+    ],
     events=EVENTS,
     feature=FEATURE,
     permissions=PERMISSIONS,
@@ -136,20 +150,27 @@ module = ModuleSpec(
             name="cmdb__asset_sync",
             event_types=("assets.asset.changed",),
             handler=on_asset_changed,
+            when_read_only=Keep("D-201: consistency, CIs follow their assets"),
         ),
         # S5b: a work item's downtime onto each CI it names (REQ-CMDB-020; lane A's event).
         ConsumerSpec(
             name="cmdb__downtimes",
             event_types=("work_items.downtime.changed",),
             handler=on_downtime_changed,
+            when_read_only=Keep("D-201: consistency, downtimes onto their CIs"),
         ),
     ],
     # Queued, hourly and incremental sync runs, claimed once per tenant (S4a); queued imports (S4b).
     schedules=[
-        ScheduleSpec("cmdb__sync_runs", 30, run_sync_rules),
-        ScheduleSpec("cmdb__imports", 5, run_cmdb_imports),
+        ScheduleSpec("cmdb__sync_runs", 30, run_sync_rules, when_read_only=SYNC_RUNS_READ_ONLY),
+        ScheduleSpec("cmdb__imports", 5, run_cmdb_imports, when_read_only=IMPORTS_READ_ONLY),
         # S5b: downtimes become active and completed as time passes (REQ-CMDB-020 AC1).
-        ScheduleSpec("cmdb__downtime_states", 60, run_downtime_states),
+        ScheduleSpec(
+            "cmdb__downtime_states",
+            60,
+            run_downtime_states,
+            when_read_only=DOWNTIME_STATES_READ_ONLY,
+        ),
     ],
 )
 
@@ -160,6 +181,7 @@ _type_tree.register()  # custom fields scoped to a CI type subtree (0175 part 2)
 _field_catalogue.register()  # CI custom fields an admin may restrict per role (ADR-047)
 _access_criteria.register()  # what fine-grained access rules may narrow CIs to (ADR-053)
 _reporting.register()  # CIs and relationships for reports and dashboards (REQ-CMDB-032, S5a)
+_projection.register()  # CIs joinable in other modules' reports (ADR-056)
 _automation.register()  # CIs as trigger sources and targets (WP-053 S5d)
 _notifications.register()  # a CI's state change, to its owner and groups (S5d)
 

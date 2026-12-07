@@ -47,6 +47,7 @@ from app.modules.integrations.service.directory_sync import CONNECTOR_KIND
 from app.modules.licensing import Feature, require_feature
 from app.shared.events import ConsumerSpec, EventEnvelope
 from app.shared.ids import new_id
+from app.shared.tenants import Keep
 
 log = get_logger(__name__)
 
@@ -411,6 +412,7 @@ async def _handle(envelope: EventEnvelope, session: AsyncSession | None) -> None
 
 LDAP_FEDERATION_APPLY = ConsumerSpec(
     name="integrations__ldap_federation_apply",
+    when_read_only=Keep("D-201: directory sync keeps sign-in and leavers right"),
     event_types=(DirectoryChanged.event_type,),
     handler=_handle,
 )

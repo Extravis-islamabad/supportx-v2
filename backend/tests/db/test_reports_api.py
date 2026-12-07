@@ -149,7 +149,7 @@ async def test_reporting_role_reads_only_its_tenant_cannot_write_and_is_cancelle
         await database.dispose()
 
 
-# --- REQ-RPT-004, 013, 015: measures, custom fields, built-in reports -----------------------------
+# --- REQ-RPT-004, REQ-RPT-013, REQ-RPT-015: measures, custom fields, built-in reports -----------
 
 
 async def test_req_rpt_004_measures_and_req_rpt_015_ac3_ageing(reports: World) -> None:
@@ -216,10 +216,21 @@ async def test_req_dsh_044_ac1_days_in_the_viewers_zone(reports: World) -> None:
     }
     utc = await ran(world, a, a.admin, **body)
     karachi = await ran(world, a, a.admin, _zone="Asia/Karachi", **body)
-    assert [r["keys"][0][:10] for r in utc["rows"]] == ["2026-10-20"]
-    assert [r["keys"][0][:10] for r in karachi["rows"]] == ["2026-10-21"]
+
+    # Every day of the range is a row (REQ-RPT-028 AC1); the one record is on the zone's day.
+    def counted(result: dict[str, Any]) -> list[dict[str, Any]]:
+        return [r for r in result["rows"] if r["values"][0]]
+
+    assert [r["keys"][0][:10] for r in counted(utc)] == ["2026-10-20"]
+    assert [r["keys"][0][:10] for r in counted(karachi)] == ["2026-10-21"]
+    assert [r["keys"][0][:10] for r in utc["rows"]] == [
+        "2026-10-19",
+        "2026-10-20",
+        "2026-10-21",
+        "2026-10-22",
+    ]
     assert karachi["time_zone"] == "Asia/Karachi"
-    assert len(await listed(world, a, a.admin, karachi["rows"][0]["drill"])) == 1
+    assert len(await listed(world, a, a.admin, counted(karachi)[0]["drill"])) == 1
 
 
 async def test_req_rpt_015_ac1_builtin_reports_listed_and_run_without_setup(reports: World) -> None:
@@ -275,7 +286,7 @@ async def test_qa10_p4_22_a_kpi_count_equals_its_drill_down_list(reports: World)
     assert len(every) > counted  # resolved or closed ones exist and stay out of the drill
 
 
-# --- REQ-RPT-019, 045, 048: saved reports, folders, permissions ----------------------------------
+# --- REQ-RPT-019, REQ-RPT-045, REQ-RPT-048: saved reports, folders, permissions ------------------
 
 
 async def test_req_rpt_019_copy_private_then_share_through_a_folder(reports: World) -> None:

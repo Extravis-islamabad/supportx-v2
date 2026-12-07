@@ -20,14 +20,21 @@ from app.modules.analytics.domain.measures import MEASURES, measure_problems
 from app.modules.analytics.domain.widgets import BUILTIN_DASHBOARDS
 from app.modules.analytics.service.compiler import (
     available_measures,
+    check_whole_weeks,
+    closed_weeks_only,
     compile_report,
+    current_week_start,
+    cut_and_withhold,
+    date_zone,
     drill_all,
     drill_filter,
+    records_of,
+    withhold_small_groups,
 )
 from app.modules.analytics.service.runner import age_bounds, bucket_bounds
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
 from app.shared.labels import missing_labels
-from app.shared.reporting import Dimension, DimensionKind, ReportingSource
+from app.shared.reporting import Dimension, DimensionKind, ReportingSource, SmallGroups
 
 _T = Table(
     "items",
@@ -304,3 +311,293 @@ def test_a_definition_without_withheld_fields_compiles_as_before() -> None:
         now=NOW,
         zone="UTC",
     )
+
+
+# --- D-199: small groups of protected contributions (anonymous survey results) --------------
+
+
+def _guarded(minimum: int) -> ReportingSource:
+    return replace(_source(), small_groups=SmallGroups(_T.c.technician_id, minimum))
+
+
+def test_a_guarded_source_counts_its_protected_rows_last_and_never_orders_by_them() -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"], order="value_desc"),
+        _guarded(5),
+        now=NOW,
+        zone="UTC",
+    )
+    grouped, totals = _sql(compiled.grouped), _sql(compiled.totals)
+    assert compiled.minimum_group == 5
+    for sql in (grouped, totals):
+        assert (
+            sql.split("\nFROM ")[0]
+            .rstrip()
+            .endswith("count(DISTINCT items.technician_id) AS protected")
+        ), sql
+    assert "ORDER BY protected" not in grouped
+    assert compile_report(_definition(), _source(), now=NOW, zone="UTC").minimum_group is None
+
+
+# minimum, groups as (key, value, protected), totals -> rows shown, totals, groups withheld
+SMALL: list[tuple[str, int, list[tuple[str, int, int]], tuple[int, int], list[Any], Any, int]] = [
+    ("four of five is withheld", 5, [("a", 4, 4), ("b", 9, 5)], (13, 9), [("b", 9)], None, 1),
+    ("exactly the minimum shows", 5, [("b", 5, 5)], (5, 5), [("b", 5)], 5, 0),
+    ("a raised minimum hides five", 6, [("b", 5, 5)], (5, 5), [], None, 1),
+    ("three shows at the lowest minimum", 3, [("c", 3, 3)], (3, 3), [("c", 3)], 3, 0),
+    ("two never shows", 3, [("c", 2, 2)], (2, 2), [], None, 1),
+    ("nothing protected is never withheld", 5, [("n", 1, 0)], (1, 0), [("n", 1)], 1, 0),
+    ("one protected answer hides a big group", 5, [("m", 40, 1)], (40, 1), [], None, 1),
+    ("small totals alone are withheld", 5, [], (4, 4), [], None, 0),
+]
+
+
+@pytest.mark.parametrize(
+    ("minimum", "groups", "totals", "rows", "total", "withheld"),
+    [c[1:] for c in SMALL],
+    ids=[c[0] for c in SMALL],
+)
+def test_small_groups_and_the_totals_that_would_reveal_them_are_withheld(
+    minimum: int,
+    groups: list[tuple[str, int, int]],
+    totals: tuple[int, int],
+    rows: list[Any],
+    total: Any,  # noqa: ANN401 - a count or None
+    withheld: int,
+) -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"]),
+        _guarded(minimum),
+        now=NOW,
+        zone="UTC",
+    )
+    shown = withhold_small_groups(compiled, groups, totals)
+    assert shown.rows == rows
+    assert shown.totals == (total,)
+    assert shown.groups == withheld
+    assert shown.totals_withheld is (total is None)
+
+
+def test_without_the_rule_nothing_is_withheld_or_dropped() -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"]),
+        _source(),
+        now=NOW,
+        zone="UTC",
+    )
+    shown = withhold_small_groups(compiled, [("a", 1)], (1,))
+    assert (shown.rows, shown.totals, shown.groups) == ([("a", 1)], (1,), 0)
+
+
+def test_a_cut_protected_result_shows_no_totals_whatever_the_cut_groups_hold() -> None:
+    """D-199 top-N leak (lane B, 2026-12-06): the totals less the shown groups name the cut."""
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"], limit=2),
+        _guarded(5),
+        now=NOW,
+        zone="UTC",
+    )
+    # Two shown groups of 9 and 7, and one cut group of 2: 18 in all would give the 2 away.
+    found = [("a", 9, 9), ("b", 7, 7), ("c", 2, 2)]
+    shown, cut = cut_and_withhold(compiled, 2, found, (18, 18))
+    assert cut
+    assert shown.rows == [("a", 9), ("b", 7)]  # never limit + 1 rows
+    assert shown.totals == (None,)
+    assert shown.totals_withheld
+    # Not cut: the totals stand as before.
+    whole, cut = cut_and_withhold(compiled, 2, found[:2], (16, 16))
+    assert not cut
+    assert whole.totals == (16,)
+
+
+def test_a_cut_result_without_the_rule_keeps_its_totals() -> None:
+    compiled = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"], limit=2),
+        _source(),
+        now=NOW,
+        zone="UTC",
+    )
+    shown, cut = cut_and_withhold(compiled, 2, [("a", 9), ("b", 7), ("c", 2)], (18,))
+    assert cut
+    assert shown.rows == [("a", 9), ("b", 7)]
+    assert shown.totals == (18,)
+    assert not shown.totals_withheld
+
+
+# --- D-202: whole weeks or wider on anonymous survey sources --------------------------------
+
+
+def _weeks(*, exempt: frozenset[str] = frozenset({"p2"})) -> ReportingSource:
+    return replace(
+        _source(),
+        small_groups=SmallGroups(
+            _T.c.technician_id, 5, whole_weeks=True, exempt=("priority", exempt)
+        ),
+    )
+
+
+def _on(field: str, op: str, value: object = None) -> dict[str, object]:
+    return {"field": field, "op": op} | ({} if value is None else {"value": value})
+
+
+TODAY = _on("created_at", "today")
+# The report, then the field refused (None: allowed).
+WEEKS: list[tuple[str, dict[str, Any], str | None]] = [
+    ("this week (D-203: never closed)", {"filter": _on("created_at", "this_week")}, "filter"),
+    ("last week", {"filter": _on("created_at", "last_week")}, None),
+    ("last month", {"filter": _on("resolved_at", "last_month")}, None),
+    ("whether a date is set", {"filter": _on("resolved_at", "is_null")}, None),
+    ("the last 30 days", {"filter": _on("created_at", "last_n_days", 30)}, "filter"),
+    ("the last 7 days", {"filter": _on("created_at", "last_n_days", 7)}, "filter"),
+    ("chosen dates", {"filter": _on("created_at", "gte", "2026-11-02T00:00:00Z")}, "filter"),
+    ("today, inside an OR", {"filter": {"or": [_on("priority", "eq", "p1"), TODAY]}}, "filter"),
+    ("not a date", {"filter": _on("priority", "eq", "p1")}, None),
+    ("by week", {"group_by": [{"field": "created_at", "bucket": "week"}]}, None),
+    ("by year", {"group_by": [{"field": "created_at", "bucket": "year"}]}, None),
+    ("by day", {"group_by": [{"field": "created_at", "bucket": "day"}]}, "group_by[0]"),
+    ("by age", {"group_by": [{"field": "created_at", "bucket": "age"}]}, "group_by[0]"),
+    (
+        "a date with no bucket",
+        {"group_by": [{"field": "priority"}, {"field": "created_at"}]},
+        "group_by[1]",
+    ),
+    (
+        "pinned to a survey that is not anonymous",
+        {"filter": {"and": [_on("priority", "eq", "p2"), TODAY]}},
+        None,
+    ),
+    ("pinned with in", {"filter": {"and": [_on("priority", "in", ["p2"]), TODAY]}}, None),
+    (
+        "an anonymous one among them",
+        {"filter": {"and": [_on("priority", "in", ["p1", "p2"]), TODAY]}},
+        "filter",
+    ),
+    ("an OR never pins", {"filter": {"or": [_on("priority", "eq", "p2"), TODAY]}}, "filter"),
+]
+
+
+@pytest.mark.parametrize(("values", "refused"), [c[1:] for c in WEEKS], ids=[c[0] for c in WEEKS])
+def test_d202_anonymous_results_take_only_whole_weeks_or_wider(
+    values: dict[str, Any], refused: str | None
+) -> None:
+    definition = _definition(measures=["count"], **values)
+    if refused is None:
+        check_whole_weeks(definition, _weeks())
+        return
+    with pytest.raises(ValidationFailed) as error:
+        check_whole_weeks(definition, _weeks())
+    assert _codes(error.value) == {refused: "survey_dates_whole_weeks"}
+
+
+def test_d202_only_a_whole_weeks_source_is_limited() -> None:
+    days = _definition(measures=["count"], filter=_on("created_at", "last_n_days", 30))
+    check_whole_weeks(days, _source())  # no rule
+    check_whole_weeks(days, _guarded(5))  # D-199 alone
+    with pytest.raises(ValidationFailed):
+        compile_report(days, _weeks(), now=NOW, zone="UTC")  # the compiler applies it
+
+
+# --- D-203: closed weeks only ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("now", "zone", "week_start", "start"),
+    [
+        # Friday 2026-12-04 10:00 UTC.
+        ("2026-12-04T10:00:00+00:00", "UTC", "monday", "2026-11-30T00:00:00+00:00"),
+        ("2026-12-04T10:00:00+00:00", "UTC", "sunday", "2026-11-29T00:00:00+00:00"),
+        # 15:00 on Friday in Karachi: the same week, starting at Karachi's midnight.
+        ("2026-12-04T10:00:00+00:00", "Asia/Karachi", "monday", "2026-11-30T00:00:00+05:00"),
+        # Sunday 23:30 UTC is Monday 04:30 in Karachi: a new week has started there.
+        ("2026-12-06T23:30:00+00:00", "Asia/Karachi", "monday", "2026-12-07T00:00:00+05:00"),
+        ("2026-12-06T23:30:00+00:00", "UTC", "monday", "2026-11-30T00:00:00+00:00"),
+        # On the first day of the week itself, the week starts that midnight.
+        ("2026-11-30T00:00:00+00:00", "UTC", "monday", "2026-11-30T00:00:00+00:00"),
+    ],
+)
+def test_d203_the_current_week_starts_in_the_tenant_s_zone_and_week(
+    now: str, zone: str, week_start: str, start: str
+) -> None:
+    found = current_week_start(datetime.fromisoformat(now), zone, week_start)
+    assert found == datetime.fromisoformat(start)
+
+
+def test_d203_closed_weeks_apply_only_where_whole_weeks_do() -> None:
+    plain = _definition(measures=["count"])
+    weeks = replace(
+        _source(),
+        small_groups=SmallGroups(
+            _T.c.technician_id,
+            5,
+            whole_weeks=True,
+            exempt=("priority", frozenset({"p2"})),
+            closed_on=_T.c.created_at,
+        ),
+    )
+    assert closed_weeks_only(plain, _source(), NOW, "UTC", "monday") is None
+    assert closed_weeks_only(plain, _guarded(5), NOW, "UTC", "monday") is None
+    cut = closed_weeks_only(plain, weeks, NOW, "UTC", "monday")
+    assert cut is not None
+    assert "items.created_at <" in str(cut)
+    pinned = _definition(measures=["count"], filter=_on("priority", "eq", "p2"))
+    assert closed_weeks_only(pinned, weeks, NOW, "UTC", "monday") is None
+    compiled = compile_report(plain, weeks, now=NOW, zone="UTC")
+    assert "items.created_at <" in _sql(compiled.totals)
+
+
+def test_725_anonymous_results_read_dates_in_the_tenant_s_zone_never_the_caller_s() -> None:
+    """Lane B's #725 review: the request's zone cannot move an anonymous report's boundaries."""
+    plain = _definition(measures=["count"], group_by=[{"field": "created_at", "bucket": "week"}])
+    weeks = replace(
+        _source(),
+        small_groups=SmallGroups(
+            _T.c.technician_id,
+            5,
+            whole_weeks=True,
+            exempt=("priority", frozenset({"p2"})),
+            closed_on=_T.c.created_at,
+            zone="Asia/Karachi",
+        ),
+    )
+    assert date_zone(plain, _source(), "Pacific/Kiritimati") == "Pacific/Kiritimati"
+    for caller in ("Pacific/Kiritimati", "Etc/GMT+12", "UTC"):
+        assert date_zone(plain, weeks, caller) == "Asia/Karachi"
+        compiled = compile_report(plain, weeks, now=NOW, zone=caller)
+        assert compiled.zone == "Asia/Karachi"
+        bound = set(compiled.grouped.compile().params.values())
+        assert "Asia/Karachi" in bound
+        assert caller not in bound
+    # No zone set for the tenant: UTC. Kept to a survey that is not anonymous: the caller's.
+    assert weeks.small_groups is not None
+    unset = replace(weeks, small_groups=replace(weeks.small_groups, zone=None))
+    assert date_zone(plain, unset, "Etc/GMT+12") == "UTC"
+    pinned = _definition(measures=["count"], filter=_on("priority", "eq", "p2"))
+    assert date_zone(pinned, weeks, "Etc/GMT+12") == "Etc/GMT+12"
+
+
+def test_every_compile_carries_the_rows_it_was_compiled_over_flows_included() -> None:
+    """Lane B's review of #779: a records reader gets the narrowed rows from every compile path
+    (records_of), never the caller's source; a flow compile carried none before."""
+    source = _source()
+    # A flow reads two more times; any datetime column stands in, as only the rows are checked.
+    when = source.fields.fields["created_at"]
+    fields = {**source.fields.fields, "closed_at": when, "status_changed_at": when}
+    source = replace(
+        source,
+        fields=ResourceFields("items", fields, source.fields.id_column),
+    )
+    narrowed = replace(source, rows=source.rows.where(source.fields.id_column.is_not(None)))
+    flow = compile_report(
+        _definition(measures=["flow_created", "flow_resolved"], flow={"days": 7, "bucket": "day"}),
+        narrowed,
+        now=NOW,
+        zone="UTC",
+    )
+    assert records_of(flow) is narrowed.rows
+    grouped = compile_report(
+        _definition(group_by=[{"field": "priority"}], measures=["count"]),
+        narrowed,
+        now=NOW,
+        zone="UTC",
+    )
+    assert records_of(grouped) is narrowed.rows

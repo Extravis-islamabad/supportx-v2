@@ -31,6 +31,7 @@ from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.shared.events import BusNames, ConsumerSpec, EventEnvelope
 from app.shared.realtime import CentrifugoError, RealtimeEffects, RealtimeRegistry
+from app.shared.tenants import Keep
 from workers.consumers.runner import ConsumerRunner, RetryPolicy
 from workers.event_lag import note_lag
 from workers.metrics import ConsumerMetrics
@@ -56,6 +57,7 @@ def consumer_spec(registry: RealtimeRegistry) -> ConsumerSpec:
     """The durable consumer for every event type some module routes."""
     return ConsumerSpec(
         name=CONSUMER_NAME,
+        when_read_only=Keep("D-201: what people view stays live"),
         event_types=tuple(registry.event_types()),
         handler=_not_called,  # this runner routes in windows, not through a per-message handler
         transactional=False,
@@ -139,11 +141,22 @@ class FanoutRunner(ConsumerRunner):
             self.connectivity.down("bus", exc)
             await self.connectivity.wait("bus", self._stop)
             return []
+        self.connectivity.up("bus")
         deadline = time.monotonic() + self.window
         while len(messages) < WINDOW_BATCH and (left := deadline - time.monotonic()) > 0:
             try:
                 messages += await subscription.fetch(WINDOW_BATCH - len(messages), timeout=left)
             except (nats.errors.TimeoutError, TimeoutError):
+                break
+            except (nats.errors.Error, OSError) as exc:
+                # Mid-window the consumer's leader can move, or NATS go away (a node lost: the
+                # HA smoke's run 47674321457 ended the worker here). The messages already
+                # gathered are sent and acked as usual; one whose ack fails comes back after
+                # ack_wait and is published again: at least once, never lost. A repeat is
+                # harmless (rule c: screens refetch by ID), and often deduplicated by Centrifugo's
+                # idempotency key. The next long poll notices the outage and backs off.
+                log.warning("fanout_fetch_failed", gathered=len(messages), exc_info=True)
+                self.connectivity.down("bus", exc)
                 break
         return messages
 

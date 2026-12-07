@@ -189,6 +189,7 @@ from app.modules.work_items.service import (
     custom_values,
     followers,
     record_roles,
+    request_limits,
     templates,
 )
 from app.modules.work_items.service import catalogue as config
@@ -2676,12 +2677,16 @@ async def _request_item(
             ]
         )
     try:
-        return await service_catalog.request_item(
+        # REQ-CAT-015 AC2: the item must be open to whoever the request is for (on behalf of
+        # someone, or raised by staff as someone), judged now, at submit.
+        for_whom = values.get("on_behalf_of_id") or values.get("requester_id")
+        item = await service_catalog.request_item(
             session,
             subject,
             uuid.UUID(str(given)),
             values.get("answers") or {},
             quantity=_quantity(values),
+            for_person=uuid.UUID(str(for_whom)) if for_whom else None,
         )
     except NotFound as error:
         raise ValidationFailed(
@@ -2693,6 +2698,9 @@ async def _request_item(
                 )
             ]
         ) from error
+    # REQ-CAT-022: how often the person it is for may request it (refused, or an extra stage).
+    meant = values.get("on_behalf_of_id") or values.get("requester_id") or subject.user_id
+    return await request_limits.apply(session, subject, item, uuid.UUID(str(meant)))
 
 
 def _started(item: service_catalog.RequestItem | None, cat: Catalogue) -> sr_rules.Start | None:
@@ -3152,6 +3160,9 @@ async def create(  # noqa: C901, PLR0913, PLR0915 - the new record's inputs and 
     # A service request comes from its catalog item (REQ-SR-001 AC2), which decides its first
     # status, priority and assignment (REQ-SR-005, -008, -021); the person's own choices of
     # group and technician were checked above, the item's were checked when it was saved.
+    # Who may be raised for comes first (REQ-SR-011, 403): only then whether the item is open to
+    # that person (REQ-CAT-015, 422), so an out-of-scope person is never judged by the catalog.
+    await _on_behalf_problems(session, subject, wtype, cat, cleaned)
     item = await _request_item(session, subject, wtype, values)
     await _check_request_details(subject, item, values)
     started = _started(item, cat)
@@ -3174,7 +3185,6 @@ async def create(  # noqa: C901, PLR0913, PLR0915 - the new record's inputs and 
         raise await _value_errors(session, wtype, problems)
     _may_give_analysis(subject, wtype, cleaned)
     problems += await _check_people(session, cleaned)
-    await _on_behalf_problems(session, subject, wtype, cat, cleaned)
     problems += await _check_units(
         session,
         {"site_id": cleaned.get("site_id"), "department_id": cleaned.get("department_id")},

@@ -187,6 +187,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("sla.policy_deleted", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policies_reordered", AuditCategory.CONFIGURATION, "sla"),
     ("sla.settings_changed", AuditCategory.CONFIGURATION, "sla"),
+    ("sla.site_mode_changed", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-007
+    ("sla.breach_reason_added", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-021
+    ("sla.breach_reason_changed", AuditCategory.CONFIGURATION, "sla"),
+    ("sla.tenant_settings_changed", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-026 switch
+    ("sla.breach_reason_given", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-021
     # people (WP-021)
     ("user.created", AuditCategory.ACCESS, "identity_access"),
     ("user.changed", AuditCategory.ACCESS, "identity_access"),
@@ -320,6 +325,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("cmdb.downtime_recorded", AuditCategory.RECORDS, "cmdb"),  # by hand on a CI (S5b, 0198)
     ("cmdb.downtime_changed", AuditCategory.RECORDS, "cmdb"),  # a hand-recorded one (S5b)
     ("cmdb.downtime_removed", AuditCategory.RECORDS, "cmdb"),  # a hand-recorded one (S5b)
+    ("cmdb.baseline_saved", AuditCategory.RECORDS, "cmdb"),  # S7b
+    ("cmdb.baseline_deleted", AuditCategory.RECORDS, "cmdb"),  # S7b
     ("cmdb.import_started", AuditCategory.DATA, "cmdb"),  # a CMDB import uploaded (S4b)
     ("cmdb.import_run", AuditCategory.DATA, "cmdb"),  # a checked dry run run for real (S4b)
     ("cmdb.relationship_type_created", AuditCategory.CONFIGURATION, "cmdb"),
@@ -386,6 +393,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("surveys.definition_enabled", AuditCategory.CONFIGURATION, "work_items"),
     ("surveys.definition_disabled", AuditCategory.CONFIGURATION, "work_items"),
     ("surveys.definition_retired", AuditCategory.CONFIGURATION, "work_items"),
+    ("surveys.settings_changed", AuditCategory.CONFIGURATION, "work_items"),  # D-199 threshold
+    ("surveys.test_sent", AuditCategory.CONFIGURATION, "work_items"),  # ADM-074, to self only
     ("service_request.category_created", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.category_changed", AuditCategory.CONFIGURATION, "work_items"),
     ("service_request.template_created", AuditCategory.CONFIGURATION, "work_items"),
@@ -568,6 +577,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("report.settings_changed", AuditCategory.CONFIGURATION, "analytics"),
     ("report.exported", AuditCategory.DATA, "analytics"),
     ("report.export_downloaded", AuditCategory.DATA, "analytics"),
+    ("report.anonymous_survey_run", AuditCategory.DATA, "analytics"),
     # dashboards (WP-036): a role's home dashboard (what every holder of the role lands on)
     ("dashboard.role_home_set", AuditCategory.CONFIGURATION, "analytics"),
     # knowledge (WP-033 s2, REQ-KB-080): publishing, withdrawing, the trash and settings
@@ -578,6 +588,10 @@ ACTIONS: dict[str, Action] = _actions(
     ("knowledge.settings_changed", AuditCategory.CONFIGURATION, "knowledge"),
     ("knowledge.type_created", AuditCategory.CONFIGURATION, "knowledge"),
     ("knowledge.type_changed", AuditCategory.CONFIGURATION, "knowledge"),
+    # knowledge (WP-060 S7, REQ-KB-088): article imports
+    ("knowledge.import_started", AuditCategory.DATA, "knowledge"),
+    ("knowledge.import_run", AuditCategory.DATA, "knowledge"),
+    ("knowledge.preview", AuditCategory.ACCESS, "knowledge"),  # REQ-KB-047 AC3
     # assets (WP-049a s1): the catalogue and the asset settings
     ("asset.settings_changed", AuditCategory.CONFIGURATION, "assets"),
     # Assets (WP-049a s2, REQ-AST-001 AC: privileged record actions).
@@ -658,6 +672,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("asset.product_deleted", AuditCategory.CONFIGURATION, "assets"),
     # ai (WP-037)
     ("ai.settings_changed", AuditCategory.CONFIGURATION, "ai"),
+    # REQ-AI-033 (WP-059a S4): opening one AI call log entry (who and when).
+    ("ai.call_viewed", AuditCategory.DATA, "ai"),
+    # REQ-AI-019 (WP-059a S2b): a tenant's masking patterns.
+    ("ai.mask_pattern_added", AuditCategory.CONFIGURATION, "ai"),
+    ("ai.mask_pattern_changed", AuditCategory.CONFIGURATION, "ai"),
+    ("ai.mask_pattern_removed", AuditCategory.CONFIGURATION, "ai"),
     # D-131: every deletion of AI conversation text is audited (retention purge, erasure)
     ("ai.calls_purged", AuditCategory.DATA, "ai"),
     ("ai.calls_erased", AuditCategory.DATA, "ai"),

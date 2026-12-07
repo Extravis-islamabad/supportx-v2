@@ -18,6 +18,26 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # REQ-SLA-007: a site's SLA policies mode.
+    "SlaSiteModeIn.mode": "sla_site_mode",
+    "SlaSiteModeOut.mode": "sla_site_mode",
+    # REQ-CAT-015: who may see and request a catalog item.
+    "AudienceRuleIn.effect": "catalog_audience_effect",
+    "AudienceRuleOut.effect": "catalog_audience_effect",
+    "AudienceRuleIn.principal_kind": "catalog_audience_kind",
+    "AudienceRuleOut.principal_kind": "catalog_audience_kind",
+    # REQ-CHG-082: which way a change's impact is walked.
+    "ChangeImpactOut.direction": "change_impact_direction",
+    # REQ-CAT-022: what happens to a request over its item's limit.
+    "CatalogItemIn.over_limit": "catalog_over_limit",
+    "CatalogItemOut.over_limit": "catalog_over_limit",
+    # WP-060 S7 (REQ-KB-088): article imports.
+    "KbImportMode": "kb_import_mode",
+    "KbImportStatus": "kb_import_status",
+    "KbImportOutcome": "kb_import_outcome",
+    "KbImportOut.file_format": "people_import_format",
+    # #579 part 2 (D-190): a tenant's sign-in addresses' registration state.
+    "SignInAddressesOut.state": "sign_in_address_state",
     "ChargeTo": "catalog_charge_to",  # WP-047b S1
     "PricePeriod": "price_period",  # WP-047b S1
     "AssetScope": "catalog_asset_scope",  # WP-047b S2c
@@ -265,8 +285,10 @@ ENUM_PREFIXES: dict[str, str] = {
     "ResultOrder": "report_order",
     "ReportExportIn.content": "report_export_content",
     "ReportExportIn.format": "report_export_format",
+    "WidgetAppendIn.size": "widget_size",
     "ExportFormatsOut.formats[]": "report_export_format",
     "ReportExportIn.language": "locale",
+    "ReportRecordsIn.language": "locale",
     "ReportRunIn.language": "locale",
     "ArchiveIn.language": "locale",  # WP-046a S2: the zip manifest's language
     "ReportExportOut.status": "report_export_status",
@@ -327,6 +349,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "ReadinessResponse.status": "readiness_status",
     "ReadinessResponse.event_delivery": "event_delivery_state",
     "StateReason": "entitlement_reason",
+    "PausedCategory": "read_only_paused",  # ADR-055 (D-201): the read-only banner's list
     "TenantStatus": "tenant_status",
     "UserDetail.locale": "locale",
     "UserDetail.status": "user_status",

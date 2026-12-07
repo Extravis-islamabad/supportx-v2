@@ -60,6 +60,7 @@ import { usePaletteIncidents } from './pages/incidents/usePaletteIncidents';
 import { usePaletteKnowledge } from './pages/knowledge/usePaletteKnowledge';
 
 import { NAV } from './nav';
+import { SlaMessagesBanner } from './SlaMessagesBanner';
 
 /** Console frame: sidebar, header (tenant switcher, user menu), banners, command palette. */
 export function ConsoleLayout() {
@@ -303,6 +304,7 @@ export function ConsoleLayout() {
             <LicenceBanners />
             <AuditAlertBanner />
             <LoopBanner />
+            <SlaMessagesBanner />
             <FilesBanner />
             <NotificationsBanner />
             <TechnicianVisibilityQuestion />
