@@ -210,7 +210,11 @@ export function WritingHelp({
           {answer !== null && (
             <Flex vertical gap={8} data-testid="writing-help-answer">
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                {t('ai.writing.review', { model: answer.model })}
+                {t('ai.writing.review', {
+                  model: answer.model,
+                  // REQ-AI-013: where the model that suggested it runs.
+                  where: t(answer.external ? 'ai_settings.external' : 'ai_settings.local'),
+                })}
               </Typography.Text>
               {(answer.truncated || !answer.checked) && (
                 <Flex gap={4} wrap>

@@ -304,6 +304,9 @@ class SummaryOut(BaseModel):
     # say (shown "not checked"), and only the newest part of a long conversation was read.
     checked: bool = True
     truncated: bool = False
+    # REQ-AI-013: where the model that wrote it runs, outside the installation or in it; null
+    # when unknown (the server's model has changed since, or there is no summary).
+    external: bool | None = None
 
     @classmethod
     def of(
@@ -312,6 +315,7 @@ class SummaryOut(BaseModel):
         *,
         includes_private: bool,
         flags: tuple[bool, bool] = (True, False),
+        external: bool | None = None,
     ) -> "SummaryOut":
         """From the stored row (or none); `flags` is (checked, truncated) from its call."""
         if row is None:
@@ -335,7 +339,20 @@ class SummaryOut(BaseModel):
             version=row.version,
             checked=flags[0],
             truncated=flags[1],
+            external=external,
         )
+
+
+def external_of(gateway: Gateway, made_by: tuple[str, str] | None) -> bool | None:
+    """Outside the installation or not, for a call by (provider, model) (REQ-AI-013).
+
+    Only the running provider's place is known: a call by another provider or model (the
+    configuration changed since) is shown without it rather than with a guess.
+    """
+    running = gateway.provider
+    if made_by is None or made_by != (running.name, running.model):
+        return None
+    return running.external
 
 
 SUMMARY_ERRORS: Responses = {
@@ -349,13 +366,21 @@ SUMMARY_ERRORS: Responses = {
     responses=SUMMARY_ERRORS,
 )
 async def get_summary(
-    record_type: SummaryRecordType, record_id: uuid.UUID, session: TenantSession, subject: SignedIn
+    record_type: SummaryRecordType,
+    record_id: uuid.UUID,
+    session: TenantSession,
+    subject: SignedIn,
+    gateway: Gw,
 ) -> SummaryOut:
     """The latest summary at your level (with private notes when the admin chose them)."""
     row = await summaries.current(session, subject, record_type, record_id)
     sources = summary_sources(await settings_row(session))
-    flags = await calls.guardrail_flags(session, None if row is None else row.call_id)
-    return SummaryOut.of(row, includes_private="private_notes" in sources, flags=flags)
+    call_id = None if row is None else row.call_id
+    flags = await calls.guardrail_flags(session, call_id)
+    external = external_of(gateway, await calls.provenance(session, call_id))
+    return SummaryOut.of(
+        row, includes_private="private_notes" in sources, flags=flags, external=external
+    )
 
 
 @router.post(
@@ -377,7 +402,13 @@ async def refresh_summary(
     """Through the gateway: your permission, the plan, the switches, masking and the log."""
     row = await summaries.refresh(session, subject, gateway, record_type, record_id)
     flags = await calls.guardrail_flags(session, row.call_id)
-    return SummaryOut.of(row, includes_private=row.level == summaries.WITH_PRIVATE, flags=flags)
+    external = external_of(gateway, await calls.provenance(session, row.call_id))
+    return SummaryOut.of(
+        row,
+        includes_private=row.level == summaries.WITH_PRIVATE,
+        flags=flags,
+        external=external,
+    )
 
 
 # --- writing help (WP-038, REQ-INC-136) -----------------------------------------------------------
@@ -405,6 +436,8 @@ class WritingOut(BaseModel):
 
     text: str
     model: str
+    # REQ-AI-013: the model runs outside the installation (masking always on) or in it.
+    external: bool
     call_id: uuid.UUID
     checked: bool = Field(description="False: the harmful-output check could not say.")
     truncated: bool = Field(description="True: only the newest part of the record was read.")
@@ -444,6 +477,7 @@ async def post_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     return WritingOut(
         text=answer.text,
         model=answer.model,
+        external=gateway.provider.external,
         call_id=answer.call_id,
         checked=answer.checked,
         truncated=answer.truncated,
@@ -691,6 +725,7 @@ async def stream_writing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
                     "done": True,
                     "call_id": outcome.call_id,
                     "model": outcome.model,
+                    "external": gateway.provider.external,  # REQ-AI-013
                     # REQ-AI-022 / 017, as POST /writing's answer.
                     "checked": outcome.checked,
                     "truncated": outcome.truncated,
@@ -760,6 +795,7 @@ async def stream_summary(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
                     row,
                     includes_private=row.level == summaries.WITH_PRIVATE,
                     flags=(outcome.checked, outcome.truncated),
+                    external=gateway.provider.external,  # this call: the running provider
                 )
             yield _line({"done": True, "summary": out.model_dump(mode="json")})
         except (ServiceUnavailable, ValidationFailed) as failed:  # incl. ai_output_unsafe

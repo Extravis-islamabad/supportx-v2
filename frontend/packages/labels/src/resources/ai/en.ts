@@ -34,6 +34,7 @@ export const en = {
   'ai.summary.empty': 'No summary yet. Summarise the conversation with AI.',
   'ai.summary.includes_private': 'Includes private notes',
   'ai.summary.made_by': 'Written by AI ({{model}}), {{when}}',
+  'ai.summary.made_by_where': 'Written by AI ({{model}}, {{where}}), {{when}}',
   'ai.summary.make': 'Summarise',
   'ai.summary.refresh': 'Refresh',
   'ai.summary.stale': 'Out of date: newer replies or notes',
@@ -48,7 +49,7 @@ export const en = {
   'ai.writing.language': 'Language',
   'ai.writing.replace': 'Replace my text',
   'ai.writing.review':
-    'Suggested by AI ({{model}}). Read it before you use it; nothing is sent until you send it.',
+    'Suggested by AI ({{model}}, {{where}}). Read it before you use it; nothing is sent until you send it.',
   'ai.writing.style': 'How to improve it',
   'ai.writing.title': 'Writing help',
   'ai.writing.type_first': 'Type some text in the editor first; it will be improved here.',
