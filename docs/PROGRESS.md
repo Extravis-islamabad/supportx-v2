@@ -4432,7 +4432,7 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
 - CSV export journey added after lane B's #91 (2026-10-28): the file turns ready live and
   downloads with labels; `reports.spec.ts` 4/4 on the shared stack.
 - 1M-row volume test: GitHub workflow `report-scale.yml` (see Session 3).
-- [~] **ADR-056 projections, lane B (REQ-RPT-025; migration 0234 on 0228, re-pointed at its turn;
+- [~] **ADR-056 projections, lane B (REQ-RPT-025; migration 0234 on 0214, re-pointed at its turn;
   branch `feat/adr-056-lane-b-projections`, on main after the port #773):** `rpt_identity_access_person`
   (name only; erased people as their placeholder), `rpt_assets_asset` (money through
   `view_financials` only) with the helper view `rpt_assets_product_type_tree`, and `rpt_cmdb_ci`;

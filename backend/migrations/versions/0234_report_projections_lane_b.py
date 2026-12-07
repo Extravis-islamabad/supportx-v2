@@ -42,7 +42,7 @@ from alembic import op
 from migrations.helpers import grant_app, grant_report, revoke_report
 
 revision: str = "0234"
-down_revision: str | None = "0228"  # main's head at its queue turn (0229 → 0228 after #744)
+down_revision: str | None = "0214"  # main's head at its queue turn (0229 → 0228 → 0214)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
