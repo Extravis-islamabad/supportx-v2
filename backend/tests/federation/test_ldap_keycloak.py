@@ -321,7 +321,9 @@ async def test_a_disabled_ad_account_is_refused_once_keycloak_reads_the_change(
     Keycloak applies userAccountControl only when it imports or syncs the user, never at sign-in,
     with or without its cache. Before that sync, "at its next attempt" rests on the directory
     refusing the disabled account's own password bind, which a real AD does (LDAP 49, data 533)
-    and this test slapd does not: here the attempt before the sync still signs in.
+    and this test slapd does not: here the attempt before the sync still signs in. A live
+    Keycloak SSO session (idle up to 1800 s) also gets back in with no bind until the sync. Worst
+    case: about 30 minutes to the sync, then up to 5 for an access token already issued.
     """
     directory = _ad_directory()
     component_id = await put_ldap_federation(
@@ -351,6 +353,21 @@ async def test_a_disabled_ad_account_is_refused_once_keycloak_reads_the_change(
         # Not only invalid_grant, which a wrong password or a lockout also gives: disabled.
         assert refused.json().get("error") == "invalid_grant", refused.text
         assert refused.json().get("error_description") == "Account disabled", refused.text
+        # An open session ends too: the refresh token from before is refused once the sync
+        # disabled the person (lane A's measurement), so a live access token lasts at most its
+        # 5-minute lifetime.
+        async with httpx.AsyncClient() as http:
+            renewed = await http.post(
+                f"{stack.base_url}/realms/supportx/protocol/openid-connect/token",
+                data={
+                    "grant_type": "refresh_token",
+                    "client_id": "supportx-quick-sign-in",
+                    "client_secret": stack.quick_secret,
+                    "refresh_token": signed_in.json()["refresh_token"],
+                },
+            )
+        assert renewed.status_code in {400, 401}, renewed.text
+        assert renewed.json().get("error") == "invalid_grant", renewed.text
 
         _account_control(stack, 512)
         await sync_ldap_federation(settings, component_id, full=False)
