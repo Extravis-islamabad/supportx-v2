@@ -78,6 +78,8 @@ import {
 } from '@supportx/ui';
 
 import { useDebounced } from '../../useDebounced';
+
+import { ColumnChooser, RecordsView } from './RecordsView';
 import { PRIORITY_COLOURS } from '../incidents/priorityColours';
 import { DrillDrawer, type Drill } from './DrillDrawer';
 import { ExportButton, MyExportsButton } from './exports';
@@ -202,6 +204,11 @@ function ReportView({ latest }: { latest: Base }) {
   const [drill, setDrill] = useState<Drill | null>(null);
   const [copying, setCopying] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The summary (groups and measures) or the records behind it (REQ-RPT-032).
+  const [shape, setShape] = useState<'summary' | 'records'>('summary');
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  // The columns the records view shows now: the chosen ones, else the server's standard set.
+  const [shownColumns, setShownColumns] = useState<string[]>([]);
 
   const definition = useMemo<ReportDefinition>(
     () => ({
@@ -353,6 +360,28 @@ function ReportView({ latest }: { latest: Base }) {
         testId="report-bar"
         quick={
           <>
+            <Segmented
+              aria-label={t('reports.show')}
+              value={shape}
+              onChange={(value) => {
+                setShape(value as 'summary' | 'records');
+              }}
+              options={[
+                { value: 'summary', label: t('reports.show_summary') },
+                { value: 'records', label: t('reports.show_records') },
+              ]}
+              data-testid="report-shape"
+            />
+            {shape === 'records' && (
+              <Button
+                onClick={() => {
+                  setColumnsOpen(true);
+                }}
+                data-testid="report-columns-open"
+              >
+                {t('reports.columns')}
+              </Button>
+            )}
             <Select
               aria-label={t('reports.group_by')}
               prefix={`${t('reports.group_by')}:`}
@@ -491,7 +520,29 @@ function ReportView({ latest }: { latest: Base }) {
           data-testid="report-error"
         />
       )}
-      {result && (
+      <ColumnChooser
+        open={columnsOpen}
+        onClose={() => {
+          setColumnsOpen(false);
+        }}
+        fields={offered}
+        chosen={draft.columns ?? shownColumns}
+        words={words}
+        onChange={(columns) => {
+          setDraft({ ...draft, columns });
+        }}
+      />
+      {shape === 'records' && problems.size === 0 && (
+        <Card size="small" style={{ marginTop: SPACE.xs }}>
+          <RecordsView
+            key={JSON.stringify(toRun)}
+            definition={toRun}
+            fields={fields}
+            onColumns={setShownColumns}
+          />
+        </Card>
+      )}
+      {shape === 'summary' && result && (
         <Card
           size="small"
           title={

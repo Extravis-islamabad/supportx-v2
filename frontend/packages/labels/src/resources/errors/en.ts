@@ -504,6 +504,8 @@ export const en = {
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
   'errors.field.code_taken': 'Another one already uses this code.',
+  'errors.field.column_not_sortable':
+    "Records can't be sorted by this column, as it can hold several values.",
   'errors.field.comment_required': 'Add a comment: this item requires one.',
   'errors.field.condition_not_supported': 'Rules are not available for this permission yet.',
   'errors.field.confirm_name_mismatch': "Type the field's name exactly as it is shown.",
