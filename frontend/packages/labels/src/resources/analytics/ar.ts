@@ -729,7 +729,9 @@ export const ar: LabelResource = {
   'reports.bucket': 'تجميع التاريخ',
   'reports.cancel': 'إلغاء',
   'reports.cannot_export': 'تحتاج إلى صلاحية تصدير التقارير، ويجب أن يكون لكل شرط قيمة.',
-  'reports.cannot_save': 'تحتاج إلى صلاحية إنشاء التقارير، ويجب أن يكون لكل شرط قيمة.',
+  'reports.cannot_save_filter': 'أكمل الشروط التي بلا قيمة أو أزلها لحفظ هذا التقرير.',
+  'reports.cannot_save_permission': 'تحتاج إلى صلاحية إنشاء التقارير لحفظ تقرير.',
+  'reports.cannot_save_refused': 'لا يمكن حفظ هذا التقرير بعد: {{reason}}',
   'reports.cannot_schedule': 'تحتاج إلى صلاحية جدولة التقارير، ويجب أن يكون لكل شرط قيمة.',
   'reports.changed_from': 'معدّل عن {{name}}',
   'reports.changed_from_hint':

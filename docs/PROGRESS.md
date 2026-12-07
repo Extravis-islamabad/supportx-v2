@@ -4447,6 +4447,12 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   typed `cell` (`POST /reports/records`), each key checked against its grouping (lane B's four
   conditions; the cell is in the cursor's fingerprint). Exports name an hour as "09:00" and a
   weekday by its label.
+- S5 (2026-12-07, lane C; REQ-RPT-039): the builder's live preview cancels a run it has moved
+  past (the query's AbortSignal, so no stale run holds a tenant report slot), and saving says why
+  it waits, in words the save buttons name (aria-describedby): no right to create reports, a
+  filter left without a value, or the server's own reason for refusing the definition (a busy
+  queue or a slow run never blocks saving). The 1M-incident 2 s target stays with RPT-066's k6
+  run on the seeded perf DB.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

@@ -749,7 +749,9 @@ export const en = {
   'reports.bucket': 'Date grouping',
   'reports.cancel': 'Cancel',
   'reports.cannot_export': 'You need permission to export reports, and every filter needs a value.',
-  'reports.cannot_save': 'You need permission to create reports, and every filter needs a value.',
+  'reports.cannot_save_filter': 'Finish or remove the filters with no value to save this report.',
+  'reports.cannot_save_permission': 'You need permission to create reports to save one.',
+  'reports.cannot_save_refused': "This report can't be saved yet: {{reason}}",
   'reports.cannot_schedule':
     'You need permission to schedule reports, and every filter needs a value.',
   'reports.changed_from': 'Changed from {{name}}',
