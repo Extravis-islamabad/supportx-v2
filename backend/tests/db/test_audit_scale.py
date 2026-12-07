@@ -1,7 +1,8 @@
 """The audit log at volume (WP-018, D-076 item 11): seal, verify, retention, search, tampering.
 
-Opt-in: SUPPORTX_AUDIT_SCALE_ROWS sets the number of entries (CI: 100,000 on every run; the
-nightly workflow: 10,000,000). Without it the test is skipped. Rows are generated in Python and
+Opt-in: SUPPORTX_AUDIT_SCALE_ROWS sets the number of entries (the nightly audit-scale workflow:
+10,000,000; a manual run of it takes a smaller `rows`). PR CI never runs it. Without it the test
+is skipped. Rows are generated in Python and
 loaded with COPY as the admin role into a fresh tenant of the throwaway database (COPY cannot
 run under RLS); everything measured after that runs as the application role, and retention
 writes its archives to real S3-compatible storage (a fresh bucket).
@@ -15,6 +16,7 @@ import asyncio
 import json
 import os
 import random
+import resource
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -33,8 +35,11 @@ from app.modules.audit.service.integrity import verify
 from app.modules.audit.service.retention import (
     archive_next,
     drop_expired_partitions,
+    list_archives,
     month_start,
     next_month,
+    request_restore,
+    restore,
 )
 from app.shared.storage import S3Storage
 from conftest import create_tenant
@@ -235,6 +240,53 @@ async def _retention(
     return timings
 
 
+async def _restore_one(app_db: Database, tenant: uuid.UUID, store: S3Storage) -> dict[str, Any]:
+    """REQ-AUD-012 AC2 at volume: the largest archived month comes back verified, every entry."""
+    timings = Timings()
+    async with app_db.tenant_session(TenantContext(tenant)) as session:
+        archives = [a for a in await list_archives(session) if a.status == "ready"]
+        largest = max(archives, key=lambda a: a.entries)
+        await request_restore(session, largest.id, storage_ready=True)
+    began = time.perf_counter()
+    peak_before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    async with app_db.tenant_session(TenantContext(tenant)) as session:
+        # restore() checks the stored hash and runs the full offline chain verification first.
+        restored = await restore(session, largest.id, store)
+    timings["restore_seconds"] = round(time.perf_counter() - began, 1)
+    # The process's peak resident memory, and how much the restore raised it (Linux: kB).
+    peak_after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    timings["restore_peak_rss_mb"] = round(peak_after / 1024, 1)
+    timings["restore_peak_rise_mb"] = round((peak_after - peak_before) / 1024, 1)
+    assert restored is not None
+    assert restored.restore_status == "ready", restored.restore_problem
+    async with app_db.tenant_session(TenantContext(tenant)) as session:
+        count, first, last = (
+            await session.execute(
+                text(
+                    "SELECT count(*), min(seq), max(seq) FROM audit_restored"
+                    " WHERE archive_id = :archive"
+                ),
+                {"archive": largest.id},
+            )
+        ).one()
+    assert (count, first, last) == (largest.entries, largest.first_seq, largest.last_seq)
+    async with app_db.tenant_session(TenantContext(tenant)) as session:
+        # The restored rows link up in SQL too: each entry's prev_hash is the chain hash before
+        # it, and no seq is missing (independent of the verification restore() ran).
+        breaks = await session.scalar(
+            text(
+                "SELECT count(*) FROM ("
+                " SELECT seq, prev_hash, lag(chain_hash) OVER w AS before, lag(seq) OVER w AS s"
+                " FROM audit_restored WHERE archive_id = :archive WINDOW w AS (ORDER BY seq)"
+                ") linked WHERE s IS NOT NULL AND (seq <> s + 1 OR prev_hash <> before)"
+            ),
+            {"archive": largest.id},
+        )
+    assert breaks == 0
+    timings["restored_entries"] = count
+    return timings
+
+
 async def _search(app_db: Database, tenant: uuid.UUID, person: uuid.UUID) -> float:
     """The screen's search: one person, the last 7 days, newest first, first page."""
     async with app_db.tenant_session(TenantContext(tenant)) as session:
@@ -258,6 +310,7 @@ async def _search(app_db: Database, tenant: uuid.UUID, person: uuid.UUID) -> flo
 async def test_audit_log_at_volume(
     migrated_db: ThrowawayDatabase, app_db: Database, storage: S3Storage
 ) -> None:
+    """REQ-AUD-012 AC1 (the nightly runs it on 10 million rows) and AC2 (a month restored)."""
     timings = Timings(rows=ROWS)
     tenant = await create_tenant(migrated_db.migrator_url, "Scale")
     people = [uuid.uuid4() for _ in range(200)]
@@ -285,6 +338,7 @@ async def test_audit_log_at_volume(
     assert clean.entries_checked == ROWS
 
     timings.update(await _retention(app_db, tenant, storage, old))
+    timings.update(await _restore_one(app_db, tenant, storage))
     search_seconds = await _search(app_db, tenant, people[0])
     timings["search_ms"] = round(search_seconds * 1000, 1)
     assert search_seconds < SEARCH_LIMIT_SECONDS
