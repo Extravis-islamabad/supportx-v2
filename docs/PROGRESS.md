@@ -4482,6 +4482,13 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   filter left without a value, or the server's own reason for refusing the definition (a busy
   queue or a slow run never blocks saving). The 1M-incident 2 s target stays with RPT-066's k6
   run on the seeded perf DB.
+- D-210 (2026-12-07, lane C; Haider's answer to open item 56, closed): where D-202 applies, a
+  report on anonymous survey results pins exactly one survey (lane B's #800 review), has one
+  grouping (a matrix is refused) and filters otherwise on dates only, refused with a reason
+  before any query in every path (run, records,
+  export, schedule, saved report, widget); saved definitions are never changed. No part of a
+  result (all of it, or an answer value's question) keeps exactly one withheld group: its next
+  smallest goes too. The built-in answers report groups by the answer value alone. No migration.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

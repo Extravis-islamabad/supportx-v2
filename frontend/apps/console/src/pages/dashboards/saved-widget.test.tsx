@@ -282,6 +282,30 @@ describe('a live update is announced politely (REQ-DSH-047)', () => {
       expect(fake.find('GET', '/api/v1/realtime/lists/incidents').length).toBeGreaterThan(0);
     });
   });
+
+  it('D-210: a saved widget a new rule refuses says why, never a bare "could not load"', async () => {
+    start(undefined, {
+      status: 422,
+      body: {
+        type: 'about:blank',
+        title: 'Unprocessable Entity',
+        status: 422,
+        code: 'invalid_report',
+        message_key: 'errors.invalid_report',
+        params: {},
+        errors: [
+          {
+            field: 'group_by[1]',
+            code: 'survey_one_grouping',
+            message_key: 'errors.field.survey_one_grouping',
+            params: {},
+          },
+        ],
+      },
+    });
+    const error = await screen.findByTestId('widget-error-live');
+    expect(error.textContent).toContain('anonymous survey results have one grouping');
+  });
 });
 
 describe('the busy-hours heatmap (REQ-RPT-028 AC3, REQ-DSH-044; lane A)', () => {

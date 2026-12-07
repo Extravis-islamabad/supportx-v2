@@ -78,9 +78,8 @@ async def test_ac3_top_two_with_others_adds_up_to_the_full_total(reports: World)
 async def test_d199_subtotals_others_and_totals_on_an_anonymous_survey(reports: World) -> None:
     """Lane B's review of #781: run_report's D-199 wiring, end to end.
 
-    (a) Two groupings with one small group: that first value's subtotal is left out (the
-    subtotal less its shown groups would name it), the other's stays, and the totals go.
-    (b) A top-N cut with two groupings: no subtotals, "others" all none, no totals.
+    D-210 (2026-12-07) since: (a) two groupings, and so subtotals, are refused on anonymous
+    results; (b) a top-N cut with its one grouping shows "others" all none and no totals.
     """
     from app.modules.work_items.service.survey_reporting import RESPONSE  # noqa: PLC0415
     from tests.db import test_survey_reports as surveys  # noqa: PLC0415 - its seeding helpers
@@ -88,8 +87,8 @@ async def test_d199_subtotals_others_and_totals_on_an_anonymous_survey(reports: 
     world, a = reports, reports.a
     viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
     split = await surveys._anonymous(world, a, ["portal"] * 6 + ["mail"] * 2)  # noqa: SLF001
-    whole = await surveys._anonymous(world, a, ["portal"] * 5)  # noqa: SLF001
-    both = {"field": "survey", "op": "in", "value": [str(split), str(whole)]}
+    await surveys._anonymous(world, a, ["portal"] * 5)  # noqa: SLF001 - a second survey
+    both = {"field": "survey", "op": "eq", "value": str(split)}  # D-210: one survey
 
     async def run(**definition: object) -> dict[str, Any]:
         response = await world.call(
@@ -101,23 +100,19 @@ async def test_d199_subtotals_others_and_totals_on_an_anonymous_survey(reports: 
                 "definition": {
                     "entity": RESPONSE,
                     "filter": both,
-                    "group_by": [{"field": "survey"}, {"field": "channel"}],
                     **definition,
                 }
             },
             headers=CONSOLE,
         )
-        assert response.status_code == 200, response.text
-        return dict(response.json())
+        return dict(response.json()) | {"status": response.status_code}
 
-    grouped = await run()
-    assert {r["keys"][0] for r in grouped["subtotals"]} == {str(whole)}  # split's is withheld
-    assert next(r for r in grouped["subtotals"])["values"] == [5]
-    assert grouped["withheld_groups"] == 1  # split by mail: two responses
-    assert grouped["totals"] == [None]
-    assert grouped["totals_withheld"]
+    grouped = await run(group_by=[{"field": "survey"}, {"field": "channel"}])
+    assert grouped["status"] == 422
+    assert grouped["errors"][0]["code"] == "survey_one_grouping"
 
-    cut = await run(order="value_desc", limit=1)
+    cut = await run(group_by=[{"field": "channel"}], order="value_desc", limit=1)
+    assert cut["status"] == 200, cut
     assert cut["truncated"]
     assert cut["subtotals"] == []
     assert cut["others"] == [None]

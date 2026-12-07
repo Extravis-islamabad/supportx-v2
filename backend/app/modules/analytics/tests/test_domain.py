@@ -341,7 +341,27 @@ def test_a_guarded_source_counts_its_protected_rows_last_and_never_orders_by_the
 
 # minimum, groups as (key, value, protected), totals -> rows shown, totals, groups withheld
 SMALL: list[tuple[str, int, list[tuple[str, int, int]], tuple[int, int], list[Any], Any, int]] = [
-    ("four of five is withheld", 5, [("a", 4, 4), ("b", 9, 5)], (13, 9), [("b", 9)], None, 1),
+    # D-210: with "a" alone withheld, "b" would give it away beside the total another report
+    # shows, so "b" goes too (complementary suppression).
+    ("four of five is withheld", 5, [("a", 4, 4), ("b", 9, 5)], (13, 9), [], None, 2),
+    (
+        "the next smallest by count goes",
+        5,
+        [("a", 4, 4), ("b", 9, 5), ("c", 6, 6)],
+        (19, 15),
+        [("c", 6)],
+        None,
+        2,
+    ),
+    (
+        "two withheld need no complement",
+        5,
+        [("a", 4, 4), ("b", 2, 2), ("c", 6, 6)],
+        (12, 12),
+        [("c", 6)],
+        None,
+        2,
+    ),
     ("exactly the minimum shows", 5, [("b", 5, 5)], (5, 5), [("b", 5)], 5, 0),
     ("a raised minimum hides five", 6, [("b", 5, 5)], (5, 5), [], None, 1),
     ("three shows at the lowest minimum", 3, [("c", 3, 3)], (3, 3), [("c", 3)], 3, 0),
