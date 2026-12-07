@@ -41,6 +41,7 @@ export const en = {
   'ai.writing.ask': 'Write',
   'ai.writing.button': 'Writing help',
   'ai.writing.discard': 'Discard',
+  'ai.writing.edit': 'Edit the suggestion before you use it',
   'ai.writing.insert': 'Insert',
   'ai.writing.instruction': 'What should it say?',
   'ai.writing.instruction_placeholder':

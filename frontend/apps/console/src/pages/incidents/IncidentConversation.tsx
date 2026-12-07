@@ -85,6 +85,7 @@ import { useTenantChannel } from '@supportx/realtime';
 import { useIncidentFieldName } from './conflict';
 import { REQUESTER_ACTION, useHistoryWords } from './historyWords';
 import { useKnowledgeTools } from './knowledgeSlot';
+import { useDraftOutcome } from './draftOutcome';
 import { WritingHelp } from './WritingHelp';
 import { useTypingSignal } from './typing';
 import { shownName, useHiddenPersonLabel } from '../../maskedPeople';
@@ -617,6 +618,7 @@ function Composer({
   const { can } = useAccess();
   const base = useContext(BaseContext);
   const add = useAddConversationEntry(item.id, base);
+  const aiDraft = useDraftOutcome();
   const templates = useReplyTemplates(true, 'reply', null, base);
   const me = useSession().data?.user.id;
   // Files for this entry wait as the author's drafts until it is saved (WP-022).
@@ -694,6 +696,7 @@ function Composer({
       },
       {
         onSuccess: (saved) => {
+          aiDraft.sent(clean); // an AI draft in it: accepted, or edited and how much (REQ-AI-034)
           attachDrafts('conversation_entry', saved.entry.id, [...draftIds, ...inlineImageIds(body)])
             .then(() =>
               queryClient.invalidateQueries({
@@ -824,6 +827,7 @@ function Composer({
               html={body}
               insert={insert}
               replace={setBody}
+              onUsed={aiDraft.used}
             />
           </>
         )}

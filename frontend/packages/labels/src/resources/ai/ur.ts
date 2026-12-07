@@ -43,6 +43,7 @@ export const ur: LabelResource = {
   'ai.writing.ask': 'لکھیں',
   'ai.writing.button': 'لکھنے میں مدد',
   'ai.writing.discard': 'رد کریں',
+  'ai.writing.edit': 'استعمال سے پہلے تجویز میں ترمیم کریں',
   'ai.writing.insert': 'شامل کریں',
   'ai.writing.instruction': 'اس میں کیا کہنا ہے؟',
   'ai.writing.instruction_placeholder':
