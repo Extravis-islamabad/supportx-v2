@@ -678,6 +678,13 @@ export const ar: LabelResource = {
   'errors.field.mapping_source_not_found':
     'لم يعد ذلك الدليل أو إعداد تسجيل الدخول الموحد موجودًا.',
   'errors.field.matrix_incomplete': 'كل زوج من التأثير والإلحاح يحتاج إلى أولوية.',
+  'errors.field.matrix_needs_two_groupings':
+    'تحتاج المصفوفة إلى تجميعين: أحدهما لصفوفها والآخر لأعمدتها.',
+  'errors.field.matrix_no_limit':
+    'تعرض المصفوفة كل الصفوف والأعمدة، فلا يمكنها الاحتفاظ بالأعلى فقط.',
+  'errors.field.matrix_not_for_flow': 'لا يمكن عرض تقرير التدفق كمصفوفة.',
+  'errors.field.matrix_too_wide':
+    'تعرض المصفوفة حتى {{max}} عمودًا. بدّل صفوفها وأعمدتها، أو ضيّق عامل التصفية.',
   'errors.field.measure_not_available': 'هذا المقياس غير متاح بعد.',
   'errors.field.message_required': 'اكتب الرسالة بالإنجليزية على الأقل.',
   'errors.field.mfa_grace_out_of_range': 'استخدم بين {{min}} و{{max}} يومًا.',

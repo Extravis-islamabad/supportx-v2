@@ -621,6 +621,7 @@ export const en = {
   'report_chart.gauge': 'Gauge',
   'report_chart.kpi': 'Key figure',
   'report_chart.line': 'Line',
+  'report_chart.matrix': 'Matrix',
   'report_chart.stacked_bar': 'Stacked bar',
   'report_chart.table': 'Table',
   'report_export_content.records': 'Every record behind it',

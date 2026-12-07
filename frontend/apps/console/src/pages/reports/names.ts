@@ -323,3 +323,12 @@ export function useReportWords(result?: ReportResult): ReportWords {
     customFields,
   };
 }
+
+/** A count as a share of the total, one decimal place; a dash when there is no share to give. */
+export function percentOf(
+  value: number | null | undefined,
+  total: number | null | undefined,
+): string {
+  if (value === null || value === undefined || !total) return '–';
+  return `${((value / total) * 100).toFixed(1)}%`;
+}

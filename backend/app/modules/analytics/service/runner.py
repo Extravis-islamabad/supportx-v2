@@ -27,6 +27,7 @@ from app.core.errors import NotFound, PermissionDenied, RateLimited, ValidationF
 from app.core.tenancy import TenantContext
 from app.modules.analytics.domain.definition import (
     AGE_BUCKETS,
+    ChartType,
     DateBucket,
     ReportDefinition,
     ResultOrder,
@@ -36,6 +37,7 @@ from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
 from app.modules.analytics.service.compiler import (
     CompiledGroup,
     CompiledReport,
+    Withheld,
     compile_report,
     cut_and_withhold,
     drill_all,
@@ -43,6 +45,12 @@ from app.modules.analytics.service.compiler import (
     withhold_subtotals,
 )
 from app.modules.analytics.service.fill import fill_periods, fills, filter_bounds
+from app.modules.analytics.service.matrix import (
+    Axis,
+    MatrixShape,
+    matrix_shape,
+    withhold_matrix_totals,
+)
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType
 from app.shared.reporting import (
@@ -94,6 +102,13 @@ class ReportResult:
     others: tuple[float | int | None, ...] | None = None
     # REQ-RPT-028 AC1: empty periods were filled only up to fill.MAX_PERIODS (the screen says so).
     periods_capped: bool = False
+    # RPT-033 (S4a), a matrix only: its column totals (the second grouping's, D-199 as the row
+    # totals), its row and column keys in order (calendar axes with their empty periods), and
+    # what a cell the query did not return shows per measure.
+    column_totals: tuple[ResultRow, ...] = ()
+    matrix_rows: tuple[Any, ...] = ()
+    matrix_columns: tuple[Any, ...] = ()
+    matrix_empty: tuple[int | None, ...] = ()
 
 
 class TenantSlots:
@@ -322,6 +337,11 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
                 if compiled.subtotals is not None
                 else []
             )
+            column_totals = (
+                (await rs.execute(compiled.column_totals)).all()
+                if compiled.column_totals is not None
+                else []
+            )
     except DBAPIError as error:
         if getattr(error.orig, "sqlstate", None) == _QUERY_CANCELED:
             raise ValidationFailed(
@@ -335,7 +355,18 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         # D-199: cut_and_withhold withheld the totals; a subtotal less its shown groups could
         # name a cut one the same way, so none are shown either.
         subtotals = []
-    subtotal_rows = withhold_subtotals(compiled, grouped, subtotals)
+    matrix = _matrix(
+        definition,
+        compiled,
+        shown,
+        subtotals=subtotals,
+        column_totals=column_totals,
+        now=now,
+        week_start=week_start,
+    )
+    subtotal_rows = (
+        matrix.subtotals if matrix is not None else withhold_subtotals(compiled, grouped, subtotals)
+    )
     records: Sequence[Any] = shown.rows
     periods_capped = False
     bucket = compiled.groups[0].bucket if compiled.groups else None
@@ -384,5 +415,82 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
             )
         ),
         others=_others(definition, compiled, shown.rows, shown.totals) if truncated else None,
-        periods_capped=periods_capped,
+        periods_capped=periods_capped or (matrix is not None and matrix.shape.periods_capped),
+        **(
+            _matrix_fields(
+                definition,
+                compiled,
+                matrix,
+                zone=zone,
+                now=now,
+                date_fields=_date_fields(source),
+            )
+            if matrix is not None
+            else {}
+        ),
     )
+
+
+@dataclass(frozen=True)
+class _Matrix:
+    shape: MatrixShape
+    subtotals: list[tuple[Any, ...]]
+    column_totals: list[tuple[Any, ...]]
+
+
+def _matrix(  # noqa: PLR0913 - the run's parts a matrix reads
+    definition: ReportDefinition,
+    compiled: CompiledReport,
+    shown: Withheld,
+    *,
+    subtotals: Sequence[Any],
+    column_totals: Sequence[Any],
+    now: datetime,
+    week_start: str,
+) -> _Matrix | None:
+    """A matrix's axes and its totals after D-199 (RPT-033); None for any other chart."""
+    if definition.chart != ChartType.MATRIX or len(compiled.groups) != 2:  # noqa: PLR2004
+        return None
+    rows_total, columns_total = withhold_matrix_totals(
+        compiled.minimum_group,
+        any_withheld=shown.groups > 0 or shown.totals_withheld,
+        subtotals=subtotals,
+        column_totals=column_totals,
+    )
+    first, second = compiled.groups
+    shape = matrix_shape(
+        shown.rows,
+        compiled.measures,
+        row_axis=Axis(first.bucket, filter_bounds(definition, first.field, now)),
+        column_axis=Axis(second.bucket, filter_bounds(definition, second.field, now)),
+        protected=compiled.minimum_group is not None,
+        week_start=week_start,
+    )
+    return _Matrix(shape, rows_total, columns_total)
+
+
+def _axis_key(group: CompiledGroup, raw: Any) -> Any:  # noqa: ANN401 - a grouping value
+    """An axis key as the rows' keys read (an age bucket's code, an ISO time, a UUID string)."""
+    if group.bucket == DateBucket.AGE and raw is not None:
+        return AGE_BUCKETS[raw][0]
+    return _key(raw)
+
+
+def _matrix_fields(  # noqa: PLR0913 - the matrix and how its keys and drills read
+    definition: ReportDefinition,
+    compiled: CompiledReport,
+    matrix: _Matrix,
+    *,
+    zone: ZoneInfo,
+    now: datetime,
+    date_fields: frozenset[str],
+) -> dict[str, Any]:
+    first, second = compiled.groups
+    return {
+        "column_totals": tuple(
+            _rows(definition, [second], matrix.column_totals, zone, now, date_fields=date_fields)
+        ),
+        "matrix_rows": tuple(_axis_key(first, k) for k in matrix.shape.rows),
+        "matrix_columns": tuple(_axis_key(second, k) for k in matrix.shape.columns),
+        "matrix_empty": matrix.shape.empty,
+    }

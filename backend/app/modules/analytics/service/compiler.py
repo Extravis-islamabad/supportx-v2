@@ -36,6 +36,7 @@ from app.core.errors import FieldError, PermissionDenied, ValidationFailed
 from app.modules.analytics.domain import people
 from app.modules.analytics.domain.definition import (
     AGE_BUCKETS,
+    ChartType,
     DateBucket,
     FlowSpec,
     ReportDefinition,
@@ -77,6 +78,9 @@ class CompiledReport:
     # REQ-RPT-031 AC1: with two groupings, one row per first-grouping value over all of its
     # second ones (k0, measures..., and the D-199 guard column when the source has one).
     subtotals: Select[Any] | None = None
+    # RPT-033 (S4a): a matrix's column totals, one row per second-grouping value over all of the
+    # first ones (k1, measures..., and the D-199 guard column when the source has one).
+    column_totals: Select[Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -605,6 +609,7 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
+    check_matrix(definition)
     check_whole_weeks(definition, source)
     source = check_people(definition, source)
     chosen = date_zone(definition, source, zone)
@@ -648,7 +653,9 @@ def compile_report(
         grouped = base.with_only_columns(
             *keys, *values, *guard, maintain_column_froms=True
         ).group_by(*[k.element for k in keys])
-        grouped = grouped.order_by(*_order(definition.order, keys, values))
+        # A matrix reads its cells in key order: its axes are the groupings' values, not a ranking.
+        order = ResultOrder.KEY if definition.chart == ChartType.MATRIX else definition.order
+        grouped = grouped.order_by(*_order(order, keys, values))
         limit = definition.limit
         if limit is not None:
             grouped = grouped.limit(limit + 1)  # one extra row tells the caller it was cut
@@ -662,6 +669,11 @@ def compile_report(
         minimum_group=small.minimum if small is not None else None,
         zone=zone,
         subtotals=_subtotals(base, keys, [*values, *guard]),
+        column_totals=(
+            _column_totals(base, keys, [*values, *guard])
+            if definition.chart == ChartType.MATRIX
+            else None
+        ),
     )
 
 
@@ -676,6 +688,35 @@ def _subtotals(
         .group_by(keys[0].element)
         .order_by(keys[0].asc().nulls_last())
     )
+
+
+def _column_totals(
+    base: Select[Any], keys: Sequence[ColumnElement[Any]], columns: Sequence[ColumnElement[Any]]
+) -> Select[Any] | None:
+    """A matrix's column totals: the second grouping's own totals (RPT-033)."""
+    if len(keys) != 2:  # noqa: PLR2004 - check_matrix makes a matrix's groupings two
+        return None
+    return (
+        base.with_only_columns(keys[1], *columns, maintain_column_froms=True)
+        .group_by(keys[1].element)
+        .order_by(keys[1].asc().nulls_last())
+    )
+
+
+def check_matrix(definition: ReportDefinition) -> None:
+    """A matrix has exactly two groupings and no top-N cut (RPT-033; 422 before any query).
+
+    A cut would leave rows and columns half there and their totals meaningless; a flow report has
+    its own shape.
+    """
+    if definition.chart != ChartType.MATRIX:
+        return
+    if definition.flow is not None:
+        _invalid("chart", "matrix_not_for_flow")
+    if len(definition.group_by) != 2:  # noqa: PLR2004 - rows and columns
+        _invalid("group_by", "matrix_needs_two_groupings")
+    if definition.limit is not None:
+        _invalid("limit", "matrix_no_limit")
 
 
 def records_of(compiled: CompiledReport) -> Select[Any]:

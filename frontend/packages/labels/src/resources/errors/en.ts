@@ -734,6 +734,13 @@ export const en = {
   'errors.field.mapping_source_not_found':
     'That directory or single sign-on set-up no longer exists.',
   'errors.field.matrix_incomplete': 'Every impact and urgency pair needs a priority.',
+  'errors.field.matrix_needs_two_groupings':
+    'A matrix needs two groupings: one for its rows and one for its columns.',
+  'errors.field.matrix_no_limit':
+    "A matrix shows every row and column, so it can't keep only the top few.",
+  'errors.field.matrix_not_for_flow': "A flow report can't be shown as a matrix.",
+  'errors.field.matrix_too_wide':
+    'A matrix shows up to {{max}} columns. Swap its rows and columns, or narrow the filter.',
   'errors.field.measure_not_available': 'This measure is not available yet.',
   'errors.field.message_required': 'Write the message in English at least.',
   'errors.field.mfa_grace_out_of_range': 'Use between {{min}} and {{max}} days.',

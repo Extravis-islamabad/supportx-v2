@@ -57,6 +57,7 @@ const CHART_ICONS: Record<ChartType, typeof BarChartOutlined> = {
   gauge: DashboardOutlined,
   kpi: NumberOutlined,
   table: TableOutlined,
+  matrix: AppstoreOutlined, // reports S4a (RPT-033): a grid of cells
 };
 
 // Chart types a viewer may switch a widget to (REQ-DSH-015): for that viewer only. "Both" is a
@@ -157,6 +158,9 @@ export function Widget({
   // No groupings means one number, except a created-vs-resolved report (its own buckets).
   const kpi =
     shown?.chart === 'kpi' || (shown !== null && shown.group_by?.length === 0 && !shown.flow);
+  // A matrix is its own shape (RPT-033): never switched to a chart, nor a chart to it, and
+  // never shown with a table below it (lane A, S4a).
+  const matrix = definition?.chart === 'matrix';
   const ref = widget.report_ref;
   const report = ref?.startsWith('builtin:')
     ? `/reports/builtin/${ref.slice('builtin:'.length)}`
@@ -238,7 +242,7 @@ export function Widget({
               // A refresh failed: the numbers shown may be old (REQ-DSH-017).
               <Tag color="warning">{t('dashboards.stale')}</Tag>
             )}
-            {!kpi && shown !== null && (
+            {!kpi && !matrix && shown !== null && (
               <Select
                 size="small"
                 variant="borderless"

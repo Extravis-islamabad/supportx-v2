@@ -87,7 +87,14 @@ import { useLiveReportRefresh } from './liveRefresh';
 import { useLeaveGuard } from '../admin/useLeaveGuard';
 import { AddToDashboardButton } from './addToDashboard';
 import { EmailButton, ScheduleButton } from './schedules';
-import { drillable, reportFieldOffered, useReportWords, type ReportWords } from './names';
+import { MatrixTable } from './matrix';
+import {
+  drillable,
+  percentOf,
+  reportFieldOffered,
+  useReportWords,
+  type ReportWords,
+} from './names';
 
 const CHARTS: ChartType[] = [
   'bar',
@@ -98,7 +105,10 @@ const CHARTS: ChartType[] = [
   'gauge',
   'kpi',
   'table',
+  'matrix',
 ];
+/** A table or a matrix: drawn as a table, so there is no chart/table switch. */
+const tabular = (chart: ChartType) => chart === 'table' || chart === 'matrix';
 const BUCKETS: DateBucket[] = ['day', 'week', 'month', 'quarter', 'year', 'age'];
 /** Empty periods are filled as zero up to this many (backend analytics/service/fill.py). */
 const FILLED_PERIODS_MAX = 400;
@@ -199,7 +209,7 @@ function ReportView({ latest }: { latest: Base }) {
   const complexFilter = parsed === null;
   const problems = rowProblems(model);
   const [view, setView] = useState<'chart' | 'table'>(
-    base.definition.chart === 'table' ? 'table' : 'chart',
+    tabular(base.definition.chart) ? 'table' : 'chart',
   );
   const [drill, setDrill] = useState<Drill | null>(null);
   const [copying, setCopying] = useState(false);
@@ -222,7 +232,7 @@ function ReportView({ latest }: { latest: Base }) {
     setBase(next);
     setDraft(next.definition);
     setModel(fromDsl(next.definition.filter) ?? { join: 'and', rows: [] });
-    setView(next.definition.chart === 'table' ? 'table' : 'chart');
+    setView(tabular(next.definition.chart) ? 'table' : 'chart');
   };
   const edited = JSON.stringify(definition) !== JSON.stringify(base.definition);
   // REQ-RPT-040 AC2: leaving a report with unsaved changes asks first. The page's own moves
@@ -447,12 +457,12 @@ function ReportView({ latest }: { latest: Base }) {
               value={draft.chart}
               onChange={(chart: ChartType) => {
                 setDraft({ ...draft, chart });
-                setView(chart === 'table' ? 'table' : 'chart');
+                setView(tabular(chart) ? 'table' : 'chart');
               }}
               options={CHARTS.map((c) => ({ value: c, label: t(`report_chart.${c}`) }))}
               data-testid="report-chart-type"
             />
-            {draft.chart !== 'table' && draft.chart !== 'kpi' && (
+            {!tabular(draft.chart) && draft.chart !== 'kpi' && (
               <Segmented
                 aria-label={t('reports.view')}
                 value={view}
@@ -587,9 +597,9 @@ function ReportView({ latest }: { latest: Base }) {
             onDrill={
               !drillable(result.list_path)
                 ? undefined
-                : (row) => {
+                : (row, title) => {
                     setDrill({
-                      title: rowTitle(row),
+                      title: title ?? rowTitle(row),
                       filter: row.drill,
                       count: typeof row.values[0] === 'number' ? row.values[0] : null,
                       listPath: result.list_path,
@@ -763,8 +773,9 @@ export function Results({
   words: ReportWords;
   /** Both (a dashboard viewer's choice, DSH-015): the chart with its table open below. */
   view: 'chart' | 'table' | 'both';
-  /** Absent when the source has no list to open (survey results): nothing is clickable. */
-  onDrill?: (row: ReportRow) => void;
+  /** Absent when the source has no list to open (survey results): nothing is clickable. A
+   * matrix names what it opens itself (a column total is no first-grouping value). */
+  onDrill?: (row: ReportRow, title?: string) => void;
   onDrillAll?: () => void;
   /** Dashboard widgets draw smaller charts than the report viewer. */
   chartHeight?: number;
@@ -803,6 +814,17 @@ export function Results({
           />
         ))}
       </Flex>
+    );
+  }
+  if (chart === 'matrix') {
+    return (
+      <MatrixTable
+        result={result}
+        definition={definition}
+        words={words}
+        onDrill={onDrill}
+        onDrillAll={onDrillAll}
+      />
     );
   }
   const categoryOf = (row: ReportRow) => words.key(first, row.keys[0]);
@@ -1011,11 +1033,6 @@ function withSubtotals(rows: readonly ReportRow[], subtotals: readonly ReportRow
     }
   });
   return out;
-}
-
-function percentOf(value: number | null | undefined, total: number | null | undefined): string {
-  if (value === null || value === undefined || !total) return '–';
-  return `${((value / total) * 100).toFixed(1)}%`;
 }
 
 function Actions({

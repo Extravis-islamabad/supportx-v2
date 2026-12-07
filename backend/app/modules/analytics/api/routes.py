@@ -165,6 +165,28 @@ class ReportResultOut(BaseModel):
             "says which periods are filled."
         ),
     )
+    column_totals: list[ReportRowOut] = Field(
+        default_factory=list,
+        description=(
+            "A matrix (RPT-033): one row per second-grouping value over all of the first ones. "
+            "On an anonymous survey's results, none at all when any cell was withheld (D-199)."
+        ),
+    )
+    matrix_rows: list[Any] = Field(
+        default_factory=list,
+        description="A matrix: its row keys (first grouping) in order, empty periods included.",
+    )
+    matrix_columns: list[Any] = Field(
+        default_factory=list,
+        description="A matrix: its column keys (second grouping) in order, empty periods included.",
+    )
+    matrix_empty: list[int | None] = Field(
+        default_factory=list,
+        description=(
+            "A matrix: what a cell with no row shows, per measure (0 for counts and sums, else "
+            "null; null for every measure on anonymous results, where a cell may be withheld)."
+        ),
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -210,6 +232,13 @@ class ReportResultOut(BaseModel):
             ],
             others=list(result.others) if result.others is not None else None,
             periods_capped=result.periods_capped,
+            column_totals=[
+                ReportRowOut(keys=list(r.keys), values=list(r.values), drill=r.drill)
+                for r in result.column_totals
+            ],
+            matrix_rows=list(result.matrix_rows),
+            matrix_columns=list(result.matrix_columns),
+            matrix_empty=list(result.matrix_empty),
         )
 
 

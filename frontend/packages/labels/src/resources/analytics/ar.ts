@@ -604,6 +604,7 @@ export const ar: LabelResource = {
   'report_chart.gauge': 'مقياس',
   'report_chart.kpi': 'رقم رئيسي',
   'report_chart.line': 'خطي',
+  'report_chart.matrix': 'مصفوفة',
   'report_chart.stacked_bar': 'أعمدة متراكمة',
   'report_chart.table': 'جدول',
   'report_export_content.records': 'جميع السجلات خلفه',

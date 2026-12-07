@@ -621,6 +621,7 @@ export const ur: LabelResource = {
   'report_chart.gauge': 'گیج',
   'report_chart.kpi': 'کلیدی عدد',
   'report_chart.line': 'لائن',
+  'report_chart.matrix': 'میٹرکس',
   'report_chart.stacked_bar': 'اسٹیکڈ بار',
   'report_chart.table': 'جدول',
   'report_export_content.records': 'اس کے پیچھے ہر ریکارڈ',

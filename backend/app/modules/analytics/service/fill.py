@@ -30,6 +30,11 @@ CALENDAR = frozenset(
 _ZERO_WHEN_EMPTY = frozenset({MeasureKind.COUNT, MeasureKind.COUNT_WHERE, MeasureKind.TOTAL})
 
 
+def empty_values(measures: Sequence[MeasureSpec]) -> tuple[int | None, ...]:
+    """What a period, or a matrix cell, with no records shows: 0 for counts and sums, else none."""
+    return tuple(0 if m.kind in _ZERO_WHEN_EMPTY else None for m in measures)
+
+
 @dataclass(frozen=True)
 class Filled:
     """The rows with the empty periods added, and whether the filling stopped at the cap."""
@@ -196,7 +201,7 @@ def fill_periods(
         # [low, high): the period holding the moment just before `high` is the last one.
         last_candidates.append(period_start(high - timedelta(microseconds=1), bucket, week_start))
     last = max(last_candidates) if last_candidates else first
-    empty = tuple(0 if m.kind in _ZERO_WHEN_EMPTY else None for m in measures)
+    empty = empty_values(measures)
     out: list[tuple[Any, ...]] = []
     filled = 0
     capped = False
