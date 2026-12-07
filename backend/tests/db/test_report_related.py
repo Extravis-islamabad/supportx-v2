@@ -30,6 +30,7 @@ from app.shared.reporting import (
     unregister_projection,
 )
 from tests.db import test_reports_api
+from tests.db import test_survey_reports as surveys
 from tests.db.test_incidents_api import CONSOLE, World
 
 pytestmark = pytest.mark.db
@@ -197,13 +198,32 @@ async def test_a_survey_source_offers_no_related_fields_and_refuses_one(reports:
             assert source.relations == (), entity
             assert not source.joins, entity
             assert not any(relation_of(name) for name in source.fields.fields), entity
-    for field in ("requester.name", "technician.name", "group.id", "tasks.count"):
-        refused = await world.call(
+    # Lane B's re-check: an otherwise valid definition (one survey pinned, as D-210 asks), so
+    # the only thing refused is the related name, and the reason says so.
+    viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
+    survey = await surveys._anonymous(world, a, ["portal"] * 6)  # noqa: SLF001
+    pinned = {"field": "survey", "op": "eq", "value": str(survey)}
+
+    async def grouped_by(field: str) -> Any:  # noqa: ANN401 - the response
+        return await world.call(
             "POST",
             "/reports/run",
             a,
-            a.admin,
-            json={"definition": {"entity": "survey_response", "group_by": [{"field": field}]}},
+            viewer,
+            json={
+                "definition": {
+                    "entity": "survey_response",
+                    "filter": pinned,
+                    "group_by": [{"field": field}],
+                }
+            },
             headers=CONSOLE,
         )
+
+    control = await grouped_by("channel")
+    assert control.status_code == 200, control.text  # the same definition, a field it has
+    for field in ("requester.name", "technician.name", "group.id", "tasks.count"):
+        refused = await grouped_by(field)
         assert refused.status_code == 422, (field, refused.text)
+        error = refused.json()["errors"][0]
+        assert (error["field"], error["code"]) == ("group_by[0].field", "unknown_dimension"), field
