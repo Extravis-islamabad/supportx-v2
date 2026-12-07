@@ -747,6 +747,7 @@ export const ur: LabelResource = {
   'report_schedule_status.finished': 'مکمل',
   'report_schedule_status.paused': 'روکا ہوا',
   'report_week_start.monday': 'پیر',
+  'report_week_start.saturday': 'ہفتہ',
   'report_week_start.sunday': 'اتوار',
   'reports.add_to_dashboard': 'ڈیش بورڈ میں شامل کریں',
   'reports.add_to_dashboard_none':
