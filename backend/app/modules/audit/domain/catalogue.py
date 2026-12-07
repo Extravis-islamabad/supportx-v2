@@ -672,6 +672,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("asset.product_deleted", AuditCategory.CONFIGURATION, "assets"),
     # ai (WP-037)
     ("ai.settings_changed", AuditCategory.CONFIGURATION, "ai"),
+    # REQ-AI-033 (WP-059a S4): opening one AI call log entry (who and when).
+    ("ai.call_viewed", AuditCategory.DATA, "ai"),
     # REQ-AI-019 (WP-059a S2b): a tenant's masking patterns.
     ("ai.mask_pattern_added", AuditCategory.CONFIGURATION, "ai"),
     ("ai.mask_pattern_changed", AuditCategory.CONFIGURATION, "ai"),
