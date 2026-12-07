@@ -52,6 +52,8 @@ export const ur: LabelResource = {
   'ai.writing.replace': 'میرا متن بدلیں',
   'ai.writing.review':
     'AI کی تجویز ({{model}}، {{where}})۔ استعمال سے پہلے پڑھ لیں؛ آپ کے بھیجنے تک کچھ نہیں بھیجا جاتا۔',
+  'ai.writing.review_unplaced':
+    'AI کی تجویز ({{model}})۔ استعمال سے پہلے پڑھ لیں؛ آپ کے بھیجنے تک کچھ نہیں بھیجا جاتا۔',
   'ai.writing.style': 'کیسے بہتر بنانا ہے',
   'ai.writing.title': 'لکھنے میں مدد',
   'ai.writing.type_first': 'پہلے ایڈیٹر میں کچھ متن لکھیں؛ اسے یہاں بہتر بنایا جائے گا۔',

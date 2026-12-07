@@ -188,7 +188,7 @@ export function useStreamedWriting(recordType: SummaryRecordType, id: string) {
       return {
         text: whole.current,
         model: end.model ?? '',
-        external: end.external ?? false,
+        external: end.external ?? null, // never guessed (REQ-AI-013, lane B on #814)
         call_id: end.call_id,
         checked: end.checked ?? true,
         truncated: end.truncated ?? false,

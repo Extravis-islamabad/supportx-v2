@@ -50,6 +50,8 @@ export const en = {
   'ai.writing.replace': 'Replace my text',
   'ai.writing.review':
     'Suggested by AI ({{model}}, {{where}}). Read it before you use it; nothing is sent until you send it.',
+  'ai.writing.review_unplaced':
+    'Suggested by AI ({{model}}). Read it before you use it; nothing is sent until you send it.',
   'ai.writing.style': 'How to improve it',
   'ai.writing.title': 'Writing help',
   'ai.writing.type_first': 'Type some text in the editor first; it will be improved here.',

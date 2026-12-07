@@ -64,6 +64,8 @@ export const ar: LabelResource = {
   'ai.writing.replace': 'استبدال نصي',
   'ai.writing.review':
     'اقترحه الذكاء الاصطناعي ({{model}}، {{where}}). اقرأه قبل استخدامه؛ لا يُرسل شيء حتى ترسله أنت.',
+  'ai.writing.review_unplaced':
+    'اقترحه الذكاء الاصطناعي ({{model}}). اقرأه قبل استخدامه؛ لا يُرسل شيء حتى ترسله أنت.',
   'ai.writing.style': 'كيف يُحسَّن',
   'ai.writing.title': 'مساعدة في الكتابة',
   'ai.writing.type_first': 'اكتب نصًا في المحرر أولًا، وسيُحسَّن هنا.',
