@@ -155,12 +155,11 @@ async def test_d199_a_withheld_cell_drills_as_an_empty_one(reports: World) -> No
     world, a = reports, reports.a
     viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
     split = await surveys._anonymous(world, a, ["portal"] * 6 + ["mail"] * 2)  # noqa: SLF001
-    whole = await surveys._anonymous(world, a, ["portal"] * 5)  # noqa: SLF001
     # D-210: one grouping on anonymous results. Mail counts two answers (withheld); a channel
     # nobody answered by is an empty cell. Both drill to the same nothing.
     definition = {
         "entity": RESPONSE,
-        "filter": {"field": "survey", "op": "in", "value": [str(split), str(whole)]},
+        "filter": {"field": "survey", "op": "eq", "value": str(split)},  # one survey (D-210)
         "group_by": [{"field": "channel"}],
     }
     withheld = await _cell_records(world, a, viewer, definition, ["mail"])

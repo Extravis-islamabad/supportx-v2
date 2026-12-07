@@ -87,8 +87,8 @@ async def test_d199_subtotals_others_and_totals_on_an_anonymous_survey(reports: 
     world, a = reports, reports.a
     viewer = await surveys._viewer(world, a, "all")  # noqa: SLF001 - the survey tests' helpers
     split = await surveys._anonymous(world, a, ["portal"] * 6 + ["mail"] * 2)  # noqa: SLF001
-    whole = await surveys._anonymous(world, a, ["portal"] * 5)  # noqa: SLF001
-    both = {"field": "survey", "op": "in", "value": [str(split), str(whole)]}
+    await surveys._anonymous(world, a, ["portal"] * 5)  # noqa: SLF001 - a second survey
+    both = {"field": "survey", "op": "eq", "value": str(split)}  # D-210: one survey
 
     async def run(**definition: object) -> dict[str, Any]:
         response = await world.call(

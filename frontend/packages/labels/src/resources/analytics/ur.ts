@@ -644,6 +644,8 @@ export const ur: LabelResource = {
     'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_export_problem.survey_one_grouping':
     'اس میں ایک سے زیادہ گروپ بندی ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_export_problem.survey_one_required':
+    'یہ ایک سے زیادہ سروے کا احاطہ کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_export_status.expired': 'میعاد ختم',
   'report_export_status.failed': 'ناکام',
   'report_export_status.ready': 'تیار',
@@ -732,6 +734,8 @@ export const ur: LabelResource = {
     'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_schedule_result.survey_one_grouping':
     'اس میں ایک سے زیادہ گروپ بندی ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_schedule_result.survey_one_required':
+    'یہ ایک سے زیادہ سروے کا احاطہ کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_schedule_result.too_many_failures': 'مسلسل 3 ناکام کوششوں کے بعد روک دیا گیا۔',
   'report_schedule_status.active': 'فعال',
   'report_schedule_status.finished': 'مکمل',

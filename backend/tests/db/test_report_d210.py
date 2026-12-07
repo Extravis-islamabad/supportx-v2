@@ -58,6 +58,16 @@ async def test_one_grouping_and_survey_or_date_filters_on_anonymous_results(worl
         filter=of_it, group_by=[{"field": "survey"}, {"field": "channel"}], chart="matrix",
     )  # fmt: skip
     assert _code(matrix) == "survey_one_grouping"  # before the matrix's own checks
+    for survey_filter, code in (
+        (None, "survey_one_required"),  # all surveys: less one survey would give the others
+        ({"field": "survey", "op": "in", "value": [str(survey)]}, "survey_filter_limited"),
+    ):
+        unpinned = await _call(
+            world, a, viewer, "/reports/run", RESPONSE,
+            **({"filter": survey_filter} if survey_filter else {}),
+            group_by=[{"field": "channel"}],
+        )  # fmt: skip
+        assert _code(unpinned) == code
     allowed = await _call(
         world, a, viewer, "/reports/run", RESPONSE,
         filter={"and": [of_it, {"field": "answered_at", "op": "last_month"}]},

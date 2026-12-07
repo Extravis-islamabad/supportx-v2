@@ -326,7 +326,23 @@ class _SurveySource:
             # an answer value adds up within its question ("<survey>:<question>:<code>").
             filter_fields=frozenset({SURVEY}),
             partitions={SURVEY_ANSWER: _question_of},
+            default_pin=await _latest_survey(session),
         )
+
+
+async def _latest_survey(session: AsyncSession) -> str | None:
+    """The tenant's most recent published survey still in use: a built-in report opens on it."""
+    latest = await session.scalar(
+        select(SurveyDefinition.id)
+        .where(
+            SurveyDefinition.published_version.is_not(None),
+            SurveyDefinition.retired_at.is_(None),
+            SurveyDefinition.deleted_at.is_(None),
+        )
+        .order_by(SurveyDefinition.created_at.desc(), SurveyDefinition.id.desc())
+        .limit(1)
+    )
+    return str(latest) if latest is not None else None
 
 
 def _question_of(key: Any) -> Any:  # noqa: ANN401 - a grouping key from the database

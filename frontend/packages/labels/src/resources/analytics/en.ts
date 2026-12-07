@@ -645,6 +645,8 @@ export const en = {
     "It filters on more than the survey and dates, which anonymous survey results don't allow.",
   'report_export_problem.survey_one_grouping':
     "It has more than one grouping, which anonymous survey results don't allow.",
+  'report_export_problem.survey_one_required':
+    "It covers more than one survey, which anonymous survey results don't allow.",
   'report_export_status.expired': 'Expired',
   'report_export_status.failed': 'Failed',
   'report_export_status.ready': 'Ready',
@@ -734,6 +736,8 @@ export const en = {
     "It filters on more than the survey and dates, which anonymous survey results don't allow.",
   'report_schedule_result.survey_one_grouping':
     "It has more than one grouping, which anonymous survey results don't allow.",
+  'report_schedule_result.survey_one_required':
+    "It covers more than one survey, which anonymous survey results don't allow.",
   'report_schedule_result.too_many_failures': 'Paused after 3 failed runs in a row.',
   'report_schedule_status.active': 'Active',
   'report_schedule_status.finished': 'Finished',

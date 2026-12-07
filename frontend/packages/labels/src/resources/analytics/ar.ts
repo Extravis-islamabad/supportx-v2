@@ -627,6 +627,8 @@ export const ar: LabelResource = {
     'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_export_problem.survey_one_grouping':
     'فيه أكثر من تجميع واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_export_problem.survey_one_required':
+    'يشمل أكثر من استبيان واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_export_status.expired': 'منتهي الصلاحية',
   'report_export_status.failed': 'فشل',
   'report_export_status.ready': 'جاهز',
@@ -715,6 +717,8 @@ export const ar: LabelResource = {
     'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_schedule_result.survey_one_grouping':
     'فيه أكثر من تجميع واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
+  'report_schedule_result.survey_one_required':
+    'يشمل أكثر من استبيان واحد، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_schedule_result.too_many_failures': 'توقف مؤقتًا بعد 3 محاولات فاشلة متتالية.',
   'report_schedule_status.active': 'نشط',
   'report_schedule_status.finished': 'منتهٍ',

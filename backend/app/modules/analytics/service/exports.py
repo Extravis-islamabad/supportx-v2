@@ -45,6 +45,7 @@ from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import (
     FILTER_LIMITED,
     ONE_GROUPING,
+    ONE_SURVEY,
     CompiledReport,
     compile_report,
     cut_and_withhold,
@@ -65,7 +66,7 @@ log = get_logger(__name__)
 
 FIELD_NOT_PERMITTED = "field_not_permitted"  # ADR-047 §5: the compiler's refusal code
 # D-210's refusals, kept as the problem of an export or a scheduled run (labelled on screen).
-SHAPE_REFUSALS = frozenset({ONE_GROUPING, FILTER_LIMITED})
+SHAPE_REFUSALS = frozenset({ONE_GROUPING, FILTER_LIMITED, ONE_SURVEY})
 PEOPLE_NOT_PERMITTED = people.NOT_PERMITTED  # REQ-DSH-040: measures about one person
 EXPORT = "reports.export"
 FORMATS = ("csv", "xlsx", "pdf")

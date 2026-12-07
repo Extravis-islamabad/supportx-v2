@@ -404,17 +404,27 @@ async def test_d202_anonymous_results_refuse_day_dates_and_every_run_is_audited(
 async def test_d203_the_builtin_survey_reports_run_last_month(world: World) -> None:
     a = world.a
     viewer = await _viewer(world, a, "all")
-    await _anonymous(world, a, ["portal"] * 5)
+    survey = await _anonymous(world, a, ["portal"] * 5)
     library = await world.call("GET", "/reports/library", a, viewer, headers=CONSOLE)
     assert library.status_code == 200, library.text
     offered = {r["code"]: r["definition"] for r in library.json()["builtin"]}
+    pin = {"field": "survey", "op": "eq", "value": str(survey)}
     for code in ("survey_response_rate", "survey_responses_by_level", "survey_answers_by_question"):
         assert code in offered, code  # still offered with an anonymous survey present
-        assert offered[code]["filter"]["op"] == "last_month", code
+        # D-210: one survey per report on anonymous results, so a built-in opens on the latest
+        # survey (the coordinator, #800), a pin the viewer can change; its own month stays.
+        assert offered[code]["filter"]["and"][0]["op"] == "last_month", code
+        assert offered[code]["filter"]["and"][1] == pin, code
         ran = await world.call(
             "POST", RUN, a, viewer, json={"definition": offered[code]}, headers=CONSOLE
         )
         assert ran.status_code == 200, (code, ran.text)
+        bare = {**offered[code], "filter": offered[code]["filter"]["and"][0]}
+        refused = await world.call(
+            "POST", RUN, a, viewer, json={"definition": bare}, headers=CONSOLE
+        )
+        assert refused.status_code == 422, (code, refused.text)
+        assert refused.json()["errors"][0]["code"] == "survey_one_required", code
 
 
 # --- D-203: anonymous results count closed weeks only -------------------------------------------

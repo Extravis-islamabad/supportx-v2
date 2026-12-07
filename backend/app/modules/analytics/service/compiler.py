@@ -228,29 +228,63 @@ def pinned_to(node: Any, exempt: tuple[str, frozenset[str]] | None) -> bool:  # 
 
 ONE_GROUPING = "survey_one_grouping"
 FILTER_LIMITED = "survey_filter_limited"
+ONE_SURVEY = "survey_one_required"
 
 
 def check_anonymous_shape(definition: ReportDefinition, source: ReportingSource) -> None:
-    """D-210: where D-202 holds, ONE grouping and filters only on the source's own fields (422).
+    """D-210: where D-202 holds, ONE survey, ONE grouping and only date filters besides (422).
 
     Haider, 2026-12-07 (lane B's item 56): two reports set side by side could work out a group
-    one of them withholds (a report by priority less one by group and priority). With a single
-    grouping and a filter on the survey and the dates only, no two runs differ by one
-    condition. A saved report or widget built before is never changed: it is refused with this
-    reason when it runs.
+    one of them withholds (a report by priority less one by group and priority). A single
+    grouping takes away the finer report; pinning exactly one survey (`eq`, lane B's #800
+    review) takes away "all surveys" less "survey A", which would give the other surveys'
+    withheld groups. It narrows the comparison, it does not end it: two date ranges that
+    overlap (a quarter and two of its months) still differ by one period, which is with Haider.
+    A saved report or widget built before is never changed: it is refused with this reason
+    when it runs.
     """
     small = source.small_groups
     if small is None or not whole_weeks_apply(definition, source):
         return
     if len(definition.group_by) > 1:
         _invalid("group_by[1]", ONE_GROUPING)
+    survey_field = next(iter(sorted(small.filter_fields)), None)  # the survey (one field)
     dated = {FieldType.DATETIME, FieldType.DATE}
+    surveys = 0
     for condition in filter_conditions(definition.filter_json()):
         name = str(condition.get("field"))
         found = source.fields.fields.get(name)
-        if name in small.filter_fields or (found is not None and found.type in dated):
+        if found is not None and found.type in dated:
             continue
-        _invalid("filter", FILTER_LIMITED)
+        if name == survey_field and condition.get("op") == "eq":
+            surveys += 1
+            continue
+        _invalid("filter", FILTER_LIMITED)  # another field, or a survey by in / not / or
+    if survey_field is not None and surveys != 1:
+        _invalid("filter", ONE_SURVEY if surveys == 0 else FILTER_LIMITED)
+
+
+def with_default_survey(definition: ReportDefinition, source: ReportingSource) -> ReportDefinition:
+    """A built-in report as it opens where D-210 asks for one survey: on the latest one.
+
+    The coordinator (#800): a pinned `eq` the user can change, so the rule still holds and the
+    built-ins stay usable. Unchanged where D-210 does not apply, where a survey is already
+    pinned, or when the tenant has no published survey (the report then asks for one).
+    """
+    small = source.small_groups
+    if small is None or small.default_pin is None or not whole_weeks_apply(definition, source):
+        return definition
+    field = next(iter(sorted(small.filter_fields)), None)
+    if field is None:
+        return definition
+    tree = definition.filter_json()
+    if any(c.get("field") == field for c in filter_conditions(tree)):
+        return definition
+    pin = {"field": field, "op": "eq", "value": small.default_pin}
+    pinned = pin if tree is None else {"and": [tree, pin]}
+    return ReportDefinition.model_validate(
+        {**definition.model_dump(by_alias=True), "filter": pinned}
+    )
 
 
 def check_whole_weeks(definition: ReportDefinition, source: ReportingSource) -> None:
@@ -694,9 +728,10 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
+    # D-202's dates first (a day filter is refused for its dates), then D-210's shape.
+    check_whole_weeks(definition, source)
     check_anonymous_shape(definition, source)
     check_matrix(definition)
-    check_whole_weeks(definition, source)
     source = check_people(definition, source)
     chosen = date_zone(definition, source, zone)
     if chosen != zone:  # anonymous results: every boundary in the tenant's zone
