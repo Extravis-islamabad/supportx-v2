@@ -1,11 +1,12 @@
 import { ConfigProvider, theme } from 'antd';
-import { BarChart, GaugeChart, LineChart, PieChart } from 'echarts/charts';
+import { BarChart, GaugeChart, HeatmapChart, LineChart, PieChart } from 'echarts/charts';
 import {
   AriaComponent,
   GridComponent,
   LegendComponent,
   TitleComponent,
   TooltipComponent,
+  VisualMapContinuousComponent,
 } from 'echarts/components';
 import {
   init,
@@ -34,6 +35,9 @@ registerEcharts([
   LineChart,
   PieChart,
   GaugeChart,
+  // The busy-hours heatmap (REQ-RPT-028 AC3): the series and its colour ramp, nothing more.
+  HeatmapChart,
+  VisualMapContinuousComponent,
   GridComponent,
   TooltipComponent,
   LegendComponent,
@@ -60,6 +64,11 @@ export interface ChartProps {
   points?: string[];
   /** What a keyboard chart is called by screen readers ("chart"), already translated. */
   roleDescription?: string;
+  /**
+   * Points per row when the points are a grid (a heatmap): up and down move a row, left and right
+   * a cell. Absent: one row, every arrow moves one point.
+   */
+  stride?: number;
 }
 
 /** Whether the element has keyboard focus; a browser without `:focus-visible` says yes. */
@@ -93,6 +102,7 @@ export function Chart({
   onSelect,
   points,
   roleDescription,
+  stride = 1,
 }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
@@ -174,7 +184,7 @@ export function Chart({
       onSelect(active);
       return;
     }
-    const next = nextPoint(event.key, active, count, direction === 'rtl');
+    const next = nextPoint(event.key, active, count, direction === 'rtl', stride);
     if (next === null) return;
     event.preventDefault();
     setRing(true);

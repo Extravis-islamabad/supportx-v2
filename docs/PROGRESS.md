@@ -586,8 +586,12 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - [ ] The pre-upgrade licence check in the installer.
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
-- [ ] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
-  chart):** the app chart's subchart images ignore `images.registry`. Rendered with
+- [x] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
+  chart; fixed 2026-12-07, branch `fix/airgap-subchart-images`: the mirror in `images.registry`,
+  `global.imageRegistry` and `global.image.registry` alike, refused when they differ; the five
+  images pinned by digest, `images.valkey` too; `make chart-lint` renders single-node and HA with
+  a mirror and fails on any image not from it; [deployment.md](deployment.md), "Images from a
+  private mirror"):** the app chart's subchart images ignore `images.registry`. Rendered with
   `values-single-node.yaml --set images.registry=zot.local`, these still point at the internet,
   so an air-gapped install pulls from it and fails on day one:
   - `docker.io/valkey/valkey:9.1.2`: the Valkey server and its init container
@@ -4470,6 +4474,12 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   typed `cell` (`POST /reports/records`), each key checked against its grouping (lane B's four
   conditions; the cell is in the cursor's fingerprint). Exports name an hour as "09:00" and a
   weekday by its label.
+- S5 (2026-12-07, lane C; REQ-RPT-039): the builder's live preview cancels a run it has moved
+  past (the query's AbortSignal, so no stale run holds a tenant report slot), and saving says why
+  it waits, in words the save buttons name (aria-describedby): no right to create reports, a
+  filter left without a value, or the server's own reason for refusing the definition (a busy
+  queue or a slow run never blocks saving). The 1M-incident 2 s target stays with RPT-066's k6
+  run on the seeded perf DB.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

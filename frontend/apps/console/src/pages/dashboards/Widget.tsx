@@ -32,11 +32,14 @@ import { useNavigate } from 'react-router';
 import {
   isApiError,
   queryKeys,
+  useReportEntity,
   useReportRun,
   type ChartType,
   type DashboardWidget,
+  type ReportCell,
   type ReportDefinition,
   type ReportResult,
+  type ReportRow,
 } from '@supportx/api-client';
 import { useIsolate, useJoinParts, useLabels } from '@supportx/labels';
 import { TYPE } from '@supportx/ui';
@@ -45,6 +48,8 @@ import type { Drill } from '../reports/DrillDrawer';
 import { ExportButton } from '../reports/exports';
 import { useReportWords, type ReportWords } from '../reports/names';
 import { Results } from '../reports/ReportPage';
+import { BusyHoursHeatmap } from './BusyHours';
+import { isBusyHours } from './heatmapData';
 import { kpiPeriod, previousPeriod, sparkline, trend, visibleTrend } from './kpi';
 import { ROW_PX, widgetTitle } from './layout';
 
@@ -148,8 +153,38 @@ export function Widget({
     setSeen(figures);
     if (seen !== null) setUpdates((n) => n + 1);
   }
+  // A matrix is its own shape (RPT-033): never switched to a chart, nor a chart to it, and
+  // never shown with a table below it (lane A, S4a).
+  const matrix = definition?.chart === 'matrix';
   const words = useReportWords(result);
   const title = widgetTitle(widget, t);
+  // A cell of an hour or a weekday drills by the cell, as on the report page (S4b): its row has
+  // no list filter of its own. The drawer keeps the report's columns, so it needs their fields.
+  const fields = useReportEntity(shown?.entity).data?.fields ?? [];
+  const cyclic =
+    result?.groups.some((g) => g.bucket === 'hour_of_day' || g.bucket === 'day_of_week') ?? false;
+  const drillRow = (row: ReportRow, rowTitle: string): Drill | null => {
+    if (result === undefined || shown === null) return null;
+    const count = typeof row.values[0] === 'number' ? row.values[0] : null;
+    if (cyclic) {
+      // A total spans cells and opens nothing.
+      if (row.keys.length !== result.groups.length) return null;
+      return {
+        title: `${title}: ${rowTitle}`,
+        filter: null,
+        count,
+        listPath: result.list_path,
+        cell: { definition: shown, keys: row.keys as ReportCell, fields },
+      };
+    }
+    return { title: `${title}: ${rowTitle}`, filter: row.drill, count, listPath: result.list_path };
+  };
+  const rowName = (row: ReportRow) =>
+    result === undefined
+      ? ''
+      : joinParts(row.keys.map((k, i) => (result.groups[i] ? words.key(result.groups[i], k) : '')));
+  // One time by weekday and by hour: a heatmap, whoever built the report (lane A, DSH-044).
+  const heatmap = matrix && result !== undefined && isBusyHours(result);
   // The same words twice in a row are not read again by some screen readers: every other update
   // ends with an invisible mark, so each one is a change (lane C's #726 note).
   const announced =
@@ -159,9 +194,6 @@ export function Widget({
   // No groupings means one number, except a created-vs-resolved report (its own buckets).
   const kpi =
     shown?.chart === 'kpi' || (shown !== null && shown.group_by?.length === 0 && !shown.flow);
-  // A matrix is its own shape (RPT-033): never switched to a chart, nor a chart to it, and
-  // never shown with a table below it (lane A, S4a).
-  const matrix = definition?.chart === 'matrix';
   const ref = widget.report_ref;
   const report = ref?.startsWith('builtin:')
     ? `/reports/builtin/${ref.slice('builtin:'.length)}`
@@ -199,6 +231,16 @@ export function Widget({
           onDrill({ title, filter: result.drill_all, count: null, listPath: result.list_path });
         }}
       />
+    ) : heatmap ? (
+      <BusyHoursHeatmap
+        result={result}
+        words={words}
+        height={Math.max(140, widget.place.h * ROW_PX - 130)}
+        onCell={(row, cellTitle) => {
+          const drill = drillRow(row, cellTitle);
+          if (drill !== null) onDrill(drill);
+        }}
+      />
     ) : (
       <Results
         result={result}
@@ -207,13 +249,9 @@ export function Widget({
         view={both ? 'both' : shown.chart === 'table' ? 'table' : 'chart'}
         chartHeight={Math.max(140, widget.place.h * ROW_PX - 110)}
         compact={widget.place.w <= 4}
-        onDrill={(row) => {
-          onDrill({
-            title: `${title}: ${joinParts(row.keys.map((k, i) => (result.groups[i] ? words.key(result.groups[i], k) : '')))}`,
-            filter: row.drill,
-            count: typeof row.values[0] === 'number' ? row.values[0] : null,
-            listPath: result.list_path,
-          });
+        onDrill={(row, rowTitle) => {
+          const drill = drillRow(row, rowTitle ?? rowName(row));
+          if (drill !== null) onDrill(drill);
         }}
         onDrillAll={() => {
           onDrill({ title, filter: result.drill_all, count: null, listPath: result.list_path });
@@ -351,16 +389,30 @@ export function Widget({
         }}
       >
         {/* Expanded: the same filters and drill-down (REQ-DSH-015 AC2), bigger. */}
-        {shown !== null && result !== undefined && !kpi ? (
+        {shown !== null && result !== undefined && heatmap ? (
+          <BusyHoursHeatmap
+            result={result}
+            words={words}
+            height={420}
+            onCell={(row, cellTitle) => {
+              const drill = drillRow(row, cellTitle);
+              if (drill === null) return;
+              setExpanded(false);
+              onDrill(drill);
+            }}
+          />
+        ) : shown !== null && result !== undefined && !kpi ? (
           <Results
             result={result}
             definition={shown}
             words={words}
             view="chart"
             chartHeight={420}
-            onDrill={(row) => {
+            onDrill={(row, rowTitle) => {
+              const drill = drillRow(row, rowTitle ?? rowName(row));
+              if (drill === null) return;
               setExpanded(false);
-              onDrill({ title, filter: row.drill, count: null, listPath: result.list_path });
+              onDrill(drill);
             }}
             onDrillAll={() => {
               setExpanded(false);

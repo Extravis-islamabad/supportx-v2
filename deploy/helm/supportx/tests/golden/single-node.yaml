@@ -2226,7 +2226,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: supportx-valkey-init
-          image: docker.io/valkey/valkey:9.1.2
+          image: docker.io/valkey/valkey:9.1.2@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -2252,7 +2252,7 @@ spec:
               readOnly: true
       containers:
         - name: supportx-valkey
-          image: docker.io/valkey/valkey:9.1.2
+          image: docker.io/valkey/valkey:9.1.2@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
           imagePullPolicy: IfNotPresent
           command: [ "valkey-server" ]
           args: [ "/data/conf/valkey.conf" ]
@@ -2302,7 +2302,7 @@ spec:
             - name: valkey-acl
               mountPath: /etc/valkey
         - name: metrics
-          image: ghcr.io/oliver006/redis_exporter:v1.79.0
+          image: ghcr.io/oliver006/redis_exporter:v1.79.0@sha256:67e175f144212fe5796b3134dae1f3db33782b57dc53f7c6f5d938f8f70d9754
           imagePullPolicy: "IfNotPresent"
           securityContext:
             allowPrivilegeEscalation: false
@@ -3954,7 +3954,7 @@ spec:
             secretKeyRef:
               key: nats-password
               name: supportx-app
-        image: nats:2.15.1-alpine
+        image: nats@sha256:7ae34c25dfd6fe2e01c6483eabef20d796690fdcac6c4d94ca780a6cf9877fde
         lifecycle:
           preStop:
             exec:
@@ -4019,7 +4019,7 @@ spec:
         - /var/run/nats/nats.pid
         - -config
         - /etc/nats-config/nats.conf
-        image: natsio/nats-server-config-reloader:0.24.0
+        image: natsio/nats-server-config-reloader@sha256:d758a82a9c20337e46c2f7356a413faa52cf4d6b02497c3ad81f72f1ba106464
         name: reloader
         securityContext:
           allowPrivilegeEscalation: false
@@ -4042,7 +4042,7 @@ spec:
         - -use_internal_server_id
         - -jsz=all
         - http://localhost:8222/
-        image: natsio/prometheus-nats-exporter:0.20.2
+        image: natsio/prometheus-nats-exporter@sha256:c623b608e148e31e1c1c878673a197f1828e58ce90de4f01d22f1baa84c8fee9
         name: prom-exporter
         ports:
         - containerPort: 7777
