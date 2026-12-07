@@ -216,10 +216,21 @@ async def test_req_dsh_044_ac1_days_in_the_viewers_zone(reports: World) -> None:
     }
     utc = await ran(world, a, a.admin, **body)
     karachi = await ran(world, a, a.admin, _zone="Asia/Karachi", **body)
-    assert [r["keys"][0][:10] for r in utc["rows"]] == ["2026-10-20"]
-    assert [r["keys"][0][:10] for r in karachi["rows"]] == ["2026-10-21"]
+
+    # Every day of the range is a row (REQ-RPT-028 AC1); the one record is on the zone's day.
+    def counted(result: dict[str, Any]) -> list[dict[str, Any]]:
+        return [r for r in result["rows"] if r["values"][0]]
+
+    assert [r["keys"][0][:10] for r in counted(utc)] == ["2026-10-20"]
+    assert [r["keys"][0][:10] for r in counted(karachi)] == ["2026-10-21"]
+    assert [r["keys"][0][:10] for r in utc["rows"]] == [
+        "2026-10-19",
+        "2026-10-20",
+        "2026-10-21",
+        "2026-10-22",
+    ]
     assert karachi["time_zone"] == "Asia/Karachi"
-    assert len(await listed(world, a, a.admin, karachi["rows"][0]["drill"])) == 1
+    assert len(await listed(world, a, a.admin, counted(karachi)[0]["drill"])) == 1
 
 
 async def test_req_rpt_015_ac1_builtin_reports_listed_and_run_without_setup(reports: World) -> None:

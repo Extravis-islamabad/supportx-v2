@@ -48,6 +48,8 @@ export const queryKeys = {
     calls: ['ai', 'calls'] as const,
     callList: (filters: object) => ['ai', 'calls', 'list', filters] as const,
     call: (id: string) => ['ai', 'calls', 'one', id] as const,
+    maskPatterns: ['ai', 'mask-patterns'] as const,
+    maskingReport: (days: number) => ['ai', 'masking-report', days] as const,
   },
   apiKeys: {
     all: ['api-keys'] as const,

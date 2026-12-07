@@ -67,6 +67,9 @@ class NewIncident:
     requester_id: uuid.UUID | None
     problem_code: str | None  # our closed list's kind, for the empty-title fallback
     note_codes: tuple[str, ...] = ()  # lane A's closed set only (`external_problem.*`)
+    # INT-045: the site the connection's site map (or the policy's default) gives; work items
+    # checks it is live and drops it (with `external_problem.site_unknown`) when it isn't.
+    site_id: uuid.UUID | None = None
 
 
 class IncidentEntry(Protocol):

@@ -7,10 +7,11 @@
   isn't asked again.
 - **Topology** marks a device not seen in a run `stale`, and after `ENDED_AFTER` runs in a row
   `ended`. Seen again, it's `seen` with the count reset. Nothing is ever deleted.
-- **The site map** turns a MonetX group into a SupportX site, by the admin's map.
+- **The site map** turns a MonetX group into a SupportX site, by the admin's map; a problem's
+  incident takes the first mapped group's site, else the policy's default (INT-045).
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
@@ -124,6 +125,49 @@ def site_for(site_map: Mapping[str, Any], group: object) -> str | None:
         return None
     found = site_map.get(str(group))
     return str(found) if isinstance(found, str) and found else None
+
+
+def incident_site(
+    site_map: Mapping[str, Any],
+    device_groups: Sequence[object],
+    problem_groups: Sequence[object],
+    default_site: str | None,
+) -> str | None:
+    """A problem's incident site (REQ-INT-045 AC3(c)): first mapped group wins.
+
+    The problem's devices' MonetX host groups first, then the problem's own groups, each through
+    the connection's site map; else the policy's default site; else None.
+    """
+    for group in (*device_groups, *problem_groups):
+        if (site := site_for(site_map, group)) is not None:
+            return site
+    return default_site
+
+
+UNMAPPED_GROUPS_MAX = 200
+
+
+@dataclass(frozen=True)
+class UnmappedGroup:
+    """A MonetX group seen on a connection with no site in its map, and how often (INT-045)."""
+
+    name: str
+    devices: int
+    problems: int
+
+
+def unmapped_groups(
+    site_map: Mapping[str, Any],
+    devices: Mapping[str, int],
+    problems: Mapping[str, int],
+    *,
+    limit: int = UNMAPPED_GROUPS_MAX,
+) -> list[UnmappedGroup]:
+    """Groups with no site in the map, most seen first (devices + problems), then by name."""
+    names = (set(devices) | set(problems)) - {str(k) for k in site_map}
+    found = [UnmappedGroup(n, devices.get(n, 0), problems.get(n, 0)) for n in names if n.strip()]
+    found.sort(key=lambda g: (-(g.devices + g.problems), g.name))
+    return found[:limit]
 
 
 # MonetX device kinds onto the CMDB's built-in CI types (by API name); others are hardware.

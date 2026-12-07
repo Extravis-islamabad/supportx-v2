@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules.automation.domain import field_refs
+from app.modules.automation.domain.field_refs import sealed_problems, sealed_untouched
 from app.modules.automation.domain.rules import (
     LANGUAGES,
     MAX_RULES,
@@ -130,6 +131,7 @@ async def check_rule(
         problems += check_conditions(conditions, fields)
     actions = values.get("actions")
     problems += check_actions(actions, fields)
+    problems += sealed_problems(fields, {"conditions": conditions, "actions": actions})
     if not problems and isinstance(actions, list):
         settable = {a["field"]: a.get("value") for a in actions if a.get("kind") == "set"}
         found = dict(await kind.check_values(session, settable))
@@ -249,6 +251,7 @@ async def update_rule(
         **{k: v for k, v in values.items() if k != "record_type"},
     }
     cleaned, problems = await check_rule(session, merged)
+    problems = sealed_untouched(problems, values, ("conditions", "actions"))
     problems += _author_problems(author, merged)
     if problems:
         raise _invalid(problems)

@@ -27,6 +27,7 @@ import {
   useSaveProblemPolicy,
   useServiceAccounts,
   useTestMonitoringConnection,
+  useUnmappedMonitoringGroups,
   useUpdateMonitoringConnection,
   type MonitoringConnection,
   type MonitoringConnectionTest,
@@ -39,12 +40,14 @@ import { useTenantChannel } from '@supportx/realtime';
 import { lengthLimit, useAccess, useAppearance, useDateTime, useLabel } from '@supportx/ui';
 
 import { templateLabel } from '../../incidents/labels';
-import { GroupPicker, UserPicker } from '../../incidents/pickers';
+import { GroupPicker, SitePicker, UserPicker } from '../../incidents/pickers';
 
 // WP-053 S7a, D-194: MonetX problems into incidents, Release 1's basic scope. Per connection:
 // the webhook address (not a secret), a new signing secret (shown once), the severity → priority
 // and host group → support group maps, the template, the service account, the default requester
 // and whether recovery resolves an untouched incident (on by default).
+// REQ-INT-045 (sites only in Release 1): the policy's default site, and per connection the MonetX
+// groups with no site yet, each mapped in place through the connection's site map (If-Match).
 
 const SEVERITIES = ['critical', 'major', 'minor', 'warning'] as const;
 type Severity = (typeof SEVERITIES)[number];
@@ -70,6 +73,7 @@ interface Draft {
   template: string | null;
   account: string | null;
   requester: string | null;
+  site: string | null;
   resolve: boolean;
   enabled: boolean;
 }
@@ -89,6 +93,7 @@ function draftOf(policy: ProblemPolicy | null | undefined): Draft {
     template: rules?.template_id ?? null,
     account: policy?.service_account_id ?? null,
     requester: policy?.default_requester_id ?? null,
+    site: policy?.default_site_id ?? null,
     resolve: rules?.resolve_on_recovery ?? true,
     enabled: policy?.enabled ?? false,
   };
@@ -272,6 +277,7 @@ function PolicyEditor({
           enabled: draft.enabled,
           service_account_id: draft.account,
           default_requester_id: draft.requester,
+          default_site_id: draft.site,
         },
       },
       {
@@ -425,6 +431,21 @@ function PolicyEditor({
           ariaLabel={t('monitoring.policy.requester')}
         />
       </Form.Item>
+      <Form.Item
+        label={t('monitoring.policy.default_site')}
+        htmlFor={id('site')}
+        extra={t('monitoring.policy.default_site_help')}
+      >
+        <SitePicker
+          id={id('site')}
+          value={draft.site}
+          onChange={(site) => {
+            set({ site });
+          }}
+          testId="monitoring-default-site"
+          ariaLabel={t('monitoring.policy.default_site')}
+        />
+      </Form.Item>
       <Form.Item extra={t('monitoring.policy.resolve_help')}>
         <Space>
           <Switch
@@ -493,10 +514,56 @@ function validBaseUrl(value: string): boolean {
   }
 }
 
+/** The two link templates (REQ-INT-047), by their API field. */
+const LINK_FIELDS = ['problem_url_template', 'device_url_template'] as const;
+type LinkField = (typeof LINK_FIELDS)[number];
+
+/** Each link's input: its labels (static keys) and test ID. */
+const LINK_INPUTS: {
+  field: LinkField;
+  part: string;
+  label: string;
+  help: string;
+  testId: string;
+}[] = [
+  {
+    field: 'problem_url_template',
+    part: 'problem-link',
+    label: 'monitoring.connection.problem_link',
+    help: 'monitoring.connection.problem_link_help',
+    testId: 'monitoring-connection-problem-link',
+  },
+  {
+    field: 'device_url_template',
+    part: 'device-link',
+    label: 'monitoring.connection.device_link',
+    help: 'monitoring.connection.device_link_help',
+    testId: 'monitoring-connection-device-link',
+  },
+];
+
+/** The server's refusal of a link template, by field (each message through labels). */
+function linkErrorsOf(
+  error: unknown,
+  t: ReturnType<typeof useLabel>,
+): Partial<Record<LinkField, string>> {
+  const out: Partial<Record<LinkField, string>> = {};
+  if (!(error instanceof ApiError)) return out;
+  for (const field of error.fieldErrors) {
+    const name = LINK_FIELDS.find((key) => field.field === `body.${key}`);
+    if (name !== undefined) out[name] = t(`errors.field.${field.code}`, field.params);
+  }
+  return out;
+}
+
 /**
  * Add or change a MonetX connection (S6's API, `monitoring.manage`). The API token is
  * write-only: the form never shows or pre-fills it, and sends it only when typed (new, or
  * Replace); otherwise `token` is left out and the server keeps the current one.
+ *
+ * The problem and device links (REQ-INT-047) are optional templates; the server checks them
+ * (same host and port as the address, only the shown placeholder) and its refusal shows under
+ * the field. Empty sends null: no link is shown anywhere.
  */
 function ConnectionForm({
   connection,
@@ -516,12 +583,18 @@ function ConnectionForm({
   const [enabled, setEnabled] = useState(connection?.enabled ?? true);
   const [replacing, setReplacing] = useState(connection === null);
   const [token, setToken] = useState('');
+  const [links, setLinks] = useState<Record<LinkField, string>>({
+    problem_url_template: connection?.problem_url_template ?? '',
+    device_url_template: connection?.device_url_template ?? '',
+  });
+  const [linkErrors, setLinkErrors] = useState<Partial<Record<LinkField, string>>>({});
   const [errors, setErrors] = useState<string[] | null>(null);
   const urlOk = validBaseUrl(baseUrl);
   const prefix = `monitoring-connection-${connection?.id ?? 'new'}`;
 
   const submit = () => {
     setErrors(null);
+    setLinkErrors({});
     if (name.trim() === '' || !urlOk) {
       setErrors([t('monitoring.connection.check_fields')]);
       return;
@@ -531,6 +604,8 @@ function ConnectionForm({
       base_url: baseUrl.trim(),
       enabled,
       site_map: connection?.site_map ?? {},
+      problem_url_template: links.problem_url_template.trim() || null,
+      device_url_template: links.device_url_template.trim() || null,
       // Only a typed token is sent; an untouched form never sends one back.
       ...(replacing && token !== '' ? { token } : {}),
     };
@@ -541,7 +616,18 @@ function ConnectionForm({
         onDone();
       },
       onError: (error: unknown) => {
-        setErrors(refusal(error));
+        const byField = linkErrorsOf(error, t);
+        setLinkErrors(byField);
+        // A link's refusal shows under its field; anything else in the summary.
+        const rest =
+          error instanceof ApiError &&
+          error.fieldErrors.length > 0 &&
+          error.fieldErrors.every((field) =>
+            LINK_FIELDS.some((key) => field.field === `body.${key}`),
+          )
+            ? null
+            : refusal(error);
+        setErrors(rest);
       },
     };
     if (connection === null) create.mutate({ body, key }, done);
@@ -616,6 +702,30 @@ function ConnectionForm({
           </Space>
         )}
       </Form.Item>
+      {LINK_INPUTS.map(({ field, part, label, help, testId }) => {
+        const refused = linkErrors[field];
+        return (
+          <Form.Item
+            key={field}
+            label={t(label)}
+            htmlFor={`${prefix}-${part}`}
+            validateStatus={refused === undefined ? undefined : 'error'}
+            help={refused ?? t(help)}
+          >
+            <Input
+              id={`${prefix}-${part}`}
+              dir="ltr"
+              value={links[field]}
+              count={lengthLimit(1000)}
+              onChange={(event) => {
+                const value = event.target.value;
+                setLinks((current) => ({ ...current, [field]: value }));
+              }}
+              data-testid={testId}
+            />
+          </Form.Item>
+        );
+      })}
       <Form.Item>
         <Space>
           <Switch
@@ -733,6 +843,104 @@ function ConnectionSection({ connection }: { connection: MonitoringConnection })
   );
 }
 
+/**
+ * REQ-INT-045 AC3(a): MonetX groups this connection has seen with no SupportX site. "Map to site"
+ * adds one to the connection's site map through the ordinary connection change (If-Match on the
+ * version read), so a change made elsewhere meanwhile is refused, never overwritten.
+ */
+function UnmappedGroups({ connection }: { connection: MonitoringConnection }) {
+  const t = useLabel();
+  const { message } = App.useApp();
+  const groups = useUnmappedMonitoringGroups(connection.id);
+  const update = useUpdateMonitoringConnection();
+  const refusal = useRefusal();
+  const [chosen, setChosen] = useState<Record<string, string | null>>({});
+  const [errors, setErrors] = useState<string[] | null>(null);
+  const [mapping, setMapping] = useState<string | null>(null);
+  const items = groups.data ?? [];
+  const map = (name: string) => {
+    const site = chosen[name];
+    if (site == null) return;
+    setErrors(null);
+    setMapping(name);
+    update.mutate(
+      {
+        id: connection.id,
+        version: connection.version,
+        body: {
+          name: connection.name,
+          base_url: connection.base_url,
+          enabled: connection.enabled,
+          site_map: { ...connection.site_map, [name]: site },
+        },
+      },
+      {
+        onSuccess: () => void message.success(t('monitoring.unmapped.mapped')),
+        onError: (error) => {
+          setErrors(refusal(error));
+        },
+      },
+    );
+  };
+  return (
+    <Flex vertical gap={8} data-testid="monitoring-unmapped">
+      <Typography.Text strong>{t('monitoring.unmapped.title')}</Typography.Text>
+      <Typography.Text type="secondary">{t('monitoring.unmapped.help')}</Typography.Text>
+      {groups.isLoading ? (
+        <Typography.Text>{t('shell.loading')}</Typography.Text>
+      ) : items.length === 0 ? (
+        <Typography.Text type="secondary" data-testid="monitoring-unmapped-none">
+          {t('monitoring.unmapped.none')}
+        </Typography.Text>
+      ) : (
+        items.map((group) => (
+          <Flex key={group.name} gap={8} wrap align="center" data-testid="monitoring-unmapped-row">
+            {/* MonetX's own name: isolated, so it never reorders the right-to-left line. */}
+            <Typography.Text style={{ flex: '1 1 160px' }}>
+              <bdi>{group.name}</bdi>
+            </Typography.Text>
+            <Typography.Text type="secondary" style={{ flex: '1 1 160px' }}>
+              {t('monitoring.unmapped.counts', {
+                devices: group.devices,
+                problems: group.problems,
+              })}
+            </Typography.Text>
+            <div style={{ flex: '1 1 180px' }}>
+              <SitePicker
+                value={chosen[group.name] ?? null}
+                onChange={(site) => {
+                  setChosen((current) => ({ ...current, [group.name]: site }));
+                }}
+                placeholder={t('monitoring.unmapped.pick_site')}
+                testId="monitoring-unmapped-site"
+                ariaLabel={t('monitoring.unmapped.site_for', { name: group.name })}
+              />
+            </div>
+            <Button
+              disabled={chosen[group.name] == null}
+              loading={update.isPending && mapping === group.name}
+              onClick={() => {
+                map(group.name);
+              }}
+              data-testid="monitoring-unmapped-map"
+            >
+              {t('monitoring.unmapped.map')}
+            </Button>
+          </Flex>
+        ))
+      )}
+      {errors !== null && (
+        <Alert
+          type="error"
+          showIcon
+          data-testid="monitoring-unmapped-errors"
+          message={errors.join(' ')}
+        />
+      )}
+    </Flex>
+  );
+}
+
 function ConnectionCard({ connection }: { connection: MonitoringConnection }) {
   return (
     <Card
@@ -741,6 +949,7 @@ function ConnectionCard({ connection }: { connection: MonitoringConnection }) {
     >
       <Flex vertical gap={24}>
         <ConnectionSection connection={connection} />
+        <UnmappedGroups connection={connection} />
         <WebhookSection connection={connection} />
         <PolicyForm connection={connection} />
       </Flex>

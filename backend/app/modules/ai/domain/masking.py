@@ -24,6 +24,7 @@ OPEN, CLOSE = "⟦", "⟧"
 # Contact details removed (D-207): fixed, never numbered, never restored, so the model can't put
 # them back and `scrub` takes any it repeats out of the answer.
 EMAIL_REMOVED = f"{OPEN}EMAIL{CLOSE}"
+_SENSITIVE = f"{OPEN}SENSITIVE_"  # a tenant pattern's or sensitive value's placeholder
 PHONE_REMOVED = f"{OPEN}PHONE{CLOSE}"
 
 # Any script and a domain with or without a dot (ali@intranet, علي@مثال.مصر): lane B, #750.
@@ -132,7 +133,21 @@ def mask(
         result = _IPV6.sub(ipv6, result)
         result = _CARD.sub(card, result)
         out.append(_PHONE.sub(_phone_removed, result))
-    return out, masker.values()
+    return out, _contacts_never_restored(masker.values())
+
+
+def _contacts_never_restored(values: dict[str, str]) -> dict[str, str]:
+    """D-207 over a tenant's own patterns (REQ-AI-019): they add masking, never weaken it.
+
+    A tenant pattern or sensitive value runs before phone numbers are removed, so it may capture
+    an e-mail address or phone number as a `⟦SENSITIVE_n⟧` placeholder. The model only ever sees
+    the placeholder; here the value it restores loses its contact details, so they never come
+    back either (the marker left in their place is scrubbed from the answer).
+    """
+    return {
+        placeholder: strip_contacts(value) if placeholder.startswith(_SENSITIVE) else value
+        for placeholder, value in values.items()
+    }
 
 
 def _unplanted(text: str) -> str:

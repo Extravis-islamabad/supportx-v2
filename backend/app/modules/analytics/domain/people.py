@@ -66,6 +66,7 @@ PROTECTED: Mapping[str, Protected] = MappingProxyType(
                     "mean_time_to_assign",
                     "mean_time_to_respond",
                     "mean_time_to_resolve",
+                    "p90_time_to_resolve",  # as the mean (REQ-RPT-031 AC2)
                     "reopen_rate",
                     "resolution_compliance",
                     "resolution_breached_count",

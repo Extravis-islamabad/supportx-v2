@@ -138,6 +138,27 @@ class ReportResultOut(BaseModel):
         default=False,
         description="The totals are null because they, or a left-out group, hold too few.",
     )
+    subtotals: list[ReportRowOut] = Field(
+        default_factory=list,
+        description=(
+            "With two groupings, one row per first-grouping value over all of its second ones "
+            "(REQ-RPT-031 AC1); a subtotal is left out where a group of it was withheld (D-199)."
+        ),
+    )
+    others: list[float | int | None] | None = Field(
+        default=None,
+        description=(
+            "A top-N report's groups left out, added up per measure (REQ-RPT-031 AC3): null for "
+            "measures that do not add up (averages, rates) and when the totals are withheld."
+        ),
+    )
+    periods_capped: bool = Field(
+        default=False,
+        description=(
+            "Empty periods were added as zero only up to the cap (REQ-RPT-028 AC1); the screen "
+            "says which periods are filled."
+        ),
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -177,6 +198,12 @@ class ReportResultOut(BaseModel):
             minimum_group=result.minimum_group,
             withheld_groups=result.withheld_groups,
             totals_withheld=result.totals_withheld,
+            subtotals=[
+                ReportRowOut(keys=list(r.keys), values=list(r.values), drill=r.drill)
+                for r in result.subtotals
+            ],
+            others=list(result.others) if result.others is not None else None,
+            periods_capped=result.periods_capped,
         )
 
 

@@ -44,6 +44,7 @@ from app.modules.metadata.service.sensitivity import (
     SEALING,
     Moving,
     SealPort,
+    register_field_users,
     register_seal_port,
     seal_counts,
 )
@@ -98,6 +99,7 @@ __all__ = [
     "module",
     "problem_params",
     "register_field_usage",
+    "register_field_users",
     "register_seal_port",
     "register_type_tree",
     "seal_counts",

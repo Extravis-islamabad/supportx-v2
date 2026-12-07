@@ -3151,6 +3151,8 @@ export const ur: LabelResource = {
   'work_item.history.external_problem.recovered': 'مانیٹرنگ کا ذریعہ بحال: خودبخود حل',
   'work_item.history.external_problem.recovered_kept_open':
     'مانیٹرنگ کا ذریعہ بحال: کھلا رہا کیونکہ اس پر کام ہو رہا ہے',
+  'work_item.history.external_problem.site_unknown':
+    'اس مسئلے سے منسلک مانیٹرنگ سائٹ اب موجود نہیں، اس لیے واقعے کی کوئی سائٹ نہیں ہے۔',
   'work_item.history.external_problem.unmapped_device':
     'اس مسئلے کے کچھ آلات کا کوئی مماثل کنفیگریشن آئٹم نہیں ہے۔',
   'work_item.history.external_problem.updated': 'مانیٹرنگ کا مسئلہ بدل گیا',

@@ -45,7 +45,8 @@ from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import (
     CompiledReport,
     compile_report,
-    withhold_small_groups,
+    cut_and_withhold,
+    records_of,
 )
 from app.modules.analytics.service.naming import Namer, field_label, measure_label
 from app.modules.analytics.service.runner import resolve_provider
@@ -252,9 +253,13 @@ class _Job:
         """The report's groups and measures as on screen, with the totals row."""
         groups = self.compiled.groups
         found = (await self.rs.execute(self.compiled.grouped)).all() if groups else []
-        # D-199: an export never shows what the screen withholds.
-        shown = withhold_small_groups(
-            self.compiled, found, (await self.rs.execute(self.compiled.totals)).one()
+        # D-199: an export never shows what the screen withholds, and shows the top N as the
+        # screen does (the query reads one more row to tell that it was cut).
+        shown, _cut = cut_and_withhold(
+            self.compiled,
+            self.definition.limit,
+            found,
+            (await self.rs.execute(self.compiled.totals)).one(),
         )
         records, totals = shown.rows, shown.totals
         for index, group in enumerate(groups):
@@ -316,7 +321,8 @@ class _Job:
             # D-199: one row is one person's answer; protected answers are never listed.
             where = and_(where, self.source.small_groups.counted.is_(None))
         statement = (
-            self.source.rows.where(where)
+            records_of(self.compiled)
+            .where(where)
             .with_only_columns(*[fields[n].column for n in names], maintain_column_froms=True)
             .order_by(*self._record_order(names))
             .limit(limit)

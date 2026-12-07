@@ -83,6 +83,7 @@ class WorkItemsIncidentEntry:
                 note_codes=_notes(incident.note_codes),
                 requester_id=incident.requester_id,
                 problem_code=incident.problem_code,
+                site_id=incident.site_id,  # INT-045
             )
         except work_items.ExternalProblemRefused as refused:
             raise IncidentRefused(refused.code) from None
