@@ -332,7 +332,9 @@ async def delete_rule(
 async def order_rules(body: OrderIn, session: TenantSession, subject: AreaManage) -> list[RuleOut]:
     """409 `order_out_of_date` if the list does not name every rule exactly once."""
     rules = await business_rules.reorder_rules(session, body.record_type, body.ids, actor=subject)
-    return [_rule_out(r) for r in rules]
+    # Masked as the list is: a reorder answers with every definition (lane B's #769 review).
+    hidden = await sealed_fields.hidden_for(session, subject, body.record_type)
+    return [_masked(_rule_out(r), hidden, "actions") for r in rules]
 
 
 # --- routing ------------------------------------------------------------------------------------
@@ -499,7 +501,8 @@ async def order_routing(
 ) -> list[RoutingOut]:
     """409 `order_out_of_date` if the list does not name every rule exactly once."""
     rules = await routing.reorder_routing(session, body.record_type, body.ids, actor=subject)
-    return [_routing_out(r) for r in rules]
+    hidden = await sealed_fields.hidden_for(session, subject, body.record_type)  # as the list
+    return [_masked(_routing_out(r), hidden) for r in rules]
 
 
 def _settings_out(settings: RoutingSettings) -> RoutingSettingsOut:
@@ -960,10 +963,9 @@ async def order_triggers(
     body: OrderIn, session: TenantSession, subject: AreaManage
 ) -> list[TriggerOut]:
     """409 `order_out_of_date` if the list does not name every trigger exactly once."""
-    return [
-        _trigger_out(t)
-        for t in await triggers.reorder_triggers(session, body.record_type, body.ids, actor=subject)
-    ]
+    ordered = await triggers.reorder_triggers(session, body.record_type, body.ids, actor=subject)
+    hidden = await sealed_fields.hidden_for(session, subject, body.record_type)  # as the list
+    return [_masked(_trigger_out(t), hidden, "actions") for t in ordered]
 
 
 class LoopStopOut(BaseModel):
