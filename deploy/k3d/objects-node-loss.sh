@@ -162,7 +162,10 @@ REPLICATION="$(kubectl -n "$NAMESPACE" get pod "$leader_pod" -o json | jq -r '[.
   | ltrimstr("-defaultReplication=")] | first // "000"')"
 COPIES=$((1 + ${REPLICATION:2:1} + ${REPLICATION:1:1} + ${REPLICATION:0:1}))
 [ "$COPIES" -ge 2 ] || { echo "SeaweedFS runs with replication $REPLICATION: one copy, nothing to test"; exit 1; }
-until_ok 60 all_copies "$leader_pod" >/dev/null ||
+# The earlier node-loss steps bring servers back holding copies of volumes re-made meanwhile, so a
+# volume can start with a surplus copy (nightly 47833431169: four volumes at 3 of 2). Trim and
+# re-make before the stop, as after it, then require exactly $COPIES; a missing copy still fails.
+until_ok 60 fix_replication "$leader_pod" >/dev/null ||
   { echo "not every volume has $COPIES copies before the stop:"; volume_copies "$leader_pod"; exit 1; }
 echo "replication $REPLICATION: every volume has $COPIES copies ($(volume_copies "$leader_pod" | wc -l | tr -d ' ') volumes)"
 
