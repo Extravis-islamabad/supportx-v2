@@ -33,6 +33,9 @@ export const ur: LabelResource = {
   'dashboard_widget.backlog_trend': 'زیر التوا رجحان',
   'dashboard_widget.backlog_trend.description':
     'پچھلے 90 دن میں ہر ہفتے کے آخر تک کھلے رہنے والے واقعات۔',
+  'dashboard_widget.busy_hours': 'مصروف اوقات',
+  'dashboard_widget.busy_hours.description':
+    'ہفتے کے دن اور دن کے گھنٹے کے لحاظ سے موصول واقعات، پچھلے 30 دن، آپ کے وقت کے مطابق۔',
   'dashboard_widget.change_emergency_share': 'ہنگامی تبدیلیاں',
   'dashboard_widget.change_emergency_share.description':
     'پچھلے 90 دنوں میں مانگی گئی تبدیلیوں میں سے ہنگامی راستہ لینے والی کا حصہ۔',
@@ -198,6 +201,9 @@ export const ur: LabelResource = {
   'dashboards.group_removed': 'گروپ ہٹا دیا گیا',
   'dashboards.group_shared': 'میرے ساتھ شیئر شدہ',
   'dashboards.group_shared_empty': 'ابھی کسی نے آپ کے ساتھ ڈیش بورڈ شیئر نہیں کیا۔',
+  'dashboards.heatmap_blank': 'کوئی عدد نہیں',
+  'dashboards.heatmap_cell': '{{day}}، {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} ہفتے کے دن اور دن کے گھنٹے کے لحاظ سے',
   'dashboards.is_home': 'آپ کا ہوم',
   'dashboards.last_days_one': 'آخری دن',
   'dashboards.last_days_other': 'آخری {{count}} دن',

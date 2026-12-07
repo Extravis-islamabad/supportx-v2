@@ -33,6 +33,9 @@ export const ar: LabelResource = {
   'dashboard_widget.backlog_trend': 'اتجاه المتراكم',
   'dashboard_widget.backlog_trend.description':
     'الحوادث التي بقيت مفتوحة في نهاية كل أسبوع خلال آخر 90 يومًا.',
+  'dashboard_widget.busy_hours': 'ساعات الذروة',
+  'dashboard_widget.busy_hours.description':
+    'الحوادث المستلمة حسب يوم الأسبوع وساعة اليوم، آخر 30 يومًا، بتوقيتك.',
   'dashboard_widget.change_emergency_share': 'التغييرات الطارئة',
   'dashboard_widget.change_emergency_share.description':
     'نسبة التغييرات المطلوبة في آخر 90 يومًا التي سلكت المسار الطارئ.',
@@ -190,6 +193,9 @@ export const ar: LabelResource = {
   'dashboards.group_removed': 'أُزيلت المجموعة',
   'dashboards.group_shared': 'مشتركة معي',
   'dashboards.group_shared_empty': 'لم يشارك أحد معك لوحة معلومات بعد.',
+  'dashboards.heatmap_blank': 'لا يوجد رقم',
+  'dashboards.heatmap_cell': '{{day}}، {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} حسب يوم الأسبوع وساعة اليوم',
   'dashboards.is_home': 'صفحتك الرئيسية',
   'dashboards.last_days_few': 'آخر {{count}} أيام',
   'dashboards.last_days_many': 'آخر {{count}} يومًا',
