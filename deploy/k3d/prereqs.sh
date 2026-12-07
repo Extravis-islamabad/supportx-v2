@@ -32,11 +32,19 @@ if [ "$BACKUP_PLUGIN" = 1 ]; then
   # As many copies as the operator, on different nodes: the operator won't reconcile a cluster
   # (failover included) while its plugin is unreachable, so one copy on a lost node stops failover
   # (found by the node-loss test, 2026-11-04).
+  # Preferably off the node of any CloudNativePG primary (cnpg.io/instanceRole=primary, every
+  # namespace): only the leader copy serves the operator (plugin v0.15.1 runs its gRPC server
+  # under leader election), and a leader lost with the primary's node costs the failover its
+  # lease hand-over, measured once at about 9 s (nightly 47020531675). Scheduling time only: a
+  # later failover moves the primary, never these pods (docs/deployment.md, Backups). The lease
+  # itself can't be shortened: the chart (0.8.1) has no setting for it and the plugin's
+  # `operator` command no flag (controller-runtime's defaults: 15 s lease, 10 s renew, 2 s retry).
   helm upgrade --install barman-cloud cnpg/plugin-barman-cloud --version "$BARMAN_CHART_VERSION" \
     --namespace cnpg-system --wait --timeout 5m \
     --set image.tag="$BARMAN_IMAGE_TAG" --set sidecarImage.tag="$BARMAN_SIDECAR_TAG" \
     --set replicaCount="$CNPG_OPERATOR_REPLICAS" \
     --set-json 'topologySpreadConstraints=[{"maxSkew":1,"topologyKey":"kubernetes.io/hostname","whenUnsatisfiable":"DoNotSchedule","labelSelector":{"matchLabels":{"app.kubernetes.io/name":"plugin-barman-cloud"}}}]' \
+    --set-json 'affinity={"podAntiAffinity":{"preferredDuringSchedulingIgnoredDuringExecution":[{"weight":100,"podAffinityTerm":{"topologyKey":"kubernetes.io/hostname","namespaceSelector":{},"labelSelector":{"matchLabels":{"cnpg.io/instanceRole":"primary"}}}}]}}' \
     >/dev/null
   echo "Barman Cloud plugin ready (chart $BARMAN_CHART_VERSION, $CNPG_OPERATOR_REPLICAS copies)"
 fi

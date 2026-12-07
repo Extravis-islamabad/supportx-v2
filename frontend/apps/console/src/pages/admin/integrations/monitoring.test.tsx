@@ -30,6 +30,12 @@ const CONNECTIONS = '/api/v1/monitoring/connections';
 const ID = 'conn-1';
 const POLICY = `${CONNECTIONS}/${ID}/policy`;
 const SECRET = `${CONNECTIONS}/${ID}/webhook-secret`;
+const UNMAPPED = `${CONNECTIONS}/${ID}/unmapped-groups`;
+const SITE_A = 'site-a';
+const SITES = [
+  { id: SITE_A, name: 'Karachi DC', disabled: false, member_count: 0, version: 1 },
+  { id: 'site-b', name: 'Lahore DC', disabled: false, member_count: 0, version: 1 },
+];
 const URL = `https://desk.example.com/api/v1/monitoring/webhooks/tenant-1/${ID}`;
 const MANAGER = fakeSession(
   { display_name: 'Amal Admin', roles: ['tenant_admin', 'technician'] },
@@ -52,6 +58,8 @@ function connection(over: Partial<MonitoringConnection> = {}): MonitoringConnect
     last_error_code: null,
     last_run_at: null,
     site_map: {},
+    problem_url_template: null,
+    device_url_template: null,
     version: 4,
     webhook_url: URL,
     ...over,
@@ -66,6 +74,7 @@ function policy(over: Partial<ProblemPolicy> = {}): ProblemPolicy {
     enabled: false,
     service_account_id: null,
     default_requester_id: null,
+    default_site_id: null,
     rules: {
       priorities: { critical: 'p1', major: 'p2', minor: 'p3', warning: 'p4' },
       group_map: {},
@@ -84,6 +93,8 @@ function routes(extra: Record<string, FakeRoute> = {}): Record<string, FakeRoute
     [`GET ${POLICY}`]: { body: null },
     'GET /api/v1/incidents/templates': { body: [] },
     'GET /api/v1/service-accounts': { body: [] },
+    'GET /api/v1/organization/sites': { body: SITES },
+    [`GET ${UNMAPPED}`]: { body: [] },
     ...extra,
   };
 }
@@ -381,6 +392,77 @@ describe('Admin › Integrations › Monitoring', () => {
       expect(result.textContent).not.toContain('monitoring_refused');
     });
 
+    it('saves the problem and device links, and an emptied one as null (REQ-INT-047)', async () => {
+      window.history.pushState({}, '', PAGE);
+      const fake = api({
+        me: MANAGER,
+        routes: routes({
+          [`GET ${CONNECTIONS}`]: {
+            body: [connection({ device_url_template: 'https://monetx.example.com/h/{host_id}' })],
+          },
+          [`PUT ${ONE}`]: { body: connection({ version: 5 }) },
+        }),
+      });
+      render(<App />);
+      fireEvent.click(await screen.findByTestId('monitoring-connection-edit'));
+      // Both are optional, explained with their placeholder, and pre-filled from the server.
+      expect(screen.getByText('Problem link')).toBeTruthy();
+      expect(screen.getByText(/with \{problem_id\} where the problem ID goes/)).toBeTruthy();
+      expect(screen.getByText(/with \{host_id\} where the device ID goes/)).toBeTruthy();
+      const device = screen.getByTestId('monitoring-connection-device-link');
+      expect((device as HTMLInputElement).value).toBe('https://monetx.example.com/h/{host_id}');
+      expect(device.getAttribute('dir')).toBe('ltr');
+      fireEvent.change(screen.getByTestId('monitoring-connection-problem-link'), {
+        target: { value: ' https://monetx.example.com/p/{problem_id} ' },
+      });
+      fireEvent.change(device, { target: { value: '' } });
+      fireEvent.click(screen.getByTestId('monitoring-connection-save'));
+      await waitFor(() => {
+        expect(fake.find('PUT', ONE)).toHaveLength(1);
+      });
+      expect(fake.find('PUT', ONE)[0]?.body).toMatchObject({
+        problem_url_template: 'https://monetx.example.com/p/{problem_id}',
+        device_url_template: null,
+      });
+    });
+
+    it("shows the server's refusal of a link under that field, by label", async () => {
+      window.history.pushState({}, '', PAGE);
+      api({
+        me: MANAGER,
+        routes: routes({
+          [`PUT ${ONE}`]: {
+            status: 422,
+            body: {
+              type: 'about:blank',
+              title: 'Unprocessable',
+              status: 422,
+              code: 'validation_failed',
+              message_key: 'errors.validation_failed',
+              errors: [
+                {
+                  field: 'body.problem_url_template',
+                  code: 'monitoring_link_template_invalid',
+                  message_key: 'errors.field.monitoring_link_template_invalid',
+                  params: {},
+                },
+              ],
+            },
+          },
+        }),
+      });
+      render(<App />);
+      fireEvent.click(await screen.findByTestId('monitoring-connection-edit'));
+      fireEvent.change(screen.getByTestId('monitoring-connection-problem-link'), {
+        target: { value: 'javascript:alert(1)' },
+      });
+      fireEvent.click(screen.getByTestId('monitoring-connection-save'));
+      expect(await screen.findByText(/on this connection's MonetX/)).toBeTruthy();
+      expect(document.body.textContent).not.toContain('monitoring_link_template_invalid');
+      // Shown under the field, not repeated in the summary.
+      expect(screen.queryByTestId('monitoring-connection-errors')).toBeNull();
+    });
+
     it('labels the form in Arabic, the address left to right', async () => {
       window.history.pushState({}, '', PAGE);
       api({
@@ -394,6 +476,118 @@ describe('Admin › Integrations › Monitoring', () => {
       fireEvent.click(await screen.findByTestId('monitoring-connection-edit'));
       expect(screen.getByText('عنوان MonetX')).toBeTruthy();
       expect(screen.getByTestId('monitoring-connection-url').getAttribute('dir')).toBe('ltr');
+    });
+  });
+
+  describe('MonetX scope by site (REQ-INT-045)', () => {
+    const ONE = `${CONNECTIONS}/${ID}`;
+
+    async function choose(testId: string, index: number, option: string) {
+      const select = screen.getAllByTestId(testId)[index];
+      if (select === undefined) throw new Error(`no ${testId}`);
+      const box = within(select).getByRole('combobox');
+      fireEvent.mouseDown(box);
+      fireEvent.click(await screen.findByTitle(option));
+    }
+
+    it('lists unmapped groups with counts and maps one to a site with If-Match', async () => {
+      window.history.pushState({}, '', PAGE);
+      const fake = api({
+        me: MANAGER,
+        routes: routes({
+          [`GET ${CONNECTIONS}`]: { body: [connection({ site_map: { 'dc-a': 'site-b' } })] },
+          [`GET ${UNMAPPED}`]: {
+            body: [
+              { name: 'lab', devices: 2, problems: 1 },
+              { name: 'edge', devices: 0, problems: 3 },
+            ],
+          },
+          [`PUT ${ONE}`]: { body: connection({ version: 5 }) },
+        }),
+      });
+      render(<App />);
+      const rows = await screen.findAllByTestId('monitoring-unmapped-row');
+      expect(rows).toHaveLength(2);
+      expect(rows[0]?.textContent).toContain('lab');
+      expect(rows[0]?.textContent).toContain('Devices: 2, problems: 1');
+      const mapButtons = screen.getAllByTestId('monitoring-unmapped-map');
+      expect(mapButtons[0]?.hasAttribute('disabled')).toBe(true); // no site chosen yet
+      await choose('monitoring-unmapped-site', 0, 'Karachi DC');
+      const [firstMap] = screen.getAllByTestId('monitoring-unmapped-map');
+      if (firstMap === undefined) throw new Error('no map button');
+      fireEvent.click(firstMap);
+      await waitFor(() => {
+        expect(fake.find('PUT', ONE)).toHaveLength(1);
+      });
+      const sent = fake.find('PUT', ONE)[0];
+      expect(sent?.headers.get('if-match')).toBe('"4"');
+      expect(sent?.body).toMatchObject({
+        name: 'MonetX HQ',
+        site_map: { 'dc-a': 'site-b', lab: SITE_A }, // the existing mapping kept
+      });
+      expect(sent?.body).not.toHaveProperty('token');
+    });
+
+    it('says when every group has a site', async () => {
+      window.history.pushState({}, '', PAGE);
+      api({ me: MANAGER, routes: routes() });
+      render(<App />);
+      expect((await screen.findByTestId('monitoring-unmapped-none')).textContent).toContain(
+        'Every MonetX group seen so far has a site.',
+      );
+    });
+
+    it('saves the default site, and names an unknown one by label', async () => {
+      window.history.pushState({}, '', PAGE);
+      const fake = api({
+        me: MANAGER,
+        routes: routes({
+          [`GET ${POLICY}`]: { body: policy() },
+          [`PUT ${POLICY}`]: {
+            status: 422,
+            body: {
+              type: 'about:blank',
+              title: 'Unprocessable',
+              status: 422,
+              code: 'validation_failed',
+              message_key: 'errors.validation_failed',
+              errors: [
+                {
+                  field: 'body.default_site_id',
+                  code: 'site_not_found',
+                  message_key: 'errors.field.site_not_found',
+                  params: {},
+                },
+              ],
+            },
+          },
+        }),
+      });
+      render(<App />);
+      await screen.findByTestId('monitoring-default-site');
+      await choose('monitoring-default-site', 0, 'Karachi DC');
+      fireEvent.click(screen.getByTestId('monitoring-save'));
+      await waitFor(() => {
+        expect(fake.find('PUT', POLICY)).toHaveLength(1);
+      });
+      expect(fake.find('PUT', POLICY)[0]?.body).toMatchObject({ default_site_id: SITE_A });
+      const refused = await screen.findByTestId('monitoring-policy-errors');
+      expect(refused.textContent).toContain('This site does not exist.');
+      expect(refused.textContent).not.toContain('site_not_found');
+    });
+
+    it('labels the panel in Arabic', async () => {
+      window.history.pushState({}, '', PAGE);
+      api({
+        me: fakeSession(
+          { roles: ['tenant_admin', 'technician'], locale: 'ar' },
+          { permissions: MANAGER.permissions },
+        ),
+        routes: routes(),
+      });
+      render(<App />);
+      expect(await screen.findByText('مجموعات MonetX غير المرتبطة')).toBeTruthy();
+      expect(await screen.findByText('الموقع الافتراضي')).toBeTruthy();
     });
   });
 });

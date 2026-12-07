@@ -40,7 +40,7 @@ from app.modules.sla.domain.policy import (
     TargetKind,
     TargetRow,
     TargetState,
-    match,
+    match_for_site,
     target_seconds,
     targets_for,
 )
@@ -62,6 +62,7 @@ from app.modules.sla.infra.models import (
     SlaPolicy,
     SlaTarget,
 )
+from app.modules.sla.service import sites
 from app.modules.sla.service.calendars import calendar_for_maths, system_calendar_id
 from app.modules.sla.service.policies import (
     levels_of,
@@ -88,6 +89,8 @@ from app.shared.ids import new_id
 
 # Status categories (the owning module's lifecycle; §3.4 reads only these codes).
 OPEN, PAUSED, RESOLVED, CLOSED, CANCELED = "open", "paused", "resolved", "closed", "canceled"
+# Said by a record type whose record waits on an approval (REQ-SLA-017), in its snapshot.
+APPROVAL_PENDING = "approval_pending"
 DONE = frozenset({RESOLVED, CLOSED, CANCELED})
 
 
@@ -269,6 +272,11 @@ def _condition_fields_changed(rtype: SlaRecordType, before: Snapshot, after: Sna
     return any(before.get(name) != after.get(name) for name in rtype.fields.fields)
 
 
+def _site_of(record: Any) -> uuid.UUID | None:  # noqa: ANN401 - the snapshot
+    value = record.get("site_id") if isinstance(record, Mapping) else None
+    return value if isinstance(value, uuid.UUID) else (uuid.UUID(str(value)) if value else None)
+
+
 async def _choose(run: _Run, code: str) -> tuple[SlaPolicy | None, list[TargetRow], list[Level]]:
     policies = await policies_of(run.session, code)
 
@@ -281,7 +289,14 @@ async def _choose(run: _Run, code: str) -> tuple[SlaPolicy | None, list[TargetRo
     named = run.rtype.preferred_policy(run.after) if run.rtype.preferred_policy else None
     row = next((p for p in policies if p.id == named and p.enabled), None) if named else None
     if row is None:
-        chosen = match(rules_of(policies, matcher), run.after)
+        # REQ-SLA-007: the record's site's own policies first, when the site has its own.
+        site = _site_of(run.after)
+        chosen = match_for_site(
+            rules_of(policies, matcher),
+            run.after,
+            site,
+            site_first=await sites.has_own(run.session, site),
+        )
         if chosen is None:  # pragma: no cover - ensure_defaults always makes the fallback
             return None, [], []
         row = next(p for p in policies if p.id == chosen.id)
@@ -695,6 +710,11 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
             )
     run.levels = levels_in(applied)
     pausing = await _pausing(session, applied)
+    if await _approval_counts(session, applied):
+        # REQ-SLA-017 AC3: this policy lets a pending approval count, so a pause that is only
+        # the approval (the record type says `approval_pending`) is open work here.
+        old_category = _counted(before, old_category)
+        new_category = str(_counted(after, new_category))
     if old_category != new_category:
         await _status(
             run,
@@ -712,6 +732,22 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
             entry.events += ("met",)
     await _store(run, code, current, settings.warning_percent)
     return stamp_of(applied, current)
+
+
+async def _approval_counts(session: AsyncSession, applied: SlaApplication | None) -> bool:
+    """Whether the applied policy says a pending approval does not pause it (REQ-SLA-017)."""
+    if applied is None or applied.policy_id is None:
+        return False
+    pauses = await session.scalar(
+        select(SlaPolicy.approval_pauses).where(SlaPolicy.id == applied.policy_id)
+    )
+    return pauses is False  # None: the record type's default (it pauses, as today)
+
+
+def _counted(record: Mapping[str, Any] | None, category: Any) -> Any:  # noqa: ANN401 - a code
+    if record is not None and record.get(APPROVAL_PENDING) and category == PAUSED:
+        return OPEN
+    return category
 
 
 async def rebase(

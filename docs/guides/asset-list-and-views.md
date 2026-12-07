@@ -26,18 +26,53 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
   days). Recently discovered stays empty until discovery is set up; the list says so.
 - **Views** opens the views drawer. There you can:
   - **star a view** to make it a favourite: favourites come first in the View box;
-  - **save the list as it is filtered now** (the type chosen in the tree and the search) as a
-    view of your own, with a name;
+  - **save the list as it is filtered now** (the type chosen in the tree, the search and the
+    columns shown) as a view of your own, with a name; opening the view later shows those
+    columns;
+  - **rename** a view you saved: if you changed it in another window first, the drawer says so
+    and keeps the name you typed, and saving again renames it;
   - **remove** a view you saved.
-- Your views, stars and column widths are yours only. They follow you to your other windows at
+- Your views, stars, columns and column widths are yours only. They follow you to your other windows at
   once.
 - The list's link keeps the view and the type, so you can bookmark or share it. Whoever opens it
   still sees only the assets they are allowed to see.
 
+## Filtering by a custom field
+
+- **Custom field** on the toolbar narrows the list to the assets whose custom field holds a
+  value. Pick a field, then the value:
+  - a pick list or multiple choice: choose one or more of its values (an asset matches when it
+    holds any of them);
+  - yes/no: Yes or No;
+  - a number: the number it equals;
+  - a date: the day (for a date and time, any time on that day, in your time);
+  - text, e-mail, phone or link: any part of it, in any case.
+- Only fields in use are offered: retired fields, fields marked sensitive and person fields are
+  not (a person field cannot be filtered on yet).
+- The condition is added to your view, the type chosen in the tree and your search. **Save the
+  list as it is filtered now** keeps it in the view, the export takes it, and **Select all
+  matching assets** counts it.
+- If the field is removed or retired while you use it, the condition is cleared and the list
+  tells you so.
+- Clear the field box to go back to the whole list. A richer filter builder for the asset list
+  is planned after Release 1.
+
 ## Columns
 
-- The list shows the asset tag, name, user, department, parent asset, product, product type,
-  state, site and serial number.
+- Until you choose otherwise, the list shows the asset tag, name, user, department, parent
+  asset, product, product type, site, serial number and state.
+- **Columns** (beside **Views**) opens the column chooser for the view you are on:
+  - **Add a column**: search the other columns (barcode or QR value, location, acquired on,
+    warranty ends on, expires on, cost centre, GL code, loanable, added on, last changed) and add
+    one. People who may see asset costs can also add the purchase price, purchase tax and
+    purchase total; nobody else is offered them or sees them, even in a view that kept them.
+  - **Move a column earlier or later** with its arrow buttons, or **remove** it. The asset tag
+    always comes first, and the name always shows.
+  - **Default columns** goes back to the list above.
+- The choice is kept for you, per view, and shows at once in your other windows. The trash
+  always shows the default columns.
+- On wide screens the asset tag stays in place at the start of the row while you scroll
+  sideways, and so does the state at the end while it is the last column.
 - Drag a column's edge, or focus it and use the arrow keys, to make it wider or narrower. The
   widths are kept for you, per view. **Reset widths** puts them back.
 
@@ -159,3 +194,8 @@ What asset managers and technicians use since WP-049b session 4a (parity 07 REQ-
   Excel or CSV file; it is prepared in the background and appears under **My exports**.
 - Costs (purchase price, tax, book value, total cost) are included only for people who may see
   asset costs. A built-in view other than All assets cannot be exported; the button says so.
+- The file also holds the assets' custom fields in use, after the standard columns, with their
+  names as headers in your language. Pick-list and multiple-choice values show their names,
+  yes/no shows Yes or No and a person shows their name. Fields marked sensitive are left out.
+- A file holds at most 40 columns. When there are more custom fields than fit, the export
+  dialog names the ones left out.

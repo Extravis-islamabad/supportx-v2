@@ -12,12 +12,15 @@ import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from sqlalchemy import ColumnElement, Select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.shared.api.filters import ResourceFields
+
+if TYPE_CHECKING:
+    from app.shared.reporting.projections import Relation
 
 
 class DimensionKind(StrEnum):
@@ -111,6 +114,8 @@ class ReportingSource:
     # REQ-DSH-040: the viewer's right to measures about one person. None: not known, which
     # counts as no right at all (the compiler refuses a per-person report outright).
     people: PeopleAccess | None = None
+    # ADR-056: the projections this entity links to, declared by its owner; none by default.
+    relations: tuple["Relation", ...] = ()
 
 
 class SourceProvider(Protocol):

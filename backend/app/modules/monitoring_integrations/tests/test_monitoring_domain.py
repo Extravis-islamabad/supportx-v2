@@ -9,10 +9,13 @@ from app.modules.monitoring_integrations.domain.monitoring import (
     Breaker,
     DeviceState,
     HealthState,
+    UnmappedGroup,
     after_run,
     ci_type_for,
     health_of,
+    incident_site,
     site_for,
+    unmapped_groups,
 )
 
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=UTC)
@@ -74,3 +77,47 @@ def test_device_kinds_become_built_in_ci_types() -> None:
     assert ci_type_for("Router") == "network_device"
     assert ci_type_for("vm") == "server"
     assert ci_type_for("printer") == "hardware"
+
+
+SITE_A = "a0000000-0000-7000-8000-00000000000a"
+SITE_B = "a0000000-0000-7000-8000-00000000000b"
+DEFAULT = "a0000000-0000-7000-8000-0000000000df"
+
+
+def test_the_incident_site_takes_the_devices_groups_first() -> None:
+    site_map = {"dc-a": SITE_A, "dc-b": SITE_B}
+    assert incident_site(site_map, ["dc-a"], ["dc-b"], DEFAULT) == SITE_A
+    # The first mapped device group wins; an unmapped one is skipped.
+    assert incident_site(site_map, ["lab", "dc-b", "dc-a"], [], DEFAULT) == SITE_B
+
+
+def test_the_incident_site_falls_back_to_the_problems_groups_then_the_default() -> None:
+    site_map = {"dc-a": SITE_A, "dc-b": SITE_B}
+    assert incident_site(site_map, ["lab"], ["other", "dc-b"], DEFAULT) == SITE_B
+    assert incident_site(site_map, ["lab"], ["other"], DEFAULT) == DEFAULT
+    assert incident_site(site_map, [], [], DEFAULT) == DEFAULT
+
+
+def test_the_incident_site_is_none_without_a_match_or_a_default() -> None:
+    assert incident_site({"dc-a": SITE_A}, ["lab"], ["other"], None) is None
+    assert incident_site({}, [], [], None) is None
+
+
+def test_unmapped_groups_leave_out_mapped_ones_and_sort_by_count() -> None:
+    found = unmapped_groups(
+        {"dc-a": SITE_A},
+        {"dc-a": 9, "lab": 1, "edge": 2, " ": 4},
+        {"edge": 1, "core": 5},
+    )
+    assert found == [
+        UnmappedGroup("core", 0, 5),
+        UnmappedGroup("edge", 2, 1),
+        UnmappedGroup("lab", 1, 0),
+    ]
+
+
+def test_unmapped_groups_are_capped() -> None:
+    devices = {f"g{i:03}": 1 for i in range(250)}
+    found = unmapped_groups({}, devices, {}, limit=200)
+    assert len(found) == 200
+    assert found[0].name == "g000"

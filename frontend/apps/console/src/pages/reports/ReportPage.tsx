@@ -78,6 +78,8 @@ import {
 } from '@supportx/ui';
 
 import { useDebounced } from '../../useDebounced';
+
+import { ColumnChooser, RecordsView } from './RecordsView';
 import { PRIORITY_COLOURS } from '../incidents/priorityColours';
 import { DrillDrawer, type Drill } from './DrillDrawer';
 import { ExportButton, MyExportsButton } from './exports';
@@ -98,6 +100,8 @@ const CHARTS: ChartType[] = [
   'table',
 ];
 const BUCKETS: DateBucket[] = ['day', 'week', 'month', 'quarter', 'year', 'age'];
+/** Empty periods are filled as zero up to this many (backend analytics/service/fill.py). */
+const FILLED_PERIODS_MAX = 400;
 const RUN_DELAY_MS = 400;
 
 interface Base {
@@ -200,6 +204,11 @@ function ReportView({ latest }: { latest: Base }) {
   const [drill, setDrill] = useState<Drill | null>(null);
   const [copying, setCopying] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The summary (groups and measures) or the records behind it (REQ-RPT-032).
+  const [shape, setShape] = useState<'summary' | 'records'>('summary');
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  // The columns the records view shows now: the chosen ones, else the server's standard set.
+  const [shownColumns, setShownColumns] = useState<string[]>([]);
 
   const definition = useMemo<ReportDefinition>(
     () => ({
@@ -351,6 +360,28 @@ function ReportView({ latest }: { latest: Base }) {
         testId="report-bar"
         quick={
           <>
+            <Segmented
+              aria-label={t('reports.show')}
+              value={shape}
+              onChange={(value) => {
+                setShape(value as 'summary' | 'records');
+              }}
+              options={[
+                { value: 'summary', label: t('reports.show_summary') },
+                { value: 'records', label: t('reports.show_records') },
+              ]}
+              data-testid="report-shape"
+            />
+            {shape === 'records' && (
+              <Button
+                onClick={() => {
+                  setColumnsOpen(true);
+                }}
+                data-testid="report-columns-open"
+              >
+                {t('reports.columns')}
+              </Button>
+            )}
             <Select
               aria-label={t('reports.group_by')}
               prefix={`${t('reports.group_by')}:`}
@@ -489,7 +520,29 @@ function ReportView({ latest }: { latest: Base }) {
           data-testid="report-error"
         />
       )}
-      {result && (
+      <ColumnChooser
+        open={columnsOpen}
+        onClose={() => {
+          setColumnsOpen(false);
+        }}
+        fields={offered}
+        chosen={draft.columns ?? shownColumns}
+        words={words}
+        onChange={(columns) => {
+          setDraft({ ...draft, columns });
+        }}
+      />
+      {shape === 'records' && problems.size === 0 && (
+        <Card size="small" style={{ marginTop: SPACE.xs }}>
+          <RecordsView
+            key={JSON.stringify(toRun)}
+            definition={toRun}
+            fields={fields}
+            onColumns={setShownColumns}
+          />
+        </Card>
+      )}
+      {shape === 'summary' && result && (
         <Card
           size="small"
           title={
@@ -504,6 +557,17 @@ function ReportView({ latest }: { latest: Base }) {
           style={{ marginTop: SPACE.xs }}
           data-testid="report-result"
         >
+          {result.periods_capped && (
+            <Alert
+              type="info"
+              showIcon
+              message={t('reports.periods_capped', {
+                periods: isolate(String(FILLED_PERIODS_MAX)),
+              })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-periods-capped"
+            />
+          )}
           {(result.withheld_groups > 0 || result.totals_withheld) && (
             <Alert
               type="info"
@@ -742,11 +806,13 @@ export function Results({
     );
   }
   const categoryOf = (row: ReportRow) => words.key(first, row.keys[0]);
+  const shownRows = withSubtotals(result.rows, result.subtotals ?? []);
+  const others = result.others ?? null;
   const table = (
-    <Table<ReportRow>
+    <Table<ShownRow>
       size="small"
-      rowKey={(row) => JSON.stringify(row.keys)}
-      dataSource={result.rows}
+      rowKey={(row) => JSON.stringify([row.subtotal === true, row.keys])}
+      dataSource={shownRows}
       pagination={{ pageSize: 50, hideOnSinglePage: true }}
       onRow={(row) =>
         onDrill === undefined
@@ -766,7 +832,16 @@ export function Results({
         ...result.groups.map((g, gi) => ({
           key: `k${String(gi)}`,
           title: words.field(g.field),
-          render: (_: unknown, row: ReportRow) => words.key(g, row.keys[gi]),
+          render: (_: unknown, row: ShownRow) =>
+            row.subtotal === true ? (
+              gi === 0 ? (
+                <Typography.Text strong>{words.key(g, row.keys[0])}</Typography.Text>
+              ) : (
+                <Typography.Text strong>{t('reports.subtotal')}</Typography.Text>
+              )
+            ) : (
+              words.key(g, row.keys[gi])
+            ),
         })),
         ...measures.map((m, mi) => ({
           key: `m${String(mi)}`,
@@ -776,25 +851,48 @@ export function Results({
             </Tooltip>
           ),
           align: 'end' as const,
-          render: (_: unknown, row: ReportRow) =>
-            definition.percent && m.unit === 'count'
-              ? percentOf(row.values[mi], result.totals[mi])
-              : words.value(m, row.values[mi]),
+          render: (_: unknown, row: ShownRow) => {
+            const shown =
+              definition.percent && m.unit === 'count'
+                ? percentOf(row.values[mi], result.totals[mi])
+                : words.value(m, row.values[mi]);
+            return row.subtotal === true ? (
+              <Typography.Text strong>{shown}</Typography.Text>
+            ) : (
+              shown
+            );
+          },
         })),
       ]}
       summary={() => (
-        <Table.Summary.Row>
-          {result.groups.map((g, gi) => (
-            <Table.Summary.Cell key={g.field} index={gi}>
-              {gi === 0 ? t('reports.total') : ''}
-            </Table.Summary.Cell>
-          ))}
-          {measures.map((m, mi) => (
-            <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
-              {words.value(m, result.totals[mi])}
-            </Table.Summary.Cell>
-          ))}
-        </Table.Summary.Row>
+        <>
+          {others !== null && (
+            <Table.Summary.Row data-testid="report-others">
+              {result.groups.map((g, gi) => (
+                <Table.Summary.Cell key={g.field} index={gi}>
+                  {gi === 0 ? t('reports.others') : ''}
+                </Table.Summary.Cell>
+              ))}
+              {measures.map((m, mi) => (
+                <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
+                  {words.value(m, others[mi] ?? null)}
+                </Table.Summary.Cell>
+              ))}
+            </Table.Summary.Row>
+          )}
+          <Table.Summary.Row>
+            {result.groups.map((g, gi) => (
+              <Table.Summary.Cell key={g.field} index={gi}>
+                {gi === 0 ? t('reports.total') : ''}
+              </Table.Summary.Cell>
+            ))}
+            {measures.map((m, mi) => (
+              <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
+                {words.value(m, result.totals[mi])}
+              </Table.Summary.Cell>
+            ))}
+          </Table.Summary.Row>
+        </>
       )}
       data-testid="report-table"
     />
@@ -893,6 +991,26 @@ export function Results({
       )}
     </Space>
   );
+}
+
+/** A row of the table: a group, or a first grouping's subtotal (REQ-RPT-031 AC1). */
+type ShownRow = ReportRow & { subtotal?: boolean };
+
+/** The groups with each first-grouping value's subtotal after its own rows. */
+function withSubtotals(rows: readonly ReportRow[], subtotals: readonly ReportRow[]): ShownRow[] {
+  if (subtotals.length === 0) return [...rows];
+  const bySame = new Map(subtotals.map((s) => [JSON.stringify(s.keys[0] ?? null), s]));
+  const out: ShownRow[] = [];
+  rows.forEach((row, index) => {
+    out.push(row);
+    const key = JSON.stringify(row.keys[0] ?? null);
+    const next = rows[index + 1];
+    const sub = bySame.get(key);
+    if (sub !== undefined && (next === undefined || JSON.stringify(next.keys[0] ?? null) !== key)) {
+      out.push({ ...sub, subtotal: true });
+    }
+  });
+  return out;
 }
 
 function percentOf(value: number | null | undefined, total: number | null | undefined): string {

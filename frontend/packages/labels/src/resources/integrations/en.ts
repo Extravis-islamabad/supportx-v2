@@ -495,10 +495,16 @@ export const en = {
   'monitoring.connection.base_url_invalid':
     'Enter a web address starting with https:// or http://, without a user name or password in it.',
   'monitoring.connection.check_fields': 'Enter a name and a valid MonetX address.',
+  'monitoring.connection.device_link': 'Device link',
+  'monitoring.connection.device_link_help':
+    'Optional. The address of a device in MonetX, with {host_id} where the device ID goes, for example https://monetx.example.com/hosts/{host_id}. Leave it empty to show no link.',
   'monitoring.connection.enabled': 'Read from this MonetX',
   'monitoring.connection.is_disabled': 'Disabled',
   'monitoring.connection.is_enabled': 'Enabled',
   'monitoring.connection.name': 'Name',
+  'monitoring.connection.problem_link': 'Problem link',
+  'monitoring.connection.problem_link_help':
+    'Optional. The address of a problem in MonetX, with {problem_id} where the problem ID goes, for example https://monetx.example.com/problems/{problem_id}. Leave it empty to show no link.',
   'monitoring.connection.replace_token': 'Replace',
   'monitoring.connection.saved': 'Connection saved.',
   'monitoring.connection.test': 'Test connection',
@@ -508,6 +514,8 @@ export const en = {
   'monitoring.connection.token_not_set': 'API token: not set',
   'monitoring.connection.token_placeholder': 'Paste the MonetX API token',
   'monitoring.connection.token_set': 'API token: set',
+  'monitoring.open_in_monetx': 'Open in MonetX',
+  'monitoring.open_in_monetx_new_tab': 'Open in MonetX (opens in a new tab)',
   'monitoring.page.intro':
     'Every problem MonetX sends becomes one incident. Set where MonetX sends problems and how each incident is made.',
   'monitoring.page.no_access': 'You need the Monitoring right to set up MonetX.',
@@ -517,6 +525,9 @@ export const en = {
   'monitoring.policy.account_help':
     'Incidents are made as this account. It needs to create, view, edit, assign, re-prioritise and resolve incidents, and to view the CMDB.',
   'monitoring.policy.add_group': 'Add a host group',
+  'monitoring.policy.default_site': 'Default site',
+  'monitoring.policy.default_site_help':
+    "The incident's site when none of the problem's MonetX groups is mapped to a site.",
   'monitoring.policy.enabled': 'Make incidents from this connection',
   'monitoring.policy.enabled_help':
     'Turning this on needs a template and a service account with every right listed above.',
@@ -568,6 +579,15 @@ export const en = {
   'monitoring.severity.major': 'Major',
   'monitoring.severity.minor': 'Minor',
   'monitoring.severity.warning': 'Warning',
+  'monitoring.unmapped.counts': 'Devices: {{devices}}, problems: {{problems}}',
+  'monitoring.unmapped.help':
+    'Groups MonetX sent on devices or problems that have no SupportX site yet. Their incidents take the default site.',
+  'monitoring.unmapped.map': 'Map to site',
+  'monitoring.unmapped.mapped': 'Group mapped to the site.',
+  'monitoring.unmapped.none': 'Every MonetX group seen so far has a site.',
+  'monitoring.unmapped.pick_site': 'Choose a site',
+  'monitoring.unmapped.site_for': 'Site for MonetX group {{name}}',
+  'monitoring.unmapped.title': 'Unmapped MonetX groups',
   'monitoring.webhook.address': 'Webhook address',
   'monitoring.webhook.new_secret': 'New signing secret',
   'monitoring.webhook.no_secret':

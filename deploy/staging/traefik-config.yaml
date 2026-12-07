@@ -3,7 +3,7 @@
 # below to your own (e.g. 192.168.0.0/24). k3s re-applies the file at every start.
 #
 # The same as deploy/k3d/traefik-config.yaml (Gateway API provider on, D2; open realtime
-# connections, WP-011), plus three things for a laptop on a LAN:
+# connections, WP-011; TLS 1.2 or newer, REQ-SEC-039), plus three things for a laptop on a LAN:
 #   - websecure gets the same open timeouts as web: the single-node profile serves HTTPS on it;
 #   - port 80 (web) is not exposed on the laptop: only HTTPS is;
 #   - the load balancer accepts only the LAN range. ServiceLB forwards ports with iptables rules
@@ -21,6 +21,32 @@ spec:
         enabled: true
     gateway:
       enabled: false
+    # TLS 1.2 or newer on every HTTPS connection (REQ-SEC-039 AC1; docs/deployment.md "TLS").
+    # Traefik's chart renders this as a TLSOption named `default` in Traefik's namespace, which
+    # applies to every router that names no TLSOption of its own
+    # (doc.traefik.io/traefik/v3.7/reference/routing-configuration/kubernetes/crd/tls/tlsoption/).
+    # Gateway API routes name none: Traefik's Gateway provider (v3.7.1, the version k3s v1.36.5
+    # bundles through chart 40.1.0) gives HTTPS-listener routers an empty TLS config and never
+    # reads a listener's tls.options (pkg/provider/kubernetes/gateway/httproute.go), so this is
+    # the one place the HTTPS listener's protocol floor is set. Traefik 3's built-in default is
+    # already VersionTLS12 (pkg/tls/tlsmanager.go, DefaultTLSOptions); stating it here keeps the
+    # floor if that default or the chart changes, and narrows the TLS 1.2 ciphers. Only one
+    # `default` may exist in the cluster: Traefik drops every copy if two namespaces define one.
+    # TLS 1.2 ciphers: forward secrecy (ECDHE) with AEAD only (AES-GCM, ChaCha20-Poly1305); TLS 1.3
+    # suites are fixed by Go and need no list. sniStrict stays off: it would close connections that
+    # send no server name or one no certificate covers (a load balancer's TLS health check, an
+    # address typed as an IP), and it changes nothing about the protocol floor.
+    tlsOptions:
+      default:
+        minVersion: VersionTLS12
+        cipherSuites:
+          - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+          - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+          - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+          - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+          - TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
+          - TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+        sniStrict: false
     ports:
       web:
         expose:

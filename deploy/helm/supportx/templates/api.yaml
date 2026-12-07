@@ -50,10 +50,13 @@ spec:
           ports:
             - {name: http, containerPort: 8000}
             - {name: metrics, containerPort: 9464}
+          # 400 s: the start-up waits up to SUPPORTX_DB_STARTUP_WAIT_SECONDS (300 by default) for
+          # a database that is failing over instead of exiting (app/core/database.py
+          # wait_for_database), plus the boot itself. Raise both together.
           startupProbe:
             httpGet: {path: /api/v1/health, port: http}
             periodSeconds: 2
-            failureThreshold: 60
+            failureThreshold: 200
           livenessProbe:
             httpGet: {path: /api/v1/health, port: http}
             periodSeconds: 10

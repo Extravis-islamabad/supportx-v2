@@ -1,0 +1,49 @@
+# SupportX data stores: PostgreSQL (CloudNativePG) and Valkey (WP-014b).
+# Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+# CloudNativePG 1.30 default monitoring queries (cnpg_pg_replication_lag, cnpg_pg_stat_archiver_*);
+# redis_exporter 1.79 (redis_up, redis_memory_used_bytes, redis_memory_max_bytes).
+groups:
+  - name: supportx-data
+    rules:
+      - alert: PgReplicationLag
+        expr: max by (namespace, pod) (cnpg_pg_replication_lag) > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: A PostgreSQL standby is more than 30 seconds behind the primary.
+          description: "{{ $labels.pod }} is {{ $value | humanizeDuration }} behind. A failover now would lose that much."
+          runbook_url: docs/runbooks/alerts.md#pgreplicationlag
+      - alert: PgArchiveFailing
+        expr: |
+          max by (namespace, pod) (cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time) > 1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: PostgreSQL cannot archive its WAL to the backup store.
+          description: "{{ $labels.pod }}: the last WAL archive attempt failed. Point-in-time recovery is not possible past the last success, and WAL piles up on disk."
+          runbook_url: docs/runbooks/alerts.md#pgarchivefailing
+      - alert: ValkeyMemory
+        expr: max by (namespace, pod) (redis_memory_used_bytes / (redis_memory_max_bytes > 0)) > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Valkey is using more than 85% of its memory limit.
+          description: "{{ $labels.pod }} at {{ $value | humanizePercentage }}. At 100% writes fail (noeviction): sign-ins and sessions stop."
+          runbook_url: docs/runbooks/alerts.md#valkeymemory
+      - alert: ValkeyDown
+        # Both profiles export (single-node: the bundled chart's sidecar; HA: valkeyHa.exporter),
+        # so no Valkey target at all is an outage too, or the exporter is gone.
+        expr: |
+          redis_up == 0
+            or up{job="valkey"} == 0
+            or absent(redis_up{job="valkey"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Valkey is down or unreachable.
+          description: "{{ $labels.pod }}: Valkey has not answered for 2 minutes. Sessions, sign-ins and rate limits fail."
+          runbook_url: docs/runbooks/alerts.md#valkeydown

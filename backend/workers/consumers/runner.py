@@ -31,6 +31,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 import nats.errors
+import structlog
 from nats.aio.msg import Msg
 from nats.js import JetStreamContext, api
 from opentelemetry import propagate, trace
@@ -198,6 +199,17 @@ class ConsumerRunner:
         except ValidationError as exc:
             await self.dead_letter(message, None, exc, attempt)
             return
+        # Every log line while handling names the event and carries the request that caused it
+        # (the outbox stores that request's ID as `correlation_id`), so API and worker lines join
+        # on `request_id` (engineering-practices audit, worker logging). Restored afterwards.
+        with structlog.contextvars.bound_contextvars(
+            request_id=envelope.correlation_id,
+            event_id=str(envelope.event_id),
+            tenant_id=str(envelope.tenant_id),
+        ):
+            await self._handle(message, envelope, attempt)
+
+    async def _handle(self, message: Msg, envelope: EventEnvelope, attempt: int) -> None:
         if attempt == 1:  # a retry is late on purpose (backoff): only first deliveries count
             self.metrics.event_lag("consumer", self.name, note_lag("consumer", self.name, envelope))
         try:

@@ -20,6 +20,7 @@ from app.core.authorization import require_permission, require_signed_in
 from app.core.database import TenantSession
 from app.core.errors import BadRequest, Conflict, ProblemDetail
 from app.core.recent_auth import RecentAuth
+from app.modules import sla
 from app.modules.ai import GATEWAY_STATE, Gateway
 from app.modules.audit import AuditNote, RequestFacts, audited, entries_for_changes
 from app.modules.audit import record as record_audit
@@ -161,6 +162,14 @@ CONFLICT: Responses = {
 
 # REQ-AST-025: the record types that link assets (the incident and request forms, e-mail).
 _WITH_ASSETS = frozenset({WorkItemTypeCode.INCIDENT, WorkItemTypeCode.SERVICE_REQUEST})
+
+
+class BreachReasonIn(BaseModel):
+    """Why a record's SLA was breached: one of the tenant's enabled reasons (REQ-SLA-021)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason_id: uuid.UUID
 
 
 class WorkItemIn(BaseModel):
@@ -4340,6 +4349,28 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
     ) -> WorkItemSlaOut:
         """The record's SLA: the policy, why it applies, each target and its due date."""
         return WorkItemSlaOut.of(await service.sla_panel(session, subject, wtype, record_id))
+
+    @router.put(
+        "/{record_id}/sla/breach-reason",
+        summary="Say why the SLA was breached",
+        status_code=status.HTTP_204_NO_CONTENT,
+        dependencies=[
+            audited("sla.breach_reason_given", object_type="work_item", object_param="record_id")
+        ],
+    )
+    async def give_breach_reason(
+        record_id: uuid.UUID,
+        body: BreachReasonIn,
+        session: TenantSession,
+        subject: Edit,
+    ) -> None:
+        """REQ-SLA-021: an enabled reason from the tenant's list (who may edit the record)."""
+        record = await service.visible_record(session, subject, wtype, record_id)
+        await sla.give_breach_reason(
+            session, subject, wtype.code.value, record.id, body.reason_id, now=datetime.now(UTC)
+        )
+        # Mirrored on the record for reports (an SLA stamp like the breach flags: no version).
+        record.sla_breach_reason_id = body.reason_id
 
     @router.get("/{record_id}/history", summary="History")
     async def history(  # noqa: PLR0913, PLR0917 - FastAPI dependencies and query options

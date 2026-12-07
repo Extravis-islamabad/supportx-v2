@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, NotFound
 from app.modules.automation.domain.assignment import RoutingChoice, RoutingRuleDef, route
+from app.modules.automation.domain.field_refs import sealed_problems, sealed_untouched
 from app.modules.automation.domain.rules import (
     NAME_MAX,
     JsonValue,
@@ -24,7 +25,7 @@ from app.modules.automation.domain.rules import (
 )
 from app.modules.automation.events import AutomationChanged
 from app.modules.automation.infra.models import AutomationRun, RoutingRule, RoutingSettings
-from app.modules.automation.service.business_rules import _invalid
+from app.modules.automation.service.business_rules import invalid_fields
 from app.modules.automation.service.registry import record_type as registered
 from app.modules.organization import active_unit_ids
 from app.shared.db.repository import Repository
@@ -54,7 +55,9 @@ async def _check(
         problems.append(("name", "value_too_long", {"max_length": NAME_MAX}))
     conditions = values.get("conditions")
     if conditions is not None:
-        problems += check_conditions(conditions, await kind.fields(session))
+        fields = await kind.fields(session)
+        problems += check_conditions(conditions, fields)
+        problems += sealed_problems(fields, {"conditions": conditions})
     group_id = values.get("group_id")
     if group_id is None:
         problems.append(("group_id", "required", {}))
@@ -102,7 +105,7 @@ async def create_routing(session: AsyncSession, values: Mapping[str, Any]) -> Ro
     """A new routing rule, last in the order."""
     cleaned, problems = await _check(session, values)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     count = await session.scalar(
         select(func.count())
         .select_from(RoutingRule)
@@ -136,8 +139,9 @@ async def update_routing(
         **{k: v for k, v in values.items() if k != "record_type"},
     }
     cleaned, problems = await _check(session, merged)
+    problems = sealed_untouched(problems, values, ("conditions",))
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     cleaned.pop("record_type")
     rule = await RoutingRepository(session).update(
         rule_id, expected_version=expected_version, changes=cleaned
@@ -204,13 +208,13 @@ async def save_routing_settings(
 ) -> RoutingSettings:
     """The fallback group and the category suggestion switch (If-Match)."""
     if registered(record_type) is None:
-        raise _invalid([("record_type", "unknown_record_type", {})])
+        raise invalid_fields([("record_type", "unknown_record_type", {})])
     settings = await routing_settings(session, record_type)
     if settings.version != expected_version:
         raise await stale_version(session, settings, expected_version=expected_version)
     fallback = values.get("fallback_group_id", settings.fallback_group_id)
     if fallback is not None and not await active_unit_ids(session, "group", [fallback]):
-        raise _invalid([("fallback_group_id", "group_not_found", {})])
+        raise invalid_fields([("fallback_group_id", "group_not_found", {})])
     settings.fallback_group_id = fallback
     settings.use_category_group = bool(
         values.get("use_category_group", settings.use_category_group)

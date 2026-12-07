@@ -18,6 +18,9 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # REQ-SLA-007: a site's SLA policies mode.
+    "SlaSiteModeIn.mode": "sla_site_mode",
+    "SlaSiteModeOut.mode": "sla_site_mode",
     # REQ-CAT-015: who may see and request a catalog item.
     "AudienceRuleIn.effect": "catalog_audience_effect",
     "AudienceRuleOut.effect": "catalog_audience_effect",
@@ -285,6 +288,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "WidgetAppendIn.size": "widget_size",
     "ExportFormatsOut.formats[]": "report_export_format",
     "ReportExportIn.language": "locale",
+    "ReportRecordsIn.language": "locale",
     "ReportRunIn.language": "locale",
     "ArchiveIn.language": "locale",  # WP-046a S2: the zip manifest's language
     "ReportExportOut.status": "report_export_status",

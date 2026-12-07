@@ -61,6 +61,36 @@ class SealPort(Protocol):
 
 
 _PORTS: dict[str, SealPort] = {}
+FIELD_USERS_SHOWN = 10  # names listed in the refusal; the count says how many in all
+
+
+class FieldUsers(Protocol):
+    """Who else names a custom field in a definition (automation's rules, triggers, routing)."""
+
+    async def __call__(self, session: AsyncSession, entity: str, key: str) -> list[str]:
+        """The names of the live definitions that name `custom.<key>` of this entity."""
+        ...
+
+
+_FIELD_USERS: list[FieldUsers] = []
+
+
+def register_field_users(users: FieldUsers) -> None:
+    """A module whose definitions name custom fields says which do (idempotent per function).
+
+    A field they name is never switched to sensitive: the definitions would keep its value in
+    clear (lane B's confirmed finding, 2026-12-06; the coordinator's option A).
+    """
+    if users not in _FIELD_USERS:
+        _FIELD_USERS.append(users)
+
+
+async def _users_of(session: AsyncSession, entity: str, key: str) -> list[str]:
+    """Every definition naming the field, one entry each (two may share a name)."""
+    names: list[str] = []
+    for users in _FIELD_USERS:
+        names += await users(session, entity, key)
+    return sorted(names)
 
 
 def register_seal_port(entities: Iterable[str], port: SealPort) -> None:
@@ -151,6 +181,16 @@ async def set_sensitive(  # noqa: PLR0913 - the choice, its confirmation and con
         tenant = session.info[SESSION_TENANT_KEY].tenant_id
         if not await has_feature(tenant, Feature.FIELD_ENCRYPTION):
             raise EntitlementRequired(params={"feature": Feature.FIELD_ENCRYPTION.value})
+        # Never sealed while automation names it: its rules would keep the value in clear.
+        users = await _users_of(session, row.entity, row.key)
+        if users:
+            raise Conflict(
+                code="custom_field_in_automation",
+                params={
+                    "total": len(users),
+                    "names": ", ".join(sorted(set(users))[:FIELD_USERS_SHOWN]),
+                },
+            )
     else:
         _off_problems(row, reason, confirm_name)
     was_sensitive = row.sensitive

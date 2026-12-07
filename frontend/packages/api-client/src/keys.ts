@@ -45,6 +45,8 @@ export const queryKeys = {
   ai: {
     settings: ['ai', 'settings'] as const,
     summary: (recordType: string, id: string) => ['ai', 'summary', recordType, id] as const,
+    maskPatterns: ['ai', 'mask-patterns'] as const,
+    maskingReport: (days: number) => ['ai', 'masking-report', days] as const,
   },
   apiKeys: {
     all: ['api-keys'] as const,
@@ -300,6 +302,10 @@ export const queryKeys = {
     policies: (recordType: string) => ['sla', 'policies', recordType] as const,
     settings: (recordType: string) => ['sla', 'settings', recordType] as const,
     openRecords: (calendarId: string) => ['sla', 'open-records', calendarId] as const,
+    // WP-048a S1: breach reasons, the tenant-wide settings, a site's mode.
+    breachReasons: ['sla', 'breach-reasons'] as const,
+    tenantSettings: ['sla', 'tenant-settings'] as const,
+    site: (siteId: string) => ['sla', 'sites', siteId] as const,
   },
   automation: {
     all: ['automation'] as const,

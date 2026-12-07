@@ -13,6 +13,10 @@ export const en = {
   'errors.action_link_sign_in_required': 'Sign in to approve or reject this request.',
   'errors.action_link_stale': 'The request changed since this link was sent. Open it in the app.',
   'errors.action_link_used': 'This link has already been used.',
+  'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
+  'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
+  'errors.ai_output_unsafe':
+    "The AI's answer was withheld: it did not pass the check for harmful content. Try again, or write it yourself.",
   'errors.alias_not_found': 'No record you can open has this number now.',
   'errors.already_known_error': '{{display_id}} is already a known error.',
   'errors.already_major': '{{display_id}} is already a major incident.',
@@ -274,6 +278,8 @@ export const en = {
     'Changing the base currency needs a confirmation: amounts already recorded stay in the old one.',
   'errors.custom_field_entity_not_found':
     'Custom fields are not available for this kind of record.',
+  'errors.custom_field_in_automation':
+    "This field can't be made sensitive while automation uses it: {{names}} (in all {{total}}). Remove it from those rules first.",
   'errors.custom_field_in_use':
     'Records hold values in this field. Retire it to keep it on old records, or remove it: old values stay in the history.',
   'errors.custom_field_limit_reached':
@@ -375,6 +381,19 @@ export const en = {
   'errors.field.action_not_offered': 'This kind of record cannot take this action.',
   'errors.field.address_not_allowed':
     "This server address can't be used. Use the mail server's public name.",
+  'errors.field.ai_mask_pattern_backreference': 'Back-references such as \\1 are not allowed.',
+  'errors.field.ai_mask_pattern_empty': 'Enter a pattern.',
+  'errors.field.ai_mask_pattern_invalid': 'This is not a valid regular expression.',
+  'errors.field.ai_mask_pattern_matches_empty': 'The pattern must not match empty text.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'A repeated part cannot hold another repeat, a choice (|) or a group, such as (a+)+ or (a|b)+: it can be very slow.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'A counted repeat can be at most 64, such as {1,64}.',
+  'errors.field.ai_mask_pattern_too_long': 'A pattern can be at most 200 characters.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'Use at most one open-ended repeat (*, + or {n,}); give the others a limit, such as {1,20}.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'Look-behind and inline flags such as (?i) are not allowed.',
   'errors.field.already_has_parent': 'That incident already has a parent; remove it there first.',
   'errors.field.already_linked': 'These records are already linked.',
   'errors.field.announcement_message_required': 'Write the message people will see.',
@@ -447,6 +466,8 @@ export const en = {
   'errors.field.audience_rule_duplicate': 'This rule is already in the list.',
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
+  'errors.field.automation_field_sealed':
+    "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
   'errors.field.before_publish': 'Retiring must come after publishing.',
   'errors.field.before_start': 'The end cannot be before the start.',
   'errors.field.below_minimum': 'Minimum is {{min}}.',
@@ -457,6 +478,7 @@ export const en = {
   'errors.field.brand_image_too_small': 'This image is too small: at least 16 pixels on each side.',
   'errors.field.brand_image_unreadable':
     'This image cannot be read. Use a PNG, JPEG, WebP or ICO file.',
+  'errors.field.breach_reason_required': 'The SLA was breached: say why before resolving.',
   'errors.field.bucket_not_allowed': 'Only date fields can be grouped by day, week or month.',
   'errors.field.bucket_required':
     'Choose how to group the dates: by day, week, month, quarter, year or age.',
@@ -496,6 +518,8 @@ export const en = {
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
   'errors.field.code_taken': 'Another one already uses this code.',
+  'errors.field.column_not_sortable':
+    "Records can't be sorted by this column, as it can hold several values.",
   'errors.field.comment_required': 'Add a comment: this item requires one.',
   'errors.field.condition_not_supported': 'Rules are not available for this permission yet.',
   'errors.field.confirm_name_mismatch': "Type the field's name exactly as it is shown.",
@@ -571,6 +595,7 @@ export const en = {
   'errors.field.end_before_start': 'The end date is before the start date.',
   'errors.field.end_or_duration_required': 'Enter an end time or a duration.',
   'errors.field.english_label_required': 'An English name is required.',
+  'errors.field.english_required': 'Give an English name at least.',
   'errors.field.english_text_required':
     'Add the English text: it is shown wherever no translation exists.',
   'errors.field.erasure_confirm_name_mismatch': "Type the person's name exactly as shown.",
@@ -675,6 +700,8 @@ export const en = {
   'errors.field.kind_changed':
     "This question's kind changed. Past answers were given to the old kind.",
   'errors.field.languages_invalid': 'English is always offered; choose any of Arabic and Urdu too.',
+  'errors.field.last_breach_reason':
+    'This is the last reason offered while reasons are asked for: turn asking off first, or add another.',
   'errors.field.last_value': 'At least one value must stay in use.',
   'errors.field.level_does_nothing':
     'This level tells no one and does nothing. Add recipients or an action.',
@@ -718,6 +745,8 @@ export const en = {
   'errors.field.mobile_too_long': 'Keep the message to 500 characters.',
   'errors.field.monitoring_base_url_invalid':
     'Enter the address of MonetX, such as https://monetx.example.com.',
+  'errors.field.monitoring_link_template_invalid':
+    "Enter an address on this connection's MonetX (the same host and port), starting with https:// or http://, with no user name in it and only the placeholder shown.",
   'errors.field.monitoring_not_a_service_account': 'Choose a service account.',
   'errors.field.monitoring_policy_template_required':
     'Choose the incident template before enabling the policy.',
@@ -733,6 +762,8 @@ export const en = {
   'errors.field.name_taken': 'Another one already uses this name.',
   'errors.field.needs_collapsible': 'Only a collapsible section can start closed.',
   'errors.field.needs_scheduled_start': 'A reminder before the start needs a scheduled start.',
+  'errors.field.no_breach_reasons':
+    'Add a breach reason first: with none to choose, breached records could not be resolved.',
   'errors.field.no_default_allowed': 'This field cannot have a starting value.',
   'errors.field.no_technician': 'Nobody is assigned to this request yet.',
   'errors.field.not_a_field': 'This field does not exist for this type.',
@@ -972,6 +1003,7 @@ export const en = {
   'errors.field.unknown_reference': 'A person or group named here no longer exists.',
   'errors.field.unknown_role': 'This role does not exist here. Choose one from the list.',
   'errors.field.unknown_section': 'This form has no such section.',
+  'errors.field.unknown_site': 'Choose a site that exists and is in use.',
   'errors.field.unknown_sort_field': 'The list cannot be sorted by this field.',
   'errors.field.unknown_stage': 'This type has no such stage.',
   'errors.field.unknown_time_zone': 'Choose a time zone from the list.',

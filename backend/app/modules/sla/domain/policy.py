@@ -93,6 +93,27 @@ class PolicyRule:
     fallback: bool
     has_conditions: bool
     matches: Condition
+    site_ids: frozenset[uuid.UUID] = frozenset()  # REQ-SLA-007; empty: tenant-wide
+
+
+def match_for_site(
+    policies: Sequence[PolicyRule],
+    record: Any,  # noqa: ANN401 - the snapshot
+    site_id: uuid.UUID | None,
+    *,
+    site_first: bool,
+) -> PolicyRule | None:
+    """REQ-SLA-007: a site's own policies first (when it has them), then the tenant-wide ones.
+
+    A site-limited policy never applies anywhere else; the fallback is always tenant-wide.
+    AC1: an incident at Riyadh gets the Riyadh policy; at a site without its own, tenant-wide.
+    """
+    if site_first and site_id is not None:
+        own = [p for p in policies if site_id in p.site_ids and not p.fallback]
+        found = match(own, record)
+        if found is not None:
+            return found
+    return match([p for p in policies if not p.site_ids], record)
 
 
 def match(policies: Sequence[PolicyRule], record: Any) -> PolicyRule | None:  # noqa: ANN401 - the snapshot

@@ -15,6 +15,10 @@ export const ar: LabelResource = {
   'errors.action_link_sign_in_required': 'سجّل الدخول للموافقة على هذا الطلب أو رفضه.',
   'errors.action_link_stale': 'تغيّر الطلب منذ إرسال هذا الرابط. افتحه في التطبيق.',
   'errors.action_link_used': 'تم استخدام هذا الرابط من قبل.',
+  'errors.ai_mask_pattern_name_taken': 'يوجد نمط آخر بهذا الاسم.',
+  'errors.ai_mask_patterns_too_many': 'يمكنك إضافة {{max}} نمط إخفاء كحد أقصى.',
+  'errors.ai_output_unsafe':
+    'حُجبت إجابة الذكاء الاصطناعي لأنها لم تجتز فحص المحتوى الضار. حاول مجددًا أو اكتبها بنفسك.',
   'errors.alias_not_found': 'لا يوجد سجل يمكنك فتحه بهذا الرقم الآن.',
   'errors.already_known_error': '{{display_id}} خطأ معروف بالفعل.',
   'errors.already_major': '{{display_id}} حادثة كبرى بالفعل.',
@@ -250,6 +254,8 @@ export const ar: LabelResource = {
   'errors.currency_change_needs_confirmation':
     'يتطلب تغيير العملة الأساسية تأكيدًا: تبقى المبالغ المسجلة سابقًا بالعملة القديمة.',
   'errors.custom_field_entity_not_found': 'الحقول المخصصة غير متاحة لهذا النوع من السجلات.',
+  'errors.custom_field_in_automation':
+    'لا يمكن جعل هذا الحقل حساسًا ما دامت الأتمتة تستخدمه: {{names}} (المجموع {{total}}). أزِله من تلك القواعد أولًا.',
   'errors.custom_field_in_use':
     'تحمل سجلات قيمًا في هذا الحقل. أوقفه ليبقى ظاهرًا في السجلات القديمة، أو احذفه: تبقى القيم القديمة في السجل التاريخي.',
   'errors.custom_field_limit_reached':
@@ -340,6 +346,19 @@ export const ar: LabelResource = {
   'errors.field.action_not_offered': 'لا يمكن تطبيق هذا الإجراء على هذا النوع من السجلات.',
   'errors.field.address_not_allowed':
     'لا يمكن استخدام عنوان الخادم هذا. استخدم الاسم العام لخادم البريد.',
+  'errors.field.ai_mask_pattern_backreference': 'المراجع الخلفية مثل \\1 غير مسموح بها.',
+  'errors.field.ai_mask_pattern_empty': 'أدخل نمطًا.',
+  'errors.field.ai_mask_pattern_invalid': 'هذا ليس تعبيرًا نمطيًا صالحًا.',
+  'errors.field.ai_mask_pattern_matches_empty': 'يجب ألا يطابق النمط نصًا فارغًا.',
+  'errors.field.ai_mask_pattern_nested_quantifier':
+    'لا يمكن أن يحتوي الجزء المتكرر على تكرار آخر أو خيار (|) أو مجموعة، مثل (a+)+ أو (a|b)+: قد يكون ذلك بطيئًا جدًا.',
+  'errors.field.ai_mask_pattern_repeat_too_large':
+    'يمكن أن يصل التكرار المعدود إلى 64 كحد أقصى، مثل {1,64}.',
+  'errors.field.ai_mask_pattern_too_long': 'يمكن أن يتكون النمط من 200 حرف كحد أقصى.',
+  'errors.field.ai_mask_pattern_too_many_repeats':
+    'استخدم تكرارًا مفتوحًا واحدًا على الأكثر (* أو + أو {n,})؛ وحدّد للبقية حدًا، مثل {1,20}.',
+  'errors.field.ai_mask_pattern_unsupported':
+    'النظر إلى الخلف والعلامات المضمّنة مثل (?i) غير مسموح بها.',
   'errors.field.already_has_parent': 'لهذا الحادث حادث رئيسي بالفعل؛ أزله من هناك أولًا.',
   'errors.field.already_linked': 'هذان السجلان مرتبطان بالفعل.',
   'errors.field.announcement_message_required': 'اكتب الرسالة التي سيراها الناس.',
@@ -403,6 +422,8 @@ export const ar: LabelResource = {
   'errors.field.audience_rule_duplicate': 'هذه القاعدة موجودة بالفعل في القائمة.',
   'errors.field.auto_close_needs_notifications':
     'يحتاج الإغلاق التلقائي إلى إشعارات مقدّمي الطلبات: لا توجد بعد قناة تُبلغ مقدّمي الطلبات بالحل.',
+  'errors.field.automation_field_sealed':
+    'لا يمكن للأتمتة استخدام هذا الحقل: قيمه مختومة، والقاعدة ستحفظها بلا تشفير.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',
   'errors.field.before_start': 'لا يمكن أن تسبق النهاية البداية.',
   'errors.field.below_minimum': 'الحد الأدنى هو {{min}}.',
@@ -413,6 +434,7 @@ export const ar: LabelResource = {
   'errors.field.brand_image_too_small': 'هذه الصورة صغيرة جدًا: 16 بكسل على الأقل في كل جانب.',
   'errors.field.brand_image_unreadable':
     'تعذّرت قراءة هذه الصورة. استخدم ملف PNG أو JPEG أو WebP أو ICO.',
+  'errors.field.breach_reason_required': 'تم تجاوز اتفاقية مستوى الخدمة: اذكر السبب قبل الحل.',
   'errors.field.bucket_not_allowed':
     'لا يمكن التجميع حسب اليوم أو الأسبوع أو الشهر إلا لحقول التاريخ.',
   'errors.field.bucket_required':
@@ -449,6 +471,7 @@ export const ar: LabelResource = {
   'errors.field.choices_required': 'أضف خيارًا واحدًا على الأقل.',
   'errors.field.ci_not_linkable': 'لا يمكنك ربط عنصر التهيئة هذا، أو أنه غير موجود.',
   'errors.field.code_taken': 'هذا الرمز مستخدم بالفعل.',
+  'errors.field.column_not_sortable': 'لا يمكن ترتيب السجلات حسب هذا العمود، لأنه قد يحمل عدة قيم.',
   'errors.field.comment_required': 'أضف تعليقًا: هذا البند يتطلب تعليقًا.',
   'errors.field.condition_not_supported': 'القواعد غير متاحة لهذه الصلاحية بعد.',
   'errors.field.confirm_name_mismatch': 'اكتب اسم الحقل تمامًا كما يظهر.',
@@ -520,6 +543,7 @@ export const ar: LabelResource = {
   'errors.field.end_before_start': 'تاريخ الانتهاء قبل تاريخ البدء.',
   'errors.field.end_or_duration_required': 'أدخل وقت انتهاء أو مدة.',
   'errors.field.english_label_required': 'الاسم بالإنجليزية مطلوب.',
+  'errors.field.english_required': 'أدخل اسمًا بالإنجليزية على الأقل.',
   'errors.field.english_text_required': 'أضف النص الإنجليزي: يظهر حيثما لا توجد ترجمة.',
   'errors.field.erasure_confirm_name_mismatch': 'اكتب اسم الشخص كما يظهر تمامًا.',
   'errors.field.erasure_keep_file_unknown': 'لم يرفع هذا الشخص هذا الملف.',
@@ -620,6 +644,8 @@ export const ar: LabelResource = {
   'errors.field.key_cannot_change': 'لا يمكن تغيير اسم الحقل في الواجهة البرمجية.',
   'errors.field.kind_changed': 'تغيّر نوع هذا السؤال. أُعطيت الإجابات السابقة للنوع القديم.',
   'errors.field.languages_invalid': 'الإنجليزية متاحة دائمًا؛ اختر العربية أو الأردية أيضًا.',
+  'errors.field.last_breach_reason':
+    'هذا آخر سبب معروض أثناء طلب الأسباب: أوقف الطلب أولًا أو أضف سببًا آخر.',
   'errors.field.last_value': 'يجب أن تبقى قيمة واحدة على الأقل قيد الاستخدام.',
   'errors.field.level_does_nothing':
     'هذا المستوى لا يُبلغ أحدًا ولا ينفذ شيئًا. أضف مستلمين أو إجراءً.',
@@ -662,6 +688,8 @@ export const ar: LabelResource = {
   'errors.field.mobile_out_of_range': 'استخدم ما بين 1 و60 دقيقة.',
   'errors.field.mobile_too_long': 'اجعل الرسالة في حدود 500 حرف.',
   'errors.field.monitoring_base_url_invalid': 'أدخل عنوان MonetX، مثل https://monetx.example.com.',
+  'errors.field.monitoring_link_template_invalid':
+    'أدخل عنوانًا على MonetX الخاص بهذا الاتصال (المضيف والمنفذ نفسيهما)، يبدأ بـ https:// أو http://، دون اسم مستخدم فيه، ولا يحوي إلا العنصر النائب المعروض.',
   'errors.field.monitoring_not_a_service_account': 'اختر حساب خدمة.',
   'errors.field.monitoring_policy_template_required': 'اختر قالب الحادث قبل تفعيل السياسة.',
   'errors.field.monitoring_service_account_rights': 'حساب الخدمة يفتقد هذه الصلاحيات: {{rights}}.',
@@ -675,6 +703,8 @@ export const ar: LabelResource = {
   'errors.field.name_taken': 'هذا الاسم مستخدم بالفعل.',
   'errors.field.needs_collapsible': 'يمكن أن يبدأ القسم القابل للطي فقط مغلقًا.',
   'errors.field.needs_scheduled_start': 'يحتاج التذكير قبل البدء إلى موعد بدء مجدول.',
+  'errors.field.no_breach_reasons':
+    'أضف سبب تجاوز أولًا: بدون سبب للاختيار لا يمكن حل السجلات المتجاوزة.',
   'errors.field.no_default_allowed': 'لا يمكن أن يكون لهذا الحقل قيمة أولية.',
   'errors.field.no_technician': 'لم يُعيَّن أحد لهذا الطلب بعد.',
   'errors.field.not_a_field': 'هذا الحقل غير موجود لهذا النوع.',
@@ -901,6 +931,7 @@ export const ar: LabelResource = {
   'errors.field.unknown_reference': 'لم يعد أحد الأشخاص أو المجموعات المذكورة هنا موجودًا.',
   'errors.field.unknown_role': 'هذا الدور غير موجود هنا. اختر دورًا من القائمة.',
   'errors.field.unknown_section': 'لا يحتوي هذا النموذج على هذا القسم.',
+  'errors.field.unknown_site': 'اختر موقعًا موجودًا وقيد الاستخدام.',
   'errors.field.unknown_sort_field': 'لا يمكن ترتيب القائمة حسب هذا الحقل.',
   'errors.field.unknown_stage': 'لا توجد مرحلة بهذا الاسم لهذا النوع.',
   'errors.field.unknown_time_zone': 'اختر منطقة زمنية من القائمة.',

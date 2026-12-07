@@ -315,6 +315,9 @@ describe('RealtimeProvider and hooks', () => {
     await waitFor(() => {
       expect(client.subs.has(`t:${T}:queue:assets`)).toBe(true);
     });
+    // A busy runner may refetch once more on its own (3 GETs on #747's run), so the proof is
+    // that the rule change asks again, not an exact count.
+    const before = api.find('GET', '/api/v1/realtime/lists/assets').length;
     narrowed = true;
     act(() => {
       client.publish(`t:${T}:user:${U}`, { type: 'access.changed', ids: [U] });
@@ -323,7 +326,7 @@ describe('RealtimeProvider and hooks', () => {
       expect(client.subs.has(`t:${T}:queue:assets.signal`)).toBe(true);
     });
     expect(client.subs.has(`t:${T}:queue:assets`)).toBe(false);
-    expect(api.find('GET', '/api/v1/realtime/lists/assets')).toHaveLength(2);
+    expect(api.find('GET', '/api/v1/realtime/lists/assets').length).toBeGreaterThan(before);
   });
 
   it('a record channel is joined with presence and reports other viewers', async () => {

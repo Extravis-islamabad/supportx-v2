@@ -1,6 +1,6 @@
-# Shared by the HA cluster tests (node-loss.sh, valkey-node-loss.sh); sourced, never run. Each
-# test sets NAMESPACE, PUBLIC_URL, ROOT, COOKIES (the session's Cookie header, mode 600) and BODY
-# (the last API answer) first. Prints no secret: the Valkey password stays inside the pods
+# Shared by the HA cluster tests (node-loss.sh, valkey-node-loss.sh, combined-node-loss.sh);
+# sourced, never run. Each test sets NAMESPACE, PUBLIC_URL, ROOT, PG_CLUSTER, COOKIES (the
+# session's Cookie header, mode 600) and BODY (the last API answer) first. Prints no secret: the Valkey password stays inside the pods
 # (REDISCLI_AUTH from the container's own environment, as in ha-smoke.sh).
 # shellcheck shell=bash
 
@@ -12,32 +12,48 @@ sign_in() {  # sign_in <user>: a session through the BFF (ha_login.py), its cook
   HA_LOGIN_PASSWORD="$(jq -r --arg u "$1" '.users[] | select(.username == $u) | .credentials[0].value' "$realm")" \
     uv run --project "$ROOT/backend" python "$ROOT/deploy/k3d/ha_login.py" "$PUBLIC_URL" "$1" "$COOKIES"
 }
-PHASES="$(mktemp)"  # the last request's timings (curl's own): name lookup, connect, first byte, total
+# The last request's timings (curl's own): name lookup, connect, first byte, total, and the limit
+# it had.
+PHASES="$(mktemp)"
+# Each request's limit in seconds. 10 by default; a failover write gets more through
+# with_api_timeout: a pooled server connection to the lost primary stalls about 10.1 s before
+# PgBouncer's tcp_user_timeout (10 s) drops it, and then the request still answers 200 (nightly
+# 47020531675 gave up at exactly 10 s on such writes).
+API_TIMEOUT=10
+with_api_timeout() {  # with_api_timeout <seconds> <command...>: the command's requests get that limit
+  local API_TIMEOUT="$1"  # dynamic scope: api() below sees it while the command runs
+  shift
+  "$@"
+}
 api() {  # api METHOD PATH [curl args...]: prints the status; the body goes to $BODY
   local method="$1" path="$2" out
   shift 2
-  out="$(curl -s -m 10 -X "$method" -o "$BODY" \
+  out="$(curl -s -m "$API_TIMEOUT" -X "$method" -o "$BODY" \
     -w '%{http_code} %{time_namelookup} %{time_connect} %{time_starttransfer} %{time_total}' \
     -H "Cookie: $(cat "$COOKIES")" -H 'X-SupportX-Client: console' "$@" \
     "$PUBLIC_URL/api/v1$path" || true)"  # -w writes even when curl gives up (status 000)
-  echo "${out#* }" > "$PHASES"
+  echo "${out#* } $API_TIMEOUT" > "$PHASES"
   echo "${out%% *}"
+}
+last_request() {  # how long the last request took and its limit (after a write that succeeded)
+  awk 'NF == 5 { printf "the last request took %.1fs (limit %ss)", $4, $5 }' "$PHASES" 2>/dev/null
 }
 WRITE_TRACE="$(mktemp)"  # each failed write attempt: when, which step, its status and code
 write_failed() {  # write_failed <step> <status>: one trace line (never a body's data)
   local code phases
   code="$(jq -r '.code // empty' "$BODY" 2>/dev/null | head -c 60)"
-  # Where the time went (curl -m 10 gives up at 10 s and reports 000): a slow name lookup or
-  # connect is the network's; a connect in time and no first byte is the API taking that long.
-  phases="$(awk 'NF == 4 {
+  # Where the time went (curl gives up at the request's limit and reports 000): a slow name
+  # lookup or connect is the network's; a connect in time and no first byte is the API taking
+  # that long.
+  phases="$(awk 'NF == 5 {
     # curl reports 0 for a phase it never finished, so a 0 before a long total says which.
     w = "nothing"
     if ($1 >= 2) w = "the name lookup"
-    else if ($2 == 0 && $4 >= 9) w = "the name lookup or the connect, never done"
+    else if ($2 == 0 && $4 >= $5 - 1) w = "the name lookup or the connect, never done"
     else if ($2 - $1 >= 2) w = "the connect"
-    else if ($3 == 0 && $4 >= 9) w = "the API, no answer"
+    else if ($3 == 0 && $4 >= $5 - 1) w = "the API, no answer"
     else if ($3 - $2 >= 2) w = "the API"
-    printf "waited on %s: lookup %.1fs, connect %.1fs, first byte %.1fs, total %.1fs", w, $1, $2, $3, $4
+    printf "waited on %s: lookup %.1fs, connect %.1fs, first byte %.1fs, total %.1fs of %ss", w, $1, $2, $3, $4, $5
   }' "$PHASES" 2>/dev/null)"
   echo "t+${SECONDS}s $1 -> $2${code:+ ($code)}${phases:+ [$phases]}" >> "$WRITE_TRACE"
   return 1
@@ -172,4 +188,113 @@ dns_guard() {  # dns_guard <node>
     return 1
   fi
   echo "cluster DNS: $ready ready copies; $on_node on $1"
+}
+
+# --- The database and the whole release, settled before a node is stopped --------------------
+pg() { kubectl -n "$NAMESPACE" get "clusters.postgresql.cnpg.io/$PG_CLUSTER" -o "jsonpath=$1"; }
+three_ready() { [ "$(pg '{.status.readyInstances}')" = 3 ]; }
+dns_nodes() {  # the nodes of ready, non-terminating CoreDNS pods, one per line
+  kubectl -n kube-system get pods -l k8s-app=kube-dns -o json | jq -r '[.items[]
+    | select(.metadata.deletionTimestamp == null)
+    | select(any(.status.conditions[]?; .type == "Ready" and .status == "True"))
+    | .spec.nodeName] | unique | .[]'
+}
+dns_two_nodes() { [ "$(dns_nodes | grep -c .)" -ge 2 ]; }
+# Every Deployment and StatefulSet of the release with all its copies ready, updated and (for a
+# Deployment) available, and no extra copy still going: "<kind>/<name> ready/wanted" per one not
+# there yet. The poolers (CloudNativePG's Deployment), the API and Keycloak are among them.
+unsettled_workloads() {
+  kubectl -n "$NAMESPACE" get deployments,statefulsets -o json | jq -r '.items[]
+    | (.spec.replicas // 1) as $want
+    | select($want > 0)
+    | select((.status.readyReplicas // 0) < $want
+        or (.status.updatedReplicas // 0) < $want
+        or (.kind == "Deployment" and (.status.availableReplicas // 0) < $want)
+        or (.status.replicas // 0) > $want)
+    | "\(.kind | ascii_downcase)/\(.metadata.name) \(.status.readyReplicas // 0)/\($want)"'
+}
+# Settled: three ready database instances, cluster DNS on two nodes and every workload whole.
+# Nightlies 45407944540 and 47020531675 stopped the primary's node while the previous step's
+# returned node was still starting its API, Keycloak, a database instance and NATS copies, so
+# the failover met copies that were never there. Why it is not settled goes to $SETTLE_REASON.
+cluster_settled() {
+  local pending
+  three_ready || { echo "database: $(pg '{.status.readyInstances}' || true)/3 ready instances" > "$SETTLE_REASON"; return 1; }
+  dns_two_nodes || { echo "cluster DNS ready on fewer than two nodes" > "$SETTLE_REASON"; return 1; }
+  pending="$(unsettled_workloads)" || { echo "workloads unreadable" > "$SETTLE_REASON"; return 1; }
+  [ -z "$pending" ] || { echo "not ready yet: $(echo "$pending" | tr '\n' ' ')" > "$SETTLE_REASON"; return 1; }
+  echo "settled: three database instances, DNS on two nodes, every workload ready" > "$SETTLE_REASON"
+}
+wait_cluster_settled() {  # wait_cluster_settled <seconds>: fails with the reason
+  local took
+  if took="$(until_ok "$1" cluster_settled)"; then
+    echo "release settled after ${took}s ($(cat "$SETTLE_REASON"))"
+  else
+    echo "the release did not settle within ${1}s: $(cat "$SETTLE_REASON")" >&2
+    return 1
+  fi
+}
+
+# --- The Valkey master's place (Sentinel's hand-over) -------------------------------------
+is_master() { [ "$(master_of supportx-valkey-0 || true)" = "$1" ]; }
+valkey_ready() {
+  kubectl -n "$NAMESPACE" wait --for=condition=Ready pod -l app.kubernetes.io/component=valkey \
+    --timeout=5s >/dev/null
+}
+restore_replica_priorities() {  # cleanup after a hand-over that did not finish
+  local pod
+  for pod in $VALKEY_PODS; do vcli "$pod" valkey CONFIG SET replica-priority 100 >/dev/null 2>&1 || true; done
+}
+# Hand the master to <target>, deterministically: every other replica gets replica-priority 0
+# (never promoted) for the hand-over; Sentinel reads it from their INFO within 10 s.
+hand_master_to() {  # hand_master_to <current master> <target>
+  local pod tries
+  for tries in 1 2 3; do
+    for pod in $VALKEY_PODS; do
+      [ "$pod" = "$1" ] || [ "$pod" = "$2" ] && continue
+      vcli "$pod" valkey CONFIG SET replica-priority 0 >/dev/null
+    done
+    sleep 12
+    vcli "$1" sentinel SENTINEL FAILOVER supportx >/dev/null || true
+    if until_ok 60 is_master "$2" >/dev/null; then break; fi
+    echo "hand-over to $2 not done (try $tries; the master is $(master_of supportx-valkey-0 || true))"
+    [ "$tries" = 3 ] && return 1
+    set -- "$(master_of supportx-valkey-0 || true)" "$2"
+  done
+  for pod in $VALKEY_PODS; do vcli "$pod" valkey CONFIG SET replica-priority 100 >/dev/null; done
+  # The new master and the demoted pod pass ready.sh's gate in their new roles first.
+  until_ok 120 valkey_ready >/dev/null || { echo "Valkey pods not Ready after the hand-over"; return 1; }
+  wait_settled 60
+}
+# The master off <node> (node-loss.sh: only the database's failover is under test) or on it
+# (combined-node-loss.sh: both at once, on purpose). Sentinel must have settled first.
+valkey_master_off() {  # valkey_master_off <node>
+  local master pod target=""
+  master="$(master_of supportx-valkey-0 || true)"
+  [ -n "$master" ] || { echo "the sentinels name no master" >&2; return 1; }
+  if [ "$(node_of "$master")" != "$1" ]; then
+    echo "Valkey master $master is on $(node_of "$master"), not on $1"
+    return 0
+  fi
+  for pod in $VALKEY_PODS; do
+    [ "$pod" != "$master" ] && [ "$(node_of "$pod")" != "$1" ] && { target="$pod"; break; }
+  done
+  [ -n "$target" ] || { echo "no Valkey pod off $1 to take the master" >&2; return 1; }
+  echo "== the Valkey master $master shares $1: Sentinel hands it to $target"
+  hand_master_to "$master" "$target" || return 1
+  [ "$(node_of "$(master_of supportx-valkey-0 || true)")" != "$1" ]
+}
+valkey_master_on() {  # valkey_master_on <node>
+  local master pod target=""
+  master="$(master_of supportx-valkey-0 || true)"
+  [ -n "$master" ] || { echo "the sentinels name no master" >&2; return 1; }
+  for pod in $VALKEY_PODS; do [ "$(node_of "$pod")" = "$1" ] && target="$pod"; done
+  [ -n "$target" ] || { echo "no Valkey pod on $1" >&2; return 1; }
+  if [ "$master" = "$target" ]; then
+    echo "Valkey master $master is on $1 already"
+    return 0
+  fi
+  echo "== Sentinel hands the Valkey master from $master to $target (on $1)"
+  hand_master_to "$master" "$target" || return 1
+  is_master "$target"
 }

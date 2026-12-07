@@ -5,8 +5,8 @@ needs `sla.view`, every change `sla.manage` (checked in the service) and is audi
 """
 
 import uuid
-from datetime import date
-from typing import Annotated, Any
+from datetime import UTC, date, datetime
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,7 +29,15 @@ from app.modules.sla.domain.policy import (
 )
 from app.modules.sla.domain.setup import WeekPreset
 from app.modules.sla.infra.models import SlaCalendarException, SlaHoliday, SlaSettings
-from app.modules.sla.service import calendars, holidays, policies, records, special_hours
+from app.modules.sla.service import (
+    breach,
+    calendars,
+    holidays,
+    policies,
+    records,
+    sites,
+    special_hours,
+)
 from app.modules.sla.service.access import VIEW
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
@@ -927,6 +935,16 @@ class SlaPolicyIn(BaseModel):
         default_factory=lambda: list(TargetKind),
         description="The targets an on-hold status pauses.",
     )
+    site_ids: list[uuid.UUID] = Field(
+        default_factory=list,
+        max_length=200,
+        description="REQ-SLA-007: the sites it is limited to; empty: tenant-wide.",
+    )
+    approval_pauses: bool | None = Field(
+        default=None,
+        description="REQ-SLA-017: a pending approval pauses the resolution clock; null: the "
+        "record type's default (requests yes, others no).",
+    )
     targets: list[SlaTargetRow] = Field(default_factory=list, max_length=200)
     levels: list[SlaLevelIn] = Field(
         default_factory=list, max_length=16, description="Escalation levels, in order per kind."
@@ -944,6 +962,8 @@ class SlaPolicyPatch(BaseModel):
     conditions: dict[str, Any] | None = None
     enabled: bool | None = None
     pausing: list[TargetKind] | None = None
+    site_ids: list[uuid.UUID] | None = Field(default=None, max_length=200)
+    approval_pauses: bool | None = None
     targets: list[SlaTargetRow] | None = Field(default=None, max_length=200)
     levels: list[SlaLevelIn] | None = Field(
         default=None, max_length=16, description="Replaces every escalation level."
@@ -963,6 +983,8 @@ class SlaPolicyOut(BaseModel):
     fallback: bool = Field(description="The default policy: always last, applies to the rest.")
     enabled: bool
     pausing: list[TargetKind]
+    site_ids: list[uuid.UUID] = Field(default_factory=list)
+    approval_pauses: bool | None = None
     targets: list[SlaTargetRow]
     levels: list[SlaLevelOut] = Field(default_factory=list)
     never_matches: bool = Field(description="An earlier policy always wins (REQ-SLA-001).")
@@ -984,6 +1006,8 @@ class SlaPolicyOut(BaseModel):
             fallback=p.fallback,
             enabled=p.enabled,
             pausing=[TargetKind(k) for k in p.pausing],
+            site_ids=list(p.site_ids),
+            approval_pauses=p.approval_pauses,
             targets=[
                 SlaTargetRow(
                     kind=TargetKind(t.kind),
@@ -1218,3 +1242,254 @@ async def update_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     )
     set_etag(response, row.version)
     return _settings_out(row)
+
+
+# --- sites (REQ-SLA-007, WP-048a S1) ---------------------------------------------------------
+
+SiteMode = Literal["tenant", "own", "copy"]
+
+
+class SlaSiteModeOut(BaseModel):
+    """Whether a site uses the tenant-wide SLA policies, its own, or its own copy (REQ-SLA-007).
+
+    `own` and `copy` check the site's policies first, then the tenant-wide ones. `copy` made
+    independent copies when chosen (AC2). Version 0: never set (tenant-wide).
+    """
+
+    site_id: uuid.UUID
+    mode: SiteMode
+    own_policies: int = Field(description="Policies limited to this site.")
+    version: int
+
+
+class SlaSiteModeIn(BaseModel):
+    """The site's new mode."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: SiteMode
+
+
+def _site_out(view: sites.SiteModeView) -> SlaSiteModeOut:
+    return SlaSiteModeOut(
+        site_id=view.site_id,
+        mode=view.mode,  # type: ignore[arg-type]  # checked codes (the table's CHECK)
+        own_policies=view.own_policies,
+        version=view.version,
+    )
+
+
+@router.get("/sites/{site_id}", summary="A site's SLA policies mode")
+async def get_site_mode(
+    site_id: uuid.UUID, session: TenantSession, subject: Viewer, response: Response
+) -> SlaSiteModeOut:
+    """Tenant-wide, its own, or its own copy (REQ-SLA-007)."""
+    view = await sites.get_mode(session, subject, site_id)
+    set_etag(response, view.version)
+    return _site_out(view)
+
+
+@router.put(
+    "/sites/{site_id}",
+    summary="Set a site's SLA policies mode",
+    responses=CONFLICT,
+    dependencies=[audited("sla.site_mode_changed", object_type="site", object_param="site_id")],
+)
+async def set_site_mode(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    site_id: uuid.UUID,
+    body: SlaSiteModeIn,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: Viewer,
+    request: Request,
+    response: Response,
+) -> SlaSiteModeOut:
+    """Needs `sla.manage` and If-Match (0 the first time); `copy` copies the tenant-wide ones."""
+    view = await sites.set_mode(
+        session,
+        subject,
+        site_id,
+        body.mode,
+        expected_version=version,
+        source=source_of(request),
+    )
+    set_etag(response, view.version)
+    return _site_out(view)
+
+
+# --- breach reasons and the escalation-message switch (REQ-SLA-021, -026) --------------------
+
+
+class SlaBreachReasonOut(BaseModel):
+    """One breach reason (labels per language); a disabled one still names old records'."""
+
+    id: uuid.UUID
+    labels: dict[str, str]
+    enabled: bool
+    position: int
+    version: int
+
+
+class SlaBreachReasonIn(BaseModel):
+    """A new reason (English at least)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    labels: dict[str, str]
+    enabled: bool = True
+
+
+class SlaBreachReasonPatch(BaseModel):
+    """What to change; a reason is disabled, never deleted (AC2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    labels: dict[str, str] | None = None
+    enabled: bool | None = None
+    position: int | None = Field(default=None, ge=0, le=1000)
+
+
+class SlaTenantSettingsOut(BaseModel):
+    """Tenant-wide SLA settings: ask for breach reasons; the escalation-message switch."""
+
+    ask_breach_reason: bool = Field(description="REQ-SLA-021: off by default.")
+    escalations_paused_until: datetime | None = Field(
+        description="REQ-SLA-026: messages paused until then (ends on its own); null: on."
+    )
+    escalations_pause_reason: str | None
+    escalations_paused_by: uuid.UUID | None
+    version: int
+
+
+class SlaTenantSettingsPatch(BaseModel):
+    """What to change. Pausing needs a reason and an end time within 30 days; null resumes."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ask_breach_reason: bool | None = None
+    escalations_paused_until: datetime | None = None
+    escalations_pause_reason: str | None = Field(default=None, max_length=500)
+
+
+class SlaRecordBreachReasonIn(BaseModel):
+    """The reason for a record's breach (an enabled one)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason_id: uuid.UUID
+
+
+def _reason_out(row: Any) -> SlaBreachReasonOut:  # noqa: ANN401 - the ORM row
+    return SlaBreachReasonOut(
+        id=row.id,
+        labels=dict(row.labels),
+        enabled=row.enabled,
+        position=row.position,
+        version=row.version,
+    )
+
+
+def _tenant_settings_out(row: Any) -> SlaTenantSettingsOut:  # noqa: ANN401 - the ORM row
+    return SlaTenantSettingsOut(
+        ask_breach_reason=bool(row.ask_breach_reason),
+        escalations_paused_until=row.escalations_paused_until,
+        escalations_pause_reason=row.escalations_pause_reason,
+        escalations_paused_by=row.escalations_paused_by,
+        version=row.version or 0,
+    )
+
+
+@router.get("/breach-reasons", summary="Breach reasons")
+async def list_breach_reasons(session: TenantSession, subject: Viewer) -> list[SlaBreachReasonOut]:
+    """In order; disabled ones too (they name old records' reasons)."""
+    return [_reason_out(r) for r in await breach.reasons(session, subject)]
+
+
+@router.post(
+    "/breach-reasons",
+    summary="Add a breach reason",
+    status_code=status.HTTP_201_CREATED,
+    response_model=SlaBreachReasonOut,
+    dependencies=[audited("sla.breach_reason_added", object_type="sla_breach_reason")],
+)
+async def add_breach_reason(
+    body: SlaBreachReasonIn, session: TenantSession, subject: Viewer, idempotency: Idempotency
+) -> Response:
+    """Needs `sla.manage`; Idempotency-Key."""
+
+    async def run() -> Created:
+        row = await breach.add_reason(session, subject, body.model_dump())
+        return Created(body=_reason_out(row), headers={"ETag": f'"{row.version}"'})
+
+    return await idempotency.run(body, run, status_code=status.HTTP_201_CREATED)
+
+
+@router.patch(
+    "/breach-reasons/{reason_id}",
+    summary="Change a breach reason",
+    responses=CONFLICT,
+    dependencies=[
+        audited(
+            "sla.breach_reason_changed", object_type="sla_breach_reason", object_param="reason_id"
+        )
+    ],
+)
+async def change_breach_reason(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    reason_id: uuid.UUID,
+    body: SlaBreachReasonPatch,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: Viewer,
+    response: Response,
+) -> SlaBreachReasonOut:
+    """Needs `sla.manage` and If-Match."""
+    row = await breach.change_reason(
+        session,
+        subject,
+        reason_id,
+        body.model_dump(exclude_unset=True),
+        expected_version=version,
+    )
+    set_etag(response, row.version)
+    return _reason_out(row)
+
+
+@router.get("/settings", summary="Tenant-wide SLA settings")
+async def get_tenant_settings(
+    session: TenantSession, subject: Viewer, response: Response
+) -> SlaTenantSettingsOut:
+    """Breach reasons asked or not; the escalation-message switch (version 0: never saved)."""
+    del subject
+    row = await breach.settings(session)
+    set_etag(response, row.version or 0)
+    return _tenant_settings_out(row)
+
+
+@router.patch(
+    "/settings",
+    summary="Change the tenant-wide SLA settings",
+    responses=CONFLICT,
+)
+async def change_tenant_settings(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    body: SlaTenantSettingsPatch,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: Viewer,
+    response: Response,
+    note: Annotated[AuditNote, audited("sla.tenant_settings_changed", object_type="sla_settings")],
+) -> SlaTenantSettingsOut:
+    """Needs `sla.manage` and If-Match. Pausing or resuming messages is audited with its reason."""
+    sent = body.model_dump(exclude_unset=True)
+    row = await breach.change_settings(
+        session, subject, sent, expected_version=version, now=datetime.now(UTC)
+    )
+    note.details = {
+        "changed_fields": sorted(sent),
+        **(
+            {"escalations_pause_reason": row.escalations_pause_reason}
+            if "escalations_paused_until" in sent
+            else {}
+        ),
+    }
+    set_etag(response, row.version)
+    return _tenant_settings_out(row)

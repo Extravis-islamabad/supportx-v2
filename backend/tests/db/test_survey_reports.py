@@ -129,6 +129,47 @@ async def test_response_rate_counts_real_sendings_named_by_survey(world: World) 
     assert body["names"]["survey"][str(definition)].startswith("After closure")
 
 
+async def test_req_rpt_018_the_response_rate_is_answered_over_sent_per_survey(world: World) -> None:
+    """REQ-RPT-018 AC1: responses divided by surveys sent, in the period, per survey; test
+    sendings never count. AC2 (results by technician) is a decided deviation: D-199, no survey
+    source names a person (Haider, 2026-11-30)."""
+    a = world.a
+    definition = await _seed(world, a)  # two real sendings, one answered; one test sending
+    viewer = await _viewer(world, a, "all")
+    ran = await _run(
+        world, a, viewer, INVITE, measures=["response_rate", "count"],
+        group_by=[{"field": "survey"}],
+    )  # fmt: skip
+    assert ran.status_code == 200, ran.text
+    [row] = ran.json()["rows"]
+    assert row["keys"] == [str(definition)]
+    rate, sent = row["values"]
+    assert round(float(rate), 2) == 50.0  # one answered of two sent, in percent
+    assert sent == 2  # the test sending is left out
+
+
+async def test_req_rpt_018_an_anonymous_survey_s_rate_below_the_minimum_is_withheld(
+    world: World,
+) -> None:
+    """The coordinator's condition (D-199): a rate never shows whether one person answered. An
+    anonymous survey's group below the tenant's minimum, grouped below the survey (by the record
+    type; no source can group by a person, their department or site), is withheld, totals too."""
+    b = world.b
+    viewer = await _viewer(world, b, "all")
+    await _minimum(world, b, 3)
+    survey = await _anonymous(world, b, ["portal"] * 2)  # two answers: below the minimum of 3
+    ran = await _run(
+        world, b, viewer, INVITE, measures=["response_rate", "count"],
+        filter={"field": "survey", "op": "eq", "value": str(survey)},
+        group_by=[{"field": "record_type"}],
+    )  # fmt: skip
+    assert ran.status_code == 200, ran.text
+    body = ran.json()
+    assert body["rows"] == []  # the incident group's rate is not shown
+    assert (body["withheld_groups"], body["totals_withheld"]) == (1, True)
+    assert body["totals"] == [None, None]  # nor the totals, which would give it away
+
+
 async def test_levels_and_answers_group_within_their_survey_and_are_named(world: World) -> None:
     a = world.a
     definition = await _seed(world, a)

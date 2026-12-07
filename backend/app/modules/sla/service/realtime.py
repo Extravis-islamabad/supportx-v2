@@ -19,6 +19,8 @@ def _ids(envelope: EventEnvelope) -> tuple[str, ...]:
         payload.get("calendar_id"),
         payload.get("list_id"),
         payload.get("policy_id"),
+        payload.get("reason_id"),
+        payload.get("site_id"),
         *payload.get("calendar_ids", []),
     ]
     return tuple(dict.fromkeys(str(i) for i in found if i))
@@ -42,6 +44,10 @@ ROUTES = [
             "sla.policy.deleted",
             "sla.policies.reordered",
             "sla.settings.saved",
+            # WP-048a S1: the screens and the admins' banner follow these at once (rule c).
+            "sla.breach_reason.saved",
+            "sla.tenant_settings.saved",
+            "sla.site_mode.saved",
         ),
         _changed,
     )
