@@ -167,18 +167,26 @@ describe('client conventions', () => {
       new DOMException('The operation timed out.', 'TimeoutError'),
       new TypeError('Failed to fetch'), // the browser's own shape for no network
     ]) {
+      // Each fake is restored even when an assertion fails, so one failing case never leaves
+      // a fake fetch installed for the tests after it (lane B, #793).
       const fake = fakeApi({
         'GET /api/v1/health': () => Promise.reject(thrown),
       });
-      const error = (await call(api.GET('/api/v1/health')).catch((e: unknown) => e)) as ApiError;
-      expect(error).toBeInstanceOf(ApiError);
-      expect(error.kind).toBe('network');
-      expect(currentConnectivity()).toBe('offline');
-      fake.restore();
+      try {
+        const error = (await call(api.GET('/api/v1/health')).catch((e: unknown) => e)) as ApiError;
+        expect(error).toBeInstanceOf(ApiError);
+        expect(error.kind).toBe('network');
+        expect(currentConnectivity()).toBe('offline');
+      } finally {
+        fake.restore();
+      }
       // Back online for the next case: a success reports it.
       const ok = fakeApi({ 'GET /api/v1/health': { body: { status: 'ok', version: '1' } } });
-      await call(api.GET('/api/v1/health'));
-      ok.restore();
+      try {
+        await call(api.GET('/api/v1/health'));
+      } finally {
+        ok.restore();
+      }
     }
   });
 

@@ -1,0 +1,109 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// ECharts itself needs a canvas; a stand-in does what matters here: it resizes when asked and,
+// like ECharts' aria component, writes role="img" on its container at every setOption.
+const fake = vi.hoisted(() => ({
+  resize: vi.fn(),
+  dispose: vi.fn(),
+  setOption: vi.fn(),
+  disposed: false,
+}));
+
+vi.mock('echarts/core', () => ({
+  use: () => undefined,
+  init: (dom: HTMLElement) => ({
+    on: () => undefined,
+    resize: fake.resize,
+    dispose: () => {
+      fake.disposed = true;
+      fake.dispose();
+    },
+    isDisposed: () => fake.disposed,
+    dispatchAction: () => undefined,
+    setOption: (option: unknown) => {
+      fake.setOption(option);
+      dom.setAttribute('role', 'img');
+    },
+  }),
+}));
+
+const { Chart } = await import('./Chart');
+
+class FakeObserver {
+  static last: FakeObserver | null = null;
+  observed: Element[] = [];
+  disconnected = false;
+  constructor(readonly callback: () => void) {
+    FakeObserver.last = this;
+  }
+  observe(element: Element) {
+    this.observed.push(element);
+  }
+  disconnect() {
+    this.disconnected = true;
+  }
+}
+
+beforeEach(() => {
+  fake.resize.mockClear();
+  fake.setOption.mockClear();
+  fake.disposed = false;
+  FakeObserver.last = null;
+  vi.stubGlobal('ResizeObserver', FakeObserver);
+  vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
+    queueMicrotask(() => {
+      run(0);
+    });
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', () => undefined);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const option = { xAxis: { type: 'category', data: ['a', 'b'] }, series: [{ type: 'bar' }] };
+
+describe('Chart', () => {
+  it('follows its own box, once per frame, and lets go on unmount (F1)', async () => {
+    const { unmount } = render(<Chart option={option} ariaLabel="Tickets" />);
+    const observer = FakeObserver.last;
+    expect(observer?.observed).toEqual([screen.getByTestId('chart')]);
+    await act(async () => {
+      observer?.callback(); // the card grew in edit mode, the window did not
+      observer?.callback(); // several changes in one frame…
+      await Promise.resolve();
+    });
+    expect(fake.resize).toHaveBeenCalledTimes(1); // …one resize
+    unmount();
+    expect(observer?.disconnected).toBe(true);
+  });
+
+  it('keeps a keyboard chart an application after every option update (F2)', () => {
+    const points = ['a: 1', 'b: 2'];
+    const { rerender } = render(
+      <Chart option={option} ariaLabel="Tickets" points={points} roleDescription="chart" />,
+    );
+    const chart = screen.getByTestId('chart');
+    expect(chart.getAttribute('role')).toBe('application');
+    rerender(
+      <Chart
+        option={{ ...option, series: [{ type: 'line' }] }}
+        ariaLabel="Tickets"
+        points={points}
+        roleDescription="chart"
+      />,
+    );
+    expect(fake.setOption).toHaveBeenCalledTimes(2);
+    expect(chart.getAttribute('role')).toBe('application');
+  });
+
+  it('leaves a chart with nothing to reach an image', () => {
+    render(<Chart option={option} ariaLabel="Tickets" />);
+    expect(screen.getByTestId('chart').getAttribute('role')).toBe('img');
+  });
+});

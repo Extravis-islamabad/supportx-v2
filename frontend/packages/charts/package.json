@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Apache ECharts wrapper that follows the app theme (light/dark/high contrast) and RTL (architecture.md \u00a79.6).",
+  "description": "Apache ECharts wrapper that follows the app theme (light/dark/high contrast) and RTL (architecture.md §9.6).",
   "exports": {
     ".": "./src/index.ts"
   },
@@ -12,10 +12,15 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "typescript": "catalog:",
-    "antd": "catalog:",
-    "react": "catalog:",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
     "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "antd": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "dependencies": {
