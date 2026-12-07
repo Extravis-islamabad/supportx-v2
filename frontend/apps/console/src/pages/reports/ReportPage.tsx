@@ -275,7 +275,7 @@ function ReportView({ latest }: { latest: Base }) {
   const toRun = useDebounced(definition, RUN_DELAY_MS);
   const run = useReportRun(toRun, problems.size === 0);
   const result = run.data;
-  const words = useReportWords(result);
+  const words = useReportWords(result, base.definition.entity);
   // A run the server refused (time limit, queue full) is a notice here; a failure (an outage, a
   // server error) is the app's error toast with its reference, once (D-105).
   const refused = run.error instanceof ApiError && run.error.isRefusal;
@@ -718,7 +718,7 @@ function Header({
   const t = useLabels();
   const isolate = useIsolate();
   const navigate = useNavigate();
-  const words = useReportWords(result);
+  const words = useReportWords(result, base.definition.entity);
   const star = useStarReport();
   const library = useReportLibrary();
   const starred = library.data?.favourites.includes(base.ref) ?? false;
@@ -932,7 +932,8 @@ export function Results({
                 <Typography.Text strong>{t('reports.subtotal')}</Typography.Text>
               )
             ) : (
-              words.key(g, row.keys[gi])
+              // dir="auto": a name (TEXT) reads in its own direction in either layout.
+              <bdi dir="auto">{words.key(g, row.keys[gi])}</bdi>
             ),
         })),
         ...measures.map((m, mi) => ({

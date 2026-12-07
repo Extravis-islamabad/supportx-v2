@@ -118,8 +118,8 @@ class Namer:
             return plain_label(key, self.language) if has_label(key) else None
         if dimension.kind == DimensionKind.BOOLEAN:
             return plain_label("filter.yes" if value is True else "filter.no", self.language)
-        if dimension.kind == DimensionKind.NUMBER:
-            return str(value)
+        if dimension.kind in (DimensionKind.NUMBER, DimensionKind.TEXT):
+            return str(value)  # TEXT: a name is its own words (ADR-056; lane B's S6 guard 1)
         if dimension.kind == DimensionKind.DATETIME:
             return value.isoformat() if isinstance(value, datetime | date) else str(value)
         kind = self._kind(field, dimension) or ""

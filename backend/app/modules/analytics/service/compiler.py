@@ -45,6 +45,7 @@ from app.modules.analytics.domain.definition import (
     ResultOrder,
 )
 from app.modules.analytics.domain.measures import FLOW, MeasureKind, MeasureSpec, measures_of
+from app.modules.analytics.service.related import relation_of, with_joins
 from app.shared.api.filters import FieldType, compile_filter
 from app.shared.reporting import Dimension, DimensionKind, ReportingSource
 
@@ -321,7 +322,9 @@ def check_people(definition: ReportDefinition, source: ReportingSource) -> Repor
     Raises 403 `people_measures_not_permitted` otherwise, which the report library and the
     widget catalogue read as "not available to you" and leave the report out.
     """
-    persons = frozenset(name for name, dim in source.dimensions.items() if dim.is_person)
+    persons = source.persons | frozenset(
+        name for name, dim in source.dimensions.items() if dim.is_person
+    )
     access = source.people
     found = people.verdict(
         entity=source.entity,
@@ -635,6 +638,8 @@ def compile_report(
     if definition.entity != source.entity:  # the caller picked the source by entity
         _invalid("entity", "unknown_entity")
     check_withheld(definition, source)
+    # ADR-056: the relations this definition names, LEFT-joined on the owner's visible rows.
+    source = with_joins(source, named_fields(definition))
     check_matrix(definition)
     check_whole_weeks(definition, source)
     source = check_people(definition, source)
@@ -797,6 +802,10 @@ def drill_filter(
     if any(group.bucket in CYCLIC_BUCKETS for group in groups):
         # An hour of any day, a weekday of any week: the list's filter has no words for it
         # (S4 option B). Such a row drills to the report's own records by its cell instead.
+        return None
+    if any(relation_of(group.field) is not None for group in groups):
+        # A related record's field (ADR-056): the entity's list cannot filter by it, so the row
+        # drills to the report's own records by its cell, as the hours do (lane B's B3).
         return None
     parts: list[Any] = []
     base = drill_all(definition)

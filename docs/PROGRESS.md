@@ -4480,6 +4480,17 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
   filter left without a value, or the server's own reason for refusing the definition (a busy
   queue or a slow run never blocks saving). The 1M-incident 2 s target stays with RPT-066's k6
   run on the seeded perf DB.
+- S6a (2026-12-07, lane C; REQ-RPT-025 AC1, ADR-056; plan approved by the coordinator, lane B
+  blocks): related records' fields in reports, one hop ("requester.name", "group.id",
+  "department.site_id"). Analytics widens every source (the one place each path takes it) with
+  what the owners' projections offer the viewer, and LEFT-joins a relation only when a definition
+  names it, on the owner's `visible_rows`: a related row the viewer may not see reads exactly as
+  none (the "Not set" bucket, never found by a filter). A field the owner withholds (D-180 masked
+  names, ADR-047) is refused as not permitted; a deeper path is unknown. Person relations count in
+  DSH-040's per-person check. A related grouping drills by its cell. New `DimensionKind.TEXT`
+  (a name shown as it is; an allow-list test keeps codes out). The builder names them "Requester:
+  Name". S6b next: measures per record over MANY relations (tasks, CIs, assets); "one row per
+  task" waits for a task source.
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

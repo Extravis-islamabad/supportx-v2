@@ -1414,3 +1414,76 @@ describe('Reports › grouped by catalog item', () => {
     expect(table.textContent).toContain('قيمة غير معروفة');
   });
 });
+
+// Reports S6a (ADR-056): a related record's field, grouped. The column says whose field it is,
+// and a name (TEXT) is shown as it is, in its own direction, never as an unknown code.
+describe('Reports › grouped by a related field', () => {
+  afterEach(() => {
+    restore();
+  });
+  const NAME_GROUP = {
+    field: 'requester.name',
+    kind: 'text',
+    label_prefix: null,
+    reference: null,
+    bucket: null,
+  };
+  const BY_REQUESTER = {
+    ...RESULT,
+    groups: [NAME_GROUP],
+    rows: [
+      { keys: ['سارة أحمد'], values: [3], drill: null },
+      { keys: ['Sam Lee'], values: [2], drill: null },
+      { keys: [null], values: [1], drill: null },
+    ],
+    totals: [6],
+  };
+  const RELATED = {
+    'POST /api/v1/reports/run': { body: BY_REQUESTER },
+    'GET /api/v1/reports/entities/incident': {
+      body: {
+        ...ENTITY,
+        fields: [
+          ...ENTITY.fields,
+          {
+            name: 'requester.name',
+            type: 'string',
+            values: [],
+            multiple: false,
+            dimension: NAME_GROUP,
+            relation_label: 'relation.requester',
+            field_label: 'report_field.name',
+          },
+        ],
+      },
+    },
+  };
+
+  beforeEach(() => {
+    window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
+  });
+
+  it('names the column by its relation and shows each name as it is', async () => {
+    api({ me: fakeSession(), routes: routes(RELATED) });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain('Requester: Name');
+    });
+    expect(table.textContent).toContain('Sam Lee');
+    expect(table.textContent).toContain('Not set'); // no requester, or one this viewer may not see
+    expect(table.textContent).not.toContain('Unknown value');
+  });
+
+  it('keeps an Arabic name in its own direction (RTL)', async () => {
+    api({ me: fakeSession({ locale: 'ar' }), routes: routes(RELATED) });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain('سارة أحمد');
+    });
+    const name = [...table.querySelectorAll('bdi')].find((b) => b.textContent === 'سارة أحمد');
+    expect(name?.getAttribute('dir')).toBe('auto');
+    expect(table.textContent).toContain('Sam Lee');
+  });
+});

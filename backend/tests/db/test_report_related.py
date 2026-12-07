@@ -1,0 +1,182 @@
+"""Reports S6a through the real incident source and projections (ADR-056, REQ-RPT-025 AC1).
+
+An incident report by its requester's name or its group's fields: the LEFT JOIN on the owner's
+view never multiplies incidents (lane B's B1), and a related row the viewer may not see reads as
+no related row at all. It groups into the same "None" bucket, a filter for its value finds
+nothing, `is_null` finds it with the truly empty ones, and the base row still counts (the
+coordinator's conditions 1 and 2, lane B's B5). Its cell lists exactly its records (B3).
+"""
+
+import uuid
+from collections.abc import AsyncIterator, Mapping
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from sqlalchemy import ColumnElement, FromClause
+
+from app.core.database import SESSION_TENANT_KEY
+from app.core.errors import PermissionDenied
+from app.core.tenancy import TenantContext
+from app.modules.analytics.domain.definition import ReportDefinition
+from app.modules.analytics.service.compiler import compile_report
+from app.modules.analytics.service.runner import resolve_provider
+from app.shared.reporting import (
+    ProjectionField,
+    ReportProjection,
+    projection_for,
+    register_projection,
+    unregister_projection,
+)
+from tests.db import test_reports_api
+from tests.db.test_incidents_api import CONSOLE, World
+
+pytestmark = pytest.mark.db
+world = test_reports_api.world
+reports = test_reports_api.reports
+ran = test_reports_api.ran
+run = test_reports_api.run
+
+
+async def _seed(world: World) -> None:
+    """Org A: two incidents in GA, one in GB, one with no group; org B's never counts."""
+    a = world.a
+    await world.create(a, a.admin, group_id=str(a.ga))
+    await world.create(a, a.admin, group_id=str(a.ga), requester_id=str(a.requester2))
+    await world.create(a, a.admin, group_id=str(a.gb), requester_id=str(a.requester2))
+    await world.create(a, a.admin)
+    await world.create(world.b, world.b.admin, group_id=str(world.b.ga))
+
+
+async def _group_name(world: World, group: uuid.UUID) -> str:
+    rows = await world.sql("SELECT name FROM support_groups WHERE id = $1", group)
+    return str(rows[0]["name"])
+
+
+class _Hiding:
+    """The real group projection, with one group the viewer may not see (a narrowed scope)."""
+
+    def __init__(self, inner: ReportProjection, hidden: uuid.UUID) -> None:
+        self.inner = inner
+        self.hidden = hidden
+        self.name = inner.name
+        self.key = inner.key
+
+    @property
+    def view(self) -> FromClause:
+        return self.inner.view
+
+    @property
+    def fields(self) -> Mapping[str, ProjectionField]:
+        return self.inner.fields
+
+    async def visible_fields(self, session: Any, subject: Any) -> frozenset[str]:  # noqa: ANN401 - the port
+        return await self.inner.visible_fields(session, subject)
+
+    async def visible_rows(self, session: Any, subject: Any) -> ColumnElement[bool]:  # noqa: ANN401 - the port
+        del session, subject
+        return self.view.c.id != self.hidden
+
+
+@pytest.fixture
+async def hiding_ga(reports: World) -> AsyncIterator[World]:
+    real = projection_for("organization.group")
+    unregister_projection(real.name)
+    register_projection(_Hiding(real, reports.a.ga))
+    yield reports
+    unregister_projection(real.name)
+    register_projection(real)
+
+
+async def test_a_related_grouping_never_multiplies_incidents(reports: World) -> None:
+    world, a = reports, reports.a
+    await _seed(world)
+    plain = await ran(world, a, a.admin)
+    by_name = await ran(world, a, a.admin, group_by=[{"field": "requester.name"}])
+    by_group = await ran(world, a, a.admin, group_by=[{"field": "group.id"}])
+    assert plain["totals"] == by_name["totals"] == by_group["totals"] == [4]
+    assert sum(r["values"][0] for r in by_name["rows"]) == 4
+    assert sum(r["values"][0] for r in by_group["rows"]) == 4
+    counts = {r["keys"][0]: r["values"][0] for r in by_group["rows"]}
+    assert counts == {str(a.ga): 2, str(a.gb): 1, None: 1}
+    # The requester's name is shown as it is (TEXT), never as an unknown code.
+    assert all(isinstance(r["keys"][0], str) for r in by_name["rows"])
+
+
+async def test_a_hidden_related_row_reads_as_none_and_its_value_is_never_found(
+    hiding_ga: World,
+) -> None:
+    world, a = hiding_ga, hiding_ga.a
+    await _seed(world)
+    by_group = await ran(world, a, a.admin, group_by=[{"field": "group.id"}])
+    counts = {r["keys"][0]: r["values"][0] for r in by_group["rows"]}
+    # GA's two incidents still count, in the one "None" bucket with the truly ungrouped one.
+    assert counts == {str(a.gb): 1, None: 3}
+    assert by_group["totals"] == [4]
+    ga = await _group_name(world, a.ga)
+    found = await ran(world, a, a.admin, filter={"field": "group.name", "op": "eq", "value": ga})
+    assert found["totals"] == [0]  # filtering for the hidden value finds nothing
+    empty = await ran(world, a, a.admin, filter={"field": "group.name", "op": "is_null"})
+    assert empty["totals"] == [3]  # hidden and empty alike: is_null tells them apart never
+    gb = await _group_name(world, a.gb)
+    seen = await ran(world, a, a.admin, filter={"field": "group.name", "op": "eq", "value": gb})
+    assert seen["totals"] == [1]
+
+
+async def test_a_related_cell_lists_exactly_its_records(hiding_ga: World) -> None:
+    world, a = hiding_ga, hiding_ga.a
+    await _seed(world)
+    definition = {"entity": "incident", "group_by": [{"field": "group.id"}]}
+    result = await ran(world, a, a.admin, group_by=definition["group_by"])
+    assert all(r["drill"] is None for r in result["rows"])  # no list filter: by cell (B3)
+    for cell, expected in (([None], 3), ([str(a.gb)], 1), ([str(a.ga)], 0)):
+        response = await world.call(
+            "POST",
+            "/reports/records",
+            a,
+            a.admin,
+            json={"definition": definition, "language": "en", "cell": cell},
+            headers=CONSOLE,
+        )
+        assert response.status_code == 200, response.text
+        assert response.json()["total"] == expected, cell
+
+
+async def test_refused_one_hop_and_the_builder_lists_what_is_offered(reports: World) -> None:
+    world, a = reports, reports.a
+    for deeper in ("department.site.name", "requester.department.site_id", "group.nothing"):
+        response = await run(world, a, a.admin, group_by=[{"field": deeper}])
+        assert response.status_code == 422, (deeper, response.text)
+    listed = await world.call("GET", "/reports/entities/incident", a, a.admin, headers=CONSOLE)
+    assert listed.status_code == 200, listed.text
+    fields = {f["name"]: f for f in listed.json()["fields"]}
+    assert fields["requester.name"]["relation_label"] == "relation.requester"
+    assert fields["requester.name"]["field_label"] == "report_field.name"
+    assert fields["requester.name"]["dimension"]["kind"] == "text"
+    assert fields["department.site_id"]["dimension"]["reference"] == "site"
+    assert fields["priority"]["relation_label"] is None
+
+
+async def test_d180_masked_names_are_refused_as_not_permitted(reports: World) -> None:
+    """B2: under a support grant that masks names, `requester.name` is the owner's no.
+
+    Every path (run, records, export, schedule, widget) takes its source from the same
+    `_WithPeople.source`, so the refusal is the compile's: shown here on the real incident
+    source and person projection, with the request's context marked as masking names.
+    """
+    world, a = reports, reports.a
+    policy = world.app.state.policy
+    masked = TenantContext(a.tenant, a.admin, mask_names=True)
+    async with policy.database.tenant_session(TenantContext(a.tenant)) as session:
+        subject = await policy.compile(session, a.tenant, a.admin)
+    async with policy.database.tenant_session(masked) as session:
+        session.info[SESSION_TENANT_KEY] = masked
+        source = await resolve_provider("incident", subject).source(session, subject)
+    assert "requester.name" in source.withheld
+    assert "requester.name" not in source.fields.fields
+    definition = ReportDefinition.model_validate(
+        {"entity": "incident", "group_by": [{"field": "requester.name"}]}
+    )
+    with pytest.raises(PermissionDenied) as refused:
+        compile_report(definition, source, now=datetime.now(UTC), zone="UTC")
+    assert refused.value.instance_code == "field_not_permitted"

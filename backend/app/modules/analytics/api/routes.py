@@ -34,7 +34,7 @@ from app.modules.analytics.domain.builtin import BUILTIN_REPORTS
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.schedule import Frequency
 from app.modules.analytics.infra.models import ReportExport, ReportSchedule, ReportSettings
-from app.modules.analytics.service import capabilities, exports, library, schedules
+from app.modules.analytics.service import capabilities, exports, library, related, schedules
 from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import available_measures, compile_report
 from app.modules.analytics.service.dashboards import for_viewer
@@ -299,6 +299,10 @@ class ReportFieldOut(BaseModel):
     values: list[str]
     multiple: bool
     dimension: ReportGroupOut | None
+    # A related record's field (ADR-056): its relation's label key ("relation.requester") and its
+    # own ("report_field.name"), so the builder shows "Requester > Name". None for the record's own.
+    relation_label: str | None = None
+    field_label: str | None = None
 
 
 class ReportEntityOut(BaseModel):
@@ -587,9 +591,12 @@ async def entity_fields(
         if not spec.filterable:
             continue
         dimension = source.dimensions.get(name)
+        labels = related.related_labels(source, name)
         fields.append(
             ReportFieldOut(
                 name=name,
+                relation_label=labels[0] if labels else None,
+                field_label=labels[1] if labels else None,
                 type=_field_type(spec.type),
                 values=sorted(spec.values),
                 multiple=spec.array,
