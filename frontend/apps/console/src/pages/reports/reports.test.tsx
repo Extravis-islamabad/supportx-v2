@@ -842,6 +842,111 @@ describe('Reports', () => {
       expect(screen.queryByTestId('report-periods-capped')).toBeNull();
     });
 
+    describe('RPT-033: the matrix (S4a)', () => {
+      const STATE_GROUP = {
+        ...PRIORITY_GROUP,
+        field: 'status_category',
+        label_prefix: 'status_category',
+      };
+      const cellDrill = {
+        and: [
+          OPEN,
+          { field: 'priority', op: 'eq', value: 'p1' },
+          { field: 'status_category', op: 'eq', value: 'open' },
+        ],
+      };
+      const MATRIX = {
+        ...RESULT,
+        groups: [PRIORITY_GROUP, STATE_GROUP],
+        rows: [
+          { keys: ['p1', 'open'], values: [5], drill: cellDrill },
+          { keys: ['p3', 'paused'], values: [2], drill: null },
+        ],
+        totals: [7],
+        subtotals: [
+          { keys: ['p1'], values: [5], drill: null },
+          { keys: ['p3'], values: [2], drill: null },
+        ],
+        column_totals: [
+          { keys: ['open'], values: [5], drill: null },
+          { keys: ['paused'], values: [2], drill: null },
+        ],
+        matrix_rows: ['p1', 'p3'],
+        matrix_columns: ['open', 'paused'],
+        matrix_empty: [0],
+      };
+      const matrixRoutes = (body: unknown) =>
+        routes({
+          'GET /api/v1/reports/library': {
+            body: {
+              builtin: [
+                {
+                  ...BUILTIN,
+                  definition: {
+                    ...BUILTIN.definition,
+                    group_by: [
+                      { field: 'priority', bucket: null },
+                      { field: 'status_category', bucket: null },
+                    ],
+                    chart: 'matrix',
+                    order: 'key',
+                  },
+                },
+              ],
+              folders: [],
+              reports: [],
+              favourites: [],
+            },
+          },
+          'POST /api/v1/reports/run': { body },
+          'GET /api/v1/incidents': { body: { ...EMPTY_LIST, estimated_total: 5, people: [] } },
+        });
+
+      it('rows by the first grouping, columns by the second, totals both ways; a cell opens its records', async () => {
+        const fake = api({ routes: matrixRoutes(MATRIX) });
+        render(<App />);
+        const grid = await screen.findByTestId('report-matrix');
+        expect(within(grid).getByText('P1 – Critical')).toBeDefined();
+        expect(grid.textContent).not.toMatch(/\bp1\b|\bpaused\b/);
+        const cells = within(grid).getAllByTestId('matrix-cell-0');
+        expect(cells.map((c) => c.textContent)).toEqual(['5', '0']); // p3 has no open ones: 0
+        expect(within(grid).getByTestId('matrix-grand-total').textContent).toBe('7');
+        expect(within(grid).getByTestId('matrix-column-totals').textContent).toContain('5');
+        expect(screen.queryByTestId('report-view')).toBeNull(); // no chart to switch to
+        const first = cells[0];
+        if (first === undefined) throw new Error('no first cell');
+        fireEvent.click(first);
+        await screen.findByTestId('report-drill');
+        const drill = listCalls(fake, '/api/v1/incidents').at(-1);
+        expect(JSON.parse(drill?.url.searchParams.get('filter') ?? 'null')).toEqual(cellDrill);
+      });
+
+      it('D-199: a withheld cell leaves every total blank, and an empty cell blank, never 0', async () => {
+        const withheld = {
+          ...MATRIX,
+          rows: [MATRIX.rows[0]],
+          totals: [null],
+          subtotals: [],
+          column_totals: [],
+          minimum_group: 5,
+          withheld_groups: 1,
+          totals_withheld: true,
+          matrix_empty: [null],
+        };
+        api({ routes: matrixRoutes(withheld) });
+        render(<App />);
+        const grid = await screen.findByTestId('report-matrix');
+        const blank = within(grid).getByTestId('matrix-grand-total').textContent;
+        expect(blank).not.toMatch(/\d/);
+        for (const total of within(grid).getAllByTestId('matrix-row-total')) {
+          expect(total.textContent).not.toMatch(/\d/);
+        }
+        // p3 × open: not returned on anonymous results, so it may be withheld: never "0".
+        expect(within(grid).getAllByTestId('matrix-cell-0')[1]?.textContent).not.toBe('0');
+        expect(screen.getByTestId('report-withheld')).toBeDefined();
+      });
+    });
+
     it('BUG-04: values inside Arabic text are isolated, so numbers keep their place', async () => {
       api({ me: ARABIC, routes: routes() });
       render(<App />);

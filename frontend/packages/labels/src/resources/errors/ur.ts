@@ -723,6 +723,13 @@ export const ur: LabelResource = {
   'errors.field.mapping_not_found': 'وہ گروپ میپنگ اب موجود نہیں۔',
   'errors.field.mapping_source_not_found': 'وہ ڈائریکٹری یا سنگل سائن آن سیٹ اپ اب موجود نہیں۔',
   'errors.field.matrix_incomplete': 'اثر اور فوریت کے ہر جوڑے کو ترجیح درکار ہے۔',
+  'errors.field.matrix_needs_two_groupings':
+    'میٹرکس کو دو گروپ بندیاں درکار ہیں: ایک قطاروں کے لیے اور ایک کالموں کے لیے۔',
+  'errors.field.matrix_no_limit':
+    'میٹرکس ہر قطار اور کالم دکھاتا ہے، اس لیے صرف سب سے اوپر والے نہیں رکھ سکتا۔',
+  'errors.field.matrix_not_for_flow': 'فلو رپورٹ کو میٹرکس کے طور پر نہیں دکھایا جا سکتا۔',
+  'errors.field.matrix_too_wide':
+    'میٹرکس زیادہ سے زیادہ {{max}} کالم دکھاتا ہے۔ قطاریں اور کالم بدلیں، یا فلٹر محدود کریں۔',
   'errors.field.measure_not_available': 'یہ پیمانہ ابھی دستیاب نہیں۔',
   'errors.field.message_required': 'کم از کم انگریزی میں پیغام لکھیں۔',
   'errors.field.mfa_grace_out_of_range': '{{min}} اور {{max}} دن کے درمیان رکھیں۔',

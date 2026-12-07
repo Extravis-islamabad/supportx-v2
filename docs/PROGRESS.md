@@ -4407,6 +4407,15 @@ port alone, so lane A can write the incident provider) and `feat/wp-035-reportin
 - CSV export journey added after lane B's #91 (2026-10-28): the file turns ready live and
   downloads with labels; `reports.spec.ts` 4/4 on the shared stack.
 - 1M-row volume test: GitHub workflow `report-scale.yml` (see Session 3).
+- R1 visual builder, S4a (2026-12-07, lane C, plan approved by the coordinator): the matrix view
+  (RPT-033), two groupings as rows and columns with row, column and grand totals, a date axis
+  with its empty periods, at most 24 columns. D-199: one withheld cell hides every total and an
+  empty cell is blank, not 0 (lane B blocks); the matrix inherits Haider's answer on
+  cross-report differencing (open item 56).
+  - **Post-R1 follow-up (S4 option A):** `hour_of_day` / `day_of_week` operators in the shared
+    filter DSL (with the viewer's zone), so those buckets drill to the entity's list as other
+    groupings do. R1 drills them to the report's own records view with a typed cell instead
+    (option B, S4b).
 
 ### [x] WP-027 — Search and record pickers (lane B; D-085; ADR-029; done 2026-10-26, 1 session)
 Branch `feat/wp-027-search`. REQ-INC-085.

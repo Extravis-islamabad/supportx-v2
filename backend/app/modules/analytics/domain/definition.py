@@ -20,6 +20,7 @@ MAX_MEASURES = 4
 MAX_COLUMNS = 40
 MAX_SORT = 3
 MAX_GROUP_ROWS = 500  # rows of a grouped result shown at once (Appendix A: viewer page sizes)
+MAX_MATRIX_COLUMNS = 24  # a matrix's columns (second grouping values) shown at once
 
 
 class DateBucket(StrEnum):
@@ -54,6 +55,9 @@ class ChartType(StrEnum):
     GAUGE = "gauge"
     KPI = "kpi"
     TABLE = "table"
+    # RPT-033 (S4a): two groupings as a pivot, rows by the first and columns by the second, with
+    # row, column and grand totals.
+    MATRIX = "matrix"
 
 
 class ResultOrder(StrEnum):
