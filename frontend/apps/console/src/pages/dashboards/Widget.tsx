@@ -158,11 +158,12 @@ export function Widget({
   const matrix = definition?.chart === 'matrix';
   const words = useReportWords(result);
   const title = widgetTitle(widget, t);
-  // A cell of an hour or a weekday drills by the cell, as on the report page (S4b): its row has
+  // A cell of an hour, a weekday or a related field drills by the cell, as on the report page (S4b): its row has
   // no list filter of its own. The drawer keeps the report's columns, so it needs their fields.
   const fields = useReportEntity(shown?.entity).data?.fields ?? [];
-  const cyclic =
-    result?.groups.some((g) => g.bucket === 'hour_of_day' || g.bucket === 'day_of_week') ?? false;
+  // An hour, a weekday or a related record's field (ADR-056), as the server says (lane A's #803
+  // review: one source for every screen).
+  const cyclic = result?.drill_by_cell ?? false;
   const drillRow = (row: ReportRow, rowTitle: string): Drill | null => {
     if (result === undefined || shown === null) return null;
     const count = typeof row.values[0] === 'number' ? row.values[0] : null;

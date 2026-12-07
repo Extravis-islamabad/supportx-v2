@@ -43,10 +43,9 @@ export function MatrixTable({
   const measure = result.measures[0];
   if (first === undefined || second === undefined || measure === undefined) return null;
   const empty = result.matrix_empty?.[0] ?? null;
-  // An hour or a weekday drills by its cell (S4b): a total spans cells, so it opens nothing.
-  const byCell = [first, second].some(
-    (g) => g.bucket === 'hour_of_day' || g.bucket === 'day_of_week',
-  );
+  // An hour, a weekday (S4b) or a related record's field (ADR-056) drills by its cell, as the
+  // server says: a total spans cells, so it opens nothing.
+  const byCell = result.drill_by_cell;
   const totalRow = (row: ReportRow | undefined) => (byCell ? undefined : row);
   const shown = (value: number | null | undefined) =>
     definition.percent && measure.unit === 'count'

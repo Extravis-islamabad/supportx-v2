@@ -129,6 +129,7 @@ async def test_a_related_cell_lists_exactly_its_records(hiding_ga: World) -> Non
     definition = {"entity": "incident", "group_by": [{"field": "group.id"}]}
     result = await ran(world, a, a.admin, group_by=definition["group_by"])
     assert all(r["drill"] is None for r in result["rows"])  # no list filter: by cell (B3)
+    assert result["drill_by_cell"] is True  # the screens read this (lane A's #803 review)
     for cell, expected in (([None], 3), ([str(a.gb)], 1), ([str(a.ga)], 0)):
         response = await world.call(
             "POST",

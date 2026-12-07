@@ -36,7 +36,11 @@ from app.modules.analytics.domain.schedule import Frequency
 from app.modules.analytics.infra.models import ReportExport, ReportSchedule, ReportSettings
 from app.modules.analytics.service import capabilities, exports, library, related, schedules
 from app.modules.analytics.service.anonymity import audit_anonymous_run
-from app.modules.analytics.service.compiler import available_measures, compile_report
+from app.modules.analytics.service.compiler import (
+    available_measures,
+    compile_report,
+    drills_by_cell,
+)
 from app.modules.analytics.service.dashboards import for_viewer
 from app.modules.analytics.service.jobs import storage_or_none
 from app.modules.analytics.service.naming import Namer
@@ -187,6 +191,14 @@ class ReportResultOut(BaseModel):
             "null; null for every measure on anonymous results, where a cell may be withheld)."
         ),
     )
+    drill_by_cell: bool = Field(
+        default=False,
+        description=(
+            "Rows drill to the report's own records by their cell (POST /reports/records with "
+            "`cell`), never to the entity's list: an hour or weekday grouping, or a related "
+            "record's field. Totals then open nothing."
+        ),
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -222,6 +234,7 @@ class ReportResultOut(BaseModel):
             ],
             totals=list(result.totals),
             truncated=result.truncated,
+            drill_by_cell=drills_by_cell(result.groups),
             drill_all=result.drill_all,
             minimum_group=result.minimum_group,
             withheld_groups=result.withheld_groups,

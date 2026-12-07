@@ -205,3 +205,23 @@ def test_text_dimensions_are_only_names() -> None:
         if spec.dimension is not None and spec.dimension.kind == DimensionKind.TEXT
     }
     assert found <= TEXT_ALLOWED
+
+
+async def test_the_result_says_a_related_grouping_drills_by_cell() -> None:
+    """Lane A's #803 review: the screens decide from the server, never their own list of kinds."""
+    from app.modules.analytics.service.compiler import drills_by_cell  # noqa: PLC0415
+
+    source = await _widened()
+    related = compile_report(
+        _definition(group_by=[{"field": "technician.name"}]), source, now=NOW, zone="UTC"
+    )
+    hours = compile_report(
+        _definition(group_by=[{"field": "created_at", "bucket": "hour_of_day"}]),
+        source,
+        now=NOW,
+        zone="UTC",
+    )
+    own = compile_report(_definition(group_by=[{"field": "priority"}]), source, now=NOW, zone="UTC")
+    assert drills_by_cell(related.groups)
+    assert drills_by_cell(hours.groups)
+    assert not drills_by_cell(own.groups)

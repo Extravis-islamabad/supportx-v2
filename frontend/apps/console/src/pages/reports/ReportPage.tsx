@@ -111,9 +111,11 @@ const CHARTS: ChartType[] = [
 /** The words saying why a report cannot be saved now, named by the save buttons. */
 const SAVE_BLOCKED_ID = 'report-save-blocked';
 
-/** A report grouped by an hour of the day or a weekday: its rows drill by cell (S4b). */
-const cyclic = (result: ReportResult) =>
-  result.groups.some((g) => g.bucket === 'hour_of_day' || g.bucket === 'day_of_week');
+/**
+ * Rows that drill by their cell, never by a list filter: an hour or a weekday (S4b), a related
+ * record's field (ADR-056). The server says so, so the screens never keep their own list.
+ */
+const cyclic = (result: ReportResult) => result.drill_by_cell;
 
 /** A table or a matrix: drawn as a table, so there is no chart/table switch. */
 const tabular = (chart: ChartType) => chart === 'table' || chart === 'matrix';
