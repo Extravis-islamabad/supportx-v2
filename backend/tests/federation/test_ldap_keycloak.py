@@ -253,6 +253,99 @@ async def test_a_directory_password_token_never_carries_the_sso_claim(
         await remove_ldap_federation(settings, component_id)
 
 
+def _ad_directory() -> ldap.LdapSettings:
+    """The fixture's Active Directory-style OU: AD's attributes and the account-controls mapper."""
+    return ldap.LdapSettings(
+        host="slapd",
+        port=1389,
+        security=ldap.Security.PLAIN,
+        allow_plain=True,
+        vendor=ldap.Vendor.ACTIVE_DIRECTORY,
+        bind_dn="cn=admin,dc=example,dc=org",
+        users_dn="ou=Staff,dc=example,dc=org",
+        department_from="departmentNumber",
+    )
+
+
+AISHA = "cn=Aisha Raza,ou=Staff,dc=example,dc=org"
+
+
+def _account_control(stack: Stack, value: int) -> None:
+    """Set the AD account's userAccountControl in the test directory (514 = disabled)."""
+    change = (
+        f"dn: {AISHA}\nchangetype: modify\n"
+        f"replace: userAccountControl\nuserAccountControl: {value}\n"
+    )
+    command = [
+        "docker", "exec", "-i", stack.slapd, "ldapmodify", "-x", "-H", "ldap://localhost:1389",
+        "-D", "cn=admin,dc=example,dc=org", "-w", stack.ldap_password,
+    ]  # fmt: skip
+    subprocess.run(  # noqa: S603 - the test's own container
+        command,
+        input=change,
+        text=True,
+        check=True,
+        capture_output=True,
+    )
+
+
+async def _password_sign_in(stack: Stack, username: str, password: str) -> httpx.Response:
+    async with httpx.AsyncClient() as http:
+        return await http.post(
+            f"{stack.base_url}/realms/supportx/protocol/openid-connect/token",
+            data={
+                "grant_type": "password",
+                "client_id": "supportx-quick-sign-in",
+                "client_secret": stack.quick_secret,
+                "username": username,
+                "password": password,
+                "scope": "openid",
+            },
+        )
+
+
+async def test_a_disabled_ad_account_cannot_sign_in_at_its_next_attempt(
+    settings: Settings, stack: Stack
+) -> None:
+    """REQ-SEC-012 AC1 and AC2 (and REQ-INT-064), on a throwaway Keycloak, never a real realm.
+
+    AC1: a person with an AD account signs in with their AD password (sAMAccountName, through
+    SupportX's AD component and mappers). AC2: once AD disables the account (userAccountControl
+    514), the very next attempt is refused, with no sync in between and Keycloak's default cache
+    on; enabling it again lets them back in, so it is the flag that refused them.
+    """
+    directory = _ad_directory()
+    component_id = await put_ldap_federation(
+        settings,
+        component=lambda realm: ldap.component(
+            directory, name="supportx-ad", realm_id=realm, bind_password=stack.ldap_password
+        ),
+        mappers=lambda found: ldap.mappers(directory, component_id=found),
+    )
+    try:
+        counts = await sync_ldap_federation(settings, component_id, full=True)
+        assert counts.get("added") == 1, counts
+        password = "Ad-Pass-2026!" + secrets.token_hex(4)
+        _docker(
+            "exec", stack.slapd, "ldappasswd", "-x", "-H", "ldap://localhost:1389",
+            "-D", "cn=admin,dc=example,dc=org", "-w", stack.ldap_password, "-s", password, AISHA,
+        )  # fmt: skip
+
+        signed_in = await _password_sign_in(stack, "aisha.raza", password)
+        assert signed_in.status_code == 200, signed_in.text  # AC1
+
+        _account_control(stack, 514)  # disabled in AD; no sync runs before the next attempt
+        refused = await _password_sign_in(stack, "aisha.raza", password)
+        assert refused.status_code in {400, 401}, refused.text  # AC2
+        assert refused.json().get("error") == "invalid_grant", refused.text
+
+        _account_control(stack, 512)
+        again = await _password_sign_in(stack, "aisha.raza", password)
+        assert again.status_code == 200, again.text
+    finally:
+        await remove_ldap_federation(settings, component_id)
+
+
 async def test_the_identity_account_may_not_federate(settings: Settings, stack: Stack) -> None:
     """Least privilege (D-130): only supportx-federation holds manage-realm."""
     federation = KeycloakAdmin.federation_from_settings(settings)
