@@ -119,6 +119,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/assets/held-by` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/imports` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/imports` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
+| POST | `/api/v1/assets/imports/preview` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/imports/{import_id}` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/imports/{import_id}/run` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | POST | `/api/v1/assets/labels` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |

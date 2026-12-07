@@ -1317,6 +1317,10 @@ class AssetImport(TenantEntity):
     problems: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB, server_default=text("'[]'::jsonb")
     )
+    # 0232 (REQ-AST-053 field mapping): one field key per file column, in order ("" = not
+    # imported, custom.<key> = a custom field); NULL = the file's headings name the fields.
+    # Kept an array by 0232's CHECK (the table's checks live in its migrations, as 0145's).
+    mapping: Mapped[list[str] | None] = mapped_column(JSONB(none_as_null=True))
     failure: Mapped[str | None] = mapped_column(String(50))
     failure_detail: Mapped[str | None] = mapped_column(String(100))
     checked_at: Mapped[datetime | None]
