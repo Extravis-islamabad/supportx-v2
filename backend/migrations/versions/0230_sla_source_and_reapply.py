@@ -10,7 +10,7 @@ only; the downgrade drops the columns (no data a person entered: a setting back 
 and a derived marker), but stops while any record type's setting was changed (rule 5h).
 
 Revision ID: 0230
-Revises: 0229 (S1, stacked; re-pointed onto main's head at its queue turn)
+Revises: 0236 (main's head at its queue turn; written on 0229)
 Created: 2026-12-05
 """
 
@@ -24,7 +24,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0230"
-down_revision: str | None = "0229"
+down_revision: str | None = "0236"  # main's head at its queue turn (0229 → 0236)
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
