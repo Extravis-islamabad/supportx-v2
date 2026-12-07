@@ -810,8 +810,7 @@ export const ar: LabelResource = {
   'reports.export_rows_two': 'صفّان',
   'reports.export_rows_zero': 'لا صفوف',
   'reports.export_run_at': 'تم التشغيل في {{time}}',
-  'reports.export_started':
-    'جارٍ تحضير ملفك. يمكنك متابعة العمل؛ سيظهر ضمن «تصديراتي» عند جاهزيته.',
+  'reports.export_started': 'جارٍ تحضير ملفك. يمكنك متابعة العمل؛ سيظهر ضمن «تصديراتي» عند جاهزيته.',
   'reports.export_title': 'تصدير هذا التقرير',
   'reports.filter_custom': 'مرشح مخصص بمجموعات متداخلة',
   'reports.filter_days': '{{field}} في آخر {{days}} يومًا',
@@ -896,8 +895,7 @@ export const ar: LabelResource = {
   'reports.schedule_people': 'الأشخاص',
   'reports.schedule_recipients_hint':
     'يحصل كل شخص على ملفه الخاص بالسجلات التي يحق له رؤيتها فقط وبلغته.',
-  'reports.schedule_save_first':
-    'احفظ التقرير أولًا: تُرسل الجدولات التقارير المحفوظة أو المضمّنة.',
+  'reports.schedule_save_first': 'احفظ التقرير أولًا: تُرسل الجدولات التقارير المحفوظة أو المضمّنة.',
   'reports.schedule_start': 'يبدأ في',
   'reports.schedule_status': 'الحالة',
   'reports.schedule_time': 'في الساعة',

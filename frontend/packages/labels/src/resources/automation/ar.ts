@@ -180,8 +180,7 @@ export const ar: LabelResource = {
   'automation.why.assigned_loads':
     'أُسند تلقائيًا بطريقة {{method}} داخل المجموعة؛ الأحمال المقارنة: {{loads}}.',
   'automation.why.assignment_move': 'نُقلت تلقائيًا عند إسنادها.',
-  'automation.why.auto_closed':
-    'أُغلقت تلقائيًا: أُبلغ مقدّم الطلب بالحل ولم يردّ في الوقت المحدد.',
+  'automation.why.auto_closed': 'أُغلقت تلقائيًا: أُبلغ مقدّم الطلب بالحل ولم يردّ في الوقت المحدد.',
   'automation.why.first_task_started': 'بدأ العمل عند إنجاز أول مهمة تنفيذ.',
   'automation.why.fulfilled': 'تم التنفيذ: أُنجزت كل المهام المطلوبة',
   'automation.why.matrix': 'من مصفوفة الأولوية (الأثر والإلحاح).',
@@ -624,8 +623,7 @@ export const ar: LabelResource = {
   'workflows.record.retry': 'إعادة محاولة الخطوة',
   'workflows.record.seconds': '{{n}} ث',
   'workflows.record.skip': 'تخطّي هذه الخطوة',
-  'workflows.record.skip_body':
-    'يتابع مسار العمل إلى الخطوة التالية كأنها نجحت. يُسجَّل ذلك باسمك.',
+  'workflows.record.skip_body': 'يتابع مسار العمل إلى الخطوة التالية كأنها نجحت. يُسجَّل ذلك باسمك.',
   'workflows.record.skip_title': 'تخطّي الخطوة {{node}}؟',
   'workflows.record.started': 'بدأ {{date}}',
   'workflows.record.step': 'الخطوة',
