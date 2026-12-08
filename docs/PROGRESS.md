@@ -3370,6 +3370,10 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   - Also: reactivating someone refreshes compiled permissions at the commit (the mirror of
     #823's deactivation test, lane C's note).
   - **Open:** (B) the per-record answer and (C) the console page (lane C).
+- [ ] **Before the first bank goes live: an external penetration test (D-211; the product owner
+  arranges it; its budget goes to the CEO for approval).** The security standard is OWASP ASVS Level 2 (REQ-SEC-046); the test is by an
+  outside firm before the first go-live and yearly after. Its findings go here as work items until
+  fixed or accepted by the product owner.
 ### [~] WP-064 — Record lifecycle in the tamper-evident audit log (lane B; D-150; ADR-045, ADR-046; sessions 1-2 of 4 built 2026-11-10/11)
 
 - [x] S1: the audit sink port in `app/shared/history.record_changes` and the audit module's sink;

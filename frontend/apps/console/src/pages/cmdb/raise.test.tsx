@@ -92,6 +92,9 @@ function api(rights: string[], locale: 'en' | 'ar' = 'en') {
             names: { en: 'Disk space', ar: 'مساحة القرص' },
             status: 'published',
             kind: 'service',
+            // The new-request page this raise opens reads both (CatalogItemOut: never omitted).
+            category_id: null,
+            extra_category_ids: [],
           },
         ],
       },
@@ -160,6 +163,9 @@ describe('CMDB › raise from a CI', () => {
     await waitFor(() => {
       expect(window.location.search).toBe(`?item=${ITEM}&ci=${CI}`);
     });
+    // The page it opens must render, not crash behind the error boundary (QA 2026-12-08).
+    expect(await screen.findByTestId(`sr-item-${ITEM}`)).toBeTruthy();
+    expect(screen.queryByText('Something went wrong on this page')).toBeNull();
   });
 
   it('without any create right there is nothing to raise', async () => {
