@@ -229,11 +229,20 @@ customer name, licence ID, installation ID or fingerprint.
 
 Tests use `StaticProvider` (fixed entitlements per tenant).
 
-**Unsigned licences.** Until WP-013, nothing can verify a signature. An unsigned licence file is
-accepted only in the `dev` and `test` profiles. In `production` it is rejected and **the API
-refuses to start**, logging `licence_rejected reason=licence_unsigned` (§13.6: "signature invalid
-→ service refuses to start"). A signed file is refused everywhere for now
-(`signature_verification_unavailable`).
+**The licence core (WP-013, ADR-057).** `licensing/infra/onprem.py` verifies the file with the
+compiled `supportx_licence` wheel (private repository, pinned in `deploy/licence-core.lock`) and
+hands the provider only the fields the signature covers. An unsigned licence is accepted only in
+the `dev` and `test` profiles. A dev build of the core (one that accepts the dev-test key) is used
+only with `SUPPORTX_LICENCE_ALLOW_DEV_CORE=true`, which the settings refuse outside dev and test.
+
+**A refused licence is read-only, never a refusal to start (D-212).** No core in the image, a dev
+core outside dev and test, an unreadable or malformed file, an unsigned licence in production, or
+a signature that is malformed, unknown or invalid: the provider keeps the reason code
+(`provider.refusal`, `licensing.licence_refusal()`), every tenant is read-only with the reason
+`licence_refused` (`Entitlement.refused_licence()`: every module readable, nothing writable), the
+API logs `licence_refused reason=<code>`, each start writes `licensing.check_failed` to every
+tenant's system log, and `/ready` reports `licence: licence_refused` as a warning. Only the state
+and the reason code are shown, never the licence's contents or the fingerprint.
 
 ## Caching
 
@@ -248,28 +257,29 @@ budgets (WP-008) are multiplied by edition: Essentials ×1, Professional ×2, En
 
 ## Where WP-013 plugs in
 
-WP-013 (Rust licence core, ADR-009) replaces two small objects and adds one task; nothing outside
-the licensing module changes.
+WP-013's public half comes in two parts; nothing outside the licensing module changes.
 
-1. **Signature (Ed25519).** `backend/app/modules/licensing/__init__.py`, `build_provider()`: replace
-   `DevLicenceVerifier(...)` with a verifier backed by licence-core. Contract
-   (`service/ports.py`, `LicenceVerifier.verify(document)`): verify `document.signature` over
-   `document.signed_payload` (canonical JSON of every field except `signature`, see
-   `domain/licence.py`) with the public key compiled into the binary; raise
-   `LicenceRejectedError(reason=...)` to refuse. Unsigned licences then stop being accepted
-   anywhere except tests.
-2. **Fingerprint and clock rollback.** Same place: replace `NoInstallationCheck()` with
-   licence-core's check. Contract (`InstallationCheck.degraded_since(document, now)`): return
-   `None` while 3 of 5 hardware components match and the clock has not gone back, otherwise the
-   moment the check first failed. The domain then starts the grace period from that moment
-   (`Entitlement.degraded_since`) and moves to read-only after `grace_days`, exactly like expiry.
-3. **Re-check every 15 minutes (§13.5).** Add a periodic task (Temporal schedule once workers
-   exist) that calls `LicenceFileProvider.reload()` and, if the result changed, records
-   `licensing.entitlement.changed` (`source="licence"`).
-4. **Licence import.** The activation flow (§13.2) writes the new file, then calls `reload()` and
-   records the same event.
+1. **Signature (S2a, done).** `build_provider()` uses `LicenceCoreVerifier` (`infra/onprem.py`).
+   Contract (`service/ports.py`, `LicenceVerifier.verify(raw) -> bytes`): the fields the
+   signature covers, as JSON, or `LicenceRejectedError(reason=...)`; the provider parses only
+   what this returns, never the raw file.
+2. **Fingerprint, installation binding and clock (S2b, migration 0238).** Replace
+   `NoInstallationCheck()` with the core's check. Contract
+   (`InstallationCheck.degraded_since(document, now)`): `None` while enough hardware components
+   match, otherwise when the check first failed; the domain runs the grace period from there.
+   The clock check's `activated` input comes from the audit chain's licence-import entry, which
+   deleting a stored seal does not erase.
+3. **Re-check every 15 minutes (§13.5, S2b).** A schedule calls `LicenceFileProvider.reload()` and
+   records `licensing.entitlement.changed` (`source="licence"`) when the result changed.
+4. **Licence import.** The activation flow (§13.2) writes the new file, then reloads and records
+   the same event.
 
-Search for `TODO(WP-013)` and `WP-013 hook` in `backend/app/modules/licensing/` to find each spot.
+**Upgrades (§13.5).** `app.modules.licensing.upgrade_check` runs as a Helm pre-upgrade hook in the
+new image and stops a release dated after `maintenance_until`; see docs/deployment.md,
+"Upgrading: the licence check". The running release enforces the same rule itself: with
+its release date (`app/build_info.py`, fixed at image build and never an environment variable an operator could override), a licence whose `maintenance_until` ends before it
+makes every tenant read-only with the reason `maintenance_expired` (`Entitlement.maintenance_expired`),
+so stepping around the hook never ends writable (lane C's #833 review).
 
 ## Guards
 

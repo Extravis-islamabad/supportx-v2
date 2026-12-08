@@ -37,9 +37,13 @@ postgresql:
     parameters:
       shared_buffers: 128MB
       max_connections: "100"
+    # 1.5 GiB, not 768 MiB: the nightly e2e on k3d saw PostgreSQL restart mid-run on 12-07 and
+    # 12-08 with no shutdown in its log (an outright kill, most likely the memory limit), each
+    # one a ~14 s database outage that failed a journey. 100 connections with default work_mem
+    # under the full journey load need the headroom; the runner has 16 GB.
     resources:
       requests: {cpu: 100m, memory: 256Mi}
-      limits: {cpu: "1", memory: 768Mi}
+      limits: {cpu: "1", memory: 1536Mi}
 
 nats:
   config:

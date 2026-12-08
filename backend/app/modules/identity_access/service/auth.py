@@ -868,8 +868,16 @@ class AuthService:
         if session.tenant_id != str(tenant_id):
             await self._end_keycloak_session(client, tokens.refresh_token)
             raise PermissionDenied(code="quick_sign_in_refused", params={"reason": "not_showcase"})
-        # Refreshed and ended through the client that issued its tokens (D-200).
-        session = replace(session, oidc_client=quick.QUICK_SIGN_IN_CLIENT)
+        # Refreshed and ended through the client that issued its tokens (D-200). F2: the password
+        # grant's ID token has no auth_time, so the session records the grant just made as the
+        # sign-in (recent auth, REQ-SEC-027). The session only: the MFA decisions above judged
+        # the token as Keycloak sent it (lane C's #832 review).
+        session = replace(
+            session,
+            oidc_client=quick.QUICK_SIGN_IN_CLIENT,
+            auth_time=session.auth_time
+            or _iso_seconds(quick.sign_in_time(identity.auth_time, self.clock.now())),
+        )
         session_id = await self._save_new(session)
         log.info("quick_sign_in", persona=who.code, tenant_id=session.tenant_id, client=who.app)
         return LoginResult(session_id, session, self.landing(who.app, "/", None))

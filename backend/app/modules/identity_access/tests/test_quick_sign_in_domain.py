@@ -13,6 +13,7 @@ from app.modules.identity_access.domain.quick_sign_in import (
     is_local,
     persona,
     refusal,
+    sign_in_time,
     time_step,
     totp,
     totp_value,
@@ -126,3 +127,11 @@ def test_a_quick_sign_in_token_passes_only_against_the_accepted_client() -> None
     both = {**token, "aud": [CONSOLE, QUICK]}
     with pytest.raises(ClaimsError, match="authorized party"):
         validate_claims(both, issuer=ISSUER, client_id=CONSOLE, nonce=None, now=now)
+
+
+def test_a_quick_sign_in_without_auth_time_takes_the_grants_moment() -> None:
+    """F2: Keycloak's password grant sends no auth_time; the grant itself is the sign-in."""
+    now = datetime(2026, 12, 8, 14, 30, tzinfo=UTC)
+    assert sign_in_time(None, now) == int(now.timestamp())
+    # A token that carries it keeps its own.
+    assert sign_in_time(1_700_000_000, now) == 1_700_000_000

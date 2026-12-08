@@ -126,13 +126,18 @@ class FakeIdp:
         self.last_redirect_uri = query["redirect_uri"][0]
         return code, query["state"][0]
 
-    def _tokens(self, user: FakeUser, client_id: str, nonce: str | None) -> dict[str, Any]:
+    def _tokens(
+        self, user: FakeUser, client_id: str, nonce: str | None, *, auth_time: bool = True
+    ) -> dict[str, Any]:
         refresh = secrets.token_urlsafe(16)
         self.refresh_tokens[refresh] = (user, client_id)
+        claims = self.claims_for(user, client_id, nonce)
+        if not auth_time:
+            claims.pop("auth_time", None)
         return {
             "access_token": "at-" + secrets.token_urlsafe(8),
             "refresh_token": refresh,
-            "id_token": self.sign(self.claims_for(user, client_id, nonce)),
+            "id_token": self.sign(claims),
             "expires_in": self.access_lifetime,
         }
 
@@ -156,7 +161,10 @@ class FakeIdp:
             step = int(self.now()) // 30
             if form.get("totp") not in {totp(value, step), totp(value, step + 1)}:
                 return httpx.Response(401, json=refused)
-        return httpx.Response(200, json=self._tokens(user, form["client_id"], None))
+        # As Keycloak 26 does (F2, 2026-12-08): a password grant's ID token has no auth_time.
+        return httpx.Response(
+            200, json=self._tokens(user, form["client_id"], None, auth_time=False)
+        )
 
     # --- HTTP ----------------------------------------------------------------------------------
 

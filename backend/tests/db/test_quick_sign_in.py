@@ -9,6 +9,7 @@ import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import asyncpg
 import pytest
@@ -425,3 +426,51 @@ async def test_no_audit_entry_means_no_session(
         assert refused.status_code == 503
         assert (await client.get("/api/v1/auth/me")).status_code == 401
     assert quick.idp.ended_sessions  # Keycloak's session too
+
+
+async def test_a_quick_sign_in_counts_as_a_recent_sign_in_for_ten_minutes(quick: Quick) -> None:
+    """F2 (lane A's QA, 2026-12-08): the password grant's token has no auth_time (as Keycloak's
+    has none), yet the persona just proved who they are: recent auth passes, then lapses."""
+    quick.enrol("admin@showcase.test", roles=("tenant_admin", "technician"))
+    async with quick.client() as client:
+        assert (await _sign_in(quick, client, "admin")).status_code == 200
+        me = (await client.get("/api/v1/auth/me")).json()
+
+        async def guarded() -> Response:
+            rules = await client.get("/api/v1/identity/network-rules")
+            assert rules.status_code == 200, rules.text
+            return await client.put(
+                "/api/v1/identity/network-rules",
+                json={"console_ip_allow": [], "portal_ip_allow": [], "api_ip_allow": []},
+                headers={
+                    "X-CSRF-Token": me["csrf_token"],
+                    "Origin": LOCAL,
+                    "If-Match": f'"{rules.json()["version"]}"',
+                },
+            )
+
+        fresh = await guarded()
+        assert fresh.status_code == 200, fresh.text
+        quick.clock.advance(timedelta(minutes=11))
+        stale = await guarded()
+        assert (stale.status_code, stale.json()["code"]) == (403, "reauth_required")
+
+
+async def test_the_mfa_rules_judge_the_token_as_keycloak_sent_it(
+    quick: Quick, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lane C's #832 review: the substitute sign-in time is the session's only. The MFA rules
+    (a factor set up during this sign-in, a factor added beside another) still see no auth_time,
+    exactly as before F2, so a factor made a minute earlier is never taken for this sign-in's."""
+    seen: list[int | None] = []
+    original = AuthService._new_session  # noqa: SLF001 - wrapped, not replaced
+
+    async def watched(self: AuthService, identity: Any, *args: Any, **kwargs: Any) -> Any:  # noqa: ANN401
+        seen.append(identity.auth_time)
+        return await original(self, identity, *args, **kwargs)
+
+    monkeypatch.setattr(AuthService, "_new_session", watched)
+    quick.enrol("admin@showcase.test", roles=("tenant_admin", "technician"))
+    async with quick.client() as client:
+        assert (await _sign_in(quick, client, "admin")).status_code == 200
+    assert seen == [None]

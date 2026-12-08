@@ -1,0 +1,58 @@
+{{- if eq .Values.app.entitlementProvider "licence_file" }}
+{{- $c := dict "root" . "component" "licence-check" -}}
+# The pre-upgrade licence check (architecture.md §13.5; WP-013, WP-014b). A Helm pre-upgrade
+# hook in the NEW release's image (its build-time app/build_info.py): a release dated after the
+# licence's maintenance_until fails here, before any resource changes, and the message names both
+# dates. Recovery: put a renewed licence in the licence Secret, then upgrade again
+# (docs/deployment.md, "Upgrading: the licence check"). No database, network or service account:
+# it reads the licence Secret only. The env is set here, not from the app ConfigMap, which still
+# holds the old release's values while pre-upgrade hooks run.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-licence-check
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels:
+        {{- include "supportx.labels" $c | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      {{- include "supportx.pullSecrets" . | nindent 6 }}
+      {{- include "supportx.podSecurityContext" . | nindent 6 }}
+      containers:
+        - name: licence-check
+          image: {{ include "supportx.image" (dict "root" . "name" "backend") }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          command: ["python", "-m", "app.modules.licensing.upgrade_check"]
+          env:
+            - name: SUPPORTX_PROFILE
+              value: {{ .Values.app.profile | quote }}
+            - name: SUPPORTX_LICENCE_FILE
+              value: /etc/supportx/licence/licence.json
+          {{- include "supportx.containerSecurityContext" . | nindent 10 }}
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if .Values.app.licenceSecret }}
+            - {name: licence, mountPath: /etc/supportx/licence, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.app.licenceSecret }}
+        - name: licence
+          secret: {secretName: {{ .Values.app.licenceSecret }}}
+        {{- end }}
+{{- end }}
