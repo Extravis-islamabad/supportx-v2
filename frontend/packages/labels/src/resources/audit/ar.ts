@@ -1274,6 +1274,7 @@ export const ar: LabelResource = {
   'event_type.notifications.notification.read': 'قُرئت الإشعارات',
   'event_type.notifications.preferences.changed': 'تغيّرت تفضيلات الإشعارات',
   'event_type.notifications.rule.changed': 'تغيّرت قاعدة إشعار',
+  'event_type.notifications.template.changed': 'تغيّر قالب إشعار',
   'event_type.organization.branding.changed': 'تم تغيير العلامة التجارية',
   'event_type.organization.department.changed': 'تغيّر قسم',
   'event_type.organization.desk.changed': 'تغيّر مكتب',

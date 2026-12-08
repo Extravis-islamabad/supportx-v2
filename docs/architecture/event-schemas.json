@@ -5998,6 +5998,32 @@
         "type": "object"
       }
     },
+    "notifications.template.changed": {
+      "1": {
+        "description": "An admin saved, restored or reset a template, or changed the shared layout (WP-056 S1).\n\nIDs and codes only (rule c): the admin screens refetch what they show.",
+        "properties": {
+          "change": {
+            "title": "Change",
+            "type": "string"
+          },
+          "event_code": {
+            "title": "Event Code",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_code",
+          "language",
+          "change"
+        ],
+        "title": "TemplateChanged",
+        "type": "object"
+      }
+    },
     "organization.branding.changed": {
       "1": {
         "description": "The tenant's branding was saved or reset (WP-017): open screens reload the brand.",

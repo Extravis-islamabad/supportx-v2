@@ -1286,6 +1286,7 @@ export const ur: LabelResource = {
   'event_type.notifications.notification.read': 'اطلاعات پڑھ لی گئیں',
   'event_type.notifications.preferences.changed': 'اطلاعات کی ترجیحات بدلی گئیں',
   'event_type.notifications.rule.changed': 'اطلاع کا قاعدہ بدلا گیا',
+  'event_type.notifications.template.changed': 'اطلاع کا ٹیمپلیٹ بدلا',
   'event_type.organization.branding.changed': 'برانڈنگ تبدیل ہوئی',
   'event_type.organization.department.changed': 'شعبہ بدلا',
   'event_type.organization.desk.changed': 'ڈیسک بدلا',

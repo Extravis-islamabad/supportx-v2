@@ -145,6 +145,7 @@ const SHELL_HEADED = new Set([
   'knowledge-import',
   'licence',
   'notifications',
+  'notification-templates',
   'organization',
   'security',
   'sla',

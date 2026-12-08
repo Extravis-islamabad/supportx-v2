@@ -639,6 +639,14 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // WP-056 S1 (REQ-NTF-011, REQ-NTF-013): the tenant's own messages.
+            path: 'notification-templates',
+            lazy: async () => ({
+              Component: (await import('./pages/admin/notifications/NotificationTemplatesPage'))
+                .NotificationTemplatesPage,
+            }),
+          },
+          {
             path: 'mail',
             lazy: async () => ({
               Component: (await import('./pages/admin/mail/MailPage')).MailPage,

@@ -106,6 +106,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     NotificationsRead,
     DeliveryRecorded,
     RuleChanged,
+    TemplateChanged,
     PreferencesChanged,
     MailNotSentSummary,
 )

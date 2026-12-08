@@ -4112,6 +4112,30 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   `incident.resolved` really reaches the requester (e-mail sent; in-app once the portal exists).
 - Session 2 (the template editor, preview, versions, throttling, group subscriptions, the portal bell) moved to lane A with WP-056 (D-175, 2026-11-18).
 
+### [~] WP-056 — Notifications for Release 1 (lane A from D-175, 2026-12-08; WP-023 session 2)
+
+Trimmed for R1 (coordinator, 2026-12-08). Reviews: lane B blocking (its module and the template
+sandbox); lane C for the console. Plan: the R1 slice of REQ-NTF-003, -011, -012, -013, -026, -028.
+
+- [~] **S1** — templates (REQ-NTF-011, REQ-NTF-013; migration 0239):
+  - a tenant's own template per event and language over the shipped label, with numbered
+    versions, restore (audited, who) and reset; an edit is kept and marked "new default
+    available" when an upgrade improves the shipped one, never overwritten;
+  - a save refuses unknown variables and anything that could reach beyond them (private names,
+    calls, `%` formatting, unsafe filters, include, import, extends and macro blocks); rendering
+    keeps its sandbox;
+  - values reach a template only through `compose`, per recipient, so a field a role withholds
+    never shows (no source offers custom fields; a sealed one cannot be named);
+  - the shared header and footer per language around every e-mail;
+  - Admin › Notification templates: the list, the editor with the variable picker, versions,
+    compare and restore, live.
+- [ ] **S2** — preview and test send (REQ-NTF-012), group subscriptions (REQ-NTF-026), retention
+  jobs for in-app entries (90 days) and the delivery log (180 days) (REQ-NTF-003, -028 AC3).
+- Post-R1 unless Haider decides otherwise: REQ-NTF-022 throttling (the coordinator recommends the
+  bulk-assignment summary, AC1, in R1); "unpicked for N minutes"; NTF-015, -019, -027 and -028's
+  search.
+- Follow-up: an e-mail template as HTML or plain text (REQ-NTF-011): S1 keeps plain text.
+
 ### [x] WP-017 — Tenant branding and domains (lane B; D-027, D-090; ADR-031; built 2026-10-27, 1 session)
 - **Goal:** Each tenant gets its own address and look without a redesign.
 - **Done:** REQ-ADM-055, REQ-PRT-016, REQ-SEC-003, REQ-SEC-004 (docs/architecture/branding.md):

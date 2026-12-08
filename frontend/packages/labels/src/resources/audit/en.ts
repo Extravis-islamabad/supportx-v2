@@ -1286,6 +1286,7 @@ export const en = {
   'event_type.notifications.notification.read': 'Notifications read',
   'event_type.notifications.preferences.changed': 'Notification preferences changed',
   'event_type.notifications.rule.changed': 'Notification rule changed',
+  'event_type.notifications.template.changed': 'Notification template changed',
   'event_type.organization.branding.changed': 'Branding changed',
   'event_type.organization.department.changed': 'Department changed',
   'event_type.organization.desk.changed': 'Desk changed',
