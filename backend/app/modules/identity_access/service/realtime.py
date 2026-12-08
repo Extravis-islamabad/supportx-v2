@@ -236,9 +236,9 @@ async def _role_changed(envelope: EventEnvelope, session: AsyncSession) -> Realt
     role_id = uuid.UUID(str(envelope.payload["role_id"]))
     holders: list[uuid.UUID] = []
     if envelope.payload.get("change") != "created":
-        holders = list(
-            await session.scalars(select(UserRole.user_id).where(UserRole.role_id == role_id))
-        )
+        # Everyone it reaches, through a group and as a default role too (item 71's sweep: this
+        # once revoked only its direct holders' live subscriptions).
+        holders = await _role_holders(session, role_id)
     return RealtimeEffects(
         publications=[
             *ROLES_LIST.publications(tenant, "roles.changed", role_id, actor_id=_actor(envelope)),

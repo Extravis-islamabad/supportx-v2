@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from markupsafe import Markup
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -43,15 +43,21 @@ from app.modules.identity_access.infra.keycloak_admin import (
     KeycloakAdmin,
 )
 from app.modules.identity_access.infra.models import (
+    GroupRole,
     IdentitySettings,
     MfaPolicy,
     Role,
     User,
     UserRole,
 )
-from app.modules.identity_access.service.policy import UNMAPPED_DEFAULT
+from app.modules.identity_access.service.policy import UNMAPPED_DEFAULT, held_role_ids
 from app.modules.identity_access.service.roles import ensure_system_roles
-from app.modules.organization import email_branding, get_current_tenant
+from app.modules.organization import (
+    active_groups,
+    email_branding,
+    get_current_tenant,
+    users_in_groups,
+)
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.history import stale_version
 from app.shared.ids import new_id
@@ -107,13 +113,45 @@ async def person_mode(session: AsyncSession, user_id: uuid.UUID) -> rules.Mode:
     ).one_or_none()
     if person is None:
         return "off"
-    role_ids = list(
-        await session.scalars(select(UserRole.role_id).where(UserRole.user_id == user_id))
-    )
+    # Their own roles and those of the active groups they belong to (WP-042), by the compile's
+    # own rule, every managed role included: a tenant admin reached through a group is held to
+    # the admin policy (item 71; it once read only their own roles).
+    role_ids = await held_role_ids(session, user_id)
     modes = await _modes(session)
     if not role_ids and person.roles_mapped_at is None:
         return rules.default_mode(UNMAPPED_DEFAULT[person.user_type])
     return rules.strictest([modes[role_id][0] for role_id in role_ids if role_id in modes])
+
+
+async def holders_by_role(session: AsyncSession) -> dict[uuid.UUID, set[uuid.UUID]]:
+    """{role: the active people holding it}, directly or through an active group (WP-042).
+
+    The holders `held_roles_clause` gives, seen from the role's side: the MFA card's counts and a
+    policy change's recompute reach a role's group members too (item 71).
+    """
+    live = select(User.id).where(User.status == "active", User.deleted_at.is_(None))
+    found: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for row in await session.execute(
+        select(UserRole.role_id, UserRole.user_id).where(UserRole.user_id.in_(live))
+    ):
+        found.setdefault(row.role_id, set()).add(row.user_id)
+    carried = (await session.execute(select(GroupRole.group_id, GroupRole.role_id))).all()
+    for group_id in await active_groups(session, frozenset(r.group_id for r in carried)):
+        members = set(
+            await session.scalars(
+                select(User.id).where(
+                    User.id.in_(users_in_groups(frozenset({group_id}))), User.id.in_(live)
+                )
+            )
+        )
+        for row in carried:
+            if row.group_id == group_id:
+                found.setdefault(row.role_id, set()).update(members)
+    return found
+
+
+async def _group_members(session: AsyncSession, group_id: uuid.UUID) -> list[uuid.UUID]:
+    return list(await session.scalars(users_in_groups(frozenset({group_id}))))
 
 
 async def list_policies(session: AsyncSession) -> list[RolePolicy]:
@@ -125,19 +163,17 @@ async def list_policies(session: AsyncSession) -> list[RolePolicy]:
             select(Role.id, Role.key, Role.name, Role.is_system).where(Role.deleted_at.is_(None))
         )
     ).all()
-    counts = {
-        row.role_id: (row.holders, row.enrolled)
-        for row in await session.execute(
-            select(
-                UserRole.role_id,
-                func.count().label("holders"),
-                func.count(User.mfa_enrolled_at).label("enrolled"),
+    holders = await holders_by_role(session)
+    enrolled = set(
+        await session.scalars(
+            select(User.id).where(
+                User.status == "active",
+                User.deleted_at.is_(None),
+                User.mfa_enrolled_at.is_not(None),
             )
-            .join(User, User.id == UserRole.user_id)
-            .where(User.status == "active", User.deleted_at.is_(None))
-            .group_by(UserRole.role_id)
         )
-    }
+    )
+    counts = {role: (len(people), len(people & enrolled)) for role, people in holders.items()}
     order = {key: index for index, key in enumerate(SYSTEM_ROLES)}
     policies = [
         RolePolicy(
@@ -207,10 +243,8 @@ async def set_policy(
         row.version += 1
         row.updated_by = context.user_id
     await session.flush()
-    holders = list(
-        await session.scalars(select(UserRole.user_id).where(UserRole.role_id == role_id))
-    )
-    await recompute(session, holders)
+    # Everyone the role reaches, through a group too (item 71).
+    await recompute(session, (await holders_by_role(session)).get(role_id, set()))
     await record_event(
         session,
         MfaChanged(change="policy", role_id=role_id),
@@ -514,15 +548,39 @@ async def enforce_schedule(database: Database, settings: Settings) -> None:
         await admin.close()
 
 
+GROUP_MEMBERSHIP = "organization.membership.changed"
+GROUP_ROLE = "identity_access.group_role.changed"
+GROUP_CHANGED = "organization.support_group.changed"
+
+
 async def on_roles_changed(envelope: EventEnvelope, session: AsyncSession | None) -> None:
-    """Consumer: a role assigned or removed starts or clears the person's grace period."""
+    """Consumer: whatever changes the roles someone holds starts or clears their grace period.
+
+    A role given or taken (their own), joining or leaving a group, a group gaining or losing a
+    role, a group turned off or on: the last three reach roles held through groups (item 71).
+    """
     assert session is not None  # noqa: S101 - transactional consumer
-    await recompute(session, [uuid.UUID(str(envelope.payload["user_id"]))])
+    payload = envelope.payload
+    if envelope.event_type == GROUP_MEMBERSHIP:
+        if payload.get("kind") != "group":
+            return  # a site membership gives no role
+        people: list[uuid.UUID] = [uuid.UUID(str(payload["user_id"]))]
+    elif envelope.event_type in (GROUP_ROLE, GROUP_CHANGED):
+        people = await _group_members(session, uuid.UUID(str(payload["group_id"])))
+    else:
+        people = [uuid.UUID(str(payload["user_id"]))]
+    await recompute(session, people)
 
 
 MFA_ROLES = ConsumerSpec(
     name="identity_access__mfa_roles",
     when_read_only=Keep("D-201: security and audit keep running"),
-    event_types=("identity_access.user_role.changed", "identity_access.user.created"),
+    event_types=(
+        "identity_access.user_role.changed",
+        "identity_access.user.created",
+        GROUP_MEMBERSHIP,
+        GROUP_ROLE,
+        GROUP_CHANGED,
+    ),
     handler=on_roles_changed,
 )
