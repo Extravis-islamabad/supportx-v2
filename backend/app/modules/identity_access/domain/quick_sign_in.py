@@ -15,11 +15,17 @@ import struct
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
 SHOWCASE_SLUG = "showcase"
 TOTP_PERIOD = 30  # seconds; the realm's OTP policy (deploy/helm/supportx/files/keycloak)
 TOTP_DIGITS = 6
 LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+# F5 (lane A's QA, 2026-12-08): the showcase tenant's own dev address. PRT-032's preview opens
+# the portal on the tenant host, so a quick sign-in there is what lets it find a session. Any
+# `*.localhost` name always means this machine (RFC 6761), and the client must still be loopback
+# with nothing forwarded; other tenant hosts have no personas and stay unanswered (404).
+SHOWCASE_HOST = f"{SHOWCASE_SLUG}.localhost"
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,6 +141,24 @@ def _loopback(address: str | None) -> bool:
         return False
 
 
+def _local_name(name: str) -> bool:
+    """A host name quick sign-in answers on: localhost itself, or the showcase tenant's host."""
+    return name in LOCAL_HOSTS or name == SHOWCASE_HOST
+
+
+def app_origin_on(app_origin: str, host: str | None) -> str:
+    """The app's origin on the host the quick sign-in came from (its scheme and port kept).
+
+    Signed in on the showcase tenant's host, the browser lands there too, where its cookie is
+    (cookies are per host, shared by the console's and the portal's ports); else unchanged.
+    """
+    if _host_name(host).lower() != SHOWCASE_HOST:
+        return app_origin
+    parts = urlsplit(app_origin)
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{SHOWCASE_HOST}{port}"
+
+
 def _host_name(host: str | None) -> str:
     if not host:
         return ""
@@ -163,11 +187,11 @@ def is_local(
     forwarded_hosts: list[str] | None = None,
 ) -> bool:
     """Loopback client AND a localhost Host header, and nothing forwarded from elsewhere."""
-    if not _loopback(client_address) or _host_name(host).lower() not in LOCAL_HOSTS:
+    if not _loopback(client_address) or not _local_name(_host_name(host).lower()):
         return False
     for value in forwarded_hosts or []:
         for item in value.split(","):
-            if _host_name(item.strip()).lower() not in LOCAL_HOSTS:
+            if not _local_name(_host_name(item.strip()).lower()):
                 return False
     for value in forwarded:  # X-Forwarded-For / Forwarded from a proxy: every hop local
         for part in value.replace(";", ",").split(","):

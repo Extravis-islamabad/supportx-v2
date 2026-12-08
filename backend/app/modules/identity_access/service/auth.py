@@ -812,7 +812,9 @@ class AuthService:
         """The session ID a request carries: the browser's cookie, else the mobile header."""
         return request.cookies.get(self.cookie_name) or request.headers.get(SESSION_HEADER)
 
-    async def quick_sign_in(self, who: quick.Persona, tenant_id: uuid.UUID) -> "LoginResult":
+    async def quick_sign_in(
+        self, who: quick.Persona, tenant_id: uuid.UUID, origin: str | None = None
+    ) -> "LoginResult":
         """Dev-only quick sign-in (D-151): a showcase persona, through Keycloak, then a session.
 
         The caller has checked the dev-only setting, the local address and the showcase tenant.
@@ -880,7 +882,8 @@ class AuthService:
         )
         session_id = await self._save_new(session)
         log.info("quick_sign_in", persona=who.code, tenant_id=session.tenant_id, client=who.app)
-        return LoginResult(session_id, session, self.landing(who.app, "/", None))
+        # `origin`: the app's origin on the host the sign-in came from (F5: the tenant host).
+        return LoginResult(session_id, session, self.landing(who.app, "/", origin))
 
     async def _claim_step(self, email: str) -> int:
         """A TOTP time step no earlier quick sign-in used, or a 409 to wait a moment."""
