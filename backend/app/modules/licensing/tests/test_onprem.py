@@ -6,6 +6,7 @@ CI needs no private code. The real wheel runs these same cases in the `licence-b
 
 import base64
 import json
+import os
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -317,6 +318,9 @@ async def test_a_release_build_refuses_unsigned_licences_and_dev_cores_whatever_
     # `licence_core_missing`; with the real release wheel (the `licence core` job) its own
     # `licence_unsigned`. Either way the installation is read-only.
     assert release.refusal in {"licence_core_missing", "licence_unsigned"}
+    if os.environ.get("SUPPORTX_LICENCE_CORE_REQUIRED") == "1":
+        # The `licence core` job: the real core itself must have answered (lane C, #840).
+        assert release.refusal == "licence_unsigned"
     status = (await release.load(TENANT)).status(NOW)
     assert (status.state, status.reason) == (
         EntitlementState.READ_ONLY,
