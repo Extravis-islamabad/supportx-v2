@@ -12,6 +12,8 @@ import uuid
 from collections.abc import Iterator, Mapping
 from typing import Any
 
+import pytest
+
 from app.core.modules import discover_modules
 from app.modules.identity_access import Subject
 from app.shared.realtime import Channel, RealtimeRegistry
@@ -21,13 +23,13 @@ TENANT = uuid.uuid4()
 
 
 class _Everything(Mapping[str, Any]):
-    """Grants answering yes to every permission at `all` scope, so every list answers."""
+    """Grants answering yes to every permission with the given grants, so every list answers."""
 
-    def __init__(self, grant: Any) -> None:  # noqa: ANN401 - identity_access's Grant, from a parsed subject
-        self.grant = grant
+    def __init__(self, grants: tuple[Any, ...]) -> None:
+        self.grants = grants
 
     def __getitem__(self, key: str) -> tuple[Any, ...]:
-        return (self.grant,)
+        return self.grants
 
     def __contains__(self, key: object) -> bool:
         return True
@@ -39,33 +41,55 @@ class _Everything(Mapping[str, Any]):
         return 0
 
 
-def _everyone() -> Subject:
-    """Holds every permission, in a site and a group, so lists sliced by either answer too."""
-    one = Subject.from_dict(
+def _holding_everything(*grants: dict[str, Any]) -> Subject:
+    """Holds every permission with `grants`, in two sites and two groups (sliced lists answer)."""
+    parsed = Subject.from_dict(
         {
             "tenant_id": str(TENANT),
             "user_id": str(uuid.uuid4()),
             "role_keys": [],
             "is_tenant_admin": True,
-            "grants": {"x": [{"scope": "all", "condition": None}]},
-            "site_ids": [str(uuid.uuid4())],
-            "group_ids": [str(uuid.uuid4())],
+            "grants": {"x": list(grants)},
+            "site_ids": [str(uuid.uuid4()), str(uuid.uuid4())],
+            "group_ids": [str(uuid.uuid4()), str(uuid.uuid4())],
             "not_entitled": [],
         }
     )
-    return dataclasses.replace(one, grants=_Everything(one.grants["x"][0]))
+    return dataclasses.replace(parsed, grants=_Everything(parsed.grants["x"]))
 
 
-def test_every_list_channel_finds_its_own_spec_again() -> None:
+ALL: dict[str, Any] = {"scope": "all", "condition": None}
+# Site and group slices (`<list>.site.<id>`, `<list>.group.<id>`, `<list>.unassigned.<id>`),
+# "own" (the personal channel) and a conditioned grant (`<list>.<signal>`): lane C's #824 note.
+SCOPES: dict[str, tuple[dict[str, Any], ...]] = {
+    "all": (ALL,),
+    "site": ({"scope": "site", "condition": None},),
+    "group": ({"scope": "group", "condition": None},),
+    "own": ({"scope": "own", "condition": None},),
+    "conditioned": ({"scope": "all", "condition": {"field": "x", "op": "eq", "value": 1}},),
+}
+
+
+@pytest.mark.parametrize("scope", list(SCOPES))
+def test_every_list_channel_finds_its_own_spec_again(scope: str) -> None:
     registry = RealtimeRegistry.build(discover_modules())
-    subject = _everyone()
+    subject = _holding_everything(*SCOPES[scope])
     lists = [spec for (kind, _), spec in registry.channels.items() if kind == QUEUE]
     assert lists, "no live lists registered"
-    answered = 0
     for spec in lists:
         assert spec.channels_for is not None
         for channel in spec.channels_for(subject, TENANT):
-            answered += 1
             found = registry.spec_for(Channel.parse(channel.name))
-            assert found is spec, f"{spec.list_name!r} hands out {channel.name}, then can't find it"
-    assert answered >= len(lists)  # every list answers someone who holds everything
+            where = f"{spec.list_name!r} hands out {channel.name}"
+            if channel.kind == QUEUE:
+                assert found is spec, f"{where}, then can't find it"
+            else:  # "own": the person's channel, decided by its own spec
+                assert found is not None, f"{where}, which no spec decides"
+
+
+def test_every_list_answers_someone_who_holds_everything() -> None:
+    registry = RealtimeRegistry.build(discover_modules())
+    subject = _holding_everything(ALL)
+    lists = [spec for (kind, _), spec in registry.channels.items() if kind == QUEUE]
+    silent = [s.list_name for s in lists if s.channels_for and not s.channels_for(subject, TENANT)]
+    assert silent == []
