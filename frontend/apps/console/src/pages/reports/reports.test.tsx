@@ -226,7 +226,11 @@ describe('Reports', () => {
           folders: [],
           reports: [],
           favourites: [],
-          locked_entities: [{ entity: 'problem', feature: 'problem_management' }],
+          // As the server answers: every source of the module, its worklogs too (#822).
+          locked_entities: [
+            { entity: 'problem', feature: 'problem_management' },
+            { entity: 'problem_worklog', feature: 'problem_management' },
+          ],
         },
       },
     };

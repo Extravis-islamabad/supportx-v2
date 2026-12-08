@@ -2930,7 +2930,8 @@ scanning in CI, signed images, a software bill of materials per release, and a y
 penetration test.
 
 - **Decision:** NEW.
-- **Source:** architecture §11.4; CLAUDE.md §8
+- **Source:** architecture §11.4; CLAUDE.md §8; D-211 (ASVS Level 2, an external pentest before
+  the first bank goes live and then yearly)
 - **Priority:** MVP · **Edition:** Essentials
 - **Acceptance criteria:**
   1. CI fails on a high-severity finding from the scanners.

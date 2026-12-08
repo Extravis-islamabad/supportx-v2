@@ -19,6 +19,7 @@ import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from enum import StrEnum
 from types import MappingProxyType
 from typing import Any, Literal, Protocol
 
@@ -51,11 +52,12 @@ from app.modules.identity_access.domain.permissions import (
 from app.modules.identity_access.domain.policy import (
     AccessRule,
     Decision,
+    Explained,
     Grant,
     RecordFacts,
     Subject,
-    compile_subject,
     decide,
+    explain_subject,
     meets,
 )
 from app.modules.identity_access.domain.support_grants import SUPPORT_USER_TYPE
@@ -80,7 +82,7 @@ from app.modules.identity_access.service.resource_access import resource_access_
 from app.modules.identity_access.service.resource_access import (
     rules_predicate as resource_rules_predicate,
 )
-from app.modules.organization import active_groups, heads_department, users_in_groups
+from app.modules.organization import active_groups, heads_department, memberships, users_in_groups
 from app.shared.api.filters import ResourceFields, compile_filter
 from app.shared.clock import system_clock
 
@@ -118,6 +120,44 @@ def _own_roles(user_id: uuid.UUID, admitted: Admitted | None) -> Select[uuid.UUI
     if admitted is None:
         return own
     return own.where(or_(UserRole.managed.is_(False), UserRole.role_id.in_(admitted.roles)))
+
+
+def held_roles_clause(
+    user_id: uuid.UUID, carrying: frozenset[uuid.UUID], admitted: Admitted | None
+) -> ColumnElement[bool]:
+    """The live roles a person holds here, their own and through their active groups.
+
+    Their own: the managed ones only where `admitted` lets them in; groups: the active groups
+    `carrying` they belong to (WP-042). The one rule for "which roles does this person hold":
+    the policy compile and MFA (which roles' modes apply) both use it, so a role reached through
+    a group can never count for one and not the other (item 71: MFA once read only the person's
+    own roles).
+    """
+    return and_(
+        Role.deleted_at.is_(None),
+        or_(
+            Role.id.in_(_own_roles(user_id, admitted)),
+            Role.id.in_(select(GroupRole.role_id).where(GroupRole.group_id.in_(carrying))),
+        ),
+    )
+
+
+async def held_role_ids(
+    session: AsyncSession, user_id: uuid.UUID, *, admitted: Admitted | None = None
+) -> frozenset[uuid.UUID]:
+    """The person's live roles by `held_roles_clause`; `admitted` None: every managed role too.
+
+    Without the type's default role for someone never mapped: that stays the caller's choice,
+    as in the compile (only when they hold no role at all).
+    """
+    found = await memberships(
+        session, user_id, admitted_managed=None if admitted is None else admitted.groups
+    )
+    carrying = await active_groups(session, found.group_ids)
+    rows = await session.scalars(
+        select(Role.id).where(held_roles_clause(user_id, carrying, admitted)).distinct()
+    )
+    return frozenset(rows)
 
 
 def source_tag(source: AccessSource) -> str:
@@ -185,6 +225,43 @@ async def admitted_managed(
         groups=frozenset(t for k, t in kept if k == "group"),
         left_out=any((r.target_kind, r.target_id) not in kept for r in rows),
     )
+
+
+class OriginKind(StrEnum):
+    """Where a grant comes from (labels: access_origin.<code>; ADM-024 (A))."""
+
+    ROLE = "role"  # one of the person's own roles
+    DEFAULT_ROLE = "default_role"  # their type's default, never having been given a role
+    GROUP_ROLE = "group_role"  # a role a support group they belong to carries (WP-042)
+    SSO_GROUP = "sso_group"  # a role a sign-in provider's group mapping gives (D-188)
+    DIRECTORY_GROUP = "directory_group"  # a role a directory group mapping gives
+    DEPARTMENT_HEAD = "department_head"  # heading a department (D-152)
+    SUPPORT_GRANT = "support_grant"  # a vendor support account's open grant (D-173)
+
+
+class BlockReason(StrEnum):
+    """Why a person holds nothing at all (labels: access_blocked.<code>)."""
+
+    NOT_FOUND = "not_found"
+    INACTIVE = "inactive"
+    SIGN_IN_BLOCKED = "sign_in_blocked"
+    OWNER_BLOCKED = "owner_blocked"
+    SUPPORT_GRANT_CLOSED = "support_grant_closed"
+
+
+# A raw grant's tag: its kind and the role (or support grant) it came from, if any.
+GrantSource = tuple[OriginKind, uuid.UUID | None]
+
+
+@dataclass(frozen=True)
+class Collected:
+    """What the compile read: the explained subject and what explaining it further needs."""
+
+    explained: Explained[GrantSource]
+    blocked: BlockReason | None = None
+    admitted: Admitted | None = None
+    carrying: frozenset[uuid.UUID] = frozenset()
+    held: Mapping[uuid.UUID, str] = field(default_factory=lambda: MappingProxyType({}))
 
 
 class MemberLookup(Protocol):
@@ -357,11 +434,28 @@ def scope_filter(
     return or_(*parts) if parts else false()
 
 
-def _grant_parts(
+def grant_predicates(
+    subject: Subject,
+    permission: str,
+    resource_type: ResourceType,
+    *,
+    now: datetime | None = None,
+) -> list[tuple[Grant, ColumnElement[bool]]]:
+    """Each of the subject's grants of `permission` with the rows it reaches (ADM-024 (A)).
+
+    The very predicates `scope_filter` ORs (before fine-grained narrowing), so "which grant
+    lets this person see this record" is answered by the same SQL that shows it. A grant whose
+    scope reaches nothing here (no sites, no groups) is left out.
+    """
+    return _grant_pairs(
+        subject, subject.grants.get(permission, ()), resource_type, now or datetime.now(UTC)
+    )
+
+
+def _grant_pairs(
     subject: Subject, grants: Sequence[Grant], resource_type: ResourceType, now: datetime
-) -> list[ColumnElement[bool]]:
-    """Each grant's scope predicate AND its attribute condition (grants with no reach skipped)."""
-    parts: list[ColumnElement[bool]] = []
+) -> list[tuple[Grant, ColumnElement[bool]]]:
+    pairs: list[tuple[Grant, ColumnElement[bool]]] = []
     for grant in grants:
         reach = _scope_predicate(subject, grant, resource_type)
         if reach is None:
@@ -370,8 +464,15 @@ def _grant_parts(
             reach = reach & compile_filter(
                 dict(grant.condition), resource_type.fields, now=now, path="condition"
             )
-        parts.append(reach)
-    return parts
+        pairs.append((grant, reach))
+    return pairs
+
+
+def _grant_parts(
+    subject: Subject, grants: Sequence[Grant], resource_type: ResourceType, now: datetime
+) -> list[ColumnElement[bool]]:
+    """Each grant's scope predicate AND its attribute condition (grants with no reach skipped)."""
+    return [reach for _, reach in _grant_pairs(subject, grants, resource_type, now)]
 
 
 # Test-only observers of `scope_filter` (the route-walk guard, ADR-053 / lane C 6): each gets the
@@ -673,6 +774,21 @@ class PolicyService:
         source: AccessSource = NO_SIGN_IN,
     ) -> Subject:
         """Build the subject from the database (no cache), with the access `source` admits."""
+        return (await self.collect(session, tenant_id, user_id, source=source)).explained.subject
+
+    async def collect(
+        self,
+        session: AsyncSession,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        *,
+        source: AccessSource = NO_SIGN_IN,
+    ) -> Collected:
+        """Everything the compile reads, each raw grant tagged with where it came from.
+
+        The one code path of `compile` and of explaining a person's access (ADM-024 (A)): the
+        explanation's subject is the compiled one, never a second reading of the rules.
+        """
         user = (
             await session.execute(
                 select(
@@ -684,12 +800,13 @@ class PolicyService:
                 ).where(User.id == user_id)
             )
         ).one_or_none()
-        if user is None or await _holds_nothing(session, user):
-            return _nobody(tenant_id, user_id)
+        blocked = BlockReason.NOT_FOUND if user is None else await _blocked(session, user)
+        if user is None or blocked is not None:
+            return _holding_nothing(tenant_id, user_id, blocked)
         if user.user_type == SUPPORT_USER_TYPE:
             # A vendor support account's permissions are its grant's only (D-173, lane B): never
             # a role, never a group's, never a default.
-            return await self._support_subject(session, tenant_id, user_id)
+            return await self._support_collected(session, tenant_id, user_id)
         # The managed access this sign-in admits (D-188); None: all of it ("could act" only).
         admitted = await admitted_managed(session, user_id, source)
         site_ids, group_ids = await self.memberships(
@@ -698,19 +815,10 @@ class PolicyService:
         # Roles of one's own and those of the active groups one belongs to (WP-042): a disabled
         # or deleted group grants nothing, at once.
         carrying = await active_groups(session, group_ids)
-        own_roles = _own_roles(user_id, admitted)
         roles = (
             await session.execute(
                 select(Role.id, Role.key, Role.is_system)
-                .where(
-                    Role.deleted_at.is_(None),
-                    or_(
-                        Role.id.in_(own_roles),
-                        Role.id.in_(
-                            select(GroupRole.role_id).where(GroupRole.group_id.in_(carrying))
-                        ),
-                    ),
-                )
+                .where(held_roles_clause(user_id, carrying, admitted))
                 .distinct()
             )
         ).all()
@@ -718,6 +826,7 @@ class PolicyService:
         role_ids = [r.id for r in roles]
         # Each role by ID with its key, for fine-grained access (ADR-053): which roles count.
         held: dict[uuid.UUID, str] = {r.id: r.key for r in roles}
+        defaulted = False
         if not roles and user.roles_mapped_at is None:
             # A service identity has only the roles given to it (none: it may do nothing).
             default = UNMAPPED_DEFAULT.get(user.user_type)
@@ -731,32 +840,31 @@ class PolicyService:
             ).all()
             role_ids = [r.id for r in defaults]
             held = {r.id: r.key for r in defaults}
-        grants: list[tuple[str, Grant]] = []
+            defaulted = True
+        role_kind = OriginKind.DEFAULT_ROLE if defaulted else OriginKind.ROLE
+        grants: list[tuple[str, Grant, GrantSource]] = []
         technician_scope = await tenant_technician_scope(session)
         # Each role's own grants (ADR-053 §2: a role's rules narrow that role's scope only).
         role_grants: dict[uuid.UUID, list[tuple[str, Scope, Any]]] = {role: [] for role in held}
         for key in role_keys & set(SYSTEM_ROLES):
             system = self.catalogue.system_grants(key, technician_scope=technician_scope)
-            grants += [(permission, Grant(scope)) for permission, scope in system]
-            for role, role_key in held.items():
-                if role_key == key:
-                    role_grants[role] += [(permission, scope, None) for permission, scope in system]
+            holding = [role for role, role_key in held.items() if role_key == key]
+            # A default whose role row is gone still grants (as before): no role to name.
+            sources: list[uuid.UUID | None] = [*holding] or [None]
+            for role in sources:
+                grants += [(p, Grant(scope), (role_kind, role)) for p, scope in system]
+            for role in holding:
+                role_grants[role] += [(permission, scope, None) for permission, scope in system]
         # A department's head views its requests in the portal by default (D-152), computed
         # here, so a new head has it at once and a replaced one loses it (the department's save
         # makes compiled permissions stale).
         if DEPARTMENT_VIEWER not in role_keys and await heads_department(session, user_id):
             grants += [
-                (permission, Grant(scope))
+                (permission, Grant(scope), (OriginKind.DEPARTMENT_HEAD, None))
                 for permission, scope in self.catalogue.system_grants(DEPARTMENT_VIEWER)
             ]
         custom = [r.id for r in roles if not r.is_system]
         if custom:
-            rows = await session.execute(
-                select(
-                    RolePermission.permission, RolePermission.scope, RolePermission.condition
-                ).where(RolePermission.role_id.in_(custom))
-            )
-            grants += [(row.permission, Grant(row.scope, row.condition)) for row in rows]
             per_role = await session.execute(
                 select(
                     RolePermission.role_id,
@@ -766,11 +874,14 @@ class PolicyService:
                 ).where(RolePermission.role_id.in_(custom))
             )
             for row in per_role:
+                grants.append(
+                    (row.permission, Grant(row.scope, row.condition), (role_kind, row.role_id))
+                )
                 role_grants.setdefault(row.role_id, []).append(
                     (row.permission, row.scope, row.condition)
                 )
         features = await self.entitled_features(tenant_id, session)
-        compiled = compile_subject(
+        explained = explain_subject(
             tenant_id=tenant_id,
             user_id=user_id,
             role_keys=role_keys,
@@ -787,7 +898,13 @@ class PolicyService:
             ),
             person=user.user_type != UserType.SERVICE.value,
         )
-        return await self._noting_held_elsewhere(session, compiled, admitted)
+        noted = await self._noting_held_elsewhere(session, explained.subject, admitted)
+        return Collected(
+            explained=replace(explained, subject=noted),
+            admitted=admitted,
+            carrying=carrying,
+            held=MappingProxyType(held),
+        )
 
     async def _noting_held_elsewhere(
         self, session: AsyncSession, compiled: Subject, admitted: Admitted | None
@@ -825,9 +942,9 @@ class PolicyService:
             result[role] = MappingProxyType({p: tuple(g) for p, g in kept.items()})
         return result
 
-    async def _support_subject(
+    async def _support_collected(
         self, session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
-    ) -> Subject:
+    ) -> Collected:
         """A support account: its open grant's level, from the allow-list only (WP-057 S4c-2).
 
         No grant open and in time: nothing. Otherwise each permission the level allows, at the
@@ -857,13 +974,14 @@ class PolicyService:
             or not support_rules.is_open(grant.state)
             or not (grant.starts_at <= now < grant.ends_at)
         ):
-            return _nobody(tenant_id, user_id)
+            return _holding_nothing(tenant_id, user_id, BlockReason.SUPPORT_GRANT_CLOSED)
+        origin: GrantSource = (OriginKind.SUPPORT_GRANT, grant.id)
         grants = [
-            (key, Grant(_broadest(spec.scopes)))
+            (key, Grant(_broadest(spec.scopes)), origin)
             for key in support_access.permissions_for(grant.access)
             if (spec := self.catalogue.get(key)) is not None
         ]
-        subject = compile_subject(
+        explained = explain_subject(
             tenant_id=tenant_id,
             user_id=user_id,
             role_keys=frozenset(),
@@ -873,6 +991,7 @@ class PolicyService:
             is_tenant_admin=False,
             fields=await _support_fields(session, unmask_personal=grant.unmask_personal),
         )
+        subject = explained.subject
         given = [
             k
             for k in subject.grants
@@ -883,9 +1002,10 @@ class PolicyService:
             raise AssertionError(msg)
         # D-180: e-mail and phone are always withheld from support; names only on the grant's
         # tick (0188). unmask_personal now governs the other personal fields alone (above).
-        return replace(
+        subject = replace(
             subject, support_grant_id=grant.id, mask_contacts=True, mask_names=grant.mask_names
         )
+        return Collected(explained=replace(explained, subject=subject))
 
     async def invalidate(self, tenant_id: uuid.UUID) -> None:
         """Make every cached subject of the tenant stale."""
@@ -1068,21 +1188,32 @@ def _broadest(scopes: Sequence[Scope]) -> Scope:
     return max(scopes, key=SCOPE_RANK.__getitem__)
 
 
-async def _holds_nothing(session: AsyncSession, user: Any) -> bool:  # noqa: ANN401 - a result row
-    """Whether this person or account holds no access at all, whatever its roles say.
+async def _blocked(session: AsyncSession, user: Any) -> BlockReason | None:  # noqa: ANN401 - a result row
+    """Why this person or account holds no access at all, whatever its roles say (None: it may).
 
     Not active; or blocked in SupportX (D-209), whichever way they arrive (a session from before,
     the mobile app, an API key, a realtime token); or a service account answered for by a blocked
     person (D-209 condition 1), until the block is lifted or the account gets another owner.
     """
-    if user.status != "active" or user.sign_in_blocked_at is not None:
-        return True
+    if user.status != "active":
+        return BlockReason.INACTIVE
+    if user.sign_in_blocked_at is not None:
+        return BlockReason.SIGN_IN_BLOCKED
     if user.service_owner_id is None:
-        return False
+        return None
     owner_blocked = await session.scalar(
         select(User.sign_in_blocked_at).where(User.id == user.service_owner_id)
     )
-    return owner_blocked is not None
+    return None if owner_blocked is None else BlockReason.OWNER_BLOCKED
+
+
+def _holding_nothing(
+    tenant_id: uuid.UUID, user_id: uuid.UUID, blocked: BlockReason | None
+) -> Collected:
+    return Collected(
+        explained=Explained(subject=_nobody(tenant_id, user_id), kept=(), dropped=()),
+        blocked=blocked,
+    )
 
 
 def _nobody(tenant_id: uuid.UUID, user_id: uuid.UUID) -> Subject:

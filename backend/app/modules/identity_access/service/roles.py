@@ -992,12 +992,12 @@ async def guard_last_admin(session: AsyncSession, user_id: uuid.UUID) -> None:
 
 
 async def holds_tenant_admin(session: AsyncSession, user_id: uuid.UUID) -> bool:
-    """Whether the person holds the tenant admin role."""
-    role_id = (await ensure_system_roles(session))[TENANT_ADMIN]
-    found = await session.scalar(
-        select(UserRole.user_id).where(UserRole.user_id == user_id, UserRole.role_id == role_id)
-    )
-    return found is not None
+    """Whether the person holds tenant admin, directly or through an active group (WP-042).
+
+    Callers then run `guard_last_admin`, which counts both: a tenant admin only through a group
+    must never skip it (item 71's sweep: deactivating or erasing them could leave no admin).
+    """
+    return user_id in await _tenant_admin_holders(session)
 
 
 async def user_role_ids(session: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
