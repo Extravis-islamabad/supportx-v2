@@ -1873,6 +1873,16 @@ export const en = {
   'portal.next.view': 'View your request',
   'portal.next.waiting_for': 'It is waiting for approval from {{names}}.',
   'portal.next.your_manager': 'your manager, {{name}}',
+  'portal.preview.banner':
+    'Previewing the portal as {{name}}. Read-only, and it does not update live.',
+  'portal.preview.end': 'End preview',
+  'portal.preview.ended': 'The preview has ended',
+  'portal.preview.ended_hint': 'You can close this tab.',
+  'portal.preview.last_minute': 'One minute left. ',
+  'portal.preview.link_used':
+    'This preview link has expired or was already used. Start the preview again from the console.',
+  'portal.preview.not_available': 'Not available while previewing',
+  'portal.preview.time_left': '{{time}} left',
   'portal.report.add_files': 'Add files',
   'portal.report.description': 'Details',
   'portal.report.description_hint': 'What happened, since when, and what you already tried',

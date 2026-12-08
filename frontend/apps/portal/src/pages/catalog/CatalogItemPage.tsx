@@ -47,6 +47,7 @@ import { deliveryText } from './delivery';
 import { estimateOf, moneyText, periodText, priceText } from './price';
 import { FORM_COLUMN } from '../formColumn';
 import { AssetsField } from '../requests/AssetsField';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 const SUBJECT_MAX = 250;
 
@@ -384,17 +385,19 @@ export function CatalogItemPage() {
               </Button>
             }
             primary={
-              <Button
-                type="primary"
-                size="large"
-                htmlType="submit"
-                disabled={!ready}
-                loading={raise.isPending || files.sending}
-                aria-describedby={why === null ? undefined : 'portal-cat-why'}
-                data-testid="portal-cat-send"
-              >
-                {t('portal.catalog.send')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  type="primary"
+                  size="large"
+                  htmlType="submit"
+                  disabled={!ready}
+                  loading={raise.isPending || files.sending}
+                  aria-describedby={why === null ? undefined : 'portal-cat-why'}
+                  data-testid="portal-cat-send"
+                >
+                  {t('portal.catalog.send')}
+                </Button>
+              </PreviewLocked>
             }
           />
         </Form>

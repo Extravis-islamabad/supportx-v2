@@ -421,6 +421,13 @@ export const en = {
   'people.managed_by_directory':
     'Name, address, job, phone, site, department and manager come from the directory. Change them there; VIP, language and notes stay yours.',
   'people.not_signed_in_yet': 'Not signed in yet',
+  'people.preview.explain':
+    'The portal opens in a new tab, signed in as you, showing what this person is offered. Nothing can be changed, and it ends on its own after a few minutes.',
+  'people.preview.open': 'Open the preview',
+  'people.preview.start': 'Preview the portal as this person',
+  'people.preview.start_again':
+    'This link was already used. Close this and start the preview again.',
+  'people.preview.title': 'Preview the portal as {{name}}',
   'people.reactivate': 'Reactivate',
   'people.reactivate.explain':
     'Keep the roles and groups that are still right. Anything you untick is removed.',

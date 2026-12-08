@@ -18,6 +18,7 @@ import {
   useDateTime,
   useLabel,
 } from '@supportx/ui';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 /**
  * One change as its requester sees it (WP-045d S4a, REQ-CHG-109): its stage and status, the
@@ -147,24 +148,26 @@ export function ChangePage() {
               placeholder={t('portal.conversation.reply')}
               testId="portal-change-reply"
             />
-            <Button
-              type="primary"
-              size="large"
-              style={{ alignSelf: 'flex-start' }}
-              disabled={draft.replace(/<[^>]*>/g, '').trim() === ''}
-              loading={reply.isPending}
-              onClick={() => {
-                reply.mutate(draft, {
-                  onSuccess: () => {
-                    setDraft('');
-                  },
-                  onError: reportError,
-                });
-              }}
-              data-testid="portal-change-reply-send"
-            >
-              {t('portal.conversation.send')}
-            </Button>
+            <PreviewLocked>
+              <Button
+                type="primary"
+                size="large"
+                style={{ alignSelf: 'flex-start' }}
+                disabled={draft.replace(/<[^>]*>/g, '').trim() === ''}
+                loading={reply.isPending}
+                onClick={() => {
+                  reply.mutate(draft, {
+                    onSuccess: () => {
+                      setDraft('');
+                    },
+                    onError: reportError,
+                  });
+                }}
+                data-testid="portal-change-reply-send"
+              >
+                {t('portal.conversation.send')}
+              </Button>
+            </PreviewLocked>
           </Flex>
         )}
       </section>

@@ -94,6 +94,7 @@ const ADMIN_EXTRA: Grant[] = [
   ['announcements.manage', 'all'],
   ['announcements.publish', 'all'],
   ['users.manage', 'all'],
+  ['users.preview', 'all'], // PRT-032: tenant admins by default
   ['roles.view', 'all'],
   ['roles.manage', 'all'],
   ['sites.manage', 'all'],

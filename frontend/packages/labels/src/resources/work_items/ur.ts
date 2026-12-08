@@ -1883,6 +1883,16 @@ export const ur: LabelResource = {
   'portal.next.view': 'اپنی درخواست دیکھیں',
   'portal.next.waiting_for': 'یہ {{names}} کی منظوری کی منتظر ہے۔',
   'portal.next.your_manager': 'آپ کے مینیجر، {{name}}',
+  'portal.preview.banner':
+    '{{name}} کے طور پر پورٹل کا پیش منظر۔ صرف پڑھنے کے لیے، اور یہ خود بخود تازہ نہیں ہوتا۔',
+  'portal.preview.end': 'پیش منظر ختم کریں',
+  'portal.preview.ended': 'پیش منظر ختم ہو گیا',
+  'portal.preview.ended_hint': 'آپ یہ ٹیب بند کر سکتے ہیں۔',
+  'portal.preview.last_minute': 'ایک منٹ باقی ہے۔ ',
+  'portal.preview.link_used':
+    'اس پیش منظر کے لنک کی مدت ختم ہو گئی ہے یا یہ پہلے استعمال ہو چکا ہے۔ کنسول سے پیش منظر دوبارہ شروع کریں۔',
+  'portal.preview.not_available': 'پیش منظر کے دوران دستیاب نہیں',
+  'portal.preview.time_left': '{{time}} باقی',
   'portal.report.add_files': 'فائلیں شامل کریں',
   'portal.report.description': 'تفصیل',
   'portal.report.description_hint': 'کیا ہوا، کب سے، اور آپ نے کیا آزمایا',
