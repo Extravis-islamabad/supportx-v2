@@ -503,6 +503,49 @@ async def test_adr_055_a_run_due_over_a_day_ago_is_recorded_not_mailed_late(
         uuid.UUID(stale.json()["id"]),
     )
     assert dict(rows[0]) == {"failures": 1, "last_sent": 0, "last_failed": 0}  # not a failure
+
+
+@pytest.mark.parametrize(
+    "leaving",
+    [
+        "UPDATE users SET status = 'disabled' WHERE tenant_id = $1 AND id = $2",
+        # D-209: blocked in SupportX (the reason goes with the time, 0236's check).
+        (
+            "UPDATE users SET sign_in_blocked_at = now(), sign_in_block_reason_text = 'Left'"
+            " WHERE tenant_id = $1 AND id = $2"
+        ),
+    ],
+    ids=["deactivated", "blocked"],
+)
+async def test_req_rpt_049_a_leavers_schedule_never_runs_with_their_rights(
+    mailing: tuple[World, Settings], migrated_db: ThrowawayDatabase, leaving: str
+) -> None:
+    """A schedule whose owner was deactivated or blocked in SupportX (D-209) builds and mails
+    nothing: the run compiles the owner now (identity_access.subject_for), and someone not
+    active holds no right, so it is paused as owner_not_allowed and the reason is recorded."""
+    world, settings = mailing
+    a = world.a
+    await test_reports_api.seed(world)
+    made = await world.call(
+        "POST", "/reports/schedules", a, a.admin, json=_body(a), headers=CONSOLE
+    )
+    assert made.status_code == 201, made.text
+    await world.sql(leaving, a.tenant, a.admin)
+
+    await _run_due(world, migrated_db, a, settings)
+
+    rows = await world.sql(
+        "SELECT status, paused_reason, last_result, last_sent FROM report_schedules"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(made.json()["id"]),
+    )
+    assert dict(rows[0]) == {
+        "status": "paused",
+        "paused_reason": "owner_not_allowed",
+        "last_result": "owner_not_allowed",
+        "last_sent": 0,
+    }
     mails = await world.sql(
         "SELECT count(*) AS n FROM mail_messages WHERE tenant_id = $1", a.tenant
     )
