@@ -534,6 +534,10 @@ async def deactivate(  # noqa: PLR0913 - the record, the version and who asks, e
     if await holds_tenant_admin(session, user_id):
         await guard_last_admin(session, user_id)  # the last active admin is never deactivated
     updated = await _save(session, current, expected_version, {"status": "disabled"}, history)
+    # Compiled permissions go stale at the commit, in this process at once (as a block does) and in
+    # the others when the status event reaches the invalidation consumer: a cached subject of
+    # theirs (an admin's preview of them, D-209's #739 re-read) never outlives the change here.
+    access_changed(session)
     await record_event(
         session,
         UserStatusChanged(
