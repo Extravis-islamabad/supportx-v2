@@ -9,6 +9,7 @@ import asyncio
 import json
 import math
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from ssl import SSLContext
@@ -317,6 +318,27 @@ class SessionKeysProbe:
         del timeout_s
         if self._listed > self._most:
             raise ProbeFailedError(FailureReason.TOO_MANY_KEYS)
+
+
+class LicenceProbe:
+    """Informational: the licence core refused the installation's licence (D-212, WP-013).
+
+    The installation then runs read-only, so /ready warns rather than going unready: taking the
+    API out of service would hide data the licence rule says must stay readable. Only the
+    reason `licence_refused` is reported, never the licence's contents or the fingerprint; the
+    exact refusal code is in the logs and the system log. No I/O: the licensing module's answer.
+    """
+
+    name = "licence"
+
+    def __init__(self, refusal: Callable[[], str | None]) -> None:
+        self._refusal = refusal
+
+    async def check(self, timeout_s: float) -> None:
+        """Raise ProbeFailedError(LICENCE_REFUSED) while the licence is refused."""
+        del timeout_s
+        if self._refusal() is not None:
+            raise ProbeFailedError(FailureReason.LICENCE_REFUSED)
 
 
 class MalwareSignaturesProbe:

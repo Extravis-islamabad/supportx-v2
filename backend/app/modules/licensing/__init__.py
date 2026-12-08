@@ -16,11 +16,13 @@ The provider is configuration (SUPPORTX_ENTITLEMENT_PROVIDER), resolved here and
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, time
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.build_info import is_dev_build, release_date
 from app.core.authorization import AUTHORIZER_STATE, Authorizer, PermissionSpec
 from app.core.entitlements import ENTITLEMENT_GATE_STATE
 from app.core.errors import ServiceUnavailable
@@ -41,8 +43,8 @@ from app.modules.licensing.domain.entitlement import (
 from app.modules.licensing.domain.licence import LicenceRejectedError
 from app.modules.licensing.events import EVENTS
 from app.modules.licensing.infra.cache import EntitlementCache, NoCache, ValkeyEntitlementCache
+from app.modules.licensing.infra.onprem import LicenceCoreVerifier, load_core
 from app.modules.licensing.infra.providers import (
-    DevLicenceVerifier,
     LicenceFileProvider,
     NoInstallationCheck,
     StaticProvider,
@@ -87,7 +89,8 @@ class ModuleFeatureError(RuntimeError):
 def build_provider(settings: "Settings", database: "Database | None") -> EntitlementProvider | None:
     """The configured provider; None when it cannot run here (no database for subscriptions).
 
-    Raises LicenceRejectedError for an unusable licence file: startup then fails (§13.6).
+    A licence file the licence core refuses never stops startup (D-212): the provider reports
+    the refusal and every tenant is read-only.
     """
     if settings.entitlement_provider == "licence_file":
         if settings.licence_file is None:  # pragma: no cover - rejected by Settings validation
@@ -96,11 +99,27 @@ def build_provider(settings: "Settings", database: "Database | None") -> Entitle
             )
         return LicenceFileProvider(
             settings.licence_file,
-            # WP-013 hook: the licence-core verifier and installation check replace these two.
-            verifier=DevLicenceVerifier(allow_unsigned=settings.profile in {"dev", "test"}),
+            verifier=LicenceCoreVerifier(
+                load_core(),
+                # Only a dev BUILD, never a profile alone: the profile is an operator's chart
+                # value, the build is not (lane C's #833 review; ADR-057's input table).
+                allow_unsigned=is_dev_build() and settings.profile in {"dev", "test"},
+                allow_dev_core=is_dev_build() and settings.licence_allow_dev_core,
+                dev_public_key=settings.licence_dev_public_key,
+            ),
+            # WP-013 S2b: the fingerprint, installation binding and clock check replace this.
             installation=NoInstallationCheck(),
+            # §13.5 at run time: a release dated after maintenance_until is read-only. The date
+            # is the image's build constant, never a setting an operator could override.
+            release_date=_release_day(),
         )
     return None if database is None else SubscriptionProvider(database)
+
+
+def _release_day() -> datetime | None:
+    """The start (UTC) of this build's release date, or None in a dev build."""
+    day = release_date()
+    return None if day is None else datetime.combine(day, time.min, tzinfo=UTC)
 
 
 def validate_registry(registry: ModuleRegistry) -> dict[LimitKey, UsageCounter]:
@@ -141,6 +160,12 @@ def _build_service(
     if provider is None:
         log.warning("entitlements_unavailable", reason="no_database")
         return None
+    if isinstance(provider, LicenceFileProvider) and release_date() is None:
+        # Release images carry their date (WP-014c); without it maintenance_until is not held.
+        log.warning("licence_release_date_unknown")
+    if isinstance(provider, LicenceFileProvider) and provider.refusal is not None:
+        # D-212: read-only, never a refusal to start. The reason code only, never the licence.
+        log.error("licence_refused", reason=provider.refusal, state="read_only")
     cache: EntitlementCache = NoCache()
     client = None
     if settings.valkey_url is not None and settings.entitlement_cache_ttl_seconds > 0:
@@ -161,6 +186,17 @@ async def _startup(app: FastAPI) -> None:
         return
     start_service(app, built.service)
     app.state.entitlement_clients = built.client
+
+
+def licence_refusal() -> str | None:
+    """Why the licence core refused this installation's licence (D-212), or None.
+
+    A stable code for /ready and the logs (`licence_core_missing`, `signature_invalid`, ...);
+    never the licence's contents.
+    """
+    service = installed()
+    provider = None if service is None else service.provider
+    return provider.refusal if isinstance(provider, LicenceFileProvider) else None
 
 
 async def start_worker_service(
@@ -363,6 +399,7 @@ __all__ = [
     "entitled_features",
     "has_feature",
     "hold_limit",
+    "licence_refusal",
     "may_write",
     "module",
     "remaining",

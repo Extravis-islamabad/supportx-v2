@@ -7,6 +7,10 @@ export const ar: LabelResource = {
   'edition.professional': 'الاحترافية',
   'entitlement_reason.expired': 'انتهت صلاحية الترخيص أو الاشتراك.',
   'entitlement_reason.licence_mismatch': 'الترخيص لا يطابق هذا التثبيت.',
+  'entitlement_reason.licence_refused':
+    'تعذّر التحقق من الترخيص، لذلك يعمل SupportX للقراءة فقط. استورد ترخيصًا صالحًا.',
+  'entitlement_reason.maintenance_expired':
+    'هذا الإصدار أحدث من فترة الصيانة في الترخيص، لذلك يعمل SupportX للقراءة فقط. استورد ترخيصًا مجدَّدًا.',
   'entitlement_reason.no_entitlement': 'لم يتم إعداد اشتراك أو ترخيص.',
   'entitlement_reason.not_yet_valid': 'الترخيص غير ساري بعد.',
   'entitlement_reason.suspended': 'الاشتراك موقوف.',

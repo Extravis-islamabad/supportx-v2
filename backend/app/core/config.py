@@ -378,6 +378,11 @@ class Settings(BaseSettings):
     # these; no other code may branch on them (guard test in app/modules/licensing/tests).
     entitlement_provider: Literal["subscription", "licence_file"] = "subscription"
     licence_file: Path | None = None
+    # A dev build of the licence core (one that accepts the dev-test key, WP-013) is used only
+    # when this says so, and only in the dev and test profiles (refused below); the dev-test
+    # public key (base64, raw 32 bytes) goes with it. Release images carry release wheels only.
+    licence_allow_dev_core: bool = False
+    licence_dev_public_key: str | None = None
     # Per-tenant entitlement cache in Valkey; changes invalidate it at once through the
     # licensing.entitlement.changed event, the TTL only bounds staleness if an event is lost.
     entitlement_cache_ttl_seconds: int = Field(default=300, ge=0, le=86400)
@@ -627,6 +632,14 @@ class Settings(BaseSettings):
             self._production_session_keys()
         if self.entitlement_provider == "licence_file" and self.licence_file is None:
             msg = "SUPPORTX_ENTITLEMENT_PROVIDER=licence_file requires SUPPORTX_LICENCE_FILE"
+            raise ValueError(msg)
+        if self.profile not in {"dev", "test"} and (
+            self.licence_allow_dev_core or self.licence_dev_public_key
+        ):
+            msg = (
+                "SUPPORTX_LICENCE_ALLOW_DEV_CORE and SUPPORTX_LICENCE_DEV_PUBLIC_KEY are for the "
+                f"dev and test profiles only, not {self.profile} (WP-013)"
+            )
             raise ValueError(msg)
         return self
 

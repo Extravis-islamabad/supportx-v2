@@ -34,10 +34,14 @@ class EntitlementProvider(Protocol):
 
 
 class LicenceVerifier(Protocol):
-    """Decides whether a licence document is authentic. WP-013: Ed25519 via licence-core."""
+    """Decides whether a licence file is authentic (WP-013: Ed25519 in the licence core)."""
 
-    def verify(self, document: LicenceDocument) -> None:
-        """Return if the licence may be used; raise LicenceRejectedError otherwise."""
+    def verify(self, raw: bytes) -> bytes:
+        """The fields the signature vouches for, as JSON; raise LicenceRejectedError otherwise.
+
+        The provider parses only what this returns, never the raw file, so a field the
+        signature does not cover can never be read.
+        """
         ...
 
 
