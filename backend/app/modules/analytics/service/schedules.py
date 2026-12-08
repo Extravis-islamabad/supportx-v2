@@ -13,7 +13,10 @@
 
 Runs: a housekeeping schedule (`analytics__report_schedules`, every minute) finds due schedules
 per tenant, moves their next run on and emits `analytics.report_schedule.due`; the consumers
-worker builds and mails the files.
+worker builds and mails the files. A run that came due more than 24 hours before the sweep
+reaches it (the licence was read-only, or the workers were down) is not mailed late: it is recorded
+on the schedule as `skipped_too_late` with its due time, and the next run goes as planned
+(ADR-055 §6, no burst on restore).
 """
 
 import uuid
@@ -79,7 +82,7 @@ from app.shared.mail import (
     queue_mail,
     wrap_html,
 )
-from app.shared.tenants import Keep, PausedCategory, Skip, each_tenant
+from app.shared.tenants import Keep, PausedCategory, Skip, each_tenant, stale_on_restore
 
 log = get_logger(__name__)
 SCHEDULE = "reports.schedule"
@@ -89,6 +92,8 @@ MAX_USERS = 50
 MAX_GROUPS = 20
 MAX_RECIPIENTS = 200  # after groups are expanded
 DUE_BATCH = 50
+# ADR-055 §6: a run due more than RESTORE_WINDOW (24 h) ago is recorded, never mailed late.
+SKIPPED_TOO_LATE = "skipped_too_late"
 FILE_NAMES = {"csv": "report.csv", "xlsx": "report.xlsx", "pdf": "report.pdf"}
 
 
@@ -555,11 +560,40 @@ async def enqueue_due(session: AsyncSession, now: datetime) -> int:
         row.next_run_at = recurrence_of(row).next_after(now)
         if row.next_run_at is None:
             row.status = "finished"  # REQ-RPT-052 AC3: it ends after its end date
+        if stale_on_restore(run_at, now):
+            await _skipped_too_late(session, row, run_at)
+            continue
         await record_event(
             session, ReportScheduleDue(schedule_id=row.id, run_at=run_at), aggregate_id=row.id
         )
     await session.flush()
     return len(rows)
+
+
+async def _skipped_too_late(session: AsyncSession, row: ReportSchedule, due_at: datetime) -> None:
+    """Record a run too old to send (ADR-055 §6): its due time, nothing sent, never a failure.
+
+    Yesterday's figures mailed days late would read as today's, and a long read-only spell would
+    end in a burst of them. The owner sees the skipped run on the schedule, live; the failure count
+    is untouched, as nothing failed.
+    """
+    row.last_run_at = due_at
+    row.last_sent, row.last_failed = 0, 0
+    row.last_result = SKIPPED_TOO_LATE
+    log.info("report_schedule_skipped_too_late", schedule_id=str(row.id), due_at=due_at.isoformat())
+    await session.flush()
+    await record_event(
+        session,
+        ReportScheduleRan(
+            schedule_id=row.id,
+            owner_id=row.owner_id,
+            result=SKIPPED_TOO_LATE,
+            sent=0,
+            failed=0,
+            paused=row.status == "paused",
+        ),
+        aggregate_id=row.id,
+    )
 
 
 @dataclass(frozen=True)
