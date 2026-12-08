@@ -273,6 +273,10 @@ jobs:
                 n="${c#*=}"; name="${c%%=*}"
                 if [ "${n:-0}" -gt 0 ] 2>/dev/null; then
                   echo "== previous $pod/$name ($n restarts)"
+                  # Why it stopped (OOMKilled, Error, a probe's kill) and when: a container
+                  # killed outright logs nothing about it itself (the 12-07 and 12-08 nightly
+                  # PostgreSQL restarts left no reason in the log).
+                  kubectl -n supportx get pod "$pod" -o jsonpath="{range .status.containerStatuses[?(@.name=='$name')]}last: {.lastState.terminated.reason} exit={.lastState.terminated.exitCode} finished={.lastState.terminated.finishedAt}{'\n'}{end}" || true
                   kubectl -n supportx logs "$pod" -c "$name" --previous --tail=80 || true
                 fi
               done
@@ -396,6 +400,10 @@ jobs:
                 n="${c#*=}"; name="${c%%=*}"
                 if [ "${n:-0}" -gt 0 ] 2>/dev/null; then
                   echo "== previous $pod/$name ($n restarts)"
+                  # Why it stopped (OOMKilled, Error, a probe's kill) and when: a container
+                  # killed outright logs nothing about it itself (the 12-07 and 12-08 nightly
+                  # PostgreSQL restarts left no reason in the log).
+                  kubectl -n supportx get pod "$pod" -o jsonpath="{range .status.containerStatuses[?(@.name=='$name')]}last: {.lastState.terminated.reason} exit={.lastState.terminated.exitCode} finished={.lastState.terminated.finishedAt}{'\n'}{end}" || true
                   kubectl -n supportx logs "$pod" -c "$name" --previous --tail=80 || true
                 fi
               done
