@@ -1104,6 +1104,7 @@ export const ar: LabelResource = {
   'failure_reason.backlog': 'الأحداث تنتظر لمدة طويلة جدًا',
   'failure_reason.disconnected': 'لا يمكن الوصول إلى قاعدة البيانات أو ناقل الرسائل',
   'failure_reason.error': 'خطأ',
+  'failure_reason.licence_refused': 'لم يتم التحقق من الترخيص: للقراءة فقط',
   'failure_reason.not_running': 'لا يعمل',
   'failure_reason.stale_heartbeat': 'لا توجد نبضة حديثة',
   'failure_reason.stale_signatures': 'تواقيع الفيروسات قديمة',

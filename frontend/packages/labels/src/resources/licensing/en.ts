@@ -5,6 +5,8 @@ export const en = {
   'edition.professional': 'Professional',
   'entitlement_reason.expired': 'The licence or subscription has expired.',
   'entitlement_reason.licence_mismatch': 'The licence does not match this installation.',
+  'entitlement_reason.licence_refused':
+    'The licence could not be verified, so SupportX is read-only. Import a valid licence.',
   'entitlement_reason.no_entitlement': 'No subscription or licence is set up.',
   'entitlement_reason.not_yet_valid': 'The licence is not valid yet.',
   'entitlement_reason.suspended': 'The subscription is suspended.',

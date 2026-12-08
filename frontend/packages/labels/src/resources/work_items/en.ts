@@ -1021,6 +1021,7 @@ export const en = {
   'failure_reason.backlog': 'Events are waiting too long',
   'failure_reason.disconnected': 'Cannot reach the database or the message bus',
   'failure_reason.error': 'Error',
+  'failure_reason.licence_refused': 'Licence not verified: read-only',
   'failure_reason.not_running': 'Not running',
   'failure_reason.stale_heartbeat': 'No recent heartbeat',
   'failure_reason.stale_signatures': 'Virus signatures are out of date',
