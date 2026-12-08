@@ -22,8 +22,11 @@ import {
 import { asParagraphs, plainText } from './writingText';
 
 // Writing help in the reply and note editors (WP-038, REQ-INC-136): a draft from an
-// instruction, or the text already typed improved. The answer opens in a review panel with
-// Insert, Replace and Discard; nothing is ever sent from here. Shown while either feature is on.
+// instruction, or the text already typed improved. The answer opens in a review panel where it
+// can be edited, then Insert, Replace or Discard; nothing is ever sent from here (REQ-AI-044).
+// Shown while either feature is on. What the person did is recorded (REQ-AI-034): a draft put
+// in the editor is settled when the reply is sent (`onUsed`, draftOutcome.ts), a discarded one
+// at once, and one left in a closed panel as "ignored".
 
 const STYLES = ['correct', 'shorter', 'longer', 'formal', 'friendly', 'translate'] as const;
 const LANGUAGES = ['en', 'ar', 'ur'] as const;
@@ -37,6 +40,7 @@ export function WritingHelp({
   html,
   insert,
   replace,
+  onUsed,
 }: {
   recordId: string;
   kind: WritingRequest['kind'];
@@ -44,6 +48,8 @@ export function WritingHelp({
   html: string;
   insert: (html: string) => void;
   replace: (html: string) => void;
+  /** The draft went into the editor: its call and the model's own text, settled on send. */
+  onUsed: (callId: string, text: string) => void;
 }) {
   const t = useLabel();
   const settings = useAiSettings(true, true);
@@ -61,19 +67,33 @@ export function WritingHelp({
   const [style, setStyle] = useState<Style>('correct');
   const [language, setLanguage] = useState<Language | undefined>(undefined);
   const [answer, setAnswer] = useState<WritingAnswer | null>(null);
+  // The answer as the person edits it in the review area (REQ-AI-044 AC2).
+  const [edited, setEdited] = useState('');
   const help = useStreamedWriting('incident', recordId);
   const outcome = useAiOutcome();
   if (!draftOn && !improveOn) return null;
   const current = plainText(html);
-  const finish = (result: 'accepted' | 'discarded') => {
-    if (answer !== null) outcome.mutate({ callId: answer.call_id, outcome: result });
-    setAnswer(null);
-    if (result === 'accepted') setOpen(false);
+  const shown = (next: WritingAnswer | null) => {
+    setAnswer(next);
+    setEdited(next?.text ?? '');
+  };
+  const use = (into: (html: string) => void) => {
+    if (answer === null) return;
+    into(asParagraphs(edited));
+    onUsed(answer.call_id, answer.text);
+    shown(null);
+    setOpen(false);
+  };
+  const close = () => {
+    // Closed with an answer still waiting: neither used nor discarded (REQ-AI-034 AC3).
+    if (answer !== null) outcome.mutate({ callId: answer.call_id, outcome: 'ignored' });
+    shown(null);
+    setOpen(false);
   };
   // Streamed (AI-quality PR 2): the words appear as the model writes them, with Stop; the review
   // buttons come only with a complete answer (a stopped one offers nothing to insert).
   const ask = () => {
-    setAnswer(null);
+    shown(null);
     void help
       .start(
         mode === 'draft'
@@ -86,7 +106,7 @@ export function WritingHelp({
               language: style === 'translate' ? language : undefined,
             },
       )
-      .then(setAnswer);
+      .then(shown);
   };
   const failure =
     help.error === null || help.error === 'ai_stopped'
@@ -116,9 +136,7 @@ export function WritingHelp({
       </Button>
       <Drawer
         open={open}
-        onClose={() => {
-          setOpen(false);
-        }}
+        onClose={close}
         title={t('ai.writing.title')}
         width={480}
         destroyOnHidden
@@ -131,7 +149,7 @@ export function WritingHelp({
               value={mode}
               onChange={(value) => {
                 setPicked(value);
-                setAnswer(null);
+                shown(null);
               }}
               options={(['draft', 'improve'] as const).map((value) => ({
                 value,
@@ -233,36 +251,41 @@ export function WritingHelp({
                 </Flex>
               )}
               <AiNotice />
-              <Typography.Paragraph
+              {/* Edit before use (REQ-AI-044 AC2): Insert and Replace take this text. */}
+              <Input.TextArea
                 dir="auto"
-                style={{ whiteSpace: 'pre-line', marginBottom: 0 }}
+                value={edited}
+                onChange={(event) => {
+                  setEdited(event.target.value);
+                }}
+                autoSize={{ minRows: 3, maxRows: 16 }}
+                aria-label={t('ai.writing.edit')}
                 data-testid="writing-help-text"
-              >
-                {answer.text}
-              </Typography.Paragraph>
+              />
               <Space wrap>
                 <Button
                   type="primary"
                   onClick={() => {
-                    insert(asParagraphs(answer.text));
-                    finish('accepted');
+                    use(insert);
                   }}
+                  disabled={edited.trim() === ''}
                   data-testid="writing-help-insert"
                 >
                   {t('ai.writing.insert')}
                 </Button>
                 <Button
                   onClick={() => {
-                    replace(asParagraphs(answer.text));
-                    finish('accepted');
+                    use(replace);
                   }}
+                  disabled={edited.trim() === ''}
                   data-testid="writing-help-replace"
                 >
                   {t('ai.writing.replace')}
                 </Button>
                 <Button
                   onClick={() => {
-                    finish('discarded');
+                    outcome.mutate({ callId: answer.call_id, outcome: 'discarded' });
+                    shown(null);
                   }}
                   data-testid="writing-help-discard"
                 >
