@@ -35,7 +35,6 @@ import {
   reportError,
   type Tone,
   ToneTag,
-  useAccess,
   useFormProblem,
   useLabel,
 } from '@supportx/ui';
@@ -44,8 +43,8 @@ import { ConditionBuilder, ValueInput } from './fields';
 import { fieldOptions, fromTree, toTree, useFieldName, type Conditions } from './rules';
 import { conditionAt, isAt, missingProblems, useEditorProblems, whereOf } from './problems';
 import { ProblemList } from './ProblemList';
+import { useAutomationAccess, useAutomationType } from './automationTypes';
 
-const RECORD_TYPE = 'incident';
 const STATE_TONE: Record<RuleOut['state'], Tone> = {
   enabled: 'success',
   draft: 'default',
@@ -60,9 +59,9 @@ const LANGUAGES = ['en', 'ar', 'ur'] as const;
 export function BusinessRulesTab() {
   const t = useLabel();
   const listFormat = useListFormat();
-  const { can } = useAccess();
-  const editable = can('automation.manage');
-  const rules = useBusinessRules(RECORD_TYPE, can('automation.view'));
+  const RECORD_TYPE = useAutomationType();
+  const editable = useAutomationAccess().canEdit(RECORD_TYPE);
+  const rules = useBusinessRules(RECORD_TYPE);
   const { orderRules, deleteRule } = useAutomationChange();
   const [editing, setEditing] = useState<RuleOut | 'new'>();
   const list = rules.data ?? [];
@@ -271,6 +270,7 @@ function RuleEditor({
 }) {
   const t = useLabel();
   const { message } = App.useApp();
+  const RECORD_TYPE = useAutomationType();
   const fields = useRuleFields(RECORD_TYPE, open);
   const { createRule, updateRule } = useAutomationChange();
   const [draft, setDraft] = useState<Draft>(() => draftOf(rule));

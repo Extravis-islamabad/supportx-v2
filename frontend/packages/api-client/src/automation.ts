@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, call } from './client';
 import { ApiError } from './errors';
@@ -6,6 +6,7 @@ import { queryKeys } from './keys';
 import type { components } from './schema';
 
 export type RuleOut = components['schemas']['RuleOut'];
+export type RunOut = components['schemas']['RunOut'];
 export type RuleIn = components['schemas']['RuleIn'];
 export type RulePatch = components['schemas']['RulePatch'];
 export type RuleActionIO = components['schemas']['RuleActionIO'];
@@ -392,6 +393,50 @@ export function useIncidentAutomation(id: string, enabled = true) {
           params: { path: { record_id: id } },
         }),
       ),
+    enabled,
+  });
+}
+
+/** The run log's filters (REQ-RUL-027 AC2): one rule, its record type, an outcome ("failed"). */
+export interface RunLogQuery {
+  recordType: string;
+  automationId?: string;
+  outcome?: string;
+}
+
+/**
+ * The tenant-wide trigger run log, newest first, cursor-paged (WP-048a S3). Live: the screen
+ * follows the record type's list (runs that changed a record) and the run log's own channel
+ * (failed or partly failed runs); a run that changed nothing and did not fail is the known gap.
+ */
+export function useRunLog(query: RunLogQuery, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.automation.runLog(query.recordType, query.automationId, query.outcome),
+    queryFn: ({ pageParam }) => {
+      const conditions: { field: string; op: 'eq'; value: string }[] = [
+        { field: 'record_type', op: 'eq', value: query.recordType },
+        { field: 'kind', op: 'eq', value: 'trigger' }, // where failures happen (REQ-RUL-027)
+      ];
+      if (query.automationId !== undefined) {
+        conditions.push({ field: 'automation_id', op: 'eq', value: query.automationId });
+      }
+      if (query.outcome !== undefined) {
+        conditions.push({ field: 'outcome', op: 'eq', value: query.outcome });
+      }
+      return call(
+        api.GET('/api/v1/automation/run-log', {
+          params: {
+            query: {
+              filter: JSON.stringify({ and: conditions }),
+              limit: 50,
+              cursor: pageParam ?? undefined,
+            },
+          },
+        }),
+      );
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => (page.has_more ? page.next_cursor : null),
     enabled,
   });
 }

@@ -598,8 +598,7 @@ export const ar: LabelResource = {
   'settings.closing.worklog_count_nonworking': 'احتساب الوقت خارج ساعات العمل',
   'settings.closing.worklog_count_nonworking_help':
     'يُحتسب الوقت المسجل خارج ساعات العمل في الإجماليات والتقارير. عند الإيقاف تُحتسب ساعات العمل فقط.',
-  'settings.closure_codes_help':
-    'كيف انتهى الحادث. يُختار عند إغلاق الحادث؛ وتُجمّع التقارير حسبه.',
+  'settings.closure_codes_help': 'كيف انتهى الحادث. يُختار عند إغلاق الحادث؛ وتُجمّع التقارير حسبه.',
   'settings.colour': 'اللون',
   'settings.default_group': 'المجموعة المقترحة',
   'settings.default_group_help': 'تُقترح عند اختيار هذه الفئة.',
@@ -761,6 +760,7 @@ export const ar: LabelResource = {
   'settings.section.resolution-templates': 'قوالب الحل',
   'settings.section.roles': 'الأدوار',
   'settings.section.routing': 'التوجيه والإسناد',
+  'settings.section.run-log': 'سجل التشغيل',
   'settings.section.stages': 'المراحل',
   'settings.section.statuses': 'الحالات',
   'settings.section.task-templates': 'قوالب المهام',

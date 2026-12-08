@@ -50,6 +50,7 @@ export const en = {
   'notification_area.announcement': 'Announcements',
   'notification_area.approval_delegation': 'Approval delegations',
   'notification_area.asset': 'Assets',
+  'notification_area.automation_rule': 'Automation rules',
   'notification_area.break_glass': 'Emergency sign-ins',
   'notification_area.change': 'Changes',
   'notification_area.cmdb_ci': 'Configuration items',
@@ -103,6 +104,7 @@ export const en = {
   'notification_event.asset.state_changed': "An asset's state changed",
   'notification_event.asset.stock_low': 'Stock at its minimum',
   'notification_event.asset.warranty_expiring': 'Warranty ending soon',
+  'notification_event.automation_rule.failing': 'A rule keeps failing',
   'notification_event.break_glass.signed_in': 'An emergency administrator signed in',
   'notification_event.change.approval_fallback': 'Change approval with nobody to decide',
   'notification_event.change.approval_requested': 'Change approval needed',
@@ -240,6 +242,7 @@ export const en = {
   'notification_recipient.assigned_by': 'The person who gave it',
   'notification_recipient.assignee': 'Assigned technician',
   'notification_recipient.author': 'Author',
+  'notification_recipient.automation_admins': "People who manage that kind of record's automation",
   'notification_recipient.borrower': 'The borrower',
   'notification_recipient.cab': 'CAB members',
   'notification_recipient.cab_member': 'The CAB member waiting to decide',
@@ -385,6 +388,11 @@ export const en = {
     'Warranty of {{ record.display_id }} ends on {{ warranty.ends_on }}',
   'notification_template.asset.warranty_expiring.subject':
     'Warranty ending: {{ record.display_id }} {{ record.title }}',
+  'notification_template.automation_rule.failing.body':
+    'Hello {{ recipient.name }},\n\nThe rule {{ rule.name }} ({{ rule.area }}) failed {{ rule.failures }} times in the last {{ rule.window_minutes }} minutes.\n\nOpen the run log to see what it could not do: {{ record.link }}',
+  'notification_template.automation_rule.failing.in_app':
+    'The rule {{ rule.name }} ({{ rule.area }}) failed {{ rule.failures }} times in the last {{ rule.window_minutes }} minutes.',
+  'notification_template.automation_rule.failing.subject': 'Rule failing: {{ rule.name }}',
   'notification_template.break_glass.signed_in.body':
     'Hello {{ recipient.name }},\n\n{{ record.title }} signed in with their emergency administrator account, which works even while single sign-on is required. If you did not expect this, check Sign-in and security now: {{ record.link }}',
   'notification_template.break_glass.signed_in.in_app':
@@ -1098,7 +1106,10 @@ export const en = {
   'notification_variable.report_schedule.name': 'Schedule › Name',
   'notification_variable.report_schedule.skipped_count': 'Schedule › People left out',
   'notification_variable.requester.name': 'Requester › Name',
+  'notification_variable.rule.area': 'Rule › Kind of record',
+  'notification_variable.rule.failures': 'Rule › Failures',
   'notification_variable.rule.name': 'Rule',
+  'notification_variable.rule.window_minutes': 'Rule › Within minutes',
   'notification_variable.saved_view.field': 'Saved view › Field it filters on',
   'notification_variable.saved_view.name': 'Saved view › Name',
   'notification_variable.security.device': 'Sign-in › Browser and device',

@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import NotFound
 from app.core.tenancy import ANY_SOURCE
+from app.modules.automation import area_right
 from app.modules.identity_access import active_user_ids, subject_for, user_names, worker_policy
 from app.modules.work_items.domain.types import TYPES, WorkItemTypeCode
 from app.modules.work_items.events import WorkItemAssigneeUnavailable
@@ -88,9 +89,20 @@ async def step_recipients(
     if owner is not None and owner in await active_user_ids(session, [owner]):
         return frozenset({owner})
     tenant = session.info[SESSION_TENANT_KEY].tenant_id
-    permission = _STEP_MANAGERS.get(str(payload.get("step")), "automation.manage")
-    held = await worker_policy().holders(session, tenant, permission, limit=_MANAGER_LIMIT)
-    return frozenset(user for user, _name in held)
+    step = str(payload.get("step"))
+    # Rules and triggers: whoever manages that record type's automation, the area's own right
+    # included (WP-048a S3, REQ-RUL-031); SLA and workflow steps keep their own right.
+    rights = (
+        {_STEP_MANAGERS[step]}
+        if step in _STEP_MANAGERS
+        else {"automation.manage", area_right(str(payload.get("type", "")))}
+    )
+    policy = worker_policy()
+    people: set[uuid.UUID] = set()
+    for right in sorted(rights):
+        held = await policy.holders(session, tenant, right, limit=_MANAGER_LIMIT)
+        people |= {user for user, _name in held}
+    return frozenset(people)
 
 
 class RuleStepNotifications:

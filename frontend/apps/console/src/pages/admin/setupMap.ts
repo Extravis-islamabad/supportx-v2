@@ -195,6 +195,14 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     group: 'automation_sla',
     labelKey: 'nav.admin_automation',
     permission: 'automation.view',
+    // WP-048a S3 (REQ-RUL-031): an area's own right opens it on that area's record type.
+    also: [
+      'automation.manage',
+      'incidents.manage_automation',
+      'requests.manage_automation',
+      'problems.manage_automation',
+      'changes.manage_automation',
+    ],
   },
   {
     key: 'workflows',

@@ -424,8 +424,7 @@ export const ar: LabelResource = {
   'people.invite_sent': 'أُرسلت الدعوة إلى {{email}}.',
   'people.invited_until': 'مدعو: يعمل الرابط حتى {{date}}',
   'people.make_technician': 'جعله فنيًا',
-  'people.make_technician.explain':
-    'يستخدم هذا مقعد ترخيص فني واحد. إعادته مقدم طلب تُحرّر المقعد.',
+  'people.make_technician.explain': 'يستخدم هذا مقعد ترخيص فني واحد. إعادته مقدم طلب تُحرّر المقعد.',
   'people.make_technician.title': 'جعل {{name}} فنيًا؟',
   'people.managed_by_directory':
     'يأتي الاسم والعنوان والوظيفة والهاتف والموقع والقسم والمدير من الدليل. غيّرها هناك؛ وتبقى أولوية كبار الشخصيات واللغة والملاحظات لك.',
@@ -768,11 +767,13 @@ export const ar: LabelResource = {
   'permission.changes.edit': 'العمل على التغييرات',
   'permission.changes.edit.description': 'تغيير تفاصيل التغييرات وتحليلها ومهامها.',
   'permission.changes.edit_due_dates': 'تعيين المواعيد المستهدفة للمشكلات يدويًا',
-  'permission.changes.edit_due_dates.description':
-    'تغيير الموعد المستهدف للتغيير بدلًا من سياستها.',
+  'permission.changes.edit_due_dates.description': 'تغيير الموعد المستهدف للتغيير بدلًا من سياستها.',
   'permission.changes.emergency_override': 'تجاوز موافقة تغيير في حالة طارئة',
   'permission.changes.emergency_override.description':
     'مواصلة تغيير أُعيد للموافقة، مع ذكر السبب. يُسجَّل في سجل التدقيق، ويحتاج التغيير بعدها إلى مراجعته قبل الإغلاق.',
+  'permission.changes.manage_automation': 'إدارة أتمتة التغييرات',
+  'permission.changes.manage_automation.description':
+    'إضافة قواعد العمل والتوجيه والمشغّلات وإعدادات الانتقال للتغييرات فقط، وتعديلها وترتيبها وتفعيلها.',
   'permission.changes.manage_boards': 'إدارة مجالس استشارات التغيير',
   'permission.changes.manage_boards.description':
     'إضافة المجالس التي تراجع التغييرات وتعديلها وإزالتها، وتحديد أعضائها.',
@@ -809,8 +810,7 @@ export const ar: LabelResource = {
   'permission.cmdb.view': 'عرض قاعدة بيانات التهيئة',
   'permission.cmdb.view.description': 'رؤية عناصر التهيئة وعلاقاتها.',
   'permission.config.announcements': 'إعداد الإعلانات',
-  'permission.config.announcements.description':
-    'من يمكنه النشر، وما إذا كان يلزم موافقة شخص ثانٍ.',
+  'permission.config.announcements.description': 'من يمكنه النشر، وما إذا كان يلزم موافقة شخص ثانٍ.',
   'permission.config.assets': 'تهيئة الأصول',
   'permission.config.assets.description':
     'تغيير أنواع المنتجات والمنتجات وحالات الأصول ودورات حياتها وإعدادات الأصول.',
@@ -882,6 +882,9 @@ export const ar: LabelResource = {
   'permission.incidents.edit_due_dates': 'تعيين مواعيد الاستحقاق يدويًا',
   'permission.incidents.edit_due_dates.description':
     'تعيين موعد استحقاق الاستجابة أو الحل لحادثة يدويًا أو مسحه، مع ذكر السبب. يبقى الموعد بعد ذلك حتى يُمسح.',
+  'permission.incidents.manage_automation': 'إدارة أتمتة الحوادث',
+  'permission.incidents.manage_automation.description':
+    'إضافة قواعد العمل والتوجيه والمشغّلات وإعدادات الانتقال للحوادث فقط، وتعديلها وترتيبها وتفعيلها.',
   'permission.incidents.manage_followers': 'إدارة المتابعين',
   'permission.incidents.manage_followers.description':
     'إضافة أشخاص آخرين كمتابعين للحوادث وإزالتهم.',
@@ -989,6 +992,9 @@ export const ar: LabelResource = {
     'تغيير الموعد المستهدف للمشكلة بدلًا من سياستها.',
   'permission.problems.edit_solution': 'تعديل حلول المشكلات',
   'permission.problems.edit_solution.description': 'تغيير الحل المؤقت للمشكلات.',
+  'permission.problems.manage_automation': 'إدارة أتمتة المشكلات',
+  'permission.problems.manage_automation.description':
+    'إضافة قواعد العمل والتوجيه والمشغّلات وإعدادات الانتقال للمشكلات فقط، وتعديلها وترتيبها وتفعيلها.',
   'permission.problems.manage_followers': 'إدارة متابعي المشكلات',
   'permission.problems.manage_followers.description': 'إضافة وإزالة من يتابعون مشكلة.',
   'permission.problems.mark_known_error': 'تحديد الأخطاء المعروفة',
@@ -1109,6 +1115,9 @@ export const ar: LabelResource = {
   'permission.requests.edit_due_dates': 'تعيين مواعيد استحقاق الطلبات يدويًا',
   'permission.requests.edit_due_dates.description':
     'تعيين موعد استحقاق الاستجابة أو التنفيذ لطلب خدمة يدويًا أو مسحه، مع ذكر السبب. يبقى الموعد بعد ذلك حتى يُمسح.',
+  'permission.requests.manage_automation': 'إدارة أتمتة الطلبات',
+  'permission.requests.manage_automation.description':
+    'إضافة قواعد العمل والتوجيه والمشغّلات وإعدادات الانتقال لطلبات الخدمة فقط، وتعديلها وترتيبها وتفعيلها.',
   'permission.requests.manage_delegations': 'إدارة تفويضات الموافقة للآخرين',
   'permission.requests.manage_delegations.description':
     'تعيين تفويض موافقة لشخص آخر أو تغييره أو إنهاؤه. يمكن لأي شخص إدارة تفويضه.',
@@ -1623,8 +1632,7 @@ export const ar: LabelResource = {
   'security.password.passwords': 'كلمات مرور',
   'security.password.platform':
     'تتشارك عدة مؤسسات هذا التثبيت، لذا تحدد المنصة سياسة كلمات المرور. لا يمكن تغييرها هنا.',
-  'security.password.saved':
-    'حُفظت سياسة كلمات المرور. تسري على كلمات المرور التي تُعيَّن من الآن.',
+  'security.password.saved': 'حُفظت سياسة كلمات المرور. تسري على كلمات المرور التي تُعيَّن من الآن.',
   'security.password.special': 'رمز خاص، مثل ! أو #',
   'security.password.title': 'سياسة كلمات المرور',
   'security.password.upper': 'حرف كبير',
@@ -1682,8 +1690,7 @@ export const ar: LabelResource = {
   'security.sso.issuer': 'عنوان جهة الإصدار',
   'security.sso.issuer_hint.entra': 'https://login.microsoftonline.com/<your tenant ID>/v2.0',
   'security.sso.issuer_hint.google': 'https://accounts.google.com',
-  'security.sso.issuer_hint.oidc':
-    'العنوان الذي يصف /.well-known/openid-configuration فيه المزوّد.',
+  'security.sso.issuer_hint.oidc': 'العنوان الذي يصف /.well-known/openid-configuration فيه المزوّد.',
   'security.sso.issuer_hint.okta': 'https://<your organisation>.okta.com',
   'security.sso.map.department': 'القسم',
   'security.sso.map.email': 'البريد الإلكتروني',
@@ -2068,8 +2075,7 @@ export const ar: LabelResource = {
   'vendor_support.start.after':
     'الصقها مباشرة في تسجيل الدخول. ستختار كلمة مرورك، ثم تعدّ رمزًا لمرة واحدة. لن تُعرض مرة أخرى.',
   'vendor_support.start.failed': 'لا يمكن استخدام هذا الرابط. اطلب رابطًا جديدًا من مسؤول العميل.',
-  'vendor_support.start.intro':
-    'منحك عميل وصولًا مؤقتًا. افتح رابطك للحصول على كلمة المرور المؤقتة.',
+  'vendor_support.start.intro': 'منحك عميل وصولًا مؤقتًا. افتح رابطك للحصول على كلمة المرور المؤقتة.',
   'vendor_support.start.login': 'اسم تسجيل الدخول',
   'vendor_support.start.no_link': 'افتح الرابط من بريدك الإلكتروني للمتابعة.',
   'vendor_support.start.open': 'الحصول على كلمة المرور المؤقتة',

@@ -1192,6 +1192,8 @@ export const en = {
   'event_type.automation.availability.changed': 'Availability changed',
   'event_type.automation.definition.changed': 'Automation changed',
   'event_type.automation.loop.stopped': 'Automation stopped (loop protection)',
+  'event_type.automation.rule.failing': 'Rule keeps failing',
+  'event_type.automation.runs.changed': 'Rule runs changed',
   'event_type.automation.workflow.changed': 'Workflow changed',
   'event_type.automation.workflow.command_finished': 'Workflow step finished',
   'event_type.automation.workflow.deleted': 'Workflow deleted',

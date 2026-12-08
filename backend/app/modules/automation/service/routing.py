@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, NotFound
+from app.modules.automation.domain import field_refs
 from app.modules.automation.domain.assignment import RoutingChoice, RoutingRuleDef, route
 from app.modules.automation.domain.field_refs import sealed_problems, sealed_untouched
 from app.modules.automation.domain.rules import (
@@ -25,9 +26,11 @@ from app.modules.automation.domain.rules import (
 )
 from app.modules.automation.events import AutomationChanged
 from app.modules.automation.infra.models import AutomationRun, RoutingRule, RoutingSettings
+from app.modules.automation.service.access import require_area, require_manage
 from app.modules.automation.service.business_rules import invalid_fields
 from app.modules.automation.service.registry import record_type as registered
-from app.modules.organization import active_unit_ids
+from app.modules.identity_access import Subject
+from app.modules.organization import active_unit_ids, groups_serving_site
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import stale_version
@@ -101,9 +104,27 @@ async def list_routing(session: AsyncSession, record_type: str) -> list[RoutingR
     return list(rows)
 
 
-async def create_routing(session: AsyncSession, values: Mapping[str, Any]) -> RoutingRule:
-    """A new routing rule, last in the order."""
+def _author_problems(
+    author: Subject, values: Mapping[str, Any]
+) -> list[tuple[str, str, Mapping[str, Any]]]:
+    """Fields the conditions name that the author does not see in clear (ADR-047 §8, ADR-050).
+
+    The group a record is routed to would tell its value: the same check rules and triggers
+    run (WP-048a S3, lane B's review: routing was the one place without it).
+    """
+    named = field_refs.refused(
+        author.field_access, str(values.get("record_type", "")), [values.get("conditions")]
+    )
+    return [("conditions", "field_not_permitted", {"field": f}) for f in named]
+
+
+async def create_routing(
+    session: AsyncSession, values: Mapping[str, Any], *, author: Subject
+) -> RoutingRule:
+    """A new routing rule, last in the order (the author's area: the body's record type)."""
+    require_area(author, str(values.get("record_type", "")))
     cleaned, problems = await _check(session, values)
+    problems += _author_problems(author, values)
     if problems:
         raise invalid_fields(problems)
     count = await session.scalar(
@@ -124,10 +145,16 @@ async def create_routing(session: AsyncSession, values: Mapping[str, Any]) -> Ro
 
 
 async def update_routing(
-    session: AsyncSession, rule_id: uuid.UUID, values: Mapping[str, Any], *, expected_version: int
+    session: AsyncSession,
+    rule_id: uuid.UUID,
+    values: Mapping[str, Any],
+    *,
+    expected_version: int,
+    author: Subject,
 ) -> RoutingRule:
-    """Change a routing rule (If-Match)."""
+    """Change a routing rule (If-Match); its area is its stored record type, which never changes."""
     current = await RoutingRepository(session).get(rule_id)
+    require_area(author, current.record_type)
     merged = {
         "record_type": current.record_type,
         "name": current.name,
@@ -140,6 +167,7 @@ async def update_routing(
     }
     cleaned, problems = await _check(session, merged)
     problems = sealed_untouched(problems, values, ("conditions",))
+    problems += _author_problems(author, merged)
     if problems:
         raise invalid_fields(problems)
     cleaned.pop("record_type")
@@ -151,17 +179,19 @@ async def update_routing(
 
 
 async def delete_routing(
-    session: AsyncSession, rule_id: uuid.UUID, *, expected_version: int
+    session: AsyncSession, rule_id: uuid.UUID, *, expected_version: int, actor: Subject
 ) -> None:
-    """Remove a routing rule."""
+    """Remove a routing rule (the actor's area: its stored record type)."""
+    require_area(actor, (await RoutingRepository(session).get(rule_id)).record_type)
     rule = await RoutingRepository(session).soft_delete(rule_id, expected_version=expected_version)
     await _event(session, rule, "deleted")
 
 
 async def reorder_routing(
-    session: AsyncSession, record_type: str, rule_ids: Sequence[uuid.UUID]
+    session: AsyncSession, record_type: str, rule_ids: Sequence[uuid.UUID], *, actor: Subject
 ) -> list[RoutingRule]:
-    """The new order; the list must name each rule exactly once."""
+    """The new order; the list must name each rule of this type exactly once (so only its own)."""
+    require_area(actor, record_type)
     rules = await list_routing(session, record_type)
     if sorted(r.id for r in rules) != sorted(rule_ids) or len(set(rule_ids)) != len(rule_ids):
         raise Conflict(code="order_out_of_date")
@@ -204,9 +234,18 @@ async def routing_settings(session: AsyncSession, record_type: str) -> RoutingSe
 
 
 async def save_routing_settings(
-    session: AsyncSession, record_type: str, values: Mapping[str, Any], *, expected_version: int
+    session: AsyncSession,
+    record_type: str,
+    values: Mapping[str, Any],
+    *,
+    expected_version: int,
+    actor: Subject,
 ) -> RoutingSettings:
-    """The fallback group and the category suggestion switch (If-Match)."""
+    """The fallback group and the category suggestion switch (If-Match).
+
+    Cross-area set-up, so `automation.manage` only (WP-048a S3).
+    """
+    require_manage(actor)
     if registered(record_type) is None:
         raise invalid_fields([("record_type", "unknown_record_type", {})])
     settings = await routing_settings(session, record_type)
@@ -283,12 +322,18 @@ async def route_record(
     entry = entry_group_id
     if entry is not None and not await active_unit_ids(session, "group", [entry]):
         entry = None
+    site = record.get("site_id")
+    site_groups: list[str] = []
+    if isinstance(site, (str, uuid.UUID)):  # JSON text, or a UUID from a caller
+        record = {**record, "site_id": str(site)}  # the domain compares text
+        site_groups = [str(g) for g in await groups_serving_site(session, uuid.UUID(str(site)))]
     choice = route(
         definitions,
         record,
         category_group=category_group,
         fallback_group=str(fallback) if fallback else None,
         entry_group=str(entry) if entry else None,
+        site_groups=site_groups,
     )
     if choice is not None:
         context = session.info[SESSION_TENANT_KEY]
@@ -301,7 +346,13 @@ async def route_record(
                 automation_id=uuid.UUID(choice.rule_id) if choice.rule_id else None,
                 automation_name=choice.rule,
                 outcome=choice.reason,
-                detail={"group_id": choice.group_id},
+                # IDs only (names are read when shown); REQ-ASG-013's site and whether the
+                # chosen group serves it, for the explain line.
+                detail={
+                    "group_id": choice.group_id,
+                    **({"site_id": choice.site_id} if choice.site_id else {}),
+                    **({} if choice.serves_site is None else {"serves_site": choice.serves_site}),
+                },
             )
         )
         await session.flush()
