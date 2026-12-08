@@ -190,7 +190,8 @@ def sign_in_time(auth_time: int | None, now: datetime) -> int:
     private container, 2026-12-08: no session note carries it either, so no client mapper can).
     The grant was made with the persona's password and TOTP code in the same request, so the
     server's time at that request is the sign-in time. A token that does carry `auth_time` keeps
-    it. Only `AuthService.quick_sign_in` calls this: the dev-only path (D-151, D-200), never a
+    it. Only `AuthService.quick_sign_in` calls this, for the session's recorded sign-in time
+    only (never the identity the MFA rules judge): the dev-only path (D-151, D-200), never a
     code-flow sign-in, whose missing `auth_time` stays "not recent".
     """
     return auth_time if auth_time is not None else int(now.timestamp())
