@@ -21,6 +21,7 @@ from app.modules.automation import (
     FieldKind,
     Member,
     RecordType,
+    RoutingChoice,
     RuleEvent,
     RuleField,
     RulesOutcome,
@@ -336,6 +337,16 @@ async def _rule_person_moves_record(
     done.values.update(fix)
 
 
+def _routing_ref(choice: RoutingChoice) -> dict[str, Any]:
+    """The routing history entry: why the group was set (the record's explain line)."""
+    ref: dict[str, Any] = {"kind": "routing", "reason": choice.reason}
+    if choice.rule_id is not None:
+        ref |= {"rule_id": choice.rule_id, "rule": choice.rule}
+    if choice.serves_site is not None:  # REQ-ASG-013: whether the group serves the record's site
+        ref["serves_site"] = choice.serves_site
+    return ref
+
+
 async def automate(  # noqa: PLR0913 - the documented order, one step after the other
     session: AsyncSession,
     wtype: WorkItemType,
@@ -377,9 +388,7 @@ async def automate(  # noqa: PLR0913 - the documented order, one step after the 
             session, wtype.code.value, current, record_id=record_id, entry_group_id=entry_group_id
         )
         if choice is not None:
-            ref: dict[str, Any] = {"kind": "routing", "reason": choice.reason}
-            if choice.rule_id is not None:
-                ref |= {"rule_id": choice.rule_id, "rule": choice.rule}
+            ref = _routing_ref(choice)
             done.entries.append((ref, [("group_id", current.get("group_id"), choice.group_id)]))
             current["group_id"] = done.values["group_id"] = choice.group_id
     group = current.get("group_id")

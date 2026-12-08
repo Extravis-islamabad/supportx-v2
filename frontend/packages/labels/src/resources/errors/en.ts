@@ -467,6 +467,8 @@ export const en = {
   'errors.field.audience_rule_duplicate': 'This rule is already in the list.',
   'errors.field.auto_close_needs_notifications':
     'Auto-close needs requester notifications: no channel can tell requesters of a resolution yet.',
+  'errors.field.automation_action_needs_manage':
+    'Only someone who manages all automation can add this step: it can reach beyond this kind of record.',
   'errors.field.automation_field_sealed':
     "Automation can't use this field: its values are sealed, and a rule would keep them in clear.",
   'errors.field.before_publish': 'Retiring must come after publishing.',

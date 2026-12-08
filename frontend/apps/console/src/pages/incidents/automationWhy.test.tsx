@@ -47,4 +47,25 @@ describe('the why-line of an automated change', () => {
       ),
     ).not.toContain('zzz');
   });
+
+  it("REQ-ASG-013: routing by the record's site, and a category group serving another site", () => {
+    const { result } = renderHook(() => useAutomationWhy(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <LabelsProvider locale="en">{children}</LabelsProvider>
+      ),
+    });
+    expect(result.current({ kind: 'routing', reason: 'site', serves_site: true }, {})).toBe(
+      "Routed to a group that serves the record's site.",
+    );
+    expect(result.current({ kind: 'routing', reason: 'category', serves_site: false }, {})).toBe(
+      "Routed to the category's group, which does not serve the record's site.",
+    );
+    // Serving the site, or no site on the record: the plain category line, as before.
+    expect(result.current({ kind: 'routing', reason: 'category', serves_site: true }, {})).toBe(
+      "Routed to the category's group.",
+    );
+    expect(result.current({ kind: 'routing', reason: 'category' }, {})).toBe(
+      "Routed to the category's group.",
+    );
+  });
 });

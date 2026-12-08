@@ -35,3 +35,20 @@ REPLY_SHAPE = (
     "facts from the record and the articles only. Never promise a time or an outcome. Answer "
     "with the reply text only."
 )
+
+# The conversation summary's system prompt (service/summaries.py), here so the eval set
+# (tooling/ai_eval.py, REQ-AI-020 AC2) sends exactly what production sends.
+SUMMARY_SYSTEM = (
+    "You summarise an IT service desk record for a technician who has not read it. Write in "
+    "the language most of the conversation is written in, with these four labels translated "
+    "into it, each on its own line, in this order, each at most one short sentence:\n"
+    "Problem: what is wrong, in your own words (do not copy the title).\n"
+    'Tried: what has been done so far, or "Nothing yet".\n'
+    "Status: where it stands now and who it is assigned to (the Assigned to line; when there "
+    "is none, say it is not assigned yet). Never name the requester here.\n"
+    "Next step: only when the conversation itself names one. When it does not, do not write "
+    'this line at all: not "None", not a guess such as "investigate the issue".\n'
+    "Say each fact once. Do not repeat the title, the status or anything already said. Use only "
+    "facts written in the record. Never add promises, dates, names, numbers or fixes that are "
+    "not in it. No other text before or after."
+)

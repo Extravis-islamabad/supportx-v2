@@ -460,6 +460,8 @@ export const ur: LabelResource = {
   'errors.field.audience_rule_duplicate': 'یہ اصول پہلے ہی فہرست میں ہے۔',
   'errors.field.auto_close_needs_notifications':
     'خودکار بندش کے لیے درخواست گزاروں کو اطلاعات درکار ہیں: ابھی کوئی ذریعہ درخواست گزاروں کو حل کی اطلاع نہیں دے سکتا۔',
+  'errors.field.automation_action_needs_manage':
+    'یہ مرحلہ صرف وہ شامل کر سکتا ہے جو ساری آٹومیشن کا انتظام کرتا ہو، کیونکہ یہ اس قسم کے ریکارڈ سے باہر جا سکتا ہے۔',
   'errors.field.automation_field_sealed':
     'آٹومیشن یہ فیلڈ استعمال نہیں کر سکتی: اس کی قدریں مہر بند ہیں، اور اصول انہیں کھلا رکھے گا۔',
   'errors.field.before_publish': 'ختم کرنے کا وقت شائع کرنے کے بعد ہونا چاہیے۔',

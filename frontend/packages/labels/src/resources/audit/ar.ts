@@ -1174,6 +1174,8 @@ export const ar: LabelResource = {
   'event_type.automation.availability.changed': 'تغيّرت الإتاحة',
   'event_type.automation.definition.changed': 'تغيّرت الأتمتة',
   'event_type.automation.loop.stopped': 'توقفت الأتمتة (حماية من التكرار)',
+  'event_type.automation.rule.failing': 'قاعدة تفشل مرارًا',
+  'event_type.automation.runs.changed': 'تغيّرت عمليات تشغيل القواعد',
   'event_type.automation.workflow.changed': 'تغيّر سير العمل',
   'event_type.automation.workflow.command_finished': 'انتهت خطوة في سير العمل',
   'event_type.automation.workflow.deleted': 'حُذف سير العمل',

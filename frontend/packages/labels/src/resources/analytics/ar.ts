@@ -747,6 +747,8 @@ export const ar: LabelResource = {
   'report_schedule_result.report_removed': 'حُذف التقرير أو لم يعد مشاركًا مع مالكه.',
   'report_schedule_result.report_timeout': 'استغرق إنشاء التقرير وقتًا طويلًا.',
   'report_schedule_result.sent': 'أُرسل',
+  'report_schedule_result.skipped_too_late':
+    'لم يُرسَل: حان موعده قبل أكثر من 24 ساعة من استئناف إرسال التقارير. يُرسَل الموعد التالي كما هو مخطط.',
   'report_schedule_result.survey_filter_limited':
     'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_schedule_result.survey_one_grouping':

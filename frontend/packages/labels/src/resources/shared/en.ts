@@ -747,6 +747,7 @@ export const en = {
   'settings.section.resolution-templates': 'Resolution templates',
   'settings.section.roles': 'Roles',
   'settings.section.routing': 'Routing and assignment',
+  'settings.section.run-log': 'Run log',
   'settings.section.stages': 'Stages',
   'settings.section.statuses': 'Statuses',
   'settings.section.task-templates': 'Task templates',
