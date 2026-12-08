@@ -318,8 +318,15 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     offered: frozenset[str] = frozenset(),
     email_links: Mapping[str, str] | None = None,
     own: Mapping[str, VariableValue] | None = None,
+    templates: Mapping[str, str] | None = None,
 ) -> Message:
     """The message in the person's language, from the content they may see (REQ-NTF-010).
+
+    `templates`: the tenant's own texts for this event and language ("subject", "body",
+    "in_app"; WP-056 S1, REQ-NTF-011), each over the shipped label, and its shared "header" and
+    "footer" around the e-mail body (AC4). None: the shipped labels, exactly as before. They
+    render through the same sandbox and reach only `values`, which hold what this reader may
+    see (the save refused any name the event does not offer).
 
     `email_links`: where the recipient's own one-time links go in the e-mail (markers: the mail
     sender makes the links at send, D-132), never in the in-app text; elsewhere a placeholder.
@@ -343,7 +350,12 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     values["recipient.name"] = person.name
     for name in SECRET_VARIABLES & offered:
         values[name] = SECRET_PLACEHOLDER
-    in_app = render(_template(code, "in_app", language), "", values).subject
+    own_texts = templates or {}
+
+    def text(part: str) -> str:
+        return own_texts.get(part) or _template(code, part, language)
+
+    in_app = render(text("in_app"), "", values).subject
     secrets = dict(email_links or {})
     # A table variable goes into the e-mail body as a marker the mail lays out (`_email`);
     # the subject and the in-app text keep its one line ("3 rows").
@@ -354,11 +366,11 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
             spot = marker(len(tables))
             tables[spot] = local_table(value, language)
             marked[name] = spot
-    email = render(
-        _template(code, "subject", language),
-        _template(code, "body", language),
-        {**values, **secrets, **marked},
-    )
+    body = text("body")
+    header, footer = own_texts.get("header", ""), own_texts.get("footer", "")
+    if header or footer:
+        body = "\n\n".join(part for part in (header, body, footer) if part)
+    email = render(text("subject"), body, {**values, **secrets, **marked})
     if tables:
         subject = email.subject
         for spot, table in tables.items():
