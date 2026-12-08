@@ -38,6 +38,9 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "PUT /api/v1/identity/network-rules",
     # Vendor support (WP-057 S4c-1, D-173): granting and extending, and the opt-out.
     "POST /api/v1/identity/vendor-support/grants",
+    # PRT-032 (D-143): starting a preview, and opening it in the portal session.
+    "POST /api/v1/identity/previews",
+    "POST /api/v1/identity/previews/claim",
     "POST /api/v1/identity/vendor-support/grants/{grant_id}/extend",
     "PUT /api/v1/identity/vendor-support/setting",
     # Verified e-mail domains (WP-057 S5d): adding one, vouching for one, removing one.

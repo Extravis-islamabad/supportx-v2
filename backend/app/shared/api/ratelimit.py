@@ -287,7 +287,9 @@ def rate_limit(group: str) -> Any:  # noqa: ANN401 - returns a FastAPI dependenc
         if limiter is None:
             return  # disabled, or no Valkey configured
         # API tokens (integrations) will be their own subject once they exist (WP-006 stub).
-        subject = str(tenant.user_id) if tenant.user_id else "anonymous"
+        # PRT-032 (condition 7): a preview spends the admin's budget, never the person's.
+        acting = tenant.previewed_by or tenant.user_id
+        subject = str(acting) if acting else "anonymous"
         try:
             decision = await limiter.hit(group, tenant.tenant_id, subject)
         except (valkey.exceptions.ValkeyError, OSError):
