@@ -24,6 +24,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.identity_access import Subject
+from app.modules.work_items.domain import field_access as field_rules
 from app.modules.work_items.domain.classification import Priority
 from app.modules.work_items.domain.parts import WorklogType
 from app.modules.work_items.domain.types import TYPES, WorkItemType
@@ -57,6 +58,8 @@ VIEW = table(
 ENTITY_SUFFIX = "_worklog"
 LIST_PATH = "worklogs"  # no list page of their own: reports on them do not drill down (R1)
 COST = "technician_cost"
+# The record's own fields carried along (one hop, the same module): its field rules apply.
+RECORD_FIELDS = ("group_id", "category_id", "priority")
 
 _HOURS = VIEW.c.minutes / 60.0
 FIELDS = ResourceFields(
@@ -128,6 +131,12 @@ class WorklogSource:
             .where(VIEW.c.work_item_id.in_(visible))
         )
         withheld = frozenset() if costs_cover_listing(subject, self._wtype) else frozenset({COST})
+        # The record's fields follow the viewer's field rules for the type (ADR-047 §5, lane A's
+        # #822 review), as on the type's own source: a report naming one is refused, never shown.
+        # Today's rules may not restrict group, category or priority (core fields), so this holds
+        # whatever the catalogue lets an admin restrict later.
+        unseen = field_rules.unseen(subject.field_access, self._wtype.code.value).all
+        withheld = withheld | (unseen & frozenset(RECORD_FIELDS))
         fields = {n: f for n, f in FIELDS.fields.items() if n not in withheld}
         return ReportingSource(
             entity=self.entity,
