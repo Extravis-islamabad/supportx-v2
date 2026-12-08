@@ -151,6 +151,9 @@ async def holders_by_role(session: AsyncSession) -> dict[uuid.UUID, set[uuid.UUI
 
 
 async def _group_members(session: AsyncSession, group_id: uuid.UUID) -> list[uuid.UUID]:
+    # A hard-deleted group took its members with it (cascade): nobody is recomputed here and a
+    # grace period it started stays set, which over-requires MFA, never under (lane C's note);
+    # the person's next role change or the policy's next save recomputes them.
     return list(await session.scalars(users_in_groups(frozenset({group_id}))))
 
 

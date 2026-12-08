@@ -1669,8 +1669,11 @@ async def test_following_is_oidc_only_and_never_a_reserved_or_our_own_claim(
 # --- item 71: roles held through a group count for MFA as for the policy ------------------------
 
 
-async def _admin_group_for(world: World, org: Org, person: uuid.UUID) -> uuid.UUID:
-    """A support group carrying tenant_admin, with `person` as its one member (by SQL)."""
+async def _admin_group_for(
+    world: World, org: Org, person: uuid.UUID, *, with_role: bool = True
+) -> uuid.UUID:
+    """A support group carrying tenant_admin (unless not `with_role`), with `person` as its one
+    member (by SQL)."""
     group = uuid.uuid4()
     conn = await asyncpg.connect(world.db.admin_url)
     try:
@@ -1694,15 +1697,20 @@ async def _admin_group_for(world: World, org: Org, person: uuid.UUID) -> uuid.UU
             group,
             person,
         )
-        await conn.execute(
-            "INSERT INTO group_roles (tenant_id, group_id, role_id) SELECT $1, $2, id FROM roles"
-            " WHERE tenant_id = $1 AND key = 'tenant_admin'",
-            org.tenant,
-            group,
-        )
+        if with_role:
+            await _give_admin_role(conn, org, group)
     finally:
         await conn.close()
     return group
+
+
+async def _give_admin_role(conn: asyncpg.Connection, org: Org, group: uuid.UUID) -> None:
+    await conn.execute(
+        "INSERT INTO group_roles (tenant_id, group_id, role_id) SELECT $1, $2, id FROM roles"
+        " WHERE tenant_id = $1 AND key = 'tenant_admin'",
+        org.tenant,
+        group,
+    )
 
 
 def _membership(org: Org, group: uuid.UUID, person: uuid.UUID, change: str) -> Any:  # noqa: ANN401 - an envelope
@@ -1831,5 +1839,69 @@ async def test_item_71_a_group_only_admin_is_never_deactivated_as_the_last_admin
             )
             effects = await realtime._role_changed(changed, session)  # noqa: SLF001
             assert a.tech in effects.revoke_users
+    finally:
+        await database.dispose()
+
+
+def _group_event(org: Org, group: uuid.UUID, event_type: str, payload: dict[str, Any]) -> Any:  # noqa: ANN401 - an envelope
+    from app.shared.events import Actor, EventEnvelope  # noqa: PLC0415 - these tests only
+
+    return EventEnvelope(
+        event_id=uuid.uuid4(),
+        event_type=event_type,
+        schema_version=1,
+        tenant_id=org.tenant,
+        actor=Actor.system("test"),
+        occurred_at=datetime.now(UTC),
+        aggregate_type="group",
+        aggregate_id=str(group),
+        payload={"group_id": str(group), **payload},
+    )
+
+
+async def test_item_71_a_group_given_the_admin_role_holds_its_members_to_the_admin_mfa(
+    world: World,
+) -> None:
+    """Lane C's two other consumer branches: "give this group the admin role" (the most common
+    admin action) starts its members' grace period; turning the group off clears it."""
+    from app.modules.identity_access.service import mfa as mfa_service  # noqa: PLC0415
+
+    a = world.a
+    group = await _admin_group_for(world, a, a.requester, with_role=False)
+
+    async def since() -> Any:  # noqa: ANN401 - a timestamp or None
+        rows = await _admin_rows(
+            world.db, "SELECT mfa_required_since FROM users WHERE id = $1", a.requester
+        )
+        return rows[0]["mfa_required_since"]
+
+    assert await since() is None  # a requester: optional
+    conn = await asyncpg.connect(world.db.admin_url)
+    try:
+        await _give_admin_role(conn, a, group)
+    finally:
+        await conn.close()
+    database = Database(create_engine(world.db.app_url, application_name="test"))
+    try:
+        async with database.tenant_session(TenantContext(a.tenant)) as session:
+            await mfa_service.on_roles_changed(
+                _group_event(
+                    a,
+                    group,
+                    "identity_access.group_role.changed",
+                    {"role_id": str(uuid.uuid4()), "change": "added"},
+                ),
+                session,
+            )
+        assert await since() is not None  # its member is now held to the admin policy
+        await _sql(world, "UPDATE support_groups SET disabled_at = now() WHERE id = $1", group)
+        async with database.tenant_session(TenantContext(a.tenant)) as session:
+            await mfa_service.on_roles_changed(
+                _group_event(
+                    a, group, "organization.support_group.changed", {"changed_fields": ["active"]}
+                ),
+                session,
+            )
+        assert await since() is None  # a disabled group gives no role
     finally:
         await database.dispose()
