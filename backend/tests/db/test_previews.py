@@ -420,9 +420,7 @@ async def test_a_preview_of_someone_who_may_no_longer_act_shows_nothing_of_their
             " sign_in_block_reason_text = 'Account under investigation' WHERE id = $1",
             person_id,
         )
-    # As the change itself would (an access change bumps the tenant's subject generation).
-    tenant = (await _sql(bff, "SELECT tenant_id FROM users WHERE id = $1", person_id))[0]
-    await bff.app.state.policy.invalidate(tenant["tenant_id"])
+    # The BFF fixture compiles subjects with no cache, so the change shows on the next request.
     after = await bff.client.get("/api/v1/auth/me", headers=header)
     if after.status_code == 200:
         assert after.json()["permissions"] == [], after.text
