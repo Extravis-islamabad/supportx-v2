@@ -40,6 +40,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tempfile
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
@@ -154,29 +155,46 @@ def cosign_identity(cosign: str) -> dict[str, str]:
     return {"path": found, "version": match.group(0), "sha256": sha256_of(Path(found))}
 
 
-def _check_signature(root: Path, keys: Sequence[Path], cosign: str) -> str:
-    """The key the manifest's signature verifies against; refused when none does."""
-    manifest, bundle = root / MANIFEST, root / SIGNATURE
+def _manifest_bytes(root: Path) -> bytes:
+    """The manifest's bytes, read once (capped): the very bytes cosign checks and we parse."""
+    manifest = root / MANIFEST
     if not _plain_file(manifest):
         raise Refused(Problem("manifest_missing", MANIFEST))
+    with manifest.open("rb") as handle:
+        data = handle.read(MAX_MANIFEST_BYTES + 1)
+    if len(data) > MAX_MANIFEST_BYTES:
+        raise Refused(Problem("manifest_too_large", MANIFEST))
+    return data
+
+
+def _check_signature(root: Path, keys: Sequence[Path], cosign: str, manifest: bytes) -> str:
+    """The key the signature verifies `manifest` (the bytes read once) against.
+
+    cosign checks a private copy of those bytes, never the file in the bundle again, so the
+    manifest can't be swapped between the check and the parse (lane C's #819 note).
+    """
+    bundle = root / SIGNATURE
     if not _plain_file(bundle):
         raise Refused(Problem("signature_missing", SIGNATURE))
     for key in keys:
         if not _plain_file(key):
             raise Refused(Problem("key_not_found", str(key)))
-    for key in keys:
-        try:
-            run = subprocess.run(  # noqa: S603 - a fixed argument list, no shell
-                [
-                    cosign, "verify-blob", "--key", str(key), "--bundle", str(bundle),
-                    "--insecure-ignore-tlog=true", str(manifest),
-                ],
-                capture_output=True, text=True, timeout=COSIGN_TIMEOUT, check=False,
-            )  # fmt: skip
-        except subprocess.TimeoutExpired as error:
-            raise Refused(Problem("signature_check_timed_out", SIGNATURE)) from error
-        if run.returncode == 0:
-            return str(key)
+    with tempfile.TemporaryDirectory(prefix="supportx-verify-") as private:
+        copy = Path(private) / MANIFEST
+        copy.write_bytes(manifest)
+        for key in keys:
+            try:
+                run = subprocess.run(  # noqa: S603 - a fixed argument list, no shell
+                    [
+                        cosign, "verify-blob", "--key", str(key), "--bundle", str(bundle),
+                        "--insecure-ignore-tlog=true", str(copy),
+                    ],
+                    capture_output=True, text=True, timeout=COSIGN_TIMEOUT, check=False,
+                )  # fmt: skip
+            except subprocess.TimeoutExpired as error:
+                raise Refused(Problem("signature_check_timed_out", SIGNATURE)) from error
+            if run.returncode == 0:
+                return str(key)
     raise Refused(Problem("signature_invalid", SIGNATURE, "no --key verifies it"))
 
 
@@ -192,13 +210,10 @@ def _safe_path(raw: object) -> str | None:
     return path.as_posix()
 
 
-def _read_manifest(root: Path) -> tuple[dict[str, Any], dict[str, tuple[str, int]]]:
-    """The manifest, checked for shape: {path: (sha256, size)}. Refused at the first fault."""
-    manifest = root / MANIFEST
-    if manifest.lstat().st_size > MAX_MANIFEST_BYTES:
-        raise Refused(Problem("manifest_too_large", MANIFEST))
+def _read_manifest(raw: bytes) -> tuple[dict[str, Any], dict[str, tuple[str, int]]]:
+    """The verified bytes, checked for shape: {path: (sha256, size)}. Refused at the first fault."""
     try:
-        data = json.loads(manifest.read_bytes())
+        data = json.loads(raw)
     except (ValueError, UnicodeDecodeError) as error:
         raise Refused(Problem("manifest_not_json", MANIFEST, str(error)[:200])) from error
     if not isinstance(data, dict) or data.get("format") != FORMAT:
@@ -266,9 +281,10 @@ def _trusted_manifest(
         raise Refused(Problem("bundle_not_found", str(root))) from error
     if stat.S_ISLNK(mode) or not stat.S_ISDIR(mode):
         raise Refused(Problem("bundle_not_a_directory", str(root)))
+    raw = _manifest_bytes(root)
     report.cosign = cosign_identity(cosign)
-    report.key = _check_signature(root, keys, report.cosign["path"])
-    data, listed = _read_manifest(root)
+    report.key = _check_signature(root, keys, report.cosign["path"], raw)
+    data, listed = _read_manifest(raw)
     report.version = str(data["version"]) if data.get("version") is not None else None
     return listed
 

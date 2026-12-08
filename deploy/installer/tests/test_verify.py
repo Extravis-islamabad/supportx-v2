@@ -134,6 +134,17 @@ def test_a_manifest_changed_after_signing_is_refused(bundle: Path, key: Path) ->
     assert codes(si.verify(bundle, [key])) == [("signature_invalid", si.SIGNATURE)]
 
 
+def test_the_signature_is_checked_on_the_bytes_that_are_parsed(bundle: Path, key: Path) -> None:
+    """Read once: cosign checks exactly the bytes verify then parses, never the file again."""
+    signed = (bundle / si.MANIFEST).read_bytes()
+    cosign = si.cosign_identity("cosign")["path"]
+    assert si._check_signature(bundle, [key], cosign, signed) == str(key)  # noqa: SLF001
+    swapped = signed.replace(b"2026.12.0", b"2026.12.9")
+    with pytest.raises(si.Refused) as refused:
+        si._check_signature(bundle, [key], cosign, swapped)  # noqa: SLF001
+    assert refused.value.problem.code == "signature_invalid"
+
+
 def test_during_a_key_rotation_either_key_verifies(bundle: Path, key: Path, tmp_path: Path) -> None:
     other = make_key(tmp_path / "other", "next")
     report = si.verify(bundle, [other, key])
