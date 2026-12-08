@@ -3437,6 +3437,7 @@ export const ar: LabelResource = {
   'work_item.field.risk_score': 'درجة المخاطر',
   'work_item.field.root_cause': 'السبب الجذري',
   'work_item.field.root_cause_category': 'فئة السبب الجذري',
+  'work_item.field.root_cause_found_at': 'تاريخ العثور على السبب الجذري',
   'work_item.field.scheduled_end': 'الانتهاء المجدول',
   'work_item.field.scheduled_start': 'البدء المجدول',
   'work_item.field.site_id': 'الموقع',

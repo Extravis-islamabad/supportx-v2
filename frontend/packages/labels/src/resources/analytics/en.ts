@@ -357,8 +357,25 @@ export const en = {
   'measure.incident.unassigned_open_count': 'Unassigned open incidents',
   'measure.incident.unassigned_open_count.help':
     'Open or waiting incidents with no group and no technician.',
+  'measure.problem.accepted_count': 'Accepted without a fix',
+  'measure.problem.accepted_count.help': 'Problems accepted without a fix.',
   'measure.problem.count': 'Problems',
   'measure.problem.count.help': 'Every problem that matches the filters and that you may see.',
+  'measure.problem.known_error_count': 'Known errors',
+  'measure.problem.known_error_count.help': 'Problems recorded as a known error.',
+  'measure.problem.mean_time_to_known_error': 'Mean time to known error',
+  'measure.problem.mean_time_to_known_error.help':
+    'From creation to being recorded as a known error.',
+  'measure.problem.mean_time_to_resolve': 'Mean time to resolve',
+  'measure.problem.mean_time_to_resolve.help':
+    'From creation to resolution, time on hold left out.',
+  'measure.problem.mean_time_to_root_cause': 'Mean time to root cause',
+  'measure.problem.mean_time_to_root_cause.help':
+    'From creation to the first move into Root cause found.',
+  'measure.problem.open_count': 'Open problems',
+  'measure.problem.open_count.help': 'Problems still open or waiting.',
+  'measure.problem.resolved_count': 'Resolved problems',
+  'measure.problem.resolved_count.help': 'Problems that were resolved.',
   'measure.release.average_approval_turnaround': 'Approval turnaround',
   'measure.release.average_approval_turnaround.help':
     'Average time from an approval being asked for to its decision, over decided approvals.',
@@ -530,6 +547,12 @@ export const en = {
   'report.problems_by_status': 'Problems by status',
   'report.problems_by_status.description':
     'Problems created in the period, by their current status.',
+  'report.problems_found_per_month': 'Problems raised and resolved per month',
+  'report.problems_found_per_month.description':
+    'Problems raised in the last 12 months, and how many of them were resolved, per month.',
+  'report.problems_known_errors_by_category': 'Known errors by category',
+  'report.problems_known_errors_by_category.description':
+    'Known errors, and those accepted without a fix, by root cause category.',
   'report.problems_open_ageing': 'Ageing of open problems',
   'report.problems_open_ageing.description': 'How long open and waiting problems have been open.',
   'report.problems_open_by_group': 'Open problems by group',
@@ -545,6 +568,12 @@ export const en = {
   'report.problems_received_per_week.description': 'New problems each week, over six months.',
   'report.problems_resolved_per_week': 'Problems resolved per week',
   'report.problems_resolved_per_week.description': 'Problems resolved each week, over six months.',
+  'report.problems_steps_by_priority': 'Time to root cause, known error and resolution by priority',
+  'report.problems_steps_by_priority.description':
+    'Problems of the last 180 days: the mean time to each step, by priority.',
+  'report.problems_time_to_root_cause_by_category': 'Time to root cause by category',
+  'report.problems_time_to_root_cause_by_category.description':
+    'Problems of the last 180 days whose root cause was found: how long it took, by root cause category.',
   'report.releases_approval_time_by_type': 'Approval turnaround by type',
   'report.releases_approval_time_by_type.description':
     'Average approval turnaround of releases raised in the last 90 days, by release type.',

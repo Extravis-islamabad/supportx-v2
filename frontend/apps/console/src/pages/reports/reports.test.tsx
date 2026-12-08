@@ -217,6 +217,48 @@ describe('Reports', () => {
     expect(document.body.textContent).not.toMatch(/cmdb_ci|cmdb_relationship/);
   });
 
+  it('REQ-RPT-012 AC2 (D-044): a module outside the plan is locked with the hint for a licence manager, hidden for others', async () => {
+    window.history.pushState({}, '', '/reports');
+    const library = {
+      'GET /api/v1/reports/library': {
+        body: {
+          builtin: [BUILTIN],
+          folders: [],
+          reports: [],
+          favourites: [],
+          locked_entities: [{ entity: 'problem', feature: 'problem_management' }],
+        },
+      },
+    };
+    api({ me: fakeSession({ roles: ['tenant_admin', 'technician'] }), routes: routes(library) });
+    const { unmount } = render(<App />);
+    // The tab and the group's heading both carry the locked name.
+    await screen.findByTestId(`reports-open-builtin:${BUILTIN.code}`); // the library has loaded
+    const [locked] = await screen.findAllByTestId('reports-locked-problems');
+    if (locked === undefined) throw new Error('no locked tab');
+    expect(locked.textContent).toContain('Problems');
+    expect(within(locked).getByLabelText('Not in your plan')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('reports-group-problems')).getByText(
+        'Not included in your plan. Contact Extravis to upgrade.',
+      ),
+    ).toBeTruthy();
+    unmount();
+    // The first fake (an admin's session) must be gone before the second, or it may still answer
+    // and the technician is rendered as the admin (#820's queue run).
+    restore();
+
+    api({ me: fakeSession(), routes: routes(library) }); // a technician: no licence to manage
+    render(<App />);
+    // The library has loaded (its built-in report is listed): only then does the server's locked
+    // list apply. Before that every module's tab is shown, which raced in CI (#820).
+    await screen.findByTestId(`reports-open-builtin:${BUILTIN.code}`);
+    await waitFor(() => {
+      expect(screen.queryByTestId('reports-group-problems')).toBeNull();
+    });
+    expect(screen.queryByTestId('reports-locked-problems')).toBeNull();
+  });
+
   it('lists schedules with their next run and last result, and pauses one (REQ-RPT-052, REQ-RPT-056)', async () => {
     window.history.pushState({}, '', '/reports');
     const schedule = {
