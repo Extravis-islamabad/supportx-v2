@@ -460,6 +460,8 @@ export const ur: LabelResource = {
   'errors.field.audience_rule_duplicate': 'یہ اصول پہلے ہی فہرست میں ہے۔',
   'errors.field.auto_close_needs_notifications':
     'خودکار بندش کے لیے درخواست گزاروں کو اطلاعات درکار ہیں: ابھی کوئی ذریعہ درخواست گزاروں کو حل کی اطلاع نہیں دے سکتا۔',
+  'errors.field.automation_action_needs_manage':
+    'یہ مرحلہ صرف وہ شامل کر سکتا ہے جو ساری آٹومیشن کا انتظام کرتا ہو، کیونکہ یہ اس قسم کے ریکارڈ سے باہر جا سکتا ہے۔',
   'errors.field.automation_field_sealed':
     'آٹومیشن یہ فیلڈ استعمال نہیں کر سکتی: اس کی قدریں مہر بند ہیں، اور اصول انہیں کھلا رکھے گا۔',
   'errors.field.before_publish': 'ختم کرنے کا وقت شائع کرنے کے بعد ہونا چاہیے۔',
@@ -1133,8 +1135,7 @@ export const ur: LabelResource = {
     'اس تبدیلی کے ساتھ بھیجا گیا آئٹم کا ورژن درست نہیں۔ دوبارہ لوڈ کر کے پھر کوشش کریں۔',
   'errors.invalid_filter': 'فلٹر لاگو نہیں ہو سکا۔ نمایاں کی گئی شرط دیکھیں۔',
   'errors.invalid_idempotency_key': 'درخواست کا شناخت کنندہ درست نہیں۔',
-  'errors.invalid_login_state':
-    'اس سائن اِن لنک کی میعاد ختم ہو گئی ہے۔ براہِ کرم دوبارہ شروع کریں۔',
+  'errors.invalid_login_state': 'اس سائن اِن لنک کی میعاد ختم ہو گئی ہے۔ براہِ کرم دوبارہ شروع کریں۔',
   'errors.invalid_mobile_challenge':
     'ایپ سائن اِن شروع نہیں کر سکی۔ براہِ کرم ایپ اپ ڈیٹ کر کے دوبارہ کوشش کریں۔',
   'errors.invalid_number': 'عدد لکھیں۔',
@@ -1363,8 +1364,7 @@ export const ur: LabelResource = {
     'بھیجا گیا مواد قبول کرنے کے لیے بہت بڑا ہے۔ کم بھیجیں، یا چھوٹی فائل۔',
   'errors.people_import_file_not_readable': 'CSV فائل یا Excel ورک بُک ({{xlsx}}) استعمال کریں۔',
   'errors.people_import_file_too_large': 'فائل 5 MB سے بڑی ہے۔',
-  'errors.people_import_file_unsafe':
-    'ورک بُک نہیں کھولی گئی: یہ اپنے سائز سے کہیں بڑی ہو جاتی ہے۔',
+  'errors.people_import_file_unsafe': 'ورک بُک نہیں کھولی گئی: یہ اپنے سائز سے کہیں بڑی ہو جاتی ہے۔',
   'errors.people_measures_not_permitted':
     'یہ رپورٹ انفرادی افراد کے اعداد دکھاتی ہے، جو آپ کے لیے دستیاب نہیں۔',
   'errors.permission_denied': 'آپ کو یہ کرنے کی اجازت نہیں ہے۔',
@@ -1598,8 +1598,7 @@ export const ur: LabelResource = {
   'errors.unknown_article_type': 'مضمون کی یہ قسم موجود نہیں یا بند ہے۔',
   'errors.unknown_record_type': 'اس قسم کے ریکارڈ کے لیے آٹومیشن دستیاب نہیں۔',
   'errors.unsupported_media_type': 'یہ فائل یا مواد کی قسم معاون نہیں۔',
-  'errors.user_disabled':
-    'آپ کا اکاؤنٹ غیر فعال کر دیا گیا ہے۔ براہِ کرم اپنے منتظم سے رابطہ کریں۔',
+  'errors.user_disabled': 'آپ کا اکاؤنٹ غیر فعال کر دیا گیا ہے۔ براہِ کرم اپنے منتظم سے رابطہ کریں۔',
   'errors.user_email_conflict':
     'آپ کے ادارے میں ایک اور اکاؤنٹ پہلے سے یہ ای میل پتہ استعمال کرتا ہے۔',
   'errors.user_not_found': 'صارف نہیں ملا۔',

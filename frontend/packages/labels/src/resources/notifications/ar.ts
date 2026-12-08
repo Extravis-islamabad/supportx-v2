@@ -60,6 +60,7 @@ export const ar: LabelResource = {
   'notification_area.announcement': 'الإعلانات',
   'notification_area.approval_delegation': 'تفويضات الموافقة',
   'notification_area.asset': 'الأصول',
+  'notification_area.automation_rule': 'قواعد الأتمتة',
   'notification_area.break_glass': 'تسجيلات دخول الطوارئ',
   'notification_area.change': 'التغييرات',
   'notification_area.cmdb_ci': 'عناصر التهيئة',
@@ -113,6 +114,7 @@ export const ar: LabelResource = {
   'notification_event.asset.state_changed': 'تغيرت حالة أصل',
   'notification_event.asset.stock_low': 'المخزون عند حده الأدنى',
   'notification_event.asset.warranty_expiring': 'الضمان ينتهي قريبًا',
+  'notification_event.automation_rule.failing': 'قاعدة تفشل مرارًا',
   'notification_event.break_glass.signed_in': 'سجّل مسؤول طوارئ الدخول',
   'notification_event.change.approval_fallback': 'موافقة تغيير بلا من يقرر',
   'notification_event.change.approval_requested': 'مطلوب موافقة على تغيير',
@@ -204,8 +206,7 @@ export const ar: LabelResource = {
   'notification_event.service_request.answers_needed': 'طلب من البريد: إجابات مطلوبة',
   'notification_event.service_request.answers_needed_no_access':
     'طلب من البريد: إجابات مطلوبة، دون وصول إلى البوابة',
-  'notification_event.service_request.approval_decided_by_mail':
-    'بُتّ في موافقة عبر الرد على البريد',
+  'notification_event.service_request.approval_decided_by_mail': 'بُتّ في موافقة عبر الرد على البريد',
   'notification_event.service_request.approval_fallback': 'موافقة بانتظار المسؤولين',
   'notification_event.service_request.approval_requested': 'طلب موافقة',
   'notification_event.service_request.approval_restarted': 'بدأت موافقة طلب من جديد',
@@ -249,6 +250,7 @@ export const ar: LabelResource = {
   'notification_recipient.assigned_by': 'الشخص الذي سلّمه',
   'notification_recipient.assignee': 'الفني المُسند',
   'notification_recipient.author': 'المؤلف',
+  'notification_recipient.automation_admins': 'من يديرون أتمتة هذا النوع من السجلات',
   'notification_recipient.borrower': 'المستعير',
   'notification_recipient.cab': 'أعضاء المجلس الاستشاري للتغيير',
   'notification_recipient.cab_member': 'عضو المجلس الذي لم يقرر بعد',
@@ -394,6 +396,11 @@ export const ar: LabelResource = {
     'ينتهي ضمان {{ record.display_id }} في {{ warranty.ends_on }}',
   'notification_template.asset.warranty_expiring.subject':
     'الضمان ينتهي: {{ record.display_id }} {{ record.title }}',
+  'notification_template.automation_rule.failing.body':
+    'مرحبًا {{ recipient.name }}،\n\nفشلت القاعدة {{ rule.name }} ({{ rule.area }}) {{ rule.failures }} مرات خلال آخر {{ rule.window_minutes }} دقيقة.\n\nافتح سجل التشغيل لترى ما لم تستطع فعله: {{ record.link }}',
+  'notification_template.automation_rule.failing.in_app':
+    'فشلت القاعدة {{ rule.name }} ({{ rule.area }}) {{ rule.failures }} مرات خلال آخر {{ rule.window_minutes }} دقيقة.',
+  'notification_template.automation_rule.failing.subject': 'قاعدة تفشل: {{ rule.name }}',
   'notification_template.break_glass.signed_in.body':
     'مرحبًا {{ recipient.name }}،\n\nسجّل {{ record.title }} الدخول بحساب المسؤول الطارئ، الذي يعمل حتى عندما يكون تسجيل الدخول الموحّد مطلوبًا. إن لم تكن تتوقع ذلك، فراجع صفحة تسجيل الدخول والأمان الآن: {{ record.link }}',
   'notification_template.break_glass.signed_in.in_app':
@@ -450,8 +457,7 @@ export const ar: LabelResource = {
   'notification_template.change.closed.body':
     'مرحبًا {{ recipient.name }}،\n\nأُغلق {{ record.display_id }} "{{ record.title }}".',
   'notification_template.change.closed.in_app': 'أُغلق {{ record.display_id }}: {{ record.title }}',
-  'notification_template.change.closed.subject':
-    'أُغلق: {{ record.display_id }} {{ record.title }}',
+  'notification_template.change.closed.subject': 'أُغلق: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.implementation_failed.body':
     'مرحبًا {{ recipient.name }}،\n\nفشل تنفيذ {{ record.display_id }} "{{ record.title }}". حالته الآن: {{ record.status }}.',
   'notification_template.change.implementation_failed.in_app':
@@ -496,8 +502,7 @@ export const ar: LabelResource = {
     'رد جديد على {{ record.display_id }}: {{ record.title }}',
   'notification_template.change.rejected.body':
     'مرحبًا {{ recipient.name }}،\n\nرُفض {{ record.display_id }} "{{ record.title }}". حالته الآن: {{ record.status }}.',
-  'notification_template.change.rejected.in_app':
-    'رُفض {{ record.display_id }}: {{ record.title }}',
+  'notification_template.change.rejected.in_app': 'رُفض {{ record.display_id }}: {{ record.title }}',
   'notification_template.change.rejected.subject':
     'مرفوض: {{ record.display_id }} {{ record.title }}',
   'notification_template.change.review_due.body':
@@ -1037,14 +1042,12 @@ export const ar: LabelResource = {
     'مرحبًا {{ recipient.name }}،\n\nتعذّر على SupportX العثور على سجل التحقق للنطاق {{ record.title }} لمدة ثلاثة أيام، لذا لم يعد النطاق موثّقًا ولم تعد عمليات تسجيل الدخول فيه تُوجَّه إلى تسجيل الدخول الموحّد لديكم. انشروا السجل مرة أخرى وتحققوا منه في تسجيل الدخول والأمان: {{ record.link }}',
   'notification_template.verified_domain.lapsed.in_app':
     '{{ record.title }} لم يعد موثّقًا: توقّف توجيه تسجيل الدخول فيه',
-  'notification_template.verified_domain.lapsed.subject':
-    'النطاق {{ record.title }} لم يعد موثّقًا',
+  'notification_template.verified_domain.lapsed.subject': 'النطاق {{ record.title }} لم يعد موثّقًا',
   'notification_template.work_item_view.unshared.body':
     'مرحبًا {{ recipient.name }}،\nيُصفّي عرضك المحفوظ {{ record.title }} حسب {{ view.field }}، وقد لا يستطيع بعض من شاركته معهم رؤيته. أصبح خاصًا بك الآن ولم يتغير شيء آخر. لمشاركته مجددًا، أزِل هذا الشرط واختر من يراه. {{ record.link }}',
   'notification_template.work_item_view.unshared.in_app':
     '{{ record.title }} أصبح خاصًا: يُصفّي حسب {{ view.field }}',
-  'notification_template.work_item_view.unshared.subject':
-    'عرضك {{ record.title }} أصبح خاصًا الآن',
+  'notification_template.work_item_view.unshared.subject': 'عرضك {{ record.title }} أصبح خاصًا الآن',
   'notification_value.unnamed_requester': 'مقدّم الطلب',
   'notification_variable.acknowledgement.comment': 'الإقرار › التعليق',
   'notification_variable.actor.name': 'غيّره › الاسم',
@@ -1098,7 +1101,10 @@ export const ar: LabelResource = {
   'notification_variable.report_schedule.name': 'الجدول › الاسم',
   'notification_variable.report_schedule.skipped_count': 'الجدول › الأشخاص المستبعدون',
   'notification_variable.requester.name': 'مقدّم الطلب › الاسم',
+  'notification_variable.rule.area': 'القاعدة › نوع السجل',
+  'notification_variable.rule.failures': 'القاعدة › مرات الفشل',
   'notification_variable.rule.name': 'القاعدة',
+  'notification_variable.rule.window_minutes': 'القاعدة › خلال دقائق',
   'notification_variable.saved_view.field': 'العرض المحفوظ › الحقل الذي يُصفّي حسبه',
   'notification_variable.saved_view.name': 'العرض المحفوظ › الاسم',
   'notification_variable.security.device': 'تسجيل الدخول › المتصفح والجهاز',

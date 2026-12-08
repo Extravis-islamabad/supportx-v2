@@ -7,7 +7,9 @@
   someone who may not open the record gets 404, and someone who may not reply is refused.
 """
 
+import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -60,6 +62,7 @@ async def test_req_inc_136_a_reply_draft_never_reads_private_notes(world: World)
     body = made.json()
     assert body["text"].startswith("[reply_draft]")
     assert (body["model"], len(body["call_id"])) == ("fake", 36)
+    assert body["external"] is False  # REQ-AI-013: the model runs in the installation
     (sent,) = await prompts(world, a, "reply_draft")
     assert "Outlook keeps asking" in sent  # the public reply
     assert "expired certificate" not in sent  # the private note: never for a reply
@@ -235,14 +238,24 @@ async def test_a_reply_draft_draws_only_on_articles_the_requester_may_read_too(
 
     # The fake model's vectors are not about meaning: take any article the search returns.
     monkeypatch.setattr(writing, "ARTICLE_MIN_SCORE", -1.0)
+    # Every readable article comes back, whatever else the shared world holds (REQ-AI-026 AC2).
+    monkeypatch.setattr(writing, "ARTICLES_MAX", 200)
     a = world.a
     mark = uuid.uuid4().hex[:6]
     staff = await _topic(world, a, f"Internal {mark}")
     everyone = await _topic(world, a, f"Remote {mark}", requesters="all")
     internal = await _published(world, a, a.tech_a, staff, title=f"Staff only {mark}")
     public = await _published(world, a, a.tech_a, everyone, title=f"For everyone {mark}")
-    for article in (internal, public):
+    expired = await _published(world, a, a.tech_a, everyone, title=f"Expired {mark}")
+    for article in (internal, public, expired):
         assert await _index(world, a, uuid.UUID(article["id"])) >= 1
+    # Still indexed, but nobody may open it any more (the reader rule hides expired articles).
+    await world.sql(
+        "UPDATE kb_articles SET review_on = NULL, expires_on = $1 WHERE tenant_id = $2 AND id = $3",
+        datetime.now(UTC).date() - timedelta(days=1),
+        a.tenant,
+        uuid.UUID(expired["id"]),
+    )
     item = await incident_with_talk(world, a)
     made = await write(world, a, a.tech_a, item, mode="draft", kind="reply", instruction="Help")
     assert made.status_code == 200, made.text
@@ -250,6 +263,16 @@ async def test_a_reply_draft_draws_only_on_articles_the_requester_may_read_too(
     assert "Knowledge articles that may help" in sent
     assert f"For everyone {mark}" in sent
     assert f"Staff only {mark}" not in sent  # the technician may read it; the requester may not
+    # REQ-AI-026 AC2: the logged search lists only documents the technician may open.
+    (search,) = await world.sql(
+        "SELECT sources FROM ai_calls WHERE tenant_id = $1 AND feature = 'reply_draft'"
+        " AND output LIKE '% found' ORDER BY created_at DESC LIMIT 1",
+        a.tenant,
+    )
+    raw = search["sources"]
+    logged = {entry["id"] for entry in (json.loads(raw) if isinstance(raw, str) else raw)}
+    assert {internal["id"], public["id"]} <= logged
+    assert expired["id"] not in logged
 
 
 async def test_a_streamed_draft_comes_in_pieces_with_its_call_last(world: World) -> None:
@@ -344,3 +367,48 @@ async def test_d207_no_prompt_holds_an_email_or_phone_masked_or_not(
             assert not re.search(_ANY_EMAIL, message.content), message.content
     # The record's own texts did reach the model, with the contact details taken out.
     assert any("Call me on ⟦PHONE⟧" in m.content for r in seen for m in r.messages)
+
+
+async def test_req_ai_031_ac1_a_reply_draft_is_one_log_entry_with_every_field(world: World) -> None:
+    """Tenant, feature, person, record, provider, model, masked input, output, tools, sources,
+    latency, tokens, guardrail events and the human outcome. The cost estimate stays empty for a
+    model with no price (the local model, the fake): `null` means "no price", by design."""
+    a = world.a
+    item = await incident_with_talk(world, a)
+    before = await world.sql(
+        "SELECT count(*) AS n FROM ai_calls WHERE tenant_id = $1 AND feature = 'reply_draft'"
+        " AND masked_input LIKE '[system]%'",
+        a.tenant,
+    )
+    made = await write(world, a, a.tech_a, item, mode="draft", kind="reply", instruction="Help")
+    assert made.status_code == 200, made.text
+    call_id = made.json()["call_id"]
+    kept = await world.call(
+        "POST",
+        f"/ai/calls/{call_id}/outcome",
+        a,
+        a.tech_a,
+        json={"outcome": "accepted"},
+        headers=CONSOLE,
+    )
+    assert kept.status_code < 300, kept.text
+    rows = await world.sql(
+        "SELECT * FROM ai_calls WHERE tenant_id = $1 AND feature = 'reply_draft'"
+        " AND masked_input LIKE '[system]%'",
+        a.tenant,
+    )
+    assert len(rows) == before[0]["n"] + 1  # one entry for the draft
+    (row,) = [r for r in rows if str(r["id"]) == call_id]
+    assert row["tenant_id"] == a.tenant
+    assert (row["feature"], row["user_id"]) == ("reply_draft", a.tech_a)
+    assert (row["record_type"], str(row["record_id"])) == ("incident", item["id"])
+    assert (row["provider"], row["model"]) == ("fake", "fake")
+    assert row["masked_input"]
+    assert row["output"]
+    assert row["tools"] is not None
+    assert row["sources"] is not None
+    assert row["guardrail_events"] is not None
+    assert row["latency_ms"] >= 0
+    assert row["input_tokens"]
+    assert row["output_tokens"]
+    assert (row["status"], row["outcome"]) == ("ok", "accepted")

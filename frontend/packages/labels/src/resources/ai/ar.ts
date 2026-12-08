@@ -48,6 +48,7 @@ export const ar: LabelResource = {
   'ai.summary.empty': 'لا يوجد ملخص بعد. لخّص المحادثة بالذكاء الاصطناعي.',
   'ai.summary.includes_private': 'يشمل الملاحظات الخاصة',
   'ai.summary.made_by': 'كتبه الذكاء الاصطناعي ({{model}})، {{when}}',
+  'ai.summary.made_by_where': 'كتبه الذكاء الاصطناعي ({{model}}، {{where}})، {{when}}',
   'ai.summary.make': 'لخّص',
   'ai.summary.refresh': 'تحديث',
   'ai.summary.stale': 'غير محدَّث: ردود أو ملاحظات أحدث',
@@ -62,6 +63,8 @@ export const ar: LabelResource = {
   'ai.writing.language': 'اللغة',
   'ai.writing.replace': 'استبدال نصي',
   'ai.writing.review':
+    'اقترحه الذكاء الاصطناعي ({{model}}، {{where}}). اقرأه قبل استخدامه؛ لا يُرسل شيء حتى ترسله أنت.',
+  'ai.writing.review_unplaced':
     'اقترحه الذكاء الاصطناعي ({{model}}). اقرأه قبل استخدامه؛ لا يُرسل شيء حتى ترسله أنت.',
   'ai.writing.style': 'كيف يُحسَّن',
   'ai.writing.title': 'مساعدة في الكتابة',
@@ -175,8 +178,7 @@ export const ar: LabelResource = {
   'audit.action.ai.summaries_erased': 'حُذفت ملخصات المحادثات التي قد تذكر شخصًا مُحيت بياناته',
   'errors.ai_call_not_found': 'إجابة الذكاء الاصطناعي هذه غير موجودة أو ليست لك.',
   'errors.ai_feature_off': 'ميزة الذكاء الاصطناعي هذه متوقفة لمؤسستك.',
-  'errors.ai_not_configured':
-    'الذكاء الاصطناعي غير مُعدّ على هذا الخادم. اطلب من المسؤول ربط نموذج.',
+  'errors.ai_not_configured': 'الذكاء الاصطناعي غير مُعدّ على هذا الخادم. اطلب من المسؤول ربط نموذج.',
   'errors.ai_record_not_visible':
     'لا يمكنك رؤية هذا السجل، لذا لا يمكن للذكاء الاصطناعي العمل عليه.',
   'errors.ai_summary_nothing': 'لا يوجد ما يُلخَّص بعد: لا وصف ولا ردود ولا ملاحظات.',

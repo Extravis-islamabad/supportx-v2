@@ -70,13 +70,31 @@ async def _run_due(
     settings: Settings,
     load_subject: SubjectLoader = subject_for,
 ) -> None:
-    """What the minute sweep and the consumers worker do, with the clock a week ahead."""
+    """What the minute sweep and the consumers worker do, a minute after the next run is due.
+
+    The clock moves to the latest next run due within the week, never further: a sweep more than
+    24 hours after a run's due time records it as skipped instead (ADR-055 §6).
+    """
     database = Database(
         create_engine(migrated_db.app_url, application_name="t", use_null_pool=True)
     )
+    week = datetime.now(UTC) + timedelta(days=8)
+    window = await world.sql(
+        "SELECT min(next_run_at) AS first, max(next_run_at) AS at FROM report_schedules"
+        " WHERE tenant_id = $1 AND status = 'active' AND deleted_at IS NULL"
+        " AND next_run_at <= $2",
+        org.tenant,
+        week,
+    )
+    if window[0]["at"] is None:
+        clock = week
+    else:
+        # One clock for all: runs due more than a day apart would skip the earlier ones (lane B).
+        assert window[0]["at"] - window[0]["first"] <= timedelta(hours=24), "due runs a day apart"
+        clock = window[0]["at"] + timedelta(minutes=1)
     try:
         async with database.tenant_session(TenantContext(org.tenant)) as session:
-            await enqueue_due(session, datetime.now(UTC) + timedelta(days=8))
+            await enqueue_due(session, clock)
         due = await world.sql(
             "SELECT aggregate_id FROM outbox_events"
             " WHERE tenant_id = $1 AND event_type = 'analytics.report_schedule.due'",
@@ -420,6 +438,71 @@ async def test_d201_scheduled_reports_pause_for_a_read_only_tenant_only(
 
     assert await due(a) == 0  # read-only: paused
     assert await due(b) >= 1  # writable: sent as before
+
+
+async def _sweep(migrated_db: ThrowawayDatabase, org: Org, now: datetime) -> None:
+    database = Database(
+        create_engine(migrated_db.app_url, application_name="t", use_null_pool=True)
+    )
+    try:
+        async with database.tenant_session(TenantContext(org.tenant)) as session:
+            await enqueue_due(session, now)
+    finally:
+        await database.dispose()
+
+
+async def test_adr_055_a_run_due_over_a_day_ago_is_recorded_not_mailed_late(
+    mailing: tuple[World, Settings], migrated_db: ThrowawayDatabase
+) -> None:
+    """ADR-055 §6: after a read-only spell, a run due more than 24 hours ago is skipped, visibly."""
+    world, _settings = mailing
+    a = world.a
+    stale = await world.call(
+        "POST", "/reports/schedules", a, a.admin, json=_body(a), headers=CONSOLE
+    )
+    fresh = await world.call(
+        "POST", "/reports/schedules", a, a.admin, json=_body(a, title="Fresh"), headers=CONSOLE
+    )
+    assert stale.status_code == 201, stale.text
+    assert fresh.status_code == 201, fresh.text
+    now = datetime.now(UTC)
+    due_long_ago, due_lately = now - timedelta(days=3), now - timedelta(hours=23)
+    for schedule, due in ((stale, due_long_ago), (fresh, due_lately)):
+        await world.sql(
+            "UPDATE report_schedules SET next_run_at = $1, failures = 1"
+            " WHERE tenant_id = $2 AND id = $3",
+            due,
+            a.tenant,
+            uuid.UUID(schedule.json()["id"]),
+        )
+
+    await _sweep(migrated_db, a, now)
+
+    due_events = await world.sql(
+        "SELECT aggregate_id FROM outbox_events"
+        " WHERE tenant_id = $1 AND event_type = 'analytics.report_schedule.due'",
+        a.tenant,
+    )
+    assert {str(row["aggregate_id"]) for row in due_events} == {fresh.json()["id"]}
+    ran = await world.sql(
+        "SELECT aggregate_id FROM outbox_events"
+        " WHERE tenant_id = $1 AND event_type = 'analytics.report_schedule.ran'",
+        a.tenant,
+    )
+    assert [str(row["aggregate_id"]) for row in ran] == [stale.json()["id"]]
+    listed = await world.call("GET", "/reports/schedules", a, a.admin)
+    body = next(item for item in listed.json()["items"] if item["id"] == stale.json()["id"])
+    assert body["last_result"] == "skipped_too_late"
+    assert datetime.fromisoformat(body["last_run_at"]) == due_long_ago
+    assert datetime.fromisoformat(body["next_run_at"]) > now  # the next run goes as planned
+    assert body["status"] == "active"
+    rows = await world.sql(
+        "SELECT failures, last_sent, last_failed FROM report_schedules"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(stale.json()["id"]),
+    )
+    assert dict(rows[0]) == {"failures": 1, "last_sent": 0, "last_failed": 0}  # not a failure
 
 
 @pytest.mark.parametrize(

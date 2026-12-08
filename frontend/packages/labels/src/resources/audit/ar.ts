@@ -246,8 +246,7 @@ export const ar: LabelResource = {
   'audit.action.group.member_removed': 'أزال شخصًا من مجموعة',
   'audit.action.group.renamed': 'أعاد تسمية مجموعة',
   'audit.action.identity.break_glass_changed': 'غيّر مسؤول طوارئ',
-  'audit.action.identity.client_addresses_changed':
-    'غيّر عناوين تسجيل الدخول للوحة التحكم والبوابة',
+  'audit.action.identity.client_addresses_changed': 'غيّر عناوين تسجيل الدخول للوحة التحكم والبوابة',
   'audit.action.identity.domain_added': 'أضاف نطاقًا للتحقق منه',
   'audit.action.identity.domain_checked': 'تحقّق من سجل التحقق لنطاق',
   'audit.action.identity.domain_removed': 'أزال نطاقًا',
@@ -315,8 +314,7 @@ export const ar: LabelResource = {
   'audit.action.incident.resolved': 'حلّ حادثة',
   'audit.action.incident.restored': 'استعاد حادثة من سلة المحذوفات',
   'audit.action.incident.settings_changed': 'غيّر إعدادات الحوادث',
-  'audit.action.incident.sla_applied_from_creation':
-    'طبّق اتفاقية مستوى الخدمة على حادث منذ إنشائه',
+  'audit.action.incident.sla_applied_from_creation': 'طبّق اتفاقية مستوى الخدمة على حادث منذ إنشائه',
   'audit.action.incident.sla_breached': 'فات موعد مستهدف لاتفاقية مستوى الخدمة في حادثة',
   'audit.action.incident.sla_paused': 'أوقف عدّاد اتفاقية مستوى الخدمة في حادثة',
   'audit.action.incident.sla_resumed': 'استأنف عدّاد اتفاقية مستوى الخدمة في حادثة',
@@ -584,8 +582,7 @@ export const ar: LabelResource = {
   'audit.action.sla.policy_changed': 'تغيّرت سياسة اتفاقية مستوى الخدمة',
   'audit.action.sla.policy_created': 'أُنشئت سياسة اتفاقية مستوى الخدمة',
   'audit.action.sla.policy_deleted': 'حُذفت سياسة اتفاقية مستوى الخدمة',
-  'audit.action.sla.policy_reapplied':
-    'أُعيد تطبيق سياسة اتفاقية مستوى الخدمة على السجلات المفتوحة',
+  'audit.action.sla.policy_reapplied': 'أُعيد تطبيق سياسة اتفاقية مستوى الخدمة على السجلات المفتوحة',
   'audit.action.sla.settings_changed': 'تغيّرت إعدادات اتفاقية مستوى الخدمة',
   'audit.action.sla.site_mode_changed': 'تغيير وضع سياسات اتفاقية مستوى الخدمة للموقع',
   'audit.action.sla.special_hours_changed': 'تغيّرت الساعات الخاصة',
@@ -627,8 +624,7 @@ export const ar: LabelResource = {
   'audit.action.user.role_mapped': 'تبع دور ربط مجموعة',
   'audit.action.user.role_removed': 'سحب دورًا من شخص',
   'audit.action.user.sign_in_block_sessions_ended': 'أنهى جلسات مزوّد الهوية لشخص محظور',
-  'audit.action.user.sign_in_block_sessions_failed':
-    'تعذّر بعدُ إنهاء جلسات مزوّد الهوية لشخص محظور',
+  'audit.action.user.sign_in_block_sessions_failed': 'تعذّر بعدُ إنهاء جلسات مزوّد الهوية لشخص محظور',
   'audit.action.user.sign_in_blocked': 'حظر تسجيل دخول شخص',
   'audit.action.user.sign_in_changed': 'سمح لشخص بتسجيل الدخول أو أوقفه',
   'audit.action.user.sign_in_unblocked': 'سمح لشخص محظور بتسجيل الدخول مجددًا',
@@ -1178,6 +1174,8 @@ export const ar: LabelResource = {
   'event_type.automation.availability.changed': 'تغيّرت الإتاحة',
   'event_type.automation.definition.changed': 'تغيّرت الأتمتة',
   'event_type.automation.loop.stopped': 'توقفت الأتمتة (حماية من التكرار)',
+  'event_type.automation.rule.failing': 'قاعدة تفشل مرارًا',
+  'event_type.automation.runs.changed': 'تغيّرت عمليات تشغيل القواعد',
   'event_type.automation.workflow.changed': 'تغيّر سير العمل',
   'event_type.automation.workflow.command_finished': 'انتهت خطوة في سير العمل',
   'event_type.automation.workflow.deleted': 'حُذف سير العمل',

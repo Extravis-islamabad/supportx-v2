@@ -576,8 +576,7 @@ export const ur: LabelResource = {
   'erasure_count.cmdb_cis_moved': 'کنفیگریشن آئٹم جانشین کے حوالے کیے گئے',
   'erasure_count.cmdb_views_moved': 'کاروباری مناظر جانشین کے حوالے کیے گئے',
   'errors.cmdb_asset_has_ci': 'اس اثاثے کا پہلے سے ایک اور کنفیگریشن آئٹم ہے۔',
-  'errors.cmdb_built_in_locked':
-    'بلٹ اِن اقسام اور حالتیں اپنا کوڈ، جگہ اور زمرہ برقرار رکھتی ہیں۔',
+  'errors.cmdb_built_in_locked': 'بلٹ اِن اقسام اور حالتیں اپنا کوڈ، جگہ اور زمرہ برقرار رکھتی ہیں۔',
   'errors.cmdb_business_view_not_found': 'یہ کاروباری منظر موجود نہیں، یا آپ اسے نہیں دیکھ سکتے۔',
   'errors.cmdb_business_view_not_owner':
     'اس ویو کو صرف اس کا مالک یا CMDB منتظم تبدیل کر یا ہٹا سکتا ہے۔',

@@ -720,6 +720,8 @@ export const ar: LabelResource = {
   'report_schedule_result.report_removed': 'حُذف التقرير أو لم يعد مشاركًا مع مالكه.',
   'report_schedule_result.report_timeout': 'استغرق إنشاء التقرير وقتًا طويلًا.',
   'report_schedule_result.sent': 'أُرسل',
+  'report_schedule_result.skipped_too_late':
+    'لم يُرسَل: حان موعده قبل أكثر من 24 ساعة من استئناف إرسال التقارير. يُرسَل الموعد التالي كما هو مخطط.',
   'report_schedule_result.survey_filter_limited':
     'يصفّي بأكثر من الاستبيان والتاريخ، ونتائج الاستبيانات المجهولة لا تسمح بذلك.',
   'report_schedule_result.survey_one_grouping':
@@ -810,8 +812,7 @@ export const ar: LabelResource = {
   'reports.export_rows_two': 'صفّان',
   'reports.export_rows_zero': 'لا صفوف',
   'reports.export_run_at': 'تم التشغيل في {{time}}',
-  'reports.export_started':
-    'جارٍ تحضير ملفك. يمكنك متابعة العمل؛ سيظهر ضمن «تصديراتي» عند جاهزيته.',
+  'reports.export_started': 'جارٍ تحضير ملفك. يمكنك متابعة العمل؛ سيظهر ضمن «تصديراتي» عند جاهزيته.',
   'reports.export_title': 'تصدير هذا التقرير',
   'reports.filter_custom': 'مرشح مخصص بمجموعات متداخلة',
   'reports.filter_days': '{{field}} في آخر {{days}} يومًا',
@@ -896,8 +897,7 @@ export const ar: LabelResource = {
   'reports.schedule_people': 'الأشخاص',
   'reports.schedule_recipients_hint':
     'يحصل كل شخص على ملفه الخاص بالسجلات التي يحق له رؤيتها فقط وبلغته.',
-  'reports.schedule_save_first':
-    'احفظ التقرير أولًا: تُرسل الجدولات التقارير المحفوظة أو المضمّنة.',
+  'reports.schedule_save_first': 'احفظ التقرير أولًا: تُرسل الجدولات التقارير المحفوظة أو المضمّنة.',
   'reports.schedule_start': 'يبدأ في',
   'reports.schedule_status': 'الحالة',
   'reports.schedule_time': 'في الساعة',
