@@ -191,6 +191,25 @@ async def test_cost_by_technician_needs_both_view_costs_and_the_people_right(
     )
     await _grant(world, a, a.lead, [("reports.view_people_measures", "all")])  # people only
     only_people = await _run(world, a, a.lead, **cost_by_person)
-    assert only_people.status_code == 403, only_people.text
+    assert (only_people.status_code, only_people.json()["code"]) == (
+        403,
+        "field_not_permitted",  # the people right alone never opens the technician cost
+    )
     both = await _run(world, a, a.admin, **cost_by_person)
     assert both.status_code == 200, both.text
+
+
+async def test_d204_the_people_right_at_group_counts_only_their_groups_records(
+    reports: World,
+) -> None:
+    """Lane B: OWN_GROUPS narrowing on the joined record's group, as for incidents."""
+    world = reports
+    a = world.a
+    theirs = await world.create(a, a.admin, group_id=str(a.ga))
+    others = await world.create(a, a.admin, group_id=str(a.gb))
+    await _log(world, a, theirs, a.tech_b, THIS_WEEK, 60)
+    await _log(world, a, others, a.tech_b, THIS_WEEK, 240)
+    await _grant(world, a, a.tech_a, [("reports.view_people_measures", "group")])
+    narrowed = await _run(world, a, a.tech_a, group_by=[{"field": "owner_id"}], measures=["hours"])
+    assert narrowed.status_code == 200, narrowed.text
+    assert [float(v) for v in _cells(narrowed.json())[(str(a.tech_b),)]] == [1.0]  # ga only
