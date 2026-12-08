@@ -944,6 +944,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/my-timers` | signed_in | - | - |
 | GET | `/api/v1/notifications` | signed_in | - | - |
 | GET | `/api/v1/notifications/deliveries` | signed_in | - | - |
+| GET | `/api/v1/notifications/layout/{language}` | `notifications.manage` | notifications.manage: all | - |
+| PUT | `/api/v1/notifications/layout/{language}` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/notifications/mail-status` | signed_in | - | - |
 | GET | `/api/v1/notifications/preferences` | signed_in | - | - |
 | PUT | `/api/v1/notifications/preferences` | signed_in | - | - |
@@ -952,6 +954,12 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/notifications/rules/{event_code}` | `notifications.manage` | notifications.manage: all | - |
 | PUT | `/api/v1/notifications/rules/{event_code}` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/notifications/status` | `notifications.manage` | notifications.manage: all | - |
+| GET | `/api/v1/notifications/templates` | `notifications.manage` | notifications.manage: all | - |
+| DELETE | `/api/v1/notifications/templates/{event_code}/{language}` | `notifications.manage` | notifications.manage: all | - |
+| GET | `/api/v1/notifications/templates/{event_code}/{language}` | `notifications.manage` | notifications.manage: all | - |
+| PUT | `/api/v1/notifications/templates/{event_code}/{language}` | `notifications.manage` | notifications.manage: all | - |
+| GET | `/api/v1/notifications/templates/{event_code}/{language}/versions` | `notifications.manage` | notifications.manage: all | - |
+| POST | `/api/v1/notifications/templates/{event_code}/{language}/versions/{number}/restore` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/organization/branding` | signed_in | - | - |
 | POST | `/api/v1/organization/branding/check` | `branding.manage` | branding.manage: all | - |
 | GET | `/api/v1/organization/branding/settings` | `branding.manage` | branding.manage: all | - |

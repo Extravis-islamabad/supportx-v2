@@ -16,7 +16,10 @@ from pathlib import Path
 
 # Gzip bytes. Set 2026-12-04 at the measured 1,355,009 plus about 3%: today most of it is every
 # label in every language (lane C's labels package); splitting those is post-R1.
-BUDGETS: dict[str, int] = {"portal": 1_400_000}
+# Raised 2026-12-08 to 1,410,000 for WP-056 S1's notification template labels (console-only, but
+# every label module loads with the portal; measured 1,400,685). Temporary until the label split
+# (lane C, R1): the portal then loads only the label modules it uses.
+BUDGETS: dict[str, int] = {"portal": 1_410_000}
 
 _ASSET = re.compile(r'(?:src|href)="([^"]+\.(?:js|css))"')
 

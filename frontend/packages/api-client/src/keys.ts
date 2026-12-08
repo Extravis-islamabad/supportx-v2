@@ -363,6 +363,14 @@ export const queryKeys = {
     centre: ['notifications', 'centre'] as const,
     preferences: ['notifications', 'preferences'] as const,
     rules: ['notifications', 'rules'] as const,
+    // WP-056 S1: a tenant's own templates, per language, and the shared layout.
+    templates: ['notifications', 'templates'] as const,
+    templateList: (language: string) => ['notifications', 'templates', 'list', language] as const,
+    template: (eventCode: string, language: string) =>
+      ['notifications', 'templates', 'one', eventCode, language] as const,
+    templateVersions: (eventCode: string, language: string) =>
+      ['notifications', 'templates', 'versions', eventCode, language] as const,
+    layout: (language: string) => ['notifications', 'templates', 'layout', language] as const,
     status: ['notifications', 'status'] as const,
     mailStatus: ['notifications', 'mail-status'] as const, // the reply composer (REQ-INC-060)
     deliveries: (recordType: string, recordId: string) =>

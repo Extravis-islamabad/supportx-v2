@@ -13,10 +13,12 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKeyConstraint,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
     Uuid,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -161,3 +163,92 @@ class NotificationPreference(TenantKeyed, Timestamps, Base):
     off: Mapped[list[list[str]]] = mapped_column(JSONB, server_default="[]")
     do_not_disturb: Mapped[bool] = mapped_column(Boolean, server_default="false")
     version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+
+
+# --- WP-056 S1: a tenant's own templates (REQ-NTF-011, REQ-NTF-013; migration 0239) ----------
+
+_TEXT_CAPS = (
+    "char_length(subject) <= 1000 AND char_length(body) <= 20000 AND char_length(in_app) <= 1000"
+)
+_LANGUAGES = "language IN ('en', 'ar', 'ur')"
+
+
+class NotificationTemplate(TenantEntity):
+    """A tenant's edit of one event's template in one language; it wins over the shipped label.
+
+    `default_hash`: the shipped default it was based on, so an upgrade that changes the default
+    marks this edit "new default available" and never overwrites it (REQ-NTF-013 AC3).
+    """
+
+    __tablename__ = "notification_templates"
+    __table_args__ = (
+        Index(
+            "ix_notification_templates_tenant_event_language_live",
+            "tenant_id",
+            "event_code",
+            "language",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        CheckConstraint(_TEXT_CAPS, name="text_caps"),
+        CheckConstraint(_LANGUAGES, name="language_code"),
+    )
+
+    event_code: Mapped[str] = mapped_column(String(100))
+    language: Mapped[str] = mapped_column(String(5))
+    subject: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    in_app: Mapped[str] = mapped_column(Text)
+    default_hash: Mapped[str] = mapped_column(String(64))
+
+
+class NotificationTemplateVersion(UuidPrimaryKey, TenantScoped, Base):
+    """Every save of a template, append only, numbered per (event, language) (REQ-NTF-013 AC2)."""
+
+    __tablename__ = "notification_template_versions"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "event_code",
+            "language",
+            "number",
+            name="uq_notification_template_versions_number",
+        ),
+        CheckConstraint(_TEXT_CAPS, name="text_caps"),
+        CheckConstraint(_LANGUAGES, name="language_code"),
+        CheckConstraint("number >= 1", name="number_positive"),
+    )
+
+    event_code: Mapped[str] = mapped_column(String(100))
+    language: Mapped[str] = mapped_column(String(5))
+    number: Mapped[int] = mapped_column(Integer)
+    subject: Mapped[str] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text)
+    in_app: Mapped[str] = mapped_column(Text)
+    default_hash: Mapped[str] = mapped_column(String(64))
+    restored_from: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_by: Mapped[uuid.UUID | None]
+
+
+class NotificationLayout(TenantEntity):
+    """The shared header and footer of a tenant's notifications, per language (REQ-NTF-011 AC4)."""
+
+    __tablename__ = "notification_layouts"
+    __table_args__ = (
+        Index(
+            "ix_notification_layouts_tenant_language_live",
+            "tenant_id",
+            "language",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        CheckConstraint(
+            "char_length(header) <= 4000 AND char_length(footer) <= 4000", name="text_caps"
+        ),
+        CheckConstraint(_LANGUAGES, name="language_code"),
+    )
+
+    language: Mapped[str] = mapped_column(String(5))
+    header: Mapped[str] = mapped_column(Text, server_default="")
+    footer: Mapped[str] = mapped_column(Text, server_default="")

@@ -18,6 +18,11 @@ export type NotificationChannel = components['schemas']['NotificationChannel'];
 export type NotificationRule = components['schemas']['NotificationRuleOut'];
 export type NotificationRuleInput = components['schemas']['NotificationRuleIn'];
 export type NotificationCondition = components['schemas']['NotificationCondition'];
+export type NotificationTemplateSummary = components['schemas']['NotificationTemplateSummaryOut'];
+export type NotificationTemplate = components['schemas']['NotificationTemplateOut'];
+export type NotificationTemplateTexts = components['schemas']['NotificationTemplateTexts'];
+export type NotificationTemplateVersion = components['schemas']['NotificationTemplateVersionOut'];
+export type NotificationLayout = components['schemas']['NotificationLayoutOut'];
 export type NotificationStatus = components['schemas']['NotificationStatusOut'];
 export type NotificationDelivery = components['schemas']['NotificationDeliveryOut'];
 
@@ -182,5 +187,166 @@ export function useRecordDeliveries(recordType: string, recordId: string | undef
         }),
       ),
     enabled: recordId !== undefined,
+  });
+}
+
+// --- WP-056 S1: a tenant's own templates (REQ-NTF-011, REQ-NTF-013) ---------------------------
+
+function useTemplatesChanged() {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.templates });
+  };
+}
+
+/** Every event's template in one language (admins). */
+export function useNotificationTemplates(language: string) {
+  return useQuery({
+    queryKey: queryKeys.notifications.templateList(language),
+    queryFn: () =>
+      call(api.GET('/api/v1/notifications/templates', { params: { query: { language } } })),
+  });
+}
+
+/** One event's template with the shipped texts and the picker's variables. */
+export function useNotificationTemplate(eventCode: string | null, language: string) {
+  return useQuery({
+    queryKey: queryKeys.notifications.template(eventCode ?? '', language),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/notifications/templates/{event_code}/{language}', {
+          params: { path: { event_code: eventCode ?? '', language } },
+        }),
+      ),
+    enabled: eventCode !== null,
+  });
+}
+
+/** A template's versions, newest first. */
+export function useNotificationTemplateVersions(eventCode: string | null, language: string) {
+  return useQuery({
+    queryKey: queryKeys.notifications.templateVersions(eventCode ?? '', language),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/notifications/templates/{event_code}/{language}/versions', {
+          params: { path: { event_code: eventCode ?? '', language } },
+        }),
+      ),
+    enabled: eventCode !== null,
+  });
+}
+
+/** Save an event's template (If-Match: its version, 0 while the shipped one applies). */
+export function useSaveNotificationTemplate() {
+  const changed = useTemplatesChanged();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      eventCode,
+      language,
+      texts,
+      version,
+    }: {
+      eventCode: string;
+      language: string;
+      texts: NotificationTemplateTexts;
+      version: number;
+    }) =>
+      call(
+        api.PUT('/api/v1/notifications/templates/{event_code}/{language}', {
+          params: { path: { event_code: eventCode, language }, header: ifMatch(version) },
+          body: texts,
+        }),
+      ),
+    onSuccess: changed,
+  });
+}
+
+/** Back to the shipped template; the versions stay. */
+export function useResetNotificationTemplate() {
+  const changed = useTemplatesChanged();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      eventCode,
+      language,
+      version,
+    }: {
+      eventCode: string;
+      language: string;
+      version: number;
+    }) =>
+      call(
+        api.DELETE('/api/v1/notifications/templates/{event_code}/{language}', {
+          params: { path: { event_code: eventCode, language }, header: ifMatch(version) },
+        }),
+      ),
+    onSuccess: changed,
+  });
+}
+
+/** Make a version active again (a new version naming it; the audit records who). */
+export function useRestoreNotificationTemplate() {
+  const changed = useTemplatesChanged();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      eventCode,
+      language,
+      number,
+      version,
+    }: {
+      eventCode: string;
+      language: string;
+      number: number;
+      version: number;
+    }) =>
+      call(
+        api.POST(
+          '/api/v1/notifications/templates/{event_code}/{language}/versions/{number}/restore',
+          {
+            params: {
+              path: { event_code: eventCode, language, number },
+              header: ifMatch(version),
+            },
+          },
+        ),
+      ),
+    onSuccess: changed,
+  });
+}
+
+/** The shared header and footer in one language. */
+export function useNotificationLayout(language: string) {
+  return useQuery({
+    queryKey: queryKeys.notifications.layout(language),
+    queryFn: () =>
+      call(api.GET('/api/v1/notifications/layout/{language}', { params: { path: { language } } })),
+  });
+}
+
+/** Save the shared header and footer (If-Match: its version, 0 while none is saved). */
+export function useSaveNotificationLayout() {
+  const changed = useTemplatesChanged();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      language,
+      header,
+      footer,
+      version,
+    }: {
+      language: string;
+      header: string;
+      footer: string;
+      version: number;
+    }) =>
+      call(
+        api.PUT('/api/v1/notifications/layout/{language}', {
+          params: { path: { language }, header: ifMatch(version) },
+          body: { header, footer },
+        }),
+      ),
+    onSuccess: changed,
   });
 }
