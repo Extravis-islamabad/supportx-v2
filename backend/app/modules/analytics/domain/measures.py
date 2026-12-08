@@ -366,6 +366,19 @@ RELEASE_MEASURES: tuple[MeasureSpec, ...] = (
     ),
 )
 
+# Worklogs (REQ-RPT-017; 0237): the time logged, the billable part, and the technicians' time
+# cost (minutes x rate at logging time). Only the technicians' cost: a record's whole cost also
+# has its other costs and task costs, so it is never named "cost" alone (lane B).
+WORKLOG_MEASURES: tuple[MeasureSpec, ...] = (
+    MeasureSpec("count", MeasureKind.COUNT, Unit.COUNT),
+    MeasureSpec("hours", MeasureKind.TOTAL, Unit.NUMBER, field="hours"),
+    MeasureSpec("billable_hours", MeasureKind.TOTAL, Unit.NUMBER, field="billable_hours"),
+    MeasureSpec("technician_cost", MeasureKind.TOTAL, Unit.NUMBER, field="technician_cost"),
+)
+WORKLOG_ENTITIES = tuple(
+    f"{code}_worklog" for code in ("incident", "service_request", "problem", "change", "release")
+)
+
 MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
     {
         "incident": MappingProxyType({m.code: m for m in INCIDENT_MEASURES}),
@@ -373,6 +386,7 @@ MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
         "change": MappingProxyType({m.code: m for m in CHANGE_MEASURES}),
         "release": MappingProxyType({m.code: m for m in RELEASE_MEASURES}),
         "survey_invite": MappingProxyType({m.code: m for m in SURVEY_INVITE_MEASURES}),
+        **{e: MappingProxyType({m.code: m for m in WORKLOG_MEASURES}) for e in WORKLOG_ENTITIES},
         **{
             entity: MappingProxyType({m.code: m for m in COUNT_ONLY})
             # The CMDB's two sources (lane B's #606): how many, by what; no measure of their own.

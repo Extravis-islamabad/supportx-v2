@@ -445,6 +445,15 @@ def money_withheld(subject: Subject, wtype: WorkItemType) -> frozenset[str]:
     return frozenset() if _costs_cover_listing(subject, wtype) else MONEY_FIELDS
 
 
+def costs_cover_listing(subject: Subject, wtype: WorkItemType) -> bool:
+    """Whether `view_costs` covers every record `subject` may list of `wtype` (D-184).
+
+    For money in lists and reports: a request's charges, and the technician cost of worklogs
+    (REQ-RPT-017, lane B). At `all`, or at the same scope as `view`, never through a condition.
+    """
+    return _costs_cover_listing(subject, wtype)
+
+
 def _costs_cover_listing(subject: Subject, wtype: WorkItemType) -> bool:
     costs = subject.grants.get(wtype.permission(VIEW_COSTS), ())
     plain = [g.scope for g in costs if not g.condition]

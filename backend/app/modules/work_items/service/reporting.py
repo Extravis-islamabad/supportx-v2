@@ -13,7 +13,12 @@ from app.modules import metadata
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain import field_access as field_rules
 from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
-from app.modules.work_items.service import custom_values, report_projections, survey_reporting
+from app.modules.work_items.service import (
+    custom_values,
+    report_projections,
+    survey_reporting,
+    worklog_reporting,
+)
 from app.modules.work_items.service.access import (
     FIELDS,
     money_withheld,
@@ -180,6 +185,7 @@ def register_sources() -> None:
     for wtype in TYPES.values():
         register_source(WorkItemSource(wtype))
     survey_reporting.register()
+    worklog_reporting.register()  # REQ-RPT-017: each type's worklogs (0237)
     report_projections.register()
 
 
@@ -188,4 +194,5 @@ def unregister_sources() -> None:
     for wtype in TYPES.values():
         unregister_source(wtype.code.value)
     survey_reporting.unregister()
+    worklog_reporting.unregister()
     report_projections.unregister()

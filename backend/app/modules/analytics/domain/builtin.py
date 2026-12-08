@@ -540,6 +540,51 @@ BUILTIN_REPORTS += (
     ),
 )
 
+# Worklogs (REQ-RPT-017; 0237): time spent per technician per week, per group, and how much of it
+# is billable, over the last 12 weeks, on incidents and on service requests. Per-person figures
+# follow the people rules (D-204): someone without the right sees their own hours only.
+_LAST_12_WEEKS = {"field": "started_at", "op": "last_n_days", "value": 84}
+
+
+def _worklog_reports(entity: str, folder: str, prefix: str) -> tuple[BuiltinReport, ...]:
+    return (
+        _of(
+            entity,
+            folder,
+            f"{prefix}_hours_by_technician_per_week",
+            filter=_LAST_12_WEEKS,
+            group_by=[{"field": "owner_id"}, {"field": "started_at", "bucket": "week"}],
+            measures=["hours"],
+            chart="table",
+        ),
+        _of(
+            entity,
+            folder,
+            f"{prefix}_hours_by_group",
+            filter=_LAST_12_WEEKS,
+            group_by=[{"field": "group_id"}],
+            measures=["hours", "billable_hours"],
+            order="value_desc",
+            chart="bar",
+        ),
+        _of(
+            entity,
+            folder,
+            f"{prefix}_billable_hours_per_week",
+            filter=_LAST_12_WEEKS,
+            group_by=[{"field": "started_at", "bucket": "week"}],
+            measures=["hours", "billable_hours"],
+            chart="line",
+        ),
+    )
+
+
+BUILTIN_REPORTS += (
+    *_worklog_reports("incident_worklog", INCIDENTS, "incident_worklogs"),
+    *_worklog_reports("service_request_worklog", SERVICE_REQUESTS, "request_worklogs"),
+)
+
+
 BUILTIN: Mapping[str, BuiltinReport] = MappingProxyType({r.code: r for r in BUILTIN_REPORTS})
 BUILTIN_PREFIX = "builtin:"
 

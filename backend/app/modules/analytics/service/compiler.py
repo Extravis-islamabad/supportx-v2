@@ -416,6 +416,14 @@ def check_withheld(definition: ReportDefinition, source: ReportingSource) -> Non
     """
     if source.withheld and any(name in source.withheld for name in named_fields(definition)):
         raise PermissionDenied(code="field_not_permitted")
+    # A measure over a withheld field is refused the same way (the worklogs' technician cost
+    # without view_costs, lane B): never an unknown measure, never a total of nothing.
+    specs = measures_of(source.entity)
+    for code in definition.measures:
+        spec = specs.get(code)
+        used = (spec.field, spec.start, spec.end, spec.minus) if spec is not None else ()
+        if source.withheld and any(name in source.withheld for name in used if name):
+            raise PermissionDenied(code="field_not_permitted")
 
 
 def check_people(definition: ReportDefinition, source: ReportingSource) -> ReportingSource:
