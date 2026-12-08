@@ -87,6 +87,9 @@ class IdentitySettingsView:
     mobile_idle_seconds: int | None = None
     mobile_absolute_seconds: int | None = None
     mobile_clear_on_sign_out: bool = True
+    # PRT-032 (0226, D-143): how long a preview lasts, and "An admin previewed your view".
+    preview_minutes: int = 15
+    preview_notice: bool = True
     # Not edited: whether the worker has written the policy into the realm (models.py).
     password_policy_state: str = "default"  # noqa: S105 - a state code, not a password
     password_policy_error: str | None = None

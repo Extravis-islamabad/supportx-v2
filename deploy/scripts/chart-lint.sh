@@ -6,6 +6,10 @@
 #      the CRD schemas (CloudNativePG, Gateway API, Prometheus Operator) from a pinned catalog
 #   3. the single-node output is compared with the committed golden file, so every change to
 #      what customers would install shows up in review (UPDATE_GOLDEN=1 rewrites it)
+#   4. the same for the on-prem monitoring chart (deploy/helm/supportx-monitoring, WP-014b) per
+#      profile, with its own golden file, release-size budget, air-gap check and alert-rule check
+#   5. no profile's pods (either chart) carry a secret as a literal env value
+#      (deploy/scripts/check-secret-env.py)
 #
 # Rendered manifests are left in $CHART_RENDER_DIR (default: a temp dir) for the Trivy config scan.
 set -euo pipefail
@@ -125,6 +129,18 @@ echo "HA: every multi-copy component has a PodDisruptionBudget and anti-affinity
 { grep -q '{name: ndots, value: "1"}' "$OUT/ha.yaml" && grep -q 'supportx-valkey-headless\.\$DOMAIN' "$OUT/ha.yaml"; } ||
   { echo "HA: Valkey needs its dnsConfig (ndots 1) and fully qualified peer names"; exit 1; }
 echo "HA: Valkey resolves fully qualified peer names with short lookups"
+# HA Valkey metrics (WP-014b): each pod runs redis_exporter on 9121 (port `metrics`) beside the
+# server, over TLS to its own server, its password from the Secret; the bundled single-node
+# Valkey keeps its own chart's exporter.
+for p in ha ha-ci; do
+  vk="$(awk '/^kind: StatefulSet$/{s=1} s&&/^  name: supportx-valkey$/{f=1} /^---/{if(f)exit; s=0} f' "$OUT/$p.yaml")"
+  grep -q 'image: ghcr.io/oliver006/redis_exporter:v[0-9.]*@sha256:[0-9a-f]\{64\}$' <<<"$vk" || { echo "$p: HA Valkey needs its pinned exporter" >&2; exit 1; }
+  grep -q -- '- {name: metrics, containerPort: 9121}' <<<"$vk" || { echo "$p: the exporter serves 9121 as port metrics" >&2; exit 1; }
+  grep -q 'name: REDIS_PASSWORD$' <<<"$vk" && grep -A1 'name: REDIS_PASSWORD$' <<<"$vk" | grep -q 'secretKeyRef' ||
+    { echo "$p: the exporter's password comes from the Secret" >&2; exit 1; }
+  grep -q 'value: "rediss://localhost:6379"' <<<"$vk" || { echo "$p: the exporter speaks TLS to its own server" >&2; exit 1; }
+done
+echo "HA: every Valkey pod exports metrics on 9121 (pinned exporter, password from the Secret)"
 
 # HA SeaweedFS (D-166): the HA profile runs SeaweedFS's own replication (three masters in one raft
 # group with replication 001, three volume servers, two filers behind the app's unchanged S3
@@ -193,18 +209,33 @@ echo "egress: refused without the control plane's addresses; no open 0.0.0.0/0 r
 # encrypted at rest, by `encryption` or a stated bucket policy, or the chart refuses (fails closed).
 BK="helm template supportx $CHART --namespace supportx -f $CHART/values-dev.yaml --set postgresql.cnpg.backup.enabled=true"
 EXT="--set postgresql.cnpg.backup.endpointURL=https://s3.example.com --set postgresql.cnpg.backup.destinationPath=s3://backups/pg"
+sse_lines() { grep -c '^      encryption: ' "$1" || true; }  # the ObjectStore's wal and data lines
 # shellcheck disable=SC2086 # the flags are meant to be split
-$BK >/dev/null || { echo "backups: the in-cluster target must render" >&2; exit 1; }
+$BK > "$OUT/backup-in-cluster.yaml" || { echo "backups: the in-cluster target must render" >&2; exit 1; }
+[ "$(sse_lines "$OUT/backup-in-cluster.yaml")" = 0 ] ||
+  { echo "backups: encryption auto requests nothing in this release's SeaweedFS" >&2; exit 1; }
+# encryption auto (the default, REQ-SEC-039 AC3): an external target gets AES256 on WAL and data.
 # shellcheck disable=SC2086
-if $BK $EXT >/dev/null 2>"$OUT/backup-refused.txt"; then
+$BK $EXT > "$OUT/backup-external.yaml" || { echo "backups: an external target must render with auto" >&2; exit 1; }
+[ "$(grep -c '^      encryption: AES256$' "$OUT/backup-external.yaml" || true)" = 2 ] ||
+  { echo "backups: encryption auto must request AES256 for WAL and base backups off-cluster" >&2; exit 1; }
+# shellcheck disable=SC2086
+$BK $EXT --set postgresql.cnpg.backup.encryptionByBucketPolicy=true > "$OUT/backup-policy.yaml" ||
+  { echo "backups: a stated bucket policy must render" >&2; exit 1; }
+[ "$(sse_lines "$OUT/backup-policy.yaml")" = 0 ] ||
+  { echo "backups: with a stated bucket policy auto requests nothing (the policy may demand another header)" >&2; exit 1; }
+# shellcheck disable=SC2086
+if $BK $EXT --set-string postgresql.cnpg.backup.encryption= >/dev/null 2>"$OUT/backup-refused.txt"; then
   echo "backups: an unencrypted external target must be refused" >&2; exit 1
 fi
 grep -q "encrypted at rest" "$OUT/backup-refused.txt" || { echo "backups: the refusal must say why" >&2; exit 1; }
 # shellcheck disable=SC2086
-$BK $EXT --set postgresql.cnpg.backup.encryption=AES256 >/dev/null || { echo "backups: an encrypted external target must render" >&2; exit 1; }
+if $BK $EXT --set postgresql.cnpg.backup.encryption=AES128 >/dev/null 2>&1; then
+  echo "backups: an unknown encryption value must be refused" >&2; exit 1
+fi
 # shellcheck disable=SC2086
-$BK $EXT --set postgresql.cnpg.backup.encryptionByBucketPolicy=true >/dev/null || { echo "backups: a stated bucket policy must render" >&2; exit 1; }
-echo "backups: in-cluster renders; external refused unless encrypted (value or bucket policy)"
+$BK $EXT --set postgresql.cnpg.backup.encryption=aws:kms >/dev/null || { echo "backups: aws:kms must render" >&2; exit 1; }
+echo "backups: in-cluster renders without SSE; external gets AES256 by default, refused only when unencrypted on purpose"
 
 # Local AI (WP-037): off by default; on, every weight file is checked against its pinned sha256
 # before the server starts, only the gateway's pods reach the servers, and the GPU node needs its
@@ -256,6 +287,19 @@ ISSUED="$(helm template supportx "$CHART" --namespace supportx $SN --set publicU
   --show-only templates/routing.yaml)"
 grep -q "kind: Certificate" <<<"$ISSUED" || { echo "routing: issuerRef must render a cert-manager Certificate" >&2; exit 1; }
 echo "transport: HTTPS with an http redirect by default; dev plain http; misconfigurations refused"
+# TLS 1.2 or newer at Traefik (REQ-SEC-039 AC1): every Traefik HelmChartConfig the repo ships sets
+# the `default` TLSOption's floor, the only one the Gateway's HTTPS listener uses (the reasons in
+# deploy/k3d/traefik-config.yaml; backend/tests/test_traefik_tls_options.py checks the ciphers).
+# The k3d smoke proves the handshake (deploy/k3d/tls-check.sh).
+traefik_configs=0
+while IFS= read -r f; do
+  grep -q '^  name: traefik$' "$f" || continue
+  traefik_configs=$((traefik_configs + 1))
+  grep -A2 '^    tlsOptions:$' "$f" | grep -q '^        minVersion: VersionTLS12$' ||
+    { echo "${f#"$ROOT"/}: tlsOptions.default must set minVersion: VersionTLS12 (REQ-SEC-039)" >&2; exit 1; }
+done < <(grep -rl --include='*.yaml' '^kind: HelmChartConfig$' "$ROOT/deploy")
+[ "$traefik_configs" -ge 3 ] || { echo "tls: expected 3 or more Traefik configs, found $traefik_configs" >&2; exit 1; }
+echo "tls: all $traefik_configs Traefik configs refuse TLS below 1.2"
 # Valkey TLS in the HA profiles (values-ha.yaml): servers and sentinels TLS only, the app on
 # valkeys:// with the internal CA, the CA's key in no pod; nothing of it without valkeyHa.tls.
 for p in ha ha-ci; do
@@ -316,6 +360,12 @@ grep -q "selfSigned" <<<"$OWN" && { echo "internalTls: with your own issuer the 
 grep -q "secretName: corp-ca, items" <<<"$OWN" || { echo "internalTls: pods must trust caSecret" >&2; exit 1; }
 echo "transport: Valkey and NATS TLS in the HA profiles, the internal CA's key in no pod; own issuer works"
 
+# No SeaweedFS usage statistics to the internet (§1.2): every bundled master opts out, the
+# single-node `weed server` (-master.telemetry=false) and the HA masters (-telemetry=false).
+grep -q -- '- -master.telemetry=false' "$OUT/single-node.yaml" || { echo "single-node: SeaweedFS must not report usage statistics" >&2; exit 1; }
+grep -q -- '- -telemetry=false' "$OUT/ha.yaml" || { echo "ha: SeaweedFS masters must not report usage statistics" >&2; exit 1; }
+grep -q 'telemetry.url' "$OUT"/*.yaml && { echo "no SeaweedFS telemetry URL in any profile" >&2; exit 1; }
+
 # Air-gapped AI (AI-005, D-197): with ai.weights.source=bundle every model server's weights come
 # from the read-only bundle volume, never a download, and the model servers get no egress; the
 # chart refuses a bundle source without its volume, and an unknown source.
@@ -369,6 +419,37 @@ if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set netwo
 fi
 echo "ai-bundle: weights only from the read-only bundle, no egress for the model servers (whatever egress.extra holds), guards hold"
 
+# Air-gapped (D-038, WP-014c, a Release 1 blocker found 2026-12-06): with the mirror set, every
+# image of the app chart, its NATS and Valkey subcharts and their `helm test` pods comes from it,
+# none from a public registry or Docker Hub by default. The subcharts read only their globals, so
+# the mirror goes in three keys, and a half-set mirror must not render.
+MIRROR=(--set images.registry=zot.local --set global.imageRegistry=zot.local --set global.image.registry=zot.local)
+airgap_fail() { echo "air-gap: $*" >&2; exit 1; }
+for entry in "single-node|-f $CHART/values-single-node.yaml --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls" \
+  "ha|-f $CHART/values-ha.yaml --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls"; do
+  name="airgap-${entry%%|*}"
+  # shellcheck disable=SC2086 # the flags are meant to be split
+  args=(${entry#*|})
+  helm template supportx "$CHART" --namespace supportx "${args[@]}" "${MIRROR[@]}" > "$OUT/$name.yaml"
+  outside=$(grep -E '^[[:space:]]*(- )?image: ' "$OUT/$name.yaml" | sed -E 's/^[[:space:]]*(- )?image: "?//; s/"$//' | grep -v '^zot\.local/' || true)
+  [ -z "$outside" ] || airgap_fail "$name: images not from the mirror:"$'\n'"$outside"
+done
+grep -q 'image: zot.local/nats@sha256:' "$OUT/airgap-single-node.yaml" || airgap_fail "the NATS image must come from the mirror, by digest"
+grep -q 'image: zot.local/valkey/valkey:9.1.2@sha256:' "$OUT/airgap-single-node.yaml" || airgap_fail "the Valkey image must come from the mirror, by digest"
+SN_ARGS=(-f "$CHART/values-single-node.yaml" --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls)
+for half in "--set images.registry=zot.local" "--set global.imageRegistry=zot.local" "--set global.image.registry=zot.local"; do
+  # shellcheck disable=SC2086
+  if helm template supportx "$CHART" --namespace supportx "${SN_ARGS[@]}" $half >/dev/null 2>&1; then
+    airgap_fail "a mirror in only one key ($half) must not render"
+  fi
+done
+# A trailing slash would render zot.local//nats in the subcharts (they don't trim it): refused.
+# shellcheck disable=SC2086
+if helm template supportx "$CHART" --namespace supportx "${SN_ARGS[@]}" --set images.registry=zot.local/ --set global.imageRegistry=zot.local/ --set global.image.registry=zot.local/ >/dev/null 2>&1; then
+  airgap_fail "a mirror with a trailing slash must not render"
+fi
+echo "air-gap: every image from the mirror (single-node and HA, helm test pods included), subchart images by digest, a half-set mirror refused"
+
 # The golden file is what an install creates: without `helm test` pods (those run on demand).
 GOLDEN="$CHART/tests/golden/single-node.yaml"
 SN_ARGS="${PROFILES[1]#*|}"
@@ -389,4 +470,97 @@ elif ! diff -u "$GOLDEN" "$OUT/single-node.installed.yaml"; then
   echo "single-node render differs from $GOLDEN: review, then UPDATE_GOLDEN=1 make chart-lint" >&2
   exit 1
 fi
+
+# --- The on-prem monitoring chart (WP-014b): its own namespace, its own golden file and budget ---
+MON="$ROOT/deploy/helm/supportx-monitoring"
+MON_NS=supportx-monitoring
+# helm template can't read the control plane's addresses: every profile states them.
+MON_API="--set networkPolicies.kubeApiCidrs={10.0.0.10/32}"
+MON_PROFILES=(
+  "single-node|-f $MON/values-single-node.yaml $MON_API"
+  "ha|-f $MON/values-ha.yaml $MON_API"
+  "ci|-f $MON/values-ci.yaml $MON_API"
+)
+mon_fail() { echo "monitoring: $*" >&2; exit 1; }
+for entry in "${MON_PROFILES[@]}"; do
+  name="monitoring-${entry%%|*}"
+  # shellcheck disable=SC2086 # the flags are meant to be split
+  args=(${entry#*|})
+  echo "== $name"
+  helm lint "$MON" --strict --namespace "$MON_NS" "${args[@]}" --quiet
+  helm template supportx-monitoring "$MON" --namespace "$MON_NS" "${args[@]}" > "$OUT/$name.yaml"
+  if command -v kubeconform >/dev/null 2>&1; then
+    cache=()
+    if [ -n "${KUBECONFORM_CACHE:-}" ]; then
+      mkdir -p "$KUBECONFORM_CACHE"
+      cache=(-cache "$KUBECONFORM_CACHE")
+    fi
+    kubeconform -strict -summary -kubernetes-version "$K8S_VERSION" ${cache[@]+"${cache[@]}"} \
+      -schema-location default "$OUT/$name.yaml"
+  fi
+done
+MON_SN="$OUT/monitoring-single-node.yaml"
+# Its own release-size guard (the same Secret limit as above; this chart is small, so a jump
+# means data that belongs elsewhere was added).
+MON_BUDGET=250000
+MON_PKG="$(helm package "$MON" -d "$OUT" | awk '{print $NF}')"
+for name in single-node ha ci; do
+  size=$(( ($(wc -c <"$MON_PKG") + $(gzip -c "$OUT/monitoring-$name.yaml" | wc -c)) * 4 / 3 ))
+  [ "$size" -le "$MON_BUDGET" ] || mon_fail "$name: the Helm release would be about $size bytes (budget $MON_BUDGET)"
+done
+echo "monitoring: release size about $size bytes (budget $MON_BUDGET)"
+# The open-source VictoriaMetrics image, by tag and digest; no ClusterRole; the rules shipped.
+grep -q 'image: docker.io/victoriametrics/victoria-metrics:v[0-9.]*@sha256:[0-9a-f]\{64\}$' "$MON_SN" ||
+  mon_fail "VictoriaMetrics must be the open-source image pinned by tag and digest"
+grep -q 'enterprise' "$MON_SN" && mon_fail "no -enterprise image"
+grep -q '^kind: Cluster\(Role\|RoleBinding\)$' "$OUT"/monitoring-*.yaml && mon_fail "no ClusterRole in this chart (namespaced Roles only)"
+[ "$(grep -c '^kind: Role$' "$MON_SN")" = 2 ] || mon_fail "a discovery Role in the release namespace and the CloudNativePG namespace"
+for rules in "$MON"/files/rules/*.yaml; do
+  grep -q "^  $(basename "$rules"): |" "$MON_SN" || mon_fail "$(basename "$rules") missing from the rules ConfigMap"
+done
+grep -qE '^  name: .*(vmalert|alertmanager)' "$OUT"/monitoring-*.yaml && mon_fail "no vmalert or Alertmanager before A1/A3"
+# Refusals: no kube API addresses under helm template, the kubelet job (needs a ClusterRole), a
+# missing digest and an -enterprise tag.
+MON_BASE=(--namespace "$MON_NS" -f "$MON/values-single-node.yaml")
+# shellcheck disable=SC2086 # the flags are meant to be split
+helm template m "$MON" "${MON_BASE[@]}" >/dev/null 2>&1 && mon_fail "must refuse without networkPolicies.kubeApiCidrs under helm template"
+# shellcheck disable=SC2086
+helm template m "$MON" "${MON_BASE[@]}" $MON_API --set scrape.jobs.kubelet.enabled=true >/dev/null 2>&1 &&
+  mon_fail "must refuse the kubelet job (no ClusterRole yet)"
+# shellcheck disable=SC2086
+helm template m "$MON" "${MON_BASE[@]}" $MON_API --set images.victoriaMetrics.digest= >/dev/null 2>&1 &&
+  mon_fail "must refuse an image without a digest"
+# shellcheck disable=SC2086
+helm template m "$MON" "${MON_BASE[@]}" $MON_API --set images.victoriaMetrics.tag=v1.157.0-enterprise >/dev/null 2>&1 &&
+  mon_fail "must refuse an -enterprise image"
+# Air-gapped (D-038, WP-014c): with the mirror set, nothing is pulled from a public registry.
+# shellcheck disable=SC2086
+helm template supportx-monitoring "$MON" "${MON_BASE[@]}" $MON_API --set images.registry=zot.local > "$OUT/monitoring-airgap.yaml"
+grep -n 'docker\.io\|quay\.io\|ghcr\.io' "$OUT/monitoring-airgap.yaml" && mon_fail "images.registry=zot.local leaves a public registry reference"
+grep -q 'image: zot.local/victoriametrics/victoria-metrics:' "$OUT/monitoring-airgap.yaml" || mon_fail "the mirror must replace the registry"
+echo "monitoring: OSS image by digest, namespaced Roles only, rules shipped, refusals hold, air-gap clean"
+# The Python checks below run in the backend's locked environment (PyYAML); CI's chart job sets
+# it up before this script.
+command -v uv >/dev/null 2>&1 || { echo "chart-lint: uv is required (the backend's environment)" >&2; exit 1; }
+# Every rule has a severity, a summary and a runbook section.
+uv run --project "$ROOT/backend" python "$ROOT/deploy/scripts/check-alert-rules.py"
+# No secret as a literal env value in any profile's pods (lane A, #764): the monitoring chart's
+# discovery Roles, and anyone else who may read pods, see env values in the pod spec.
+SECRET_ENV_FILES=()
+for entry in "${PROFILES[@]}"; do SECRET_ENV_FILES+=("$OUT/${entry%%|*}.yaml"); done
+for entry in "${MON_PROFILES[@]}"; do SECRET_ENV_FILES+=("$OUT/monitoring-${entry%%|*}.yaml"); done
+uv run --project "$ROOT/backend" python "$ROOT/deploy/scripts/check-secret-env.py" "${SECRET_ENV_FILES[@]}"
+MON_GOLDEN="$MON/tests/golden/single-node.yaml"
+MON_SN_ARGS="${MON_PROFILES[0]#*|}"
+# shellcheck disable=SC2086 # the flags are meant to be split
+helm template supportx-monitoring "$MON" --namespace "$MON_NS" --skip-tests $MON_SN_ARGS > "$OUT/monitoring-single-node.installed.yaml"
+if [ "${UPDATE_GOLDEN:-0}" = "1" ]; then
+  mkdir -p "$(dirname "$MON_GOLDEN")"
+  cp "$OUT/monitoring-single-node.installed.yaml" "$MON_GOLDEN"
+  echo "golden file updated: $MON_GOLDEN"
+elif ! diff -u "$MON_GOLDEN" "$OUT/monitoring-single-node.installed.yaml"; then
+  echo "monitoring single-node render differs from $MON_GOLDEN: review, then UPDATE_GOLDEN=1 make chart-lint" >&2
+  exit 1
+fi
+
 echo "chart OK (rendered manifests in $OUT)"

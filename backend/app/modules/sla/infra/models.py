@@ -9,6 +9,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
+    DateTime,
     ForeignKeyConstraint,
     Index,
     Integer,
@@ -195,6 +196,8 @@ class SlaPolicy(TenantEntity):
         CheckConstraint(_RECORD_TYPE, name="record_type_code"),
         CheckConstraint("length(btrim(name)) BETWEEN 1 AND 200", name="name_length"),
         CheckConstraint("NOT fallback OR (conditions IS NULL AND enabled)", name="fallback_shape"),
+        # WP-048a S1: the fallback is the tenant's, never one site's (REQ-SLA-007).
+        CheckConstraint("NOT fallback OR cardinality(site_ids) = 0", name="fallback_tenant_wide"),
         Index(
             "uq_sla_policies_tenant_type_fallback",
             "tenant_id",
@@ -230,6 +233,12 @@ class SlaPolicy(TenantEntity):
     pausing: Mapped[list[str]] = mapped_column(
         ARRAY(String(20)), server_default="{first_response,resolution}"
     )
+    # WP-048a S1 (0229): the sites it is limited to (REQ-SLA-007; empty: tenant-wide), and whether
+    # a pending approval pauses its resolution clock (REQ-SLA-017; null: the type's default).
+    site_ids: Mapped[list[uuid.UUID]] = mapped_column(
+        ARRAY(Uuid), server_default=text("'{}'::uuid[]")
+    )
+    approval_pauses: Mapped[bool | None]
 
 
 class SlaPolicyTarget(TenantKeyed, Base):
@@ -301,6 +310,11 @@ class SlaSettings(TenantKeyed, Base):
     reopen_rule: Mapped[str] = mapped_column(String(20), server_default="resume")
     # Full SLAs on a type that has target dates only by default (problems, D-140 Q3).
     full_sla: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # REQ-SLA-008 (0230): for requests, the catalog item's SLA wins over the conditions (Appendix
+    # A); false: a matching condition policy wins and the item's applies only when none matches.
+    item_policy_wins: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # REQ-SLA-030 (0230): a merge gives the survivor the strictest open resolution due date.
+    merge_takes_strictest: Mapped[bool] = mapped_column(Boolean, server_default="false")
     version: Mapped[int] = mapped_column(BigInteger, server_default="1")
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     updated_by: Mapped[uuid.UUID | None]
@@ -321,6 +335,10 @@ class SlaApplication(TenantKeyed, Base):
             "reason IN ('created', 'condition_changed', 'priority_changed', 'policy_changed')",
             name="reason_code",
         ),
+        CheckConstraint(
+            "chosen_by IS NULL OR chosen_by IN ('catalog_item', 'conditions', 'default')",
+            name="chosen_by_code",
+        ),
         Index(
             "uq_sla_applications_current",
             "tenant_id",
@@ -340,6 +358,8 @@ class SlaApplication(TenantKeyed, Base):
     snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     applied_at: Mapped[datetime]
     current: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    # REQ-SLA-008 (0230): which source chose the policy (catalog_item, conditions, default).
+    chosen_by: Mapped[str | None] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     created_by: Mapped[uuid.UUID | None]
@@ -518,3 +538,123 @@ class SlaEscalationRun(TenantKeyed, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
     version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+
+
+SITE_MODES = ("tenant", "own", "copy")
+
+
+class SlaSiteMode(TenantKeyed, Base):
+    """A site's SLA policies (REQ-SLA-007): the tenant-wide ones, its own, or its own copy.
+
+    No row: the tenant-wide ones. `own` and `copy` check the site's policies first.
+    """
+
+    __tablename__ = "sla_site_modes"
+    __table_args__ = (CheckConstraint("mode IN ('tenant', 'own', 'copy')", name="mode_code"),)
+
+    site_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    mode: Mapped[str] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+    created_by: Mapped[uuid.UUID | None]
+    updated_by: Mapped[uuid.UUID | None]
+    version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+
+
+class SlaBreachReason(TenantEntity):
+    """One reason an assignee may give for a breach (REQ-SLA-021); disabled, never deleted."""
+
+    __tablename__ = "sla_breach_reasons"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_sla_breach_reasons_tenant_id_id"),
+        CheckConstraint("jsonb_typeof(labels) = 'object' AND labels ? 'en'", name="labels_english"),
+        Index("ix_sla_breach_reasons_tenant_position", "tenant_id", "position"),
+    )
+
+    labels: Mapped[dict[str, str]] = mapped_column(JSONB)
+    enabled: Mapped[bool] = mapped_column(Boolean, server_default="true")
+    position: Mapped[int] = mapped_column(Integer, server_default="0")
+
+
+class SlaTenantSettings(TenantKeyed, Base):
+    """Tenant-wide SLA settings (WP-048a S1): ask for breach reasons; pause escalation messages.
+
+    REQ-SLA-021 (off by default) and REQ-SLA-026 (until when, why, who; never open-ended).
+    """
+
+    __tablename__ = "sla_tenant_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "(escalations_paused_until IS NULL) = (escalations_pause_reason IS NULL)",
+            name="pause_whole",
+        ),
+    )
+
+    ask_breach_reason: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    escalations_paused_until: Mapped[datetime | None]
+    escalations_pause_reason: Mapped[str | None] = mapped_column(String(500))
+    escalations_paused_by: Mapped[uuid.UUID | None]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=utc_now)
+    updated_by: Mapped[uuid.UUID | None]
+    version: Mapped[int] = mapped_column(BigInteger, server_default="1")
+
+
+class SlaRecordBreachReason(TenantKeyed, Base):
+    """The reason given for a record's breach (REQ-SLA-021 AC3: a report field); one per record."""
+
+    __tablename__ = "sla_record_breach_reasons"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "reason_id"],
+            ["sla_breach_reasons.tenant_id", "sla_breach_reasons.id"],
+            name="fk_sla_record_breach_reasons_reason",
+        ),
+        Index("ix_sla_record_breach_reasons_tenant_reason", "tenant_id", "reason_id"),
+    )
+
+    record_type: Mapped[str] = mapped_column(String(30), primary_key=True)
+    record_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    reason_id: Mapped[uuid.UUID]
+    given_by: Mapped[uuid.UUID | None]
+    given_at: Mapped[datetime]
+
+
+class SlaReapplyJob(TenantEntity):
+    """Re-apply a policy's new version to the open records on an older one (REQ-SLA-031 AC2).
+
+    The records are frozen when asked; the consumers worker takes them in batches, each one's
+    clocks recalculated from its start and one history entry written by the owning module.
+    """
+
+    __tablename__ = "sla_reapply_jobs"
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "id", name="uq_sla_reapply_jobs_tenant_id_id"),
+        ForeignKeyConstraint(
+            ["tenant_id", "policy_id"],
+            ["sla_policies.tenant_id", "sla_policies.id"],
+            name="fk_sla_reapply_jobs_policy",
+        ),
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name="status_code"),
+        CheckConstraint("processed <= total", name="progress"),
+        CheckConstraint(
+            "failure_code IS NULL OR failure_code IN ('rights_lost', 'read_only', 'error')",
+            name="failure_code",
+        ),
+        Index("ix_sla_reapply_jobs_tenant_status", "tenant_id", "status", "created_at"),
+    )
+
+    record_type: Mapped[str] = mapped_column(String(40))
+    policy_id: Mapped[uuid.UUID]
+    policy_version: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(10), server_default="queued")
+    record_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid()))
+    total: Mapped[int] = mapped_column(Integer)
+    processed: Mapped[int] = mapped_column(Integer, server_default="0")
+    done_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    skipped_count: Mapped[int] = mapped_column(Integer, server_default="0")
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Why it failed: "rights_lost" (the asking admin lost sla.manage or left; lane B #757),
+    # "read_only" (the licence was read-only when it came to run, D-201: re-run after restore),
+    # "error" (logged); None otherwise.
+    failure_code: Mapped[str | None] = mapped_column(String(20))

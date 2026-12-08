@@ -19,6 +19,7 @@ import {
 import { FormCard } from '../FormCard';
 import { FORM_COLUMN } from '../formColumn';
 import { ForWhom } from '../requests/ForWhom';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 const SUBJECT_MAX = 250;
 
@@ -160,17 +161,19 @@ export function RaiseChangePage() {
               </Button>
             }
             primary={
-              <Button
-                type="primary"
-                size="large"
-                htmlType="submit"
-                disabled={why !== null}
-                loading={raise.isPending}
-                aria-describedby={why === null ? undefined : 'portal-change-why'}
-                data-testid="portal-change-send"
-              >
-                {t('portal.changes.send')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  type="primary"
+                  size="large"
+                  htmlType="submit"
+                  disabled={why !== null}
+                  loading={raise.isPending}
+                  aria-describedby={why === null ? undefined : 'portal-change-why'}
+                  data-testid="portal-change-send"
+                >
+                  {t('portal.changes.send')}
+                </Button>
+              </PreviewLocked>
             }
           />
         </Form>

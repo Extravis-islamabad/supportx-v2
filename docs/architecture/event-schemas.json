@@ -140,6 +140,23 @@
     "type": "object"
   },
   "events": {
+    "ai.call.logged": {
+      "1": {
+        "description": "A call was written to the AI log, or its outcome or rating was given (WP-059a S4).\n\nThe call's ID only, never its feature, person, text or outcome: the log page refetches\nthrough the API, which checks `ai.view_logs` again (rule b, rule c; #667 review).",
+        "properties": {
+          "call_id": {
+            "format": "uuid",
+            "title": "Call Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "call_id"
+        ],
+        "title": "AiCallLogged",
+        "type": "object"
+      }
+    },
     "ai.settings.changed": {
       "1": {
         "description": "The tenant's AI switches or retention changed: screens hide or show AI features live.",
@@ -1167,6 +1184,47 @@
         "type": "object"
       }
     },
+    "assets.booking.moved": {
+      "1": {
+        "description": "A merge moved a booking to the asset kept (REQ-AST-052, R1). IDs only.\n\n`asset_id` is the asset it now holds; `from_asset_id` the merged one (see AssetLoanMoved).",
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "booking_id": {
+            "format": "uuid",
+            "title": "Booking Id",
+            "type": "string"
+          },
+          "borrower_id": {
+            "format": "uuid",
+            "title": "Borrower Id",
+            "type": "string"
+          },
+          "from_asset_id": {
+            "format": "uuid",
+            "title": "From Asset Id",
+            "type": "string"
+          },
+          "merge_id": {
+            "format": "uuid",
+            "title": "Merge Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "booking_id",
+          "asset_id",
+          "from_asset_id",
+          "borrower_id",
+          "merge_id"
+        ],
+        "title": "AssetBookingMoved",
+        "type": "object"
+      }
+    },
     "assets.bulk_job.progressed": {
       "1": {
         "description": "A bulk job on assets moved on (REQ-AST-051): its requester's progress, one list refresh.\n\nSent when it is queued, after each batch and when it ends. Counts only.",
@@ -1605,6 +1663,73 @@
           "change"
         ],
         "title": "AssetLoanChanged",
+        "type": "object"
+      }
+    },
+    "assets.loan.moved": {
+      "1": {
+        "description": "A merge moved an open loan's asset to the asset kept (REQ-AST-052, R1). IDs only.\n\nA new event type, not a new `change` of `assets.loan.changed`: a value added to that Literal\nwould change a published schema (tooling/event_schemas.py). The same screens refresh.",
+        "properties": {
+          "borrower_id": {
+            "format": "uuid",
+            "title": "Borrower Id",
+            "type": "string"
+          },
+          "department_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Department Id"
+          },
+          "from_asset_id": {
+            "format": "uuid",
+            "title": "From Asset Id",
+            "type": "string"
+          },
+          "loan_id": {
+            "format": "uuid",
+            "title": "Loan Id",
+            "type": "string"
+          },
+          "merge_id": {
+            "format": "uuid",
+            "title": "Merge Id",
+            "type": "string"
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Site Id"
+          },
+          "to_asset_id": {
+            "format": "uuid",
+            "title": "To Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loan_id",
+          "borrower_id",
+          "from_asset_id",
+          "to_asset_id",
+          "merge_id"
+        ],
+        "title": "AssetLoanMoved",
         "type": "object"
       }
     },
@@ -2417,6 +2542,54 @@
         "type": "object"
       }
     },
+    "automation.rule.failing": {
+      "1": {
+        "description": "One trigger failed FAILURES_TO_ALERT times within the window (REQ-RUL-027).\n\nTold at most once an hour per trigger: the rule and its record type only, never a record's\ncontent (the coordinator, 2026-12-06). The admins open the run log filtered to it.",
+        "properties": {
+          "automation_id": {
+            "format": "uuid",
+            "title": "Automation Id",
+            "type": "string"
+          },
+          "failures": {
+            "title": "Failures",
+            "type": "integer"
+          },
+          "record_type": {
+            "title": "Record Type",
+            "type": "string"
+          },
+          "window_minutes": {
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "automation_id",
+          "record_type",
+          "failures",
+          "window_minutes"
+        ],
+        "title": "AutomationRuleFailing",
+        "type": "object"
+      }
+    },
+    "automation.runs.changed": {
+      "1": {
+        "description": "A trigger run failed or partly failed: that record type's run log refreshes (rule c).\n\nThe record type only, never an ID or a value; coalesced on the way out. Runs that changed\nthe record reach the log through the record's own list event; this covers the failures,\nwhich change nothing (the coordinator, #769). A run that changed nothing and did not fail\nis the known gap (not shown live).",
+        "properties": {
+          "record_type": {
+            "title": "Record Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_type"
+        ],
+        "title": "AutomationRunsChanged",
+        "type": "object"
+      }
+    },
     "automation.workflow.changed": {
       "1": {
         "description": "A workflow was made, its draft saved, published, enabled or disabled (WP-048b).\n\nThe workflows list and an open designer refresh; IDs and codes only.",
@@ -2817,6 +2990,34 @@
           "total"
         ],
         "title": "WorkflowJobProgressed",
+        "type": "object"
+      }
+    },
+    "cmdb.baseline.changed": {
+      "1": {
+        "description": "A CI baseline was saved or deleted (WP-053 S7b; IDs and the action only, never its name).",
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "baseline_id": {
+            "format": "uuid",
+            "title": "Baseline Id",
+            "type": "string"
+          },
+          "ci_id": {
+            "format": "uuid",
+            "title": "Ci Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseline_id",
+          "ci_id",
+          "action"
+        ],
+        "title": "BaselineChanged",
         "type": "object"
       }
     },
@@ -4280,6 +4481,40 @@
           "locale"
         ],
         "title": "UserProvisioned",
+        "type": "object"
+      }
+    },
+    "identity_access.user.sign_in_blocked": {
+      "1": {
+        "description": "An admin blocked a person from signing in, in SupportX (D-209, \"Disable in SupportX now\").\n\nThe block holds from the commit on; this event drives what comes after: the person's Keycloak\nsessions and offline sessions are signed out, retried until done (D-209 condition 2). IDs\nonly: the consumer reads the Keycloak subject itself.",
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "UserSignInBlocked",
+        "type": "object"
+      }
+    },
+    "identity_access.user.sign_in_unblocked": {
+      "1": {
+        "description": "An admin let a blocked person sign in again (D-209); AD's own state is untouched.",
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "UserSignInUnblocked",
         "type": "object"
       }
     },
@@ -6123,6 +6358,59 @@
         "type": "object"
       }
     },
+    "sla.breach_reason.given": {
+      "1": {
+        "description": "A record's breach reason was given (REQ-SLA-021 AC3).",
+        "properties": {
+          "reason_id": {
+            "format": "uuid",
+            "title": "Reason Id",
+            "type": "string"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "record_type": {
+            "title": "Record Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_type",
+          "record_id",
+          "reason_id"
+        ],
+        "title": "SlaBreachReasonGiven",
+        "type": "object"
+      }
+    },
+    "sla.breach_reason.saved": {
+      "1": {
+        "description": "A breach reason was added or changed (REQ-SLA-021); IDs and field names only.",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          },
+          "reason_id": {
+            "format": "uuid",
+            "title": "Reason Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason_id",
+          "changed_fields"
+        ],
+        "title": "SlaBreachReasonSaved",
+        "type": "object"
+      }
+    },
     "sla.calendar.deleted": {
       "1": {
         "description": "A working calendar went to the trash (only when no site, group or policy uses it).",
@@ -6326,6 +6614,44 @@
         "type": "object"
       }
     },
+    "sla.reapply.progressed": {
+      "1": {
+        "description": "A re-apply job moved on (REQ-SLA-031 AC2): counts only, to the person who asked.",
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "processed": {
+            "title": "Processed",
+            "type": "integer"
+          },
+          "requested_by": {
+            "format": "uuid",
+            "title": "Requested By",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "requested_by",
+          "status",
+          "processed",
+          "total"
+        ],
+        "title": "SlaReapplyProgressed",
+        "type": "object"
+      }
+    },
     "sla.record.applied": {
       "1": {
         "description": "A record got its SLA policy, or another one after a change (`kinds`: targets started).",
@@ -6395,6 +6721,28 @@
           "changed_fields"
         ],
         "title": "SlaSettingsSaved",
+        "type": "object"
+      }
+    },
+    "sla.site_mode.saved": {
+      "1": {
+        "description": "A site's SLA policies mode changed (REQ-SLA-007).",
+        "properties": {
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "site_id": {
+            "format": "uuid",
+            "title": "Site Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "site_id",
+          "mode"
+        ],
+        "title": "SlaSiteModeSaved",
         "type": "object"
       }
     },
@@ -6654,6 +7002,25 @@
           "kind"
         ],
         "title": "SlaWarning",
+        "type": "object"
+      }
+    },
+    "sla.tenant_settings.saved": {
+      "1": {
+        "description": "The tenant-wide SLA settings changed: asking for reasons, the message switch (-021, -026).",
+        "properties": {
+          "changed_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed Fields",
+            "type": "array"
+          }
+        },
+        "required": [
+          "changed_fields"
+        ],
+        "title": "SlaTenantSettingsSaved",
         "type": "object"
       }
     },

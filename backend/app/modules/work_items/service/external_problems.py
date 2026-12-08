@@ -34,7 +34,7 @@ from app.modules.identity_access import (
     service_account_ids,
     worker_policy,
 )
-from app.modules.organization import offered_languages
+from app.modules.organization import existing_unit_ids, offered_languages
 from app.modules.work_items.domain.external_problems import (
     NOTE_CODES,
     Decision,
@@ -298,6 +298,7 @@ async def create_from_external_problem(  # noqa: PLR0913 - the problem, explicit
     note_codes: Sequence[NoteCode] = (),
     requester_id: uuid.UUID | None = None,
     problem_code: str | None = None,
+    site_id: uuid.UUID | None = None,
 ) -> ExternalRecordRef:
     """The problem's incident: made once, its CIs linked, as the connection's service account."""
     del opened_at  # the caller's own delay metric; the incident is made now
@@ -316,6 +317,13 @@ async def create_from_external_problem(  # noqa: PLR0913 - the problem, explicit
     title = await _subject(
         session, actor, subject, ci_ids=ci_ids, problem_code=problem_code, external_id=external_id
     )
+    # INT-045 (lane B, rule 8 OK from lane A): the caller's site, checked as a normal create's
+    # `_check_units` does (organization's live sites of this tenant). A site gone since is
+    # dropped with a note, never a refusal; set on create only (an update never moves it).
+    extra_notes: list[NoteCode] = []
+    if site_id is not None and site_id not in await existing_unit_ids(session, "site", [site_id]):
+        site_id = None
+        extra_notes.append("external_problem.site_unknown")
     values: dict[str, object] = {
         "subject": title,
         "requester_id": requester,
@@ -324,6 +332,7 @@ async def create_from_external_problem(  # noqa: PLR0913 - the problem, explicit
         # A given priority needs its reason (as for anyone): the problem's severity set it.
         "priority_reason": await _priority_reason(session),
         **({"group_id": group_id} if group_id is not None else {}),
+        **({"site_id": site_id} if site_id is not None else {}),  # INT-045 (lane B, rule 8)
     }
     try:
         # A savepoint (lane B's #647 review): a refusal after the incident is flushed (say at the
@@ -356,7 +365,7 @@ async def create_from_external_problem(  # noqa: PLR0913 - the problem, explicit
             last_version=version,
         )
     )
-    for code in note_codes:
+    for code in [*note_codes, *extra_notes]:  # INT-045 (lane B, rule 8): + site_unknown
         await _note(session, made.record, code, source)
     await session.flush()
     return _out(made.record, "created", created=True)

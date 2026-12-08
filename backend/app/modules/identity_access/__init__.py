@@ -26,9 +26,11 @@ app.core.tenancy; routes declare permissions with app.core.authorization.require
 
 import functools
 import uuid
+from dataclasses import dataclass
 
 import httpx
 from fastapi import FastAPI
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -56,6 +58,7 @@ from app.modules.identity_access.api.invite_links import public_router as invite
 from app.modules.identity_access.api.my_access import router as my_access_router
 from app.modules.identity_access.api.people import access_router as access_settings_router
 from app.modules.identity_access.api.people import imports_router, people_router
+from app.modules.identity_access.api.previews import router as previews_router
 from app.modules.identity_access.api.resource_access import router as resource_access_router
 from app.modules.identity_access.api.routes import router as users_router
 from app.modules.identity_access.api.security_overview import router as security_overview_router
@@ -73,7 +76,7 @@ from app.modules.identity_access.bff.quick import router as quick_router
 from app.modules.identity_access.bff.realtime import router as realtime_router
 from app.modules.identity_access.bff.routes import router
 from app.modules.identity_access.domain.group_mappings import SourceKind as GroupSourceKind
-from app.modules.identity_access.domain.identity import UserType
+from app.modules.identity_access.domain.identity import NOT_PEOPLE, UserType
 from app.modules.identity_access.domain.mentions import (
     MentionMatchKind,
     MentionTerms,
@@ -98,10 +101,11 @@ from app.modules.identity_access.domain.permissions import (
     TEAM_LEAD,
     Catalogue,
 )
-from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject
+from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject, may_preview
 from app.modules.identity_access.events import EVENTS
 from app.modules.identity_access.infra.crypto import SessionCipher, session_ring
 from app.modules.identity_access.infra.keycloak_admin import KeycloakAdmin
+from app.modules.identity_access.infra.models import User
 from app.modules.identity_access.infra.oidc import OidcClient
 from app.modules.identity_access.infra.store import SessionStore, ValkeyKeyValue
 from app.modules.identity_access.service import (
@@ -114,8 +118,10 @@ from app.modules.identity_access.service import (
     expiry_notifications,
     legal_hold,
     mfa,
+    person_projection,
     security_notices,
     service_account_handover,
+    sign_in_block_sessions,
     sign_in_import,
     sign_in_log,
     support_grant_job,
@@ -237,6 +243,11 @@ from app.modules.identity_access.service.policy import (
     scope_filter,
     unrestricted,
     visible,
+)
+from app.modules.identity_access.service.projection_scope import (
+    UnboundColumnError,
+    rebound,
+    scope_filter_on,
 )
 from app.modules.identity_access.service.realtime import CHANNELS, ROUTES
 from app.modules.identity_access.service.resource_access import (
@@ -371,6 +382,65 @@ async def subject_for(
       workflow runs, erasure): the default, `NO_SIGN_IN`. A missed path is a denial, never a leak.
     """
     return await _worker_policy().compile(session, tenant_id, user_id, source=source)
+
+
+@dataclass(frozen=True)
+class AudienceProfile:
+    """Who a person is, for an audience rule (CAT-015): their department, sites, groups, roles."""
+
+    department_id: uuid.UUID | None
+    site_ids: frozenset[uuid.UUID]
+    group_ids: frozenset[uuid.UUID]
+    role_ids: frozenset[uuid.UUID]
+
+
+async def department_of(session: AsyncSession, user_id: uuid.UUID) -> uuid.UUID | None:
+    """The person's department in the session's tenant (one indexed lookup; CAT-015 browse).
+
+    For the signed-in viewer, whose sites, groups and roles their subject already holds; None
+    for no department or no such live person.
+    """
+    found: uuid.UUID | None = await session.scalar(
+        select(User.department_id).where(
+            User.id == user_id,
+            User.deleted_at.is_(None),
+            User.status == "active",
+            User.user_type.not_in(NOT_PEOPLE),
+        )
+    )
+    return found
+
+
+async def audience_profile(
+    session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> AudienceProfile | None:
+    """The person's audience profile in `tenant_id` (the session's), or None: not a live person.
+
+    For judging someone who is not the one signed in (a request made on their behalf, CAT-015
+    AC2). Sites, groups and roles come from the very compile the API uses, on the strict side
+    (`subject_for`'s NO_SIGN_IN: access an SSO group mapping gives never counts without a sign-in),
+    so an audience rule never sees more of a person than their own sign-in would. A deactivated
+    or deleted user, a service identity or a vendor support account has no profile.
+    """
+    found = (
+        await session.execute(
+            select(User.department_id).where(
+                User.id == user_id,
+                User.deleted_at.is_(None),
+                User.status == "active",
+                User.user_type.not_in(NOT_PEOPLE),
+            )
+        )
+    ).one_or_none()
+    if found is None:
+        return None
+    subject = await subject_for(session, tenant_id, user_id)
+    return AudienceProfile(
+        department_id=found.department_id,
+        site_ids=subject.site_ids,
+        group_ids=subject.group_ids,
+        role_ids=subject.role_ids,
+    )
 
 
 def check_catalogue_labels(catalogue: Catalogue, settings: "Settings") -> None:
@@ -538,6 +608,7 @@ register_lane_b_mention_ports()  # GDPR mentions report (S1b): other people's pr
 expiry_notifications.register()  # admins hear before a sign-in certificate or secret runs out
 domain_notifications.register()  # admins hear when a verified domain lapses (WP-057 S5d)
 service_account_handover.register()  # admins hear when a service account needs a new owner
+person_projection.register()  # people's names in other modules' reports (ADR-056)
 
 module = ModuleSpec(
     name="identity_access",
@@ -562,6 +633,7 @@ module = ModuleSpec(
         api_keys_router,
         service_accounts_router,
         support_grants_router,
+        previews_router,
         support_public_router,
         realtime_router,
         privacy_router,  # legal hold and GDPR erasure (D-171, ADR-052)
@@ -602,6 +674,13 @@ module = ModuleSpec(
             5,
             run_people_imports,
             when_read_only=PEOPLE_IMPORTS_WHEN_READ_ONLY,
+        ),
+        # D-209 condition 2: a blocked person's Keycloak sessions end, retried until done.
+        ScheduleSpec(
+            "identity_access__sign_in_block_sessions",
+            sign_in_block_sessions.INTERVAL_SECONDS,
+            sign_in_block_sessions.sweep,
+            when_read_only=sign_in_block_sessions.WHEN_READ_ONLY,
         ),
         # Keycloak's login errors into the sign-in log (WP-057 S1b; supportx-events, view-events).
         ScheduleSpec(
@@ -667,6 +746,9 @@ register_people_usage()
 # that writes tenant addresses to Keycloak.
 run_sign_in_address_job = client_addresses.run_with_key_file
 SIGN_IN_ADDRESS_JOB_MODES = client_addresses.MODES
+# WP-014b: the job is never scraped; the consumer worker's gauges read its health here (counts).
+sign_in_address_job_health = client_addresses.job_health
+SignInAddressJobHealth = client_addresses.JobHealth
 
 __all__ = [
     "ASSET_MANAGER",
@@ -688,6 +770,7 @@ __all__ = [
     "TEAM_LEAD",
     "AccessCriteria",
     "AccessRule",
+    "AudienceProfile",
     "DutyLookup",
     "ErasedPerson",
     "ErasureBatch",
@@ -716,15 +799,18 @@ __all__ = [
     "ServiceRole",
     "ServiceRoleOut",
     "ServiceRolesOut",
+    "SignInAddressJobHealth",
     "SodRule",
     "Subject",
     "SyncedPerson",
     "TenantSessionEnder",
+    "UnboundColumnError",
     "UserType",
     "active_staff_user_ids",
     "active_user_ids",
     "api_key_names",
     "assign_service_identity_role",
+    "audience_profile",
     "authorize",
     "authorize_stored",
     "check_group_grantable",
@@ -735,6 +821,7 @@ __all__ = [
     "create_group_mapping",
     "create_requester_from_mail",
     "create_service_identity",
+    "department_of",
     "direct_reports",
     "directory_leaver",
     "directory_returner",
@@ -749,6 +836,7 @@ __all__ = [
     "list_group_mappings",
     "mail_recipients",
     "mapped_external_groups",
+    "may_preview",
     "module",
     "names_masked",
     "notifiable_people",
@@ -758,6 +846,7 @@ __all__ = [
     "person_holdings",
     "person_placement",
     "put_ldap_federation",
+    "rebound",
     "redact_html",
     "redact_matches",
     "register_access_criteria",
@@ -782,10 +871,12 @@ __all__ = [
     "roles_for_service",
     "run_sign_in_address_job",
     "scope_filter",
+    "scope_filter_on",
     "service_account_ids",
     "service_identity",
     "service_roles_out",
     "set_service_identity_active",
+    "sign_in_address_job_health",
     "subject_for",
     "sync_directory_person",
     "sync_ldap_federation",

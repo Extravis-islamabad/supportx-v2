@@ -216,10 +216,21 @@ async def test_req_dsh_044_ac1_days_in_the_viewers_zone(reports: World) -> None:
     }
     utc = await ran(world, a, a.admin, **body)
     karachi = await ran(world, a, a.admin, _zone="Asia/Karachi", **body)
-    assert [r["keys"][0][:10] for r in utc["rows"]] == ["2026-10-20"]
-    assert [r["keys"][0][:10] for r in karachi["rows"]] == ["2026-10-21"]
+
+    # Every day of the range is a row (REQ-RPT-028 AC1); the one record is on the zone's day.
+    def counted(result: dict[str, Any]) -> list[dict[str, Any]]:
+        return [r for r in result["rows"] if r["values"][0]]
+
+    assert [r["keys"][0][:10] for r in counted(utc)] == ["2026-10-20"]
+    assert [r["keys"][0][:10] for r in counted(karachi)] == ["2026-10-21"]
+    assert [r["keys"][0][:10] for r in utc["rows"]] == [
+        "2026-10-19",
+        "2026-10-20",
+        "2026-10-21",
+        "2026-10-22",
+    ]
     assert karachi["time_zone"] == "Asia/Karachi"
-    assert len(await listed(world, a, a.admin, karachi["rows"][0]["drill"])) == 1
+    assert len(await listed(world, a, a.admin, counted(karachi)[0]["drill"])) == 1
 
 
 async def test_req_rpt_015_ac1_builtin_reports_listed_and_run_without_setup(reports: World) -> None:
@@ -516,3 +527,25 @@ async def test_reports_apply_the_viewer_s_own_scope_report_viewer_reads_all(repo
     assert (await ran(world, a, viewer))["totals"] == [6]  # every incident of org A, read-only
     edit = await world.call("GET", "/incidents", a, viewer)
     assert edit.status_code == 200
+
+
+async def test_req_rpt_012_ac2_a_module_outside_the_plan_is_named_locked_by_the_server(
+    reports: World,
+) -> None:
+    """D-044: the server says which report sources the plan alone refused; the screen shows them
+    locked with the upgrade hint (or hidden). Essentials has incidents, not problems."""
+    from conftest import create_tenant  # noqa: PLC0415 - this test only
+    from tests.db.test_incidents_api import Org  # noqa: PLC0415
+
+    world = reports
+    essentials = await create_tenant(world.db.migrator_url, "Essentials", edition="essentials")
+    (admin,) = await seed_users(world.db, essentials, [{"user_type": "technician"}])
+    await assign_system_role(world.db.admin_url, essentials, admin, "tenant_admin")
+    org = Org(essentials, admin, admin, admin, admin, admin, admin, admin)
+    library = await world.call("GET", "/reports/library", org, admin)
+    assert library.status_code == 200, library.text
+    locked = {item["entity"]: item["feature"] for item in library.json()["locked_entities"]}
+    assert "problem" in locked
+    assert locked["problem"]  # the feature that would include it
+    assert "incident" not in locked
+    assert all(r["definition"]["entity"] not in locked for r in library.json()["builtin"])

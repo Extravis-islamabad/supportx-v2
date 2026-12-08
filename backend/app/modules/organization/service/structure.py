@@ -39,7 +39,7 @@ from app.modules.organization.infra.models import (
     SiteMember,
     SupportGroup,
 )
-from app.modules.organization.service import units
+from app.modules.organization.service import instance, units
 from app.modules.organization.service.calendars import calendar_usable
 from app.modules.organization.service.usage import UnitType, usage
 from app.shared.db.repository import Repository
@@ -180,6 +180,12 @@ async def default_desk(session: AsyncSession) -> Desk:
         msg = "no default desk"
         raise RuntimeError(msg)
     return created
+
+
+async def seed_tenant_defaults(session: AsyncSession) -> None:
+    """The tenant settings and the default desk (PRT-032: seeded ahead of a read-only preview)."""
+    await instance.settings_row(session)
+    await default_desk(session)
 
 
 async def default_desk_id(session: AsyncSession) -> uuid.UUID:
@@ -761,6 +767,23 @@ async def active_unit_ids(
         )
     )
     return frozenset(found)
+
+
+async def groups_serving_site(session: AsyncSession, site_id: uuid.UUID) -> list[uuid.UUID]:
+    """The live, active support groups serving this site, by name then ID (REQ-ASG-013).
+
+    Routing's site step takes the first; the order is stable so the choice can be explained.
+    """
+    found = await session.scalars(
+        select(SupportGroup.id)
+        .where(
+            SupportGroup.id.in_(select(GroupSite.group_id).where(GroupSite.site_id == site_id)),
+            SupportGroup.deleted_at.is_(None),
+            SupportGroup.disabled_at.is_(None),
+        )
+        .order_by(SupportGroup.name, SupportGroup.id)
+    )
+    return list(found)
 
 
 async def site_names(session: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, str]:

@@ -32,19 +32,24 @@ import { useNavigate } from 'react-router';
 import {
   isApiError,
   queryKeys,
+  useReportEntity,
   useReportRun,
   type ChartType,
   type DashboardWidget,
+  type ReportCell,
   type ReportDefinition,
   type ReportResult,
+  type ReportRow,
 } from '@supportx/api-client';
 import { useIsolate, useJoinParts, useLabels } from '@supportx/labels';
-import { TYPE } from '@supportx/ui';
+import { TYPE, useDateTime } from '@supportx/ui';
 
 import type { Drill } from '../reports/DrillDrawer';
 import { ExportButton } from '../reports/exports';
 import { useReportWords, type ReportWords } from '../reports/names';
 import { Results } from '../reports/ReportPage';
+import { BusyHoursHeatmap } from './BusyHours';
+import { isBusyHours } from './heatmapData';
 import { kpiPeriod, previousPeriod, sparkline, trend, visibleTrend } from './kpi';
 import { ROW_PX, widgetTitle } from './layout';
 
@@ -57,6 +62,7 @@ const CHART_ICONS: Record<ChartType, typeof BarChartOutlined> = {
   gauge: DashboardOutlined,
   kpi: NumberOutlined,
   table: TableOutlined,
+  matrix: AppstoreOutlined, // reports S4a (RPT-033): a grid of cells
 };
 
 // Chart types a viewer may switch a widget to (REQ-DSH-015): for that viewer only. "Both" is a
@@ -88,10 +94,37 @@ export interface WidgetProps {
 
 /** One widget: a KPI tile or a chart, live, in the viewer's scope (REQ-DSH-007..016, 024). */
 // A field or figure the viewer's roles withhold (ADR-047 §5): said as such, never blank or zero.
-const NOT_PERMITTED = new Set(['field_not_permitted', 'measure_not_permitted']);
+// A per-person figure (REQ-DSH-040) is the same: "not available to you".
+const NOT_PERMITTED = new Set([
+  'field_not_permitted',
+  'measure_not_permitted',
+  'people_measures_not_permitted',
+]);
+
+// Read by screen readers, never seen.
+const HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+} as const;
 
 function notPermitted(error: unknown): boolean {
   return isApiError(error) && NOT_PERMITTED.has(error.code);
+}
+
+/**
+ * Why the server refuses the widget's report, in its own words, or undefined. A saved widget built
+ * before a rule (D-210: one grouping and survey or date filters on anonymous survey results) stops
+ * with that rule's reason, never a bare "could not load" (lane C, rule 8 told to lane A). "Not
+ * available to you" keeps its precedence; filled values are isolated by `t` (Arabic).
+ */
+function refusedFor(error: unknown, t: ReturnType<typeof useLabels>): string | undefined {
+  if (!isApiError(error) || error.code !== 'invalid_report') return undefined;
+  const first = error.fieldErrors[0];
+  return first === undefined ? undefined : t(first.message_key, first.params ?? {});
 }
 
 export function Widget({
@@ -112,17 +145,78 @@ export function Widget({
   const queryClient = useQueryClient();
   const [type, setType] = useState<Shown | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const both = type === BOTH;
+  const both = type === BOTH && definition?.chart !== 'matrix'; // a stale choice yields to a matrix
   const shown = useMemo(() => {
-    if (!definition || type === null) return definition;
+    // A matrix is never switched (lane A, #789): a choice made before the report became one goes.
+    if (!definition || type === null || definition.chart === 'matrix') return definition;
     // Both: the report's own chart above its table; a table report draws bars above.
     const chart = type === BOTH ? (definition.chart === 'table' ? 'bar' : definition.chart) : type;
     return { ...definition, chart };
   }, [definition, type]);
   const run = useReportRun(shown ?? undefined, shown !== null);
   const result = run.data;
+  const dates = useDateTime();
+  const isolateTime = useIsolate();
+  // REQ-RPT-008 AC1: the time the figures are from, visible (lane A): the time alone today, the
+  // date too otherwise; the full date, time and zone on hover. It follows every live refresh.
+  // Formatted whole, never split: separators differ by language (lane A and the coordinator).
+  const asOf = result?.as_of
+    ? {
+        short: dates.isToday(result.as_of)
+          ? dates.formatTime(result.as_of)
+          : dates.format(result.as_of),
+        title: `${dates.formatExact(result.as_of)} (${result.time_zone})`,
+      }
+    : null;
+  // A live update is announced politely, never by moving focus (REQ-DSH-047): when the figures
+  // change after the first load, not on every refetch that brings the same ones. Worked out while
+  // rendering (React's "previous value" pattern), never set from an effect.
+  const figures = result === undefined ? null : JSON.stringify([result.totals, result.rows]);
+  const [seen, setSeen] = useState<string | null>(null);
+  const [updates, setUpdates] = useState(0);
+  if (figures !== null && figures !== seen) {
+    setSeen(figures);
+    if (seen !== null) setUpdates((n) => n + 1);
+  }
+  // A matrix is its own shape (RPT-033): never switched to a chart, nor a chart to it, and
+  // never shown with a table below it (lane A, S4a).
+  const matrix = definition?.chart === 'matrix';
   const words = useReportWords(result);
   const title = widgetTitle(widget, t);
+  // A cell of an hour, a weekday or a related field drills by the cell, as on the report page (S4b): its row has
+  // no list filter of its own. The drawer keeps the report's columns, so it needs their fields.
+  const fields = useReportEntity(shown?.entity).data?.fields ?? [];
+  // An hour, a weekday or a related record's field (ADR-056), as the server says (lane A's #803
+  // review: one source for every screen).
+  const cyclic = result?.drill_by_cell ?? false;
+  const drillRow = (row: ReportRow, rowTitle: string): Drill | null => {
+    if (result === undefined || shown === null) return null;
+    const count = typeof row.values[0] === 'number' ? row.values[0] : null;
+    if (cyclic) {
+      // A total spans cells and opens nothing.
+      if (row.keys.length !== result.groups.length) return null;
+      return {
+        title: `${title}: ${rowTitle}`,
+        filter: null,
+        count,
+        listPath: result.list_path,
+        cell: { definition: shown, keys: row.keys as ReportCell, fields },
+      };
+    }
+    return { title: `${title}: ${rowTitle}`, filter: row.drill, count, listPath: result.list_path };
+  };
+  const rowName = (row: ReportRow) =>
+    result === undefined
+      ? ''
+      : joinParts(row.keys.map((k, i) => (result.groups[i] ? words.key(result.groups[i], k) : '')));
+  // One time by weekday and by hour: a heatmap, whoever built the report (lane A, DSH-044).
+  const heatmap = matrix && result !== undefined && isBusyHours(result);
+  // The same words twice in a row are not read again by some screen readers: every other update
+  // ends with an invisible mark, so each one is a change (lane C's #726 note).
+  const announced =
+    updates === 0
+      ? ''
+      : t('dashboards.widget_updated', { title }) + (updates % 2 === 0 ? '\u200b' : '');
   // No groupings means one number, except a created-vs-resolved report (its own buckets).
   const kpi =
     shown?.chart === 'kpi' || (shown !== null && shown.group_by?.length === 0 && !shown.flow);
@@ -144,12 +238,10 @@ export function Widget({
       )
     ) : result === undefined ? (
       run.isError ? (
-        <Typography.Text type="secondary">
-          {t(
-            notPermitted(run.error)
-              ? 'dashboards.widget_not_permitted'
-              : 'dashboards.widget_failed',
-          )}
+        <Typography.Text type="secondary" data-testid={`widget-error-${widget.id}`}>
+          {notPermitted(run.error)
+            ? t('dashboards.widget_not_permitted')
+            : (refusedFor(run.error, t) ?? t('dashboards.widget_failed'))}
         </Typography.Text>
       ) : (
         <Spin />
@@ -163,6 +255,16 @@ export function Widget({
           onDrill({ title, filter: result.drill_all, count: null, listPath: result.list_path });
         }}
       />
+    ) : heatmap ? (
+      <BusyHoursHeatmap
+        result={result}
+        words={words}
+        height={Math.max(140, widget.place.h * ROW_PX - 130)}
+        onCell={(row, cellTitle) => {
+          const drill = drillRow(row, cellTitle);
+          if (drill !== null) onDrill(drill);
+        }}
+      />
     ) : (
       <Results
         result={result}
@@ -171,13 +273,9 @@ export function Widget({
         view={both ? 'both' : shown.chart === 'table' ? 'table' : 'chart'}
         chartHeight={Math.max(140, widget.place.h * ROW_PX - 110)}
         compact={widget.place.w <= 4}
-        onDrill={(row) => {
-          onDrill({
-            title: `${title}: ${joinParts(row.keys.map((k, i) => (result.groups[i] ? words.key(result.groups[i], k) : '')))}`,
-            filter: row.drill,
-            count: typeof row.values[0] === 'number' ? row.values[0] : null,
-            listPath: result.list_path,
-          });
+        onDrill={(row, rowTitle) => {
+          const drill = drillRow(row, rowTitle ?? rowName(row));
+          if (drill !== null) onDrill(drill);
         }}
         onDrillAll={() => {
           onDrill({ title, filter: result.drill_all, count: null, listPath: result.list_path });
@@ -207,7 +305,7 @@ export function Widget({
               // A refresh failed: the numbers shown may be old (REQ-DSH-017).
               <Tag color="warning">{t('dashboards.stale')}</Tag>
             )}
-            {!kpi && shown !== null && (
+            {!kpi && !matrix && shown !== null && (
               <Select
                 size="small"
                 variant="borderless"
@@ -270,6 +368,16 @@ export function Widget({
         tabIndex={0}
         style={{ height: '100%', overflow: 'auto', padding: 12 }}
       >
+        {asOf && (
+          <Typography.Text
+            type="secondary"
+            style={{ fontSize: 12, marginInlineEnd: 8 }}
+            title={asOf.title}
+            data-testid={`widget-as-of-${widget.id}`}
+          >
+            {t('reports.as_of', { time: isolateTime(asOf.short) })}
+          </Typography.Text>
+        )}
         {now && <Tag data-testid={`widget-now-${widget.id}`}>{t('dashboards.now')}</Tag>}
         {filtered.length > 0 && (
           <Tag data-testid={`widget-filtered-${widget.id}`}>
@@ -286,6 +394,9 @@ export function Widget({
           </Tag>
         )}
         {body}
+        <span aria-live="polite" style={HIDDEN} data-testid={`widget-announce-${widget.id}`}>
+          {announced}
+        </span>
       </div>
       <Modal
         open={expanded}
@@ -312,16 +423,30 @@ export function Widget({
         }}
       >
         {/* Expanded: the same filters and drill-down (REQ-DSH-015 AC2), bigger. */}
-        {shown !== null && result !== undefined && !kpi ? (
+        {shown !== null && result !== undefined && heatmap ? (
+          <BusyHoursHeatmap
+            result={result}
+            words={words}
+            height={420}
+            onCell={(row, cellTitle) => {
+              const drill = drillRow(row, cellTitle);
+              if (drill === null) return;
+              setExpanded(false);
+              onDrill(drill);
+            }}
+          />
+        ) : shown !== null && result !== undefined && !kpi ? (
           <Results
             result={result}
             definition={shown}
             words={words}
             view="chart"
             chartHeight={420}
-            onDrill={(row) => {
+            onDrill={(row, rowTitle) => {
+              const drill = drillRow(row, rowTitle ?? rowName(row));
+              if (drill === null) return;
               setExpanded(false);
-              onDrill({ title, filter: row.drill, count: null, listPath: result.list_path });
+              onDrill(drill);
             }}
             onDrillAll={() => {
               setExpanded(false);

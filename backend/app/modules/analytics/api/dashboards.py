@@ -26,7 +26,7 @@ from app.modules.analytics.domain.widgets import (
     WidgetTemplate,
 )
 from app.modules.analytics.service import dashboard_shares, dashboards
-from app.modules.analytics.service.compiler import compile_report
+from app.modules.analytics.service.compiler import check_people, compile_report
 from app.modules.analytics.service.library import VIEW
 from app.modules.analytics.service.runner import resolve_provider
 from app.modules.audit import audited
@@ -414,6 +414,13 @@ async def widget_catalogue(
             except (ValidationFailed, PermissionDenied):
                 continue
         widget = template.widget(template.code[:40].rstrip("_-"), 0, 0)
+        if widget.report is not None:
+            # REQ-DSH-040: a widget of figures about people is offered only to those who may see
+            # them (`@me` as the viewer, as the dashboard runs it); like the library's built-ins.
+            try:
+                check_people(dashboards.for_viewer(widget.report, subject), source)
+            except PermissionDenied:
+                continue
         entries.append(
             WidgetCatalogueEntryOut(
                 code=template.code,

@@ -40,7 +40,6 @@ import {
   StickySaveBar,
   type Tone,
   ToneTag,
-  useAccess,
   useFormProblem,
   useLabel,
   useSettingsDraft,
@@ -51,8 +50,8 @@ import { fromTree, toTree, type Conditions } from './rules';
 import { conditionAt, missingProblems, useEditorProblems, whereOf } from './problems';
 import { ProblemList } from './ProblemList';
 import { TableRegion } from '../../../TableRegion';
+import { useAutomationAccess, useAutomationType } from './automationTypes';
 
-const RECORD_TYPE = 'incident';
 const STATE_TONE: Record<RoutingOut['state'], Tone> = {
   enabled: 'success',
   draft: 'default',
@@ -67,11 +66,12 @@ const STATE_TONE: Record<RoutingOut['state'], Tone> = {
 export function RoutingTab() {
   const t = useLabel();
   const { message } = App.useApp();
-  const { can } = useAccess();
-  const editable = can('automation.manage');
+  const RECORD_TYPE = useAutomationType();
+  // The fallback group and a group's auto-assignment are cross-area: automation.manage only.
+  const editable = useAutomationAccess().canManageAll;
   // One save bar for the tab (template E, D-147): the routing settings and the chosen group's
   // assignment are drafts; the routing rules stay a list with their own editor.
-  const settings = useRoutingSettings(RECORD_TYPE, can('automation.view'));
+  const settings = useRoutingSettings(RECORD_TYPE);
   const { saveRoutingSettings } = useAutomationChange();
   const routingSaved = useMemo(
     () => ({
@@ -242,9 +242,9 @@ function RoutingSettingsCard({
 
 function RoutingRules() {
   const t = useLabel();
-  const { can } = useAccess();
-  const editable = can('automation.manage');
-  const rules = useRoutingRules(RECORD_TYPE, can('automation.view'));
+  const RECORD_TYPE = useAutomationType();
+  const editable = useAutomationAccess().canEdit(RECORD_TYPE);
+  const rules = useRoutingRules(RECORD_TYPE);
   const { orderRouting, deleteRouting } = useAutomationChange();
   const groups = useGroupOptions();
   const sites = useStructure('sites');
@@ -460,6 +460,7 @@ function RoutingEditor({
 }) {
   const t = useLabel();
   const { message } = App.useApp();
+  const RECORD_TYPE = useAutomationType();
   const fields = useRuleFields(RECORD_TYPE, open);
   const sites = useStructure('sites', open);
   const { createRouting, updateRouting } = useAutomationChange();

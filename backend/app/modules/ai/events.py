@@ -28,4 +28,18 @@ class AiSummaryChanged(DomainEvent):
     stale: bool
 
 
-EVENTS: tuple[type[DomainEvent], ...] = (AiSettingsChanged, AiSummaryChanged)
+class AiCallLogged(DomainEvent):
+    """A call was written to the AI log, or its outcome or rating was given (WP-059a S4).
+
+    The call's ID only, never its feature, person, text or outcome: the log page refetches
+    through the API, which checks `ai.view_logs` again (rule b, rule c; #667 review).
+    """
+
+    event_type: ClassVar[str] = "ai.call.logged"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "ai_call"
+
+    call_id: uuid.UUID
+
+
+EVENTS: tuple[type[DomainEvent], ...] = (AiSettingsChanged, AiSummaryChanged, AiCallLogged)

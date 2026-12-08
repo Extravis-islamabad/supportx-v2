@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
 MANAGE = "settings.manage"  # every area (WP-042 keeps it)
 CONFIGURE = "config.reports"
-WEEK_STARTS = ("monday", "sunday")
+WEEK_STARTS = ("monday", "sunday", "saturday")  # Saturday: 0235 (REQ-RPT-028 AC2)
 EDITABLE = ("week_start", "interactive_timeout_seconds", "export_link_days", "max_export_rows")
 
 

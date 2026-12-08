@@ -6,6 +6,11 @@
   the asset's tag and name, and a link to their own "My assets".
 - `asset.ack_disputed`: they disputed it; the technician who gave it hears of it, with the
   comment (AC3). Staff only.
+- `asset.state_changed` (REQ-AST-059): an asset moved to another state (by hand, a loan, a
+  holder change or a rule); the person holding it hears of it, the public side (tag, name and
+  the new state, a link to "My assets") when they may not see the asset. Off until an admin
+  switches it on: Appendix A does not list it among the notices on by default. Kept cheap, as
+  it is asked on every state move: the asset and its state, no manager lookup.
 - `asset.mentioned` (WP-049b s2, REQ-AST-050 after REQ-INC-063): a person mentioned in a note
   on an asset they may see; with the author's name, a link to the asset's notes. Staff only.
 - `asset.erased_holder_items` (ADR-052; the coordinator, 2026-11-16): a person being erased
@@ -24,6 +29,7 @@ from app.core.errors import AppError, NotFound, PermissionDenied
 from app.core.tenancy import ANY_SOURCE
 from app.modules.assets.events import (
     AcknowledgementChanged,
+    AssetChanged,
     AssetLoanChanged,
     AssetNoteChanged,
     ErasedHolderItems,
@@ -41,6 +47,7 @@ from app.modules.assets.infra.models import (
     AssetNote,
     AssetOverdueRule,
     AssetProduct,
+    AssetState,
     AssetStockRule,
 )
 from app.modules.assets.service.assets import ASSETS, DELETE, MANAGE, RECORD_TYPE, VIEW, _visible
@@ -51,6 +58,7 @@ from app.modules.identity_access import scope_filter, subject_for, user_names, w
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import (
     EventDefault,
+    Localised,
     NotificationCategory,
     NotificationEvent,
     RecordAccess,
@@ -60,6 +68,7 @@ from app.shared.notifications.ports import (
     register_record_source,
 )
 
+STATE_CHANGED = "asset.state_changed"
 EVENTS: tuple[NotificationEvent, ...] = (
     # Appendix A: loan due (1 day before) and overdue (once) to the borrower and its creator.
     NotificationEvent(
@@ -117,6 +126,12 @@ EVENTS: tuple[NotificationEvent, ...] = (
         required=True,
         public=False,
     ),
+    # REQ-AST-059: a state change, to the person holding it; off by default (Appendix A).
+    NotificationEvent(
+        STATE_CHANGED,
+        NotificationCategory.STATUS,
+        EventDefault(enabled=False, recipients=("holder",)),
+    ),
     NotificationEvent(
         "asset.ack_requested",
         NotificationCategory.ASSIGNMENT,
@@ -148,10 +163,18 @@ VARIABLES = (
     Variable("warranty.ends_on", "notification_variable.warranty.ends_on"),
     Variable("record.display_id", "notification_variable.record.display_id"),
     Variable("record.title", "notification_variable.record.title"),
+    Variable("record.status", "notification_variable.record.status"),
     Variable("record.link", "notification_variable.record.link"),
     Variable("holder.name", "notification_variable.holder.name"),
     Variable("recipient.name", "notification_variable.recipient.name"),
 )
+
+
+def _state_moved(payload: Mapping[str, object]) -> tuple[str, ...]:
+    """An asset save that moved its state raises one notice, whatever else it changed."""
+    changed = payload.get("changed_fields")
+    fields = changed if isinstance(changed, list) else []
+    return (STATE_CHANGED,) if payload.get("action") == "updated" and "state_id" in fields else ()
 
 
 def _neutral(asset: Asset) -> str:
@@ -176,6 +199,7 @@ class AssetNotifications:
         AssetNoteChanged.event_type,
         ErasedHolderItems.event_type,
         OverdueTrashPaused.event_type,
+        AssetChanged.event_type,
     )
 
     def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:
@@ -188,6 +212,8 @@ class AssetNotifications:
         }
         if envelope.event_type in fixed:
             return fixed[envelope.event_type]
+        if envelope.event_type == AssetChanged.event_type:
+            return _state_moved(envelope.payload)
         if envelope.event_type == AssetNoteChanged.event_type:
             return ("asset.mentioned",) if envelope.payload.get("mentioned") else ()
         if envelope.event_type == AssetLoanChanged.event_type:
@@ -196,11 +222,9 @@ class AssetNotifications:
                 str(change), ()
             )
         status = envelope.payload.get("status")
-        if status == "pending":
-            return ("asset.ack_requested",)
-        if status == "disputed":
-            return ("asset.ack_disputed",)
-        return ()
+        return {"pending": ("asset.ack_requested",), "disputed": ("asset.ack_disputed",)}.get(
+            str(status), ()
+        )
 
     async def context(
         self, session: AsyncSession, event_code: str, envelope: EventEnvelope
@@ -214,6 +238,7 @@ class AssetNotifications:
             AssetNoteChanged.event_type: self._note_context,
             ErasedHolderItems.event_type: self._held_context,
             OverdueTrashPaused.event_type: self._paused_context,
+            AssetChanged.event_type: self._state_context,
         }.get(envelope.event_type)
         if other is not None:
             return await other(session, event_code, payload)
@@ -247,6 +272,41 @@ class AssetNotifications:
                 "assigned_by": frozenset({ack.created_by} if ack.created_by else ()),
             },
             conditions={},
+            event_code=event_code,
+            public_link="/my-assets",
+        )
+
+    async def _state_context(
+        self, session: AsyncSession, event_code: str, payload: Mapping[str, object]
+    ) -> RecordContext | None:
+        """The asset in its state now, for the person holding it (REQ-AST-059)."""
+        asset = await session.scalar(
+            select(Asset).where(
+                Asset.id == uuid.UUID(str(payload["asset_id"])), Asset.deleted_at.is_(None)
+            )
+        )
+        if asset is None:
+            return None
+        state = await session.get(AssetState, asset.state_id)
+        # The tenant's own words for the state (the seeded states carry en, ar and ur).
+        status = None if state is None else Localised(texts=dict(state.names or {}))
+        shown: dict[str, VariableValue] = {
+            "record.display_id": asset.tag or asset.name,
+            "record.title": asset.name,
+            "record.status": status,
+            "record.link": f"/assets/{asset.id}",
+        }
+        return RecordContext(
+            record_id=asset.id,
+            display_id=asset.tag or asset.name,
+            link=f"/assets/{asset.id}",
+            variables=shown,
+            public_variables={**shown, "record.link": "/my-assets"},
+            relatives={
+                "holder": frozenset({asset.owner_user_id} if asset.owner_user_id else ()),
+            },
+            conditions={},
+            changed_fields=("state_id",),
             event_code=event_code,
             public_link="/my-assets",
         )

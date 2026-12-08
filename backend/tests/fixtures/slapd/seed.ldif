@@ -26,3 +26,23 @@ givenName: Noor
 sn: Khan
 mail: noor.khan@example.org
 departmentNumber: Finance
+
+# An Active Directory-style account (REQ-SEC-012): userAccountControl 512 is a normal enabled
+# account; the test sets 514 (512 + ACCOUNTDISABLE) to disable it.
+dn: ou=Staff,dc=example,dc=org
+objectClass: organizationalUnit
+ou: Staff
+
+dn: cn=Aisha Raza,ou=Staff,dc=example,dc=org
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+objectClass: user
+cn: Aisha Raza
+sAMAccountName: aisha.raza
+objectGUID:: niscbzpNi06cHyp9Xos8QA==
+userAccountControl: 512
+givenName: Aisha
+sn: Raza
+mail: aisha.raza@example.org
+departmentNumber: Support

@@ -122,6 +122,31 @@ describe('portal home and search (WP-032)', () => {
     expect(within(popular).getByText('VPN access')).toBeDefined();
   });
 
+  it('REQ-PRT-023: the summary and items keep their shape while they load', async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    api({
+      'GET /api/v1/portal/summary': async () => {
+        await held;
+        return { body: { open_by_status: [], approvals: 0, tasks: 0 } };
+      },
+      'GET /api/v1/catalog/items/popular': async () => {
+        await held;
+        return { body: [] };
+      },
+    });
+    render(<App />);
+    const loading = await screen.findByTestId('portal-summary-loading');
+    expect(loading.getAttribute('aria-busy')).toBe('true');
+    expect(screen.getByTestId('portal-items-loading')).toBeDefined();
+    release();
+    expect(await screen.findByTestId('portal-summary')).toBeDefined();
+    expect(screen.queryByTestId('portal-summary-loading')).toBeNull();
+    expect(screen.queryByTestId('portal-items-loading')).toBeNull();
+  });
+
   it('QA10: sent from the console, the home says the console is for the service desk', async () => {
     window.history.pushState({}, '', '/?from=console');
     api();

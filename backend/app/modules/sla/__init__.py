@@ -31,8 +31,13 @@ from app.modules.sla.domain.calendar import Calendar, CalendarError
 from app.modules.sla.domain.escalation import Action, ActionKind, Level, Recipient, RecipientKind
 from app.modules.sla.domain.setup import SystemCalendar
 from app.modules.sla.events import EVENTS, SlaBreached, SlaEscalated, SlaWarning
+from app.modules.sla.service import breach as _breach
 from app.modules.sla.service import person_data
+from app.modules.sla.service import reapply as _reapply
 from app.modules.sla.service.access import MANAGE, VIEW
+from app.modules.sla.service.breach import give_reason as give_breach_reason
+from app.modules.sla.service.breach import reason_needed as breach_reason_needed
+from app.modules.sla.service.breach import reasons_given as breach_reasons_given
 from app.modules.sla.service.calendars import (
     calendar_exists,
     calendar_for_maths,
@@ -44,6 +49,7 @@ from app.modules.sla.service.policies import (
     delivery_at,
     delivery_target,
     existing_policy_ids,
+    merge_takes_strictest,
 )
 from app.modules.sla.service.realtime import ROUTES
 from app.modules.sla.service.records import (
@@ -86,6 +92,9 @@ organization.register_calendar_check(calendar_exists)
 # SLA's slice of a person's erasure (ADR-052; nothing of theirs to change): at import.
 person_data.register()
 
+# REQ-SLA-021 AC3: report files name breach reasons.
+_breach.register_report_names()
+
 module = ModuleSpec(
     name="sla",
     routers=[router],
@@ -95,7 +104,14 @@ module = ModuleSpec(
     realtime=ROUTES,
     # The safety net behind the Temporal waker (D-115 D5): anything over two minutes late.
     schedules=[
-        ScheduleSpec("sla__safety_net", 60, safety_net, when_read_only=SAFETY_NET_READ_ONLY)
+        ScheduleSpec("sla__safety_net", 60, safety_net, when_read_only=SAFETY_NET_READ_ONLY),
+        # WP-048a S2 (REQ-SLA-031): re-applying a policy's new version to open records.
+        ScheduleSpec(
+            "sla__reapply_jobs",
+            5,
+            _reapply.run_sla_reapply_jobs,
+            when_read_only=_reapply.WHEN_READ_ONLY,
+        ),
     ],
     # Saves that move clocks wake the record's Temporal workflow (off without Temporal).
     consumers=[SCHEDULER],
@@ -121,12 +137,16 @@ __all__ = [
     "SlaTargetView",
     "SlaWarning",
     "SystemCalendar",
+    "breach_reason_needed",
+    "breach_reasons_given",
     "calendar_for_maths",
     "delivery_at",
     "delivery_target",
     "escalation_run",
     "existing_policy_ids",
     "fire",
+    "give_breach_reason",
+    "merge_takes_strictest",
     "module",
     "next_wake",
     "on_change",

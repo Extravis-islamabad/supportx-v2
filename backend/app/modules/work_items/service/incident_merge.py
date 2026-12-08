@@ -19,13 +19,14 @@ exactly or refuse.
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, PermissionDenied
-from app.modules import identity_access
+from app.modules import identity_access, sla
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain.conversation import FollowReason
 from app.modules.work_items.domain.lifecycle import (
@@ -38,12 +39,14 @@ from app.modules.work_items.domain.parts import LinkKind
 from app.modules.work_items.domain.types import INCIDENT
 from app.modules.work_items.infra.models import WorkItem, WorkItemLink
 from app.modules.work_items.service import followers, parts
+from app.modules.work_items.service import sla as sla_glue
 from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.access import UNDO_MERGE
 from app.shared.history import Change, FieldChange, Source
 
 MERGED = DefaultStatus.MERGED.value
 MERGE_FIELD = "merge"  # the history change that records what moved
+STRICTEST_FIELD = "due_from_merge"  # REQ-SLA-030 AC2: the merged record the due date came from
 AUDIENCE_MAX = 2000  # staff checked one by one for the preview; beyond, "at least"
 
 
@@ -266,6 +269,7 @@ async def merge(  # noqa: PLR0913 - both incidents, the version, the confirmatio
         "children": [str(c) for c in shown.children],
         "followers": [str(u) for u in followed],
     }
+    their_due = duplicate.resolution_due_at  # read before the merge stops its clocks
     fresh = await session.get(WorkItem, duplicate.id, populate_existing=True)
     assert fresh is not None  # noqa: S101 - just read above
     updated = await items.set_status(
@@ -278,7 +282,45 @@ async def merge(  # noqa: PLR0913 - both incidents, the version, the confirmatio
         source=source,
         extra=[Change(MERGE_FIELD, None, what)],
     )
+    await _strictest_due(
+        session, subject, duplicate, survivor.id, their_due=their_due, source=source
+    )
     return MergeOutcome(updated, moved=list(shown.children), into_id=survivor.id)
+
+
+async def _strictest_due(  # noqa: PLR0913 - both records, the date and who, explicit
+    session: AsyncSession,
+    subject: Subject,
+    duplicate: WorkItem,
+    survivor_id: uuid.UUID,
+    *,
+    their_due: datetime | None,
+    source: Source,
+) -> None:
+    """REQ-SLA-030 AC2: under "strictest", the survivor takes the duplicate's earlier due date.
+
+    Off by default (AC1: the survivor keeps its own). Set like a due date set by hand, so it
+    holds through priority changes; the history line names the merged record it came from.
+    """
+    if their_due is None or not await sla.merge_takes_strictest(session, INCIDENT.code):
+        return
+    survivor = await session.get(WorkItem, survivor_id, populate_existing=True)
+    if survivor is None or not sla_glue.has_sla(survivor):  # pragma: no cover - checked open
+        return
+    ours = survivor.resolution_due_at
+    if ours is not None and ours <= their_due:
+        return
+    await items.apply_due_date(
+        session,
+        survivor,
+        kind="resolution",
+        due_at=their_due,
+        reason=duplicate.display_id,
+        actor=subject.user_id,
+        expected_version=survivor.version,
+        source=source,
+        extra=[Change(STRICTEST_FIELD, None, duplicate.display_id)],
+    )
 
 
 async def _last_merge(session: AsyncSession, record_id: uuid.UUID) -> dict[str, Any] | None:

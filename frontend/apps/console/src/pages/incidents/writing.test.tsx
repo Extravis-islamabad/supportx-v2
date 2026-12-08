@@ -19,6 +19,7 @@ const settings = (off: string[] = []): AiSettings => ({
   enabled: true,
   disabled_features: off,
   mask_local: false,
+  store_text: true,
   log_retention_days: 30,
   summary_sources: ['description', 'replies', 'public_notes'],
   version: 1,
@@ -26,6 +27,7 @@ const settings = (off: string[] = []): AiSettings => ({
     code,
     area: 'writing' as const,
     enabled: !off.includes(code),
+    input_limit: 24000,
   })),
   provider: { name: 'fake', model: 'qwen3-4b', external: false },
 });
@@ -43,7 +45,23 @@ function wrap(node: ReactNode) {
   );
 }
 
-function api(off: string[] = [], { aiAccess = true }: { aiAccess?: boolean } = {}) {
+const DRAFTED = [
+  { t: 'We are testing the fix.\n\n' },
+  { t: 'Please try <again> tomorrow.' },
+  {
+    done: true,
+    model: 'qwen3-4b',
+    external: false,
+    call_id: CALL,
+    checked: true,
+    truncated: false,
+  },
+];
+
+function api(
+  off: string[] = [],
+  { aiAccess = true, lines = DRAFTED }: { aiAccess?: boolean; lines?: object[] } = {},
+) {
   const me = fakeSession({ roles: ['technician'] });
   const fake = consoleApi({
     me: aiAccess
@@ -53,11 +71,7 @@ function api(off: string[] = [], { aiAccess = true }: { aiAccess?: boolean } = {
       'GET /api/v1/ai/settings': { body: settings(off) },
       // Streamed (AI-quality PR 2): the words as the model writes them, the call last.
       [`POST /api/v1/ai/writing/incident/${RECORD}/stream`]: {
-        ndjson: [
-          { t: 'We are testing the fix.\n\n' },
-          { t: 'Please try <again> tomorrow.' },
-          { done: true, model: 'qwen3-4b', call_id: CALL },
-        ],
+        ndjson: lines,
       },
       [`POST /api/v1/ai/calls/${CALL}/outcome`]: { status: 204 },
     },
@@ -80,9 +94,17 @@ describe('writing help', () => {
     const fake = api();
     const insert = vi.fn();
     const replace = vi.fn();
+    const onUsed = vi.fn();
     render(
       wrap(
-        <WritingHelp recordId={RECORD} kind="reply" html="" insert={insert} replace={replace} />,
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={insert}
+          replace={replace}
+          onUsed={onUsed}
+        />,
       ),
     );
     fireEvent.click(await screen.findByTestId('writing-help-open'));
@@ -90,11 +112,15 @@ describe('writing help', () => {
       target: { value: 'Say we are testing the fix' },
     });
     fireEvent.click(screen.getByTestId('writing-help-ask'));
-    expect((await screen.findByTestId('writing-help-text')).textContent).toContain(
+    expect((await screen.findByTestId<HTMLTextAreaElement>('writing-help-text')).value).toContain(
       'We are testing the fix.',
     );
     // REQ-AI-047: the draft's review area carries the shared notice.
     expect(within(screen.getByTestId('writing-help-answer')).getByTestId('ai-notice')).toBeTruthy();
+    // REQ-AI-013 AC1: which model suggested it, and where that model runs.
+    expect(screen.getByTestId('writing-help-answer').textContent).toContain(
+      'Suggested by AI (qwen3-4b, in your installation)',
+    );
     const [call] = fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}/stream`);
     expect(call?.body).toEqual({
       mode: 'draft',
@@ -106,11 +132,179 @@ describe('writing help', () => {
       '<p>We are testing the fix.</p><p>Please try &lt;again&gt; tomorrow.</p>',
     );
     expect(replace).not.toHaveBeenCalled();
+    // REQ-AI-034 AC2: settled when the reply is sent (accepted or edited), not on Insert.
+    expect(onUsed).toHaveBeenCalledWith(
+      CALL,
+      'We are testing the fix.\n\nPlease try <again> tomorrow.',
+    );
+    expect(fake.find('POST', `/api/v1/ai/calls/${CALL}/outcome`)).toHaveLength(0);
+  });
+
+  it('REQ-AI-044 AC2: the suggestion is edited in the review area and inserted as edited', async () => {
+    const insert = vi.fn();
+    api();
+    render(
+      wrap(
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={insert}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Say we are testing the fix' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    const text = await screen.findByTestId('writing-help-text');
+    expect(insert).not.toHaveBeenCalled(); // nothing changes until the person inserts it
+    fireEvent.change(text, { target: { value: 'We fixed it.' } });
+    fireEvent.click(screen.getByTestId('writing-help-insert'));
+    expect(insert).toHaveBeenCalledWith('<p>We fixed it.</p>');
+  });
+
+  it('REQ-AI-034 AC3: closing the panel with a suggestion waiting records "ignored"', async () => {
+    const fake = api();
+    render(
+      wrap(
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Say we are testing the fix' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    await screen.findByTestId('writing-help-text');
+    fireEvent.click(
+      within(screen.getByTestId('writing-help')).getByRole('button', { name: /close/i }),
+    );
     await waitFor(() => {
       expect(fake.find('POST', `/api/v1/ai/calls/${CALL}/outcome`)[0]?.body).toEqual({
-        outcome: 'accepted',
+        outcome: 'ignored',
       });
     });
+  });
+
+  it('REQ-AI-022: a streamed draft that fails the harmful-output check leaves nothing on screen', async () => {
+    api([], {
+      lines: [{ t: 'Something the check refuses' }, { error: 'ai_output_unsafe' }],
+    });
+    render(
+      wrap(
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Say something' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    await waitFor(() => {
+      expect(document.body.textContent).not.toContain('Something the check refuses');
+    });
+    expect(screen.queryByTestId('writing-help-insert')).toBeNull(); // nothing to insert
+  });
+
+  it('REQ-AI-013: a draft from a model outside the installation says so', async () => {
+    api([], {
+      lines: [
+        { t: 'Hello.' },
+        { done: true, model: 'gpt-x', external: true, call_id: CALL, checked: true },
+      ],
+    });
+    render(
+      wrap(
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Greet them' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    expect((await screen.findByTestId('writing-help-answer')).textContent).toContain(
+      'Suggested by AI (gpt-x, outside your installation)',
+    );
+  });
+
+  it('REQ-AI-013: an answer that does not say where its model runs names no place', async () => {
+    api([], {
+      lines: [{ t: 'Hello.' }, { done: true, model: 'qwen3-4b', call_id: CALL, checked: true }],
+    });
+    render(
+      wrap(
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Greet them' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    const answer = await screen.findByTestId('writing-help-answer');
+    expect(answer.textContent).toContain('Suggested by AI (qwen3-4b).');
+    expect(answer.textContent).not.toContain('installation');
+  });
+
+  it('REQ-AI-017: a draft over the input limit says it read the most recent part', async () => {
+    api([], {
+      lines: [
+        { t: 'A draft.' },
+        { done: true, model: 'qwen3-4b', call_id: CALL, checked: false, truncated: true },
+      ],
+    });
+    render(
+      wrap(
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Draft it' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    expect(await screen.findByTestId('writing-help-truncated')).toBeTruthy();
+    expect(screen.getByTestId('writing-help-not-checked')).toBeTruthy(); // REQ-AI-022 Q6
   });
 
   it('improving the typed text: translate needs a language; Discard is recorded', async () => {
@@ -123,6 +317,7 @@ describe('writing help', () => {
           html="<p>we fix it soon</p>"
           insert={vi.fn()}
           replace={vi.fn()}
+          onUsed={vi.fn()}
         />,
       ),
     );
@@ -149,7 +344,14 @@ describe('writing help', () => {
     api([], { aiAccess: false });
     render(
       wrap(
-        <WritingHelp recordId={RECORD} kind="reply" html="" insert={vi.fn()} replace={vi.fn()} />,
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
       ),
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -160,7 +362,14 @@ describe('writing help', () => {
     api(['reply_draft', 'text_improve']);
     render(
       wrap(
-        <WritingHelp recordId={RECORD} kind="reply" html="" insert={vi.fn()} replace={vi.fn()} />,
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
       ),
     );
     await new Promise((resolve) => setTimeout(resolve, 50));

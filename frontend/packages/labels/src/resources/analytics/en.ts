@@ -38,6 +38,9 @@ export const en = {
   'dashboard_widget.backlog_trend': 'Backlog trend',
   'dashboard_widget.backlog_trend.description':
     'Incidents still open at the end of each week, the last 90 days.',
+  'dashboard_widget.busy_hours': 'Busy hours',
+  'dashboard_widget.busy_hours.description':
+    'Incidents received by weekday and hour of the day, the last 30 days, in your time zone.',
   'dashboard_widget.change_emergency_share': 'Emergency changes',
   'dashboard_widget.change_emergency_share.description':
     'Share of changes raised in the last 90 days that took the emergency path.',
@@ -205,6 +208,9 @@ export const en = {
   'dashboards.group_removed': 'Group removed',
   'dashboards.group_shared': 'Shared with me',
   'dashboards.group_shared_empty': 'Nobody has shared a dashboard with you yet.',
+  'dashboards.heatmap_blank': 'no figure',
+  'dashboards.heatmap_cell': '{{day}}, {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} by weekday and hour of the day',
   'dashboards.is_home': 'Your home',
   'dashboards.last_days_one': 'Last day',
   'dashboards.last_days_other': 'Last {{count}} days',
@@ -275,6 +281,7 @@ export const en = {
   'dashboards.widget_report_deleted': 'The report behind this widget has been deleted.',
   'dashboards.widget_title': 'Title',
   'dashboards.widget_unavailable': 'The report behind this widget is not available to you.',
+  'dashboards.widget_updated': '{{title}} updated',
   'dashboards.your_home': 'Your home',
   'errors.pdf_not_available': 'PDF export is not available on this server.',
   'measure.asset.book_value_total': 'Book value',
@@ -348,6 +355,9 @@ export const en = {
     'Incidents that are open or waiting: not yet resolved, closed or cancelled.',
   'measure.incident.overdue_count': 'Overdue',
   'measure.incident.overdue_count.help': 'Open records past their resolution due time.',
+  'measure.incident.p90_time_to_resolve': '90th percentile time to resolve',
+  'measure.incident.p90_time_to_resolve.help':
+    'The time within which 9 in 10 resolved incidents were resolved: calendar time from creation to resolution, minus time spent waiting.',
   'measure.incident.reassigned_count': 'Reassigned incidents',
   'measure.incident.reassigned_count.help':
     'Incidents moved to another group or technician at least once.',
@@ -367,8 +377,25 @@ export const en = {
   'measure.incident.unassigned_open_count': 'Unassigned open incidents',
   'measure.incident.unassigned_open_count.help':
     'Open or waiting incidents with no group and no technician.',
+  'measure.problem.accepted_count': 'Accepted without a fix',
+  'measure.problem.accepted_count.help': 'Problems accepted without a fix.',
   'measure.problem.count': 'Problems',
   'measure.problem.count.help': 'Every problem that matches the filters and that you may see.',
+  'measure.problem.known_error_count': 'Known errors',
+  'measure.problem.known_error_count.help': 'Problems recorded as a known error.',
+  'measure.problem.mean_time_to_known_error': 'Mean time to known error',
+  'measure.problem.mean_time_to_known_error.help':
+    'From creation to being recorded as a known error.',
+  'measure.problem.mean_time_to_resolve': 'Mean time to resolve',
+  'measure.problem.mean_time_to_resolve.help':
+    'From creation to resolution, time on hold left out.',
+  'measure.problem.mean_time_to_root_cause': 'Mean time to root cause',
+  'measure.problem.mean_time_to_root_cause.help':
+    'From creation to the first move into Root cause found.',
+  'measure.problem.open_count': 'Open problems',
+  'measure.problem.open_count.help': 'Problems still open or waiting.',
+  'measure.problem.resolved_count': 'Resolved problems',
+  'measure.problem.resolved_count.help': 'Problems that were resolved.',
   'measure.release.average_approval_turnaround': 'Approval turnaround',
   'measure.release.average_approval_turnaround.help':
     'Average time from an approval being asked for to its decision, over decided approvals.',
@@ -393,6 +420,8 @@ export const en = {
   'measure.survey_invite.count': 'Surveys sent',
   'measure.survey_invite.count.help':
     'Every real survey sending that matches the filters (test sendings never count).',
+  'measure.survey_invite.response_rate': 'Response rate',
+  'measure.survey_invite.response_rate.help': 'Share of the surveys sent that were answered.',
   'measure.survey_response.count': 'Survey responses',
   'measure.survey_response.count.help':
     'Every answered survey that matches the filters. Never who answered.',
@@ -538,6 +567,12 @@ export const en = {
   'report.problems_by_status': 'Problems by status',
   'report.problems_by_status.description':
     'Problems created in the period, by their current status.',
+  'report.problems_found_per_month': 'Problems raised and resolved per month',
+  'report.problems_found_per_month.description':
+    'Problems raised in the last 12 months, and how many of them were resolved, per month.',
+  'report.problems_known_errors_by_category': 'Known errors by category',
+  'report.problems_known_errors_by_category.description':
+    'Known errors, and those accepted without a fix, by root cause category.',
   'report.problems_open_ageing': 'Ageing of open problems',
   'report.problems_open_ageing.description': 'How long open and waiting problems have been open.',
   'report.problems_open_by_group': 'Open problems by group',
@@ -553,6 +588,12 @@ export const en = {
   'report.problems_received_per_week.description': 'New problems each week, over six months.',
   'report.problems_resolved_per_week': 'Problems resolved per week',
   'report.problems_resolved_per_week.description': 'Problems resolved each week, over six months.',
+  'report.problems_steps_by_priority': 'Time to root cause, known error and resolution by priority',
+  'report.problems_steps_by_priority.description':
+    'Problems of the last 180 days: the mean time to each step, by priority.',
+  'report.problems_time_to_root_cause_by_category': 'Time to root cause by category',
+  'report.problems_time_to_root_cause_by_category.description':
+    'Problems of the last 180 days whose root cause was found: how long it took, by root cause category.',
   'report.releases_approval_time_by_type': 'Approval turnaround by type',
   'report.releases_approval_time_by_type.description':
     'Average approval turnaround of releases raised in the last 90 days, by release type.',
@@ -616,15 +657,17 @@ export const en = {
     'Service requests resolved each week, over six months.',
   'report.survey_answers_by_question': 'Survey answers by question',
   'report.survey_answers_by_question.description':
-    'Answers of the last 30 days to each survey question, by option. Written comments are not included.',
+    'Answers this month to each survey question, by option. Written comments are not included.',
   'report.survey_response_rate': 'Survey response rate',
   'report.survey_response_rate.description':
-    'Surveys sent in the last 30 days, answered and not answered, by survey. Test sendings are left out.',
+    'Surveys sent this month, answered and not answered, by survey. Test sendings are left out.',
   'report.survey_responses_by_level': 'Satisfaction by level',
   'report.survey_responses_by_level.description':
-    'Survey responses of the last 30 days by the level chosen, per survey. Never by person or record.',
+    'Survey responses this month by the level chosen, per survey. Never by person or record.',
   'report_bucket.age': 'By age',
   'report_bucket.day': 'By day',
+  'report_bucket.day_of_week': 'By day of the week',
+  'report_bucket.hour_of_day': 'By hour of the day',
   'report_bucket.month': 'By month',
   'report_bucket.quarter': 'By quarter',
   'report_bucket.week': 'By week',
@@ -635,6 +678,7 @@ export const en = {
   'report_chart.gauge': 'Gauge',
   'report_chart.kpi': 'Key figure',
   'report_chart.line': 'Line',
+  'report_chart.matrix': 'Matrix',
   'report_chart.stacked_bar': 'Stacked bar',
   'report_chart.table': 'Table',
   'report_export_content.records': 'Every record behind it',
@@ -652,6 +696,12 @@ export const en = {
     'File storage is not set up. Ask your administrator.',
   'report_export_problem.storage_unavailable':
     'File storage could not be reached. Try again shortly.',
+  'report_export_problem.survey_filter_limited':
+    "It filters on more than the survey and dates, which anonymous survey results don't allow.",
+  'report_export_problem.survey_one_grouping':
+    "It has more than one grouping, which anonymous survey results don't allow.",
+  'report_export_problem.survey_one_required':
+    "It covers more than one survey, which anonymous survey results don't allow.",
   'report_export_status.expired': 'Expired',
   'report_export_status.failed': 'Failed',
   'report_export_status.ready': 'Ready',
@@ -687,6 +737,8 @@ export const en = {
   'report_field.resolution_sla_state': 'Resolution SLA',
   'report_field.sent_at': 'Sent',
   'report_field.serial_number': 'Serial number',
+  'report_field.sla_breach_reason_id': 'SLA breach reason',
+  'report_field.sla_paused_seconds': 'Time on hold (working time)',
   'report_field.sla_policy_id': 'SLA policy',
   'report_field.state_id': 'State',
   'report_field.status_category': 'State',
@@ -728,17 +780,28 @@ export const en = {
   'report_schedule_result.owner_not_allowed': 'Its owner may no longer schedule reports.',
   'report_schedule_result.paused_by_owner': 'Paused by its owner.',
   'report_schedule_result.pdf_not_available': 'PDF is not available on this server.',
+  'report_schedule_result.people_measures_not_permitted':
+    'Paused: the report shows figures about individual people, which its owner may no longer see.',
   'report_schedule_result.report_failed': 'The report could not be built.',
   'report_schedule_result.report_not_allowed': 'The recipient may not run this report.',
   'report_schedule_result.report_removed':
     'The report was deleted or is no longer shared with its owner.',
   'report_schedule_result.report_timeout': 'The report took too long to build.',
   'report_schedule_result.sent': 'Sent',
+  'report_schedule_result.skipped_too_late':
+    'Not sent: it came due more than 24 hours before reports could be sent again. The next run goes as planned.',
+  'report_schedule_result.survey_filter_limited':
+    "It filters on more than the survey and dates, which anonymous survey results don't allow.",
+  'report_schedule_result.survey_one_grouping':
+    "It has more than one grouping, which anonymous survey results don't allow.",
+  'report_schedule_result.survey_one_required':
+    "It covers more than one survey, which anonymous survey results don't allow.",
   'report_schedule_result.too_many_failures': 'Paused after 3 failed runs in a row.',
   'report_schedule_status.active': 'Active',
   'report_schedule_status.finished': 'Finished',
   'report_schedule_status.paused': 'Paused',
   'report_week_start.monday': 'Monday',
+  'report_week_start.saturday': 'Saturday',
   'report_week_start.sunday': 'Sunday',
   'reports.add_to_dashboard': 'Add to dashboard',
   'reports.add_to_dashboard_none':
@@ -757,17 +820,32 @@ export const en = {
   'reports.bucket': 'Date grouping',
   'reports.cancel': 'Cancel',
   'reports.cannot_export': 'You need permission to export reports, and every filter needs a value.',
-  'reports.cannot_save': 'You need permission to create reports, and every filter needs a value.',
+  'reports.cannot_save_filter': 'Finish or remove the filters with no value to save this report.',
+  'reports.cannot_save_permission': 'You need permission to create reports to save one.',
+  'reports.cannot_save_refused': "This report can't be saved yet: {{reason}}",
   'reports.cannot_schedule':
     'You need permission to schedule reports, and every filter needs a value.',
   'reports.changed_from': 'Changed from {{name}}',
   'reports.changed_from_hint':
     'These changes are not saved. Reset to go back, or save them as your own report.',
   'reports.chart': 'Chart',
+  'reports.chart_role': 'Chart',
   'reports.chart_summary_one':
     'Chart of {{count}} group by {{field}}; the table below has the same numbers.',
   'reports.chart_summary_other':
     'Chart of {{count}} groups by {{field}}; the table below has the same numbers.',
+  'reports.column_down': 'Move {{name}} down',
+  'reports.column_group.custom': 'Custom fields',
+  'reports.column_group.dates': 'Dates',
+  'reports.column_group.people': 'People',
+  'reports.column_group.record': 'Record',
+  'reports.column_remove': 'Remove {{name}}',
+  'reports.column_up': 'Move {{name}} up',
+  'reports.columns': 'Columns',
+  'reports.columns_chosen': 'Shown, in this order',
+  'reports.columns_none_found': 'No column matches.',
+  'reports.columns_reset': 'Standard columns',
+  'reports.columns_search': 'Find a column',
   'reports.copy_of': 'Copy of {{name}}',
   'reports.create': 'Create',
   'reports.data_table': 'Show the numbers as a table',
@@ -839,10 +917,25 @@ export const en = {
   'reports.not_set': 'Not set',
   'reports.open_dashboard': 'Open the dashboard',
   'reports.or': 'or',
+  'reports.others': 'Others',
+  'reports.page_next': 'Next page',
+  'reports.page_previous': 'Previous page',
   'reports.pause': 'Pause',
   'reports.pdf_records_cut':
     'Only the first 1,000 records are listed. Export to Excel or CSV for all of them.',
+  'reports.periods_capped':
+    'Periods with no records are shown as zero for the first {{periods}} periods only; narrow the dates to see them all.',
   'reports.quarter_of': 'Q{{quarter}} {{year}}',
+  'reports.records_total_capped_one': 'More than {{count}} record',
+  'reports.records_total_capped_other': 'More than {{count}} records',
+  'reports.records_total_one': '{{count}} record',
+  'reports.records_total_other': '{{count}} records',
+  // A related record's field (ADR-056): "Requester: Name".
+  // A figure per record over a one-to-many relation (ADR-056, S6b): "Tasks (count)".
+  'reports.related_count': '{{relation}} (count)',
+  'reports.related_earliest': '{{relation}}: {{field}} (earliest)',
+  'reports.related_field': '{{relation}}: {{field}}',
+  'reports.related_latest': '{{relation}}: {{field}} (latest)',
   'reports.reset': 'Reset',
   'reports.resume': 'Resume',
   'reports.save': 'Save',
@@ -875,10 +968,14 @@ export const en = {
     'Everyone who can run reports will see it, each with the records they may see.',
   'reports.sheet_records': 'Records',
   'reports.sheet_summary': 'Summary',
+  'reports.show': 'Show',
   'reports.show_more': 'Show more',
+  'reports.show_records': 'Records',
+  'reports.show_summary': 'Summary',
   'reports.small_groups_withheld':
     'Some results are hidden to protect anonymous survey answers: a group shows only with at least {{minimum}} responses, and totals are hidden when they would reveal a hidden group.',
   'reports.star': 'Add to favourites',
+  'reports.subtotal': 'Subtotal',
   'reports.then_by': 'Then by',
   'reports.timeout_seconds': 'Time limit for a report on screen (seconds)',
   'reports.times_in': 'Times in {{zone}}',

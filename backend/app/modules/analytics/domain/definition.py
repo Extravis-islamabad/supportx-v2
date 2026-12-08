@@ -20,6 +20,7 @@ MAX_MEASURES = 4
 MAX_COLUMNS = 40
 MAX_SORT = 3
 MAX_GROUP_ROWS = 500  # rows of a grouped result shown at once (Appendix A: viewer page sizes)
+MAX_MATRIX_COLUMNS = 24  # a matrix's columns (second grouping values) shown at once
 
 
 class DateBucket(StrEnum):
@@ -31,6 +32,15 @@ class DateBucket(StrEnum):
     QUARTER = "quarter"
     YEAR = "year"
     AGE = "age"  # how long ago, in AGE_BUCKETS (ageing reports, REQ-RPT-015)
+    # The hour of the day (0 to 23) and the day of the week (1 Monday to 7 Sunday, ISO) in the
+    # viewer's zone, for the busy-hours heatmap (REQ-DSH-044; reports S4b). Neither is a range of
+    # time, so their rows drill to the report's own records by a typed cell, not the entity's list.
+    HOUR_OF_DAY = "hour_of_day"
+    DAY_OF_WEEK = "day_of_week"
+
+
+# Buckets that repeat (an hour of any day, a weekday of any week): no range of time to drill by.
+CYCLIC_BUCKETS = frozenset({DateBucket.HOUR_OF_DAY, DateBucket.DAY_OF_WEEK})
 
 
 # Ageing buckets in days, [from, to) (parity file 09 Appendix A); codes label `age_bucket.<code>`.
@@ -54,6 +64,9 @@ class ChartType(StrEnum):
     GAUGE = "gauge"
     KPI = "kpi"
     TABLE = "table"
+    # RPT-033 (S4a): two groupings as a pivot, rows by the first and columns by the second, with
+    # row, column and grand totals.
+    MATRIX = "matrix"
 
 
 class ResultOrder(StrEnum):

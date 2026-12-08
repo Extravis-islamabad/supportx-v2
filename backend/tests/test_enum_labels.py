@@ -23,6 +23,19 @@ ENUM_PREFIXES: dict[str, str] = {
     "DashboardShareOut.kind": "dashboard_share_kind",
     "DashboardShareIn.access": "dashboard_share_access",
     "DashboardShareOut.access": "dashboard_share_access",
+    # REQ-SLA-007: a site's SLA policies mode.
+    "SlaSiteModeIn.mode": "sla_site_mode",
+    "SlaSiteModeOut.mode": "sla_site_mode",
+    # REQ-CAT-015: who may see and request a catalog item.
+    "AudienceRuleIn.effect": "catalog_audience_effect",
+    "AudienceRuleOut.effect": "catalog_audience_effect",
+    "AudienceRuleIn.principal_kind": "catalog_audience_kind",
+    "AudienceRuleOut.principal_kind": "catalog_audience_kind",
+    # REQ-CHG-082: which way a change's impact is walked.
+    "ChangeImpactOut.direction": "change_impact_direction",
+    # REQ-CAT-022: what happens to a request over its item's limit.
+    "CatalogItemIn.over_limit": "catalog_over_limit",
+    "CatalogItemOut.over_limit": "catalog_over_limit",
     # WP-060 S7 (REQ-KB-088): article imports.
     "KbImportMode": "kb_import_mode",
     "KbImportStatus": "kb_import_status",
@@ -204,6 +217,9 @@ ENUM_PREFIXES: dict[str, str] = {
     "SlaLevelRunOut.state": "sla_run_state",
     "SlaTargetOut.met_how": "sla_met_how",
     "WorkItemSlaOut.reason": "sla_applied_reason",
+    "WorkItemSlaOut.chosen_by": "sla_chosen_by",  # REQ-SLA-008 (WP-048a S2)
+    "SlaReapplyJobOut.status": "sla_reapply_status",  # REQ-SLA-031 (WP-048a S2)
+    "SlaReapplyJobOut.failure_code": "sla_reapply_failure",  # lane B, #757
     "TargetUnit": "sla_target_unit",
     "WeekPreset": "sla_week_preset",
     # Mailboxes (WP-024)
@@ -280,6 +296,7 @@ ENUM_PREFIXES: dict[str, str] = {
     "WidgetAppendIn.size": "widget_size",
     "ExportFormatsOut.formats[]": "report_export_format",
     "ReportExportIn.language": "locale",
+    "ReportRecordsIn.language": "locale",
     "ReportRunIn.language": "locale",
     "ArchiveIn.language": "locale",  # WP-046a S2: the zip manifest's language
     "ReportExportOut.status": "report_export_status",

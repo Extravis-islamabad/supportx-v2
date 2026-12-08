@@ -309,6 +309,7 @@ async def test_supportx_roles_decide_the_landing_not_keycloak(bff: Bff) -> None:
 
 
 async def test_me_describes_the_session_without_tokens(bff: Bff) -> None:
+    """REQ-SEC-001 AC1: the browser learns who is signed in, never a token."""
     # Requesters sign in on the portal (on the console they are sent there: WP-028).
     await bff.login(bff.user("a", locale="ar", roles=("requester",)), app="portal")
     response = await bff.me()
@@ -634,6 +635,7 @@ async def test_keycloak_down_at_the_callback_sends_the_browser_to_the_sign_in_la
 
 
 async def test_state_changing_requests_need_the_csrf_token(bff: Bff) -> None:
+    """REQ-SEC-001 AC2: a state-changing request without the CSRF token is refused."""
     await bff.login(bff.user("a"))
     token = await bff.csrf()
     missing = await bff.client.post("/api/v1/auth/logout")
@@ -796,6 +798,7 @@ async def test_removed_membership_ends_the_session_at_refresh(bff: Bff) -> None:
 
 
 async def test_logout_ends_both_sessions(bff: Bff) -> None:
+    """REQ-SEC-001 AC3: signing out ends the BFF session and Keycloak's."""
     await bff.login(bff.user("a"))
     response = await bff.client.post(
         "/api/v1/auth/logout", headers={"X-CSRF-Token": await bff.csrf()}

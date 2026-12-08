@@ -4,6 +4,7 @@ The incident world: org A's admin holds everything; technicians hold assets.mana
 scope. Org A has sites s1 and s2.
 """
 
+import json
 import uuid
 from typing import Any
 
@@ -13,6 +14,7 @@ from sqlalchemy import text
 from app.core.tenancy import TenantContext
 from app.modules.assets.service.ownership import move_with_owner
 from tests.db import test_incidents_api
+from tests.db.test_asset_moves_api import _move, _states
 from tests.db.test_assets_api import _add, _product
 from tests.db.test_incidents_api import World, field_codes, problem
 from tests.db.test_knowledge_api import _match
@@ -380,3 +382,140 @@ async def test_refs_mark_gone_and_hidden_assets_never_naming_them(world: World) 
         assert await can_see(session, requester, ids[0])
         assert not await can_see(session, requester, ids[1])
         assert [r.id for r in await assets_of(session, a.requester)] == [ids[0]]
+
+
+# --- REQ-AST-015: the state follows the holder ---------------------------------------------------
+
+
+async def _state_events(world: World, asset_id: str) -> list[dict[str, Any]]:
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1 AND event_type = $2"
+        " AND aggregate_id = $3 ORDER BY created_at",
+        world.a.tenant,
+        "assets.asset.changed",
+        asset_id,
+    )
+    envelopes = [json.loads(r["envelope"]) for r in rows]
+    # The create's own event lists every field; only the moves after it count here.
+    return [
+        e
+        for e in envelopes
+        if e["payload"].get("action") != "created" and "state_id" in e["payload"]["changed_fields"]
+    ]
+
+
+async def test_giving_an_in_stock_asset_puts_it_in_use_and_back(world: World) -> None:
+    """015 AC1/AC2: assigned: in use; unassigned: in stock; each move automatic, with its event."""
+    a = world.a
+    states = await _states(world, a)
+    asset = await _asset(world, "Auto state laptop")
+    assert asset["state_id"] == states["in_stock"]
+    given = await _hold(world, asset, "user", a.requester)
+    assert given.status_code == 200, given.text
+    assert (given.json()["state_id"], given.json()["owner_user_id"]) == (
+        states["in_use"],
+        str(a.requester),
+    )
+    assert given.headers["ETag"] == f'"{given.json()["version"]}"'
+    history = (await world.call("GET", f"{BASE}/{asset['id']}/history", a, a.admin)).json()
+    latest = history["items"][0]
+    assert [c["field"] for c in latest["changes"]] == ["state_id"]
+    assert (latest["source"], latest["changes"][0]["new"]) == ("system", states["in_use"])
+    assert "owner_user_id" in [c["field"] for c in history["items"][1]["changes"]]
+    assert len(await _state_events(world, asset["id"])) == 1
+    # A department too, and a swap between holders leaves it in use.
+    swapped = await _hold(world, given.json(), "user", a.tech_a)
+    assert swapped.json()["state_id"] == states["in_use"]
+    back = await world.call(
+        "DELETE", f"{BASE}/{asset['id']}/holder", a, a.admin,
+        headers=_match(swapped.json()["version"]),
+    )  # fmt: skip
+    assert back.status_code == 200, back.text
+    assert (back.json()["state_id"], back.json()["owner_user_id"]) == (states["in_stock"], None)
+    history = (await world.call("GET", f"{BASE}/{asset['id']}/history", a, a.admin)).json()
+    assert history["items"][0]["source"] == "system"
+    assert history["items"][0]["changes"][0]["new"] == states["in_stock"]
+    assert len(await _state_events(world, asset["id"])) == 2
+
+
+async def test_assets_in_repair_or_disposed_keep_their_state(world: World) -> None:
+    """015 AC3: in repair keeps its state when assigned; a disposed asset never moves."""
+    a = world.a
+    states = await _states(world, a)
+    repair = await _asset(world, "Auto state repair")
+    repair = (await _move(world, a, repair, states["in_repair"], "Fan noise")).json()
+    held = await _hold(world, repair, "user", a.requester)
+    assert held.status_code == 200, held.text
+    assert held.json()["state_id"] == states["in_repair"]
+    gone = await _asset(world, "Auto state disposed")
+    gone = (await _move(world, a, gone, states["retired"], "Old")).json()
+    gone = (await _move(world, a, gone, states["disposed"], "Recycled")).json()
+    before = len(await _state_events(world, gone["id"]))
+    held = await _hold(world, gone, "user", a.requester)
+    assert held.status_code == 200, held.text
+    assert held.json()["state_id"] == states["disposed"]
+    assert len(await _state_events(world, gone["id"])) == before
+
+
+async def test_a_department_holder_moves_the_state_too(world: World) -> None:
+    a = world.a
+    states = await _states(world, a)
+    asset = await _asset(world, "Auto state shared printer")
+    dept = await world.call(
+        "POST", "/organization/departments", a, a.admin, json={"name": "Auto state print room"}
+    )
+    assert dept.status_code == 201, dept.text
+    held = await _hold(world, asset, "department", dept.json()["id"])
+    assert held.status_code == 200, held.text
+    assert held.json()["state_id"] == states["in_use"]
+
+
+async def test_taking_back_may_send_it_to_repair_as_the_persons_own_move(world: World) -> None:
+    """015 AC2: unassigned, back in stock unless the person picks in repair. The pick is their own
+    move: refused like any move (nothing changes), never a quiet skip, and recorded as theirs."""
+    a = world.a
+    states = await _states(world, a)
+    asset = await _asset(world, "Take back to repair laptop")
+    given = (await _hold(world, asset, "user", a.requester)).json()
+    assert given["state_id"] == states["in_use"]
+    events = len(await _state_events(world, asset["id"]))
+
+    async def take_back(body: dict[str, str], version: int) -> Any:  # noqa: ANN401 - httpx response
+        # The reason is free text: a JSON body, never the URL (lane C's #821 review).
+        return await world.call(
+            "POST", f"{BASE}/{asset['id']}/holder/take-back", a, a.admin,
+            json=body, headers=_match(version),
+        )  # fmt: skip
+
+    # Only an in-stock or in-repair state may be picked; a refusal changes nothing.
+    wrong = await take_back({"then_state_id": states["retired"]}, given["version"])
+    assert problem(wrong) == (422, "validation_failed"), wrong.text
+    assert field_codes(wrong) == {"then_state_id": "asset_take_back_state_not_allowed"}
+    unknown = await take_back({"then_state_id": str(uuid.uuid4())}, given["version"])
+    assert field_codes(unknown) == {"then_state_id": "asset_state_not_found"}
+    # The move to repair asks for a reason (the default life cycle), so without one: refused,
+    # and the holder change is undone with it (it never half-happens).
+    no_reason = await take_back({"then_state_id": states["in_repair"]}, given["version"])
+    assert no_reason.status_code == 422, no_reason.text
+    still = (await world.call("GET", f"{BASE}/{asset['id']}", a, a.admin)).json()
+    assert (still["owner_user_id"], still["state_id"], still["version"]) == (
+        str(a.requester),
+        states["in_use"],
+        given["version"],
+    )
+    done = await take_back(
+        {"then_state_id": states["in_repair"], "reason": "Screen cracked"}, given["version"]
+    )
+    assert done.status_code == 200, done.text
+    assert (done.json()["owner_user_id"], done.json()["state_id"]) == (None, states["in_repair"])
+    assert done.headers["ETag"] == f'"{done.json()["version"]}"'
+    history = (await world.call("GET", f"{BASE}/{asset['id']}/history", a, a.admin)).json()
+    latest = history["items"][0]
+    assert [c["field"] for c in latest["changes"]] == ["state_id"]
+    assert latest["changes"][0]["new"] == states["in_repair"]
+    assert latest["source"] != "system"  # the person's pick, not an automatic move
+    assert latest["reason"] == "Screen cracked"
+    assert len(await _state_events(world, asset["id"])) == events + 1  # one move, no stock hop
+    # Nobody holds it now: nothing to take back, refused rather than a 200 that moves nothing.
+    again = await take_back({"then_state_id": states["in_stock"]}, done.json()["version"])
+    assert field_codes(again) == {"then_state_id": "asset_not_held"}

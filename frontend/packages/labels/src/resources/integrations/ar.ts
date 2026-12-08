@@ -490,10 +490,16 @@ export const ar: LabelResource = {
   'monitoring.connection.base_url_invalid':
     'أدخل عنوان ويب يبدأ بـ https:// أو http://، دون اسم مستخدم أو كلمة مرور فيه.',
   'monitoring.connection.check_fields': 'أدخل اسمًا وعنوان MonetX صالحًا.',
+  'monitoring.connection.device_link': 'رابط الجهاز',
+  'monitoring.connection.device_link_help':
+    'اختياري. عنوان الجهاز في MonetX، مع {host_id} في موضع معرّف الجهاز، مثل https://monetx.example.com/hosts/{host_id}. اتركه فارغًا لعدم عرض أي رابط.',
   'monitoring.connection.enabled': 'القراءة من MonetX هذا',
   'monitoring.connection.is_disabled': 'معطَّل',
   'monitoring.connection.is_enabled': 'مُفعَّل',
   'monitoring.connection.name': 'الاسم',
+  'monitoring.connection.problem_link': 'رابط المشكلة',
+  'monitoring.connection.problem_link_help':
+    'اختياري. عنوان المشكلة في MonetX، مع {problem_id} في موضع معرّف المشكلة، مثل https://monetx.example.com/problems/{problem_id}. اتركه فارغًا لعدم عرض أي رابط.',
   'monitoring.connection.replace_token': 'استبدال',
   'monitoring.connection.saved': 'تم حفظ الاتصال.',
   'monitoring.connection.test': 'اختبار الاتصال',
@@ -503,6 +509,8 @@ export const ar: LabelResource = {
   'monitoring.connection.token_not_set': 'رمز API: غير مُعيَّن',
   'monitoring.connection.token_placeholder': 'الصق رمز API الخاص بـ MonetX',
   'monitoring.connection.token_set': 'رمز API: مُعيَّن',
+  'monitoring.open_in_monetx': 'فتح في MonetX',
+  'monitoring.open_in_monetx_new_tab': 'فتح في MonetX (يُفتح في علامة تبويب جديدة)',
   'monitoring.page.intro':
     'كل مشكلة يرسلها MonetX تصبح حادثة واحدة. حدّد العنوان الذي يرسل إليه MonetX المشكلات وكيف تُنشأ كل حادثة.',
   'monitoring.page.no_access': 'تحتاج إلى صلاحية المراقبة لإعداد MonetX.',
@@ -512,6 +520,9 @@ export const ar: LabelResource = {
   'monitoring.policy.account_help':
     'تُنشأ الحوادث باسم هذا الحساب. يحتاج إلى إنشاء الحوادث وعرضها وتعديلها وإسنادها وتغيير أولويتها وحلّها، وإلى عرض CMDB.',
   'monitoring.policy.add_group': 'إضافة مجموعة مضيفين',
+  'monitoring.policy.default_site': 'الموقع الافتراضي',
+  'monitoring.policy.default_site_help':
+    'موقع الحادثة عندما لا تكون أي من مجموعات MonetX للمشكلة مرتبطة بموقع.',
   'monitoring.policy.enabled': 'إنشاء حوادث من هذا الاتصال',
   'monitoring.policy.enabled_help':
     'يتطلب التفعيل قالبًا وحساب خدمة يملك كل الصلاحيات المذكورة أعلاه.',
@@ -562,6 +573,15 @@ export const ar: LabelResource = {
   'monitoring.severity.major': 'رئيسي',
   'monitoring.severity.minor': 'ثانوي',
   'monitoring.severity.warning': 'تحذير',
+  'monitoring.unmapped.counts': 'الأجهزة: {{devices}}، المشكلات: {{problems}}',
+  'monitoring.unmapped.help':
+    'مجموعات أرسلها MonetX على أجهزة أو مشكلات وليس لها موقع في SupportX بعد. تأخذ حوادثها الموقع الافتراضي.',
+  'monitoring.unmapped.map': 'ربط بموقع',
+  'monitoring.unmapped.mapped': 'تم ربط المجموعة بالموقع.',
+  'monitoring.unmapped.none': 'كل مجموعات MonetX التي ظهرت حتى الآن لها موقع.',
+  'monitoring.unmapped.pick_site': 'اختر موقعًا',
+  'monitoring.unmapped.site_for': 'موقع مجموعة MonetX {{name}}',
+  'monitoring.unmapped.title': 'مجموعات MonetX غير المرتبطة',
   'monitoring.webhook.address': 'عنوان الـ Webhook',
   'monitoring.webhook.new_secret': 'سرّ توقيع جديد',
   'monitoring.webhook.no_secret': 'لا يوجد سرّ توقيع بعد: تُرفض إرسالات MonetX حتى تنشئ واحدًا.',

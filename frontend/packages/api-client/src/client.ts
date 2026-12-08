@@ -30,6 +30,50 @@ export function currentCsrfToken(): string | null {
 }
 
 /**
+ * A portal preview (PRT-032, D-143): while set, every call but the session layer's (`/auth/*`,
+ * except `/auth/me`) and the preview's own (`/identity/previews/*`) carries the header, so the
+ * server answers as the previewed person, read-only. Per tab, in memory (the portal keeps it in
+ * sessionStorage, never localStorage). The server ending it (`preview_ended`; a write refused
+ * as `preview_read_only` only shows its message) tells the listeners.
+ */
+export const PREVIEW_HEADER = 'X-SupportX-Preview';
+const PREVIEW_CODES = new Set(['preview_ended']);
+let previewId: string | null = null;
+type PreviewListener = (code: string) => void;
+const previewListeners = new Set<PreviewListener>();
+
+export function setPreviewId(id: string | null): void {
+  previewId = id;
+}
+
+export function currentPreviewId(): string | null {
+  return previewId;
+}
+
+/** Told when the server says the preview is over (or refused a write in it). */
+export function onPreviewEnded(listener: PreviewListener): () => void {
+  previewListeners.add(listener);
+  return () => previewListeners.delete(listener);
+}
+
+/** Whether a call to `path` carries the preview header (lane B's condition 3). */
+export function previewApplies(path: string): boolean {
+  if (path.startsWith(`${API_BASE}/identity/previews`)) return false;
+  if (path.startsWith(`${API_BASE}/auth/`)) return path === `${API_BASE}/auth/me`;
+  return true;
+}
+
+async function previewCode(response: Response): Promise<string | null> {
+  if (response.status !== 403) return null;
+  try {
+    const body = (await response.clone().json()) as { code?: unknown };
+    return typeof body.code === 'string' && PREVIEW_CODES.has(body.code) ? body.code : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The mobile app's session ID (ADR-044), sent in a header instead of a cookie. The web apps never
  * set it: their session stays in the HttpOnly cookie, out of JavaScript's reach.
  */
@@ -169,6 +213,9 @@ const conventions: Middleware = {
     request.headers.set('Accept', 'application/json');
     if (clientApp !== null) request.headers.set(CLIENT_HEADER, clientApp);
     if (sessionId !== null) request.headers.set(SESSION_HEADER, sessionId);
+    if (previewId !== null && previewApplies(new URL(request.url).pathname)) {
+      request.headers.set(PREVIEW_HEADER, previewId);
+    }
     const zone = currentTimeZone();
     if (zone !== undefined && !request.headers.has(TIME_ZONE_HEADER)) {
       request.headers.set(TIME_ZONE_HEADER, zone);
@@ -210,6 +257,14 @@ const conventions: Middleware = {
       }
     }
     observe(request, response);
+    if (request.headers.has(PREVIEW_HEADER)) {
+      const code = await previewCode(response);
+      if (code !== null) {
+        previewListeners.forEach((listener) => {
+          listener(code);
+        });
+      }
+    }
     // Nothing returned: the response is only read here. Returning it makes openapi-fetch check
     // `instanceof Response`, which fails for Expo's native fetch (its FetchResponse does not
     // extend the global Response), so every call from the mobile app threw after a 200.
@@ -274,6 +329,13 @@ export function currentApiOrigin(): string | null {
   return apiOrigin;
 }
 
+/** An AbortError, whichever realm threw it (the browser's DOMException, or a runtime's Error). */
+function isAbort(cause: unknown): boolean {
+  return (
+    typeof cause === 'object' && cause !== null && 'name' in cause && cause.name === 'AbortError'
+  );
+}
+
 interface Result<T> {
   data?: T;
   error?: unknown;
@@ -282,7 +344,9 @@ interface Result<T> {
 
 /**
  * Await an openapi-fetch call and return its data, or throw a typed ApiError: problem details
- * parsed, request ID attached, network failures reported as `kind: 'network'`.
+ * parsed, request ID attached, network failures reported as `kind: 'network'`. A call its caller
+ * cancelled (an AbortError) is rethrown as it is, never wrapped and never an outage: a caller
+ * should not wrap it either (lane B, #793). A timeout or a failed fetch is still an outage.
  */
 export async function call<T>(promise: Promise<Result<T>>): Promise<T> {
   let result: Result<T>;
@@ -290,6 +354,10 @@ export async function call<T>(promise: Promise<Result<T>>): Promise<T> {
     result = await promise;
   } catch (cause) {
     if (cause instanceof ApiError) throw cause;
+    // A request its caller cancelled (a query the screen moved past: TanStack aborts it) is no
+    // outage: thrown as it is, so the query library sees a cancel and the "Reconnecting…"
+    // banner never shows (lane A's review of #793).
+    if (isAbort(cause)) throw cause;
     reportConnectivity('offline');
     throw new ApiError(0, null, null, 'network');
   }

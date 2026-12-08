@@ -22,6 +22,7 @@ from app.core.database import Database, TenantSession
 from app.core.entitlements import ENTITLEMENT_GATE_STATE, EntitlementGate, read_only_exempt
 from app.core.errors import (
     AppError,
+    EntitlementRequired,
     FieldError,
     NotFound,
     PermissionDenied,
@@ -34,11 +35,23 @@ from app.modules.analytics.domain.builtin import BUILTIN_REPORTS
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.schedule import Frequency
 from app.modules.analytics.infra.models import ReportExport, ReportSchedule, ReportSettings
-from app.modules.analytics.service import capabilities, exports, library, schedules
-from app.modules.analytics.service.compiler import available_measures, compile_report
+from app.modules.analytics.service import capabilities, exports, library, related, schedules
+from app.modules.analytics.service.anonymity import audit_anonymous_run
+from app.modules.analytics.service.compiler import (
+    available_measures,
+    compile_report,
+    drills_by_cell,
+    with_default_survey,
+)
 from app.modules.analytics.service.dashboards import for_viewer
 from app.modules.analytics.service.jobs import storage_or_none
 from app.modules.analytics.service.naming import Namer
+from app.modules.analytics.service.records_view import (
+    PAGE_DEFAULT,
+    PAGE_MAX,
+    RecordsRequest,
+    read_records,
+)
 from app.modules.analytics.service.runner import (
     ReportResult,
     TenantSlots,
@@ -46,15 +59,20 @@ from app.modules.analytics.service.runner import (
     run_report,
 )
 from app.modules.analytics.service.settings import limits_of, tenant_settings, update_settings
-from app.modules.audit import audited
+from app.modules.audit import RequestFacts, audited
 from app.modules.identity_access import Subject
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
-from app.shared.api.listing import request_zone
+from app.shared.api.listing import get_cursor_codec, request_zone
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 from app.shared.mail import mail_configured
-from app.shared.reporting import DimensionKind, ReportingSource, registered_entities
+from app.shared.reporting import (
+    DimensionKind,
+    ReportingSource,
+    provider_for,
+    registered_entities,
+)
 from app.shared.storage import ObjectStorage
 
 REPORTING_DB_STATE = "reporting_db"
@@ -137,6 +155,57 @@ class ReportResultOut(BaseModel):
         default=False,
         description="The totals are null because they, or a left-out group, hold too few.",
     )
+    subtotals: list[ReportRowOut] = Field(
+        default_factory=list,
+        description=(
+            "With two groupings, one row per first-grouping value over all of its second ones "
+            "(REQ-RPT-031 AC1); a subtotal is left out where a group of it was withheld (D-199)."
+        ),
+    )
+    others: list[float | int | None] | None = Field(
+        default=None,
+        description=(
+            "A top-N report's groups left out, added up per measure (REQ-RPT-031 AC3): null for "
+            "measures that do not add up (averages, rates) and when the totals are withheld."
+        ),
+    )
+    periods_capped: bool = Field(
+        default=False,
+        description=(
+            "Empty periods were added as zero only up to the cap (REQ-RPT-028 AC1); the screen "
+            "says which periods are filled."
+        ),
+    )
+    column_totals: list[ReportRowOut] = Field(
+        default_factory=list,
+        description=(
+            "A matrix (RPT-033): one row per second-grouping value over all of the first ones. "
+            "On an anonymous survey's results, none at all when any cell was withheld (D-199)."
+        ),
+    )
+    matrix_rows: list[Any] = Field(
+        default_factory=list,
+        description="A matrix: its row keys (first grouping) in order, empty periods included.",
+    )
+    matrix_columns: list[Any] = Field(
+        default_factory=list,
+        description="A matrix: its column keys (second grouping) in order, empty periods included.",
+    )
+    matrix_empty: list[int | None] = Field(
+        default_factory=list,
+        description=(
+            "A matrix: what a cell with no row shows, per measure (0 for counts and sums, else "
+            "null; null for every measure on anonymous results, where a cell may be withheld)."
+        ),
+    )
+    drill_by_cell: bool = Field(
+        default=False,
+        description=(
+            "Rows drill to the report's own records by their cell (POST /reports/records with "
+            "`cell`), never to the entity's list: an hour or weekday grouping, or a related "
+            "record's field. Totals then open nothing."
+        ),
+    )
     names: dict[str, dict[str, str]] = Field(
         default_factory=dict,
         description=(
@@ -172,10 +241,24 @@ class ReportResultOut(BaseModel):
             ],
             totals=list(result.totals),
             truncated=result.truncated,
+            drill_by_cell=drills_by_cell(result.groups),
             drill_all=result.drill_all,
             minimum_group=result.minimum_group,
             withheld_groups=result.withheld_groups,
             totals_withheld=result.totals_withheld,
+            subtotals=[
+                ReportRowOut(keys=list(r.keys), values=list(r.values), drill=r.drill)
+                for r in result.subtotals
+            ],
+            others=list(result.others) if result.others is not None else None,
+            periods_capped=result.periods_capped,
+            column_totals=[
+                ReportRowOut(keys=list(r.keys), values=list(r.values), drill=r.drill)
+                for r in result.column_totals
+            ],
+            matrix_rows=list(result.matrix_rows),
+            matrix_columns=list(result.matrix_columns),
+            matrix_empty=list(result.matrix_empty),
         )
 
 
@@ -189,6 +272,45 @@ class ReportRunIn(BaseModel):
     language: Literal["en", "ar", "ur"] = "en"
 
 
+class ReportRecordsIn(BaseModel):
+    """A page of the records behind a definition (REQ-RPT-032 AC1)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    definition: ReportDefinition
+    language: Literal["en", "ar", "ur"] = "en"
+    cursor: str | None = Field(default=None, max_length=2048)
+    limit: int = Field(default=PAGE_DEFAULT, ge=1, le=PAGE_MAX)
+    cell: list[int | float | str | bool | None] | None = Field(
+        default=None,
+        max_length=2,
+        description=(
+            "Only the records of one cell: one key per grouping, as the run returned it (an "
+            "hour 0-23, an ISO weekday 1-7, a period start, a code, an ID, or null for no "
+            "value). Each key is checked against its grouping (422 invalid_cell_key)."
+        ),
+    )
+
+
+class ReportRecordOut(BaseModel):
+    """One record: its ID (for the row's link) and its cells, in the columns' order."""
+
+    id: str
+    cells: list[str | int | float | None]
+
+
+class ReportRecordsOut(BaseModel):
+    """A page of records; `total` is exact up to `total_capped`."""
+
+    fields: list[str]
+    headers: list[str]
+    records: list[ReportRecordOut]
+    total: int
+    total_capped: bool
+    next_cursor: str | None
+    list_path: str
+
+
 class ReportFieldOut(BaseModel):
     """A field of an entity: filterable always, groupable when `dimension` is set."""
 
@@ -197,6 +319,12 @@ class ReportFieldOut(BaseModel):
     values: list[str]
     multiple: bool
     dimension: ReportGroupOut | None
+    # A related record's field (ADR-056): its relation's label key ("relation.requester") and its
+    # own ("report_field.name"), so the builder shows "Requester > Name". None for the record's own.
+    relation_label: str | None = None
+    field_label: str | None = None
+    # A figure per record over a one-to-many relation (S6b): "count", "latest" or "earliest".
+    figure: str | None = None
 
 
 class ReportEntityOut(BaseModel):
@@ -256,6 +384,13 @@ class SavedReportOut(BaseModel):
         )
 
 
+class LockedEntityOut(BaseModel):
+    """An entity the viewer may report on but the plan does not include (D-044, REQ-RPT-012)."""
+
+    entity: str
+    feature: str
+
+
 class ReportLibraryOut(BaseModel):
     """The reports home: built-in reports the viewer can run, folders, saved reports, stars."""
 
@@ -263,6 +398,10 @@ class ReportLibraryOut(BaseModel):
     folders: list[ReportFolderOut]
     reports: list[SavedReportOut]
     favourites: list[str]
+    # REQ-RPT-012 AC2 (D-044): refused by the licence alone (the permission held), as the
+    # entitlement gate on the server decided; the screen shows them locked with the upgrade hint
+    # to whoever manages the licence, hidden to everyone else (the nav's one rule).
+    locked_entities: list[LockedEntityOut] = []
 
 
 class ReportIn(BaseModel):
@@ -326,6 +465,24 @@ async def _source(
     return await provider.source(session, subject)
 
 
+async def _licensed(
+    request: Request, session: AsyncSession, context: TenantContext, feature: str
+) -> bool:
+    """Whether the plan includes `feature`: the entitlement gate's own answer (D-044, rule 5f).
+
+    Asked apart from the viewer's permissions, which already leave out what the plan does not
+    include; so "outside the plan" is told from "not yours to use" by the licence alone.
+    """
+    gate: EntitlementGate | None = getattr(request.app.state, ENTITLEMENT_GATE_STATE, None)
+    if gate is None:
+        return True
+    try:
+        await gate.check_request(context, feature=feature, write=False, session=session)
+    except EntitlementRequired:
+        return False
+    return True
+
+
 def _validator(
     request: Request, session: AsyncSession, context: TenantContext, subject: Subject
 ) -> library.Validator:
@@ -364,21 +521,95 @@ async def run(
     limits = limits_of(await tenant_settings(session), request.app.state.settings)
     slots: TenantSlots = getattr(request.app.state, SLOTS_STATE)
     source = await _source(request, session, context, subject, body.definition.entity)
+    definition = for_viewer(body.definition, subject)
     result = await run_report(
         session,
         _reporting_db(request),
         context,
         subject,
-        for_viewer(body.definition, subject),
+        definition,
         source=source,
         zone=_zone(request),
         timeout_seconds=limits.interactive_timeout_seconds,
         week_start=limits.week_start,
         slots=slots,
     )
+    # D-202: a run over anonymous survey results is audited (IDs and codes only).
+    await audit_anonymous_run(
+        session, definition=definition, source=source, facts=RequestFacts.of(request), via="screen"
+    )
     out = ReportResultOut.of(result)
     out.names = await _server_names(session, result, body.language)
     return out
+
+
+@router.post(
+    "/records",
+    summary="A page of the records behind a report definition",
+    responses={
+        400: {"model": ProblemDetail, "description": "invalid_cursor."},
+        422: {"model": ProblemDetail, "description": "invalid_report or report_timeout."},
+        429: {"model": ProblemDetail, "description": "report_queue_full: try again shortly."},
+    },
+)
+@read_only_exempt
+async def records(
+    body: ReportRecordsIn,
+    session: TenantSession,
+    subject: View,
+    context: Tenant,
+    request: Request,
+) -> ReportRecordsOut:
+    """The records you may see behind a definition, a page at a time, named in your language.
+
+    The same checks as a run and a records export: the entity's permission and licence, your
+    scope, field access (a withheld field is refused), never an anonymous survey's responses.
+    """
+    limits = limits_of(await tenant_settings(session), request.app.state.settings)
+    slots: TenantSlots = getattr(request.app.state, SLOTS_STATE)
+    source = await _source(request, session, context, subject, body.definition.entity)
+    definition = for_viewer(body.definition, subject)
+    page, following = await read_records(
+        session,
+        _reporting_db(request),
+        definition,
+        source=source,
+        request=RecordsRequest(
+            context=context,
+            user_id=subject.user_id,
+            cursor=body.cursor,
+            limit=body.limit,
+            language=body.language,
+            cell=tuple(body.cell) if body.cell is not None else None,
+        ),
+        codec=get_cursor_codec(request),
+        zone=_zone(request),
+        timeout_seconds=limits.interactive_timeout_seconds,
+        week_start=limits.week_start,
+        slots=slots,
+    )
+    # D-202: reading anonymous survey results is audited (IDs and codes only).
+    await audit_anonymous_run(
+        session, definition=definition, source=source, facts=RequestFacts.of(request), via="screen"
+    )
+    return ReportRecordsOut(
+        fields=page.fields,
+        headers=page.headers,
+        records=[
+            ReportRecordOut(id=record_id, cells=[_json_cell(c) for c in cells])
+            for record_id, cells in page.rows
+        ],
+        total=page.total,
+        total_capped=page.total_capped,
+        next_cursor=following,
+        list_path=source.list_path,
+    )
+
+
+def _json_cell(value: object) -> str | int | float | None:
+    if value is None or isinstance(value, str | int | float):
+        return value
+    return str(value)
 
 
 # References the console names itself (from lists it already holds); the others are named here
@@ -411,9 +642,13 @@ async def entity_fields(
         if not spec.filterable:
             continue
         dimension = source.dimensions.get(name)
+        labels = related.related_labels(source, name)
         fields.append(
             ReportFieldOut(
                 name=name,
+                relation_label=labels[0] if labels else None,
+                field_label=labels[1] if labels else None,
+                figure=labels[2] if labels else None,
                 type=_field_type(spec.type),
                 values=sorted(spec.values),
                 multiple=spec.array,
@@ -446,11 +681,15 @@ async def get_library(
 ) -> ReportLibraryOut:
     """Built-in reports you can run now, shared folders, your and shared reports, your stars."""
     sources: dict[str, ReportingSource | None] = {}
+    locked: list[LockedEntityOut] = []
     for entity in registered_entities():
         try:
             sources[entity] = await _source(request, session, context, subject, entity)
-        except AppError:  # an entity the viewer may not use or is not licensed: not listed
+        except AppError:  # an entity the viewer may not use, or outside the plan: not listed
             sources[entity] = None
+            feature = provider_for(entity).feature
+            if not await _licensed(request, session, context, feature):
+                locked.append(LockedEntityOut(entity=entity, feature=feature))
     zone = _zone(request)
     now = datetime.now(zone)
     builtin: list[BuiltinReportOut] = []
@@ -458,12 +697,14 @@ async def get_library(
         source = sources.get(report.definition.entity)
         if source is None:
             continue
+        # D-210: on anonymous survey results a built-in opens on the latest survey (changeable).
+        definition = with_default_survey(report.definition, source)
         try:
-            compile_report(report.definition, source, now=now, zone=zone.key)
+            compile_report(definition, source, now=now, zone=zone.key)
         except (ValidationFailed, PermissionDenied):
             continue  # its data arrives later, or is not this viewer's to see
         builtin.append(
-            BuiltinReportOut(code=report.code, folder=report.folder, definition=report.definition)
+            BuiltinReportOut(code=report.code, folder=report.folder, definition=definition)
         )
     return ReportLibraryOut(
         builtin=builtin,
@@ -473,6 +714,7 @@ async def get_library(
         ],
         reports=[SavedReportOut.of(r) for r in await library.list_reports(session, subject)],
         favourites=await library.favourites(session, subject),
+        locked_entities=locked,
     )
 
 
@@ -910,7 +1152,7 @@ async def delete_schedule(
 class ReportSettingsOut(BaseModel):
     """The tenant's reporting defaults (D-041: editable by an admin)."""
 
-    week_start: Literal["monday", "sunday"]
+    week_start: Literal["monday", "sunday", "saturday"]
     interactive_timeout_seconds: int
     export_link_days: int
     max_export_rows: int
@@ -922,15 +1164,23 @@ class ReportSettingsPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    week_start: Literal["monday", "sunday"] | None = None
+    week_start: Literal["monday", "sunday", "saturday"] | None = None
     interactive_timeout_seconds: int | None = Field(default=None, ge=5, le=60)
     export_link_days: int | None = Field(default=None, ge=1, le=30)
     max_export_rows: int | None = Field(default=None, ge=1000, le=1_000_000)
 
 
+# The stored code as the API's choice (an unknown code reads as Monday, never a 500).
+_WEEK_STARTS: dict[str, Literal["monday", "sunday", "saturday"]] = {
+    "monday": "monday",
+    "sunday": "sunday",
+    "saturday": "saturday",
+}
+
+
 def _settings_out(row: ReportSettings) -> ReportSettingsOut:
     return ReportSettingsOut(
-        week_start="sunday" if row.week_start == "sunday" else "monday",
+        week_start=_WEEK_STARTS.get(row.week_start, "monday"),
         interactive_timeout_seconds=row.interactive_timeout_seconds,
         export_link_days=row.export_link_days,
         max_export_rows=row.max_export_rows,

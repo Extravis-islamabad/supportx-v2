@@ -30,6 +30,12 @@ REQUESTER = "requester"
 AUDITOR = "auditor"
 # Sign-in, MFA, sessions and the people they apply to; no record access (Appendix A, D-089 D7).
 SECURITY_ADMIN = "security_admin"
+
+# The rights that change who may do what. A service identity never holds them (WP-048b) and a
+# person holding them is never previewed (PRT-032): one list, so the two never drift.
+ACCESS_RIGHTS = frozenset(
+    {"identity.manage", "roles.manage", "users.manage", "users.preview", "api_keys.manage"}
+)
 # Writes, reviews and publishes knowledge (D-108, WP-033 session 2). Its knowledge permissions
 # come from the knowledge module (PermissionSpec.defaults); identity only gives the role its key.
 KNOWLEDGE_MANAGER = "knowledge_manager"
@@ -82,6 +88,8 @@ NOT_OWN: tuple[Scope, ...] = ("all", "site", "group")
 IDENTITY_PERMISSIONS: tuple[PermissionSpec, ...] = (
     PermissionSpec("users.view", scopes=ALL),
     PermissionSpec("users.manage"),
+    # PRT-032 (D-143): preview the portal as a person; tenant admins only by default.
+    PermissionSpec("users.preview"),
     PermissionSpec("roles.view"),
     PermissionSpec("roles.manage"),
     PermissionSpec("profile.edit", scopes=OWN_ONLY),

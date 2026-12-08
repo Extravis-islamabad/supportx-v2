@@ -13,7 +13,7 @@
 import asyncio
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -25,18 +25,38 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import Database
 from app.core.errors import NotFound, PermissionDenied, RateLimited, ValidationFailed
 from app.core.tenancy import TenantContext
-from app.modules.analytics.domain.definition import AGE_BUCKETS, DateBucket, ReportDefinition
-from app.modules.analytics.domain.measures import MeasureSpec
+from app.modules.analytics.domain.definition import (
+    AGE_BUCKETS,
+    CYCLIC_BUCKETS,
+    ChartType,
+    DateBucket,
+    ReportDefinition,
+    ResultOrder,
+)
+from app.modules.analytics.domain.measures import MeasureKind, MeasureSpec
+from app.modules.analytics.domain.people import VIEW_PEOPLE_MEASURES
+from app.modules.analytics.service import related
 from app.modules.analytics.service.compiler import (
     CompiledGroup,
+    CompiledReport,
+    Withheld,
     compile_report,
+    cut_and_withhold,
     drill_all,
     drill_filter,
-    withhold_small_groups,
+    withhold_subtotals,
+)
+from app.modules.analytics.service.fill import fill_cycle, fill_periods, fills, filter_bounds
+from app.modules.analytics.service.matrix import (
+    Axis,
+    MatrixShape,
+    matrix_shape,
+    withhold_matrix_totals,
 )
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FieldType
 from app.shared.reporting import (
+    PeopleAccess,
     ReportingSource,
     SourceProvider,
     UnknownEntityError,
@@ -77,6 +97,20 @@ class ReportResult:
     minimum_group: int | None = None
     withheld_groups: int = 0
     totals_withheld: bool = False
+    # REQ-RPT-031 AC1: with two groupings, the first one's subtotals (D-199 withheld as groups).
+    subtotals: tuple[ResultRow, ...] = ()
+    # REQ-RPT-031 AC3: a top-N report's "others": the totals less the groups shown, for measures
+    # that add up (counts and sums); None for the rest, and when the totals are withheld.
+    others: tuple[float | int | None, ...] | None = None
+    # REQ-RPT-028 AC1: empty periods were filled only up to fill.MAX_PERIODS (the screen says so).
+    periods_capped: bool = False
+    # RPT-033 (S4a), a matrix only: its column totals (the second grouping's, D-199 as the row
+    # totals), its row and column keys in order (calendar axes with their empty periods), and
+    # what a cell the query did not return shows per measure.
+    column_totals: tuple[ResultRow, ...] = ()
+    matrix_rows: tuple[Any, ...] = ()
+    matrix_columns: tuple[Any, ...] = ()
+    matrix_empty: tuple[int | None, ...] = ()
 
 
 class TenantSlots:
@@ -106,7 +140,45 @@ def resolve_provider(entity: str, subject: Subject) -> SourceProvider:
         raise NotFound(code="report_entity_not_found") from None
     if not subject.holds(RUN) or not subject.holds(provider.permission):
         raise PermissionDenied(code="report_not_allowed")
-    return provider
+    return _WithPeople(provider, subject)
+
+
+@dataclass(frozen=True)
+class _WithPeople:
+    """The provider, with the viewer's right to per-person measures on every source (DSH-040).
+
+    Every report path asks for its provider here, so no caller can hand the compiler a source
+    without it; the compiler refuses a per-person report when it is missing.
+    """
+
+    inner: SourceProvider
+    subject: Subject
+
+    @property
+    def entity(self) -> str:
+        return self.inner.entity
+
+    @property
+    def feature(self) -> str:
+        return self.inner.feature
+
+    @property
+    def permission(self) -> str:
+        return self.inner.permission
+
+    async def source(self, session: AsyncSession, subject: Any) -> ReportingSource:  # noqa: ANN401 - identity_access.Subject, as the port
+        found = await self.inner.source(session, subject)
+        # ADR-056: the related records' fields this subject may see, on every report path.
+        return await related.widen(session, subject, replace(found, people=people_access(subject)))
+
+
+def people_access(subject: Subject) -> PeopleAccess:
+    """The subject's `reports.view_people_measures` reach (REQ-DSH-040)."""
+    return PeopleAccess(
+        viewer_id=subject.user_id,
+        scope=subject.broadest_scope(VIEW_PEOPLE_MEASURES),
+        group_ids=frozenset(subject.group_ids),
+    )
 
 
 def _number(value: Any) -> float | int | None:  # noqa: ANN401 - a database aggregate
@@ -131,8 +203,8 @@ def _next_start(start: datetime, bucket: DateBucket) -> datetime:
             return start + timedelta(days=1)
         case DateBucket.WEEK:
             return start + timedelta(days=7)
-        case DateBucket.AGE:  # pragma: no cover - ageing uses age_bounds()
-            return start
+        case DateBucket.AGE | DateBucket.HOUR_OF_DAY | DateBucket.DAY_OF_WEEK:  # pragma: no cover
+            return start  # ageing uses age_bounds(); an hour or a weekday is no range of time
         case DateBucket.MONTH | DateBucket.QUARTER | DateBucket.YEAR:
             months = {DateBucket.MONTH: 1, DateBucket.QUARTER: 3, DateBucket.YEAR: 12}[bucket]
             index = start.year * 12 + start.month - 1 + months
@@ -175,6 +247,31 @@ def date_bounds(local_start: datetime, bucket: DateBucket) -> tuple[str, str]:
     return local_start.date().isoformat(), _next_start(local_start, bucket).date().isoformat()
 
 
+_ADDING_UP = frozenset({MeasureKind.COUNT, MeasureKind.COUNT_WHERE, MeasureKind.TOTAL})
+
+
+def _others(
+    definition: ReportDefinition,
+    compiled: CompiledReport,
+    rows: Sequence[Any],
+    totals: Sequence[Any],
+) -> tuple[float | int | None, ...] | None:
+    """What the groups left out of a top-N cut add up to (REQ-RPT-031 AC3)."""
+    if definition.order == ResultOrder.KEY:
+        return None  # a cut in key order is a page, not a top N: there is no "others"
+    width = len(compiled.groups)
+    out: list[float | int | None] = []
+    for index, spec in enumerate(compiled.measures):
+        total = totals[index] if index < len(totals) else None
+        if spec.kind not in _ADDING_UP or total is None:
+            out.append(None)
+            continue
+        whole = _number(total) or 0
+        shown = sum(_number(tuple(r)[width + index]) or 0 for r in rows)
+        out.append(_number(whole - shown))
+    return tuple(out)
+
+
 def _rows(  # noqa: PLR0913 - the report, its groups, the records and how to read their keys
     definition: ReportDefinition,
     groups: Sequence[CompiledGroup],
@@ -195,6 +292,9 @@ def _rows(  # noqa: PLR0913 - the report, its groups, the records and how to rea
             if group.bucket == DateBucket.AGE:
                 bounds[i] = age_bounds(raw, now)
                 keys_out.append(AGE_BUCKETS[raw][0])
+                continue
+            if group.bucket in CYCLIC_BUCKETS:
+                keys_out.append(raw)  # an hour 0 to 23, an ISO weekday 1 to 7: no bounds
                 continue
             if group.bucket is not None and raw is not None:
                 bounds[i] = (
@@ -226,6 +326,9 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
     del session, subject  # the source already carries the viewer's scope
     now = datetime.now(zone)
     compiled = compile_report(definition, source, now=now, zone=zone.key, week_start=week_start)
+    if compiled.zone is not None and compiled.zone != zone.key:  # anonymous results: the tenant's
+        zone = ZoneInfo(compiled.zone)
+        now = now.astimezone(zone)
     slot = slots.of(context.tenant_id)
     try:
         await asyncio.wait_for(slot.acquire(), timeout=SLOT_WAIT_SECONDS)
@@ -235,6 +338,16 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         async with reporting.reporting_session(context, timeout_seconds=timeout_seconds) as rs:
             grouped = (await rs.execute(compiled.grouped)).all() if compiled.groups else []
             totals = (await rs.execute(compiled.totals)).one()
+            subtotals = (
+                (await rs.execute(compiled.subtotals)).all()
+                if compiled.subtotals is not None
+                else []
+            )
+            column_totals = (
+                (await rs.execute(compiled.column_totals)).all()
+                if compiled.column_totals is not None
+                else []
+            )
     except DBAPIError as error:
         if getattr(error.orig, "sqlstate", None) == _QUERY_CANCELED:
             raise ValidationFailed(
@@ -243,10 +356,46 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         raise
     finally:
         slot.release()
-    truncated = definition.limit is not None and len(grouped) > definition.limit
-    if truncated:
-        grouped = grouped[: definition.limit]
-    shown = withhold_small_groups(compiled, grouped, totals)
+    shown, truncated = cut_and_withhold(compiled, definition.limit, grouped, totals)
+    if truncated and compiled.minimum_group is not None:
+        # D-199: cut_and_withhold withheld the totals; a subtotal less its shown groups could
+        # name a cut one the same way, so none are shown either.
+        subtotals = []
+    matrix = _matrix(
+        definition,
+        compiled,
+        shown,
+        subtotals=subtotals,
+        column_totals=column_totals,
+        now=now,
+        week_start=week_start,
+    )
+    subtotal_rows = (
+        matrix.subtotals if matrix is not None else withhold_subtotals(compiled, grouped, subtotals)
+    )
+    records: Sequence[Any] = shown.rows
+    periods_capped = False
+    bucket = compiled.groups[0].bucket if compiled.groups else None
+    if bucket in CYCLIC_BUCKETS and fills(
+        definition, compiled.groups, protected=compiled.minimum_group is not None
+    ):
+        records = fill_cycle(
+            [tuple(r) for r in shown.rows],
+            bucket=bucket,
+            measures=compiled.measures,
+            week_start=week_start,
+        )
+    elif bucket is not None and fills(
+        definition, compiled.groups, protected=compiled.minimum_group is not None
+    ):
+        filled = fill_periods(
+            [tuple(r) for r in shown.rows],
+            bucket=bucket,
+            measures=compiled.measures,
+            bounds=filter_bounds(definition, compiled.groups[0].field, now),
+            week_start=week_start,
+        )
+        records, periods_capped = filled.rows, filled.capped
     return ReportResult(
         entity=source.entity,
         list_path=source.list_path,
@@ -258,7 +407,7 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
             _rows(
                 definition,
                 compiled.groups,
-                shown.rows,
+                records,
                 zone,
                 now,
                 date_fields=_date_fields(source),
@@ -270,4 +419,93 @@ async def run_report(  # noqa: PLR0913 - the run's inputs, explicit
         minimum_group=compiled.minimum_group,
         withheld_groups=shown.groups,
         totals_withheld=shown.totals_withheld,
+        subtotals=tuple(
+            _rows(
+                definition,
+                compiled.groups[:1],
+                subtotal_rows,
+                zone,
+                now,
+                date_fields=_date_fields(source),
+            )
+        ),
+        others=_others(definition, compiled, shown.rows, shown.totals) if truncated else None,
+        periods_capped=periods_capped or (matrix is not None and matrix.shape.periods_capped),
+        **(
+            _matrix_fields(
+                definition,
+                compiled,
+                matrix,
+                zone=zone,
+                now=now,
+                date_fields=_date_fields(source),
+            )
+            if matrix is not None
+            else {}
+        ),
     )
+
+
+@dataclass(frozen=True)
+class _Matrix:
+    shape: MatrixShape
+    subtotals: list[tuple[Any, ...]]
+    column_totals: list[tuple[Any, ...]]
+
+
+def _matrix(  # noqa: PLR0913 - the run's parts a matrix reads
+    definition: ReportDefinition,
+    compiled: CompiledReport,
+    shown: Withheld,
+    *,
+    subtotals: Sequence[Any],
+    column_totals: Sequence[Any],
+    now: datetime,
+    week_start: str,
+) -> _Matrix | None:
+    """A matrix's axes and its totals after D-199 (RPT-033); None for any other chart."""
+    if definition.chart != ChartType.MATRIX or len(compiled.groups) != 2:  # noqa: PLR2004
+        return None
+    rows_total, columns_total = withhold_matrix_totals(
+        compiled.minimum_group,
+        any_withheld=shown.groups > 0 or shown.totals_withheld,
+        subtotals=subtotals,
+        column_totals=column_totals,
+    )
+    first, second = compiled.groups
+    shape = matrix_shape(
+        shown.rows,
+        compiled.measures,
+        row_axis=Axis(first.bucket, filter_bounds(definition, first.field, now)),
+        column_axis=Axis(second.bucket, filter_bounds(definition, second.field, now)),
+        protected=compiled.minimum_group is not None,
+        week_start=week_start,
+    )
+    return _Matrix(shape, rows_total, columns_total)
+
+
+def _axis_key(group: CompiledGroup, raw: Any) -> Any:  # noqa: ANN401 - a grouping value
+    """An axis key as the rows' keys read (an age bucket's code, an ISO time, a UUID string)."""
+    if group.bucket == DateBucket.AGE and raw is not None:
+        return AGE_BUCKETS[raw][0]
+    return _key(raw)
+
+
+def _matrix_fields(  # noqa: PLR0913 - the matrix and how its keys and drills read
+    definition: ReportDefinition,
+    compiled: CompiledReport,
+    matrix: _Matrix,
+    *,
+    zone: ZoneInfo,
+    now: datetime,
+    date_fields: frozenset[str],
+) -> dict[str, Any]:
+    first, second = compiled.groups
+    return {
+        "column_totals": tuple(
+            _rows(definition, [second], matrix.column_totals, zone, now, date_fields=date_fields)
+        ),
+        "matrix_rows": tuple(_axis_key(first, k) for k in matrix.shape.rows),
+        "matrix_columns": tuple(_axis_key(second, k) for k in matrix.shape.columns),
+        "matrix_empty": matrix.shape.empty,
+    }

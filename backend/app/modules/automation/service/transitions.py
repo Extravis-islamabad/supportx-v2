@@ -16,6 +16,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, NotFound
+from app.modules.automation.domain import field_refs
+from app.modules.automation.domain.field_refs import sealed_problems
 from app.modules.automation.domain.rules import JsonValue, check_conditions, matches
 from app.modules.automation.domain.triggers import (
     People,
@@ -28,9 +30,10 @@ from app.modules.automation.domain.triggers import (
 )
 from app.modules.automation.events import AutomationChanged
 from app.modules.automation.infra.models import TransitionSetting
-from app.modules.automation.service.business_rules import _invalid
+from app.modules.automation.service.access import require_area
+from app.modules.automation.service.business_rules import invalid_fields
 from app.modules.automation.service.registry import record_type as registered
-from app.modules.identity_access import role_names
+from app.modules.identity_access import Subject, role_names
 from app.shared.events import record_event
 from app.shared.history import stale_version
 
@@ -99,6 +102,9 @@ async def _check(
         ]
     problems += check_confirmation(values.get("confirmation"))
     after = values.get("after_actions") or []
+    problems += sealed_problems(
+        fields, {"conditions": values.get("conditions"), "after_actions": after}
+    )
     if after:
         problems += [
             (path.replace("actions", "after_actions", 1), code, params)
@@ -120,18 +126,30 @@ async def _check(
     return cleaned, problems
 
 
-async def save_setting(
+async def save_setting(  # noqa: PLR0913 - the type, the action, the values, If-Match, who
     session: AsyncSession,
     record_type: str,
     action: str,
     values: Mapping[str, Any],
     *,
     expected_version: int,
+    actor: Subject,
 ) -> TransitionSetting:
-    """Create (version 0) or change one action's settings (If-Match)."""
+    """Create (version 0) or change one action's settings (If-Match); the type's area only."""
+    require_area(actor, record_type)
     cleaned, problems = await _check(session, record_type, action, values)
+    # Fields the author does not see in clear (ADR-047 §8, ADR-050), as rules, triggers and
+    # routing check: area admins edit transitions now (WP-048a S3).
+    problems += [
+        ("conditions", "field_not_permitted", {"field": f})
+        for f in field_refs.refused(
+            actor.field_access,
+            record_type,
+            [values.get("conditions"), values.get("after_actions")],
+        )
+    ]
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     current = await setting(session, record_type, action)
     if (current.version if current is not None else 0) != expected_version:
         if current is None:  # reset by someone else: nobody to name
@@ -160,9 +178,10 @@ async def save_setting(
 
 
 async def reset_setting(
-    session: AsyncSession, record_type: str, action: str, *, expected_version: int
+    session: AsyncSession, record_type: str, action: str, *, expected_version: int, actor: Subject
 ) -> None:
-    """Back to "permission only" for this action."""
+    """Back to "permission only" for this action (the type's area only)."""
+    require_area(actor, record_type)
     current = await setting(session, record_type, action)
     if current is None:
         return

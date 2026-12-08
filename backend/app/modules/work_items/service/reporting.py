@@ -13,7 +13,7 @@ from app.modules import metadata
 from app.modules.identity_access import Subject
 from app.modules.work_items.domain import field_access as field_rules
 from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
-from app.modules.work_items.service import custom_values, survey_reporting
+from app.modules.work_items.service import custom_values, report_projections, survey_reporting
 from app.modules.work_items.service.access import (
     FIELDS,
     money_withheld,
@@ -54,12 +54,15 @@ DIMENSIONS: Mapping[str, Dimension] = {
     "reopen_count": Dimension(_D.NUMBER),
     "reassignment_count": Dimension(_D.NUMBER),
     "paused_seconds": Dimension(_D.NUMBER),
+    "sla_paused_seconds": Dimension(_D.NUMBER),  # REQ-SLA-018 / -039 (WP-048a S2)
     # SLA results (WP-025 session 3): each target's state, named by `sla_target_state.*`, and
     # whether it was ever breached; the same values the record's SLA panel shows (§3.2).
     "first_response_sla_state": Dimension(_D.CODE, label_prefix="sla_target_state"),
     "resolution_sla_state": Dimension(_D.CODE, label_prefix="sla_target_state"),
     "first_response_breached": Dimension(_D.BOOLEAN),
     "resolution_breached": Dimension(_D.BOOLEAN),
+    # REQ-SLA-021 AC3: why it was breached (sla's list; names from sla's resolver).
+    "sla_breach_reason_id": Dimension(_D.REFERENCE, reference="sla_breach_reason"),
 }
 
 
@@ -72,6 +75,8 @@ PROBLEM_DIMENSIONS: Mapping[str, Dimension] = {
     "root_cause_category": Dimension(_D.ADMIN_CODE),
     "known_error_at": Dimension(_D.DATETIME),
     "accepted_at": Dimension(_D.DATETIME),
+    # REQ-PRB-073 AC1: the first move into "root cause found" (access._ROOT_CAUSE_FOUND_AT).
+    "root_cause_found_at": Dimension(_D.DATETIME),
 }
 # Changes' own figures (WP-045d S4c, REQ-CHG-116): where it is, what kind, why, how risky, and
 # how it went (the implementation's outcome and time, downtime planned and actual, freezes
@@ -168,6 +173,7 @@ class WorkItemSource:
             dimensions={n: d for n, d in dimensions.items() if n not in withheld},
             list_path=self._wtype.path,
             withheld=withheld,
+            relations=report_projections.RELATIONS,
         )
 
 
@@ -176,6 +182,7 @@ def register_sources() -> None:
     for wtype in TYPES.values():
         register_source(WorkItemSource(wtype))
     survey_reporting.register()
+    report_projections.register()
 
 
 def unregister_sources() -> None:
@@ -183,3 +190,4 @@ def unregister_sources() -> None:
     for wtype in TYPES.values():
         unregister_source(wtype.code.value)
     survey_reporting.unregister()
+    report_projections.unregister()

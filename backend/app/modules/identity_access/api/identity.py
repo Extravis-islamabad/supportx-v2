@@ -149,6 +149,12 @@ class IdentitySettingsBody(BaseModel):
     key_unused_days: int | None = Field(
         default=None, description="Keys unused this long are listed to admins (7 to 365 days)."
     )
+    preview_minutes: int | None = Field(
+        default=None, ge=5, le=30, description="How long a portal preview lasts (PRT-032)."
+    )
+    preview_notice: bool | None = Field(
+        default=None, description='People see "An admin previewed your view" (D-143).'
+    )
 
 
 class IdentitySettingsOut(BaseModel):
@@ -175,6 +181,10 @@ class IdentitySettingsOut(BaseModel):
     key_max_lifetime_days: int = Field(description="New keys last at most this long (days).")
     keys_require_ip_range: bool = Field(description="New keys must have an IP range.")
     key_unused_days: int = Field(description="Keys unused this long are listed to admins.")
+    preview_minutes: int = Field(default=15, description="How long a portal preview lasts.")
+    preview_notice: bool = Field(
+        default=True, description="People see that an admin previewed their view."
+    )
     # REQ-SEC-047 (WP-057 S6b): the mobile app policy.
     mobile_allowed: bool = True
     mobile_refusal_message: dict[str, str] | None = Field(

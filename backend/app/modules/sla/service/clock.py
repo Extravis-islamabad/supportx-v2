@@ -40,7 +40,7 @@ from app.modules.sla.domain.policy import (
     TargetKind,
     TargetRow,
     TargetState,
-    match,
+    match_for_site,
     target_seconds,
     targets_for,
 )
@@ -62,6 +62,7 @@ from app.modules.sla.infra.models import (
     SlaPolicy,
     SlaTarget,
 )
+from app.modules.sla.service import sites
 from app.modules.sla.service.calendars import calendar_for_maths, system_calendar_id
 from app.modules.sla.service.policies import (
     levels_of,
@@ -88,6 +89,8 @@ from app.shared.ids import new_id
 
 # Status categories (the owning module's lifecycle; §3.4 reads only these codes).
 OPEN, PAUSED, RESOLVED, CLOSED, CANCELED = "open", "paused", "resolved", "closed", "canceled"
+# Said by a record type whose record waits on an approval (REQ-SLA-017), in its snapshot.
+APPROVAL_PENDING = "approval_pending"
 DONE = frozenset({RESOLVED, CLOSED, CANCELED})
 
 
@@ -104,6 +107,8 @@ class SlaStamp:
     resolution_sla_state: str | None = None
     first_response_breached: bool = False
     resolution_breached: bool = False
+    # REQ-SLA-018 (0230): the business time the resolution target (else response) spent paused.
+    sla_paused_seconds: int = 0
 
     def columns(self) -> dict[str, Any]:
         """As record columns."""
@@ -115,6 +120,7 @@ class SlaStamp:
             "resolution_sla_state": self.resolution_sla_state,
             "first_response_breached": self.first_response_breached,
             "resolution_breached": self.resolution_breached,
+            "sla_paused_seconds": self.sla_paused_seconds,
         }
 
 
@@ -269,7 +275,20 @@ def _condition_fields_changed(rtype: SlaRecordType, before: Snapshot, after: Sna
     return any(before.get(name) != after.get(name) for name in rtype.fields.fields)
 
 
-async def _choose(run: _Run, code: str) -> tuple[SlaPolicy | None, list[TargetRow], list[Level]]:
+def _site_of(record: Any) -> uuid.UUID | None:  # noqa: ANN401 - the snapshot
+    value = record.get("site_id") if isinstance(record, Mapping) else None
+    return value if isinstance(value, uuid.UUID) else (uuid.UUID(str(value)) if value else None)
+
+
+@dataclass(frozen=True)
+class _Choice:
+    policy: SlaPolicy | None
+    rows: list[TargetRow]
+    levels: list[Level]
+    chosen_by: str | None  # REQ-SLA-008: catalog_item, conditions or default
+
+
+async def _choose(run: _Run, code: str) -> _Choice:
     policies = await policies_of(run.session, code)
 
     def matcher(policy: SlaPolicy) -> Any:  # noqa: ANN401 - the domain's Condition
@@ -279,16 +298,30 @@ async def _choose(run: _Run, code: str) -> tuple[SlaPolicy | None, list[TargetRo
         return lambda record: evaluate(tree, run.rtype.fields, record, now=run.now)
 
     named = run.rtype.preferred_policy(run.after) if run.rtype.preferred_policy else None
-    row = next((p for p in policies if p.id == named and p.enabled), None) if named else None
-    if row is None:
-        chosen = match(rules_of(policies, matcher), run.after)
-        if chosen is None:  # pragma: no cover - ensure_defaults always makes the fallback
-            return None, [], []
-        row = next(p for p in policies if p.id == chosen.id)
+    item = next((p for p in policies if p.id == named and p.enabled), None) if named else None
+    settings = await settings_of(run.session, code)
+    row, chosen_by = item, "catalog_item"
+    if item is None or not settings.item_policy_wins:
+        # REQ-SLA-007: the record's site's own policies first, when the site has its own.
+        site = _site_of(run.after)
+        matched = match_for_site(
+            rules_of(policies, matcher),
+            run.after,
+            site,
+            site_first=await sites.has_own(run.session, site),
+        )
+        found = next((p for p in policies if matched and p.id == matched.id), None)
+        if found is not None and not found.fallback:
+            # REQ-SLA-008 AC2: under "conditions win", a matching condition beats the item's.
+            row, chosen_by = found, "conditions"
+        elif item is None:
+            row, chosen_by = found, "default"
+    if row is None:  # pragma: no cover - ensure_defaults always makes the fallback
+        return _Choice(None, [], [], None)
     rows = target_rows((await targets_of(run.session, [row.id]))[row.id])
-    if run.rtype.target_dates_only and not (await settings_of(run.session, code)).full_sla:
+    if run.rtype.target_dates_only and not settings.full_sla:
         rows = [r for r in rows if r.kind == TargetKind.RESOLUTION]  # D-140 Q3: dates only
-    return row, rows, (await levels_of(run.session, [row.id]))[row.id]
+    return _Choice(row, rows, (await levels_of(run.session, [row.id]))[row.id], chosen_by)
 
 
 def _rows_snapshot(rows: list[TargetRow]) -> list[dict[str, Any]]:
@@ -328,13 +361,14 @@ async def _apply(  # noqa: PLR0913, PLR0917 - one policy decision, every kind in
     reason: str,
 ) -> tuple[SlaApplication, list[str]]:
     """Choose the policy; start or retarget each kind; stop kinds the new targets drop."""
-    policy, rows, levels = await _choose(run, code)
+    choice = await _choose(run, code)
+    policy, rows, levels = choice.policy, choice.rows, choice.levels
     priority = run.after.get(PRIORITY)
     if application is not None and policy is not None:
         same = application.policy_id == policy.id and application.snapshot.get("priority") == (
             priority
         )
-        if same:
+        if same and not (reason == REAPPLIED and application.policy_version != policy.version):
             return application, []
     changed: list[str] = []
     chosen = targets_for(rows, priority)
@@ -382,6 +416,7 @@ async def _apply(  # noqa: PLR0913, PLR0917 - one policy decision, every kind in
         policy_id=policy.id if policy else None,
         policy_version=policy.version if policy else None,
         reason=reason,
+        chosen_by=choice.chosen_by,
         snapshot={
             "priority": priority,
             "targets": _rows_snapshot(rows),
@@ -616,6 +651,10 @@ def stamp_of(application: SlaApplication | None, current: dict[TargetKind, _Cloc
         entry = current.get(kind)
         return entry.shown_state if entry else None
 
+    def paused() -> int:
+        entry = current.get(TargetKind.RESOLUTION) or current.get(TargetKind.FIRST_RESPONSE)
+        return int(entry.clock.paused_seconds) if entry else 0
+
     def breached(kind: TargetKind) -> bool:
         entry = current.get(kind)
         return entry is not None and entry.clock.breached_at is not None
@@ -629,7 +668,11 @@ def stamp_of(application: SlaApplication | None, current: dict[TargetKind, _Cloc
         resolution_sla_state=state(TargetKind.RESOLUTION),
         first_response_breached=breached(TargetKind.FIRST_RESPONSE),
         resolution_breached=breached(TargetKind.RESOLUTION),
+        sla_paused_seconds=paused(),
     )
+
+
+REAPPLIED = "policy_changed"  # REQ-SLA-031: the admin re-applied the policy's new version
 
 
 def _reason(
@@ -657,8 +700,13 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
     *,
     now: datetime,
     actor: uuid.UUID | None = None,
+    reapply: bool = False,
 ) -> SlaStamp:
-    """Apply and run the record's SLA for one save; returns the columns to stamp on it."""
+    """Apply and run the record's SLA for one save; returns the columns to stamp on it.
+
+    `reapply` (REQ-SLA-031 AC2): the policy is chosen again although nothing changed, so an open
+    record takes its policy's new version, recalculated from its start.
+    """
     rtype = record_type(code)
     if rtype is None:
         raise NotFound(code="sla_record_type_not_found", params={"record_type": code})
@@ -671,15 +719,20 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
     live = new_category not in DONE
     applied: SlaApplication | None = application
     reason = _reason(rtype, application, before, after) if live else None
+    if reapply and live and application is not None:
+        reason = REAPPLIED
     moved_unit = before is not None and (
         before.get(SITE) != after.get(SITE) or before.get(GROUP) != after.get(GROUP)
     )
     if reason is None and application is not None and moved_unit and live:
         await _recalendar(run, application, current)
     if reason is not None:
-        applied, changed = await _apply(
-            run, code, application, current, PriorityRule(settings.priority_rule), reason
+        rule = (
+            PriorityRule.RECALCULATE
+            if reason == REAPPLIED
+            else PriorityRule(settings.priority_rule)
         )
+        applied, changed = await _apply(run, code, application, current, rule, reason)
         if applied is not application:
             await record_event(
                 session,
@@ -695,6 +748,11 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
             )
     run.levels = levels_in(applied)
     pausing = await _pausing(session, applied)
+    if await _approval_counts(session, applied):
+        # REQ-SLA-017 AC3: this policy lets a pending approval count, so a pause that is only
+        # the approval (the record type says `approval_pending`) is open work here.
+        old_category = _counted(before, old_category)
+        new_category = str(_counted(after, new_category))
     if old_category != new_category:
         await _status(
             run,
@@ -712,6 +770,22 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
             entry.events += ("met",)
     await _store(run, code, current, settings.warning_percent)
     return stamp_of(applied, current)
+
+
+async def _approval_counts(session: AsyncSession, applied: SlaApplication | None) -> bool:
+    """Whether the applied policy says a pending approval does not pause it (REQ-SLA-017)."""
+    if applied is None or applied.policy_id is None:
+        return False
+    pauses = await session.scalar(
+        select(SlaPolicy.approval_pauses).where(SlaPolicy.id == applied.policy_id)
+    )
+    return pauses is False  # None: the record type's default (it pauses, as today)
+
+
+def _counted(record: Mapping[str, Any] | None, category: Any) -> Any:  # noqa: ANN401 - a code
+    if record is not None and record.get(APPROVAL_PENDING) and category == PAUSED:
+        return OPEN
+    return category
 
 
 async def rebase(

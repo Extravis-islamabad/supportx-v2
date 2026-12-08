@@ -27,7 +27,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select
+from sqlalchemy import ColumnElement, FromClause, Select, Table, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
@@ -69,6 +69,7 @@ from app.modules.identity_access import (
     ResourceType,
     Subject,
     authorize_stored,
+    rebound,
     scope_filter,
     unrestricted,
 )
@@ -637,20 +638,46 @@ async def _saved(  # noqa: PLR0913 - one save: what, who, the changes, how, wher
         await valuations.refresh(session, row, new=action == "created")
 
 
+def asset_scope(
+    subject: Subject,
+    permission: str = VIEW,
+    *,
+    on: Mapping[Table, FromClause] | None = None,
+) -> ColumnElement[bool]:
+    """The assets the subject may reach for `permission`: role scope and ADR-053's rules.
+
+    The one predicate the list (`staff_rows`), the reporting source and the report projection
+    (ADR-056, `on` its views) share, so they never drift: the projection gets this very
+    predicate with the base table's columns swapped for its view's (`rebound`).
+    """
+    predicate = scope_filter(subject, permission, ASSETS)
+    return predicate if on is None else rebound(predicate, on)
+
+
 def visible_ids(subject: Subject, permission: str = VIEW) -> Select[uuid.UUID]:
     """The ids of the assets the subject may see, trashed ones too.
 
     For rows that name an asset (a booking, a loan line, an audit item), so they follow the
     asset's own reach (ADR-053).
     """
-    return select(Asset.id).where(scope_filter(subject, permission, ASSETS))
+    return select(Asset.id).where(asset_scope(subject, permission))
 
 
-def staff_rows(subject: Subject, *, trash: bool = False) -> Select[Asset]:
-    """The assets the subject may see (or, `trash`, those in the trash)."""
+def staff_rows(
+    subject: Subject,
+    *,
+    trash: bool = False,
+    on: Mapping[Table, FromClause] | None = None,
+) -> Select[Asset]:
+    """The assets the subject may see (or, `trash`, those in the trash).
+
+    `on`: tables the scope predicate reads through a view instead (the reporting source reads
+    the product type tree through `rpt_assets_product_type_tree`, as supportx_report may not
+    read `asset_product_types`). None, the list's own path: the tables themselves.
+    """
     _require(subject, VIEW)
     deleted = Asset.deleted_at.is_not(None) if trash else Asset.deleted_at.is_(None)
-    return select(Asset).where(deleted, scope_filter(subject, VIEW, ASSETS))
+    return select(Asset).where(deleted, asset_scope(subject, on=on))
 
 
 async def _visible(

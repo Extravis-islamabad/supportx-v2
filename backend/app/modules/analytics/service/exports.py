@@ -34,18 +34,25 @@ from app.core.database import Database
 from app.core.errors import AppError, Conflict, NotFound, PermissionDenied, ValidationFailed
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
+from app.modules.analytics.domain import people
 from app.modules.analytics.domain.definition import ReportDefinition
 from app.modules.analytics.domain.measures import MeasureSpec, Unit
 from app.modules.analytics.domain.tables import CellKind, ChartData, Column, PdfInput, Value
 from app.modules.analytics.events import ReportExportFinished, ReportExportRequested
 from app.modules.analytics.infra.models import ReportExport
 from app.modules.analytics.infra.writers import CsvSink, XlsxSink
+from app.modules.analytics.service.anonymity import audit_anonymous_run
 from app.modules.analytics.service.compiler import (
+    FILTER_LIMITED,
+    ONE_GROUPING,
+    ONE_SURVEY,
     CompiledReport,
     compile_report,
-    withhold_small_groups,
+    cut_and_withhold,
+    records_of,
 )
 from app.modules.analytics.service.naming import Namer, field_label, measure_label
+from app.modules.analytics.service.related import related_names
 from app.modules.analytics.service.runner import resolve_provider
 from app.modules.audit import WORKER, AuditActorType, record
 from app.modules.identity_access import Subject
@@ -53,12 +60,15 @@ from app.shared.events import record_event
 from app.shared.export_dates import wall_clock, zoned_header
 from app.shared.ids import new_id
 from app.shared.labels import RTL_LANGUAGES, plain_label
-from app.shared.reporting import DimensionKind, ReportingSource
+from app.shared.reporting import Dimension, DimensionKind, ReportingSource
 from app.shared.storage import ObjectStorage, StorageNotConfigured, StorageUnavailable
 
 log = get_logger(__name__)
 
 FIELD_NOT_PERMITTED = "field_not_permitted"  # ADR-047 §5: the compiler's refusal code
+# D-210's refusals, kept as the problem of an export or a scheduled run (labelled on screen).
+SHAPE_REFUSALS = frozenset({ONE_GROUPING, FILTER_LIMITED, ONE_SURVEY})
+PEOPLE_NOT_PERMITTED = people.NOT_PERMITTED  # REQ-DSH-040: measures about one person
 EXPORT = "reports.export"
 FORMATS = ("csv", "xlsx", "pdf")
 CONTENTS = ("summary", "records")
@@ -225,6 +235,46 @@ def _number(value: Any) -> Value:  # noqa: ANN401 - a database aggregate
     return round(float(value), 4) if not isinstance(value, int) else value
 
 
+def record_field_names(
+    definition: ReportDefinition, compiled: CompiledReport, source: ReportingSource
+) -> list[str]:
+    """Fields of a records view or export (shared, so the screen and the files never differ).
+
+    The chosen columns (checked by the compiler), else the report's groupings first, then the
+    entity's list.
+    """
+    if definition.columns is not None:
+        return [n for n in definition.columns if source.fields.get(n) is not None]
+    grouped = list(dict.fromkeys(g.field for g in compiled.groups))  # a field twice: once
+    wanted = grouped + [f for f in RECORD_FIELDS.get(source.entity, ()) if f not in grouped]
+    return [n for n in wanted if source.fields.get(n) is not None]
+
+
+def cell_naming(source: ReportingSource, name: str) -> Dimension | None:
+    """How a column's values are named: its dimension, or a multiple choice's choices.
+
+    A multiple choice is not groupable, so it has no dimension; its codes are still named by
+    the entity's custom choice names, one by one, never printed as a list of codes.
+    """
+    dimension = source.dimensions.get(name)
+    field = source.fields.get(name)
+    if dimension is None and name.startswith("custom.") and field is not None and field.array:
+        return Dimension(DimensionKind.ADMIN_CODE)
+    return dimension
+
+
+def named_cell(source: ReportingSource, namer: Namer, name: str, value: object) -> Value:
+    """A record's cell, named in the reader's language (codes and references never raw)."""
+    dimension = cell_naming(source, name)
+    if dimension is None or dimension.kind == DimensionKind.DATETIME or isinstance(value, datetime):
+        return (
+            value
+            if isinstance(value, str | int | float | datetime) or value is None
+            else str(value)
+        )
+    return namer.name(name, dimension, value, None)
+
+
 @dataclass
 class _Job:
     """One export being built: its row, the compiled report, the source and the reader."""
@@ -249,9 +299,13 @@ class _Job:
         """The report's groups and measures as on screen, with the totals row."""
         groups = self.compiled.groups
         found = (await self.rs.execute(self.compiled.grouped)).all() if groups else []
-        # D-199: an export never shows what the screen withholds.
-        shown = withhold_small_groups(
-            self.compiled, found, (await self.rs.execute(self.compiled.totals)).one()
+        # D-199: an export never shows what the screen withholds, and shows the top N as the
+        # screen does (the query reads one more row to tell that it was cut).
+        shown, _cut = cut_and_withhold(
+            self.compiled,
+            self.definition.limit,
+            found,
+            (await self.rs.execute(self.compiled.totals)).one(),
         )
         records, totals = shown.rows, shown.totals
         for index, group in enumerate(groups):
@@ -283,13 +337,7 @@ class _Job:
         The chosen columns (checked by the compiler), else the report's groupings first, then
         the entity's list.
         """
-        if self.definition.columns is not None:
-            return [n for n in self.definition.columns if self.source.fields.get(n) is not None]
-        grouped = [g.field for g in self.compiled.groups]
-        wanted = grouped + [
-            f for f in RECORD_FIELDS.get(self.source.entity, ()) if f not in grouped
-        ]
-        return [n for n in wanted if self.source.fields.get(n) is not None]
+        return record_field_names(self.definition, self.compiled, self.source)
 
     def record_columns(self) -> list[Column]:
         """Their headers and kinds."""
@@ -313,7 +361,8 @@ class _Job:
             # D-199: one row is one person's answer; protected answers are never listed.
             where = and_(where, self.source.small_groups.counted.is_(None))
         statement = (
-            self.source.rows.where(where)
+            records_of(self.compiled)
+            .where(where)
             .with_only_columns(*[fields[n].column for n in names], maintain_column_froms=True)
             .order_by(*self._record_order(names))
             .limit(limit)
@@ -322,7 +371,7 @@ class _Job:
         result = await self.rs.stream(statement)
         async for batch in result.partitions(BATCH):
             for index, name in enumerate(names):
-                dimension = self.source.dimensions.get(name)
+                dimension = self._naming(name)
                 if dimension is not None:
                     await self.namer.prepare(name, dimension, [r[index] for r in batch])
             for record_ in batch:
@@ -340,14 +389,19 @@ class _Job:
             keys = [fields[n].column for n in names[: len(self.compiled.groups)]]
         return [*keys, self.source.fields.id_column]
 
+    def _naming(self, name: str) -> Dimension | None:
+        """How a column's values are named: its dimension, or a multiple choice's choices.
+
+        A multiple choice is not groupable, so it has no dimension; its codes are still named by
+        the entity's custom choice names, one by one, never printed as a list of codes.
+        """
+        return cell_naming(self.source, name)
+
     def _cell(self, name: str, value: object) -> Value:
-        dimension = self.source.dimensions.get(name)
         if isinstance(value, datetime):
             # Spreadsheets have no zones: the wall-clock time of the export's zone.
             return wall_clock(value, self.namer.zone)
-        if dimension is None or dimension.kind == DimensionKind.DATETIME:
-            return value if isinstance(value, str | int | float) or value is None else str(value)
-        return self.namer.name(name, dimension, value, None)
+        return named_cell(self.source, self.namer, name, value)
 
     async def csv(self, out: IO[bytes]) -> int:
         """The summary or the records as CSV."""
@@ -456,6 +510,17 @@ class Worker:
     week_start: str = "monday"
 
 
+def _refusal(error: PermissionDenied | ValidationFailed) -> str:
+    """The problem code a refused file keeps: a skipped copy, D-210's reason, or not allowed."""
+    if error.instance_code in {FIELD_NOT_PERMITTED, PEOPLE_NOT_PERMITTED}:
+        return FIELD_NOT_PERMITTED
+    # D-210: a report saved before the rule names it, so the export or the schedule says why it
+    # stopped ("one grouping on anonymous survey results"), not just that it did.
+    first = error.errors[0] if isinstance(error, ValidationFailed) and error.errors else None
+    reason = first.code if first is not None else ""
+    return reason if reason in SHAPE_REFUSALS else "report_not_allowed"
+
+
 async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | str":
     """The job for `row`, or the problem code that stops it before any query runs."""
     if row.format == "pdf" and worker.render_pdf is None:
@@ -485,15 +550,27 @@ async def _job(session: AsyncSession, row: FileSpec, worker: Worker) -> "_Job | 
         # Built with this person's rights: a report they may not run (assets' money without
         # view_financials, a field their roles hide or mask) is theirs alone to miss; a
         # schedule's other recipients still get it.
-        return (
-            FIELD_NOT_PERMITTED
-            if error.instance_code == FIELD_NOT_PERMITTED
-            else "report_not_allowed"
-        )
+        # A per-person report (REQ-DSH-040) is the same: theirs alone to miss, a skipped copy.
+        return _refusal(error)
+    if compiled.zone is not None and compiled.zone != zone.key:  # anonymous results: the tenant's
+        zone = ZoneInfo(compiled.zone)
+        now = now.astimezone(zone)
+    # D-202: every file over anonymous survey results is audited, as the person it is built for.
+    await audit_anonymous_run(
+        session,
+        definition=definition,
+        source=source,
+        facts=WORKER,
+        via="file",
+        actor=(AuditActorType.PERSON, row.requested_by),
+    )
     namer = Namer(session, source.entity, row.language, zone)
     header = _header_lines(row, now, zone)
     # The reporting transaction is opened by build_export; rs is set there.
-    custom_names = await namer.custom_field_names()
+    custom_names = {
+        **await namer.custom_field_names(),
+        **related_names(source, row.language),  # "Requester: Name" (ADR-056)
+    }
     return _Job(
         row, session, compiled, definition, source, namer, header, worker.max_rows, custom_names
     )

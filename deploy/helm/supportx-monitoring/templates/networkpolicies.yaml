@@ -1,0 +1,113 @@
+{{- if .Values.networkPolicies.enabled }}
+{{- $np := .Values.networkPolicies }}
+{{- $c := dict "root" . "component" "network" }}
+{{- /*
+The monitoring namespace's pods (VictoriaMetrics; later vmalert and Alertmanager):
+  ingress: denied, except VictoriaMetrics' 8428 from this namespace's own pods;
+  egress: DNS, the Kubernetes API (service discovery), and the metrics ports of the scraped
+    namespaces only. Everything else leaving the namespace is dropped.
+The app chart already lets any namespace reach its metrics ports (9464, 9000, 7777, 9121, 9187;
+its networkpolicies.yaml), so nothing changes there. The CloudNativePG operator's namespace is
+not the app chart's: if it has its own default-deny policy, allow this namespace in on 8080.
+*/ -}}
+{{- /* The control plane's addresses, as in the app chart (networkpolicies-egress.yaml). */ -}}
+{{- $apiCidrs := list }}
+{{- $apiPorts := list }}
+{{- if $np.kubeApiCidrs }}
+{{- $apiCidrs = $np.kubeApiCidrs }}
+{{- $apiPorts = $np.kubeApiPorts }}
+{{- else }}
+{{- $slice := lookup "discovery.k8s.io/v1" "EndpointSlice" "default" "kubernetes" }}
+{{- range ($slice.endpoints | default list) }}
+{{- range .addresses }}
+{{- $apiCidrs = append $apiCidrs (printf "%s/%s" . (ternary "128" "32" (contains ":" .))) }}
+{{- end }}
+{{- end }}
+{{- range ($slice.ports | default list) }}
+{{- $apiPorts = append $apiPorts .port }}
+{{- end }}
+{{- end }}
+{{- if or (empty $apiCidrs) (empty $apiPorts) }}
+{{- fail "networkPolicies is on, but the Kubernetes API's addresses are unknown (the chart could not read the default/kubernetes EndpointSlice, e.g. under helm template or GitOps). Set networkPolicies.kubeApiCidrs to your control plane's addresses (kubectl get endpointslice -n default kubernetes) and kubeApiPorts to its port (usually 6443)." }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny-ingress
+  labels:
+    {{- include "monitoring.labels" $c | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-victoria-metrics-ingress
+  labels:
+    {{- include "monitoring.labels" $c | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "monitoring.selectorLabels" (dict "root" . "component" "victoria-metrics") | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - {port: 8428, protocol: TCP}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-egress
+  labels:
+    {{- include "monitoring.labels" $c | nindent 4 }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+        {{- range $np.dnsAddresses }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - to:
+        {{- range $apiCidrs }}
+        - ipBlock: {cidr: {{ . | quote }}}
+        {{- end }}
+      ports:
+        {{- range $apiPorts }}
+        - {protocol: TCP, port: {{ . }}}
+        {{- end }}
+    # This namespace's own pods (vmalert and Alertmanager later).
+    - to:
+        - podSelector: {}
+    {{- $ports := include "monitoring.supportxPorts" . | fromJsonArray }}
+    {{- if $ports }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.supportx.namespace }}
+      ports:
+        {{- range $ports }}
+        - {protocol: TCP, port: {{ . }}}
+        {{- end }}
+    {{- end }}
+    {{- if .Values.scrape.jobs.cnpgOperator.enabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.cnpg.operatorNamespace }}
+      ports:
+        - {protocol: TCP, port: 8080}
+    {{- end }}
+{{- end }}

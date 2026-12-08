@@ -32,7 +32,10 @@ from app.modules.integrations.domain.directory import (
 COMPONENT_PROVIDER = "ldap"
 COMPONENT_TYPE = "org.keycloak.storage.UserStorageProvider"
 MAPPER_TYPE = "org.keycloak.storage.ldap.mappers.LDAPStorageMapper"
-CHANGED_SYNC_SECONDS = 30 * 60
+# D-209 (Haider, 2026-12-07): every 5 minutes, so a person disabled in AD is refused within
+# about 5 minutes even by a directory that still accepts their password (REQ-SEC-012 AC2). One
+# indexed changed-entries search per run (docs/deployment.md, "AD load").
+CHANGED_SYNC_SECONDS = 5 * 60
 FULL_SYNC_SECONDS = 24 * 3600
 _DN = re.compile(r"^[^=,\s][^=,]*=[^,]+(,\s*[^=,\s][^=,]*=[^,]+)*$")
 _ATTRIBUTE = re.compile(r"^[A-Za-z][A-Za-z0-9-]{0,63}$")

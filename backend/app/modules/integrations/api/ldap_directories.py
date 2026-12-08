@@ -21,6 +21,7 @@ from app.core.errors import ProblemDetail
 from app.core.recent_auth import RecentAuth
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
+from app.modules.integrations.domain import ldap
 from app.modules.integrations.domain.ldap import Security, Vendor
 from app.modules.integrations.service import ldap_directories as service
 from app.modules.integrations.service.catalogue import manage_permission
@@ -97,7 +98,7 @@ class LdapDirectoryIn(BaseModel):
     user_filter: str | None = Field(default=None, max_length=500)
     department_from: str = Field(default="department", max_length=64)
     site_from: str = Field(default="physicalDeliveryOfficeName", max_length=64)
-    changed_sync_seconds: int = Field(default=1800, ge=300, le=86400)
+    changed_sync_seconds: int = Field(default=ldap.CHANGED_SYNC_SECONDS, ge=300, le=86400)
     full_sync_seconds: int = Field(default=86400, ge=3600, le=7 * 86400)
     enabled: bool = True
 

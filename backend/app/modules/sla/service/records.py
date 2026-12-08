@@ -18,6 +18,7 @@ from app.modules.sla.infra.models import (
     SlaApplication,
     SlaCalendar,
     SlaEscalationRun,
+    SlaPause,
     SlaPolicy,
     SlaTarget,
 )
@@ -35,6 +36,17 @@ class SlaLevelRunView:
     due_at: datetime | None  # None while waiting: held by a pause
     ran_at: datetime | None
     failed_actions: int  # actions that could not be done (REQ-SLA-024 AC3)
+
+
+@dataclass(frozen=True, slots=True)
+class SlaPauseView:
+    """One pause of a target (REQ-SLA-018 AC2): when, why (the status code), and how long."""
+
+    started_at: datetime
+    ended_at: datetime | None
+    cause: str | None
+    business_seconds: int | None  # None while it lasts
+    calendar_seconds: int | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +75,10 @@ class SlaTargetView:
     manual_at: datetime | None
     warned_at: datetime | None = None
     levels: tuple[SlaLevelRunView, ...] = ()
+    # REQ-SLA-018: each pause with its cause, and the calendar time paused (business time is
+    # `paused_seconds`).
+    pauses: tuple[SlaPauseView, ...] = ()
+    paused_calendar_seconds: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +90,10 @@ class SlaRecordView:
     reason: str | None
     applied_at: datetime | None
     targets: tuple[SlaTargetView, ...]
+    # REQ-SLA-008: which source chose the policy (catalog_item, conditions, default).
+    chosen_by: str | None = None
+    # REQ-SLA-031 AC3: the policy version the record's clocks run on.
+    policy_version: int | None = None
 
 
 async def record_sla(session: AsyncSession, record_id: uuid.UUID) -> SlaRecordView:
@@ -116,6 +136,22 @@ async def record_sla(session: AsyncSession, record_id: uuid.UUID) -> SlaRecordVi
                     failed_actions=sum(1 for a in outcome.get("actions", []) if not a.get("ok")),
                 )
             )
+    pauses: dict[uuid.UUID, list[SlaPauseView]] = {}
+    if target_ids:
+        for pause in await session.scalars(
+            select(SlaPause)
+            .where(SlaPause.target_id.in_(target_ids))
+            .order_by(SlaPause.started_at, SlaPause.id)
+        ):
+            pauses.setdefault(pause.target_id, []).append(
+                SlaPauseView(
+                    started_at=pause.started_at,
+                    ended_at=pause.ended_at,
+                    cause=pause.cause,
+                    business_seconds=pause.business_seconds,
+                    calendar_seconds=pause.calendar_seconds,
+                )
+            )
     policy_name = None
     if application is not None and application.policy_id is not None:
         policy_name = await session.scalar(
@@ -145,6 +181,8 @@ async def record_sla(session: AsyncSession, record_id: uuid.UUID) -> SlaRecordVi
             manual_at=row.manual_at,
             warned_at=row.warned_at,
             levels=tuple(runs.get(row.id, ())),
+            pauses=tuple(pauses.get(row.id, ())),
+            paused_calendar_seconds=sum(p.calendar_seconds or 0 for p in pauses.get(row.id, ())),
         )
         for _, row in sorted(latest.items())
     )
@@ -155,6 +193,8 @@ async def record_sla(session: AsyncSession, record_id: uuid.UUID) -> SlaRecordVi
         reason=application.reason if has_sla and application else None,
         applied_at=application.applied_at if has_sla and application else None,
         targets=targets,
+        chosen_by=application.chosen_by if has_sla and application else None,
+        policy_version=application.policy_version if has_sla and application else None,
     )
 
 

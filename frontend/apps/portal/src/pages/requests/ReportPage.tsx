@@ -26,6 +26,7 @@ import { FormCard } from '../FormCard';
 import { FORM_COLUMN } from '../formColumn';
 import { AssetsField } from './AssetsField';
 import { isArticleId, lastSearch, readArticles, searchAsHtml, withRead } from '../knowledge/visit';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 const SUBJECT_MAX = 250;
 
@@ -64,7 +65,11 @@ export function ReportPage() {
     isArticleId(fromArticle) ? searchAsHtml(lastSearch()) : '',
   );
   const linkRead = useLinkReadArticles();
-  const [assetIds, setAssetIds] = useState<string[]>([]);
+  // REQ-PRT-011: from My assets, the asset is filled in (the server checks it is theirs).
+  const [assetIds, setAssetIds] = useState<string[]>(() => {
+    const asset = params.get('asset');
+    return asset === null ? [] : [asset];
+  });
   const hasAssets = useLicence().has('assets');
   const key = useMemo(() => crypto.randomUUID(), []);
   const readKey = useMemo(() => crypto.randomUUID(), []);
@@ -231,17 +236,19 @@ export function ReportPage() {
               </Button>
             }
             primary={
-              <Button
-                type="primary"
-                size="large"
-                htmlType="submit"
-                disabled={!ready}
-                loading={report.isPending || files.sending}
-                aria-describedby={why === null ? undefined : 'portal-report-why'}
-                data-testid="portal-report-send"
-              >
-                {t('portal.report.send')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  type="primary"
+                  size="large"
+                  htmlType="submit"
+                  disabled={!ready}
+                  loading={report.isPending || files.sending}
+                  aria-describedby={why === null ? undefined : 'portal-report-why'}
+                  data-testid="portal-report-send"
+                >
+                  {t('portal.report.send')}
+                </Button>
+              </PreviewLocked>
             }
           />
         </Form>

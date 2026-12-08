@@ -23,6 +23,7 @@ import {
 
 import { FormCard } from '../FormCard';
 import { FORM_COLUMN } from '../formColumn';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 /**
  * A request made from mail that waits for answers (WP-047a S4; REQ-SR-017 AC2): only the item's
@@ -121,15 +122,17 @@ export function CompleteRequestPage() {
             </Form.Item>
           ))}
           <Flex gap={8} align="center" wrap>
-            <Button
-              type="primary"
-              htmlType="submit"
-              loading={complete.isPending}
-              disabled={unanswered.length > 0}
-              data-testid="portal-complete-send"
-            >
-              {t('portal.complete.send')}
-            </Button>
+            <PreviewLocked>
+              <Button
+                type="primary"
+                htmlType="submit"
+                loading={complete.isPending}
+                disabled={unanswered.length > 0}
+                data-testid="portal-complete-send"
+              >
+                {t('portal.complete.send')}
+              </Button>
+            </PreviewLocked>
             {unanswered.length > 0 && (
               <Typography.Text type="secondary">{t('requests.why.answers')}</Typography.Text>
             )}

@@ -38,6 +38,9 @@ async def main(stop: asyncio.Event) -> None:
     if client is None or database is None:
         log.error("fanout_not_configured", needs="SUPPORTX_CENTRIFUGO_* and SUPPORTX_DATABASE_URL")
         return
+    # Before the ops server starts: importing and checking every module's routes is synchronous
+    # and would hold the event loop, so the first /healthz probe could time out (HA smoke runs).
+    registry = load_registry()
     provider, meter = runtime.meter(settings)
     started = asyncio.Event()
     connectivity = Connectivity(give_up_after=settings.worker_give_up_seconds)
@@ -49,7 +52,6 @@ async def main(stop: asyncio.Event) -> None:
     consumer_metrics.bind(meter)
     metrics = FanoutMetrics()
     metrics.bind(meter)
-    registry = load_registry()
     connected = await bus.connect_until_ready(settings, "fanout", connectivity, stop)
     if connected is None:
         await client.aclose()

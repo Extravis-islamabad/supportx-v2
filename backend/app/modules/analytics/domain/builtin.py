@@ -226,6 +226,47 @@ BUILTIN_REPORTS += (
     *_starter_set("release", RELEASES, "releases"),
 )
 
+# Problems (REQ-PRB-073, REQ-RPT-020): how long finding the cause, the known error and the fix
+# take, over the problems raised in the last 180 days (problems move slower than incidents).
+_PROBLEM_180 = {"field": "created_at", "op": "last_n_days", "value": 180}
+
+
+def _problem(code: str, **definition: Any) -> BuiltinReport:  # noqa: ANN401 - definition fields
+    return _of("problem", PROBLEMS, code, **definition)
+
+
+BUILTIN_REPORTS += (
+    _problem(
+        "problems_time_to_root_cause_by_category",
+        filter={"and": [_PROBLEM_180, {"field": "root_cause_found_at", "op": "is_not_null"}]},
+        group_by=[{"field": "root_cause_category"}],
+        measures=["mean_time_to_root_cause", "count"],
+        chart="bar",
+    ),
+    _problem(
+        "problems_steps_by_priority",
+        filter=_PROBLEM_180,
+        group_by=[{"field": "priority"}],
+        measures=["mean_time_to_root_cause", "mean_time_to_known_error", "mean_time_to_resolve"],
+        chart="table",
+    ),
+    _problem(
+        "problems_known_errors_by_category",
+        filter={"field": "known_error_at", "op": "is_not_null"},
+        group_by=[{"field": "root_cause_category"}],
+        measures=["known_error_count", "accepted_count"],
+        order="value_desc",
+        chart="bar",
+    ),
+    _problem(
+        "problems_found_per_month",
+        filter={"field": "created_at", "op": "last_n_days", "value": 365},
+        group_by=[{"field": "created_at", "bucket": "month"}],
+        measures=["count", "resolved_count"],
+        chart="line",
+    ),
+)
+
 # Changes (WP-045d S4c, REQ-CHG-116): the starter set, then where changes stand and how they went,
 # over the changes raised in the last 90 days (a year for the monthly trends).
 _CHANGE_90 = {"field": "created_at", "op": "last_n_days", "value": 90}
@@ -440,22 +481,26 @@ BUILTIN_REPORTS += (
 
 # Survey results (lane C, D-195; lane A's survey engine): who answered, how satisfied, what they
 # said, by survey. Never by person or record: the sources have no such field (migration 0218).
-_SENT_30 = {"field": "sent_at", "op": "last_n_days", "value": 30}
-_ANSWERED_30 = {"field": "answered_at", "op": "last_n_days", "value": 30}
+# Last calendar month: anonymous survey results take whole weeks or wider (D-202) and count only
+# closed weeks (D-203), so "this month" would be empty in its first week.
+_SENT_MONTH = {"field": "sent_at", "op": "last_month"}
+_ANSWERED_MONTH = {"field": "answered_at", "op": "last_month"}
 BUILTIN_REPORTS += (
     _of(
         "survey_invite",
         SURVEYS,
         "survey_response_rate",
-        filter=_SENT_30,
-        group_by=[{"field": "survey"}, {"field": "answered"}],
-        chart="stacked_bar",
+        filter=_SENT_MONTH,
+        # REQ-RPT-018 AC1: answered over sent, per survey.
+        measures=["response_rate", "count"],
+        group_by=[{"field": "survey"}],
+        chart="bar",
     ),
     _of(
         "survey_response",
         SURVEYS,
         "survey_responses_by_level",
-        filter=_ANSWERED_30,
+        filter=_ANSWERED_MONTH,
         group_by=[{"field": "survey_level"}],
         chart="bar",
     ),
@@ -463,9 +508,11 @@ BUILTIN_REPORTS += (
         "survey_answer",
         SURVEYS,
         "survey_answers_by_question",
-        filter=_ANSWERED_30,
-        group_by=[{"field": "survey_question"}, {"field": "survey_answer_value"}],
-        chart="stacked_bar",
+        filter=_ANSWERED_MONTH,
+        # D-210: one grouping on an anonymous survey's results. The answer value names its
+        # survey and question too ("<survey>:<question>:<code>"), so nothing is lost.
+        group_by=[{"field": "survey_answer_value"}],
+        chart="bar",
     ),
 )
 

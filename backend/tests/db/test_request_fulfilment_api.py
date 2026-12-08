@@ -256,12 +256,14 @@ async def test_handover_assigns_links_and_audits(world: World) -> None:
     handed = await _hand(world, a, a.admin, record, give, asset)
     assert handed.status_code == 200, handed.text
     [row] = await world.sql(
-        "SELECT owner_user_id, version FROM assets WHERE tenant_id = $1 AND id = $2",
+        "SELECT a.owner_user_id, a.version, s.category FROM assets a"
+        " JOIN asset_states s ON s.id = a.state_id WHERE a.tenant_id = $1 AND a.id = $2",
         a.tenant,
         uuid.UUID(asset["id"]),
     )
     assert row["owner_user_id"] == a.requester
-    assert row["version"] == asset["version"] + 1
+    # The holder, then the state that follows it (REQ-AST-015: in stock -> in use), each a version.
+    assert (row["version"], row["category"]) == (asset["version"] + 2, "in_use")
     links = await world.sql(
         "SELECT 1 FROM work_item_assets WHERE tenant_id = $1 AND work_item_id = $2"
         " AND asset_id = $3 AND deleted_at IS NULL",

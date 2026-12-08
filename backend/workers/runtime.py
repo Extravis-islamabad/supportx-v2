@@ -11,6 +11,7 @@ from opentelemetry.sdk.metrics import MeterProvider
 from app.core.config import Settings
 from app.core.logging import configure_logging, get_logger
 from app.core.ops_server import OpsServer
+from app.core.telemetry import install_global_meter_provider
 from workers.metrics import METER_NAME, build_meter_provider
 from workers.resilience import WorkerUnrecoverable
 
@@ -27,6 +28,9 @@ def load_settings(service_name: str) -> Settings:
 def meter(settings: Settings) -> tuple[MeterProvider, Meter]:
     """Meter provider for this process, and the events meter."""
     provider = build_meter_provider(settings)
+    # The app modules this worker runs count through the global meter: make it this provider,
+    # so those counters reach the worker's /metrics too (WP-014b; they were silent no-ops).
+    install_global_meter_provider(provider)
     return provider, provider.get_meter(METER_NAME)
 
 

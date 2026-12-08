@@ -25,10 +25,13 @@ const settings = (summaryOn: boolean): AiSettings => ({
   enabled: true,
   disabled_features: summaryOn ? [] : ['conversation_summary'],
   mask_local: false,
+  store_text: true,
   log_retention_days: 30,
   summary_sources: ['description', 'replies', 'public_notes'],
   version: 1,
-  features: [{ code: 'conversation_summary', area: 'summaries', enabled: summaryOn }],
+  features: [
+    { code: 'conversation_summary', area: 'summaries', enabled: summaryOn, input_limit: 24000 },
+  ],
   provider: { name: 'fake', model: 'qwen3-4b', external: false },
 });
 const NONE: AiSummary = {
@@ -37,6 +40,8 @@ const NONE: AiSummary = {
   made_at: null,
   stale: false,
   includes_private: false,
+  checked: true,
+  truncated: false,
   call_id: null,
   version: null,
 };
@@ -46,6 +51,8 @@ const MADE: AiSummary = {
   made_at: '2026-11-04T10:00:00Z',
   stale: true,
   includes_private: false,
+  checked: true,
+  truncated: false,
   call_id: '01900000-0000-7000-8000-00000000c001',
   version: 2,
 };
@@ -74,6 +81,17 @@ function record(summaryOn: boolean, summary: AiSummary, extra = {}) {
 }
 
 describe('the conversation summary card', () => {
+  it('WP-059a S2a: a summary of the newest part, not checked, says both (REQ-AI-017, 022)', async () => {
+    record(true, { ...MADE, stale: false, truncated: true, checked: false });
+    render(<App />);
+    expect((await screen.findByTestId('ai-summary-truncated')).textContent).toBe(
+      'Based on the most recent part',
+    );
+    expect(screen.getByTestId('ai-summary-not-checked').textContent).toBe(
+      'Not checked for harmful content',
+    );
+  });
+
   it('REQ-INC-137: offers to summarise, then shows the answer marked as AI-written', async () => {
     const fake = record(true, NONE, {
       // Streamed (AI-quality PR 2): the words as they come, then the kept summary.
@@ -102,6 +120,25 @@ describe('the conversation summary card', () => {
       'AI can be wrong. Check it before you rely on it.',
     );
     expect(screen.queryByTestId('ai-summary-stale')).toBeNull();
+  });
+
+  it('REQ-AI-013 AC1: the marker names the model, where it runs when known, and when', async () => {
+    record(true, { ...MADE, stale: false, external: true });
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-summary').textContent).toContain(
+        'Written by AI (qwen3-4b, outside your installation)',
+      );
+    });
+  });
+
+  it('REQ-AI-013: a summary by a model no longer running is shown without a guessed place', async () => {
+    record(true, { ...MADE, stale: false, external: null });
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-summary').textContent).toContain('Written by AI (qwen3-4b),');
+    });
+    expect(screen.getByTestId('ai-summary').textContent).not.toContain('installation');
   });
 
   it('AI-quality PR 2: shows progress and a Stop button while the summary is written', async () => {

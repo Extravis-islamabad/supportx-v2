@@ -1,4 +1,4 @@
-import { Spin } from 'antd';
+import { Skeleton } from 'antd';
 import { createBrowserRouter, type RouteObject } from 'react-router';
 
 import { PortalLayout } from './PortalLayout';
@@ -8,7 +8,12 @@ export const routes: RouteObject[] = [
   {
     path: '/',
     element: <PortalLayout />,
-    hydrateFallbackElement: <Spin />,
+    // REQ-PRT-023: the page's shape, not a spinner, while the first route loads.
+    hydrateFallbackElement: (
+      <div style={{ padding: 24 }} aria-busy="true" data-testid="portal-loading">
+        <Skeleton active paragraph={{ rows: 6 }} />
+      </div>
+    ),
     children: [
       {
         index: true,
@@ -19,6 +24,14 @@ export const routes: RouteObject[] = [
         path: 'my-assets',
         handle: { titleKey: 'my_assets.title' },
         lazy: async () => ({ Component: (await import('./pages/MyAssetsPage')).MyAssetsPage }),
+      },
+      {
+        // REQ-PRT-009: every announcement live for the person, on its own page.
+        path: 'announcements',
+        handle: { titleKey: 'announcements.title' },
+        lazy: async () => ({
+          Component: (await import('./pages/announcements/AnnouncementsPage')).AnnouncementsPage,
+        }),
       },
       {
         path: 'account',

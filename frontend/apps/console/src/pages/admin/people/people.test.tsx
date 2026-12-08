@@ -196,6 +196,66 @@ describe('Admin › People', () => {
     );
   });
 
+  it('D-209: "Disable in SupportX now" asks for a reason and sends it with the version', async () => {
+    const fake = routes({
+      'POST /api/v1/users/u-9/block-sign-in': {
+        body: {
+          ...BILAL,
+          sign_in_blocked_at: '2026-12-07T09:00:00Z',
+          sign_in_block_reason_text: 'Laptop stolen',
+          sign_in_block_sessions_pending: true,
+          version: 5,
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByText('Bilal Saleh'));
+    fireEvent.click(await screen.findByTestId('person-block-sign-in'));
+    // No reason, no block: the dialog says why.
+    fireEvent.click(await screen.findByTestId('person-block-sign-in-confirm'));
+    expect(await screen.findByText('Say why you are blocking them.')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('person-block-sign-in-reason'), {
+      target: { value: '  Laptop stolen ' },
+    });
+    fireEvent.click(screen.getByTestId('person-block-sign-in-confirm'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/users/u-9/block-sign-in')).toHaveLength(1);
+    });
+    const [sent] = fake.find('POST', '/api/v1/users/u-9/block-sign-in');
+    expect(sent?.body).toEqual({ reason: 'Laptop stolen' });
+    expect(sent?.headers.get('If-Match')).toBe('"4"');
+  });
+
+  it('D-209: a blocked person shows the block, the sessions still ending, and "allow again"', async () => {
+    const blocked: UserDetail = {
+      ...BILAL,
+      sign_in_blocked_at: '2026-12-07T09:00:00Z',
+      sign_in_blocked_by: null,
+      sign_in_block_reason_text: 'Laptop stolen',
+      sign_in_block_sessions_pending: true,
+    };
+    const fake = routes({
+      'GET /api/v1/users': { body: { items: [blocked], has_more: false, next_cursor: null } },
+      'GET /api/v1/users/u-9': { body: blocked, headers: { ETag: '"4"' } },
+      'POST /api/v1/users/u-9/allow-sign-in': {
+        body: { ...BILAL, sign_in_blocked_at: null, version: 5 },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByText('Bilal Saleh'));
+    const banner = await screen.findByTestId('person-sign-in-blocked');
+    expect(within(banner).getByText('Laptop stolen')).toBeTruthy();
+    expect(screen.getByTestId('person-sign-in-block-pending').textContent).toBe(
+      'Their identity provider sessions are still being ended.',
+    );
+    expect(screen.getByTestId('person-sign-in-blocked-tag').textContent).toBe('Blocked');
+    fireEvent.click(screen.getByTestId('person-allow-sign-in'));
+    fireEvent.click(await confirmButton('Allow sign-in again'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/users/u-9/allow-sign-in')).toHaveLength(1);
+    });
+  });
+
   it('shows import progress and the rows that were not imported, in words', async () => {
     const job: PeopleImport = {
       id: 'imp-1',

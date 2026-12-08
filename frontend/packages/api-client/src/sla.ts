@@ -378,3 +378,168 @@ export function useSlaCalendarOpenRecords(calendarId: string | undefined) {
     meta: { silent: true },
   });
 }
+
+// --- WP-048a S1: breach reasons (REQ-SLA-021), the escalation-message switch (REQ-SLA-026),
+// a site's policies mode (REQ-SLA-007).
+
+export type SlaBreachReason = components['schemas']['SlaBreachReasonOut'];
+export type SlaTenantSettings = components['schemas']['SlaTenantSettingsOut'];
+export type SlaTenantSettingsPatch = components['schemas']['SlaTenantSettingsPatch'];
+export type SlaSiteMode = components['schemas']['SlaSiteModeOut'];
+export type SlaSiteModeCode = SlaSiteMode['mode'];
+
+export function useSlaBreachReasons(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.sla.breachReasons,
+    queryFn: () => call(api.GET('/api/v1/sla/breach-reasons')),
+    enabled,
+  });
+}
+
+export function useSlaBreachReasonAdd() {
+  const refresh = useRefresh();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ labels, key }: { labels: Record<string, string>; key: string }) =>
+      call(
+        api.POST('/api/v1/sla/breach-reasons', {
+          params: { header: { 'Idempotency-Key': key } },
+          body: { labels, enabled: true },
+        }),
+      ),
+    onSuccess: refresh,
+  });
+}
+
+export function useSlaBreachReasonChange() {
+  const refresh = useRefresh();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      id,
+      version,
+      body,
+    }: {
+      id: string;
+      version: number;
+      body: components['schemas']['SlaBreachReasonPatch'];
+    }) =>
+      call(
+        api.PATCH('/api/v1/sla/breach-reasons/{reason_id}', {
+          params: { path: { reason_id: id }, header: ifMatch(version) },
+          body,
+        }),
+      ),
+    onSuccess: refresh,
+  });
+}
+
+/** `silent`: the every-page banner only adapts to the settings, so a failed read shows no toast. */
+export function useSlaTenantSettings(enabled = true, silent = false) {
+  return useQuery({
+    meta: silent ? { silent: true } : undefined,
+    queryKey: queryKeys.sla.tenantSettings,
+    queryFn: () => call(api.GET('/api/v1/sla/settings')),
+    enabled,
+  });
+}
+
+export function useSlaTenantSettingsChange() {
+  const refresh = useRefresh();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ version, body }: { version: number; body: SlaTenantSettingsPatch }) =>
+      call(api.PATCH('/api/v1/sla/settings', { params: { header: ifMatch(version) }, body })),
+    onSuccess: refresh,
+  });
+}
+
+export function useSlaSiteMode(siteId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.sla.site(siteId ?? ''),
+    queryFn: () =>
+      call(api.GET('/api/v1/sla/sites/{site_id}', { params: { path: { site_id: siteId ?? '' } } })),
+    enabled: siteId !== undefined,
+  });
+}
+
+export function useSlaSiteModeChange(siteId: string) {
+  const refresh = useRefresh();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ version, mode }: { version: number; mode: SlaSiteModeCode }) =>
+      call(
+        api.PUT('/api/v1/sla/sites/{site_id}', {
+          params: { path: { site_id: siteId }, header: ifMatch(version) },
+          body: { mode },
+        }),
+      ),
+    onSuccess: refresh,
+  });
+}
+
+/** Say why a record's SLA was breached (REQ-SLA-021), then the caller retries its resolve. */
+export function useGiveBreachReason(
+  base: 'incidents' | 'service-requests' | 'problems' | 'changes',
+) {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ recordId, reasonId }: { recordId: string; reasonId: string }) => {
+      const params = { path: { record_id: recordId } };
+      const body = { reason_id: reasonId };
+      if (base === 'incidents') {
+        return call(api.PUT('/api/v1/incidents/{record_id}/sla/breach-reason', { params, body }));
+      }
+      if (base === 'service-requests') {
+        return call(
+          api.PUT('/api/v1/service-requests/{record_id}/sla/breach-reason', { params, body }),
+        );
+      }
+      if (base === 'problems') {
+        return call(api.PUT('/api/v1/problems/{record_id}/sla/breach-reason', { params, body }));
+      }
+      return call(api.PUT('/api/v1/changes/{record_id}/sla/breach-reason', { params, body }));
+    },
+  });
+}
+
+// --- re-applying a policy (WP-048a S2; REQ-SLA-031) -----------------------------------------
+
+export type SlaReapplyJob = components['schemas']['SlaReapplyJobOut'];
+/** The live message of a re-apply job, on the admin's own channel (IDs only). */
+export const SLA_REAPPLY_CHANGED = 'sla.reapply.changed';
+
+/** Re-apply a policy's current version to its open records on older ones (a background job). */
+export function useSlaReapply(recordType: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ key, policyId }: { key: string; policyId: string }) =>
+      call(
+        api.POST('/api/v1/sla/record-types/{record_type}/policies/{policy_id}/reapply', {
+          params: {
+            path: { record_type: recordType, policy_id: policyId },
+            header: { 'Idempotency-Key': key },
+          },
+          body: {},
+        }),
+      ),
+    onSuccess: (job) => {
+      // Shown at once, then read again: a fast job may have moved on before the screen listens.
+      queryClient.setQueryData(queryKeys.sla.reapplyJob(job.id), job);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sla.reapplyJob(job.id) });
+    },
+  });
+}
+
+/** One re-apply job's counts (refetched on its live message). */
+export function useSlaReapplyJob(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.sla.reapplyJob(id ?? ''),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/sla/reapply-jobs/{job_id}', { params: { path: { job_id: id ?? '' } } }),
+      ),
+    enabled: id !== undefined,
+  });
+}

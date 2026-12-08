@@ -87,6 +87,18 @@ class RecordStateHook(Protocol):
     ) -> RecordState: ...
 
 
+class ReapplyHook(Protocol):
+    """The owning module re-runs the record's SLA with `on_change(..., reapply=True)`.
+
+    It locks the record, stamps the new SLA columns and writes one history entry (REQ-SLA-031
+    AC2). Returns whether the record was re-applied; False when it is closed, trashed or gone.
+    """
+
+    async def __call__(  # noqa: D102 - the protocol's one call, documented on the class
+        self, session: AsyncSession, record_id: uuid.UUID, *, actor: uuid.UUID, now: datetime
+    ) -> bool: ...
+
+
 class ActionsHook(Protocol):
     """The owning module runs a level's actions; one outcome per action, never raising."""
 
@@ -118,6 +130,8 @@ class SlaRecordType:
     # D-140 Q3: only the resolution target (the target date) counts unless the tenant's
     # `full_sla` setting for the type is on; response targets are refused on save while off.
     target_dates_only: bool = False
+    # WP-048a S2 (REQ-SLA-031): re-applying a policy's new version to an open record.
+    reapply: ReapplyHook | None = None
 
 
 _TYPES: dict[str, SlaRecordType] = {}

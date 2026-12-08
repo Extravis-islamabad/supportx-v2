@@ -10,18 +10,24 @@
   `withheld`; `asset_id` is never reported.
 - CMDB values are named for report files in the reader's language; people are the shared "user"
   reference that the screens name themselves (D-180 masking), never named by the CMDB.
+- A CI records export names its custom columns by the fields' names (`cmdb_ci.custom_field`),
+  never "Unknown value", and a multiple choice reads as its choices' names (REQ-AST-004 AC3).
 
 Real PostgreSQL and Valkey on the incident world: every organisation is new (rule 5h).
 """
 
+import io
 import uuid
 from collections import Counter
 from typing import Any
 
 import pytest
+from openpyxl import load_workbook
 from sqlalchemy import func, select
 
 from app.core.tenancy import TenantContext
+from app.modules.analytics.api.routes import STORAGE_STATE
+from app.modules.analytics.service.naming import join_names
 from app.modules.cmdb.infra.models import Ci, Relationship
 from app.modules.cmdb.service.reporting import (
     CI_ENTITY,
@@ -30,14 +36,18 @@ from app.modules.cmdb.service.reporting import (
     RelationshipSource,
 )
 from app.modules.identity_access import subject_for
+from app.shared.labels import plain_label
 from app.shared.reporting import names_resolver, provider_for
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_cmdb_api import _types
 from tests.db.test_cmdb_custom_fields import _field, _role_id
 from tests.db.test_cmdb_custom_fields import _rule as field_rule
 from tests.db.test_cmdb_relationships import _link
-from tests.db.test_incidents_api import Org, World
+from tests.db.test_incidents_api import CONSOLE, Org, World
+from tests.db.test_knowledge_api import _new
+from tests.db.test_report_exports import MemoryStorage, _build
 from tests.db.test_resource_access import _edition, _holding, _made, _rule
+from tooling.db_testing import ThrowawayDatabase
 
 pytestmark = [pytest.mark.db, MODULE_LOOP]
 __all__ = ["module_world", "shared_world"]  # the fixtures, re-used
@@ -191,3 +201,74 @@ async def test_cmdb_values_are_named_and_people_are_never_named_here(world: Worl
     found, _ids = await _source(world, a, a.admin, CI_ENTITY)
     assert found.dimensions["owner_user_id"].reference == "user"
     assert names_resolver("user") is None
+
+
+@pytest.mark.parametrize("language", ["en", "ar"])
+async def test_a_ci_export_names_its_custom_columns_and_multiple_choices(
+    world: World, migrated_db: ThrowawayDatabase, language: str
+) -> None:
+    a = world.a
+    rack = await _field(world, a, "Rack row", None)
+    made = await world.call(
+        "POST",
+        "/custom-fields",
+        a,
+        a.admin,
+        json={
+            "entity": "ci",
+            "field_type": "multi_choice",
+            "labels": {"en": "Roles", "ar": "الأدوار"},
+            "choices": [
+                {"labels": {"en": "Web", "ar": "الويب"}},
+                {"labels": {"en": "Mail", "ar": "البريد"}},
+            ],
+        },
+        headers=_new(),
+    )
+    assert made.status_code == 201, made.text
+    roles = made.json()
+    web, mail = (c["code"] for c in roles["choices"])
+    name = f"Exported server {uuid.uuid4().hex[:6]}"
+    await _made(world, a, name, "server", custom={rack["key"]: "R7", roles["key"]: [web, mail]})
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        resolver = names_resolver(f"{CI_ENTITY}.custom_field")
+        assert resolver is not None
+        named = await resolver(session, (), language, "")
+    assert named[f"custom.{rack['key']}"] == "Rack row"  # no Arabic name: the English one
+    assert named[f"custom.{roles['key']}"] == ("الأدوار" if language == "ar" else "Roles")
+
+    storage = MemoryStorage()
+    setattr(world.app.state, STORAGE_STATE, storage)  # the shared world puts it back
+    columns = ["name", f"custom.{rack['key']}", f"custom.{roles['key']}"]
+    requested = await world.call(
+        "POST",
+        "/reports/exports",
+        a,
+        a.admin,
+        json={
+            "title": "CIs",
+            "format": "xlsx",
+            "content": "records",
+            "language": language,
+            "definition": {
+                "entity": CI_ENTITY,
+                "filter": {"field": "name", "op": "eq", "value": name},
+                "columns": columns,
+            },
+        },
+        headers=CONSOLE,
+    )
+    assert requested.status_code == 202, requested.text
+    await _build(migrated_db, storage, a, requested.json()["id"])
+    data = (
+        await world.call("GET", f"/reports/exports/{requested.json()['id']}/file", a, a.admin)
+    ).content
+    records = load_workbook(io.BytesIO(data)).worksheets[1]
+    rows = [[c.value for c in row] for row in records.iter_rows()]
+    unknown = plain_label("reports.unknown_value", language)
+    assert unknown not in {cell for row in rows for cell in row}
+    at = next(i for i, row in enumerate(rows) if "Rack row" in row)
+    roles_name = "الأدوار" if language == "ar" else "Roles"
+    assert rows[at][1:] == ["Rack row", roles_name]
+    web_name, mail_name = ("الويب", "البريد") if language == "ar" else ("Web", "Mail")
+    assert rows[at + 1 :] == [[name, "R7", join_names([web_name, mail_name])]]

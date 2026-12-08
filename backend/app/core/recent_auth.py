@@ -38,6 +38,9 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "PUT /api/v1/identity/network-rules",
     # Vendor support (WP-057 S4c-1, D-173): granting and extending, and the opt-out.
     "POST /api/v1/identity/vendor-support/grants",
+    # PRT-032 (D-143): starting a preview, and opening it in the portal session.
+    "POST /api/v1/identity/previews",
+    "POST /api/v1/identity/previews/claim",
     "POST /api/v1/identity/vendor-support/grants/{grant_id}/extend",
     "PUT /api/v1/identity/vendor-support/setting",
     # Verified e-mail domains (WP-057 S5d): adding one, vouching for one, removing one.
@@ -66,6 +69,9 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "POST /api/v1/roles",
     "PATCH /api/v1/roles/{role_id}",
     "PUT /api/v1/users/{user_id}/roles/{role_id}",
+    # D-209: blocking a person, and letting them in again.
+    "POST /api/v1/users/{user_id}/block-sign-in",
+    "POST /api/v1/users/{user_id}/allow-sign-in",
     "PUT /api/v1/roles/{role_id}/groups/{group_id}",
     # Who sees which fields (ADR-047, lane B's #499 review): as sensitive as role changes.
     "POST /api/v1/field-access/rules",

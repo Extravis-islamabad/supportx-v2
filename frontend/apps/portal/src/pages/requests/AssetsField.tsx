@@ -1,5 +1,5 @@
 import { Select } from 'antd';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { useAssetPicker } from '@supportx/api-client';
 import { useLabel } from '@supportx/ui';
@@ -24,14 +24,28 @@ export function AssetsField({
 }) {
   const t = useLabel();
   const [opened, setOpened] = useState(false);
-  const picker = useAssetPicker('', forUser, opened);
+  // Loaded when opened, or at once when an asset is already chosen (from My assets, REQ-PRT-011),
+  // so a chosen asset reads as its tag and name, never as an ID (rule 5d).
+  const picker = useAssetPicker('', forUser, opened || value.length > 0);
+  // Only the person's own assets, once known: an ID from an old or pasted link that is not one
+  // of theirs is dropped, and nothing shows while loading, so no ID ever reaches the screen
+  // (rule 5d, lane C's #734 review).
+  const known = useMemo(() => new Set((picker.data ?? []).map((a) => a.id)), [picker.data]);
+  const loaded = picker.data !== undefined;
+  const shown = useMemo(
+    () => (loaded ? value.filter((v) => known.has(v)) : []),
+    [loaded, value, known],
+  );
+  useEffect(() => {
+    if (loaded && shown.length !== value.length) onChange(shown);
+  }, [loaded, shown, value.length, onChange]);
   return (
     <Select
       id={id}
       size="large"
       mode="multiple"
       allowClear
-      value={value}
+      value={shown}
       onChange={onChange}
       onOpenChange={(open) => {
         if (open) setOpened(true);

@@ -99,7 +99,9 @@ def _may_decide(subject: Subject, wtype: WorkItemType, row: WorkItemApproval) ->
         # A staged record's approval (WP-058a s5; the coordinator's and lane B's rule): the person
         # named on it decides it by being named, with no extra permission. The type's approve
         # permission, or approve_any, is for deciding an approval one is not named on.
-        if row.approver_id == subject.user_id:
+        # Only while they may act at all: a deactivated person's subject keeps their id (an
+        # e-mailed link or a reply mail compiles it), so being named is not enough on its own.
+        if row.approver_id == subject.user_id and subject.active:
             return True
         return subject.holds(APPROVE_ANY) or subject.holds(wtype.permission(APPROVE))
     if row.approver_id is None:
@@ -749,8 +751,15 @@ async def reroute_from(
 
 
 async def on_user_status_changed(envelope: EventEnvelope, session: AsyncSession | None) -> None:
-    """A deactivated approver's pending approvals go to the fallback (REQ-SR-023 AC2)."""
-    if session is None or envelope.payload.get("status") != "disabled":
+    """A deactivated approver's pending approvals go to the fallback (REQ-SR-023 AC2).
+
+    So do a blocked approver's, at the block (D-209): they may not decide, so nothing waits on
+    them.
+    """
+    if session is None:
+        return
+    blocked = envelope.event_type == "identity_access.user.sign_in_blocked"
+    if not blocked and envelope.payload.get("status") != "disabled":
         return
     await reroute_from(session, uuid.UUID(str(envelope.payload["user_id"])))
 
@@ -774,7 +783,10 @@ async def reroute_inactive(session: AsyncSession) -> int:
     )
     moved = 0
     for approver in approvers:
-        if approver is not None and not (await person_placement(session, approver)).active:
+        if approver is None:
+            continue
+        placement = await person_placement(session, approver)
+        if not placement.active or placement.sign_in_blocked:  # D-209: a blocked one too
             moved += await reroute_from(session, approver)
     return moved
 
@@ -894,7 +906,7 @@ action_links.register_handler(LINK_ACTION, ApprovalLinkHandler())
 
 APPROVER_LEFT = ConsumerSpec(
     name="work_items__approver_left",
-    event_types=("identity_access.user.status_changed",),
+    event_types=("identity_access.user.status_changed", "identity_access.user.sign_in_blocked"),
     handler=on_user_status_changed,
     when_read_only=Keep("D-201: security, a leaver's approvals move"),
 )

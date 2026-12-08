@@ -9,14 +9,24 @@ import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from '../../App';
 import { consoleApi, fakeSession, problem } from '../../test/api';
+import type { AssetImportPreview } from '@supportx/api-client';
+
 import {
   bulkChanges,
+  chooseField,
   columnText,
   exportColumns,
   failureText,
+  initialMapping,
+  LIST_TOTAL_CAP,
+  mergeMovingText,
+  mergeRefusalText,
+  missingRequired,
   MONEY_COLUMNS,
+  problemColumn,
   problemsCsv,
   reasonText,
+  selectAllOffer,
 } from './batch';
 
 // WP-049b S4b: bulk actions as a job with live progress (REQ-AST-051), merging duplicates with a
@@ -77,6 +87,15 @@ const page = (items: AssetRecord[]) => ({
   parents: {},
   products: {},
 });
+// A file's preview: renamed, extra and reordered headings, one custom field (REQ-AST-053).
+const PREVIEW: AssetImportPreview = {
+  headings: ['Serial number', 'Name', 'Product', 'Notes'],
+  samples: [['SN-1', 'SN-2'], ['Laptop 1'], ['ThinkPad'], []],
+  suggested: ['serial_number', 'name', 'product', ''],
+  fields: ['name', 'product', 'tag', 'serial_number', 'site', 'location'],
+  custom_fields: [{ key: 'branch', labels: { en: 'Branch code', ar: 'رمز الفرع' } }],
+  required: ['name', 'product', 'serial_number'],
+};
 const grant = (key: string) => ({ key, scope: 'all', scopes: ['all'], conditional: false });
 
 function assetsApi({
@@ -203,8 +222,8 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
   });
 
   it('money columns are exported only for those who may see money (D-157)', () => {
-    expect(exportColumns(false).some((c) => MONEY_COLUMNS.includes(c))).toBe(false);
-    expect(exportColumns(true)).toEqual(expect.arrayContaining(MONEY_COLUMNS));
+    expect(exportColumns(false).columns.some((c) => MONEY_COLUMNS.includes(c))).toBe(false);
+    expect(exportColumns(true).columns).toEqual(expect.arrayContaining(MONEY_COLUMNS));
   });
 
   it('a bulk move runs as a job and its progress follows live on the personal channel', async () => {
@@ -234,8 +253,10 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     expect(sent?.body).toEqual({
       action: 'move',
       asset_ids: [ONE.id, TWO.id],
+      all_matching: false,
       changes: { to_state_id: STATE },
     });
+    expect([...(sent?.url.searchParams.keys() ?? [])]).toEqual([]); // picked rows: no list query
     expect(sent?.headers.get('Idempotency-Key')).not.toBeNull();
     await screen.findByTestId('asset-bulk-progress');
     current = job({
@@ -310,6 +331,98 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     });
   });
 
+  it('the merge preview says what moves, in words (R1: loans and bookings)', () => {
+    // English plurals as i18next picks them: `_one` for 1, `_other` otherwise.
+    const plural = ((key: string, params: Record<string, string | number> = {}) => {
+      const words = en as Record<string, string>;
+      const count = params.count;
+      const found =
+        words[key] ??
+        (typeof count === 'number' ? words[`${key}_${count === 1 ? 'one' : 'other'}`] : undefined);
+      return (found ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
+        String(params[name] ?? ''),
+      );
+    }) as never;
+    expect(mergeMovingText(plural, undefined)).toBeNull();
+    expect(mergeMovingText(plural, { loans: 0, bookings: 0 })).toBeNull();
+    expect(mergeMovingText(plural, { loans: 1, bookings: 2 })).toBe(
+      '1 open loan and 2 bookings will move to the asset you keep.',
+    );
+    expect(mergeMovingText(plural, { loans: 1, bookings: 0 })).toBe(
+      '1 open loan will move to the asset you keep.',
+    );
+    expect(mergeMovingText(plural, { loans: 0, bookings: 1 })).toBe(
+      '1 booking will move to the asset you keep.',
+    );
+    const text = mergeRefusalText(
+      t,
+      {
+        code: 'asset_merge_booking_clash',
+        params: {
+          asset: 'AST-1',
+          starts_at: '2026-12-07T09:00:00Z',
+          ends_at: '2026-12-08T09:00:00Z',
+        },
+      },
+      (iso) => `<${iso.slice(0, 10)}>`,
+    );
+    expect(text).toContain('AST-1 is already booked from <2026-12-07> to <2026-12-08>');
+    expect(text).not.toContain('asset_merge');
+    const held = mergeRefusalText(
+      t,
+      { code: 'asset_merge_survivor_held', params: { asset: 'AST-1', holder_kind: 'user' } },
+      String,
+    );
+    expect(held).toContain('AST-1 is already held by someone else');
+    expect(held).not.toContain('user');
+    expect(mergeRefusalText(t, { code: 'asset_merge_no_such_code' }, String)).toBe(
+      en['errors.bad_request'],
+    );
+  });
+
+  it('the merge dialog shows what will move, and a refusal holds the merge back', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fields = [
+      { field: 'name', survivor: 'Laptop 1', merged: 'Laptop 2', side: 'survivor', hidden: false },
+    ];
+    let refusal: { code: string; params: Record<string, string> } | null = null;
+    const fake = assetsApi({
+      routes: {
+        'GET /api/v1/assets/merge-preview': () => ({
+          body: {
+            survivor: ONE,
+            merged: TWO,
+            swapped: false,
+            fields,
+            moving: { loans: 1, bookings: 2 },
+            refusal,
+          },
+        }),
+        'GET /api/v1/procurement/vendors': {
+          body: { items: [], next_cursor: null, has_more: false },
+        },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await pickBoth();
+    fireEvent.click(screen.getByTestId('assets-merge-open'));
+    const moving = await screen.findByTestId('asset-merge-moving');
+    expect(moving.textContent).toBe('1 open loan and 2 bookings will move to the asset you keep.');
+    expect(screen.queryByTestId('asset-merge-refusal')).toBeNull();
+    refusal = {
+      code: 'asset_merge_both_on_loan',
+      params: { asset: 'AST-2', merged: 'AST-1' },
+    };
+    fireEvent.click(screen.getByTestId('asset-merge-swap')); // the other way round: refused
+    const refused = await screen.findByTestId('asset-merge-refusal');
+    expect(refused.textContent).toContain('AST-2 and AST-1 are both on loan');
+    expect(refused.textContent).not.toContain('asset_merge');
+    expect(screen.queryByTestId('asset-merge-moving')).toBeNull();
+    const ok = screen.getByTestId('asset-merge-confirm');
+    expect(ok.hasAttribute('disabled') || ok.getAttribute('aria-disabled') === 'true').toBe(true);
+  });
+
   it('merge needs exactly two assets picked', async () => {
     window.history.pushState({}, '', '/assets');
     const fake = assetsApi();
@@ -380,6 +493,7 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
           status: 201,
           body: { ...checked, status: 'queued', version: 1 },
         },
+        'POST /api/v1/assets/imports/preview': { body: PREVIEW },
         'GET /api/v1/assets/imports': { body: [] },
         [`GET /api/v1/assets/imports/${checked.id}`]: { body: checked },
         [`POST /api/v1/assets/imports/${checked.id}/run`]: {
@@ -395,7 +509,8 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     // The limits are shown before the person picks a file.
     expect(document.body.textContent).toContain('up to 25 MB and 20,000 rows');
     fireEvent.change(input, { target: { files: [new File(['1'], 'assets.csv')] } });
-    fireEvent.click(screen.getByTestId('asset-import-check'));
+    fireEvent.click(screen.getByTestId('asset-import-next'));
+    fireEvent.click(await screen.findByTestId('asset-import-check'));
     await waitFor(() => {
       expect(fake.find('POST', '/api/v1/assets/imports')).toHaveLength(1);
     });
@@ -403,6 +518,13 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     expect(upload?.url.searchParams.get('dry_run')).toBe('true');
     expect(upload?.url.searchParams.get('kind')).toBe('assets');
     expect(upload?.url.searchParams.get('match_on')).toBe('serial_number');
+    // The mapping travels by position, one field per column ('' : not imported).
+    expect(JSON.parse(upload?.url.searchParams.get('mapping') ?? '[]')).toEqual([
+      'serial_number',
+      'name',
+      'product',
+      '',
+    ]);
     expect((await screen.findByTestId('asset-import-would')).textContent).toBe(
       'Would add 1 and update 1. Rows with problems: 1.',
     );
@@ -430,10 +552,11 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     fireEvent.change(await screen.findByTestId('asset-import-file'), {
       target: { files: [huge] },
     });
-    fireEvent.click(screen.getByTestId('asset-import-check'));
+    fireEvent.click(screen.getByTestId('asset-import-next'));
     const shown = await screen.findByTestId('asset-import-problem');
     expect(shown.textContent).toContain('The file is larger than 25 MB.');
     expect(shown.textContent).not.toContain('{{');
+    expect(fake.find('POST', '/api/v1/assets/imports/preview')).toHaveLength(0);
     expect(fake.find('POST', '/api/v1/assets/imports')).toHaveLength(0);
   });
 
@@ -469,6 +592,106 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
     expect(button.hasAttribute('disabled')).toBe(true);
   });
 
+  it('field mapping: the suggestion, names in any language, one heading per field', () => {
+    const preview: AssetImportPreview = {
+      ...PREVIEW,
+      headings: ['S/N', 'Asset tag', 'الموقع', '', 'Notes'],
+      suggested: ['serial_number', '', '', '', ''],
+    };
+    const names = (field: string) =>
+      field === 'location' ? ['Location', 'الموقع'] : [columnText(t, field)];
+    const mapping = initialMapping(preview, names);
+    expect(mapping).toEqual(['serial_number', 'tag', 'location', '', '']);
+    expect(missingRequired(preview, mapping)).toEqual(['name', 'product']);
+    // A field chosen again moves: the column that had it goes back to "Don't import".
+    const moved = chooseField(mapping, 4, 'tag');
+    expect(moved).toEqual(['serial_number', '', 'location', '', 'tag']);
+    expect(chooseField(moved, 4, '')).toEqual(['serial_number', '', 'location', '', '']);
+    // A mapped import's problem names the file's own heading, or the column's position.
+    expect(problemColumn(t, { row: 2, field: 'product', code: 'x', heading: 'Model' })).toBe(
+      'Model',
+    );
+    expect(problemColumn(t, { row: 2, field: 'product', code: 'x', column: 4 })).toBe('Column 4');
+    expect(problemColumn(t, { row: 2, field: 'product', code: 'x' })).toBe('Product');
+  });
+
+  it('match columns: prefilled, required fields block the check, "Don\'t import" skips', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({
+      routes: {
+        'POST /api/v1/assets/imports/preview': {
+          body: {
+            ...PREVIEW,
+            headings: ['Serial number', 'Name', 'Model', 'Notes', ''],
+            samples: [...PREVIEW.samples, ['blank heading']],
+            suggested: ['serial_number', 'name', '', '', ''],
+          },
+        },
+        'GET /api/v1/assets/imports': { body: [] },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('assets-header-actions-more'));
+    fireEvent.click(await screen.findByTestId('assets-import-open'));
+    fireEvent.change(await screen.findByTestId('asset-import-file'), {
+      target: { files: [new File(['1'], 'register.csv')] },
+    });
+    fireEvent.click(screen.getByTestId('asset-import-next'));
+    const step = await screen.findByTestId('asset-import-match-step');
+    const preview = fake.find('POST', '/api/v1/assets/imports/preview')[0];
+    expect(preview?.url.searchParams.get('kind')).toBe('assets');
+    // Headings with their samples; the suggestion is chosen; "Model" names no field yet.
+    expect(step.textContent).toContain('Serial number');
+    expect(step.textContent).toContain('SN-1');
+    expect(screen.getByTestId('asset-import-field-0').textContent).toContain('Serial number');
+    expect(screen.getByTestId('asset-import-field-3').textContent).toContain("Don't import");
+    const missing = screen.getByTestId('asset-import-required-missing');
+    expect(missing.textContent).toContain('Product');
+    expect(missing.textContent).not.toContain('product');
+    expect(screen.getByTestId('asset-import-check').hasAttribute('disabled')).toBe(true);
+    // Each field select is named for its column (keyboard and screen readers).
+    expect(screen.getAllByLabelText('Field for the column Model').length).toBeGreaterThan(0);
+    // A blank heading is named by its position.
+    expect(step.textContent).toContain('Column 5');
+    expect(step.textContent).toContain('blank heading');
+    // No import was made yet.
+    expect(fake.find('POST', '/api/v1/assets/imports')).toHaveLength(0);
+    // Back returns to the file, keeping it.
+    fireEvent.click(screen.getByTestId('asset-import-back'));
+    expect((await screen.findByTestId('asset-import-file-name')).textContent).toBe('register.csv');
+  });
+
+  it('match columns reads right to left in Arabic, with the custom field in Arabic', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({
+      locale: 'ar',
+      routes: {
+        'POST /api/v1/assets/imports/preview': {
+          body: { ...PREVIEW, suggested: ['serial_number', 'name', 'product', 'custom.branch'] },
+        },
+        'GET /api/v1/assets/imports': { body: [] },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('assets-header-actions-more'));
+    fireEvent.click(await screen.findByTestId('assets-import-open'));
+    fireEvent.change(await screen.findByTestId('asset-import-file'), {
+      target: { files: [new File(['1'], 'register.csv')] },
+    });
+    fireEvent.click(screen.getByTestId('asset-import-next'));
+    const step = await screen.findByTestId('asset-import-match-step');
+    await waitFor(() => {
+      expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+    });
+    expect(step.textContent).toContain('العمود في ملفك');
+    expect(screen.getByTestId('asset-import-field-3').textContent).toContain('رمز الفرع');
+    expect(step.textContent).not.toContain('custom.');
+    expect(step.textContent).not.toContain('serial_number');
+    expect(screen.queryByTestId('asset-import-required-missing')).toBeNull();
+  });
+
   it('the import wizard and the bulk dialog read right to left in Arabic and Urdu', async () => {
     for (const locale of ['ar', 'ur'] as const) {
       window.history.pushState({}, '', '/assets');
@@ -483,6 +706,140 @@ describe('console: asset bulk jobs, merges, imports and export (WP-049b S4b)', (
       });
       expect(drawer.textContent).toContain(locale === 'ar' ? 'استيراد من ملف' : 'فائل سے درآمد');
       expect(drawer.textContent).not.toContain('asset_import');
+      unmount();
+      fake.restore();
+    }
+  });
+});
+
+// REQ-AST-051, Release 1: "select all N". Once every row shown is ticked and the list counts more,
+// the bar offers every matching asset; choosing it asks the bulk job for the list's own query
+// (the server resolves the assets as the list shows them). Over the cap the link says the limit
+// and is disabled with the reason.
+describe('console: select all matching assets for a bulk job (REQ-AST-051)', () => {
+  const TYPE = ONE.product_type_id;
+  const counted = (total: number) => ({ ...page([ONE, TWO]), estimated_total: total });
+
+  it('offers all N only when every row shown is ticked and more match', () => {
+    const base = { max: 1000 };
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: 120 })).toEqual({
+      kind: 'offer',
+      count: 120,
+    });
+    expect(selectAllOffer({ ...base, selected: 1, shown: 2, total: 120 }).kind).toBe('none');
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: 2 }).kind).toBe('none');
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: undefined }).kind).toBe('none');
+    expect(selectAllOffer({ ...base, selected: 0, shown: 0, total: 5 }).kind).toBe('none');
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: 1000 }).kind).toBe('offer');
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: 1001 })).toEqual({
+      kind: 'too_many',
+      count: 1001,
+      capped: false,
+    });
+    expect(selectAllOffer({ ...base, selected: 2, shown: 2, total: LIST_TOTAL_CAP })).toEqual({
+      kind: 'too_many',
+      count: LIST_TOTAL_CAP,
+      capped: true,
+    });
+  });
+
+  it('choosing all N sends the list query as a filter job, and Clear selection returns', async () => {
+    window.history.pushState({}, '', `/assets?type=${TYPE}`);
+    const fake = assetsApi({
+      routes: {
+        'GET /api/v1/assets': { body: counted(120) },
+        'POST /api/v1/assets/bulk-jobs': { status: 202, body: job({ action: 'edit', total: 120 }) },
+        [`GET /api/v1/assets/bulk-jobs/${job().id}`]: { body: job({ action: 'edit', total: 120 }) },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await pickBoth();
+    const offer = await screen.findByTestId('assets-select-all-offer');
+    expect(offer.textContent).toContain('Every asset on this page is selected (2).');
+    fireEvent.click(within(offer).getByTestId('assets-select-all'));
+    expect(screen.getByTestId('assets-selected-count').textContent).toBe(
+      'All matching assets are selected (120).',
+    );
+    expect(screen.queryByTestId('assets-select-all-offer')).toBeNull();
+    expect(screen.queryByTestId('assets-merge-open')).toBeNull(); // ticked-row actions step aside
+    // Clear selection drops the whole choice.
+    fireEvent.click(screen.getByTestId('assets-selection-clear'));
+    expect(screen.queryByTestId('assets-selection')).toBeNull();
+    // Again, and this time run a job on all 120.
+    await pickBoth();
+    fireEvent.click(
+      within(await screen.findByTestId('assets-select-all-offer')).getByRole('button'),
+    );
+    fireEvent.click(screen.getByTestId('assets-bulk-open'));
+    const dialog = await screen.findByTestId('asset-bulk-dialog');
+    expect(within(dialog).getByTestId('asset-bulk-chosen').textContent).toContain(
+      'Every asset matching the list: 120.',
+    );
+    fireEvent.change(within(dialog).getByTestId('asset-bulk-location'), {
+      target: { value: 'Shelf 2' },
+    });
+    fireEvent.click(screen.getByTestId('asset-bulk-start'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/assets/bulk-jobs')).toHaveLength(1);
+    });
+    const sent = fake.find('POST', '/api/v1/assets/bulk-jobs')[0];
+    expect(sent?.body).toEqual({
+      action: 'edit',
+      asset_ids: [],
+      all_matching: true,
+      changes: { location: 'Shelf 2' },
+    });
+    // The list's own query, as the list sends it: here the tree node.
+    expect(sent?.url.searchParams.get('product_type')).toBe(TYPE);
+    expect(sent?.headers.get('Idempotency-Key')).not.toBeNull();
+    await screen.findByTestId('asset-bulk-progress');
+  });
+
+  it('over the cap the link says the limit and is disabled with the reason', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({ routes: { 'GET /api/v1/assets': { body: counted(1500) } } });
+    restore = fake.restore;
+    render(<App />);
+    await pickBoth();
+    const offer = await screen.findByTestId('assets-select-all-offer');
+    const link = within(offer).getByTestId('assets-select-all');
+    expect(link.textContent).toBe('Select all matching assets (at most 1000)');
+    expect(link.hasAttribute('disabled')).toBe(true);
+    const why = within(offer).getByTestId('assets-select-all-why');
+    expect(link.getAttribute('aria-describedby')).toBe(why.id);
+    expect(why.textContent).toContain('1500 assets match, and one change takes at most 1000.');
+    fireEvent.click(link);
+    expect(screen.getByTestId('assets-selected-count').textContent).toBe('2 selected');
+  });
+
+  it('a page not fully ticked is not offered all N', async () => {
+    window.history.pushState({}, '', '/assets');
+    const fake = assetsApi({ routes: { 'GET /api/v1/assets': { body: counted(120) } } });
+    restore = fake.restore;
+    render(<App />);
+    const row = (await screen.findByTestId(`asset-row-${ONE.id}`)).closest('tr');
+    if (row === null) throw new Error('no row');
+    fireEvent.click(within(row).getByRole('checkbox'));
+    await screen.findByTestId('assets-selection');
+    expect(screen.queryByTestId('assets-select-all-offer')).toBeNull();
+  });
+
+  it('the offer reads right to left in Arabic and Urdu, in words', async () => {
+    for (const locale of ['ar', 'ur'] as const) {
+      window.history.pushState({}, '', '/assets');
+      const fake = assetsApi({ locale, routes: { 'GET /api/v1/assets': { body: counted(120) } } });
+      restore = fake.restore;
+      const { unmount } = render(<App />);
+      await pickBoth();
+      const offer = await screen.findByTestId('assets-select-all-offer');
+      await waitFor(() => {
+        expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+      });
+      expect(offer.textContent).toContain(
+        locale === 'ar' ? 'تحديد كل الأصول المطابقة' : 'تمام مماثل اثاثے منتخب کریں',
+      );
+      expect(offer.textContent).not.toContain('assets.bulk');
       unmount();
       fake.restore();
     }

@@ -421,6 +421,13 @@ export const en = {
   'people.managed_by_directory':
     'Name, address, job, phone, site, department and manager come from the directory. Change them there; VIP, language and notes stay yours.',
   'people.not_signed_in_yet': 'Not signed in yet',
+  'people.preview.explain':
+    'The portal opens in a new tab, signed in as you, showing what this person is offered. Nothing can be changed, and it ends on its own after a few minutes.',
+  'people.preview.open': 'Open the preview',
+  'people.preview.start': 'Preview the portal as this person',
+  'people.preview.start_again':
+    'This link was already used. Close this and start the preview again.',
+  'people.preview.title': 'Preview the portal as {{name}}',
   'people.reactivate': 'Reactivate',
   'people.reactivate.explain':
     'Keep the roles and groups that are still right. Anything you untick is removed.',
@@ -436,6 +443,21 @@ export const en = {
   'people.reset_mfa_explain':
     'Check who is asking first. Their authenticator app and recovery codes stop working; they set it up again at their next sign-in and get an e-mail about it.',
   'people.sign_in': 'Sign-in',
+  'people.sign_in_block.action': 'Disable in SupportX now',
+  'people.sign_in_block.allow': 'Allow sign-in again',
+  'people.sign_in_block.allow_confirm': 'Allow {{name}} to sign in again?',
+  'people.sign_in_block.allow_explain':
+    "Only SupportX's block is lifted. The directory's own state, revoked API keys and used links stay as they are.",
+  'people.sign_in_block.blocked': 'Blocked in SupportX since {{time}}',
+  'people.sign_in_block.by': 'Blocked by',
+  'people.sign_in_block.explain':
+    'They can no longer sign in or do anything here, whatever the directory says. Their sessions end, their API keys are revoked, their emailed links stop working and their pending approvals go to the administrators. Service accounts they answer for stop until you allow sign-in again or give them another owner.',
+  'people.sign_in_block.pending': 'Their identity provider sessions are still being ended.',
+  'people.sign_in_block.reason': 'Reason',
+  'people.sign_in_block.reason_help': 'Shown to administrators and kept in the audit log.',
+  'people.sign_in_block.reason_required': 'Say why you are blocking them.',
+  'people.sign_in_block.tag': 'Blocked',
+  'people.sign_in_block.title': 'Disable {{name}} in SupportX now?',
   'people.tab.access': 'Access',
   'people.tab.cost': 'Cost per hour',
   'people.tab.details': 'Details',
@@ -576,6 +598,9 @@ export const en = {
   'people_erasure.record_type_of.announcement': 'Announcement',
   'people_erasure.record_type_of.asset': 'Asset',
   'people_erasure.record_type_of.ci': 'Configuration item',
+  'people_erasure.record_type_of.ci_baseline': 'Configuration item baseline',
+  'people_erasure.record_type_of.ci_baseline_snapshot':
+    'Configuration item, as a baseline saved it',
   'people_erasure.record_type_of.ci_business_view': 'Business view',
   'people_erasure.record_type_of.ci_version': 'Configuration item, earlier version',
   'people_erasure.record_type_of.file': 'File',
@@ -752,6 +777,9 @@ export const en = {
   'permission.changes.emergency_override': 'Override the approval of a change in an emergency',
   'permission.changes.emergency_override.description':
     'Keep a change going that was sent back for approval, with a reason. It is audited, and the change then needs its review before closing.',
+  'permission.changes.manage_automation': 'Manage change automation',
+  'permission.changes.manage_automation.description':
+    'Add, change, order and switch on the business rules, routing, triggers and transition settings of changes only.',
   'permission.changes.manage_boards': 'Manage change advisory boards',
   'permission.changes.manage_boards.description':
     'Add, change and remove the boards that review changes, and who sits on them.',
@@ -867,6 +895,9 @@ export const en = {
   'permission.incidents.edit_due_dates': 'Set due dates by hand',
   'permission.incidents.edit_due_dates.description':
     "Set or clear an incident's response or resolution due date by hand, with a reason. The date then stays until cleared.",
+  'permission.incidents.manage_automation': 'Manage incident automation',
+  'permission.incidents.manage_automation.description':
+    'Add, change, order and switch on the business rules, routing, triggers and transition settings of incidents only.',
   'permission.incidents.manage_followers': 'Manage followers',
   'permission.incidents.manage_followers.description':
     'Add other people as followers of incidents and remove them.',
@@ -980,6 +1011,9 @@ export const en = {
     "Change a problem's target date instead of its policy.",
   'permission.problems.edit_solution': 'Edit problem solutions',
   'permission.problems.edit_solution.description': 'Change the workaround of problems.',
+  'permission.problems.manage_automation': 'Manage problem automation',
+  'permission.problems.manage_automation.description':
+    'Add, change, order and switch on the business rules, routing, triggers and transition settings of problems only.',
   'permission.problems.manage_followers': 'Manage followers of problems',
   'permission.problems.manage_followers.description':
     'Add and remove the people who follow a problem.',
@@ -1078,6 +1112,9 @@ export const en = {
     'Send reports by e-mail on a schedule to people and groups; each gets only what they may see.',
   'permission.reports.view': 'View reports',
   'permission.reports.view.description': 'Open reports and dashboards.',
+  'permission.reports.view_people_measures': 'See per-person measures',
+  'permission.reports.view_people_measures.description':
+    "See SLA, response and resolution figures for each named person (technician scorecards). Group scope: the records of the user's own groups. Everyone always sees their own.",
   'permission.requests.add_note': 'Add private notes on requests',
   'permission.requests.add_note.description': 'Write staff-only notes on service requests.',
   'permission.requests.approve': 'Approve service requests',
@@ -1102,6 +1139,9 @@ export const en = {
   'permission.requests.edit_due_dates': 'Set request due dates by hand',
   'permission.requests.edit_due_dates.description':
     "Set or clear a service request's response or fulfilment due time by hand, with a reason. It then stays until cleared.",
+  'permission.requests.manage_automation': 'Manage request automation',
+  'permission.requests.manage_automation.description':
+    'Add, change, order and switch on the business rules, routing, triggers and transition settings of service requests only.',
   'permission.requests.manage_delegations': "Manage others' approval delegations",
   'permission.requests.manage_delegations.description':
     'Set, change or end an approval delegation for someone else. Anyone may manage their own.',
@@ -1160,6 +1200,9 @@ export const en = {
   'permission.users.manage_cost_rates': 'Manage cost rates',
   'permission.users.manage_cost_rates.description':
     'Set, change and remove what each person costs per hour.',
+  'permission.users.preview': 'Preview the portal as a person',
+  'permission.users.preview.description':
+    'See what a person is offered in the portal, read-only and for a limited time; never anyone with more rights.',
   // Authorization (WP-016)
   'permission.users.view': 'View users',
   'permission.users.view.description': 'See the people in the organisation and their details.',
@@ -1252,6 +1295,7 @@ export const en = {
   'profile.time_zone_help': 'Used to show dates and times, e.g. Asia/Dubai.',
   'profile.title': 'My profile',
   'profile.who': 'You',
+  'readiness_check.database_locale': 'Database text locale',
   'readiness_check.event_consumers': 'Event processing',
   'readiness_check.malware_signatures': 'Virus signatures',
   'readiness_check.nats': 'Message bus',
@@ -1299,6 +1343,7 @@ export const en = {
   'resource_access_criterion.owner_group_ids': 'Owner groups',
   'resource_access_criterion.product_type_ids': 'Product types (and their subtypes)',
   'resource_access_criterion.site_ids': 'Sites',
+  'resource_access_criterion.state_ids': 'States',
   'resource_access_criterion.type_ids': 'CI types (and their subtypes)',
   'resource_access_resource.asset': 'Assets',
   'resource_access_resource.ci': 'Configuration items',
@@ -1557,6 +1602,7 @@ export const en = {
   'security.overview.no_key': 'No data key yet',
   'security.overview.open': 'Open {{area}}',
   'security.overview.owners_hint': 'Need a new owner: {{n}}',
+  'security.overview.recent_events': 'See recent security events in the audit log',
   'security.overview.recommendations_note':
     'These are recommendations. Nothing here changes a setting by itself.',
   'security.overview.region': 'Data region',
@@ -1749,8 +1795,10 @@ export const en = {
   'security_area.sign_in': 'Single sign-on',
   'security_area.sign_in_events': 'Sign-in activity',
   'security_area.vendor_support': 'Vendor support',
+  'security_flag.admins_not_enrolled':
+    'Administrators and auditors who have not set up multi-factor sign-in yet: {{count}}',
   'security_flag.admins_without_mfa':
-    'Tenant administrators can sign in without multi-factor sign-in.',
+    'Multi-factor sign-in is not required for an administrator or auditor role, so they may sign in with a password alone.',
   'security_flag.api_open_network': 'API keys work from any network address.',
   'security_flag.console_idle_long':
     'Console sessions stay signed in for over an hour without activity.',

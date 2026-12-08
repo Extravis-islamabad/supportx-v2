@@ -70,6 +70,8 @@ const SETTINGS_ROW: SlaSettings = {
   priority_rule: 'recalculate',
   reopen_rule: 'resume',
   full_sla: false,
+  item_policy_wins: true,
+  merge_takes_strictest: false,
   version: 3,
 };
 const ROUTES = {
@@ -185,6 +187,9 @@ describe('Admin › SLA › Policies', () => {
       name: 'Key requesters',
       enabled: true,
       targets: [{ kind: 'resolution', priority: 'p1', amount: 2, unit: 'hours', source: 'site' }],
+      // WP-048a S1: tenant-wide (no sites) and the record type's approval default (REQ-SLA-007, -017).
+      site_ids: [],
+      approval_pauses: null,
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
@@ -316,5 +321,93 @@ describe('Admin › SLA › Settings', () => {
     const sent = fake.find('PATCH', SETTINGS)[0];
     expect(sent?.body).toEqual({ warning_percent: 80 });
     expect(sent?.headers.get('If-Match')).toBe('"3"');
+  });
+
+  it('REQ-SLA-030: turns on "merging takes the earlier due date" through the save bar', async () => {
+    window.history.pushState({}, '', '/admin/sla/settings');
+    const fake = api({
+      me: ADMIN,
+      routes: { ...ROUTES, [`PATCH ${SETTINGS}`]: { body: { ...SETTINGS_ROW, version: 4 } } },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sla-settings-merge-strictest'));
+    fireEvent.click(await screen.findByTestId('settings-save'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', SETTINGS)).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', SETTINGS)[0]?.body).toEqual({ merge_takes_strictest: true });
+  });
+
+  it("REQ-SLA-008: lets conditions win over the catalog item's SLA for requests", async () => {
+    window.history.pushState({}, '', '/admin/sla/settings');
+    const REQUESTS = '/api/v1/sla/record-types/service_request/settings';
+    const row = { ...SETTINGS_ROW, record_type: 'service_request', version: 2 };
+    const fake = api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`GET ${REQUESTS}`]: { body: row },
+        [`PATCH ${REQUESTS}`]: { body: { ...row, item_policy_wins: false, version: 3 } },
+      },
+    });
+    render(<App />);
+    const toggle = await screen.findByTestId('sla-item-policy-wins');
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByLabelText("The catalog item's SLA wins over conditions")).toBe(toggle);
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(fake.find('PATCH', REQUESTS)).toHaveLength(1);
+    });
+    const sent = fake.find('PATCH', REQUESTS)[0];
+    expect(sent?.body).toEqual({ item_policy_wins: false });
+    expect(sent?.headers.get('If-Match')).toBe('"2"');
+  });
+});
+
+describe('Admin › SLA › Policies › re-apply (REQ-SLA-031)', () => {
+  afterEach(() => {
+    restore();
+  });
+
+  it('opens the linked policy and re-applies its version to open records', async () => {
+    window.history.pushState({}, '', '/admin/sla/policies?type=incident&policy=pol-vip');
+    const job = {
+      id: 'job-1',
+      record_type: 'incident',
+      policy_id: 'pol-vip',
+      policy_version: 4,
+      status: 'done',
+      total: 3,
+      processed: 3,
+      done_count: 2,
+      skipped_count: 1,
+      created_at: '2026-12-05T10:00:00Z',
+      finished_at: '2026-12-05T10:00:05Z',
+      version: 3,
+    };
+    const REAPPLY = `${POLICIES}/pol-vip/reapply`;
+    const fake = api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`POST ${REAPPLY}`]: { status: 202, body: job },
+        'GET /api/v1/sla/reapply-jobs/job-1': { body: job },
+      },
+    });
+    render(<App />);
+    const editor = await screen.findByTestId('sla-policy-editor');
+    fireEvent.click(within(editor).getByTestId('sla-reapply-start'));
+    expect(await screen.findByText('Re-apply this version to open records?')).toBeDefined();
+    // The card's button, then the dialog's (opened last).
+    const [, inDialog] = screen.getAllByRole('button', { name: 'Re-apply to open records' });
+    if (inDialog === undefined) throw new Error('the confirmation has no button');
+    fireEvent.click(inDialog);
+    await waitFor(() => {
+      expect(fake.find('POST', REAPPLY)).toHaveLength(1);
+    });
+    expect(fake.find('POST', REAPPLY)[0]?.headers.get('Idempotency-Key')).toBeTruthy();
+    expect((await screen.findByTestId('sla-reapply-job')).textContent).toContain(
+      'Done: 2 of 3 re-applied, 1 closed since and skipped.',
+    );
   });
 });

@@ -368,7 +368,7 @@ export function ReportSettingsButton() {
           >
             <Form.Item name="week_start" label={t('reports.week_start')}>
               <Select
-                options={(['monday', 'sunday'] as const).map((d) => ({
+                options={(['monday', 'sunday', 'saturday'] as const).map((d) => ({
                   value: d,
                   label: t(`report_week_start.${d}`),
                 }))}

@@ -628,6 +628,25 @@ class KeycloakAdmin:
         """End every Keycloak session of a person (REQ-SEC-031); unknown is fine."""
         await self._call("POST", f"/users/{user_id}/logout", missing_ok=True)
 
+    async def revoke_offline_sessions(self, user_id: str) -> int:
+        """Revoke a person's consents, and with them every offline token (D-209); unknown is fine.
+
+        Keycloak keeps an offline token's grant as a consent on its client; deleting the consent
+        (`DELETE /users/{id}/consents/{client}`) ends that client's offline sessions. Returns how
+        many clients had one. SupportX's own clients ask for no offline access today: this is
+        so that nothing issued another way (a mobile build, a later client) outlives a block.
+        """
+        user = quote(user_id, safe="")
+        found = await self._json("GET", f"/users/{user}/consents", missing_ok=True)
+        clients = [
+            str(c["clientId"]) for c in (found or []) if isinstance(c, dict) and c.get("clientId")
+        ]
+        for client in clients:
+            await self._call(
+                "DELETE", f"/users/{user}/consents/{quote(client, safe='')}", missing_ok=True
+            )
+        return len(clients)
+
     async def end_session(self, session_id: str) -> bool:
         """End one Keycloak session by its ID (ADR-051); False if it was already gone.
 

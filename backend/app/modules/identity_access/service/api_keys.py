@@ -324,6 +324,47 @@ async def revoke_key(
     return row
 
 
+async def revoke_owner_keys(
+    session: AsyncSession,
+    actor_id: uuid.UUID | None,
+    facts: RequestFacts,
+    owner_id: uuid.UUID,
+    now: datetime,
+) -> int:
+    """Revoke every live key of one owner at once (D-209: the owner was blocked from signing in).
+
+    Each revoked key is audited and announced as one revoked by hand; lifting the block never
+    brings a key back. Returns how many were revoked.
+    """
+    rows = list(
+        await session.scalars(
+            select(ApiKey)
+            .where(
+                ApiKey.owner_id == owner_id,
+                ApiKey.revoked_at.is_(None),
+                ApiKey.deleted_at.is_(None),
+            )
+            .with_for_update()
+        )
+    )
+    for row in rows:
+        row.revoked_at = now
+        row.revoked_by = actor_id
+        row.version += 1
+    await session.flush()
+    for row in rows:
+        await record(
+            session,
+            action_code="api_key.revoked",
+            facts=facts,
+            object_type="api_key",
+            object_id=row.id,
+            details={"name": row.name, "reason": "owner_sign_in_blocked"},
+        )
+        await _changed(session, row, "revoked")
+    return len(rows)
+
+
 async def _changed(
     session: AsyncSession, row: ApiKey, change: Literal["created", "revoked"]
 ) -> None:

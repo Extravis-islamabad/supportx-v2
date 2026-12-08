@@ -25,7 +25,7 @@ from app.modules.identity_access.infra.keycloak_admin import (
     IdentityAdminUnavailable,
 )
 from app.modules.identity_access.infra.models import User
-from app.modules.identity_access.service import mfa
+from app.modules.identity_access.service import mfa, previews
 
 router = APIRouter(prefix="/account", tags=["account"])
 SignedIn = Annotated[Any, Depends(require_signed_in())]  # the module's Subject
@@ -47,6 +47,13 @@ class SignInOut(BaseModel):
     method: Literal["password", "single_sign_on"]
 
 
+class AdminPreviewOut(BaseModel):
+    """When an admin previewed the portal as you (never who: the notice says an admin did)."""
+
+    started_at: datetime
+    ended_at: datetime | None
+
+
 class AccountSecurityOut(BaseModel):
     """How the person signs in, and their recent sign-ins."""
 
@@ -61,6 +68,11 @@ class AccountSecurityOut(BaseModel):
     details_available: bool = Field(
         description="False when the sign-in service could not be asked (shown, not an error)."
     )
+    admin_previews: list[AdminPreviewOut] = Field(
+        default_factory=list,
+        description="An admin previewed your view (PRT-032, D-143): the last 30 days, newest "
+        "first; empty when the tenant turned the notice off.",
+    )
 
 
 def _admin(request: Request) -> IdentityAdmin | None:
@@ -74,7 +86,11 @@ async def my_security(
     """The signed-in person's own sign-in methods and recent sign-ins."""
     status = await mfa.status_of(session, subject.user_id)
     person = await session.get(User, subject.user_id)
+    seen = await previews.of_person(session, subject.user_id, datetime.now(UTC))
     found = AccountSecurityOut(
+        admin_previews=[
+            AdminPreviewOut(started_at=p.started_at, ended_at=p.ended_at) for p in seen
+        ],
         has_password=True,
         mfa_mode=status.mode,
         mfa_enrolled=status.enrolled,

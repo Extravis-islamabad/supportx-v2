@@ -50,6 +50,7 @@ import {
 import { PortalStatusTag } from '../requests/PortalStatusTag';
 import { RequestConversation } from './RequestConversation';
 import { moneyText, periodText } from '../catalog/price';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 /**
  * One service request as its requester sees it (WP-030 D9; REQ-SR-051, -061, -062): the plain
@@ -121,11 +122,12 @@ export function ServiceRequestPage() {
   const decided = (approvals.data?.items ?? []).filter((a) => a.state !== 'pending');
   const waitingOn = (approvals.data?.items ?? [])
     .filter((a) => a.state === 'pending')
-    .map((a) =>
-      a.approver_id === null
-        ? t('portal.next.approval_admins')
-        : (approvals.data?.people[a.approver_id]?.display_name ?? ''),
-    )
+    .map((a) => {
+      if (a.approver_id === null) return t('portal.next.approval_admins');
+      const name = approvals.data?.people[a.approver_id]?.display_name ?? '';
+      // REQ-PRT-006 AC1: the requester's manager is named as such.
+      return a.origin === 'manager' && name !== '' ? t('portal.next.your_manager', { name }) : name;
+    })
     .filter((name) => name !== '');
   return (
     <Flex vertical gap={16}>
@@ -142,13 +144,19 @@ export function ServiceRequestPage() {
                   {t('portal.next.waiting_for', { names: listFormat(waitingOn, 'conjunction') })}
                 </Typography.Text>
               )}
-              {r.resolution_due_at != null && (
+              {/* AC2: the delivery the item's SLA promises; else the record's due time. */}
+              {(r.expected_delivery_at ?? r.resolution_due_at) != null && (
                 <Typography.Text data-testid="portal-next-due">
-                  {t('portal.next.expected', { date: format(r.resolution_due_at) })}
+                  {t('portal.next.expected', {
+                    date: format(r.expected_delivery_at ?? r.resolution_due_at ?? ''),
+                  })}
                 </Typography.Text>
               )}
               <Typography.Text>{t('portal.next.follow')}</Typography.Text>
               <Flex gap={8} wrap>
+                <Link to={`/service-requests/${r.id}`} data-testid="portal-next-view">
+                  {t('portal.next.view')}
+                </Link>
                 <Link to="/catalog" data-testid="portal-next-another">
                   {t('portal.next.another')}
                 </Link>
@@ -220,39 +228,45 @@ export function ServiceRequestPage() {
             </Flex>
           ) : (
             <Flex gap={8} wrap>
-              <Button
-                type="primary"
-                loading={answer.isPending}
-                onClick={() => {
-                  answer.mutate({ confirmed: true }, { onError: reportError });
-                }}
-                data-testid="portal-receipt-confirm"
-              >
-                {t('portal.service_requests.received_yes')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setNotDone(true);
-                }}
-                data-testid="portal-receipt-reject"
-              >
-                {t('portal.service_requests.received_no')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  type="primary"
+                  loading={answer.isPending}
+                  onClick={() => {
+                    answer.mutate({ confirmed: true }, { onError: reportError });
+                  }}
+                  data-testid="portal-receipt-confirm"
+                >
+                  {t('portal.service_requests.received_yes')}
+                </Button>
+              </PreviewLocked>
+              <PreviewLocked>
+                <Button
+                  onClick={() => {
+                    setNotDone(true);
+                  }}
+                  data-testid="portal-receipt-reject"
+                >
+                  {t('portal.service_requests.received_no')}
+                </Button>
+              </PreviewLocked>
             </Flex>
           )}
         </Card>
       )}
       {r.approval_status === 'pending' && mine && (
-        <Button
-          // Its own width, not the column's (QA6-SR-04).
-          style={{ alignSelf: 'flex-start' }}
-          onClick={() => {
-            setAsking(true);
-          }}
-          data-testid="portal-withdraw"
-        >
-          {t('requests.withdraw')}
-        </Button>
+        <PreviewLocked>
+          <Button
+            // Its own width, not the column's (QA6-SR-04).
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => {
+              setAsking(true);
+            }}
+            data-testid="portal-withdraw"
+          >
+            {t('requests.withdraw')}
+          </Button>
+        </PreviewLocked>
       )}
       <Modal
         open={asking}

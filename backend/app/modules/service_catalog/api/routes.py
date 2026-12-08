@@ -20,7 +20,7 @@ POST   /api/v1/catalog/starter/publish         choose their group and publish th
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,7 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import require_signed_in
 from app.core.database import TenantSession
-from app.core.errors import PermissionDenied
+from app.core.errors import NotFound, PermissionDenied
 from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import Subject
 from app.modules.organization import base_currency
@@ -49,10 +49,17 @@ from app.modules.service_catalog.domain.items import (
     TaskOwnerKind,
 )
 from app.modules.service_catalog.domain.pricing import ChargeTo, PricePeriod
-from app.modules.service_catalog.infra.models import CatalogSettings, ServiceCategory
+from app.modules.service_catalog.infra.models import CatalogItem, CatalogSettings, ServiceCategory
+from app.modules.service_catalog.service import (
+    audience_rules,
+    audiences,
+    categories,
+    search,
+    settings,
+    starter,
+)
 from app.modules.service_catalog.service import catalog as service
-from app.modules.service_catalog.service import categories, search, settings, starter
-from app.modules.service_catalog.service.common import is_staff
+from app.modules.service_catalog.service.common import MANAGE, is_staff
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
@@ -66,6 +73,10 @@ router = APIRouter(
 )
 
 # Any in the models below: a question's default is a JSON value of the question's own kind.
+
+
+# REQ-CAT-022: what happens to a request over the item's limit.
+OverLimit = Literal["refuse", "extra_approval"]
 
 
 class QuestionIO(BaseModel):
@@ -343,6 +354,11 @@ class CatalogItemIn(BaseModel):
     # WP-047a S1: REQ-SR-014 (Professional: `catalog`) and REQ-SR-015.
     max_quantity: int | None = Field(default=None, ge=1, le=10_000)
     asks_needed_by: bool | None = None
+    # REQ-CAT-022: at most this many requests per person in so many days, and what happens over
+    # it; send all three together (all null removes the limit).
+    request_limit: int | None = Field(default=None, ge=1, le=100)
+    request_limit_days: int | None = Field(default=None, ge=1, le=3650)
+    over_limit: OverLimit | None = None
     # WP-047b S1 (REQ-CAT-020, -021; Professional): base currency only (D-164).
     price: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
     price_period: PricePeriod | None = None
@@ -420,6 +436,11 @@ class CatalogItemOut(BaseModel):
         default=None, description="The most one request may ask for; null: no quantity asked."
     )
     asks_needed_by: bool = False
+    request_limit: int | None = Field(
+        default=None, description="At most this many requests per person (REQ-CAT-022)."
+    )
+    request_limit_days: int | None = None
+    over_limit: OverLimit | None = None
     # WP-047b S1: to staff, and to requesters only when the tenant shows prices (D-184).
     price: Decimal | None = None
     price_period: PricePeriod = PricePeriod.ONCE
@@ -979,3 +1000,121 @@ async def publish_starter(
 
 
 __all__ = ["router"]
+
+
+# --- who may see and request an item or a category (REQ-CAT-015) --------------------------------
+
+AudienceEffect = Literal["include", "exclude"]
+AudiencePrincipal = Literal["site", "department", "group", "role", "user"]
+
+
+class AudienceRuleIn(BaseModel):
+    """One rule: include or exclude a site, department, group, role or person."""
+
+    model_config = ConfigDict(extra="forbid")
+    effect: AudienceEffect
+    principal_kind: AudiencePrincipal
+    principal_id: uuid.UUID
+
+
+class AudienceIn(BaseModel):
+    """The whole list, replacing the current one (at most 200)."""
+
+    model_config = ConfigDict(extra="forbid")
+    rules: list[AudienceRuleIn] = Field(max_length=200)
+
+
+class AudienceRuleOut(BaseModel):
+    """A rule as the editor shows it; `available` is false when its principal is gone since."""
+
+    effect: AudienceEffect
+    principal_kind: AudiencePrincipal
+    principal_id: str
+    available: bool
+
+
+class AudienceOut(BaseModel):
+    """Who may see and request it: no include rule means everyone."""
+
+    rules: list[AudienceRuleOut]
+    version: int
+
+
+async def _audience_out(session: AsyncSession, rules: list[Any], version: int) -> AudienceOut:
+    live = await audience_rules.live_principals(session, rules)
+    return AudienceOut(
+        rules=[
+            AudienceRuleOut(
+                effect=r.effect,
+                principal_kind=r.principal_kind,
+                principal_id=str(r.principal_id),
+                available=(r.principal_kind, r.principal_id) in live,
+            )
+            for r in rules
+        ],
+        version=version,
+    )
+
+
+def _target_route(kind: str, path: str, audit_action: str, object_type: str) -> None:
+    """GET and PUT of one target kind's audience (items and categories alike)."""
+
+    @router.get(f"{path}/audience", summary=f"Who may see and request this {object_type}")
+    async def get_audience(
+        target_id: uuid.UUID, session: TenantSession, subject: SignedIn, response: Response
+    ) -> AudienceOut:
+        """Its rules (`catalog_items.manage`)."""
+        if not subject.holds(MANAGE):
+            raise PermissionDenied(params={"permission": MANAGE})
+        model = CatalogItem if kind == audiences.ITEM else ServiceCategory
+        target = await session.get(model, target_id)
+        if target is None or target.deleted_at is not None:
+            raise NotFound(
+                code="catalog_item_not_found" if kind == audiences.ITEM else "category_not_found"
+            )
+        set_etag(response, target.version)
+        return await _audience_out(
+            session, await audience_rules.rules_of(session, kind, target_id), target.version
+        )
+
+    @router.put(
+        f"{path}/audience",
+        summary=f"Set who may see and request this {object_type}",
+        dependencies=[audited(audit_action, object_type=object_type, object_param="target_id")],
+    )
+    async def put_audience(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+        target_id: uuid.UUID,
+        body: AudienceIn,
+        version: ExpectedVersion,
+        session: TenantSession,
+        subject: SignedIn,
+        request: Request,
+        response: Response,
+    ) -> AudienceOut:
+        """Replace the list, with If-Match.
+
+        A requester sees it only when an include names them (or none exists) and no exclude
+        does; staff always see it.
+        """
+        rules, new_version = await audience_rules.set_rules(
+            session,
+            subject,
+            kind,
+            target_id,
+            [
+                audience_rules.RuleSpec(r.effect, r.principal_kind, r.principal_id)
+                for r in body.rules
+            ],
+            expected_version=version,
+            source=source_of(request),
+        )
+        set_etag(response, new_version)
+        return await _audience_out(session, rules, new_version)
+
+    del get_audience, put_audience
+
+
+_target_route(audiences.ITEM, "/items/{target_id}", "catalog.item_changed", "catalog_item")
+_target_route(
+    audiences.CATEGORY, "/categories/{target_id}", "catalog.category_changed", "service_category"
+)
