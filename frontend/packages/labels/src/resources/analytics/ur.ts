@@ -33,6 +33,9 @@ export const ur: LabelResource = {
   'dashboard_widget.backlog_trend': 'زیر التوا رجحان',
   'dashboard_widget.backlog_trend.description':
     'پچھلے 90 دن میں ہر ہفتے کے آخر تک کھلے رہنے والے واقعات۔',
+  'dashboard_widget.busy_hours': 'مصروف اوقات',
+  'dashboard_widget.busy_hours.description':
+    'ہفتے کے دن اور دن کے گھنٹے کے لحاظ سے موصول واقعات، پچھلے 30 دن، آپ کے وقت کے مطابق۔',
   'dashboard_widget.change_emergency_share': 'ہنگامی تبدیلیاں',
   'dashboard_widget.change_emergency_share.description':
     'پچھلے 90 دنوں میں مانگی گئی تبدیلیوں میں سے ہنگامی راستہ لینے والی کا حصہ۔',
@@ -198,6 +201,9 @@ export const ur: LabelResource = {
   'dashboards.group_removed': 'گروپ ہٹا دیا گیا',
   'dashboards.group_shared': 'میرے ساتھ شیئر شدہ',
   'dashboards.group_shared_empty': 'ابھی کسی نے آپ کے ساتھ ڈیش بورڈ شیئر نہیں کیا۔',
+  'dashboards.heatmap_blank': 'کوئی عدد نہیں',
+  'dashboards.heatmap_cell': '{{day}}، {{hour}}: {{value}}',
+  'dashboards.heatmap_label': '{{measure}} ہفتے کے دن اور دن کے گھنٹے کے لحاظ سے',
   'dashboards.is_home': 'آپ کا ہوم',
   'dashboards.last_days_one': 'آخری دن',
   'dashboards.last_days_other': 'آخری {{count}} دن',
@@ -326,6 +332,9 @@ export const ur: LabelResource = {
     'کھلے یا انتظار والے واقعات: جو ابھی حل، بند یا منسوخ نہیں ہوئے۔',
   'measure.incident.overdue_count': 'تاخیر شدہ',
   'measure.incident.overdue_count.help': 'کھلے ریکارڈ جو حل کی مقررہ مدت سے گزر چکے ہیں۔',
+  'measure.incident.p90_time_to_resolve': 'حل کا 90 واں پرسنٹائل وقت',
+  'measure.incident.p90_time_to_resolve.help':
+    'وہ وقت جس کے اندر ہر 10 میں سے 9 حل شدہ انسیڈنٹس حل ہوئے: بننے سے حل ہونے تک کیلنڈر وقت، انتظار کا وقت نکال کر۔',
   'measure.incident.reassigned_count': 'دوبارہ تفویض شدہ واقعات',
   'measure.incident.reassigned_count.help':
     'وہ واقعات جو کم از کم ایک بار کسی دوسرے گروپ یا ٹیکنیشن کو منتقل ہوئے۔',
@@ -371,6 +380,9 @@ export const ur: LabelResource = {
   'measure.survey_invite.count': 'بھیجے گئے سروے',
   'measure.survey_invite.count.help':
     'ہر حقیقی سروے ترسیل جو فلٹرز سے مطابقت رکھتی ہو (آزمائشی ترسیلات شمار نہیں ہوتیں)۔',
+  'measure.survey_invite.response_rate': 'جواب کی شرح',
+  'measure.survey_invite.response_rate.help':
+    'بھیجے گئے سرووں میں سے جن کا جواب دیا گیا ان کا تناسب۔',
   'measure.survey_response.count': 'سروے کے جوابات',
   'measure.survey_response.count.help':
     'ہر جواب دیا گیا سروے جو فلٹرز سے مطابقت رکھتا ہو۔ کبھی یہ نہیں کہ کس نے جواب دیا۔',
@@ -596,15 +608,17 @@ export const ur: LabelResource = {
     'چھ ماہ میں ہر ہفتے حل ہونے والی سروس درخواستیں۔',
   'report.survey_answers_by_question': 'سوال کے لحاظ سے سروے کے جوابات',
   'report.survey_answers_by_question.description':
-    'پچھلے 30 دنوں میں ہر سروے سوال کے جوابات، اختیار کے لحاظ سے۔ تحریری تبصرے شامل نہیں۔',
+    'اس مہینے ہر سروے سوال کے جوابات، اختیار کے لحاظ سے۔ تحریری تبصرے شامل نہیں۔',
   'report.survey_response_rate': 'سروے کے جواب کی شرح',
   'report.survey_response_rate.description':
-    'پچھلے 30 دنوں میں بھیجے گئے سروے، جن کا جواب دیا گیا اور جن کا نہیں دیا گیا، سروے کے لحاظ سے۔ آزمائشی ترسیلات شامل نہیں۔',
+    'اس مہینے بھیجے گئے سروے، جن کا جواب دیا گیا اور جن کا نہیں دیا گیا، سروے کے لحاظ سے۔ آزمائشی ترسیلات شامل نہیں۔',
   'report.survey_responses_by_level': 'سطح کے لحاظ سے اطمینان',
   'report.survey_responses_by_level.description':
-    'پچھلے 30 دنوں کے سروے جوابات، منتخب سطح کے لحاظ سے، ہر سروے کے لیے۔ کبھی بھی فرد یا ریکارڈ کے لحاظ سے نہیں۔',
+    'اس مہینے کے سروے جوابات، منتخب سطح کے لحاظ سے، ہر سروے کے لیے۔ کبھی بھی فرد یا ریکارڈ کے لحاظ سے نہیں۔',
   'report_bucket.age': 'عمر کے مطابق',
   'report_bucket.day': 'دن کے مطابق',
+  'report_bucket.day_of_week': 'ہفتے کے دن کے مطابق',
+  'report_bucket.hour_of_day': 'دن کے گھنٹے کے مطابق',
   'report_bucket.month': 'مہینے کے مطابق',
   'report_bucket.quarter': 'سہ ماہی کے مطابق',
   'report_bucket.week': 'ہفتے کے مطابق',
@@ -615,6 +629,7 @@ export const ur: LabelResource = {
   'report_chart.gauge': 'گیج',
   'report_chart.kpi': 'کلیدی عدد',
   'report_chart.line': 'لائن',
+  'report_chart.matrix': 'میٹرکس',
   'report_chart.stacked_bar': 'اسٹیکڈ بار',
   'report_chart.table': 'جدول',
   'report_export_content.records': 'اس کے پیچھے ہر ریکارڈ',
@@ -631,6 +646,12 @@ export const ur: LabelResource = {
   'report_export_problem.storage_not_configured': 'فائل اسٹوریج سیٹ نہیں ہے۔ اپنے منتظم سے پوچھیں۔',
   'report_export_problem.storage_unavailable':
     'فائل اسٹوریج تک رسائی نہیں ہو سکی۔ کچھ دیر بعد دوبارہ کوشش کریں۔',
+  'report_export_problem.survey_filter_limited':
+    'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_export_problem.survey_one_grouping':
+    'اس میں ایک سے زیادہ گروپ بندی ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_export_problem.survey_one_required':
+    'یہ ایک سے زیادہ سروے کا احاطہ کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_export_status.expired': 'میعاد ختم',
   'report_export_status.failed': 'ناکام',
   'report_export_status.ready': 'تیار',
@@ -666,6 +687,8 @@ export const ur: LabelResource = {
   'report_field.resolution_sla_state': 'حل کا ایس ایل اے',
   'report_field.sent_at': 'بھیجنے کی تاریخ',
   'report_field.serial_number': 'سیریل نمبر',
+  'report_field.sla_breach_reason_id': 'ایس ایل اے خلاف ورزی کی وجہ',
+  'report_field.sla_paused_seconds': 'روکے جانے کا وقت (کام کا وقت)',
   'report_field.sla_policy_id': 'SLA پالیسی',
   'report_field.state_id': 'حالت',
   'report_field.status_category': 'کیفیت',
@@ -707,16 +730,25 @@ export const ur: LabelResource = {
   'report_schedule_result.owner_not_allowed': 'اس کا مالک اب رپورٹس شیڈول نہیں کر سکتا۔',
   'report_schedule_result.paused_by_owner': 'اس کے مالک نے روک دیا۔',
   'report_schedule_result.pdf_not_available': 'اس سرور پر PDF دستیاب نہیں۔',
+  'report_schedule_result.people_measures_not_permitted':
+    'روکا گیا: رپورٹ انفرادی افراد کے اعداد دکھاتی ہے جو اس کا مالک اب نہیں دیکھ سکتا۔',
   'report_schedule_result.report_failed': 'رپورٹ نہیں بن سکی۔',
   'report_schedule_result.report_not_allowed': 'وصول کنندہ یہ رپورٹ نہیں چلا سکتا۔',
   'report_schedule_result.report_removed': 'رپورٹ حذف ہو گئی یا اب اس کے مالک کے ساتھ شیئر نہیں۔',
   'report_schedule_result.report_timeout': 'رپورٹ بنانے میں بہت وقت لگا۔',
   'report_schedule_result.sent': 'بھیج دیا گیا',
+  'report_schedule_result.survey_filter_limited':
+    'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_schedule_result.survey_one_grouping':
+    'اس میں ایک سے زیادہ گروپ بندی ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
+  'report_schedule_result.survey_one_required':
+    'یہ ایک سے زیادہ سروے کا احاطہ کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_schedule_result.too_many_failures': 'مسلسل 3 ناکام کوششوں کے بعد روک دیا گیا۔',
   'report_schedule_status.active': 'فعال',
   'report_schedule_status.finished': 'مکمل',
   'report_schedule_status.paused': 'روکا ہوا',
   'report_week_start.monday': 'پیر',
+  'report_week_start.saturday': 'ہفتہ',
   'report_week_start.sunday': 'اتوار',
   'reports.add_to_dashboard': 'ڈیش بورڈ میں شامل کریں',
   'reports.add_to_dashboard_none':
@@ -735,7 +767,11 @@ export const ur: LabelResource = {
   'reports.cancel': 'منسوخ کریں',
   'reports.cannot_export':
     'آپ کو رپورٹس ایکسپورٹ کرنے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
-  'reports.cannot_save': 'آپ کو رپورٹس بنانے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
+  'reports.cannot_save_filter':
+    'یہ رپورٹ محفوظ کرنے کے لیے بغیر قدر والی شرطیں مکمل کریں یا ہٹا دیں۔',
+  'reports.cannot_save_permission':
+    'رپورٹ محفوظ کرنے کے لیے آپ کو رپورٹیں بنانے کی اجازت درکار ہے۔',
+  'reports.cannot_save_refused': 'یہ رپورٹ ابھی محفوظ نہیں ہو سکتی: {{reason}}',
   'reports.cannot_schedule':
     'آپ کو رپورٹس شیڈول کرنے کی اجازت درکار ہے، اور ہر شرط کی قدر ہونی چاہیے۔',
   'reports.changed_from': '{{name}} سے تبدیل شدہ',
@@ -747,6 +783,18 @@ export const ur: LabelResource = {
     '{{field}} کے مطابق {{count}} گروپ کا چارٹ؛ نیچے جدول میں وہی اعداد ہیں۔',
   'reports.chart_summary_other':
     '{{field}} کے مطابق {{count}} گروپس کا چارٹ؛ نیچے جدول میں وہی اعداد ہیں۔',
+  'reports.column_down': '{{name}} کو نیچے کریں',
+  'reports.column_group.custom': 'حسبِ ضرورت فیلڈز',
+  'reports.column_group.dates': 'تاریخیں',
+  'reports.column_group.people': 'لوگ',
+  'reports.column_group.record': 'ریکارڈ',
+  'reports.column_remove': '{{name}} ہٹائیں',
+  'reports.column_up': '{{name}} کو اوپر کریں',
+  'reports.columns': 'کالم',
+  'reports.columns_chosen': 'دکھائے گئے، اسی ترتیب میں',
+  'reports.columns_none_found': 'کوئی کالم نہیں ملا۔',
+  'reports.columns_reset': 'معیاری کالم',
+  'reports.columns_search': 'کالم تلاش کریں',
   'reports.copy_of': '{{name}} کی نقل',
   'reports.create': 'بنائیں',
   'reports.data_table': 'اعداد کو جدول کی صورت میں دکھائیں',
@@ -818,10 +866,25 @@ export const ur: LabelResource = {
   'reports.not_set': 'مقرر نہیں',
   'reports.open_dashboard': 'ڈیش بورڈ کھولیں',
   'reports.or': 'یا',
+  'reports.others': 'دیگر',
+  'reports.page_next': 'اگلا صفحہ',
+  'reports.page_previous': 'پچھلا صفحہ',
   'reports.pause': 'روکیں',
   'reports.pdf_records_cut':
     'صرف پہلے 1,000 ریکارڈز درج ہیں۔ سب کے لیے Excel یا CSV میں ایکسپورٹ کریں۔',
+  'reports.periods_capped':
+    'جن ادوار میں کوئی ریکارڈ نہیں، وہ صرف پہلے {{periods}} ادوار تک صفر دکھائے جاتے ہیں؛ سب دیکھنے کے لیے تاریخیں محدود کریں۔',
   'reports.quarter_of': 'سہ ماہی {{quarter}} {{year}}',
+  'reports.records_total_capped_one': '{{count}} سے زیادہ ریکارڈ',
+  'reports.records_total_capped_other': '{{count}} سے زیادہ ریکارڈز',
+  'reports.records_total_one': '{{count}} ریکارڈ',
+  'reports.records_total_other': '{{count}} ریکارڈز',
+  // A related record's field (ADR-056): "Requester: Name".
+  // A figure per record over a one-to-many relation (ADR-056, S6b): "Tasks (count)".
+  'reports.related_count': '{{relation}} (تعداد)',
+  'reports.related_earliest': '{{relation}}: {{field}} (قدیم ترین)',
+  'reports.related_field': '{{relation}}: {{field}}',
+  'reports.related_latest': '{{relation}}: {{field}} (تازہ ترین)',
   'reports.reset': 'ری سیٹ',
   'reports.resume': 'دوبارہ شروع کریں',
   'reports.save': 'محفوظ کریں',
@@ -854,10 +917,14 @@ export const ur: LabelResource = {
     'رپورٹس چلانے والا ہر شخص اسے دیکھے گا، ہر ایک اپنے دیکھنے کے قابل ریکارڈز کے ساتھ۔',
   'reports.sheet_records': 'ریکارڈز',
   'reports.sheet_summary': 'خلاصہ',
+  'reports.show': 'دکھائیں',
   'reports.show_more': 'مزید دکھائیں',
+  'reports.show_records': 'ریکارڈز',
+  'reports.show_summary': 'خلاصہ',
   'reports.small_groups_withheld':
     'گمنام سروے کے جوابات کے تحفظ کے لیے کچھ نتائج چھپائے گئے ہیں: کوئی گروپ کم از کم {{minimum}} جوابات ہونے پر ہی دکھایا جاتا ہے، اور مجموعے اس وقت چھپائے جاتے ہیں جب وہ کسی چھپے گروپ کو ظاہر کر دیں۔',
   'reports.star': 'پسندیدہ میں شامل کریں',
+  'reports.subtotal': 'ذیلی میزان',
   'reports.then_by': 'پھر',
   'reports.timeout_seconds': 'اسکرین پر رپورٹ کی وقت کی حد (سیکنڈ)',
   'reports.times_in': 'اوقات {{zone}} میں',

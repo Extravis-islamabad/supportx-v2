@@ -8,23 +8,36 @@ import {
   assetBatchKeys,
   queryKeys,
   useAssetImport,
+  usePreviewAssetImport,
   useRunAssetImport,
   useStartAssetImport,
   type AssetImport,
   type AssetImportKind,
+  type AssetImportMapping,
   type AssetImportMatch,
   type AssetImportMode,
+  type AssetImportPreview,
   type AssetImportProblem,
 } from '@supportx/api-client';
+import { LOCALES, useLabelsIn } from '@supportx/labels';
 import { usePersonalChannel } from '@supportx/realtime';
 import { Drawer, useAccess, useLabel, WriteButton } from '@supportx/ui';
 
-import { columnText, failureText, problemsCsv, reasonText, WORDS } from './batch';
+import {
+  failureText,
+  initialMapping,
+  problemColumn,
+  problemsCsv,
+  reasonText,
+  WORDS,
+} from './batch';
+import { ImportMatchStep } from './ImportMatchStep';
 import { problemText } from './problemText';
 
-// Import assets, consumables and vendors from a file (WP-049b S4b; REQ-AST-053): upload, a dry
-// run that changes nothing (what would be added and updated, and each row's problem), then the
-// real run. Both steps run on the server; their progress arrives live on the person's channel.
+// Import assets, consumables and vendors from a file (WP-049b S4b; REQ-AST-053): upload, match
+// the file's columns to fields (field mapping), a dry run that changes nothing (what would be
+// added and updated, and each row's problem), then the real run. Both runs are on the server;
+// their progress arrives live on the person's channel.
 
 const KINDS: AssetImportKind[] = ['assets', 'consumables', 'vendors'];
 const MODES: AssetImportMode[] = ['add_update', 'add', 'update'];
@@ -108,7 +121,7 @@ function ImportProgress({
               {
                 key: 'column',
                 title: t('assets.import.column'),
-                render: (_, row) => columnText(t, row.field),
+                render: (_, row) => <bdi dir="auto">{problemColumn(t, row)}</bdi>,
               },
               {
                 key: 'problem',
@@ -151,11 +164,15 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
   const access = useAccess();
   const queryClient = useQueryClient();
   const start = useStartAssetImport();
+  const previewFile = usePreviewAssetImport();
+  const labelIn = useLabelsIn();
   const runImport = useRunAssetImport();
   const [kind, setKind] = useState<AssetImportKind>('assets');
   const [mode, setMode] = useState<AssetImportMode>('add_update');
   const [matchOn, setMatchOn] = useState<AssetImportMatch>('serial_number');
   const [file, setFile] = useState<File>();
+  const [preview, setPreview] = useState<AssetImportPreview>();
+  const [mapping, setMapping] = useState<AssetImportMapping>([]);
   const [jobId, setJobId] = useState<string>();
   const [problem, setProblem] = useState<string | null>(null);
   const [key, setKey] = useState(() => crypto.randomUUID());
@@ -177,6 +194,8 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
   );
   const reset = () => {
     setFile(undefined);
+    setPreview(undefined);
+    setMapping([]);
     setJobId(undefined);
     setProblem(null);
     setKey(crypto.randomUUID());
@@ -185,21 +204,45 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
     reset();
     onClose();
   };
-  const check = () => {
+  // A fixed field's name in every UI language: a heading that reads as one is matched too.
+  const names = (field: string) =>
+    LOCALES.map((locale) => labelIn(locale, `asset_import_column.${field}`));
+  const next = () => {
     if (file === undefined) return;
     setProblem(null);
     if (file.size > MAX_BYTES) {
       setProblem(t('errors.asset_import_file_too_large', WORDS));
       return;
     }
+    previewFile.mutate(
+      { file, kind, mode, matchOn },
+      {
+        onSuccess: (found) => {
+          setPreview(found);
+          setMapping(initialMapping(found, names));
+        },
+        onError: (error) => {
+          setProblem(problemText(t, error));
+        },
+      },
+    );
+  };
+  const back = () => {
+    setProblem(null);
+    setPreview(undefined);
+  };
+  const check = () => {
+    if (file === undefined) return;
+    setProblem(null);
     start.mutate(
-      { key, file, kind, mode, matchOn },
+      { key, file, kind, mode, matchOn, mapping },
       {
         onSuccess: (made) => {
           setJobId(made.id);
         },
         onError: (error) => {
           setProblem(problemText(t, error));
+          setKey(crypto.randomUUID()); // a corrected mapping is another request
         },
       },
     );
@@ -217,7 +260,7 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
     );
   };
   const current = job.data;
-  const step = current === undefined ? 0 : current.dry_run ? 1 : 2;
+  const step = current === undefined ? (preview === undefined ? 0 : 1) : current.dry_run ? 2 : 3;
   return (
     <Drawer
       open={open}
@@ -233,6 +276,7 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
           current={step}
           items={[
             { title: t('assets.import.step_upload') },
+            { title: t('assets.import.step_match') },
             { title: t('assets.import.step_check') },
             { title: t('assets.import.step_run') },
           ]}
@@ -240,7 +284,16 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
         {problem !== null && (
           <Alert type="error" showIcon message={problem} data-testid="asset-import-problem" />
         )}
-        {current === undefined ? (
+        {current === undefined && preview !== undefined ? (
+          <ImportMatchStep
+            preview={preview}
+            mapping={mapping}
+            onChange={setMapping}
+            onBack={back}
+            onCheck={check}
+            checking={start.isPending}
+          />
+        ) : current === undefined ? (
           <Form layout="vertical" component="div">
             <Form.Item label={t('assets.import.kind')}>
               <Select
@@ -286,6 +339,8 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
                 aria-hidden
                 onChange={(event) => {
                   setFile(event.target.files?.[0]);
+                  setPreview(undefined);
+                  setKey(crypto.randomUUID()); // another file: another upload
                 }}
                 data-testid="asset-import-file"
               />
@@ -314,11 +369,11 @@ export function ImportWizard({ open, onClose }: { open: boolean; onClose: () => 
               type="primary"
               disabled={file === undefined}
               whyDisabled={file === undefined ? t('assets.import.choose_file') : undefined}
-              loading={start.isPending}
-              onClick={check}
-              data-testid="asset-import-check"
+              loading={previewFile.isPending}
+              onClick={next}
+              data-testid="asset-import-next"
             >
-              {t('assets.import.check')}
+              {t('assets.import.next')}
             </WriteButton>
           </Form>
         ) : (

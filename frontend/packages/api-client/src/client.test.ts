@@ -136,6 +136,60 @@ describe('client conventions', () => {
     stop();
   });
 
+  it('a request its caller cancelled is no outage: thrown as an abort, connectivity untouched', async () => {
+    const fake = fakeApi({
+      'GET /api/v1/health': (request) =>
+        new Promise((_, reject) => {
+          request.signal.addEventListener('abort', () => {
+            reject(new DOMException('The operation was aborted.', 'AbortError'));
+          });
+        }),
+    });
+    restore = fake.restore;
+    const seen: string[] = [];
+    const stop = onConnectivity((state) => seen.push(state));
+    const controller = new AbortController();
+    const pending = call(api.GET('/api/v1/health', { signal: controller.signal })).catch(
+      (e: unknown) => e,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    const error = (await pending) as { name?: string };
+    expect(error.name).toBe('AbortError');
+    expect(error).not.toBeInstanceOf(ApiError);
+    expect(currentConnectivity()).toBe('online');
+    expect(seen).toEqual([]);
+    stop();
+  });
+
+  it('only a cancel is spared: a timeout and a failed fetch are still an outage', async () => {
+    for (const thrown of [
+      new DOMException('The operation timed out.', 'TimeoutError'),
+      new TypeError('Failed to fetch'), // the browser's own shape for no network
+    ]) {
+      // Each fake is restored even when an assertion fails, so one failing case never leaves
+      // a fake fetch installed for the tests after it (lane B, #793).
+      const fake = fakeApi({
+        'GET /api/v1/health': () => Promise.reject(thrown),
+      });
+      try {
+        const error = (await call(api.GET('/api/v1/health')).catch((e: unknown) => e)) as ApiError;
+        expect(error).toBeInstanceOf(ApiError);
+        expect(error.kind).toBe('network');
+        expect(currentConnectivity()).toBe('offline');
+      } finally {
+        fake.restore();
+      }
+      // Back online for the next case: a success reports it.
+      const ok = fakeApi({ 'GET /api/v1/health': { body: { status: 'ok', version: '1' } } });
+      try {
+        await call(api.GET('/api/v1/health'));
+      } finally {
+        ok.restore();
+      }
+    }
+  });
+
   it('treats a non-JSON 502 from a proxy as a server outage with a generic message', async () => {
     const fake = fakeApi({ 'GET /api/v1/health': { status: 502 } });
     restore = fake.restore;

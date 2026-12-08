@@ -31,9 +31,11 @@ from app.modules.assets.infra.models import Asset, AssetAudit
 from app.modules.assets.service.assets import ASSETS, MANAGE, VIEW
 from app.modules.assets.service.audits import is_auditor
 from app.modules.assets.service.linked import assets_of_work_item
-from app.modules.identity_access import authorize_stored
+from app.modules.identity_access import Subject, authorize_stored
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
+    QUEUE,
+    Channel,
     ChannelAccess,
     ChannelRequest,
     ChannelSpec,
@@ -41,6 +43,7 @@ from app.shared.realtime import (
     Publication,
     RealtimeEffects,
     RealtimeRoute,
+    ScopedSubject,
     broadcast,
     personal,
     record,
@@ -49,7 +52,30 @@ from app.shared.realtime import (
 CATALOGUE_CHANGED = "assets.catalogue_changed"
 ASSET_CHANGED = "assets.asset_changed"
 RECORD_KIND = "asset"
-LIST = LiveList("assets", VIEW)
+NARROWED_AS = "asset"  # the resource fine-grained access rules narrow (ADR-053)
+
+
+class _NarrowableList(LiveList):
+    """The asset list; a person narrowed by fine-grained access follows the signal only.
+
+    REQ-CMDB-029 AC2 (ADR-053 §3): a printer-only technician receives no live event about a
+    laptop. The list's audiences (all, site, group, own) know nothing of the rules, so a
+    narrowed person follows the list's ID-free signal channel instead ("the list changed") and
+    refetches through the API, which applies the rules (rule c: reconcile by refetch).
+    """
+
+    def channels_for(self, subject: ScopedSubject, tenant_id: uuid.UUID) -> list[Channel]:
+        """The plain audiences, or only the signal channel for a narrowed person."""
+        if (
+            isinstance(subject, Subject)
+            and NARROWED_AS in subject.resource_access
+            and subject.grants.get(self.permission)
+        ):
+            return [Channel(tenant_id, QUEUE, f"{self.name}.signal")]
+        return super().channels_for(subject, tenant_id)
+
+
+LIST = _NarrowableList("assets", VIEW)
 
 
 async def _record_channel(request: ChannelRequest) -> ChannelAccess | None:
@@ -250,9 +276,9 @@ async def _booking_changed(envelope: EventEnvelope, session: AsyncSession) -> Re
     borrower = uuid.UUID(str(payload["borrower_id"]))
     return RealtimeEffects(
         publications=[
-            Publication(
-                broadcast(envelope.tenant_id), BOOKINGS_CHANGED, ids=(booking_id, str(asset_id))
-            ),
+            # The tenant channel reaches everyone, narrowed people too (REQ-CMDB-029 AC2): the
+            # booking's ID only, never the asset's; the asset's own channel names the asset.
+            Publication(broadcast(envelope.tenant_id), BOOKINGS_CHANGED, ids=(booking_id,)),
             Publication(
                 record(envelope.tenant_id, RECORD_KIND, asset_id),
                 ASSET_CHANGED,
@@ -421,10 +447,11 @@ ROUTES = [
         ("assets.consumable.changed", "assets.stock.moved", "assets.stock.low"),
         _consumable_changed,
     ),
-    RealtimeRoute(("assets.booking.changed",), _booking_changed),
+    # A merge moving a booking or a loan (REQ-AST-052, R1) refreshes the same screens.
+    RealtimeRoute(("assets.booking.changed", "assets.booking.moved"), _booking_changed),
     # Minimum-stock rules are set-up, like the catalogue: every asset screen refetches.
     RealtimeRoute(("assets.stock_rule.changed",), _catalogue_changed),
-    RealtimeRoute(("assets.loan.changed",), _loan_changed),
+    RealtimeRoute(("assets.loan.changed", "assets.loan.moved"), _loan_changed),
     RealtimeRoute(("assets.group.changed",), _group_changed),
     RealtimeRoute(("assets.catalogue.changed", "assets.product.changed"), _catalogue_changed),
     RealtimeRoute(("assets.asset.changed",), _asset_changed),

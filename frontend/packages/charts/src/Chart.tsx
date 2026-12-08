@@ -1,11 +1,12 @@
 import { ConfigProvider, theme } from 'antd';
-import { BarChart, GaugeChart, LineChart, PieChart } from 'echarts/charts';
+import { BarChart, GaugeChart, HeatmapChart, LineChart, PieChart } from 'echarts/charts';
 import {
   AriaComponent,
   GridComponent,
   LegendComponent,
   TitleComponent,
   TooltipComponent,
+  VisualMapContinuousComponent,
 } from 'echarts/components';
 import {
   init,
@@ -34,6 +35,9 @@ registerEcharts([
   LineChart,
   PieChart,
   GaugeChart,
+  // The busy-hours heatmap (REQ-RPT-028 AC3): the series and its colour ramp, nothing more.
+  HeatmapChart,
+  VisualMapContinuousComponent,
   GridComponent,
   TooltipComponent,
   LegendComponent,
@@ -60,6 +64,11 @@ export interface ChartProps {
   points?: string[];
   /** What a keyboard chart is called by screen readers ("chart"), already translated. */
   roleDescription?: string;
+  /**
+   * Points per row when the points are a grid (a heatmap): up and down move a row, left and right
+   * a cell. Absent: one row, every arrow moves one point.
+   */
+  stride?: number;
 }
 
 /** Whether the element has keyboard focus; a browser without `:focus-visible` says yes. */
@@ -93,6 +102,7 @@ export function Chart({
   onSelect,
   points,
   roleDescription,
+  stride = 1,
 }: ChartProps) {
   const ref = useRef<HTMLDivElement>(null);
   const chart = useRef<EChartsType | null>(null);
@@ -145,22 +155,35 @@ export function Chart({
     instance.on('click', (event) => {
       if (typeof event.dataIndex === 'number') select.current?.(event.dataIndex);
     });
+    // The chart follows its own box, not only the window: a widget added or resized in a
+    // dashboard's edit mode changes its card with the window unchanged (lane A's busy-hours QA,
+    // F1). One resize per frame however many changes arrive.
+    let frame = 0;
     const resize = () => {
-      instance.resize();
+      if (frame !== 0) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (!instance.isDisposed()) instance.resize();
+      });
     };
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(resize);
+    observer?.observe(ref.current);
     window.addEventListener('resize', resize);
     return () => {
+      observer?.disconnect();
       window.removeEventListener('resize', resize);
+      if (frame !== 0) cancelAnimationFrame(frame);
       instance.dispose();
       chart.current = null;
     };
   }, []);
 
+  const count = points?.length ?? 0;
+  const role = count > 0 ? 'application' : 'img';
+
   useEffect(() => {
     chart.current?.setOption(themed, { notMerge: true });
   }, [themed]);
-
-  const count = points?.length ?? 0;
   const point = (index: number) => {
     const instance = chart.current;
     if (instance === null) return;
@@ -174,7 +197,7 @@ export function Chart({
       onSelect(active);
       return;
     }
-    const next = nextPoint(event.key, active, count, direction === 'rtl');
+    const next = nextPoint(event.key, active, count, direction === 'rtl', stride);
     if (next === null) return;
     event.preventDefault();
     setRing(true);
@@ -196,10 +219,11 @@ export function Chart({
   return (
     <div style={{ position: 'relative' }}>
       <div
-        ref={ref}
         // A keyboard chart is an application region, so screen readers in browse mode pass it the
-        // arrow keys (lane C's #726 review); a chart with nothing to reach stays an image.
-        role={count > 0 ? 'application' : 'img'}
+        // arrow keys (lane C's #726 review); a chart with nothing to reach stays an image. Held
+        // here, on a box ECharts never touches: its aria stage writes role="img" on its own
+        // container at every setOption and resize (F2, lane A's #802 review).
+        role={role}
         aria-roledescription={count > 0 ? roleDescription : undefined}
         aria-label={ariaLabel}
         tabIndex={count > 0 ? 0 : undefined}
@@ -217,7 +241,15 @@ export function Chart({
           outlineOffset: ring ? 2 : undefined,
         }}
         data-testid="chart"
-      />
+      >
+        {/* ECharts' own box: what its aria stage writes here is hidden, the wrapper speaks. */}
+        <div
+          ref={ref}
+          aria-hidden="true"
+          style={{ width: '100%', height }}
+          data-testid="chart-canvas"
+        />
+      </div>
       {count > 0 && (
         <span aria-live="polite" style={HIDDEN} data-testid="chart-point">
           {active >= 0 ? (points?.[active] ?? '') : ''}

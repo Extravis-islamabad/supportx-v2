@@ -397,3 +397,36 @@ async def test_preview_refusals_never_raise_a_probing_alert(bff: Bff) -> None:
         row["began"],
     )
     assert (probing[0]["n"], alerts[0]["n"]) == (0, 0)
+
+
+@pytest.mark.parametrize("gone", ["deactivated", "sign_in_blocked"])
+async def test_a_preview_of_someone_who_may_no_longer_act_shows_nothing_of_their_old_rights(
+    bff: Bff, gone: str
+) -> None:
+    """D-209 and #798 since this was approved (the coordinator's condition): a preview of a person
+    who is deactivated, or blocked from signing in, shows what they could see now, which is
+    nothing: refused, or a view with no permissions, never their old grants."""
+    _, person_id, preview_id, _ = await _claimed(bff)
+    header = {"X-SupportX-Preview": preview_id}
+    before = await bff.client.get("/api/v1/auth/me", headers=header)
+    assert before.status_code == 200, before.text
+    assert before.json()["permissions"], before.text  # the requester's own rights, while active
+    if gone == "deactivated":
+        await _sql(bff, "UPDATE users SET status = 'disabled' WHERE id = $1", person_id)
+    else:
+        await _sql(
+            bff,
+            "UPDATE users SET sign_in_blocked_at = now(),"
+            " sign_in_block_reason_text = 'Account under investigation' WHERE id = $1",
+            person_id,
+        )
+    # As the change itself would (an access change bumps the tenant's subject generation).
+    tenant = (await _sql(bff, "SELECT tenant_id FROM users WHERE id = $1", person_id))[0]
+    await bff.app.state.policy.invalidate(tenant["tenant_id"])
+    after = await bff.client.get("/api/v1/auth/me", headers=header)
+    if after.status_code == 200:
+        assert after.json()["permissions"] == [], after.text
+    else:
+        assert after.status_code in (401, 403), after.text
+    walked = await bff.client.get(USERS, headers=header)
+    assert walked.status_code in (401, 403), walked.text

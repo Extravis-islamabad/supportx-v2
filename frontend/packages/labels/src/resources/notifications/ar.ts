@@ -110,6 +110,7 @@ export const ar: LabelResource = {
   'notification_event.asset.mentioned': 'إشارة في ملاحظة أصل',
   'notification_event.asset.overdue_trash_paused':
     'أُوقف نقل قاعدة المسح المتأخر إلى سلة المهملات مؤقتًا',
+  'notification_event.asset.state_changed': 'تغيرت حالة أصل',
   'notification_event.asset.stock_low': 'المخزون عند حده الأدنى',
   'notification_event.asset.warranty_expiring': 'الضمان ينتهي قريبًا',
   'notification_event.break_glass.signed_in': 'سجّل مسؤول طوارئ الدخول',
@@ -376,6 +377,12 @@ export const ar: LabelResource = {
     'نقل قاعدة المسح المتأخر إلى سلة المهملات موقوف: يجب أن يحفظها من لديه صلاحية حذف الأصول مجددًا',
   'notification_template.asset.overdue_trash_paused.subject':
     'أُوقفت قاعدة المسح المتأخر قبل نقل الأصول إلى سلة المهملات',
+  'notification_template.asset.state_changed.body':
+    'مرحبًا {{ recipient.name }}،\n\nأصبحت حالة {{ record.display_id }} "{{ record.title }}" الآن {{ record.status }}.\n\n{{ record.link }}',
+  'notification_template.asset.state_changed.in_app':
+    'حالة {{ record.display_id }} الآن {{ record.status }}',
+  'notification_template.asset.state_changed.subject':
+    '{{ record.display_id }} {{ record.title }}: الحالة الآن {{ record.status }}',
   'notification_template.asset.stock_low.body':
     'مرحبًا {{ recipient.name }}،\n\nانخفض مخزون {{ record.title }} إلى {{ stock.quantity }}، عند حده الأدنى {{ stock.minimum }} أو دونه.',
   'notification_template.asset.stock_low.in_app':

@@ -1,0 +1,13 @@
+apiVersion: v2
+name: supportx-monitoring
+description: >-
+  On-prem monitoring bundle for SupportX (WP-014b): VictoriaMetrics single-node scraping the
+  SupportX release, with the alert rules shipped as data. Installed in its own namespace
+  (supportx-monitoring); SaaS does not install it. Permissive components only (D-037, D-038).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.35.0-0"
+home: https://github.com/Extravis-islamabad/supportx-v2
+maintainers:
+  - name: Extravis

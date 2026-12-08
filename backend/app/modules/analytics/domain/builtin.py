@@ -440,22 +440,26 @@ BUILTIN_REPORTS += (
 
 # Survey results (lane C, D-195; lane A's survey engine): who answered, how satisfied, what they
 # said, by survey. Never by person or record: the sources have no such field (migration 0218).
-_SENT_30 = {"field": "sent_at", "op": "last_n_days", "value": 30}
-_ANSWERED_30 = {"field": "answered_at", "op": "last_n_days", "value": 30}
+# Last calendar month: anonymous survey results take whole weeks or wider (D-202) and count only
+# closed weeks (D-203), so "this month" would be empty in its first week.
+_SENT_MONTH = {"field": "sent_at", "op": "last_month"}
+_ANSWERED_MONTH = {"field": "answered_at", "op": "last_month"}
 BUILTIN_REPORTS += (
     _of(
         "survey_invite",
         SURVEYS,
         "survey_response_rate",
-        filter=_SENT_30,
-        group_by=[{"field": "survey"}, {"field": "answered"}],
-        chart="stacked_bar",
+        filter=_SENT_MONTH,
+        # REQ-RPT-018 AC1: answered over sent, per survey.
+        measures=["response_rate", "count"],
+        group_by=[{"field": "survey"}],
+        chart="bar",
     ),
     _of(
         "survey_response",
         SURVEYS,
         "survey_responses_by_level",
-        filter=_ANSWERED_30,
+        filter=_ANSWERED_MONTH,
         group_by=[{"field": "survey_level"}],
         chart="bar",
     ),
@@ -463,9 +467,11 @@ BUILTIN_REPORTS += (
         "survey_answer",
         SURVEYS,
         "survey_answers_by_question",
-        filter=_ANSWERED_30,
-        group_by=[{"field": "survey_question"}, {"field": "survey_answer_value"}],
-        chart="stacked_bar",
+        filter=_ANSWERED_MONTH,
+        # D-210: one grouping on an anonymous survey's results. The answer value names its
+        # survey and question too ("<survey>:<question>:<code>"), so nothing is lost.
+        group_by=[{"field": "survey_answer_value"}],
+        chart="bar",
     ),
 )
 

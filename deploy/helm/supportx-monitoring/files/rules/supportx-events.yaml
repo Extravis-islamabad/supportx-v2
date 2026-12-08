@@ -1,0 +1,75 @@
+# SupportX events: outbox, relay, consumers, realtime fan-out and NATS JetStream (WP-014b).
+# Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+# Worker metrics: backend/workers/metrics.py (OpenTelemetry names as the Prometheus exporter
+# writes them). NATS: prometheus-nats-exporter 0.20.2 run with -prefix=nats -varz -jsz=all.
+groups:
+  - name: supportx-events
+    rules:
+      - alert: OutboxBacklog
+        expr: max(supportx_outbox_oldest_unpublished_age_seconds) > 300
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: The oldest unpublished outbox event is more than 5 minutes old.
+          description: "Oldest unpublished event: {{ $value | humanizeDuration }}. Live updates, notifications and automation are delayed."
+          runbook_url: docs/runbooks/alerts.md#outboxbacklog
+      - alert: RelayPublishFailures
+        expr: sum by (namespace, pod) (rate(supportx_relay_publish_failures_total[5m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: The outbox relay has failed to publish to NATS for 10 minutes.
+          description: "{{ $labels.pod }} keeps failing to publish events (they stay in the outbox)."
+          runbook_url: docs/runbooks/alerts.md#relaypublishfailures
+      - alert: ConsumerLag
+        expr: max by (consumer) (supportx_consumer_lag) > 1000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: An event consumer is more than 1,000 messages behind for 15 minutes.
+          description: "Consumer {{ $labels.consumer }} has {{ $value }} messages waiting."
+          runbook_url: docs/runbooks/alerts.md#consumerlag
+      - alert: DlqMessages
+        expr: max(supportx_dlq_messages) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Events are in the dead-letter queue.
+          description: "{{ $value }} events gave up after their retries and wait in the dead-letter queue."
+          runbook_url: docs/runbooks/alerts.md#dlqmessages
+      - alert: FanoutDropped
+        expr: sum(increase(supportx_realtime_dropped_total[15m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: The realtime fan-out has dropped live updates in the last 15 minutes.
+          description: "{{ $value }} updates were replaced by list refreshes (a tenant's backlog limit was reached)."
+          runbook_url: docs/runbooks/alerts.md#fanoutdropped
+      - alert: NatsDown
+        # The exporter is a sidecar in the NATS pod: its scrape failing, or answering without the
+        # server's varz, both mean the NATS server is unreachable.
+        expr: |
+          up{job="nats"} == 0
+            or (up{job="nats"} == 1 unless on (namespace, pod) nats_varz_connections)
+            or absent(up{job="nats"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: A NATS server is down or unreachable.
+          description: "{{ $labels.pod }}: no NATS server metrics for 2 minutes. Events stop flowing."
+          runbook_url: docs/runbooks/alerts.md#natsdown
+      - alert: JetStreamPending
+        expr: max by (stream_name, consumer_name) (nats_consumer_num_pending) > 10000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: A JetStream consumer has more than 10,000 pending messages for 15 minutes.
+          description: "{{ $labels.stream_name }}/{{ $labels.consumer_name }}: {{ $value }} pending."
+          runbook_url: docs/runbooks/alerts.md#jetstreampending

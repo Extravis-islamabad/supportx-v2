@@ -19,6 +19,7 @@ from tests.db.test_ai_summaries_api import (
     ai_settings,
     incident_with_talk,
 )
+from tests.db.test_conversation_api import say
 from tests.db.test_incidents_api import CONSOLE, Org, World, problem, role
 from tests.db.test_users_api import seed_users
 
@@ -262,7 +263,9 @@ async def test_a_streamed_draft_comes_in_pieces_with_its_call_last(world: World)
     )  # fmt: skip
     assert streamed.status_code == 200, streamed.text
     lines = [json.loads(x) for x in streamed.text.splitlines() if x.strip()]
-    assert len([x for x in lines if "t" in x]) > 1
+    # A short answer may come as one piece: the stream holds its last 64 characters back for the
+    # word list (REQ-AI-022, #668) and sends them at the end. The words arrive whole, the call last.
+    assert "".join(x["t"] for x in lines if "t" in x).startswith("[reply_draft]")
     assert lines[-1]["done"] is True
     assert len(lines[-1]["call_id"]) == 36  # for the outcome (accepted, edited, discarded)
     refused = await world.call(
@@ -270,3 +273,74 @@ async def test_a_streamed_draft_comes_in_pieces_with_its_call_last(world: World)
         json={"mode": "draft", "kind": "reply", "instruction": " "},
     )  # fmt: skip
     assert problem(refused) == (422, "ai_writing_instruction_required"), refused.text
+
+
+# --- D-207: no e-mail address or phone number reaches any model ----------------------------------
+
+CONTACT_VALUES = ("ali.raza@example.com", "sara@example.org", "300 1234567", "0300-7654321")
+_ANY_EMAIL = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"
+
+
+async def test_d207_no_prompt_holds_an_email_or_phone_masked_or_not(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Haider, 2026-12-04: never an e-mail address or phone number to any model, whatever the
+    masking setting. Summaries and drafts, whole and streamed, with local masking off and on:
+    every request the model gets is checked, the texts written into the record included."""
+    import re  # noqa: PLC0415 - this test only
+
+    from app.modules.ai import GATEWAY_STATE  # noqa: PLC0415 - this test only
+    from app.modules.ai.service.providers import ChatRequest, ChatResult  # noqa: PLC0415
+
+    a = world.a
+    item = await world.create(
+        a,
+        a.tech_a,
+        group_id=str(a.ga),
+        description="<p>Call me on +92 300 1234567 or mail ali.raza@example.com.</p>",
+    )
+    reply = await say(
+        world, a, a.tech_a, item, kind="reply", body="<p>Reach sara@example.org, 0300-7654321.</p>"
+    )
+    assert reply.status_code == 201, reply.text
+    provider = getattr(world.app.state, GATEWAY_STATE).provider
+    seen: list[ChatRequest] = []
+    chat, stream = provider.chat, provider.stream
+
+    async def recording_chat(request: ChatRequest) -> ChatResult:
+        seen.append(request)
+        result: ChatResult = await chat(request)
+        return result
+
+    async def recording_stream(request: ChatRequest) -> Any:  # noqa: ANN401 - an async generator
+        seen.append(request)
+        async for piece in stream(request):
+            yield piece
+
+    monkeypatch.setattr(provider, "chat", recording_chat)
+    monkeypatch.setattr(provider, "stream", recording_stream)
+    summary = f"/ai/summaries/incident/{item['id']}/refresh"
+    draft = {"mode": "draft", "kind": "reply", "instruction": "Tell them we are on it"}
+    for mask_local in (False, True):
+        await ai_settings(world, a, mask_local=mask_local)
+        for method_path, body in (
+            (summary, None),
+            (f"{summary}/stream", None),
+            (path(item), draft),
+            (f"{path(item)}/stream", draft),
+        ):
+            answered = await world.call(
+                "POST", method_path, a, a.tech_a, json=body, headers=CONSOLE
+            )
+            assert answered.status_code == 200, answered.text
+    # 8 answers, each followed by its own harmful-output check (REQ-AI-022): every request the
+    # model gets is checked, the checks' prompts included.
+    assert len([r for r in seen if r.feature != "safety_check"]) == 8
+    assert len([r for r in seen if r.feature == "safety_check"]) == 8
+    for request in seen:
+        for message in request.messages:
+            for value in CONTACT_VALUES:
+                assert value not in message.content, (request.feature, message.content)
+            assert not re.search(_ANY_EMAIL, message.content), message.content
+    # The record's own texts did reach the model, with the contact details taken out.
+    assert any("Call me on ⟦PHONE⟧" in m.content for r in seen for m in r.messages)

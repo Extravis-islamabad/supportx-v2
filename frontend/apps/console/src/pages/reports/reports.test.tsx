@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeIncident, fakeIncidentCatalogue } from '@supportx/api-client/testing';
+import { fakeIncident, fakeIncidentCatalogue, fakePermissions } from '@supportx/api-client/testing';
 
 import { App } from '../../App';
 import { consoleApi, fakeSession, problem, listCalls } from '../../test/api';
@@ -809,6 +809,294 @@ describe('Reports', () => {
       expect(screen.queryByTestId('report-withheld')).toBeNull();
     });
 
+    it('REQ-RPT-031 AC3: a top-N table shows what the rest add up to as Others', async () => {
+      api({
+        routes: routes({
+          'POST /api/v1/reports/run': {
+            body: { ...RESULT, totals: [13], truncated: true, others: [3] },
+          },
+        }),
+      });
+      render(<App />);
+      const table = await screen.findByTestId('report-table');
+      const others = within(table).getByTestId('report-others');
+      expect(others.textContent).toContain('Others');
+      expect(others.textContent).toContain('3');
+    });
+
+    it('REQ-RPT-028: says when empty periods were filled only up to the cap, never otherwise', async () => {
+      api({
+        routes: routes({
+          'POST /api/v1/reports/run': { body: { ...RESULT, periods_capped: true } },
+        }),
+      });
+      render(<App />);
+      const note = await screen.findByTestId('report-periods-capped');
+      expect(note.textContent).toContain('400');
+      expect(note.textContent).toContain('zero');
+      restore();
+      cleanup();
+      api({ routes: routes() });
+      render(<App />);
+      await screen.findByTestId('report-total');
+      expect(screen.queryByTestId('report-periods-capped')).toBeNull();
+    });
+
+    describe('RPT-033: the matrix (S4a)', () => {
+      const STATE_GROUP = {
+        ...PRIORITY_GROUP,
+        field: 'status_category',
+        label_prefix: 'status_category',
+      };
+      const cellDrill = {
+        and: [
+          OPEN,
+          { field: 'priority', op: 'eq', value: 'p1' },
+          { field: 'status_category', op: 'eq', value: 'open' },
+        ],
+      };
+      const MATRIX = {
+        ...RESULT,
+        groups: [PRIORITY_GROUP, STATE_GROUP],
+        rows: [
+          { keys: ['p1', 'open'], values: [5], drill: cellDrill },
+          { keys: ['p3', 'paused'], values: [2], drill: null },
+        ],
+        totals: [7],
+        subtotals: [
+          { keys: ['p1'], values: [5], drill: null },
+          { keys: ['p3'], values: [2], drill: null },
+        ],
+        column_totals: [
+          { keys: ['open'], values: [5], drill: null },
+          { keys: ['paused'], values: [2], drill: null },
+        ],
+        matrix_rows: ['p1', 'p3'],
+        matrix_columns: ['open', 'paused'],
+        matrix_empty: [0],
+      };
+      const matrixRoutes = (
+        body: unknown,
+        groupBy: unknown[] = [
+          { field: 'priority', bucket: null },
+          { field: 'status_category', bucket: null },
+        ],
+        extra: Record<string, unknown> = {},
+      ) =>
+        routes({
+          'GET /api/v1/reports/library': {
+            body: {
+              builtin: [
+                {
+                  ...BUILTIN,
+                  definition: {
+                    ...BUILTIN.definition,
+                    group_by: groupBy,
+                    chart: 'matrix',
+                    order: 'key',
+                  },
+                },
+              ],
+              folders: [],
+              reports: [],
+              favourites: [],
+            },
+          },
+          'POST /api/v1/reports/run': { body },
+          'GET /api/v1/incidents': { body: { ...EMPTY_LIST, estimated_total: 5, people: [] } },
+          ...extra,
+        });
+
+      it('rows by the first grouping, columns by the second, totals both ways; a cell opens its records', async () => {
+        const fake = api({ routes: matrixRoutes(MATRIX) });
+        render(<App />);
+        const grid = await screen.findByTestId('report-matrix');
+        expect(within(grid).getByText('P1 – Critical')).toBeDefined();
+        expect(grid.textContent).not.toMatch(/\bp1\b|\bpaused\b/);
+        const cells = within(grid).getAllByTestId('matrix-cell-0');
+        expect(cells.map((c) => c.textContent)).toEqual(['5', '0']); // p3 has no open ones: 0
+        expect(within(grid).getByTestId('matrix-grand-total').textContent).toBe('7');
+        expect(within(grid).getByTestId('matrix-column-totals').textContent).toContain('5');
+        expect(screen.queryByTestId('report-view')).toBeNull(); // no chart to switch to
+        const first = cells[0];
+        if (first === undefined) throw new Error('no first cell');
+        fireEvent.click(first);
+        await screen.findByTestId('report-drill');
+        const drill = listCalls(fake, '/api/v1/incidents').at(-1);
+        expect(JSON.parse(drill?.url.searchParams.get('filter') ?? 'null')).toEqual(cellDrill);
+      });
+
+      it('D-199: a withheld cell leaves every total blank, and an empty cell blank, never 0', async () => {
+        const withheld = {
+          ...MATRIX,
+          rows: [MATRIX.rows[0]],
+          totals: [null],
+          subtotals: [],
+          column_totals: [],
+          minimum_group: 5,
+          withheld_groups: 1,
+          totals_withheld: true,
+          matrix_empty: [null],
+        };
+        api({ routes: matrixRoutes(withheld) });
+        render(<App />);
+        const grid = await screen.findByTestId('report-matrix');
+        const blank = within(grid).getByTestId('matrix-grand-total').textContent;
+        expect(blank).not.toMatch(/\d/);
+        for (const total of within(grid).getAllByTestId('matrix-row-total')) {
+          expect(total.textContent).not.toMatch(/\d/);
+        }
+        // p3 × open: not returned on anonymous results, so it may be withheld: never "0".
+        expect(within(grid).getAllByTestId('matrix-cell-0')[1]?.textContent).not.toBe('0');
+        expect(screen.getByTestId('report-withheld')).toBeDefined();
+      });
+
+      it('S4b: weekdays by hours, named; a cell opens its own records by its keys; totals open nothing', async () => {
+        const CREATED = {
+          ...PRIORITY_GROUP,
+          field: 'created_at',
+          kind: 'datetime',
+          label_prefix: null,
+        };
+        const heat = {
+          ...RESULT,
+          drill_by_cell: true, // the server's word: rows drill by their cell
+          groups: [
+            { ...CREATED, bucket: 'day_of_week' },
+            { ...CREATED, bucket: 'hour_of_day' },
+          ],
+          rows: [{ keys: [3, 9], values: [4], drill: null }],
+          totals: [4],
+          subtotals: [{ keys: [3], values: [4], drill: null }],
+          column_totals: [{ keys: [9], values: [4], drill: null }],
+          matrix_rows: [1, 2, 3, 4, 5, 6, 7],
+          matrix_columns: [9, 10],
+          matrix_empty: [0],
+        };
+        const fake = api({
+          routes: matrixRoutes(
+            heat,
+            [
+              { field: 'created_at', bucket: 'day_of_week' },
+              { field: 'created_at', bucket: 'hour_of_day' },
+            ],
+            {
+              'POST /api/v1/reports/records': {
+                body: {
+                  fields: ['display_id'],
+                  headers: ['ID'],
+                  records: [{ id: 'r1', cells: ['INC-7'] }],
+                  total: 1,
+                  total_capped: false,
+                  next_cursor: null,
+                  list_path: 'incidents',
+                },
+              },
+            },
+          ),
+        });
+        render(<App />);
+        const grid = await screen.findByTestId('report-matrix');
+        expect(within(grid).getByText('Wednesday')).toBeDefined(); // ISO 3, by the browser
+        expect(grid.textContent).toContain('By day of the week / By hour of the day');
+        expect(grid.textContent).toMatch(/9:00/);
+        expect(within(grid).getByTestId('matrix-grand-total').tagName).not.toBe('A');
+        const wednesday = within(grid).getAllByTestId('matrix-cell-0')[2];
+        if (wednesday === undefined) throw new Error('no Wednesday cell');
+        fireEvent.click(wednesday);
+        await screen.findByText('INC-7');
+        const asked = fake.find('POST', '/api/v1/reports/records').at(-1);
+        expect((asked?.body as { cell: unknown }).cell).toEqual([3, 9]);
+        expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0); // never the list
+      });
+    });
+
+    describe('REQ-RPT-039: live preview and why saving waits (S5)', () => {
+      it('a run the builder has moved past is cancelled, never left running', async () => {
+        let first = true;
+        const fake = api({
+          routes: routes({
+            'POST /api/v1/reports/run': async () => {
+              if (first) {
+                first = false;
+                return { body: RESULT };
+              }
+              // The second run (the chart changed) is slow, longer than the builder's 400 ms pause:
+              // the third (changed again) supersedes it while it runs.
+              await new Promise((resolve) => setTimeout(resolve, 3000));
+              return { body: RESULT };
+            },
+          }),
+        });
+        render(<App />);
+        await screen.findByTestId('report-table');
+        const chartType = screen.getByTestId('report-chart-type');
+        fireEvent.mouseDown(chartType.querySelector('.ant-select-selector') ?? chartType);
+        fireEvent.click(await screen.findByTitle('Bar'));
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run')).toHaveLength(2);
+        });
+        fireEvent.mouseDown(chartType.querySelector('.ant-select-selector') ?? chartType);
+        fireEvent.click(await screen.findByTitle('Line'));
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run')).toHaveLength(3);
+        });
+        await waitFor(() => {
+          expect(fake.find('POST', '/api/v1/reports/run')[1]?.signal.aborted).toBe(true);
+        });
+      });
+
+      it("a definition the server refuses can't be saved, and the page says why in words", async () => {
+        api({
+          routes: routes({
+            'POST /api/v1/reports/run': {
+              status: 422,
+              body: problem(422, 'invalid_report', {
+                errors: [
+                  {
+                    field: 'group_by',
+                    code: 'matrix_needs_two_groupings',
+                    message_key: 'errors.field.matrix_needs_two_groupings',
+                    params: {},
+                  },
+                ],
+              }),
+            },
+          }),
+        });
+        render(<App />);
+        const why = await screen.findByTestId('report-save-blocked');
+        expect(why.textContent).toContain("This report can't be saved yet");
+        expect(why.textContent).toContain('A matrix needs two groupings');
+        const save = screen.getByTestId('report-save-copy');
+        expect(save.hasAttribute('disabled')).toBe(true);
+        expect(save.getAttribute('aria-describedby')).toBe('report-save-blocked');
+      });
+
+      it('a slow or busy run never blocks saving; a missing right says so', async () => {
+        api({
+          routes: routes({
+            'POST /api/v1/reports/run': {
+              status: 422,
+              body: problem(422, 'report_timeout', { params: { seconds: 30 } }),
+            },
+          }),
+        });
+        render(<App />);
+        await screen.findByTestId('report-save-copy');
+        await waitFor(() => {
+          expect(screen.queryByTestId('report-save-blocked')).toBeNull();
+        });
+        restore();
+        cleanup();
+        const noCreate = fakePermissions('technician').filter((g) => g.key !== 'reports.create');
+        api({ me: fakeSession({}, { permissions: noCreate }), routes: routes() });
+        render(<App />);
+        const why = await screen.findByTestId('report-save-blocked');
+        expect(why.textContent).toContain('permission to create reports');
+      });
+    });
+
     it('BUG-04: values inside Arabic text are isolated, so numbers keep their place', async () => {
       api({ me: ARABIC, routes: routes() });
       render(<App />);
@@ -1125,5 +1413,109 @@ describe('Reports › grouped by catalog item', () => {
     });
     expect(table.textContent).toContain('Old phone');
     expect(table.textContent).toContain('قيمة غير معروفة');
+  });
+});
+
+// Reports S6a (ADR-056): a related record's field, grouped. The column says whose field it is,
+// and a name (TEXT) is shown as it is, in its own direction, never as an unknown code.
+describe('Reports › grouped by a related field', () => {
+  afterEach(() => {
+    restore();
+  });
+  const NAME_GROUP = {
+    field: 'requester.name',
+    kind: 'text',
+    label_prefix: null,
+    reference: null,
+    bucket: null,
+  };
+  const BY_REQUESTER = {
+    ...RESULT,
+    groups: [NAME_GROUP],
+    rows: [
+      { keys: ['سارة أحمد'], values: [3], drill: null },
+      { keys: ['Sam Lee'], values: [2], drill: null },
+      { keys: [null], values: [1], drill: null },
+    ],
+    totals: [6],
+  };
+  const RELATED = {
+    'POST /api/v1/reports/run': { body: BY_REQUESTER },
+    'GET /api/v1/reports/entities/incident': {
+      body: {
+        ...ENTITY,
+        fields: [
+          ...ENTITY.fields,
+          {
+            name: 'requester.name',
+            type: 'string',
+            values: [],
+            multiple: false,
+            dimension: NAME_GROUP,
+            relation_label: 'relation.requester',
+            field_label: 'report_field.name',
+          },
+        ],
+      },
+    },
+  };
+
+  beforeEach(() => {
+    window.history.pushState({}, '', '/reports/builtin/incidents_open_by_priority');
+  });
+
+  it('names the column by its relation and shows each name as it is', async () => {
+    api({ me: fakeSession(), routes: routes(RELATED) });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain('Requester: Name');
+    });
+    expect(table.textContent).toContain('Sam Lee');
+    expect(table.textContent).toContain('Not set'); // no requester, or one this viewer may not see
+    expect(table.textContent).not.toContain('Unknown value');
+  });
+
+  it("drills a row by its cell, as the server says, never to the entity's list", async () => {
+    const fake = api({
+      me: fakeSession(),
+      routes: routes({
+        ...RELATED,
+        'POST /api/v1/reports/run': { body: { ...BY_REQUESTER, drill_by_cell: true } },
+        'POST /api/v1/reports/records': {
+          body: {
+            fields: ['display_id'],
+            headers: ['ID'],
+            records: [{ id: 'r9', cells: ['INC-9'] }],
+            total: 1,
+            total_capped: false,
+            next_cursor: null,
+            list_path: 'incidents',
+          },
+        },
+      }),
+    });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain('Sam Lee');
+    });
+    fireEvent.click(within(table).getByText('Sam Lee'));
+    await screen.findByText('INC-9');
+    const asked = fake.find('POST', '/api/v1/reports/records').at(-1);
+    expect((asked?.body as { cell: unknown }).cell).toEqual(['Sam Lee']);
+    expect(listCalls(fake, '/api/v1/incidents')).toHaveLength(0); // never the list (lane A, #803)
+  });
+
+  it('keeps an Arabic name in its own direction (RTL)', async () => {
+    api({ me: fakeSession({ locale: 'ar' }), routes: routes(RELATED) });
+    render(<App />);
+    const table = await screen.findByTestId('report-result');
+    await waitFor(() => {
+      expect(table.textContent).toContain('سارة أحمد');
+    });
+    const name = [...table.querySelectorAll('bdi')].find((b) => b.textContent === 'سارة أحمد');
+    expect(name?.getAttribute('dir')).toBe('auto');
+    expect(table.textContent).toContain('Sam Lee');
   });
 });

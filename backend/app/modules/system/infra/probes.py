@@ -63,6 +63,51 @@ class PostgresProbe:
             await connection.close(timeout=timeout_s)
 
 
+# LC_CTYPE values under which PostgreSQL treats every non-ASCII character as a non-letter.
+ASCII_ONLY_CTYPES = frozenset({"c", "posix"})
+
+
+def ascii_only_ctype(ctype: str) -> bool:
+    """True for `C` and `POSIX` (any case): pg_trgm then finds no trigrams in Arabic or Urdu."""
+    return ctype.strip().lower() in ASCII_ONLY_CTYPES
+
+
+class DatabaseLocaleProbe:
+    """Informational: the database must classify Unicode letters (its LC_CTYPE).
+
+    Under C or POSIX, pg_trgm sees no letters in Arabic or Urdu, so their typo and word-form
+    search finds nothing, and lower() leaves non-ASCII letters as they are. Our own installs
+    create the database with C.UTF-8 (tooling/sql/database.sql); this shows an external
+    PostgreSQL made with the wrong ctype. A warning in /ready, never unready: everything else
+    works. LC_CTYPE never changes for a database, so it is read once.
+    """
+
+    name = "database_locale"
+
+    def __init__(self, dsn: str, ssl: SSLContext | None = None) -> None:
+        self._dsn = dsn
+        self._ssl = ssl
+        self._ctype: str | None = None
+
+    async def check(self, timeout_s: float) -> None:
+        """Raise ProbeFailedError(TEXT_LOCALE) when the database's LC_CTYPE is C or POSIX."""
+        if self._ctype is None:
+            connection = await asyncpg.connect(
+                self._dsn, timeout=timeout_s, command_timeout=timeout_s, ssl=self._ssl
+            )
+            try:
+                found = await connection.fetchval(
+                    "SELECT datctype FROM pg_database WHERE datname = current_database()"
+                )
+            finally:
+                await connection.close(timeout=timeout_s)
+            if not isinstance(found, str):
+                raise ProbeFailedError(FailureReason.UNEXPECTED_RESPONSE)
+            self._ctype = found
+        if ascii_only_ctype(self._ctype):
+            raise ProbeFailedError(FailureReason.TEXT_LOCALE)
+
+
 class ValkeyProbe:
     """`PING` with the configured credentials."""
 

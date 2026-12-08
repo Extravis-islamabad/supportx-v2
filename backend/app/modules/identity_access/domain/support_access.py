@@ -176,6 +176,8 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         "reports.create": _C,
         "reports.manage_folders": _C,
         **_never("exports_bulk", "reports.export", "reports.schedule"),
+        # Figures about named people (REQ-DSH-040): never, whatever the grant.
+        **_never("people_and_roles", "reports.view_people_measures"),
         "dashboards.create": _C,
         **_never("sharing", "dashboards.share", "dashboards.manage_defaults"),
         "automation.view": _V,
@@ -226,7 +228,7 @@ SUPPORT_ACCESS: Mapping[str, Decision] = MappingProxyType(
         **_never("erasure_legal_hold", "audit.manage_holds", "people.erase"),
         **_never("exports_bulk", "people.export"),
         **_never("branding", "branding.manage"),
-        **_never("ai_admin", "ai.manage"),
+        **_never("ai_admin", "ai.manage", "ai.view_logs"),
         # REQ-AI-028: writing help drafts the tenant's replies (and summaries feed them); vendor
         # support is view-only and never speaks for the tenant.
         **_never("speaks_for_tenant", "ai.use_writing"),

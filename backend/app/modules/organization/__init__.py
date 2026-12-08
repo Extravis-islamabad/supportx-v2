@@ -41,7 +41,7 @@ from app.modules.organization.api.units import groups_router, sites_router
 from app.modules.organization.domain.audience import Audience, AudienceKind
 from app.modules.organization.domain.tenant import TenantStatus, TenantView
 from app.modules.organization.events import EVENTS
-from app.modules.organization.service import report_names
+from app.modules.organization.service import report_names, report_projections
 from app.modules.organization.service.audience import (
     AudienceResolver,
     count_people,
@@ -159,6 +159,8 @@ async def _shutdown(app: FastAPI) -> None:
 
 # Names for report files (WP-035): at import, so the consumers worker has them too.
 report_names.register()
+# ADR-056: sites, departments and groups joinable in other modules' reports (0233).
+report_projections.register()
 
 # PRT-032: its tenant defaults are seeded at a preview's start (app/shared/tenant_defaults.py).
 tenant_defaults.register("organization", _seed_defaults)

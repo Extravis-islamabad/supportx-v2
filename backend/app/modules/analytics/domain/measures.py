@@ -26,6 +26,8 @@ class MeasureKind(StrEnum):
     AVERAGE = "average"  # mean of a number field
     TOTAL = "total"  # sum of a number field
     AVERAGE_DURATION = "average_duration"  # mean seconds from `start` to `end`, minus `minus`
+    # The `percentile` (0-1) of those seconds, interpolated (REQ-RPT-031 AC2: the 90th).
+    PERCENTILE_DURATION = "percentile_duration"
 
 
 class Unit(StrEnum):
@@ -57,6 +59,7 @@ class MeasureSpec:
     start: str | None = None  # AVERAGE_DURATION
     end: str | None = None  # AVERAGE_DURATION (records without an end are not averaged)
     minus: str | None = None  # AVERAGE_DURATION: a seconds field to subtract (paused time)
+    percentile: float | None = None  # PERCENTILE_DURATION: 0.9 for the 90th
     where: Any = None  # COUNT_WHERE, RATE: a filter DSL tree over the same fields
     # RATE only: the records the share is of (default: all). A group with none of them has no
     # rate (shown as no data), never 0% (WP-045d S4c: success rate is of changes with an outcome).
@@ -151,6 +154,16 @@ INCIDENT_MEASURES: tuple[MeasureSpec, ...] = (
         minus="paused_seconds",
     ),
     MeasureSpec(
+        "p90_time_to_resolve",
+        MeasureKind.PERCENTILE_DURATION,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        end="resolved_at",
+        minus="paused_seconds",
+        percentile=0.9,
+    ),
+    MeasureSpec(
         "reopen_rate",
         MeasureKind.RATE,
         Unit.PERCENT,
@@ -217,6 +230,19 @@ FLOW: Mapping[str, MeasureSpec] = MappingProxyType({m.code: m for m in FLOW_MEAS
 # The other work item modules count their records (UI pass 3 P6, D-147: each module's built-in
 # reports); their own measures (fulfilment time, change success ...) come with their modules.
 COUNT_ONLY: tuple[MeasureSpec, ...] = (MeasureSpec("count", MeasureKind.COUNT, Unit.COUNT),)
+
+# Survey sendings (REQ-RPT-018 AC1): the response rate is the sendings answered over the sendings
+# made, per group (per survey, say), so several surveys in one report each get their own rate.
+SURVEY_INVITE_MEASURES: tuple[MeasureSpec, ...] = (
+    *COUNT_ONLY,
+    MeasureSpec(
+        "response_rate",
+        MeasureKind.RATE,
+        Unit.PERCENT,
+        Better.UP,
+        where={"field": "answered", "op": "eq", "value": True},
+    ),
+)
 
 # Assets' money (WP-049b S2, REQ-AST-036..038): the sum of each asset's book value today and of
 # its total cost of ownership. Their fields exist only for those who may see money
@@ -346,6 +372,7 @@ MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
         "asset": MappingProxyType({m.code: m for m in ASSET_MEASURES}),
         "change": MappingProxyType({m.code: m for m in CHANGE_MEASURES}),
         "release": MappingProxyType({m.code: m for m in RELEASE_MEASURES}),
+        "survey_invite": MappingProxyType({m.code: m for m in SURVEY_INVITE_MEASURES}),
         **{
             entity: MappingProxyType({m.code: m for m in COUNT_ONLY})
             # The CMDB's two sources (lane B's #606): how many, by what; no measure of their own.
@@ -355,7 +382,6 @@ MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
                 "problem",
                 "cmdb_ci",
                 "cmdb_relationship",
-                "survey_invite",
                 "survey_response",
                 "survey_answer",
             )
@@ -378,5 +404,6 @@ def measure_problems(spec: MeasureSpec) -> list[str]:
         MeasureKind.AVERAGE: ("field",),
         MeasureKind.TOTAL: ("field",),
         MeasureKind.AVERAGE_DURATION: ("start", "end"),
+        MeasureKind.PERCENTILE_DURATION: ("start", "end", "percentile"),
     }[spec.kind]
     return [f"{spec.code}: {name} missing" for name in needs if getattr(spec, name) is None]

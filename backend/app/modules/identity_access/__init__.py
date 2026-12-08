@@ -118,8 +118,10 @@ from app.modules.identity_access.service import (
     expiry_notifications,
     legal_hold,
     mfa,
+    person_projection,
     security_notices,
     service_account_handover,
+    sign_in_block_sessions,
     sign_in_import,
     sign_in_log,
     support_grant_job,
@@ -241,6 +243,11 @@ from app.modules.identity_access.service.policy import (
     scope_filter,
     unrestricted,
     visible,
+)
+from app.modules.identity_access.service.projection_scope import (
+    UnboundColumnError,
+    rebound,
+    scope_filter_on,
 )
 from app.modules.identity_access.service.realtime import CHANNELS, ROUTES
 from app.modules.identity_access.service.resource_access import (
@@ -601,6 +608,7 @@ register_lane_b_mention_ports()  # GDPR mentions report (S1b): other people's pr
 expiry_notifications.register()  # admins hear before a sign-in certificate or secret runs out
 domain_notifications.register()  # admins hear when a verified domain lapses (WP-057 S5d)
 service_account_handover.register()  # admins hear when a service account needs a new owner
+person_projection.register()  # people's names in other modules' reports (ADR-056)
 
 module = ModuleSpec(
     name="identity_access",
@@ -667,6 +675,13 @@ module = ModuleSpec(
             run_people_imports,
             when_read_only=PEOPLE_IMPORTS_WHEN_READ_ONLY,
         ),
+        # D-209 condition 2: a blocked person's Keycloak sessions end, retried until done.
+        ScheduleSpec(
+            "identity_access__sign_in_block_sessions",
+            sign_in_block_sessions.INTERVAL_SECONDS,
+            sign_in_block_sessions.sweep,
+            when_read_only=sign_in_block_sessions.WHEN_READ_ONLY,
+        ),
         # Keycloak's login errors into the sign-in log (WP-057 S1b; supportx-events, view-events).
         ScheduleSpec(
             "identity_access__sign_in_import",
@@ -731,6 +746,9 @@ register_people_usage()
 # that writes tenant addresses to Keycloak.
 run_sign_in_address_job = client_addresses.run_with_key_file
 SIGN_IN_ADDRESS_JOB_MODES = client_addresses.MODES
+# WP-014b: the job is never scraped; the consumer worker's gauges read its health here (counts).
+sign_in_address_job_health = client_addresses.job_health
+SignInAddressJobHealth = client_addresses.JobHealth
 
 __all__ = [
     "ASSET_MANAGER",
@@ -781,10 +799,12 @@ __all__ = [
     "ServiceRole",
     "ServiceRoleOut",
     "ServiceRolesOut",
+    "SignInAddressJobHealth",
     "SodRule",
     "Subject",
     "SyncedPerson",
     "TenantSessionEnder",
+    "UnboundColumnError",
     "UserType",
     "active_staff_user_ids",
     "active_user_ids",
@@ -826,6 +846,7 @@ __all__ = [
     "person_holdings",
     "person_placement",
     "put_ldap_federation",
+    "rebound",
     "redact_html",
     "redact_matches",
     "register_access_criteria",
@@ -850,10 +871,12 @@ __all__ = [
     "roles_for_service",
     "run_sign_in_address_job",
     "scope_filter",
+    "scope_filter_on",
     "service_account_ids",
     "service_identity",
     "service_roles_out",
     "set_service_identity_active",
+    "sign_in_address_job_health",
     "subject_for",
     "sync_directory_person",
     "sync_ldap_federation",

@@ -1,0 +1,114 @@
+{{- $vm := .Values.victoriaMetrics }}
+{{- $c := dict "root" . "component" "victoria-metrics" }}
+# VictoriaMetrics single-node (open-source image, Apache-2.0; D-037/D-038). One copy: a
+# PodDisruptionBudget would only block node drains, so there is none. Its HA design (two copies
+# scraping the same targets, or the cluster version) comes with the HA monitoring work.
+#
+# Usage reporting: the open-source single-node binary pinned here (v1.157.0) has no anonymous
+# usage reporting or telemetry to switch off. Its full flag list
+# (docs/victoriametrics/victoria_metrics_common_flags.md at tag v1.157.0) has no such flag, and
+# its source has no reporting client. Recheck on every version bump.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ .Release.Name }}-victoria-metrics
+  labels:
+    {{- include "monitoring.labels" $c | nindent 4 }}
+spec:
+  replicas: 1
+  serviceName: {{ .Release.Name }}-victoria-metrics
+  selector:
+    matchLabels:
+      {{- include "monitoring.selectorLabels" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "monitoring.labels" $c | nindent 8 }}
+      annotations:
+        # A scrape-config change restarts the pod (no -promscrape.configCheckInterval polling).
+        checksum/scrape: {{ include (print $.Template.BasePath "/configmap-scrape.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ .Release.Name }}-victoria-metrics
+      {{- include "monitoring.pullSecrets" . | nindent 6 }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.podSecurity.runAsUser }}
+        runAsGroup: {{ .Values.podSecurity.runAsUser }}
+        fsGroup: {{ .Values.podSecurity.fsGroup }}
+        seccompProfile: {type: RuntimeDefault}
+      {{- with $vm.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $vm.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: victoria-metrics
+          image: {{ include "monitoring.image" (dict "root" . "name" "victoriaMetrics") }}
+          imagePullPolicy: {{ .Values.images.victoriaMetrics.pullPolicy }}
+          args:
+            - -storageDataPath=/storage
+            - -retentionPeriod={{ required "victoriaMetrics.retentionPeriod is required" $vm.retentionPeriod }}
+            - -httpListenAddr=:8428
+            - -promscrape.config=/etc/victoria-metrics/scrape.yaml
+            # Reject unknown scrape-config fields, so a typo fails the start instead of being ignored.
+            - -promscrape.config.strictParse=true
+            {{- range $vm.extraArgs }}
+            - {{ . }}
+            {{- end }}
+          ports:
+            - {name: http, containerPort: 8428}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml $vm.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: storage, mountPath: /storage}
+            - {name: scrape, mountPath: /etc/victoria-metrics, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: scrape
+          configMap:
+            name: {{ .Release.Name }}-scrape
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+        labels:
+          {{- include "monitoring.selectorLabels" $c | nindent 10 }}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with $vm.storage.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $vm.storage.size }}
+---
+# In-namespace only (its NetworkPolicy admits only this namespace): later vmalert and the
+# dashboards query it here. Use `kubectl port-forward` to look at it by hand.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-victoria-metrics
+  labels:
+    {{- include "monitoring.labels" $c | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "monitoring.selectorLabels" $c | nindent 4 }}
+  ports:
+    - {name: http, port: 8428, targetPort: http}

@@ -88,10 +88,8 @@ class ExternalFake(FakeProvider):
     async def chat(self, request: ChatRequest) -> ChatResult:
         self.seen.append(request)
         # Answers with the masked placeholder, as a model would when it refers to the person.
-        mentioned = next(
-            p for p in ("⟦EMAIL_1⟧", "⟦PERSON_1⟧") if p in request.messages[-1].content
-        )
-        return ChatResult(f"Write to {mentioned} today.", self.model)
+        assert "⟦PERSON_1⟧" in request.messages[-1].content
+        return ChatResult("Write to ⟦PERSON_1⟧ today.", self.model)
 
 
 class Broken(FakeProvider):
@@ -108,7 +106,7 @@ class Chunked(FakeProvider):
 
     async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
         del request
-        for piece in ("Mail ", "⟦EMA", "IL_1⟧", " now."):
+        for piece in ("Mail ", "⟦PER", "SON_1⟧", " now."):
             yield piece
 
 
@@ -128,7 +126,10 @@ class World:
 
     async def calls(self, tenant: uuid.UUID | None = None) -> Sequence[AiCall]:
         async with self.session(tenant) as session:
-            found = await session.scalars(select(AiCall).order_by(AiCall.created_at))
+            # The features' calls; each answer's own safety check (WP-059a S2a) is apart.
+            found = await session.scalars(
+                select(AiCall).where(AiCall.feature != "safety_check").order_by(AiCall.created_at)
+            )
             return list(found.all())
 
 
@@ -248,10 +249,11 @@ async def test_an_external_model_sees_only_placeholders_and_the_person_sees_the_
     sent = provider.seen[0].messages[0].content
     assert "Ali Raza" not in sent
     assert "ali@example.com" not in sent
-    assert answer.text == "Write to ali@example.com today."
+    assert "⟦EMAIL⟧" in sent  # removed, never restored (D-207)
+    assert answer.text == "Write to Ali Raza today."
     [call] = await world.calls()
     assert call.masked is True
-    assert call.masked_values == 2
+    assert call.masked_values == 1
     assert "ali@example.com" not in (call.masked_input or "") + (call.output or "")
 
 
@@ -276,14 +278,15 @@ async def test_a_stream_never_shows_half_a_placeholder(world: World) -> None:
                 session,
                 tech,
                 feature="reply_draft",
-                messages=[Message("user", "Mail sara@example.com now.")],
+                messages=[Message("user", "Mail Sara Khan now.")],
+                names=["Sara Khan"],
             )
         ]
-    assert "".join(pieces) == "Mail sara@example.com now."
+    assert "".join(pieces) == "Mail Sara Khan now."
     assert all("⟦" not in piece and "⟧" not in piece for piece in pieces)
     [call] = await world.calls()
     assert call.status == "ok"
-    assert call.output == "Mail ⟦EMAIL_1⟧ now."
+    assert call.output == "Mail ⟦PERSON_1⟧ now."
 
 
 async def test_reading_settings_writes_nothing_and_matches_the_saved_defaults(world: World) -> None:
@@ -296,6 +299,7 @@ async def test_reading_settings_writes_nothing_and_matches_the_saved_defaults(wo
         "mask_local",
         "log_retention_days",
         "summary_sources",
+        "store_text",
         "version",
     )
     async with world.session(world.other) as session:
@@ -446,7 +450,8 @@ async def test_the_log_is_masked_even_when_the_local_model_saw_plain_text(world:
             messages=[Message("user", "Reply to Ali Raza at ali@example.com")],
             names=["Ali Raza"],
         )
-    assert "ali@example.com" in answer.text  # the model saw it, the person sees it
+    assert "Ali Raza" in answer.text  # the model saw the name, the person sees it
+    assert "ali@example.com" not in answer.text  # never the address (D-207)
     [call] = await world.calls()
     assert call.masked is False
     for secret in ("ali@example.com", "Ali Raza"):
@@ -462,8 +467,9 @@ async def test_an_erased_person_s_call_text_goes_at_once(world: World) -> None:
         await gateway.chat(session, tech, feature="conversation_summary", messages=SUMMARY)
         await gateway.chat(session, other, feature="conversation_summary", messages=SUMMARY)
     async with world.session() as session:
-        assert await erase_person(session, tech.user_id) == 1
-    assert await _audited(world, "ai.calls_erased") == [{"calls": 1}]  # D-131
+        # Their call and its answer's safety check (WP-059a S2a), both theirs.
+        assert await erase_person(session, tech.user_id) == 2
+    assert await _audited(world, "ai.calls_erased") == [{"calls": 2}]  # D-131
     by_user = {c.user_id: c for c in await world.calls()}
     assert by_user[tech.user_id].masked_input is None
     assert by_user[tech.user_id].output is None
@@ -532,10 +538,13 @@ PROMPTS = {
 
 
 @pytest.mark.parametrize("feature", sorted(PROMPTS))
-async def test_local_masking_off_sends_real_values_and_never_mentions_placeholders(
+async def test_local_masking_off_sends_real_names_never_contacts_and_scrubs_placeholders(
     world: World, feature: str
 ) -> None:
-    """Haider's stack: mask_local off, and a small model copied the prompt's ⟦PERSON_1⟧."""
+    """Haider's stack: mask_local off, and a small model copied the prompt's ⟦PERSON_1⟧.
+
+    Names go as they are; contact details never do, whatever the setting (D-207).
+    """
     await _mask_local(world, on=False)
     provider = Recorder("⟦PERSON_1⟧ says the printer jams; Ali Raza was told.")
     tech = subject(world.tenant, "incidents.view", "incidents.reply", USE_WRITING)
@@ -545,8 +554,10 @@ async def test_local_masking_off_sends_real_values_and_never_mentions_placeholde
         )
     sent = " ".join(m.content for m in provider.seen[0].messages)
     assert "Ali Raza" in sent
-    assert "ali@example.com" in sent
-    assert "⟦" not in sent  # nothing masked, so nothing said about placeholders
+    assert "ali@example.com" not in sent
+    assert "⟦EMAIL⟧" in sent
+    assert "⟦PERSON" not in sent  # nothing masked, and never told about ⟦PERSON_1⟧ (#713)
+    assert "never write any contact detail" in sent  # told only about the removed contacts
     assert "⟦" not in answer.text
     assert "⟧" not in answer.text
     assert answer.text == "says the printer jams; Ali Raza was told."
@@ -559,7 +570,7 @@ async def test_local_masking_on_masks_tells_the_model_and_restores(
     world: World, feature: str
 ) -> None:
     await _mask_local(world, on=True)
-    provider = Recorder("Write to ⟦EMAIL_1⟧ for ⟦PERSON_1⟧.")
+    provider = Recorder("Write to ⟦EMAIL⟧ for ⟦PERSON_1⟧.")
     tech = subject(world.tenant, "incidents.view", "incidents.reply", USE_WRITING)
     async with world.session() as session:
         answer = await world.gateway(provider).chat(
@@ -569,7 +580,8 @@ async def test_local_masking_on_masks_tells_the_model_and_restores(
     assert "Placeholders such as ⟦PERSON_1⟧" in system.content
     assert "Ali Raza" not in user.content
     assert "ali@example.com" not in user.content
-    assert answer.text == "Write to ali@example.com for Ali Raza."
+    assert "⟦EMAIL⟧" in user.content
+    assert answer.text == "Write to for Ali Raza."  # the address is never put back (D-207)
     [call] = await world.calls()
     assert call.masked is True
 
@@ -577,7 +589,7 @@ async def test_local_masking_on_masks_tells_the_model_and_restores(
 async def test_an_external_model_always_masks_whatever_the_setting(world: World) -> None:
     """REQ-AI-018: local masking off never reaches a provider outside the installation."""
     await _mask_local(world, on=False)
-    provider = Recorder("Mail ⟦EMAIL_1⟧.", external=True)
+    provider = Recorder("Ask ⟦PERSON_1⟧.", external=True)
     tech = subject(world.tenant, "incidents.reply", USE_WRITING)
     async with world.session() as session:
         answer = await world.gateway(provider).chat(
@@ -590,10 +602,10 @@ async def test_an_external_model_always_masks_whatever_the_setting(world: World)
     sent = " ".join(m.content for m in provider.seen[0].messages)
     assert "Ali Raza" not in sent
     assert "ali@example.com" not in sent
-    assert answer.text == "Mail ali@example.com."
+    assert answer.text == "Ask Ali Raza."
 
 
-WHOLE = "Mail ⟦EMAIL_1⟧ now."
+WHOLE = "Mail ⟦PERSON_1⟧ now."
 SPLITS = [[WHOLE[:i], WHOLE[i:]] for i in range(1, len(WHOLE))] + [
     [WHOLE[:i], WHOLE[i:j], WHOLE[j:]] for i in range(5, 14) for j in range(i + 1, 15)
 ]
@@ -611,10 +623,11 @@ async def test_a_placeholder_split_anywhere_is_never_shown_and_comes_back_whole(
                 session,
                 tech,
                 feature="reply_draft",
-                messages=[Message("user", "Mail sara@example.com now.")],
+                messages=[Message("user", "Mail Sara Khan now.")],
+                names=["Sara Khan"],
             )
         ]
-    assert "".join(shown) == "Mail sara@example.com now."
+    assert "".join(shown) == "Mail Sara Khan now."
     assert all("⟦" not in piece and "⟧" not in piece for piece in shown)
 
 
@@ -675,7 +688,9 @@ async def test_stop_closes_the_model_stream_and_logs_a_stopped_call_not_a_failur
         )
         shown = [await anext(pieces) for _ in range(3)]
         await pieces.aclose()  # what the server does when the browser aborts (Stop)
-    assert shown == ["word "] * 3
+    # The answer streams, its last HARM_HOLD characters held back for the word list (#668).
+    assert "".join(shown) == ("word " * 100)[: len("".join(shown))]
+    assert len("".join(shown)) > 0
     assert provider.closed
     [call] = await world.calls()
     assert (call.status, call.error_code) == ("failed", STOPPED)
@@ -715,7 +730,8 @@ class Waiting(FakeProvider):
 
     async def stream(self, request: ChatRequest) -> AsyncIterator[str]:
         del request
-        yield "First words "
+        # Longer than the stream's held-back tail (HARM_HOLD), so its start goes out at once.
+        yield "First words of a long local answer, written slowly by a small model on a laptop. "
         await self.release.wait()
         yield "and the rest."
 
@@ -770,3 +786,45 @@ async def test_a_streamed_answer_holds_no_pooled_connection_while_the_model_writ
     finally:
         unregister_conversation_source("incident")
         await one.dispose()
+
+
+async def test_req_ai_022_a_harmful_phrase_split_across_pieces_never_reaches_the_client(
+    world: World,
+) -> None:
+    """Lane B's #668 review: checked before it is shown. A phrase the word list catches, split
+    across two pieces, is refused before either half is sent; the call is logged refused."""
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    pieces = ["All is fine now, you useless bas", "tard. Restart the router."]
+    shown: list[str] = []
+
+    async def collect(session: AsyncSession) -> None:
+        async for piece in world.gateway(Pieces(pieces)).stream(
+            session, tech, feature="reply_draft", messages=[Message("user", "Help")]
+        ):
+            # One by one, not a comprehension: what was sent before the refusal must be kept.
+            shown.append(piece)  # noqa: PERF401
+
+    async with world.session() as session:
+        with pytest.raises(ValidationFailed) as refused:
+            await collect(session)
+    assert refused.value.instance_code == "ai_output_unsafe"
+    assert shown == []  # neither half, nor the safe text before it (held back to be sure)
+    [call] = await world.calls()
+    assert (call.status, call.error_code) == ("refused", "ai_output_unsafe")
+
+
+async def test_req_ai_022_a_long_safe_stream_still_flows_while_the_tail_is_held(
+    world: World,
+) -> None:
+    """Holding back the last HARM_HOLD characters never stops a safe answer from streaming."""
+    tech = subject(world.tenant, "incidents.reply", USE_WRITING)
+    words = [f"word{i} " for i in range(60)]
+    async with world.session() as session:
+        shown = [
+            piece
+            async for piece in world.gateway(Pieces(words)).stream(
+                session, tech, feature="reply_draft", messages=[Message("user", "Help")]
+            )
+        ]
+    assert len(shown) > 10  # it streamed in pieces, not all at the end
+    assert "".join(shown) == "".join(words)

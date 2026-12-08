@@ -1,9 +1,11 @@
 import {
+  useCatalogItemNames,
   useCustomFields,
   useIncidentCatalogue,
   useIncidentCategories,
+  useReportEntity,
+  useSlaBreachReasons,
   useStructure,
-  useCatalogItemNames,
   useUsers,
   type CustomField,
   type ReportField,
@@ -99,8 +101,17 @@ export function reportFieldOffered(entity: string | undefined, name: string): bo
     (!(entity ?? '').startsWith('survey_') &&
       (INCIDENT_REPORT_FIELDS as readonly string[]).includes(name)) ||
     (TYPE_REPORT_FIELDS[entity ?? ''] ?? []).includes(name) ||
-    name.startsWith('custom.')
+    name.startsWith('custom.') ||
+    isRelated(name)
   );
+}
+
+/**
+ * A related record's field, "<relation>.<field>" (ADR-056, reports S6a): the server lists only
+ * the ones this viewer may use, so each one it lists is offered.
+ */
+export function isRelated(name: string): boolean {
+  return name.includes('.') && !name.startsWith('custom.');
 }
 
 export interface ReportWords {
@@ -141,8 +152,10 @@ function referenceIds(result: ReportResult | undefined, kind: string): string[] 
 }
 
 /** Names for one report result (and for the field pickers). */
-export function useReportWords(result?: ReportResult): ReportWords {
+export function useReportWords(result?: ReportResult, entityName?: string): ReportWords {
   const t = useLabels();
+  // Related fields' names ("Requester: Name") come with the entity's fields (ADR-056).
+  const entity = useReportEntity(entityName ?? result?.entity);
   // Labels by `locale`; numbers and months by `intlLocale` (digits pinned, D-135).
   const { locale, intlLocale } = useAppearance();
   const dates = useDateTime();
@@ -165,6 +178,8 @@ export function useReportWords(result?: ReportResult): ReportWords {
   const itemIds = referenceIds(result, 'catalog_item');
   const itemNames = useCatalogItemNames(itemIds);
   const items = new Map((itemNames.data ?? []).map((i) => [i.id, i.names]));
+  // REQ-SLA-021 AC3: breach reasons, disabled ones too (they still name old records').
+  const breachReasons = useSlaBreachReasons(referenceIds(result, 'sla_breach_reason').length > 0);
   const customFields = custom.data ?? [];
   const number = new Intl.NumberFormat(intlLocale, { maximumFractionDigits: 1 });
   const percent = new Intl.NumberFormat(intlLocale, { style: 'percent', maximumFractionDigits: 1 });
@@ -190,6 +205,10 @@ export function useReportWords(result?: ReportResult): ReportWords {
           : undefined;
       case 'user':
         return people.get(id);
+      case 'sla_breach_reason': {
+        const found = breachReasons.data?.find((r) => r.id === id);
+        return found === undefined ? undefined : (found.labels[locale] ?? found.labels.en);
+      }
       case 'catalog_item': {
         const names = items.get(id);
         if (names === undefined) return undefined;
@@ -225,6 +244,18 @@ export function useReportWords(result?: ReportResult): ReportWords {
       }
       case 'year':
         return key.slice(0, 4);
+      // S4b: an hour of the day (0 to 23) and an ISO weekday (1 Monday to 7 Sunday), named in
+      // the viewer's language and clock (12 or 24 hours) by the browser, never as a number.
+      case 'hour_of_day':
+        return new Intl.DateTimeFormat(intlLocale, {
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZone: 'UTC',
+        }).format(new Date(Date.UTC(2026, 0, 5, Number(key))));
+      case 'day_of_week':
+        return new Intl.DateTimeFormat(intlLocale, { weekday: 'long', timeZone: 'UTC' }).format(
+          new Date(Date.UTC(2026, 0, 4 + Number(key))), // 2026-01-05 is a Monday (ISO 1)
+        );
       default:
         return dates.formatDay(key.slice(0, 10));
     }
@@ -237,6 +268,8 @@ export function useReportWords(result?: ReportResult): ReportWords {
     if (group.kind === 'code') return t(`${group.label_prefix ?? group.field}.${text}`);
     if (group.kind === 'boolean') return t(value === true ? 'filter.yes' : 'filter.no');
     if (group.kind === 'number') return number.format(Number(value));
+    // A name is its own words (TEXT, ADR-056): shown as it is, never through a label.
+    if (group.kind === 'text') return text;
     if (group.kind === 'reference')
       return (
         reference(group.reference, text) ??
@@ -256,6 +289,18 @@ export function useReportWords(result?: ReportResult): ReportWords {
     if (name.startsWith('custom.')) {
       const customField = customFields.find((f) => `custom.${f.key}` === name);
       return customField ? fieldName(customField, locale) : t('reports.unknown_value');
+    }
+    if (isRelated(name)) {
+      const found = entity.data?.fields.find((f) => f.name === name);
+      if (!found?.relation_label) return t('reports.unknown_value');
+      const relation = t(found.relation_label);
+      // A figure per record over a one-to-many relation (S6b): "Tasks (count)".
+      if (found.figure === 'count') return t('reports.related_count', { relation });
+      if (!found.field_label) return t('reports.unknown_value');
+      const field = t(found.field_label);
+      if (found.figure === 'latest') return t('reports.related_latest', { relation, field });
+      if (found.figure === 'earliest') return t('reports.related_earliest', { relation, field });
+      return t('reports.related_field', { relation, field });
     }
     return t(fieldLabelKey(name));
   };
@@ -315,4 +360,13 @@ export function useReportWords(result?: ReportResult): ReportWords {
     ready: !groups.isLoading && !sites.isLoading && !categories.isLoading && !users.isLoading,
     customFields,
   };
+}
+
+/** A count as a share of the total, one decimal place; a dash when there is no share to give. */
+export function percentOf(
+  value: number | null | undefined,
+  total: number | null | undefined,
+): string {
+  if (value === null || value === undefined || !total) return '–';
+  return `${((value / total) * 100).toFixed(1)}%`;
 }

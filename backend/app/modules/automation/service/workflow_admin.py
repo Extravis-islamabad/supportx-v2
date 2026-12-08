@@ -45,7 +45,7 @@ from app.modules.automation.domain.workflows import (
 from app.modules.automation.events import WorkflowChanged, WorkflowDeleted, WorkflowRunAsChanged
 from app.modules.automation.infra.models import Workflow, WorkflowInstance, WorkflowVersion
 from app.modules.automation.service import functions
-from app.modules.automation.service.business_rules import person_group_problems
+from app.modules.automation.service.business_rules import invalid_fields, person_group_problems
 from app.modules.automation.service.registry import record_type as registered
 from app.modules.identity_access import (
     PolicyService,
@@ -307,6 +307,30 @@ async def create_workflow(
     return workflow
 
 
+async def _sealed_problems(
+    session: AsyncSession, record_type: str, definition: Mapping[str, Any]
+) -> list[Problem]:
+    """Steps naming a sealed or sensitive field: the definition would keep its value in clear.
+
+    Option A (lane B's confirmed finding, 2026-12-06; lane C's OK for this file): a draft naming
+    one is refused rather than stored, and publishing counts it like any problem.
+    """
+    kind = registered(record_type)
+    if kind is None:
+        return []
+    sealed = {n for n, f in (await kind.fields(session)).items() if f.sealed}
+    if not sealed:
+        return []
+    problems: list[Problem] = []
+    for node in definition.get("nodes") or []:
+        if isinstance(node, Mapping):
+            problems += [
+                (f"node:{node.get('id', '')}", field_refs.SEALED_CODE, {"field": f})
+                for f in sorted(field_refs.workflow_fields(node.get("config") or {}) & sealed)
+            ]
+    return problems
+
+
 async def save_draft(
     session: AsyncSession,
     workflow_id: uuid.UUID,
@@ -320,6 +344,9 @@ async def save_draft(
     _stale(workflow, expected_version)
     # The designer only ever saw header values masked: the ones sent back masked stay as stored.
     definition = with_kept_secrets(definition, workflow.draft)
+    sealed = await _sealed_problems(session, workflow.record_type, definition)
+    if sealed:  # never stored: the value of a sealed field would sit in clear in the draft
+        raise invalid_fields(sealed)
     problems = await problems_of(session, workflow.record_type, definition, workflow.id)
     problems += _access_problems(author, workflow.record_type, definition)
     workflow.draft = dict(definition)
@@ -343,6 +370,7 @@ async def publish(
     _stale(workflow, expected_version)
     problems = await problems_of(session, workflow.record_type, workflow.draft, workflow.id)
     problems += _access_problems(author, workflow.record_type, workflow.draft)
+    problems += await _sealed_problems(session, workflow.record_type, workflow.draft)
     if problems:
         raise ValidationFailed(code="workflow_has_problems", params={"count": len(problems)})
     if workflow.service_identity_id is None:

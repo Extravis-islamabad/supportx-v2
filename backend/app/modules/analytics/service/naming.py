@@ -22,7 +22,13 @@ from app.shared.reporting import Dimension, DimensionKind, names_resolver
 
 
 def field_label(name: str, language: str, custom_names: Mapping[str, str]) -> str:
-    """A field's name as the console shows it."""
+    """A field's name as the console shows it.
+
+    `custom_names` holds the names the caller worked out for this report: its custom fields'
+    and its related records' fields ("Requester: Name", related.related_names).
+    """
+    if name in custom_names:
+        return custom_names[name]
     if name.startswith("custom."):
         return custom_names.get(name) or plain_label("reports.unknown_value", language)
     # The record's own field name where it has one, otherwise the report's (QA WP-035 BUG-01).
@@ -35,6 +41,10 @@ def field_label(name: str, language: str, custom_names: Mapping[str, str]) -> st
 def _bucket_text(bucket: DateBucket, value: Any, language: str) -> str:  # noqa: ANN401 - a database value
     if bucket == DateBucket.AGE:
         return plain_label(f"age_bucket.{AGE_BUCKETS[int(value)][0]}", language)
+    if bucket == DateBucket.HOUR_OF_DAY:  # S4b: the hour on the clock, as files show times
+        return f"{int(value):02d}:00"
+    if bucket == DateBucket.DAY_OF_WEEK:  # ISO 1 Monday ... 7; the labels count from Monday = 0
+        return plain_label(f"weekday.{int(value) - 1}", language)
     day = value.date() if isinstance(value, datetime) else value
     if not isinstance(day, date):
         return str(value)
@@ -48,6 +58,15 @@ def _bucket_text(bucket: DateBucket, value: Any, language: str) -> str:  # noqa:
     }
     text = texts.get(bucket)
     return text() if text else day.isoformat()
+
+
+def _each(values: Iterable[Any]) -> Iterable[Any]:
+    """The values, with each element of a multiple choice (a list of codes) on its own."""
+    for value in values:
+        if isinstance(value, list):
+            yield from value
+        else:
+            yield value
 
 
 class Namer:
@@ -81,7 +100,7 @@ class Namer:
         kind = self._kind(field, dimension)
         if kind is None:
             return
-        wanted = sorted({str(v) for v in values if v is not None})
+        wanted = sorted({str(v) for v in _each(values) if v is not None})
         if not wanted:
             return
         found: Mapping[str, str]
@@ -105,8 +124,8 @@ class Namer:
             return plain_label(key, self.language) if has_label(key) else None
         if dimension.kind == DimensionKind.BOOLEAN:
             return plain_label("filter.yes" if value is True else "filter.no", self.language)
-        if dimension.kind == DimensionKind.NUMBER:
-            return str(value)
+        if dimension.kind in (DimensionKind.NUMBER, DimensionKind.TEXT):
+            return str(value)  # TEXT: a name is its own words (ADR-056; lane B's S6 guard 1)
         if dimension.kind == DimensionKind.DATETIME:
             return value.isoformat() if isinstance(value, datetime | date) else str(value)
         kind = self._kind(field, dimension) or ""
@@ -116,8 +135,11 @@ class Namer:
         self, field: str, dimension: Dimension, value: object, bucket: DateBucket | None
     ) -> str:
         """The value as a reader sees it."""
-        if value is None or value == "":
+        if value is None or value in ("", []):
             return plain_label("reports.not_set", self.language)
+        if isinstance(value, list):
+            # A multiple choice holds several codes: each named, joined in one cell.
+            return join_names([self.name(field, dimension, item, None) for item in value])
         if bucket is not None:
             return _bucket_text(bucket, value, self.language)
         return self._plain(field, dimension, value) or plain_label(

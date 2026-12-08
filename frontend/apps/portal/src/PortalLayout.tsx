@@ -11,7 +11,7 @@ import {
   useSetUiLocale,
   type Feature,
 } from '@supportx/api-client';
-import { useTenantChannel } from '@supportx/realtime';
+import { refreshQueries, usePersonalChannel, useTenantChannel } from '@supportx/realtime';
 import type { LabelKey } from '@supportx/labels';
 import {
   AnnouncementBanners,
@@ -46,6 +46,7 @@ const NAV: { path: string; labelKey: LabelKey; feature?: Feature }[] = [
   { path: '/changes', labelKey: 'portal.changes.title', feature: 'change' },
   { path: '/catalog', labelKey: 'nav.catalog' },
   { path: '/knowledge', labelKey: 'nav.knowledge', feature: 'knowledge' },
+  { path: '/announcements', labelKey: 'announcements.title' },
   { path: '/my-assets', labelKey: 'my_assets.title', feature: 'assets' },
 ];
 
@@ -89,6 +90,16 @@ export function PortalLayout() {
       }
     },
     { covers: [catalogKeys.all, portalSettingsKey] },
+  );
+  // REQ-CAT-015 AC3: the person's own access changed (a new department, site, group or role):
+  // the catalog shows what is now open to them, without signing in again.
+  usePersonalChannel(
+    (event) => {
+      if (event.type === 'access.changed') {
+        refreshQueries(queryClient, catalogKeys.all); // with the first-subscribe catch-up (lane C)
+      }
+    },
+    { covers: [catalogKeys.all] },
   );
   if (session === undefined || session === null) return null;
   return (

@@ -316,6 +316,55 @@ async def test_a_deactivated_approvers_approvals_go_to_the_fallback(world: World
     assert await inbox(world, a, a.admin) == [record["id"]]
 
 
+async def test_a_blocked_approvers_approvals_move_at_the_block(world: World) -> None:
+    """D-209: "Disable in SupportX now" moves them at once; the block is no deactivation."""
+    a = world.a
+    await manager_of(world, a.requester, a.tech_a)
+    record = await waiting(world, a)
+    person = await world.call("GET", f"/users/{a.tech_a}", a, a.admin)
+    blocked = await world.call(
+        "POST",
+        f"/users/{a.tech_a}/block-sign-in",
+        a,
+        a.admin,
+        json={"reason": "Account under investigation"},
+        headers={"If-Match": person.headers["ETag"], **CONSOLE},
+    )
+    assert blocked.status_code == 200, blocked.text
+    assert blocked.json()["status"] == "active"
+    rows = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE aggregate_id = $1"
+        " AND event_type = 'identity_access.user.sign_in_blocked'",
+        str(a.tech_a),
+    )
+    envelope = EventEnvelope.model_validate(json.loads(rows[-1]["envelope"]))
+    for _ in range(2):  # a second delivery changes nothing
+        async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+            await on_user_status_changed(envelope, session)
+    [entry] = await approvals(world, a, a.admin, record)
+    assert (entry["approver_id"], entry["origin"], entry["route_reason"]) == (
+        None,
+        "administrators",
+        "approver_inactive",
+    )
+
+
+async def test_the_daily_check_also_moves_a_blocked_approvers_approvals(world: World) -> None:
+    """D-209: a block whose event was missed is caught by the daily check too."""
+    a = world.a
+    await manager_of(world, a.requester, a.tech_a)
+    record = await waiting(world, a)
+    await world.sql(  # blocked with no event
+        "UPDATE users SET sign_in_blocked_at = now(), sign_in_block_reason_text = 'x'"
+        " WHERE id = $1",
+        a.tech_a,
+    )
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        assert await reroute_inactive(session) == 1
+    [entry] = await approvals(world, a, a.admin, record)
+    assert (entry["origin"], entry["route_reason"]) == ("administrators", "approver_inactive")
+
+
 async def test_the_daily_check_reroutes_what_the_event_missed(world: World) -> None:
     """REQ-SR-023 AC3: an approver gone without an event still never holds an approval."""
     a = world.a
