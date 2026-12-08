@@ -73,6 +73,12 @@ const MODULE_OF_ENTITY: Record<string, string> = {
   survey_invite: 'surveys',
   survey_response: 'surveys',
   survey_answer: 'surveys',
+  // Worklogs (REQ-RPT-017): in their record type's tab.
+  incident_worklog: 'incidents',
+  service_request_worklog: 'service_requests',
+  problem_worklog: 'problems',
+  change_worklog: 'changes',
+  release_worklog: 'releases',
 };
 /** Modules whose reporting data has not arrived yet: their tab says so. */
 const COMING = new Set(['changes']);

@@ -286,6 +286,15 @@ export const ar: LabelResource = {
   'measure.change.success_rate': 'معدل النجاح',
   'measure.change.success_rate.help':
     'نسبة التغييرات التي نجح تنفيذها، من بين التغييرات التي لتنفيذها نتيجة. لا نتيجة بعد يعني لا معدل.',
+  'measure.change_worklog.billable_hours': 'الساعات القابلة للفوترة',
+  'measure.change_worklog.billable_hours.help': 'الوقت المسجل كقابل للفوترة، بالساعات.',
+  'measure.change_worklog.count': 'سجلات العمل',
+  'measure.change_worklog.count.help': 'كل سجل عمل يطابق عوامل التصفية، على سجلات يمكنك رؤيتها.',
+  'measure.change_worklog.hours': 'الساعات المسجلة',
+  'measure.change_worklog.hours.help': 'الوقت المسجل بالساعات.',
+  'measure.change_worklog.technician_cost': 'تكلفة الفنيين',
+  'measure.change_worklog.technician_cost.help':
+    'تكلفة وقت الفنيين (الوقت × أجرهم عند التسجيل). ليست التكلفة الكاملة للسجل: لا تشمل التكاليف الأخرى وتكاليف المهام.',
   'measure.cmdb_ci.count': 'عناصر التهيئة',
   'measure.cmdb_ci.count.help': 'كل عنصر تهيئة يطابق عوامل التصفية ويمكنك رؤيته.',
   'measure.cmdb_relationship.count': 'العلاقات',
@@ -344,6 +353,15 @@ export const ar: LabelResource = {
   'measure.incident.resolved_count.help': 'الحوادث التي تم حلها، بما فيها التي أُغلقت لاحقًا.',
   'measure.incident.unassigned_open_count': 'الحوادث المفتوحة غير المسندة',
   'measure.incident.unassigned_open_count.help': 'حوادث مفتوحة أو قيد الانتظار بلا مجموعة ولا فني.',
+  'measure.incident_worklog.billable_hours': 'الساعات القابلة للفوترة',
+  'measure.incident_worklog.billable_hours.help': 'الوقت المسجل كقابل للفوترة، بالساعات.',
+  'measure.incident_worklog.count': 'سجلات العمل',
+  'measure.incident_worklog.count.help': 'كل سجل عمل يطابق عوامل التصفية، على سجلات يمكنك رؤيتها.',
+  'measure.incident_worklog.hours': 'الساعات المسجلة',
+  'measure.incident_worklog.hours.help': 'الوقت المسجل بالساعات.',
+  'measure.incident_worklog.technician_cost': 'تكلفة الفنيين',
+  'measure.incident_worklog.technician_cost.help':
+    'تكلفة وقت الفنيين (الوقت × أجرهم عند التسجيل). ليست التكلفة الكاملة للسجل: لا تشمل التكاليف الأخرى وتكاليف المهام.',
   'measure.problem.accepted_count': 'المقبولة دون إصلاح',
   'measure.problem.accepted_count.help': 'المشكلات المقبولة دون إصلاح.',
   'measure.problem.count': 'المشكلات',
@@ -361,6 +379,15 @@ export const ar: LabelResource = {
   'measure.problem.open_count.help': 'المشكلات التي ما زالت مفتوحة أو قيد الانتظار.',
   'measure.problem.resolved_count': 'المشكلات المحلولة',
   'measure.problem.resolved_count.help': 'المشكلات التي تم حلها.',
+  'measure.problem_worklog.billable_hours': 'الساعات القابلة للفوترة',
+  'measure.problem_worklog.billable_hours.help': 'الوقت المسجل كقابل للفوترة، بالساعات.',
+  'measure.problem_worklog.count': 'سجلات العمل',
+  'measure.problem_worklog.count.help': 'كل سجل عمل يطابق عوامل التصفية، على سجلات يمكنك رؤيتها.',
+  'measure.problem_worklog.hours': 'الساعات المسجلة',
+  'measure.problem_worklog.hours.help': 'الوقت المسجل بالساعات.',
+  'measure.problem_worklog.technician_cost': 'تكلفة الفنيين',
+  'measure.problem_worklog.technician_cost.help':
+    'تكلفة وقت الفنيين (الوقت × أجرهم عند التسجيل). ليست التكلفة الكاملة للسجل: لا تشمل التكاليف الأخرى وتكاليف المهام.',
   'measure.release.average_approval_turnaround': 'مدة الموافقة',
   'measure.release.average_approval_turnaround.help':
     'متوسط الوقت من طلب الموافقة حتى قرارها، على الموافقات التي بُتّ فيها.',
@@ -376,8 +403,27 @@ export const ar: LabelResource = {
   'measure.release.overdue_count': 'مراحل متأخرة',
   'measure.release.overdue_count.help':
     'إصدارات مفتوحة لها مرحلة تجاوزت نهايتها المجدولة ولم تكتمل بعد.',
+  'measure.release_worklog.billable_hours': 'الساعات القابلة للفوترة',
+  'measure.release_worklog.billable_hours.help': 'الوقت المسجل كقابل للفوترة، بالساعات.',
+  'measure.release_worklog.count': 'سجلات العمل',
+  'measure.release_worklog.count.help': 'كل سجل عمل يطابق عوامل التصفية، على سجلات يمكنك رؤيتها.',
+  'measure.release_worklog.hours': 'الساعات المسجلة',
+  'measure.release_worklog.hours.help': 'الوقت المسجل بالساعات.',
+  'measure.release_worklog.technician_cost': 'تكلفة الفنيين',
+  'measure.release_worklog.technician_cost.help':
+    'تكلفة وقت الفنيين (الوقت × أجرهم عند التسجيل). ليست التكلفة الكاملة للسجل: لا تشمل التكاليف الأخرى وتكاليف المهام.',
   'measure.service_request.count': 'طلبات الخدمة',
   'measure.service_request.count.help': 'كل طلب خدمة يطابق عوامل التصفية ويمكنك رؤيته.',
+  'measure.service_request_worklog.billable_hours': 'الساعات القابلة للفوترة',
+  'measure.service_request_worklog.billable_hours.help': 'الوقت المسجل كقابل للفوترة، بالساعات.',
+  'measure.service_request_worklog.count': 'سجلات العمل',
+  'measure.service_request_worklog.count.help':
+    'كل سجل عمل يطابق عوامل التصفية، على سجلات يمكنك رؤيتها.',
+  'measure.service_request_worklog.hours': 'الساعات المسجلة',
+  'measure.service_request_worklog.hours.help': 'الوقت المسجل بالساعات.',
+  'measure.service_request_worklog.technician_cost': 'تكلفة الفنيين',
+  'measure.service_request_worklog.technician_cost.help':
+    'تكلفة وقت الفنيين (الوقت × أجرهم عند التسجيل). ليست التكلفة الكاملة للسجل: لا تشمل التكاليف الأخرى وتكاليف المهام.',
   'measure.survey_answer.count': 'الإجابات',
   'measure.survey_answer.count.help':
     'كل إجابة مرمّزة تطابق عوامل التصفية. لا تُحتسب التعليقات المكتوبة.',
@@ -456,6 +502,15 @@ export const ar: LabelResource = {
   'report.cmdb_relationships_by_type': 'علاقات عناصر التهيئة',
   'report.cmdb_relationships_by_type.description':
     'العلاقات بين عناصر التهيئة التي يمكنك رؤيتها حسب نوعها.',
+  'report.incident_worklogs_billable_hours_per_week': 'الساعات القابلة للفوترة أسبوعيًا',
+  'report.incident_worklogs_billable_hours_per_week.description':
+    'الحوادث: الساعات المسجلة أسبوعيًا والجزء القابل للفوترة، آخر 12 أسبوعًا.',
+  'report.incident_worklogs_hours_by_group': 'الساعات حسب المجموعة',
+  'report.incident_worklogs_hours_by_group.description':
+    'الحوادث: الساعات المسجلة على سجلات كل مجموعة والجزء القابل للفوترة، آخر 12 أسبوعًا.',
+  'report.incident_worklogs_hours_by_technician_per_week': 'الساعات لكل فني أسبوعيًا',
+  'report.incident_worklogs_hours_by_technician_per_week.description':
+    'الحوادث: الساعات التي سجلها كل فني أسبوعيًا، آخر 12 أسبوعًا.',
   'report.incidents_all': 'جميع الحوادث',
   'report.incidents_all.description': 'كل حادثة أُنشئت في الفترة، حسب الحالة.',
   'report.incidents_by_status': 'الحوادث حسب الحالة',
@@ -595,6 +650,15 @@ export const ar: LabelResource = {
   'report.releases_resolved_per_week': 'الإصدارات المكتملة أسبوعيًا',
   'report.releases_resolved_per_week.description':
     'الإصدارات التي اكتملت كل أسبوع على مدى ستة أشهر.',
+  'report.request_worklogs_billable_hours_per_week': 'الساعات القابلة للفوترة أسبوعيًا',
+  'report.request_worklogs_billable_hours_per_week.description':
+    'طلبات الخدمة: الساعات المسجلة أسبوعيًا والجزء القابل للفوترة، آخر 12 أسبوعًا.',
+  'report.request_worklogs_hours_by_group': 'الساعات حسب المجموعة',
+  'report.request_worklogs_hours_by_group.description':
+    'طلبات الخدمة: الساعات المسجلة على سجلات كل مجموعة والجزء القابل للفوترة، آخر 12 أسبوعًا.',
+  'report.request_worklogs_hours_by_technician_per_week': 'الساعات لكل فني أسبوعيًا',
+  'report.request_worklogs_hours_by_technician_per_week.description':
+    'طلبات الخدمة: الساعات التي سجلها كل فني أسبوعيًا، آخر 12 أسبوعًا.',
   'report.requests_by_status': 'طلبات الخدمة حسب الحالة',
   'report.requests_by_status.description': 'طلبات الخدمة المنشأة في الفترة حسب حالتها الحالية.',
   'report.requests_open_ageing': 'أعمار طلبات الخدمة المفتوحة',
@@ -671,6 +735,7 @@ export const ar: LabelResource = {
   'report_field.answered_at': 'تاريخ الإجابة',
   'report_field.approval_status': 'حالة الموافقة',
   'report_field.barcode': 'قيمة الباركود أو QR',
+  'report_field.billable': 'قابل للفوترة',
   'report_field.book_value': 'القيمة الدفترية',
   'report_field.catalog_item_id': 'عنصر الكتالوج',
   'report_field.cost_centre': 'مركز التكلفة',
@@ -686,6 +751,7 @@ export const ar: LabelResource = {
   'report_field.gl_code': 'رمز دفتر الأستاذ',
   'report_field.id': 'معرّف السجل',
   'report_field.name': 'الاسم',
+  'report_field.owner_id': 'الفني',
   'report_field.paused_seconds': 'مدة الإيقاف المؤقت',
   'report_field.product_id': 'المنتج',
   'report_field.product_type_id': 'نوع المنتج',
@@ -700,6 +766,7 @@ export const ar: LabelResource = {
   'report_field.sla_breach_reason_id': 'سبب تجاوز اتفاقية مستوى الخدمة',
   'report_field.sla_paused_seconds': 'وقت الانتظار (وقت العمل)',
   'report_field.sla_policy_id': 'سياسة اتفاقية مستوى الخدمة',
+  'report_field.started_at': 'وقت البدء',
   'report_field.state_id': 'الحالة',
   'report_field.status_category': 'الوضع',
   'report_field.status_changed_at': 'تاريخ تغيير الحالة',
@@ -713,6 +780,7 @@ export const ar: LabelResource = {
   'report_field.updated_by': 'آخر تحديث بواسطة',
   'report_field.vendor_id': 'المورد',
   'report_field.warranty_expires_on': 'تاريخ انتهاء الضمان',
+  'report_field.worklog_type': 'نوع سجل العمل',
   'report_folder.assets': 'الأصول',
   'report_folder.changes': 'التغييرات',
   'report_folder.cmdb': 'قاعدة بيانات التهيئة',

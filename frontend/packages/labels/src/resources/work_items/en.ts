@@ -1692,6 +1692,8 @@ export const en = {
   'level.tier_4': 'Tier 4',
   'lifecycle.guided_analysis': 'Guided analysis',
   'lifecycle.standard': 'Standard',
+  'lifecycle_problem.final_status_missing':
+    'No move leads to a resolved or closed status. Add a move that finishes the work.',
   'lifecycle_problem.no_moves': 'The life cycle has no moves.',
   'lifecycle_problem.permission_not_allowed':
     '{{permission}} cannot be required for a move. Choose a right of this type.',
@@ -1700,8 +1702,12 @@ export const en = {
   'lifecycle_problem.required_field_unknown': '{{field}} is not a field this type has.',
   'lifecycle_problem.return_not_allowed':
     'Only Undo cancel and Resume can go back to the previous status, not {{action}}.',
+  'lifecycle_problem.status_disabled':
+    '{{status}} is turned off. Turn it on in the statuses, or change the moves that use it.',
   'lifecycle_problem.status_no_way_out':
     '{{status}} has no way out. Add a move from it, or make it a closed or cancelled status.',
+  'lifecycle_problem.status_unreachable':
+    'No move leads to {{status}} from the first status. Add a move into it, or remove its moves.',
   'lifecycle_problem.system_status_target':
     '{{status}} is set by the system only, so {{action}} cannot lead to it.',
   'lifecycle_problem.unknown_status': '{{status}} is not a status of this type.',

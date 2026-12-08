@@ -6,7 +6,7 @@ a retired one stays readable for the records still on it. Every record runs on t
 was made on until an administrator migrates it (REQ-INC-049 AC3).
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -16,6 +16,7 @@ from app.modules.work_items.domain.lifecycle import (
     RETURNING_ACTIONS,
     SYSTEM_ACTIONS,
     ReasonMode,
+    StatusCategory,
     StatusDef,
     TransitionDef,
 )
@@ -46,6 +47,14 @@ class Problem(StrEnum):
     UNKNOWN_FIELD = "required_field_unknown"  # {field}
     PERMISSION_NOT_ALLOWED = "permission_not_allowed"  # {permission}
     NO_MOVES = "no_moves"  # an empty life cycle
+    # REQ-WF-006: checked when a draft is saved or published, never on a published version.
+    UNREACHABLE = "status_unreachable"  # {status}: no move leads to it from the first status
+    NO_FINAL_STATUS = "final_status_missing"  # no move reaches a resolved or closed status
+    DISABLED_STATUS = "status_disabled"  # {status}: a move uses a status that is turned off
+
+
+# What "finished" means for REQ-WF-006: the work can be resolved or closed (canceled alone is not).
+_FINISHED = frozenset({StatusCategory.RESOLVED, StatusCategory.CLOSED})
 
 
 @dataclass(frozen=True)
@@ -75,13 +84,18 @@ def validate(  # noqa: C901, PLR0912 - one check per rule, flat
     *,
     custom_keys: Iterable[str],
     allowed_permissions: frozenset[str],
+    disabled: Iterable[str] = (),
 ) -> list[VersionProblem]:
     """Every problem of a draft; none means it may publish (ADR-049 §6, REQ-INC-049 AC1).
 
+    `statuses`: the enabled ones, in their order; a new record starts on the first one a person
+    can set, as record creation does. `disabled`: statuses turned off, named as such.
     `allowed_permissions`: the rights a move may additionally require (the type's own rights in
     the catalogue; never an administrator-only one).
     """
-    by_code = {s.code: s for s in statuses}
+    ordered = list(statuses)
+    by_code = {s.code: s for s in ordered}
+    off = frozenset(disabled) - by_code.keys()
     found: list[VersionProblem] = []
 
     def add(code: Problem, **params: str) -> None:
@@ -97,7 +111,9 @@ def validate(  # noqa: C901, PLR0912 - one check per rule, flat
         t = move.transition
         action = t.action.value
         for status in (t.from_status, t.to_status):
-            if status is not None and status not in by_code:
+            if status is not None and status in off:
+                add(Problem.DISABLED_STATUS, status=status)
+            elif status is not None and status not in by_code:
                 add(Problem.UNKNOWN_STATUS, status=status)
         if t.from_status in by_code:
             used.add(t.from_status)
@@ -117,7 +133,40 @@ def validate(  # noqa: C901, PLR0912 - one check per rule, flat
     for status in sorted(used - leaving):
         if by_code[status].category not in FINAL_CATEGORIES:
             add(Problem.NO_WAY_OUT, status=status)
+    if moves:
+        _reach_problems(ordered, by_code, moves, used, add)
     return found
+
+
+def _reach_problems(
+    ordered: Sequence[StatusDef],
+    by_code: dict[str, StatusDef],
+    moves: Sequence[Move],
+    used: set[str],
+    add: Callable[..., None],
+) -> None:
+    """REQ-WF-006 AC1: statuses no move leads to from the first one, and no way to finish.
+
+    System statuses (merged, converted) are entered by the system, never by a move: not checked.
+    """
+    first = next((s.code for s in ordered if not s.system), None)
+    if first is None:
+        return
+    onward: dict[str, set[str]] = {}
+    for move in moves:
+        t = move.transition
+        if t.to_status in by_code and t.from_status in by_code:
+            onward.setdefault(t.from_status, set()).add(t.to_status)
+    reached, todo = {first}, [first]
+    while todo:
+        for nxt in onward.get(todo.pop(), set()) - reached:
+            reached.add(nxt)
+            todo.append(nxt)
+    for status in sorted(used - reached):
+        if not by_code[status].system:
+            add(Problem.UNREACHABLE, status=status)
+    if not any(by_code[s].category in _FINISHED for s in reached):
+        add(Problem.NO_FINAL_STATUS)
 
 
 __all__ = [

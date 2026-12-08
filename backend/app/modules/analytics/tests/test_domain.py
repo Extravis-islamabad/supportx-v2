@@ -119,6 +119,9 @@ def test_req_rpt_015_every_builtin_report_is_filed_under_its_module() -> None:
         # One module, two sources: CIs and their relationships (lane B's #606).
         "cmdb_ci": "cmdb",
         "cmdb_relationship": "cmdb",
+        # Worklogs (REQ-RPT-017): in their record type's tab.
+        "incident_worklog": "incidents",
+        "service_request_worklog": "service_requests",
         # Survey results (lane C, D-195): three sources, one tab.
         "survey_invite": "surveys",
         "survey_response": "surveys",

@@ -209,6 +209,9 @@ async def test_d114_catalogue_lists_every_builtin_report_and_widget(reports: Wor
         "sla_breaches_by_technician",
         "report_incidents_sla_approaching_breach",
         "report_releases_overdue_by_manager",
+        # Worklogs (REQ-RPT-017, D-204: Haider 12-08): hours per technician are per-person figures.
+        "report_incident_worklogs_hours_by_technician_per_week",
+        "report_request_worklogs_hours_by_technician_per_week",
     }
     catalogue = await _catalogue(world, a, a.tech_a)
     assert catalogue["sections"] == list(SECTIONS)

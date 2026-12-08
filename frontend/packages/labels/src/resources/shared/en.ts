@@ -631,6 +631,10 @@ export const en = {
     'Change the moves, save the draft, and publish it once nothing needs fixing.',
   'settings.lifecycle.draft_title': 'Draft of version {{number}}',
   'settings.lifecycle.extra_right': 'Extra right needed',
+  'settings.lifecycle.map': 'Life cycle diagram',
+  'settings.lifecycle.map_controls': 'Diagram zoom',
+  'settings.lifecycle.map_help':
+    'The diagram shows the moves in the table. Use the table to read or change them with the keyboard.',
   'settings.lifecycle.moves': 'Moves',
   'settings.lifecycle.new_records_start_here': 'New records start here',
   'settings.lifecycle.no_extra_right': 'None',
@@ -645,6 +649,7 @@ export const en = {
   'settings.lifecycle.required_fields': 'Fields needed first',
   'settings.lifecycle.retire': 'Retire',
   'settings.lifecycle.save_draft': 'Save draft',
+  'settings.lifecycle.show_map': 'Show the diagram',
   'settings.lifecycle.start_draft': 'Start a new version',
   'settings.lifecycle.state': 'State',
   'settings.lifecycle.unsaved': 'You have unsaved changes to the draft.',
