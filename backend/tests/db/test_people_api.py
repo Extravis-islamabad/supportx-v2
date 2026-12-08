@@ -618,3 +618,42 @@ async def test_deactivating_someone_refreshes_compiled_permissions_at_the_commit
         assert org.tenant in refreshed
     finally:
         unregister_access_invalidator(record)
+
+
+async def test_reactivating_someone_refreshes_compiled_permissions_at_the_commit(
+    world: World,
+) -> None:
+    """The mirror of the deactivation (lane C's #823 note): the person's access comes back at
+    once in this process, not only once the status event reaches the invalidation consumer."""
+    from app.core.authorization import (  # noqa: PLC0415 - this test only
+        register_access_invalidator,
+        unregister_access_invalidator,
+    )
+
+    org = world.a
+    me = await world.call("GET", f"/users/{org.tech}", org)
+    gone = await world.call(
+        "POST",
+        f"/users/{org.tech}/deactivate",
+        org,
+        headers={"If-Match": f'"{me.json()["version"]}"'},
+    )
+    assert gone.status_code == 200, gone.text
+    refreshed: list[uuid.UUID] = []
+
+    async def record(tenant_id: uuid.UUID) -> None:
+        refreshed.append(tenant_id)
+
+    register_access_invalidator(record)
+    try:
+        back = await world.call(
+            "POST",
+            f"/users/{org.tech}/reactivate",
+            org,
+            json={"keep_role_ids": [], "keep_group_ids": []},
+            headers={"If-Match": f'"{gone.json()["version"]}"'},
+        )
+        assert back.status_code == 200, back.text
+        assert org.tenant in refreshed
+    finally:
+        unregister_access_invalidator(record)

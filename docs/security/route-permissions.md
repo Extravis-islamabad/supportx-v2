@@ -1610,6 +1610,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |
 | PATCH | `/api/v1/users/{user_id}` | `profile.edit` | profile.edit: own | - |
 | GET | `/api/v1/users/{user_id}/access` | `users.view` | users.view: all/site/group/own | - |
+| GET | `/api/v1/users/{user_id}/access/explained` | `roles.manage` | roles.manage: all | - |
 | POST | `/api/v1/users/{user_id}/allow-sign-in` | `users.manage` | users.manage: all | - |
 | POST | `/api/v1/users/{user_id}/block-sign-in` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}/cost-rates` | `users.view_cost_rates` | users.view_cost_rates: all | - |

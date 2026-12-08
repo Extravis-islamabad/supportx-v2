@@ -254,3 +254,38 @@ async def test_a_notice_reaches_the_managed_member_who_opens_it_only_through_sso
     async with world.app.state.db.tenant_session(TenantContext(org.tenant)) as session:
         with pytest.raises(NotFound):
             await items.visible_record(session, strict, INCIDENT, record)
+
+
+async def test_the_access_explanation_marks_what_only_a_sign_in_applies(world: World) -> None:
+    """ADM-024 (A), lane C's #830 review: the SSO-mapped role is named `sso_group` with the
+    provider's alias and counts only through that sign-in (D-188); the directory-mapped role is
+    `directory_group` and counts without one. Without a sign-in the SSO grant is gone, as from
+    the compile."""
+    from app.modules.identity_access.service.access_explained import (  # noqa: PLC0415
+        explain_grants,
+    )
+
+    cast = await _cast(world)
+    policy = world.app.state.policy
+
+    async def explained(
+        source: AccessSource,
+    ) -> tuple[Subject, dict[str, list[tuple[str, str | None, bool]]]]:
+        async with world.app.state.db.tenant_session(TenantContext(cast.org.tenant)) as session:
+            found = await explain_grants(
+                session, policy, cast.org.tenant, cast.person, source=source
+            )
+        origins = {
+            g.permission: [(o.kind.value, o.idp_alias, o.only_via_sign_in) for o in g.origins]
+            for g in found.grants
+        }
+        return found.subject, origins
+
+    subject, could = await explained(ANY_SOURCE)
+    assert subject == await _compiled(world, cast, ANY_SOURCE)
+    assert could[SSO_RIGHT] == [("sso_group", cast.alias, True)]
+    assert could[DIRECTORY_RIGHT] == [("directory_group", None, False)]
+    subject, strict = await explained(NO_SIGN_IN)
+    assert subject == await _compiled(world, cast, NO_SIGN_IN)
+    assert SSO_RIGHT not in strict
+    assert strict[DIRECTORY_RIGHT] == [("directory_group", None, False)]
