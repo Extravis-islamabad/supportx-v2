@@ -243,3 +243,83 @@ async def test_req_sec_044_admins_not_yet_enrolled_are_counted_once_each(
     after = {f["code"]: f for f in (await _overview(bff))["flags"]}
     before_count = flags["admins_not_enrolled"]["count"]
     assert after.get("admins_not_enrolled", {"count": 0})["count"] == before_count - 1
+
+
+def _not_enrolled(body: dict[str, Any]) -> int:
+    found = {f["code"]: f for f in body["flags"]}
+    return int(found.get("admins_not_enrolled", {"count": 0})["count"])
+
+
+async def test_req_sec_044_a_group_held_admin_counts_and_a_service_account_never(
+    bff: Bff,  # noqa: F811
+) -> None:
+    """Lane B's #825 review: a role held through an active group counts (WP-042), as for every
+    other admin check; service and vendor-support accounts never sign in, so never count."""
+    csrf = await _signed_in(bff)
+    me = await _me(bff)
+    (row,) = await _sql(bff, "SELECT tenant_id FROM users WHERE id = $1", uuid.UUID(me))
+    tenant = row["tenant_id"]
+    (admin_role,) = await _sql(
+        bff, "SELECT id FROM roles WHERE tenant_id = $1 AND key = 'tenant_admin'", tenant
+    )
+    before = _not_enrolled(await _overview(bff))
+
+    person, group = uuid.uuid4(), uuid.uuid4()
+    await _sql(
+        bff,
+        "INSERT INTO users (id, tenant_id, display_name, first_name, user_type, roles_mapped_at)"
+        " VALUES ($1, $2, 'Group admin', 'Group', 'technician', now())",
+        person,
+        tenant,
+    )
+    desk = uuid.uuid4()
+    await _sql(
+        bff,
+        "INSERT INTO desks (id, tenant_id, code, labels) VALUES ($1, $2, $3, $4::jsonb)",
+        desk,
+        tenant,
+        f"d{desk.hex[:10]}",
+        json.dumps({"en": "Admins"}),
+    )
+    await _sql(
+        bff,
+        "INSERT INTO support_groups (id, tenant_id, name, desk_id)"
+        " VALUES ($1, $2, 'Admins by group', $3)",
+        group,
+        tenant,
+        desk,
+    )
+    await _sql(
+        bff,
+        "INSERT INTO group_members (tenant_id, group_id, user_id) VALUES ($1, $2, $3)",
+        tenant,
+        group,
+        person,
+    )
+    await _sql(
+        bff,
+        "INSERT INTO group_roles (tenant_id, group_id, role_id) VALUES ($1, $2, $3)",
+        tenant,
+        group,
+        admin_role["id"],
+    )
+    assert _not_enrolled(await _overview(bff)) == before + 1  # held through the group
+
+    account = await _account(bff, csrf, me, name="Admin-roled robot")
+    await _sql(
+        bff,
+        "INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)"
+        " ON CONFLICT DO NOTHING",
+        tenant,
+        uuid.UUID(account["id"]),
+        admin_role["id"],
+    )
+    assert _not_enrolled(await _overview(bff)) == before + 1  # never a service account
+
+    await _sql(
+        bff,
+        "UPDATE support_groups SET disabled_at = now() WHERE id = $1 AND tenant_id = $2",
+        group,
+        tenant,
+    )
+    assert _not_enrolled(await _overview(bff)) == before  # a disabled group carries nothing
