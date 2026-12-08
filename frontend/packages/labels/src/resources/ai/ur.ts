@@ -36,6 +36,7 @@ export const ur: LabelResource = {
   'ai.summary.empty': 'ابھی کوئی خلاصہ نہیں۔ AI سے گفتگو کا خلاصہ بنائیں۔',
   'ai.summary.includes_private': 'نجی نوٹس شامل ہیں',
   'ai.summary.made_by': 'AI نے لکھا ({{model}})، {{when}}',
+  'ai.summary.made_by_where': 'AI نے لکھا ({{model}}، {{where}})، {{when}}',
   'ai.summary.make': 'خلاصہ بنائیں',
   'ai.summary.refresh': 'تازہ کریں',
   'ai.summary.stale': 'پرانا: نئے جوابات یا نوٹس',
@@ -50,6 +51,8 @@ export const ur: LabelResource = {
   'ai.writing.language': 'زبان',
   'ai.writing.replace': 'میرا متن بدلیں',
   'ai.writing.review':
+    'AI کی تجویز ({{model}}، {{where}})۔ استعمال سے پہلے پڑھ لیں؛ آپ کے بھیجنے تک کچھ نہیں بھیجا جاتا۔',
+  'ai.writing.review_unplaced':
     'AI کی تجویز ({{model}})۔ استعمال سے پہلے پڑھ لیں؛ آپ کے بھیجنے تک کچھ نہیں بھیجا جاتا۔',
   'ai.writing.style': 'کیسے بہتر بنانا ہے',
   'ai.writing.title': 'لکھنے میں مدد',

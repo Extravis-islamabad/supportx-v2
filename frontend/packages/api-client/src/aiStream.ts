@@ -23,6 +23,8 @@ export interface AiStreamEnd {
   done?: boolean;
   call_id?: string;
   model?: string;
+  /** REQ-AI-013: the model runs outside the installation (true) or in it (false). */
+  external?: boolean;
   summary?: AiSummary;
   error?: string;
   /** REQ-AI-022: false when the harmful-output check could not say ("not checked"). */
@@ -186,6 +188,7 @@ export function useStreamedWriting(recordType: SummaryRecordType, id: string) {
       return {
         text: whole.current,
         model: end.model ?? '',
+        external: end.external ?? null, // never guessed (REQ-AI-013, lane B on #814)
         call_id: end.call_id,
         checked: end.checked ?? true,
         truncated: end.truncated ?? false,

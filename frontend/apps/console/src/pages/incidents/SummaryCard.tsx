@@ -178,7 +178,14 @@ export function SummaryCard({ recordId }: { recordId: string }) {
             style={{ fontSize: 12 }}
             title={formatExact(data.made_at)}
           >
-            {t('ai.summary.made_by', { model: data.model ?? '', when: relative(data.made_at) })}
+            {/* REQ-AI-013: which model wrote it, where it runs (when known) and when. */}
+            {data.external === null || data.external === undefined
+              ? t('ai.summary.made_by', { model: data.model ?? '', when: relative(data.made_at) })
+              : t('ai.summary.made_by_where', {
+                  model: data.model ?? '',
+                  where: t(data.external ? 'ai_settings.external' : 'ai_settings.local'),
+                  when: relative(data.made_at),
+                })}
           </Typography.Text>
           <AiNotice />
         </Flex>

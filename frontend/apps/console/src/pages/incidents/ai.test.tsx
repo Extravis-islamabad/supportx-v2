@@ -122,6 +122,25 @@ describe('the conversation summary card', () => {
     expect(screen.queryByTestId('ai-summary-stale')).toBeNull();
   });
 
+  it('REQ-AI-013 AC1: the marker names the model, where it runs when known, and when', async () => {
+    record(true, { ...MADE, stale: false, external: true });
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-summary').textContent).toContain(
+        'Written by AI (qwen3-4b, outside your installation)',
+      );
+    });
+  });
+
+  it('REQ-AI-013: a summary by a model no longer running is shown without a guessed place', async () => {
+    record(true, { ...MADE, stale: false, external: null });
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId('ai-summary').textContent).toContain('Written by AI (qwen3-4b),');
+    });
+    expect(screen.getByTestId('ai-summary').textContent).not.toContain('installation');
+  });
+
   it('AI-quality PR 2: shows progress and a Stop button while the summary is written', async () => {
     let finish: () => void = () => undefined;
     const answered = new Promise<void>((resolve) => {

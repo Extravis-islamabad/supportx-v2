@@ -771,6 +771,9 @@ export const ur: LabelResource = {
   'permission.changes.emergency_override': 'ہنگامی حالت میں تبدیلی کی منظوری کو نظر انداز کریں',
   'permission.changes.emergency_override.description':
     'منظوری کے لیے واپس بھیجی گئی تبدیلی کو وجہ بتا کر جاری رکھیں۔ یہ آڈٹ ہوتا ہے، اور پھر بند کرنے سے پہلے تبدیلی کا جائزہ ضروری ہے۔',
+  'permission.changes.manage_automation': 'تبدیلیوں کی آٹومیشن کا انتظام',
+  'permission.changes.manage_automation.description':
+    'صرف تبدیلیوں کے بزنس اصول، روٹنگ، ٹرگرز اور منتقلی کی ترتیبات شامل کرنا، بدلنا، ترتیب دینا اور چالو کرنا۔',
   'permission.changes.manage_boards': 'تبدیلی کے مشاورتی بورڈز کا انتظام',
   'permission.changes.manage_boards.description':
     'تبدیلیوں کا جائزہ لینے والے بورڈز شامل کریں، بدلیں اور ہٹائیں، اور ان کے ارکان طے کریں۔',
@@ -884,6 +887,9 @@ export const ur: LabelResource = {
   'permission.incidents.edit_due_dates': 'مقررہ تاریخیں ہاتھ سے طے کریں',
   'permission.incidents.edit_due_dates.description':
     'کسی واقعے کی جواب یا حل کی مقررہ تاریخ وجہ کے ساتھ ہاتھ سے طے کریں یا ہٹائیں۔ پھر یہ تاریخ ہٹائے جانے تک برقرار رہتی ہے۔',
+  'permission.incidents.manage_automation': 'واقعات کی آٹومیشن کا انتظام',
+  'permission.incidents.manage_automation.description':
+    'صرف واقعات کے بزنس اصول، روٹنگ، ٹرگرز اور منتقلی کی ترتیبات شامل کرنا، بدلنا، ترتیب دینا اور چالو کرنا۔',
   'permission.incidents.manage_followers': 'فالوورز کا انتظام کریں',
   'permission.incidents.manage_followers.description':
     'دوسرے لوگوں کو واقعات کے فالوور کے طور پر شامل کریں اور ہٹائیں۔',
@@ -993,6 +999,9 @@ export const ur: LabelResource = {
   'permission.problems.edit_due_dates.description': 'مسئلے کی ہدف تاریخ پالیسی کے بجائے خود بدلیں۔',
   'permission.problems.edit_solution': 'مسئلے کے حل تبدیل کریں',
   'permission.problems.edit_solution.description': 'مسائل کا عارضی حل تبدیل کریں۔',
+  'permission.problems.manage_automation': 'مسائل کی آٹومیشن کا انتظام',
+  'permission.problems.manage_automation.description':
+    'صرف مسائل کے بزنس اصول، روٹنگ، ٹرگرز اور منتقلی کی ترتیبات شامل کرنا، بدلنا، ترتیب دینا اور چالو کرنا۔',
   'permission.problems.manage_followers': 'مسائل کے فالوورز کا انتظام',
   'permission.problems.manage_followers.description':
     'مسئلے کو فالو کرنے والے لوگ شامل کریں اور ہٹائیں۔',
@@ -1117,6 +1126,9 @@ export const ur: LabelResource = {
   'permission.requests.edit_due_dates': 'درخواستوں کی آخری تاریخ ہاتھ سے مقرر کریں',
   'permission.requests.edit_due_dates.description':
     'سروس درخواست کی جواب یا تکمیل کی آخری تاریخ وجہ کے ساتھ ہاتھ سے مقرر کریں یا مٹائیں۔ پھر وہ مٹانے تک رہتی ہے۔',
+  'permission.requests.manage_automation': 'درخواستوں کی آٹومیشن کا انتظام',
+  'permission.requests.manage_automation.description':
+    'صرف سروس درخواستوں کے بزنس اصول، روٹنگ، ٹرگرز اور منتقلی کی ترتیبات شامل کرنا، بدلنا، ترتیب دینا اور چالو کرنا۔',
   'permission.requests.manage_delegations': 'دوسروں کی منظوری کی تفویضات سنبھالیں',
   'permission.requests.manage_delegations.description':
     'کسی اور کے لیے منظوری کی تفویض مقرر، تبدیل یا ختم کریں۔ ہر کوئی اپنی تفویض سنبھال سکتا ہے۔',

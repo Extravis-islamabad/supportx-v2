@@ -90,6 +90,16 @@ async def guardrail_flags(session: AsyncSession, call_id: uuid.UUID | None) -> t
     return "not_checked" not in kinds, "input_truncated" in kinds
 
 
+async def provenance(session: AsyncSession, call_id: uuid.UUID | None) -> tuple[str, str] | None:
+    """(provider, model) of a logged call (REQ-AI-013): who wrote a stored answer shown later."""
+    if call_id is None:
+        return None
+    row = (
+        await session.execute(select(AiCall.provider, AiCall.model).where(AiCall.id == call_id))
+    ).first()
+    return None if row is None else (row[0], row[1])
+
+
 PURGE_BATCH = 1000  # rows per statement: each stays short, even after a long outage
 
 

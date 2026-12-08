@@ -60,6 +60,7 @@ async def test_req_inc_136_a_reply_draft_never_reads_private_notes(world: World)
     body = made.json()
     assert body["text"].startswith("[reply_draft]")
     assert (body["model"], len(body["call_id"])) == ("fake", 36)
+    assert body["external"] is False  # REQ-AI-013: the model runs in the installation
     (sent,) = await prompts(world, a, "reply_draft")
     assert "Outlook keeps asking" in sent  # the public reply
     assert "expired certificate" not in sent  # the private note: never for a reply

@@ -37,11 +37,17 @@ export function useAutomationWhy(): (
           return t('automation.why.routing_rule', { name: text(automation.rule) });
         }
         if (automation.reason === 'entry') return t('automation.why.routing_entry');
-        return t(
-          automation.reason === 'category'
-            ? 'automation.why.routing_category'
-            : 'automation.why.routing_fallback',
-        );
+        // REQ-ASG-013: a group serving the record's site; a category group that does not serve
+        // it is still the category's choice, and the line says so.
+        if (automation.reason === 'site') return t('automation.why.routing_site');
+        if (automation.reason === 'category') {
+          return t(
+            automation.serves_site === false
+              ? 'automation.why.routing_category_other_site'
+              : 'automation.why.routing_category',
+          );
+        }
+        return t('automation.why.routing_fallback');
       case 'auto_assign': {
         const method = t(`assign_method.${text(automation.method)}`);
         const loads = automation.loads as Record<string, number> | undefined;

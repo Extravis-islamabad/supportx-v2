@@ -62,7 +62,7 @@ export const en = {
   'automation.move_down': 'Move “{{name}}” down',
   'automation.move_up': 'Move “{{name}}” up',
   'automation.note_text': 'Note text',
-  'automation.page_title': 'Incident automation',
+  'automation.page_title': 'Automation',
   'automation.panel.history_hint': 'Every change, with who or what made it, is also in History.',
   'automation.panel.none': 'No automation has acted on this record.',
   'automation.panel.note': 'Add a private note',
@@ -125,8 +125,13 @@ export const en = {
   'automation.rules.explain':
     "Business rules run while a record is saved, top to bottom. Each one that matches sets fields or refuses the save, and the record's history says which rule changed what.",
   'automation.rules.none': 'No business rules yet.',
+  'automation.run_log.all_rules': 'All rules',
+  'automation.run_log.empty': 'No trigger has run in the last 30 days.',
+  'automation.run_log.failed_only': 'Failed only',
+  'automation.run_log.more': 'Show more',
   'automation.site_gone': 'A removed site',
   'automation.someone': 'Someone',
+  'automation.someone_rule': 'A removed rule',
   'automation.stop_marker': 'Stops here',
   'automation.transitions.after': 'After the change',
   'automation.transitions.after_help':
@@ -167,6 +172,7 @@ export const en = {
   'automation.triggers.none': 'No triggers yet.',
   'automation.triggers.own_change': 'Also run on its own change',
   'automation.triggers.own_change.help': 'Off: a change this trigger made never runs it again.',
+  'automation.type_picker': 'Kind of record',
   'automation.why.assigned': 'Auto-assigned by {{method}} within the group.',
   'automation.why.assigned_loads':
     'Auto-assigned by {{method}} within the group; loads compared: {{loads}}.',
@@ -183,10 +189,13 @@ export const en = {
     'The requester replied within the reopen window, so it was reopened.',
   'automation.why.requester_reply_resumed': 'The requester replied, so work resumed.',
   'automation.why.routing_category': "Routed to the category's group.",
+  'automation.why.routing_category_other_site':
+    "Routed to the category's group, which does not serve the record's site.",
   'automation.why.routing_entry':
     'Routed to the group of the way it came in (a mailbox, the portal).',
   'automation.why.routing_fallback': 'Routed to the fallback group (no rule matched).',
   'automation.why.routing_rule': 'Routed by the rule “{{name}}”.',
+  'automation.why.routing_site': "Routed to a group that serves the record's site.",
   'automation.why.rule': 'By the business rule “{{name}}”.',
   'automation.why.sla_escalation': 'By SLA escalation: {{target}}, level {{level}}',
   'automation.why.unavailable.away': '{{name}} is Away, so it went to the group with nobody on it',

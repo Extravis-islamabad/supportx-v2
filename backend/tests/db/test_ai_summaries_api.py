@@ -90,6 +90,8 @@ async def test_req_inc_137_a_summary_through_the_gateway_without_private_notes(
     assert (body["stale"], body["includes_private"], body["model"]) == (False, False, "fake")
     again = await world.call("GET", summary_path(item), a, a.tech_a)
     assert again.json()["summary"] == body["summary"]
+    # REQ-AI-013 AC1: where the model runs, from the summary's logged call (in the installation).
+    assert (body["external"], again.json()["external"]) == (False, False)
     (sent,) = await masked_inputs(world, a)
     assert "Outlook keeps asking" in sent
     assert "expired certificate" not in sent  # private notes only when the admin chose them
