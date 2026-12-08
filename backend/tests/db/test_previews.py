@@ -421,10 +421,10 @@ async def test_a_preview_of_someone_who_may_no_longer_act_shows_nothing_of_their
             person_id,
         )
     # The BFF fixture compiles subjects with no cache, so the change shows on the next request.
+    # Pinned (lane B's #739 nit): the preview still answers, as someone who may do nothing.
     after = await bff.client.get("/api/v1/auth/me", headers=header)
-    if after.status_code == 200:
-        assert after.json()["permissions"] == [], after.text
-    else:
-        assert after.status_code in (401, 403), after.text
+    assert after.status_code == 200, after.text
+    assert (after.json()["permissions"], after.json()["user"]["roles"]) == ([], []), after.text
     walked = await bff.client.get(USERS, headers=header)
-    assert walked.status_code in (401, 403), walked.text
+    assert walked.status_code == 403, walked.text
+    assert walked.json()["code"] == "permission_denied", walked.text

@@ -80,7 +80,7 @@ from app.modules.identity_access.service.resource_access import resource_access_
 from app.modules.identity_access.service.resource_access import (
     rules_predicate as resource_rules_predicate,
 )
-from app.modules.organization import active_groups, heads_department, users_in_groups
+from app.modules.organization import active_groups, heads_department, memberships, users_in_groups
 from app.shared.api.filters import ResourceFields, compile_filter
 from app.shared.clock import system_clock
 
@@ -118,6 +118,44 @@ def _own_roles(user_id: uuid.UUID, admitted: Admitted | None) -> Select[uuid.UUI
     if admitted is None:
         return own
     return own.where(or_(UserRole.managed.is_(False), UserRole.role_id.in_(admitted.roles)))
+
+
+def held_roles_clause(
+    user_id: uuid.UUID, carrying: frozenset[uuid.UUID], admitted: Admitted | None
+) -> ColumnElement[bool]:
+    """The live roles a person holds here, their own and through their active groups.
+
+    Their own: the managed ones only where `admitted` lets them in; groups: the active groups
+    `carrying` they belong to (WP-042). The one rule for "which roles does this person hold":
+    the policy compile and MFA (which roles' modes apply) both use it, so a role reached through
+    a group can never count for one and not the other (item 71: MFA once read only the person's
+    own roles).
+    """
+    return and_(
+        Role.deleted_at.is_(None),
+        or_(
+            Role.id.in_(_own_roles(user_id, admitted)),
+            Role.id.in_(select(GroupRole.role_id).where(GroupRole.group_id.in_(carrying))),
+        ),
+    )
+
+
+async def held_role_ids(
+    session: AsyncSession, user_id: uuid.UUID, *, admitted: Admitted | None = None
+) -> frozenset[uuid.UUID]:
+    """The person's live roles by `held_roles_clause`; `admitted` None: every managed role too.
+
+    Without the type's default role for someone never mapped: that stays the caller's choice,
+    as in the compile (only when they hold no role at all).
+    """
+    found = await memberships(
+        session, user_id, admitted_managed=None if admitted is None else admitted.groups
+    )
+    carrying = await active_groups(session, found.group_ids)
+    rows = await session.scalars(
+        select(Role.id).where(held_roles_clause(user_id, carrying, admitted)).distinct()
+    )
+    return frozenset(rows)
 
 
 def source_tag(source: AccessSource) -> str:
@@ -698,19 +736,10 @@ class PolicyService:
         # Roles of one's own and those of the active groups one belongs to (WP-042): a disabled
         # or deleted group grants nothing, at once.
         carrying = await active_groups(session, group_ids)
-        own_roles = _own_roles(user_id, admitted)
         roles = (
             await session.execute(
                 select(Role.id, Role.key, Role.is_system)
-                .where(
-                    Role.deleted_at.is_(None),
-                    or_(
-                        Role.id.in_(own_roles),
-                        Role.id.in_(
-                            select(GroupRole.role_id).where(GroupRole.group_id.in_(carrying))
-                        ),
-                    ),
-                )
+                .where(held_roles_clause(user_id, carrying, admitted))
                 .distinct()
             )
         ).all()

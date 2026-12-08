@@ -9,12 +9,11 @@ is never held for a digest. The message links to Sign-in and security.
 import uuid
 from typing import ClassVar
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.identity_access.domain.permissions import TENANT_ADMIN
 from app.modules.identity_access.events import BreakGlassSignedIn
-from app.modules.identity_access.infra.models import Role, User, UserRole
+from app.modules.identity_access.infra.models import User
+from app.modules.identity_access.service.roles import tenant_admin_holders
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import (
     EventDefault,
@@ -41,20 +40,12 @@ _VARIABLES = (
 
 
 async def tenant_admins(session: AsyncSession) -> list[uuid.UUID]:
-    """The tenant's active admins (at most ADMINS_LIMIT): who hears of sign-in security events."""
-    found = await session.scalars(
-        select(UserRole.user_id)
-        .join(Role, Role.id == UserRole.role_id)
-        .join(User, User.id == UserRole.user_id)
-        .where(
-            Role.key == TENANT_ADMIN,
-            Role.deleted_at.is_(None),
-            User.status == "active",
-            User.deleted_at.is_(None),
-        )
-        .limit(ADMINS_LIMIT)
-    )
-    return list(found)
+    """The tenant's active admins (at most ADMINS_LIMIT): who hears of sign-in security events.
+
+    Directly or through an active group (WP-042): an admin only through a group is told too
+    (item 71's sweep; this once read only their own roles).
+    """
+    return sorted(await tenant_admin_holders(session))[:ADMINS_LIMIT]
 
 
 class BreakGlassNotifications:

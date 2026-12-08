@@ -3330,7 +3330,27 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   the person told.
   **Follow-up, tied to item 30 (a passkey with UV as MFA):** once password-free sign-in works,
   turn `PASSWORDLESS_REGISTRATION` on and refuse a password sign-in by a passkey-only holder on a
+- [x] **Item 71, MFA and roles held through groups (lane B, 2026-12-08; branch
+  `fix/mfa-group-roles`; no migration; found reviewing #825, confirmed by lane C; R1 security
+  fix):** `mfa.person_mode` read only a person's own roles, so a tenant admin only through a group
+  (WP-042) got their own roles' mode (for example optional) and escaped the admin policy. Now one
+  rule, `policy.held_roles_clause` / `held_role_ids` (own roles, the managed ones a sign-in
+  admits, and the roles of active groups they belong to), used by the policy compile and by MFA;
+  a DB test asserts the two agree for every person. MFA also counts group holders on the card and
+  in a policy change's recompute (`holders_by_role`), and recomputes on group membership,
+  group-role and group on/off events. Sweep of direct `UserRole` reads for security decisions:
+  fixed `holds_tenant_admin` (the last-admin guard now runs for group-only admins),
+  `break_glass_notifications.tenant_admins` (group admins hear of security events) and
+  `realtime._role_changed` (revokes group holders' live subscriptions too); already covering
+  groups: `policy.holders`, `duties`, `field_access._role_sets`, `users.requester_only`,
+  `roles._tenant_admin_holders`; direct on purpose: break-glass marking (an emergency account must
+  not depend on a group), vendor-support grants (`require_tenant_admin`, by their own role),
+  reactivation's role list and erasure (the person's own rows).
   tenant requiring MFA (lane B's option (a)).
+- [ ] **Before the first bank goes live: an external penetration test (D-211; the product owner
+  arranges it; its budget goes to the CEO for approval).** The security standard is OWASP ASVS Level 2 (REQ-SEC-046); the test is by an
+  outside firm before the first go-live and yearly after. Its findings go here as work items until
+  fixed or accepted by the product owner.
 ### [~] WP-064 — Record lifecycle in the tamper-evident audit log (lane B; D-150; ADR-045, ADR-046; sessions 1-2 of 4 built 2026-11-10/11)
 
 - [x] S1: the audit sink port in `app/shared/history.record_changes` and the audit module's sink;
