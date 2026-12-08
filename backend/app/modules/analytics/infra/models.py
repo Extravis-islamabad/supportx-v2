@@ -299,6 +299,58 @@ class Dashboard(TenantEntity):
     copied_from: Mapped[str | None] = mapped_column(String(100))
 
 
+class DashboardShare(TenantEntity):
+    """Who a dashboard is shared with, and with which right (REQ-DSH-027, 0223).
+
+    One row per principal: everyone in the tenant (view only), a role, a support group or one
+    person, each with `view` or `edit`. The source of truth for who sees and edits a dashboard;
+    `dashboards.shared` and `group_id` are kept in step until their contract migration.
+    """
+
+    __tablename__ = "dashboard_shares"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "dashboard_id"],
+            ["dashboards.tenant_id", "dashboards.id"],
+            name="fk_dashboard_shares_dashboard",
+        ),
+        CheckConstraint(
+            "principal_kind IN ('everyone', 'role', 'group', 'user')", name="principal_kind_code"
+        ),
+        CheckConstraint("access IN ('view', 'edit')", name="access_code"),
+        # Everyone has no ID and only ever views (lane B's conditions 1 and 2).
+        CheckConstraint(
+            "(principal_kind = 'everyone') = (principal_id IS NULL)", name="principal_id_present"
+        ),
+        CheckConstraint(
+            "principal_kind <> 'everyone' OR access = 'view'", name="everyone_views_only"
+        ),
+        Index(
+            "uq_dashboard_shares_principal",
+            "tenant_id",
+            "dashboard_id",
+            "principal_kind",
+            "principal_id",
+            unique=True,
+            postgresql_nulls_not_distinct=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        # "What may I see": one EXISTS over a person's principals (lane B's condition 6).
+        Index(
+            "ix_dashboard_shares_principal",
+            "tenant_id",
+            "principal_kind",
+            "principal_id",
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+    )
+
+    dashboard_id: Mapped[uuid.UUID]
+    principal_kind: Mapped[str] = mapped_column(String(10))
+    principal_id: Mapped[uuid.UUID | None]
+    access: Mapped[str] = mapped_column(String(10))
+
+
 class DashboardPreference(TenantKeyed, Base):
     """One person's dashboard choices: their home (REQ-DSH-002) and favourites (REQ-DSH-005)."""
 
