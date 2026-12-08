@@ -56,10 +56,10 @@ from app.modules.identity_access.domain.mobile import (
 )
 from app.modules.identity_access.domain.session import Session
 from app.modules.identity_access.domain.support_grants import SUPPORT_USER_TYPE
-from app.modules.identity_access.infra.models import SupportGrant, User
+from app.modules.identity_access.infra.models import SupportGrant, User, UserPreview
 from app.modules.identity_access.infra.oidc import IdentityProviderUnavailable
 from app.modules.identity_access.service import confirm as confirm_service
-from app.modules.identity_access.service import identity_settings, sso
+from app.modules.identity_access.service import identity_settings, previews, sso
 from app.modules.identity_access.service import mfa as mfa_service
 from app.modules.identity_access.service import password_reset as password_reset_service
 from app.modules.identity_access.service.auth import (
@@ -262,6 +262,21 @@ class SupportSessionOut(BaseModel):
     )
 
 
+class PreviewPersonOut(BaseModel):
+    """Whom the portal is previewed as (PRT-032): id and display name only."""
+
+    id: uuid.UUID
+    display_name: str
+
+
+class MePreviewOut(BaseModel):
+    """The preview this portal tab runs (PRT-032): `user` and `permissions` are the person's."""
+
+    id: uuid.UUID
+    ends_at: datetime
+    person: PreviewPersonOut
+
+
 class MeResponse(BaseModel):
     """Session summary for the UI.
 
@@ -286,6 +301,12 @@ class MeResponse(BaseModel):
     mfa_due_at: datetime | None = Field(
         default=None,
         description="MFA is required here and not set up yet: set it up by then (a reminder).",
+    )
+    preview: MePreviewOut | None = Field(
+        default=None,
+        description="A portal preview (PRT-032, with X-SupportX-Preview): `user` (id, name, "
+        "type, roles) and `permissions` are then the person's; the session's own fields (CSRF "
+        "token, limits) stay the admin's. Null otherwise.",
     )
 
 
@@ -724,10 +745,69 @@ async def me(found: CurrentSession, request: Request) -> MeResponse:
     """The logged-in user, active tenant, switchable tenants, CSRF token and permissions."""
     session_id, session = found
     described = await _describe(request, session)
+    if request.headers.get(previews.HEADER) is not None:
+        # PRT-032 (lane B's conditions 1-3): only this route honours the header among /auth/*,
+        # through the very resolver every request uses (the same checks, the same 403).
+        return await _as_previewed(request, described)
     console = session.client == "console"
     if console or request.headers.get(CLIENT_HEADER, "").lower() == "console":
         await _refuse_requester_only(request, session_id, session, end=console)
     return described
+
+
+async def _as_previewed(request: Request, described: MeResponse) -> MeResponse:
+    """The portal's view of the previewed person; the session's own fields stay the admin's.
+
+    The person's id, display name, type, roles and permissions (their strict-side subject, as the
+    resolver compiles it); never their e-mail, MFA, sessions or security (condition 2).
+    """
+    auth: AuthService = request.app.state.auth
+    context = await auth.resolve(request)  # raises 403 preview_ended unless live and bound here
+    policy: PolicyService | None = getattr(request.app.state, "policy", None)
+    database: Database | None = getattr(request.app.state, "db", None)
+    if context is None or context.preview_id is None or policy is None or database is None:
+        raise PermissionDenied(code=previews.ENDED)
+    person_id = context.user_id
+    assert person_id is not None  # noqa: S101 - a preview always names its person
+    async with database.tenant_session(
+        TenantContext(context.tenant_id, context.previewed_by)
+    ) as db:
+        person = await db.get(User, person_id)
+        row = await db.get(UserPreview, context.preview_id)
+        subject = await policy.subject(context.tenant_id, person_id, db)
+    if person is None or row is None:
+        raise PermissionDenied(code=previews.ENDED)
+    user = described.user.model_copy(
+        update={
+            "id": person.id,
+            "email": "",  # never the person's (condition 2), nor the admin's beside their name
+            "display_name": person.display_name,
+            "user_type": person.user_type,
+            "roles": sorted(subject.role_keys),
+        }
+    )
+    return described.model_copy(
+        update={
+            "user": user,
+            "permissions": [
+                EffectivePermission.model_validate(
+                    {
+                        "key": key,
+                        "scope": subject.broadest_scope(key),
+                        "scopes": sorted({g.scope for g in grants}),
+                        "conditional": all(g.condition is not None for g in grants),
+                    }
+                )
+                for key, grants in subject.grants.items()
+            ],
+            "mfa_due_at": None,
+            "preview": MePreviewOut(
+                id=row.id,
+                ends_at=row.ends_at,
+                person=PreviewPersonOut(id=person.id, display_name=person.display_name),
+            ),
+        }
+    )
 
 
 async def _refuse_requester_only(

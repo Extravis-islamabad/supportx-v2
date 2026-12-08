@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import NotFound, PermissionDenied, ValidationFailed
 from app.modules.ai.domain.features import USE_WRITING, input_limit
 from app.modules.ai.domain.guardrails import keep_newest
+from app.modules.ai.domain.prompts import SUMMARY_SYSTEM
 from app.modules.ai.events import AiSummaryChanged
 from app.modules.ai.infra.models import AiSummary
 from app.modules.ai.service.conversations import ConversationText, conversation_source
@@ -43,20 +44,6 @@ TEXT_BUDGET = 24_000
 # the status and restated the subject). The next step only when the record grounds it (D: the
 # coordinator for Haider): a small model must never invent a fix. Never knowledge articles here: a
 # stored summary is shown to everyone who may open the record, who may not read every article.
-SYSTEM = (
-    "You summarise an IT service desk record for a technician who has not read it. Write in "
-    "the language most of the conversation is written in, with these four labels translated "
-    "into it, each on its own line, in this order, each at most one short sentence:\n"
-    "Problem: what is wrong, in your own words (do not copy the title).\n"
-    'Tried: what has been done so far, or "Nothing yet".\n'
-    "Status: where it stands now and who it is assigned to (the Assigned to line; when there "
-    "is none, say it is not assigned yet). Never name the requester here.\n"
-    "Next step: only when the conversation itself names one. When it does not, do not write "
-    'this line at all: not "None", not a guess such as "investigate the issue".\n'
-    "Say each fact once. Do not repeat the title, the status or anything already said. Use only "
-    "facts written in the record. Never add promises, dates, names, numbers or fixes that are "
-    "not in it. No other text before or after."
-)
 
 
 def level_of(sources: tuple[str, ...]) -> str:
@@ -180,7 +167,7 @@ async def prepare(
     return SummaryCall(
         conversation=conversation,
         level=level_of(sources),
-        messages=[Message("system", SYSTEM), Message("user", text)],
+        messages=[Message("system", SUMMARY_SYSTEM), Message("user", text)],
         record=Record(record_type, conversation.record_id),
         truncated=truncated,
     )

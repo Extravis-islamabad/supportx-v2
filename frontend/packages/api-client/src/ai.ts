@@ -95,7 +95,7 @@ export type WritingRequest = components['schemas']['WritingIn'];
 export type WritingAnswer = Omit<components['schemas']['WritingOut'], 'external'> & {
   external: boolean | null;
 };
-export type AiOutcome = 'accepted' | 'edited' | 'discarded';
+export type AiOutcome = 'accepted' | 'edited' | 'discarded' | 'ignored';
 
 /** A draft from an instruction, or the person's text improved. */
 export function useWritingHelp(recordType: SummaryRecordType, id: string) {
@@ -115,11 +115,20 @@ export function useWritingHelp(recordType: SummaryRecordType, id: string) {
 export function useAiOutcome() {
   return useMutation({
     meta: { silent: true }, // usage reporting only: never in the person's way
-    mutationFn: ({ callId, outcome }: { callId: string; outcome: AiOutcome }) =>
+    mutationFn: ({
+      callId,
+      outcome,
+      editRatio,
+    }: {
+      callId: string;
+      outcome: AiOutcome;
+      /** Edited: how much of the answer changed, in % (REQ-AI-034 AC2). */
+      editRatio?: number;
+    }) =>
       call(
         api.POST('/api/v1/ai/calls/{call_id}/outcome', {
           params: { path: { call_id: callId } },
-          body: { outcome },
+          body: editRatio === undefined ? { outcome } : { outcome, edit_ratio: editRatio },
         }),
       ),
   });

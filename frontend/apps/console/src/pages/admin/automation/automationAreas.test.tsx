@@ -144,12 +144,12 @@ describe('Admin › Automation by record type and area (WP-048a S3)', () => {
   it('a failed run refreshes the run log live, with no reload (rule c, #769)', async () => {
     const realtime = scriptedRealtime();
     setDefaultClientFactory(realtime.factory);
-    const channel = 't:demo:queue:automation_runs.incident';
+    const channel = 't:demo:queue:automation_runs_incident';
     const fake = routes(perms('automation.view', 'incidents.view'), {
       'GET /api/v1/automation/run-log': {
         body: { items: [], next_cursor: null, has_more: false, estimated_total: 0 },
       },
-      'GET /api/v1/realtime/lists/automation_runs.incident': { body: { channels: [channel] } },
+      'GET /api/v1/realtime/lists/automation_runs_incident': { body: { channels: [channel] } },
       'GET /api/v1/realtime/lists/incidents': { body: { channels: [] } },
     });
     open('/admin/automation/run-log?type=incident');

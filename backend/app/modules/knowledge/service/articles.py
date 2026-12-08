@@ -122,6 +122,12 @@ async def article_types(session: AsyncSession) -> Sequence[KbType]:
     return (await session.scalars(select(KbType).order_by(KbType.sort_order, KbType.code))).all()
 
 
+async def seed_tenant_defaults(session: AsyncSession) -> None:
+    """The settings and built-in types (PRT-032: seeded ahead of a read-only preview)."""
+    await settings_row(session)
+    await article_types(session)
+
+
 def _tenant(session: AsyncSession) -> uuid.UUID:
     from app.core.database import SESSION_TENANT_KEY  # noqa: PLC0415 - session info key
 

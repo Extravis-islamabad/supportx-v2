@@ -337,6 +337,16 @@ describe('WP-036 QA fixes', () => {
     }
   });
 
+  it('REQ-RPT-008 AC1: every widget shows, as visible text, the time its figures are from', async () => {
+    window.history.pushState({}, '', '/dashboards/builtin%3Amy_work');
+    api({ me: fakeSession(), routes: routes() });
+    render(<App />);
+    const asOf = await screen.findByTestId('widget-as-of-my_open');
+    // Not today: the date and the time; the full time and the zone on hover.
+    expect(asOf.textContent).toMatch(/^Data as of .*2026.*\d{1,2}:\d{2}/);
+    expect(asOf.getAttribute('title')).toContain('(UTC)');
+  });
+
   it('D-119: "Open incidents" keeps its count under "last 7 days" and says it is a number of now', async () => {
     window.history.pushState({}, '', '/dashboards/builtin%3Amy_work');
     const fake = api({ me: fakeSession(), routes: routes() });

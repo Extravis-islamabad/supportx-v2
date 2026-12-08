@@ -260,6 +260,8 @@ def test_registry_collects_specs_and_routes() -> None:
         FakeModule("a", channels=["not a spec"]),
         FakeModule("a", channels=[ChannelSpec("users", _deny), ChannelSpec("users", _deny)]),
         FakeModule("a", channels=[ChannelSpec("queue", _deny, list_name="x")]),  # no channels_for
+        # A dotted list name: Channel.list_name would cut it, and no one could ever join.
+        FakeModule("a", channels=[LiveList("runs.incident", "x").spec()]),
         FakeModule("a", realtime=[RealtimeRoute((), _deny)]),  # type: ignore[arg-type]  # deliberately wrong
     ],
 )

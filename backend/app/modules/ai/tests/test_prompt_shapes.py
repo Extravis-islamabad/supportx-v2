@@ -2,9 +2,9 @@
 
 import uuid
 
+from app.modules.ai.domain.prompts import SUMMARY_SYSTEM as SYSTEM
 from app.modules.ai.service.conversations import ConversationText
 from app.modules.ai.service.summaries import (
-    SYSTEM,
     context_lines,
     prompt_text,
     without_empty_next_step,

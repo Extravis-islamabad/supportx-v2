@@ -110,6 +110,7 @@ from app.modules.organization.service.structure import (
     unregister_group_disable_guard,
     unregister_site_people_counter,
 )
+from app.modules.organization.service.structure import seed_tenant_defaults as _seed_defaults
 from app.modules.organization.service.tenants import get_current_tenant, record_tenant_provisioned
 from app.modules.organization.service.units import (
     SYSTEM_PATH,
@@ -126,6 +127,7 @@ from app.modules.organization.service.units import (
     users_in_sites,
 )
 from app.modules.organization.service.usage import register_usage
+from app.shared import tenant_defaults
 from app.shared.files.ports import register_owner_access, unregister_owner_access
 
 PERMISSIONS = (
@@ -161,6 +163,9 @@ async def _shutdown(app: FastAPI) -> None:
 report_names.register()
 # ADR-056: sites, departments and groups joinable in other modules' reports (0233).
 report_projections.register()
+
+# PRT-032: its tenant defaults are seeded at a preview's start (app/shared/tenant_defaults.py).
+tenant_defaults.register("organization", _seed_defaults)
 
 module = ModuleSpec(
     name="organization",
