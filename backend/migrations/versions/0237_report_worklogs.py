@@ -20,7 +20,7 @@ view_costs over the list's reach (D-184); per-person figures follow the people r
 No data step; nothing is copied.
 
 Revision ID: 0237
-Revises: 0230
+Revises: 0226
 Created: 2026-12-08
 """
 
@@ -31,7 +31,7 @@ from alembic import op
 from migrations.helpers import grant_report
 
 revision: str = "0237"
-down_revision: str | None = "0230"  # main's head when drafted; re-pointed at the queue turn
+down_revision: str | None = "0226"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

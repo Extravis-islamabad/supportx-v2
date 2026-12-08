@@ -21,7 +21,7 @@ pytestmark = [pytest.mark.db, MODULE_LOOP]
 __all__ = ["module_world", "shared_world"]  # the fixture, used by name
 
 VIEW = "rpt_work_items_worklog"
-BEFORE = "0230"  # 0237's down revision: main's head when drafted (re-pointed with it)
+BEFORE = "0226"  # 0237's down revision: main's head at its queue turn
 
 
 async def _worklog(world: World, org: Org) -> uuid.UUID:
