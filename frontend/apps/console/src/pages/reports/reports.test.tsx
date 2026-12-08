@@ -233,6 +233,7 @@ describe('Reports', () => {
     api({ me: fakeSession({ roles: ['tenant_admin', 'technician'] }), routes: routes(library) });
     const { unmount } = render(<App />);
     // The tab and the group's heading both carry the locked name.
+    await screen.findByTestId(`reports-open-builtin:${BUILTIN.code}`); // the library has loaded
     const [locked] = await screen.findAllByTestId('reports-locked-problems');
     if (locked === undefined) throw new Error('no locked tab');
     expect(locked.textContent).toContain('Problems');
@@ -249,8 +250,12 @@ describe('Reports', () => {
 
     api({ me: fakeSession(), routes: routes(library) }); // a technician: no licence to manage
     render(<App />);
-    await screen.findByTestId('reports-group-incidents');
-    expect(screen.queryByTestId('reports-group-problems')).toBeNull();
+    // The library has loaded (its built-in report is listed): only then does the server's locked
+    // list apply. Before that every module's tab is shown, which raced in CI (#820).
+    await screen.findByTestId(`reports-open-builtin:${BUILTIN.code}`);
+    await waitFor(() => {
+      expect(screen.queryByTestId('reports-group-problems')).toBeNull();
+    });
     expect(screen.queryByTestId('reports-locked-problems')).toBeNull();
   });
 
