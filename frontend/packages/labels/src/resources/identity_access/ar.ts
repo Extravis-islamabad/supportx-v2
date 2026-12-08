@@ -429,6 +429,12 @@ export const ar: LabelResource = {
   'people.managed_by_directory':
     'يأتي الاسم والعنوان والوظيفة والهاتف والموقع والقسم والمدير من الدليل. غيّرها هناك؛ وتبقى أولوية كبار الشخصيات واللغة والملاحظات لك.',
   'people.not_signed_in_yet': 'لم يسجّل الدخول بعد',
+  'people.preview.explain':
+    'تُفتح البوابة في علامة تبويب جديدة، مسجلًا الدخول باسمك، لتعرض ما يُقدَّم لهذا الشخص. لا يمكن تغيير أي شيء، وتنتهي المعاينة تلقائيًا بعد بضع دقائق.',
+  'people.preview.open': 'فتح المعاينة',
+  'people.preview.start': 'معاينة البوابة بصفة هذا الشخص',
+  'people.preview.start_again': 'سبق استخدام هذا الرابط. أغلق هذه النافذة وابدأ المعاينة من جديد.',
+  'people.preview.title': 'معاينة البوابة بصفة {{name}}',
   'people.reactivate': 'إعادة التفعيل',
   'people.reactivate.explain':
     'أبقِ الأدوار والمجموعات التي ما زالت مناسبة. يُزال كل ما تلغي تحديده.',
@@ -1602,6 +1608,7 @@ export const ar: LabelResource = {
   'security.overview.no_key': 'لا يوجد مفتاح بيانات بعد',
   'security.overview.open': 'فتح {{area}}',
   'security.overview.owners_hint': 'تحتاج إلى مالك جديد: {{n}}',
+  'security.overview.recent_events': 'عرض أحداث الأمان الأخيرة في سجل التدقيق',
   'security.overview.recommendations_note': 'هذه توصيات. لا شيء هنا يغيّر أي إعداد تلقائيًا.',
   'security.overview.region': 'منطقة البيانات',
   'security.overview.sso_expiry': 'أقرب شهادة أو سر تنتهي خلال أيام: {{days}}',
@@ -1797,7 +1804,10 @@ export const ar: LabelResource = {
   'security_area.sign_in': 'تسجيل الدخول الموحد',
   'security_area.sign_in_events': 'نشاط تسجيل الدخول',
   'security_area.vendor_support': 'دعم المورّد',
-  'security_flag.admins_without_mfa': 'يمكن لمسؤولي المؤسسة تسجيل الدخول دون التحقق متعدد العوامل.',
+  'security_flag.admins_not_enrolled':
+    'المسؤولون والمدققون الذين لم يُعدّوا التحقق متعدد العوامل بعد: {{count}}',
+  'security_flag.admins_without_mfa':
+    'التحقق متعدد العوامل غير مطلوب لدور مسؤول أو مدقق، لذا يمكنهم تسجيل الدخول بكلمة المرور وحدها.',
   'security_flag.api_open_network': 'تعمل مفاتيح API من أي عنوان شبكة.',
   'security_flag.console_idle_long': 'تبقى جلسات وحدة التحكم مفتوحة أكثر من ساعة دون نشاط.',
   'security_flag.console_open_network': 'يمكن الوصول إلى وحدة التحكم من أي عنوان شبكة.',

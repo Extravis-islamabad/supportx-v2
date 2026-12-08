@@ -24,7 +24,7 @@ import uuid
 from collections.abc import Mapping
 from typing import Any
 
-from sqlalchemy import BigInteger, ColumnElement, and_, false, func, or_, select
+from sqlalchemy import BigInteger, ColumnElement, String, and_, false, func, literal, or_, select
 
 from app.core.authorization import ALL_SCOPES, PermissionSpec, Scope
 from app.modules.identity_access import (
@@ -41,7 +41,7 @@ from app.modules.identity_access import (
 from app.modules.work_items.domain.change_risk import RiskLevel
 from app.modules.work_items.domain.changes import CHANGE_MODEL, OUTCOME_OF_STATUS
 from app.modules.work_items.domain.classification import Impact, Priority, PrioritySource, Urgency
-from app.modules.work_items.domain.lifecycle import DefaultStatus, StatusCategory
+from app.modules.work_items.domain.lifecycle import DefaultStatus, ProblemStatus, StatusCategory
 from app.modules.work_items.domain.releases import RELEASE_MODEL, DowntimePhase, ReleaseRisk
 from app.modules.work_items.domain.service_requests import ApprovalStatus
 from app.modules.work_items.domain.types import Channel, WorkItemType, WorkItemTypeCode
@@ -55,7 +55,9 @@ from app.modules.work_items.infra.models import (
     WorkItemRoleHolder,
     WorkItemStageSchedule,
 )
+from app.modules.work_items.service.followers import RECORD_TYPE as HISTORY_RECORD_TYPE
 from app.shared.api.filters import FieldType, FilterField, ResourceFields
+from app.shared.history import FieldChange
 
 NOT_OWN: tuple[Scope, ...] = ("all", "site", "group")
 
@@ -263,11 +265,35 @@ def _downtime_seconds(phase: DowntimePhase) -> Any:  # noqa: ANN401 - a scalar s
 
 
 IMPLEMENTATION = "implementation"
+# REQ-PRB-073 AC1: time to root cause runs from creation to the problem's first move into "root
+# cause found" (a major problem's guided cycle calls it "cause confirmed"), read from its history
+# (field_changes, readable by the reporting role since 0027; the record-and-time index serves
+# it). Null until it has been there, and for a custom life cycle (ADR-049) without either status:
+# "not reached", never a guess (lane A).
+_ROOT_CAUSE_FOUND_AT = (
+    select(func.min(FieldChange.occurred_at))
+    .where(
+        FieldChange.tenant_id == WorkItem.tenant_id,
+        FieldChange.record_type == HISTORY_RECORD_TYPE,
+        FieldChange.record_id == WorkItem.id,
+        FieldChange.field == "status",
+        FieldChange.new_value.in_(
+            [
+                func.to_jsonb(literal(code.value, String))
+                for code in (ProblemStatus.ROOT_CAUSE_FOUND, ProblemStatus.CAUSE_CONFIRMED)
+            ]
+        ),
+    )
+    .correlate(WorkItem)
+    .scalar_subquery()
+)
+
 PROBLEM_FIELDS: Mapping[str, FilterField] = {
     "problem_type": FilterField(WorkItem.problem_type, FieldType.STRING),
     "root_cause_category": FilterField(WorkItem.root_cause_category, FieldType.STRING),
     "known_error_at": FilterField(WorkItem.known_error_at, FieldType.DATETIME, simple=False),
     "accepted_at": FilterField(WorkItem.accepted_at, FieldType.DATETIME, simple=False),
+    "root_cause_found_at": FilterField(_ROOT_CAUSE_FOUND_AT, FieldType.DATETIME, simple=False),
 }
 CHANGE_FIELDS: Mapping[str, FilterField] = {
     "stage": FilterField(WorkItem.stage, FieldType.STRING),

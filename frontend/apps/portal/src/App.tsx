@@ -29,6 +29,9 @@ import { PublicApprovalPage } from './pages/approvals/PublicApprovalPage';
 import { StopMailsPage } from './pages/StopMailsPage';
 import { PublicSurveyPage } from './pages/surveys/PublicSurveyPage';
 
+import { PreviewModeProvider } from './preview/PreviewContext';
+import { PreviewBanner, PreviewClaimPage, PreviewEndedPage } from './preview/PreviewPages';
+import { currentPreview, isPreviewEndedPath, isPreviewPath } from './preview/state';
 import { createRouter } from './router';
 
 export interface AppProps {
@@ -54,6 +57,7 @@ function isPublicSurvey(pathname: string): boolean {
 export function App({ navigate }: AppProps) {
   const [queryClient] = useState(createQueryClient);
   const [router] = useState(createRouter);
+  const [preview] = useState(currentPreview);
   return (
     <QueryClientProvider client={queryClient}>
       <AppearanceProvider initialLocale={storedLocale() ?? undefined}>
@@ -82,16 +86,32 @@ export function App({ navigate }: AppProps) {
             ) : isPublicSurvey(window.location.pathname) ? (
               // A mailed survey link (D-191): no session; the token is the credential.
               <PublicSurveyPage />
+            ) : isPreviewEndedPath(window.location.pathname) ? (
+              // PRT-032: the preview is over; no session needed to say so.
+              <PreviewEndedPage />
             ) : (
               <SessionGate app="portal" navigate={navigate}>
-                {(session) => (
-                  <RealtimeProvider tenantId={session.tenant.id} userId={session.user.id}>
-                    <TenantBranding />
-                    <LicenceProvider key={session.tenant.id} session={session}>
-                      <RouterProvider router={router} />
-                    </LicenceProvider>
-                  </RealtimeProvider>
-                )}
+                {(session) =>
+                  isPreviewPath(window.location.pathname) ? (
+                    // The console's link: claim the preview for this session, then reload as it.
+                    <PreviewClaimPage />
+                  ) : (
+                    // In a preview (PRT-032) no realtime connection is attempted: the token routes
+                    // refuse a preview, and the admin's own channels must never show here.
+                    <RealtimeProvider
+                      tenantId={preview === null ? session.tenant.id : undefined}
+                      userId={preview === null ? session.user.id : undefined}
+                    >
+                      <TenantBranding />
+                      <PreviewModeProvider preview={preview}>
+                        {preview !== null && <PreviewBanner preview={preview} />}
+                        <LicenceProvider key={session.tenant.id} session={session}>
+                          <RouterProvider router={router} />
+                        </LicenceProvider>
+                      </PreviewModeProvider>
+                    </RealtimeProvider>
+                  )
+                }
               </SessionGate>
             )}
           </ErrorReporterProvider>

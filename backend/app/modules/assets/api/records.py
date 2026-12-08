@@ -1061,6 +1061,62 @@ async def clear_holder(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     return AssetOut.of(row, subject)
 
 
+class AssetTakeBackIn(BaseModel):
+    """Take an asset back and move it to a state you pick (REQ-AST-015 AC2).
+
+    In the body, never the URL: the reason is free text, and URLs end up in access logs and
+    browser history (lane C's #821 review).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    then_state_id: uuid.UUID = Field(
+        description="An in-stock or in-repair state, instead of the automatic in stock."
+    )
+    reason: str | None = Field(
+        default=None,
+        max_length=moves.REASON_MAX,
+        description="The move's reason, where it asks for one.",
+    )
+
+
+@router.post(
+    "/{asset_id}/holder/take-back",
+    summary="Take an asset back from its holder into a state you pick",
+    responses={
+        **WRITE,
+        409: {"model": ProblemDetail, "description": "version_conflict, asset_move_not_allowed"},
+    },
+    dependencies=[audited("asset.unassigned", object_type="asset", object_param="asset_id")],
+)
+async def take_back(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    asset_id: uuid.UUID,
+    body: AssetTakeBackIn,
+    session: TenantSession,
+    subject: View,  # assets.manage, or a technician's ticket (D-157): the service decides
+    version: ExpectedVersion,
+    response: Response,
+    request: Request,
+) -> AssetOut:
+    """If-Match. The holding ends and the asset moves to the state you picked.
+
+    It is your own move along its life cycle: a move it refuses refuses the whole take-back,
+    and nothing changes.
+    """
+    row = await ownership.set_holder(
+        session,
+        subject,
+        asset_id,
+        None,
+        expected_version=version,
+        source=source_of(request),
+        then_state_id=body.then_state_id,
+        then_reason=body.reason,
+    )
+    set_etag(response, row.version)
+    return AssetOut.of(row, subject)
+
+
 @router.get("/{asset_id}/holdings", summary="Who held an asset, and when")
 async def asset_holdings(
     asset_id: uuid.UUID, session: TenantSession, subject: View

@@ -426,6 +426,13 @@ export const ur: LabelResource = {
   'people.managed_by_directory':
     'نام، پتہ، عہدہ، فون، سائٹ، شعبہ اور مینیجر ڈائریکٹری سے آتے ہیں۔ انہیں وہیں تبدیل کریں؛ VIP، زبان اور نوٹس آپ کے رہتے ہیں۔',
   'people.not_signed_in_yet': 'ابھی سائن اِن نہیں کیا',
+  'people.preview.explain':
+    'پورٹل نئے ٹیب میں آپ کے نام سے کھلتا ہے اور دکھاتا ہے کہ اس شخص کو کیا پیش کیا جاتا ہے۔ کچھ بھی تبدیل نہیں ہو سکتا، اور یہ چند منٹ بعد خود ختم ہو جاتا ہے۔',
+  'people.preview.open': 'پیش منظر کھولیں',
+  'people.preview.start': 'اس شخص کے طور پر پورٹل کا پیش منظر',
+  'people.preview.start_again':
+    'یہ لنک پہلے استعمال ہو چکا ہے۔ اسے بند کریں اور پیش منظر دوبارہ شروع کریں۔',
+  'people.preview.title': '{{name}} کے طور پر پورٹل کا پیش منظر',
   'people.reactivate': 'دوبارہ فعال کریں',
   'people.reactivate.explain':
     'جو کردار اور گروپ اب بھی درست ہیں انہیں رکھیں۔ جو آپ ہٹائیں گے وہ ختم ہو جائیں گے۔',
@@ -1592,6 +1599,7 @@ export const ur: LabelResource = {
   'security.overview.no_key': 'ابھی کوئی ڈیٹا کلید نہیں',
   'security.overview.open': '{{area}} کھولیں',
   'security.overview.owners_hint': 'نئے مالک کی ضرورت: {{n}}',
+  'security.overview.recent_events': 'آڈٹ لاگ میں حالیہ سیکیورٹی واقعات دیکھیں',
   'security.overview.recommendations_note':
     'یہ سفارشات ہیں۔ یہاں کچھ بھی خود سے کوئی ترتیب نہیں بدلتا۔',
   'security.overview.region': 'ڈیٹا ریجن',
@@ -1784,7 +1792,10 @@ export const ur: LabelResource = {
   'security_area.sign_in': 'واحد سائن اِن',
   'security_area.sign_in_events': 'سائن اِن سرگرمی',
   'security_area.vendor_support': 'وینڈر سپورٹ',
-  'security_flag.admins_without_mfa': 'ٹیننٹ منتظمین کثیر عنصری تصدیق کے بغیر سائن اِن کر سکتے ہیں۔',
+  'security_flag.admins_not_enrolled':
+    'وہ منتظمین اور آڈیٹرز جنہوں نے ابھی کثیر عنصری تصدیق ترتیب نہیں دی: {{count}}',
+  'security_flag.admins_without_mfa':
+    'کسی منتظم یا آڈیٹر کردار کے لیے کثیر عنصری تصدیق لازمی نہیں، اس لیے وہ صرف پاس ورڈ سے سائن اِن کر سکتے ہیں۔',
   'security_flag.api_open_network': 'API کلیدیں کسی بھی نیٹ ورک پتے سے کام کرتی ہیں۔',
   'security_flag.console_idle_long':
     'کنسول سیشن ایک گھنٹے سے زیادہ بغیر سرگرمی کے سائن اِن رہتے ہیں۔',

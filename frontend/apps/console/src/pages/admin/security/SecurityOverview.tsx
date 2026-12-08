@@ -64,9 +64,13 @@ function useOpen() {
   };
 }
 
+/** The audit log, security events of the last 7 days. */
+const SECURITY_EVENTS = '/admin/audit?category=security&range=7d';
+
 /** The overview card: tiles, then the flags, most severe first. */
 export function SecurityOverview() {
   const t = useLabel();
+  const navigate = useNavigate();
   const { intlLocale } = useAppearance();
   const dates = useDateTime();
   const found = useSecurityOverview();
@@ -162,6 +166,13 @@ export function SecurityOverview() {
             tone: (data.locked_sign_ins ?? 0) > 0 ? ('warning' as const) : ('default' as const),
           },
         ]),
+    // D-173: open vendor support grants, at a glance (REQ-SEC-044); the card is on this page.
+    {
+      key: 'vendor_support' as const,
+      label: t('security_area.vendor_support'),
+      value: n(data.support_grants_open),
+      tone: data.support_grants_open > 0 ? ('warning' as const) : ('default' as const),
+    },
   ];
   if (data.data_region !== null) {
     // The installation's own statement, read only; absent when blank (never "unknown").
@@ -252,6 +263,16 @@ export function SecurityOverview() {
           <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
             {t('security.overview.recommendations_note')}
           </Typography.Paragraph>
+          {/* REQ-SEC-044: recent security events, in the audit log filtered to them (R1; a list
+              of its own here is for later, the coordinator 12-08). The log's own rights apply. */}
+          <Typography.Link
+            onClick={() => {
+              void navigate(SECURITY_EVENTS);
+            }}
+            data-testid="security-events-link"
+          >
+            {t('security.overview.recent_events')}
+          </Typography.Link>
         </div>
       </Flex>
     </SettingsCard>

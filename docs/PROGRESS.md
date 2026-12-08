@@ -625,6 +625,22 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   chart-lint air-gap check like the monitoring chart's: no `docker.io`, `quay.io`, `ghcr.io` or
   registry-less image with the mirror set. The HA profile's own Valkey (`images.valkey`,
   `images.redisExporter`) already honours the override.
+- [x] **S1, the bundle layout and `supportx-install verify` (lane B, 2026-12-08; branch
+  `feat/wp-014c-bundle-verify`; no migration, no app code; plan
+  `~/Extravis/plans/wp-014c-s1-plan.md`, lane C approved with 8 conditions, all taken):**
+  format 1 (`manifest.json` with each file's path, sha256 and size; `manifest.sigstore.json`,
+  cosign's key-based signature, no tlog); `deploy/installer/supportx_install.py` (standard library
+  only) refuses a missing or wrong signature, a malformed manifest or unsafe path, a missing,
+  resized or changed file, any unlisted file, and symlinks/devices anywhere (the root too); reads
+  only; `--key` repeatable for rotation, no default; `--json` names the cosign binary (path,
+  version, sha256). 24 tests with throwaway keys, offline (dead proxy, empty HOME), plus two
+  mutation checks; `make installer-test` (ruff, mypy --strict, pytest) runs in CI's required
+  `backend checks` with cosign v3.1.4 (cosign-installer pinned by SHA), where a missing cosign
+  fails. Docs: [deployment.md](deployment.md), "Offline bundle: verify it first". AI-005 AC2's
+  refusal half can cite these tests (lane C). **Next slices:** building and signing release
+  bundles (`make bundle`, the real key from GitHub secrets, D-038 (7)), SBOM, `init/up/upgrade`
+  with hashing while copying, the pre-flight disk check, the egress-blocked install test, the
+  KMS move. **Waiting on Haider:** the cosign release key (and the licence token, WP-013).
 - **Goal:** Signed, verifiable releases a customer can install with no internet.
 - **Scope:** multi-arch builds on native runners (amd64, arm64); push to GHCR as **private**
   packages only; cosign signing (password-protected key in GitHub secrets, moved to a KMS before
@@ -2941,8 +2957,17 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   Appendix A lists it among the events, not the defaults on; en/ar/ur templates) and
   REQ-AST-062 AC2 (the warranty-expiring view looks 90 days ahead, or the notice days when
   longer; the managers' notice stays at 30). REQ-AST-024 AC2 ("report a problem" from a portal
-  asset) is lane A's #734 (REQ-PRT-011, same entry point), not built twice here. **Open:** REQ-AST-015 AC2's "unless the user picks
-  in repair" choice on unassign and AC3's confirmation dialog (UI); a tenant setting for the
+  asset) is lane A's #734 (REQ-PRT-011, same entry point), not built twice here. **Done
+  2026-12-08 (branch `feat/ast-015-unassign-choice`, no migration):** REQ-AST-015 AC2's "unless
+  the user picks in repair": `POST /assets/{id}/holder/take-back` (`then_state_id`, `reason`
+  in the JSON body, never the URL: lane C's #821 review) takes an in-stock or in-repair state
+  instead of the automatic move; it is the person's own move along the life cycle (source
+  theirs, its reason), refused like any move so the take-back never half-happens
+  (`asset_take_back_state_not_allowed`, `asset_state_not_found`, `asset_not_held` when nobody
+  holds it); plain `DELETE …/holder` is unchanged; the console's
+  Take back dialog offers the allowed in-repair moves. AC3: the Give dialog warns that an asset in
+  repair stays in repair and needs a tick first (not for fitting into another asset). **Open:**
+  a tenant setting for the
   view's 90 days would need a column (migration); scan-failed notice waits for discovery; with
   `asset.state_changed` switched on, a holder change tells the new holder twice (the assignment
   and its automatic move): fold the automatic move into the assignment notice (lane A's #749

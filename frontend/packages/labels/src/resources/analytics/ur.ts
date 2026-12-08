@@ -374,8 +374,22 @@ export const ur: LabelResource = {
   'measure.incident_worklog.technician_cost': 'ٹیکنیشن لاگت',
   'measure.incident_worklog.technician_cost.help':
     'ٹیکنیشنز کے وقت کی لاگت (وقت × درج کرتے وقت ان کی شرح)۔ ریکارڈ کی پوری لاگت نہیں: دیگر اور ٹاسک لاگتیں اس میں شامل نہیں۔',
+  'measure.problem.accepted_count': 'حل کے بغیر قبول شدہ',
+  'measure.problem.accepted_count.help': 'وہ مسائل جو حل کے بغیر قبول کیے گئے۔',
   'measure.problem.count': 'مسائل',
   'measure.problem.count.help': 'ہر وہ مسئلہ جو فلٹرز سے ملتا ہو اور جسے آپ دیکھ سکتے ہوں۔',
+  'measure.problem.known_error_count': 'معلوم خرابیاں',
+  'measure.problem.known_error_count.help': 'وہ مسائل جو معلوم خرابی کے طور پر درج ہیں۔',
+  'measure.problem.mean_time_to_known_error': 'معلوم خرابی تک اوسط وقت',
+  'measure.problem.mean_time_to_known_error.help': 'بننے سے معلوم خرابی کے طور پر درج ہونے تک۔',
+  'measure.problem.mean_time_to_resolve': 'حل کا اوسط وقت',
+  'measure.problem.mean_time_to_resolve.help': 'بننے سے حل تک، روکے گئے وقت کے بغیر۔',
+  'measure.problem.mean_time_to_root_cause': 'بنیادی وجہ تک اوسط وقت',
+  'measure.problem.mean_time_to_root_cause.help': 'بننے سے «بنیادی وجہ مل گئی» میں پہلی منتقلی تک۔',
+  'measure.problem.open_count': 'کھلے مسائل',
+  'measure.problem.open_count.help': 'وہ مسائل جو ابھی کھلے یا زیرِ انتظار ہیں۔',
+  'measure.problem.resolved_count': 'حل شدہ مسائل',
+  'measure.problem.resolved_count.help': 'وہ مسائل جو حل ہو گئے۔',
   'measure.problem_worklog.billable_hours': 'قابلِ بل گھنٹے',
   'measure.problem_worklog.billable_hours.help': 'قابلِ بل کے طور پر درج وقت، گھنٹوں میں۔',
   'measure.problem_worklog.count': 'ورک لاگز',
@@ -589,6 +603,12 @@ export const ur: LabelResource = {
     'بغیر گروپ اور ٹیکنیشن کے کھلے واقعات، سائٹ کے مطابق: ہر سائٹ کی نئی ٹکٹوں کی قطار۔',
   'report.problems_by_status': 'حیثیت کے مطابق مسائل',
   'report.problems_by_status.description': 'مدت میں بننے والے مسائل، موجودہ حیثیت کے مطابق۔',
+  'report.problems_found_per_month': 'ماہانہ درج اور حل شدہ مسائل',
+  'report.problems_found_per_month.description':
+    'پچھلے 12 مہینوں میں درج مسائل، اور ان میں سے حل شدہ، ماہانہ۔',
+  'report.problems_known_errors_by_category': 'زمرے کے مطابق معلوم خرابیاں',
+  'report.problems_known_errors_by_category.description':
+    'معلوم خرابیاں، اور ان میں سے حل کے بغیر قبول شدہ، بنیادی وجہ کے زمرے کے مطابق۔',
   'report.problems_open_ageing': 'کھلے مسائل کی عمر',
   'report.problems_open_ageing.description': 'کھلے اور انتظار والے مسائل کتنے عرصے سے کھلے ہیں۔',
   'report.problems_open_by_group': 'گروپ کے مطابق کھلے مسائل',
@@ -604,6 +624,12 @@ export const ur: LabelResource = {
   'report.problems_received_per_week.description': 'چھ ماہ میں ہر ہفتے نئے مسائل۔',
   'report.problems_resolved_per_week': 'ہفتہ وار حل شدہ مسائل',
   'report.problems_resolved_per_week.description': 'چھ ماہ میں ہر ہفتے حل ہونے والے مسائل۔',
+  'report.problems_steps_by_priority': 'ترجیح کے مطابق بنیادی وجہ، معلوم خرابی اور حل تک وقت',
+  'report.problems_steps_by_priority.description':
+    'پچھلے 180 دنوں کے مسائل: ہر مرحلے تک اوسط وقت، ترجیح کے مطابق۔',
+  'report.problems_time_to_root_cause_by_category': 'زمرے کے مطابق بنیادی وجہ تک وقت',
+  'report.problems_time_to_root_cause_by_category.description':
+    'پچھلے 180 دنوں کے وہ مسائل جن کی بنیادی وجہ مل گئی: کتنا وقت لگا، بنیادی وجہ کے زمرے کے مطابق۔',
   'report.releases_approval_time_by_type': 'قسم وار منظوری کا وقت',
   'report.releases_approval_time_by_type.description':
     'پچھلے 90 دنوں کی ریلیزوں کا اوسط منظوری کا وقت، ریلیز کی قسم کے مطابق۔',

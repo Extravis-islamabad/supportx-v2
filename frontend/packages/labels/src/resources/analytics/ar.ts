@@ -362,8 +362,23 @@ export const ar: LabelResource = {
   'measure.incident_worklog.technician_cost': 'تكلفة الفنيين',
   'measure.incident_worklog.technician_cost.help':
     'تكلفة وقت الفنيين (الوقت × أجرهم عند التسجيل). ليست التكلفة الكاملة للسجل: لا تشمل التكاليف الأخرى وتكاليف المهام.',
+  'measure.problem.accepted_count': 'المقبولة دون إصلاح',
+  'measure.problem.accepted_count.help': 'المشكلات المقبولة دون إصلاح.',
   'measure.problem.count': 'المشكلات',
   'measure.problem.count.help': 'كل مشكلة تطابق عوامل التصفية ويمكنك رؤيتها.',
+  'measure.problem.known_error_count': 'الأخطاء المعروفة',
+  'measure.problem.known_error_count.help': 'المشكلات المسجلة كخطأ معروف.',
+  'measure.problem.mean_time_to_known_error': 'متوسط الوقت حتى الخطأ المعروف',
+  'measure.problem.mean_time_to_known_error.help': 'من الإنشاء حتى تسجيلها كخطأ معروف.',
+  'measure.problem.mean_time_to_resolve': 'متوسط وقت الحل',
+  'measure.problem.mean_time_to_resolve.help': 'من الإنشاء حتى الحل، دون وقت التعليق.',
+  'measure.problem.mean_time_to_root_cause': 'متوسط الوقت حتى السبب الجذري',
+  'measure.problem.mean_time_to_root_cause.help':
+    'من الإنشاء حتى أول انتقال إلى «تم العثور على السبب الجذري».',
+  'measure.problem.open_count': 'المشكلات المفتوحة',
+  'measure.problem.open_count.help': 'المشكلات التي ما زالت مفتوحة أو قيد الانتظار.',
+  'measure.problem.resolved_count': 'المشكلات المحلولة',
+  'measure.problem.resolved_count.help': 'المشكلات التي تم حلها.',
   'measure.problem_worklog.billable_hours': 'الساعات القابلة للفوترة',
   'measure.problem_worklog.billable_hours.help': 'الوقت المسجل كقابل للفوترة، بالساعات.',
   'measure.problem_worklog.count': 'سجلات العمل',
@@ -569,6 +584,12 @@ export const ar: LabelResource = {
     'الحوادث المفتوحة بلا مجموعة ولا فني حسب الموقع: قائمة التذاكر الجديدة لكل موقع.',
   'report.problems_by_status': 'المشكلات حسب الحالة',
   'report.problems_by_status.description': 'المشكلات المنشأة في الفترة حسب حالتها الحالية.',
+  'report.problems_found_per_month': 'المشكلات المسجلة والمحلولة شهريًا',
+  'report.problems_found_per_month.description':
+    'المشكلات المسجلة في آخر 12 شهرًا، وعدد المحلول منها، شهريًا.',
+  'report.problems_known_errors_by_category': 'الأخطاء المعروفة حسب الفئة',
+  'report.problems_known_errors_by_category.description':
+    'الأخطاء المعروفة، والمقبولة منها دون إصلاح، حسب فئة السبب الجذري.',
   'report.problems_open_ageing': 'أعمار المشكلات المفتوحة',
   'report.problems_open_ageing.description': 'منذ متى والمشكلات المفتوحة وقيد الانتظار مفتوحة.',
   'report.problems_open_by_group': 'المشكلات المفتوحة حسب المجموعة',
@@ -584,6 +605,12 @@ export const ar: LabelResource = {
   'report.problems_received_per_week.description': 'المشكلات الجديدة كل أسبوع على مدى ستة أشهر.',
   'report.problems_resolved_per_week': 'المشكلات المحلولة أسبوعيًا',
   'report.problems_resolved_per_week.description': 'المشكلات التي حُلّت كل أسبوع على مدى ستة أشهر.',
+  'report.problems_steps_by_priority': 'الوقت حتى السبب الجذري والخطأ المعروف والحل حسب الأولوية',
+  'report.problems_steps_by_priority.description':
+    'مشكلات آخر 180 يومًا: متوسط الوقت حتى كل خطوة، حسب الأولوية.',
+  'report.problems_time_to_root_cause_by_category': 'الوقت حتى السبب الجذري حسب الفئة',
+  'report.problems_time_to_root_cause_by_category.description':
+    'مشكلات آخر 180 يومًا التي عُثر على سببها الجذري: كم استغرق ذلك، حسب فئة السبب الجذري.',
   'report.releases_approval_time_by_type': 'مدة الموافقة حسب النوع',
   'report.releases_approval_time_by_type.description':
     'متوسط مدة الموافقة للإصدارات المرفوعة خلال آخر 90 يومًا، حسب نوع الإصدار.',

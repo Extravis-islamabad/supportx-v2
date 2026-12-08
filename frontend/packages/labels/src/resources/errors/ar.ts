@@ -394,6 +394,7 @@ export const ar: LabelResource = {
   'errors.field.asset_nested_in_itself': 'لا يمكن تركيب أصل على نفسه أو على أحد أجزائه.',
   'errors.field.asset_not_batch_tracked': 'هذا المستهلك لا يُتتبَّع بالدفعات.',
   'errors.field.asset_not_found': 'هذا الأصل غير موجود أو لا يمكنك رؤيته.',
+  'errors.field.asset_not_held': 'لا أحد يحمل هذا الأصل، فلا شيء لاسترجاعه. غيّر حالته بدلًا من ذلك.',
   'errors.field.asset_overdue_state_unreachable':
     'لا تنقل أي دورة حياة لأنواع المنتجات هذه أصلًا إلى هذه الحالة. اختر حالة يمكن الوصول إليها.',
   'errors.field.asset_product_not_consumable': 'اختر منتجًا من نوع مستهلك.',
@@ -414,6 +415,8 @@ export const ar: LabelResource = {
   'errors.field.asset_stock_rule_target': 'اختر نوع منتج أو منتجًا، أحدهما فقط.',
   'errors.field.asset_tag_pattern_invalid': 'استخدم العدّاد {n} مرة واحدة مع نص حوله، مثل AST-{n}.',
   'errors.field.asset_tag_taken': 'الأصل {{asset}} يحمل هذا الوسم بالفعل.',
+  'errors.field.asset_take_back_only': 'لا يمكن اختيار حالة إلا عند استرجاع الأصل.',
+  'errors.field.asset_take_back_state_not_allowed': 'اختر حالة في المخزون أو قيد الإصلاح.',
   'errors.field.asset_type_not_consumable': 'اختر نوع منتج مستهلك.',
   'errors.field.assignment_from_identity_provider':
     'هذه الصلاحية مصدرها ربط مجموعة. تتغير عندما تتغير مجموعة الشخص، أو عندما يزيل مسؤول الربط.',

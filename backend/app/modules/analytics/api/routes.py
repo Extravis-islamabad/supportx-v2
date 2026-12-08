@@ -22,6 +22,7 @@ from app.core.database import Database, TenantSession
 from app.core.entitlements import ENTITLEMENT_GATE_STATE, EntitlementGate, read_only_exempt
 from app.core.errors import (
     AppError,
+    EntitlementRequired,
     FieldError,
     NotFound,
     PermissionDenied,
@@ -66,7 +67,12 @@ from app.shared.api.listing import get_cursor_codec, request_zone
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
 from app.shared.mail import mail_configured
-from app.shared.reporting import DimensionKind, ReportingSource, registered_entities
+from app.shared.reporting import (
+    DimensionKind,
+    ReportingSource,
+    provider_for,
+    registered_entities,
+)
 from app.shared.storage import ObjectStorage
 
 REPORTING_DB_STATE = "reporting_db"
@@ -378,6 +384,13 @@ class SavedReportOut(BaseModel):
         )
 
 
+class LockedEntityOut(BaseModel):
+    """An entity the viewer may report on but the plan does not include (D-044, REQ-RPT-012)."""
+
+    entity: str
+    feature: str
+
+
 class ReportLibraryOut(BaseModel):
     """The reports home: built-in reports the viewer can run, folders, saved reports, stars."""
 
@@ -385,6 +398,10 @@ class ReportLibraryOut(BaseModel):
     folders: list[ReportFolderOut]
     reports: list[SavedReportOut]
     favourites: list[str]
+    # REQ-RPT-012 AC2 (D-044): refused by the licence alone (the permission held), as the
+    # entitlement gate on the server decided; the screen shows them locked with the upgrade hint
+    # to whoever manages the licence, hidden to everyone else (the nav's one rule).
+    locked_entities: list[LockedEntityOut] = []
 
 
 class ReportIn(BaseModel):
@@ -446,6 +463,24 @@ async def _source(
     if gate is not None:
         await gate.check_request(context, feature=provider.feature, write=False, session=session)
     return await provider.source(session, subject)
+
+
+async def _licensed(
+    request: Request, session: AsyncSession, context: TenantContext, feature: str
+) -> bool:
+    """Whether the plan includes `feature`: the entitlement gate's own answer (D-044, rule 5f).
+
+    Asked apart from the viewer's permissions, which already leave out what the plan does not
+    include; so "outside the plan" is told from "not yours to use" by the licence alone.
+    """
+    gate: EntitlementGate | None = getattr(request.app.state, ENTITLEMENT_GATE_STATE, None)
+    if gate is None:
+        return True
+    try:
+        await gate.check_request(context, feature=feature, write=False, session=session)
+    except EntitlementRequired:
+        return False
+    return True
 
 
 def _validator(
@@ -646,11 +681,15 @@ async def get_library(
 ) -> ReportLibraryOut:
     """Built-in reports you can run now, shared folders, your and shared reports, your stars."""
     sources: dict[str, ReportingSource | None] = {}
+    locked: list[LockedEntityOut] = []
     for entity in registered_entities():
         try:
             sources[entity] = await _source(request, session, context, subject, entity)
-        except AppError:  # an entity the viewer may not use or is not licensed: not listed
+        except AppError:  # an entity the viewer may not use, or outside the plan: not listed
             sources[entity] = None
+            feature = provider_for(entity).feature
+            if not await _licensed(request, session, context, feature):
+                locked.append(LockedEntityOut(entity=entity, feature=feature))
     zone = _zone(request)
     now = datetime.now(zone)
     builtin: list[BuiltinReportOut] = []
@@ -675,6 +714,7 @@ async def get_library(
         ],
         reports=[SavedReportOut.of(r) for r in await library.list_reports(session, subject)],
         favourites=await library.favourites(session, subject),
+        locked_entities=locked,
     )
 
 

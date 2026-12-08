@@ -50,6 +50,7 @@ import {
 import { PortalStatusTag } from '../requests/PortalStatusTag';
 import { RequestConversation } from './RequestConversation';
 import { moneyText, periodText } from '../catalog/price';
+import { PreviewLocked } from '../../preview/PreviewLocked';
 
 /**
  * One service request as its requester sees it (WP-030 D9; REQ-SR-051, -061, -062): the plain
@@ -227,39 +228,45 @@ export function ServiceRequestPage() {
             </Flex>
           ) : (
             <Flex gap={8} wrap>
-              <Button
-                type="primary"
-                loading={answer.isPending}
-                onClick={() => {
-                  answer.mutate({ confirmed: true }, { onError: reportError });
-                }}
-                data-testid="portal-receipt-confirm"
-              >
-                {t('portal.service_requests.received_yes')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setNotDone(true);
-                }}
-                data-testid="portal-receipt-reject"
-              >
-                {t('portal.service_requests.received_no')}
-              </Button>
+              <PreviewLocked>
+                <Button
+                  type="primary"
+                  loading={answer.isPending}
+                  onClick={() => {
+                    answer.mutate({ confirmed: true }, { onError: reportError });
+                  }}
+                  data-testid="portal-receipt-confirm"
+                >
+                  {t('portal.service_requests.received_yes')}
+                </Button>
+              </PreviewLocked>
+              <PreviewLocked>
+                <Button
+                  onClick={() => {
+                    setNotDone(true);
+                  }}
+                  data-testid="portal-receipt-reject"
+                >
+                  {t('portal.service_requests.received_no')}
+                </Button>
+              </PreviewLocked>
             </Flex>
           )}
         </Card>
       )}
       {r.approval_status === 'pending' && mine && (
-        <Button
-          // Its own width, not the column's (QA6-SR-04).
-          style={{ alignSelf: 'flex-start' }}
-          onClick={() => {
-            setAsking(true);
-          }}
-          data-testid="portal-withdraw"
-        >
-          {t('requests.withdraw')}
-        </Button>
+        <PreviewLocked>
+          <Button
+            // Its own width, not the column's (QA6-SR-04).
+            style={{ alignSelf: 'flex-start' }}
+            onClick={() => {
+              setAsking(true);
+            }}
+            data-testid="portal-withdraw"
+          >
+            {t('requests.withdraw')}
+          </Button>
+        </PreviewLocked>
       )}
       <Modal
         open={asking}

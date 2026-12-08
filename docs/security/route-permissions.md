@@ -186,6 +186,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/assets/{asset_id}/history` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | DELETE | `/api/v1/assets/{asset_id}/holder` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | PUT | `/api/v1/assets/{asset_id}/holder` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
+| POST | `/api/v1/assets/{asset_id}/holder/take-back` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/{asset_id}/holdings` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/{asset_id}/linked` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |
 | GET | `/api/v1/assets/{asset_id}/linked/{kind}` | `assets.view` | assets.view: all/site/group/own | `assets` (module, permission) |

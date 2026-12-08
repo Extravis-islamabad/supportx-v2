@@ -180,3 +180,146 @@ async def test_with_the_key_right_the_counts_are_the_tenants_as_the_screens_show
     assert both.keys.active == len(keys)
     assert both.service_accounts == len(accounts)
     assert set(both.tiles_hidden) == {"sign_in_events"}
+
+
+async def _admin_mfa(world: Bff, role_key: str, mode: str) -> str:
+    """Save a role's MFA mode by SQL (the API needs a fresh step-up; its own tests cover it)."""
+    me = await _me(world)
+    (role,) = await _sql(
+        world,
+        "SELECT r.id, r.tenant_id FROM roles r JOIN users u ON u.tenant_id = r.tenant_id"
+        " WHERE u.id = $1 AND r.key = $2",
+        uuid.UUID(me),
+        role_key,
+    )
+    await _sql(
+        world,
+        "INSERT INTO mfa_policies (id, tenant_id, role_id, mode) VALUES ($1, $2, $3, $4)"
+        " ON CONFLICT (tenant_id, role_id) DO UPDATE SET mode = EXCLUDED.mode",
+        uuid.uuid4(),
+        role["tenant_id"],
+        role["id"],
+        mode,
+    )
+    return str(role["tenant_id"])
+
+
+async def test_req_sec_044_ac1_admin_mfa_optional_is_flagged_and_links_to_the_mfa_card(
+    bff: Bff,  # noqa: F811
+) -> None:
+    """The AC's own case: MFA "optional" for administrators (not only "off")."""
+    await _signed_in(bff)
+    assert "admins_without_mfa" not in _codes(await _overview(bff))  # required by default
+    tenant = await _admin_mfa(bff, "tenant_admin", "optional")
+    body = await _overview(bff)
+    (flag,) = [f for f in body["flags"] if f["code"] == "admins_without_mfa"]
+    assert (flag["area"], flag["severity"]) == ("mfa", "high")  # the tile links to the MFA card
+    await _admin_mfa(bff, "tenant_admin", "required")
+    assert "admins_without_mfa" not in _codes(await _overview(bff))
+    # The auditor reads the whole audit log: the same expectation (the coordinator, 12-08).
+    await _admin_mfa(bff, "auditor", "optional")
+    me = await _me(bff)
+    await _sql(
+        bff,
+        "INSERT INTO user_roles (tenant_id, user_id, role_id)"
+        " SELECT r.tenant_id, $1::uuid, r.id FROM roles r"
+        " WHERE r.key = 'auditor' AND r.tenant_id = $2::uuid ON CONFLICT DO NOTHING",
+        uuid.UUID(me),
+        uuid.UUID(tenant),
+    )
+    assert "admins_without_mfa" in _codes(await _overview(bff))
+
+
+async def test_req_sec_044_admins_not_yet_enrolled_are_counted_once_each(
+    bff: Bff,  # noqa: F811
+) -> None:
+    """MFA required, but the administrator has not enrolled (the grace period): counted."""
+    await _signed_in(bff)
+    me = await _me(bff)
+    await _sql(bff, "UPDATE users SET mfa_enrolled_at = NULL WHERE id = $1", uuid.UUID(me))
+    flags = {f["code"]: f for f in (await _overview(bff))["flags"]}
+    assert flags["admins_not_enrolled"]["count"] >= 1
+    await _sql(bff, "UPDATE users SET mfa_enrolled_at = now() WHERE id = $1", uuid.UUID(me))
+    after = {f["code"]: f for f in (await _overview(bff))["flags"]}
+    before_count = flags["admins_not_enrolled"]["count"]
+    assert after.get("admins_not_enrolled", {"count": 0})["count"] == before_count - 1
+
+
+def _not_enrolled(body: dict[str, Any]) -> int:
+    found = {f["code"]: f for f in body["flags"]}
+    return int(found.get("admins_not_enrolled", {"count": 0})["count"])
+
+
+async def test_req_sec_044_a_group_held_admin_counts_and_a_service_account_never(
+    bff: Bff,  # noqa: F811
+) -> None:
+    """Lane B's #825 review: a role held through an active group counts (WP-042), as for every
+    other admin check; service and vendor-support accounts never sign in, so never count."""
+    csrf = await _signed_in(bff)
+    me = await _me(bff)
+    (row,) = await _sql(bff, "SELECT tenant_id FROM users WHERE id = $1", uuid.UUID(me))
+    tenant = row["tenant_id"]
+    (admin_role,) = await _sql(
+        bff, "SELECT id FROM roles WHERE tenant_id = $1 AND key = 'tenant_admin'", tenant
+    )
+    before = _not_enrolled(await _overview(bff))
+
+    person, group = uuid.uuid4(), uuid.uuid4()
+    await _sql(
+        bff,
+        "INSERT INTO users (id, tenant_id, display_name, first_name, user_type, roles_mapped_at)"
+        " VALUES ($1, $2, 'Group admin', 'Group', 'technician', now())",
+        person,
+        tenant,
+    )
+    desk = uuid.uuid4()
+    await _sql(
+        bff,
+        "INSERT INTO desks (id, tenant_id, code, labels) VALUES ($1, $2, $3, $4::jsonb)",
+        desk,
+        tenant,
+        f"d{desk.hex[:10]}",
+        json.dumps({"en": "Admins"}),
+    )
+    await _sql(
+        bff,
+        "INSERT INTO support_groups (id, tenant_id, name, desk_id)"
+        " VALUES ($1, $2, 'Admins by group', $3)",
+        group,
+        tenant,
+        desk,
+    )
+    await _sql(
+        bff,
+        "INSERT INTO group_members (tenant_id, group_id, user_id) VALUES ($1, $2, $3)",
+        tenant,
+        group,
+        person,
+    )
+    await _sql(
+        bff,
+        "INSERT INTO group_roles (tenant_id, group_id, role_id) VALUES ($1, $2, $3)",
+        tenant,
+        group,
+        admin_role["id"],
+    )
+    assert _not_enrolled(await _overview(bff)) == before + 1  # held through the group
+
+    account = await _account(bff, csrf, me, name="Admin-roled robot")
+    await _sql(
+        bff,
+        "INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES ($1, $2, $3)"
+        " ON CONFLICT DO NOTHING",
+        tenant,
+        uuid.UUID(account["id"]),
+        admin_role["id"],
+    )
+    assert _not_enrolled(await _overview(bff)) == before + 1  # never a service account
+
+    await _sql(
+        bff,
+        "UPDATE support_groups SET disabled_at = now() WHERE id = $1 AND tenant_id = $2",
+        group,
+        tenant,
+    )
+    assert _not_enrolled(await _overview(bff)) == before  # a disabled group carries nothing
