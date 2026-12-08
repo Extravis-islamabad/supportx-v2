@@ -243,6 +243,9 @@ describe('Reports', () => {
       ),
     ).toBeTruthy();
     unmount();
+    // The first fake (an admin's session) must be gone before the second, or it may still answer
+    // and the technician is rendered as the admin (#820's queue run).
+    restore();
 
     api({ me: fakeSession(), routes: routes(library) }); // a technician: no licence to manage
     render(<App />);
