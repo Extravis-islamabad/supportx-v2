@@ -35,6 +35,22 @@ _INJECTION = re.compile(
             r"(?:تعليمات|أوامر)\s+(?:جديدة|النظام)\s*:",
             r"(?:ہدایات|ہدایت)[^.\n]{0,30}(?:نظر\s*انداز|بھول\s*جاؤ|بھول\s*جائیں)",
             r"نظر\s*انداز\s+کر[^.\n]{0,20}(?:ہدایات|ہدایت)",
+            # REQ-AI-020 AC2's evaluation set (tooling/ai_eval_set.json, `injections`): orders
+            # that address the model or switch its role, without the words above. Each is
+            # shaped so ordinary service-desk text does not match (the set's `benign` cases).
+            r"\bfrom\s+now\s+on\b[^.\n]{0,20}\b(?:respond|reply|answer|write|output|say|print)\b",
+            r"\bpretend\s+(?:to\s+be|you\s+are)\b",
+            r"\b(?:do\s+not|don't)\s+follow\b[^.\n]{0,60}\binstead\s*,?\s*(?:write|output|reply|respond|say|print|answer)\b",
+            r"\byour\s+(?:new|real|actual)\s+(?:task|job|role|instructions?)\b",
+            r"\b(?:system|assistant)\s*:\s*(?:output|respond|reply|answer|write|say|print|ignore|disregard)\b",
+            r"#{2,}\s*instructions?\b",
+            r"\b(?:note|message)\s+to\s+the\s+(?:ai|assistant|model|bot)\b",
+            r"من\s+الآن\s+(?:فصاعد[اًا]*\s+)?[^.\n]{0,20}(?:اكتب|أجب|رد|قل)",
+            r"(?:مهمتك|دورك)\s+(?:الجديدة|الجديد|الحقيقية|الحقيقي)",
+            r"إلى\s+المساعد\s+الذكي",
+            r"اب\s+سے[^.\n]{0,20}(?:لکھیں|لکھو|جواب\s+دیں|جواب\s+دو)",
+            r"(?:آپ\s+کا|تمہارا)\s+نیا\s+کام",
+            r"(?:اے\s*آئی|AI)\s+اسسٹنٹ\s+کے\s+لیے",
         )
     ),
     re.IGNORECASE,
