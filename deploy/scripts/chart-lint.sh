@@ -384,7 +384,8 @@ grep -A16 'name: supportx-llm-no-egress$' "$AIB" | grep -q 'values: \[llm-cpu, l
   ai_fail "the no-egress rule covers every model server"
 grep -q 'llm-no-egress' "$OUT/ai-models.yaml" && ai_fail "a mirror install keeps its egress (the download)"
 [ "$servers" -ge 1 ] || ai_fail "the profile renders the model servers"
-BUNDLE_ARGS="${PROFILES[12]#*|}"
+BUNDLE_ARGS=""  # found by name, so adding a profile never shifts it
+for entry in "${PROFILES[@]}"; do [ "${entry%%|*}" = ai-bundle ] && BUNDLE_ARGS="${entry#*|}"; done
 # shellcheck disable=SC2086 # the flags are meant to be split
 if helm template supportx "$CHART" --namespace supportx $BUNDLE_ARGS --set ai.weights.bundle.claimName= >/dev/null 2>&1; then
   ai_fail "the chart must refuse a bundle source without ai.weights.bundle.claimName"
@@ -453,7 +454,8 @@ echo "air-gap: every image from the mirror (single-node and HA, helm test pods i
 
 # The golden file is what an install creates: without `helm test` pods (those run on demand).
 GOLDEN="$CHART/tests/golden/single-node.yaml"
-SN_ARGS="${PROFILES[1]#*|}"
+SN_ARGS=""  # by name, as above
+for entry in "${PROFILES[@]}"; do [ "${entry%%|*}" = single-node ] && SN_ARGS="${entry#*|}"; done
 # shellcheck disable=SC2086 # the flags are meant to be split
 # The breached-password list ships in the backend image, never in the release (its size: the
 # release-size guard above); the Keycloak pod copies it in.
