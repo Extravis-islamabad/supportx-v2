@@ -809,6 +809,8 @@ export const ur: LabelResource = {
   'report_schedule_result.report_removed': 'رپورٹ حذف ہو گئی یا اب اس کے مالک کے ساتھ شیئر نہیں۔',
   'report_schedule_result.report_timeout': 'رپورٹ بنانے میں بہت وقت لگا۔',
   'report_schedule_result.sent': 'بھیج دیا گیا',
+  'report_schedule_result.skipped_too_late':
+    'نہیں بھیجی گئی: اس کا وقت رپورٹیں دوبارہ بھیجے جا سکنے سے 24 گھنٹے سے زیادہ پہلے آیا تھا۔ اگلی رپورٹ طے شدہ وقت پر جائے گی۔',
   'report_schedule_result.survey_filter_limited':
     'یہ سروے اور تاریخ کے علاوہ بھی فلٹر کرتا ہے، جس کی گمنام سروے کے نتائج اجازت نہیں دیتے۔',
   'report_schedule_result.survey_one_grouping':

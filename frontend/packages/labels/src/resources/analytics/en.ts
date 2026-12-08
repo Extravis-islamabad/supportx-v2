@@ -811,6 +811,8 @@ export const en = {
     'The report was deleted or is no longer shared with its owner.',
   'report_schedule_result.report_timeout': 'The report took too long to build.',
   'report_schedule_result.sent': 'Sent',
+  'report_schedule_result.skipped_too_late':
+    'Not sent: it came due more than 24 hours before reports could be sent again. The next run goes as planned.',
   'report_schedule_result.survey_filter_limited':
     "It filters on more than the survey and dates, which anonymous survey results don't allow.",
   'report_schedule_result.survey_one_grouping':
