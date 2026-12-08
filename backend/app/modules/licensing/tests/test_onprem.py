@@ -290,7 +290,7 @@ def test_the_release_date_is_a_build_constant_never_a_setting(
     assert built._release_date == datetime(2027, 7, 1, tzinfo=UTC)  # noqa: SLF001
 
 
-def test_a_release_build_refuses_unsigned_licences_and_dev_cores_whatever_the_profile(
+async def test_a_release_build_refuses_unsigned_licences_and_dev_cores_whatever_the_profile(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Lane C's #833 review: `app.profile: dev` is an operator's chart value. In a release build
@@ -313,6 +313,12 @@ def test_a_release_build_refuses_unsigned_licences_and_dev_cores_whatever_the_pr
     monkeypatch.setattr(build_info, "RELEASE_DATE", "2027-07-01")
     release = licensing.build_provider(settings, database=None)
     assert isinstance(release, LicenceFileProvider)
-    assert release.refusal == "licence_core_missing"  # unsigned: only the core may vouch
-    status = Entitlement.refused_licence().status(NOW)
-    assert status.state is EntitlementState.READ_ONLY
+    # Unsigned, so only the core may vouch, and it refuses: with no core in the image (public CI)
+    # `licence_core_missing`; with the real release wheel (the `licence core` job) its own
+    # `licence_unsigned`. Either way the installation is read-only.
+    assert release.refusal in {"licence_core_missing", "licence_unsigned"}
+    status = (await release.load(TENANT)).status(NOW)
+    assert (status.state, status.reason) == (
+        EntitlementState.READ_ONLY,
+        StateReason.LICENCE_REFUSED,
+    )
