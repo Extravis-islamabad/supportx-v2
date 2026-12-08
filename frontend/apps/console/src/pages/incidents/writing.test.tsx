@@ -48,7 +48,14 @@ function wrap(node: ReactNode) {
 const DRAFTED = [
   { t: 'We are testing the fix.\n\n' },
   { t: 'Please try <again> tomorrow.' },
-  { done: true, model: 'qwen3-4b', call_id: CALL, checked: true, truncated: false },
+  {
+    done: true,
+    model: 'qwen3-4b',
+    external: false,
+    call_id: CALL,
+    checked: true,
+    truncated: false,
+  },
 ];
 
 function api(
@@ -110,6 +117,10 @@ describe('writing help', () => {
     );
     // REQ-AI-047: the draft's review area carries the shared notice.
     expect(within(screen.getByTestId('writing-help-answer')).getByTestId('ai-notice')).toBeTruthy();
+    // REQ-AI-013 AC1: which model suggested it, and where that model runs.
+    expect(screen.getByTestId('writing-help-answer').textContent).toContain(
+      'Suggested by AI (qwen3-4b, in your installation)',
+    );
     const [call] = fake.find('POST', `/api/v1/ai/writing/incident/${RECORD}/stream`);
     expect(call?.body).toEqual({
       mode: 'draft',
@@ -211,6 +222,61 @@ describe('writing help', () => {
       expect(document.body.textContent).not.toContain('Something the check refuses');
     });
     expect(screen.queryByTestId('writing-help-insert')).toBeNull(); // nothing to insert
+  });
+
+  it('REQ-AI-013: a draft from a model outside the installation says so', async () => {
+    api([], {
+      lines: [
+        { t: 'Hello.' },
+        { done: true, model: 'gpt-x', external: true, call_id: CALL, checked: true },
+      ],
+    });
+    render(
+      wrap(
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Greet them' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    expect((await screen.findByTestId('writing-help-answer')).textContent).toContain(
+      'Suggested by AI (gpt-x, outside your installation)',
+    );
+  });
+
+  it('REQ-AI-013: an answer that does not say where its model runs names no place', async () => {
+    api([], {
+      lines: [{ t: 'Hello.' }, { done: true, model: 'qwen3-4b', call_id: CALL, checked: true }],
+    });
+    render(
+      wrap(
+        <WritingHelp
+          recordId={RECORD}
+          kind="reply"
+          html=""
+          insert={vi.fn()}
+          replace={vi.fn()}
+          onUsed={vi.fn()}
+        />,
+      ),
+    );
+    fireEvent.click(await screen.findByTestId('writing-help-open'));
+    fireEvent.change(await screen.findByTestId('writing-help-instruction'), {
+      target: { value: 'Greet them' },
+    });
+    fireEvent.click(screen.getByTestId('writing-help-ask'));
+    const answer = await screen.findByTestId('writing-help-answer');
+    expect(answer.textContent).toContain('Suggested by AI (qwen3-4b).');
+    expect(answer.textContent).not.toContain('installation');
   });
 
   it('REQ-AI-017: a draft over the input limit says it read the most recent part', async () => {

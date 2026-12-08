@@ -374,6 +374,88 @@ async def test_a_legacy_definition_naming_a_sealed_field_reads_with_its_value_ma
     assert all(SECRET in text for text in stored.values())
 
 
+async def test_an_area_admin_reads_their_types_definitions_with_sealed_values_masked(
+    world: World,
+) -> None:
+    """WP-048a S3 x option A (the coordinator, #769's merge): the area right's read check and
+    the sealed masking both apply. An incidents area admin (incidents.manage_automation, no
+    automation.* right) may list incident definitions, but a sealed field's value stays masked;
+    a list the area right doesn't open is refused whole, never shown in clear."""
+    a = world.a
+    key = await _custom_field(world, a, "Locker code")
+    field = f"custom.{key}"
+    await _definitions(world, a, field)
+    area = await role(
+        world,
+        a,
+        f"Incident area {uuid.uuid4().hex[:6]}",
+        [("incidents.manage_automation", "all"), ("incidents.view", "all")],
+    )
+    given = await world.call("PUT", f"/users/{a.tech_b}/roles/{area}", a, a.admin)
+    assert given.status_code == 204, given.text
+    await _seal(world, a, key)
+    read = 0
+    for kind in KINDS:
+        listed = await world.call(
+            "GET", f"/automation/{kind}", a, a.tech_b, params={"record_type": "incident"}
+        )
+        assert SECRET not in listed.text, (kind, listed.status_code)
+        if listed.status_code != 200:
+            assert listed.status_code in (403, 404), (kind, listed.text)
+            continue
+        read += 1
+        nodes = _nodes(listed.json(), field)
+        assert len(nodes) == NAMED[kind], (kind, listed.text)
+        assert all(n["value"] is None for n in nodes), (kind, nodes)
+    assert read >= 2  # rules and triggers at least: the area right does open its own type
+
+
+ORDERED = {"rules": 2, "routing": 1, "triggers": 2}  # the kinds with an order endpoint
+
+
+@pytest.mark.parametrize("who", ["automation_admin", "area_admin"])
+async def test_a_reorder_answers_with_sealed_values_masked_for_every_caller(
+    world: World, who: str
+) -> None:
+    """Lane B's #769 review, the coordinator's scope: PUT /rules-order, /routing-order and
+    /triggers-order answer with every definition of the type, so they mask as the lists do, for
+    a full automation admin as for an incidents area admin. Before this they sent every legacy
+    sealed value back in clear (on main since #770)."""
+    a = world.a
+    key = await _custom_field(world, a, f"Gate code {who}")
+    field = f"custom.{key}"
+    await _definitions(world, a, field)
+    if who == "area_admin":
+        area = await role(
+            world,
+            a,
+            f"Incident area {uuid.uuid4().hex[:6]}",
+            [("incidents.manage_automation", "all"), ("incidents.view", "all")],
+        )
+        given = await world.call("PUT", f"/users/{a.tech_b}/roles/{area}", a, a.admin)
+        assert given.status_code == 204, given.text
+        user = a.tech_b
+    else:
+        user = a.admin
+    await _seal(world, a, key)
+    for kind, named in ORDERED.items():
+        ids = [d["id"] for d in (await _listed(world, a, a.admin, kind)).json()]
+        ordered = await world.call(
+            "PUT",
+            f"/automation/{kind}-order",
+            a,
+            user,
+            json={"record_type": "incident", "ids": list(reversed(ids))},
+        )
+        assert SECRET not in ordered.text, (who, kind)
+        if who == "area_admin" and ordered.status_code in (403, 404):
+            continue  # refused whole is fine: nothing shown
+        assert ordered.status_code == 200, (who, kind, ordered.text)
+        nodes = _nodes(ordered.json(), field)
+        assert len(nodes) >= min(named, NAMED[kind]), (who, kind, ordered.text)
+        assert all(n["value"] is None for n in nodes), (who, kind, nodes)
+
+
 async def test_a_field_the_readers_roles_withhold_is_masked_for_them_only(world: World) -> None:
     a = world.a
     key = await _custom_field(world, a, "Salary grade")

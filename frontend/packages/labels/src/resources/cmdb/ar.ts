@@ -124,8 +124,7 @@ export const ar: LabelResource = {
   'cmdb.health.aria_problems_two': 'الحالة من MonetX: {{state}}، مشكلتان مفتوحتان في MonetX',
   'cmdb.health.aria_problems_zero': 'الحالة من MonetX: {{state}}، لا مشكلات مفتوحة في MonetX',
   'cmdb.health.aria_since': '{{health}}، {{since}}',
-  'cmdb.health.map_unavailable':
-    'تعذّر عرض الحالة من MonetX الآن. كل ما عدا ذلك هنا يعمل كالمعتاد.',
+  'cmdb.health.map_unavailable': 'تعذّر عرض الحالة من MonetX الآن. كل ما عدا ذلك هنا يعمل كالمعتاد.',
   'cmdb.health.node_aria': '{{node}}؛ {{health}}',
   'cmdb.health.problems_few': '{{count}} مشكلات',
   'cmdb.health.problems_many': '{{count}} مشكلة',
@@ -146,8 +145,7 @@ export const ar: LabelResource = {
   'cmdb.impact.restricted': 'عناصر لا يمكنك فتحها',
   'cmdb.impact.services': 'خدمات الأعمال',
   'cmdb.impact.step': 'الخطوة {{step}} ({{total}})',
-  'cmdb.impact.truncated':
-    'تُعرض أول {{max}} من عناصر التهيئة فقط. خفّض العمق لرؤية الإجابة كاملة.',
+  'cmdb.impact.truncated': 'تُعرض أول {{max}} من عناصر التهيئة فقط. خفّض العمق لرؤية الإجابة كاملة.',
   'cmdb.impact.via': 'عبر {{name}}',
   'cmdb.impact.view_list': 'قائمة',
   'cmdb.impact.view_map': 'خريطة',
@@ -366,8 +364,7 @@ export const ar: LabelResource = {
   'cmdb.sync.changes': 'الحقول التي ستتغير',
   'cmdb.sync.ci': 'عنصر التهيئة',
   'cmdb.sync.counts': 'الأعداد',
-  'cmdb.sync.counts_line':
-    'أُنشئ {{created}} · حُدّث {{updated}} · أُبقي {{kept}} · فشل {{failed}}',
+  'cmdb.sync.counts_line': 'أُنشئ {{created}} · حُدّث {{updated}} · أُبقي {{kept}} · فشل {{failed}}',
   'cmdb.sync.custom_filter':
     'تستخدم هذه القاعدة عامل تصفية أُنشئ خارج هذه الصفحة. يُحتفظ به ما لم تستبدله.',
   'cmdb.sync.default_state': 'الحالة الافتراضية',

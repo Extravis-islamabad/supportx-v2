@@ -68,8 +68,7 @@ export const ar: LabelResource = {
   'branding.wait_for_scan': 'يمكن الحفظ بعد فحص الصور.',
   'desk.it': 'تقنية المعلومات',
   'instance.base_currency': 'العملة الأساسية',
-  'instance.base_currency_help':
-    'تُسجَّل المبالغ بها. اخترها مرة واحدة: أي تغيير لاحق يتطلب تأكيدًا.',
+  'instance.base_currency_help': 'تُسجَّل المبالغ بها. اخترها مرة واحدة: أي تغيير لاحق يتطلب تأكيدًا.',
   'instance.contact': 'جهة الاتصال',
   'instance.contact_email': 'بريد جهة الاتصال',
   'instance.contact_phone': 'هاتف جهة الاتصال',

@@ -56,8 +56,7 @@ export const ar: LabelResource = {
   'licence.expiry_warning_two': 'ينتهي ترخيصك بعد يومين.',
   'licence.expiry_warning_zero': 'ينتهي ترخيصك اليوم.',
   'licence.grace_banner_few': 'ترخيصك يحتاج إلى انتباه: تبقّت {{count}} أيام قبل وضع القراءة فقط.',
-  'licence.grace_banner_many':
-    'ترخيصك يحتاج إلى انتباه: تبقّى {{count}} يومًا قبل وضع القراءة فقط.',
+  'licence.grace_banner_many': 'ترخيصك يحتاج إلى انتباه: تبقّى {{count}} يومًا قبل وضع القراءة فقط.',
   'licence.grace_banner_one': 'ترخيصك يحتاج إلى انتباه: تبقّى يوم واحد قبل وضع القراءة فقط.',
   'licence.grace_banner_other': 'ترخيصك يحتاج إلى انتباه: تبقّى {{count}} يوم قبل وضع القراءة فقط.',
   'licence.grace_banner_two': 'ترخيصك يحتاج إلى انتباه: تبقّى يومان قبل وضع القراءة فقط.',

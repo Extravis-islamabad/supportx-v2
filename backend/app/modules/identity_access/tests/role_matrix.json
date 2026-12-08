@@ -818,6 +818,9 @@
   "changes.edit_due_dates": [
    "all"
   ],
+  "changes.manage_automation": [
+   "all"
+  ],
   "changes.manage_followers": [
    "all"
   ],
@@ -902,6 +905,9 @@
   "incidents.edit_due_dates": [
    "all"
   ],
+  "incidents.manage_automation": [
+   "all"
+  ],
   "incidents.manage_followers": [
    "all"
   ],
@@ -972,6 +978,9 @@
    "all"
   ],
   "problems.edit_solution": [
+   "all"
+  ],
+  "problems.manage_automation": [
    "all"
   ],
   "problems.manage_followers": [
@@ -1107,6 +1116,9 @@
    "all"
   ],
   "requests.edit_due_dates": [
+   "all"
+  ],
+  "requests.manage_automation": [
    "all"
   ],
   "requests.manage_delegations": [
@@ -1216,6 +1228,9 @@
   "changes.edit_due_dates": [
    "all"
   ],
+  "changes.manage_automation": [
+   "all"
+  ],
   "changes.manage_followers": [
    "all"
   ],
@@ -1300,6 +1315,9 @@
   "incidents.edit_due_dates": [
    "all"
   ],
+  "incidents.manage_automation": [
+   "all"
+  ],
   "incidents.manage_followers": [
    "all"
   ],
@@ -1370,6 +1388,9 @@
    "all"
   ],
   "problems.edit_solution": [
+   "all"
+  ],
+  "problems.manage_automation": [
    "all"
   ],
   "problems.manage_followers": [
@@ -1505,6 +1526,9 @@
    "all"
   ],
   "requests.edit_due_dates": [
+   "all"
+  ],
+  "requests.manage_automation": [
    "all"
   ],
   "requests.manage_delegations": [

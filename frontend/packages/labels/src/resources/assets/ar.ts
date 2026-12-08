@@ -162,8 +162,7 @@ export const ar: LabelResource = {
   'asset_overdue_action.trash': 'نقل إلى سلة المحذوفات (يمكن استعادته)',
   'asset_overdue_skip.fields_required': 'تُخطّي: يحتاج النقل إلى تفاصيل لا يملكها الأصل',
   'asset_overdue_skip.permission_required': 'تُخطّي: يحتاج النقل إلى صلاحية',
-  'asset_overdue_skip.transition_not_allowed':
-    'تُخطّي: لا تسمح دورة حياته بالنقل إلى هناك من حالته',
+  'asset_overdue_skip.transition_not_allowed': 'تُخطّي: لا تسمح دورة حياته بالنقل إلى هناك من حالته',
   'asset_recipient_kind.asset': 'أصل',
   'asset_recipient_kind.department': 'قسم',
   'asset_recipient_kind.user': 'شخص',
@@ -427,8 +426,7 @@ export const ar: LabelResource = {
   'assets.bulk.all_selected': 'كل الأصول المطابقة محددة ({{total}}).',
   'assets.bulk.close': 'إغلاق',
   'assets.bulk.delete_hint': 'تنتقل الأصول إلى سلة المحذوفات، ويمكن استعادتها من هناك.',
-  'assets.bulk.edit_hint':
-    'تتغير الحقول التي تملؤها فقط. تُغيَّر التكاليف والمعرّفات أصلًا تلو الآخر.',
+  'assets.bulk.edit_hint': 'تتغير الحقول التي تملؤها فقط. تُغيَّر التكاليف والمعرّفات أصلًا تلو الآخر.',
   'assets.bulk.holder': 'من',
   'assets.bulk.holder_department': 'قسم',
   'assets.bulk.holder_kind': 'تعيين إلى',
@@ -521,8 +519,7 @@ export const ar: LabelResource = {
   'assets.custom_filter.equals': 'يساوي',
   'assets.custom_filter.field': 'حقل مخصص',
   'assets.custom_filter.on_day': 'في',
-  'assets.custom_filter.removed':
-    'لم يعد هذا الحقل المخصص متاحًا، لذا أُزيل عامل التصفية الخاص به.',
+  'assets.custom_filter.removed': 'لم يعد هذا الحقل المخصص متاحًا، لذا أُزيل عامل التصفية الخاص به.',
   'assets.custom_filter.value': 'قيمة {{field}}',
   'assets.dispose.add_certificate': 'إضافة شهادة',
   'assets.dispose.approved_by': 'وافق عليه',

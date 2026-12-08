@@ -35,7 +35,6 @@ import {
   reportError,
   type Tone,
   ToneTag,
-  useAccess,
   useFormProblem,
   useLabel,
 } from '@supportx/ui';
@@ -45,6 +44,7 @@ import { ConditionBuilder } from './fields';
 import { emptyAction, fromTree, toTree, triggerOp, type Conditions } from './rules';
 import { conditionAt, isAt, missingProblems, useEditorProblems, whereOf } from './problems';
 import { ProblemList } from './ProblemList';
+import { useAutomationAccess } from './automationTypes';
 
 type TriggerEvent = TriggerOut['events'][number];
 // The order the editor lists events in (lane A's nit): the life of a record, not the alphabet.
@@ -89,9 +89,8 @@ export function TriggersTab({
 } = {}) {
   const t = useLabel();
   const listFormat = useListFormat();
-  const { can } = useAccess();
-  const editable = can('automation.manage');
-  const triggers = useTriggers(recordType, can('automation.view'));
+  const editable = useAutomationAccess().canEdit(recordType);
+  const triggers = useTriggers(recordType);
   // Undefined while it loads: nothing is tagged until the offer is known (lane A).
   const offer = useTriggerEvents(recordType).data?.offered;
   const { orderTriggers, deleteTrigger } = useAutomationChange();

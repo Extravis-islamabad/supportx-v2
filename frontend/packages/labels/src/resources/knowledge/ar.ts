@@ -25,8 +25,7 @@ export const ar: LabelResource = {
   'kb_import_failure.file_purged': 'حُذف الملف بعد 90 يومًا من انتهاء الاستيراد. ارفعه مرة أخرى.',
   'kb_import_failure.file_too_large': 'حجم الملف أكبر من {{max_mb}} ميغابايت.',
   'kb_import_failure.file_unsafe': 'لا يمكن فتح ملف Excel هذا بأمان.',
-  'kb_import_failure.importer_inactive':
-    'لم يعد الشخص الذي بدأ هذا الاستيراد نشطًا، لذلك لم يُشغَّل.',
+  'kb_import_failure.importer_inactive': 'لم يعد الشخص الذي بدأ هذا الاستيراد نشطًا، لذلك لم يُشغَّل.',
   'kb_import_failure.importer_not_allowed':
     'لم يعد بإمكان الشخص الذي بدأ هذا الاستيراد استيراد المقالات، لذلك لم يُشغَّل.',
   'kb_import_failure.missing_column': 'يحتاج الملف إلى العمود {{column}}.',

@@ -31,7 +31,6 @@ import {
   FormProblem,
   lengthLimit,
   markHandled,
-  useAccess,
   useFormProblem,
   useLabel,
 } from '@supportx/ui';
@@ -43,8 +42,8 @@ import { ConditionBuilder } from './fields';
 import { fromTree, stateOp, toTree, type Conditions } from './rules';
 import { conditionAt, isAt, useEditorProblems, whereOf } from './problems';
 import { ProblemList } from './ProblemList';
+import { useAutomationAccess, useAutomationType } from './automationTypes';
 
-const RECORD_TYPE = 'incident';
 // The person-run life-cycle actions, in the record page's order (REQ-INC-046).
 const ACTIONS = [
   'start_work',
@@ -80,8 +79,9 @@ interface Row {
 export function TransitionsTab() {
   const t = useLabel();
   const listFormat = useListFormat();
-  const { can } = useAccess();
-  const settings = useTransitionSettings(RECORD_TYPE, can('automation.view'));
+  const RECORD_TYPE = useAutomationType();
+  const editable = useAutomationAccess().canEdit(RECORD_TYPE);
+  const settings = useTransitionSettings(RECORD_TYPE);
   const [editing, setEditing] = useState<string>();
   const byAction = new Map((settings.data ?? []).map((s) => [s.action, s]));
   const rows: Row[] = ACTIONS.map((action) => ({ action, setting: byAction.get(action) }));
@@ -123,7 +123,7 @@ export function TransitionsTab() {
               <span data-testid={`transition-summary-${row.action}`}>{summary(row.setting)}</span>
             ),
           },
-          ...(can('automation.manage')
+          ...(editable
             ? [
                 {
                   key: 'edit',
@@ -187,6 +187,7 @@ function TransitionEditor({
   const t = useLabel();
   const { message } = App.useApp();
   const open = action !== undefined;
+  const RECORD_TYPE = useAutomationType();
   const fields = useRuleFields(RECORD_TYPE, open);
   const roles = useRoles(open);
   const groups = useStructure('groups', open);

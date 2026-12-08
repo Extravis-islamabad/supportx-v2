@@ -90,7 +90,11 @@ export function useRefreshAiSummary(recordType: SummaryRecordType, id: string) {
 // review panel only; what the person did with it is recorded (REQ-AI-031).
 
 export type WritingRequest = components['schemas']['WritingIn'];
-export type WritingAnswer = components['schemas']['WritingOut'];
+/** A suggested text. `external` is null when the answer did not say where its model runs (an
+ * older server mid-update): the screen then names no place rather than guess (REQ-AI-013). */
+export type WritingAnswer = Omit<components['schemas']['WritingOut'], 'external'> & {
+  external: boolean | null;
+};
 export type AiOutcome = 'accepted' | 'edited' | 'discarded' | 'ignored';
 
 /** A draft from an instruction, or the person's text improved. */

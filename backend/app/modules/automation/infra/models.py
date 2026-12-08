@@ -209,11 +209,19 @@ class AutomationRun(UuidPrimaryKey, TenantScoped, Base):
     __tablename__ = "automation_runs"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('business_rule', 'routing', 'assignment', 'trigger', 'loop_guard')",
+            "kind IN ('business_rule', 'routing', 'assignment', 'trigger', 'loop_guard',"
+            " 'failure_alert')",
             name="kind_code",
         ),
         Index("ix_automation_runs_tenant_record", "tenant_id", "record_id", "occurred_at"),
         Index("ix_automation_runs_tenant_time", "tenant_id", "occurred_at"),
+        # REQ-RUL-027 (0231): a trigger's recent failures, and the run log filtered to one rule.
+        Index(
+            "ix_automation_runs_tenant_automation_occurred",
+            "tenant_id",
+            "automation_id",
+            "occurred_at",
+        ),
     )
 
     record_type: Mapped[str] = mapped_column(String(30))

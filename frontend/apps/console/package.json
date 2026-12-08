@@ -25,8 +25,8 @@
     "dayjs": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-grid-layout": "2.3.0",
-    "react-router": "^7.18.5"
+    "react-grid-layout": "2.4.0",
+    "react-router": "^7.18.7"
   },
   "devDependencies": {
     "@testing-library/dom": "catalog:",

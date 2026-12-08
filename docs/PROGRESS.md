@@ -41,6 +41,15 @@
 
 ### Known gaps
 
+- **Possible console vitest load flakes** (lane A, 2026-12-06; the coordinator). A whole local
+  console vitest run under load failed 9 tests in 9 files that pass when re-run on their own:
+  `src/qa-wp029-refusals.test.tsx`, `src/pages/customFields/qa-wp026.test.tsx`,
+  `src/pages/problems/problems.test.tsx`, `src/pages/dashboards/qa-wp036.test.tsx`,
+  `src/pages/incidents/mergeConvert.test.tsx`, `src/pages/incidents/qa-wp020b.test.tsx`,
+  `src/pages/admin/automation/automation.test.tsx` (availability switch),
+  `src/pages/admin/incidents/qa-wp020c.test.tsx`, `src/pages/cmdb/health/health.test.tsx`. Not
+  seen in CI yet. If one fails in a CI run, the lane owning that file makes it deterministic.
+
 - **A disabled AD account can sign in until the next changed-users sync (REQ-SEC-012 AC2;
   D-209, Haider's item 57, 2026-12-07):** with SupportX's AD component read-only, Keycloak applies
   `userAccountControl` only when it syncs a person, never at sign-in (lane B measured it, #791).
@@ -3455,6 +3464,34 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
 - **D-171 starter item** "Personal data request (export or erasure)": a draft in People and HR,
   handled by an administrator in Admin › People › Personal data (internal tasks); en/ar/ur.
 - The export (S3) and the erasure follow-ups moved to lane A (D-175, 2026-11-18).
+
+### [~] WP-048a — SLA, routing and rules for Release 1 (lane A, 2026-12-04; S1-S3 built, S4 next)
+
+Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 (S3).
+
+- [x] **S1** — SLA by site, breach reasons, the escalation-message switch, the approval pause
+  (#747, 0229).
+- [x] **S2** — the request's SLA source, the strictest due date on merge, re-applying a new
+  policy version as a background job, pause detail; D-205 priority recalculation (#757, 0230).
+- [x] **S3** — routing by the site a group serves (REQ-ASG-013), failing-rule alerts and the run
+  log (REQ-RUL-027), automation rights by area (REQ-RUL-031), every R1 type in Admin › Automation
+  (REQ-RUL-008) (0231; lane B blocked the rights).
+  - The failing-rule threshold (3 failures in 60 minutes, told once an hour) is a constant in R1;
+    it becomes a tenant setting later (coordinator, 2026-12-06).
+  - The run log is live (rule c): it follows the record type's list channel (runs that changed a
+    record) and `automation_runs.<type>` (failed or partly failed runs, outbox event
+    `automation.runs.changed`, record type only). Known gap: a run that changed nothing and did
+    not fail does not refresh an open run log until the next change or reopen.
+  - Polish (coordinator, 2026-12-06): a read-only badge on routing rules that use a field the
+    viewer cannot see. The save-time check already refuses new or edited ones.
+  - Rule-step "could not assign" notices go to the record type's area admins too.
+  - Polish: a record's own run log (`GET /automation/runs?record_id=`) for area admins.
+  - Confirmed by reading (lane B, 2026-12-06): sealed custom fields are offered to rules, so a
+    condition or set value on one is stored in clear in the definition's JSONB, and the
+    automation read routes return it unmasked. Matching and writing work (rules see opened
+    values). Option A for R1 (refuse sealed fields in rules, mask on read, scan existing ones)
+    is with the coordinator.
+- [ ] **S4** — the workflow editor: staged types' validation, the read-only map view.
 
 ### [x] WP-048b — Visual workflows: designer and durable runtime (lane C; ADR-043; sessions 1-5 built, #233, #374, #379)
 

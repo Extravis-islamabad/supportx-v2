@@ -36,7 +36,9 @@ from app.modules.automation.infra.models import (
     TechnicianAvailability,
     Workflow,
 )
+from app.modules.automation.service.access import require_manage
 from app.modules.automation.service.business_rules import invalid_fields
+from app.modules.identity_access import Subject
 from app.modules.organization import (
     GroupActor,
     active_unit_ids,
@@ -93,8 +95,11 @@ async def save_group_settings(
     values: Mapping[str, Any],
     *,
     expected_version: int,
+    actor: Subject,
 ) -> AssignmentSettings:
     """Switch a group's auto-assignment on or off and set it up (If-Match; 0 for the first)."""
+    # A group's auto-assignment is not one record type's: cross-area set-up (WP-048a S3).
+    require_manage(actor)
     if not await active_unit_ids(session, "group", [group_id]):
         raise invalid_fields([("group_id", "group_not_found", {})])
     problems: list[tuple[str, str, Mapping[str, Any]]] = []

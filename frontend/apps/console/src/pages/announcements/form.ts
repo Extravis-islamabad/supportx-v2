@@ -42,7 +42,7 @@ export const schema = z
   })
   .refine(
     (v) => v.publish_from === null || v.publish_until === null || v.publish_until > v.publish_from,
-    { path: ['publish_until'], message: 'errors.field.window_end_before_start' },
+    { path: ['publish_until'], error: 'errors.field.window_end_before_start' },
   );
 export type Values = z.infer<typeof schema>;
 export const FIELDS = [
