@@ -638,6 +638,10 @@ export const ar: LabelResource = {
     'غيّر الانتقالات واحفظ المسودة، ثم انشرها عندما لا يبقى ما يحتاج إلى إصلاح.',
   'settings.lifecycle.draft_title': 'مسودة الإصدار {{number}}',
   'settings.lifecycle.extra_right': 'صلاحية إضافية مطلوبة',
+  'settings.lifecycle.map': 'مخطط دورة الحياة',
+  'settings.lifecycle.map_controls': 'تكبير المخطط',
+  'settings.lifecycle.map_help':
+    'يعرض المخطط الانتقالات الموجودة في الجدول. استخدم الجدول لقراءتها أو تغييرها بلوحة المفاتيح.',
   'settings.lifecycle.moves': 'الانتقالات',
   'settings.lifecycle.new_records_start_here': 'تبدأ السجلات الجديدة هنا',
   'settings.lifecycle.no_extra_right': 'لا شيء',
@@ -664,6 +668,8 @@ export const ar: LabelResource = {
   'settings.lifecycle.versions': 'إصدارات دورة الحياة',
   'settings.lifecycle.versions_help':
     'كل إصدار مجموعة من انتقالات الحالة. تبدأ السجلات الجديدة بالإصدار المحدد أدناه وتحتفظ به، ولا يتغير الإصدار المنشور أبدًا. من يمكنه تنفيذ الانتقال ومتى يُعرض يُضبطان في الأتمتة ويسريان على كل الإصدارات معًا.',
+  'settings.lifecycle.view_map': 'مخطط',
+  'settings.lifecycle.view_table': 'جدول',
   'settings.load_failed': 'تعذّر تحميل إعدادات الحوادث. أعد تحميل الصفحة للمحاولة مرة أخرى.',
   'settings.mail': 'البريد الإلكتروني',
   'settings.mail_command_fields': 'الحقول التي يمكن للبريد تعيينها',

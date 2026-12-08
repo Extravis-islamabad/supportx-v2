@@ -631,6 +631,10 @@ export const en = {
     'Change the moves, save the draft, and publish it once nothing needs fixing.',
   'settings.lifecycle.draft_title': 'Draft of version {{number}}',
   'settings.lifecycle.extra_right': 'Extra right needed',
+  'settings.lifecycle.map': 'Life cycle diagram',
+  'settings.lifecycle.map_controls': 'Diagram zoom',
+  'settings.lifecycle.map_help':
+    'The diagram shows the moves in the table. Use the table to read or change them with the keyboard.',
   'settings.lifecycle.moves': 'Moves',
   'settings.lifecycle.new_records_start_here': 'New records start here',
   'settings.lifecycle.no_extra_right': 'None',
@@ -653,6 +657,8 @@ export const en = {
   'settings.lifecycle.versions': 'Life cycle versions',
   'settings.lifecycle.versions_help':
     'Each version is a set of status moves. New records start on the version marked below and keep it; a published version never changes. Who may run a move and when it is offered are set in Automation and apply to every version at once.',
+  'settings.lifecycle.view_map': 'Diagram',
+  'settings.lifecycle.view_table': 'Table',
   'settings.load_failed': "The incident settings couldn't be loaded. Reload the page to try again.",
   'settings.mail': 'E-mail',
   'settings.mail_command_fields': 'Fields a mail may set',

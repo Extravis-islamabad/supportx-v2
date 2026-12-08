@@ -188,13 +188,18 @@ async def _problems(
     rows: Sequence[MoveRow],
     allowed_permissions: frozenset[str],
 ) -> list[dict[str, Any]]:
+    # In the catalogue's order: a new record starts on the first one (REQ-WF-006 AC1).
+    status_rows = list(
+        await session.scalars(
+            select(WorkItemStatus)
+            .where(WorkItemStatus.type == wtype.code)
+            .order_by(WorkItemStatus.sort_order, WorkItemStatus.code)
+        )
+    )
     statuses = [
         StatusDef(s.code, StatusCategory(s.category), s.colour, s.system)
-        for s in await session.scalars(
-            select(WorkItemStatus).where(
-                WorkItemStatus.type == wtype.code, WorkItemStatus.disabled_at.is_(None)
-            )
-        )
+        for s in status_rows
+        if s.disabled_at is None
     ]
     found = validate(
         statuses,
@@ -210,6 +215,7 @@ async def _problems(
         allowed_permissions=frozenset(
             p for p in allowed_permissions if p.startswith(f"{wtype.permission_prefix}.")
         ),
+        disabled=[s.code for s in status_rows if s.disabled_at is not None],
     )
     return [p.as_json() for p in found]
 
