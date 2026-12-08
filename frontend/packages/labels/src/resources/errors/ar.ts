@@ -885,9 +885,19 @@ export const ar: LabelResource = {
   'errors.field.technician_audience_empty': 'اختر كل الفنيين أو مجموعة واحدة على الأقل.',
   'errors.field.technician_not_allowed': 'لا يمكن لهذا الشخص العمل على هذه السجلات.',
   'errors.field.technician_not_in_group': 'هذا الفني ليس عضوًا في المجموعة المختارة.',
+  'errors.field.template_call_not_allowed':
+    'لا يمكن للقوالب تشغيل دوال. استخدم القيم من القائمة كما هي.',
   'errors.field.template_disabled': 'تم إيقاف هذا القالب. اختر قالبًا آخر.',
+  'errors.field.template_filter_not_allowed': 'المرشّح {{filter}} غير مسموح به في القوالب.',
+  'errors.field.template_format_not_allowed':
+    'لا يمكن للقوالب تنسيق النص بالرمز %. اكتب النص حول القيمة بدلًا من ذلك.',
   'errors.field.template_not_found': 'هذا القالب لم يعد موجودًا. اختر قالبًا آخر.',
   'errors.field.template_not_offered': 'هذا القالب غير متاح لك. اختر قالبًا آخر.',
+  'errors.field.template_private_name': 'لا يمكن استخدام {{name}} في قالب. اختر قيمة من القائمة.',
+  'errors.field.template_syntax': 'في القالب خطأ في السطر {{line}}. راجع الأقواس والوسوم هناك.',
+  'errors.field.template_tag_not_allowed': 'الكتلة {{tag}} غير مسموح بها في القوالب.',
+  'errors.field.template_variable_unknown':
+    '{{variable}} ليست قيمة لهذا الإشعار. اختر واحدة من القائمة.',
   'errors.field.time_format_unknown': 'اختر نظام 24 ساعة أو 12 ساعة.',
   'errors.field.time_zone_unknown': 'اختر منطقة زمنية من القائمة.',
   'errors.field.timezone_required': 'أضف المنطقة الزمنية.',
@@ -1228,10 +1238,13 @@ export const ar: LabelResource = {
   'errors.nothing_to_override': 'هذا التغيير لا ينتظر الموافقة مجددًا، فلا يوجد ما يُتجاوز.',
   'errors.nothing_to_retry': 'لا توجد خطوة فاشلة لتشغيلها مرة أخرى.',
   'errors.notification_event_not_found': 'حدث الإشعار هذا غير موجود.',
+  'errors.notification_language_not_found': 'تُحفظ القوالب بالعربية والإنجليزية والأردية فقط.',
   'errors.notification_not_found': 'هذا الإشعار غير موجود أو ليس لك.',
   'errors.notification_record_not_found': 'هذا السجل غير موجود أو غير متاح لك.',
   'errors.notification_rule_locked':
     'هذا إشعار أمني: لا يمكن لأحد إيقافه أو تغيير مستلميه أو إعادة تعيينه.',
+  'errors.notification_template_locked': 'هذا إشعار أمني: لا يمكن تغيير صياغته.',
+  'errors.notification_template_version_not_found': 'هذا الإصدار من القالب غير موجود.',
   'errors.notify_link_not_found': 'لم يعد هذا الرابط يعمل. ربما استُخدم من قبل أو انتهت صلاحيته.',
   'errors.on_behalf_out_of_scope': 'لا يمكنك تقديم طلب لهذا الشخص. اسأل مكتب الخدمة.',
   'errors.one_target_required': 'اختر دورًا أو مجموعة دعم.',

@@ -964,10 +964,22 @@ export const en = {
   'errors.field.technician_audience_empty': 'Choose all technicians or at least one group.',
   'errors.field.technician_not_allowed': 'This person cannot work on these records.',
   'errors.field.technician_not_in_group': 'This technician is not a member of the chosen group.',
+  'errors.field.template_call_not_allowed':
+    'Templates cannot run functions. Use the values from the list as they are.',
   'errors.field.template_disabled': 'This template was turned off. Choose another template.',
+  'errors.field.template_filter_not_allowed': 'The {{filter}} filter is not allowed in templates.',
+  'errors.field.template_format_not_allowed':
+    'Templates cannot format text with %. Write the text around the value instead.',
   'errors.field.template_not_found': 'That template no longer exists. Choose another one.',
   'errors.field.template_not_offered':
     'This template is not offered to you. Choose another template.',
+  'errors.field.template_private_name':
+    '{{name}} cannot be used in a template. Choose a value from the list.',
+  'errors.field.template_syntax':
+    'The template has a mistake on line {{line}}. Check the braces and tags there.',
+  'errors.field.template_tag_not_allowed': 'The {{tag}} block is not allowed in templates.',
+  'errors.field.template_variable_unknown':
+    '{{variable}} is not a value this notification has. Choose one from the list.',
   'errors.field.time_format_unknown': 'Choose 24-hour or 12-hour time.',
   'errors.field.time_zone_unknown': 'Choose a time zone from the list.',
   'errors.field.timezone_required': 'Include a time zone.',
@@ -1333,10 +1345,14 @@ export const en = {
     'This change is not waiting for approval again, so there is nothing to override.',
   'errors.nothing_to_retry': 'There is no failed step to run again.',
   'errors.notification_event_not_found': 'This notification event does not exist.',
+  'errors.notification_language_not_found': 'Templates are kept in English, Arabic and Urdu only.',
   'errors.notification_not_found': 'This notification does not exist or is not yours.',
   'errors.notification_record_not_found': 'This record does not exist or is not available to you.',
   'errors.notification_rule_locked':
     'This is a security notice: no one can switch it off, change who gets it or reset it.',
+  'errors.notification_template_locked':
+    'This is a security notice: its wording cannot be changed.',
+  'errors.notification_template_version_not_found': 'That version of the template does not exist.',
   'errors.notify_link_not_found':
     'This link no longer works. It may have been used already, or it has expired.',
   'errors.on_behalf_out_of_scope':

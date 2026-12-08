@@ -18,6 +18,7 @@ from app.modules.notifications.events import (
     NotificationsRead,
     PreferencesChanged,
     RuleChanged,
+    TemplateChanged,
 )
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import UnknownRecordTypeError, record_source
@@ -35,6 +36,7 @@ READ = "notifications.read"
 PREFERENCES = "notifications.preferences_changed"
 DELIVERY = "notifications.delivery_recorded"
 RULES = "notifications.rules_changed"
+TEMPLATES = "notifications.templates_changed"  # WP-056 S1: the templates admin screen
 
 
 def _user(envelope: EventEnvelope) -> uuid.UUID:
@@ -77,6 +79,13 @@ async def _rules(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffe
     )
 
 
+async def _templates(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    return RealtimeEffects(
+        publications=[Publication(broadcast(envelope.tenant_id), TEMPLATES, coalesce=True)]
+    )
+
+
 ROUTES = [
     RealtimeRoute(
         (
@@ -88,4 +97,5 @@ ROUTES = [
     ),
     RealtimeRoute((DeliveryRecorded.event_type,), _delivery),
     RealtimeRoute((RuleChanged.event_type,), _rules),
+    RealtimeRoute((TemplateChanged.event_type,), _templates),
 ]

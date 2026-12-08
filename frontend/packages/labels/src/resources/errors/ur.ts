@@ -973,9 +973,21 @@ export const ur: LabelResource = {
   'errors.field.technician_audience_empty': 'تمام تکنیکی ماہرین یا کم از کم ایک گروپ منتخب کریں۔',
   'errors.field.technician_not_allowed': 'یہ شخص ان ریکارڈز پر کام نہیں کر سکتا۔',
   'errors.field.technician_not_in_group': 'یہ ٹیکنیشن منتخب گروپ کا رکن نہیں۔',
+  'errors.field.template_call_not_allowed':
+    'ٹیمپلیٹ فنکشن نہیں چلا سکتے۔ فہرست کی قدریں جیسی ہیں ویسی استعمال کریں۔',
   'errors.field.template_disabled': 'یہ سانچہ بند کر دیا گیا ہے۔ کوئی اور سانچہ منتخب کریں۔',
+  'errors.field.template_filter_not_allowed': 'ٹیمپلیٹس میں {{filter}} فلٹر کی اجازت نہیں۔',
+  'errors.field.template_format_not_allowed':
+    'ٹیمپلیٹ % سے متن فارمیٹ نہیں کر سکتے۔ اس کے بجائے قدر کے گرد متن لکھیں۔',
   'errors.field.template_not_found': 'یہ سانچہ اب موجود نہیں۔ کوئی اور منتخب کریں۔',
   'errors.field.template_not_offered': 'یہ سانچہ آپ کے لیے دستیاب نہیں۔ کوئی اور سانچہ منتخب کریں۔',
+  'errors.field.template_private_name':
+    '{{name}} ٹیمپلیٹ میں استعمال نہیں ہو سکتا۔ فہرست میں سے کوئی قدر چنیں۔',
+  'errors.field.template_syntax':
+    'ٹیمپلیٹ کی لائن {{line}} میں غلطی ہے۔ وہاں بریکٹ اور ٹیگ دیکھیں۔',
+  'errors.field.template_tag_not_allowed': 'ٹیمپلیٹس میں {{tag}} بلاک کی اجازت نہیں۔',
+  'errors.field.template_variable_unknown':
+    '{{variable}} اس اطلاع کی کوئی قدر نہیں۔ فہرست میں سے ایک چنیں۔',
   'errors.field.time_format_unknown': '24 گھنٹے یا 12 گھنٹے کا وقت چنیں۔',
   'errors.field.time_zone_unknown': 'فہرست میں سے ٹائم زون چنیں۔',
   'errors.field.timezone_required': 'ٹائم زون شامل کریں۔',
@@ -1344,10 +1356,14 @@ export const ur: LabelResource = {
     'یہ تبدیلی دوبارہ منظوری کی منتظر نہیں، اس لیے نظر انداز کرنے کو کچھ نہیں۔',
   'errors.nothing_to_retry': 'دوبارہ چلانے کے لیے کوئی ناکام مرحلہ نہیں۔',
   'errors.notification_event_not_found': 'اطلاع کا یہ واقعہ موجود نہیں۔',
+  'errors.notification_language_not_found':
+    'ٹیمپلیٹس صرف انگریزی، عربی اور اردو میں رکھے جاتے ہیں۔',
   'errors.notification_not_found': 'یہ اطلاع موجود نہیں یا آپ کی نہیں۔',
   'errors.notification_record_not_found': 'یہ ریکارڈ موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
   'errors.notification_rule_locked':
     'یہ سکیورٹی اطلاع ہے: کوئی اسے بند نہیں کر سکتا، وصول کنندگان نہیں بدل سکتا اور نہ واپس کر سکتا ہے۔',
+  'errors.notification_template_locked': 'یہ سیکیورٹی اطلاع ہے: اس کے الفاظ نہیں بدلے جا سکتے۔',
+  'errors.notification_template_version_not_found': 'ٹیمپلیٹ کا یہ ورژن موجود نہیں۔',
   'errors.notify_link_not_found':
     'یہ لنک اب کام نہیں کرتا۔ شاید یہ پہلے استعمال ہو چکا ہے یا اس کی مدت ختم ہو گئی ہے۔',
   'errors.on_behalf_out_of_scope': 'آپ اس شخص کے لیے درخواست نہیں دے سکتے۔ سروس ڈیسک سے پوچھیں۔',

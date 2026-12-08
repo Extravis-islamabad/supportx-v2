@@ -60,6 +60,21 @@ class RuleChanged(DomainEvent):
     changed_fields: list[str]
 
 
+class TemplateChanged(DomainEvent):
+    """An admin saved, restored or reset a template, or changed the shared layout (WP-056 S1).
+
+    IDs and codes only (rule c): the admin screens refetch what they show.
+    """
+
+    event_type: ClassVar[str] = "notifications.template.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "notification_template"
+
+    event_code: str  # "layout" for the shared header and footer
+    language: str
+    change: str  # saved, restored, reset
+
+
 class PreferencesChanged(DomainEvent):
     """A person changed their notification preferences (every device applies them at once)."""
 

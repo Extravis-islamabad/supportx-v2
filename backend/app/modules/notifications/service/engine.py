@@ -77,6 +77,7 @@ from app.modules.notifications.infra.models import (
     NotificationRule,
 )
 from app.modules.notifications.service import mail_summary
+from app.modules.notifications.service import templates as tenant_templates
 from app.modules.organization import email_branding, site_defaults, users_in_groups
 from app.shared import action_links
 from app.shared.action_links import LinkRequest
@@ -848,6 +849,14 @@ async def notify(  # noqa: C901, PLR0913, PLR0915 - the pipeline of one event, i
         console, portal = brand_urls[language]
         return lambda access: console if access is RecordAccess.FULL else portal
 
+    # WP-056 S1 (lane B): the tenant's own texts, looked up once per language for this event.
+    own_texts: dict[str, dict[str, str] | None] = {}
+
+    async def texts_of(language: Language) -> dict[str, str] | None:
+        if language not in own_texts:
+            own_texts[language] = await tenant_templates.texts_for(session, code, language)
+        return own_texts[language]
+
     count = 0
     for recipient in people:
         person = details.get(recipient.user_id)
@@ -892,6 +901,7 @@ async def notify(  # noqa: C901, PLR0913, PLR0915 - the pipeline of one event, i
                 origin=await origin_for(language),
                 offered=frozenset(v.name for v in (*source.variables, *event.variables)),
                 own=await _recipient_variables(session, source, context, recipient.user_id, access),
+                templates=await texts_of(language),
             )
             message = message or writer()
             if channel is NotificationChannel.IN_APP:
