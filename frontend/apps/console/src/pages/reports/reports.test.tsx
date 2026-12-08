@@ -411,10 +411,21 @@ describe('Reports', () => {
         }),
       });
       render(<App />);
-      const button = await screen.findByTestId('report-email');
+      await screen.findByTestId('report-email');
+      // Re-read each time: once the reason is known, the button is wrapped for its tooltip.
       await waitFor(() => {
-        expect(button.hasAttribute('disabled')).toBe(true);
+        expect(screen.getByTestId('report-email').hasAttribute('disabled')).toBe(true);
       });
+      const button = screen.getByTestId('report-email');
+      // REQ-RPT-055 AC2: disabled with the reason, translated, never silently.
+      const why = button.closest('[data-testid="disabled-why"]');
+      expect(why?.getAttribute('tabindex')).toBe('0'); // a keyboard reaches the reason too
+      fireEvent.mouseOver(why ?? button);
+      expect(
+        await screen.findByText(
+          'Outgoing e-mail is not set up, so reports cannot be sent on a schedule. Ask your administrator.',
+        ),
+      ).toBeTruthy();
     });
 
     it('shows labels, the filter in words and the total, and drills down to the records (REQ-RPT-037, REQ-RPT-050)', async () => {

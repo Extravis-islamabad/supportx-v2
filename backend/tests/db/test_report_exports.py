@@ -21,6 +21,7 @@ from app.core.database import Database, create_engine
 from app.core.errors import ServiceUnavailable
 from app.core.tenancy import TenantContext
 from app.modules.analytics.api.routes import STORAGE_STATE
+from app.modules.analytics.domain.tables import PdfInput
 from app.modules.analytics.service import capabilities
 from app.modules.analytics.service.exports import (
     SubjectLoader,
@@ -700,3 +701,123 @@ async def test_d201_a_read_only_tenant_s_export_still_completes(
     listed = await world.call("GET", "/reports/exports", a, a.tech_a)
     mine = next(e for e in listed.json() if e["id"] == requested.json()["id"])
     assert mine["status"] == "ready", mine
+
+
+# --- REQ-RPT-005: labels, never codes, in every result ------------------------------------------
+
+
+async def _file(world: World, org: Org, user: uuid.UUID, export_id: str) -> bytes:
+    response = await world.call("GET", f"/reports/exports/{export_id}/file", org, user)
+    return bytes(response.content)
+
+
+def _summary_cells(data: bytes) -> set[Any]:
+    summary = load_workbook(io.BytesIO(data)).worksheets[0]
+    return {c.value for row in summary.iter_rows() for c in row}
+
+
+async def test_req_rpt_005_ac1_a_status_grouping_names_statuses_in_xlsx_and_pdf(
+    exporting: tuple[World, MemoryStorage],
+    migrated_db: ThrowawayDatabase,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ "New", never `new`, in the XLSX and in what the PDF is drawn from (the CSV and the screen
+    have their own tests: test_req_rpt_058_records_csv_holds_exactly_what_the_user_may_list,
+    the reports e2e)."""
+    world, storage = exporting
+    a = world.a
+    await test_reports_api.seed(world)
+    by_status = {"entity": "incident", "group_by": [{"field": "status"}]}
+    xlsx = await _request(world, a, a.lead, format="xlsx", definition=by_status)
+    assert xlsx.status_code == 202, xlsx.text
+    await _build(migrated_db, storage, a, xlsx.json()["id"])
+    cells = _summary_cells(await _file(world, a, a.lead, xlsx.json()["id"]))
+    assert "New" in cells
+    assert "new" not in cells
+
+    async def with_pdf(settings: object) -> list[str]:
+        del settings
+        return ["xlsx", "csv", "pdf"]
+
+    monkeypatch.setattr(capabilities, "export_formats", with_pdf)
+    drawn: list[PdfInput] = []
+
+    def capture(made: PdfInput) -> bytes:
+        drawn.append(made)
+        return b"%PDF-1.7 test"
+
+    pdf = await _request(world, a, a.lead, format="pdf", definition=by_status)
+    assert pdf.status_code == 202, pdf.text
+    database = Database(
+        create_engine(migrated_db.app_url, application_name="t", use_null_pool=True)
+    )
+    try:
+        async with database.tenant_session(TenantContext(a.tenant)) as session:
+            await build_export(
+                session,
+                uuid.UUID(pdf.json()["id"]),
+                Worker(
+                    reporting=database,
+                    storage=storage,
+                    load_subject=subject_for,
+                    render_pdf=capture,
+                    timeout_seconds=30,
+                    max_rows=1000,
+                    link_days=7,
+                ),
+            )
+    finally:
+        await database.dispose()
+    (made,) = drawn
+    groups = {str(row[0]) for row in made.rows}
+    assert "New" in groups
+    assert "new" not in groups
+    assert made.chart is None or "new" not in made.chart.categories
+
+
+async def test_req_rpt_005_ac2_an_admin_value_without_arabic_falls_back_to_english(
+    exporting: tuple[World, MemoryStorage], migrated_db: ThrowawayDatabase
+) -> None:
+    world, storage = exporting
+    a = world.a
+    await add_field(
+        world, a, field_type="choice", labels={"en": "Wing"}, choices=choices("East", "West")
+    )
+    await world.create(a, a.admin, custom={"wing": "east"})
+    requested = await _request(
+        world,
+        a,
+        a.admin,
+        format="xlsx",
+        language="ar",
+        definition={"entity": "incident", "group_by": [{"field": "custom.wing"}]},
+    )
+    assert requested.status_code == 202, requested.text
+    await _build(migrated_db, storage, a, requested.json()["id"])
+    cells = _summary_cells(await _file(world, a, a.admin, requested.json()["id"]))
+    assert "Wing" in cells  # no Arabic name: the English one, never the code or "unknown"
+    assert "East" in cells
+    assert "east" not in cells
+    assert label("reports.unknown_value", "ar") not in cells
+
+
+async def test_req_rpt_005_ac3_an_empty_value_is_grouped_as_not_set_in_the_users_language(
+    exporting: tuple[World, MemoryStorage], migrated_db: ThrowawayDatabase
+) -> None:
+    """The spec's example is priority; an incident's priority is never empty here (a type's
+    default applies), so the same rule is shown on a field that can be: the category."""
+    world, storage = exporting
+    a = world.a
+    await world.create(a, a.admin)  # no category chosen
+    requested = await _request(
+        world,
+        a,
+        a.admin,
+        format="xlsx",
+        language="ar",
+        definition={"entity": "incident", "group_by": [{"field": "category_id"}]},
+    )
+    assert requested.status_code == 202, requested.text
+    await _build(migrated_db, storage, a, requested.json()["id"])
+    cells = _summary_cells(await _file(world, a, a.admin, requested.json()["id"]))
+    assert label("reports.not_set", "ar") in cells  # "غير محدد"

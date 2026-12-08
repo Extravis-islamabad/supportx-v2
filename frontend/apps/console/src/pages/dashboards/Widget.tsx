@@ -42,7 +42,7 @@ import {
   type ReportRow,
 } from '@supportx/api-client';
 import { useIsolate, useJoinParts, useLabels } from '@supportx/labels';
-import { TYPE } from '@supportx/ui';
+import { TYPE, useDateTime } from '@supportx/ui';
 
 import type { Drill } from '../reports/DrillDrawer';
 import { ExportButton } from '../reports/exports';
@@ -155,6 +155,20 @@ export function Widget({
   }, [definition, type]);
   const run = useReportRun(shown ?? undefined, shown !== null);
   const result = run.data;
+  const dates = useDateTime();
+  const isolateTime = useIsolate();
+  // REQ-RPT-008 AC1: the time the figures are from, visible (lane A): the time alone today, the
+  // date too otherwise; the full date, time and zone on hover. It follows every live refresh.
+  const asOf = (() => {
+    if (!result?.as_of) return null;
+    const full = dates.format(result.as_of); // "<day>, <time>" in the viewer's zone
+    const [day, clock] = full.split(', ');
+    const today = dates.format(new Date().toISOString()).split(', ')[0];
+    return {
+      short: day === today && clock !== undefined ? clock : full,
+      title: `${dates.formatExact(result.as_of)} (${result.time_zone})`,
+    };
+  })();
   // A live update is announced politely, never by moving focus (REQ-DSH-047): when the figures
   // change after the first load, not on every refetch that brings the same ones. Worked out while
   // rendering (React's "previous value" pattern), never set from an effect.
@@ -355,6 +369,16 @@ export function Widget({
         tabIndex={0}
         style={{ height: '100%', overflow: 'auto', padding: 12 }}
       >
+        {asOf && (
+          <Typography.Text
+            type="secondary"
+            style={{ fontSize: 12, marginInlineEnd: 8 }}
+            title={asOf.title}
+            data-testid={`widget-as-of-${widget.id}`}
+          >
+            {t('reports.as_of', { time: isolateTime(asOf.short) })}
+          </Typography.Text>
+        )}
         {now && <Tag data-testid={`widget-now-${widget.id}`}>{t('dashboards.now')}</Tag>}
         {filtered.length > 0 && (
           <Tag data-testid={`widget-filtered-${widget.id}`}>
