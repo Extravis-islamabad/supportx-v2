@@ -661,7 +661,7 @@ class IdentitySettings(TenantKeyed, Timestamps, Actors, Versioned, Base):
     never_allow_vendor_support: Mapped[bool] = mapped_column(server_default="false")
     # PRT-032 (0226, D-143): how long a preview lasts (5..30 minutes), and whether the person sees
     # "An admin previewed your view" in their security activity.
-    preview_minutes: Mapped[int] = mapped_column(server_default="15")
+    preview_minutes: Mapped[int] = mapped_column(Integer, server_default="15")
     preview_notice: Mapped[bool] = mapped_column(server_default="true")
 
 
