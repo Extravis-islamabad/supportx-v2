@@ -3521,7 +3521,7 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     that never reaches resolved or closed, and a move through a turned-off status. They block
     publishing only, as every other problem; published versions are never re-checked. Every
     built-in life cycle passes them (a test). The problem list marks the moves it concerns.
-  - REQ-WF-007: a read-only diagram beside the table of moves (Admin › life cycle › Diagram),
+  - REQ-WF-007: a read-only diagram above the table of moves (Admin › life cycle › Show the diagram),
     from the same live data, mirrored in RTL, axe clean (e2e `lifecycle-map.spec.ts`).
   - Post-R1 (coordinator, 2026-12-08): editing moves on the diagram; the table stays the place
     to edit, and the keyboard and screen-reader path.

@@ -1,6 +1,6 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Flex, Modal, Segmented, Select, Table, Tag, Typography, theme } from 'antd';
+import { Alert, Button, Flex, Modal, Select, Switch, Table, Tag, Typography, theme } from 'antd';
 import { Suspense, lazy, useState } from 'react';
 
 import {
@@ -108,7 +108,7 @@ export function LifecycleTab({
   const [edited, setEdited] = useState<LifecycleMove[] | null>(null);
   const [confirm, setConfirm] = useState<'publish' | 'discard' | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<'table' | 'map'>('table');
+  const [showMap, setShowMap] = useState(false);
   const { token } = theme.useToken();
   // Another admin's change (or this one's in another window) reaches the screen live (§8).
   useTenantChannel(
@@ -280,21 +280,20 @@ export function LifecycleTab({
               style={{ marginBottom: 12 }}
             />
           )}
-          <Segmented<'table' | 'map'>
-            value={view}
-            onChange={setView}
-            options={[
-              { value: 'table', label: t('settings.lifecycle.view_table') },
-              { value: 'map', label: t('settings.lifecycle.view_map') },
-            ]}
-            style={{ marginBottom: 12 }}
-            data-testid="lifecycle-view"
-          />
-          {view === 'map' && (
+          <Flex align="center" gap={8} style={{ marginBottom: 12 }}>
+            <Switch
+              checked={showMap}
+              onChange={setShowMap}
+              aria-labelledby="lifecycle-show-map-label"
+              data-testid="lifecycle-show-map"
+            />
+            <span id="lifecycle-show-map-label">{t('settings.lifecycle.show_map')}</span>
+          </Flex>
+          {showMap && (
             <Suspense fallback={null}>
               <LifecycleMap
                 moves={moves}
-                statuses={statuses.filter((s) => !s.disabled)}
+                statuses={statuses}
                 statusName={(code) => status(code)}
                 problemStatuses={problemStatuses}
               />
@@ -307,7 +306,6 @@ export function LifecycleTab({
             loading={saved.isPending}
             dataSource={moves}
             scroll={{ x: 960 }}
-            style={view === 'map' ? { display: 'none' } : undefined}
             onRow={(m) =>
               problemStatuses.has(m.from_status) ||
               (typeof m.to_status === 'string' && problemStatuses.has(m.to_status))

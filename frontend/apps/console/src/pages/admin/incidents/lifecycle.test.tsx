@@ -214,16 +214,14 @@ describe('Admin › Incidents › Life cycle: checks and diagram', () => {
     window.history.pushState({}, '', '/admin/incidents/lifecycle');
     render(<App />);
     await screen.findByTestId('lifecycle-draft');
-    fireEvent.click(within(screen.getByTestId('lifecycle-view')).getByText('Diagram'));
+    fireEvent.click(screen.getByTestId('lifecycle-show-map'));
     const map = await screen.findByTestId('lifecycle-map');
     await waitFor(() => {
       expect(map.getAttribute('data-moves')).toBe('1');
     });
     expect(map.getAttribute('aria-label') ?? map.querySelector('[aria-label]')).toBeTruthy();
-    // Back to the table, add a move, and the diagram has it without a save.
-    fireEvent.click(within(screen.getByTestId('lifecycle-view')).getByText('Table'));
+    // Add a move in the table (still shown under the diagram), and the diagram has it unsaved.
     fireEvent.click(screen.getByTestId('lifecycle-add-move'));
-    fireEvent.click(within(screen.getByTestId('lifecycle-view')).getByText('Diagram'));
     await waitFor(() => {
       expect(screen.getByTestId('lifecycle-map').getAttribute('data-moves')).toBe('2');
     });
@@ -240,7 +238,7 @@ describe('Admin › Incidents › Life cycle: checks and diagram', () => {
     window.history.pushState({}, '', '/admin/incidents/lifecycle');
     render(<App />);
     await screen.findByTestId('lifecycle-draft');
-    fireEvent.click(within(screen.getByTestId('lifecycle-view')).getByText('Diagram'));
+    fireEvent.click(screen.getByTestId('lifecycle-show-map'));
     const map = await screen.findByTestId('lifecycle-map');
     await waitFor(() => {
       expect(map.getAttribute('data-moves')).toBe('1');
@@ -267,8 +265,59 @@ describe('Admin › Incidents › Life cycle: checks and diagram', () => {
     const problems = await screen.findByTestId('lifecycle-problems');
     expect(problems.textContent).toContain('من الحالة الأولى');
     expect(problems.textContent).not.toMatch(/[a-z]+_[a-z]+/);
-    fireEvent.click(within(screen.getByTestId('lifecycle-view')).getByText('مخطط'));
+    fireEvent.click(screen.getByTestId('lifecycle-show-map'));
     expect(await screen.findByTestId('lifecycle-map')).toBeTruthy();
     expect(document.documentElement.getAttribute('dir')).toBe('rtl');
+  });
+
+  it('REQ-WF-007 AC2: with the diagram shown, the table stays on screen for keyboards and screen readers', async () => {
+    api({
+      me: ADMIN,
+      routes: routes(draftOf([]), { [`GET ${BASE}/versions/2/moves`]: { body: [MOVE] } }),
+    });
+    window.history.pushState({}, '', '/admin/incidents/lifecycle');
+    render(<App />);
+    await screen.findByTestId('lifecycle-draft');
+    fireEvent.click(screen.getByTestId('lifecycle-show-map'));
+    await screen.findByTestId('lifecycle-map');
+    const from = await screen.findByTestId('lifecycle-from-0');
+    for (let node: HTMLElement | null = from; node !== null; node = node.parentElement) {
+      expect(window.getComputedStyle(node).display).not.toBe('none');
+      expect(node.getAttribute('aria-hidden')).not.toBe('true');
+    }
+    expect(within(screen.getByTestId('lifecycle-draft')).getByRole('table')).toBeTruthy();
+  });
+
+  it('a turned-off status a move still uses is drawn, dimmed and outlined', async () => {
+    const catalogue = fakeIncidentCatalogue();
+    api({
+      me: ADMIN,
+      routes: routes(draftOf([{ code: 'status_disabled', params: { status: 'assigned' } }]), {
+        'GET /api/v1/incidents/settings': {
+          body: {
+            ...catalogue,
+            statuses: catalogue.statuses.map((st) =>
+              st.code === 'assigned' ? { ...st, disabled: true } : st,
+            ),
+          },
+        },
+        [`GET ${BASE}/versions/2/moves`]: {
+          body: [MOVE, { ...MOVE, action: 'assign', to_status: 'assigned' }],
+        },
+      }),
+    });
+    window.history.pushState({}, '', '/admin/incidents/lifecycle');
+    render(<App />);
+    await screen.findByTestId('lifecycle-draft');
+    fireEvent.click(screen.getByTestId('lifecycle-show-map'));
+    const map = await screen.findByTestId('lifecycle-map');
+    await waitFor(() => {
+      expect(map.getAttribute('data-moves')).toBe('2');
+    });
+    await waitFor(() => {
+      const off = map.querySelector('.lifecycle-map-off');
+      expect(off).not.toBeNull();
+      expect(off?.classList.contains('lifecycle-map-problem')).toBe(true);
+    });
   });
 });

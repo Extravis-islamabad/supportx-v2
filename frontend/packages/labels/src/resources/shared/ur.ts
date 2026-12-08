@@ -645,6 +645,7 @@ export const ur: LabelResource = {
   'settings.lifecycle.required_fields': 'پہلے درکار فیلڈز',
   'settings.lifecycle.retire': 'ریٹائر کریں',
   'settings.lifecycle.save_draft': 'مسودہ محفوظ کریں',
+  'settings.lifecycle.show_map': 'خاکہ دکھائیں',
   'settings.lifecycle.start_draft': 'نیا ورژن شروع کریں',
   'settings.lifecycle.state': 'حالت',
   'settings.lifecycle.unsaved': 'مسودے میں آپ کی غیر محفوظ تبدیلیاں ہیں۔',
@@ -653,8 +654,6 @@ export const ur: LabelResource = {
   'settings.lifecycle.versions': 'لائف سائیکل کے ورژن',
   'settings.lifecycle.versions_help':
     'ہر ورژن حالت کی منتقلیوں کا ایک مجموعہ ہے۔ نئے ریکارڈ نیچے نشان زدہ ورژن پر شروع ہوتے ہیں اور اسی پر رہتے ہیں؛ شائع شدہ ورژن کبھی نہیں بدلتا۔ کون منتقلی چلا سکتا ہے اور یہ کب پیش کی جاتی ہے، یہ آٹومیشن میں طے ہوتا ہے اور تمام ورژنز پر ایک ساتھ لاگو ہوتا ہے۔',
-  'settings.lifecycle.view_map': 'خاکہ',
-  'settings.lifecycle.view_table': 'جدول',
   'settings.load_failed':
     'واقعات کی ترتیبات لوڈ نہیں ہو سکیں۔ دوبارہ کوشش کے لیے صفحہ ری لوڈ کریں۔',
   'settings.mail': 'ای میل',

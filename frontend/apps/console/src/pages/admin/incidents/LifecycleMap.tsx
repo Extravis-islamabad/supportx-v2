@@ -19,6 +19,8 @@ const FIT = { padding: 0.2, maxZoom: 1, minZoom: 0.4 } as const;
 export interface MapStatus {
   code: string;
   colour: string;
+  /** Turned off: drawn (dimmed) only when a move still uses it (lane C, #829). */
+  disabled: boolean;
 }
 
 /**
@@ -34,7 +36,8 @@ export function LifecycleMap({
   problemStatuses,
 }: {
   moves: readonly LifecycleMove[];
-  /** The type's statuses a person can set, in order: the first is where a record starts. */
+  /** The type's statuses a person can set, in order: the first enabled one is where a record
+   *  starts (record creation's rule). */
   statuses: readonly MapStatus[];
   statusName: (code: string) => string;
   /** Statuses a problem names: outlined, so the diagram points at what to fix (REQ-WF-006 AC3). */
@@ -50,13 +53,14 @@ export function LifecycleMap({
     const drawn = moves.filter(
       (m) => known.has(m.from_status) && typeof m.to_status === 'string' && known.has(m.to_status),
     );
+    const base = statuses.find((s) => !s.disabled)?.code;
+    if (base === undefined) return { nodes: [], edges: [] };
     const keys = statuses
       .map((s) => s.code)
       .filter(
-        (code, i) => i === 0 || drawn.some((m) => m.from_status === code || m.to_status === code),
+        (code) =>
+          code === base || drawn.some((m) => m.from_status === code || m.to_status === code),
       );
-    const base = keys[0];
-    if (base === undefined) return { nodes: [], edges: [] };
     const positions = mirrored(
       layoutMap({
         base,
@@ -68,6 +72,7 @@ export function LifecycleMap({
     );
     const nodes: Node[] = keys.map((code) => {
       const flagged = problemStatuses.has(code);
+      const off = known.get(code)?.disabled === true;
       return {
         id: code,
         position: positions.get(code) ?? { x: 0, y: 0 },
@@ -79,11 +84,15 @@ export function LifecycleMap({
         style: {
           borderColor: flagged ? token.colorError : (known.get(code)?.colour ?? token.colorBorder),
           borderWidth: flagged ? 2 : 1,
-          background: token.colorBgContainer,
-          color: token.colorText,
+          borderStyle: off ? 'dashed' : 'solid',
+          background: off ? token.colorBgContainerDisabled : token.colorBgContainer,
+          color: off ? token.colorTextDisabled : token.colorText,
         },
-        // The DOM hook the tests (and the problem list) use; never shown.
-        className: flagged ? 'lifecycle-map-problem' : undefined,
+        // DOM hooks for the tests; never shown.
+        className:
+          [flagged ? 'lifecycle-map-problem' : '', off ? 'lifecycle-map-off' : '']
+            .join(' ')
+            .trim() || undefined,
       };
     });
     const edges: Edge[] = drawn.map((m) => ({

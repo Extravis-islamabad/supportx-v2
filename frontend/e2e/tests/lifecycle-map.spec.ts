@@ -35,7 +35,8 @@ async function openDiagram(page: Page, label: string) {
     page.getByTestId('lifecycle-draft'),
     'no draft life cycle to show: the suite could neither find one nor start one',
   ).toBeVisible();
-  await page.getByTestId('lifecycle-view').getByText(label, { exact: true }).click();
+  await page.getByTestId('lifecycle-show-map').click();
+  await expect(page.getByText(label, { exact: true })).toBeVisible();
   const map = page.getByTestId('lifecycle-map');
   await expect(map).toBeVisible();
   await expect(map.locator('.react-flow__node').first()).toBeVisible();
@@ -57,7 +58,7 @@ test('REQ-WF-007: the life cycle diagram is axe clean, and mirrored in Arabic', 
       expect(made.status(), `could not start a draft: ${await made.text()}`).toBe(201);
       started = true;
     }
-    await openDiagram(page, 'Diagram');
+    await openDiagram(page, 'Show the diagram');
     await expectAccessible(page, 'life cycle diagram');
 
     const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
@@ -74,7 +75,7 @@ test('REQ-WF-007: the life cycle diagram is axe clean, and mirrored in Arabic', 
       user.version,
     );
     expect(arabic.status(), await arabic.text()).toBe(200);
-    await openDiagram(page, 'مخطط');
+    await openDiagram(page, 'إظهار المخطط');
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await expectAccessible(page, 'life cycle diagram (Arabic)');
   } finally {

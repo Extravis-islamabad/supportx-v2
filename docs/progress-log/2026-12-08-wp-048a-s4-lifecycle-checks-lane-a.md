@@ -13,7 +13,8 @@
   showcase seeds no life cycle of its own.
 - AC3: the console's problem list names each status and action; the table rows a problem
   concerns are marked.
-- REQ-WF-007: Admin › life cycle has Table and Diagram views. The diagram (React Flow through
+- REQ-WF-007: Admin › life cycle's draft has a "Show the diagram" switch; the table of moves
+  stays in place below it (lane C, #829). The diagram (React Flow through
   `@supportx/flow`, laid out from the first status, mirrored right to left) draws the moves the
   table holds, so a move added in the table or changed in another window shows at once. It loads
   only when opened. The table stays the place to edit and the keyboard path.

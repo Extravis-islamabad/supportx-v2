@@ -660,6 +660,7 @@ export const ar: LabelResource = {
   'settings.lifecycle.required_fields': 'حقول مطلوبة أولًا',
   'settings.lifecycle.retire': 'إيقاف',
   'settings.lifecycle.save_draft': 'حفظ المسودة',
+  'settings.lifecycle.show_map': 'إظهار المخطط',
   'settings.lifecycle.start_draft': 'بدء إصدار جديد',
   'settings.lifecycle.state': 'الحالة',
   'settings.lifecycle.unsaved': 'لديك تغييرات غير محفوظة في المسودة.',
@@ -668,8 +669,6 @@ export const ar: LabelResource = {
   'settings.lifecycle.versions': 'إصدارات دورة الحياة',
   'settings.lifecycle.versions_help':
     'كل إصدار مجموعة من انتقالات الحالة. تبدأ السجلات الجديدة بالإصدار المحدد أدناه وتحتفظ به، ولا يتغير الإصدار المنشور أبدًا. من يمكنه تنفيذ الانتقال ومتى يُعرض يُضبطان في الأتمتة ويسريان على كل الإصدارات معًا.',
-  'settings.lifecycle.view_map': 'مخطط',
-  'settings.lifecycle.view_table': 'جدول',
   'settings.load_failed': 'تعذّر تحميل إعدادات الحوادث. أعد تحميل الصفحة للمحاولة مرة أخرى.',
   'settings.mail': 'البريد الإلكتروني',
   'settings.mail_command_fields': 'الحقول التي يمكن للبريد تعيينها',

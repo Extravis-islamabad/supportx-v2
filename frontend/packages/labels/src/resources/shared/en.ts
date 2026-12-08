@@ -649,6 +649,7 @@ export const en = {
   'settings.lifecycle.required_fields': 'Fields needed first',
   'settings.lifecycle.retire': 'Retire',
   'settings.lifecycle.save_draft': 'Save draft',
+  'settings.lifecycle.show_map': 'Show the diagram',
   'settings.lifecycle.start_draft': 'Start a new version',
   'settings.lifecycle.state': 'State',
   'settings.lifecycle.unsaved': 'You have unsaved changes to the draft.',
@@ -657,8 +658,6 @@ export const en = {
   'settings.lifecycle.versions': 'Life cycle versions',
   'settings.lifecycle.versions_help':
     'Each version is a set of status moves. New records start on the version marked below and keep it; a published version never changes. Who may run a move and when it is offered are set in Automation and apply to every version at once.',
-  'settings.lifecycle.view_map': 'Diagram',
-  'settings.lifecycle.view_table': 'Table',
   'settings.load_failed': "The incident settings couldn't be loaded. Reload the page to try again.",
   'settings.mail': 'E-mail',
   'settings.mail_command_fields': 'Fields a mail may set',
