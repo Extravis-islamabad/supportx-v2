@@ -747,6 +747,7 @@ export const ur: LabelResource = {
   'settings.section.resolution-templates': 'حل کے سانچے',
   'settings.section.roles': 'کردار',
   'settings.section.routing': 'روٹنگ اور تفویض',
+  'settings.section.run-log': 'رن لاگ',
   'settings.section.stages': 'مراحل',
   'settings.section.statuses': 'حالتیں',
   'settings.section.task-templates': 'کاموں کے سانچے',

@@ -760,6 +760,7 @@ export const ar: LabelResource = {
   'settings.section.resolution-templates': 'قوالب الحل',
   'settings.section.roles': 'الأدوار',
   'settings.section.routing': 'التوجيه والإسناد',
+  'settings.section.run-log': 'سجل التشغيل',
   'settings.section.stages': 'المراحل',
   'settings.section.statuses': 'الحالات',
   'settings.section.task-templates': 'قوالب المهام',

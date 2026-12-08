@@ -422,6 +422,8 @@ export const ar: LabelResource = {
   'errors.field.audience_rule_duplicate': 'هذه القاعدة موجودة بالفعل في القائمة.',
   'errors.field.auto_close_needs_notifications':
     'يحتاج الإغلاق التلقائي إلى إشعارات مقدّمي الطلبات: لا توجد بعد قناة تُبلغ مقدّمي الطلبات بالحل.',
+  'errors.field.automation_action_needs_manage':
+    'لا يضيف هذه الخطوة إلا من يدير الأتمتة كلها، لأنها قد تتجاوز هذا النوع من السجلات.',
   'errors.field.automation_field_sealed':
     'لا يمكن للأتمتة استخدام هذا الحقل: قيمه مختومة، والقاعدة ستحفظها بلا تشفير.',
   'errors.field.before_publish': 'يجب أن يأتي الإيقاف بعد النشر.',

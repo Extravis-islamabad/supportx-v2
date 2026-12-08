@@ -254,6 +254,80 @@ def test_req_asg_001_ac3_a_chosen_group_stays_unless_the_rule_overwrites() -> No
     assert choice.group_id == "g-print"
 
 
+def test_req_asg_013_a_group_serving_the_site_comes_after_the_category() -> None:
+    """No rule, entry point or category: the first group serving the record's site (by name)."""
+    choice = route(
+        [],
+        {"site_id": "s-lhr"},
+        category_group=None,
+        fallback_group="g-sd",
+        site_groups=["g-lahore-a", "g-lahore-b"],
+    )
+    assert choice is not None
+    assert (choice.group_id, choice.reason, choice.site_id, choice.serves_site) == (
+        "g-lahore-a",
+        "site",
+        "s-lhr",
+        True,
+    )
+    # No group serves the site: the fallback, as before.
+    fallback = route([], {"site_id": "s-lhr"}, category_group=None, fallback_group="g-sd")
+    assert fallback is not None
+    assert (fallback.group_id, fallback.reason) == ("g-sd", "fallback")
+    # No site on the record: the site step never runs, even with groups offered.
+    no_site = route([], {}, category_group=None, fallback_group="g-sd", site_groups=["g-x"])
+    assert no_site is not None
+    assert no_site.reason == "fallback"
+
+
+def test_req_asg_013_the_category_group_wins_and_says_whether_it_serves_the_site() -> None:
+    """The coordinator 2026-12-06: the category's group is kept; the explain line can say it does
+    not serve the record's site."""
+    other = route(
+        [],
+        {"site_id": "s-lhr"},
+        category_group="g-net",
+        fallback_group="g-sd",
+        site_groups=["g-lahore-a"],
+    )
+    assert other is not None
+    assert (other.group_id, other.reason, other.serves_site) == ("g-net", "category", False)
+    serving = route(
+        [],
+        {"site_id": "s-lhr"},
+        category_group="g-lahore-a",
+        fallback_group="g-sd",
+        site_groups=["g-lahore-a"],
+    )
+    assert serving is not None
+    assert serving.serves_site is True
+    no_site = route([], {}, category_group="g-net", fallback_group="g-sd")
+    assert no_site is not None
+    assert no_site.serves_site is None  # nothing to say
+
+
+def test_req_asg_013_rules_and_the_entry_point_still_come_first() -> None:
+    printers = RoutingRuleDef(
+        "r1", "Printers", {"field": "category_id", "op": "eq", "value": "c-print"}, "g-print"
+    )
+    record = {"category_id": "c-print", "site_id": "s-lhr"}
+    by_rule = route(
+        [printers], record, category_group=None, fallback_group=None, site_groups=["g-lahore-a"]
+    )
+    assert by_rule is not None
+    assert by_rule.reason == "rule"
+    by_entry = route(
+        [],
+        {"site_id": "s-lhr"},
+        category_group=None,
+        fallback_group=None,
+        entry_group="g-mail",
+        site_groups=["g-lahore-a"],
+    )
+    assert by_entry is not None
+    assert by_entry.reason == "entry"
+
+
 # --- auto-assignment (REQ-ASG-003, 004, 006, 011) ------------------------------------------------
 
 NOW = datetime(2026, 10, 27, 10, tzinfo=UTC)

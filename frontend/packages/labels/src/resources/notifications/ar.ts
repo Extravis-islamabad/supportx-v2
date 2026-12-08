@@ -60,6 +60,7 @@ export const ar: LabelResource = {
   'notification_area.announcement': 'الإعلانات',
   'notification_area.approval_delegation': 'تفويضات الموافقة',
   'notification_area.asset': 'الأصول',
+  'notification_area.automation_rule': 'قواعد الأتمتة',
   'notification_area.break_glass': 'تسجيلات دخول الطوارئ',
   'notification_area.change': 'التغييرات',
   'notification_area.cmdb_ci': 'عناصر التهيئة',
@@ -113,6 +114,7 @@ export const ar: LabelResource = {
   'notification_event.asset.state_changed': 'تغيرت حالة أصل',
   'notification_event.asset.stock_low': 'المخزون عند حده الأدنى',
   'notification_event.asset.warranty_expiring': 'الضمان ينتهي قريبًا',
+  'notification_event.automation_rule.failing': 'قاعدة تفشل مرارًا',
   'notification_event.break_glass.signed_in': 'سجّل مسؤول طوارئ الدخول',
   'notification_event.change.approval_fallback': 'موافقة تغيير بلا من يقرر',
   'notification_event.change.approval_requested': 'مطلوب موافقة على تغيير',
@@ -248,6 +250,7 @@ export const ar: LabelResource = {
   'notification_recipient.assigned_by': 'الشخص الذي سلّمه',
   'notification_recipient.assignee': 'الفني المُسند',
   'notification_recipient.author': 'المؤلف',
+  'notification_recipient.automation_admins': 'من يديرون أتمتة هذا النوع من السجلات',
   'notification_recipient.borrower': 'المستعير',
   'notification_recipient.cab': 'أعضاء المجلس الاستشاري للتغيير',
   'notification_recipient.cab_member': 'عضو المجلس الذي لم يقرر بعد',
@@ -393,6 +396,11 @@ export const ar: LabelResource = {
     'ينتهي ضمان {{ record.display_id }} في {{ warranty.ends_on }}',
   'notification_template.asset.warranty_expiring.subject':
     'الضمان ينتهي: {{ record.display_id }} {{ record.title }}',
+  'notification_template.automation_rule.failing.body':
+    'مرحبًا {{ recipient.name }}،\n\nفشلت القاعدة {{ rule.name }} ({{ rule.area }}) {{ rule.failures }} مرات خلال آخر {{ rule.window_minutes }} دقيقة.\n\nافتح سجل التشغيل لترى ما لم تستطع فعله: {{ record.link }}',
+  'notification_template.automation_rule.failing.in_app':
+    'فشلت القاعدة {{ rule.name }} ({{ rule.area }}) {{ rule.failures }} مرات خلال آخر {{ rule.window_minutes }} دقيقة.',
+  'notification_template.automation_rule.failing.subject': 'قاعدة تفشل: {{ rule.name }}',
   'notification_template.break_glass.signed_in.body':
     'مرحبًا {{ recipient.name }}،\n\nسجّل {{ record.title }} الدخول بحساب المسؤول الطارئ، الذي يعمل حتى عندما يكون تسجيل الدخول الموحّد مطلوبًا. إن لم تكن تتوقع ذلك، فراجع صفحة تسجيل الدخول والأمان الآن: {{ record.link }}',
   'notification_template.break_glass.signed_in.in_app':
@@ -1093,7 +1101,10 @@ export const ar: LabelResource = {
   'notification_variable.report_schedule.name': 'الجدول › الاسم',
   'notification_variable.report_schedule.skipped_count': 'الجدول › الأشخاص المستبعدون',
   'notification_variable.requester.name': 'مقدّم الطلب › الاسم',
+  'notification_variable.rule.area': 'القاعدة › نوع السجل',
+  'notification_variable.rule.failures': 'القاعدة › مرات الفشل',
   'notification_variable.rule.name': 'القاعدة',
+  'notification_variable.rule.window_minutes': 'القاعدة › خلال دقائق',
   'notification_variable.saved_view.field': 'العرض المحفوظ › الحقل الذي يُصفّي حسبه',
   'notification_variable.saved_view.name': 'العرض المحفوظ › الاسم',
   'notification_variable.security.device': 'تسجيل الدخول › المتصفح والجهاز',
