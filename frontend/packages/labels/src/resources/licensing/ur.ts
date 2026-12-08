@@ -9,6 +9,8 @@ export const ur: LabelResource = {
   'entitlement_reason.licence_mismatch': 'لائسنس اس انسٹالیشن سے مطابقت نہیں رکھتا۔',
   'entitlement_reason.licence_refused':
     'لائسنس کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ درست لائسنس امپورٹ کریں۔',
+  'entitlement_reason.maintenance_expired':
+    'یہ ریلیز لائسنس کی مینٹیننس مدت سے نئی ہے، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ تجدید شدہ لائسنس امپورٹ کریں۔',
   'entitlement_reason.no_entitlement': 'کوئی سبسکرپشن یا لائسنس ترتیب نہیں دیا گیا۔',
   'entitlement_reason.not_yet_valid': 'لائسنس ابھی مؤثر نہیں ہوا۔',
   'entitlement_reason.suspended': 'سبسکرپشن معطل ہے۔',
