@@ -20,12 +20,12 @@ Who must enrol is SupportX's; the authenticator and recovery codes are Keycloak'
 """
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from markupsafe import Markup
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -34,6 +34,7 @@ from app.core.errors import Conflict, FieldError, NotFound, PermissionDenied, Va
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.identity_access.domain import mfa as rules
+from app.modules.identity_access.domain.identity import NOT_PEOPLE
 from app.modules.identity_access.domain.permissions import SYSTEM_ROLES
 from app.modules.identity_access.events import MfaChanged
 from app.modules.identity_access.infra.keycloak_admin import (
@@ -43,6 +44,7 @@ from app.modules.identity_access.infra.keycloak_admin import (
     KeycloakAdmin,
 )
 from app.modules.identity_access.infra.models import (
+    GroupRole,
     IdentitySettings,
     MfaPolicy,
     Role,
@@ -51,7 +53,12 @@ from app.modules.identity_access.infra.models import (
 )
 from app.modules.identity_access.service.policy import UNMAPPED_DEFAULT
 from app.modules.identity_access.service.roles import ensure_system_roles
-from app.modules.organization import email_branding, get_current_tenant
+from app.modules.organization import (
+    active_groups,
+    email_branding,
+    get_current_tenant,
+    users_in_groups,
+)
 from app.shared.events import ConsumerSpec, EventEnvelope, record_event
 from app.shared.history import stale_version
 from app.shared.ids import new_id
@@ -155,6 +162,39 @@ async def list_policies(session: AsyncSession) -> list[RolePolicy]:
     return sorted(
         policies, key=lambda p: (p.key is None, order.get(p.key or "", 99), p.name.lower())
     )
+
+
+async def admins_not_enrolled(session: AsyncSession, role_ids: Sequence[uuid.UUID]) -> int:
+    """Active people holding any of `role_ids` with no second factor yet, each counted once.
+
+    For the security overview (REQ-SEC-044): administrators whose role requires MFA but who are
+    still in the grace period, or past it and stopped at sign-in until they enrol. A role counts
+    held directly or through an active group (WP-042), as roles._tenant_admin_holders reads it;
+    service and vendor-support accounts never sign in interactively, so they are left out (lane
+    B's #825 review).
+    """
+    if not role_ids:
+        return 0
+    direct = set(
+        await session.scalars(select(UserRole.user_id).where(UserRole.role_id.in_(role_ids)))
+    )
+    carrying = frozenset(
+        await session.scalars(select(GroupRole.group_id).where(GroupRole.role_id.in_(role_ids)))
+    )
+    active = await active_groups(session, carrying) if carrying else frozenset()
+    holders: ColumnElement[bool] = User.id.in_(direct)
+    if active:
+        holders = or_(holders, User.id.in_(users_in_groups(active)))
+    found = await session.scalar(
+        select(func.count(func.distinct(User.id))).where(
+            holders,
+            User.status == "active",
+            User.deleted_at.is_(None),
+            User.user_type.not_in(NOT_PEOPLE),
+            User.mfa_enrolled_at.is_(None),
+        )
+    )
+    return int(found or 0)
 
 
 async def set_policy(

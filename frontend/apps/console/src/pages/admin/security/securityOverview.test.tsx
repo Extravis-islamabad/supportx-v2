@@ -1,5 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SecurityOverview } from '@supportx/api-client';
 import { fakeSession } from '@supportx/api-client/testing';
@@ -34,6 +34,7 @@ const OVERVIEW: SecurityOverview = {
   failed_sign_ins: 6,
   locked_sign_ins: 1,
   data_region: null,
+  support_grants_open: 1,
   flags: [
     { code: 'sso_credential_expires_soon', area: 'sign_in', severity: 'high', count: 5 },
     { code: 'password_short', area: 'passwords', severity: 'medium', count: 8 },
@@ -104,6 +105,44 @@ describe('Admin › Sign-in and security › Security at a glance', () => {
     expect(within(flags).getByTestId('security-flag-open-keys_unused').textContent).toBe(
       'Open API keys',
     );
+  });
+
+  it('REQ-SEC-044 AC1: MFA not required for administrators is flagged and opens the MFA card', async () => {
+    window.history.pushState({}, '', '/admin/security');
+    api({
+      ...OVERVIEW,
+      flags: [
+        { code: 'admins_without_mfa', area: 'mfa', severity: 'high', count: null },
+        { code: 'admins_not_enrolled', area: 'mfa', severity: 'medium', count: 2 },
+      ],
+    });
+    render(<App />);
+    const flags = await screen.findByTestId('security-flags');
+    expect(within(flags).getByTestId('security-flag-admins_without_mfa').textContent).toContain(
+      'not required for an administrator or auditor role',
+    );
+    expect(within(flags).getByTestId('security-flag-admins_not_enrolled').textContent).toContain(
+      'not set up multi-factor sign-in yet: 2',
+    );
+    const card = await screen.findByTestId('security-mfa');
+    const scrolled = vi.fn();
+    card.scrollIntoView = scrolled;
+    fireEvent.click(within(flags).getByTestId('security-flag-open-admins_without_mfa'));
+    expect(scrolled).toHaveBeenCalled();
+  });
+
+  it('shows open vendor support grants as a tile, and links to recent security events', async () => {
+    window.history.pushState({}, '', '/admin/security');
+    api();
+    render(<App />);
+    const tile = await screen.findByTestId('security-tile-vendor_support');
+    expect(tile.textContent).toContain('1');
+    fireEvent.click(screen.getByTestId('security-events-link'));
+    await waitFor(() => {
+      expect(window.location.pathname + window.location.search).toBe(
+        '/admin/audit?category=security&range=7d',
+      );
+    });
   });
 
   it('hides the data region when it is blank and shows it when the installation sets it', async () => {

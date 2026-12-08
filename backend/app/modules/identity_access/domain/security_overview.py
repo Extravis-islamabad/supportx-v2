@@ -66,7 +66,9 @@ class Choices:
 
     # MFA: roles whose mode is `off`, among roles people hold (from mfa.list_policies).
     roles_without_mfa: int
-    admins_without_mfa: bool  # tenant administration held by a role whose MFA is off
+    # REQ-SEC-044 AC1: an administrator role (tenant, security, site) whose MFA is not
+    # required, "optional" included: an administrator may then sign in with a password alone.
+    admins_without_mfa: bool
     sso_required: bool
     password_min_length: int
     password_breached_check: bool
@@ -91,6 +93,9 @@ class Choices:
     # WP-057 S5c: directories giving managed access with no successful sync for over a day
     # (the access stays; the overview makes it visible, the coordinator's condition).
     directory_access_stale: int = 0
+    # Administrators whose role requires MFA but who have not enrolled yet (inside the grace
+    # period, or past it and stopped at sign-in): counted once each, whatever roles they hold.
+    admins_not_enrolled: int = 0
 
 
 def _expiry_flags(days_left: int | None) -> Iterable[Flag]:
@@ -163,6 +168,7 @@ def _count_flags(c: Choices) -> Iterable[Flag]:
     """Things to look at: a flag with the count when there is at least one."""
     counted = (
         (c.roles_without_mfa, "roles_without_mfa", SecurityArea.MFA, SecuritySeverity.MEDIUM),
+        (c.admins_not_enrolled, "admins_not_enrolled", SecurityArea.MFA, SecuritySeverity.MEDIUM),
         (c.keys_out_of_policy, "keys_out_of_policy", SecurityArea.KEYS, SecuritySeverity.MEDIUM),
         (c.keys_unused, "keys_unused", SecurityArea.KEYS, SecuritySeverity.LOW),
         (

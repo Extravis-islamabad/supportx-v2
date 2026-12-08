@@ -65,6 +65,24 @@ def test_every_location_with_its_own_headers_sends_hsts_too() -> None:
             assert own.get(name.lower()) == value, head
 
 
+def test_req_sec_046_ac3_every_location_keeps_the_content_security_policy() -> None:
+    """A location with an add_header of its own drops every header of the server block (nginx's
+    rule), so it must send the CSP again, at least as strict: the same value, or a stricter one
+    it names on purpose (frame-ancestors 'none' and default-src kept). REQ-SEC-046 AC3."""
+    server, locations = _blocks(NGINX_CONF.read_text(encoding="utf-8"))
+    csp = _headers(server)["content-security-policy"]
+    assert "frame-ancestors 'none'" in csp
+    assert "default-src 'self'" in csp
+    for head, body in locations:
+        own = _headers(body)
+        if not own:
+            continue  # inherits the server block's headers, the CSP included
+        theirs = own.get("content-security-policy")
+        assert theirs is not None, f"{head} sends headers of its own but no CSP"
+        assert "frame-ancestors 'none'" in theirs, head
+        assert "default-src" in theirs, head
+
+
 def _map(text: str, variable: str) -> dict[str, str]:
     """One `map <source> $variable { key value; ... }` block's entries."""
     found = re.search(r"map \S+ \$" + variable + r" \{(.*?)\n\}", text, re.DOTALL)
