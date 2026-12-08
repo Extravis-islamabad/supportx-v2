@@ -374,7 +374,10 @@ export const ur: LabelResource = {
   'nav.reports': 'رپورٹس',
   'nav.requester_portal': 'درخواست گزار پورٹل',
   'nav.requests': 'سروس درخواستیں',
+  'notification_templates.cancel': 'منسوخ',
   'notification_templates.changed': '{{when}} کو بدلا',
+  'notification_templates.changed_elsewhere':
+    'آپ کی ترمیم کے دوران کسی اور نے اسے محفوظ کیا۔ آپ کی تبدیلیاں محفوظ ہیں؛ محفوظ کرنے سے پہلے ان کا ورژن لوڈ کرنے کو کہا جائے گا۔',
   'notification_templates.col.actions': 'کارروائیاں',
   'notification_templates.col.event': 'اطلاع',
   'notification_templates.col.state': 'ٹیمپلیٹ',
@@ -389,6 +392,7 @@ export const ur: LabelResource = {
   'notification_templates.language': 'زبان',
   'notification_templates.layout_help': 'اس زبان کی ہر ای میل کے اوپر اور نیچے دکھائے جاتے ہیں۔',
   'notification_templates.layout_title': 'ہیڈر اور فوٹر',
+  'notification_templates.load_theirs': 'ان کا ورژن لوڈ کریں',
   'notification_templates.locked': 'سیکیورٹی اطلاع',
   'notification_templates.locked_help':
     'یہ سیکیورٹی اطلاع ہے۔ اس کے الفاظ مقرر ہیں تاکہ لوگوں کو یہ ہمیشہ اصل شکل میں ملے۔',
@@ -401,6 +405,8 @@ export const ur: LabelResource = {
   'notification_templates.part.in_app': 'ایپ کے اندر کا متن',
   'notification_templates.part.subject': 'ای میل کا موضوع',
   'notification_templates.reset': 'اصل پر واپس',
+  'notification_templates.reset_confirm':
+    'اصل الفاظ پر واپس؟ آپ کے ورژنز رہیں گے اور بحال ہو سکتے ہیں۔',
   'notification_templates.reset_done': 'ٹیمپلیٹ اصل الفاظ پر واپس آ گیا',
   'notification_templates.restore': 'بحال کریں',
   'notification_templates.restored': 'ورژن بحال ہو گیا',

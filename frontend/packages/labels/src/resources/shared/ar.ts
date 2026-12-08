@@ -383,7 +383,10 @@ export const ar: LabelResource = {
   'nav.reports': 'التقارير',
   'nav.requester_portal': 'بوابة مقدمي الطلبات',
   'nav.requests': 'طلبات الخدمة',
+  'notification_templates.cancel': 'إلغاء',
   'notification_templates.changed': 'عُدّل {{when}}',
+  'notification_templates.changed_elsewhere':
+    'حفظ شخص آخر هذا أثناء تعديلك. تعديلاتك محفوظة؛ سيُطلب منك تحميل نسخته قبل الحفظ.',
   'notification_templates.col.actions': 'الإجراءات',
   'notification_templates.col.event': 'الإشعار',
   'notification_templates.col.state': 'القالب',
@@ -398,6 +401,7 @@ export const ar: LabelResource = {
   'notification_templates.language': 'اللغة',
   'notification_templates.layout_help': 'يظهران أعلى وأسفل كل بريد إلكتروني بهذه اللغة.',
   'notification_templates.layout_title': 'الرأس والتذييل',
+  'notification_templates.load_theirs': 'حمّل نسخته',
   'notification_templates.locked': 'إشعار أمني',
   'notification_templates.locked_help': 'هذا إشعار أمني. صياغته ثابتة حتى يصل إلى الجميع كما شُحن.',
   'notification_templates.new_default': 'صياغة افتراضية جديدة متاحة',
@@ -409,6 +413,8 @@ export const ar: LabelResource = {
   'notification_templates.part.in_app': 'النص داخل التطبيق',
   'notification_templates.part.subject': 'موضوع البريد',
   'notification_templates.reset': 'أعد إلى المرفق',
+  'notification_templates.reset_confirm':
+    'إعادة إلى الصياغة المرفقة؟ تبقى إصداراتك ويمكن استعادتها.',
   'notification_templates.reset_done': 'أُعيد القالب إلى الصياغة المرفقة',
   'notification_templates.restore': 'استعد',
   'notification_templates.restored': 'استُعيد الإصدار',

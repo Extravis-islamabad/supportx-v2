@@ -170,4 +170,59 @@ describe('Admin › Notification templates', () => {
     expect(within(drawer).queryByTestId('template-save')).toBeNull();
     expect(drawer.textContent).toContain('This is a security notice');
   });
+
+  it("lane C: another admin's save keeps this person's typing and says so; a clean editor follows", async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    let current = template();
+    api({ me: ADMIN, routes: routes({ [`GET ${ONE}`]: () => ({ body: current }) }) });
+    await openEditor();
+    const subject = screen.getByTestId('template-subject');
+    fireEvent.change(subject, { target: { value: 'My draft' } });
+    current = template({
+      version: 1,
+      is_default: false,
+      texts: { ...SHIPPED, subject: 'Their subject' },
+    });
+    act(() => {
+      realtime.publish(':broadcast', { type: 'notifications.templates_changed', ids: [] });
+    });
+    expect(await screen.findByTestId('template-changed-elsewhere')).toBeTruthy();
+    expect(screen.getByTestId<HTMLInputElement>('template-subject').value).toBe('My draft');
+    fireEvent.click(screen.getByTestId('template-load-theirs'));
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLInputElement>('template-subject').value).toBe('Their subject');
+    });
+    expect(screen.queryByTestId('template-changed-elsewhere')).toBeNull();
+    // Untouched now: the next change elsewhere simply shows.
+    current = template({
+      version: 2,
+      is_default: false,
+      texts: { ...SHIPPED, subject: 'Second change' },
+    });
+    act(() => {
+      realtime.publish(':broadcast', { type: 'notifications.templates_changed', ids: [] });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLInputElement>('template-subject').value).toBe('Second change');
+    });
+    expect(screen.queryByTestId('template-changed-elsewhere')).toBeNull();
+  });
+
+  it('lane C: a second insert goes after the first', async () => {
+    api({ me: ADMIN, routes: routes() });
+    const body = (await openEditor()) as HTMLTextAreaElement;
+    fireEvent.focus(body);
+    body.setSelectionRange(0, 0);
+    fireEvent.click(body);
+    const picker = screen.getByTestId('template-variable-picker');
+    for (const name of ['Requester › Name', 'Record › ID']) {
+      fireEvent.mouseDown(picker.querySelector('input') ?? picker);
+      const options = await screen.findAllByText(name);
+      fireEvent.click(options[options.length - 1] ?? picker);
+    }
+    await waitFor(() => {
+      expect(body.value.startsWith('{{ requester.name }}{{ record.display_id }}')).toBe(true);
+    });
+  });
 });

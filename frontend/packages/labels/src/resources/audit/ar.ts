@@ -1500,6 +1500,7 @@ export const ar: LabelResource = {
   'system_log_code.monitoring_integrations.webhook.refused':
     'رُفض تسليم من MonetX (التوقيع أو الوقت)',
   'system_log_code.notifications.mail.refused': 'تعذّر إرسال إشعار بريد إلكتروني',
+  'system_log_code.notifications.template.failed': 'فشل قالب إشعار؛ أُرسل القالب المرفق بدلًا منه',
   'system_log_code.work_items.cancellation.no_decider':
     'لا يمكن لأحد البت في طلب إلغاء {{display_id}}: عيّن مسؤولًا أو امنح مديري مكتب الخدمة الصلاحية',
   'system_log_module.assets': 'الأصول',

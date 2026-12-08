@@ -86,3 +86,15 @@ def test_ac4_the_shared_header_and_footer_surround_every_e_mail_body() -> None:
     assert framed.email.body == f"Acme IT\n\n{shipped.email.body}\n\nCall 1234 for help."
     assert framed.email.subject == shipped.email.subject
     assert framed.in_app == shipped.in_app  # the layout is the e-mail's only
+
+
+def test_lane_b_a_tenant_text_that_fails_at_render_falls_back_to_the_shipped_one() -> None:
+    """Never lose the notification: the shipped part goes, and compose says which fell back."""
+    shipped = _message()
+    broken = _message(
+        templates={"in_app": "{{ 1 / 0 }}", "subject": "{{ record.title + 1 }}", "body": "x"}
+    )
+    assert broken.in_app == shipped.in_app
+    assert broken.email == shipped.email
+    assert broken.fallback_parts == ("in_app", "email")
+    assert shipped.fallback_parts == ()

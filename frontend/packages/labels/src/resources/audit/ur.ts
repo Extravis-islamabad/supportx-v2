@@ -1510,6 +1510,8 @@ export const ur: LabelResource = {
   'system_log_code.monitoring_integrations.webhook.refused':
     'MonetX کی ایک ترسیل مسترد ہوئی (دستخط یا وقت)',
   'system_log_code.notifications.mail.refused': 'ای میل اطلاع بھیجی نہ جا سکی',
+  'system_log_code.notifications.template.failed':
+    'اطلاع کا ٹیمپلیٹ ناکام ہوا؛ اس کی جگہ اصل ٹیمپلیٹ بھیجا گیا',
   'system_log_code.work_items.cancellation.no_decider':
     '{{display_id}} کی منسوخی کی درخواست کا فیصلہ کوئی نہیں کر سکتا: کوئی ذمہ دار مقرر کریں یا سروس ڈیسک مینیجرز کو اختیار دیں',
   'system_log_module.assets': 'اثاثے',

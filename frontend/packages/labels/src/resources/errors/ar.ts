@@ -885,12 +885,17 @@ export const ar: LabelResource = {
   'errors.field.technician_audience_empty': 'اختر كل الفنيين أو مجموعة واحدة على الأقل.',
   'errors.field.technician_not_allowed': 'لا يمكن لهذا الشخص العمل على هذه السجلات.',
   'errors.field.technician_not_in_group': 'هذا الفني ليس عضوًا في المجموعة المختارة.',
+  'errors.field.template_arithmetic_not_allowed':
+    'لا يمكن للقوالب إجراء حسابات. استخدم القيم من القائمة كما هي.',
   'errors.field.template_call_not_allowed':
     'لا يمكن للقوالب تشغيل دوال. استخدم القيم من القائمة كما هي.',
   'errors.field.template_disabled': 'تم إيقاف هذا القالب. اختر قالبًا آخر.',
+  'errors.field.template_dynamic_key': 'استخدم قيمة من القائمة، لا قيمة تُختار أثناء كتابة الرسالة.',
   'errors.field.template_filter_not_allowed': 'المرشّح {{filter}} غير مسموح به في القوالب.',
   'errors.field.template_format_not_allowed':
     'لا يمكن للقوالب تنسيق النص بالرمز %. اكتب النص حول القيمة بدلًا من ذلك.',
+  'errors.field.template_loop_too_deep':
+    'يمكن أن تتداخل القوائم داخل القوائم {{max}} مستويات على الأكثر.',
   'errors.field.template_not_found': 'هذا القالب لم يعد موجودًا. اختر قالبًا آخر.',
   'errors.field.template_not_offered': 'هذا القالب غير متاح لك. اختر قالبًا آخر.',
   'errors.field.template_private_name': 'لا يمكن استخدام {{name}} في قالب. اختر قيمة من القائمة.',

@@ -34,7 +34,21 @@ CALL = "template_call_not_allowed"
 FORMAT = "template_format_not_allowed"
 FILTER = "template_filter_not_allowed"  # {filter}
 TAG = "template_tag_not_allowed"  # {tag}
+# Lane B's #835 review: a tenant template renders in shared workers.
+ARITHMETIC = "template_arithmetic_not_allowed"  # *, **, / and //: "x" * 10**9 and the like
+DYNAMIC_KEY = "template_dynamic_key"  # record[var] or record['_' ~ 'x']: only literal keys
+LOOP_DEPTH = "template_loop_too_deep"  # {max}
+MAX_LOOP_DEPTH = 2
 
+# A node of these kinds is refused whatever it holds (its code).
+_SIMPLE: tuple[tuple[type[nodes.Node], str], ...] = (
+    (nodes.Call, CALL),
+    (nodes.Mod, FORMAT),
+    (nodes.Mul, ARITHMETIC),
+    (nodes.Pow, ARITHMETIC),
+    (nodes.Div, ARITHMETIC),
+    (nodes.FloorDiv, ARITHMETIC),
+)
 SAFE_FILTERS = frozenset(
     {
         "capitalize",
@@ -97,14 +111,21 @@ def _node_problem(node: nodes.Node) -> TemplateProblem | None:
     private = _private(node)
     if private is not None:
         return TemplateProblem(PRIVATE, {"name": private})
-    if isinstance(node, nodes.Call):
-        return TemplateProblem(CALL)
-    if isinstance(node, nodes.Mod):
-        return TemplateProblem(FORMAT)
+    simple = next((code for kind, code in _SIMPLE if isinstance(node, kind)), None)
+    if simple is not None:
+        return TemplateProblem(simple)
+    if isinstance(node, nodes.Getitem) and not isinstance(node.arg, nodes.Const):
+        return TemplateProblem(DYNAMIC_KEY)
     if isinstance(node, nodes.Filter) and node.name not in SAFE_FILTERS:
         return TemplateProblem(FILTER, {"filter": node.name})
     tag = next((t for kind, t in _BLOCKED_TAGS.items() if isinstance(node, kind)), None)
     return None if tag is None else TemplateProblem(TAG, {"tag": tag})
+
+
+def _loop_depth(node: nodes.Node, depth: int = 0) -> int:
+    """The deepest nesting of `for` loops under `node`."""
+    here = depth + 1 if isinstance(node, nodes.For) else depth
+    return max([here, *(_loop_depth(child, here) for child in node.iter_child_nodes())])
 
 
 def problems(source: str, offered: Iterable[str]) -> list[TemplateProblem]:
@@ -123,6 +144,8 @@ def problems(source: str, offered: Iterable[str]) -> list[TemplateProblem]:
         problem = _node_problem(node)
         if problem is not None:
             add(problem)
+    if _loop_depth(tree) > MAX_LOOP_DEPTH:
+        add(TemplateProblem(LOOP_DEPTH, {"max": str(MAX_LOOP_DEPTH)}))
     # Names the event does not offer (loop, cycler, range, self ... included): AC2, AC3.
     for name in unknown_variables(source, set(offered)):
         if not name.split(".", 1)[0].startswith("_"):

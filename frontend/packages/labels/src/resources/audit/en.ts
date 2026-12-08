@@ -1509,6 +1509,8 @@ export const en = {
   'system_log_code.monitoring_integrations.webhook.refused':
     'A MonetX delivery was refused (signature or time)',
   'system_log_code.notifications.mail.refused': "An e-mail notification couldn't be sent",
+  'system_log_code.notifications.template.failed':
+    'A notification template failed; the shipped one was sent',
   'system_log_code.work_items.cancellation.no_decider':
     'No one can decide the ask to cancel {{display_id}}: name an assignee or give the service desk managers the right',
   'system_log_module.assets': 'Assets',

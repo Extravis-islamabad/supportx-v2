@@ -5,6 +5,7 @@ import {
   Button,
   Flex,
   Input,
+  Popconfirm,
   Select,
   Skeleton,
   Table,
@@ -38,6 +39,7 @@ import {
   useDateTime,
   useFormProblem,
   useLabel,
+  WriteButton,
 } from '@supportx/ui';
 
 // WP-056 S1 (REQ-NTF-011, REQ-NTF-013): Admin › Notifications › Templates. Every event's message
@@ -93,7 +95,9 @@ export function NotificationTemplatesPage() {
       (list.data ?? []).filter(
         (row) =>
           query === '' ||
-          t(`notification_event.${row.event_code}`).toLocaleLowerCase().includes(query),
+          `${t(`notification_event.${row.event_code}`)} ${t(`notification_area.${row.record_type}`)}`
+            .toLocaleLowerCase()
+            .includes(query),
       ),
     [list.data, query, t],
   );
@@ -196,6 +200,24 @@ export function NotificationTemplatesPage() {
   );
 }
 
+/** Someone saved this while it was being edited here: the typing is kept until they choose. */
+function ChangedElsewhere({ onLoad }: { onLoad: () => void }) {
+  const t = useLabel();
+  return (
+    <Alert
+      type="warning"
+      showIcon
+      message={t('notification_templates.changed_elsewhere')}
+      action={
+        <Button size="small" onClick={onLoad} data-testid="template-load-theirs">
+          {t('notification_templates.load_theirs')}
+        </Button>
+      }
+      data-testid="template-changed-elsewhere"
+    />
+  );
+}
+
 /** The shared header and footer of every e-mail in this language (REQ-NTF-011 AC4). */
 function LayoutCard({ language }: { language: string }) {
   const t = useLabel();
@@ -209,12 +231,8 @@ function LayoutCard({ language }: { language: string }) {
       {layout.data === undefined ? (
         <Skeleton active />
       ) : (
-        // Keyed by the saved version: a save here or in another window starts it afresh.
-        <LayoutForm
-          key={`${language}-${String(layout.data.version)}`}
-          language={language}
-          saved={layout.data}
-        />
+        // Keyed by the language: a save in another window never drops this person's typing.
+        <LayoutForm key={language} language={language} saved={layout.data} />
       )}
     </SettingsCard>
   );
@@ -225,10 +243,21 @@ function LayoutForm({ language, saved }: { language: string; saved: Notification
   const { message } = AntApp.useApp();
   const save = useSaveNotificationLayout();
   const problem = useFormProblem();
+  const [base, setBase] = useState(saved);
   const [header, setHeader] = useState(saved.header);
   const [footer, setFooter] = useState(saved.footer);
+  const dirty = header !== base.header || footer !== base.footer;
+  const load = () => {
+    setBase(saved);
+    setHeader(saved.header);
+    setFooter(saved.footer);
+  };
+  // Saved elsewhere (live): untouched, it follows; with typing, it says so (lane C, #835).
+  if (saved.version !== base.version && !dirty) load();
+  const stale = saved.version !== base.version;
   return (
     <>
+      {stale && <ChangedElsewhere onLoad={load} />}
       <FormProblem problem={problem} />
       <Flex vertical gap={8}>
         <Input.TextArea
@@ -253,14 +282,14 @@ function LayoutForm({ language, saved }: { language: string; saved: Notification
           data-testid="template-layout-footer"
         />
         <FieldMessages problem={problem} field="footer" />
-        <Button
+        <WriteButton
           type="primary"
           style={{ alignSelf: 'flex-start' }}
           loading={save.isPending}
           onClick={() => {
             problem.clear();
             save.mutate(
-              { language, header, footer, version: saved.version },
+              { language, header, footer, version: base.version },
               {
                 onSuccess: () => void message.success(t('notification_templates.saved')),
                 onError: problem.show,
@@ -270,7 +299,7 @@ function LayoutForm({ language, saved }: { language: string; saved: Notification
           data-testid="template-layout-save"
         >
           {t('notification_templates.save')}
-        </Button>
+        </WriteButton>
       </Flex>
     </>
   );
@@ -300,9 +329,9 @@ function TemplateDrawer({
       {one.data === undefined ? (
         <Skeleton active />
       ) : (
-        // Keyed by the version: a save, restore or another admin's change starts it afresh.
+        // Keyed by event and language: another admin's save never drops unsaved typing.
         <TemplateEditor
-          key={`${one.data.event_code}-${language}-${String(one.data.version)}`}
+          key={`${one.data.event_code}-${language}`}
           template={one.data}
           language={language}
         />
@@ -326,12 +355,22 @@ function TemplateEditor({
   const restore = useRestoreNotificationTemplate();
   const problem = useFormProblem();
   const { format } = useDateTime();
+  const [base, setBase] = useState(template);
   const [texts, setTexts] = useState<NotificationTemplateTexts>(template.texts);
+  const dirty = PARTS.some((part) => texts[part] !== base.texts[part]);
+  const load = () => {
+    setBase(template);
+    setTexts(template.texts);
+  };
+  // Changed elsewhere (live): untouched, it follows; with typing, it says so (lane C, #835).
+  if (template.version !== base.version && !dirty) load();
+  const stale = template.version !== base.version;
   const [compare, setCompare] = useState<number | null>(null);
   // Where the picker inserts: the part last focused, at its cursor.
   const last = useRef<{ part: Part; at: number }>({ part: 'body', at: 0 });
   const locked = template.locked;
-  const version = template.version;
+  // Saves name the version this person started from: a change elsewhere is a 409, never lost.
+  const version = base.version;
   const done = (key: string) => () => void message.success(t(key));
   const insert = (name: string) => {
     const { part, at } = last.current;
@@ -341,6 +380,8 @@ function TemplateEditor({
       const spot = Math.min(at, text.length);
       return { ...current, [part]: text.slice(0, spot) + token + text.slice(spot) };
     });
+    // The next insert goes after this one (lane C, #835).
+    last.current = { part, at: at + token.length };
   };
   const track =
     (part: Part) => (event: { currentTarget: HTMLInputElement | HTMLTextAreaElement }) => {
@@ -350,6 +391,7 @@ function TemplateEditor({
 
   return (
     <Flex vertical gap={12}>
+      {stale && <ChangedElsewhere onLoad={load} />}
       {locked && <Alert type="info" showIcon message={t('notification_templates.locked_help')} />}
       {template.new_default_available && (
         <Alert
@@ -409,7 +451,7 @@ function TemplateEditor({
       })}
       {!locked && (
         <Flex gap={8} wrap>
-          <Button
+          <WriteButton
             type="primary"
             loading={save.isPending}
             onClick={() => {
@@ -422,7 +464,7 @@ function TemplateEditor({
             data-testid="template-save"
           >
             {t('notification_templates.save')}
-          </Button>
+          </WriteButton>
           <Button
             onClick={() => {
               setTexts(template.shipped);
@@ -432,10 +474,11 @@ function TemplateEditor({
             {t('notification_templates.use_shipped')}
           </Button>
           {!template.is_default && (
-            <Button
-              danger
-              loading={reset.isPending}
-              onClick={() => {
+            <Popconfirm
+              title={t('notification_templates.reset_confirm')}
+              okText={t('notification_templates.reset')}
+              cancelText={t('notification_templates.cancel')}
+              onConfirm={() => {
                 reset.mutate(
                   { eventCode: template.event_code, language, version },
                   {
@@ -444,10 +487,11 @@ function TemplateEditor({
                   },
                 );
               }}
-              data-testid="template-reset"
             >
-              {t('notification_templates.reset')}
-            </Button>
+              <WriteButton danger loading={reset.isPending} data-testid="template-reset">
+                {t('notification_templates.reset')}
+              </WriteButton>
+            </Popconfirm>
           )}
         </Flex>
       )}
@@ -493,7 +537,7 @@ function TemplateEditor({
                     {t('notification_templates.compare')}
                   </Button>
                   {!locked && (
-                    <Button
+                    <WriteButton
                       size="small"
                       onClick={() => {
                         restore.mutate(
@@ -512,7 +556,7 @@ function TemplateEditor({
                       data-testid={`template-restore-${String(v.number)}`}
                     >
                       {t('notification_templates.restore')}
-                    </Button>
+                    </WriteButton>
                   )}
                 </Flex>
               ),

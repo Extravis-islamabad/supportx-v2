@@ -964,12 +964,17 @@ export const en = {
   'errors.field.technician_audience_empty': 'Choose all technicians or at least one group.',
   'errors.field.technician_not_allowed': 'This person cannot work on these records.',
   'errors.field.technician_not_in_group': 'This technician is not a member of the chosen group.',
+  'errors.field.template_arithmetic_not_allowed':
+    'Templates cannot calculate. Use the values from the list as they are.',
   'errors.field.template_call_not_allowed':
     'Templates cannot run functions. Use the values from the list as they are.',
   'errors.field.template_disabled': 'This template was turned off. Choose another template.',
+  'errors.field.template_dynamic_key':
+    'Use a value from the list, not one picked while the message is written.',
   'errors.field.template_filter_not_allowed': 'The {{filter}} filter is not allowed in templates.',
   'errors.field.template_format_not_allowed':
     'Templates cannot format text with %. Write the text around the value instead.',
+  'errors.field.template_loop_too_deep': 'Lists inside lists can go {{max}} levels deep at most.',
   'errors.field.template_not_found': 'That template no longer exists. Choose another one.',
   'errors.field.template_not_offered':
     'This template is not offered to you. Choose another template.',

@@ -973,12 +973,18 @@ export const ur: LabelResource = {
   'errors.field.technician_audience_empty': 'تمام تکنیکی ماہرین یا کم از کم ایک گروپ منتخب کریں۔',
   'errors.field.technician_not_allowed': 'یہ شخص ان ریکارڈز پر کام نہیں کر سکتا۔',
   'errors.field.technician_not_in_group': 'یہ ٹیکنیشن منتخب گروپ کا رکن نہیں۔',
+  'errors.field.template_arithmetic_not_allowed':
+    'ٹیمپلیٹ حساب نہیں کر سکتے۔ فہرست کی قدریں جیسی ہیں ویسی استعمال کریں۔',
   'errors.field.template_call_not_allowed':
     'ٹیمپلیٹ فنکشن نہیں چلا سکتے۔ فہرست کی قدریں جیسی ہیں ویسی استعمال کریں۔',
   'errors.field.template_disabled': 'یہ سانچہ بند کر دیا گیا ہے۔ کوئی اور سانچہ منتخب کریں۔',
+  'errors.field.template_dynamic_key':
+    'فہرست میں سے قدر استعمال کریں، پیغام لکھتے وقت چنی گئی قدر نہیں۔',
   'errors.field.template_filter_not_allowed': 'ٹیمپلیٹس میں {{filter}} فلٹر کی اجازت نہیں۔',
   'errors.field.template_format_not_allowed':
     'ٹیمپلیٹ % سے متن فارمیٹ نہیں کر سکتے۔ اس کے بجائے قدر کے گرد متن لکھیں۔',
+  'errors.field.template_loop_too_deep':
+    'فہرستوں کے اندر فہرستیں زیادہ سے زیادہ {{max}} درجے گہری ہو سکتی ہیں۔',
   'errors.field.template_not_found': 'یہ سانچہ اب موجود نہیں۔ کوئی اور منتخب کریں۔',
   'errors.field.template_not_offered': 'یہ سانچہ آپ کے لیے دستیاب نہیں۔ کوئی اور سانچہ منتخب کریں۔',
   'errors.field.template_private_name':

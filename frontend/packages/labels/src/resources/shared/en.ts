@@ -376,7 +376,10 @@ export const en = {
   'nav.reports': 'Reports',
   'nav.requester_portal': 'Requester portal',
   'nav.requests': 'Service requests',
+  'notification_templates.cancel': 'Cancel',
   'notification_templates.changed': 'Changed {{when}}',
+  'notification_templates.changed_elsewhere':
+    'Someone else saved this while you were editing. Your changes are kept; saving now will ask you to load theirs first.',
   'notification_templates.col.actions': 'Actions',
   'notification_templates.col.event': 'Notification',
   'notification_templates.col.state': 'Template',
@@ -392,6 +395,7 @@ export const en = {
   'notification_templates.layout_help':
     'Shown at the top and bottom of every e-mail in this language.',
   'notification_templates.layout_title': 'Header and footer',
+  'notification_templates.load_theirs': 'Load their version',
   'notification_templates.locked': 'Security notice',
   'notification_templates.locked_help':
     'This is a security notice. Its wording is fixed so that people always get it as shipped.',
@@ -404,6 +408,8 @@ export const en = {
   'notification_templates.part.in_app': 'In-app text',
   'notification_templates.part.subject': 'E-mail subject',
   'notification_templates.reset': 'Reset to shipped',
+  'notification_templates.reset_confirm':
+    'Reset to the shipped wording? Your versions stay and can be restored.',
   'notification_templates.reset_done': 'Template reset to the shipped wording',
   'notification_templates.restore': 'Restore',
   'notification_templates.restored': 'Version restored',
