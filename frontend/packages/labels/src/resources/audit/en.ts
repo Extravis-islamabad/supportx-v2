@@ -377,6 +377,8 @@ export const en = {
   'audit.action.monitoring.topology_requested': 'Asked for a topology import',
   'audit.action.monitoring.webhook_secret_rotated': 'Made a new MonetX webhook secret',
   'audit.action.notification.layout_changed': 'Changed the notification header and footer',
+  'audit.action.notification.retention_purged':
+    'Removed old notifications and delivery log entries',
   'audit.action.notification.rule_changed': 'Changed a notification rule',
   'audit.action.notification.rule_reset': 'Reset a notification rule to the default',
   'audit.action.notification.template_changed': 'Changed a notification template',
@@ -788,6 +790,7 @@ export const en = {
   'audit.object.notification_layout': 'Notification header and footer',
   'audit.object.notification_rule': 'Notification rule',
   'audit.object.notification_template': 'Notification template',
+  'audit.object.notifications': 'Notifications',
   'audit.object.people_import': 'People import',
   'audit.object.person_erasure': 'Erasure',
   'audit.object.portal_settings': 'Portal settings',
