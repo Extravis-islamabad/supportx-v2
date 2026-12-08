@@ -424,6 +424,7 @@ export const ar: LabelResource = {
   'notification_templates.preview.missing_other': '{{count}} قيمة فارغة في هذا السجل، وهي مميّزة.',
   'notification_templates.preview.missing_two': 'قيمتان فارغتان في هذا السجل، وهما مميّزتان.',
   'notification_templates.preview.missing_zero': 'لا توجد قيم فارغة في هذا السجل.',
+  'notification_templates.preview.no_value': 'بلا قيمة:',
   'notification_templates.preview.record': 'السجل',
   'notification_templates.preview.record_placeholder': 'مثلاً INC-12',
   'notification_templates.preview.send_test': 'أرسل لي بريد اختبار',

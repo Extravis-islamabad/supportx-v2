@@ -414,6 +414,7 @@ export const ur: LabelResource = {
     'اس ریکارڈ پر 1 قدر خالی ہے۔ اسے نمایاں کیا گیا ہے۔',
   'notification_templates.preview.missing_other':
     'اس ریکارڈ پر {{count}} قدریں خالی ہیں۔ انہیں نمایاں کیا گیا ہے۔',
+  'notification_templates.preview.no_value': 'کوئی قدر نہیں:',
   'notification_templates.preview.record': 'ریکارڈ',
   'notification_templates.preview.record_placeholder': 'مثلاً INC-12',
   'notification_templates.preview.send_test': 'مجھے ٹیسٹ ای میل بھیجیں',

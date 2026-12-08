@@ -417,6 +417,7 @@ export const en = {
     '1 value is empty on this record. It is highlighted.',
   'notification_templates.preview.missing_other':
     '{{count}} values are empty on this record. They are highlighted.',
+  'notification_templates.preview.no_value': 'No value:',
   'notification_templates.preview.record': 'Record',
   'notification_templates.preview.record_placeholder': 'For example INC-12',
   'notification_templates.preview.send_test': 'Send me a test e-mail',

@@ -290,8 +290,9 @@ describe('Admin › Notification templates', () => {
     fireEvent.click(screen.getByTestId('template-preview-show'));
     const result = await screen.findByTestId('template-preview-result');
     expect(result.getAttribute('dir')).toBe('ltr');
+    // Heard, not only seen (lane C): the hidden words come first.
     expect(within(result).getByTestId('template-preview-missing').textContent).toBe(
-      'Requester › Name',
+      'No value: Requester › Name',
     );
     expect(result.textContent).not.toContain('requester.name');
     expect(result.textContent).toContain('1 value is empty on this record');
@@ -301,6 +302,9 @@ describe('Admin › Notification templates', () => {
     };
     expect(sent.record).toBe('INC-12');
     expect(sent.texts.subject).toBe('Draft subject'); // the unsaved draft is previewed
+    // Changing the texts hides a preview made from the old ones (lane C).
+    fireEvent.change(screen.getByTestId('template-subject'), { target: { value: 'Changed' } });
+    expect(screen.queryByTestId('template-preview-result')).toBeNull();
   });
 
   it('REQ-NTF-012 AC2: a test e-mail is sent to yourself, never to an address you type', async () => {

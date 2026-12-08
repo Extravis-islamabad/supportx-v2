@@ -367,8 +367,11 @@ function TemplatePreview({
   const sendTest = useSendTestNotificationTemplate();
   const problem = useFormProblem();
   const [record, setRecord] = useState('');
-  const shown = preview.data;
   const args = { eventCode: template.event_code, language, record: record.trim(), texts };
+  // A preview shows only while the texts and record it was made from are unchanged (lane C).
+  const [madeFrom, setMadeFrom] = useState('');
+  const current = JSON.stringify(args);
+  const shown = madeFrom === current ? preview.data : undefined;
   const labelOf = (name: string) => {
     const found = template.variables.find((v) => v.name === name);
     return found === undefined ? name : t(found.label);
@@ -394,6 +397,7 @@ function TemplatePreview({
           loading={preview.isPending}
           onClick={() => {
             problem.clear();
+            setMadeFrom(current);
             preview.mutate(args, { onError: problem.show });
           }}
           data-testid="template-preview-show"
@@ -433,6 +437,8 @@ function PreviewShown({
     text.split(PREVIEW_MISSING).map((piece, index) =>
       index % 2 === 1 ? (
         <Tag color="warning" key={index} data-testid="template-preview-missing">
+          {/* Not by colour alone (lane C): a screen reader hears that it has no value. */}
+          <span className="sx-visually-hidden">{`${t('notification_templates.preview.no_value')} `}</span>
           {labelOf(piece)}
         </Tag>
       ) : (

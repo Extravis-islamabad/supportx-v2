@@ -335,6 +335,9 @@ def _mark_missing(values: dict[str, str | None], offered: frozenset[str], mark: 
     """A preview's empty values, as `mark + name + mark` (REQ-NTF-012 AC3); None: a real send."""
     if mark is None:
         return
+    for name, value in values.items():  # a value holding the mark would shift the split (lane C)
+        if value is not None and mark in value:
+            values[name] = value.replace(mark, "")
     for name in offered:
         if values.get(name) in (None, ""):
             values[name] = f"{mark}{name}{mark}"
