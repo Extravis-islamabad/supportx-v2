@@ -47,8 +47,12 @@ a compiled artifact, and that the signing private key is never in any repository
 6. **The pre-upgrade check.** A Helm pre-upgrade hook runs `app.modules.licensing.upgrade_check`
    in the new release's image: a release dated after `maintenance_until` fails the upgrade
    before anything changes, with a message naming both dates. No licence file, no release date
-   (dev images) and a refused licence pass with a message: they change nothing an upgrade could
-   make worse.
+   (dev images) and a refused licence pass with a warning.
+7. **Maintenance at run time.** The running release holds its own date against
+   `maintenance_until` at every start and reload: past it, read-only with `maintenance_expired`
+   (D-212), so stepping around the hook never ends writable. The date is a build constant
+   (`app/build_info.py`, written from the image's `RELEASE_DATE` build argument), never a setting:
+   the chart lets an operator set any `SUPPORTX_*` variable (lane C's #833 review).
 
 ## Consequences
 

@@ -7,9 +7,10 @@ run the upgrade again (docs/deployment.md, "Upgrading: the licence check").
 
     python -m app.modules.licensing.upgrade_check
 
-It reads only its environment, not the app's full settings (a hook has no database or Keycloak):
-SUPPORTX_LICENCE_FILE, SUPPORTX_RELEASE_DATE (baked into release images), SUPPORTX_PROFILE and
-the dev-core pair (dev and test profiles only, as in the app).
+It reads the release date from `app.build_info` (fixed when the image is built, never from the
+environment: lane C's #833 review), and only this from its environment, not the app's full
+settings (a hook has no database or Keycloak): SUPPORTX_LICENCE_FILE, SUPPORTX_PROFILE and the
+dev-core pair (dev and test profiles only, as in the app).
 
 It passes, with a message saying why, when there is nothing it can hold the release against: no
 licence file (subscription installs), no release date (dev images), or a licence the core refuses
@@ -23,6 +24,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from app.build_info import release_date
 from app.modules.licensing.domain.licence import LicenceRejectedError, parse_licence
 from app.modules.licensing.infra.onprem import LicenceCore, LicenceCoreVerifier, load_core
 
@@ -93,20 +95,15 @@ def verifier_from(env: Mapping[str, str], core: LicenceCore | None) -> LicenceCo
     )
 
 
-def run(env: Mapping[str, str], core: LicenceCore | None) -> Outcome:
-    """Read the environment and decide."""
+def run(env: Mapping[str, str], core: LicenceCore | None, release: date | None) -> Outcome:
+    """Decide for this environment's licence file and the build's release date."""
     licence = env.get("SUPPORTX_LICENCE_FILE")
-    release = env.get("SUPPORTX_RELEASE_DATE")
-    return check(
-        Path(licence) if licence else None,
-        date.fromisoformat(release) if release else None,
-        verifier_from(env, core),
-    )
+    return check(Path(licence) if licence else None, release, verifier_from(env, core))
 
 
 def main() -> int:  # pragma: no cover - thin CLI over `run`
     """Print the outcome; exit 1 stops the Helm upgrade before any change."""
-    outcome = run(os.environ, load_core())
+    outcome = run(os.environ, load_core(), release_date())
     stream = sys.stdout if outcome.allowed else sys.stderr
     stream.write(f"licence check: {outcome.message}\n")
     return 0 if outcome.allowed else 1

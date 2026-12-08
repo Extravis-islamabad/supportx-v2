@@ -67,6 +67,12 @@ COPY --chown=root:root backend/tooling ./tooling
 # The label dictionary is generated, never committed (D-127): `make generated` before the build.
 RUN test -f app/shared/labels/resources.json \
  || { echo "resources.json missing: run make generated before building images (D-127)" >&2; exit 1; }
+ARG RELEASE_DATE=
+RUN if [ -n "$RELEASE_DATE" ]; then \
+      printf '%s\n' "$RELEASE_DATE" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' \
+      && sed -i "s/^RELEASE_DATE: str | None = None$/RELEASE_DATE: str | None = \"$RELEASE_DATE\"/" app/build_info.py \
+      && grep -q "^RELEASE_DATE: str | None = \"$RELEASE_DATE\"$" app/build_info.py; \
+    fi
 RUN python -m compileall -q app workers migrations tooling
 USER 10001:10001
 EXPOSE 9464
@@ -87,8 +93,9 @@ CMD ["python", "-m", "pytest", "-m", "pdf", "--no-cov", "-p", "no:cacheprovider"
 FROM ${PYTHON_IMAGE} AS runtime
 ARG VERSION=0.0.0-dev
 ARG REVISION=unknown
-# The release's date (YYYY-MM-DD), set by the release pipeline (WP-014c). The pre-upgrade licence
-# check holds it against the licence's maintenance_until; empty in dev images (check skipped).
+# The release's date (YYYY-MM-DD), set by the release pipeline (WP-014c). Written into
+# app/build_info.py below, never an environment variable (an operator could override that, lane
+# C's #833 review): the licence's maintenance_until is held against it. Empty in dev images.
 ARG RELEASE_DATE=
 LABEL org.opencontainers.image.title="supportx-backend" \
       org.opencontainers.image.description="SupportX v2 API and workers. INTERNAL/DEV BUILD - not for customer distribution (Nuitka build required, ADR-009)." \
@@ -100,8 +107,7 @@ LABEL org.opencontainers.image.title="supportx-backend" \
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    SUPPORTX_DISTRIBUTION=internal-dev-only \
-    SUPPORTX_RELEASE_DATE=${RELEASE_DATE}
+    SUPPORTX_DISTRIBUTION=internal-dev-only
 # Debian security fixes published after the base image (e.g. apt CVE-2026-109518), as the web
 # image does with apk: the image gate fails on fixable HIGH/CRITICAL findings.
 RUN apt-get update \
@@ -123,6 +129,11 @@ COPY --chown=root:root deploy/helm/supportx/files/keycloak/password-blacklists/s
 RUN test -f app/shared/labels/resources.json \
  || { echo "resources.json missing: run make generated before building images (D-127)" >&2; exit 1; }
 # Byte-compile at build time: the root filesystem is read-only at run time.
+RUN if [ -n "$RELEASE_DATE" ]; then \
+      printf '%s\n' "$RELEASE_DATE" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' \
+      && sed -i "s/^RELEASE_DATE: str | None = None$/RELEASE_DATE: str | None = \"$RELEASE_DATE\"/" app/build_info.py \
+      && grep -q "^RELEASE_DATE: str | None = \"$RELEASE_DATE\"$" app/build_info.py; \
+    fi
 RUN python -m compileall -q app workers migrations tooling
 USER 10001:10001
 EXPOSE 8000 9464

@@ -1,7 +1,7 @@
 {{- if eq .Values.app.entitlementProvider "licence_file" }}
 {{- $c := dict "root" . "component" "licence-check" -}}
 # The pre-upgrade licence check (architecture.md §13.5; WP-013, WP-014b). A Helm pre-upgrade
-# hook in the NEW release's image (its SUPPORTX_RELEASE_DATE): a release dated after the
+# hook in the NEW release's image (its build-time app/build_info.py): a release dated after the
 # licence's maintenance_until fails here, before any resource changes, and the message names both
 # dates. Recovery: put a renewed licence in the licence Secret, then upgrade again
 # (docs/deployment.md, "Upgrading: the licence check"). No database, network or service account:

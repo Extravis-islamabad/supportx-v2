@@ -263,3 +263,28 @@ def test_maintenance_expired_survives_the_cache_round_trip() -> None:
     again = Entitlement.from_dict(json.loads(json.dumps(expired.to_dict())))
     assert again.maintenance_expired
     assert again.status(NOW).reason is StateReason.MAINTENANCE_EXPIRED
+
+
+def test_the_release_date_is_a_build_constant_never_a_setting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lane C's #833 review: the chart lets an operator set any SUPPORTX_* variable, so the date
+    maintenance_until is held against must not be one."""
+    from app import build_info  # noqa: PLC0415
+    from app.core.config import Settings  # noqa: PLC0415
+    from app.modules import licensing  # noqa: PLC0415
+
+    monkeypatch.setenv("SUPPORTX_RELEASE_DATE", "2020-01-01")
+    assert not hasattr(Settings(), "release_date")
+    assert build_info.release_date() is None  # a source checkout: no build constant
+    path = tmp_path / "licence.json"
+    path.write_bytes(json.dumps({**FIELDS, "maintenance_until": "2020-06-30"}).encode())
+    settings = Settings(entitlement_provider="licence_file", licence_file=path, profile="test")
+    provider = licensing.build_provider(settings, database=None)
+    assert isinstance(provider, LicenceFileProvider)
+    # The env var did not make it read-only; the build constant does.
+    assert provider._release_date is None  # noqa: SLF001 - the value the gate uses
+    monkeypatch.setattr(build_info, "RELEASE_DATE", "2027-07-01")
+    built = licensing.build_provider(settings, database=None)
+    assert isinstance(built, LicenceFileProvider)
+    assert built._release_date == datetime(2027, 7, 1, tzinfo=UTC)  # noqa: SLF001

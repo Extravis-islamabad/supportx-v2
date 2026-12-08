@@ -16,7 +16,6 @@ import ipaddress
 import json
 import re
 import uuid
-from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, Self
@@ -382,10 +381,6 @@ class Settings(BaseSettings):
     # A dev build of the licence core (one that accepts the dev-test key, WP-013) is used only
     # when this says so, and only in the dev and test profiles (refused below); the dev-test
     # public key (base64, raw 32 bytes) goes with it. Release images carry release wheels only.
-    # The running release's date (YYYY-MM-DD), baked into release images (SUPPORTX_RELEASE_DATE,
-    # WP-014c): a licence whose maintenance_until ends before it makes the install read-only
-    # (§13.5). Unset in dev images: then nothing is checked (a warning on a licence-file start).
-    release_date: date | None = None
     licence_allow_dev_core: bool = False
     licence_dev_public_key: str | None = None
     # Per-tenant entitlement cache in Valkey; changes invalidate it at once through the

@@ -1102,7 +1102,7 @@ dashboards (Perses) and traces (Jaeger).
 
 On a licence-file install (`app.entitlementProvider: licence_file`), every `helm upgrade` first
 runs the `<release>-licence-check` Job (a pre-upgrade hook, WP-013) in the **new** release's
-image. It compares the release's date (`SUPPORTX_RELEASE_DATE`, set when the image is built) with
+image. It compares the release's date (fixed when the image is built, in `app/build_info.py`; no setting can change it) with
 the licence's `maintenance_until` (architecture.md §13.5):
 
 - **Within maintenance:** the upgrade goes ahead. The Job prints

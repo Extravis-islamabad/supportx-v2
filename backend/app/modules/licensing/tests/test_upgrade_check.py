@@ -1,12 +1,14 @@
 """The pre-upgrade licence check (WP-013 condition 2): pass, fail and no licence file."""
 
 import json
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 from app.modules.licensing.tests.test_onprem import FakeCore
-from app.modules.licensing.upgrade_check import run
+from app.modules.licensing.upgrade_check import Outcome
+from app.modules.licensing.upgrade_check import run as run_check
 
 FIELDS = {
     "licence_id": "LIC-1",
@@ -16,6 +18,14 @@ FIELDS = {
     "expires_at": "2028-01-09",
     "maintenance_until": "2027-06-30",
 }
+
+
+def run(found: dict[str, str], core: FakeCore | None) -> Outcome:
+    """The check with the build's release date given as these tests' SUPPORTX_RELEASE_DATE key
+    (a test-only stand-in: the real hook reads app.build_info, never the environment)."""
+    found = dict(found)
+    release = found.pop("SUPPORTX_RELEASE_DATE", None)
+    return run_check(found, core, date.fromisoformat(release) if release else None)
 
 
 def licence(tmp_path: Path, **fields: object) -> str:
@@ -89,3 +99,12 @@ def test_the_dev_core_is_honoured_in_dev_and_test_only(tmp_path: Path) -> None:
         {**env(tmp_path, "2027-07-01"), **dev_core, "SUPPORTX_PROFILE": "dev"}, FakeCore("dev")
     )
     assert not dev.allowed  # a dev core verified it, and the date is past maintenance
+
+
+def test_the_environment_cannot_move_the_release_date(tmp_path: Path) -> None:
+    """Lane C's #833 review: an operator's SUPPORTX_RELEASE_DATE (the chart's app.extraEnv)
+    changes nothing; only the image's build constant counts."""
+    found = {**env(tmp_path, None), "SUPPORTX_RELEASE_DATE": "2020-01-01"}
+    assert "dev build" in run_check(found, FakeCore(), None).message  # ignored, not 2020
+    past = run_check(found, FakeCore(), date(2027, 7, 1))
+    assert not past.allowed  # the build's date decides

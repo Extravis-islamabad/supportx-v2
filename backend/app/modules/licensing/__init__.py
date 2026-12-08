@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.build_info import release_date
 from app.core.authorization import AUTHORIZER_STATE, Authorizer, PermissionSpec
 from app.core.entitlements import ENTITLEMENT_GATE_STATE
 from app.core.errors import ServiceUnavailable
@@ -107,12 +108,17 @@ def build_provider(settings: "Settings", database: "Database | None") -> Entitle
             ),
             # WP-013 S2b: the fingerprint, installation binding and clock check replace this.
             installation=NoInstallationCheck(),
-            # §13.5 at run time: a release dated after maintenance_until is read-only.
-            release_date=None
-            if settings.release_date is None
-            else datetime.combine(settings.release_date, time.min, tzinfo=UTC),
+            # §13.5 at run time: a release dated after maintenance_until is read-only. The date
+            # is the image's build constant, never a setting an operator could override.
+            release_date=_release_day(),
         )
     return None if database is None else SubscriptionProvider(database)
+
+
+def _release_day() -> datetime | None:
+    """The start (UTC) of this build's release date, or None in a dev build."""
+    day = release_date()
+    return None if day is None else datetime.combine(day, time.min, tzinfo=UTC)
 
 
 def validate_registry(registry: ModuleRegistry) -> dict[LimitKey, UsageCounter]:
@@ -153,7 +159,7 @@ def _build_service(
     if provider is None:
         log.warning("entitlements_unavailable", reason="no_database")
         return None
-    if isinstance(provider, LicenceFileProvider) and settings.release_date is None:
+    if isinstance(provider, LicenceFileProvider) and release_date() is None:
         # Release images carry their date (WP-014c); without it maintenance_until is not held.
         log.warning("licence_release_date_unknown")
     if isinstance(provider, LicenceFileProvider) and provider.refusal is not None:
