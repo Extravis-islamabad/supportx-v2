@@ -1,0 +1,15 @@
+# The licence core wheels this repository installs (WP-013, ADR-057). Built and published by the
+# private Extravis-islamabad/supportx-licence-core repository (release.yml on a tag); their
+# SHA-256 here, changed only by a reviewed PR, is the integrity check (no attestation: the plan
+# has none for private repositories). The `licence-core` CI job and the release pipeline
+# (WP-014c) download these files and refuse any whose hash differs.
+version = "0.1.0"
+tag = "v0.1.0"
+repository = "Extravis-islamabad/supportx-licence-core"
+
+[wheels]
+"supportx_licence-0.1.0-cp312-abi3-manylinux_2_28_x86_64.whl" = "0fe9a471281ac1e0d67308defa95d7dc3bbb55f4a98776cda2b55f668c0eb681"
+"supportx_licence-0.1.0-cp312-abi3-manylinux_2_28_aarch64.whl" = "dedced371382ea91bd62fae87f945ed9179e6dddd973065a2be72bca659abe04"
+
+[stub]
+"supportx_licence.pyi" = "e93b4cc9b18a4f79a0fff6af1f442972670d2ec903caf237bf3e42d640f950c1"

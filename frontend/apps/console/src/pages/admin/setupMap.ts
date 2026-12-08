@@ -231,6 +231,12 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     permission: 'notifications.manage',
   },
   {
+    key: 'notification-templates',
+    group: 'channels',
+    labelKey: 'nav.admin_notification_templates',
+    permission: 'notifications.manage',
+  },
+  {
     key: 'integrations',
     group: 'channels',
     labelKey: 'nav.admin_integrations',

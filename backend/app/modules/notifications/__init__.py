@@ -13,6 +13,7 @@ to: approval replies, WP-047a S4); otherwise they use the port.
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
 from app.modules.notifications.api.routes import router
+from app.modules.notifications.api.template_routes import router as template_router
 from app.modules.notifications.events import EVENTS
 from app.modules.notifications.service import licence_warnings, mail_summary, person_data
 from app.modules.notifications.service.admin import MANAGE
@@ -33,7 +34,7 @@ person_data.register()
 
 module = ModuleSpec(
     name="notifications",
-    routers=[router],
+    routers=[router, template_router],
     events=EVENTS,
     # Tenant admins hold every permission; the rules screen is theirs (and custom roles').
     permissions=(PermissionSpec(MANAGE),),

@@ -5,9 +5,9 @@ only; nothing else in the app knows which is active.
 
 - `SubscriptionProvider`: the tenant's plan row in `tenant_subscriptions` (architecture.md §13.8;
   the control plane's data, cached per cell).
-- `LicenceFileProvider`: one licence document for the whole installation (§13.2-13.5). Unsigned
-  dev licences are accepted only in the dev and test profiles; WP-013 replaces the verifier and
-  installation check with the Rust licence core.
+- `LicenceFileProvider`: one licence document for the whole installation (§13.2-13.5), verified
+  by the licence core (infra/onprem.py, WP-013). Unsigned dev licences are accepted only in the
+  dev and test profiles. A refused licence makes the installation read-only (D-212).
 - `StaticProvider`: fixed entitlements per tenant, for tests.
 """
 
@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
+from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.licensing.domain.catalogue import Edition, Feature, LimitKey
 from app.modules.licensing.domain.entitlement import Entitlement, Term
@@ -30,9 +31,11 @@ from app.modules.licensing.domain.licence import (
     parse_licence,
 )
 from app.modules.licensing.infra.models import TenantSubscription
+from app.modules.licensing.infra.onprem import CORE_ERROR, CORE_MISSING, is_unsigned
 from app.modules.licensing.service.ports import InstallationCheck, LicenceVerifier
 
 Clock = Callable[[], datetime]
+log = get_logger(__name__)
 
 
 def _utcnow() -> datetime:
@@ -82,35 +85,23 @@ class SubscriptionProvider:
 
 
 class DevLicenceVerifier:
-    """Accepts unsigned licences in dev/test only. Signed licences cannot be verified yet.
-
-    TODO(WP-013): replace with the licence-core verifier (Ed25519 over
-    `LicenceDocument.signed_payload`, public key compiled into the binary, §13.2 step 5).
-    """
+    """Unsigned licences only, for tests that need no licence core (dev and test profiles)."""
 
     def __init__(self, *, allow_unsigned: bool) -> None:
         self._allow_unsigned = allow_unsigned
 
-    def verify(self, document: LicenceDocument) -> None:
-        """Unsigned + dev/test profile: accepted. Anything else: rejected."""
-        if document.signature is None:
-            if not self._allow_unsigned:
-                raise LicenceRejectedError(
-                    reason="licence_unsigned",
-                    detail="unsigned licences are accepted in dev/test only",
-                )
-            return
-        raise LicenceRejectedError(
-            reason="signature_verification_unavailable",
-            detail="signed licences need the licence core (WP-013)",
-        )
+    def verify(self, raw: bytes) -> bytes:
+        """Unsigned + allowed: the file itself. Anything else: refused."""
+        if self._allow_unsigned and is_unsigned(raw):
+            return raw
+        raise LicenceRejectedError(reason=CORE_MISSING, detail="no licence core in this verifier")
 
 
 class NoInstallationCheck:
     """Binding check that always holds.
 
-    TODO(WP-013): hardware fingerprint v1 (3 of 5 components, §13.4), installation ID binding and
-    the signed "last seen" clock-rollback check (§13.5), re-run every 15 minutes.
+    TODO(WP-013 S2b): hardware fingerprint v1 (3 of 5 components, §13.4), installation ID
+    binding and the signed "last seen" clock-rollback check (§13.5), re-run every 15 minutes.
     """
 
     def degraded_since(self, document: LicenceDocument, now: datetime) -> datetime | None:
@@ -122,8 +113,9 @@ class NoInstallationCheck:
 class LicenceFileProvider:
     """The installation's licence file, read and verified when the service starts.
 
-    A rejected licence raises LicenceRejectedError from the constructor, which stops startup:
-    "Signature invalid → service refuses to start and logs the reason" (§13.6).
+    A refused licence never stops the service (D-212, overriding §13.6's "refuses to start"):
+    `refusal` holds the stable reason, every tenant is read-only (`Entitlement.refused_licence`),
+    and the licensing module logs it, writes a system log entry and reports it on /ready.
     """
 
     cacheable = False  # already in memory; every tenant of the installation shares it
@@ -135,29 +127,37 @@ class LicenceFileProvider:
         verifier: LicenceVerifier,
         installation: InstallationCheck,
         clock: Clock = _utcnow,
+        release_date: datetime | None = None,
     ) -> None:
+        self._release_date = release_date
         self._path = path
         self._verifier = verifier
         self._installation = installation
         self._clock = clock
-        self.document = self._read()
+        self.document: LicenceDocument | None = None
+        self.refusal: str | None = None
+        self.reload()
 
     def _read(self) -> LicenceDocument:
         try:
             raw = self._path.read_bytes()
         except OSError as exc:
             raise LicenceRejectedError(reason="licence_unreadable", detail=str(self._path)) from exc
-        document = parse_licence(raw)
-        self._verifier.verify(document)
-        return document
+        return parse_licence(self._verifier.verify(raw))
 
     def reload(self) -> None:
-        """Re-read and re-verify the file.
+        """Re-read and re-verify the file; a refusal makes the installation read-only.
 
-        TODO(WP-013): call this every 15 minutes (§13.5) and after a licence import (§13.2), and
-        record `licensing.entitlement.changed` (source "licence") when the result changed.
+        TODO(WP-013 S2b): call this every 15 minutes (§13.5) and after a licence import (§13.2),
+        and record `licensing.entitlement.changed` (source "licence") when the result changed.
         """
-        self.document = self._read()
+        try:
+            self.document, self.refusal = self._read(), None
+        except LicenceRejectedError as exc:
+            self.document, self.refusal = None, exc.reason
+        except Exception as exc:  # noqa: BLE001 - D-212: no core failure may stop the start
+            log.error("licence_core_error", error=type(exc).__name__)  # noqa: TRY400 - no trace
+            self.document, self.refusal = None, CORE_ERROR
 
     async def load(self, tenant_id: uuid.UUID, session: AsyncSession | None = None) -> Entitlement:
         """The installation licence, with the grace clock started by a failing binding check."""
@@ -165,7 +165,12 @@ class LicenceFileProvider:
             tenant_id,
             session,
         )  # one licence per installation (see entitlements.md, "Limits on-prem")
+        if self.document is None:
+            return Entitlement.refused_licence()
         entitlement = self.document.entitlement
+        if self._release_date is not None and not entitlement.upgrade_allowed(self._release_date):
+            # §13.5 at run time, not only in the pre-upgrade hook (lane C's #833 review).
+            entitlement = replace(entitlement, maintenance_expired=True)
         since = self._installation.degraded_since(self.document, self._clock())
         return entitlement if since is None else replace(entitlement, degraded_since=since)
 

@@ -1023,6 +1023,7 @@ export const ur: LabelResource = {
   'failure_reason.backlog': 'واقعات بہت دیر سے انتظار میں ہیں',
   'failure_reason.disconnected': 'ڈیٹا بیس یا میسج بس تک رسائی نہیں',
   'failure_reason.error': 'خرابی',
+  'failure_reason.licence_refused': 'لائسنس کی تصدیق نہیں ہوئی: صرف پڑھنے کے لیے',
   'failure_reason.not_running': 'نہیں چل رہا',
   'failure_reason.stale_heartbeat': 'حال ہی میں کوئی سگنل نہیں ملا',
   'failure_reason.stale_signatures': 'وائرس کی شناختی فہرست پرانی ہے',

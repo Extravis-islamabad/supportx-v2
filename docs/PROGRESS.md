@@ -384,7 +384,7 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - **Built (D-032..D-034, ADR-024):** module `announcements` (not a sandbox: a real, low-risk
   feature), template checklist in `docs/architecture/module-template.md`.
 
-### [ ] WP-013 — Licence core prototype (Rust)
+### [~] WP-013 — Licence core prototype (Rust) (S1 + S2a built 2026-12-08; S2b next, migration 0238)
 - **Goal:** De-risk ADR-009 early.
 - **Scope:** `licence-core/` Rust crate: Ed25519 signature verify of the §13.3 licence JSON,
   fingerprint v1 (Linux sources in §13.4, 3-of-5 match), clock-rollback check; PyO3 bindings; an
@@ -395,6 +395,24 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - **Checklist (product owner, 2026-11-04):** re-enable the pre-upgrade licence check. WP-014b's
   pre-upgrade Job reports "no licence file: check skipped" until the licence core exists (plan
   decision 4); WP-013 must turn that check on, and isn't done until it does.
+- [x] **S1 (private repo `supportx-licence-core`, v0.1.0, 2026-12-08; lane C approved PR #1):**
+  Ed25519 verify over canonical JSON (byte-identical to `signed_payload`), `prod-2026` compiled
+  in, dev-test only in `dev-keys` builds with a run-time key; fingerprint v1 (2 changed pass, 3
+  fail); signed last-seen clock check with `activated` (`clock_missing`); active, grace or
+  read-only; `supportx_licence` wheel + `.pyi`; `sign-dev`; `licence-sign` (Haider's machine
+  only). No private key of any kind committed (coordinator, 2026-12-08).
+- [~] **S2a (this repo, ADR-057, D-212):** `licensing/infra/onprem.py` verifier; a refused
+  licence is read-only, never a refusal to start (banner, per-tenant system log at each start,
+  `/ready` warning, reason code only); dev core behind `licence_allow_dev_core` (dev/test only);
+  fake of the stub for public CI; `deploy/licence-core.lock` (v0.1.0 SHA-256s); the
+  `licence core` CI job (merge queue and main, `licence-build` environment; not required until it
+  has passed once); **the pre-upgrade licence check built** (Helm pre-upgrade hook,
+  `app.modules.licensing.upgrade_check`, docs/deployment.md "Upgrading: the licence check").
+- [ ] **S2b (migration 0238, lane C blocks the keystore):** installation row and keystore file
+  (permissions, backup and restore, loss → re-bind, never lock-out); fingerprint and clock at
+  start and every 15 minutes (`activated` from the audit chain's licence-import entry);
+  `licensing.entitlement.changed` on a change; `product_uuid` is root-only in a pod (an
+  unreadable component never matches; 3 of the other 4 then needed).
 
 ### [x] WP-014 — Deployment part 1: images, Helm chart (dev, single-node), k3d, CI (done 2026-10-24)
 - **Goal:** The same build runs on Kubernetes from day one (§14.3). Plan approved 2026-10-24 with
@@ -601,9 +619,16 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   files have no backup yet (audit gap #1); switching a release over to a restored cluster and
   the event-stream reset are manual and not rehearsed for the sign-off (WP-014b session 2;
   whether R1 needs them is with Haider through the coordinator, lane A's #796 review).
-- [ ] The pre-upgrade licence check in the installer.
+- [x] The pre-upgrade licence check in the installer (WP-013 S2a, 2026-12-08: a Helm pre-upgrade hook).
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
+- [ ] **Release blocker (coordinator, 2026-12-08; from WP-013 S2a's licensing-input sweep, ADR-057):**
+  the on-prem bundle build sets a build-fixed `LICENCE_FILE_REQUIRED` in `app/build_info.py`
+  (unset for SaaS images), so `build_provider` uses the licence file whatever
+  `SUPPORTX_ENTITLEMENT_PROVIDER` says; an operator can no longer switch to `subscription` and
+  write their own plan rows. Test: an on-prem build with `provider=subscription` never reads plan
+  rows and is read-only. The release pipeline also always sets `RELEASE_DATE` (a release image is
+  never a dev build).
 - [x] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
   chart; fixed 2026-12-07, branch `fix/airgap-subchart-images`: the mirror in `images.registry`,
   `global.imageRegistry` and `global.image.registry` alike, refused when they differ; the five
@@ -4153,6 +4178,30 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
   retention 90/180 days, the portal bell (WP-028); call WP-020f's `resolution_notified` when
   `incident.resolved` really reaches the requester (e-mail sent; in-app once the portal exists).
 - Session 2 (the template editor, preview, versions, throttling, group subscriptions, the portal bell) moved to lane A with WP-056 (D-175, 2026-11-18).
+
+### [~] WP-056 — Notifications for Release 1 (lane A from D-175, 2026-12-08; WP-023 session 2)
+
+Trimmed for R1 (coordinator, 2026-12-08). Reviews: lane B blocking (its module and the template
+sandbox); lane C for the console. Plan: the R1 slice of REQ-NTF-003, -011, -012, -013, -026, -028.
+
+- [~] **S1** — templates (REQ-NTF-011, REQ-NTF-013; migration 0239):
+  - a tenant's own template per event and language over the shipped label, with numbered
+    versions, restore (audited, who) and reset; an edit is kept and marked "new default
+    available" when an upgrade improves the shipped one, never overwritten;
+  - a save refuses unknown variables and anything that could reach beyond them (private names,
+    calls, `%` formatting, unsafe filters, include, import, extends and macro blocks); rendering
+    keeps its sandbox;
+  - values reach a template only through `compose`, per recipient, so a field a role withholds
+    never shows (no source offers custom fields; a sealed one cannot be named);
+  - the shared header and footer per language around every e-mail;
+  - Admin › Notification templates: the list, the editor with the variable picker, versions,
+    compare and restore, live.
+- [ ] **S2** — preview and test send (REQ-NTF-012), group subscriptions (REQ-NTF-026), retention
+  jobs for in-app entries (90 days) and the delivery log (180 days) (REQ-NTF-003, -028 AC3).
+- Post-R1 unless Haider decides otherwise: REQ-NTF-022 throttling (the coordinator recommends the
+  bulk-assignment summary, AC1, in R1); "unpicked for N minutes"; NTF-015, -019, -027 and -028's
+  search.
+- Follow-up: an e-mail template as HTML or plain text (REQ-NTF-011): S1 keeps plain text.
 
 ### [x] WP-017 — Tenant branding and domains (lane B; D-027, D-090; ADR-031; built 2026-10-27, 1 session)
 - **Goal:** Each tenant gets its own address and look without a redesign.

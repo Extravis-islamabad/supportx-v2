@@ -353,6 +353,11 @@ ACTIONS: dict[str, Action] = _actions(
     ("cmdb.sync_run_finished", AuditCategory.RECORDS, "cmdb"),
     ("notification.rule_changed", AuditCategory.CONFIGURATION, "notifications"),
     ("notification.rule_reset", AuditCategory.CONFIGURATION, "notifications"),
+    # WP-056 S1: a tenant's own templates and layout (REQ-NTF-011, REQ-NTF-013 AC2).
+    ("notification.template_changed", AuditCategory.CONFIGURATION, "notifications"),
+    ("notification.template_reset", AuditCategory.CONFIGURATION, "notifications"),
+    ("notification.template_restored", AuditCategory.CONFIGURATION, "notifications"),
+    ("notification.layout_changed", AuditCategory.CONFIGURATION, "notifications"),
     ("mailbox.created", AuditCategory.CONFIGURATION, "integrations"),
     ("mailbox.changed", AuditCategory.CONFIGURATION, "integrations"),
     ("mailbox.removed", AuditCategory.CONFIGURATION, "integrations"),

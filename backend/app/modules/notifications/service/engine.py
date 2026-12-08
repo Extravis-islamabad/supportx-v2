@@ -77,6 +77,7 @@ from app.modules.notifications.infra.models import (
     NotificationRule,
 )
 from app.modules.notifications.service import mail_summary
+from app.modules.notifications.service import templates as tenant_templates
 from app.modules.organization import email_branding, site_defaults, users_in_groups
 from app.shared import action_links
 from app.shared.action_links import LinkRequest
@@ -304,6 +305,30 @@ class Message:
     path: str  # the app's own path, for the centre (console for FULL, portal otherwise)
     # WP-047b S2b: the tables in the e-mail body, by marker (laid out only for e-mail).
     tables: Mapping[str, LocalTable] = field(default_factory=dict)
+    # WP-056 S1 (lane B's #835 review): the tenant's parts that failed to render and were sent
+    # as shipped instead ("in_app", "email"); the caller logs them to the system log.
+    fallback_parts: tuple[str, ...] = ()
+
+
+def _render_or_shipped(
+    own_texts: tuple[str, str],
+    shipped: tuple[str, str],
+    values: Mapping[str, object],
+    *,
+    own: bool,
+) -> tuple[Rendered, bool]:
+    """The tenant's texts rendered, or the shipped ones if they fail (lane B's #835 review).
+
+    A tenant template that fails at render (a sandbox refusal, a bad type) never loses the
+    message: the shipped template goes instead, and True says so. The shipped one failing is a
+    product bug and raises as before.
+    """
+    try:
+        return render(*own_texts, values), False
+    except Exception:
+        if not own:
+            raise
+        return render(*shipped, values), True
 
 
 def compose(  # noqa: PLR0913 - the event, the record, the person and their reading of it
@@ -318,8 +343,15 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     offered: frozenset[str] = frozenset(),
     email_links: Mapping[str, str] | None = None,
     own: Mapping[str, VariableValue] | None = None,
+    templates: Mapping[str, str] | None = None,
 ) -> Message:
     """The message in the person's language, from the content they may see (REQ-NTF-010).
+
+    `templates`: the tenant's own texts for this event and language ("subject", "body",
+    "in_app"; WP-056 S1, REQ-NTF-011), each over the shipped label, and its shared "header" and
+    "footer" around the e-mail body (AC4). None: the shipped labels, exactly as before. They
+    render through the same sandbox and reach only `values`, which hold what this reader may
+    see (the save refused any name the event does not offer).
 
     `email_links`: where the recipient's own one-time links go in the e-mail (markers: the mail
     sender makes the links at send, D-132), never in the in-app text; elsewhere a placeholder.
@@ -343,7 +375,20 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     values["recipient.name"] = person.name
     for name in SECRET_VARIABLES & offered:
         values[name] = SECRET_PLACEHOLDER
-    in_app = render(_template(code, "in_app", language), "", values).subject
+    own_texts = templates or {}
+
+    def text(part: str) -> str:
+        return own_texts.get(part) or _template(code, part, language)
+
+    fallback: list[str] = []
+    in_app_text, failed = _render_or_shipped(
+        (text("in_app"), ""),
+        (_template(code, "in_app", language), ""),
+        values,
+        own=bool(own_texts.get("in_app")),
+    )
+    in_app = in_app_text.subject
+    fallback += ["in_app"] if failed else []
     secrets = dict(email_links or {})
     # A table variable goes into the e-mail body as a marker the mail lays out (`_email`);
     # the subject and the in-app text keep its one line ("3 rows").
@@ -354,11 +399,17 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
             spot = marker(len(tables))
             tables[spot] = local_table(value, language)
             marked[name] = spot
-    email = render(
-        _template(code, "subject", language),
-        _template(code, "body", language),
+    body = text("body")
+    header, footer = own_texts.get("header", ""), own_texts.get("footer", "")
+    if header or footer:
+        body = "\n\n".join(part for part in (header, body, footer) if part)
+    email, failed = _render_or_shipped(
+        (text("subject"), body),
+        (_template(code, "subject", language), _template(code, "body", language)),
         {**values, **secrets, **marked},
+        own=any(own_texts.get(part) for part in ("subject", "body", "header", "footer")),
     )
+    fallback += ["email"] if failed else []
     if tables:
         subject = email.subject
         for spot, table in tables.items():
@@ -369,7 +420,7 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     # The in-app centre opens the same place: the console path for FULL readers, else the
     # portal's (lane B review, #178).
     path = context.link if access is RecordAccess.FULL else context.public_link or "/"
-    return Message(language, in_app, email, link, path, tables)
+    return Message(language, in_app, email, link, path, tables, tuple(fallback))
 
 
 # --- delivery --------------------------------------------------------------------------------
@@ -548,6 +599,23 @@ async def _log_refused(session: AsyncSession, refused: MailRefused) -> None:
             params={"reason": refused.code},
         ),
     )
+
+
+async def _template_failed(session: AsyncSession, code: str, parts: Sequence[str]) -> None:
+    """A tenant's template failed at render and the shipped one went instead (lane B, #835).
+
+    Codes only, never the text or a value; coalesced, and it never raises.
+    """
+    for part in parts:
+        await record_system_coalesced(
+            session,
+            SystemLogEntryIn(
+                module="notifications",
+                code=SystemLogCode.NOTIFICATION_TEMPLATE_FAILED,
+                severity=SystemLogSeverity.WARNING,
+                params={"event_code": code, "part": part},
+            ),
+        )
 
 
 def _entry_state(state: DeliveryState, reason: str | None) -> tuple[str, str | None] | None:
@@ -836,6 +904,14 @@ async def notify(  # noqa: C901, PLR0913, PLR0915 - the pipeline of one event, i
         console, portal = brand_urls[language]
         return lambda access: console if access is RecordAccess.FULL else portal
 
+    # WP-056 S1 (lane B): the tenant's own texts, looked up once per language for this event.
+    own_texts: dict[str, dict[str, str] | None] = {}
+
+    async def texts_of(language: Language) -> dict[str, str] | None:
+        if language not in own_texts:
+            own_texts[language] = await tenant_templates.texts_for(session, code, language)
+        return own_texts[language]
+
     count = 0
     for recipient in people:
         person = details.get(recipient.user_id)
@@ -880,8 +956,10 @@ async def notify(  # noqa: C901, PLR0913, PLR0915 - the pipeline of one event, i
                 origin=await origin_for(language),
                 offered=frozenset(v.name for v in (*source.variables, *event.variables)),
                 own=await _recipient_variables(session, source, context, recipient.user_id, access),
+                templates=await texts_of(language),
             )
             message = message or writer()
+            await _template_failed(session, code, message.fallback_parts)
             if channel is NotificationChannel.IN_APP:
                 await _in_app(session, target, message)
             else:
