@@ -740,13 +740,24 @@ export function useAssetRelations() {
       id: string;
       version: number;
       holder: { kind: 'user' | 'department' | 'asset'; id: string } | null;
+      /** Taking back only (REQ-AST-015 AC2): an in-stock or in-repair state picked instead of
+       * the automatic one, with the move's reason where it asks for one. */
+      then?: { stateId: string; reason?: string };
     }) =>
       input.holder === null
-        ? call(
-            api.DELETE('/api/v1/assets/{asset_id}/holder', {
-              params: { header: ifMatch(input.version), path: { asset_id: input.id } },
-            }),
-          )
+        ? input.then === undefined
+          ? call(
+              api.DELETE('/api/v1/assets/{asset_id}/holder', {
+                params: { header: ifMatch(input.version), path: { asset_id: input.id } },
+              }),
+            )
+          : // The reason is free text: in the body, never the URL (lane C's #821 review).
+            call(
+              api.POST('/api/v1/assets/{asset_id}/holder/take-back', {
+                params: { header: ifMatch(input.version), path: { asset_id: input.id } },
+                body: { then_state_id: input.then.stateId, reason: input.then.reason ?? null },
+              }),
+            )
         : call(
             api.PUT('/api/v1/assets/{asset_id}/holder', {
               params: { header: ifMatch(input.version), path: { asset_id: input.id } },

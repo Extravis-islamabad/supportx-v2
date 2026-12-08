@@ -1,11 +1,13 @@
 import {
   Alert,
   Card,
+  Checkbox,
   Flex,
   Form,
+  Input,
   List,
   Modal,
-  Popconfirm,
+  Radio,
   Segmented,
   Select,
   Space,
@@ -19,17 +21,28 @@ import {
   useAssetComponents,
   useAssetHoldings,
   useAssetLinks,
+  useAssetMoves,
   useAssetRecord,
   useAssetRecords,
   useAssetRelations,
+  useAssetStates,
   useStructure,
   useUser,
   type AssetLinkKind,
   type AssetRecord,
 } from '@supportx/api-client';
-import { EmptyText, reportError, useDateTime, useLabel, WriteButton } from '@supportx/ui';
+import {
+  EmptyText,
+  lengthLimit,
+  reportError,
+  useAppearance,
+  useDateTime,
+  useLabel,
+  WriteButton,
+} from '@supportx/ui';
 
 import { useDebounced } from '../../useDebounced';
+import { nameOf } from '../admin/assets/shared';
 import { DepartmentPicker, UserPicker } from '../incidents/pickers';
 import { okFooter } from './dialogOk';
 
@@ -116,12 +129,19 @@ function HolderDialog({
 }) {
   const t = useLabel();
   const { setHolder } = useAssetRelations();
+  const states = useAssetStates(open);
   const [kind, setKind] = useState<HolderKind>('user');
   const [target, setTarget] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [repairOk, setRepairOk] = useState(false);
+  // REQ-AST-015 AC3: giving an asset in repair to a person or department asks first, and its
+  // state stays in repair (the server never moves it; fitting it into an asset moves nothing).
+  const inRepair =
+    kind !== 'asset' && states.data?.find((s) => s.id === asset.state_id)?.category === 'in_repair';
   const close = () => {
     setTarget(null);
     setProblem(null);
+    setRepairOk(false);
     onClose();
   };
   return (
@@ -133,7 +153,12 @@ function HolderDialog({
       footer={okFooter({
         okText: t('assets.holder.give'),
         loading: setHolder.isPending,
-        whyDisabled: target === null ? t('assets.holder.who_needed') : undefined,
+        whyDisabled:
+          target === null
+            ? t('assets.holder.who_needed')
+            : inRepair && !repairOk
+              ? t('assets.holder.in_repair_confirm_needed')
+              : undefined,
         onOk: () => {
           if (target === null) return;
           setHolder.mutate(
@@ -195,7 +220,145 @@ function HolderDialog({
             />
           )}
         </Form.Item>
+        {inRepair && (
+          <Alert
+            type="warning"
+            showIcon
+            message={t('assets.holder.in_repair_warning')}
+            description={
+              <Checkbox
+                checked={repairOk}
+                onChange={(event) => {
+                  setRepairOk(event.target.checked);
+                }}
+                data-testid="asset-holder-in-repair-ok"
+              >
+                {t('assets.holder.in_repair_confirm')}
+              </Checkbox>
+            }
+            data-testid="asset-holder-in-repair"
+          />
+        )}
       </Form>
+    </Modal>
+  );
+}
+
+const REASON_MAX = 1000; // the server's moves.REASON_MAX
+
+/**
+ * Take the asset back from its holder (REQ-AST-015 AC2): it goes back in stock on its own, unless
+ * the person picks an in-repair state its life cycle allows from here. That pick is their own
+ * move (with a reason where the move asks for one), so the server refuses it as any move.
+ */
+function TakeBackDialog({
+  asset,
+  open,
+  onClose,
+}: {
+  asset: AssetRecord;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const t = useLabel();
+  const { locale } = useAppearance();
+  const { setHolder } = useAssetRelations();
+  const states = useAssetStates(open);
+  const moves = useAssetMoves(open ? asset.id : undefined);
+  const [then, setThen] = useState<string>('auto');
+  const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const repairMoves = (moves.data ?? []).filter(
+    (m) => m.allowed && states.data?.find((s) => s.id === m.to_state_id)?.category === 'in_repair',
+  );
+  const chosen = repairMoves.find((m) => m.to_state_id === then);
+  const reasonMissing = chosen?.reason_required === true && reason.trim() === '';
+  const close = () => {
+    setThen('auto');
+    setReason('');
+    setProblem(null);
+    onClose();
+  };
+  return (
+    <Modal
+      open={open}
+      title={t('assets.holder.take_back_title', { name: asset.name })}
+      cancelText={t('actions.cancel')}
+      onCancel={close}
+      footer={okFooter({
+        okText: t('assets.holder.take_back'),
+        loading: setHolder.isPending,
+        whyDisabled: reasonMissing ? t('assets.move.reason_needed') : undefined,
+        testId: 'asset-holder-clear-confirm',
+        onOk: () => {
+          setProblem(null);
+          setHolder.mutate(
+            {
+              id: asset.id,
+              version: asset.version,
+              holder: null,
+              then:
+                chosen === undefined
+                  ? undefined
+                  : {
+                      stateId: chosen.to_state_id,
+                      reason: reason.trim() === '' ? undefined : reason.trim(),
+                    },
+            },
+            {
+              onSuccess: close,
+              onError: (error) => {
+                setProblem(problemText(t, error));
+              },
+            },
+          );
+        },
+      })}
+      destroyOnHidden
+      data-testid="asset-take-back-dialog"
+    >
+      {problem !== null && (
+        <Alert type="error" showIcon message={problem} style={{ marginBottom: 12 }} />
+      )}
+      <Typography.Paragraph>{t('assets.holder.take_back_confirm')}</Typography.Paragraph>
+      {repairMoves.length > 0 && (
+        <Form layout="vertical" component="div">
+          <Form.Item label={t('assets.holder.take_back_then')}>
+            <Radio.Group
+              value={then}
+              onChange={(event) => {
+                setThen(String(event.target.value));
+              }}
+              data-testid="asset-take-back-then"
+            >
+              <Space direction="vertical">
+                <Radio value="auto">{t('assets.holder.take_back_auto')}</Radio>
+                {repairMoves.map((m) => {
+                  const state = states.data?.find((s) => s.id === m.to_state_id);
+                  return (
+                    <Radio key={m.to_state_id} value={m.to_state_id}>
+                      {state === undefined ? '' : nameOf(state.names, locale)}
+                    </Radio>
+                  );
+                })}
+              </Space>
+            </Radio.Group>
+          </Form.Item>
+          {chosen !== undefined && (
+            <Form.Item label={t('assets.move.reason')} required={chosen.reason_required}>
+              <Input.TextArea
+                value={reason}
+                onChange={(event) => {
+                  setReason(event.target.value);
+                }}
+                rows={2}
+                count={lengthLimit(REASON_MAX)}
+                data-testid="asset-take-back-reason"
+              />
+            </Form.Item>
+          )}
+        </Form>
+      )}
     </Modal>
   );
 }
@@ -360,7 +523,7 @@ export function AssetRelations({
   const links = useAssetLinks(asset.id);
   const components = useAssetComponents(asset.id);
   const { setHolder, removeLink } = useAssetRelations();
-  const [dialog, setDialog] = useState<'holder' | 'link' | 'part'>();
+  const [dialog, setDialog] = useState<'holder' | 'take_back' | 'link' | 'part'>();
   const componentRows = useMemo(() => components.data?.items ?? [], [components.data]);
   return (
     <Flex vertical gap={16}>
@@ -378,23 +541,17 @@ export function AssetRelations({
                 {t('assets.holder.give')}
               </WriteButton>
               {holdings.data?.some((h) => h.ended_at === null) === true && (
-                // Taking back ends the holding, so it asks first (lane C's #307 review).
-                <Popconfirm
-                  title={t('assets.holder.take_back_confirm')}
-                  okText={t('assets.holder.take_back')}
-                  cancelText={t('actions.cancel')}
-                  okButtonProps={{ 'data-testid': 'asset-holder-clear-confirm' }}
-                  onConfirm={() => {
-                    setHolder.mutate(
-                      { id: asset.id, version: asset.version, holder: null },
-                      { onError: reportError },
-                    );
+                // Taking back ends the holding, so it asks first (lane C's #307 review), and
+                // offers repair instead of stock (REQ-AST-015 AC2).
+                <WriteButton
+                  loading={setHolder.isPending}
+                  onClick={() => {
+                    setDialog('take_back');
                   }}
+                  data-testid="asset-holder-clear"
                 >
-                  <WriteButton loading={setHolder.isPending} data-testid="asset-holder-clear">
-                    {t('assets.holder.take_back')}
-                  </WriteButton>
-                </Popconfirm>
+                  {t('assets.holder.take_back')}
+                </WriteButton>
               )}
             </Space>
           )
@@ -543,6 +700,13 @@ export function AssetRelations({
       <HolderDialog
         asset={asset}
         open={dialog === 'holder'}
+        onClose={() => {
+          setDialog(undefined);
+        }}
+      />
+      <TakeBackDialog
+        asset={asset}
+        open={dialog === 'take_back'}
         onClose={() => {
           setDialog(undefined);
         }}

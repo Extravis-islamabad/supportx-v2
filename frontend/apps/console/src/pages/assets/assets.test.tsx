@@ -1116,6 +1116,113 @@ describe('console: assets polish (QA10-P4-38, P4-39; #307 review)', () => {
     });
     const [sent] = fake.find('DELETE', `/api/v1/assets/${asset.id}/holder`);
     expect(sent?.headers.get('If-Match')).toBe('"3"');
+    expect(sent?.url.toString()).not.toContain('then_state_id'); // back in stock on its own
+  });
+
+  it('REQ-AST-015 AC2: taking back may send it to repair instead, with the move’s reason', async () => {
+    const holder = '01900000-0000-7000-8000-0000000000b1';
+    const inUse: AssetState = {
+      ...state,
+      id: '01900000-0000-7000-8000-00000000a004',
+      code: 'in_use',
+      names: { en: 'In use' },
+      category: 'in_use',
+    };
+    const repair: AssetState = {
+      ...state,
+      id: '01900000-0000-7000-8000-00000000a002',
+      code: 'in_repair',
+      names: { en: 'In repair' },
+      category: 'in_repair',
+      reason_required: true,
+    };
+    window.history.pushState({}, '', `/assets/${asset.id}?tab=relations`);
+    const fake = assetsApi({
+      'GET /api/v1/assets/states': { body: [state, inUse, repair] },
+      [`GET /api/v1/assets/${asset.id}`]: {
+        body: { ...asset, state_id: inUse.id, owner_user_id: holder },
+        headers: { ETag: '"3"' },
+      },
+      [`GET /api/v1/users/${holder}`]: { body: { id: holder, display_name: 'Rana Requester' } },
+      [`GET /api/v1/assets/${asset.id}/holdings`]: {
+        body: [
+          {
+            asset_id: asset.id,
+            holder_kind: 'user',
+            holder_id: holder,
+            started_at: '2026-11-01T09:00:00Z',
+            ended_at: null,
+            source: 'ui',
+            assigned_by: null,
+          },
+        ],
+      },
+      [`GET /api/v1/assets/${asset.id}/links`]: { body: [] },
+      [`GET /api/v1/assets/${asset.id}/moves`]: {
+        body: [
+          { to_state_id: state.id, reason_required: false, required_fields: [], allowed: true },
+          { to_state_id: repair.id, reason_required: true, required_fields: [], allowed: true },
+        ],
+      },
+      [`POST /api/v1/assets/${asset.id}/holder/take-back`]: {
+        body: { ...asset, state_id: repair.id, version: 5 },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('asset-holder-clear'));
+    const dialog = await screen.findByTestId('asset-take-back-dialog');
+    // Only in-repair moves are offered beside the automatic "back in stock".
+    fireEvent.click(await within(dialog).findByText('In repair'));
+    expect(within(dialog).getByText('Back in stock')).toBeTruthy();
+    // The move asks for a reason: the button says why until there is one.
+    expect(screen.getByTestId<HTMLButtonElement>('asset-holder-clear-confirm').disabled).toBe(true);
+    fireEvent.change(within(dialog).getByTestId('asset-take-back-reason'), {
+      target: { value: 'Screen cracked' },
+    });
+    fireEvent.click(screen.getByTestId('asset-holder-clear-confirm'));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/assets/${asset.id}/holder/take-back`)).toHaveLength(1);
+    });
+    const [sent] = fake.find('POST', `/api/v1/assets/${asset.id}/holder/take-back`);
+    // The free-text reason goes in the body, never the URL (logs, history: lane C's review).
+    expect(sent?.body).toEqual({ then_state_id: repair.id, reason: 'Screen cracked' });
+    expect(sent?.url.toString()).not.toContain('Screen');
+    expect(sent?.headers.get('If-Match')).toBe('"3"');
+    expect(fake.find('DELETE', `/api/v1/assets/${asset.id}/holder`)).toHaveLength(0);
+  });
+
+  it('REQ-AST-015 AC3: giving an asset in repair asks first, and says it stays in repair', async () => {
+    const repair: AssetState = {
+      ...state,
+      id: '01900000-0000-7000-8000-00000000a002',
+      code: 'in_repair',
+      names: { en: 'In repair' },
+      category: 'in_repair',
+    };
+    window.history.pushState({}, '', `/assets/${asset.id}?tab=relations`);
+    const fake = assetsApi({
+      'GET /api/v1/assets/states': { body: [state, repair] },
+      [`GET /api/v1/assets/${asset.id}`]: {
+        body: { ...asset, state_id: repair.id },
+        headers: { ETag: '"3"' },
+      },
+      [`GET /api/v1/assets/${asset.id}/holdings`]: { body: [] },
+      [`GET /api/v1/assets/${asset.id}/links`]: { body: [] },
+    });
+    restore = fake.restore;
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('asset-holder-open'));
+    const dialog = await screen.findByTestId('asset-holder-dialog');
+    const warning = await within(dialog).findByTestId('asset-holder-in-repair');
+    expect(warning.textContent).toContain('leaves it in repair');
+    fireEvent.click(within(dialog).getByTestId('asset-holder-in-repair-ok'));
+    expect(within(dialog).getByTestId<HTMLInputElement>('asset-holder-in-repair-ok').checked).toBe(
+      true,
+    );
+    // Fitting it into another asset moves nothing, so it asks nothing there.
+    fireEvent.click(within(dialog).getByText('Fitted to an asset'));
+    expect(within(dialog).queryByTestId('asset-holder-in-repair')).toBeNull();
   });
 
   it('the group name shows the server limit once it is passed', async () => {
