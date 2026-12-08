@@ -273,6 +273,10 @@ jobs:
                 n="${c#*=}"; name="${c%%=*}"
                 if [ "${n:-0}" -gt 0 ] 2>/dev/null; then
                   echo "== previous $pod/$name ($n restarts)"
+                  # Why it stopped (OOMKilled, Error, a probe's kill) and when: a container
+                  # killed outright logs nothing about it itself (the 12-07 and 12-08 nightly
+                  # PostgreSQL restarts left no reason in the log).
+                  kubectl -n supportx get pod "$pod" -o jsonpath="{range .status.containerStatuses[?(@.name=='$name')]}last: {.lastState.terminated.reason} exit={.lastState.terminated.exitCode} finished={.lastState.terminated.finishedAt}{'\n'}{end}" || true
                   kubectl -n supportx logs "$pod" -c "$name" --previous --tail=80 || true
                 fi
               done
@@ -282,6 +286,8 @@ jobs:
           done
           kubectl -n supportx logs -l app.kubernetes.io/component=migrate --tail=100 || true
           kubectl -n supportx get events --sort-by=.lastTimestamp | tail -n 50 || true
+          # Every namespace: an OOM kill or an eviction shows even when the container state rolls over.
+          kubectl get events -A --sort-by=.lastTimestamp | tail -n 100 || true
 
   ha-smoke:
     # WP-014b, ADR-038: the HA profile (values-ha.yaml with small requests, values-ha-ci.yaml) on a
@@ -396,6 +402,10 @@ jobs:
                 n="${c#*=}"; name="${c%%=*}"
                 if [ "${n:-0}" -gt 0 ] 2>/dev/null; then
                   echo "== previous $pod/$name ($n restarts)"
+                  # Why it stopped (OOMKilled, Error, a probe's kill) and when: a container
+                  # killed outright logs nothing about it itself (the 12-07 and 12-08 nightly
+                  # PostgreSQL restarts left no reason in the log).
+                  kubectl -n supportx get pod "$pod" -o jsonpath="{range .status.containerStatuses[?(@.name=='$name')]}last: {.lastState.terminated.reason} exit={.lastState.terminated.exitCode} finished={.lastState.terminated.finishedAt}{'\n'}{end}" || true
                   kubectl -n supportx logs "$pod" -c "$name" --previous --tail=80 || true
                 fi
               done
@@ -451,6 +461,8 @@ jobs:
           echo "== failover in the operator log"; kubectl -n cnpg-system logs -l app.kubernetes.io/name=cloudnative-pg --since=15m --prefix | grep -iE "failover|promot|primary|lease|plugin|deadline|unavailable" | tail -n 60 || true
           kubectl -n supportx describe clusters.postgresql.cnpg.io | tail -n 60 || true
           kubectl -n supportx get events --sort-by=.lastTimestamp | tail -n 50 || true
+          # Every namespace: an OOM kill or an eviction shows even when the container state rolls over.
+          kubectl get events -A --sort-by=.lastTimestamp | tail -n 100 || true
 
   e2e:
     name: Playwright on k3d (nightly)
