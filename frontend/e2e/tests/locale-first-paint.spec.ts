@@ -13,11 +13,20 @@ async function firstText(page: Page, url: string) {
     window.localStorage.setItem('supportx.locale', 'ar');
     const seen: { dir: string; lang: string; text: string }[] = [];
     (window as unknown as { __firstText: typeof seen }).__firstText = seen;
+    // The loading splash's brand word ("SupportX", Latin in every language) is not UI text: the
+    // first text recorded is the app's own. <html dir lang> is checked from the splash on too.
+    const splashDirs: { dir: string; lang: string }[] = [];
+    (window as unknown as { __splash: typeof splashDirs }).__splash = splashDirs;
     new MutationObserver(() => {
-      const text = document.body.innerText.trim();
-      if (seen.length === 0 && text !== '') {
-        seen.push({ dir: document.documentElement.dir, lang: document.documentElement.lang, text });
+      const root = document.documentElement;
+      if (document.getElementById('sx-splash') !== null && splashDirs.length === 0) {
+        splashDirs.push({ dir: root.dir, lang: root.lang });
       }
+      const app = document.getElementById('root');
+      const clone = app?.cloneNode(true) as HTMLElement | undefined;
+      clone?.querySelector('#sx-splash')?.remove();
+      const text = clone?.textContent.trim() ?? '';
+      if (seen.length === 0 && text !== '') seen.push({ dir: root.dir, lang: root.lang, text });
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
   await page.goto(url);
@@ -31,7 +40,10 @@ async function firstText(page: Page, url: string) {
       (window as unknown as { __firstText: { dir: string; lang: string; text: string }[] })
         .__firstText,
   );
-  return first;
+  const [splash] = await page.evaluate(
+    () => (window as unknown as { __splash: { dir: string; lang: string }[] }).__splash,
+  );
+  return { first, splash };
 }
 
 for (const [app, url] of [
@@ -41,7 +53,9 @@ for (const [app, url] of [
   test(`${app}: an Arabic reader's first screen is Arabic and right to left, never English first`, async ({
     page,
   }) => {
-    const first = await firstText(page, `${url}/`);
+    const { first, splash } = await firstText(page, `${url}/`);
+    // Even the loading splash is right to left (theme-boot.js, before the body is parsed).
+    expect(splash).toEqual({ dir: 'rtl', lang: 'ar' });
     expect(first?.dir).toBe('rtl');
     expect(first?.lang).toBe('ar');
     expect(first?.text).toMatch(/[؀-ۿ]/); // Arabic letters from the very first text

@@ -67,7 +67,7 @@ export function createI18n(locale: Locale = 'en'): I18n {
     returnNull: false,
     parseMissingKeyHandler: missing,
   });
-  instances.add(instance);
+  instances.add(new WeakRef(instance));
   return instance;
 }
 
@@ -75,7 +75,8 @@ type Dictionary = object; // a flat key → text map (its exact type is the per-
 
 // Each language's dictionary, once loaded; every instance made since gets it at once.
 const ready = new Map<Locale, Dictionary>();
-const instances = new Set<I18n>();
+// Weakly held: an app's instance goes with its provider (unmount, hot reload), never kept here.
+const instances = new Set<WeakRef<I18n>>();
 const pending = new Map<Locale, Promise<boolean>>();
 
 const LOADERS: Record<Exclude<Locale, 'en'>, () => Promise<Dictionary>> = {
@@ -100,8 +101,10 @@ export function loadLocale(locale: Locale): Promise<boolean> {
   const attempt = LOADERS[locale]()
     .then((dictionary) => {
       ready.set(locale, dictionary);
-      for (const instance of instances) {
-        instance.addResourceBundle(locale, 'translation', dictionary, true, true);
+      for (const ref of instances) {
+        const instance = ref.deref();
+        if (instance === undefined) instances.delete(ref);
+        else instance.addResourceBundle(locale, 'translation', dictionary, true, true);
       }
       return true;
     })
@@ -114,7 +117,7 @@ export function loadLocale(locale: Locale): Promise<boolean> {
 /** Tests only: forget the loaded languages, so loading and its failure can be exercised. */
 export function forgetLocalesForTests(): void {
   for (const locale of [...ready.keys()]) {
-    for (const instance of instances) instance.removeResourceBundle(locale, 'translation');
+    for (const ref of instances) ref.deref()?.removeResourceBundle(locale, 'translation');
   }
   ready.clear();
   pending.clear();
