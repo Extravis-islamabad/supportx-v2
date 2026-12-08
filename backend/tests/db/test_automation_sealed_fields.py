@@ -438,6 +438,7 @@ async def test_a_reorder_answers_with_sealed_values_masked_for_every_caller(
     else:
         user = a.admin
     await _seal(world, a, key)
+    answered = 0
     for kind, named in ORDERED.items():
         ids = [d["id"] for d in (await _listed(world, a, a.admin, kind)).json()]
         ordered = await world.call(
@@ -454,6 +455,10 @@ async def test_a_reorder_answers_with_sealed_values_masked_for_every_caller(
         nodes = _nodes(ordered.json(), field)
         assert len(nodes) >= min(named, NAMED[kind]), (who, kind, ordered.text)
         assert all(n["value"] is None for n in nodes), (who, kind, nodes)
+        answered += 1
+    # Refusals alone would pass the loop with nothing checked: the area admin must be answered
+    # (and masked) by the type's reorders it manages, not only refused.
+    assert answered >= (2 if who == "area_admin" else len(ORDERED)), (who, answered)
 
 
 async def test_a_field_the_readers_roles_withhold_is_masked_for_them_only(world: World) -> None:
