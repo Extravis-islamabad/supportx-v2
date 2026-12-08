@@ -42,7 +42,7 @@ function useLiveRunLog(recordType: string, list: string | null): void {
     }, wait);
   };
   useListChannel(list, refresh, { covers: [key] });
-  useListChannel(`automation_runs.${recordType}`, refresh, { covers: [key] });
+  useListChannel(`automation_runs_${recordType}`, refresh, { covers: [key] });
   useEffect(
     () => () => {
       if (pending.current !== null) window.clearTimeout(pending.current);

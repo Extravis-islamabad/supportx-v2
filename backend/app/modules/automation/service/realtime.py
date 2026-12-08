@@ -37,8 +37,12 @@ RUNS_CHANGED = "automation_runs.changed"
 
 
 def run_log_list(record_type: str) -> str:
-    """The list channel name of a record type's run log (REQ-RUL-027 AC2; #769)."""
-    return f"automation_runs.{record_type}"
+    """The list channel name of a record type's run log (REQ-RUL-027 AC2; #769).
+
+    An underscore, never a dot: a list's name is its channel key up to the first "."
+    (`Channel.list_name`), so `automation_runs.incident` matched no spec and was always refused.
+    """
+    return f"automation_runs_{record_type}"
 
 
 class RunLogList:

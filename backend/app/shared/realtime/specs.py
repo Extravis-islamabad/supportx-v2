@@ -159,6 +159,12 @@ class RealtimeRegistry:
                 if spec.kind == QUEUE and (spec.list_name is None or spec.channels_for is None):
                     msg = f"{module.name}: a queue ChannelSpec needs list_name and channels_for"
                     raise RealtimeRegistrationError(msg)
+                if spec.kind == QUEUE and "." in (spec.list_name or ""):
+                    # A queue channel's list is its key up to the first "." (Channel.list_name;
+                    # the rest names a site or group slice), so a dotted list name is never
+                    # found again and every subscription to it is refused (#769's run log).
+                    msg = f"{module.name}: list name {spec.list_name!r} must not contain '.'"
+                    raise RealtimeRegistrationError(msg)
                 if spec.key in channels:
                     msg = f"channel {spec.key} is declared twice"
                     raise RealtimeRegistrationError(msg)
