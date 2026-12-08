@@ -151,20 +151,30 @@ export function ShareDialog({
                 <Typography.Text>{t('dashboard_share_kind.everyone')}</Typography.Text>
               )}
             </div>
-            <Select<'view' | 'edit'>
-              value={row.kind === 'everyone' ? 'view' : row.access}
-              disabled={row.kind === 'everyone'}
-              aria-label={t('dashboards.share_access')}
-              style={{ minWidth: 110 }}
-              options={(['view', 'edit'] as const).map((a) => ({
-                value: a,
-                label: t(`dashboard_share_access.${a}`),
-              }))}
-              onChange={(access) => {
-                change(index, { access });
-              }}
-              data-testid={`share-access-${String(index)}`}
-            />
+            {row.kind === 'everyone' ? (
+              // Everyone may only view: said as text, not a greyed-out choice (a disabled
+              // Select's text fails contrast, Stack smoke on #733).
+              <Typography.Text
+                style={{ minWidth: 110 }}
+                data-testid={`share-access-${String(index)}`}
+              >
+                {t('dashboard_share_access.view')}
+              </Typography.Text>
+            ) : (
+              <Select<'view' | 'edit'>
+                value={row.access}
+                aria-label={t('dashboards.share_access')}
+                style={{ minWidth: 110 }}
+                options={(['view', 'edit'] as const).map((a) => ({
+                  value: a,
+                  label: t(`dashboard_share_access.${a}`),
+                }))}
+                onChange={(access) => {
+                  change(index, { access });
+                }}
+                data-testid={`share-access-${String(index)}`}
+              />
+            )}
             <Button
               type="text"
               icon={<DeleteOutlined />}
