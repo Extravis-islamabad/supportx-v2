@@ -46,17 +46,25 @@ OPEN_STATES = ("running", "paused", "breached")  # a clock still counting (or pa
 WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
 
 
+# The open records whose current application is an older version of the policy: what a job
+# re-applies, and what the confirmation counts (one selection for both).
+_STALE = (
+    " FROM sla_applications a"
+    " WHERE a.current AND a.policy_id = :policy AND a.policy_version < :version"
+    " AND EXISTS (SELECT 1 FROM sla_targets t WHERE t.record_id = a.record_id"
+    " AND t.state = ANY(:states))"
+)
+
+
+def _stale_params(policy: SlaPolicy) -> dict[str, object]:
+    return {"policy": policy.id, "version": policy.version, "states": list(OPEN_STATES)}
+
+
 async def stale_records(session: AsyncSession, policy: SlaPolicy) -> list[uuid.UUID]:
     """The open records whose current application is an older version of the policy."""
     rows = await session.execute(
-        text(
-            "SELECT a.record_id FROM sla_applications a"
-            " WHERE a.current AND a.policy_id = :policy AND a.policy_version < :version"
-            " AND EXISTS (SELECT 1 FROM sla_targets t WHERE t.record_id = a.record_id"
-            " AND t.state = ANY(:states))"
-            " ORDER BY a.applied_at, a.record_id"
-        ),
-        {"policy": policy.id, "version": policy.version, "states": list(OPEN_STATES)},
+        text("SELECT a.record_id" + _STALE + " ORDER BY a.applied_at, a.record_id"),
+        _stale_params(policy),
     )
     return [row.record_id for row in rows]
 
@@ -87,7 +95,8 @@ async def count(
     Shown in the confirmation (QA 12-08, F3) so an admin sees how many records change first.
     """
     policy = await _policy(session, subject, code, policy_id)
-    return len(await stale_records(session, policy)), policy.version
+    found = await session.scalar(text("SELECT count(*)" + _STALE), _stale_params(policy))
+    return int(found or 0), policy.version
 
 
 async def start(

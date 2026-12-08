@@ -145,6 +145,9 @@ export const en = {
   'sla.reapply.confirm_none':
     'No open records are on an older version: there is nothing to re-apply.',
   'sla.reapply.confirm_title': 'Re-apply this version to open records?',
+  'sla.reapply.confirm_unchecked':
+    'Re-apply anyway, without knowing how many open records will change',
+  'sla.reapply.count_failed': "The number of records couldn't be checked.",
   'sla.reapply.counting': 'Counting the open records…',
   'sla.reapply.failed':
     'The re-apply stopped. The records it reached keep the new version; ask again for the rest.',

@@ -172,6 +172,9 @@ export const ar: LabelResource = {
   'sla.reapply.confirm_count_zero': 'لا توجد سجلات مفتوحة على إصدار أقدم.',
   'sla.reapply.confirm_none': 'لا توجد سجلات مفتوحة على إصدار أقدم: لا شيء لإعادة تطبيقه.',
   'sla.reapply.confirm_title': 'إعادة تطبيق هذا الإصدار على السجلات المفتوحة؟',
+  'sla.reapply.confirm_unchecked':
+    'إعادة التطبيق على أي حال، دون معرفة عدد السجلات المفتوحة التي ستتغير',
+  'sla.reapply.count_failed': 'تعذّر التحقق من عدد السجلات.',
   'sla.reapply.counting': 'جارٍ عدّ السجلات المفتوحة…',
   'sla.reapply.failed':
     'توقفت إعادة التطبيق. السجلات التي وصلت إليها تحتفظ بالإصدار الجديد؛ اطلبها مرة أخرى للباقي.',

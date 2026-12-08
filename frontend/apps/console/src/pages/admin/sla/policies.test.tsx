@@ -419,6 +419,80 @@ describe('Admin › SLA › Policies › re-apply (REQ-SLA-031)', () => {
     );
   });
 
+  it('says plainly when the count fails and starts only after a second confirmation', async () => {
+    window.history.pushState({}, '', '/admin/sla/policies?type=incident&policy=pol-vip');
+    const REAPPLY = `${POLICIES}/pol-vip/reapply`;
+    const fake = api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`GET ${REAPPLY}-count`]: {
+          status: 500,
+          body: {
+            type: 'urn:supportx:problem:internal_error',
+            title: 'Internal Server Error',
+            status: 500,
+            code: 'internal_error',
+            message_key: 'errors.internal_error',
+            params: {},
+            errors: [],
+          },
+        },
+        [`POST ${REAPPLY}`]: {
+          status: 202,
+          body: {
+            id: 'job-2',
+            record_type: 'incident',
+            policy_id: 'pol-vip',
+            policy_version: 4,
+            status: 'queued',
+            total: 0,
+            processed: 0,
+            done_count: 0,
+            skipped_count: 0,
+            created_at: '2026-12-08T20:00:00Z',
+            finished_at: null,
+            version: 1,
+          },
+        },
+        'GET /api/v1/sla/reapply-jobs/job-2': {
+          body: {
+            id: 'job-2',
+            record_type: 'incident',
+            policy_id: 'pol-vip',
+            policy_version: 4,
+            status: 'done',
+            total: 0,
+            processed: 0,
+            done_count: 0,
+            skipped_count: 0,
+            created_at: '2026-12-08T20:00:00Z',
+            finished_at: '2026-12-08T20:00:01Z',
+            version: 2,
+          },
+        },
+      },
+    });
+    render(<App />);
+    const editor = await screen.findByTestId('sla-policy-editor');
+    fireEvent.click(within(editor).getByTestId('sla-reapply-start'));
+    await waitFor(() => {
+      expect(screen.getByTestId('sla-reapply-count').textContent).toBe(
+        "The number of records couldn't be checked.",
+      );
+    });
+    // Starting blind needs a second, explicit confirmation (coordinator).
+    const [, inDialog] = screen.getAllByRole('button', { name: 'Re-apply to open records' });
+    expect(inDialog?.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByTestId('sla-reapply-blind-ok'));
+    expect(inDialog?.hasAttribute('disabled')).toBe(false);
+    if (inDialog === undefined) throw new Error('the confirmation has no button');
+    fireEvent.click(inDialog);
+    await waitFor(() => {
+      expect(fake.find('POST', REAPPLY)).toHaveLength(1);
+    });
+  });
+
   it('says there is nothing to re-apply and offers no start when no open record is behind', async () => {
     window.history.pushState({}, '', '/admin/sla/policies?type=incident&policy=pol-vip');
     const REAPPLY = `${POLICIES}/pol-vip/reapply`;

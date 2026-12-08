@@ -170,7 +170,9 @@ async def default_desk(session: AsyncSession) -> Desk:
         )
     )
     choices = (DEFAULT_DESK, *(f"{DEFAULT_DESK}_{n}" for n in range(2, 1000)))
-    code = next(c for c in choices if c not in taken)
+    code = next((c for c in choices if c not in taken), None)
+    if code is None:  # every it_N taken: out of reach in practice, said plainly if ever met
+        raise Conflict(code="default_desk_code_unavailable")
     await session.execute(
         insert(Desk)
         .values(
