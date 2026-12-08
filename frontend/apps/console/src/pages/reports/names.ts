@@ -38,6 +38,15 @@ export function fieldLabelKey(name: string): string {
   const own = `work_item.field.${name}`;
   return i18n.exists(own, { lng: 'en' }) ? own : `report_field.${name}`;
 }
+/** Each work item type's worklogs as a report source (REQ-RPT-017). */
+export const WORKLOG_ENTITIES = [
+  'incident_worklog',
+  'service_request_worklog',
+  'problem_worklog',
+  'change_worklog',
+  'release_worklog',
+] as const;
+
 /** Fields a report on incidents offers in its filter and grouping, in this order. */
 export const INCIDENT_REPORT_FIELDS = [
   'status_category',
@@ -67,7 +76,13 @@ export const INCIDENT_REPORT_FIELDS = [
  * risk showed the field's code, as the picker had no such option.
  */
 const TYPE_REPORT_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  problem: ['problem_type', 'root_cause_category', 'known_error_at', 'accepted_at'],
+  problem: [
+    'problem_type',
+    'root_cause_category',
+    'known_error_at',
+    'accepted_at',
+    'root_cause_found_at', // REQ-PRB-073 AC1 (#820)
+  ],
   change: [
     'stage',
     'stage_path',
@@ -85,10 +100,18 @@ const TYPE_REPORT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   survey_invite: ['survey', 'answered', 'sent_at', 'answered_at'],
   survey_response: ['survey', 'survey_level', 'channel', 'answered_at'],
   survey_answer: ['survey', 'survey_question', 'survey_answer_value', 'answered_at'],
+  // Worklogs (REQ-RPT-017; work_items/service/worklog_reporting.py): who, what kind, when,
+  // billable, and the record's group, category and priority. Never the description.
+  ...Object.fromEntries(
+    WORKLOG_ENTITIES.map((entity) => [
+      entity,
+      ['owner_id', 'worklog_type', 'started_at', 'billable', 'group_id', 'category_id', 'priority'],
+    ]),
+  ),
 };
 
 /** Sources with no list to open: their results are not clickable (survey results, post-R1). */
-const NO_DRILL_LISTS: ReadonlySet<string> = new Set(['survey_results']);
+const NO_DRILL_LISTS: ReadonlySet<string> = new Set(['survey_results', 'worklogs']);
 
 /** Whether a report's rows open the records they count. */
 export function drillable(listPath: string): boolean {
@@ -98,7 +121,9 @@ export function drillable(listPath: string): boolean {
 /** The fields a report on `entity` offers: the shared ones, the type's own, custom fields. */
 export function reportFieldOffered(entity: string | undefined, name: string): boolean {
   return (
+    // Survey results and worklogs have their own fields only, never the records'.
     (!(entity ?? '').startsWith('survey_') &&
+      !(entity ?? '').endsWith('_worklog') &&
       (INCIDENT_REPORT_FIELDS as readonly string[]).includes(name)) ||
     (TYPE_REPORT_FIELDS[entity ?? ''] ?? []).includes(name) ||
     name.startsWith('custom.') ||

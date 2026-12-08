@@ -294,6 +294,16 @@ export const en = {
   'measure.change.success_rate': 'Success rate',
   'measure.change.success_rate.help':
     'Share of changes whose implementation passed, of the changes whose implementation has an outcome. No outcome yet means no rate.',
+  'measure.change_worklog.billable_hours': 'Billable hours',
+  'measure.change_worklog.billable_hours.help': 'The time logged as billable, in hours.',
+  'measure.change_worklog.count': 'Worklogs',
+  'measure.change_worklog.count.help':
+    'Every worklog that matches the filters, on records you may see.',
+  'measure.change_worklog.hours': 'Hours logged',
+  'measure.change_worklog.hours.help': 'The time logged, in hours.',
+  'measure.change_worklog.technician_cost': 'Technician cost',
+  'measure.change_worklog.technician_cost.help':
+    "Technicians' time cost (time × their rate when logged). Not the record's whole cost: other costs and task costs are not in it.",
   'measure.cmdb_ci.count': 'Configuration items',
   'measure.cmdb_ci.count.help':
     'Every configuration item that matches the filters and that you may see.',
@@ -357,6 +367,16 @@ export const en = {
   'measure.incident.unassigned_open_count': 'Unassigned open incidents',
   'measure.incident.unassigned_open_count.help':
     'Open or waiting incidents with no group and no technician.',
+  'measure.incident_worklog.billable_hours': 'Billable hours',
+  'measure.incident_worklog.billable_hours.help': 'The time logged as billable, in hours.',
+  'measure.incident_worklog.count': 'Worklogs',
+  'measure.incident_worklog.count.help':
+    'Every worklog that matches the filters, on records you may see.',
+  'measure.incident_worklog.hours': 'Hours logged',
+  'measure.incident_worklog.hours.help': 'The time logged, in hours.',
+  'measure.incident_worklog.technician_cost': 'Technician cost',
+  'measure.incident_worklog.technician_cost.help':
+    "Technicians' time cost (time × their rate when logged). Not the record's whole cost: other costs and task costs are not in it.",
   'measure.problem.accepted_count': 'Accepted without a fix',
   'measure.problem.accepted_count.help': 'Problems accepted without a fix.',
   'measure.problem.count': 'Problems',
@@ -376,6 +396,16 @@ export const en = {
   'measure.problem.open_count.help': 'Problems still open or waiting.',
   'measure.problem.resolved_count': 'Resolved problems',
   'measure.problem.resolved_count.help': 'Problems that were resolved.',
+  'measure.problem_worklog.billable_hours': 'Billable hours',
+  'measure.problem_worklog.billable_hours.help': 'The time logged as billable, in hours.',
+  'measure.problem_worklog.count': 'Worklogs',
+  'measure.problem_worklog.count.help':
+    'Every worklog that matches the filters, on records you may see.',
+  'measure.problem_worklog.hours': 'Hours logged',
+  'measure.problem_worklog.hours.help': 'The time logged, in hours.',
+  'measure.problem_worklog.technician_cost': 'Technician cost',
+  'measure.problem_worklog.technician_cost.help':
+    "Technicians' time cost (time × their rate when logged). Not the record's whole cost: other costs and task costs are not in it.",
   'measure.release.average_approval_turnaround': 'Approval turnaround',
   'measure.release.average_approval_turnaround.help':
     'Average time from an approval being asked for to its decision, over decided approvals.',
@@ -391,9 +421,29 @@ export const en = {
   'measure.release.overdue_count': 'Overdue stages',
   'measure.release.overdue_count.help':
     'Open releases with a stage past its scheduled end and not yet done.',
+  'measure.release_worklog.billable_hours': 'Billable hours',
+  'measure.release_worklog.billable_hours.help': 'The time logged as billable, in hours.',
+  'measure.release_worklog.count': 'Worklogs',
+  'measure.release_worklog.count.help':
+    'Every worklog that matches the filters, on records you may see.',
+  'measure.release_worklog.hours': 'Hours logged',
+  'measure.release_worklog.hours.help': 'The time logged, in hours.',
+  'measure.release_worklog.technician_cost': 'Technician cost',
+  'measure.release_worklog.technician_cost.help':
+    "Technicians' time cost (time × their rate when logged). Not the record's whole cost: other costs and task costs are not in it.",
   'measure.service_request.count': 'Service requests',
   'measure.service_request.count.help':
     'Every service request that matches the filters and that you may see.',
+  'measure.service_request_worklog.billable_hours': 'Billable hours',
+  'measure.service_request_worklog.billable_hours.help': 'The time logged as billable, in hours.',
+  'measure.service_request_worklog.count': 'Worklogs',
+  'measure.service_request_worklog.count.help':
+    'Every worklog that matches the filters, on records you may see.',
+  'measure.service_request_worklog.hours': 'Hours logged',
+  'measure.service_request_worklog.hours.help': 'The time logged, in hours.',
+  'measure.service_request_worklog.technician_cost': 'Technician cost',
+  'measure.service_request_worklog.technician_cost.help':
+    "Technicians' time cost (time × their rate when logged). Not the record's whole cost: other costs and task costs are not in it.",
   'measure.survey_answer.count': 'Answers',
   'measure.survey_answer.count.help':
     'Every coded answer that matches the filters. Written comments are not counted.',
@@ -473,6 +523,15 @@ export const en = {
   'report.cmdb_relationships_by_type': 'CI relationships',
   'report.cmdb_relationships_by_type.description':
     'Relationships between configuration items you may see, by their type.',
+  'report.incident_worklogs_billable_hours_per_week': 'Billable hours per week',
+  'report.incident_worklogs_billable_hours_per_week.description':
+    'Incidents: hours logged per week and the billable part, the last 12 weeks.',
+  'report.incident_worklogs_hours_by_group': 'Hours by group',
+  'report.incident_worklogs_hours_by_group.description':
+    "Incidents: hours logged on each group's records, and the billable part, the last 12 weeks.",
+  'report.incident_worklogs_hours_by_technician_per_week': 'Hours by technician per week',
+  'report.incident_worklogs_hours_by_technician_per_week.description':
+    'Incidents: hours each technician logged per week, the last 12 weeks.',
   'report.incidents_all': 'All incidents',
   'report.incidents_all.description': 'Every incident created in the period, by status.',
   'report.incidents_by_status': 'Incidents by status',
@@ -613,6 +672,15 @@ export const en = {
   'report.releases_received_per_week.description': 'New releases each week, over six months.',
   'report.releases_resolved_per_week': 'Releases completed per week',
   'report.releases_resolved_per_week.description': 'Releases completed each week, over six months.',
+  'report.request_worklogs_billable_hours_per_week': 'Billable hours per week',
+  'report.request_worklogs_billable_hours_per_week.description':
+    'Service requests: hours logged per week and the billable part, the last 12 weeks.',
+  'report.request_worklogs_hours_by_group': 'Hours by group',
+  'report.request_worklogs_hours_by_group.description':
+    "Service requests: hours logged on each group's records, and the billable part, the last 12 weeks.",
+  'report.request_worklogs_hours_by_technician_per_week': 'Hours by technician per week',
+  'report.request_worklogs_hours_by_technician_per_week.description':
+    'Service requests: hours each technician logged per week, the last 12 weeks.',
   'report.requests_by_status': 'Service requests by status',
   'report.requests_by_status.description':
     'Service requests created in the period, by their current status.',
@@ -691,6 +759,7 @@ export const en = {
   'report_field.answered_at': 'Answered on',
   'report_field.approval_status': 'Approval status',
   'report_field.barcode': 'Barcode or QR value',
+  'report_field.billable': 'Billable',
   'report_field.book_value': 'Book value',
   'report_field.catalog_item_id': 'Catalog item',
   'report_field.cost_centre': 'Cost centre',
@@ -706,6 +775,7 @@ export const en = {
   'report_field.gl_code': 'GL code',
   'report_field.id': 'Record ID',
   'report_field.name': 'Name',
+  'report_field.owner_id': 'Technician',
   'report_field.paused_seconds': 'Time on hold',
   'report_field.product_id': 'Product',
   'report_field.product_type_id': 'Product type',
@@ -720,6 +790,7 @@ export const en = {
   'report_field.sla_breach_reason_id': 'SLA breach reason',
   'report_field.sla_paused_seconds': 'Time on hold (working time)',
   'report_field.sla_policy_id': 'SLA policy',
+  'report_field.started_at': 'Started',
   'report_field.state_id': 'State',
   'report_field.status_category': 'State',
   'report_field.status_changed_at': 'Status changed',
@@ -733,6 +804,7 @@ export const en = {
   'report_field.updated_by': 'Last updated by',
   'report_field.vendor_id': 'Vendor',
   'report_field.warranty_expires_on': 'Warranty ends on',
+  'report_field.worklog_type': 'Worklog type',
   'report_folder.assets': 'Assets',
   'report_folder.changes': 'Changes',
   'report_folder.cmdb': 'CMDB',
