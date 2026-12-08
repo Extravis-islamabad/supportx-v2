@@ -43,6 +43,9 @@ from app.modules.work_items.infra.models import WorkItem
 from app.modules.work_items.service import stages as stage_service
 from app.modules.work_items.service.access import RESOURCE
 from app.modules.work_items.service.lists import withheld_from
+
+# The record's own checks, deliberately the private ones the routes run (ADM-024 (B), AC3): an
+# explanation built on anything else could drift from what a GET or a save as that person meets.
 from app.modules.work_items.service.work_items import _reason_for, _visible
 
 Action = Literal["view", "edit"]

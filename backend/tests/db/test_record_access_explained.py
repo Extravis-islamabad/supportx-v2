@@ -125,6 +125,8 @@ async def test_ac3_the_verdict_is_the_apis_own_for_every_person_and_record(world
             # wider than the scope filter that ORs them), and some grant does when allowed.
             if view["allowed"] and not view["is_tenant_admin"]:
                 assert any(g["admits"] for g in view["grants"]), view
+            # Every grant names where it comes from (lane B's #834 note: the origin match).
+            assert all(g["origins"] for g in view["grants"]), view
             edit = await _explain(world, a, record, person, action="edit")
             assert edit["allowed"] == await _saves(world, a, record, person), (record, person)
 
@@ -241,3 +243,31 @@ async def test_each_look_is_audited_with_the_person_never_the_answer(world: Worl
     details = str(rows[0]["details"] or "")
     assert str(a.tech) in details
     assert "grants" not in details
+
+
+async def test_the_same_grant_from_two_roles_names_both(world: World) -> None:  # noqa: F811 - the fixture's name
+    """Lane A's #834 note: one grant two roles give is one verdict, with both roles as origins."""
+    a = world.a
+    mine, _, _ = await _setting_up(world)
+    role = await world.create_role(
+        a, a.admin, "Desk readers", [{"permission": "incidents.view", "scope": "group"}]
+    )
+    assert role.status_code == 201, role.text
+    given = await world.call("PUT", f"/users/{a.tech}/roles/{role.json()['id']}", a, a.admin)
+    assert given.status_code == 204, given.text
+    view = await _explain(world, a, mine, a.tech)
+    # One verdict per (scope, condition), however many roles give it: never a duplicate.
+    shapes = [(g["scope"], str(g["condition"])) for g in view["grants"]]
+    assert len(shapes) == len(set(shapes)), view["grants"]
+    at_group = [g for g in view["grants"] if g["scope"] == "group" and g["condition"] is None]
+    assert len(at_group) == 1, view["grants"]
+    names = {o["role_name"] or o["role_key"] for o in at_group[0]["origins"]}
+    assert "Desk readers" in names, at_group
+    # If the technician's own role grants it at the same scope too, it is named on the same one.
+    technician_scopes = {
+        g["scope"]
+        for g in view["grants"]
+        if any(o["role_key"] == "technician" for o in g["origins"])
+    }
+    if "group" in technician_scopes:
+        assert "technician" in {o["role_key"] for o in at_group[0]["origins"]}
