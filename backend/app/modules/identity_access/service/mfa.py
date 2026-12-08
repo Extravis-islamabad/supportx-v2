@@ -20,7 +20,7 @@ Who must enrol is SupportX's; the authenticator and recovery codes are Keycloak'
 """
 
 import uuid
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -155,6 +155,27 @@ async def list_policies(session: AsyncSession) -> list[RolePolicy]:
     return sorted(
         policies, key=lambda p: (p.key is None, order.get(p.key or "", 99), p.name.lower())
     )
+
+
+async def admins_not_enrolled(session: AsyncSession, role_ids: Sequence[uuid.UUID]) -> int:
+    """Active people holding any of `role_ids` with no second factor yet, each counted once.
+
+    For the security overview (REQ-SEC-044): administrators whose role requires MFA but who are
+    still in the grace period, or past it and stopped at sign-in until they enrol.
+    """
+    if not role_ids:
+        return 0
+    found = await session.scalar(
+        select(func.count(func.distinct(User.id)))
+        .join(UserRole, UserRole.user_id == User.id)
+        .where(
+            UserRole.role_id.in_(role_ids),
+            User.status == "active",
+            User.deleted_at.is_(None),
+            User.mfa_enrolled_at.is_(None),
+        )
+    )
+    return int(found or 0)
 
 
 async def set_policy(

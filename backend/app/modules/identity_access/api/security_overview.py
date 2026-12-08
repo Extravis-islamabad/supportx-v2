@@ -96,6 +96,9 @@ class SecurityOverviewOut(BaseModel):
     data_region: str | None = Field(
         description="The installation's data region as its operator states it; null: not shown."
     )
+    support_grants_open: int = Field(
+        description="Vendor support grants still open: waiting for the engineer, or in use."
+    )
     flags: list[FlagOut]
     recommendations: RecommendationsOut
     tiles_hidden: list[SecurityArea] = Field(
@@ -128,6 +131,7 @@ async def security_overview(
         failed_sign_ins=found.failed_sign_ins,
         locked_sign_ins=found.locked_sign_ins,
         data_region=found.data_region,
+        support_grants_open=found.support_grants_open,
         flags=[
             FlagOut(code=f.code, area=f.area, severity=f.severity, count=f.count)
             for f in found.flags

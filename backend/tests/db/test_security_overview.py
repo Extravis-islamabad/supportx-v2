@@ -180,3 +180,66 @@ async def test_with_the_key_right_the_counts_are_the_tenants_as_the_screens_show
     assert both.keys.active == len(keys)
     assert both.service_accounts == len(accounts)
     assert set(both.tiles_hidden) == {"sign_in_events"}
+
+
+async def _admin_mfa(world: Bff, role_key: str, mode: str) -> str:
+    """Save a role's MFA mode by SQL (the API needs a fresh step-up; its own tests cover it)."""
+    me = await _me(world)
+    (role,) = await _sql(
+        world,
+        "SELECT r.id, r.tenant_id FROM roles r JOIN users u ON u.tenant_id = r.tenant_id"
+        " WHERE u.id = $1 AND r.key = $2",
+        uuid.UUID(me),
+        role_key,
+    )
+    await _sql(
+        world,
+        "INSERT INTO mfa_policies (id, tenant_id, role_id, mode) VALUES ($1, $2, $3, $4)"
+        " ON CONFLICT (tenant_id, role_id) DO UPDATE SET mode = EXCLUDED.mode",
+        uuid.uuid4(),
+        role["tenant_id"],
+        role["id"],
+        mode,
+    )
+    return str(role["tenant_id"])
+
+
+async def test_req_sec_044_ac1_admin_mfa_optional_is_flagged_and_links_to_the_mfa_card(
+    bff: Bff,  # noqa: F811
+) -> None:
+    """The AC's own case: MFA "optional" for administrators (not only "off")."""
+    await _signed_in(bff)
+    assert "admins_without_mfa" not in _codes(await _overview(bff))  # required by default
+    tenant = await _admin_mfa(bff, "tenant_admin", "optional")
+    body = await _overview(bff)
+    (flag,) = [f for f in body["flags"] if f["code"] == "admins_without_mfa"]
+    assert (flag["area"], flag["severity"]) == ("mfa", "high")  # the tile links to the MFA card
+    await _admin_mfa(bff, "tenant_admin", "required")
+    assert "admins_without_mfa" not in _codes(await _overview(bff))
+    # The auditor reads the whole audit log: the same expectation (the coordinator, 12-08).
+    await _admin_mfa(bff, "auditor", "optional")
+    me = await _me(bff)
+    await _sql(
+        bff,
+        "INSERT INTO user_roles (tenant_id, user_id, role_id)"
+        " SELECT r.tenant_id, $1::uuid, r.id FROM roles r"
+        " WHERE r.key = 'auditor' AND r.tenant_id = $2::uuid ON CONFLICT DO NOTHING",
+        uuid.UUID(me),
+        uuid.UUID(tenant),
+    )
+    assert "admins_without_mfa" in _codes(await _overview(bff))
+
+
+async def test_req_sec_044_admins_not_yet_enrolled_are_counted_once_each(
+    bff: Bff,  # noqa: F811
+) -> None:
+    """MFA required, but the administrator has not enrolled (the grace period): counted."""
+    await _signed_in(bff)
+    me = await _me(bff)
+    await _sql(bff, "UPDATE users SET mfa_enrolled_at = NULL WHERE id = $1", uuid.UUID(me))
+    flags = {f["code"]: f for f in (await _overview(bff))["flags"]}
+    assert flags["admins_not_enrolled"]["count"] >= 1
+    await _sql(bff, "UPDATE users SET mfa_enrolled_at = now() WHERE id = $1", uuid.UUID(me))
+    after = {f["code"]: f for f in (await _overview(bff))["flags"]}
+    before_count = flags["admins_not_enrolled"]["count"]
+    assert after.get("admins_not_enrolled", {"count": 0})["count"] == before_count - 1

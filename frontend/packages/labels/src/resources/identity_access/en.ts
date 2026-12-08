@@ -1592,6 +1592,7 @@ export const en = {
   'security.overview.no_key': 'No data key yet',
   'security.overview.open': 'Open {{area}}',
   'security.overview.owners_hint': 'Need a new owner: {{n}}',
+  'security.overview.recent_events': 'See recent security events in the audit log',
   'security.overview.recommendations_note':
     'These are recommendations. Nothing here changes a setting by itself.',
   'security.overview.region': 'Data region',
@@ -1784,8 +1785,10 @@ export const en = {
   'security_area.sign_in': 'Single sign-on',
   'security_area.sign_in_events': 'Sign-in activity',
   'security_area.vendor_support': 'Vendor support',
+  'security_flag.admins_not_enrolled':
+    'Administrators and auditors who have not set up multi-factor sign-in yet: {{count}}',
   'security_flag.admins_without_mfa':
-    'Tenant administrators can sign in without multi-factor sign-in.',
+    'Multi-factor sign-in is not required for an administrator or auditor role, so they may sign in with a password alone.',
   'security_flag.api_open_network': 'API keys work from any network address.',
   'security_flag.console_idle_long':
     'Console sessions stay signed in for over an hour without activity.',

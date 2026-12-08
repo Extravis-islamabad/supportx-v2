@@ -28,7 +28,12 @@ from app.modules.audit import plaintext_siem_destinations
 from app.modules.identity_access.domain import api_keys as key_rules
 from app.modules.identity_access.domain import security_overview as rules
 from app.modules.identity_access.domain.network import NetworkApp
-from app.modules.identity_access.domain.permissions import TENANT_ADMIN
+from app.modules.identity_access.domain.permissions import (
+    AUDITOR,
+    SECURITY_ADMIN,
+    SITE_ADMIN,
+    TENANT_ADMIN,
+)
 from app.modules.identity_access.domain.policy import Subject
 from app.modules.identity_access.domain.sign_in import SignInOutcome
 from app.modules.identity_access.infra.models import SsoProvider
@@ -47,6 +52,10 @@ from app.modules.identity_access.service.network_rules import get_network_rules
 from app.shared.fields import key_ring_since
 
 VIEW_SIGN_INS = "identity.view_sign_ins"  # the sign-in log's right (GET /identity/sign-ins)
+
+# The roles that administer the tenant or its security, and the auditor, who reads the whole audit
+# log (REQ-SEC-044 AC1; the coordinator, 12-08): MFA on each is expected to be required.
+ADMIN_ROLES = frozenset({TENANT_ADMIN, SECURITY_ADMIN, SITE_ADMIN, AUDITOR})
 
 
 @dataclass(frozen=True)
@@ -90,6 +99,9 @@ class Overview:
     locked_sign_ins: int | None
     data_region: str | None  # the instance's setting; None hides the tile
     flags: list[rules.Flag]
+    # D-173: vendor support grants still open (waiting for the engineer, or in use); the card is
+    # on this page, under the same identity.manage the overview needs (REQ-SEC-044).
+    support_grants_open: int
     recommendations: Mapping[str, int | bool]
     # Tiles left out because the viewer lacks their screen's right (lane B, #537): their numbers
     # are null and no flag from them is shown.
@@ -188,7 +200,11 @@ async def overview(
     without_owner = None if accounts is None else sum(1 for a in accounts if a.needs_new_owner)
     choices = rules.Choices(
         roles_without_mfa=sum(1 for p in policies if p.mode == "off"),
-        admins_without_mfa=any(p.key == TENANT_ADMIN and p.mode == "off" for p in policies),
+        # REQ-SEC-044 AC1: "optional" is flagged too, for every administrator role.
+        admins_without_mfa=any(p.key in ADMIN_ROLES and p.mode != "required" for p in policies),
+        admins_not_enrolled=await mfa.admins_not_enrolled(
+            session, [p.role_id for p in policies if p.key in ADMIN_ROLES and p.mode == "required"]
+        ),
         sso_required=sso_policy.required == "everyone",
         password_min_length=found.password_min_length,
         password_breached_check=found.password_breached_check,
@@ -233,6 +249,7 @@ async def overview(
         failed_sign_ins=failed,
         locked_sign_ins=locked,
         data_region=(settings.data_region or "").strip() or None,
+        support_grants_open=await support_grants.open_grants(session),
         flags=[f for f in rules.flags(choices) if f.area not in hidden],
         recommendations=rules.RECOMMENDATIONS,
         tiles_hidden=hidden,
