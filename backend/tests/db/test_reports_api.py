@@ -547,5 +547,8 @@ async def test_req_rpt_012_ac2_a_module_outside_the_plan_is_named_locked_by_the_
     locked = {item["entity"]: item["feature"] for item in library.json()["locked_entities"]}
     assert "problem" in locked
     assert locked["problem"]  # the feature that would include it
+    # A record type's worklogs share its licence feature, so the module locks whole (#822).
+    assert locked.get("problem_worklog") == locked["problem"]
+    assert "incident_worklog" not in locked
     assert "incident" not in locked
     assert all(r["definition"]["entity"] not in locked for r in library.json()["builtin"])

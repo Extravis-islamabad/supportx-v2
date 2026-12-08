@@ -93,6 +93,14 @@ PROTECTED: Mapping[str, Protected] = MappingProxyType(
             ),
             fields=frozenset({"deployed_on_time", "stage_overdue", "approval_turnaround_seconds"}),
         ),
+        # Worklogs (REQ-RPT-017, lane B under D-204): hours, billable hours and technician cost
+        # per named person are effort and pay figures, not a plain workload count. Per-person
+        # needs view_people_measures (own figures without it); by group stays open. Haider to
+        # confirm through the coordinator.
+        **{
+            f"{code}_worklog": Protected(everything=True)
+            for code in ("incident", "service_request", "problem", "change", "release")
+        },
     }
 )
 
