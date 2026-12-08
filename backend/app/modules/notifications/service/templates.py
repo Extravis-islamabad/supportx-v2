@@ -133,6 +133,11 @@ def _conflict(expected: int, current: int) -> None:
         )
 
 
+def check_texts(texts: Mapping[str, str], names: frozenset[str]) -> list[FieldError]:
+    """A save's checks of `texts` (also a preview's draft, WP-056 S2b); none: they may be used."""
+    return _problems(texts, names)
+
+
 def _problems(texts: Mapping[str, str], names: frozenset[str]) -> list[FieldError]:
     """Each part's problems, as field errors on that part (labelled, never a code shown)."""
     return [
@@ -448,6 +453,7 @@ __all__: Sequence[str] = (
     "LayoutView",
     "TemplateView",
     "VersionView",
+    "check_texts",
     "default_hash",
     "layout",
     "offered",

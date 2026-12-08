@@ -375,6 +375,7 @@ export const ar: LabelResource = {
   'audit.action.notification.template_changed': 'غيّر قالب إشعار',
   'audit.action.notification.template_reset': 'أعاد قالب إشعار إلى الافتراضي',
   'audit.action.notification.template_restored': 'استعاد إصدارًا من قالب إشعار',
+  'audit.action.notification.template_test_sent': 'أرسل رسالة اختبار لقالب إشعار',
   'audit.action.notify_link.used': 'أوقف الرسائل إلى شخص على اطلاع',
   'audit.action.organization.settings_changed': 'غيّر إعدادات المنشأة',
   'audit.action.people.import_started': 'بدأ استيراد أشخاص',

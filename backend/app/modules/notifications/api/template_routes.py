@@ -9,18 +9,22 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field
+import valkey
+from fastapi import APIRouter, Depends, Request, Response, status
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.authorization import require_permission
+from app.core.config import Settings
 from app.core.database import TenantSession
-from app.core.errors import ProblemDetail
+from app.core.errors import ProblemDetail, RateLimited
+from app.core.logging import get_logger
 from app.modules.audit import audited
 from app.modules.identity_access import Subject
 from app.modules.notifications.service import admin
+from app.modules.notifications.service import preview as previews
 from app.modules.notifications.service import templates as service
 from app.shared.api.concurrency import ExpectedVersion, set_etag
-from app.shared.api.ratelimit import rate_limit
+from app.shared.api.ratelimit import RATE_LIMITER_STATE, RateLimiter, rate_limit
 from app.shared.notifications.ports import NotificationCategory
 
 Responses = dict[int | str, dict[str, object]]
@@ -300,3 +304,148 @@ async def put_layout(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     return NotificationLayoutOut(
         language=view.language, header=view.header, footer=view.footer, version=view.version
     )
+
+
+# --- preview and test e-mail (WP-056 S2b; REQ-NTF-012) --------------------------------------
+
+log = get_logger(__name__)
+TEST_SENDS, TEST_WINDOW = 5, 600  # per admin: a few test e-mails per 10 minutes (condition 3)
+
+
+def _app_settings(request: Request) -> Settings:
+    found: Settings = request.app.state.settings
+    return found
+
+
+AppSettings = Annotated[Settings, Depends(_app_settings)]
+
+
+class NotificationDraftTexts(BaseModel):
+    """The parts being edited, previewed before they are saved; an empty part keeps the saved."""
+
+    subject: str = Field(default="", max_length=1000)
+    body: str = Field(default="", max_length=20000)
+    in_app: str = Field(default="", max_length=1000)
+
+
+class NotificationPreviewIn(BaseModel):
+    """Which record to render against, and optionally the unsaved texts.
+
+    No address: a test e-mail goes only to the admin's own (lane B); any other field is refused.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    record: str = Field(
+        min_length=1, max_length=80, description='The record\'s ID or display ID, e.g. "INC-12".'
+    )
+    texts: NotificationDraftTexts | None = None
+
+
+class NotificationPreviewOut(BaseModel):
+    """The template against one record, as the admin would read it (AC1, AC3)."""
+
+    display_id: str
+    language: str
+    direction: str = Field(description='"rtl" for Arabic and Urdu.')
+    subject: str
+    body: str
+    in_app: str
+    missing: list[str] = Field(
+        description="Variables with no value on this record; marked with U+2064 in the texts."
+    )
+    fallback_parts: list[str] = Field(
+        description="Parts that failed to render and show the shipped text instead."
+    )
+
+
+def _draft(body: NotificationPreviewIn) -> dict[str, str] | None:
+    return body.texts.model_dump() if body.texts is not None else None
+
+
+@router.post(
+    "/templates/{event_code}/{language}/preview",
+    summary="Preview a template against a record",
+    responses=NOT_FOUND,
+)
+async def preview_template(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    event_code: str,
+    language: str,
+    body: NotificationPreviewIn,
+    session: TenantSession,
+    subject: Manage,
+    settings: AppSettings,
+) -> NotificationPreviewOut:
+    """As you would read it: your own access to the record picks what shows. Changes nothing."""
+    found = await previews.preview(
+        session,
+        settings,
+        subject,
+        code=event_code,
+        language=language,
+        record=body.record,
+        draft=_draft(body),
+    )
+    return NotificationPreviewOut(
+        display_id=found.display_id,
+        language=found.language,
+        direction=found.direction,
+        subject=found.subject,
+        body=found.body,
+        in_app=found.in_app,
+        missing=list(found.missing),
+        fallback_parts=list(found.fallback_parts),
+    )
+
+
+async def _test_budget(request: Request, subject: Manage) -> None:
+    """A few test e-mails per admin per 10 minutes (condition 3); open when Valkey is down."""
+    limiter: RateLimiter | None = getattr(request.app.state, RATE_LIMITER_STATE, None)
+    if limiter is None:
+        return
+    try:
+        decision = await limiter.hit_address(
+            "notification_test", f"{subject.tenant_id}:{subject.user_id}", TEST_SENDS, TEST_WINDOW
+        )
+    except (valkey.exceptions.ValkeyError, OSError):
+        log.warning("rate_limit_unavailable", group="notification_test")
+        return
+    if not decision.allowed:
+        raise RateLimited(
+            params={"retry_after_seconds": decision.reset_seconds}, headers=decision.headers()
+        )
+
+
+@router.post(
+    "/templates/{event_code}/{language}/test-send",
+    summary="Send yourself a test e-mail of a template",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=CONFLICT | NOT_FOUND,
+    dependencies=[
+        Depends(_test_budget),
+        audited(
+            "notification.template_test_sent",
+            object_type="notification_template",
+            detail_params=("event_code", "language"),
+        ),
+    ],
+)
+async def send_test_template(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    event_code: str,
+    language: str,
+    body: NotificationPreviewIn,
+    session: TenantSession,
+    subject: Manage,
+    settings: AppSettings,
+) -> Response:
+    """Only to your own address, marked "Test"; no in-app entry and no delivery row."""
+    await previews.send_test(
+        session,
+        settings,
+        subject,
+        code=event_code,
+        language=language,
+        record=body.record,
+        draft=_draft(body),
+    )
+    return Response(status_code=status.HTTP_202_ACCEPTED)

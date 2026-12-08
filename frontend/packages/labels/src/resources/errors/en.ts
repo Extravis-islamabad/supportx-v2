@@ -1363,12 +1363,17 @@ export const en = {
   'errors.notification_event_not_found': 'This notification event does not exist.',
   'errors.notification_language_not_found': 'Templates are kept in English, Arabic and Urdu only.',
   'errors.notification_not_found': 'This notification does not exist or is not yours.',
+  'errors.notification_preview_unavailable': 'This kind of record cannot be previewed yet.',
   'errors.notification_record_not_found': 'This record does not exist or is not available to you.',
   'errors.notification_rule_locked':
     'This is a security notice: no one can switch it off, change who gets it or reset it.',
   'errors.notification_template_locked':
     'This is a security notice: its wording cannot be changed.',
   'errors.notification_template_version_not_found': 'That version of the template does not exist.',
+  'errors.notification_test_no_address':
+    'Your account has no e-mail address, so the test cannot be sent.',
+  'errors.notification_test_refused':
+    'The mail server refused this test e-mail. Check the template and outgoing mail settings.',
   'errors.notify_link_not_found':
     'This link no longer works. It may have been used already, or it has expired.',
   'errors.on_behalf_out_of_scope':

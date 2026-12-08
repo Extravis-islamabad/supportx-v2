@@ -404,6 +404,23 @@ export const ur: LabelResource = {
   'notification_templates.part.body': 'ای میل کا متن',
   'notification_templates.part.in_app': 'ایپ کے اندر کا متن',
   'notification_templates.part.subject': 'ای میل کا موضوع',
+  'notification_templates.preview.body': 'ای میل کا متن',
+  'notification_templates.preview.fallback':
+    'آپ کے سانچے کا ایک حصہ دکھایا نہیں جا سکا، اس لیے پہلے سے طے شدہ متن دکھایا گیا ہے۔',
+  'notification_templates.preview.help':
+    'پیغام ویسا جیسا آپ اسے کسی ایسے حقیقی ریکارڈ پر دیکھیں گے جو آپ کھول سکتے ہیں، اسی زبان میں۔ نہ کچھ بھیجا جاتا ہے نہ محفوظ ہوتا ہے۔',
+  'notification_templates.preview.in_app': 'ایپ کے اندر کا متن',
+  'notification_templates.preview.missing_one':
+    'اس ریکارڈ پر 1 قدر خالی ہے۔ اسے نمایاں کیا گیا ہے۔',
+  'notification_templates.preview.missing_other':
+    'اس ریکارڈ پر {{count}} قدریں خالی ہیں۔ انہیں نمایاں کیا گیا ہے۔',
+  'notification_templates.preview.record': 'ریکارڈ',
+  'notification_templates.preview.record_placeholder': 'مثلاً INC-12',
+  'notification_templates.preview.send_test': 'مجھے ٹیسٹ ای میل بھیجیں',
+  'notification_templates.preview.show': 'پیش منظر',
+  'notification_templates.preview.subject': 'ای میل کا موضوع',
+  'notification_templates.preview.test_sent': 'ٹیسٹ ای میل آپ کے اپنے پتے پر روانہ ہے۔',
+  'notification_templates.preview.title': 'پیش منظر',
   'notification_templates.reset': 'اصل پر واپس',
   'notification_templates.reset_confirm':
     'اصل الفاظ پر واپس؟ آپ کے ورژنز رہیں گے اور بحال ہو سکتے ہیں۔',

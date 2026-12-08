@@ -358,6 +358,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("notification.template_reset", AuditCategory.CONFIGURATION, "notifications"),
     ("notification.template_restored", AuditCategory.CONFIGURATION, "notifications"),
     ("notification.layout_changed", AuditCategory.CONFIGURATION, "notifications"),
+    # WP-056 S2b: an admin sent themselves a test e-mail of a template (REQ-NTF-012 AC2).
+    ("notification.template_test_sent", AuditCategory.CONFIGURATION, "notifications"),
     ("mailbox.created", AuditCategory.CONFIGURATION, "integrations"),
     ("mailbox.changed", AuditCategory.CONFIGURATION, "integrations"),
     ("mailbox.removed", AuditCategory.CONFIGURATION, "integrations"),
