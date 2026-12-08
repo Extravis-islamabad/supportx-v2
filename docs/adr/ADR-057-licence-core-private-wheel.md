@@ -77,17 +77,19 @@ licensing stricter, or choose between paths that are each still enforced.
 | `SUPPORTX_LICENCE_FILE` / `app.licenceSecret` (which file) | provider, hook | operator | No: any file must still verify; a missing or broken one is read-only (D-212). |
 | Valkey entitlement cache | entitlement service | operator (Valkey access) | No for licence files: `LicenceFileProvider.cacheable = False`, the licence is never read from Valkey. |
 | `SUPPORTX_ENTITLEMENT_CACHE_TTL_SECONDS` | cache | operator | No: staleness only, and not used for licence files. |
-| `tenant_subscriptions` rows | `SubscriptionProvider` | Extravis platform tooling (SaaS); **an on-prem operator who owns the database** | **Yes, open (below).** |
-| `app.entitlementProvider` / `SUPPORTX_ENTITLEMENT_PROVIDER` | `build_provider` | operator | **Yes, open:** an on-prem operator can switch to `subscription` and write their own plan rows with the database superuser, bypassing the licence file. |
+| `tenant_subscriptions` rows | `SubscriptionProvider` | Extravis platform tooling (SaaS); an on-prem operator who owns the database | Only through the provider choice (next row), closed by WP-014c. |
+| `app.entitlementProvider` / `SUPPORTX_ENTITLEMENT_PROVIDER` | `build_provider` | operator-controlled, **closed by WP-014c** | Today yes: an on-prem operator can switch to `subscription` and write their own plan rows with the database superuser. WP-014c's release blocker (below) closes it before any on-prem bundle ships. |
 | Usage counts (technicians, assets, desks) | `check_limit` | operator (database) | Partly: counts are live rows; deleting rows lowers the count but also removes the people. Inherent; not a bypass of the signed limit. |
 | System clock | term, grace | operator (host) | Today yes (winding the clock back); S2b's signed last-seen check closes it (`clock_rolled_back`, `clock_missing`). |
 | Fingerprint sources (host files) | S2b binding | operator (host) | S2b (measured on k3d first, lane C's S2b review). |
 
-**Open item, for the product owner:** the provider choice. Rule 5f forbids a deployment-mode
-branch in code, so the fix proposed is a **build-fixed** `LICENCE_FILE_REQUIRED` in
-`app/build_info.py`, set by the on-prem bundle build (WP-014c) and unset in SaaS images: when set,
-`build_provider` uses the licence file whatever `SUPPORTX_ENTITLEMENT_PROVIDER` says. Until a
-decision, on-prem images are internal and never shipped (D-038), so no customer can use the gap.
+**The provider choice (coordinator, 2026-12-08):** no new decision is needed; it follows the rule
+above. It is a **release blocker on WP-014c**: a build-fixed `LICENCE_FILE_REQUIRED` in
+`app/build_info.py`, set by the on-prem bundle build and unset for SaaS images, makes
+`build_provider` use the licence file whatever `SUPPORTX_ENTITLEMENT_PROVIDER` says (a build
+constant, not a deployment-mode branch: rule 5f holds), with a test that an on-prem build with
+`provider=subscription` never reads plan rows and is read-only. Until then on-prem images are
+internal and never shipped (D-038).
 
 ## Consequences
 

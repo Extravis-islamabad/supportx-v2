@@ -622,6 +622,13 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - [x] The pre-upgrade licence check in the installer (WP-013 S2a, 2026-12-08: a Helm pre-upgrade hook).
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
+- [ ] **Release blocker (coordinator, 2026-12-08; from WP-013 S2a's licensing-input sweep, ADR-057):**
+  the on-prem bundle build sets a build-fixed `LICENCE_FILE_REQUIRED` in `app/build_info.py`
+  (unset for SaaS images), so `build_provider` uses the licence file whatever
+  `SUPPORTX_ENTITLEMENT_PROVIDER` says; an operator can no longer switch to `subscription` and
+  write their own plan rows. Test: an on-prem build with `provider=subscription` never reads plan
+  rows and is read-only. The release pipeline also always sets `RELEASE_DATE` (a release image is
+  never a dev build).
 - [x] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
   chart; fixed 2026-12-07, branch `fix/airgap-subchart-images`: the mirror in `images.registry`,
   `global.imageRegistry` and `global.image.registry` alike, refused when they differ; the five
