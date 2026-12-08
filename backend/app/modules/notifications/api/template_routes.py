@@ -399,7 +399,11 @@ async def preview_template(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
 
 
 async def _test_budget(request: Request, subject: Manage) -> None:
-    """A few test e-mails per admin per 10 minutes (condition 3); open when Valkey is down."""
+    """A few test e-mails per admin per 10 minutes (condition 3).
+
+    Open when Valkey is down, like every other limit here: a test e-mail only ever reaches the
+    admin's own address, so a lapse cannot mail anyone else (lane B).
+    """
     limiter: RateLimiter | None = getattr(request.app.state, RATE_LIMITER_STATE, None)
     if limiter is None:
         return

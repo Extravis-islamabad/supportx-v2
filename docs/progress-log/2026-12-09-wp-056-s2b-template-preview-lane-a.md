@@ -36,3 +36,9 @@
   - an address in the request is refused.
 - Console Vitest: the preview with a highlighted missing value, the draft sent, and the test
   send.
+
+**Lane B's review (#842):** the test e-mail goes without the record's reply token
+(`email_parts(token=False)`), so a reply to a test never threads onto the real record (test).
+A preview or test of an approval event mints no action link (test). The test budget stays open
+when Valkey is down; it only ever mails the admin's own address (said in its docstring). No
+custom mail header: the test is marked by its subject and its mail kind.

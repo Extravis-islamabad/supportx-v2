@@ -11,7 +11,8 @@ A variable with no value is marked (`MISSING` around its name) so the editor hig
 checks a save does (condition 2).
 
 A test e-mail goes only to the admin's own address as their account has it, never one from the
-request (lane B), marked "Test" in its subject, through the one mail sender's queue
+request (lane B), marked "Test" in its subject and without the record's reply token (a reply to
+a test never threads onto the real record, lane B), through the one mail sender's queue
 (`app/shared/mail`), with no in-app entry and no delivery row (condition 3). The route limits it
 to a few per admin and audits it.
 """
@@ -195,7 +196,7 @@ async def send_test(  # noqa: PLR0913 - the admin, the template, the record and 
     if not address:
         raise Conflict(code="notification_test_no_address")
     title, text, html, sender = await email_parts(
-        session, settings, subject.tenant_id, found.message, found.context.display_id
+        session, settings, subject.tenant_id, found.message, found.context.display_id, token=False
     )
     marked = f"{label('notification.test_prefix', found.message.language)} {title}"
     try:

@@ -6,14 +6,18 @@ Condition 1: the preview renders under the previewing person's own access, never
 they may not see answers like one that does not exist (lane B).
 """
 
+import uuid
+
 import pytest
 
 from app.core.errors import NotFound
 from app.core.tenancy import ANY_SOURCE, TenantContext
 from app.modules.identity_access import subject_for
 from app.modules.notifications.service import preview as previews
+from app.shared.mail import OutgoingMail
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_incidents_api import World, problem
+from tests.db.test_service_requests_api import an_item, raise_request
 
 pytestmark = [pytest.mark.db, MODULE_LOOP]
 
@@ -181,3 +185,71 @@ async def test_condition_1_a_sealed_custom_field_never_reaches_a_preview(world: 
     )
     assert problem(refused) == (422, "validation_failed")
     assert refused.json()["errors"][0]["code"] == "template_variable_unknown"
+
+
+async def _captured_test_mail(
+    world: World, monkeypatch: pytest.MonkeyPatch, code: str, record: str
+) -> OutgoingMail:
+    """Send a test e-mail as the admin, catching it at the mail queue (no server needed)."""
+    sent: list[OutgoingMail] = []
+
+    async def capture(_session: object, _settings: object, mail: OutgoingMail) -> uuid.UUID:
+        sent.append(mail)
+        return uuid.uuid4()
+
+    monkeypatch.setattr(previews, "queue_mail", capture)
+    a = world.a
+    async with world.app.state.db.tenant_session(TenantContext(a.tenant)) as session:
+        admin = await subject_for(session, a.tenant, a.admin, source=ANY_SOURCE)
+        await previews.send_test(
+            session, world.app.state.settings, admin, code=code, language="en", record=record
+        )
+    assert len(sent) == 1
+    return sent[0]
+
+
+async def test_a_test_email_never_carries_the_records_reply_token(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A reply to a test must never thread onto the real record (lane B, #842)."""
+    a = world.a
+    item = await world.create(a, a.admin, subject="QA-1209 no token")
+    mail = await _captured_test_mail(world, monkeypatch, EVENT, item["display_id"])
+    assert mail.subject.startswith("[Test]")
+    assert f"[{item['display_id']}]" not in mail.subject
+    assert mail.kind == "notification_test"
+
+
+async def test_an_approval_event_preview_and_test_mint_no_action_link(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The approval link is a one-time link to act with: a preview or test never makes one."""
+    a = world.a
+    item = await an_item(
+        world, a, approval={"approvers": [{"kind": "person", "person_id": str(a.tech_a)}]}
+    )
+    raised = await raise_request(
+        world, a, a.requester, catalog_item_id=item["id"], answers={"model": "air"}
+    )
+    assert raised.status_code == 201, raised.text
+    request = raised.json()
+    code = "service_request.approval_requested"
+
+    async def links() -> int:
+        rows = await world.sql(
+            "SELECT count(*) AS n FROM action_links WHERE tenant_id = $1", a.tenant
+        )
+        return int(rows[0]["n"])
+
+    before = await links()
+    shown = await world.call(
+        "POST",
+        f"/notifications/templates/{code}/en/preview",
+        a,
+        a.admin,
+        json={"record": request["display_id"]},
+    )
+    assert shown.status_code == 200, shown.text
+    mail = await _captured_test_mail(world, monkeypatch, code, request["display_id"])
+    assert "approval-link#" not in mail.text
+    assert await links() == before

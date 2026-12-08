@@ -540,18 +540,21 @@ def _html_tables(message: Message) -> dict[str, Markup]:
     return {spot: table_html(t, direction=direction) for spot, t in message.tables.items()}
 
 
-async def email_parts(
+async def email_parts(  # noqa: PLR0913 - the message, its record and whether it threads
     session: AsyncSession,
     settings: Settings,
     tenant: uuid.UUID,
     message: Message,
     display_id: str,
+    *,
+    token: bool = True,
 ) -> tuple[str, str, str, str]:
     """(subject with the record's token, plain text with the link, branded HTML, sender name).
 
-    What `_email` sends; also the body of a template's test e-mail (WP-056 S2b).
+    What `_email` sends; also the body of a template's test e-mail (WP-056 S2b), which goes
+    with `token=False`: a reply to a test must never thread onto the real record (lane B).
     """
-    subject = with_token(message.email.subject, display_id)
+    subject = with_token(message.email.subject, display_id) if token else message.email.subject
     brand = await email_branding(session, settings, tenant, message.language)
     open_text = label("notification.open_record", message.language, id=display_id)
     content = html_body(
