@@ -22,7 +22,7 @@ import {
   useSaveNotificationPreferences,
   type NotificationEntry,
 } from '@supportx/api-client';
-import { usePersonalChannel } from '@supportx/realtime';
+import { usePersonalChannel, useTenantChannel } from '@supportx/realtime';
 import { Drawer, reportError, useDateTime, useLabel } from '@supportx/ui';
 
 const LIVE_TOAST = 'notification-live';
@@ -61,6 +61,15 @@ export function NotificationBell() {
       }
     },
     { covers: [queryKeys.notifications.centre, queryKeys.notifications.preferences] },
+  );
+  // WP-056 S2a: the retention job removed old entries (counts only): the list and badge refetch.
+  useTenantChannel(
+    (event) => {
+      if (event.type === 'notifications.purged') {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.notifications.centre });
+      }
+    },
+    { covers: [queryKeys.notifications.centre] },
   );
 
   // A pop-up for an entry that arrived while you were here (never the ones already there).

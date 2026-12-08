@@ -1271,6 +1271,7 @@ export const ar: LabelResource = {
   'event_type.monitoring_integrations.problem.handled': 'عولجت مشكلة MonetX',
   'event_type.monitoring_integrations.topology_run.changed': 'تقدّم استيراد الطوبولوجيا',
   'event_type.notifications.delivery.recorded': 'سُجّل إرسال إشعار',
+  'event_type.notifications.entries.purged': 'أُزيلت الإشعارات القديمة',
   'event_type.notifications.mail.not_sent_summary': 'رسائل بريد تُخلي عنها: البريد غير مُعدّ',
   // WP-023 notifications
   'event_type.notifications.notification.created': 'أُنشئ إشعار',

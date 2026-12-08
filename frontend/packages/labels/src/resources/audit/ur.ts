@@ -1283,6 +1283,7 @@ export const ur: LabelResource = {
   'event_type.monitoring_integrations.problem.handled': 'MonetX مسئلہ نمٹایا گیا',
   'event_type.monitoring_integrations.topology_run.changed': 'ٹوپولوجی درآمد آگے بڑھی',
   'event_type.notifications.delivery.recorded': 'اطلاع کی ترسیل درج ہوئی',
+  'event_type.notifications.entries.purged': 'پرانی اطلاعات ہٹا دی گئیں',
   'event_type.notifications.mail.not_sent_summary': 'ای میلز چھوڑ دی گئیں: میل سیٹ اپ نہیں',
   // WP-023 notifications
   'event_type.notifications.notification.created': 'اطلاع بنائی گئی',

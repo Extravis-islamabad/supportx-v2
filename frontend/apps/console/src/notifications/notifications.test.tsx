@@ -78,6 +78,39 @@ describe('the notification centre', () => {
     });
   });
 
+  it('WP-056 S2a (rule c): old entries removed by the retention job leave the badge at once', async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    let entries = [fakeNotification()];
+    api({
+      routes: {
+        'GET /api/v1/notifications': () => ({
+          body: {
+            items: entries,
+            next_cursor: null,
+            unread: entries.filter((e) => !e.read).length,
+          },
+        }),
+      },
+    });
+    window.history.pushState({}, '', '/');
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByTestId('notifications-bell').getAttribute('aria-label')).toBe(
+        'Notifications, 1 unread',
+      );
+    });
+    entries = [];
+    act(() => {
+      realtime.publish(':broadcast', { type: 'notifications.purged', ids: [] });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('notifications-bell').getAttribute('aria-label')).toBe(
+        'Notifications, 0 unread',
+      );
+    });
+  });
+
   it('QA10V-15: live pop-ups never stack: the newest replaces the last', async () => {
     const realtime = scriptedRealtime();
     setDefaultClientFactory(realtime.factory);

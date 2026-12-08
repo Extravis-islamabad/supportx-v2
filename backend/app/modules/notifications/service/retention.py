@@ -22,8 +22,10 @@ from app.core.database import Database
 from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.audit import WORKER, record
+from app.modules.notifications.events import NotificationsPurged
 from app.modules.notifications.infra.models import Notification, NotificationDelivery
 from app.shared.clock import system_clock
+from app.shared.events import record_event
 from app.shared.tenants import Keep, each_tenant
 
 log = get_logger(__name__)
@@ -91,6 +93,12 @@ async def purge_tenant(database: Database, tenant_id: uuid.UUID, now: datetime) 
                     "delivery_days": DELIVERY_DAYS,
                 },
             )
+            # Rule c: open notification centres refetch (counts only, one per tenant run).
+            await record_event(
+                session,
+                NotificationsPurged(entries=entries, deliveries=deliveries),
+                aggregate_id=tenant_id,
+            )
         log.info(
             "notifications_purged", tenant_id=str(tenant_id), entries=entries, deliveries=deliveries
         )
@@ -102,4 +110,9 @@ async def retention_schedule(database: Database, settings: Settings) -> None:
     del settings
     now = system_clock.now()
     async for tenant in each_tenant(database, purpose=PURPOSE, when_read_only=WHEN_READ_ONLY):
-        await purge_tenant(database, tenant, now)
+        try:
+            await purge_tenant(database, tenant, now)
+        except Exception as error:  # noqa: BLE001 - one tenant's failure must not stop the others
+            log.warning(
+                "notifications_purge_failed", tenant_id=str(tenant), error=type(error).__name__
+            )

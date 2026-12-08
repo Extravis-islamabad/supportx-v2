@@ -5870,6 +5870,27 @@
         "type": "object"
       }
     },
+    "notifications.entries.purged": {
+      "1": {
+        "description": "The retention job removed a tenant's old entries and finished deliveries (WP-056 S2a).\n\nCounts only, no IDs (rule c): open notification centres refetch what they show.",
+        "properties": {
+          "deliveries": {
+            "title": "Deliveries",
+            "type": "integer"
+          },
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entries",
+          "deliveries"
+        ],
+        "title": "NotificationsPurged",
+        "type": "object"
+      }
+    },
     "notifications.mail.not_sent_summary": {
       "1": {
         "description": "One run gave up on e-mails that waited 7 days for outgoing mail to be set up (D-157).\n\nOne per run and tenant, whatever the count: the people who set mail up hear it once, in the\napp (the summary is no e-mail: there is no mail to send it with). Counts and a time only.",

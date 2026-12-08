@@ -16,3 +16,9 @@
 **Tests:** `tests/db/test_notification_retention.py`: the age boundaries (89/91 and 179/181
 days), finished vs queued and waiting deliveries, another tenant untouched, the audit entry's
 counts, and no entry for a run that removed nothing.
+
+**Lane B's review (#841):** rule c: a run that removed entries records `NotificationsPurged`
+(counts only, no IDs) in the same transaction as the audit entry, routed to a coalesced tenant
+broadcast `notifications.purged`; the console's notification centre refetches its list and badge
+(Vitest). One tenant's failing purge is logged (tenant and error type) and the others still run
+(unit test).

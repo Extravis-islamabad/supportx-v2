@@ -94,6 +94,14 @@ async def test_old_entries_and_finished_deliveries_go_and_nothing_else(world: Wo
         "entry_days": 90,
         "delivery_days": 180,
     }
+    # Rule c: one event per tenant run, counts only, so open centres refetch (lane B).
+    events = await world.sql(
+        "SELECT envelope FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'notifications.entries.purged' ORDER BY id DESC LIMIT 1",
+        a.tenant,
+    )
+    payload = json.loads(events[0]["envelope"])["payload"]
+    assert payload == {"entries": entries, "deliveries": deliveries}
 
 
 async def test_a_run_with_nothing_old_writes_no_audit_entry(world: World) -> None:

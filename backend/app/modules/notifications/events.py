@@ -75,6 +75,20 @@ class TemplateChanged(DomainEvent):
     change: str  # saved, restored, reset
 
 
+class NotificationsPurged(DomainEvent):
+    """The retention job removed a tenant's old entries and finished deliveries (WP-056 S2a).
+
+    Counts only, no IDs (rule c): open notification centres refetch what they show.
+    """
+
+    event_type: ClassVar[str] = "notifications.entries.purged"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "notification"
+
+    entries: int
+    deliveries: int
+
+
 class PreferencesChanged(DomainEvent):
     """A person changed their notification preferences (every device applies them at once)."""
 
@@ -107,6 +121,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     DeliveryRecorded,
     RuleChanged,
     TemplateChanged,
+    NotificationsPurged,
     PreferencesChanged,
     MailNotSentSummary,
 )

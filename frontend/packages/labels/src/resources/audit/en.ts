@@ -1284,6 +1284,7 @@ export const en = {
   'event_type.monitoring_integrations.problem.handled': 'MonetX problem handled',
   'event_type.monitoring_integrations.topology_run.changed': 'Topology import moved on',
   'event_type.notifications.delivery.recorded': 'Notification delivery recorded',
+  'event_type.notifications.entries.purged': 'Old notifications removed',
   'event_type.notifications.mail.not_sent_summary': 'E-mails given up: mail not set up',
   // WP-023 notifications
   'event_type.notifications.notification.created': 'Notification created',
