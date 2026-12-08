@@ -253,7 +253,9 @@ function LayoutForm({ language, saved }: { language: string; saved: Notification
     setFooter(saved.footer);
   };
   // Saved elsewhere (live): untouched, it follows; with typing, it says so (lane C, #835).
-  if (saved.version !== base.version && !dirty) load();
+  // Their own save comes back as the new version with the same text: that is no conflict.
+  const same = header === saved.header && footer === saved.footer;
+  if (saved.version !== base.version && (!dirty || same)) load();
   const stale = saved.version !== base.version;
   return (
     <>
@@ -363,7 +365,9 @@ function TemplateEditor({
     setTexts(template.texts);
   };
   // Changed elsewhere (live): untouched, it follows; with typing, it says so (lane C, #835).
-  if (template.version !== base.version && !dirty) load();
+  // Their own save comes back as the new version with the same text: that is no conflict.
+  const same = PARTS.every((part) => texts[part] === template.texts[part]);
+  if (template.version !== base.version && (!dirty || same)) load();
   const stale = template.version !== base.version;
   const [compare, setCompare] = useState<number | null>(null);
   // Where the picker inserts: the part last focused, at its cursor.

@@ -225,4 +225,40 @@ describe('Admin › Notification templates', () => {
       expect(body.value.startsWith('{{ requester.name }}{{ record.display_id }}')).toBe(true);
     });
   });
+
+  it("lane C: the person's own save is no conflict; the next save sends the new version", async () => {
+    let current = template();
+    const fake = api({
+      me: ADMIN,
+      routes: routes({
+        [`GET ${ONE}`]: () => ({ body: current }),
+        [`PUT ${ONE}`]: (call: { body: unknown }) => {
+          const sent = (call.body ?? {}) as Record<string, string>;
+          current = template({
+            version: current.version + 1,
+            is_default: false,
+            texts: { ...SHIPPED, ...sent },
+          });
+          return { body: current };
+        },
+      }),
+    });
+    await openEditor();
+    fireEvent.change(screen.getByTestId('template-subject'), { target: { value: 'Mine 1' } });
+    fireEvent.click(screen.getByTestId('template-save'));
+    await waitFor(() => {
+      expect(fake.find('PUT', ONE)).toHaveLength(1);
+    });
+    await waitFor(() => {
+      expect(fake.find('GET', ONE).length).toBeGreaterThan(1);
+    });
+    expect(screen.queryByTestId('template-changed-elsewhere')).toBeNull();
+    fireEvent.change(screen.getByTestId('template-subject'), { target: { value: 'Mine 2' } });
+    fireEvent.click(screen.getByTestId('template-save'));
+    await waitFor(() => {
+      expect(fake.find('PUT', ONE)).toHaveLength(2);
+    });
+    expect(fake.find('PUT', ONE)[0]?.headers.get('If-Match')).toBe('"0"');
+    expect(fake.find('PUT', ONE)[1]?.headers.get('If-Match')).toBe('"1"');
+  });
 });
