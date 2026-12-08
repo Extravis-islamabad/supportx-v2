@@ -241,9 +241,9 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
         )  # fmt: skip
     if holder is not None:
         _refuse(await _holder_problems(session, subject, row, holder))
-    if then_state_id is not None:
-        _refuse(await _take_back_problems(session, holder, then_state_id))
     previous = holder_of(row)
+    if then_state_id is not None:
+        _refuse(await _take_back_problems(session, previous, holder, then_state_id))
     if previous == holder:
         return row  # already held so: nothing to record
     changes = await _apply_holder(session, row, holder)
@@ -305,11 +305,17 @@ async def _picked_state(  # noqa: PLR0913 - the asset, the pick, its reason and 
 
 
 async def _take_back_problems(
-    session: AsyncSession, holder: Holder | None, state_id: uuid.UUID
+    session: AsyncSession, previous: Holder | None, holder: Holder | None, state_id: uuid.UUID
 ) -> list[Problem]:
-    """A picked state only when taking back, and only an in-stock or in-repair one (AST-015 AC2)."""
+    """A picked state only when taking back, and only an in-stock or in-repair one (AST-015 AC2).
+
+    An asset nobody holds has nothing to take back: refused, never a 200 that moves nothing
+    (lane C's #821 note; the plain move is the way to change its state).
+    """
     if holder is not None:
         return [Problem("then_state_id", "asset_take_back_only")]
+    if previous is None:
+        return [Problem("then_state_id", "asset_not_held")]
     state = await session.get(AssetState, state_id)
     if state is None or state.deleted_at is not None:
         return [Problem("then_state_id", "asset_state_not_found")]

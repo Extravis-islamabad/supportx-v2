@@ -2934,10 +2934,12 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   longer; the managers' notice stays at 30). REQ-AST-024 AC2 ("report a problem" from a portal
   asset) is lane A's #734 (REQ-PRT-011, same entry point), not built twice here. **Done
   2026-12-08 (branch `feat/ast-015-unassign-choice`, no migration):** REQ-AST-015 AC2's "unless
-  the user picks in repair": `DELETE /assets/{id}/holder?then_state_id=…&reason=…` takes an
-  in-stock or in-repair state instead of the automatic move; it is the person's own move along
-  the life cycle (source theirs, its reason), refused like any move so the take-back never
-  half-happens (`asset_take_back_state_not_allowed`, `asset_state_not_found`); the console's
+  the user picks in repair": `POST /assets/{id}/holder/take-back` (`then_state_id`, `reason`
+  in the JSON body, never the URL: lane C's #821 review) takes an in-stock or in-repair state
+  instead of the automatic move; it is the person's own move along the life cycle (source
+  theirs, its reason), refused like any move so the take-back never half-happens
+  (`asset_take_back_state_not_allowed`, `asset_state_not_found`, `asset_not_held` when nobody
+  holds it); plain `DELETE …/holder` is unchanged; the console's
   Take back dialog offers the allowed in-repair moves. AC3: the Give dialog warns that an asset in
   repair stays in repair and needs a tick first (not for fitting into another asset). **Open:**
   a tenant setting for the

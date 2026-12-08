@@ -745,18 +745,19 @@ export function useAssetRelations() {
       then?: { stateId: string; reason?: string };
     }) =>
       input.holder === null
-        ? call(
-            api.DELETE('/api/v1/assets/{asset_id}/holder', {
-              params: {
-                header: ifMatch(input.version),
-                path: { asset_id: input.id },
-                query:
-                  input.then === undefined
-                    ? {}
-                    : { then_state_id: input.then.stateId, reason: input.then.reason },
-              },
-            }),
-          )
+        ? input.then === undefined
+          ? call(
+              api.DELETE('/api/v1/assets/{asset_id}/holder', {
+                params: { header: ifMatch(input.version), path: { asset_id: input.id } },
+              }),
+            )
+          : // The reason is free text: in the body, never the URL (lane C's #821 review).
+            call(
+              api.POST('/api/v1/assets/{asset_id}/holder/take-back', {
+                params: { header: ifMatch(input.version), path: { asset_id: input.id } },
+                body: { then_state_id: input.then.stateId, reason: input.then.reason ?? null },
+              }),
+            )
         : call(
             api.PUT('/api/v1/assets/{asset_id}/holder', {
               params: { header: ifMatch(input.version), path: { asset_id: input.id } },

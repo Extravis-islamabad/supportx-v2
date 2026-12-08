@@ -480,10 +480,11 @@ async def test_taking_back_may_send_it_to_repair_as_the_persons_own_move(world: 
     assert given["state_id"] == states["in_use"]
     events = len(await _state_events(world, asset["id"]))
 
-    async def take_back(params: dict[str, str], version: int) -> Any:  # noqa: ANN401 - httpx response
+    async def take_back(body: dict[str, str], version: int) -> Any:  # noqa: ANN401 - httpx response
+        # The reason is free text: a JSON body, never the URL (lane C's #821 review).
         return await world.call(
-            "DELETE", f"{BASE}/{asset['id']}/holder", a, a.admin,
-            params=params, headers=_match(version),
+            "POST", f"{BASE}/{asset['id']}/holder/take-back", a, a.admin,
+            json=body, headers=_match(version),
         )  # fmt: skip
 
     # Only an in-stock or in-repair state may be picked; a refusal changes nothing.
@@ -515,3 +516,6 @@ async def test_taking_back_may_send_it_to_repair_as_the_persons_own_move(world: 
     assert latest["source"] != "system"  # the person's pick, not an automatic move
     assert latest["reason"] == "Screen cracked"
     assert len(await _state_events(world, asset["id"])) == events + 1  # one move, no stock hop
+    # Nobody holds it now: nothing to take back, refused rather than a 200 that moves nothing.
+    again = await take_back({"then_state_id": states["in_stock"]}, done.json()["version"])
+    assert field_codes(again) == {"then_state_id": "asset_not_held"}

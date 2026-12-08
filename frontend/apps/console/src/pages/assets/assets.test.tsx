@@ -1164,7 +1164,7 @@ describe('console: assets polish (QA10-P4-38, P4-39; #307 review)', () => {
           { to_state_id: repair.id, reason_required: true, required_fields: [], allowed: true },
         ],
       },
-      [`DELETE /api/v1/assets/${asset.id}/holder`]: {
+      [`POST /api/v1/assets/${asset.id}/holder/take-back`]: {
         body: { ...asset, state_id: repair.id, version: 5 },
       },
     });
@@ -1182,12 +1182,14 @@ describe('console: assets polish (QA10-P4-38, P4-39; #307 review)', () => {
     });
     fireEvent.click(screen.getByTestId('asset-holder-clear-confirm'));
     await waitFor(() => {
-      expect(fake.find('DELETE', `/api/v1/assets/${asset.id}/holder`)).toHaveLength(1);
+      expect(fake.find('POST', `/api/v1/assets/${asset.id}/holder/take-back`)).toHaveLength(1);
     });
-    const [sent] = fake.find('DELETE', `/api/v1/assets/${asset.id}/holder`);
-    expect(sent?.url.searchParams.get('then_state_id')).toBe(repair.id);
-    expect(sent?.url.searchParams.get('reason')).toBe('Screen cracked');
+    const [sent] = fake.find('POST', `/api/v1/assets/${asset.id}/holder/take-back`);
+    // The free-text reason goes in the body, never the URL (logs, history: lane C's review).
+    expect(sent?.body).toEqual({ then_state_id: repair.id, reason: 'Screen cracked' });
+    expect(sent?.url.toString()).not.toContain('Screen');
     expect(sent?.headers.get('If-Match')).toBe('"3"');
+    expect(fake.find('DELETE', `/api/v1/assets/${asset.id}/holder`)).toHaveLength(0);
   });
 
   it('REQ-AST-015 AC3: giving an asset in repair asks first, and says it stays in repair', async () => {
