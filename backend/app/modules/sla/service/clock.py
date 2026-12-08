@@ -200,6 +200,31 @@ def warning_moment(clock: TargetClock, calendar: Calendar, percent: int) -> date
     return calendar.add(clock.running_since, left) if left > 0 else None
 
 
+def _past_warning_point(clock: TargetClock, percent: int) -> bool:
+    """A running or paused clock that has already used its warning share (no hand-set date)."""
+    return (
+        clock.state in {TargetState.RUNNING, TargetState.PAUSED}
+        and clock.manual_due_at is None
+        and clock.used >= clock.target * percent // 100
+    )
+
+
+def _warning_after_change(
+    entry: _Clock, calendar: Calendar, percent: int, now: datetime
+) -> datetime | None:
+    """The warning moment to store after a change; clears `warned_at` when it can come again."""
+    warning_at = warning_moment(entry.clock, calendar, percent)
+    if _past_warning_point(entry.clock, percent):
+        # A pause or resume past the point: a warning given stays given (lists keep showing
+        # "warning", and no second one is sent); one not given yet comes once, from the timer.
+        if entry.warned_at is None and entry.clock.state is TargetState.RUNNING:
+            return now
+        return warning_at
+    if warning_at is None or warning_at > now:
+        entry.warned_at = None  # the warning point moved ahead (or went): it can come again
+    return warning_at
+
+
 class _Run:
     """One `on_change` call: its caches and what it wrote."""
 
@@ -487,9 +512,7 @@ async def _store(run: _Run, code: str, current: dict[TargetKind, _Clock], percen
             continue
         calendar = await run.calendar(entry.calendar_id)
         breach_if_overdue(entry, run.now)
-        warning_at = warning_moment(entry.clock, calendar, percent)
-        if warning_at is None or warning_at > run.now:
-            entry.warned_at = None  # the warning point moved ahead (or went): it can come again
+        warning_at = _warning_after_change(entry, calendar, percent, run.now)
         values = _columns(entry.clock, warning_at) | {
             "warned_at": entry.warned_at,
             "breach_reason": entry.breach_reason,

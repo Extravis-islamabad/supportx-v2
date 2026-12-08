@@ -311,6 +311,8 @@ export const queryKeys = {
     site: (siteId: string) => ['sla', 'sites', siteId] as const,
     // WP-048a S2: a re-apply job (REQ-SLA-031).
     reapplyJob: (jobId: string) => ['sla', 'reapply-jobs', jobId] as const,
+    reapplyCount: (recordType: string, policyId: string) =>
+      ['sla', 'reapply-count', recordType, policyId] as const,
   },
   automation: {
     all: ['automation'] as const,

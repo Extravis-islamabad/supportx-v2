@@ -279,6 +279,8 @@ export const ar: LabelResource = {
   'errors.database_unavailable': 'قاعدة البيانات لا تستجيب الآن. يرجى المحاولة مرة أخرى بعد لحظات.',
   'errors.default_board_kept':
     'لا يمكن إزالة المجلس الاستشاري الافتراضي للتغييرات، فهو يراجع التغييرات التي لا يراجعها مجلس آخر.',
+  'errors.default_desk_code_unavailable':
+    'تعذّر إعداد مكتب تقنية المعلومات: كل رمز يمكنه استخدامه يستخدمه مكتب آخر. أعد تسمية أحد تلك المكاتب.',
   'errors.default_site_required': 'لا يمكن إزالة الموقع الافتراضي. اجعل موقعًا آخر افتراضيًا أولًا.',
   'errors.delivery_not_failed': 'لم يفشل هذا الرد، فلا شيء لإعادة إرساله.',
   'errors.department_not_found': 'هذا القسم لم يعد موجودًا.',
