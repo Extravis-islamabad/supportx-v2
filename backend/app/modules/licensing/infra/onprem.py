@@ -39,7 +39,8 @@ class VerifiedLicence(Protocol):
 class LicenceCore(Protocol):
     """`supportx_licence`: the part this module calls."""
 
-    LicenceError: type[Exception]
+    @property
+    def LicenceError(self) -> type[Exception]: ...  # noqa: D102, N802 - the stub's exception class
 
     def build_profile(self) -> str: ...  # noqa: D102 - the stub's contract
 

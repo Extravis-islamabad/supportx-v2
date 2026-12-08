@@ -1098,6 +1098,27 @@ dashboards (Perses) and traces (Jaeger).
 | [alerts.md](runbooks/alerts.md) | What each monitoring alert means, the first checks and the likely fixes (WP-014b) |
 | [staging-laptop.md](runbooks/staging-laptop.md) | Staging on a spare laptop: OS, k3s, first install, the nightly pull-based upgrade (D-169) |
 
+## Upgrading: the licence check
+
+On a licence-file install (`app.entitlementProvider: licence_file`), every `helm upgrade` first
+runs the `<release>-licence-check` Job (a pre-upgrade hook, WP-013) in the **new** release's
+image. It compares the release's date (`SUPPORTX_RELEASE_DATE`, set when the image is built) with
+the licence's `maintenance_until` (architecture.md §13.5):
+
+- **Within maintenance:** the upgrade goes ahead. The Job prints
+  `licence check: Release dated 2027-03-01 is within maintenance (until 2027-06-30).`
+- **After maintenance:** the hook fails and Helm stops **before any resource changes**. The Job's
+  log says, for example: `licence check: This release is dated 2027-07-01, after the licence's
+  maintenance_until (2027-06-30). Nothing has been changed. Import a renewed licence, then run the
+  upgrade again.` (`kubectl logs job/<release>-licence-check -n <namespace>`).
+- **Passes with a note:** no licence file, an image without a release date (internal dev builds),
+  or a licence the core refuses. A refused licence leaves the installation read-only before and
+  after the upgrade (D-212), so the check does not hold the upgrade against it.
+
+**Recovery after a refused upgrade:** get a renewed licence from Extravis, replace the licence file
+in the Secret named by `app.licenceSecret` (key `licence.json`), then run the same `helm upgrade`
+again. The running release keeps working throughout: nothing was changed.
+
 ## Upgrading an existing install: the sign-in clients' fixed IDs
 
 The sign-in address job reads and writes the console and portal clients in Keycloak by their

@@ -161,6 +161,8 @@ def test_maintenance_window_controls_upgrades() -> None:
     entitlement = plan(maintenance_until=NOW)
     assert entitlement.upgrade_allowed(NOW - DAY)
     assert not entitlement.upgrade_allowed(NOW + DAY)
+    # The end is exclusive: it is the instant after the last covered day (WP-013).
+    assert not entitlement.upgrade_allowed(NOW)
     assert plan().upgrade_allowed(NOW + 999 * DAY)
 
 

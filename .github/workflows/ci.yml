@@ -179,6 +179,56 @@ jobs:
         if: ${{ failure() }}
         run: tail -n 200 "$RUNNER_TEMP"/resilience-*.log || true
 
+  licence-core:
+    # WP-013 (ADR-057): the provider against the REAL licence core wheel, pinned by SHA-256 in
+    # deploy/licence-core.lock. The only job that may read the private repository's releases:
+    # LICENCE_CORE_TOKEN lives in the `licence-build` environment (main and merge-queue branches
+    # only, product owner 2026-12-08) and goes to the one download step, nowhere else. Pull
+    # requests never reach this job (public CI tests the provider against a fake of the stub).
+    # Not a required check until it has passed once (coordinator, 2026-12-08).
+    name: licence core
+    if: ${{ github.event_name == 'merge_group' || github.ref == 'refs/heads/main' }}
+    environment: licence-build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the pinned wheel (the token is used here only)
+        env:
+          GH_TOKEN: ${{ secrets.LICENCE_CORE_TOKEN }}
+        run: |
+          tag=$(python3 -c "import tomllib;print(tomllib.load(open('deploy/licence-core.lock','rb'))['tag'])")
+          repo=$(python3 -c "import tomllib;print(tomllib.load(open('deploy/licence-core.lock','rb'))['repository'])")
+          mkdir -p "$RUNNER_TEMP/licence-core"
+          gh release download "$tag" --repo "$repo" --pattern '*manylinux_2_28_x86_64.whl' \
+            --dir "$RUNNER_TEMP/licence-core"
+      - name: Refuse any wheel whose SHA-256 is not the pinned one
+        run: |
+          python3 - "$RUNNER_TEMP/licence-core" <<'PY'
+          import hashlib, pathlib, sys, tomllib
+          pinned = tomllib.load(open("deploy/licence-core.lock", "rb"))["wheels"]
+          found = sorted(pathlib.Path(sys.argv[1]).glob("*.whl"))
+          assert found, "no wheel downloaded"
+          for wheel in found:
+              digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+              assert pinned.get(wheel.name) == digest, f"{wheel.name}: {digest} is not pinned"
+              print(f"{wheel.name}: {digest} (pinned)")
+          PY
+      - uses: ./.github/actions/setup-backend
+      - uses: ./.github/actions/generated
+      - name: The provider's tests against the real wheel
+        working-directory: backend
+        env:
+          SUPPORTX_LICENCE_CORE_REQUIRED: "1"
+        run: |
+          uv pip install --no-deps "$RUNNER_TEMP"/licence-core/*.whl
+          uv run --no-sync pytest app/modules/licensing/tests/test_onprem_real.py \
+            app/modules/licensing/tests/test_onprem.py --no-cov -p no:cacheprovider -v
+
   ldap-federation:
     # AD/LDAP end to end (WP-040, D-130): a throwaway Keycloak (the stack's version, dev realm) and
     # a test-only OpenLDAP built from Debian's slapd. SupportX's component and mappers are

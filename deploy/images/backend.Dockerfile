@@ -87,6 +87,9 @@ CMD ["python", "-m", "pytest", "-m", "pdf", "--no-cov", "-p", "no:cacheprovider"
 FROM ${PYTHON_IMAGE} AS runtime
 ARG VERSION=0.0.0-dev
 ARG REVISION=unknown
+# The release's date (YYYY-MM-DD), set by the release pipeline (WP-014c). The pre-upgrade licence
+# check holds it against the licence's maintenance_until; empty in dev images (check skipped).
+ARG RELEASE_DATE=
 LABEL org.opencontainers.image.title="supportx-backend" \
       org.opencontainers.image.description="SupportX v2 API and workers. INTERNAL/DEV BUILD - not for customer distribution (Nuitka build required, ADR-009)." \
       org.opencontainers.image.vendor="Extravis" \
@@ -97,7 +100,8 @@ LABEL org.opencontainers.image.title="supportx-backend" \
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    SUPPORTX_DISTRIBUTION=internal-dev-only
+    SUPPORTX_DISTRIBUTION=internal-dev-only \
+    SUPPORTX_RELEASE_DATE=${RELEASE_DATE}
 # Debian security fixes published after the base image (e.g. apt CVE-2026-109518), as the web
 # image does with apk: the image gate fails on fixable HIGH/CRITICAL findings.
 RUN apt-get update \

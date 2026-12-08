@@ -384,7 +384,7 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - **Built (D-032..D-034, ADR-024):** module `announcements` (not a sandbox: a real, low-risk
   feature), template checklist in `docs/architecture/module-template.md`.
 
-### [ ] WP-013 — Licence core prototype (Rust)
+### [~] WP-013 — Licence core prototype (Rust) (S1 + S2a built 2026-12-08; S2b next, migration 0238)
 - **Goal:** De-risk ADR-009 early.
 - **Scope:** `licence-core/` Rust crate: Ed25519 signature verify of the §13.3 licence JSON,
   fingerprint v1 (Linux sources in §13.4, 3-of-5 match), clock-rollback check; PyO3 bindings; an
@@ -395,6 +395,24 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - **Checklist (product owner, 2026-11-04):** re-enable the pre-upgrade licence check. WP-014b's
   pre-upgrade Job reports "no licence file: check skipped" until the licence core exists (plan
   decision 4); WP-013 must turn that check on, and isn't done until it does.
+- [x] **S1 (private repo `supportx-licence-core`, v0.1.0, 2026-12-08; lane C approved PR #1):**
+  Ed25519 verify over canonical JSON (byte-identical to `signed_payload`), `prod-2026` compiled
+  in, dev-test only in `dev-keys` builds with a run-time key; fingerprint v1 (2 changed pass, 3
+  fail); signed last-seen clock check with `activated` (`clock_missing`); active, grace or
+  read-only; `supportx_licence` wheel + `.pyi`; `sign-dev`; `licence-sign` (Haider's machine
+  only). No private key of any kind committed (coordinator, 2026-12-08).
+- [~] **S2a (this repo, ADR-057, D-212):** `licensing/infra/onprem.py` verifier; a refused
+  licence is read-only, never a refusal to start (banner, per-tenant system log at each start,
+  `/ready` warning, reason code only); dev core behind `licence_allow_dev_core` (dev/test only);
+  fake of the stub for public CI; `deploy/licence-core.lock` (v0.1.0 SHA-256s); the
+  `licence core` CI job (merge queue and main, `licence-build` environment; not required until it
+  has passed once); **the pre-upgrade licence check built** (Helm pre-upgrade hook,
+  `app.modules.licensing.upgrade_check`, docs/deployment.md "Upgrading: the licence check").
+- [ ] **S2b (migration 0238, lane C blocks the keystore):** installation row and keystore file
+  (permissions, backup and restore, loss → re-bind, never lock-out); fingerprint and clock at
+  start and every 15 minutes (`activated` from the audit chain's licence-import entry);
+  `licensing.entitlement.changed` on a change; `product_uuid` is root-only in a pod (an
+  unreadable component never matches; 3 of the other 4 then needed).
 
 ### [x] WP-014 — Deployment part 1: images, Helm chart (dev, single-node), k3d, CI (done 2026-10-24)
 - **Goal:** The same build runs on Kubernetes from day one (§14.3). Plan approved 2026-10-24 with
@@ -601,7 +619,7 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   files have no backup yet (audit gap #1); switching a release over to a restored cluster and
   the event-stream reset are manual and not rehearsed for the sign-off (WP-014b session 2;
   whether R1 needs them is with Haider through the coordinator, lane A's #796 review).
-- [ ] The pre-upgrade licence check in the installer.
+- [x] The pre-upgrade licence check in the installer (WP-013 S2a, 2026-12-08: a Helm pre-upgrade hook).
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
 - [x] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring

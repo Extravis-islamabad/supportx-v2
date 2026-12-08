@@ -44,6 +44,8 @@ from app.modules.licensing.infra.providers import (
     NoInstallationCheck,
 )
 from app.modules.licensing.service.gate import DAYS_LEFT_HEADER, STATE_HEADER
+from app.modules.system.domain.readiness import FailureReason, ProbeFailedError
+from app.modules.system.infra.probes import LicenceProbe
 from conftest import make_settings
 
 NOW = datetime(2026, 10, 23, 12, tzinfo=UTC)
@@ -488,3 +490,26 @@ async def test_a_route_level_feature_answers_like_the_module_level_one(
         assert codes[("GET", "/items")] is None
         assert codes[("POST", "/items")] == "read_only_mode"
         assert codes[("POST", "/export")] is None  # read-only exempt at both levels
+
+
+def test_a_dev_build_of_the_licence_core_is_for_dev_and_test_only(
+    production_settings: Callable[..., Any],
+) -> None:
+    """WP-013 condition (1): the dev core is a setting, refused outside dev and test."""
+    assert make_settings(licence_allow_dev_core=True).licence_allow_dev_core
+    with pytest.raises(ValueError, match="SUPPORTX_LICENCE_ALLOW_DEV_CORE"):
+        production_settings(licence_allow_dev_core=True)
+    with pytest.raises(ValueError, match="SUPPORTX_LICENCE_DEV_PUBLIC_KEY"):
+        production_settings(licence_dev_public_key="AAAA")
+
+
+async def test_ready_warns_about_a_refused_licence_without_its_contents() -> None:
+    """D-212: informational on /ready (never unready); the reason only, never the licence."""
+    refusal: list[str | None] = [None]
+    probe = LicenceProbe(lambda: refusal[0])
+    await probe.check(1.0)
+    refusal[0] = "signature_invalid"
+    with pytest.raises(ProbeFailedError) as caught:
+        await probe.check(1.0)
+    assert caught.value.reason is FailureReason.LICENCE_REFUSED
+    assert str(caught.value) == "licence_refused"

@@ -214,10 +214,14 @@ class Entitlement:
         return Status(EntitlementState.READ_ONLY, reason, grace_ends_at)
 
     def upgrade_allowed(self, release_date: datetime) -> bool:
-        """Whether a release from `release_date` may be installed (maintenance_until, §13.5)."""
+        """Whether a release from `release_date` may be installed (maintenance_until, §13.5).
+
+        `maintenance_until` is the instant after the last covered day (licence.py), so a release
+        dated that next day is already outside it; the licence core rules the same way.
+        """
         if self.term is None:
             return False
-        return self.term.maintenance_until is None or release_date <= self.term.maintenance_until
+        return self.term.maintenance_until is None or release_date < self.term.maintenance_until
 
     # --- serialisation for the cache (JSON-safe, round-trips exactly) ----------------------------
 
