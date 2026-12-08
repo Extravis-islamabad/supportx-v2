@@ -3347,6 +3347,10 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   not depend on a group), vendor-support grants (`require_tenant_admin`, by their own role),
   reactivation's role list and erasure (the person's own rows).
   tenant requiring MFA (lane B's option (a)).
+- [ ] **Before the first bank goes live: an external penetration test (D-211; the product owner
+  arranges it; its budget goes to the CEO for approval).** The security standard is OWASP ASVS Level 2 (REQ-SEC-046); the test is by an
+  outside firm before the first go-live and yearly after. Its findings go here as work items until
+  fixed or accepted by the product owner.
 ### [~] WP-064 — Record lifecycle in the tamper-evident audit log (lane B; D-150; ADR-045, ADR-046; sessions 1-2 of 4 built 2026-11-10/11)
 
 - [x] S1: the audit sink port in `app/shared/history.record_changes` and the audit module's sink;
