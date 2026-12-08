@@ -754,6 +754,46 @@ images to the internet. The mirror keeps each image's path (`zot.example.interna
 by digest in `values.yaml`, so the mirror must carry those exact images. CI's chart check renders
 single-node and HA with a mirror and fails on any image not from it, `helm test` pods included.
 
+## Offline bundle: verify it first (air-gapped; WP-014c)
+
+An air-gapped install arrives as one folder, signed by Extravis with cosign (D-038). Check it
+before anything is copied or installed:
+
+```sh
+supportx-install verify --bundle /media/supportx-2026.12.0 --key /secure/supportx-release.pub
+```
+
+`verify` reads only and exits non-zero, one `refused:` line per problem, when the signature is
+missing or no `--key` verifies it, when the signed `manifest.json` is malformed or names an
+unsafe path, when a listed file is missing or differs in size or sha256, when any file in the
+folder isn't listed, or when the folder holds a symlink, device or FIFO (the folder itself
+included). `--json` prints the report, with the cosign binary's path, version and sha256, for a
+support bundle.
+
+**The layout (format 1):** `manifest.json` (`format`, `version`, `created_at`, and `files`: each
+`path`, `sha256`, `size`), `manifest.sigstore.json` (cosign's signature of the manifest), and
+every other file, each listed. `ai/` keeps its own `ai/manifest.json` (below) and is covered by
+the same signature, like everything else.
+
+**Trust:**
+- **The public key is the trust anchor.** An air-gapped site has no transparency log, so the
+  check is key-based (`cosign verify-blob --insecure-ignore-tlog=true`). The key is
+  configuration only: `--key` or `SUPPORTX_BUNDLE_PUBLIC_KEY`. There is no default, and no key
+  is ever inside a bundle or an image.
+- **Out of band:** the public key's fingerprint, `supportx-install` and the cosign binary, each
+  with its sha256, come in the release notes, not in the bundle. A checker shipped inside the
+  bundle it checks would prove nothing. Run `supportx-install` from where you checked it.
+- **Key rotation:** the release notes carry the new key and its fingerprint ahead of time.
+  During the overlap give `--key` twice: either key's valid signature passes, so moving the
+  signing key to a KMS needs no format change.
+- **Verify, then copy with hashing:** a verify run proves the bytes at that moment only. Every
+  later installer step that copies from the bundle hashes while it copies, or re-verifies the
+  copy, and never relies on an earlier run.
+
+Building and signing release bundles, and the `init`, `up` and `upgrade` steps, come in the
+next WP-014c slices. cosign 3.0 or later is needed (`make installer-test` runs the checks
+locally).
+
 ## Local AI models offline (air-gapped; AI-005, D-197)
 
 Basic AI (writing help, summaries, similar incidents, embeddings) runs on the installation's own

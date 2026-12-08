@@ -139,6 +139,19 @@ jobs:
         if: ${{ steps.changes.outputs.run == 'true' && (needs.backend-paths.outputs.draft == 'true' || needs.backend-paths.outputs.tests != 'true') }}
         working-directory: backend
         run: uv run pytest tests/test_*.py --no-cov -q -p no:cacheprovider
+      # The offline installer's `verify` (WP-014c S1, D-038): in this required job, so it runs on
+      # every PR, in the merge queue and nightly, never as an optional workflow nobody requires
+      # (lane C's review). About 20 s. A missing cosign fails here instead of skipping.
+      - name: cosign for the installer tests (pinned)
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4
+      - name: Offline installer (supportx-install verify)
+        if: ${{ steps.changes.outputs.run == 'true' }}
+        env:
+          SUPPORTX_INSTALLER_REQUIRE_COSIGN: "1"
+        run: make installer-test
 
   worker-resilience:
     # Must-fix before the pilot (2026-10-28): PostgreSQL and NATS restart under running workers
