@@ -58,6 +58,37 @@ a compiled artifact, and that the signing private key is never in any repository
    constant stops a configuration change from moving the date, not a modified image; the
    compiled build (WP-014c) and signed images (§13.7) close that.
 
+## Every input licensing reads, and who controls it
+
+Rule (coordinator, 2026-12-08, after lane C's #833 review found two): **no operator-controlled
+input may loosen licensing.** Each input is build-fixed (in the image, set by Extravis's build),
+signed (Extravis's licence key), or operator-controlled (chart values, `SUPPORTX_*` variables via
+`app.extraEnv`, files, the database, the host). An operator-controlled input may only make
+licensing stricter, or choose between paths that are each still enforced.
+
+| Input | Read by | Controlled by | Can it loosen licensing? |
+|---|---|---|---|
+| `app/build_info.py` `RELEASE_DATE` (release date; "dev build" when unset) | provider, hook | **build-fixed** | No. Known limit: editable in today's Python images; Nuitka and signed images close it (item 7). |
+| Licence file contents (edition, features, limits, term, binding) | verifier → provider | **signed** | No: the core checks the signature before any field is read; the provider reads only the signed fields. |
+| Licence core wheel (which keys it knows, release or dev build) | verifier | **build-fixed** (pinned SHA-256, installed by the release pipeline) | No: a dev build of the core is refused unless this is a dev build *and* the setting allows it. Known limit as above for a patched image. |
+| `app.profile` / `SUPPORTX_PROFILE` | provider (unsigned path), hook | operator | **Not any more:** unsigned licences and a dev core need a dev build as well as a dev or test profile (fixed in #833). |
+| `SUPPORTX_LICENCE_ALLOW_DEV_CORE`, `SUPPORTX_LICENCE_DEV_PUBLIC_KEY` | verifier | operator | **Not any more:** honoured only in a dev build (and refused by Settings outside dev and test). |
+| `SUPPORTX_RELEASE_DATE` | nothing | operator | No: removed; the date is build-fixed (fixed in #833). |
+| `SUPPORTX_LICENCE_FILE` / `app.licenceSecret` (which file) | provider, hook | operator | No: any file must still verify; a missing or broken one is read-only (D-212). |
+| Valkey entitlement cache | entitlement service | operator (Valkey access) | No for licence files: `LicenceFileProvider.cacheable = False`, the licence is never read from Valkey. |
+| `SUPPORTX_ENTITLEMENT_CACHE_TTL_SECONDS` | cache | operator | No: staleness only, and not used for licence files. |
+| `tenant_subscriptions` rows | `SubscriptionProvider` | Extravis platform tooling (SaaS); **an on-prem operator who owns the database** | **Yes, open (below).** |
+| `app.entitlementProvider` / `SUPPORTX_ENTITLEMENT_PROVIDER` | `build_provider` | operator | **Yes, open:** an on-prem operator can switch to `subscription` and write their own plan rows with the database superuser, bypassing the licence file. |
+| Usage counts (technicians, assets, desks) | `check_limit` | operator (database) | Partly: counts are live rows; deleting rows lowers the count but also removes the people. Inherent; not a bypass of the signed limit. |
+| System clock | term, grace | operator (host) | Today yes (winding the clock back); S2b's signed last-seen check closes it (`clock_rolled_back`, `clock_missing`). |
+| Fingerprint sources (host files) | S2b binding | operator (host) | S2b (measured on k3d first, lane C's S2b review). |
+
+**Open item, for the product owner:** the provider choice. Rule 5f forbids a deployment-mode
+branch in code, so the fix proposed is a **build-fixed** `LICENCE_FILE_REQUIRED` in
+`app/build_info.py`, set by the on-prem bundle build (WP-014c) and unset in SaaS images: when set,
+`build_provider` uses the licence file whatever `SUPPORTX_ENTITLEMENT_PROVIDER` says. Until a
+decision, on-prem images are internal and never shipped (D-038), so no customer can use the gap.
+
 ## Consequences
 
 - The licence core can change only through the private repository's reviewed PRs and a reviewed

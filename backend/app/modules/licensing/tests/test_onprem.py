@@ -288,3 +288,31 @@ def test_the_release_date_is_a_build_constant_never_a_setting(
     built = licensing.build_provider(settings, database=None)
     assert isinstance(built, LicenceFileProvider)
     assert built._release_date == datetime(2027, 7, 1, tzinfo=UTC)  # noqa: SLF001
+
+
+def test_a_release_build_refuses_unsigned_licences_and_dev_cores_whatever_the_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Lane C's #833 review: `app.profile: dev` is an operator's chart value. In a release build
+    an unsigned licence is refused and a dev core is never used, in every profile."""
+    from app import build_info  # noqa: PLC0415
+    from app.core.config import Settings  # noqa: PLC0415
+    from app.modules import licensing  # noqa: PLC0415
+
+    path = tmp_path / "licence.json"
+    path.write_bytes(json.dumps(FIELDS).encode())  # unsigned, any edition, no expiry
+    settings = Settings(
+        entitlement_provider="licence_file",
+        licence_file=path,
+        profile="dev",
+        licence_allow_dev_core=True,
+    )
+    dev_build = licensing.build_provider(settings, database=None)
+    assert isinstance(dev_build, LicenceFileProvider)
+    assert dev_build.refusal is None  # a source checkout: the dev path is open
+    monkeypatch.setattr(build_info, "RELEASE_DATE", "2027-07-01")
+    release = licensing.build_provider(settings, database=None)
+    assert isinstance(release, LicenceFileProvider)
+    assert release.refusal == "licence_core_missing"  # unsigned: only the core may vouch
+    status = Entitlement.refused_licence().status(NOW)
+    assert status.state is EntitlementState.READ_ONLY

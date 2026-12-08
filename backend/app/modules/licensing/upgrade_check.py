@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from app.build_info import release_date
+from app.build_info import is_dev_build, release_date
 from app.modules.licensing.domain.licence import LicenceRejectedError, parse_licence
 from app.modules.licensing.infra.onprem import LicenceCore, LicenceCoreVerifier, load_core
 
@@ -86,7 +86,8 @@ def _last_day(end: datetime) -> date:
 
 def verifier_from(env: Mapping[str, str], core: LicenceCore | None) -> LicenceCoreVerifier:
     """The app's verifier, from the hook's environment (the dev core in dev and test only)."""
-    dev = env.get("SUPPORTX_PROFILE", "production") in DEV_PROFILES
+    # A dev BUILD and a dev profile: the profile alone is an operator's value (ADR-057).
+    dev = is_dev_build() and env.get("SUPPORTX_PROFILE", "production") in DEV_PROFILES
     return LicenceCoreVerifier(
         core,
         allow_unsigned=dev,

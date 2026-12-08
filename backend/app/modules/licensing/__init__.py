@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.build_info import release_date
+from app.build_info import is_dev_build, release_date
 from app.core.authorization import AUTHORIZER_STATE, Authorizer, PermissionSpec
 from app.core.entitlements import ENTITLEMENT_GATE_STATE
 from app.core.errors import ServiceUnavailable
@@ -101,9 +101,10 @@ def build_provider(settings: "Settings", database: "Database | None") -> Entitle
             settings.licence_file,
             verifier=LicenceCoreVerifier(
                 load_core(),
-                allow_unsigned=settings.profile in {"dev", "test"},
-                # A setting, refused outside dev and test by Settings (rule f: no mode branch).
-                allow_dev_core=settings.licence_allow_dev_core,
+                # Only a dev BUILD, never a profile alone: the profile is an operator's chart
+                # value, the build is not (lane C's #833 review; ADR-057's input table).
+                allow_unsigned=is_dev_build() and settings.profile in {"dev", "test"},
+                allow_dev_core=is_dev_build() and settings.licence_allow_dev_core,
                 dev_public_key=settings.licence_dev_public_key,
             ),
             # WP-013 S2b: the fingerprint, installation binding and clock check replace this.

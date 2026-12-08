@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.licensing.domain.licence import LicenceRejectedError
 from app.modules.licensing.tests.test_onprem import FakeCore
 from app.modules.licensing.upgrade_check import Outcome
 from app.modules.licensing.upgrade_check import run as run_check
@@ -108,3 +109,19 @@ def test_the_environment_cannot_move_the_release_date(tmp_path: Path) -> None:
     assert "dev build" in run_check(found, FakeCore(), None).message  # ignored, not 2020
     past = run_check(found, FakeCore(), date(2027, 7, 1))
     assert not past.allowed  # the build's date decides
+
+
+def test_a_release_build_never_takes_the_dev_path_whatever_the_profile(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app import build_info  # noqa: PLC0415
+    from app.modules.licensing.upgrade_check import verifier_from  # noqa: PLC0415
+
+    monkeypatch.setattr(build_info, "RELEASE_DATE", "2027-07-01")
+    verifier = verifier_from(
+        {"SUPPORTX_PROFILE": "dev", "SUPPORTX_LICENCE_ALLOW_DEV_CORE": "true"}, FakeCore("dev")
+    )
+    unsigned = json.dumps(FIELDS).encode()
+    with pytest.raises(LicenceRejectedError) as caught:
+        verifier.verify(unsigned)
+    assert caught.value.reason == "licence_core_dev_build"
