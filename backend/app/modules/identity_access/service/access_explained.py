@@ -186,6 +186,9 @@ async def _origins(
                     idp_alias=alias,
                     only_via_sign_in=role not in strict.roles,
                 )
+                # A managed role always has a live mapping: deleting one makes what it gave
+                # hand-made or removes it in the same transaction (group_mappings). The fallback
+                # only names a row written behind the API's back; it is a guess (lane C, #830).
                 for kind, alias in managed.get(role, [(OriginKind.DIRECTORY_GROUP, None)])
             ]
         listed += [
