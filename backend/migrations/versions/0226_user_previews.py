@@ -160,6 +160,7 @@ def downgrade() -> None:
     tenants = conn.execute(sa.text("SELECT audit_tenant_ids()")).scalars().all()
     for tenant in tenants:
         conn.execute(sa.text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant)})
+        # nosemgrep: sx.sql-format - PREVIEWS is a constant table name in this migration
         count = conn.execute(sa.text(f"SELECT count(*) FROM {PREVIEWS}")).scalar_one()  # noqa: S608 - a constant table name
         if count:
             msg = f"0226 downgrade refused: tenant {tenant} has {count} previews (rule 5h)"
