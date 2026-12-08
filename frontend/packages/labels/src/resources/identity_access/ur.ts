@@ -448,6 +448,21 @@ export const ur: LabelResource = {
   'people.reset_mfa_explain':
     'پہلے تصدیق کریں کہ کون کہہ رہا ہے۔ ان کی تصدیقی ایپ اور ریکوری کوڈ کام کرنا بند کر دیں گے؛ وہ اگلے سائن اِن پر دوبارہ سیٹ اپ کریں گے اور انہیں ای میل ملے گی۔',
   'people.sign_in': 'سائن اِن',
+  'people.sign_in_block.action': 'ابھی SupportX میں غیر فعال کریں',
+  'people.sign_in_block.allow': 'دوبارہ سائن اِن کی اجازت دیں',
+  'people.sign_in_block.allow_confirm': 'کیا {{name}} کو دوبارہ سائن اِن کی اجازت دیں؟',
+  'people.sign_in_block.allow_explain':
+    'صرف SupportX کی روک ہٹائی جاتی ہے۔ ڈائریکٹری کی اپنی حالت، منسوخ شدہ API کیز اور استعمال شدہ لنک جوں کے توں رہتے ہیں۔',
+  'people.sign_in_block.blocked': '{{time}} سے SupportX میں روکا گیا',
+  'people.sign_in_block.by': 'روکنے والے',
+  'people.sign_in_block.explain':
+    'وہ یہاں نہ سائن اِن کر سکیں گے اور نہ کچھ اور کر سکیں گے، ڈائریکٹری کچھ بھی کہے۔ ان کے سیشن ختم ہو جاتے ہیں، ان کی API کیز منسوخ ہو جاتی ہیں، انہیں ای میل کیے گئے لنک کام کرنا بند کر دیتے ہیں، اور ان کی زیرِ التوا منظوریاں منتظمین کے پاس چلی جاتی ہیں۔ جن سروس اکاؤنٹس کے وہ ذمہ دار ہیں وہ تب تک رکے رہتے ہیں جب تک آپ دوبارہ سائن اِن کی اجازت نہ دیں یا انہیں کوئی اور مالک نہ دیں۔',
+  'people.sign_in_block.pending': 'ان کے شناختی فراہم کنندہ کے سیشن ابھی ختم کیے جا رہے ہیں۔',
+  'people.sign_in_block.reason': 'وجہ',
+  'people.sign_in_block.reason_help': 'منتظمین کو دکھائی جاتی ہے اور آڈٹ لاگ میں رکھی جاتی ہے۔',
+  'people.sign_in_block.reason_required': 'بتائیں کہ آپ انہیں کیوں روک رہے ہیں۔',
+  'people.sign_in_block.tag': 'روکا گیا',
+  'people.sign_in_block.title': 'کیا {{name}} کو ابھی SupportX میں غیر فعال کریں؟',
   'people.tab.access': 'رسائی',
   'people.tab.cost': 'فی گھنٹہ لاگت',
   'people.tab.details': 'تفصیلات',
@@ -586,6 +601,9 @@ export const ur: LabelResource = {
   'people_erasure.record_type_of.announcement': 'اعلان',
   'people_erasure.record_type_of.asset': 'اثاثہ',
   'people_erasure.record_type_of.ci': 'کنفیگریشن آئٹم',
+  'people_erasure.record_type_of.ci_baseline': 'کنفیگریشن آئٹم کی بیس لائن',
+  'people_erasure.record_type_of.ci_baseline_snapshot':
+    'کنفیگریشن آئٹم، جیسا بیس لائن نے محفوظ کیا',
   'people_erasure.record_type_of.ci_business_view': 'کاروباری منظر',
   'people_erasure.record_type_of.ci_version': 'کنفیگریشن آئٹم، پچھلا ورژن',
   'people_erasure.record_type_of.file': 'فائل',
@@ -760,6 +778,9 @@ export const ur: LabelResource = {
   'permission.changes.emergency_override': 'ہنگامی حالت میں تبدیلی کی منظوری کو نظر انداز کریں',
   'permission.changes.emergency_override.description':
     'منظوری کے لیے واپس بھیجی گئی تبدیلی کو وجہ بتا کر جاری رکھیں۔ یہ آڈٹ ہوتا ہے، اور پھر بند کرنے سے پہلے تبدیلی کا جائزہ ضروری ہے۔',
+  'permission.changes.manage_automation': 'تبدیلیوں کی آٹومیشن کا انتظام',
+  'permission.changes.manage_automation.description':
+    'صرف تبدیلیوں کے بزنس اصول، روٹنگ، ٹرگرز اور منتقلی کی ترتیبات شامل کرنا، بدلنا، ترتیب دینا اور چالو کرنا۔',
   'permission.changes.manage_boards': 'تبدیلی کے مشاورتی بورڈز کا انتظام',
   'permission.changes.manage_boards.description':
     'تبدیلیوں کا جائزہ لینے والے بورڈز شامل کریں، بدلیں اور ہٹائیں، اور ان کے ارکان طے کریں۔',
@@ -873,6 +894,9 @@ export const ur: LabelResource = {
   'permission.incidents.edit_due_dates': 'مقررہ تاریخیں ہاتھ سے طے کریں',
   'permission.incidents.edit_due_dates.description':
     'کسی واقعے کی جواب یا حل کی مقررہ تاریخ وجہ کے ساتھ ہاتھ سے طے کریں یا ہٹائیں۔ پھر یہ تاریخ ہٹائے جانے تک برقرار رہتی ہے۔',
+  'permission.incidents.manage_automation': 'واقعات کی آٹومیشن کا انتظام',
+  'permission.incidents.manage_automation.description':
+    'صرف واقعات کے بزنس اصول، روٹنگ، ٹرگرز اور منتقلی کی ترتیبات شامل کرنا، بدلنا، ترتیب دینا اور چالو کرنا۔',
   'permission.incidents.manage_followers': 'فالوورز کا انتظام کریں',
   'permission.incidents.manage_followers.description':
     'دوسرے لوگوں کو واقعات کے فالوور کے طور پر شامل کریں اور ہٹائیں۔',
@@ -982,6 +1006,9 @@ export const ur: LabelResource = {
   'permission.problems.edit_due_dates.description': 'مسئلے کی ہدف تاریخ پالیسی کے بجائے خود بدلیں۔',
   'permission.problems.edit_solution': 'مسئلے کے حل تبدیل کریں',
   'permission.problems.edit_solution.description': 'مسائل کا عارضی حل تبدیل کریں۔',
+  'permission.problems.manage_automation': 'مسائل کی آٹومیشن کا انتظام',
+  'permission.problems.manage_automation.description':
+    'صرف مسائل کے بزنس اصول، روٹنگ، ٹرگرز اور منتقلی کی ترتیبات شامل کرنا، بدلنا، ترتیب دینا اور چالو کرنا۔',
   'permission.problems.manage_followers': 'مسائل کے فالوورز کا انتظام',
   'permission.problems.manage_followers.description':
     'مسئلے کو فالو کرنے والے لوگ شامل کریں اور ہٹائیں۔',
@@ -1079,6 +1106,9 @@ export const ur: LabelResource = {
     'رپورٹس شیڈول کے مطابق افراد اور گروپس کو ای میل کریں؛ ہر ایک کو صرف وہی ملتا ہے جو وہ دیکھ سکتا ہے۔',
   'permission.reports.view': 'رپورٹس دیکھیں',
   'permission.reports.view.description': 'رپورٹس اور ڈیش بورڈز کھولیں۔',
+  'permission.reports.view_people_measures': 'فرداً فرداً پیمائشیں دیکھیں',
+  'permission.reports.view_people_measures.description':
+    'ہر نامزد شخص کے ایس ایل اے، جواب اور حل کے اعداد دیکھیں (ٹیکنیشن اسکور کارڈ)۔ گروپ دائرہ: صرف صارف کے اپنے گروپس کے ریکارڈز۔ ہر شخص اپنے اعداد ہمیشہ دیکھتا ہے۔',
   'permission.requests.add_note': 'درخواستوں پر نجی نوٹس شامل کریں',
   'permission.requests.add_note.description': 'سروس درخواستوں پر صرف عملے کے لیے نوٹس لکھیں۔',
   'permission.requests.approve': 'سروس درخواستیں منظور کریں',
@@ -1103,6 +1133,9 @@ export const ur: LabelResource = {
   'permission.requests.edit_due_dates': 'درخواستوں کی آخری تاریخ ہاتھ سے مقرر کریں',
   'permission.requests.edit_due_dates.description':
     'سروس درخواست کی جواب یا تکمیل کی آخری تاریخ وجہ کے ساتھ ہاتھ سے مقرر کریں یا مٹائیں۔ پھر وہ مٹانے تک رہتی ہے۔',
+  'permission.requests.manage_automation': 'درخواستوں کی آٹومیشن کا انتظام',
+  'permission.requests.manage_automation.description':
+    'صرف سروس درخواستوں کے بزنس اصول، روٹنگ، ٹرگرز اور منتقلی کی ترتیبات شامل کرنا، بدلنا، ترتیب دینا اور چالو کرنا۔',
   'permission.requests.manage_delegations': 'دوسروں کی منظوری کی تفویضات سنبھالیں',
   'permission.requests.manage_delegations.description':
     'کسی اور کے لیے منظوری کی تفویض مقرر، تبدیل یا ختم کریں۔ ہر کوئی اپنی تفویض سنبھال سکتا ہے۔',
@@ -1257,6 +1290,7 @@ export const ur: LabelResource = {
   'profile.time_zone_help': 'تاریخیں اور اوقات دکھانے کے لیے استعمال ہوتا ہے، مثلاً Asia/Dubai۔',
   'profile.title': 'میری پروفائل',
   'profile.who': 'آپ',
+  'readiness_check.database_locale': 'ڈیٹا بیس میں متن کی ترتیب',
   'readiness_check.event_consumers': 'واقعات کی پروسیسنگ',
   'readiness_check.malware_signatures': 'وائرس کی شناختی فہرست',
   'readiness_check.nats': 'میسج بس',
@@ -1304,6 +1338,7 @@ export const ur: LabelResource = {
   'resource_access_criterion.owner_group_ids': 'مالک گروپس',
   'resource_access_criterion.product_type_ids': 'پروڈکٹ کی اقسام (اور ان کی ذیلی اقسام)',
   'resource_access_criterion.site_ids': 'سائٹس',
+  'resource_access_criterion.state_ids': 'حالتیں',
   'resource_access_criterion.type_ids': 'کنفیگریشن آئٹم کی اقسام (اور ان کی ذیلی اقسام)',
   'resource_access_resource.asset': 'اثاثے',
   'resource_access_resource.ci': 'کنفیگریشن آئٹمز',
@@ -1756,8 +1791,7 @@ export const ur: LabelResource = {
   'security_area.sign_in': 'واحد سائن اِن',
   'security_area.sign_in_events': 'سائن اِن سرگرمی',
   'security_area.vendor_support': 'وینڈر سپورٹ',
-  'security_flag.admins_without_mfa':
-    'ٹیننٹ منتظمین کثیر عنصری تصدیق کے بغیر سائن اِن کر سکتے ہیں۔',
+  'security_flag.admins_without_mfa': 'ٹیننٹ منتظمین کثیر عنصری تصدیق کے بغیر سائن اِن کر سکتے ہیں۔',
   'security_flag.api_open_network': 'API کلیدیں کسی بھی نیٹ ورک پتے سے کام کرتی ہیں۔',
   'security_flag.console_idle_long':
     'کنسول سیشن ایک گھنٹے سے زیادہ بغیر سرگرمی کے سائن اِن رہتے ہیں۔',
@@ -1967,8 +2001,7 @@ export const ur: LabelResource = {
   'vendor_support.activity.title': 'انجینئر نے کیا کیا',
   'vendor_support.banner.contacts': 'لوگوں کے ای میل پتے اور فون نمبر چھپے ہوئے ہیں۔',
   'vendor_support.banner.masked': 'لوگوں کے نام اور رابطے کی تفصیلات چھپی ہیں۔',
-  'vendor_support.banner.text':
-    'آپ Extravis سپورٹ کے طور پر سائن اِن ہیں۔ رسائی {{time}} ختم ہوگی۔',
+  'vendor_support.banner.text': 'آپ Extravis سپورٹ کے طور پر سائن اِن ہیں۔ رسائی {{time}} ختم ہوگی۔',
   'vendor_support.column.access': 'رسائی',
   'vendor_support.column.ends': 'ختم',
   'vendor_support.column.engineer': 'انجینئر',
@@ -1976,8 +2009,7 @@ export const ur: LabelResource = {
   'vendor_support.column.verification': 'انجینئر کی تصدیق کیسے ہوئی',
   'vendor_support.empty': 'وینڈر سپورٹ کو کوئی رسائی نہیں دی گئی۔',
   'vendor_support.end.action': 'رسائی ابھی ختم کریں',
-  'vendor_support.end.confirm':
-    '{{name}} کی رسائی ابھی ختم کریں؟ ان کے سیشن فوراً ختم ہو جائیں گے۔',
+  'vendor_support.end.confirm': '{{name}} کی رسائی ابھی ختم کریں؟ ان کے سیشن فوراً ختم ہو جائیں گے۔',
   'vendor_support.end.done': 'رسائی ختم ہو گئی۔',
   'vendor_support.extend.action': 'توسیع کریں',
   'vendor_support.extend.at_ceiling': 'رسائی پہلے ہی کل {{max}} گھنٹے تک پہنچ چکی ہے۔',

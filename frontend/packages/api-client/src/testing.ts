@@ -395,6 +395,8 @@ export interface RecordedCall {
   url: URL;
   headers: Headers;
   body: unknown;
+  /** The request's abort signal: a test can see a superseded request was cancelled. */
+  signal: AbortSignal;
 }
 
 export type FakeReply =
@@ -421,6 +423,7 @@ export function fakeApi(routes: Record<string, FakeRoute>) {
       url,
       headers: request.headers,
       body: text === '' ? undefined : (JSON.parse(text) as unknown),
+      signal: init?.signal ?? request.signal,
     };
     calls.push(call);
     const route = routes[`${request.method} ${url.pathname}`];
@@ -533,6 +536,7 @@ export function fakeIncident(overrides: Partial<Incident> = {}): Incident {
     resolution_sla_state: null,
     first_response_breached: false,
     resolution_breached: false,
+    sla_paused_seconds: 0,
     created_at: '2026-10-24T09:00:00Z',
     created_by: requester,
     updated_at: '2026-10-24T09:00:00Z',

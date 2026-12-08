@@ -318,7 +318,7 @@ async def revoke_for(
 async def revoke_for_recipient(
     session: AsyncSession, recipient_id: uuid.UUID, *, clock: Clock = system_clock
 ) -> int:
-    """Every open link sent to a person stops working (their GDPR erasure, ADR-052 step 1)."""
+    """Every open link sent to a person stops working (their erasure, ADR-052, or deactivation)."""
     done = await session.execute(
         update(ActionLink)
         .where(

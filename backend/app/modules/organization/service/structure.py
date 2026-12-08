@@ -769,6 +769,23 @@ async def active_unit_ids(
     return frozenset(found)
 
 
+async def groups_serving_site(session: AsyncSession, site_id: uuid.UUID) -> list[uuid.UUID]:
+    """The live, active support groups serving this site, by name then ID (REQ-ASG-013).
+
+    Routing's site step takes the first; the order is stable so the choice can be explained.
+    """
+    found = await session.scalars(
+        select(SupportGroup.id)
+        .where(
+            SupportGroup.id.in_(select(GroupSite.group_id).where(GroupSite.site_id == site_id)),
+            SupportGroup.deleted_at.is_(None),
+            SupportGroup.disabled_at.is_(None),
+        )
+        .order_by(SupportGroup.name, SupportGroup.id)
+    )
+    return list(found)
+
+
 async def site_names(session: AsyncSession, ids: Sequence[uuid.UUID]) -> dict[uuid.UUID, str]:
     """The names of these sites of the session's tenant (RLS), read only; unknown IDs are absent.
 

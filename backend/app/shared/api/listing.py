@@ -26,13 +26,14 @@ import secrets
 import uuid
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime, tzinfo
+from datetime import UTC, date, datetime, tzinfo
+from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import Depends, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import ColumnElement, Select, and_, false, func, or_, select, true
+from sqlalchemy import Boolean, ColumnElement, Select, and_, false, func, literal, or_, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -138,9 +139,19 @@ def sort_signature(keys: Sequence[SortKey]) -> str:
 # --- keyset --------------------------------------------------------------------------------------
 
 
+def _bound(value: Any) -> Any:  # noqa: ANN401 - typed by key
+    """A yes/no value as a bound parameter, so `<` and `>` work on it.
+
+    SQLAlchemy takes a bare True/False as the SQL constant and refuses to order by it (a yes/no
+    custom field's sort).
+    """
+    return literal(value, Boolean()) if isinstance(value, bool) else value
+
+
 def _after(key: SortKey, value: Any) -> ColumnElement[bool]:  # noqa: ANN401 - typed by key
     """Rows strictly after `value` in this key's direction (NULL = largest)."""
     column = key.column
+    value = _bound(value)
     if value is None:
         # Ascending, NULLs come last: nothing is strictly after them (ties go to the next key).
         # Descending, NULLs come first: every non-NULL value is after them.
@@ -151,7 +162,7 @@ def _after(key: SortKey, value: Any) -> ColumnElement[bool]:  # noqa: ANN401 - t
 
 
 def _equal(key: SortKey, value: Any) -> ColumnElement[bool]:  # noqa: ANN401 - typed by key
-    return key.column.is_(None) if value is None else key.column == value  # type: ignore[no-any-return]  # Any column
+    return key.column.is_(None) if value is None else key.column == _bound(value)  # type: ignore[no-any-return]  # Any column
 
 
 def keyset_after(keys: Sequence[SortKey], values: Sequence[Any]) -> ColumnElement[bool]:
@@ -188,25 +199,54 @@ def _unb64(text: str) -> bytes:
 def _encode_value(key: SortKey, value: Any) -> Any:  # noqa: ANN401 - typed by key
     if value is None:
         return None
-    if key.type is FieldType.DATETIME:
+    if key.type in {FieldType.DATETIME, FieldType.DATE}:
         return value.isoformat()
-    if key.type is FieldType.UUID:
-        return str(value)
+    if key.type in {FieldType.UUID, FieldType.DECIMAL}:
+        return str(value)  # a Decimal as its exact text, never a float
     return value
+
+
+def _decimal(value: Any) -> Decimal:  # noqa: ANN401 - JSON
+    if not isinstance(value, str):
+        raise TypeError
+    try:
+        number = Decimal(value)
+    except InvalidOperation as exc:
+        raise ValueError from exc
+    if not number.is_finite():
+        raise ValueError
+    return number
+
+
+def _of(kind: type) -> Callable[[Any], Any]:
+    """The value as it is, if it has exactly this JSON type (bool is not an int here)."""
+
+    def check(value: Any) -> Any:  # noqa: ANN401 - JSON
+        if type(value) is not kind:
+            raise TypeError
+        return value
+
+    return check
+
+
+# A cursor's values typed back exactly as encoded, so the keyset compares like with like
+# (custom fields, WP-026: decimals, dates, yes/no; a person is text compared as text).
+_DECODERS: Mapping[FieldType, Callable[[Any], Any]] = {
+    FieldType.DATETIME: lambda v: datetime.fromisoformat(_of(str)(v)),
+    FieldType.DATE: lambda v: date.fromisoformat(_of(str)(v)),
+    FieldType.UUID: lambda v: uuid.UUID(_of(str)(v)),
+    FieldType.INTEGER: _of(int),
+    FieldType.DECIMAL: _decimal,
+    FieldType.BOOLEAN: _of(bool),
+    FieldType.STRING: _of(str),
+    FieldType.ENUM: _of(str),
+}
 
 
 def _decode_value(key: SortKey, value: Any) -> Any:  # noqa: ANN401 - typed by key
     if value is None:
         return None
-    if key.type is FieldType.DATETIME:
-        return datetime.fromisoformat(value)
-    if key.type is FieldType.UUID:
-        return uuid.UUID(value)
-    if key.type is FieldType.INTEGER and type(value) is not int:
-        raise ValueError
-    if key.type in {FieldType.STRING, FieldType.ENUM} and not isinstance(value, str):
-        raise ValueError
-    return value
+    return _DECODERS[key.type](value)
 
 
 def _cursor_values(payload: str, expected: int) -> list[Any]:
@@ -630,20 +670,20 @@ async def paginate(
     if query.after is not None:
         page_statement = page_statement.where(keyset_after(query.sort, query.after))
     page_statement = page_statement.order_by(*order_by(query.sort)).limit(query.limit + 1)
-    rows = list((await session.scalars(page_statement)).all())
-    has_more = len(rows) > query.limit
-    rows = rows[: query.limit]
+    # The sort values are selected with each row: a custom field's sort is an expression on the
+    # row's JSONB (no attribute to read back), and the cursor carries what the database ordered
+    # by, never text from the request.
+    sort_values = [key.column.label(f"_sort_{i}") for i, key in enumerate(query.sort)]
+    found = list((await session.execute(page_statement.add_columns(*sort_values))).all())
+    has_more = len(found) > query.limit
+    found = found[: query.limit]
+    rows = [row[0] for row in found]
     next_cursor = None
-    if has_more and rows:
-        last = rows[-1]
-        values = [getattr(last, _attribute(key)) for key in query.sort]
+    if has_more and found:
+        values = list(found[-1][1:])
         next_cursor = query.codec.encode(query.scope, query.sort, values)
     total = None
     if query.include_total:
         capped = filtered.with_only_columns(query.resource.id_column).limit(TOTAL_CAP).subquery()
         total = int(await session.scalar(select(func.count()).select_from(capped)) or 0)
     return PageResult(rows, next_cursor, has_more, total)
-
-
-def _attribute(key: SortKey) -> str:
-    return str(key.column.key)

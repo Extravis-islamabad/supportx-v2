@@ -1,12 +1,6 @@
-import {
-  AppstoreOutlined,
-  BellFilled,
-  BellOutlined,
-  BulbOutlined,
-  ExclamationCircleOutlined,
-} from '@ant-design/icons';
+import { AppstoreOutlined, BulbOutlined, ExclamationCircleOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Flex, Input, Statistic, Typography } from 'antd';
+import { Alert, Card, Flex, Input, Skeleton, Statistic, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -14,27 +8,18 @@ import {
   portalKeys,
   useCatalogItemList,
   usePopularCatalogItems,
-  useFollowAnnouncement,
   usePortalSummary,
   useSession,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { usePersonalChannel } from '@supportx/realtime';
-import {
-  brandText,
-  FROM_CONSOLE,
-  useAppearance,
-  useLabel,
-  useLicence,
-  useLiveAnnouncementFeed,
-} from '@supportx/ui';
+import { brandText, FROM_CONSOLE, useAppearance, useLabel, useLicence } from '@supportx/ui';
 
+import { AnnouncementsList } from './announcements/AnnouncementsList';
 import { Grid } from './catalog/cards';
 
 // The home page's counts, refreshed live and on every catch-up (§8.3).
 const SUMMARY = [...portalKeys.all, 'summary'] as const;
-
-const ALERT_TYPE = { info: 'info', warning: 'warning', critical: 'error' } as const;
 
 /** One of the three starting points (REQ-PRT-002 AC2). */
 function Start({
@@ -73,6 +58,18 @@ function Summary({ approvals: showApprovals }: { approvals: boolean }) {
   const listFormat = useListFormat();
   const summary = usePortalSummary();
   const data = summary.data;
+  // REQ-PRT-023: the summary's shape while it loads, so the page does not jump when it arrives.
+  if (summary.isPending) {
+    return (
+      <Flex gap={12} wrap data-testid="portal-summary-loading" aria-busy="true">
+        {[0, 1].map((n) => (
+          <Card size="small" key={n} style={{ minWidth: 200 }}>
+            <Skeleton active title={false} paragraph={{ rows: 2 }} />
+          </Card>
+        ))}
+      </Flex>
+    );
+  }
   if (data === undefined) return null;
   const open = data.open_by_status.reduce((n, e) => n + e.count, 0);
   return (
@@ -118,6 +115,13 @@ function Items() {
   const featuredItems = (featured.data ?? []).filter((i) => i.enabled).slice(0, 6);
   const shown = new Set(featuredItems.map((i) => i.id));
   const popularItems = (popular.data ?? []).filter((i) => !shown.has(i.id));
+  if (featured.isPending || popular.isPending) {
+    return (
+      <div data-testid="portal-items-loading" aria-busy="true">
+        <Skeleton active paragraph={{ rows: 3 }} />
+      </div>
+    );
+  }
   return (
     <>
       {featuredItems.length > 0 && (
@@ -149,7 +153,7 @@ export function HomePage() {
   const t = useLabel();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { locale, intlLocale, mode, branding } = useAppearance();
+  const { locale, mode, branding } = useAppearance();
   const session = useSession().data;
   const licence = useLicence();
   const catalog = licence.has('service_request');
@@ -163,10 +167,6 @@ export function HomePage() {
     },
     { covers: [SUMMARY] },
   );
-  const feed = useLiveAnnouncementFeed(licence.has('incident'));
-  const follow = useFollowAnnouncement();
-  const items = feed.data?.items ?? [];
-  const format = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <>
       {fromConsole && (
@@ -257,60 +257,7 @@ export function HomePage() {
         <Summary approvals={catalog} />
         {catalog && <Items />}
       </Flex>
-      <section aria-labelledby="announcements-heading" data-testid="portal-announcements">
-        <Typography.Title level={2} id="announcements-heading">
-          {t('announcements.title')}
-        </Typography.Title>
-        {items.length === 0 ? (
-          <Typography.Paragraph type="secondary" data-testid="portal-announcements-empty">
-            {t('announcements.none_live')}
-          </Typography.Paragraph>
-        ) : (
-          <Flex vertical gap={12}>
-            {items.map((item) => (
-              <Alert
-                key={item.id}
-                type={ALERT_TYPE[item.severity]}
-                showIcon
-                data-testid={`portal-announcement-${item.id}`}
-                message={
-                  <Typography.Text strong>
-                    {t(`announcement_severity.${item.severity}`)}: {item.title}
-                  </Typography.Text>
-                }
-                description={
-                  <>
-                    <Typography.Paragraph style={{ whiteSpace: 'pre-line', marginBottom: 4 }}>
-                      {item.body}
-                    </Typography.Paragraph>
-                    <Flex gap={12} align="center" wrap>
-                      {item.published_at !== null && (
-                        <Typography.Text type="secondary">
-                          {t('announcements.published_on', {
-                            time: format.format(new Date(item.published_at)),
-                          })}
-                        </Typography.Text>
-                      )}
-                      {/* Follow: hear when it is updated or ends (WP-032 D7, REQ-PRT-009 AC3). */}
-                      <Button
-                        size="small"
-                        aria-pressed={item.following}
-                        icon={item.following ? <BellFilled /> : <BellOutlined />}
-                        onClick={() => {
-                          follow.mutate({ id: item.id, on: !item.following });
-                        }}
-                        data-testid={`portal-announcement-follow-${item.id}`}
-                      >
-                        {t(item.following ? 'announcements.following' : 'announcements.follow')}
-                      </Button>
-                    </Flex>
-                  </>
-                }
-              />
-            ))}
-          </Flex>
-        )}
-      </section>
+      <AnnouncementsList level={2} />
     </>
   );
 }

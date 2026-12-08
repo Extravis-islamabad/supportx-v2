@@ -329,6 +329,13 @@ export function currentApiOrigin(): string | null {
   return apiOrigin;
 }
 
+/** An AbortError, whichever realm threw it (the browser's DOMException, or a runtime's Error). */
+function isAbort(cause: unknown): boolean {
+  return (
+    typeof cause === 'object' && cause !== null && 'name' in cause && cause.name === 'AbortError'
+  );
+}
+
 interface Result<T> {
   data?: T;
   error?: unknown;
@@ -337,7 +344,9 @@ interface Result<T> {
 
 /**
  * Await an openapi-fetch call and return its data, or throw a typed ApiError: problem details
- * parsed, request ID attached, network failures reported as `kind: 'network'`.
+ * parsed, request ID attached, network failures reported as `kind: 'network'`. A call its caller
+ * cancelled (an AbortError) is rethrown as it is, never wrapped and never an outage: a caller
+ * should not wrap it either (lane B, #793). A timeout or a failed fetch is still an outage.
  */
 export async function call<T>(promise: Promise<Result<T>>): Promise<T> {
   let result: Result<T>;
@@ -345,6 +354,10 @@ export async function call<T>(promise: Promise<Result<T>>): Promise<T> {
     result = await promise;
   } catch (cause) {
     if (cause instanceof ApiError) throw cause;
+    // A request its caller cancelled (a query the screen moved past: TanStack aborts it) is no
+    // outage: thrown as it is, so the query library sees a cancel and the "Reconnecting…"
+    // banner never shows (lane A's review of #793).
+    if (isAbort(cause)) throw cause;
     reportConnectivity('offline');
     throw new ApiError(0, null, null, 'network');
   }

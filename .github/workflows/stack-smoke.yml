@@ -56,6 +56,7 @@ jobs:
       deployment: ${{ steps.paths.outputs.deployment }}
       valkey: ${{ steps.paths.outputs.valkey }}
       sign_in: ${{ steps.paths.outputs.sign_in }}
+      ui: ${{ steps.paths.outputs.ui }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,11 +76,12 @@ jobs:
   core:
     name: core profile, integration and e2e ${{ matrix.shard }}/3
     # Heavy, not a required check. Runs nightly, manually, and on a ready PR whose changes touch
-    # sign-in, sessions or tenancy (the decide job), or labelled full-ci; never in the merge
-    # queue (the Sign-in journeys check runs there). Skipped here, it takes no runner.
+    # sign-in, sessions or tenancy, or the console's and portal's sources or journeys (D-206; the
+    # decide job), or labelled full-ci; never in the merge queue (the Sign-in journeys check runs
+    # there). Skipped here, it takes no runner.
     # A manual run with suite=smoke runs only the smoke job below.
     needs: [decide]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'smoke') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.sign_in == 'true'))) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite != 'smoke') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.sign_in == 'true' || needs.decide.outputs.ui == 'true'))) }}
     runs-on: ubuntu-24.04
     # The Playwright suite outgrew one job: 85 journeys took ~45 min even when green, so the job hit
     # its limit before any error or report was printed. Three shards, each on its own stack (the

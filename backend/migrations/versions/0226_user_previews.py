@@ -14,7 +14,7 @@ The app role may insert and update previews, never delete them (the record is th
 One live preview per admin. The downgrade refuses while any tenant has a preview (rule 5h).
 
 Revision ID: 0226
-Revises: 0222 (main's head when written; re-pointed at its queue turn)
+Revises: 0231 (main's head at its queue turn; written on 0224)
 Created: 2026-12-04
 """
 
@@ -28,7 +28,7 @@ from sqlalchemy.dialects import postgresql
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0226"
-down_revision: str | None = "0222"
+down_revision: str | None = "0231"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -160,6 +160,7 @@ def downgrade() -> None:
     tenants = conn.execute(sa.text("SELECT audit_tenant_ids()")).scalars().all()
     for tenant in tenants:
         conn.execute(sa.text("SELECT set_config('app.tenant_id', :t, true)"), {"t": str(tenant)})
+        # nosemgrep: sx.sql-format - PREVIEWS is a constant table name in this migration
         count = conn.execute(sa.text(f"SELECT count(*) FROM {PREVIEWS}")).scalar_one()  # noqa: S608 - a constant table name
         if count:
             msg = f"0226 downgrade refused: tenant {tenant} has {count} previews (rule 5h)"

@@ -162,3 +162,8 @@ def test_a_removed_filter_is_sent_empty_never_left_out() -> None:
         component(AD, name="x", realm_id="r", bind_password="p")["config"]["customUserSearchFilter"]
         == []
     )
+
+
+def test_the_changed_users_sync_runs_every_five_minutes_by_default() -> None:
+    """D-209: the shortest the screen allows, so a disabled AD account stops within minutes."""
+    assert CHANGED_SYNC_SECONDS == 300

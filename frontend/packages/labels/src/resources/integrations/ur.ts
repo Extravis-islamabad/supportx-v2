@@ -495,10 +495,16 @@ export const ur: LabelResource = {
   'monitoring.connection.base_url_invalid':
     'ایسا ویب پتہ درج کریں جو https:// یا http:// سے شروع ہو، اور اس میں صارف نام یا پاس ورڈ نہ ہو۔',
   'monitoring.connection.check_fields': 'نام اور درست MonetX پتہ درج کریں۔',
+  'monitoring.connection.device_link': 'ڈیوائس کا لنک',
+  'monitoring.connection.device_link_help':
+    'اختیاری۔ MonetX میں ڈیوائس کا پتہ، جہاں ڈیوائس کی شناخت آئے وہاں {host_id} کے ساتھ، جیسے https://monetx.example.com/hosts/{host_id}۔ کوئی لنک نہ دکھانے کے لیے خالی چھوڑ دیں۔',
   'monitoring.connection.enabled': 'اس MonetX سے پڑھیں',
   'monitoring.connection.is_disabled': 'غیر فعال',
   'monitoring.connection.is_enabled': 'فعال',
   'monitoring.connection.name': 'نام',
+  'monitoring.connection.problem_link': 'مسئلے کا لنک',
+  'monitoring.connection.problem_link_help':
+    'اختیاری۔ MonetX میں مسئلے کا پتہ، جہاں مسئلے کی شناخت آئے وہاں {problem_id} کے ساتھ، جیسے https://monetx.example.com/problems/{problem_id}۔ کوئی لنک نہ دکھانے کے لیے خالی چھوڑ دیں۔',
   'monitoring.connection.replace_token': 'تبدیل کریں',
   'monitoring.connection.saved': 'کنکشن محفوظ ہو گیا۔',
   'monitoring.connection.test': 'کنکشن جانچیں',
@@ -508,6 +514,8 @@ export const ur: LabelResource = {
   'monitoring.connection.token_not_set': 'API ٹوکن: مقرر نہیں',
   'monitoring.connection.token_placeholder': 'MonetX کا API ٹوکن چسپاں کریں',
   'monitoring.connection.token_set': 'API ٹوکن: مقرر ہے',
+  'monitoring.open_in_monetx': 'MonetX میں کھولیں',
+  'monitoring.open_in_monetx_new_tab': 'MonetX میں کھولیں (نئے ٹیب میں کھلتا ہے)',
   'monitoring.page.intro':
     'MonetX کا بھیجا ہوا ہر مسئلہ ایک انسیڈنٹ بنتا ہے۔ طے کریں کہ MonetX مسائل کہاں بھیجے اور ہر انسیڈنٹ کیسے بنے۔',
   'monitoring.page.no_access': 'MonetX ترتیب دینے کے لیے آپ کو مانیٹرنگ کا اختیار درکار ہے۔',
@@ -517,6 +525,9 @@ export const ur: LabelResource = {
   'monitoring.policy.account_help':
     'انسیڈنٹس اسی اکاؤنٹ سے بنتے ہیں۔ اسے انسیڈنٹس بنانے، دیکھنے، ترمیم کرنے، تفویض کرنے، ترجیح بدلنے اور حل کرنے، اور CMDB دیکھنے کی ضرورت ہے۔',
   'monitoring.policy.add_group': 'ہوسٹ گروپ شامل کریں',
+  'monitoring.policy.default_site': 'طے شدہ سائٹ',
+  'monitoring.policy.default_site_help':
+    'واقعے کی سائٹ جب مسئلے کا کوئی MonetX گروپ کسی سائٹ سے منسلک نہ ہو۔',
   'monitoring.policy.enabled': 'اس کنکشن سے انسیڈنٹس بنائیں',
   'monitoring.policy.enabled_help':
     'اسے چالو کرنے کے لیے ٹیمپلیٹ اور ایسا سروس اکاؤنٹ درکار ہے جس کے پاس اوپر درج تمام اختیارات ہوں۔',
@@ -569,6 +580,15 @@ export const ur: LabelResource = {
   'monitoring.severity.major': 'بڑا',
   'monitoring.severity.minor': 'معمولی',
   'monitoring.severity.warning': 'انتباہ',
+  'monitoring.unmapped.counts': 'آلات: {{devices}}، مسائل: {{problems}}',
+  'monitoring.unmapped.help':
+    'وہ گروپ جو MonetX نے آلات یا مسائل پر بھیجے اور جن کی ابھی کوئی SupportX سائٹ نہیں۔ ان کے واقعات طے شدہ سائٹ لیتے ہیں۔',
+  'monitoring.unmapped.map': 'سائٹ سے منسلک کریں',
+  'monitoring.unmapped.mapped': 'گروپ سائٹ سے منسلک ہو گیا۔',
+  'monitoring.unmapped.none': 'اب تک دیکھے گئے ہر MonetX گروپ کی سائٹ موجود ہے۔',
+  'monitoring.unmapped.pick_site': 'سائٹ منتخب کریں',
+  'monitoring.unmapped.site_for': 'MonetX گروپ {{name}} کی سائٹ',
+  'monitoring.unmapped.title': 'غیر منسلک MonetX گروپ',
   'monitoring.webhook.address': 'ویب ہُک کا پتہ',
   'monitoring.webhook.new_secret': 'نیا دستخطی راز',
   'monitoring.webhook.no_secret':

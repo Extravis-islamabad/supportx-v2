@@ -1,0 +1,56 @@
+# Platform: the alerting pipeline itself and the scrape targets (WP-014b).
+# Prometheus rule-group format; NOT evaluated yet (no vmalert, A3).
+groups:
+  - name: supportx-platform
+    rules:
+      - alert: Watchdog
+        # Always fires. Once Alertmanager exists (A1) it is routed to a dead man's switch: if it
+        # stops arriving, the alerting pipeline itself is broken.
+        expr: vector(1)
+        labels:
+          severity: warning
+        annotations:
+          summary: The alerting pipeline is working (this alert always fires).
+          runbook_url: docs/runbooks/alerts.md#watchdog
+      - alert: TargetDown
+        expr: |
+          100 * (count by (job, namespace) (up == 0) / count by (job, namespace) (up)) > 10
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 10% of a scrape job's targets are down.
+          description: "{{ $value | humanize }}% of {{ $labels.job }} targets in {{ $labels.namespace }} are not answering."
+          runbook_url: docs/runbooks/alerts.md#targetdown
+      - alert: AuditVerificationFailure
+        # Global-meter counters reach /metrics since #763 (WP-014b). A failed verification means
+        # an audit chain (a tenant's, or the platform's, ADR-054) no longer verifies: treat it as
+        # possible tampering until shown otherwise.
+        # The counters' series appear only at a failure (labelled by problem), and Prometheus's
+        # increase() misses a series' first sample, so each label set that is new within the
+        # hour fires on its own, compared series by series BEFORE any sum (lane A's #764
+        # review: a new problem type must fire even while an older one exists). The increase()
+        # terms catch repeat failures on series that already existed.
+        expr: |
+          count(supportx_audit_verification_failures_total
+                unless supportx_audit_verification_failures_total offset 1h) > 0
+            or count(supportx_audit_platform_verification_failures_total
+                unless supportx_audit_platform_verification_failures_total offset 1h) > 0
+            or sum(increase(supportx_audit_verification_failures_total[1h])) > 0
+            or sum(increase(supportx_audit_platform_verification_failures_total[1h])) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: An audit chain failed verification in the last hour.
+          runbook_url: docs/runbooks/alerts.md#auditverificationfailure
+      - alert: ClamavSignaturesStale
+        # The scanner's signature age (system probes, since #763 on /metrics). 48 h matches the
+        # readiness warning's default (files_signature_ready_warn_hours).
+        expr: max(supportx_files_signature_age_seconds) > 48 * 3600
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: The malware scanner's signatures are more than 48 hours old.
+          description: "Signatures are {{ $value | humanizeDuration }} old."
+          runbook_url: docs/runbooks/alerts.md#clamavsignaturesstale

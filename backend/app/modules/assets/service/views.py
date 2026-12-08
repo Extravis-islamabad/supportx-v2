@@ -23,6 +23,7 @@ from app.modules.assets.domain.views import (
     LIST_KEY,
     RECENT_DAYS,
     VIEW_CODES,
+    WARRANTY_VIEW_DAYS,
     AssetView,
 )
 from app.modules.assets.infra.models import (
@@ -34,10 +35,12 @@ from app.modules.assets.infra.models import (
     AssetState,
 )
 from app.modules.assets.service.assets import ASSET_FIELDS, ENTITY, VIEW, _tenant, staff_rows
+from app.modules.assets.service.merge import alias_survivors
 from app.modules.identity_access import Subject
 from app.shared.api.filters import FilterField, ResourceFields
 from app.shared.clock import system_clock
 from app.shared.list_settings import ListSpec
+from app.shared.search import ENGINE, SearchDocument
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -93,7 +96,8 @@ async def view_condition(
     """The view's condition on `assets` (on top of the caller's own scope)."""
     if view is AssetView.WARRANTY_EXPIRING:
         settings = await session.get(AssetSettings, _tenant(session))
-        days = settings.warranty_notice_days if settings is not None else 30
+        notice = settings.warranty_notice_days if settings is not None else 0
+        days = max(WARRANTY_VIEW_DAYS, notice)
         today = system_clock.now().date()
         return Asset.warranty_expires_on.between(today, today + timedelta(days=days))
     if view is AssetView.MINE:
@@ -138,6 +142,34 @@ async def rows(
         statement = statement.where(await view_condition(session, subject, view))
     if product_type is not None:
         statement = statement.where(Asset.product_type_id.in_(await subtree(session, product_type)))
+    return statement
+
+
+_COLUMNS = Asset.__table__.c
+TEXT = SearchDocument(vector=_COLUMNS.search_vector, short_text=_COLUMNS.search_text)
+
+
+async def listed(  # noqa: PLR0913 - the list's parts, explicit
+    session: AsyncSession,
+    subject: Subject,
+    *,
+    search: str | None,
+    view: AssetView | None,
+    product_type: uuid.UUID | None,
+    trash: bool,
+) -> Select[Any]:
+    """The asset list before its filter DSL and page: `rows` plus the free-text search.
+
+    One builder for every reader of "the list as shown": the page itself and a bulk job's
+    "select all N" (REQ-AST-051), so a job never reaches an asset the list would not show.
+    """
+    statement = await rows(session, subject, view=view, product_type=product_type, trash=trash)
+    text = (search or "").strip()
+    if text:
+        words = await ENGINE.match(session, TEXT, text)
+        # REQ-AST-052 AC2: a merged asset's tag, serial or barcode finds its survivor.
+        alias = Asset.id.in_(alias_survivors(text))
+        statement = statement.where(alias if words is None else or_(words.predicate, alias))
     return statement
 
 

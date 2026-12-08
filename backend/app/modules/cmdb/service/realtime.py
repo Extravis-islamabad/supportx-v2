@@ -26,9 +26,11 @@ from app.modules.cmdb.service import linked
 from app.modules.cmdb.service.business_views import visible_views
 from app.modules.cmdb.service.catalogue import VIEW
 from app.modules.cmdb.service.cis import CIS
-from app.modules.identity_access import authorize_stored
+from app.modules.identity_access import Subject, authorize_stored
 from app.shared.events import EventEnvelope
 from app.shared.realtime import (
+    QUEUE,
+    Channel,
     ChannelAccess,
     ChannelRequest,
     ChannelSpec,
@@ -36,17 +38,41 @@ from app.shared.realtime import (
     Publication,
     RealtimeEffects,
     RealtimeRoute,
+    ScopedSubject,
     broadcast,
     personal,
     record,
 )
 
 RECORD_KIND = "ci"
-LIST = LiveList("cmdb", VIEW)
+NARROWED_AS = "ci"  # the resource fine-grained access rules narrow (ADR-053)
+
+
+class _NarrowableList(LiveList):
+    """The CI list; a person narrowed by fine-grained access follows the signal only.
+
+    REQ-CMDB-029 AC2 (ADR-053 §3): the list's audiences (all, site, group, own) know nothing
+    of the rules, so a narrowed person follows the list's ID-free signal channel instead ("the
+    list changed") and refetches through the API, which applies the rules (rule c).
+    """
+
+    def channels_for(self, subject: ScopedSubject, tenant_id: uuid.UUID) -> list[Channel]:
+        """The plain audiences, or only the signal channel for a narrowed person."""
+        if (
+            isinstance(subject, Subject)
+            and NARROWED_AS in subject.resource_access
+            and subject.grants.get(self.permission)
+        ):
+            return [Channel(tenant_id, QUEUE, f"{self.name}.signal")]
+        return super().channels_for(subject, tenant_id)
+
+
+LIST = _NarrowableList("cmdb", VIEW)
 CHANGED = "cmdb.ci.changed"
 CONFIG_CHANGED = "cmdb.config_changed"
 RELATIONSHIPS = "relationships"  # the field a relationship change names on both CIs
 DOWNTIMES = "downtimes"  # the field a downtime change names on its CI (S5b)
+BASELINES = "baselines"  # the field a baseline save or delete names on its CI (S7b)
 LINKED = "linked"  # its linked work items changed: the Associations tab refetches (S5c)
 VIEW_KIND = "cmdb_view"
 VIEW_CHANGED = "cmdb.view.changed"
@@ -156,6 +182,25 @@ async def _downtimes_changed(envelope: EventEnvelope, session: AsyncSession) -> 
         publications=list(
             _ci_publications(envelope.tenant_id, row, (DOWNTIMES,), row.version, _actor(envelope))
         )
+    )
+
+
+async def _baselines_changed(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    """A CI's baselines changed: its record channel refetches them (§8.3). Lists show none."""
+    row = await session.scalar(select(Ci).where(Ci.id == uuid.UUID(str(envelope.payload["ci_id"]))))
+    if row is None:  # pragma: no cover - CIs are never hard-deleted by the API
+        return RealtimeEffects(publications=[])
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                record(envelope.tenant_id, RECORD_KIND, row.id),
+                CHANGED,
+                ids=(str(row.id),),
+                fields=(BASELINES,),
+                version=row.version,
+                actor_id=_actor(envelope),
+            )
+        ]
     )
 
 
@@ -269,6 +314,7 @@ ROUTES = [
     RealtimeRoute(("cmdb.sync_rule.changed", "cmdb.sync_run.changed"), _sync_changed),
     RealtimeRoute(("cmdb.import.progressed",), _import_progressed),
     RealtimeRoute(("cmdb.downtime.changed",), _downtimes_changed),
+    RealtimeRoute(("cmdb.baseline.changed",), _baselines_changed),
     # S5c: the Associations tab, live on links and on a linked record's status (as assets do).
     RealtimeRoute(("work_items.ci_link.changed",), _link_changed),
     RealtimeRoute(("work_items.work_item.status_changed",), _linked_work_item_moved),

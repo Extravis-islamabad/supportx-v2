@@ -623,7 +623,7 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
     previewing: dict[str, str] = {}
     if context.previewed_by is not None:
         # PRT-032 (condition 6): a refusal in a preview is the admin's, written in their session
-        # (the preview's own cannot write); probing counts against the admin.
+        # (the preview's own cannot write), naming the person previewed.
         previewing = {
             "previewing_as": str(context.user_id),
             "preview_id": str(context.preview_id),
@@ -648,7 +648,11 @@ async def log_refusal(request: Request, status: int, code: str) -> None:
                 ),
             },
         )
-        if outcome is AuditOutcome.REFUSED and context.user_id is not None:
+        # A preview's refusals are never someone probing, so no probing alert (lane B's #739
+        # review): the read-only guardrail working (preview_read_only, preview_not_available), and
+        # the person's own limits showing (permission_denied, not_found: what they may not open is
+        # exactly what the admin came to see).
+        if outcome is AuditOutcome.REFUSED and context.user_id is not None and not previewing:
             await _check_probing(session, context.user_id, facts)
 
 

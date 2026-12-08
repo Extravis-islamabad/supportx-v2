@@ -188,6 +188,11 @@ class PolicyIn(BaseModel):
     enabled: bool = False
     service_account_id: uuid.UUID | None = None
     default_requester_id: uuid.UUID | None = None
+    default_site_id: uuid.UUID | None = Field(
+        default=None,
+        description="The incident's site when none of the problem's MonetX groups maps to one "
+        "through the connection's site map (a live site of this tenant; REQ-INT-045).",
+    )
 
 
 class PolicyOut(BaseModel):
@@ -200,6 +205,7 @@ class PolicyOut(BaseModel):
     enabled: bool
     service_account_id: uuid.UUID | None
     default_requester_id: uuid.UUID | None
+    default_site_id: uuid.UUID | None
     version: int
 
     @classmethod

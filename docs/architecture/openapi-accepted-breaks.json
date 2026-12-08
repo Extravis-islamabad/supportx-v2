@@ -457,6 +457,18 @@
       "decision": "D-198",
       "date": "2026-12-02",
       "why": "WP-060 S2: requesters get reader-shaped knowledge answers (PortalArticleOut, PortalArticleRowOut, ReaderVersionOut, PortalRecordArticlesOut), never the staff schemas: no owner, audience, review or expiry dates, rights, workflow state or notes. Staff answers are unchanged; the route's response is now one of the two, and the portal's home lists are reader lines for everyone."
+    },
+    {
+      "break": "POST /api/v1/integrations/ldap-directories: body.changed_sync_seconds changed type",
+      "decision": "D-209",
+      "date": "2026-12-07",
+      "why": "Default only, type and range unchanged (integer, 300 to 86400), D-209: the default goes from 1800 to 300, so a new AD directory syncs changes every 5 minutes. Not a contract break."
+    },
+    {
+      "break": "PUT /api/v1/integrations/ldap-directories/{directory_id}: body.changed_sync_seconds changed type",
+      "decision": "D-209",
+      "date": "2026-12-07",
+      "why": "Default only, type and range unchanged (integer, 300 to 86400), D-209: the default goes from 1800 to 300, so a new AD directory syncs changes every 5 minutes. Not a contract break."
     }
   ]
 }

@@ -9,7 +9,8 @@ service's access questions for brand uploads (`service/file_access.py`), registe
 
 Public interface for other modules: `get_current_tenant`, `TenantView`, `TenantStatus`,
 `memberships`, `Memberships`, `users_in_sites`, `users_in_groups`, `existing_unit_ids`,
-`active_unit_ids`, `existing_departments`, `department_names` (WP-047b S2c), `department_site`,
+`active_unit_ids`, `groups_serving_site` (REQ-ASG-013), `existing_departments`,
+`department_names` (WP-047b S2c), `department_site`,
 `default_desk_id`, `default_site`,
 `find_site`, `find_department` (directory sync and sign-in mapping, WP-039 D6), `leave_groups`,
 `register_usage` (modules that point at a site, group or department say how many rows use it),
@@ -41,7 +42,7 @@ from app.modules.organization.api.units import groups_router, sites_router
 from app.modules.organization.domain.audience import Audience, AudienceKind
 from app.modules.organization.domain.tenant import TenantStatus, TenantView
 from app.modules.organization.events import EVENTS
-from app.modules.organization.service import report_names
+from app.modules.organization.service import report_names, report_projections
 from app.modules.organization.service.audience import (
     AudienceResolver,
     count_people,
@@ -97,6 +98,7 @@ from app.modules.organization.service.structure import (
     find_department,
     find_group,
     find_site,
+    groups_serving_site,
     heads_department,
     leave_groups,
     register_group_disable_guard,
@@ -159,6 +161,8 @@ async def _shutdown(app: FastAPI) -> None:
 
 # Names for report files (WP-035): at import, so the consumers worker has them too.
 report_names.register()
+# ADR-056: sites, departments and groups joinable in other modules' reports (0233).
+report_projections.register()
 
 # PRT-032: its tenant defaults are seeded at a preview's start (app/shared/tenant_defaults.py).
 tenant_defaults.register("organization", _seed_defaults)
@@ -223,6 +227,7 @@ __all__ = [
     "find_site",
     "get_branding",
     "get_current_tenant",
+    "groups_serving_site",
     "header_html",
     "heads_department",
     "host_in_use",

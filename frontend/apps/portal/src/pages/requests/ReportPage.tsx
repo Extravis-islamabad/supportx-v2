@@ -65,7 +65,11 @@ export function ReportPage() {
     isArticleId(fromArticle) ? searchAsHtml(lastSearch()) : '',
   );
   const linkRead = useLinkReadArticles();
-  const [assetIds, setAssetIds] = useState<string[]>([]);
+  // REQ-PRT-011: from My assets, the asset is filled in (the server checks it is theirs).
+  const [assetIds, setAssetIds] = useState<string[]>(() => {
+    const asset = params.get('asset');
+    return asset === null ? [] : [asset];
+  });
   const hasAssets = useLicence().has('assets');
   const key = useMemo(() => crypto.randomUUID(), []);
   const readKey = useMemo(() => crypto.randomUUID(), []);

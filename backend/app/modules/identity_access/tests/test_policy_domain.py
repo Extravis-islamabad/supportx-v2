@@ -336,6 +336,15 @@ def test_subject_cache_round_trip() -> None:
     assert Subject.from_dict(subject.to_dict()) == subject
 
 
+def test_role_ids_survive_the_cache_and_an_older_entry_reads_none() -> None:
+    """DSH-027: a dashboard shared with a role matches by role ID (custom roles have no key)."""
+    roles = frozenset({uuid.uuid4(), uuid.uuid4()})
+    subject = replace(custom(("requests.view", Grant("all"))), role_ids=roles)
+    assert Subject.from_dict(subject.to_dict()).role_ids == roles
+    older = {k: v for k, v in subject.to_dict().items() if k != "role_ids"}
+    assert Subject.from_dict(older).role_ids == frozenset()
+
+
 def test_a_module_can_give_the_knowledge_manager_role_its_grants() -> None:
     """D-108, WP-033 session 2: identity owns the role's key, knowledge declares its grants."""
     knowledge = PermissionSpec(

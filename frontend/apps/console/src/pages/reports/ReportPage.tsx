@@ -33,6 +33,7 @@ import {
   useUpdateReport,
   type ChartType,
   type DateBucket,
+  type ReportCell,
   type ReportDefinition,
   type ReportField,
   type ReportResult,
@@ -78,6 +79,8 @@ import {
 } from '@supportx/ui';
 
 import { useDebounced } from '../../useDebounced';
+
+import { ColumnChooser, RecordsView } from './RecordsView';
 import { PRIORITY_COLOURS } from '../incidents/priorityColours';
 import { DrillDrawer, type Drill } from './DrillDrawer';
 import { ExportButton, MyExportsButton } from './exports';
@@ -85,7 +88,14 @@ import { useLiveReportRefresh } from './liveRefresh';
 import { useLeaveGuard } from '../admin/useLeaveGuard';
 import { AddToDashboardButton } from './addToDashboard';
 import { EmailButton, ScheduleButton } from './schedules';
-import { drillable, reportFieldOffered, useReportWords, type ReportWords } from './names';
+import { MatrixTable } from './matrix';
+import {
+  drillable,
+  percentOf,
+  reportFieldOffered,
+  useReportWords,
+  type ReportWords,
+} from './names';
 
 const CHARTS: ChartType[] = [
   'bar',
@@ -96,8 +106,31 @@ const CHARTS: ChartType[] = [
   'gauge',
   'kpi',
   'table',
+  'matrix',
 ];
-const BUCKETS: DateBucket[] = ['day', 'week', 'month', 'quarter', 'year', 'age'];
+/** The words saying why a report cannot be saved now, named by the save buttons. */
+const SAVE_BLOCKED_ID = 'report-save-blocked';
+
+/**
+ * Rows that drill by their cell, never by a list filter: an hour or a weekday (S4b), a related
+ * record's field (ADR-056). The server says so, so the screens never keep their own list.
+ */
+const cyclic = (result: ReportResult) => result.drill_by_cell;
+
+/** A table or a matrix: drawn as a table, so there is no chart/table switch. */
+const tabular = (chart: ChartType) => chart === 'table' || chart === 'matrix';
+const BUCKETS: DateBucket[] = [
+  'day',
+  'week',
+  'month',
+  'quarter',
+  'year',
+  'age',
+  'hour_of_day',
+  'day_of_week',
+];
+/** Empty periods are filled as zero up to this many (backend analytics/service/fill.py). */
+const FILLED_PERIODS_MAX = 400;
 const RUN_DELAY_MS = 400;
 
 interface Base {
@@ -195,11 +228,16 @@ function ReportView({ latest }: { latest: Base }) {
   const complexFilter = parsed === null;
   const problems = rowProblems(model);
   const [view, setView] = useState<'chart' | 'table'>(
-    base.definition.chart === 'table' ? 'table' : 'chart',
+    tabular(base.definition.chart) ? 'table' : 'chart',
   );
   const [drill, setDrill] = useState<Drill | null>(null);
   const [copying, setCopying] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // The summary (groups and measures) or the records behind it (REQ-RPT-032).
+  const [shape, setShape] = useState<'summary' | 'records'>('summary');
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  // The columns the records view shows now: the chosen ones, else the server's standard set.
+  const [shownColumns, setShownColumns] = useState<string[]>([]);
 
   const definition = useMemo<ReportDefinition>(
     () => ({
@@ -213,7 +251,7 @@ function ReportView({ latest }: { latest: Base }) {
     setBase(next);
     setDraft(next.definition);
     setModel(fromDsl(next.definition.filter) ?? { join: 'and', rows: [] });
-    setView(next.definition.chart === 'table' ? 'table' : 'chart');
+    setView(tabular(next.definition.chart) ? 'table' : 'chart');
   };
   const edited = JSON.stringify(definition) !== JSON.stringify(base.definition);
   // REQ-RPT-040 AC2: leaving a report with unsaved changes asks first. The page's own moves
@@ -239,10 +277,30 @@ function ReportView({ latest }: { latest: Base }) {
   const toRun = useDebounced(definition, RUN_DELAY_MS);
   const run = useReportRun(toRun, problems.size === 0);
   const result = run.data;
-  const words = useReportWords(result);
+  const words = useReportWords(result, base.definition.entity);
   // A run the server refused (time limit, queue full) is a notice here; a failure (an outage, a
   // server error) is the app's error toast with its reference, once (D-105).
   const refused = run.error instanceof ApiError && run.error.isRefusal;
+  // Why this definition cannot be saved, in words, or undefined when it can (REQ-RPT-039 AC3,
+  // reports S5): the right, a filter left half done, or the server's own reason for refusing
+  // the definition (a matrix with one grouping, a field the viewer may not see ...). A busy
+  // queue or a slow run says nothing about the definition and never blocks saving.
+  const invalid =
+    run.error instanceof ApiError && run.error.code === 'invalid_report'
+      ? run.error.fieldErrors[0]
+      : undefined;
+  const saveBlock = !can('reports.create')
+    ? t('reports.cannot_save_permission')
+    : problems.size > 0
+      ? t('reports.cannot_save_filter')
+      : run.error instanceof ApiError && run.error.code === 'invalid_report'
+        ? t('reports.cannot_save_refused', {
+            reason:
+              invalid === undefined
+                ? t(run.error.messageKey, run.error.params)
+                : t(invalid.message_key, invalid.params ?? {}),
+          })
+        : undefined;
   useEffect(() => {
     if (run.error && !refused) reportError(run.error);
   }, [run.error, refused]);
@@ -269,7 +327,12 @@ function ReportView({ latest }: { latest: Base }) {
   const setGroup = (index: 0 | 1, field: string | undefined) => {
     const groups = [...(draft.group_by ?? [])];
     if (field === undefined) groups.splice(index, 1);
-    else groups[index] = { field, bucket: isDate(field) ? 'day' : null };
+    else if (!isDate(field)) groups[index] = { field, bucket: null };
+    else if (index === 1 && field === groups[0]?.field) {
+      // The same time twice is the busy-hours heatmap (S4b): its other repeating bucket.
+      const first = groups[0].bucket;
+      groups[index] = { field, bucket: first === 'hour_of_day' ? 'day_of_week' : 'hour_of_day' };
+    } else groups[index] = { field, bucket: 'day' };
     setDraft({ ...draft, group_by: groups.slice(0, index === 0 && field === undefined ? 0 : 2) });
   };
 
@@ -309,7 +372,7 @@ function ReportView({ latest }: { latest: Base }) {
               latest={latest}
               onLoad={load}
               definition={definition}
-              canSave={problems.size === 0 && can('reports.create')}
+              saveBlock={saveBlock}
               onSaved={(id) => {
                 goOwn(`/reports/${id}`);
               }}
@@ -335,7 +398,8 @@ function ReportView({ latest }: { latest: Base }) {
               </Button>
               {/* The header holds the page's one primary Save (QA10-P4-26): this one is secondary. */}
               <WriteButton
-                disabled={problems.size > 0 || !can('reports.create')}
+                disabled={saveBlock !== undefined}
+                aria-describedby={saveBlock === undefined ? undefined : SAVE_BLOCKED_ID}
                 onClick={() => {
                   setCopying(true);
                 }}
@@ -351,6 +415,28 @@ function ReportView({ latest }: { latest: Base }) {
         testId="report-bar"
         quick={
           <>
+            <Segmented
+              aria-label={t('reports.show')}
+              value={shape}
+              onChange={(value) => {
+                setShape(value as 'summary' | 'records');
+              }}
+              options={[
+                { value: 'summary', label: t('reports.show_summary') },
+                { value: 'records', label: t('reports.show_records') },
+              ]}
+              data-testid="report-shape"
+            />
+            {shape === 'records' && (
+              <Button
+                onClick={() => {
+                  setColumnsOpen(true);
+                }}
+                data-testid="report-columns-open"
+              >
+                {t('reports.columns')}
+              </Button>
+            )}
             <Select
               aria-label={t('reports.group_by')}
               prefix={`${t('reports.group_by')}:`}
@@ -389,10 +475,24 @@ function ReportView({ latest }: { latest: Base }) {
                   setGroup(1, value);
                 }}
                 options={groupable
-                  .filter((f) => f.name !== group.field && !isDate(f.name))
+                  // A date may come twice, with two buckets (a weekday by hour, S4b).
+                  .filter((f) => f.name !== group.field || isDate(f.name))
                   .map((f) => ({ value: f.name, label: words.field(f.name) }))}
                 style={{ minWidth: 200 }}
                 data-testid="report-group-2"
+              />
+            )}
+            {group && second && isDate(second.field) && (
+              <Select
+                aria-label={t('reports.bucket')}
+                value={second.bucket ?? 'day'}
+                onChange={(bucket: DateBucket) => {
+                  setDraft({ ...draft, group_by: [group, { field: second.field, bucket }] });
+                }}
+                options={BUCKETS.filter(
+                  (b) => second.field !== group.field || b !== (group.bucket ?? 'day'),
+                ).map((b) => ({ value: b, label: t(`report_bucket.${b}`) }))}
+                data-testid="report-bucket-2"
               />
             )}
             <Select
@@ -416,12 +516,12 @@ function ReportView({ latest }: { latest: Base }) {
               value={draft.chart}
               onChange={(chart: ChartType) => {
                 setDraft({ ...draft, chart });
-                setView(chart === 'table' ? 'table' : 'chart');
+                setView(tabular(chart) ? 'table' : 'chart');
               }}
               options={CHARTS.map((c) => ({ value: c, label: t(`report_chart.${c}`) }))}
               data-testid="report-chart-type"
             />
-            {draft.chart !== 'table' && draft.chart !== 'kpi' && (
+            {!tabular(draft.chart) && draft.chart !== 'kpi' && (
               <Segmented
                 aria-label={t('reports.view')}
                 value={view}
@@ -489,7 +589,29 @@ function ReportView({ latest }: { latest: Base }) {
           data-testid="report-error"
         />
       )}
-      {result && (
+      <ColumnChooser
+        open={columnsOpen}
+        onClose={() => {
+          setColumnsOpen(false);
+        }}
+        fields={offered}
+        chosen={draft.columns ?? shownColumns}
+        words={words}
+        onChange={(columns) => {
+          setDraft({ ...draft, columns });
+        }}
+      />
+      {shape === 'records' && problems.size === 0 && (
+        <Card size="small" style={{ marginTop: SPACE.xs }}>
+          <RecordsView
+            key={JSON.stringify(toRun)}
+            definition={toRun}
+            fields={fields}
+            onColumns={setShownColumns}
+          />
+        </Card>
+      )}
+      {shape === 'summary' && result && (
         <Card
           size="small"
           title={
@@ -504,6 +626,17 @@ function ReportView({ latest }: { latest: Base }) {
           style={{ marginTop: SPACE.xs }}
           data-testid="report-result"
         >
+          {result.periods_capped && (
+            <Alert
+              type="info"
+              showIcon
+              message={t('reports.periods_capped', {
+                periods: isolate(String(FILLED_PERIODS_MAX)),
+              })}
+              style={{ marginBottom: SPACE.xs }}
+              data-testid="report-periods-capped"
+            />
+          )}
           {(result.withheld_groups > 0 || result.totals_withheld) && (
             <Alert
               type="info"
@@ -523,11 +656,24 @@ function ReportView({ latest }: { latest: Base }) {
             onDrill={
               !drillable(result.list_path)
                 ? undefined
-                : (row) => {
+                : (row, title) => {
+                    const count = typeof row.values[0] === 'number' ? row.values[0] : null;
+                    if (cyclic(result)) {
+                      // S4b: the cell's own records; a total spans cells and opens nothing.
+                      if (row.keys.length !== result.groups.length) return;
+                      setDrill({
+                        title: title ?? rowTitle(row),
+                        filter: null,
+                        count,
+                        listPath: result.list_path,
+                        cell: { definition: toRun, keys: row.keys as ReportCell, fields },
+                      });
+                      return;
+                    }
                     setDrill({
-                      title: rowTitle(row),
+                      title: title ?? rowTitle(row),
                       filter: row.drill,
-                      count: typeof row.values[0] === 'number' ? row.values[0] : null,
+                      count,
                       listPath: result.list_path,
                     });
                   }
@@ -574,7 +720,7 @@ function Header({
   const t = useLabels();
   const isolate = useIsolate();
   const navigate = useNavigate();
-  const words = useReportWords(result);
+  const words = useReportWords(result, base.definition.entity);
   const star = useStarReport();
   const library = useReportLibrary();
   const starred = library.data?.favourites.includes(base.ref) ?? false;
@@ -699,8 +845,9 @@ export function Results({
   words: ReportWords;
   /** Both (a dashboard viewer's choice, DSH-015): the chart with its table open below. */
   view: 'chart' | 'table' | 'both';
-  /** Absent when the source has no list to open (survey results): nothing is clickable. */
-  onDrill?: (row: ReportRow) => void;
+  /** Absent when the source has no list to open (survey results): nothing is clickable. A
+   * matrix names what it opens itself (a column total is no first-grouping value). */
+  onDrill?: (row: ReportRow, title?: string) => void;
   onDrillAll?: () => void;
   /** Dashboard widgets draw smaller charts than the report viewer. */
   chartHeight?: number;
@@ -708,6 +855,7 @@ export function Results({
   compact?: boolean;
 }) {
   const t = useLabels();
+  const joinParts = useJoinParts();
   const catalogue = useIncidentCatalogue();
   const chart = definition.chart;
   const measures = result.measures;
@@ -740,15 +888,28 @@ export function Results({
       </Flex>
     );
   }
+  if (chart === 'matrix') {
+    return (
+      <MatrixTable
+        result={result}
+        definition={definition}
+        words={words}
+        onDrill={onDrill}
+        onDrillAll={onDrillAll}
+      />
+    );
+  }
   const categoryOf = (row: ReportRow) => words.key(first, row.keys[0]);
+  const shownRows = withSubtotals(result.rows, result.subtotals ?? []);
+  const others = result.others ?? null;
   const table = (
-    <Table<ReportRow>
+    <Table<ShownRow>
       size="small"
-      rowKey={(row) => JSON.stringify(row.keys)}
-      dataSource={result.rows}
+      rowKey={(row) => JSON.stringify([row.subtotal === true, row.keys])}
+      dataSource={shownRows}
       pagination={{ pageSize: 50, hideOnSinglePage: true }}
       onRow={(row) =>
-        onDrill === undefined
+        onDrill === undefined || (cyclic(result) && row.keys.length !== result.groups.length)
           ? {}
           : {
               onClick: () => {
@@ -765,7 +926,17 @@ export function Results({
         ...result.groups.map((g, gi) => ({
           key: `k${String(gi)}`,
           title: words.field(g.field),
-          render: (_: unknown, row: ReportRow) => words.key(g, row.keys[gi]),
+          render: (_: unknown, row: ShownRow) =>
+            row.subtotal === true ? (
+              gi === 0 ? (
+                <Typography.Text strong>{words.key(g, row.keys[0])}</Typography.Text>
+              ) : (
+                <Typography.Text strong>{t('reports.subtotal')}</Typography.Text>
+              )
+            ) : (
+              // dir="auto": a name (TEXT) reads in its own direction in either layout.
+              <bdi dir="auto">{words.key(g, row.keys[gi])}</bdi>
+            ),
         })),
         ...measures.map((m, mi) => ({
           key: `m${String(mi)}`,
@@ -775,25 +946,48 @@ export function Results({
             </Tooltip>
           ),
           align: 'end' as const,
-          render: (_: unknown, row: ReportRow) =>
-            definition.percent && m.unit === 'count'
-              ? percentOf(row.values[mi], result.totals[mi])
-              : words.value(m, row.values[mi]),
+          render: (_: unknown, row: ShownRow) => {
+            const shown =
+              definition.percent && m.unit === 'count'
+                ? percentOf(row.values[mi], result.totals[mi])
+                : words.value(m, row.values[mi]);
+            return row.subtotal === true ? (
+              <Typography.Text strong>{shown}</Typography.Text>
+            ) : (
+              shown
+            );
+          },
         })),
       ]}
       summary={() => (
-        <Table.Summary.Row>
-          {result.groups.map((g, gi) => (
-            <Table.Summary.Cell key={g.field} index={gi}>
-              {gi === 0 ? t('reports.total') : ''}
-            </Table.Summary.Cell>
-          ))}
-          {measures.map((m, mi) => (
-            <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
-              {words.value(m, result.totals[mi])}
-            </Table.Summary.Cell>
-          ))}
-        </Table.Summary.Row>
+        <>
+          {others !== null && (
+            <Table.Summary.Row data-testid="report-others">
+              {result.groups.map((g, gi) => (
+                <Table.Summary.Cell key={g.field} index={gi}>
+                  {gi === 0 ? t('reports.others') : ''}
+                </Table.Summary.Cell>
+              ))}
+              {measures.map((m, mi) => (
+                <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
+                  {words.value(m, others[mi] ?? null)}
+                </Table.Summary.Cell>
+              ))}
+            </Table.Summary.Row>
+          )}
+          <Table.Summary.Row>
+            {result.groups.map((g, gi) => (
+              <Table.Summary.Cell key={g.field} index={gi}>
+                {gi === 0 ? t('reports.total') : ''}
+              </Table.Summary.Cell>
+            ))}
+            {measures.map((m, mi) => (
+              <Table.Summary.Cell key={m.code} index={result.groups.length + mi} align="end">
+                {words.value(m, result.totals[mi])}
+              </Table.Summary.Cell>
+            ))}
+          </Table.Summary.Row>
+        </>
       )}
       data-testid="report-table"
     />
@@ -857,11 +1051,25 @@ export function Results({
     count: result.rows.length,
     field: words.field(first.field),
   });
+  // What each point says by keyboard (REQ-DSH-047): its name, then each series' value, listed
+  // in the language's own way (never a hand join).
+  const said = (value: number | null) =>
+    value === null ? t('reports.no_value') : words.value({ unit }, value);
+  const points =
+    chart === 'gauge'
+      ? undefined
+      : categories.map((name, i) =>
+          series.length === 1
+            ? `${name}: ${said(series[0]?.values[i] ?? null)}`
+            : `${name}: ${joinParts(series.map((s) => `${s.name} ${said(s.values[i] ?? null)}`))}`,
+        );
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <Chart
         option={option}
         ariaLabel={summary}
+        points={points}
+        roleDescription={t('reports.chart_role')}
         height={chartHeight}
         onSelect={(index) => {
           const rows = rowsByCategory[index];
@@ -880,9 +1088,24 @@ export function Results({
   );
 }
 
-function percentOf(value: number | null | undefined, total: number | null | undefined): string {
-  if (value === null || value === undefined || !total) return '–';
-  return `${((value / total) * 100).toFixed(1)}%`;
+/** A row of the table: a group, or a first grouping's subtotal (REQ-RPT-031 AC1). */
+type ShownRow = ReportRow & { subtotal?: boolean };
+
+/** The groups with each first-grouping value's subtotal after its own rows. */
+function withSubtotals(rows: readonly ReportRow[], subtotals: readonly ReportRow[]): ShownRow[] {
+  if (subtotals.length === 0) return [...rows];
+  const bySame = new Map(subtotals.map((s) => [JSON.stringify(s.keys[0] ?? null), s]));
+  const out: ShownRow[] = [];
+  rows.forEach((row, index) => {
+    out.push(row);
+    const key = JSON.stringify(row.keys[0] ?? null);
+    const next = rows[index + 1];
+    const sub = bySame.get(key);
+    if (sub !== undefined && (next === undefined || JSON.stringify(next.keys[0] ?? null) !== key)) {
+      out.push({ ...sub, subtotal: true });
+    }
+  });
+  return out;
 }
 
 function Actions({
@@ -892,7 +1115,7 @@ function Actions({
   latest,
   onLoad,
   definition,
-  canSave,
+  saveBlock,
   onSaved,
   onDeleted,
 }: {
@@ -906,7 +1129,8 @@ function Actions({
   /** Show a saved version (theirs, or this save's), edits dropped. */
   onLoad: (next: Base) => void;
   definition: ReportDefinition;
-  canSave: boolean;
+  /** Why saving is not possible now, in words (shown, and named by the buttons); undefined: it is. */
+  saveBlock: string | undefined;
   onSaved: (id: string) => void;
   onDeleted: () => void;
 }) {
@@ -946,27 +1170,28 @@ function Actions({
       },
     );
   };
-  const whyNot = canSave ? undefined : t('reports.cannot_save');
+  const canSave = saveBlock === undefined;
+  const describedBy = canSave ? undefined : SAVE_BLOCKED_ID;
 
   return (
     <>
-      <Tooltip title={whyNot}>
-        <WriteButton
-          type={base.saved?.canEdit ? 'default' : 'primary'}
-          disabled={!canSave}
-          onClick={() => {
-            onCopying(true);
-          }}
-          data-testid="report-save-copy"
-        >
-          {t('reports.save_copy')}
-        </WriteButton>
-      </Tooltip>
+      <WriteButton
+        type={base.saved?.canEdit ? 'default' : 'primary'}
+        disabled={!canSave}
+        aria-describedby={describedBy}
+        onClick={() => {
+          onCopying(true);
+        }}
+        data-testid="report-save-copy"
+      >
+        {t('reports.save_copy')}
+      </WriteButton>
       {base.saved?.canEdit && (
         <>
           <WriteButton
             type="primary"
             disabled={!canSave || !changed}
+            aria-describedby={describedBy}
             loading={update.isPending}
             onClick={() => {
               saveChanges(base.saved?.version ?? 0);
@@ -994,6 +1219,13 @@ function Actions({
       )}
       {base.saved !== null && !base.saved.canEdit && (
         <Typography.Text type="secondary">{t('reports.not_editable_hint')}</Typography.Text>
+      )}
+      {/* Seen, not only a tooltip: a disabled button takes no focus, so a keyboard or screen
+          reader user would never reach a tooltip on it (REQ-RPT-039 AC3). */}
+      {saveBlock !== undefined && (
+        <Typography.Text type="secondary" id={SAVE_BLOCKED_ID} data-testid="report-save-blocked">
+          {saveBlock}
+        </Typography.Text>
       )}
       {problem.error !== null && (
         <div style={{ flexBasis: '100%' }}>

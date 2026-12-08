@@ -124,7 +124,7 @@ class ReportSettings(TenantKeyed, Base):
 
     __tablename__ = "report_settings"
     __table_args__ = (
-        CheckConstraint("week_start IN ('monday', 'sunday')", name="week_start_code"),
+        CheckConstraint("week_start IN ('monday', 'sunday', 'saturday')", name="week_start_code"),
         CheckConstraint(
             "interactive_timeout_seconds BETWEEN 5 AND 60", name="interactive_timeout_range"
         ),

@@ -27,11 +27,13 @@ async def _p1(world: World, org: Org, **values: Any) -> dict[str, Any]:  # noqa:
     return await world.create(
         org,
         org.admin,
-        priority="p1",
-        priority_reason="Whole floor down",
-        technician_id=str(org.tech_a),
-        group_id=str(org.ga),
-        **values,
+        **{
+            "priority": "p1",
+            "priority_reason": "Whole floor down",
+            "technician_id": str(org.tech_a),
+            "group_id": str(org.ga),
+            **values,  # a test may start at another priority (D-205)
+        },
     )
 
 
@@ -194,6 +196,56 @@ async def test_req_sla_018_a_priority_change_recalculates_from_the_start(world: 
     # The SLA's own entry in the record's history, beside the person's change.
     entry = next(e for e in await world.history(a, item) if e["source"] == "sla")
     assert {c["field"] for c in entry["changes"]} >= {"resolution_due_at"}
+
+
+async def test_d205_raising_the_priority_recalculates_from_the_start_too(world: World) -> None:
+    """D-205 (Haider, 2026-12-04): up as well as down, measured from the ticket's creation."""
+    a = world.a
+    item = await _p1(world, a, priority="p3", priority_reason="One person")
+    before = (await _targets(world, item))["resolution:1"]
+    raised = await world.patch(a, a.tech_a, item, priority="p1", priority_reason="Now everyone")
+    assert raised.status_code == 200, raised.text
+    after = (await _targets(world, item))["resolution:1"]
+    assert after["target_seconds"] < before["target_seconds"]  # P1 is the shorter target
+    assert after["id"] == before["id"]  # the same clock, from the same start
+    assert after["due_at"] < before["due_at"]
+
+
+async def test_d205_a_target_already_passed_is_breached_at_once(world: World) -> None:
+    """D-205: recalculated from creation, a new target already behind it is breached now."""
+    a = world.a
+    item = await _p1(world, a, priority="p4", priority_reason="Whenever")
+    await world.sql(
+        "UPDATE sla_targets SET running_since = running_since - interval '10 days'"
+        " WHERE record_id = $1 AND kind = 'resolution'",
+        uuid.UUID(item["id"]),
+    )
+    raised = await world.patch(a, a.tech_a, item, priority="p1", priority_reason="Urgent now")
+    assert raised.status_code == 200, raised.text
+    row = (await _targets(world, item))["resolution:1"]
+    assert (row["state"], row["breach_reason"]) == ("breached", "target_changed")
+    assert row["breached_at"] is not None
+
+
+async def test_d205_paused_time_still_does_not_count(world: World) -> None:
+    """D-205: a clock paused for days, retargeted to P1, is not breached by the pause."""
+    a = world.a
+    item = await _p1(world, a, priority="p4", priority_reason="Whenever")
+    waiting = await world.act(a, a.tech_a, item, "wait_requester", "more_information", "Logs")
+    assert waiting.status_code == 200, waiting.text
+    await world.sql(
+        "UPDATE sla_targets SET paused_since = paused_since - interval '10 days'"
+        " WHERE record_id = $1 AND kind = 'resolution'",
+        uuid.UUID(item["id"]),
+    )
+    fresh = await world.get(a, a.tech_a, item)
+    raised = await world.patch(
+        a, a.tech_a, fresh.json(), priority="p1", priority_reason="Urgent now"
+    )
+    assert raised.status_code == 200, raised.text
+    row = (await _targets(world, item))["resolution:1"]
+    assert row["state"] == "paused"  # still paused, never breached by the paused days
+    assert row["breached_at"] is None
 
 
 async def test_req_sla_002_the_first_matching_policy_applies_and_others_keep_theirs(

@@ -24,6 +24,8 @@ from app.shared.events import record_event
 from app.shared.history import Change, Source, record_changes
 
 MANAGE = "ai.manage"
+# REQ-AI-033 (WP-059a S4): reading the AI call log, its own permission; every opening audited.
+LOGS_VIEW = "ai.view_logs"
 RETENTION_DAYS = range(1, 366)
 EDITABLE = (
     "enabled",
@@ -31,6 +33,7 @@ EDITABLE = (
     "mask_local",
     "log_retention_days",
     "summary_sources",
+    "store_text",
 )
 
 
@@ -40,8 +43,37 @@ def session_tenant(session: AsyncSession) -> uuid.UUID:
     return tenant
 
 
+def defaults(tenant_id: uuid.UUID) -> AiSettings:
+    """A tenant's AI settings before anyone changed them: the table's defaults, never saved.
+
+    The same values as the columns' server defaults (a test pins the two together).
+    """
+    return AiSettings(
+        tenant_id=tenant_id,
+        enabled=True,
+        disabled_features=[],
+        mask_local=False,
+        log_retention_days=30,
+        summary_sources=None,
+        store_text=True,  # 0214's server default: call text kept (REQ-AI-032 AC3 turns it off)
+        version=1,
+        updated_by=None,
+    )
+
+
 async def settings_row(session: AsyncSession) -> AiSettings:
-    """The tenant's AI settings, created with the defaults on first use."""
+    """The tenant's AI settings to read: the saved row, else the defaults, unsaved.
+
+    A read never writes: it runs inside a portal preview's read-only transaction (D-143) and for
+    a read-only tenant (D-201). Only a change saves the row (`saved_row`). The defaults carry
+    version 1, the version the saved row starts at, so an If-Match read from them still matches.
+    """
+    found: AiSettings | None = await session.scalar(select(AiSettings))
+    return found if found is not None else defaults(session_tenant(session))
+
+
+async def saved_row(session: AsyncSession) -> AiSettings:
+    """The tenant's saved AI settings row, created with the defaults first: for a change."""
     found: AiSettings | None = await session.scalar(select(AiSettings))
     if found is not None:
         return found
@@ -114,7 +146,7 @@ async def update_settings(
     """Change the AI settings, all or nothing; each problem named at its field."""
     if not subject.holds(MANAGE):
         raise PermissionDenied(params={"permission": MANAGE})
-    current = await settings_row(session)
+    current = await saved_row(session)
     if current.version != expected_version:
         raise Conflict(
             code="version_conflict",

@@ -519,8 +519,17 @@ class NoSubjectCache:
 _VALKEY_ERRORS = (valkey.exceptions.ValkeyError, OSError)
 
 
+# The cached subject's shape. A new field whose default would be wrong for subjects cached before
+# it raises this, so every older entry is a miss, compiled afresh, and expires on its TTL: v2 adds
+# `Subject.active`, which a nobody subject cached before it would otherwise read as True (the
+# coordinator's point on the inactive-approver fix, 2026-12-07).
+SUBJECT_SHAPE = "v2"
+
+
 class ValkeySubjectCache:
-    """`<prefix>authz:<tenant>:<user>:<source>` = {gen, subject}; `<prefix>authz:gen:<tenant>`.
+    """`<prefix>authz:<shape>:<tenant>:<user>:<source>` = {gen, subject}.
+
+    The tenant's generation is `<prefix>authz:gen:<tenant>`.
 
     One compile per access source (WP-057 S5c-1b, D-188): a password and an SSO session of the
     same person never share one. The generation stays per tenant, so every invalidation still
@@ -533,7 +542,7 @@ class ValkeySubjectCache:
         self.ttl_seconds = ttl_seconds
 
     def _key(self, tenant_id: uuid.UUID, user_id: uuid.UUID, tag: str) -> str:
-        return f"{self.prefix}authz:{tenant_id}:{user_id}:{tag}"
+        return f"{self.prefix}authz:{SUBJECT_SHAPE}:{tenant_id}:{user_id}:{tag}"
 
     def generation_key(self, tenant_id: uuid.UUID) -> str:
         """Key of the tenant's generation counter."""
@@ -666,10 +675,16 @@ class PolicyService:
         """Build the subject from the database (no cache), with the access `source` admits."""
         user = (
             await session.execute(
-                select(User.status, User.user_type, User.roles_mapped_at).where(User.id == user_id)
+                select(
+                    User.status,
+                    User.user_type,
+                    User.roles_mapped_at,
+                    User.sign_in_blocked_at,
+                    User.service_owner_id,
+                ).where(User.id == user_id)
             )
         ).one_or_none()
-        if user is None or user.status != "active":
+        if user is None or await _holds_nothing(session, user):
             return _nobody(tenant_id, user_id)
         if user.user_type == SUPPORT_USER_TYPE:
             # A vendor support account's permissions are its grant's only (D-173, lane B): never
@@ -764,6 +779,7 @@ class PolicyService:
             entitled_features=features,
             site_ids=site_ids,
             group_ids=group_ids,
+            role_ids=frozenset(role_ids),
             is_tenant_admin=TENANT_ADMIN in role_keys,
             fields=await field_access_of(session, role_ids),
             resources=await resource_access_of(
@@ -1052,6 +1068,23 @@ def _broadest(scopes: Sequence[Scope]) -> Scope:
     return max(scopes, key=SCOPE_RANK.__getitem__)
 
 
+async def _holds_nothing(session: AsyncSession, user: Any) -> bool:  # noqa: ANN401 - a result row
+    """Whether this person or account holds no access at all, whatever its roles say.
+
+    Not active; or blocked in SupportX (D-209), whichever way they arrive (a session from before,
+    the mobile app, an API key, a realtime token); or a service account answered for by a blocked
+    person (D-209 condition 1), until the block is lifted or the account gets another owner.
+    """
+    if user.status != "active" or user.sign_in_blocked_at is not None:
+        return True
+    if user.service_owner_id is None:
+        return False
+    owner_blocked = await session.scalar(
+        select(User.sign_in_blocked_at).where(User.id == user.service_owner_id)
+    )
+    return owner_blocked is not None
+
+
 def _nobody(tenant_id: uuid.UUID, user_id: uuid.UUID) -> Subject:
     return Subject(
         tenant_id=tenant_id,
@@ -1059,4 +1092,5 @@ def _nobody(tenant_id: uuid.UUID, user_id: uuid.UUID) -> Subject:
         role_keys=frozenset(),
         is_tenant_admin=False,
         grants=MappingProxyType({}),
+        active=False,  # matched by id alone (a named approver), it still decides nothing
     )

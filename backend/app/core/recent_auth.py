@@ -69,6 +69,9 @@ RECENT_AUTH_ROUTES: tuple[str, ...] = (
     "POST /api/v1/roles",
     "PATCH /api/v1/roles/{role_id}",
     "PUT /api/v1/users/{user_id}/roles/{role_id}",
+    # D-209: blocking a person, and letting them in again.
+    "POST /api/v1/users/{user_id}/block-sign-in",
+    "POST /api/v1/users/{user_id}/allow-sign-in",
     "PUT /api/v1/roles/{role_id}/groups/{group_id}",
     # Who sees which fields (ADR-047, lane B's #499 review): as sensitive as role changes.
     "POST /api/v1/field-access/rules",

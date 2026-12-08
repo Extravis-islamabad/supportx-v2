@@ -62,6 +62,7 @@ import { PersonPrivacy } from '../erasures/ErasureRequest';
 import { roleName } from '../roleName';
 import { personFieldKey } from './fields';
 import { PreviewPortalButton } from './PreviewPortalButton';
+import { SignInBlock, SignInBlockedTag } from './SignInBlock';
 
 /** Longest text per field: refused with the limit by the server, counted here (D-091). */
 const LENGTHS: Record<string, number> = {
@@ -694,6 +695,7 @@ function PersonTags({ user }: { user: UserDetail }) {
           {t('user_status.disabled')}
         </ToneTag>
       )}
+      <SignInBlockedTag user={user} />
       {!user.can_sign_in && <ToneTag tone="default">{t('people.contact')}</ToneTag>}
       {user.vip && <ToneTag tone="purple">{t('people.vip')}</ToneTag>}
       {user.can_sign_in && !user.signed_in_before && (
@@ -817,6 +819,7 @@ function PersonStatus({ user, own }: { user: UserDetail; own: Set<number> }) {
         </Flex>
       )}
       <PersonSignInActions user={user} />
+      <SignInBlock user={user} own={own} />
       <Divider style={{ margin: 0 }} />
       <Flex justify="start">
         {user.status === 'active' ? (

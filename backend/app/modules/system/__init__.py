@@ -35,6 +35,7 @@ from app.modules.system.api.list_settings import router as list_settings_router
 from app.modules.system.api.routes import router
 from app.modules.system.domain.readiness import DependencyProbe
 from app.modules.system.infra.probes import (
+    DatabaseLocaleProbe,
     KeycloakProbe,
     MalwareSignaturesProbe,
     NatsProbe,
@@ -104,12 +105,25 @@ def build_readiness_service(settings: Settings) -> ReadinessService:
         not_configured=not_configured,
         informational=[
             *informational,
+            *_database_locale_probes(settings),
             *_worker_probes(settings),
             *_scanner_probes(settings),
             *_session_key_probes(settings),
         ],
         timeout=settings.readiness_timeout_seconds,
     )
+
+
+def _database_locale_probes(settings: Settings) -> list[DependencyProbe]:
+    """The database's LC_CTYPE (informational), when PostgreSQL is configured."""
+    if settings.database_url is None:
+        return []
+    return [
+        DatabaseLocaleProbe(
+            settings.database_url.get_secret_value(),
+            database_ssl(settings.database_ssl_root_cert),
+        )
+    ]
 
 
 # More listed sign-in keys than this is a warning (D-162): newest, one in its overlap, one spare.

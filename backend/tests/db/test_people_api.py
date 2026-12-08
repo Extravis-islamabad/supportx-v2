@@ -586,3 +586,35 @@ async def test_a_new_incident_takes_the_requesters_department_and_its_site(world
     assert created.status_code == 201, created.text
     record = created.json()
     assert (record["department_id"], record["site_id"]) == (department["id"], site["id"])
+
+
+async def test_deactivating_someone_refreshes_compiled_permissions_at_the_commit(
+    world: World,
+) -> None:
+    """A cached subject of theirs never outlives the deactivation in this process (as a D-209
+    block): an admin's preview of them (#739) or any other compile sees them as nobody at once,
+    not only once the status event reaches the invalidation consumer (#739's re-read)."""
+    from app.core.authorization import (  # noqa: PLC0415 - this test only
+        register_access_invalidator,
+        unregister_access_invalidator,
+    )
+
+    org = world.a
+    refreshed: list[uuid.UUID] = []
+
+    async def record(tenant_id: uuid.UUID) -> None:
+        refreshed.append(tenant_id)
+
+    register_access_invalidator(record)
+    try:
+        me = await world.call("GET", f"/users/{org.tech}", org)
+        gone = await world.call(
+            "POST",
+            f"/users/{org.tech}/deactivate",
+            org,
+            headers={"If-Match": f'"{me.json()["version"]}"'},
+        )
+        assert gone.status_code == 200, gone.text
+        assert org.tenant in refreshed
+    finally:
+        unregister_access_invalidator(record)

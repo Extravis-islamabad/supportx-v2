@@ -100,6 +100,10 @@ class Subject:
     grants: Mapping[str, tuple[Grant, ...]]
     site_ids: frozenset[uuid.UUID] = frozenset()
     group_ids: frozenset[uuid.UUID] = frozenset()
+    # Every role the person holds here, system and custom, by ID (DSH-027: a dashboard shared
+    # with a role). The same roles as `role_keys` (custom roles have no key); never a vendor
+    # support account's, which match no role share.
+    role_ids: frozenset[uuid.UUID] = frozenset()
     not_entitled: frozenset[str] = frozenset()
     # Restricted fields, {record type: {field: mode}} (ADR-047). Cached with the subject, unlike
     # `extra`, so a rule change reaches the person's next request through the generation bump.
@@ -121,6 +125,10 @@ class Subject:
     # Permissions the person holds only through access this sign-in leaves out (WP-057 S5c-1b,
     # D-188): a refusal of one says why ("from your sign-in group"). Cached with the subject.
     held_elsewhere: frozenset[str] = frozenset()
+    # False only for the subject of a person who may do nothing now (deactivated, deleted, a
+    # vendor account outside its grant): `_nobody` keeps their user_id, so a check that matches
+    # a person by id alone (a named approver) must also ask this. A cached subject: active.
+    active: bool = True
     extra: Mapping[str, Any] = field(default_factory=lambda: MappingProxyType({}))
 
     def holds(self, permission: str) -> bool:
@@ -155,6 +163,7 @@ class Subject:
             },
             "site_ids": sorted(str(i) for i in self.site_ids),
             "group_ids": sorted(str(i) for i in self.group_ids),
+            "role_ids": sorted(str(i) for i in self.role_ids),
             "not_entitled": sorted(self.not_entitled),
             "field_access": field_rules.to_json(self.field_access),
             "resource_access": resource_rules.to_json(self.resource_access),
@@ -165,6 +174,7 @@ class Subject:
             "mask_contacts": self.mask_contacts,
             "mask_names": self.mask_names,
             "held_elsewhere": sorted(self.held_elsewhere),
+            "active": self.active,
         }
 
     @classmethod
@@ -183,6 +193,8 @@ class Subject:
             ),
             site_ids=frozenset(uuid.UUID(i) for i in data["site_ids"]),
             group_ids=frozenset(uuid.UUID(i) for i in data["group_ids"]),
+            # A subject cached before DSH-027 has none: it is recompiled on its next miss.
+            role_ids=frozenset(uuid.UUID(i) for i in data.get("role_ids", ())),
             not_entitled=frozenset(data["not_entitled"]),
             field_access=field_rules.from_json(data.get("field_access")),
             resource_access=resource_rules.from_json(data.get("resource_access")),
@@ -195,6 +207,7 @@ class Subject:
             mask_contacts=bool(data.get("mask_contacts", False)),
             mask_names=bool(data.get("mask_names", False)),
             held_elsewhere=frozenset(data.get("held_elsewhere", ())),
+            active=bool(data.get("active", True)),
         )
 
     @property
@@ -213,6 +226,7 @@ def compile_subject(  # noqa: PLR0913 - keyword-only inputs of the compilation
     entitled_features: frozenset[str],
     site_ids: frozenset[uuid.UUID] = frozenset(),
     group_ids: frozenset[uuid.UUID] = frozenset(),
+    role_ids: frozenset[uuid.UUID] = frozenset(),
     is_tenant_admin: bool = False,
     fields: field_rules.Compiled = field_rules.EMPTY,
     resources: resource_rules.Compiled = resource_rules.EMPTY,
@@ -243,6 +257,7 @@ def compile_subject(  # noqa: PLR0913 - keyword-only inputs of the compilation
         grants=MappingProxyType(dict(sorted(simplified.items()))),
         site_ids=site_ids,
         group_ids=group_ids,
+        role_ids=role_ids,
         not_entitled=frozenset(not_entitled - set(simplified)),
         field_access=fields,
         # Tenant admins are never narrowed (ADR-053 §2: setup and break-glass).

@@ -10,6 +10,7 @@ import type { components } from './schema';
 // signals refresh it live (`queryKeys.reports.runs`).
 export type ReportDefinition = components['schemas']['ReportDefinition-Input'];
 export type ReportResult = components['schemas']['ReportResultOut'];
+export type ReportRecords = components['schemas']['ReportRecordsOut'];
 export type ReportRow = components['schemas']['ReportRowOut'];
 export type ReportGroup = components['schemas']['ReportGroupOut'];
 export type ReportMeasure = components['schemas']['ReportMeasureOut'];
@@ -74,9 +75,59 @@ export function useReportRun(definition: ReportDefinition | undefined, enabled =
   const language = screenLanguage();
   return useQuery({
     queryKey: [...queryKeys.reports.run(definition), language],
-    queryFn: () => {
+    // The signal: a run the builder has moved past is cancelled, never left holding one of the
+    // tenant's report slots (REQ-RPT-039, reports S5).
+    queryFn: ({ signal }) => {
       if (definition === undefined) throw new Error('report run without a definition');
-      return call(api.POST('/api/v1/reports/run', { body: { definition, language } }));
+      return call(api.POST('/api/v1/reports/run', { body: { definition, language }, signal }));
+    },
+    enabled: enabled && definition !== undefined,
+    placeholderData: keepPreviousData,
+    retry: false,
+    meta: { silent: true },
+  });
+}
+
+/**
+ * One page of the records behind a definition (REQ-RPT-032 AC1). Keyed under the runs, so the
+ * same live refresh that refetches a report's numbers refetches the page on screen (rule c).
+ * `cursor` is the page's own cursor from the previous answer (`next_cursor`); undefined: the first.
+ */
+/** One key per grouping of a report: the records behind that one cell (reports S4b). */
+export type ReportCell = readonly (string | number | boolean | null)[];
+
+export function useReportRecords(
+  definition: ReportDefinition | undefined,
+  cursor: string | undefined,
+  limit: number,
+  enabled = true,
+  cell: ReportCell | null = null,
+) {
+  const language = screenLanguage();
+  return useQuery({
+    queryKey: [
+      ...queryKeys.reports.runs,
+      'records',
+      definition,
+      cursor ?? null,
+      limit,
+      language,
+      cell,
+    ],
+    queryFn: ({ signal }) => {
+      if (definition === undefined) throw new Error('report records without a definition');
+      return call(
+        api.POST('/api/v1/reports/records', {
+          signal,
+          body: {
+            definition,
+            language,
+            cursor: cursor ?? null,
+            limit,
+            cell: cell ? [...cell] : null,
+          },
+        }),
+      );
     },
     enabled: enabled && definition !== undefined,
     placeholderData: keepPreviousData,

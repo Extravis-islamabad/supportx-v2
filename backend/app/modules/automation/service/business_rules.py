@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
 from app.modules.automation.domain import field_refs
+from app.modules.automation.domain.field_refs import sealed_problems, sealed_untouched
 from app.modules.automation.domain.rules import (
     LANGUAGES,
     MAX_RULES,
@@ -38,6 +39,7 @@ from app.modules.automation.domain.rules import (
 )
 from app.modules.automation.events import AutomationChanged
 from app.modules.automation.infra.models import AutomationRun, BusinessRule
+from app.modules.automation.service.access import require_area
 from app.modules.automation.service.registry import record_type as registered
 from app.modules.identity_access import Subject
 from app.modules.organization import memberships
@@ -80,7 +82,8 @@ class RuleRepository(Repository[BusinessRule]):
     model = BusinessRule
 
 
-def _invalid(problems: Sequence[tuple[str, str, Mapping[str, Any]]]) -> ValidationFailed:
+def invalid_fields(problems: Sequence[tuple[str, str, Mapping[str, Any]]]) -> ValidationFailed:
+    """The 422 for (path, code, params) problems; shared by every automation admin service."""
     return ValidationFailed(
         errors=[
             FieldError(
@@ -130,6 +133,7 @@ async def check_rule(
         problems += check_conditions(conditions, fields)
     actions = values.get("actions")
     problems += check_actions(actions, fields)
+    problems += sealed_problems(fields, {"conditions": conditions, "actions": actions})
     if not problems and isinstance(actions, list):
         settable = {a["field"]: a.get("value") for a in actions if a.get("kind") == "set"}
         found = dict(await kind.check_values(session, settable))
@@ -183,11 +187,9 @@ async def _event(session: AsyncSession, rule: BusinessRule, change: str) -> None
 
 
 def _author_problems(
-    author: Subject | None, values: Mapping[str, Any]
+    author: Subject, values: Mapping[str, Any]
 ) -> list[tuple[str, str, Mapping[str, Any]]]:
     """Fields the rule names that its author does not see in clear (ADR-047 §8)."""
-    if author is None:
-        return []
     named = field_refs.refused(
         author.field_access,
         str(values.get("record_type", "")),
@@ -197,13 +199,17 @@ def _author_problems(
 
 
 async def create_rule(
-    session: AsyncSession, values: Mapping[str, Any], *, author: Subject | None
+    session: AsyncSession, values: Mapping[str, Any], *, author: Subject
 ) -> BusinessRule:
-    """A new rule, last in its type's order; a draft unless switched on deliberately."""
+    """A new rule, last in its type's order; a draft unless switched on deliberately.
+
+    The author's area is the body's record type (WP-048a S3).
+    """
+    require_area(author, str(values.get("record_type", "")))
     cleaned, problems = await check_rule(session, values)
     problems += _author_problems(author, values)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     count = await session.scalar(
         select(func.count())
         .select_from(BusinessRule)
@@ -232,10 +238,11 @@ async def update_rule(
     values: Mapping[str, Any],
     *,
     expected_version: int,
-    author: Subject | None,
+    author: Subject,
 ) -> BusinessRule:
-    """Change a rule (If-Match). Its record type never changes."""
+    """Change a rule (If-Match). Its record type never changes, and decides the author's area."""
     current = await RuleRepository(session).get(rule_id)
+    require_area(author, current.record_type)
     merged = {
         "record_type": current.record_type,
         "name": current.name,
@@ -249,9 +256,10 @@ async def update_rule(
         **{k: v for k, v in values.items() if k != "record_type"},
     }
     cleaned, problems = await check_rule(session, merged)
+    problems = sealed_untouched(problems, values, ("conditions", "actions"))
     problems += _author_problems(author, merged)
     if problems:
-        raise _invalid(problems)
+        raise invalid_fields(problems)
     cleaned.pop("record_type")
     rule = await RuleRepository(session).update(
         rule_id, expected_version=expected_version, changes=cleaned
@@ -260,16 +268,20 @@ async def update_rule(
     return rule
 
 
-async def delete_rule(session: AsyncSession, rule_id: uuid.UUID, *, expected_version: int) -> None:
-    """Remove a rule (kept for the record's history, which names it)."""
+async def delete_rule(
+    session: AsyncSession, rule_id: uuid.UUID, *, expected_version: int, actor: Subject
+) -> None:
+    """Remove a rule (kept for the record's history, which names it); area: its stored type."""
+    require_area(actor, (await RuleRepository(session).get(rule_id)).record_type)
     rule = await RuleRepository(session).soft_delete(rule_id, expected_version=expected_version)
     await _event(session, rule, "deleted")
 
 
 async def reorder_rules(
-    session: AsyncSession, record_type: str, rule_ids: Sequence[uuid.UUID]
+    session: AsyncSession, record_type: str, rule_ids: Sequence[uuid.UUID], *, actor: Subject
 ) -> list[BusinessRule]:
-    """The new order of a type's rules; the list must name each rule exactly once."""
+    """The new order of a type's rules; the list must name each of its rules exactly once."""
+    require_area(actor, record_type)
     rules = await list_rules(session, record_type)
     if sorted(r.id for r in rules) != sorted(rule_ids) or len(set(rule_ids)) != len(rule_ids):
         raise Conflict(code="order_out_of_date")

@@ -201,15 +201,34 @@ async def test_previews_stay_in_their_tenant(bff: Bff) -> None:
         await conn.close()
 
 
+# The admin's own read audits (condition 6) are the only writes a preview causes.
+AUDIT_EVENT = "audit.entry.recorded"
+
+
+async def _audit_events(bff: Bff) -> int:
+    rows = await _sql(
+        bff, "SELECT count(*) AS n FROM outbox_events WHERE event_type = $1", AUDIT_EVENT
+    )
+    return int(rows[0]["n"])
+
+
 async def _count(bff: Bff, table: str) -> int:
-    rows = await _sql(bff, f"SELECT count(*) AS n FROM {table}")  # noqa: S608 - constant names
+    where = f" WHERE event_type <> '{AUDIT_EVENT}'" if table == "outbox_events" else ""
+    rows = await _sql(bff, f"SELECT count(*) AS n FROM {table}{where}")  # noqa: S608 - constants
     return int(rows[0]["n"])
 
 
 async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff) -> None:
     """Lane B's condition 6: every GET a preview can reach answers without a 5xx, and nothing
-    is written for the person (no outbox events, no notifications)."""
-    _, _, preview_id, _ = await _claimed(bff)
+    is written for the person (no outbox events but the admin's own read audits, no
+    notifications)."""
+    _, person_id, preview_id, _ = await _claimed(bff)
+    [row] = await _sql(
+        bff,
+        "SELECT admin_id, now() AS began FROM user_previews WHERE id = $1",
+        uuid.UUID(preview_id),
+    )
+    admin_id, began = row["admin_id"], row["began"]
     header = {"X-SupportX-Preview": preview_id}
     gets = sorted(
         path
@@ -222,6 +241,7 @@ async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff)
         and path != "/api/v1/ready"
     )
     before = (await _count(bff, "outbox_events"), await _count(bff, "notifications"))
+    audits_before = await _audit_events(bff)
     failed: dict[str, int] = {}
     for path in gets:
         answer = await bff.client.get(path, headers=header)
@@ -231,6 +251,25 @@ async def test_a_walk_through_every_get_writes_nothing_and_never_fails(bff: Bff)
             assert answer.status_code == 403, (path, answer.text)  # condition 5
     assert failed == {}, sorted(failed)
     assert (await _count(bff, "outbox_events"), await _count(bff, "notifications")) == before
+    # The only writes: the admin's own read audits (condition 6), each naming the person
+    # previewed, never attributed to the person (lane B's #739 tightening).
+    written = await _sql(
+        bff,
+        "SELECT actor_id, action, occurred_at, details->>'previewing_as' AS seen_as"
+        " FROM audit_entries"
+        " WHERE occurred_at >= $1 AND (actor_id = $2 OR actor_id = $3)",
+        began,
+        admin_id,
+        person_id,
+    )
+    assert written, "the walk read something audited"
+    odd = [
+        (r["action"], r["occurred_at"].isoformat(), str(r["actor_id"]), r["seen_as"])
+        for r in written
+        if (r["actor_id"], r["seen_as"]) != (admin_id, str(person_id))
+    ]
+    assert odd == [], f"audited during the preview but not as the admin previewing: {odd}"
+    assert await _audit_events(bff) - audits_before == len(written)
 
 
 async def test_a_session_opened_without_a_user_cannot_write_in_a_preview(bff: Bff) -> None:
@@ -306,3 +345,86 @@ async def test_the_claim_names_the_person_and_the_start_gives_the_portal_address
     assert body["person"]["id"] == str(person_id)
     assert set(body["person"]) == {"id", "display_name"}
     assert body["server_time"]
+
+
+async def test_preview_refusals_never_raise_a_probing_alert(bff: Bff) -> None:
+    """Lane B's #739 review: what a preview is refused (the person's own rights, its
+    guardrail) is the preview working, never the admin probing: past the threshold, every
+    refusal is still audited as the admin, and no probing entry or alert is raised."""
+    _, _, preview_id, _ = await _claimed(bff)
+    tenant = bff.tenants[0]
+    await _sql(
+        bff,
+        "INSERT INTO audit_settings (tenant_id, retention_days, read_window_minutes,"
+        " refusal_threshold, refusal_window_minutes, read_categories)"
+        " VALUES ($1, 365, 60, 3, 60, '[]'::jsonb)"
+        " ON CONFLICT (tenant_id) DO UPDATE SET refusal_threshold = 3",
+        tenant,
+    )
+    [row] = await _sql(
+        bff,
+        "SELECT admin_id, now() AS began FROM user_previews WHERE id = $1",
+        uuid.UUID(preview_id),
+    )
+    header = {"X-SupportX-Preview": preview_id}
+    for path in sorted(
+        path
+        for method, path, _, _ in route_permissions.api_routes(bff.app)
+        if method == "GET"
+        and "{" not in path
+        and not path.startswith("/api/v1/auth/")
+        and path != "/api/v1/ready"
+    ):
+        await bff.client.get(path, headers=header)
+    refused = await _sql(
+        bff,
+        "SELECT count(*) AS n FROM audit_entries WHERE occurred_at >= $1 AND actor_id = $2"
+        " AND outcome = 'refused'",
+        row["began"],
+        row["admin_id"],
+    )
+    assert refused[0]["n"] >= 3, "the walk was refused past the threshold"
+    probing = await _sql(
+        bff,
+        "SELECT count(*) AS n FROM audit_entries WHERE occurred_at >= $1"
+        " AND action = 'audit.probing_detected'",
+        row["began"],
+    )
+    alerts = await _sql(
+        bff,
+        "SELECT count(*) AS n FROM outbox_events WHERE created_at >= $1"
+        " AND event_type = 'audit.alert.raised'",
+        row["began"],
+    )
+    assert (probing[0]["n"], alerts[0]["n"]) == (0, 0)
+
+
+@pytest.mark.parametrize("gone", ["deactivated", "sign_in_blocked"])
+async def test_a_preview_of_someone_who_may_no_longer_act_shows_nothing_of_their_old_rights(
+    bff: Bff, gone: str
+) -> None:
+    """D-209 and #798 since this was approved (the coordinator's condition): a preview of a person
+    who is deactivated, or blocked from signing in, shows what they could see now, which is
+    nothing: refused, or a view with no permissions, never their old grants."""
+    _, person_id, preview_id, _ = await _claimed(bff)
+    header = {"X-SupportX-Preview": preview_id}
+    before = await bff.client.get("/api/v1/auth/me", headers=header)
+    assert before.status_code == 200, before.text
+    assert before.json()["permissions"], before.text  # the requester's own rights, while active
+    if gone == "deactivated":
+        await _sql(bff, "UPDATE users SET status = 'disabled' WHERE id = $1", person_id)
+    else:
+        await _sql(
+            bff,
+            "UPDATE users SET sign_in_blocked_at = now(),"
+            " sign_in_block_reason_text = 'Account under investigation' WHERE id = $1",
+            person_id,
+        )
+    # The BFF fixture compiles subjects with no cache, so the change shows on the next request.
+    after = await bff.client.get("/api/v1/auth/me", headers=header)
+    if after.status_code == 200:
+        assert after.json()["permissions"] == [], after.text
+    else:
+        assert after.status_code in (401, 403), after.text
+    walked = await bff.client.get(USERS, headers=header)
+    assert walked.status_code in (401, 403), walked.text

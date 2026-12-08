@@ -80,6 +80,16 @@ SIGN_IN = re.compile(
     r"|mobile/src/(auth|session)\.ts$|mobile/app/signin\.tsx$|mobile/src/screens/SignInScreen\.tsx$)"
     r"|(^|/)bff/"
 )
+
+# The console and portal journeys end to end (D-206, Haider 2026-12-04, option C): Stack smoke's
+# core profile and e2e also run on a ready PR that changes the front ends' or their shared
+# packages' sources, or the e2e journeys themselves. Unit tests alone don't need them. Stack
+# smoke stays a check that is not required, and the queue rule is unchanged.
+UI = re.compile(
+    r"^frontend/(apps/(console|portal)/src/"
+    r"|packages/(ui|api-client|realtime|forms|flow|charts)/src/|e2e/)"
+)
+UNIT_TEST = re.compile(r"\.test\.tsx?$")
 # The tests that validate committed files under docs/, by the paths each one reads. Docs-only
 # changes skip the backend shards, on a PR and in a docs-only queue group alike, so `backend
 # paths` runs these itself: on a PR the ones its docs changes reach, everywhere else all of them
@@ -125,6 +135,7 @@ class Required:
     deployment: bool = True  # Cluster's images, k3d smoke and HA smoke; CI's pdf image
     valkey: bool = True  # CI's valkey failover
     sign_in: bool = True  # Stack smoke's core profile and e2e
+    ui: bool = True  # the same, for the front ends' journeys (D-206)
 
 
 EVERYTHING = Required(backend_tests=True, security_scan=True)
@@ -147,6 +158,7 @@ def required_jobs(paths: Sequence[str] | None) -> Required:
         deployment=deployment,
         valkey=deployment or any(VALKEY.match(p) for p in heavy),
         sign_in=any(SIGN_IN.match(p) for p in heavy),
+        ui=any(UI.match(p) and not UNIT_TEST.search(p) for p in heavy),
     )
 
 
@@ -167,12 +179,15 @@ class Expected:
     deployment: bool
     valkey: bool
     sign_in: bool
+    ui: bool
 
 
 def expected_work(event: str, paths: Sequence[str] | None, *, full_label: bool) -> Expected:
     """The work `event` must do for `paths` (None: unknown, which means everything)."""
     if event != "pull_request":
-        return Expected("all", security_scan=True, deployment=True, valkey=True, sign_in=True)
+        return Expected(
+            "all", security_scan=True, deployment=True, valkey=True, sign_in=True, ui=True
+        )
     needed = required_jobs(paths)
     shards = "all" if full_label else ("selection" if needed.backend_tests else "none")
     if full_label and not needed.backend_tests:
@@ -183,6 +198,7 @@ def expected_work(event: str, paths: Sequence[str] | None, *, full_label: bool) 
         deployment=needed.deployment or full_label,
         valkey=needed.valkey or full_label,
         sign_in=needed.sign_in or full_label,
+        ui=needed.ui or full_label,
     )
 
 
@@ -354,6 +370,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stdout.write(f"deployment={str(needed.deployment).lower()}\n")
         sys.stdout.write(f"valkey={str(needed.valkey).lower()}\n")
         sys.stdout.write(f"sign_in={str(needed.sign_in).lower()}\n")
+        sys.stdout.write(f"ui={str(needed.ui).lower()}\n")
         return 0
     if args.command == "docs-tests":
         sys.stdout.write(" ".join(docs_tests(_read_paths(args.changed))) + "\n")
