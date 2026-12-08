@@ -53,6 +53,10 @@ a compiled artifact, and that the signing private key is never in any repository
    (D-212), so stepping around the hook never ends writable. The date is a build constant
    (`app/build_info.py`, written from the image's `RELEASE_DATE` build argument), never a setting:
    the chart lets an operator set any `SUPPORTX_*` variable (lane C's #833 review).
+   **Known limit until the Nuitka build (ADR-009):** today's images ship Python files, so an
+   operator with file access to the image or container could still edit `build_info.py`. The
+   constant stops a configuration change from moving the date, not a modified image; the
+   compiled build (WP-014c) and signed images (§13.7) close that.
 
 ## Consequences
 
