@@ -159,16 +159,15 @@ export function Widget({
   const isolateTime = useIsolate();
   // REQ-RPT-008 AC1: the time the figures are from, visible (lane A): the time alone today, the
   // date too otherwise; the full date, time and zone on hover. It follows every live refresh.
-  const asOf = (() => {
-    if (!result?.as_of) return null;
-    const full = dates.format(result.as_of); // "<day>, <time>" in the viewer's zone
-    const [day, clock] = full.split(', ');
-    const today = dates.format(new Date().toISOString()).split(', ')[0];
-    return {
-      short: day === today && clock !== undefined ? clock : full,
-      title: `${dates.formatExact(result.as_of)} (${result.time_zone})`,
-    };
-  })();
+  // Formatted whole, never split: separators differ by language (lane A and the coordinator).
+  const asOf = result?.as_of
+    ? {
+        short: dates.isToday(result.as_of)
+          ? dates.formatTime(result.as_of)
+          : dates.format(result.as_of),
+        title: `${dates.formatExact(result.as_of)} (${result.time_zone})`,
+      }
+    : null;
   // A live update is announced politely, never by moving focus (REQ-DSH-047): when the figures
   // change after the first load, not on every refetch that brings the same ones. Worked out while
   // rendering (React's "previous value" pattern), never set from an effect.
