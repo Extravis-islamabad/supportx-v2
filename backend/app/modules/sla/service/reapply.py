@@ -61,10 +61,10 @@ async def stale_records(session: AsyncSession, policy: SlaPolicy) -> list[uuid.U
     return [row.record_id for row in rows]
 
 
-async def start(
+async def _policy(
     session: AsyncSession, subject: Subject, code: str, policy_id: uuid.UUID
-) -> SlaReapplyJob:
-    """Queue the job for the open records on an older version (none: done at once, total 0)."""
+) -> SlaPolicy:
+    """The live policy of a record type that can be re-applied (needs `sla.manage`)."""
     require(subject, MANAGE)
     policy = await session.scalar(
         select(SlaPolicy).where(
@@ -76,6 +76,25 @@ async def start(
     rtype = record_type(code)
     if policy is None or rtype is None or rtype.reapply is None:
         raise NotFound(code="sla_policy_not_found")
+    return policy
+
+
+async def count(
+    session: AsyncSession, subject: Subject, code: str, policy_id: uuid.UUID
+) -> tuple[int, int]:
+    """(open records a re-apply would move now, the version they would move to): nothing runs.
+
+    Shown in the confirmation (QA 12-08, F3) so an admin sees how many records change first.
+    """
+    policy = await _policy(session, subject, code, policy_id)
+    return len(await stale_records(session, policy)), policy.version
+
+
+async def start(
+    session: AsyncSession, subject: Subject, code: str, policy_id: uuid.UUID
+) -> SlaReapplyJob:
+    """Queue the job for the open records on an older version (none: done at once, total 0)."""
+    policy = await _policy(session, subject, code, policy_id)
     records = await stale_records(session, policy)
     now = datetime.now(UTC)
     job = SlaReapplyJob(

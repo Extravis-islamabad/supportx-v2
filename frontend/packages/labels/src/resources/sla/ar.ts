@@ -160,7 +160,19 @@ export const ar: LabelResource = {
   'sla.policy.field.unit': 'الوحدة',
   'sla.reapply.confirm_body':
     'يُعاد حساب كل سجل مفتوح على إصدار أقدم من بدايته، ويُسجل التجاوز فورًا لأي هدف فات موعده. ويُضاف إدخال في سجل كل سجل.',
+  'sla.reapply.confirm_count_few':
+    '{{count}} سجلات مفتوحة على إصدار أقدم وستنتقل إلى الإصدار {{version}}.',
+  'sla.reapply.confirm_count_many':
+    '{{count}} سجلًا مفتوحًا على إصدار أقدم وستنتقل إلى الإصدار {{version}}.',
+  'sla.reapply.confirm_count_one': 'سجل مفتوح واحد على إصدار أقدم وسينتقل إلى الإصدار {{version}}.',
+  'sla.reapply.confirm_count_other':
+    '{{count}} سجل مفتوح على إصدار أقدم وستنتقل إلى الإصدار {{version}}.',
+  'sla.reapply.confirm_count_two':
+    'سجلان مفتوحان على إصدار أقدم وسينتقلان إلى الإصدار {{version}}.',
+  'sla.reapply.confirm_count_zero': 'لا توجد سجلات مفتوحة على إصدار أقدم.',
+  'sla.reapply.confirm_none': 'لا توجد سجلات مفتوحة على إصدار أقدم: لا شيء لإعادة تطبيقه.',
   'sla.reapply.confirm_title': 'إعادة تطبيق هذا الإصدار على السجلات المفتوحة؟',
+  'sla.reapply.counting': 'جارٍ عدّ السجلات المفتوحة…',
   'sla.reapply.failed':
     'توقفت إعادة التطبيق. السجلات التي وصلت إليها تحتفظ بالإصدار الجديد؛ اطلبها مرة أخرى للباقي.',
   'sla.reapply.help':

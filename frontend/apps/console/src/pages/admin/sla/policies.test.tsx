@@ -391,6 +391,7 @@ describe('Admin › SLA › Policies › re-apply (REQ-SLA-031)', () => {
       routes: {
         ...ROUTES,
         [`POST ${REAPPLY}`]: { status: 202, body: job },
+        [`GET ${REAPPLY}-count`]: { body: { open_records: 3, policy_version: 4 } },
         'GET /api/v1/sla/reapply-jobs/job-1': { body: job },
       },
     });
@@ -398,6 +399,13 @@ describe('Admin › SLA › Policies › re-apply (REQ-SLA-031)', () => {
     const editor = await screen.findByTestId('sla-policy-editor');
     fireEvent.click(within(editor).getByTestId('sla-reapply-start'));
     expect(await screen.findByText('Re-apply this version to open records?')).toBeDefined();
+    // F3 (QA 12-08): how many open records move, before anything runs.
+    await waitFor(() => {
+      expect(screen.getByTestId('sla-reapply-count').textContent).toBe(
+        '3 open records are on an older version and will move to version 4.',
+      );
+    });
+    expect(fake.find('POST', REAPPLY)).toHaveLength(0);
     // The card's button, then the dialog's (opened last).
     const [, inDialog] = screen.getAllByRole('button', { name: 'Re-apply to open records' });
     if (inDialog === undefined) throw new Error('the confirmation has no button');
@@ -409,5 +417,28 @@ describe('Admin › SLA › Policies › re-apply (REQ-SLA-031)', () => {
     expect((await screen.findByTestId('sla-reapply-job')).textContent).toContain(
       'Done: 2 of 3 re-applied, 1 closed since and skipped.',
     );
+  });
+
+  it('says there is nothing to re-apply and offers no start when no open record is behind', async () => {
+    window.history.pushState({}, '', '/admin/sla/policies?type=incident&policy=pol-vip');
+    const REAPPLY = `${POLICIES}/pol-vip/reapply`;
+    const fake = api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`GET ${REAPPLY}-count`]: { body: { open_records: 0, policy_version: 4 } },
+      },
+    });
+    render(<App />);
+    const editor = await screen.findByTestId('sla-policy-editor');
+    fireEvent.click(within(editor).getByTestId('sla-reapply-start'));
+    await waitFor(() => {
+      expect(screen.getByTestId('sla-reapply-count').textContent).toBe(
+        'No open records are on an older version: there is nothing to re-apply.',
+      );
+    });
+    const [, inDialog] = screen.getAllByRole('button', { name: 'Re-apply to open records' });
+    expect(inDialog?.hasAttribute('disabled')).toBe(true);
+    expect(fake.find('POST', REAPPLY)).toHaveLength(0);
   });
 });

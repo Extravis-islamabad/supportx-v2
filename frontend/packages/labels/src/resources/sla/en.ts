@@ -138,7 +138,14 @@ export const en = {
   'sla.policy.field.unit': 'Unit',
   'sla.reapply.confirm_body':
     'Each open record on an older version is recalculated from its start, and a target already passed is breached at once. Each record gets a history entry.',
+  'sla.reapply.confirm_count_one':
+    '1 open record is on an older version and will move to version {{version}}.',
+  'sla.reapply.confirm_count_other':
+    '{{count}} open records are on an older version and will move to version {{version}}.',
+  'sla.reapply.confirm_none':
+    'No open records are on an older version: there is nothing to re-apply.',
   'sla.reapply.confirm_title': 'Re-apply this version to open records?',
+  'sla.reapply.counting': 'Counting the open records…',
   'sla.reapply.failed':
     'The re-apply stopped. The records it reached keep the new version; ask again for the rest.',
   'sla.reapply.help':

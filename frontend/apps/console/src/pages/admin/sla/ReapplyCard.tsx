@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Card, Modal, Progress, Space, Typography } from 'antd';
+import { Alert, Button, Card, Modal, Progress, Space, Spin, Typography } from 'antd';
 import { useState } from 'react';
 
 import {
   queryKeys,
   SLA_REAPPLY_CHANGED,
   useSlaReapply,
+  useSlaReapplyCount,
   useSlaReapplyJob,
 } from '@supportx/api-client';
 import { usePersonalChannel } from '@supportx/realtime';
@@ -32,6 +33,9 @@ export function ReapplyCard({ recordType, policyId }: { recordType: string; poli
     { covers: jobId === undefined ? [] : [queryKeys.sla.reapplyJob(jobId)] },
   );
   const job = useSlaReapplyJob(jobId).data;
+  // F3 (QA 12-08): the confirmation says how many open records move, counted when it opens.
+  const counted = useSlaReapplyCount(recordType, policyId, asking).data;
+  const none = counted?.open_records === 0;
   const running = job !== undefined && (job.status === 'queued' || job.status === 'running');
   return (
     <Card size="small" title={t('sla.reapply.title')} data-testid="sla-reapply">
@@ -82,6 +86,7 @@ export function ReapplyCard({ recordType, policyId }: { recordType: string; poli
         title={t('sla.reapply.confirm_title')}
         okText={t('sla.reapply.start')}
         cancelText={t('actions.cancel')}
+        okButtonProps={{ disabled: counted === undefined || none }}
         onCancel={() => {
           setAsking(false);
         }}
@@ -101,7 +106,24 @@ export function ReapplyCard({ recordType, policyId }: { recordType: string; poli
           );
         }}
       >
-        {t('sla.reapply.confirm_body')}
+        <Space direction="vertical">
+          <Typography.Text>{t('sla.reapply.confirm_body')}</Typography.Text>
+          <Typography.Text strong data-testid="sla-reapply-count" aria-live="polite">
+            {counted === undefined ? (
+              <Space>
+                <Spin size="small" />
+                {t('sla.reapply.counting')}
+              </Space>
+            ) : none ? (
+              t('sla.reapply.confirm_none')
+            ) : (
+              t('sla.reapply.confirm_count', {
+                count: counted.open_records,
+                version: counted.policy_version,
+              })
+            )}
+          </Typography.Text>
+        </Space>
       </Modal>
     </Card>
   );

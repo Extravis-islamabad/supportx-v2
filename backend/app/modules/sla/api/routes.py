@@ -1595,6 +1595,25 @@ async def reapply_policy(  # noqa: PLR0913, PLR0917 - the path, body and request
     return await idempotency.run(body, run, status_code=status.HTTP_202_ACCEPTED)
 
 
+class SlaReapplyCountOut(BaseModel):
+    """What a re-apply would do now; nothing is started."""
+
+    open_records: int = Field(description="Open records on an older version of the policy.")
+    policy_version: int = Field(description="The version they would move to.")
+
+
+@router.get(
+    "/record-types/{record_type}/policies/{policy_id}/reapply-count",
+    summary="How many open records a re-apply would move",
+)
+async def reapply_count(
+    record_type: str, policy_id: uuid.UUID, session: TenantSession, subject: Viewer
+) -> SlaReapplyCountOut:
+    """Needs `sla.manage`. For the confirmation before re-applying; changes nothing."""
+    found, version = await reapply.count(session, subject, record_type, policy_id)
+    return SlaReapplyCountOut(open_records=found, policy_version=version)
+
+
 @router.get("/reapply-jobs/{job_id}", summary="A re-apply job")
 async def read_reapply_job(
     job_id: uuid.UUID, session: TenantSession, subject: Viewer
