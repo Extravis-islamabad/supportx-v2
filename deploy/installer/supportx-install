@@ -1,0 +1,4 @@
+#!/bin/sh
+# supportx-install: the offline installer (WP-014c). Delivered out of band with its sha256, never
+# run from inside the bundle it checks (docs/deployment.md, "Offline bundle").
+exec python3 "$(dirname "$0")/supportx_install.py" "$@"

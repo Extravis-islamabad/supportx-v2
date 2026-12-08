@@ -625,6 +625,22 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   chart-lint air-gap check like the monitoring chart's: no `docker.io`, `quay.io`, `ghcr.io` or
   registry-less image with the mirror set. The HA profile's own Valkey (`images.valkey`,
   `images.redisExporter`) already honours the override.
+- [x] **S1, the bundle layout and `supportx-install verify` (lane B, 2026-12-08; branch
+  `feat/wp-014c-bundle-verify`; no migration, no app code; plan
+  `~/Extravis/plans/wp-014c-s1-plan.md`, lane C approved with 8 conditions, all taken):**
+  format 1 (`manifest.json` with each file's path, sha256 and size; `manifest.sigstore.json`,
+  cosign's key-based signature, no tlog); `deploy/installer/supportx_install.py` (standard library
+  only) refuses a missing or wrong signature, a malformed manifest or unsafe path, a missing,
+  resized or changed file, any unlisted file, and symlinks/devices anywhere (the root too); reads
+  only; `--key` repeatable for rotation, no default; `--json` names the cosign binary (path,
+  version, sha256). 24 tests with throwaway keys, offline (dead proxy, empty HOME), plus two
+  mutation checks; `make installer-test` (ruff, mypy --strict, pytest) runs in CI's required
+  `backend checks` with cosign v3.1.4 (cosign-installer pinned by SHA), where a missing cosign
+  fails. Docs: [deployment.md](deployment.md), "Offline bundle: verify it first". AI-005 AC2's
+  refusal half can cite these tests (lane C). **Next slices:** building and signing release
+  bundles (`make bundle`, the real key from GitHub secrets, D-038 (7)), SBOM, `init/up/upgrade`
+  with hashing while copying, the pre-flight disk check, the egress-blocked install test, the
+  KMS move. **Waiting on Haider:** the cosign release key (and the licence token, WP-013).
 - **Goal:** Signed, verifiable releases a customer can install with no internet.
 - **Scope:** multi-arch builds on native runners (amd64, arm64); push to GHCR as **private**
   packages only; cosign signing (password-protected key in GitHub secrets, moved to a KMS before
