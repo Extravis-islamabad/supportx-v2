@@ -50,7 +50,7 @@ for (const [app, url] of [
   ['console', CONSOLE_URL],
   ['portal', PORTAL_URL],
 ] as const) {
-  test(`${app}: an Arabic reader's first screen is Arabic and right to left, never English first`, async ({
+  test(`${app}: an Arabic reader's first screen is Arabic and right to left, never English first @smoke`, async ({
     page,
   }) => {
     const { first, splash } = await firstText(page, `${url}/`);
