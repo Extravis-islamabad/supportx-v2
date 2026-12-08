@@ -16,7 +16,7 @@ or user share, an edit right, or more than one group, or a group beside everyone
 old columns already say the same, and the table goes.
 
 Revision ID: 0223
-Revises: 0222
+Revises: 0237 (main's head at its queue turn; written on 0222)
 Created: 2026-12-04
 """
 
@@ -28,7 +28,7 @@ from alembic import op
 from migrations.helpers import enable_actor_audit, enable_tenant_rls, grant_app
 
 revision: str = "0223"
-down_revision: str | None = "0222"  # main's head when written; re-pointed at its queue turn
+down_revision: str | None = "0237"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
