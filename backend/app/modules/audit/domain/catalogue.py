@@ -580,6 +580,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("audit.probing_detected", AuditCategory.SECURITY, "audit"),
     ("audit.subject_erased", AuditCategory.DATA, "audit"),
     # One-off showcase repair (QA 2026-11-09): dates the old seed step moved, put back.
+    ("work_item.access_explained", AuditCategory.ACCESS, "work_items"),  # ADM-024 (B)
     ("work_item.dates_restored", AuditCategory.DATA, "work_items"),
     ("service_request.fulfiller_repaired", AuditCategory.DATA, "work_items"),  # D-154 E1
     ("work_item.settings_topped_up", AuditCategory.CONFIGURATION, "work_items"),

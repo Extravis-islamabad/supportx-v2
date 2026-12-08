@@ -11,6 +11,8 @@ export const ar: LabelResource = {
   'access.sites': 'المواقع',
   'access.through_groups': 'عبر {{groups}}',
   'access.title': 'صلاحيات {{name}}',
+  'access_action.edit': 'تغيير (تعديل)',
+  'access_action.view': 'فتح (عرض)',
   'access_blocked.inactive': 'هذا الشخص معطَّل',
   'access_blocked.not_found': 'هذا الشخص غير موجود في مؤسستك',
   'access_blocked.owner_blocked': 'الشخص المسؤول عن هذا الحساب محظور',

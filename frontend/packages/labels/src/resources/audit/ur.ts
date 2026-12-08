@@ -657,6 +657,7 @@ export const ur: LabelResource = {
   'audit.action.vendor.created': 'وینڈر شامل کیا',
   'audit.action.vendor.deleted': 'وینڈر حذف کیا',
   'audit.action.vendor.updated': 'وینڈر میں تبدیلی کی',
+  'audit.action.work_item.access_explained': 'دیکھا کہ کوئی شخص ریکارڈ کیوں کھول سکتا ہے یا نہیں',
   'audit.action.work_item.dates_restored': 'ریکارڈ کی اصل تاریخیں بحال کیں',
   'audit.action.work_item.settings_topped_up':
     'ریکارڈ کی قسم میں غائب پہلے سے طے شدہ ترتیبات شامل کیں',

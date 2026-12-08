@@ -412,6 +412,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/changes/{record_id}` | `changes.delete` | changes.delete: all | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | PATCH | `/api/v1/changes/{record_id}` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
+| GET | `/api/v1/changes/{record_id}/access/{user_id}` | `roles.manage` | roles.manage: all | `change` (module) |
 | POST | `/api/v1/changes/{record_id}/actions/{action}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/approvals` | signed_in | - | `change` (module) |
 | GET | `/api/v1/changes/{record_id}/approvals/changes-since` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -760,6 +761,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/incidents/{record_id}` | `incidents.delete` | incidents.delete: all | `incident` (module, permission) |
 | GET | `/api/v1/incidents/{record_id}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | PATCH | `/api/v1/incidents/{record_id}` | `incidents.edit` | incidents.edit: all/site/group/own | `incident` (module, permission) |
+| GET | `/api/v1/incidents/{record_id}/access/{user_id}` | `roles.manage` | roles.manage: all | `incident` (module) |
 | POST | `/api/v1/incidents/{record_id}/actions/{action}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | GET | `/api/v1/incidents/{record_id}/announcements` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/{record_id}/announcements` | `incidents.edit` | incidents.edit: all/site/group/own | `incident` (module, permission) |
@@ -1124,6 +1126,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/problems/{record_id}` | `problems.delete` | problems.delete: all | `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | PATCH | `/api/v1/problems/{record_id}` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
+| GET | `/api/v1/problems/{record_id}/access/{user_id}` | `roles.manage` | roles.manage: all | `problem` (module) |
 | POST | `/api/v1/problems/{record_id}/actions/{action}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}/approvals` | signed_in | - | `problem` (module) |
 | POST | `/api/v1/problems/{record_id}/approvals` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
@@ -1293,6 +1296,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/releases/{record_id}` | `releases.delete` | releases.delete: all | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | PATCH | `/api/v1/releases/{record_id}` | `releases.edit` | releases.edit: all/site/group/own | `release` (module, permission) |
+| GET | `/api/v1/releases/{record_id}/access/{user_id}` | `roles.manage` | roles.manage: all | `release` (module) |
 | POST | `/api/v1/releases/{record_id}/actions/{action}` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}/approvals` | signed_in | - | `release` (module) |
 | POST | `/api/v1/releases/{record_id}/approvals/{approval_id}/decision` | signed_in | - | `release` (module) |
@@ -1493,6 +1497,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/service-requests/{record_id}` | `requests.delete` | requests.delete: all | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/{record_id}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | PATCH | `/api/v1/service-requests/{record_id}` | `requests.edit` | requests.edit: all/site/group/own | `service_request` (module, permission) |
+| GET | `/api/v1/service-requests/{record_id}/access/{user_id}` | `roles.manage` | roles.manage: all | `service_request` (module) |
 | POST | `/api/v1/service-requests/{record_id}/actions/{action}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/{record_id}/answer-names` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | PATCH | `/api/v1/service-requests/{record_id}/answers` | `requests.edit` | requests.edit: all/site/group/own | `service_request` (module, permission) |

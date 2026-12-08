@@ -35,6 +35,7 @@ from app.modules.ai import (
 from app.modules.assets import register_linked_records, register_ticket_requesters
 from app.modules.cmdb import register_ci_linked_records, register_ci_links, register_open_counts
 from app.modules.identity_access import SERVICE_DESK_MANAGER
+from app.modules.work_items.api.access_routes import build_access_router
 from app.modules.work_items.api.approval_settings_routes import router as approval_settings_router
 from app.modules.work_items.api.change_board_routes import router as change_board_router
 from app.modules.work_items.api.change_child_routes import router as change_child_router
@@ -307,6 +308,8 @@ module = ModuleSpec(
     name="work_items",
     routers=[
         *(build_router(wtype) for wtype in TYPES.values()),
+        # ADM-024 (B): why a person may or may not open a record (roles.manage only)
+        *(build_access_router(wtype) for wtype in TYPES.values()),
         portal_router,
         draft_router,  # REQ-INC-019: kept drafts of unsent create forms
         notify_links_router,  # WP-046a S6: stop mails to an address kept informed
@@ -333,6 +336,7 @@ module = ModuleSpec(
     ],
     router_features=[
         *(wtype.feature for wtype in TYPES.values()),
+        *(wtype.feature for wtype in TYPES.values()),  # ADM-024 (B), per type
         INCIDENT.feature,  # the portal
         INCIDENT.feature,  # kept drafts (incident-new)
         INCIDENT.feature,  # stopping mails to people kept informed (WP-046a S6)

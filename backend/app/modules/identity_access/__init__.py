@@ -42,7 +42,7 @@ from app.core.authorization import (
 from app.core.config import Settings
 from app.core.logging import get_logger
 from app.core.modules import ModuleRegistry, ModuleSpec, discover_modules
-from app.core.tenancy import NO_SIGN_IN, SESSION_RESOLVER_STATE, AccessSource
+from app.core.tenancy import ANY_SOURCE, NO_SIGN_IN, SESSION_RESOLVER_STATE, AccessSource
 from app.core.valkey import client as valkey_client
 from app.modules.identity_access.api.access import get_policy
 from app.modules.identity_access.api.access import router as access_router
@@ -101,7 +101,14 @@ from app.modules.identity_access.domain.permissions import (
     TEAM_LEAD,
     Catalogue,
 )
-from app.modules.identity_access.domain.policy import AccessRule, RecordFacts, Subject, may_preview
+from app.modules.identity_access.domain.policy import (
+    AccessRule,
+    RecordFacts,
+    RuleExplained,
+    Subject,
+    explain_rule,
+    may_preview,
+)
 from app.modules.identity_access.events import EVENTS
 from app.modules.identity_access.infra.crypto import SessionCipher, session_ring
 from app.modules.identity_access.infra.keycloak_admin import KeycloakAdmin
@@ -127,6 +134,13 @@ from app.modules.identity_access.service import (
     support_grant_job,
     support_grant_notifications,
     verified_domains,
+)
+from app.modules.identity_access.service.access_explained import (
+    AccessExplained,
+    DroppedGrant,
+    ExplainedGrant,
+    Origin,
+    explain_grants,
 )
 from app.modules.identity_access.service.auth import SESSIONS_CHANGED, AuthService
 from app.modules.identity_access.service.authz_consumer import AUTHZ_INVALIDATION
@@ -232,6 +246,7 @@ from app.modules.identity_access.service.person_mention_ports import (
     register_lane_b_mention_ports,
 )
 from app.modules.identity_access.service.policy import (
+    BlockReason,
     FieldRule,
     PolicyService,
     ResourceType,
@@ -239,6 +254,7 @@ from app.modules.identity_access.service.policy import (
     ValkeySubjectCache,
     authorize,
     authorize_stored,
+    grant_predicates,
     require,
     scope_filter,
     unrestricted,
@@ -382,6 +398,22 @@ async def subject_for(
       workflow runs, erasure): the default, `NO_SIGN_IN`. A missed path is a denial, never a leak.
     """
     return await _worker_policy().compile(session, tenant_id, user_id, source=source)
+
+
+async def explain_access(
+    session: AsyncSession,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    *,
+    source: AccessSource = ANY_SOURCE,
+) -> AccessExplained:
+    """Why a person holds what they hold (ADM-024 (A)), for other modules' explanations.
+
+    The very compile the API uses (`explain_grants` over `PolicyService.collect`), so a record's
+    "who may see it, and why" (ADM-024 (B), work_items) is answered by the same rules that decide
+    it. `session` is a tenant session of `tenant_id`: a person of another tenant is `not_found`.
+    """
+    return await explain_grants(session, _worker_policy(), tenant_id, user_id, source=source)
 
 
 @dataclass(frozen=True)
@@ -769,12 +801,16 @@ __all__ = [
     "SITE_ADMIN",
     "TEAM_LEAD",
     "AccessCriteria",
+    "AccessExplained",
     "AccessRule",
     "AudienceProfile",
+    "BlockReason",
+    "DroppedGrant",
     "DutyLookup",
     "ErasedPerson",
     "ErasureBatch",
     "ErasureStepFailed",
+    "ExplainedGrant",
     "FederationFailed",
     "FederationNotInstalled",
     "FieldRule",
@@ -787,6 +823,7 @@ __all__ = [
     "MentionTerms",
     "NotifiablePerson",
     "OpenDuty",
+    "Origin",
     "PersonData",
     "PersonMentions",
     "Placement",
@@ -794,6 +831,7 @@ __all__ = [
     "RecordFacts",
     "ResourceType",
     "RoleName",
+    "RuleExplained",
     "RuleableField",
     "ServiceIdentityView",
     "ServiceRole",
@@ -827,10 +865,13 @@ __all__ = [
     "directory_returner",
     "display_names",
     "existing_role_ids",
+    "explain_access",
+    "explain_rule",
     "federated_users",
     "federation_installed",
     "follow_groups",
     "get_policy",
+    "grant_predicates",
     "group_mapping_holders",
     "legal_hold",
     "list_group_mappings",

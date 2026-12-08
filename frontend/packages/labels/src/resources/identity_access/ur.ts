@@ -11,6 +11,8 @@ export const ur: LabelResource = {
   'access.sites': 'سائٹس',
   'access.through_groups': '{{groups}} کے ذریعے',
   'access.title': '{{name}} کی رسائی',
+  'access_action.edit': 'تبدیلی (ترمیم)',
+  'access_action.view': 'کھولنا (دیکھنا)',
   'access_blocked.inactive': 'یہ شخص غیر فعال ہے',
   'access_blocked.not_found': 'یہ شخص آپ کی تنظیم میں موجود نہیں',
   'access_blocked.owner_blocked': 'اس اکاؤنٹ کا ذمہ دار شخص بلاک ہے',

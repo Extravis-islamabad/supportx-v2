@@ -660,6 +660,7 @@ export const en = {
   'audit.action.vendor.created': 'Added a vendor',
   'audit.action.vendor.deleted': 'Deleted a vendor',
   'audit.action.vendor.updated': 'Changed a vendor',
+  'audit.action.work_item.access_explained': 'Viewed why a person may or may not open a record',
   'audit.action.work_item.dates_restored': 'Restored the original dates of a record',
   'audit.action.work_item.settings_topped_up': 'Added missing default settings to a record type',
   'audit.alert.probing': 'Repeated refused attempts by one person.',
