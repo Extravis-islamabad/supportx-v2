@@ -10,6 +10,11 @@ export interface DateTimeFormatter {
   formatDay: (day: string | null | undefined) => string;
   /** A calendar month, e.g. "October 2026". Always the UTC month (audit archives are UTC). */
   formatMonth: (iso: string | null | undefined) => string;
+  /** The time of day alone, e.g. "14:05" (REQ-RPT-008 "as of" on a widget, when it is today). */
+  formatTime: (iso: string | null | undefined) => string;
+  /** Whether the instant falls on today in the user's zone (never by splitting a formatted text,
+   *  whose separators differ by language: "Dec 7, 2026" in English, "،" in Arabic). */
+  isToday: (iso: string | null | undefined, now?: number) => boolean;
   /** The same instant relative to now, e.g. "in 40 minutes" / "3 hours ago". */
   relative: (iso: string | null | undefined, now?: number) => string;
   zone: string;
@@ -100,6 +105,9 @@ export function useDateTime(): DateTimeFormatter {
     formatDay: (value) =>
       value == null || value === '' ? '' : day.format(new Date(`${value}T00:00:00Z`)),
     formatMonth: (iso) => (iso == null || iso === '' ? '' : month.format(new Date(iso))),
+    formatTime: (iso) => (iso == null || iso === '' ? '' : clock.format(new Date(iso))),
+    isToday: (iso, now = Date.now()) =>
+      iso != null && iso !== '' && numeric.format(new Date(iso)) === numeric.format(new Date(now)),
     relative: (iso, now = Date.now()) => {
       if (iso == null || iso === '') return '';
       const seconds = Math.round((new Date(iso).getTime() - now) / 1000);

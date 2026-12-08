@@ -1173,6 +1173,9 @@ export const ar: LabelResource = {
   'permission.users.manage.description': 'إسناد الأدوار والمواقع والمجموعات إلى المستخدمين.',
   'permission.users.manage_cost_rates': 'إدارة تكلفة الساعة',
   'permission.users.manage_cost_rates.description': 'تحديد تكلفة الساعة لكل شخص وتغييرها وإزالتها.',
+  'permission.users.preview': 'معاينة البوابة بصفة شخص',
+  'permission.users.preview.description':
+    'رؤية ما يُعرض على شخص في البوابة، للقراءة فقط ولوقت محدود؛ وليس لمن لديه صلاحيات أكثر.',
   // Authorization (WP-016)
   'permission.users.view': 'عرض المستخدمين',
   'permission.users.view.description': 'رؤية الأشخاص في المؤسسة وتفاصيلهم.',
@@ -1599,6 +1602,7 @@ export const ar: LabelResource = {
   'security.overview.no_key': 'لا يوجد مفتاح بيانات بعد',
   'security.overview.open': 'فتح {{area}}',
   'security.overview.owners_hint': 'تحتاج إلى مالك جديد: {{n}}',
+  'security.overview.recent_events': 'عرض أحداث الأمان الأخيرة في سجل التدقيق',
   'security.overview.recommendations_note': 'هذه توصيات. لا شيء هنا يغيّر أي إعداد تلقائيًا.',
   'security.overview.region': 'منطقة البيانات',
   'security.overview.sso_expiry': 'أقرب شهادة أو سر تنتهي خلال أيام: {{days}}',
@@ -1794,7 +1798,10 @@ export const ar: LabelResource = {
   'security_area.sign_in': 'تسجيل الدخول الموحد',
   'security_area.sign_in_events': 'نشاط تسجيل الدخول',
   'security_area.vendor_support': 'دعم المورّد',
-  'security_flag.admins_without_mfa': 'يمكن لمسؤولي المؤسسة تسجيل الدخول دون التحقق متعدد العوامل.',
+  'security_flag.admins_not_enrolled':
+    'المسؤولون والمدققون الذين لم يُعدّوا التحقق متعدد العوامل بعد: {{count}}',
+  'security_flag.admins_without_mfa':
+    'التحقق متعدد العوامل غير مطلوب لدور مسؤول أو مدقق، لذا يمكنهم تسجيل الدخول بكلمة المرور وحدها.',
   'security_flag.api_open_network': 'تعمل مفاتيح API من أي عنوان شبكة.',
   'security_flag.console_idle_long': 'تبقى جلسات وحدة التحكم مفتوحة أكثر من ساعة دون نشاط.',
   'security_flag.console_open_network': 'يمكن الوصول إلى وحدة التحكم من أي عنوان شبكة.',

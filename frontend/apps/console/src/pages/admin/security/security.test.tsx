@@ -29,6 +29,8 @@ const DEFAULTS: IdentitySettings = {
   key_max_lifetime_days: 366,
   keys_require_ip_range: false,
   key_unused_days: 90,
+  preview_minutes: 15,
+  preview_notice: true,
   mobile_allowed: true,
   mobile_mfa_required: false,
   mobile_device_unlock_required: false,

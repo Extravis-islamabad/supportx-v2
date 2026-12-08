@@ -56,6 +56,7 @@ export const ar: LabelResource = {
   'ai.writing.ask': 'اكتب',
   'ai.writing.button': 'مساعدة في الكتابة',
   'ai.writing.discard': 'تجاهل',
+  'ai.writing.edit': 'عدّل الاقتراح قبل استخدامه',
   'ai.writing.insert': 'إدراج',
   'ai.writing.instruction': 'ماذا يجب أن يقول؟',
   'ai.writing.instruction_placeholder':

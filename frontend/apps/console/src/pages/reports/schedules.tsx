@@ -16,7 +16,6 @@ import {
   Space,
   Tag,
   TimePicker,
-  Tooltip,
   Typography,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -182,18 +181,19 @@ export function EmailButton({
 
   return (
     <>
-      <Tooltip title={whyNot}>
-        <Button
-          icon={<MailOutlined />}
-          disabled={whyNot !== undefined}
-          onClick={() => {
-            setOpen(true);
-          }}
-          data-testid="report-email"
-        >
-          {t('reports.email')}
-        </Button>
-      </Tooltip>
+      {/* D-155, REQ-RPT-055 AC2: disabled with its reason, reachable by pointer and keyboard
+          (a disabled antd Button fires no pointer events, so a Tooltip on it never showed). */}
+      <WriteButton
+        icon={<MailOutlined />}
+        disabled={whyNot !== undefined}
+        whyDisabled={whyNot}
+        onClick={() => {
+          setOpen(true);
+        }}
+        data-testid="report-email"
+      >
+        {t('reports.email')}
+      </WriteButton>
       <Modal
         open={open}
         title={t('reports.email_title')}
@@ -327,18 +327,19 @@ export function ScheduleButton({
 
   return (
     <>
-      <Tooltip title={whyNot}>
-        <Button
-          icon={<CalendarOutlined />}
-          disabled={whyNot !== undefined}
-          onClick={() => {
-            setOpen(true);
-          }}
-          data-testid="report-schedule"
-        >
-          {t('reports.schedule')}
-        </Button>
-      </Tooltip>
+      {/* D-155, REQ-RPT-055 AC2: disabled with its reason, reachable by pointer and keyboard
+          (a disabled antd Button fires no pointer events, so a Tooltip on it never showed). */}
+      <WriteButton
+        icon={<CalendarOutlined />}
+        disabled={whyNot !== undefined}
+        whyDisabled={whyNot}
+        onClick={() => {
+          setOpen(true);
+        }}
+        data-testid="report-schedule"
+      >
+        {t('reports.schedule')}
+      </WriteButton>
       <Modal
         open={open}
         title={t('reports.schedule_title')}

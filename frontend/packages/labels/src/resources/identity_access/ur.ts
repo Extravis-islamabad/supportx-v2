@@ -1187,6 +1187,9 @@ export const ur: LabelResource = {
   'permission.users.manage_cost_rates': 'فی گھنٹہ لاگت کا انتظام',
   'permission.users.manage_cost_rates.description':
     'ہر فرد کی فی گھنٹہ لاگت مقرر کریں، بدلیں اور ہٹائیں۔',
+  'permission.users.preview': 'کسی شخص کے طور پر پورٹل کا پیش منظر',
+  'permission.users.preview.description':
+    'دیکھیں کہ پورٹل میں کسی شخص کو کیا پیش کیا جاتا ہے، صرف پڑھنے کے لیے اور محدود وقت کے لیے؛ زیادہ اختیارات والے کسی کا کبھی نہیں۔',
   'permission.users.view': 'صارفین دیکھیں',
   'permission.users.view.description': 'ادارے کے لوگ اور ان کی تفصیلات دیکھیں۔',
   'permission.users.view_cost_rates': 'فی گھنٹہ لاگت دیکھیں',
@@ -1589,6 +1592,7 @@ export const ur: LabelResource = {
   'security.overview.no_key': 'ابھی کوئی ڈیٹا کلید نہیں',
   'security.overview.open': '{{area}} کھولیں',
   'security.overview.owners_hint': 'نئے مالک کی ضرورت: {{n}}',
+  'security.overview.recent_events': 'آڈٹ لاگ میں حالیہ سیکیورٹی واقعات دیکھیں',
   'security.overview.recommendations_note':
     'یہ سفارشات ہیں۔ یہاں کچھ بھی خود سے کوئی ترتیب نہیں بدلتا۔',
   'security.overview.region': 'ڈیٹا ریجن',
@@ -1781,7 +1785,10 @@ export const ur: LabelResource = {
   'security_area.sign_in': 'واحد سائن اِن',
   'security_area.sign_in_events': 'سائن اِن سرگرمی',
   'security_area.vendor_support': 'وینڈر سپورٹ',
-  'security_flag.admins_without_mfa': 'ٹیننٹ منتظمین کثیر عنصری تصدیق کے بغیر سائن اِن کر سکتے ہیں۔',
+  'security_flag.admins_not_enrolled':
+    'وہ منتظمین اور آڈیٹرز جنہوں نے ابھی کثیر عنصری تصدیق ترتیب نہیں دی: {{count}}',
+  'security_flag.admins_without_mfa':
+    'کسی منتظم یا آڈیٹر کردار کے لیے کثیر عنصری تصدیق لازمی نہیں، اس لیے وہ صرف پاس ورڈ سے سائن اِن کر سکتے ہیں۔',
   'security_flag.api_open_network': 'API کلیدیں کسی بھی نیٹ ورک پتے سے کام کرتی ہیں۔',
   'security_flag.console_idle_long':
     'کنسول سیشن ایک گھنٹے سے زیادہ بغیر سرگرمی کے سائن اِن رہتے ہیں۔',
