@@ -3510,7 +3510,7 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   handled by an administrator in Admin › People › Personal data (internal tasks); en/ar/ur.
 - The export (S3) and the erasure follow-ups moved to lane A (D-175, 2026-11-18).
 
-### [~] WP-048a — SLA, routing and rules for Release 1 (lane A, 2026-12-04; S1-S3 built, S4 next)
+### [~] WP-048a — SLA, routing and rules for Release 1 (lane A, 2026-12-04; S1-S4 built)
 
 Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 (S3).
 
@@ -3524,7 +3524,7 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
   - The failing-rule threshold (3 failures in 60 minutes, told once an hour) is a constant in R1;
     it becomes a tenant setting later (coordinator, 2026-12-06).
   - The run log is live (rule c): it follows the record type's list channel (runs that changed a
-    record) and `automation_runs.<type>` (failed or partly failed runs, outbox event
+    record) and `automation_runs_<type>` (#824: no dot in a list name; failed or partly failed runs, outbox event
     `automation.runs.changed`, record type only). Known gap: a run that changed nothing and did
     not fail does not refresh an open run log until the next change or reopen.
   - Polish (coordinator, 2026-12-06): a read-only badge on routing rules that use a field the
@@ -3536,7 +3536,15 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     automation read routes return it unmasked. Matching and writing work (rules see opened
     values). Option A for R1 (refuse sealed fields in rules, mask on read, scan existing ones)
     is with the coordinator.
-- [ ] **S4** — the workflow editor: staged types' validation, the read-only map view.
+- [x] **S4** — the life cycle editor (no migration):
+  - REQ-WF-006: a draft also names a status no move leads to from the first status, a life cycle
+    that never reaches resolved or closed, and a move through a turned-off status. They block
+    publishing only, as every other problem; published versions are never re-checked. Every
+    built-in life cycle passes them (a test). The problem list marks the moves it concerns.
+  - REQ-WF-007: a read-only diagram above the table of moves (Admin › life cycle › Show the diagram),
+    from the same live data, mirrored in RTL, axe clean (e2e `lifecycle-map.spec.ts`).
+  - Post-R1 (coordinator, 2026-12-08): editing moves on the diagram; the table stays the place
+    to edit, and the keyboard and screen-reader path.
 
 ### [x] WP-048b — Visual workflows: designer and durable runtime (lane C; ADR-043; sessions 1-5 built, #233, #374, #379)
 
