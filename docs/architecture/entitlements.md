@@ -276,7 +276,10 @@ WP-013's public half comes in two parts; nothing outside the licensing module ch
 
 **Upgrades (§13.5).** `app.modules.licensing.upgrade_check` runs as a Helm pre-upgrade hook in the
 new image and stops a release dated after `maintenance_until`; see docs/deployment.md,
-"Upgrading: the licence check".
+"Upgrading: the licence check". The running release enforces the same rule itself: with
+`SUPPORTX_RELEASE_DATE` set (release images), a licence whose `maintenance_until` ends before it
+makes every tenant read-only with the reason `maintenance_expired` (`Entitlement.maintenance_expired`),
+so stepping around the hook never ends writable (lane C's #833 review).
 
 ## Guards
 

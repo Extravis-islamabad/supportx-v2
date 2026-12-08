@@ -60,7 +60,8 @@ def test_no_licence_file_skips_the_check(tmp_path: Path) -> None:
     ):
         outcome = run(found, FakeCore())
         assert outcome.allowed
-        assert outcome.message == "No licence file: the licence check is skipped."
+        assert outcome.message.startswith("No licence file: the licence check is skipped.")
+        assert "maintenance_expired" in outcome.message
 
 
 def test_a_dev_image_without_a_release_date_skips_the_check(tmp_path: Path) -> None:
@@ -74,6 +75,7 @@ def test_a_refused_licence_does_not_block_the_upgrade_but_says_so(tmp_path: Path
     assert outcome.allowed
     assert "signature_invalid" in outcome.message
     assert "read-only" in outcome.message
+    assert "maintenance_expired" in outcome.message
     # Without any core in the image, the same.
     assert run(env(tmp_path, "2027-07-01"), None).allowed
 

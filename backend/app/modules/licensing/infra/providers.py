@@ -21,6 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import Database
+from app.core.logging import get_logger
 from app.core.tenancy import TenantContext
 from app.modules.licensing.domain.catalogue import Edition, Feature, LimitKey
 from app.modules.licensing.domain.entitlement import Entitlement, Term
@@ -30,10 +31,11 @@ from app.modules.licensing.domain.licence import (
     parse_licence,
 )
 from app.modules.licensing.infra.models import TenantSubscription
-from app.modules.licensing.infra.onprem import CORE_MISSING, is_unsigned
+from app.modules.licensing.infra.onprem import CORE_ERROR, CORE_MISSING, is_unsigned
 from app.modules.licensing.service.ports import InstallationCheck, LicenceVerifier
 
 Clock = Callable[[], datetime]
+log = get_logger(__name__)
 
 
 def _utcnow() -> datetime:
@@ -125,7 +127,9 @@ class LicenceFileProvider:
         verifier: LicenceVerifier,
         installation: InstallationCheck,
         clock: Clock = _utcnow,
+        release_date: datetime | None = None,
     ) -> None:
+        self._release_date = release_date
         self._path = path
         self._verifier = verifier
         self._installation = installation
@@ -151,6 +155,9 @@ class LicenceFileProvider:
             self.document, self.refusal = self._read(), None
         except LicenceRejectedError as exc:
             self.document, self.refusal = None, exc.reason
+        except Exception as exc:  # noqa: BLE001 - D-212: no core failure may stop the start
+            log.error("licence_core_error", error=type(exc).__name__)  # noqa: TRY400 - no trace
+            self.document, self.refusal = None, CORE_ERROR
 
     async def load(self, tenant_id: uuid.UUID, session: AsyncSession | None = None) -> Entitlement:
         """The installation licence, with the grace clock started by a failing binding check."""
@@ -161,6 +168,9 @@ class LicenceFileProvider:
         if self.document is None:
             return Entitlement.refused_licence()
         entitlement = self.document.entitlement
+        if self._release_date is not None and not entitlement.upgrade_allowed(self._release_date):
+            # §13.5 at run time, not only in the pre-upgrade hook (lane C's #833 review).
+            entitlement = replace(entitlement, maintenance_expired=True)
         since = self._installation.degraded_since(self.document, self._clock())
         return entitlement if since is None else replace(entitlement, degraded_since=since)
 

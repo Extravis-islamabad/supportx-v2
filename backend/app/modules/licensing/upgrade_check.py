@@ -40,7 +40,12 @@ class Outcome:
 def check(licence: Path | None, release: date | None, verifier: LicenceCoreVerifier) -> Outcome:
     """The decision for one licence file and one release date."""
     if licence is None or not licence.is_file():
-        return Outcome(allowed=True, message="No licence file: the licence check is skipped.")
+        return Outcome(
+            allowed=True,
+            message="No licence file: the licence check is skipped. If this release is dated "
+            "after the licence's maintenance_until, SupportX runs read-only once a licence is in "
+            "place (maintenance_expired).",
+        )
     if release is None:
         return Outcome(
             allowed=True, message="No release date in this image (a dev build): check skipped."
@@ -51,7 +56,9 @@ def check(licence: Path | None, release: date | None, verifier: LicenceCoreVerif
         return Outcome(
             allowed=True,
             message=f"The licence could not be verified ({exc.reason}). SupportX stays "
-            "read-only after the upgrade, as before it, until a valid licence is imported.",
+            "read-only after the upgrade, as before it, until a valid licence is imported; a "
+            "release dated after that licence's maintenance_until stays read-only "
+            "(maintenance_expired).",
         )
     release_day = datetime.combine(release, datetime.min.time(), tzinfo=UTC)
     term = document.entitlement.term

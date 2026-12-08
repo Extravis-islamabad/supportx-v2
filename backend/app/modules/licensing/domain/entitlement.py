@@ -55,6 +55,9 @@ class StateReason(StrEnum):
     NOT_YET_VALID = "not_yet_valid"
     NO_ENTITLEMENT = "no_entitlement"
     LICENCE_REFUSED = "licence_refused"  # D-212: the licence core refused the licence
+    # §13.5: this release is dated after the licence's maintenance_until (lane C's #833 review:
+    # the pre-upgrade hook alone could be stepped around).
+    MAINTENANCE_EXPIRED = "maintenance_expired"
 
 
 WRITABLE_STATES = frozenset({EntitlementState.ACTIVE, EntitlementState.GRACE})
@@ -122,6 +125,9 @@ class Entitlement:
     )
     # D-212: the licence core refused the installation's licence; read-only, never invalid.
     refused: bool = False
+    # §13.5: the running release is dated after maintenance_until; read-only until a renewed
+    # licence is imported (the provider sets it from the release date the image carries).
+    maintenance_expired: bool = False
 
     @classmethod
     def build(  # noqa: PLR0913 - keyword-only, mirrors the licence document fields
@@ -133,6 +139,7 @@ class Entitlement:
         limit_overrides: Mapping[LimitKey, int | None] | None = None,
         suspended: bool = False,
         degraded_since: datetime | None = None,
+        maintenance_expired: bool = False,
     ) -> "Entitlement":
         """Edition defaults plus add-on features and limit overrides."""
         overrides = dict(limit_overrides or {})
@@ -144,6 +151,7 @@ class Entitlement:
             term=term,
             suspended=suspended,
             degraded_since=degraded_since,
+            maintenance_expired=maintenance_expired,
             extra_features=extra_features,
             limit_overrides=MappingProxyType(overrides),
         )
@@ -199,6 +207,8 @@ class Entitlement:
             return Status(EntitlementState.INVALID, StateReason.NOT_YET_VALID)
         if self.suspended:
             return Status(EntitlementState.READ_ONLY, StateReason.SUSPENDED)
+        if self.maintenance_expired:
+            return Status(EntitlementState.READ_ONLY, StateReason.MAINTENANCE_EXPIRED)
         problems: list[tuple[datetime, StateReason]] = []
         if self.term.expires_at is not None:
             problems.append((self.term.expires_at, StateReason.EXPIRED))
@@ -235,6 +245,7 @@ class Entitlement:
             "suspended": self.suspended,
             "degraded_since": _iso(self.degraded_since),
             "refused": self.refused,
+            "maintenance_expired": self.maintenance_expired,
             "term": None
             if term is None
             else {
@@ -268,6 +279,7 @@ class Entitlement:
             },
             suspended=bool(data.get("suspended", False)),
             degraded_since=_parse(data.get("degraded_since")),
+            maintenance_expired=bool(data.get("maintenance_expired", False)),
         )
 
 

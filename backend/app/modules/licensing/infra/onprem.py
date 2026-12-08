@@ -24,6 +24,7 @@ CORE_MODULE = "supportx_licence"
 # signature_malformed, signature_unknown_key, signature_invalid).
 CORE_MISSING = "licence_core_missing"
 CORE_DEV_BUILD = "licence_core_dev_build"
+CORE_ERROR = "licence_core_error"  # the core failed in an unexpected way (logged by type only)
 
 
 class VerifiedLicence(Protocol):

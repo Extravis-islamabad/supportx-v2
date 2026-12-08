@@ -189,3 +189,77 @@ def test_a_refused_entitlement_survives_the_cache_round_trip() -> None:
     again = Entitlement.from_dict(json.loads(json.dumps(refused.to_dict())))
     assert again == refused
     assert again.status(NOW).reason is StateReason.LICENCE_REFUSED
+
+
+# --- maintenance_until at run time (§13.5; lane C's #833 review, the coordinator's ruling) ------
+
+RELEASE = datetime(2027, 7, 1, tzinfo=UTC)  # the running image's release date
+
+
+def _provider(path: Path, core: FakeCore) -> LicenceFileProvider:
+    return LicenceFileProvider(
+        path, verifier=verifier(core), installation=NoInstallationCheck(), release_date=RELEASE
+    )
+
+
+async def test_a_release_past_maintenance_is_read_only_never_locked(tmp_path: Path) -> None:
+    path = tmp_path / "licence.json"
+    path.write_bytes(signed(maintenance_until="2027-06-30"))
+    entitlement = await _provider(path, FakeCore()).load(TENANT)
+    status = entitlement.status(NOW)
+    assert (status.state, status.reason) == (
+        EntitlementState.READ_ONLY,
+        StateReason.MAINTENANCE_EXPIRED,
+    )
+    assert entitlement.has_feature("problem") or entitlement.features  # data stays readable
+    # Its last day still covers a release dated that day.
+    path.write_bytes(signed(maintenance_until="2027-07-01"))
+    assert (await _provider(path, FakeCore()).load(TENANT)).status(NOW).state is (
+        EntitlementState.ACTIVE
+    )
+
+
+async def test_breaking_the_licence_to_upgrade_then_restoring_it_is_still_read_only(
+    tmp_path: Path,
+) -> None:
+    """Break the licence, upgrade past maintenance (the hook lets a refused licence through),
+    restore the valid one: maintenance_expired, until a renewed licence lifts it, no restart."""
+    path = tmp_path / "licence.json"
+    core = FakeCore(refuse="signature_invalid")  # the broken licence
+    path.write_bytes(signed(maintenance_until="2027-06-30"))
+    provider = _provider(path, core)
+    assert (await provider.load(TENANT)).status(NOW).reason is StateReason.LICENCE_REFUSED
+    core.refuse = None  # the valid licence restored on the new release
+    provider.reload()
+    assert (await provider.load(TENANT)).status(NOW).reason is StateReason.MAINTENANCE_EXPIRED
+    path.write_bytes(signed(maintenance_until="2028-06-30"))  # a renewed licence imported
+    provider.reload()
+    assert (await provider.load(TENANT)).status(NOW).state is EntitlementState.ACTIVE
+
+
+async def test_an_unexpected_core_failure_is_a_refusal_never_a_stopped_start(
+    tmp_path: Path,
+) -> None:
+    class Broken(FakeCore):
+        def verify(self, raw: bytes, *, dev_public_key: bytes | None = None) -> FakeLicence:
+            del raw, dev_public_key
+            msg = "panic in the core"
+            raise RuntimeError(msg)
+
+    path = tmp_path / "licence.json"
+    path.write_bytes(signed())
+    provider = _provider(path, Broken())
+    assert provider.refusal == "licence_core_error"
+    assert (await provider.load(TENANT)).status(NOW).reason is StateReason.LICENCE_REFUSED
+
+
+def test_maintenance_expired_survives_the_cache_round_trip() -> None:
+    from app.modules.licensing.domain.catalogue import Edition  # noqa: PLC0415
+    from app.modules.licensing.domain.entitlement import Term  # noqa: PLC0415
+
+    expired = Entitlement.build(
+        Edition.PROFESSIONAL, term=Term(starts_at=NOW), maintenance_expired=True
+    )
+    again = Entitlement.from_dict(json.loads(json.dumps(expired.to_dict())))
+    assert again.maintenance_expired
+    assert again.status(NOW).reason is StateReason.MAINTENANCE_EXPIRED

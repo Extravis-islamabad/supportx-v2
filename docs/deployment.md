@@ -1111,9 +1111,12 @@ the licence's `maintenance_until` (architecture.md §13.5):
   log says, for example: `licence check: This release is dated 2027-07-01, after the licence's
   maintenance_until (2027-06-30). Nothing has been changed. Import a renewed licence, then run the
   upgrade again.` (`kubectl logs job/<release>-licence-check -n <namespace>`).
-- **Passes with a note:** no licence file, an image without a release date (internal dev builds),
-  or a licence the core refuses. A refused licence leaves the installation read-only before and
-  after the upgrade (D-212), so the check does not hold the upgrade against it.
+- **Passes with a warning:** no licence file, an image without a release date (internal dev
+  builds), or a licence the core refuses. A refused licence leaves the installation read-only
+  before and after the upgrade (D-212). The running release also checks its own date at every
+  start and re-check: a release dated after the licence's `maintenance_until` runs **read-only**
+  (`maintenance_expired`) even if the hook was passed this way, until a renewed licence is
+  imported (no restart needed).
 
 **Recovery after a refused upgrade:** get a renewed licence from Extravis, replace the licence file
 in the Secret named by `app.licenceSecret` (key `licence.json`), then run the same `helm upgrade`

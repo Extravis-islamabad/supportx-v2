@@ -16,6 +16,7 @@ The provider is configuration (SUPPORTX_ENTITLEMENT_PROVIDER), resolved here and
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
+from datetime import UTC, datetime, time
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI
@@ -106,6 +107,10 @@ def build_provider(settings: "Settings", database: "Database | None") -> Entitle
             ),
             # WP-013 S2b: the fingerprint, installation binding and clock check replace this.
             installation=NoInstallationCheck(),
+            # §13.5 at run time: a release dated after maintenance_until is read-only.
+            release_date=None
+            if settings.release_date is None
+            else datetime.combine(settings.release_date, time.min, tzinfo=UTC),
         )
     return None if database is None else SubscriptionProvider(database)
 
@@ -148,6 +153,9 @@ def _build_service(
     if provider is None:
         log.warning("entitlements_unavailable", reason="no_database")
         return None
+    if isinstance(provider, LicenceFileProvider) and settings.release_date is None:
+        # Release images carry their date (WP-014c); without it maintenance_until is not held.
+        log.warning("licence_release_date_unknown")
     if isinstance(provider, LicenceFileProvider) and provider.refusal is not None:
         # D-212: read-only, never a refusal to start. The reason code only, never the licence.
         log.error("licence_refused", reason=provider.refusal, state="read_only")
