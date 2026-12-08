@@ -2,9 +2,7 @@ import i18next, { type i18n as I18n } from 'i18next';
 
 import { humanize } from './humanize';
 import rtlRanges from './rtl-ranges.json';
-import { ar } from './resources/ar';
 import { en, type LabelKey } from './resources/en';
-import { ur } from './resources/ur';
 
 export const LOCALES = ['en', 'ar', 'ur'] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -49,10 +47,14 @@ export const PDI = '\u2069';
 export function createI18n(locale: Locale = 'en'): I18n {
   const instance = i18next.createInstance();
   void instance.init({
+    // English is bundled (the reference, and the fallback while another language loads); Arabic
+    // and Urdu arrive on demand (`loadLocale`) so the first load carries one language only
+    // (REQ-PRT-023). A language already loaded is added at once, so a new instance is ready.
     resources: {
       en: { translation: en },
-      ar: { translation: ar },
-      ur: { translation: ur },
+      ...Object.fromEntries(
+        [...ready].map(([code, dictionary]) => [code, { translation: dictionary }]),
+      ),
     },
     lng: locale,
     fallbackLng: 'en',
@@ -65,7 +67,63 @@ export function createI18n(locale: Locale = 'en'): I18n {
     returnNull: false,
     parseMissingKeyHandler: missing,
   });
+  instances.add(instance);
   return instance;
+}
+
+type Dictionary = object; // a flat key → text map (its exact type is the per-language module's)
+
+// Each language's dictionary, once loaded; every instance made since gets it at once.
+const ready = new Map<Locale, Dictionary>();
+const instances = new Set<I18n>();
+const pending = new Map<Locale, Promise<boolean>>();
+
+const LOADERS: Record<Exclude<Locale, 'en'>, () => Promise<Dictionary>> = {
+  ar: () => import('./resources/ar').then((m) => m.ar),
+  ur: () => import('./resources/ur').then((m) => m.ur),
+};
+
+/** Whether `locale`'s labels are here (English always is). */
+export function isLocaleLoaded(locale: Locale): boolean {
+  return locale === 'en' || ready.has(locale);
+}
+
+/**
+ * Load `locale`'s labels into every instance (the shared one and each app's). True once they are
+ * here; false when the chunk could not be fetched (offline, a deploy mid-session): the caller
+ * keeps English and may try again later, as a failure is never cached.
+ */
+export function loadLocale(locale: Locale): Promise<boolean> {
+  if (locale === 'en' || ready.has(locale)) return Promise.resolve(true);
+  const running = pending.get(locale);
+  if (running !== undefined) return running;
+  const attempt = LOADERS[locale]()
+    .then((dictionary) => {
+      ready.set(locale, dictionary);
+      for (const instance of instances) {
+        instance.addResourceBundle(locale, 'translation', dictionary, true, true);
+      }
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => pending.delete(locale));
+  pending.set(locale, attempt);
+  return attempt;
+}
+
+/** Tests only: forget the loaded languages, so loading and its failure can be exercised. */
+export function forgetLocalesForTests(): void {
+  for (const locale of [...ready.keys()]) {
+    for (const instance of instances) instance.removeResourceBundle(locale, 'translation');
+  }
+  ready.clear();
+  pending.clear();
+}
+
+/** Every language at once (tests, and screens that write a text in each language). */
+export async function loadAllLocales(): Promise<boolean> {
+  const results = await Promise.all(LOCALES.map((locale) => loadLocale(locale)));
+  return results.every(Boolean);
 }
 
 /** Shared instance for code outside React (and the default for the React provider). */

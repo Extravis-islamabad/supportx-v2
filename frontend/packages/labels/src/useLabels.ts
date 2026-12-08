@@ -1,11 +1,14 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
   FSI,
   isolatedFor,
   stripIsolates,
+  isLocaleLoaded,
   isRtlLocale,
+  loadAllLocales,
+  LOCALES,
   PDI,
   type LabelInput,
   type LabelParams,
@@ -27,6 +30,19 @@ export function useLabels(): (key: LabelInput, params?: LabelParams) => string {
  */
 export function useLabelsIn(): (locale: string, key: LabelInput, params?: LabelParams) => string {
   const { i18n } = useTranslation();
+  // Every language must be here to write a text in each: Arabic and Urdu load on demand
+  // (REQ-PRT-023), so the first use loads them and re-renders when they arrive.
+  const [, setReady] = useState(false);
+  useEffect(() => {
+    if (LOCALES.every(isLocaleLoaded)) return undefined;
+    let current = true;
+    void loadAllLocales().then(() => {
+      if (current) setReady(true);
+    });
+    return () => {
+      current = false;
+    };
+  }, []);
   return (locale, key, params) => stripIsolates(i18n.getFixedT(locale)(key, params));
 }
 

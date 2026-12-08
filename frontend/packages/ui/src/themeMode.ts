@@ -1,4 +1,4 @@
-import { LOCALES, type Locale } from '@supportx/labels';
+import { isRtlLocale, loadLocale, LOCALES, type Locale } from '@supportx/labels';
 
 import { THEME_MODES, type ThemeMode } from './theme';
 
@@ -49,4 +49,17 @@ export function rememberLocale(locale: Locale): void {
   } catch {
     // not persisted: the next visit starts in English until the session is read
   }
+}
+
+/**
+ * Before the first render: `<html lang dir>` from the language this browser last showed, and that
+ * language's labels already on their way (REQ-PRT-023: Arabic and Urdu load on demand). An Arabic
+ * or Urdu reader never sees an English or left-to-right first screen.
+ */
+export function presetDocumentLocale(): Locale {
+  const locale = storedLocale() ?? 'en';
+  document.documentElement.lang = locale;
+  document.documentElement.dir = isRtlLocale(locale) ? 'rtl' : 'ltr';
+  void loadLocale(locale);
+  return locale;
 }

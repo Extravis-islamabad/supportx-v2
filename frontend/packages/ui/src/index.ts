@@ -25,7 +25,14 @@ export { contrastRatio, TAG_TONES, TONES, type Tone } from './tones';
 export { PresenceAvatars, type PresenceAvatarsProps } from './PresenceAvatars';
 export { AppearanceProvider, type AppearanceProviderProps } from './AppearanceProvider';
 export { type UrduScript } from './fonts/fonts';
-export { rememberLocale, storedLocale, storedMode, systemMode } from './themeMode';
+export {
+  presetDocumentLocale,
+  rememberLocale,
+  storedLocale,
+  storedMode,
+  systemMode,
+} from './themeMode';
+export { LocaleNotice } from './LocaleNotice';
 export * from './errors';
 export * from './files';
 export * from './licence';

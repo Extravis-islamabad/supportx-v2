@@ -45,3 +45,26 @@ def test_a_file_named_but_missing_stops_it(tmp_path: Path) -> None:
     (dist / "assets" / "vendor-b.js").unlink()
     with pytest.raises(SystemExit, match="not in the build"):
         bundle_budget.first_load(dist)
+
+
+def test_arabic_or_urdu_labels_in_the_first_load_are_named(tmp_path: Path) -> None:
+    """REQ-PRT-023 (lane C's labels split): Arabic and Urdu load on demand, never up front."""
+    dist = _dist(tmp_path, 1)
+    assert bundle_budget.forbidden_in(dist, "portal") == []
+    arabic = bundle_budget.FORBIDDEN["portal"][0][1]
+    (dist / "assets" / "vendor-b.js").write_text(f"const ar = {{x: '{arabic}'}}", encoding="utf-8")
+    assert bundle_budget.forbidden_in(dist, "portal") == ["Arabic labels"]
+    # A route chunk may carry them: it is not part of the first load.
+    (dist / "assets" / "vendor-b.js").write_text("const en = 1", encoding="utf-8")
+    (dist / "assets" / "Later-c.js").write_text(arabic, encoding="utf-8")
+    assert bundle_budget.forbidden_in(dist, "portal") == []
+
+
+def test_the_markers_are_real_labels() -> None:
+    """The markers must stay labels the build would carry, or the check could never fail."""
+    root = Path(__file__).resolve().parents[2] / "frontend/packages/labels/src/resources/shared"
+    ar = (root / "ar.ts").read_text(encoding="utf-8")
+    ur = (root / "ur.ts").read_text(encoding="utf-8")
+    (_, arabic), (_, urdu) = bundle_budget.FORBIDDEN["portal"]
+    assert arabic in ar
+    assert urdu in ur

@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { setClientApp } from '@supportx/api-client';
+import { presetDocumentLocale } from '@supportx/ui';
 
 import { App } from './App';
 import { restorePreview, takeHandoff } from './preview/state';
@@ -13,6 +14,9 @@ setClientApp('portal');
 // this tab's preview, if any, is restored so every call from the first carries it.
 takeHandoff();
 restorePreview();
+
+// <html lang dir> before anything renders, and the person's labels on their way (REQ-PRT-023).
+presetDocumentLocale();
 
 const container = document.getElementById('root');
 if (container === null) {

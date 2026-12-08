@@ -25,15 +25,16 @@ import {
   AppShell,
   brandText,
   CommandPalette,
-  HeaderCrumbs,
   ConnectivityBanner,
-  MfaReminder,
+  HeaderCrumbs,
   LicenceBanners,
+  LocaleNotice,
+  MfaReminder,
   NoticeStack,
   reportError,
-  useCommandPaletteShortcut,
   useAccess,
   useAppearance,
+  useCommandPaletteShortcut,
   useCurrentCrumbs,
   useDocumentTitle,
   useLabel,
@@ -295,6 +296,7 @@ export function ConsoleLayout() {
       banners={
         <>
           {/* A vendor support session says so on every page, never behind "N more" (S4c-3). */}
+          <LocaleNotice navigationKey={pathname} />
           <SupportBanner />
           {/* One notice at a time, the others behind "N more notices · View" (D-124). */}
           <NoticeStack testId="shell-notices">

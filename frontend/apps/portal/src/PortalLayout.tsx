@@ -18,12 +18,13 @@ import {
   AppHeader,
   BrandLogo,
   brandText,
-  useDocumentTitle,
   ConnectivityBanner,
   LicenceBanners,
+  LocaleNotice,
   MfaReminder,
   reportError,
   useAppearance,
+  useDocumentTitle,
   useLabel,
   useLicence,
 } from '@supportx/ui';
@@ -136,6 +137,7 @@ export function PortalLayout() {
         />
       </nav>
       <ConnectivityBanner />
+      <LocaleNotice navigationKey={pathname} />
       {pathname !== '/account' && <MfaReminder />}
       <LicenceBanners />
       {/* The full text is on the home page; banners there would only repeat it. */}

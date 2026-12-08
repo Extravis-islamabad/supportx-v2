@@ -9,7 +9,10 @@ export {
   isolateValue,
   isRtlLocale,
   hasLabel,
+  isLocaleLoaded,
   label,
+  loadAllLocales,
+  loadLocale,
   LOCALES,
   stripIsolates,
   type LabelInput,
@@ -18,6 +21,7 @@ export {
 } from './label';
 export { en, type LabelKey } from './resources/en';
 export { LabelsProvider, type LabelsProviderProps } from './react';
+export { useLocaleStatus, type LocaleStatus } from './localeStatus';
 export {
   formatList,
   useIsolate,
