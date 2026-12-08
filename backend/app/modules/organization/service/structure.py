@@ -162,12 +162,21 @@ async def default_desk(session: AsyncSession) -> Desk:
     if found is not None:
         return found
     context = session.info[SESSION_TENANT_KEY]
+    # Another live desk may already hold the code "it" (made by hand before the default existed):
+    # the insert would then do nothing and this call fail. The IT desk takes the first free code.
+    taken = set(
+        await session.scalars(
+            select(Desk.code).where(Desk.deleted_at.is_(None), Desk.code.like(f"{DEFAULT_DESK}%"))
+        )
+    )
+    choices = (DEFAULT_DESK, *(f"{DEFAULT_DESK}_{n}" for n in range(2, 1000)))
+    code = next(c for c in choices if c not in taken)
     await session.execute(
         insert(Desk)
         .values(
             id=uuid.uuid4(),
             tenant_id=context.tenant_id,
-            code=DEFAULT_DESK,
+            code=code,
             labels={"en": "IT"},
             is_default=True,
         )
