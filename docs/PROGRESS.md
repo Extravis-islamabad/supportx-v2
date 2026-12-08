@@ -3369,7 +3369,12 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     and `grant_predicates` (the very per-grant SQL `scope_filter` ORs).
   - Also: reactivating someone refreshes compiled permissions at the commit (the mirror of
     #823's deactivation test, lane C's note).
-  - **Open:** (B) the per-record answer and (C) the console page (lane C).
+  - (B), lane C (branch `feat/adm-024-b-record-access`; no migration; lane B blocks, lane A reviews
+    work_items): `GET /<type>/{id}/access/{user_id}?action=view|edit` on every work item type.
+    The verdict is the API's own check, each grant is judged on the record by its own predicate,
+    the stage edit rule is named, and fields are named only when the asker may see them (no
+    record value). See docs/progress-log/2026-12-08-adm-024-b-record-access-lane-c.md.
+  - **Open:** (C) the console page (lane C).
 - [ ] **Before the first bank goes live: an external penetration test (D-211; the product owner
   arranges it; its budget goes to the CEO for approval).** The security standard is OWASP ASVS Level 2 (REQ-SEC-046); the test is by an
   outside firm before the first go-live and yearly after. Its findings go here as work items until

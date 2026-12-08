@@ -636,6 +636,7 @@ export const ar: LabelResource = {
   'audit.action.vendor.created': 'أضاف موردًا',
   'audit.action.vendor.deleted': 'حذف موردًا',
   'audit.action.vendor.updated': 'عدّل موردًا',
+  'audit.action.work_item.access_explained': 'عرض سبب إمكانية فتح شخص لسجل أو عدمها',
   'audit.action.work_item.dates_restored': 'استعاد التواريخ الأصلية لسجل',
   'audit.action.work_item.settings_topped_up': 'أضاف إعدادات افتراضية ناقصة لنوع سجل',
   'audit.alert.probing': 'محاولات مرفوضة متكررة من شخص واحد.',
