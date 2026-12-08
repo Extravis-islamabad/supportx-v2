@@ -45,7 +45,7 @@ async def test_a_failed_run_refreshes_that_types_run_log_with_no_ids() -> None:
     (route,) = [r for r in ROUTES if AutomationRunsChanged.event_type in r.event_types]
     effects = await route.route(envelope, None)  # type: ignore[arg-type]  # the session is unused
     assert [(p.channel.name, p.type, p.ids, p.coalesce) for p in effects.publications] == [
-        (f"t:{tenant}:queue:automation_runs.incident", RUNS_CHANGED, (), True)
+        (f"t:{tenant}:queue:automation_runs_incident", RUNS_CHANGED, (), True)
     ]
     assert set(envelope.payload) == {"record_type"}  # never an ID or a value
     # A type without a run log (CI rules): nothing published.
@@ -57,7 +57,7 @@ def test_only_its_readers_follow_a_run_log() -> None:
     tenant = uuid.uuid4()
     lists = {run_log.record_type: run_log for run_log in RUN_LOGS}
     assert set(lists) == {"incident", "service_request", "problem", "change"}
-    channel = f"t:{tenant}:queue:automation_runs.incident"
+    channel = f"t:{tenant}:queue:automation_runs_incident"
     for reader in (_subject("automation.view"), _subject("automation.manage")):
         assert [c.name for c in lists["incident"].channels_for(reader, tenant)] == [channel]
     area = _subject("incidents.manage_automation")
