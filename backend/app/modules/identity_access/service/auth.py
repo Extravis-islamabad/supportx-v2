@@ -842,6 +842,10 @@ class AuthService:
             log.warning("quick_sign_in_refused", persona=who.code, reason=reason)
             raise PermissionDenied(code="quick_sign_in_refused", params={"reason": reason}) from exc
         identity = await self._identity(tokens, client, nonce=None)
+        # F2: the password grant's ID token has no auth_time; the grant just made is the sign-in.
+        identity = replace(
+            identity, auth_time=quick.sign_in_time(identity.auth_time, self.clock.now())
+        )
         if not any(m.tenant_id == tenant_id for m in identity.memberships):
             await self._end_keycloak_session(client, tokens.refresh_token)
             raise PermissionDenied(code="quick_sign_in_refused", params={"reason": "not_showcase"})
