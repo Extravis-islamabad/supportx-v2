@@ -3330,6 +3330,7 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   the person told.
   **Follow-up, tied to item 30 (a passkey with UV as MFA):** once password-free sign-in works,
   turn `PASSWORDLESS_REGISTRATION` on and refuse a password sign-in by a passkey-only holder on a
+  tenant requiring MFA (lane B's option (a)).
 - [x] **Item 71, MFA and roles held through groups (lane B, 2026-12-08; branch
   `fix/mfa-group-roles`; no migration; found reviewing #825, confirmed by lane C; R1 security
   fix):** `mfa.person_mode` read only a person's own roles, so a tenant admin only through a group
@@ -3346,7 +3347,29 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   `roles._tenant_admin_holders`; direct on purpose: break-glass marking (an emergency account must
   not depend on a group), vendor-support grants (`require_tenant_admin`, by their own role),
   reactivation's role list and erasure (the person's own rows).
-  tenant requiring MFA (lane B's option (a)).
+- [~] **ADM-024 (A), explain a person's access (REQ-ADM-024; lane B, 2026-12-08; branch
+  `feat/adm-024-explain-access`; no migration; lane C blocks; plan agreed with lane C
+  2026-12-08):** "What can this person do, and where does each right come from?"
+  - One code path: `PolicyService.collect` reads what the compile reads and tags each raw grant
+    with its source; `compile` is `collect(...).explained.subject`, and the domain's
+    `explain_subject` is the one merge (`compile_subject` is it without origins). Unit and DB
+    tests assert the explanation's grants are exactly the compiled ones for every person and
+    both sources (AC3).
+  - Origins: own role, default role, a support group's role (named), a sign-in or directory
+    group mapping (`only_via_sign_in` when it counts only through that provider, D-188),
+    department head, vendor support grant. Dropped grants say why: unknown permission, scope not
+    allowed, not licensed, or covered by a broader grant (its scope named). A person holding
+    nothing says why (inactive, blocked, owner blocked, support grant closed).
+  - `GET /users/{id}/access/explained?source=any|no_sign_in`: `roles.manage`, never a vendor
+    support account, other tenants 404, audited `user.access_explained` (the person looked at,
+    never the grants); also returns the field rules (ADR-047) and the narrowed resources
+    (ADR-053). Labels `access_origin.*`, `access_dropped.*`, `access_blocked.*`,
+    `access_explain_source.*`, `access_rule_met.*` in en/ar/ur.
+  - For lane C's (B) per-record answer: `explain_rule` (the one definition `meets` now reads)
+    and `grant_predicates` (the very per-grant SQL `scope_filter` ORs).
+  - Also: reactivating someone refreshes compiled permissions at the commit (the mirror of
+    #823's deactivation test, lane C's note).
+  - **Open:** (B) the per-record answer and (C) the console page (lane C).
 ### [~] WP-064 — Record lifecycle in the tamper-evident audit log (lane B; D-150; ADR-045, ADR-046; sessions 1-2 of 4 built 2026-11-10/11)
 
 - [x] S1: the audit sink port in `app/shared/history.record_changes` and the audit module's sink;
