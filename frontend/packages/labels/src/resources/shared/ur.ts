@@ -673,6 +673,10 @@ export const ur: LabelResource = {
     'منتقلیاں بدلیں، مسودہ محفوظ کریں، اور جب کچھ ٹھیک کرنا باقی نہ رہے تو شائع کریں۔',
   'settings.lifecycle.draft_title': 'ورژن {{number}} کا مسودہ',
   'settings.lifecycle.extra_right': 'اضافی اختیار درکار',
+  'settings.lifecycle.map': 'لائف سائیکل کا خاکہ',
+  'settings.lifecycle.map_controls': 'خاکے کا زوم',
+  'settings.lifecycle.map_help':
+    'خاکہ جدول کی منتقلیاں دکھاتا ہے۔ انہیں کی بورڈ سے پڑھنے یا بدلنے کے لیے جدول استعمال کریں۔',
   'settings.lifecycle.moves': 'منتقلیاں',
   'settings.lifecycle.new_records_start_here': 'نئے ریکارڈ یہاں سے شروع ہوتے ہیں',
   'settings.lifecycle.no_extra_right': 'کوئی نہیں',
@@ -687,6 +691,7 @@ export const ur: LabelResource = {
   'settings.lifecycle.required_fields': 'پہلے درکار فیلڈز',
   'settings.lifecycle.retire': 'ریٹائر کریں',
   'settings.lifecycle.save_draft': 'مسودہ محفوظ کریں',
+  'settings.lifecycle.show_map': 'خاکہ دکھائیں',
   'settings.lifecycle.start_draft': 'نیا ورژن شروع کریں',
   'settings.lifecycle.state': 'حالت',
   'settings.lifecycle.unsaved': 'مسودے میں آپ کی غیر محفوظ تبدیلیاں ہیں۔',

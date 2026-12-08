@@ -586,6 +586,7 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | GET | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
 | PATCH | `/api/v1/dashboards/{ref}` | `reports.view` | reports.view: all/site/group | - |
+| PUT | `/api/v1/dashboards/{ref}/shares` | `reports.view` | reports.view: all/site/group | - |
 | POST | `/api/v1/dashboards/{ref}/widgets` | `reports.view` | reports.view: all/site/group | - |
 | DELETE | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/drafts/{form_key}` | signed_in | - | `incident` (module) |
@@ -1618,6 +1619,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/users/{user_id}` | signed_in | - | - |
 | PATCH | `/api/v1/users/{user_id}` | `profile.edit` | profile.edit: own | - |
 | GET | `/api/v1/users/{user_id}/access` | `users.view` | users.view: all/site/group/own | - |
+| GET | `/api/v1/users/{user_id}/access/explained` | `roles.manage` | roles.manage: all | - |
 | POST | `/api/v1/users/{user_id}/allow-sign-in` | `users.manage` | users.manage: all | - |
 | POST | `/api/v1/users/{user_id}/block-sign-in` | `users.manage` | users.manage: all | - |
 | GET | `/api/v1/users/{user_id}/cost-rates` | `users.view_cost_rates` | users.view_cost_rates: all | - |

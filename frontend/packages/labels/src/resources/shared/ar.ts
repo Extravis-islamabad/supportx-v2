@@ -683,6 +683,10 @@ export const ar: LabelResource = {
     'غيّر الانتقالات واحفظ المسودة، ثم انشرها عندما لا يبقى ما يحتاج إلى إصلاح.',
   'settings.lifecycle.draft_title': 'مسودة الإصدار {{number}}',
   'settings.lifecycle.extra_right': 'صلاحية إضافية مطلوبة',
+  'settings.lifecycle.map': 'مخطط دورة الحياة',
+  'settings.lifecycle.map_controls': 'تكبير المخطط',
+  'settings.lifecycle.map_help':
+    'يعرض المخطط الانتقالات الموجودة في الجدول. استخدم الجدول لقراءتها أو تغييرها بلوحة المفاتيح.',
   'settings.lifecycle.moves': 'الانتقالات',
   'settings.lifecycle.new_records_start_here': 'تبدأ السجلات الجديدة هنا',
   'settings.lifecycle.no_extra_right': 'لا شيء',
@@ -701,6 +705,7 @@ export const ar: LabelResource = {
   'settings.lifecycle.required_fields': 'حقول مطلوبة أولًا',
   'settings.lifecycle.retire': 'إيقاف',
   'settings.lifecycle.save_draft': 'حفظ المسودة',
+  'settings.lifecycle.show_map': 'إظهار المخطط',
   'settings.lifecycle.start_draft': 'بدء إصدار جديد',
   'settings.lifecycle.state': 'الحالة',
   'settings.lifecycle.unsaved': 'لديك تغييرات غير محفوظة في المسودة.',

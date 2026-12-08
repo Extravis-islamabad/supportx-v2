@@ -106,6 +106,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("role.resource_access_changed", AuditCategory.ACCESS, "identity_access"),  # ADR-053
     # access that follows a person's directory or identity provider groups (WP-057 S5c)
     ("user.role_mapped", AuditCategory.ACCESS, "identity_access"),
+    ("user.access_explained", AuditCategory.ACCESS, "identity_access"),  # ADM-024
     ("group.member_mapped", AuditCategory.ACCESS, "identity_access"),
     ("idp_group_mapping.created", AuditCategory.ACCESS, "identity_access"),
     ("idp_group_mapping.changed", AuditCategory.ACCESS, "identity_access"),

@@ -293,6 +293,10 @@ export const ur: LabelResource = {
   'errors.dashboard_not_editable':
     'صرف اس کا مالک یہ ڈیش بورڈ بدل سکتا ہے۔ اپنی نقل بنانے کے لیے اسے کاپی کریں۔',
   'errors.dashboard_not_found': 'یہ ڈیش بورڈ موجود نہیں یا آپ کے ساتھ شیئر نہیں ہے۔',
+  'errors.dashboard_not_shareable':
+    'آپ اس ڈیش بورڈ کی ترتیب بدل سکتے ہیں، لیکن یہ نہیں کہ یہ کس کے ساتھ شیئر ہے۔',
+  'errors.dashboard_shares_use_shares_endpoint':
+    'یہ ڈیش بورڈ ایسے طریقوں سے شیئر ہے جو یہ ترتیبات نہیں دکھا سکتیں۔ کون دیکھے، یہ بدلنے کے لیے شیئر استعمال کریں۔',
   'errors.database_not_configured':
     'سروس ابھی مکمل طور پر ترتیب نہیں دی گئی۔ براہِ کرم اپنے منتظم سے رابطہ کریں۔',
   'errors.database_unavailable':
@@ -895,6 +899,11 @@ export const ur: LabelResource = {
   'errors.field.session_absolute_out_of_range':
     'کم از کم غیرفعالی کی مہلت جتنا اور زیادہ سے زیادہ {{max}} گھنٹے رکھیں۔',
   'errors.field.session_idle_out_of_range': '{{min}} سے {{max}} منٹ کے درمیان رکھیں۔',
+  'errors.field.share_duplicate': 'یہ پہلے ہی ان کے ساتھ شیئر ہے۔',
+  'errors.field.share_everyone_view_only': 'سب صرف ڈیش بورڈ دیکھ سکتے ہیں، ترمیم نہیں کر سکتے۔',
+  'errors.field.share_principal_mismatch': 'چنیں کہ کس کے ساتھ شیئر کرنا ہے۔',
+  'errors.field.share_principal_unknown':
+    'یہ کردار، گروپ یا شخص اب موجود نہیں، یا کنسول نہیں کھول سکتا۔',
   'errors.field.siem_cert_and_key_together': 'کلائنٹ سرٹیفکیٹ اور اس کی کلید ایک ساتھ دیں۔',
   'errors.field.siem_kind_fixed': 'بھیجنے کا طریقہ نہیں بدل سکتا؛ اس کے بجائے نئی منزل شامل کریں۔',
   'errors.field.siem_pem_invalid': 'یہ قابلِ استعمال سرٹیفکیٹ یا کلید (PEM) نہیں۔',
@@ -1020,6 +1029,8 @@ export const ur: LabelResource = {
   'errors.field.too_many_rows': 'قطاریں اس سوال کی حد سے زیادہ ہیں۔',
   'errors.field.too_many_rules':
     'ایک مرحلے میں زیادہ سے زیادہ 5 خودکار منظوری کے قواعد ہو سکتے ہیں۔',
+  'errors.field.too_many_shares':
+    'ڈیش بورڈ زیادہ سے زیادہ {{max}} کرداروں، گروپس اور افراد کے ساتھ شیئر ہو سکتا ہے۔',
   'errors.field.too_many_stages': 'ایک منظوری میں زیادہ سے زیادہ 10 مراحل ہو سکتے ہیں۔',
   'errors.field.too_many_tasks': 'ایک منصوبے میں زیادہ سے زیادہ 20 کام ہو سکتے ہیں۔',
   'errors.field.too_many_values': 'زیادہ سے زیادہ {{max}} منتخب کریں۔',

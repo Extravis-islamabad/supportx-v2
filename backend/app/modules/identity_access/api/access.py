@@ -6,28 +6,32 @@ use) are enforced in service/roles.py.
 """
 
 import uuid
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.core.authorization import Scope, require_permission
 from app.core.database import TenantSession
-from app.core.errors import NotFound, ProblemDetail, ServiceUnavailable
+from app.core.errors import NotFound, PermissionDenied, ProblemDetail, ServiceUnavailable
 from app.core.recent_auth import RecentAuth
+from app.core.tenancy import ANY_SOURCE, NO_SIGN_IN
 from app.modules.audit import AuditNote, ReadCategory, audit_read, audited
-from app.modules.identity_access.domain.policy import Subject
+from app.modules.identity_access.domain.policy import DropReason, Subject
 from app.modules.identity_access.infra.models import Role, User
 from app.modules.identity_access.service import duties as duty_service
 from app.modules.identity_access.service import roles as role_service
+from app.modules.identity_access.service.access_explained import Origin, explain_grants
 from app.modules.identity_access.service.directory import user_names
-from app.modules.identity_access.service.policy import PolicyService
+from app.modules.identity_access.service.policy import BlockReason, OriginKind, PolicyService
 from app.modules.organization import memberships
 from app.shared.api.concurrency import ExpectedVersion, not_modified, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
 
 POLICY_STATE = "policy"
+# Which access an explanation shows: all a person could hold, or what jobs and mail act with.
+ExplainSource = Literal["any", "no_sign_in"]
 
 router = APIRouter(
     tags=["access"],
@@ -134,6 +138,70 @@ class UserAccessOut(BaseModel):
     site_ids: list[uuid.UUID]
     group_ids: list[uuid.UUID]
     group_roles: list[GroupRoleOut] = Field(default_factory=list)
+
+
+class AccessOriginOut(BaseModel):
+    """Where a grant comes from. Labels: `access_origin.<kind>`."""
+
+    kind: OriginKind
+    role_id: uuid.UUID | None
+    role_key: str | None = Field(description="System roles are labelled `role.<key>`.")
+    role_name: str | None
+    group_id: uuid.UUID | None
+    group_name: str | None
+    idp_alias: str | None = Field(description="The sign-in provider whose group gives it.")
+    only_via_sign_in: bool = Field(
+        description="Counts only when signed in through that provider (D-188): never for jobs, "
+        "mail approvals or a password sign-in."
+    )
+    support_grant_id: uuid.UUID | None
+
+
+class ExplainedGrantOut(BaseModel):
+    """A permission held at a scope, with its condition and every place it comes from."""
+
+    permission: str
+    scope: Scope
+    condition: dict[str, Any] | None
+    origins: list[AccessOriginOut]
+
+
+class DroppedGrantOut(BaseModel):
+    """A grant a role gives that the person does not hold. Labels: `access_dropped.<reason>`."""
+
+    permission: str
+    scope: Scope
+    condition: dict[str, Any] | None
+    origins: list[AccessOriginOut]
+    reason: DropReason
+    covered_by_scope: Scope | None = Field(
+        description="Reason `covered`: the scope of the held grant that already covers it."
+    )
+
+
+class ExplainedFieldOut(BaseModel):
+    """A field the person's roles restrict (ADR-047). Labels: `field_mode.<mode>`."""
+
+    record_type: str
+    field: str
+    mode: str
+
+
+class AccessExplainedOut(BaseModel):
+    """Why a person holds what they hold (ADM-024 (A)): roles, groups and permissions only."""
+
+    user_id: uuid.UUID
+    source: ExplainSource
+    blocked: BlockReason | None = Field(
+        description="Why they hold nothing at all. Labels: `access_blocked.<code>`."
+    )
+    is_tenant_admin: bool
+    grants: list[ExplainedGrantOut]
+    dropped: list[DroppedGrantOut]
+    narrowed_resources: list[str] = Field(
+        description="Resources fine-grained access rules narrow for them (ADR-053)."
+    )
+    fields: list[ExplainedFieldOut]
 
 
 def _grants(items: list[GrantIO]) -> list[role_service.PermissionGrant]:
@@ -344,6 +412,87 @@ async def get_user_access(
         site_ids=sorted(units.site_ids),
         group_ids=sorted(units.group_ids),
         group_roles=[GroupRoleOut(role_id=r, group_id=g) for r, g in through],
+    )
+
+
+@router.get(
+    "/users/{user_id}/access/explained",
+    summary="Why a user holds what they hold",
+    dependencies=[audited("user.access_explained", object_type="user", object_param="user_id")],
+)
+async def get_user_access_explained(
+    user_id: uuid.UUID,
+    session: TenantSession,
+    subject: ManageRoles,
+    policy: Policy,
+    source: Annotated[
+        ExplainSource,
+        Query(description="`any`: everything they could hold; `no_sign_in`: jobs and mail."),
+    ] = "any",
+) -> AccessExplainedOut:
+    """Each permission with its scope, condition and origins, and the grants dropped and why.
+
+    For admins who manage roles (ADM-024 (A)); never a vendor support account, whatever its
+    level. Audited (the person looked at, never the grants). Names roles, groups and
+    permissions only, never record data.
+    """
+    if subject.support_grant_id is not None:
+        raise PermissionDenied(params={"permission": "roles.manage", "reason": "no_permission"})
+    explained = await explain_grants(
+        session,
+        policy,
+        subject.tenant_id,
+        user_id,
+        source=ANY_SOURCE if source == "any" else NO_SIGN_IN,
+    )
+    if explained.blocked is BlockReason.NOT_FOUND:
+        raise NotFound(code="user_not_found")
+    person = explained.subject
+    return AccessExplainedOut(
+        user_id=user_id,
+        source=source,
+        blocked=explained.blocked,
+        is_tenant_admin=person.is_tenant_admin,
+        grants=[
+            ExplainedGrantOut(
+                permission=g.permission,
+                scope=g.scope,
+                condition=None if g.condition is None else dict(g.condition),
+                origins=[_origin_out(o) for o in g.origins],
+            )
+            for g in explained.grants
+        ],
+        dropped=[
+            DroppedGrantOut(
+                permission=d.permission,
+                scope=d.scope,
+                condition=None if d.condition is None else dict(d.condition),
+                origins=[_origin_out(o) for o in d.origins],
+                reason=d.reason,
+                covered_by_scope=None if d.covered_by is None else d.covered_by.scope,
+            )
+            for d in explained.dropped
+        ],
+        narrowed_resources=sorted(person.resource_access),
+        fields=[
+            ExplainedFieldOut(record_type=record_type, field=name, mode=str(mode))
+            for record_type, modes in sorted(person.field_access.items())
+            for name, mode in sorted(modes.items())
+        ],
+    )
+
+
+def _origin_out(origin: Origin) -> AccessOriginOut:
+    return AccessOriginOut(
+        kind=origin.kind,
+        role_id=origin.role_id,
+        role_key=origin.role_key,
+        role_name=origin.role_name,
+        group_id=origin.group_id,
+        group_name=origin.group_name,
+        idp_alias=origin.idp_alias,
+        only_via_sign_in=origin.only_via_sign_in,
+        support_grant_id=origin.support_grant_id,
     )
 
 

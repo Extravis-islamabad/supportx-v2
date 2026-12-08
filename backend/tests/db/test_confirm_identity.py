@@ -188,3 +188,16 @@ async def test_a_different_sign_in_email_needs_a_recent_confirmation(bff: Bff) -
     flagged = [json.loads(row["details"]) for row in details]
     assert sum(1 for d in flagged if d.get("sign_in_email_changed")) == 1  # the moved one only
     assert all(moved not in json.dumps(d) for d in flagged)
+
+
+async def test_a_code_flow_token_without_auth_time_is_never_recent(bff: Bff) -> None:
+    """F2's guard: only the dev quick sign-in takes the grant's moment. A console sign-in whose
+    ID token lacks auth_time is not a recent sign-in, even straight after it."""
+    admin = _admin(bff)
+    bff.idp.token_overrides = {"auth_time": None}
+    try:
+        assert (await bff.login(admin)).status_code == 302
+        asked = await _guarded(bff)
+        assert (asked.status_code, asked.json()["code"]) == (403, "reauth_required")
+    finally:
+        bff.idp.token_overrides = {}

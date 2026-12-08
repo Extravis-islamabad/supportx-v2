@@ -18,6 +18,11 @@ from tests.test_error_labels import label_keys
 
 # Enum location in the contract -> label prefix the UI uses.
 ENUM_PREFIXES: dict[str, str] = {
+    # REQ-DSH-027: who a dashboard is shared with, and with which right.
+    "DashboardShareIn.kind": "dashboard_share_kind",
+    "DashboardShareOut.kind": "dashboard_share_kind",
+    "DashboardShareIn.access": "dashboard_share_access",
+    "DashboardShareOut.access": "dashboard_share_access",
     # REQ-SLA-007: a site's SLA policies mode.
     "SlaSiteModeIn.mode": "sla_site_mode",
     "SlaSiteModeOut.mode": "sla_site_mode",
@@ -334,6 +339,14 @@ ENUM_PREFIXES: dict[str, str] = {
     "EffectivePermission.scope": "scope",
     "EffectivePermission.scopes[]": "scope",
     "GrantIO.scope": "scope",
+    # ADM-024 (A): a person's access, explained.
+    "AccessExplainedOut.source": "access_explain_source",
+    "ExplainedGrantOut.scope": "scope",
+    "DroppedGrantOut.scope": "scope",
+    "DroppedGrantOut.covered_by_scope": "scope",
+    "OriginKind": "access_origin",
+    "DropReason": "access_dropped",
+    "BlockReason": "access_blocked",
     "PermissionOut.scopes[]": "scope",
     "Edition": "edition",
     "EntitlementState": "entitlement_state",

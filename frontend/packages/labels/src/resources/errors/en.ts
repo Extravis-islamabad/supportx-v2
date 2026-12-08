@@ -295,6 +295,10 @@ export const en = {
   'errors.dashboard_not_editable':
     'Only its owner can change this dashboard. Copy it to make your own.',
   'errors.dashboard_not_found': 'This dashboard does not exist or is not shared with you.',
+  'errors.dashboard_not_shareable':
+    "You may change this dashboard's layout, but not who it is shared with.",
+  'errors.dashboard_shares_use_shares_endpoint':
+    'This dashboard is shared in ways these settings cannot show. Use Share to change who sees it.',
   'errors.database_not_configured':
     'The service is not fully configured yet. Please contact your administrator.',
   'errors.database_unavailable':
@@ -887,6 +891,11 @@ export const en = {
   'errors.field.session_absolute_out_of_range':
     'Use at least the idle timeout and at most {{max}} hours.',
   'errors.field.session_idle_out_of_range': 'Use between {{min}} and {{max}} minutes.',
+  'errors.field.share_duplicate': 'This is already shared with them.',
+  'errors.field.share_everyone_view_only': 'Everyone can only view a dashboard, never edit it.',
+  'errors.field.share_principal_mismatch': 'Choose who to share with.',
+  'errors.field.share_principal_unknown':
+    'This role, group or person no longer exists, or cannot open the console.',
   'errors.field.siem_cert_and_key_together': 'Give the client certificate and its key together.',
   'errors.field.siem_kind_fixed':
     "How entries are sent can't change; add a new destination instead.",
@@ -1009,6 +1018,8 @@ export const en = {
   'errors.field.too_many_records': 'Choose at most {{max}} records.',
   'errors.field.too_many_rows': 'There are more rows than this question allows.',
   'errors.field.too_many_rules': 'A stage can have at most 5 automatic approval rules.',
+  'errors.field.too_many_shares':
+    'A dashboard can be shared with at most {{max}} roles, groups and people.',
   'errors.field.too_many_stages': 'An approval can have at most 10 stages.',
   'errors.field.too_many_tasks': 'A plan can have at most 20 tasks.',
   'errors.field.too_many_values': 'Choose at most {{max}}.',

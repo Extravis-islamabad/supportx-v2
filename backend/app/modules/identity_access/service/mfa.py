@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from markupsafe import Markup
-from sqlalchemy import ColumnElement, func, or_, select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -202,27 +202,19 @@ async def admins_not_enrolled(session: AsyncSession, role_ids: Sequence[uuid.UUI
 
     For the security overview (REQ-SEC-044): administrators whose role requires MFA but who are
     still in the grace period, or past it and stopped at sign-in until they enrol. A role counts
-    held directly or through an active group (WP-042), as roles._tenant_admin_holders reads it;
-    service and vendor-support accounts never sign in interactively, so they are left out (lane
-    B's #825 review).
+    held directly or through an active group (WP-042): `holders_by_role`, the one rule the MFA
+    card and sign-in use too (item 71). Service and vendor-support accounts never sign in
+    interactively, so they are left out (lane B's #825 review).
     """
     if not role_ids:
         return 0
-    direct = set(
-        await session.scalars(select(UserRole.user_id).where(UserRole.role_id.in_(role_ids)))
-    )
-    carrying = frozenset(
-        await session.scalars(select(GroupRole.group_id).where(GroupRole.role_id.in_(role_ids)))
-    )
-    active = await active_groups(session, carrying) if carrying else frozenset()
-    holders: ColumnElement[bool] = User.id.in_(direct)
-    if active:
-        holders = or_(holders, User.id.in_(users_in_groups(active)))
+    holders = await holders_by_role(session)  # active, not removed
+    people = set().union(*(holders.get(role_id, set()) for role_id in role_ids))
+    if not people:
+        return 0
     found = await session.scalar(
-        select(func.count(func.distinct(User.id))).where(
-            holders,
-            User.status == "active",
-            User.deleted_at.is_(None),
+        select(func.count()).where(
+            User.id.in_(people),
             User.user_type.not_in(NOT_PEOPLE),
             User.mfa_enrolled_at.is_(None),
         )

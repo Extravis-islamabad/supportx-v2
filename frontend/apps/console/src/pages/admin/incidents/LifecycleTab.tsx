@@ -1,7 +1,7 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Button, Flex, Modal, Select, Table, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { Alert, Button, Flex, Modal, Select, Switch, Table, Tag, Typography, theme } from 'antd';
+import { Suspense, lazy, useState } from 'react';
 
 import {
   lifecycleKeys,
@@ -81,6 +81,11 @@ function problemText(
   });
 }
 
+// The diagram loads React Flow only when it is opened (REQ-WF-007).
+const LifecycleMap = lazy(() =>
+  import('./LifecycleMap').then((m) => ({ default: m.LifecycleMap })),
+);
+
 export function LifecycleTab({
   catalogue,
   base = 'incidents',
@@ -103,6 +108,8 @@ export function LifecycleTab({
   const [edited, setEdited] = useState<LifecycleMove[] | null>(null);
   const [confirm, setConfirm] = useState<'publish' | 'discard' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showMap, setShowMap] = useState(false);
+  const { token } = theme.useToken();
   // Another admin's change (or this one's in another window) reaches the screen live (§8).
   useTenantChannel(
     (event) => {
@@ -125,6 +132,12 @@ export function LifecycleTab({
   const moves = edited ?? saved.data ?? [];
   const locked = change.isPending || !writable || versions.data === undefined;
   const statuses = catalogue.statuses.filter((s) => !s.system);
+  // REQ-WF-006 AC3: the statuses the saved draft's problems name, marked in the table and map.
+  const problemStatuses = new Set(
+    (edited === null ? (draft?.problems ?? []) : [])
+      .map((p) => p.params.status)
+      .filter((code): code is string => code !== undefined),
+  );
   const actions = [
     ...new Set([...catalogue.transitions.map((m) => m.action), ...moves.map((m) => m.action)]),
   ];
@@ -267,6 +280,25 @@ export function LifecycleTab({
               style={{ marginBottom: 12 }}
             />
           )}
+          <Flex align="center" gap={8} style={{ marginBottom: 12 }}>
+            <Switch
+              checked={showMap}
+              onChange={setShowMap}
+              aria-labelledby="lifecycle-show-map-label"
+              data-testid="lifecycle-show-map"
+            />
+            <span id="lifecycle-show-map-label">{t('settings.lifecycle.show_map')}</span>
+          </Flex>
+          {showMap && (
+            <Suspense fallback={null}>
+              <LifecycleMap
+                moves={moves}
+                statuses={statuses}
+                statusName={(code) => status(code)}
+                problemStatuses={problemStatuses}
+              />
+            </Suspense>
+          )}
           <Table<LifecycleMove>
             size="small"
             rowKey={(m) => `${m.from_status}.${m.action}`}
@@ -274,6 +306,12 @@ export function LifecycleTab({
             loading={saved.isPending}
             dataSource={moves}
             scroll={{ x: 960 }}
+            onRow={(m) =>
+              problemStatuses.has(m.from_status) ||
+              (typeof m.to_status === 'string' && problemStatuses.has(m.to_status))
+                ? { style: { background: token.colorErrorBg }, 'data-problem': 'true' }
+                : {}
+            }
             columns={[
               {
                 key: 'from',

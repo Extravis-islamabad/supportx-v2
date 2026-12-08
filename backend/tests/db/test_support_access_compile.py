@@ -407,3 +407,27 @@ def test_governance_and_portal_publishing_are_never_given() -> None:
     change = support_access.permissions_for("view_and_change")
     for never in ("config.service_desk", "catalog_items.manage", "knowledge.manage_settings"):
         assert never not in change, never
+
+
+async def test_a_support_account_never_sees_why_people_hold_their_access(
+    world: World,  # noqa: F811 - the reused fixture
+) -> None:
+    """ADM-024 (A), lane C's #830 review: even at the grant level with the most rights, a vendor
+    support account is refused the access explanation, and the refusal is in the audit log."""
+    _, user_id = await _support_user(
+        world, access="view_and_change", change_reason="Check the stuck workflow on INC-12"
+    )
+    assert "roles.manage" not in (await _compiled(world, user_id)).grants
+    refused = await world.call(
+        "GET", f"/users/{world.a.admin}/access/explained", world.a, user=user_id
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["code"] == "permission_denied"
+    rows = await _sql(
+        world,
+        "SELECT outcome FROM audit_entries WHERE tenant_id = $1 AND actor_id = $2"
+        " AND action = 'user.access_explained'",
+        world.a.tenant,
+        user_id,
+    )
+    assert [r["outcome"] for r in rows] == ["refused"]

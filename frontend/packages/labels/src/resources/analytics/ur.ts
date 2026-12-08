@@ -25,6 +25,12 @@ export const ur: LabelResource = {
   'dashboard_records_sort.due': 'سب سے پہلے واجب پہلے',
   'dashboard_records_sort.priority': 'سب سے زیادہ ترجیح پہلے',
   'dashboard_records_sort.updated': 'حال ہی میں تبدیل شدہ پہلے',
+  'dashboard_share_access.edit': 'ترمیم کر سکتا ہے',
+  'dashboard_share_access.view': 'دیکھ سکتا ہے',
+  'dashboard_share_kind.everyone': 'سب',
+  'dashboard_share_kind.group': 'ایک گروپ',
+  'dashboard_share_kind.role': 'ایک کردار',
+  'dashboard_share_kind.user': 'ایک شخص',
   'dashboard_widget.awaiting_response': 'پہلے جواب کے منتظر',
   'dashboard_widget.awaiting_response.description': 'کھلے واقعات جن کا ابھی کسی نے جواب نہیں دیا۔',
   'dashboard_widget.awaiting_response_list': 'پہلے جواب کے منتظر فہرست',
@@ -235,7 +241,21 @@ export const ur: LabelResource = {
   'dashboards.report': 'رپورٹ',
   'dashboards.search': 'ڈیش بورڈ تلاش کریں',
   'dashboards.set_home': 'اسے میرا ہوم بنائیں',
+  'dashboards.share': 'شیئر کریں',
+  'dashboards.share_access': 'رسائی',
+  'dashboards.share_add': 'شامل کریں',
   'dashboards.share_everyone': 'سب کے ساتھ شیئر شدہ',
+  'dashboards.share_gone': 'اب دستیاب نہیں: اسے ہٹا دیں',
+  'dashboards.share_group': 'سپورٹ گروپ',
+  'dashboards.share_hint':
+    'جن کے ساتھ آپ شیئر کرتے ہیں وہ یہ ترتیب دیکھتے ہیں۔ ہر ویجیٹ ہر ایک کو صرف وہی دکھاتا ہے جو وہ دیکھ سکتا ہے۔',
+  'dashboards.share_none': 'شیئر نہیں: صرف آپ اسے دیکھتے ہیں۔',
+  'dashboards.share_remove': 'یہ شیئر ہٹائیں',
+  'dashboards.share_role': 'کردار',
+  'dashboards.share_save': 'شیئرنگ محفوظ کریں',
+  'dashboards.share_title': 'یہ ڈیش بورڈ شیئر کریں',
+  'dashboards.share_user': 'شخص',
+  'dashboards.share_with': 'کس کے ساتھ',
   'dashboards.shared': 'شیئر شدہ',
   'dashboards.shorter': 'چھوٹا',
   'dashboards.shorter_named': 'چھوٹا: {{name}}',
@@ -292,6 +312,16 @@ export const ur: LabelResource = {
   'measure.change.success_rate': 'کامیابی کی شرح',
   'measure.change.success_rate.help':
     'جن تبدیلیوں کے نفاذ کا نتیجہ ہے، ان میں سے کامیاب نفاذ کا حصہ۔ ابھی کوئی نتیجہ نہیں تو کوئی شرح نہیں۔',
+  'measure.change_worklog.billable_hours': 'قابلِ بل گھنٹے',
+  'measure.change_worklog.billable_hours.help': 'قابلِ بل کے طور پر درج وقت، گھنٹوں میں۔',
+  'measure.change_worklog.count': 'ورک لاگز',
+  'measure.change_worklog.count.help':
+    'ہر ورک لاگ جو فلٹرز سے ملتا ہو، ان ریکارڈز پر جنہیں آپ دیکھ سکتے ہیں۔',
+  'measure.change_worklog.hours': 'درج شدہ گھنٹے',
+  'measure.change_worklog.hours.help': 'درج کیا گیا وقت، گھنٹوں میں۔',
+  'measure.change_worklog.technician_cost': 'ٹیکنیشن لاگت',
+  'measure.change_worklog.technician_cost.help':
+    'ٹیکنیشنز کے وقت کی لاگت (وقت × درج کرتے وقت ان کی شرح)۔ ریکارڈ کی پوری لاگت نہیں: دیگر اور ٹاسک لاگتیں اس میں شامل نہیں۔',
   'measure.cmdb_ci.count': 'کنفیگریشن آئٹمز',
   'measure.cmdb_ci.count.help':
     'ہر وہ کنفیگریشن آئٹم جو فلٹرز سے ملتا ہو اور جسے آپ دیکھ سکتے ہوں۔',
@@ -354,6 +384,16 @@ export const ur: LabelResource = {
   'measure.incident.unassigned_open_count': 'غیر تفویض شدہ کھلے واقعات',
   'measure.incident.unassigned_open_count.help':
     'کھلے یا انتظار والے واقعات جن کا نہ کوئی گروپ ہے نہ ٹیکنیشن۔',
+  'measure.incident_worklog.billable_hours': 'قابلِ بل گھنٹے',
+  'measure.incident_worklog.billable_hours.help': 'قابلِ بل کے طور پر درج وقت، گھنٹوں میں۔',
+  'measure.incident_worklog.count': 'ورک لاگز',
+  'measure.incident_worklog.count.help':
+    'ہر ورک لاگ جو فلٹرز سے ملتا ہو، ان ریکارڈز پر جنہیں آپ دیکھ سکتے ہیں۔',
+  'measure.incident_worklog.hours': 'درج شدہ گھنٹے',
+  'measure.incident_worklog.hours.help': 'درج کیا گیا وقت، گھنٹوں میں۔',
+  'measure.incident_worklog.technician_cost': 'ٹیکنیشن لاگت',
+  'measure.incident_worklog.technician_cost.help':
+    'ٹیکنیشنز کے وقت کی لاگت (وقت × درج کرتے وقت ان کی شرح)۔ ریکارڈ کی پوری لاگت نہیں: دیگر اور ٹاسک لاگتیں اس میں شامل نہیں۔',
   'measure.problem.accepted_count': 'حل کے بغیر قبول شدہ',
   'measure.problem.accepted_count.help': 'وہ مسائل جو حل کے بغیر قبول کیے گئے۔',
   'measure.problem.count': 'مسائل',
@@ -370,6 +410,16 @@ export const ur: LabelResource = {
   'measure.problem.open_count.help': 'وہ مسائل جو ابھی کھلے یا زیرِ انتظار ہیں۔',
   'measure.problem.resolved_count': 'حل شدہ مسائل',
   'measure.problem.resolved_count.help': 'وہ مسائل جو حل ہو گئے۔',
+  'measure.problem_worklog.billable_hours': 'قابلِ بل گھنٹے',
+  'measure.problem_worklog.billable_hours.help': 'قابلِ بل کے طور پر درج وقت، گھنٹوں میں۔',
+  'measure.problem_worklog.count': 'ورک لاگز',
+  'measure.problem_worklog.count.help':
+    'ہر ورک لاگ جو فلٹرز سے ملتا ہو، ان ریکارڈز پر جنہیں آپ دیکھ سکتے ہیں۔',
+  'measure.problem_worklog.hours': 'درج شدہ گھنٹے',
+  'measure.problem_worklog.hours.help': 'درج کیا گیا وقت، گھنٹوں میں۔',
+  'measure.problem_worklog.technician_cost': 'ٹیکنیشن لاگت',
+  'measure.problem_worklog.technician_cost.help':
+    'ٹیکنیشنز کے وقت کی لاگت (وقت × درج کرتے وقت ان کی شرح)۔ ریکارڈ کی پوری لاگت نہیں: دیگر اور ٹاسک لاگتیں اس میں شامل نہیں۔',
   'measure.release.average_approval_turnaround': 'منظوری کا وقت',
   'measure.release.average_approval_turnaround.help':
     'منظوری مانگنے سے فیصلے تک کا اوسط وقت، فیصلہ شدہ منظوریوں پر۔',
@@ -385,9 +435,29 @@ export const ur: LabelResource = {
   'measure.release.overdue_count': 'تاخیر شدہ مراحل',
   'measure.release.overdue_count.help':
     'کھلی ریلیزیں جن کا کوئی مرحلہ مقررہ اختتام سے آگے نکل گیا اور ابھی مکمل نہیں ہوا۔',
+  'measure.release_worklog.billable_hours': 'قابلِ بل گھنٹے',
+  'measure.release_worklog.billable_hours.help': 'قابلِ بل کے طور پر درج وقت، گھنٹوں میں۔',
+  'measure.release_worklog.count': 'ورک لاگز',
+  'measure.release_worklog.count.help':
+    'ہر ورک لاگ جو فلٹرز سے ملتا ہو، ان ریکارڈز پر جنہیں آپ دیکھ سکتے ہیں۔',
+  'measure.release_worklog.hours': 'درج شدہ گھنٹے',
+  'measure.release_worklog.hours.help': 'درج کیا گیا وقت، گھنٹوں میں۔',
+  'measure.release_worklog.technician_cost': 'ٹیکنیشن لاگت',
+  'measure.release_worklog.technician_cost.help':
+    'ٹیکنیشنز کے وقت کی لاگت (وقت × درج کرتے وقت ان کی شرح)۔ ریکارڈ کی پوری لاگت نہیں: دیگر اور ٹاسک لاگتیں اس میں شامل نہیں۔',
   'measure.service_request.count': 'سروس درخواستیں',
   'measure.service_request.count.help':
     'ہر وہ سروس درخواست جو فلٹرز سے ملتی ہو اور جسے آپ دیکھ سکتے ہوں۔',
+  'measure.service_request_worklog.billable_hours': 'قابلِ بل گھنٹے',
+  'measure.service_request_worklog.billable_hours.help': 'قابلِ بل کے طور پر درج وقت، گھنٹوں میں۔',
+  'measure.service_request_worklog.count': 'ورک لاگز',
+  'measure.service_request_worklog.count.help':
+    'ہر ورک لاگ جو فلٹرز سے ملتا ہو، ان ریکارڈز پر جنہیں آپ دیکھ سکتے ہیں۔',
+  'measure.service_request_worklog.hours': 'درج شدہ گھنٹے',
+  'measure.service_request_worklog.hours.help': 'درج کیا گیا وقت، گھنٹوں میں۔',
+  'measure.service_request_worklog.technician_cost': 'ٹیکنیشن لاگت',
+  'measure.service_request_worklog.technician_cost.help':
+    'ٹیکنیشنز کے وقت کی لاگت (وقت × درج کرتے وقت ان کی شرح)۔ ریکارڈ کی پوری لاگت نہیں: دیگر اور ٹاسک لاگتیں اس میں شامل نہیں۔',
   'measure.survey_answer.count': 'جوابات',
   'measure.survey_answer.count.help':
     'ہر کوڈ شدہ جواب جو فلٹرز سے مطابقت رکھتا ہو۔ تحریری تبصرے شمار نہیں ہوتے۔',
@@ -472,6 +542,15 @@ export const ur: LabelResource = {
   'report.cmdb_relationships_by_type': 'کنفیگریشن آئٹمز کے تعلقات',
   'report.cmdb_relationships_by_type.description':
     'ان کنفیگریشن آئٹمز کے درمیان تعلقات جو آپ دیکھ سکتے ہیں، ان کی قسم کے مطابق۔',
+  'report.incident_worklogs_billable_hours_per_week': 'ہفتہ وار قابلِ بل گھنٹے',
+  'report.incident_worklogs_billable_hours_per_week.description':
+    'واقعات: ہفتہ وار درج گھنٹے اور قابلِ بل حصہ، پچھلے 12 ہفتے۔',
+  'report.incident_worklogs_hours_by_group': 'گروپ کے مطابق گھنٹے',
+  'report.incident_worklogs_hours_by_group.description':
+    'واقعات: ہر گروپ کے ریکارڈز پر درج گھنٹے اور قابلِ بل حصہ، پچھلے 12 ہفتے۔',
+  'report.incident_worklogs_hours_by_technician_per_week': 'ہر ٹیکنیشن کے ہفتہ وار گھنٹے',
+  'report.incident_worklogs_hours_by_technician_per_week.description':
+    'واقعات: ہر ٹیکنیشن کے ہفتہ وار درج گھنٹے، پچھلے 12 ہفتے۔',
   'report.incidents_all': 'تمام واقعات',
   'report.incidents_all.description': 'مدت میں بننے والا ہر واقعہ، حیثیت کے مطابق۔',
   'report.incidents_by_status': 'حیثیت کے مطابق واقعات',
@@ -609,6 +688,15 @@ export const ur: LabelResource = {
   'report.releases_received_per_week.description': 'چھ ماہ میں ہر ہفتے نئی ریلیزز۔',
   'report.releases_resolved_per_week': 'ہفتہ وار مکمل ریلیزز',
   'report.releases_resolved_per_week.description': 'چھ ماہ میں ہر ہفتے مکمل ہونے والی ریلیزز۔',
+  'report.request_worklogs_billable_hours_per_week': 'ہفتہ وار قابلِ بل گھنٹے',
+  'report.request_worklogs_billable_hours_per_week.description':
+    'سروس درخواستیں: ہفتہ وار درج گھنٹے اور قابلِ بل حصہ، پچھلے 12 ہفتے۔',
+  'report.request_worklogs_hours_by_group': 'گروپ کے مطابق گھنٹے',
+  'report.request_worklogs_hours_by_group.description':
+    'سروس درخواستیں: ہر گروپ کے ریکارڈز پر درج گھنٹے اور قابلِ بل حصہ، پچھلے 12 ہفتے۔',
+  'report.request_worklogs_hours_by_technician_per_week': 'ہر ٹیکنیشن کے ہفتہ وار گھنٹے',
+  'report.request_worklogs_hours_by_technician_per_week.description':
+    'سروس درخواستیں: ہر ٹیکنیشن کے ہفتہ وار درج گھنٹے، پچھلے 12 ہفتے۔',
   'report.requests_by_status': 'حیثیت کے مطابق سروس درخواستیں',
   'report.requests_by_status.description':
     'مدت میں بننے والی سروس درخواستیں، موجودہ حیثیت کے مطابق۔',
@@ -687,6 +775,7 @@ export const ur: LabelResource = {
   'report_field.answered_at': 'جواب کی تاریخ',
   'report_field.approval_status': 'منظوری کی حالت',
   'report_field.barcode': 'بارکوڈ یا QR قدر',
+  'report_field.billable': 'قابلِ بل',
   'report_field.book_value': 'کتابی قدر',
   'report_field.catalog_item_id': 'کیٹلاگ آئٹم',
   'report_field.cost_centre': 'لاگت مرکز',
@@ -702,6 +791,7 @@ export const ur: LabelResource = {
   'report_field.gl_code': 'جی ایل کوڈ',
   'report_field.id': 'ریکارڈ کی شناخت',
   'report_field.name': 'نام',
+  'report_field.owner_id': 'ٹیکنیشن',
   'report_field.paused_seconds': 'رکے رہنے کا وقت',
   'report_field.product_id': 'پروڈکٹ',
   'report_field.product_type_id': 'پروڈکٹ کی قسم',
@@ -716,6 +806,7 @@ export const ur: LabelResource = {
   'report_field.sla_breach_reason_id': 'ایس ایل اے خلاف ورزی کی وجہ',
   'report_field.sla_paused_seconds': 'روکے جانے کا وقت (کام کا وقت)',
   'report_field.sla_policy_id': 'SLA پالیسی',
+  'report_field.started_at': 'شروع',
   'report_field.state_id': 'حالت',
   'report_field.status_category': 'کیفیت',
   'report_field.status_changed_at': 'حالت تبدیل ہونے کی تاریخ',
@@ -729,6 +820,7 @@ export const ur: LabelResource = {
   'report_field.updated_by': 'آخری تبدیلی کرنے والا',
   'report_field.vendor_id': 'وینڈر',
   'report_field.warranty_expires_on': 'وارنٹی ختم ہونے کی تاریخ',
+  'report_field.worklog_type': 'ورک لاگ کی قسم',
   'report_folder.assets': 'اثاثے',
   'report_folder.changes': 'تبدیلیاں',
   'report_folder.cmdb': 'CMDB',

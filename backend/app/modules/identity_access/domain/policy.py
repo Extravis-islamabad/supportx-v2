@@ -17,6 +17,7 @@ import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, datetime
+from enum import StrEnum
 from types import MappingProxyType
 from typing import Any
 
@@ -25,6 +26,7 @@ from app.modules.identity_access.domain import field_access as field_rules
 from app.modules.identity_access.domain import resource_access as resource_rules
 from app.modules.identity_access.domain.permissions import (
     ACCESS_RIGHTS,
+    SCOPE_RANK,
     SECURITY_ADMIN,
     Catalogue,
     broadest,
@@ -80,13 +82,42 @@ class AccessRule:
 
 def meets(subject: "Subject", rule: AccessRule | None) -> Decision:
     """Whether the subject satisfies an access rule (None or empty: always)."""
-    if rule is None or rule.empty():
-        return ALLOW
-    if subject.group_ids & rule.group_ids or subject.user_id in rule.user_ids:
-        return ALLOW
-    if any(subject.holds(p) for p in rule.permissions):
+    if explain_rule(subject, rule).met_by is not None:
         return ALLOW
     return Decision(allowed=False, reason=STAGE_ACCESS)
+
+
+class MetBy(StrEnum):
+    """How a subject meets an access rule (labels: access_rule_met.<code>; ADM-024)."""
+
+    NO_RULE = "no_rule"
+    GROUP = "group"
+    PERSON = "person"
+    PERMISSION = "permission"
+
+
+@dataclass(frozen=True)
+class RuleExplained:
+    """Who an access rule lets act, and how the subject meets it (`met_by` None: it does not)."""
+
+    allowed_groups: frozenset[uuid.UUID]
+    allowed_permissions: frozenset[str]
+    allowed_people: frozenset[uuid.UUID]
+    met_by: MetBy | None
+
+
+def explain_rule(subject: "Subject", rule: AccessRule | None) -> RuleExplained:
+    """`meets`, explained: the one definition, which `meets` itself reads (ADM-024 (A))."""
+    if rule is None or rule.empty():
+        return RuleExplained(frozenset(), frozenset(), frozenset(), MetBy.NO_RULE)
+    met_by: MetBy | None = None
+    if subject.group_ids & rule.group_ids:
+        met_by = MetBy.GROUP
+    elif subject.user_id in rule.user_ids:
+        met_by = MetBy.PERSON
+    elif any(subject.holds(p) for p in rule.permissions):
+        met_by = MetBy.PERMISSION
+    return RuleExplained(rule.group_ids, rule.permissions, rule.user_ids, met_by)
 
 
 @dataclass(frozen=True)
@@ -238,18 +269,105 @@ def compile_subject(  # noqa: PLR0913 - keyword-only inputs of the compilation
     permissions whose licence feature is missing go to `not_entitled`. An unconditioned grant at
     a scope makes narrower or conditioned grants of the same permission redundant.
     """
+    return explain_subject(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        role_keys=role_keys,
+        grants=((key, grant, None) for key, grant in grants),
+        catalogue=catalogue,
+        entitled_features=entitled_features,
+        site_ids=site_ids,
+        group_ids=group_ids,
+        role_ids=role_ids,
+        is_tenant_admin=is_tenant_admin,
+        fields=fields,
+        resources=resources,
+        person=person,
+    ).subject
+
+
+# --- why a person holds what they hold (ADM-024 (A)) ---------------------------------------------
+
+
+class DropReason(StrEnum):
+    """Why a role's grant is not part of the person's access (labels: access_dropped.<code>)."""
+
+    UNKNOWN_PERMISSION = "unknown_permission"  # the permission no longer exists (module removed)
+    SCOPE_NOT_ALLOWED = "scope_not_allowed"  # the permission is never granted at that scope
+    NOT_LICENSED = "not_licensed"  # the tenant's licence lacks the permission's feature
+    COVERED = "covered"  # another unconditioned grant of the same permission already covers it
+
+
+@dataclass(frozen=True)
+class Explained[T]:
+    """The compiled subject and, for each grant kept or dropped, where it came from.
+
+    `T` tags where a raw grant came from (the service's origins); the subject is exactly the one
+    `compile_subject` builds from the same grants, as the two share this merge.
+    """
+
+    subject: Subject
+    kept: tuple[tuple[str, Grant, tuple[T, ...]], ...]
+    dropped: tuple[tuple[str, Grant, tuple[T, ...], DropReason, Grant | None], ...]
+
+
+def explain_subject[T](  # noqa: PLR0913 - keyword-only inputs of the compilation
+    *,
+    tenant_id: uuid.UUID,
+    user_id: uuid.UUID,
+    role_keys: Iterable[str],
+    grants: Iterable[tuple[str, Grant, T]],
+    catalogue: Catalogue,
+    entitled_features: frozenset[str],
+    site_ids: frozenset[uuid.UUID] = frozenset(),
+    group_ids: frozenset[uuid.UUID] = frozenset(),
+    role_ids: frozenset[uuid.UUID] = frozenset(),
+    is_tenant_admin: bool = False,
+    fields: field_rules.Compiled = field_rules.EMPTY,
+    resources: resource_rules.Compiled = resource_rules.EMPTY,
+    person: bool = True,
+) -> Explained[T]:
+    """`compile_subject`, keeping each grant's origins and why any grant was dropped.
+
+    The one merge: `compile_subject` is this without origins, so an explanation can never show a
+    grant the person does not hold, nor miss one they do.
+    """
     merged: dict[str, dict[tuple[str, str], Grant]] = {}
+    # Keyed by the grant's canonical form: a condition is a mapping, never hashable.
+    origins: dict[tuple[str, tuple[str, str]], list[T]] = {}
+    refused: dict[tuple[str, tuple[str, str], DropReason], tuple[Grant, list[T]]] = {}
     not_entitled: set[str] = set()
-    for key, grant in grants:
+    for key, grant, origin in grants:
         spec = catalogue.get(key)
-        if spec is None or grant.scope not in spec.scopes:
-            continue
-        if spec.feature is not None and spec.feature not in entitled_features:
+        reason: DropReason | None = None
+        if spec is None:
+            reason = DropReason.UNKNOWN_PERMISSION
+        elif grant.scope not in spec.scopes:
+            reason = DropReason.SCOPE_NOT_ALLOWED
+        elif spec.feature is not None and spec.feature not in entitled_features:
             not_entitled.add(key)
+            reason = DropReason.NOT_LICENSED
+        if reason is not None:
+            _, listed = refused.setdefault((key, _order(grant), reason), (grant, []))
+            _add(listed, origin)
             continue
-        merged.setdefault(key, {})[(grant.scope, _canonical(grant.condition))] = grant
+        merged.setdefault(key, {})[_order(grant)] = grant
+        _add(origins.setdefault((key, _order(grant)), []), origin)
     simplified = {key: _simplify(list(grants_of.values())) for key, grants_of in merged.items()}
-    return Subject(
+    kept: list[tuple[str, Grant, tuple[T, ...]]] = []
+    dropped: list[tuple[str, Grant, tuple[T, ...], DropReason, Grant | None]] = [
+        (key, grant, tuple(listed), reason, None)
+        for (key, _, reason), (grant, listed) in refused.items()
+    ]
+    for key, grants_of in sorted(merged.items()):
+        for order, grant in sorted(grants_of.items()):
+            came_from = tuple(origins[key, order])
+            if grant in simplified[key]:
+                kept.append((key, grant, came_from))
+            else:
+                cover = _cover(grant, simplified[key])
+                dropped.append((key, grant, came_from, DropReason.COVERED, cover))
+    subject = Subject(
         tenant_id=tenant_id,
         user_id=user_id,
         role_keys=frozenset(role_keys),
@@ -264,6 +382,25 @@ def compile_subject(  # noqa: PLR0913 - keyword-only inputs of the compilation
         resource_access=resource_rules.EMPTY if is_tenant_admin else resources,
         person=person,
     )
+    dropped.sort(key=lambda d: (d[0], _order(d[1]), d[3]))
+    return Explained(subject=subject, kept=tuple(kept), dropped=tuple(dropped))
+
+
+def _add[T](listed: list[T], origin: T) -> None:
+    if origin not in listed:
+        listed.append(origin)
+
+
+def _order(grant: Grant) -> tuple[str, str]:
+    return (grant.scope, _canonical(grant.condition))
+
+
+def _cover(grant: Grant, kept: tuple[Grant, ...]) -> Grant | None:
+    """The broadest unconditioned kept grant that makes `grant` redundant."""
+    covering = [
+        k for k in kept if k.condition is None and k != grant and covers(k.scope, grant.scope)
+    ]
+    return max(covering, key=lambda k: SCOPE_RANK[k.scope], default=None)
 
 
 def _canonical(condition: Condition | None) -> str:

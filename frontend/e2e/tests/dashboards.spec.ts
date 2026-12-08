@@ -106,8 +106,15 @@ test('a technician lands on "My work"; a shared dashboard reaches their picker (
     await expect(admin.page.getByTestId('dashboard-add-preview')).toBeHidden();
     await admin.page.getByTestId('dashboard-done').click();
     await expect(admin.page.getByTestId('widget-title-w1')).toHaveText('Open by priority');
+    // REQ-DSH-027: share with everyone through the share dialog (one list, each row labelled).
     await admin.page.getByTestId('dashboard-share').click();
-    await expect(admin.page.getByTestId('dashboard-share')).toHaveAttribute('aria-checked', 'true');
+    const sharing = admin.page.getByTestId('dashboard-share-dialog');
+    await sharing.getByTestId('share-add').click();
+    await sharing.getByTestId('share-kind-0').click();
+    await admin.page.getByTitle('Everyone').click();
+    await expectAccessible(admin.page, 'share dialog');
+    await sharing.getByRole('button', { name: 'Save sharing' }).click();
+    await expect(sharing).toBeHidden();
     await expectAccessible(admin.page, 'user-made dashboard');
 
     await tech.page.goto('/dashboards');
