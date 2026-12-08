@@ -342,6 +342,12 @@ ENUM_PREFIXES: dict[str, str] = {
     "OriginKind": "access_origin",
     "DropReason": "access_dropped",
     "BlockReason": "access_blocked",
+    # ADM-024 (B): may a person open a record, and why.
+    "RecordAccessOut.action": "access_action",
+    "RecordAccessOut.source": "access_explain_source",
+    "GrantVerdictOut.scope": "scope",
+    "DroppedOut.scope": "scope",
+    "FieldStateOut.mode": "field_mode",
     "PermissionOut.scopes[]": "scope",
     "Edition": "edition",
     "EntitlementState": "entitlement_state",

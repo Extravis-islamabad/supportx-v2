@@ -9,6 +9,8 @@ export const en = {
   'access.sites': 'Sites',
   'access.through_groups': 'through {{groups}}',
   'access.title': 'Access of {{name}}',
+  'access_action.edit': 'Change (edit)',
+  'access_action.view': 'Open (view)',
   'access_blocked.inactive': 'This person is deactivated',
   'access_blocked.not_found': 'This person does not exist in your organisation',
   'access_blocked.owner_blocked': 'The person responsible for this account is blocked',
