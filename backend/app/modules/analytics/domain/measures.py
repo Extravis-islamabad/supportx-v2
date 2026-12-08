@@ -366,12 +366,67 @@ RELEASE_MEASURES: tuple[MeasureSpec, ...] = (
     ),
 )
 
+# Problems (REQ-PRB-073, REQ-RPT-020): how many are open and found, and how long each step takes
+# from the problem's creation: to the root cause (its first move into "root cause found", AC1),
+# to a known error, and to resolution (paused time left out, as for incidents).
+PROBLEM_MEASURES: tuple[MeasureSpec, ...] = (
+    *COUNT_ONLY,
+    MeasureSpec("open_count", MeasureKind.COUNT_WHERE, Unit.COUNT, Better.DOWN, where=_OPEN),
+    MeasureSpec(
+        "known_error_count",
+        MeasureKind.COUNT_WHERE,
+        Unit.COUNT,
+        Better.NEUTRAL,
+        where={"field": "known_error_at", "op": "is_not_null"},
+    ),
+    MeasureSpec(
+        "accepted_count",
+        MeasureKind.COUNT_WHERE,
+        Unit.COUNT,
+        Better.NEUTRAL,
+        where={"field": "accepted_at", "op": "is_not_null"},
+    ),
+    MeasureSpec(
+        "resolved_count",
+        MeasureKind.COUNT_WHERE,
+        Unit.COUNT,
+        Better.UP,
+        where={"field": "resolved_at", "op": "is_not_null"},
+    ),
+    MeasureSpec(
+        "mean_time_to_root_cause",
+        MeasureKind.AVERAGE_DURATION,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        end="root_cause_found_at",
+    ),
+    MeasureSpec(
+        "mean_time_to_known_error",
+        MeasureKind.AVERAGE_DURATION,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        end="known_error_at",
+    ),
+    MeasureSpec(
+        "mean_time_to_resolve",
+        MeasureKind.AVERAGE_DURATION,
+        Unit.SECONDS,
+        Better.DOWN,
+        start="created_at",
+        end="resolved_at",
+        minus="paused_seconds",
+    ),
+)
+
 MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
     {
         "incident": MappingProxyType({m.code: m for m in INCIDENT_MEASURES}),
         "asset": MappingProxyType({m.code: m for m in ASSET_MEASURES}),
         "change": MappingProxyType({m.code: m for m in CHANGE_MEASURES}),
         "release": MappingProxyType({m.code: m for m in RELEASE_MEASURES}),
+        "problem": MappingProxyType({m.code: m for m in PROBLEM_MEASURES}),
         "survey_invite": MappingProxyType({m.code: m for m in SURVEY_INVITE_MEASURES}),
         **{
             entity: MappingProxyType({m.code: m for m in COUNT_ONLY})
@@ -379,7 +434,6 @@ MEASURES: Mapping[str, Mapping[str, MeasureSpec]] = MappingProxyType(
             # Survey results (lane C, D-195): sendings, responses and answers, counted.
             for entity in (
                 "service_request",
-                "problem",
                 "cmdb_ci",
                 "cmdb_relationship",
                 "survey_response",

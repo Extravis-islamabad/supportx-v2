@@ -3132,6 +3132,7 @@ export const ur: LabelResource = {
   'work_item.field.risk_score': 'خطرے کا اسکور',
   'work_item.field.root_cause': 'بنیادی وجہ',
   'work_item.field.root_cause_category': 'بنیادی وجہ کی قسم',
+  'work_item.field.root_cause_found_at': 'بنیادی وجہ ملنے کا وقت',
   'work_item.field.scheduled_end': 'طے شدہ اختتام',
   'work_item.field.scheduled_start': 'طے شدہ آغاز',
   'work_item.field.site_id': 'مقام',

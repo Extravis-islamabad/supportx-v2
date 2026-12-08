@@ -217,6 +217,40 @@ describe('Reports', () => {
     expect(document.body.textContent).not.toMatch(/cmdb_ci|cmdb_relationship/);
   });
 
+  it('REQ-RPT-012 AC2 (D-044): a module outside the plan is locked with the hint for a licence manager, hidden for others', async () => {
+    window.history.pushState({}, '', '/reports');
+    const library = {
+      'GET /api/v1/reports/library': {
+        body: {
+          builtin: [BUILTIN],
+          folders: [],
+          reports: [],
+          favourites: [],
+          locked_entities: [{ entity: 'problem', feature: 'problem_management' }],
+        },
+      },
+    };
+    api({ me: fakeSession({ roles: ['tenant_admin', 'technician'] }), routes: routes(library) });
+    const { unmount } = render(<App />);
+    // The tab and the group's heading both carry the locked name.
+    const [locked] = await screen.findAllByTestId('reports-locked-problems');
+    if (locked === undefined) throw new Error('no locked tab');
+    expect(locked.textContent).toContain('Problems');
+    expect(within(locked).getByLabelText('Not in your plan')).toBeTruthy();
+    expect(
+      within(screen.getByTestId('reports-group-problems')).getByText(
+        'Not included in your plan. Contact Extravis to upgrade.',
+      ),
+    ).toBeTruthy();
+    unmount();
+
+    api({ me: fakeSession(), routes: routes(library) }); // a technician: no licence to manage
+    render(<App />);
+    await screen.findByTestId('reports-group-incidents');
+    expect(screen.queryByTestId('reports-group-problems')).toBeNull();
+    expect(screen.queryByTestId('reports-locked-problems')).toBeNull();
+  });
+
   it('lists schedules with their next run and last result, and pauses one (REQ-RPT-052, REQ-RPT-056)', async () => {
     window.history.pushState({}, '', '/reports');
     const schedule = {

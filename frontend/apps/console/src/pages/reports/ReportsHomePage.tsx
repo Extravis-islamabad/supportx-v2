@@ -1,3 +1,4 @@
+import { LockOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Input, Modal, Select, Space, Tag, Typography } from 'antd';
 import { useMemo, useState } from 'react';
@@ -22,6 +23,7 @@ import {
   useAccess,
   useConflict,
   useFormProblem,
+  useLicence,
   WriteButton,
   type LibraryGroup,
   type LibraryItem,
@@ -105,6 +107,21 @@ export function ReportsHomePage() {
   );
 
   const data = library.data;
+  const licence = useLicence();
+  // REQ-RPT-012 AC2 (D-044): a module whose every report source the server refused for the plan
+  // alone. The nav's one rule (featureState): locked with the upgrade hint for whoever manages
+  // the licence, hidden for everyone else. The server decided; the screen only shows it.
+  const lockedModules = useMemo(() => {
+    const locked = new Set((data?.locked_entities ?? []).map((l) => l.entity));
+    const modules = new Set<string>();
+    for (const entity of locked) {
+      const module = MODULE_OF_ENTITY[entity];
+      if (module === undefined) continue;
+      const all = Object.entries(MODULE_OF_ENTITY).filter(([, m]) => m === module);
+      if (all.every(([e]) => locked.has(e))) modules.add(module);
+    }
+    return modules;
+  }, [data]);
   const entries = useMemo<Entry[]>(() => {
     if (data === undefined) return [];
     const folders = new Map(data.folders.map((f) => [f.id, f.name]));
@@ -151,13 +168,30 @@ export function ReportsHomePage() {
     });
     const known = new Set<string>(MODULES);
     const extra = [...new Set(entries.map((e) => e.module))].filter((m) => !known.has(m));
-    return [...MODULES, ...extra].map((module) => ({
-      key: module,
-      label: t(`report_folder.${module}`),
-      items: entries.filter((e) => e.module === module).map(item),
-      empty: t(COMING.has(module) ? `reports.module_coming.${module}` : 'reports.module_none'),
-    }));
-  }, [entries, t]);
+    return [...MODULES, ...extra]
+      .filter((module) => !lockedModules.has(module) || licence.isAdmin)
+      .map((module) =>
+        lockedModules.has(module)
+          ? {
+              key: module,
+              label: (
+                <span data-testid={`reports-locked-${module}`}>
+                  {t(`report_folder.${module}`)} <LockOutlined aria-label={t('licence.locked')} />
+                </span>
+              ),
+              items: [],
+              empty: t('licence.upgrade_hint'),
+            }
+          : {
+              key: module,
+              label: t(`report_folder.${module}`),
+              items: entries.filter((e) => e.module === module).map(item),
+              empty: t(
+                COMING.has(module) ? `reports.module_coming.${module}` : 'reports.module_none',
+              ),
+            },
+      );
+  }, [entries, t, lockedModules, licence.isAdmin]);
 
   if (!allowed) return <NoAccess titleKey="nav.reports" />;
   const favourites = new Set(data?.favourites ?? []);

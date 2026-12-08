@@ -75,6 +75,8 @@ PROBLEM_DIMENSIONS: Mapping[str, Dimension] = {
     "root_cause_category": Dimension(_D.ADMIN_CODE),
     "known_error_at": Dimension(_D.DATETIME),
     "accepted_at": Dimension(_D.DATETIME),
+    # REQ-PRB-073 AC1: the first move into "root cause found" (access._ROOT_CAUSE_FOUND_AT).
+    "root_cause_found_at": Dimension(_D.DATETIME),
 }
 # Changes' own figures (WP-045d S4c, REQ-CHG-116): where it is, what kind, why, how risky, and
 # how it went (the implementation's outcome and time, downtime planned and actual, freezes

@@ -3122,6 +3122,7 @@ export const en = {
   'work_item.field.risk_score': 'Risk score',
   'work_item.field.root_cause': 'Root cause',
   'work_item.field.root_cause_category': 'Root cause category',
+  'work_item.field.root_cause_found_at': 'Root cause found',
   'work_item.field.scheduled_end': 'Scheduled end',
   'work_item.field.scheduled_start': 'Scheduled start',
   'work_item.field.site_id': 'Site',
