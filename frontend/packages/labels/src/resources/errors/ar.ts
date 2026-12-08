@@ -414,6 +414,8 @@ export const ar: LabelResource = {
   'errors.field.asset_stock_rule_target': 'اختر نوع منتج أو منتجًا، أحدهما فقط.',
   'errors.field.asset_tag_pattern_invalid': 'استخدم العدّاد {n} مرة واحدة مع نص حوله، مثل AST-{n}.',
   'errors.field.asset_tag_taken': 'الأصل {{asset}} يحمل هذا الوسم بالفعل.',
+  'errors.field.asset_take_back_only': 'لا يمكن اختيار حالة إلا عند استرجاع الأصل.',
+  'errors.field.asset_take_back_state_not_allowed': 'اختر حالة في المخزون أو قيد الإصلاح.',
   'errors.field.asset_type_not_consumable': 'اختر نوع منتج مستهلك.',
   'errors.field.assignment_from_identity_provider':
     'هذه الصلاحية مصدرها ربط مجموعة. تتغير عندما تتغير مجموعة الشخص، أو عندما يزيل مسؤول الربط.',

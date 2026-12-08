@@ -2932,8 +2932,15 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
   Appendix A lists it among the events, not the defaults on; en/ar/ur templates) and
   REQ-AST-062 AC2 (the warranty-expiring view looks 90 days ahead, or the notice days when
   longer; the managers' notice stays at 30). REQ-AST-024 AC2 ("report a problem" from a portal
-  asset) is lane A's #734 (REQ-PRT-011, same entry point), not built twice here. **Open:** REQ-AST-015 AC2's "unless the user picks
-  in repair" choice on unassign and AC3's confirmation dialog (UI); a tenant setting for the
+  asset) is lane A's #734 (REQ-PRT-011, same entry point), not built twice here. **Done
+  2026-12-08 (branch `feat/ast-015-unassign-choice`, no migration):** REQ-AST-015 AC2's "unless
+  the user picks in repair": `DELETE /assets/{id}/holder?then_state_id=…&reason=…` takes an
+  in-stock or in-repair state instead of the automatic move; it is the person's own move along
+  the life cycle (source theirs, its reason), refused like any move so the take-back never
+  half-happens (`asset_take_back_state_not_allowed`, `asset_state_not_found`); the console's
+  Take back dialog offers the allowed in-repair moves. AC3: the Give dialog warns that an asset in
+  repair stays in repair and needs a tick first (not for fitting into another asset). **Open:**
+  a tenant setting for the
   view's 90 days would need a column (migration); scan-failed notice waits for discovery; with
   `asset.state_changed` switched on, a holder change tells the new holder twice (the assignment
   and its automatic move): fold the automatic move into the assignment notice (lane A's #749

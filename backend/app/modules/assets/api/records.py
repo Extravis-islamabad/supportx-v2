@@ -1052,10 +1052,30 @@ async def clear_holder(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     version: ExpectedVersion,
     response: Response,
     request: Request,
+    then_state_id: Annotated[
+        uuid.UUID | None,
+        Query(
+            description=(
+                "An in-stock or in-repair state to move it to instead of the automatic in stock "
+                "(REQ-AST-015 AC2); your own move along the life cycle, refused like any move."
+            )
+        ),
+    ] = None,
+    reason: Annotated[
+        str | None,
+        Query(max_length=moves.REASON_MAX, description="The move's reason, where it asks for one."),
+    ] = None,
 ) -> AssetOut:
     """If-Match. The current holding ends; its history stays."""
     row = await ownership.set_holder(
-        session, subject, asset_id, None, expected_version=version, source=source_of(request)
+        session,
+        subject,
+        asset_id,
+        None,
+        expected_version=version,
+        source=source_of(request),
+        then_state_id=then_state_id,
+        then_reason=reason,
     )
     set_etag(response, row.version)
     return AssetOut.of(row, subject)

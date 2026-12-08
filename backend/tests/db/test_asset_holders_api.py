@@ -468,3 +468,50 @@ async def test_a_department_holder_moves_the_state_too(world: World) -> None:
     held = await _hold(world, asset, "department", dept.json()["id"])
     assert held.status_code == 200, held.text
     assert held.json()["state_id"] == states["in_use"]
+
+
+async def test_taking_back_may_send_it_to_repair_as_the_persons_own_move(world: World) -> None:
+    """015 AC2: unassigned, back in stock unless the person picks in repair. The pick is their own
+    move: refused like any move (nothing changes), never a quiet skip, and recorded as theirs."""
+    a = world.a
+    states = await _states(world, a)
+    asset = await _asset(world, "Take back to repair laptop")
+    given = (await _hold(world, asset, "user", a.requester)).json()
+    assert given["state_id"] == states["in_use"]
+    events = len(await _state_events(world, asset["id"]))
+
+    async def take_back(params: dict[str, str], version: int) -> Any:  # noqa: ANN401 - httpx response
+        return await world.call(
+            "DELETE", f"{BASE}/{asset['id']}/holder", a, a.admin,
+            params=params, headers=_match(version),
+        )  # fmt: skip
+
+    # Only an in-stock or in-repair state may be picked; a refusal changes nothing.
+    wrong = await take_back({"then_state_id": states["retired"]}, given["version"])
+    assert problem(wrong) == (422, "validation_failed"), wrong.text
+    assert field_codes(wrong) == {"then_state_id": "asset_take_back_state_not_allowed"}
+    unknown = await take_back({"then_state_id": str(uuid.uuid4())}, given["version"])
+    assert field_codes(unknown) == {"then_state_id": "asset_state_not_found"}
+    # The move to repair asks for a reason (the default life cycle), so without one: refused,
+    # and the holder change is undone with it (it never half-happens).
+    no_reason = await take_back({"then_state_id": states["in_repair"]}, given["version"])
+    assert no_reason.status_code == 422, no_reason.text
+    still = (await world.call("GET", f"{BASE}/{asset['id']}", a, a.admin)).json()
+    assert (still["owner_user_id"], still["state_id"], still["version"]) == (
+        str(a.requester),
+        states["in_use"],
+        given["version"],
+    )
+    done = await take_back(
+        {"then_state_id": states["in_repair"], "reason": "Screen cracked"}, given["version"]
+    )
+    assert done.status_code == 200, done.text
+    assert (done.json()["owner_user_id"], done.json()["state_id"]) == (None, states["in_repair"])
+    assert done.headers["ETag"] == f'"{done.json()["version"]}"'
+    history = (await world.call("GET", f"{BASE}/{asset['id']}/history", a, a.admin)).json()
+    latest = history["items"][0]
+    assert [c["field"] for c in latest["changes"]] == ["state_id"]
+    assert latest["changes"][0]["new"] == states["in_repair"]
+    assert latest["source"] != "system"  # the person's pick, not an automatic move
+    assert latest["reason"] == "Screen cracked"
+    assert len(await _state_events(world, asset["id"])) == events + 1  # one move, no stock hop

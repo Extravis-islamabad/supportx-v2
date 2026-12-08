@@ -30,6 +30,7 @@ from app.core.errors import NotFound, PermissionDenied
 from app.modules.assets.domain.catalogue import AssetTypeKind, Problem
 from app.modules.assets.domain.ownership import (
     HOLDER_KINDS,
+    TAKE_BACK_STATES,
     state_after_holder_change,
     would_nest_in_itself,
 )
@@ -53,7 +54,7 @@ from app.modules.assets.service.assets import (
     _visible,
     visible_ids,
 )
-from app.modules.assets.service.moves import move_quietly
+from app.modules.assets.service.moves import move_asset, move_quietly
 from app.modules.assets.service.ticket_access import refuse_field, ticket_grants
 from app.modules.identity_access import Subject, active_user_ids, person_placement
 from app.modules.organization import existing_departments
@@ -216,12 +217,18 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
     source: Source,
     reason: str | None = None,
     follow_state: bool = True,
+    then_state_id: uuid.UUID | None = None,
+    then_reason: str | None = None,
 ) -> Asset:
     """Give the asset to `holder` (None: back to no one), with history and one holding row.
 
     `reason`: kept in the history (WP-047a S5: a fulfilment hand-over names its request).
     `follow_state` False: no automatic state move (REQ-AST-015), for an asset a merge is about to
     put in the trash (its state stays as the merge leaves it).
+    `then_state_id` (taking back only, REQ-AST-015 AC2): the in-stock or in-repair state the
+    person picks instead of the automatic one. It is their own move along the life cycle, with
+    `then_reason` where the move asks for one, so a move the life cycle refuses refuses the whole
+    take-back (nothing changes), unlike the automatic move, which steps aside quietly.
 
     `assets.manage` on the asset, or (D-157) a technician fitting a free component into, or
     taking one out of, an asset its own ticket allows it to change (`_component_write`).
@@ -234,6 +241,8 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
         )  # fmt: skip
     if holder is not None:
         _refuse(await _holder_problems(session, subject, row, holder))
+    if then_state_id is not None:
+        _refuse(await _take_back_problems(session, holder, then_state_id))
     previous = holder_of(row)
     if previous == holder:
         return row  # already held so: nothing to record
@@ -268,9 +277,45 @@ async def set_holder(  # noqa: PLR0913 - the asset, the holder, the If-Match and
             aggregate_id=row.id,
             aggregate_version=row.version,
         )
+    if then_state_id is not None:
+        return await _picked_state(
+            session, subject, row, then_state_id, reason=then_reason, source=source
+        )
     if not follow_state:
         return row
     return await _state_follows_holder(session, subject, row, previous, holder)
+
+
+async def _picked_state(  # noqa: PLR0913 - the asset, the pick, its reason and the source
+    session: AsyncSession,
+    subject: Subject,
+    row: Asset,
+    state_id: uuid.UUID,
+    *,
+    reason: str | None,
+    source: Source,
+) -> Asset:
+    """The state the person picked on taking back (AST-015 AC2): their own move, refused as any."""
+    if state_id == row.state_id:
+        return row
+    return await move_asset(
+        session, subject, row.id, to_state_id=state_id, reason=reason,
+        expected_version=row.version, source=source,
+    )  # fmt: skip
+
+
+async def _take_back_problems(
+    session: AsyncSession, holder: Holder | None, state_id: uuid.UUID
+) -> list[Problem]:
+    """A picked state only when taking back, and only an in-stock or in-repair one (AST-015 AC2)."""
+    if holder is not None:
+        return [Problem("then_state_id", "asset_take_back_only")]
+    state = await session.get(AssetState, state_id)
+    if state is None or state.deleted_at is not None:
+        return [Problem("then_state_id", "asset_state_not_found")]
+    if state.category not in TAKE_BACK_STATES:
+        return [Problem("then_state_id", "asset_take_back_state_not_allowed")]
+    return []
 
 
 async def _state_follows_holder(

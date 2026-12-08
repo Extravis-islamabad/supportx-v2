@@ -740,11 +740,21 @@ export function useAssetRelations() {
       id: string;
       version: number;
       holder: { kind: 'user' | 'department' | 'asset'; id: string } | null;
+      /** Taking back only (REQ-AST-015 AC2): an in-stock or in-repair state picked instead of
+       * the automatic one, with the move's reason where it asks for one. */
+      then?: { stateId: string; reason?: string };
     }) =>
       input.holder === null
         ? call(
             api.DELETE('/api/v1/assets/{asset_id}/holder', {
-              params: { header: ifMatch(input.version), path: { asset_id: input.id } },
+              params: {
+                header: ifMatch(input.version),
+                path: { asset_id: input.id },
+                query:
+                  input.then === undefined
+                    ? {}
+                    : { then_state_id: input.then.stateId, reason: input.then.reason },
+              },
             }),
           )
         : call(

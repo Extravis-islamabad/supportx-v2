@@ -453,6 +453,8 @@ export const ur: LabelResource = {
   'errors.field.asset_tag_pattern_invalid':
     'کاؤنٹر {n} ایک بار، اس کے ساتھ کچھ متن کے ساتھ استعمال کریں، مثلاً AST-{n}۔',
   'errors.field.asset_tag_taken': 'اثاثہ {{asset}} کے پاس پہلے سے یہ ٹیگ ہے۔',
+  'errors.field.asset_take_back_only': 'حالت صرف اثاثہ واپس لیتے وقت منتخب کی جا سکتی ہے۔',
+  'errors.field.asset_take_back_state_not_allowed': 'اسٹاک میں یا مرمت میں والی حالت منتخب کریں۔',
   'errors.field.asset_type_not_consumable': 'قابلِ صرف پروڈکٹ کی قسم منتخب کریں۔',
   'errors.field.assignment_from_identity_provider':
     'یہ رسائی گروپ میپنگ سے آتی ہے۔ یہ تب بدلتی ہے جب فرد کا گروپ بدلے، یا کوئی منتظم میپنگ ہٹا دے۔',
