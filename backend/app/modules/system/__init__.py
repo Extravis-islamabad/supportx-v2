@@ -25,8 +25,16 @@ from fastapi import FastAPI
 
 from app.core.authorization import PermissionSpec
 from app.core.config import Settings
-from app.core.database import database_ssl
+from app.core.database import Database, database_ssl
+from app.core.logging import get_logger
 from app.core.modules import ModuleSpec
+from app.modules.audit import (
+    SystemLogCode,
+    SystemLogEntryIn,
+    SystemLogSeverity,
+    record_system_alone,
+)
+from app.modules.licensing import licence_refusal
 from app.modules.system.api.action_links import public_router as public_links_router
 from app.modules.system.api.action_links import router as action_links_router
 from app.modules.system.api.files import MANAGE as FILES_MANAGE
@@ -37,6 +45,7 @@ from app.modules.system.domain.readiness import DependencyProbe
 from app.modules.system.infra.probes import (
     DatabaseLocaleProbe,
     KeycloakProbe,
+    LicenceProbe,
     MalwareSignaturesProbe,
     NatsProbe,
     PostgresProbe,
@@ -56,7 +65,9 @@ from app.shared.list_settings.events import EVENTS as LIST_SETTINGS_EVENTS
 from app.shared.mail.events import EVENTS as MAIL_EVENTS
 from app.shared.mail.events import MailQueued
 from app.shared.schedules import ScheduleSpec
-from app.shared.tenants import Keep
+from app.shared.tenants import Keep, each_tenant
+
+log = get_logger(__name__)
 
 # Read-only licences (ADR-055, D-201): what this module keeps running.
 _KEEP_SECURITY = Keep("D-201: security and audit keep running")
@@ -109,6 +120,8 @@ def build_readiness_service(settings: Settings) -> ReadinessService:
             *_worker_probes(settings),
             *_scanner_probes(settings),
             *_session_key_probes(settings),
+            # D-212: a refused licence is a /ready warning (state and reason only).
+            LicenceProbe(licence_refusal),
         ],
         timeout=settings.readiness_timeout_seconds,
     )
@@ -179,6 +192,36 @@ async def _startup(app: FastAPI) -> None:
     # A malformed files key ring fails startup here, loudly, rather than at the first upload.
     setattr(app.state, files.FILES_STATE, FileServices.from_settings(settings))
     register_quota(files.storage_limit_bytes)
+    refusal = licence_refusal()  # licensing starts before system (modules start by name)
+    if refusal is not None and app.state.db is not None:
+        await log_licence_refusal(app.state.db, refusal)
+
+
+# D-212: each start with a refused licence leaves an entry in every tenant's system log.
+LICENCE_REFUSED_LOG = "system.licence_refused"
+_KEEP_LICENCE_REFUSED = Keep("D-201: security and audit keep running (D-212 licence refusals)")
+
+
+async def log_licence_refusal(database: Database, refusal: str) -> None:
+    """One system log entry per tenant for a licence the licence core refused (D-212).
+
+    The entry is licensing's own code, written here because the audit module imports licensing
+    (so licensing cannot import audit). It names the state and the reason code only, never the
+    licence's contents or this host's fingerprint, like the admins' banner and /ready.
+    """
+    entry = SystemLogEntryIn(
+        module="licensing",
+        code=SystemLogCode.LICENCE_CHECK_FAILED,
+        severity=SystemLogSeverity.ERROR,
+        params={"reason": refusal, "state": "read_only"},
+    )
+    try:
+        async for tenant_id in each_tenant(
+            database, purpose=LICENCE_REFUSED_LOG, when_read_only=_KEEP_LICENCE_REFUSED
+        ):
+            await record_system_alone(database, tenant_id, entry)
+    except Exception as exc:  # noqa: BLE001 - a log line must never stop the start (D-212)
+        log.warning("licence_refusal_log_failed", error=type(exc).__name__)
 
 
 FILE_SCAN = ConsumerSpec(

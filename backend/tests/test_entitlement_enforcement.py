@@ -30,12 +30,14 @@ from app.modules.licensing import (
     Edition,
     Entitlement,
     EntitlementService,
+    EntitlementState,
+    Feature,
     LimitKey,
     StaticProvider,
     Term,
     start_service,
 )
-from app.modules.licensing.domain.licence import LicenceRejectedError
+from app.modules.licensing.domain.entitlement import StateReason
 from app.modules.licensing.infra.providers import (
     DevLicenceVerifier,
     LicenceFileProvider,
@@ -346,17 +348,26 @@ async def test_unknown_module_feature_stops_startup() -> None:
             pass
 
 
-async def test_unsigned_licence_is_rejected_in_production_and_startup_fails(
+async def test_an_unsigned_licence_in_production_starts_read_only(
     production_settings: Callable[..., Any], tmp_path: Path
 ) -> None:
+    """D-212 (the product owner, 2026-11-02): a refused licence never stops startup."""
     settings = production_settings(
         entitlement_provider="licence_file", licence_file=licence_file(tmp_path)
     )
-    application = create_app(settings, registry=REGISTRY)
-    with pytest.raises(LicenceRejectedError) as caught:
-        async with application.router.lifespan_context(application):
-            pass
-    assert caught.value.reason == "licence_unsigned"
+    provider = licensing.build_provider(settings, database=None)
+    assert isinstance(provider, LicenceFileProvider)
+    # No licence core in this image, and production never accepts an unsigned file.
+    assert provider.refusal == "licence_core_missing"
+    refused = await provider.load(uuid.uuid4())
+    status = refused.status(NOW)
+    assert (status.state, status.reason) == (
+        EntitlementState.READ_ONLY,
+        StateReason.LICENCE_REFUSED,
+    )
+    assert not status.allows_writes
+    # Data is never locked away: every module stays readable.
+    assert all(refused.has_feature(feature) for feature in Feature)
 
 
 async def test_unsigned_licence_is_accepted_in_dev_and_test(tmp_path: Path) -> None:
@@ -368,27 +379,42 @@ async def test_unsigned_licence_is_accepted_in_dev_and_test(tmp_path: Path) -> N
         )
         provider = licensing.build_provider(settings, database=None)
         assert isinstance(provider, LicenceFileProvider)
+        assert provider.refusal is None
         assert (await provider.load(uuid.uuid4())).edition is Edition.ENTERPRISE
 
 
-def test_signed_licences_wait_for_the_licence_core(tmp_path: Path) -> None:
-    """Until WP-013 nothing can verify a signature, so a signed file is refused everywhere."""
-    settings = make_settings(
-        entitlement_provider="licence_file",
-        licence_file=licence_file(tmp_path, signature="ed25519:abc"),
+@pytest.mark.parametrize(
+    ("file", "reason"),
+    [
+        ("signed", "licence_core_missing"),  # signed, but this image has no licence core
+        ("missing", "licence_unreadable"),
+    ],
+)
+async def test_a_refused_licence_file_is_read_only_with_its_reason(
+    tmp_path: Path, file: str, reason: str
+) -> None:
+    path = (
+        licence_file(tmp_path, signature="ed25519:prod-2026:abc")
+        if file == "signed"
+        else tmp_path / "missing.json"
     )
-    with pytest.raises(LicenceRejectedError) as caught:
-        licensing.build_provider(settings, database=None)
-    assert caught.value.reason == "signature_verification_unavailable"
+    settings = make_settings(entitlement_provider="licence_file", licence_file=path)
+    provider = licensing.build_provider(settings, database=None)
+    assert isinstance(provider, LicenceFileProvider)
+    assert provider.refusal == reason
+    assert (await provider.load(uuid.uuid4())).status(NOW).reason is StateReason.LICENCE_REFUSED
 
 
-def test_missing_licence_file_is_rejected(tmp_path: Path) -> None:
-    settings = make_settings(
+async def test_an_installation_with_a_refused_licence_still_starts(
+    production_settings: Callable[..., Any], tmp_path: Path
+) -> None:
+    settings = production_settings(
         entitlement_provider="licence_file", licence_file=tmp_path / "missing.json"
     )
-    with pytest.raises(LicenceRejectedError) as caught:
-        licensing.build_provider(settings, database=None)
-    assert caught.value.reason == "licence_unreadable"
+    application = create_app(settings, registry=REGISTRY)
+    async with application.router.lifespan_context(application):
+        assert licensing.licence_refusal() == "licence_unreadable"
+    assert licensing.licence_refusal() is None  # uninstalled at shutdown
 
 
 def test_licence_file_setting_is_required_for_that_provider() -> None:

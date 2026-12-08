@@ -34,6 +34,8 @@ class FailureReason(StrEnum):
     # The database classifies no non-ASCII letters (LC_CTYPE C or POSIX): Arabic and Urdu search
     # loses its typo and word-form matching.
     TEXT_LOCALE = "text_locale"
+    # The licence core refused the installation's licence: every tenant is read-only (D-212).
+    LICENCE_REFUSED = "licence_refused"
     ERROR = "error"
 
 

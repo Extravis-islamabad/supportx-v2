@@ -41,8 +41,8 @@ from app.modules.licensing.domain.entitlement import (
 from app.modules.licensing.domain.licence import LicenceRejectedError
 from app.modules.licensing.events import EVENTS
 from app.modules.licensing.infra.cache import EntitlementCache, NoCache, ValkeyEntitlementCache
+from app.modules.licensing.infra.onprem import LicenceCoreVerifier, load_core
 from app.modules.licensing.infra.providers import (
-    DevLicenceVerifier,
     LicenceFileProvider,
     NoInstallationCheck,
     StaticProvider,
@@ -87,7 +87,8 @@ class ModuleFeatureError(RuntimeError):
 def build_provider(settings: "Settings", database: "Database | None") -> EntitlementProvider | None:
     """The configured provider; None when it cannot run here (no database for subscriptions).
 
-    Raises LicenceRejectedError for an unusable licence file: startup then fails (§13.6).
+    A licence file the licence core refuses never stops startup (D-212): the provider reports
+    the refusal and every tenant is read-only.
     """
     if settings.entitlement_provider == "licence_file":
         if settings.licence_file is None:  # pragma: no cover - rejected by Settings validation
@@ -96,8 +97,14 @@ def build_provider(settings: "Settings", database: "Database | None") -> Entitle
             )
         return LicenceFileProvider(
             settings.licence_file,
-            # WP-013 hook: the licence-core verifier and installation check replace these two.
-            verifier=DevLicenceVerifier(allow_unsigned=settings.profile in {"dev", "test"}),
+            verifier=LicenceCoreVerifier(
+                load_core(),
+                allow_unsigned=settings.profile in {"dev", "test"},
+                # A setting, refused outside dev and test by Settings (rule f: no mode branch).
+                allow_dev_core=settings.licence_allow_dev_core,
+                dev_public_key=settings.licence_dev_public_key,
+            ),
+            # WP-013 S2b: the fingerprint, installation binding and clock check replace this.
             installation=NoInstallationCheck(),
         )
     return None if database is None else SubscriptionProvider(database)
@@ -141,6 +148,9 @@ def _build_service(
     if provider is None:
         log.warning("entitlements_unavailable", reason="no_database")
         return None
+    if isinstance(provider, LicenceFileProvider) and provider.refusal is not None:
+        # D-212: read-only, never a refusal to start. The reason code only, never the licence.
+        log.error("licence_refused", reason=provider.refusal, state="read_only")
     cache: EntitlementCache = NoCache()
     client = None
     if settings.valkey_url is not None and settings.entitlement_cache_ttl_seconds > 0:
@@ -161,6 +171,17 @@ async def _startup(app: FastAPI) -> None:
         return
     start_service(app, built.service)
     app.state.entitlement_clients = built.client
+
+
+def licence_refusal() -> str | None:
+    """Why the licence core refused this installation's licence (D-212), or None.
+
+    A stable code for /ready and the logs (`licence_core_missing`, `signature_invalid`, ...);
+    never the licence's contents.
+    """
+    service = installed()
+    provider = None if service is None else service.provider
+    return provider.refusal if isinstance(provider, LicenceFileProvider) else None
 
 
 async def start_worker_service(
@@ -363,6 +384,7 @@ __all__ = [
     "entitled_features",
     "has_feature",
     "hold_limit",
+    "licence_refusal",
     "may_write",
     "module",
     "remaining",
