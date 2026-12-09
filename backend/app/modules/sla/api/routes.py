@@ -50,6 +50,12 @@ from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
+from app.shared.history.config_api import (
+    ConfigHistoryOut,
+    ConfigVersionDetailOut,
+    detail_out,
+    history_out,
+)
 
 Responses = dict[int | str, dict[str, Any]]
 RESPONSES: Responses = {
@@ -1205,6 +1211,59 @@ async def update_policy(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         expected_version=version,
         source=source_of(request),
     )
+    set_etag(response, view.policy.version)
+    return SlaPolicyOut.of(view)
+
+
+@router.get("/policies/{policy_id}/history", summary="An SLA policy's versions, newest first")
+async def policy_history(
+    policy_id: uuid.UUID, session: TenantSession, subject: Viewer
+) -> ConfigHistoryOut:
+    """Needs `sla.manage`: who changed it, when, and which parts (REQ-RUL-026)."""
+    _, _, history = await policies.policy_versions(session, subject, policy_id)
+    return history_out(history)
+
+
+@router.get(
+    "/policies/{policy_id}/history/{version}",
+    summary="A version of an SLA policy, against today's",
+)
+async def policy_history_version(
+    policy_id: uuid.UUID, version: int, session: TenantSession, subject: Viewer
+) -> ConfigVersionDetailOut:
+    """Needs `sla.manage`: its content, and each part where today's differs (AC1)."""
+    row, current, history = await policies.policy_versions(session, subject, policy_id)
+    return detail_out(history, version, current=current, current_version=row.version)
+
+
+@router.post(
+    "/policies/{policy_id}/history/{version}/restore",
+    summary="Bring back a version of an SLA policy",
+    responses=CONFLICT,
+)
+async def restore_policy(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    policy_id: uuid.UUID,
+    version: int,
+    expected: ExpectedVersion,
+    session: TenantSession,
+    subject: Viewer,
+    request: Request,
+    response: Response,
+    note: Annotated[
+        AuditNote,
+        audited("sla.policy_restored", object_type="sla_policy", object_param="policy_id"),
+    ],
+) -> SlaPolicyOut:
+    """Needs `sla.manage` and If-Match; checked as any change is today (REQ-RUL-026 AC2)."""
+    view = await policies.restore_policy(
+        session,
+        subject,
+        policy_id,
+        version,
+        expected_version=expected,
+        source=source_of(request),
+    )
+    note.details = {"restored_version": version, "version": view.policy.version}
     set_etag(response, view.policy.version)
     return SlaPolicyOut.of(view)
 

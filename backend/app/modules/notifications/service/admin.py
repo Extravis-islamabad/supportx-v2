@@ -15,11 +15,11 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict, FieldError, NotFound, ValidationFailed
-from app.modules.identity_access import Subject, user_names
+from app.modules.identity_access import Subject, active_user_ids, user_names
 from app.modules.notifications.domain.rules import (
     ConditionOperator,
     DeliveryState,
@@ -28,7 +28,18 @@ from app.modules.notifications.domain.rules import (
 from app.modules.notifications.events import RuleChanged
 from app.modules.notifications.infra.models import NotificationDelivery, NotificationRule
 from app.modules.notifications.service.engine import rule_of
+from app.modules.organization import active_unit_ids
 from app.shared.events import record_event
+from app.shared.history import FieldChange, Source
+from app.shared.history.config import (
+    ConfigHistory,
+    Snapshot,
+    config_history,
+    find,
+    record_config,
+    restorable,
+    restoring,
+)
 from app.shared.mail import mail_states
 from app.shared.notifications.ports import (
     NotificationChannel,
@@ -42,6 +53,11 @@ from app.shared.notifications.ports import (
 )
 
 MANAGE = "notifications.manage"
+# Configuration history (REQ-RUL-026), kept per event code across resets (lane B): a reset
+# soft-deletes the saved rule and the next save makes a new row, so the history is keyed by a
+# stable ID from the code, and a new row's version carries on from the history's last.
+RECORD_TYPE = "notification_rule"
+_HISTORY_NAMESPACE = uuid.UUID("5b0c0f3e-26a1-4f7e-9d0a-6f1a3c2e8b47")
 NAMED_MAX = 50
 CONDITIONS_MAX = 10
 LOG_MAX = 200
@@ -170,13 +186,44 @@ def _changed(before: Rule, after: Rule) -> list[str]:
     return [name for name in names if getattr(before, name) != getattr(after, name)]
 
 
-async def save_rule(
+def history_id(code: str) -> uuid.UUID:
+    """The event's history ID: the same for every row its rule has had."""
+    return uuid.uuid5(_HISTORY_NAMESPACE, code)
+
+
+def snapshot(rule: Rule) -> Snapshot:
+    """The rule as one version of its history (JSON)."""
+    return {
+        "enabled": rule.enabled,
+        "recipients": list(rule.recipients),
+        "channels": [c.value for c in rule.channels],
+        "user_ids": [str(i) for i in rule.user_ids],
+        "group_ids": [str(i) for i in rule.group_ids],
+        "conditions": [
+            {"field": c.field, "operator": c.operator.value, "values": list(c.values)}
+            for c in rule.conditions
+        ],
+        "notify_actor": rule.notify_actor,
+    }
+
+
+async def _last_version(session: AsyncSession, code: str) -> int:
+    found = await session.scalar(
+        select(func.max(FieldChange.record_version)).where(
+            FieldChange.record_type == RECORD_TYPE, FieldChange.record_id == history_id(code)
+        )
+    )
+    return int(found or 0)
+
+
+async def save_rule(  # noqa: PLR0913 - the rule, its If-Match and the save's source
     session: AsyncSession,
     subject: Subject,
     code: str,
     wanted: Rule,
     *,
     expected_version: int,
+    saved_from: Source = "api",
 ) -> RuleView:
     """Replace an event's rule (If-Match: 0 while the default applies)."""
     source, event = _event(code)
@@ -196,7 +243,10 @@ async def save_rule(
         return _view(source, event, row)
     if row is None:
         row = NotificationRule(
-            tenant_id=subject.tenant_id, event_code=code, created_by=subject.user_id, version=1
+            tenant_id=subject.tenant_id,
+            event_code=code,
+            created_by=subject.user_id,
+            version=await _last_version(session, code) + 1,  # carries on after a reset
         )
         session.add(row)
     else:
@@ -214,6 +264,15 @@ async def save_rule(
     row.updated_by = subject.user_id
     row.updated_at = datetime.now(UTC)
     await session.flush()
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=history_id(code),
+        version=row.version,
+        before=snapshot(before),
+        after=snapshot(rule_of(row)),
+        source=saved_from,
+    )
     await record_event(
         session, RuleChanged(event_code=code, changed_fields=changed), aggregate_id=row.id
     )
@@ -221,7 +280,12 @@ async def save_rule(
 
 
 async def reset_rule(
-    session: AsyncSession, subject: Subject, code: str, *, expected_version: int
+    session: AsyncSession,
+    subject: Subject,
+    code: str,
+    *,
+    expected_version: int,
+    saved_from: Source = "api",
 ) -> RuleView:
     """Back to the shipped default (the saved rule is soft-deleted, kept for history)."""
     source, event = _event(code)
@@ -235,6 +299,16 @@ async def reset_rule(
             params={"expected_version": expected_version, "current_version": row.version},
         )
     changed = _changed(rule_of(row), Rule.from_default(event.default))
+    # Back to the default is a version of its own; the next save's row carries on after it.
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=history_id(code),
+        version=row.version + 1,
+        before=snapshot(rule_of(row)),
+        after=snapshot(Rule.from_default(event.default)),
+        source=saved_from,
+    )
     now = datetime.now(UTC)
     row.deleted_at, row.updated_at, row.updated_by = now, now, subject.user_id
     # The unique key is per event: a reset rule gives its key back for the next save.
@@ -246,6 +320,82 @@ async def reset_rule(
         aggregate_id=row.id,
     )
     return _view(source, event, None)
+
+
+async def rule_versions(session: AsyncSession, code: str) -> tuple[RuleView, ConfigHistory]:
+    """An event's rule and its versions (newest first), across resets (REQ-RUL-026)."""
+    source, event = _event(code)
+    row = await _row(session, code)
+    view = _view(source, event, row)
+    current = view.rule
+    current_version = row.version if row is not None else await _last_version(session, code)
+    history = await config_history(
+        session,
+        RECORD_TYPE,
+        history_id(code),
+        current=snapshot(current),
+        current_version=current_version,
+    )
+    return view, history
+
+
+async def _dead_ids(session: AsyncSession, wanted: Rule) -> list[FieldError]:
+    """Named people or groups removed or deactivated since the version was saved (lane B)."""
+    errors: list[FieldError] = []
+    if set(wanted.user_ids) - await active_user_ids(session, list(wanted.user_ids)):
+        errors.append(
+            FieldError(
+                field="body.user_ids", code="not_found", message_key="errors.field.not_found"
+            )
+        )
+    if set(wanted.group_ids) - await active_unit_ids(session, "group", list(wanted.group_ids)):
+        errors.append(
+            FieldError(
+                field="body.group_ids", code="not_found", message_key="errors.field.not_found"
+            )
+        )
+    return errors
+
+
+async def restore_rule(  # noqa: PLR0913 - the rule, the version and the save's parts
+    session: AsyncSession,
+    subject: Subject,
+    code: str,
+    version: int,
+    *,
+    expected_version: int,
+    source: Source = "api",
+) -> RuleView:
+    """Bring back an earlier version (REQ-RUL-026 AC2) through the normal save or reset.
+
+    A version naming a person or group since removed is refused (422 naming the field), never
+    saved with dead IDs; the shipped default comes back as a reset does (lane B).
+    """
+    _, history = await rule_versions(session, code)
+    found = find(history, version)
+    if found is None:
+        raise NotFound(code="config_version_not_found", params={"version": version})
+    content = restorable(found)
+    wanted = parse_rule(
+        enabled=bool(content["enabled"]),
+        recipients=list(content["recipients"]),
+        channels=list(content["channels"]),
+        user_ids=[uuid.UUID(str(i)) for i in content["user_ids"]],
+        group_ids=[uuid.UUID(str(i)) for i in content["group_ids"]],
+        conditions=list(content["conditions"]),
+        notify_actor=bool(content["notify_actor"]),
+    )
+    if errors := await _dead_ids(session, wanted):
+        raise ValidationFailed(errors=errors)
+    _, event = _event(code)
+    with restoring(session, version):
+        if wanted == Rule.from_default(event.default):
+            return await reset_rule(
+                session, subject, code, expected_version=expected_version, saved_from=source
+            )
+        return await save_rule(
+            session, subject, code, wanted, expected_version=expected_version, saved_from=source
+        )
 
 
 def parse_rule(  # noqa: PLR0913 - the rule's fields, explicit

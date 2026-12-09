@@ -27,6 +27,13 @@ from app.modules.notifications.service import admin, centre
 from app.modules.notifications.service.engine import waiting_count
 from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.ratelimit import rate_limit
+from app.shared.history import source_of
+from app.shared.history.config_api import (
+    ConfigHistoryOut,
+    ConfigVersionDetailOut,
+    detail_out,
+    history_out,
+)
 from app.shared.mail import mail_configured
 from app.shared.notifications.ports import NotificationCategory, NotificationChannel
 
@@ -356,6 +363,73 @@ async def put_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         notify_actor=body.notify_actor,
     )
     view = await admin.save_rule(session, subject, event_code, wanted, expected_version=version)
+    set_etag(response, view.version)
+    return _rule_out(view)
+
+
+@router.get(
+    "/rules/{event_code}/history",
+    summary="An event's rule versions, newest first",
+    responses=NOT_FOUND,
+)
+async def rule_history(
+    event_code: str, session: TenantSession, subject: Manage
+) -> ConfigHistoryOut:
+    """Across resets; the shipped default is a version too (REQ-RUL-026)."""
+    del subject
+    _, history = await admin.rule_versions(session, event_code)
+    return history_out(history)
+
+
+@router.get(
+    "/rules/{event_code}/history/{version}",
+    summary="A version of an event's rule, against today's",
+    responses=NOT_FOUND,
+)
+async def rule_history_version(
+    event_code: str, version: int, session: TenantSession, subject: Manage
+) -> ConfigVersionDetailOut:
+    """Its content, and each part where today's rule differs (REQ-RUL-026 AC1)."""
+    del subject
+    view, history = await admin.rule_versions(session, event_code)
+    return detail_out(
+        history,
+        version,
+        current=admin.snapshot(view.rule),
+        current_version=view.version,
+    )
+
+
+@router.post(
+    "/rules/{event_code}/history/{version}/restore",
+    summary="Bring back a version of an event's rule",
+    responses=CONFLICT | NOT_FOUND,
+    dependencies=[
+        audited(
+            "notification.rule_restored",
+            object_type="notification_rule",
+            detail_params=("event_code", "version"),
+        )
+    ],
+)
+async def restore_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    event_code: str,
+    version: int,
+    session: TenantSession,
+    subject: Manage,
+    expected: ExpectedVersion,
+    response: Response,
+    request: Request,
+) -> NotificationRuleOut:
+    """If-Match: the version you read ("0" while the default applies); checked as a save is."""
+    view = await admin.restore_rule(
+        session,
+        subject,
+        event_code,
+        version,
+        expected_version=expected,
+        source=source_of(request),
+    )
     set_etag(response, view.version)
     return _rule_out(view)
 
