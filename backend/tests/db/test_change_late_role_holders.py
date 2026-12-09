@@ -156,3 +156,19 @@ async def test_qa_p5_05_a_decided_level_never_gains_joiners(world: World) -> Non
     settled = await _rows(world, a, item)
     await _set_line_manager(world, a, item, [str(a.tech_a), str(a.tech_b)])
     assert len(await _rows(world, a, item)) == len(settled)
+
+
+async def test_item_87_someone_who_names_themselves_does_not_join(world: World) -> None:
+    """Haider's item 87, option (a): naming yourself a role holder is not a way to approve
+    through the role (before or after the level opens); someone else naming you is."""
+    a = world.a
+    item = await a_change(world, a)
+    assert (await move(world, a, item, "submission_awaiting_acceptance")).status_code == 200
+    await _set_line_manager(world, a, item, [str(a.admin)])  # the admin names themselves
+    assert [r["approver_id"] for r in await _rows(world, a, item)] == [None]
+    preview = await world.call(
+        "GET", f"{CHG}/{item['id']}/approvals/preview?stage=submission", a, a.admin
+    )
+    assert preview.status_code == 200, preview.text
+    left_out = {b["user_id"]: b["reason"] for b in preview.json()["barred"]}
+    assert left_out == {str(a.admin): "segregation_of_duties"}

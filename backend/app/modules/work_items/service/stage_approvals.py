@@ -105,6 +105,29 @@ async def level_people(
     return await _candidates(session, record, level)
 
 
+async def self_named(
+    session: AsyncSession, record: WorkItem, roles: Sequence[str]
+) -> set[uuid.UUID]:
+    """People who named themselves holders of one of these roles (Haider's item 87, option a).
+
+    Whoever may set a role could name themselves and then approve through it; their own holder
+    row (created_by is the holder) never makes them an approver, before or after the level opens.
+    Someone else naming them does.
+    """
+    if not roles:
+        return set()
+    return set(
+        await session.scalars(
+            select(WorkItemRoleHolder.user_id).where(
+                WorkItemRoleHolder.work_item_id == record.id,
+                WorkItemRoleHolder.role.in_(list(roles)),
+                WorkItemRoleHolder.user_id.is_not(None),
+                WorkItemRoleHolder.user_id == WorkItemRoleHolder.created_by,
+            )
+        )
+    )
+
+
 async def segregated(
     session: AsyncSession, record: WorkItem, *, strict: bool | None = None
 ) -> set[uuid.UUID]:
@@ -167,6 +190,8 @@ async def plan_level(
     level = _with_board_rule(level, boards)
     active = await active_user_ids(session, people)
     barred = await segregated(session, record)
+    # Item 87 (a): their own naming is not a way to approve; shown as segregation of duties.
+    barred |= await self_named(session, record, level.roles)
     named: list[uuid.UUID] = []
     left_out: list[tuple[uuid.UUID, rules.RouteReason]] = []
     reason: rules.RouteReason | None = rules.RouteReason.NO_HOLDER if unheld else None
@@ -495,9 +520,9 @@ async def join_new_holders(
     nobody it could name waits on the administrators alone. Naming a change manager afterwards
     left it there: a demo change whose only administrator raised it (and so may not approve it,
     REQ-CHG-039) waited for good. Now each person the level would name today gets their own row,
-    under the same rules (active, not the requester unless allowed, not segregated), unless
-    they already have one in this round, in any state (lane B: someone who approved is never
-    asked again).
+    under the same rules (active, not the requester unless allowed, not segregated, not someone
+    who named themselves), unless they already have one in this round, in any state (lane B:
+    someone who approved is never asked again).
 
     When that leaves nothing the level could not fill, the administrators' row, opened only
     because of the gap, is withdrawn (not needed), as if the level opened today: on an "all"
