@@ -243,3 +243,11 @@ describe('the /confirmed page', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 });
+
+describe('stacking (QA 2026-12-09, P1-06)', () => {
+  it('sits above drawers and modals, so a drawer can never cover it', async () => {
+    const { REAUTH_Z_INDEX } = await import('./ReauthDialog');
+    // antd's drawers and modals use 1000 and their nested popups a little above that.
+    expect(REAUTH_Z_INDEX).toBeGreaterThan(1100);
+  });
+});
