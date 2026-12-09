@@ -2786,7 +2786,7 @@ async def _audit_joined(
     if wtype.code not in {WorkItemTypeCode.CHANGE, WorkItemTypeCode.RELEASE}:
         return
     facts = RequestFacts.of(request)
-    for row in await stage_approvals.joined_in_this_save(session, record_id):
+    for row, source in stage_approvals.joined_in_this_save(session):
         await record_audit(
             session,
             action_code=f"{wtype.code.value}.approver_joined",
@@ -2798,7 +2798,7 @@ async def _audit_joined(
                 "approver_id": str(row.approver_id),
                 "stage": row.record_stage,
                 "level": row.stage,
-                "source": "role_change",
+                "source": source,  # role_change, or owner_change (lane B)
             },
         )
 

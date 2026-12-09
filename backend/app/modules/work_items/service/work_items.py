@@ -5175,7 +5175,7 @@ async def _write_role(  # noqa: PLR0913 - the change and its context, explicit
     # New holders join a level still waiting on its roles (QA P5-05). Imported here: see above.
     from app.modules.work_items.service import stage_approvals  # noqa: PLC0415 - import cycle
 
-    await stage_approvals.join_new_holders(session, wtype, updated)
+    await stage_approvals.join_new_holders(session, wtype, updated, source="role_change")
     return await roles_of(session, subject, wtype, updated.id)
 
 
@@ -6580,7 +6580,7 @@ async def _assign(  # noqa: PLR0913, C901, PLR0912, PLR0915 - one assignment, ev
         # still waiting on that role, as any role's new holder does (QA P5-05).
         from app.modules.work_items.service import stage_approvals  # noqa: PLC0415 - import cycle
 
-        await stage_approvals.join_new_holders(session, wtype, updated)
+        await stage_approvals.join_new_holders(session, wtype, updated, source="owner_change")
     if handed_over:
         return await _handed_away(session, subject, wtype, updated)
     return await _view(session, subject, wtype, updated)

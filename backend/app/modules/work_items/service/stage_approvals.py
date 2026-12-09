@@ -296,25 +296,9 @@ async def rerouted_in_this_save(
     )
 
 
-async def joined_in_this_save(
-    session: AsyncSession, record_id: uuid.UUID
-) -> list[WorkItemApproval]:
-    """The people this transaction added to a waiting level (QA P5-05; for the audit).
-
-    `created_at` defaults to now(), the transaction's start, so equal means "joined just now";
-    a role change or an owner change never opens a level, so these are joiners only.
-    """
-    return list(
-        await session.scalars(
-            select(WorkItemApproval).where(
-                WorkItemApproval.work_item_id == record_id,
-                WorkItemApproval.record_stage.is_not(None),
-                WorkItemApproval.origin == rules.ApproverOrigin.NAMED.value,
-                WorkItemApproval.approver_id.is_not(None),
-                WorkItemApproval.created_at == func.now(),
-            )
-        )
-    )
+def joined_in_this_save(session: AsyncSession) -> list[tuple[WorkItemApproval, str]]:
+    """The rows join_new_holders added in this transaction, with why (for the audit)."""
+    return list(session.info.get(JOINED, []))
 
 
 async def _boards(
@@ -499,35 +483,50 @@ async def raise_or_move_on(session: AsyncSession, wtype: WorkItemType, record: W
     await open_level(session, record, settings, stage=stage, index=0)
 
 
-async def join_new_holders(session: AsyncSession, wtype: WorkItemType, record: WorkItem) -> None:
+JOINED = "work_items.joined_approvals"  # session.info key: rows join_new_holders added
+
+
+async def join_new_holders(
+    session: AsyncSession, wtype: WorkItemType, record: WorkItem, *, source: str
+) -> list[WorkItemApproval]:
     """People who now hold a role the waiting level names join it (QA P5-05).
 
     A level opens with its roles' holders at that moment (REQ-REL-023 AC2); one that found
     nobody it could name waits on the administrators alone. Naming a change manager afterwards
     left it there: a demo change whose only administrator raised it (and so may not approve it,
-    REQ-CHG-039) waited for good. Now each person the level would name today, and does not
-    yet, gets their own row, under the same rules (active, not the requester unless allowed,
-    not barred by segregation). The administrators' row stays: they may still decide.
+    REQ-CHG-039) waited for good. Now each person the level would name today gets their own row,
+    under the same rules (active, not the requester unless allowed, not segregated), unless
+    they already have one in this round, in any state (lane B: someone who approved is never
+    asked again).
+
+    When that leaves nothing the level could not fill, the administrators' row, opened only
+    because of the gap, is withdrawn (not needed), as if the level opened today: on an "all"
+    level it would otherwise wait for the administrators too. They keep their approve right.
+
+    The rows added are returned and kept on the session (`JOINED`, with `source`) for the route's
+    audit, so only these are audited as joined.
     """
     if record.stage is None:
-        return
+        return []
     stage = str(record.stage)
     settings = await settings_of(session, wtype, record, stage)
     if settings is None or record.status != settings.raised_by:
-        return
-    waiting = [
-        r for r in await _rows(session, record, stage) if r.state == rules.ApprovalState.PENDING
-    ]
-    if not any(r.origin == rules.ApproverOrigin.ADMINISTRATORS.value for r in waiting):
-        return  # only a level that found nobody (or not everyone) gains people later
-    index = waiting[0].stage - 1  # the engine's levels count from 1
-    plan = await plan_level(session, record, settings, index=index)
-    have = {r.approver_id for r in waiting}
-    rows = [
+        return []
+    rows = await _rows(session, record, stage)
+    waiting = [r for r in rows if r.state == rules.ApprovalState.PENDING]
+    admins = [r for r in waiting if r.origin == rules.ApproverOrigin.ADMINISTRATORS.value]
+    if not admins:
+        return []  # only a level that found nobody (or not everyone) gains people later
+    level_no = admins[0].stage  # the engine's levels count from 1
+    opened = min(r.created_at for r in waiting if r.stage == level_no)
+    this_round = [r for r in rows if r.stage == level_no and r.created_at >= opened]
+    plan = await plan_level(session, record, settings, index=level_no - 1)
+    have = {r.approver_id for r in this_round}
+    added = [
         _row(
             record,
             stage=stage,
-            index=index,
+            index=level_no - 1,
             level=plan.level,
             approver=person,
             origin=rules.ApproverOrigin.NAMED,
@@ -537,12 +536,30 @@ async def join_new_holders(session: AsyncSession, wtype: WorkItemType, record: W
         for person in plan.named
         if person not in have
     ]
-    for row in rows:
+    for row in added:
         row.self_approval = settings.self_approval
         session.add(row)
     await session.flush()
-    for row in rows:
+    for row in added:
         await approval_event(session, record, row, "opened")
+    if plan.reason is None:
+        await _close(session, record, [r for r in admins if r.stage == level_no])
+        # Nobody new, but the gap is filled by people already on it (one who approved now also
+        # holds the role): the level may be complete with no further decision, so its rule is
+        # applied now, as a decision would, never left waiting on the withdrawn row.
+        settled = next(
+            (
+                r
+                for r in this_round
+                if not r.advisory
+                and r.state in {rules.ApprovalState.APPROVED, rules.ApprovalState.REJECTED}
+            ),
+            None,
+        )
+        if not added and settled is not None:
+            await after_decision(session, wtype, record, settled, source="system")
+    session.info.setdefault(JOINED, []).extend((row, source) for row in added)
+    return added
 
 
 async def _move_on_without_approvers(
