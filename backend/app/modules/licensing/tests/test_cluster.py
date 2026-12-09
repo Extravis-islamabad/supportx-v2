@@ -5,17 +5,11 @@ unverified (grace and an alert), never as a changed cluster.
 """
 
 import json
-from pathlib import Path
 
 import httpx
 import pytest
 
-from app.modules.licensing.infra.cluster import (
-    PATH,
-    ClusterRead,
-    in_cluster_client,
-    read_cluster_uid,
-)
+from app.modules.licensing.infra.cluster import PATH, ClusterRead, read_cluster_uid
 
 UID = "6f0c1d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f"
 
@@ -70,11 +64,5 @@ async def test_a_timeout_and_a_connection_failure_are_errors() -> None:
     assert (await read_cluster_uid(_client(httpx.MockTransport(down)))).error == "unreachable"
 
 
-async def test_outside_a_cluster_there_is_no_client(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.delenv("KUBERNETES_SERVICE_HOST", raising=False)
-    assert in_cluster_client(tmp_path) is None
-    monkeypatch.setenv("KUBERNETES_SERVICE_HOST", "10.43.0.1")
-    assert in_cluster_client(tmp_path) is None  # no token or CA mounted
+async def test_no_client_is_not_in_cluster() -> None:
     assert await read_cluster_uid(None) == ClusterRead(uid=None, error="not_in_cluster")
