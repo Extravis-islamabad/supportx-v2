@@ -101,6 +101,13 @@ def prune(layout: Path, arch: str) -> tuple[dict[str, str], list[str]]:
     return platforms, problems
 
 
+def _pinned(reference: str, digest: str) -> str | None:
+    """`repo@sha256:…` for a named image (None for one the lock does not name)."""
+    if not reference:
+        return None
+    return f"{tpi.parse(reference).name}@{digest}"
+
+
 def _tag(reference: str) -> str:
     """A tag oras accepts for the copy (renamed to the full reference afterwards)."""
     return re.sub(r"[^A-Za-z0-9_.-]", "_", reference)[:128]
@@ -131,6 +138,15 @@ def stage(root: Path, arch: str, copy: Copy = oras_copy) -> list[str]:
         descriptor["annotations"] = {REF_NAME: entry["ref"], CONTAINERD_NAME: entry["ref"]}
         listed.append({"ref": entry["ref"], "digest": entry["digest"],
                        "platform_digest": platforms.get(entry["digest"], "")})  # fmt: skip
+    # The same image under its digest name too: a chart pins `repo:tag@sha256:…`, and the
+    # container runtime looks that up as `repo@sha256:…`; with only the tag name it went to the
+    # network, which an air-gapped site has not (airgap run 48414461662: CloudNativePG's
+    # operator never pulled).
+    index["manifests"] += [
+        {**d, "annotations": {REF_NAME: pinned, CONTAINERD_NAME: pinned}}
+        for d in list(index["manifests"])
+        if (pinned := _pinned(d["annotations"].get(REF_NAME, ""), d["digest"])) is not None
+    ]
     missing = {e["ref"] for e in by_tag.values()} - {item["ref"] for item in listed}
     problems += [f"{ref}: not in the layout" for ref in sorted(missing)]
     index_path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")

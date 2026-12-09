@@ -112,7 +112,9 @@ def test_each_index_stays_with_only_its_architecture(
     assert not any(f" {other}".encode() in b for b in blobs)  # no other architecture's layers
     assert not any(b.startswith(b"att ") for b in blobs)  # nor attestations
     names = [m["annotations"] for m in json.loads((oci / "index.json").read_text())["manifests"]]
-    assert {n[layout_mod.CONTAINERD_NAME] for n in names} == set(lock)
+    pinned = {f"{layout_mod.tpi.parse(r).name}@{d}" for r, d in lock.items()}
+    # Each image by its tag and by its digest: a chart's `tag@digest` is looked up by the latter.
+    assert {n[layout_mod.CONTAINERD_NAME] for n in names} == set(lock) | pinned
 
 
 def test_an_image_without_the_architecture_is_named(tmp_path: Path) -> None:
