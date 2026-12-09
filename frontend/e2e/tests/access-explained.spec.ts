@@ -29,6 +29,9 @@ test.afterAll(async ({ browser }) => {
   await context.close();
 });
 
+// By name: names are always shown (D-180/181), whereas e-mail may be masked for the viewer, so the
+// test never depends on seeing a contact. Only people with a SupportX account are listed (an e2e
+// Keycloak user gets one at first sign-in).
 async function check(page: Page, name: string) {
   const list = await openSelect(page, 'access-check-person');
   await page.keyboard.type(name);
@@ -36,9 +39,15 @@ async function check(page: Page, name: string) {
 }
 
 test("ADM-024: check someone's access on an incident, with the reason in words @smoke", async ({
+  browser,
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(150_000);
+  // The requester-only e2e user gets their SupportX account at first sign-in: sign them in once
+  // (their own browser), so the people search can list them.
+  const limited = await browser.newContext();
+  await signInAs(await limited.newPage(), 'limited', '/');
+  await limited.close();
   await signInAs(page, 'admin', '/incidents');
   const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
     user: { id: string };
