@@ -89,6 +89,59 @@ describe('Admin › SLA › Policies', () => {
     restore();
   });
 
+  it('QA P1-11: the list speaks of the record type shown, never of incidents for requests', async () => {
+    window.history.pushState({}, '', '/admin/sla/policies?type=service_request');
+    api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        'GET /api/v1/sla/record-types/service_request/policies': {
+          body: [policy({ record_type: 'service_request' })],
+        },
+        'GET /api/v1/sla/record-types/service_request/settings': { body: SETTINGS_ROW },
+      },
+    });
+    render(<App />);
+    const table = await screen.findByTestId('sla-policies');
+    await waitFor(() => {
+      expect(table.textContent).toContain('All service requests');
+    });
+    expect(document.body.textContent).toContain('match a service request applies');
+    expect(document.body.textContent).not.toContain('All incidents');
+    expect(document.body.textContent).not.toContain('match an incident');
+  });
+
+  it('QA P1-09: a site-only policy names its sites, and the list counts its amounts', async () => {
+    window.history.pushState({}, '', '/admin/sla');
+    api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`GET ${POLICIES}`]: {
+          body: [
+            policy({
+              id: 'pol-site',
+              name: 'Lahore lab',
+              fallback: false,
+              conditions: null,
+              site_ids: ['s-lhr'],
+            }),
+            policy(),
+          ],
+        },
+        'GET /api/v1/organization/sites': {
+          body: [{ id: 's-lhr', name: 'Lahore lab', kind: 'site' }],
+        },
+      },
+    });
+    render(<App />);
+    const row = await screen.findByTestId('sla-policy-row-pol-site');
+    await waitFor(() => {
+      expect(row.textContent).toContain('Incidents at Lahore lab');
+    });
+    expect(row.textContent).not.toContain('All incidents');
+  });
+
   it('REQ-SLA-001: lists policies in order, the default last, and flags one that never applies', async () => {
     window.history.pushState({}, '', '/admin/sla');
     api({ me: ADMIN, routes: ROUTES });
@@ -101,7 +154,7 @@ describe('Admin › SLA › Policies', () => {
       'sla-policy-row-pol-default',
     ]);
     expect(rows[2]?.textContent).toContain('Default');
-    expect(rows[2]?.textContent).toContain('P1 – Critical: 4 Hours');
+    expect(rows[2]?.textContent).toContain('P1 – Critical: 4 hours'); // counted (QA P1-09)
     expect(screen.getByTestId('sla-policy-never-pol-late')).toBeTruthy();
     // The default policy cannot be moved or deleted.
     expect(screen.queryByTestId('sla-policy-delete-pol-default')).toBeNull();
