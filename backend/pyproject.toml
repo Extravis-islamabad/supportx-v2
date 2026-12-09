@@ -3,6 +3,7 @@ name = "supportx-backend"
 version = "0.1.0"
 description = "SupportX v2 Core API (modular monolith) and workers"
 readme = "README.md"
+classifiers = ["License :: Other/Proprietary License", "Private :: Do Not Upload"]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "aioboto3>=15.5.0",

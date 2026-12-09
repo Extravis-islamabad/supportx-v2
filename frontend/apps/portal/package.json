@@ -2,6 +2,7 @@
   "name": "@supportx/portal",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "SupportX v2 self-service portal (architecture.md \u00a79.1).",
   "scripts": {
