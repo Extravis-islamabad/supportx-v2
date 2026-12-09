@@ -13,7 +13,9 @@ Breaking (within a major version):
 
 Additive changes pass: new operations, new optional parameters and fields, new response
 properties, new enum values (each has a label, rule 5d; also as map keys), a request field that
-accepts more than before (e.g. also null), wording. Breaking changes belong in
+accepts more than before (e.g. also null), wording. A map's values (`dict[str, Model]`) follow the
+same rules as any schema: a new optional property in them is additive (#855). A map that becomes
+an object, or the reverse, changes the type. Breaking changes belong in
 /api/v2 (§10 versioning). Until the first external API release, a break a decision accepted is
 listed in docs/architecture/openapi-accepted-breaks.json (D-095); after it, that list must stay
 empty (`--check-accepted` fails otherwise).
@@ -63,6 +65,18 @@ def _shape(schema: Any, resolver: Resolver, depth: int = 0) -> Any:  # noqa: ANN
     return schema
 
 
+def _is_map(schema: Mapping[str, Any]) -> bool:
+    """A map: keys by a code list (`propertyNames`) or values by a schema (`dict[str, Model]`).
+
+    `additionalProperties: true/false` is not a value schema, so it stays a plain leaf.
+    """
+    return "propertyNames" in schema or isinstance(schema.get("additionalProperties"), dict)
+
+
+def _is_union(schema: Mapping[str, Any]) -> bool:
+    return "anyOf" in schema or "oneOf" in schema
+
+
 def _json_schema(container: Mapping[str, Any] | None) -> Any:  # noqa: ANN401 - JSON Schema
     content = (container or {}).get("content", {})
     for media in ("application/json", "application/problem+json"):
@@ -108,11 +122,17 @@ class _Walk:
         old, new = self.ro.resolve(old) or {}, self.rn.resolve(new) or {}
         if depth > MAX_DEPTH or not isinstance(old, dict) or not isinstance(new, dict):
             return []
+        if _is_map(old) != _is_map(new) and not _is_union(old) and not _is_union(new):
+            # A map that became an object (or the reverse): the object branch below compares
+            # only the old properties, so without this a map turned object passed unseen.
+            # Unions (`dict[str, M] | None`) are left to `_widened` and the union branch below,
+            # exactly as before (lane C).
+            return [f"{label} changed type"]
         if "properties" in old or "properties" in new:
             return self._object(label, old, new, depth)
         if "items" in old and "items" in new:
             return self.diff(f"{label}[]", old["items"], new["items"], depth + 1)
-        if "propertyNames" in old and "propertyNames" in new:
+        if _is_map(old) and _is_map(new):
             return self._map(label, old, new, depth)
         if self._widened(label, old, new, depth):
             return []
@@ -126,14 +146,21 @@ class _Walk:
         return self._leaf(label, old, new)
 
     def _map(self, label: str, old: dict[str, Any], new: dict[str, Any], depth: int) -> list[str]:
-        """A map keyed by codes: keys and values follow the usual rules, the rest must stay.
+        """A map: keys and values follow the usual rules, the rest must stay.
 
-        A new key code is additive (D-084).
+        A new key code is additive (D-084). The values are compared like any schema, so a
+        `dict[str, Model]` may gain an optional property in a response (#855), while a removed
+        property, a changed type or a new required request field still breaks. Keys that gain or
+        lose their code list (`propertyNames` on one side only) change the type.
         """
         rest = ("propertyNames", "additionalProperties")
-        problems = self.diff(
-            f"{label}{{key}}", old["propertyNames"], new["propertyNames"], depth + 1
-        )
+        problems: list[str] = []
+        if ("propertyNames" in old) != ("propertyNames" in new):
+            problems.append(f"{label}{{key}} changed type")
+        elif "propertyNames" in old:
+            problems += self.diff(
+                f"{label}{{key}}", old["propertyNames"], new["propertyNames"], depth + 1
+            )
         problems += self.diff(
             f"{label}{{}}",
             old.get("additionalProperties"),

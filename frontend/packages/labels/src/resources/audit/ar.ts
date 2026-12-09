@@ -155,6 +155,7 @@ export const ar: LabelResource = {
   'audit.action.catalog.starter_published': 'نشر الكتالوج المبدئي',
   'audit.action.catalog.starter_seeded': 'أضاف الكتالوج المبدئي',
   'audit.action.change.access_changed': 'غيّر صلاحيات الوصول إلى تغيير',
+  'audit.action.change.actual_time_corrected': 'صحّح وقتاً فعلياً لتغيير',
   'audit.action.change.approval_decided': 'وافق على تغيير أو رفضها',
   'audit.action.change.approval_rerouted': 'أُحيلت الموافقة إلى مسؤولي الموافقات',
   'audit.action.change.assigned': 'غيّر إسناد تغيير',

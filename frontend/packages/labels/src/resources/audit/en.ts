@@ -155,6 +155,7 @@ export const en = {
   'audit.action.catalog.starter_published': 'Published the starter catalog',
   'audit.action.catalog.starter_seeded': 'Added the starter catalog',
   'audit.action.change.access_changed': 'Changed who can see or work on a change',
+  'audit.action.change.actual_time_corrected': "Corrected a change's actual time",
   'audit.action.change.approval_decided': 'Approved or rejected a change',
   'audit.action.change.approval_rerouted': 'Approval went to the approval administrators',
   'audit.action.change.assigned': 'Changed who a change is assigned to',

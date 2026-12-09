@@ -322,7 +322,9 @@ export function ChangePage() {
     {
       key: 'schedule',
       label: t('staged.tab.schedule'),
-      children: <ChangeScheduleTab change={c} stages={<SchedulePart id={c.id} />} />,
+      children: (
+        <ChangeScheduleTab change={c} stages={<SchedulePart id={c.id} canEdit={mayEdit} />} />
+      ),
     },
     {
       key: 'tasks',

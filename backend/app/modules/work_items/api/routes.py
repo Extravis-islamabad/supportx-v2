@@ -3616,6 +3616,17 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
                 source=source_of(request),
             )
             await _audit_reapproval(session, request, wtype, record_id)
+            corrected = sorted(set(sent) & {"actual_start", "actual_end"})
+            if corrected and wtype.code is WorkItemTypeCode.CHANGE:
+                # REQ-CHG-016 AC2: a corrected actual time is audited, with its reason.
+                await record_audit(
+                    session,
+                    action_code="change.actual_time_corrected",
+                    facts=RequestFacts.of(request),
+                    object_type="change",
+                    object_id=record_id,
+                    details={"stage": stage, "fields": corrected, "reason": body.reason},
+                )
             set_etag(response, row.version)
             return StageScheduleOut(
                 stage=stage,

@@ -168,9 +168,9 @@ async def send(  # noqa: PLR0913 - the sender, the record and the message, expli
     """Send it (the type's edit right, checked by the route); 409 when the count moved."""
     found = await plan(session, subject, wtype, record_id, sets)
     if found.count != expected:
-        raise Conflict(code="notify_count_changed", params={"count": found.count})
+        raise Conflict(code="notify_count_changed", params={"people": found.count})
     if found.count > CAP:
-        raise Conflict(code="notify_too_many", params={"max": CAP, "count": found.count})
+        raise Conflict(code="notify_too_many", params={"max": CAP, "people": found.count})
     skipped = 0
     for incident in found.requesters.values():
         text = body or ""

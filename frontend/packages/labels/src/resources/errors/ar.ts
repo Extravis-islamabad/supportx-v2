@@ -1273,9 +1273,9 @@ export const ar: LabelResource = {
     'لا يوجد عنوان بريد إلكتروني في حسابك، لذا لا يمكن إرسال الاختبار.',
   'errors.notification_test_refused':
     'رفض خادم البريد رسالة الاختبار هذه. تحقق من القالب وإعدادات البريد الصادر.',
-  'errors.notify_count_changed': 'تغيّر عدد الأشخاص إلى {{count}}: تحقق وأرسل مجدداً.',
+  'errors.notify_count_changed': 'تغيّر عدد الأشخاص إلى {{people}}: تحقق وأرسل مجدداً.',
   'errors.notify_link_not_found': 'لم يعد هذا الرابط يعمل. ربما استُخدم من قبل أو انتهت صلاحيته.',
-  'errors.notify_too_many': 'يمكن أن يصل الإشعار إلى {{max}} شخصاً كحد أقصى (هذا سيكون {{count}}).',
+  'errors.notify_too_many': 'يمكن أن يصل الإشعار إلى {{max}} شخصاً كحد أقصى (هذا سيكون {{people}}).',
   'errors.on_behalf_out_of_scope': 'لا يمكنك تقديم طلب لهذا الشخص. اسأل مكتب الخدمة.',
   'errors.one_target_required': 'اختر دورًا أو مجموعة دعم.',
   'errors.open_work_blocked': 'لا يمكن تنفيذ هذا ما دام هذا العمل مفتوحًا: {{items}}.',

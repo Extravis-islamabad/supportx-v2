@@ -93,6 +93,11 @@ STATUSES = (
 
 REQUIRED = ReasonMode.REQUIRED
 
+# REQ-CHG-016 AC1: a stage whose first status only waits for the work (the window is booked, not
+# started). Its actual start is stamped when the record leaves that status ("implementation in
+# progress", or straight to an outcome), not when the stage is entered.
+WAITING_TO_START: Mapping[str, str] = {"implementation": "implementation_scheduled"}
+
 
 def _t(
     source: str,
