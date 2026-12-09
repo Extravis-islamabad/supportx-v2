@@ -45,6 +45,7 @@ import { emptyAction, fromTree, toTree, triggerOp, type Conditions } from './rul
 import { conditionAt, isAt, missingProblems, useEditorProblems, whereOf } from './problems';
 import { ProblemList } from './ProblemList';
 import { useAutomationAccess } from './automationTypes';
+import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
 
 type TriggerEvent = TriggerOut['events'][number];
 // The order the editor lists events in (lane A's nit): the life of a record, not the alphabet.
@@ -307,6 +308,7 @@ function TriggerEditor({
   onClose: () => void;
 }) {
   const t = useLabel();
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
   const { message } = App.useApp();
   const fields = useRuleFields(recordType, open);
   const events = useTriggerEvents(recordType, open).data;
@@ -385,6 +387,18 @@ function TriggerEditor({
       destroyOnHidden
       title={trigger === undefined ? t('automation.triggers.add') : t('automation.triggers.edit')}
       data-testid="trigger-editor"
+      extra={
+        trigger !== undefined && (
+          <Button
+            onClick={() => {
+              setHistoryOf(trigger.id);
+            }}
+            data-testid="trigger-editor-history"
+          >
+            {t('config_history.open')}
+          </Button>
+        )
+      }
     >
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {stale && <Alert type="warning" showIcon message={t('organization.changed_elsewhere')} />}
@@ -539,6 +553,16 @@ function TriggerEditor({
           if (latest === undefined) return;
           setVersion(latest.version);
           save(latest.version);
+        }}
+      />
+      <ConfigHistoryDrawer
+        kind="trigger"
+        recordType={recordType}
+        id={historyOf}
+        title={trigger?.name ?? ''}
+        currentVersion={latest?.version ?? trigger?.version ?? 0}
+        onClose={() => {
+          setHistoryOf(null);
         }}
       />
     </Drawer>

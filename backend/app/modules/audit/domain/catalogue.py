@@ -146,10 +146,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("automation.rule_created", AuditCategory.CONFIGURATION, "automation"),
     ("automation.rule_changed", AuditCategory.CONFIGURATION, "automation"),
     ("automation.rule_deleted", AuditCategory.CONFIGURATION, "automation"),
+    ("automation.rule_restored", AuditCategory.CONFIGURATION, "automation"),  # REQ-RUL-026
     ("automation.rules_reordered", AuditCategory.CONFIGURATION, "automation"),
     ("automation.trigger_created", AuditCategory.CONFIGURATION, "automation"),
     ("automation.trigger_changed", AuditCategory.CONFIGURATION, "automation"),
     ("automation.trigger_deleted", AuditCategory.CONFIGURATION, "automation"),
+    ("automation.trigger_restored", AuditCategory.CONFIGURATION, "automation"),  # REQ-RUL-026
     ("automation.triggers_reordered", AuditCategory.CONFIGURATION, "automation"),
     ("automation.transition_saved", AuditCategory.CONFIGURATION, "automation"),
     # workflows on a record (WP-048b S3a; REQ-WF-026)
@@ -172,6 +174,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("automation.routing_created", AuditCategory.CONFIGURATION, "automation"),
     ("automation.routing_changed", AuditCategory.CONFIGURATION, "automation"),
     ("automation.routing_deleted", AuditCategory.CONFIGURATION, "automation"),
+    ("automation.routing_restored", AuditCategory.CONFIGURATION, "automation"),  # REQ-RUL-026
     ("automation.routing_reordered", AuditCategory.CONFIGURATION, "automation"),
     ("automation.routing_settings_changed", AuditCategory.CONFIGURATION, "automation"),
     ("automation.assignment_changed", AuditCategory.CONFIGURATION, "automation"),
@@ -191,6 +194,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("sla.policy_changed", AuditCategory.CONFIGURATION, "sla"),
     ("sla.policy_reapplied", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-031
     ("sla.policy_deleted", AuditCategory.CONFIGURATION, "sla"),
+    ("sla.policy_restored", AuditCategory.CONFIGURATION, "sla"),  # REQ-RUL-026
     ("sla.policies_reordered", AuditCategory.CONFIGURATION, "sla"),
     ("sla.settings_changed", AuditCategory.CONFIGURATION, "sla"),
     ("sla.site_mode_changed", AuditCategory.CONFIGURATION, "sla"),  # REQ-SLA-007
@@ -353,6 +357,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("cmdb.sync_run_finished", AuditCategory.RECORDS, "cmdb"),
     ("notification.rule_changed", AuditCategory.CONFIGURATION, "notifications"),
     ("notification.rule_reset", AuditCategory.CONFIGURATION, "notifications"),
+    ("notification.rule_restored", AuditCategory.CONFIGURATION, "notifications"),  # REQ-RUL-026
     # WP-056 S1: a tenant's own templates and layout (REQ-NTF-011, REQ-NTF-013 AC2).
     ("notification.template_changed", AuditCategory.CONFIGURATION, "notifications"),
     ("notification.template_reset", AuditCategory.CONFIGURATION, "notifications"),

@@ -45,8 +45,30 @@ from app.modules.identity_access import Subject
 from app.modules.organization import memberships
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
+from app.shared.history import Source
+from app.shared.history.config import (
+    ConfigHistory,
+    config_history,
+    find,
+    record_config,
+    record_order,
+    restorable,
+    restoring,
+)
 
 DESCRIPTION_MAX = 2000
+RECORD_TYPE = "business_rule"  # its configuration history (REQ-RUL-026)
+# What a version keeps and a restore brings back: everything but its type, order and owner.
+RESTORABLE = (
+    "name",
+    "description",
+    "events",
+    "site_id",
+    "conditions",
+    "actions",
+    "stop_after",
+    "state",
+)
 # Every field problem code this module returns (errors.field.<code> labels, checked in CI by
 # tests/test_error_labels.py, which reads FIELD_PROBLEMS sets).
 FIELD_PROBLEMS = frozenset(
@@ -198,8 +220,22 @@ def _author_problems(
     return [("conditions", "field_not_permitted", {"field": f}) for f in named]
 
 
+def snapshot(rule: BusinessRule) -> dict[str, Any]:
+    """The rule as one version of its history (JSON)."""
+    return {
+        "name": rule.name,
+        "description": rule.description,
+        "events": list(rule.events),
+        "site_id": str(rule.site_id) if rule.site_id else None,
+        "conditions": rule.conditions,
+        "actions": rule.actions,
+        "stop_after": rule.stop_after,
+        "state": rule.state,
+    }
+
+
 async def create_rule(
-    session: AsyncSession, values: Mapping[str, Any], *, author: Subject
+    session: AsyncSession, values: Mapping[str, Any], *, author: Subject, source: Source = "api"
 ) -> BusinessRule:
     """A new rule, last in its type's order; a draft unless switched on deliberately.
 
@@ -228,21 +264,32 @@ async def create_rule(
     rule = await RuleRepository(session).add(
         BusinessRule(**cleaned, position=int(last or 0) + 1, owner_id=context.user_id)
     )
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=rule.id,
+        version=rule.version,
+        before=None,
+        after=snapshot(rule),
+        source=source,
+    )
     await _event(session, rule, "created")
     return rule
 
 
-async def update_rule(
+async def update_rule(  # noqa: PLR0913 - the rule, its values and the save's parts
     session: AsyncSession,
     rule_id: uuid.UUID,
     values: Mapping[str, Any],
     *,
     expected_version: int,
     author: Subject,
+    source: Source = "api",
 ) -> BusinessRule:
     """Change a rule (If-Match). Its record type never changes, and decides the author's area."""
     current = await RuleRepository(session).get(rule_id)
     require_area(author, current.record_type)
+    before = snapshot(current)
     merged = {
         "record_type": current.record_type,
         "name": current.name,
@@ -264,16 +311,85 @@ async def update_rule(
     rule = await RuleRepository(session).update(
         rule_id, expected_version=expected_version, changes=cleaned
     )
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=rule.id,
+        version=rule.version,
+        before=before,
+        after=snapshot(rule),
+        source=source,
+    )
     await _event(session, rule, "updated")
     return rule
 
 
+async def rule_versions(
+    session: AsyncSession, rule_id: uuid.UUID, *, reader: Subject
+) -> tuple[BusinessRule, ConfigHistory]:
+    """The rule and its versions (newest first); its area's managers only."""
+    rule = await RuleRepository(session).get(rule_id)
+    require_area(reader, rule.record_type)
+    return rule, await config_history(
+        session, RECORD_TYPE, rule_id, current=snapshot(rule), current_version=rule.version
+    )
+
+
+async def restore_rule(  # noqa: PLR0913 - the rule, the version and the save's parts
+    session: AsyncSession,
+    rule_id: uuid.UUID,
+    version: int,
+    *,
+    expected_version: int,
+    author: Subject,
+    source: Source = "api",
+) -> BusinessRule:
+    """Bring back an earlier version (REQ-RUL-026 AC2), checked as any change is today.
+
+    A version that no longer passes (a field since removed, an action no longer offered) is
+    refused with its labelled reasons and nothing is saved; If-Match as for any change.
+    """
+    _, history = await rule_versions(session, rule_id, reader=author)
+    found = find(history, version)
+    if found is None:
+        raise NotFound(code="config_version_not_found", params={"version": version})
+    content = restorable(found)
+    values = {k: content[k] for k in RESTORABLE if k in content}
+    if values.get("site_id") is not None:
+        values["site_id"] = uuid.UUID(str(values["site_id"]))
+    with restoring(session, version):
+        return await update_rule(
+            session,
+            rule_id,
+            values,
+            expected_version=expected_version,
+            author=author,
+            source=source,
+        )
+
+
 async def delete_rule(
-    session: AsyncSession, rule_id: uuid.UUID, *, expected_version: int, actor: Subject
+    session: AsyncSession,
+    rule_id: uuid.UUID,
+    *,
+    expected_version: int,
+    actor: Subject,
+    source: Source = "api",
 ) -> None:
     """Remove a rule (kept for the record's history, which names it); area: its stored type."""
-    require_area(actor, (await RuleRepository(session).get(rule_id)).record_type)
+    current = await RuleRepository(session).get(rule_id)
+    require_area(actor, current.record_type)
+    before = snapshot(current)
     rule = await RuleRepository(session).soft_delete(rule_id, expected_version=expected_version)
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=rule.id,
+        version=rule.version,
+        before=before,
+        after=None,
+        source=source,
+    )
     await _event(session, rule, "deleted")
 
 
@@ -289,8 +405,18 @@ async def reorder_rules(
     for position, rule_id in enumerate(rule_ids, start=1):
         rule = by_id[rule_id]
         if rule.position != position:
+            old = rule.position
             rule.position = position
             rule.version += 1
+            # Keeps the rule's versions contiguous for its history (REQ-RUL-026).
+            await record_order(
+                session,
+                record_type=RECORD_TYPE,
+                record_id=rule.id,
+                version=rule.version,
+                old=old,
+                new=position,
+            )
     await session.flush()
     context = session.info[SESSION_TENANT_KEY]
     await record_event(

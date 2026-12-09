@@ -51,6 +51,7 @@ import { conditionAt, missingProblems, useEditorProblems, whereOf } from './prob
 import { ProblemList } from './ProblemList';
 import { TableRegion } from '../../../TableRegion';
 import { useAutomationAccess, useAutomationType } from './automationTypes';
+import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
 
 const STATE_TONE: Record<RoutingOut['state'], Tone> = {
   enabled: 'success',
@@ -459,6 +460,7 @@ function RoutingEditor({
   onClose: () => void;
 }) {
   const t = useLabel();
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
   const { message } = App.useApp();
   const RECORD_TYPE = useAutomationType();
   const fields = useRuleFields(RECORD_TYPE, open);
@@ -528,6 +530,18 @@ function RoutingEditor({
       destroyOnHidden
       title={rule === undefined ? t('automation.routing.add') : t('automation.routing.edit')}
       data-testid="routing-editor"
+      extra={
+        rule !== undefined && (
+          <Button
+            onClick={() => {
+              setHistoryOf(rule.id);
+            }}
+            data-testid="routing-editor-history"
+          >
+            {t('config_history.open')}
+          </Button>
+        )
+      }
     >
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {stale && <Alert type="warning" showIcon message={t('organization.changed_elsewhere')} />}
@@ -665,6 +679,16 @@ function RoutingEditor({
           if (latest === undefined) return;
           setVersion(latest.version);
           save(latest.version);
+        }}
+      />
+      <ConfigHistoryDrawer
+        kind="routing_rule"
+        recordType={RECORD_TYPE}
+        id={historyOf}
+        title={rule?.name ?? ''}
+        currentVersion={latest?.version ?? rule?.version ?? 0}
+        onClose={() => {
+          setHistoryOf(null);
         }}
       />
     </Drawer>

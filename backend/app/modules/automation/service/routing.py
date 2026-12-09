@@ -33,9 +33,20 @@ from app.modules.identity_access import Subject
 from app.modules.organization import active_unit_ids, groups_serving_site
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
-from app.shared.history import stale_version
+from app.shared.history import Source, stale_version
+from app.shared.history.config import (
+    ConfigHistory,
+    config_history,
+    find,
+    record_config,
+    record_order,
+    restorable,
+    restoring,
+)
 
 MAX_ROUTING_RULES = 200
+RECORD_TYPE = "routing_rule"  # its configuration history (REQ-RUL-026)
+RESTORABLE = ("name", "conditions", "site_id", "group_id", "overwrite", "state")
 
 
 class RoutingRepository(Repository[RoutingRule]):
@@ -118,8 +129,20 @@ def _author_problems(
     return [("conditions", "field_not_permitted", {"field": f}) for f in named]
 
 
+def snapshot(rule: RoutingRule) -> dict[str, Any]:
+    """The routing rule as one version of its history (JSON)."""
+    return {
+        "name": rule.name,
+        "conditions": rule.conditions,
+        "site_id": str(rule.site_id) if rule.site_id else None,
+        "group_id": str(rule.group_id),
+        "overwrite": rule.overwrite,
+        "state": rule.state,
+    }
+
+
 async def create_routing(
-    session: AsyncSession, values: Mapping[str, Any], *, author: Subject
+    session: AsyncSession, values: Mapping[str, Any], *, author: Subject, source: Source = "api"
 ) -> RoutingRule:
     """A new routing rule, last in the order (the author's area: the body's record type)."""
     require_area(author, str(values.get("record_type", "")))
@@ -140,21 +163,32 @@ async def create_routing(
         )
     )
     rule = await RoutingRepository(session).add(RoutingRule(**cleaned, position=int(last or 0) + 1))
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=rule.id,
+        version=rule.version,
+        before=None,
+        after=snapshot(rule),
+        source=source,
+    )
     await _event(session, rule, "created")
     return rule
 
 
-async def update_routing(
+async def update_routing(  # noqa: PLR0913 - the rule, its values and the save's parts
     session: AsyncSession,
     rule_id: uuid.UUID,
     values: Mapping[str, Any],
     *,
     expected_version: int,
     author: Subject,
+    source: Source = "api",
 ) -> RoutingRule:
     """Change a routing rule (If-Match); its area is its stored record type, which never changes."""
     current = await RoutingRepository(session).get(rule_id)
     require_area(author, current.record_type)
+    before = snapshot(current)
     merged = {
         "record_type": current.record_type,
         "name": current.name,
@@ -174,16 +208,78 @@ async def update_routing(
     rule = await RoutingRepository(session).update(
         rule_id, expected_version=expected_version, changes=cleaned
     )
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=rule.id,
+        version=rule.version,
+        before=before,
+        after=snapshot(rule),
+        source=source,
+    )
     await _event(session, rule, "updated")
     return rule
+
+
+async def routing_versions(
+    session: AsyncSession, rule_id: uuid.UUID, *, reader: Subject
+) -> tuple[RoutingRule, ConfigHistory]:
+    """The routing rule and its versions (newest first); its area's managers only."""
+    rule = await RoutingRepository(session).get(rule_id)
+    require_area(reader, rule.record_type)
+    history = await config_history(
+        session, RECORD_TYPE, rule_id, current=snapshot(rule), current_version=rule.version
+    )
+    return rule, history
+
+
+async def restore_routing(  # noqa: PLR0913 - the rule, the version and the save's parts
+    session: AsyncSession,
+    rule_id: uuid.UUID,
+    version: int,
+    *,
+    expected_version: int,
+    author: Subject,
+    source: Source = "api",
+) -> RoutingRule:
+    """Bring back an earlier version through the normal change (REQ-RUL-026 AC2)."""
+    _, history = await routing_versions(session, rule_id, reader=author)
+    found = find(history, version)
+    if found is None:
+        raise NotFound(code="config_version_not_found", params={"version": version})
+    content = restorable(found)
+    values = {k: content[k] for k in RESTORABLE if k in content}
+    for key in ("site_id", "group_id"):
+        if values.get(key) is not None:
+            values[key] = uuid.UUID(str(values[key]))
+    with restoring(session, version):
+        return await update_routing(
+            session,
+            rule_id,
+            values,
+            expected_version=expected_version,
+            author=author,
+            source=source,
+        )
 
 
 async def delete_routing(
     session: AsyncSession, rule_id: uuid.UUID, *, expected_version: int, actor: Subject
 ) -> None:
     """Remove a routing rule (the actor's area: its stored record type)."""
-    require_area(actor, (await RoutingRepository(session).get(rule_id)).record_type)
+    current = await RoutingRepository(session).get(rule_id)
+    require_area(actor, current.record_type)
+    before = snapshot(current)
     rule = await RoutingRepository(session).soft_delete(rule_id, expected_version=expected_version)
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=rule.id,
+        version=rule.version,
+        before=before,
+        after=None,
+        source="api",
+    )
     await _event(session, rule, "deleted")
 
 
@@ -197,9 +293,20 @@ async def reorder_routing(
         raise Conflict(code="order_out_of_date")
     by_id = {r.id: r for r in rules}
     for position, rule_id in enumerate(rule_ids, start=1):
-        if by_id[rule_id].position != position:
-            by_id[rule_id].position = position
-            by_id[rule_id].version += 1
+        moved = by_id[rule_id]
+        if moved.position != position:
+            old = moved.position
+            moved.position = position
+            moved.version += 1
+            # Keeps the rule's versions contiguous for its history (REQ-RUL-026).
+            await record_order(
+                session,
+                record_type=RECORD_TYPE,
+                record_id=rule_id,
+                version=moved.version,
+                old=old,
+                new=position,
+            )
     await session.flush()
     context = session.info[SESSION_TENANT_KEY]
     await record_event(

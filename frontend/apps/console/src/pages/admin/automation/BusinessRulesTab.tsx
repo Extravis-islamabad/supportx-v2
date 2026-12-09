@@ -44,6 +44,7 @@ import { fieldOptions, fromTree, toTree, useFieldName, type Conditions } from '.
 import { conditionAt, isAt, missingProblems, useEditorProblems, whereOf } from './problems';
 import { ProblemList } from './ProblemList';
 import { useAutomationAccess, useAutomationType } from './automationTypes';
+import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
 
 const STATE_TONE: Record<RuleOut['state'], Tone> = {
   enabled: 'success',
@@ -269,6 +270,7 @@ function RuleEditor({
   onClose: () => void;
 }) {
   const t = useLabel();
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
   const { message } = App.useApp();
   const RECORD_TYPE = useAutomationType();
   const fields = useRuleFields(RECORD_TYPE, open);
@@ -340,6 +342,18 @@ function RuleEditor({
       destroyOnHidden
       title={rule === undefined ? t('automation.rules.add') : t('automation.rules.edit')}
       data-testid="rule-editor"
+      extra={
+        rule !== undefined && (
+          <Button
+            onClick={() => {
+              setHistoryOf(rule.id);
+            }}
+            data-testid="rule-editor-history"
+          >
+            {t('config_history.open')}
+          </Button>
+        )
+      }
     >
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         {stale && <Alert type="warning" showIcon message={t('organization.changed_elsewhere')} />}
@@ -482,6 +496,16 @@ function RuleEditor({
           if (latest === undefined) return;
           setVersion(latest.version);
           save(latest.version);
+        }}
+      />
+      <ConfigHistoryDrawer
+        kind="business_rule"
+        recordType={RECORD_TYPE}
+        id={historyOf}
+        title={rule?.name ?? ''}
+        currentVersion={latest?.version ?? rule?.version ?? 0}
+        onClose={() => {
+          setHistoryOf(null);
         }}
       />
     </Drawer>
