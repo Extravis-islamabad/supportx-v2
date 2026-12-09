@@ -954,6 +954,7 @@ export const en = {
   'conversation.not_sent': 'Not sent: {{reason}}',
   'conversation.not_sent_detail':
     'The reply is saved here, but it has not reached anyone. It can be sent once an email channel is set up.',
+  'conversation.note_open': 'A note is already open below.',
   'conversation.note_placeholder': 'Write a note. Type @ to mention someone.',
   'conversation.outgoing_mail_not_set_up':
     'Outgoing e-mail isn\'t set up yet: this reply is saved here and marked "not sent" until it is.',
@@ -1155,6 +1156,8 @@ export const en = {
     'Each incident is changed as you, with its own rules. Any that cannot be changed are skipped and listed with the reason.',
   'incidents.bulk.cancel': 'Cancel',
   'incidents.bulk.clear': 'Clear selection',
+  'incidents.bulk.delete_hint':
+    'They can be restored from the trash. Each incident is checked on its own; those you may not delete are skipped and named.',
   'incidents.bulk.details': 'Details',
   'incidents.bulk.edit_hint':
     'Tick the fields to change. Fields left unticked are not changed on any incident.',
@@ -1196,6 +1199,8 @@ export const en = {
   'incidents.bulk.title.assign_other': 'Assign {{count}} incidents',
   'incidents.bulk.title.close_one': 'Close 1 incident',
   'incidents.bulk.title.close_other': 'Close {{count}} incidents',
+  'incidents.bulk.title.delete_one': 'Move 1 incident to the trash',
+  'incidents.bulk.title.delete_other': 'Move {{count}} incidents to the trash',
   'incidents.bulk.title.edit_one': 'Edit 1 incident',
   'incidents.bulk.title.edit_other': 'Edit {{count}} incidents',
   'incidents.bulk.title.resolve_one': 'Resolve 1 incident',
@@ -2524,7 +2529,8 @@ export const en = {
     "Write it in each language your requesters use: the requester's language is offered first.",
   'reply_templates.name': 'Name',
   'reply_templates.new': 'New template',
-  'reply_templates.none': 'No reply templates yet.',
+  'reply_templates.none_reply': 'No reply templates yet.',
+  'reply_templates.none_resolution': 'No resolution templates yet.',
   'reply_templates.remove': 'Remove',
   'reply_templates.remove_explained':
     'It disappears from the composer. Replies already sent keep their text.',

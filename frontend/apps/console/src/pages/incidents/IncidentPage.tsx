@@ -366,6 +366,12 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
         } else {
           void queryClient.invalidateQueries({ queryKey: queryKeys.incidents.links(item.id) });
         }
+        // A part's change is in the record's history too: its list and the History (N) count
+        // follow at once, not on a reload (QA P2-02).
+        void queryClient.invalidateQueries({
+          queryKey: [...queryKeys.incidents.all, 'history', item.id],
+        });
+        if (editing.current === 0) void reload();
         return;
       }
       if (event.type === 'work_items.followers_changed') {

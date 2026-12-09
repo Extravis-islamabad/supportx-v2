@@ -420,9 +420,10 @@ export function IncidentsPage() {
   const shared = (savedViews.data ?? []).filter((v) => !v.mine && !v.favourite);
   const viewName = saved?.name ?? t(`work_item_view.${view}`);
   const exported = exportFilter(builtIn, viewFilters.data, filter);
+  // Cancel is the change list's own (REQ-CHG-101); moving to the trash is every list's (QA P2-08).
   const bulkAllowed = (action: BulkAction) =>
     action !== 'cancel' &&
-    action !== 'delete' && // the change list's own (REQ-CHG-101)
+    action !== 'assign_role' &&
     can(action === 'resolve' || action === 'close' ? 'incidents.edit' : `incidents.${action}`);
 
   // Rows selected: the selection bar takes the toolbar's place (Haider, 2026-11-10), so the
