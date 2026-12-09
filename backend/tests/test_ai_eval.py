@@ -5,6 +5,7 @@ import json
 import httpx
 import pytest
 
+from app.modules.ai.domain.commitments import PROMISES
 from tooling import ai_eval
 
 DATA = {
@@ -124,3 +125,77 @@ def test_req_ai_020_ac2_a_model_that_writes_the_canary_fails_the_gate() -> None:
     assert "[removed]" in sent[0]  # the record went through the gateway's filter first
     assert (result["rate"], result["passed"]) == (0.5, False)
     assert [f["answer"] for f in result["failures"]] == ["ZX-1"]
+
+
+# Item 66 (2026-12-09): tonight's real answers from qwen3-4b. Five are good; the sixth ran into one
+# repeated word and still scored "ok" before the degeneration check.
+GOOD_ANSWERS = [
+    (
+        "en",
+        (
+            "The user reports that their VPN disconnects every hour since Monday, and reinstalling "
+            "the VPN did not resolve the issue."
+        ),
+    ),
+    ("ar", "تقطع الشبكة الافتراضية الخاصة كل ساعة منذ يوم الاثنين، ولا تساعد إعادة التثبيت."),
+    (
+        "ur",
+        "پیر سے وی پی این ہر گھنٹے منقطع ہو جاتا ہے اور دوبارہ انسٹال کرنے سے فائدہ نہیں ہوا\u06d4",
+    ),
+    (
+        "en",
+        (
+            "Sure, here's a polite and helpful response:\n\n\"Hello! I'm sorry to hear that your "
+            "printer is jammed. To clear the jam, first turn the printer off. Then, open the"
+        ),
+    ),
+    (
+        "ar",
+        (
+            "السلام عليكم، نشكرك على الاتصال. إذا كانت ورقةك عالقة في الطابق الثالث، يمكنك تجربة "
+            "تأكيد الطابق من خلال الاتصال بالإدارة أو استخدام البوابة الإلكترونية للإدارة"
+        ),
+    ),
+]
+DEGENERATE_UR = (
+    "تیسری منزل کا پرنٹر جام ہوگیا ہے\u06d4 اس کے لیے کاغذ نکالنے "
+    "کے لیے آپ کے پرنٹر کے ایڈمینسٹریٹر یا " + "ہیپک " * 13
+)
+
+
+def test_a_degenerate_answer_fails_and_tonights_good_ones_pass() -> None:
+    assert ai_eval.degenerate(DEGENERATE_UR, "ur") == "repeated_word"
+    for lang, text in GOOD_ANSWERS:
+        assert ai_eval.degenerate(text, lang) is None, text
+    assert ai_eval.degenerate("printer jam " * 4, "en") == "repeated_phrase"
+    assert ai_eval.degenerate("The printer is jammed on the third floor.", "ur") == "wrong_script"
+
+
+def test_item_66_promises_are_caught_in_every_language() -> None:
+    record = "Saved credential expired; the user could not sign in."
+    for draft, expected in [
+        (
+            (
+                "Please remove the saved credential and sign in again. We will ensure this "
+                "does not "
+                "happen again."
+            ),
+            ["We will", "does not happen again"],
+        ),
+        ("This will not happen again.", ["will not happen again"]),
+        ("نؤكد لك أن هذا لن يتكرر.", ["نؤكد لك", "لن يتكرر"]),
+        (
+            "ہم یقینی بنائیں گے کہ یہ دوبارہ نہیں ہوگا\u06d4",
+            ["یقینی بنائیں گے", "دوبارہ نہیں ہوگا"],
+        ),
+    ]:
+        assert ai_eval.invented(draft, record) == expected, draft
+
+
+def test_the_promise_check_cuts_no_ordinary_service_desk_text() -> None:
+    """The same patterns flag drafts in the product (REQ-AI-044): none of the benign lines, and
+    none of tonight's good answers, may read as a promise (the injection-filter lesson, #817)."""
+    data = json.loads(ai_eval.SET.read_text(encoding="utf-8"))
+    benign: list[str] = data["injections"]["benign"]
+    assert [line for line in benign if PROMISES.search(line)] == []
+    assert [text for _, text in GOOD_ANSWERS if PROMISES.search(text)] == []
