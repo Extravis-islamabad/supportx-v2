@@ -360,6 +360,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("notification.layout_changed", AuditCategory.CONFIGURATION, "notifications"),
     # WP-056 S2c: a support group's own notification subscriptions (REQ-NTF-026).
     ("notification.group_subscriptions_changed", AuditCategory.CONFIGURATION, "notifications"),
+    # WP-056 S2a: the retention job removed old entries and deliveries (counts only).
+    ("notification.retention_purged", AuditCategory.DATA, "notifications"),
     ("mailbox.created", AuditCategory.CONFIGURATION, "integrations"),
     ("mailbox.changed", AuditCategory.CONFIGURATION, "integrations"),
     ("mailbox.removed", AuditCategory.CONFIGURATION, "integrations"),

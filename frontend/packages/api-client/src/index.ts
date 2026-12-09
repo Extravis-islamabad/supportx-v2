@@ -851,6 +851,7 @@ export {
   useSlaTenantSettingsChange,
   useSlaReapply,
   useSlaReapplyJob,
+  useSlaReapplyCount,
   SLA_REAPPLY_CHANGED,
   type SlaReapplyJob,
   type SlaBreachReason,

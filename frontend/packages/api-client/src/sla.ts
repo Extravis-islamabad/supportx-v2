@@ -543,3 +543,22 @@ export function useSlaReapplyJob(id: string | undefined) {
     enabled: id !== undefined,
   });
 }
+
+/**
+ * How many open records a re-apply would move now (QA 12-08, F3): shown in the confirmation,
+ * fetched each time it opens (never a stale count), and nothing runs.
+ */
+export function useSlaReapplyCount(recordType: string, policyId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.sla.reapplyCount(recordType, policyId),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/sla/record-types/{record_type}/policies/{policy_id}/reapply-count', {
+          params: { path: { record_type: recordType, policy_id: policyId } },
+        }),
+      ),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}

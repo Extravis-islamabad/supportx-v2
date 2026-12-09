@@ -21,6 +21,7 @@ from app.modules.notifications.service import (
     licence_warnings,
     mail_summary,
     person_data,
+    retention,
 )
 from app.modules.notifications.service.admin import MANAGE
 from app.modules.notifications.service.engine import DISPATCH, waiting_schedule
@@ -52,7 +53,14 @@ module = ModuleSpec(
             60,
             waiting_schedule,
             when_read_only=Keep("D-201: mail already queued is delivered"),
-        )
+        ),
+        # WP-056 S2a: old entries and finished deliveries removed (REQ-NTF-003/028 AC3).
+        ScheduleSpec(
+            retention.PURPOSE,
+            86400,
+            retention.retention_schedule,
+            when_read_only=retention.WHEN_READ_ONLY,
+        ),
     ],
 )
 

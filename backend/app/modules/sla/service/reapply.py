@@ -46,25 +46,36 @@ OPEN_STATES = ("running", "paused", "breached")  # a clock still counting (or pa
 WHEN_READ_ONLY = Refuse(PausedCategory.QUEUED_JOBS)
 
 
+# The open records whose current application is an older version of the policy: what a job
+# re-applies, and what the confirmation counts (one selection for both).
+_STALE_WHERE = (
+    " FROM sla_applications a"
+    " WHERE a.current AND a.policy_id = :policy AND a.policy_version < :version"
+    " AND EXISTS (SELECT 1 FROM sla_targets t WHERE t.record_id = a.record_id"
+    " AND t.state = ANY(:states))"
+)
+# Fixed text only; every value is a bound parameter (`_stale_params`).
+_STALE_IDS = "SELECT a.record_id" + _STALE_WHERE + " ORDER BY a.applied_at, a.record_id"
+_STALE_COUNT = "SELECT count(*)" + _STALE_WHERE
+
+
+def _stale_params(policy: SlaPolicy) -> dict[str, object]:
+    return {"policy": policy.id, "version": policy.version, "states": list(OPEN_STATES)}
+
+
 async def stale_records(session: AsyncSession, policy: SlaPolicy) -> list[uuid.UUID]:
     """The open records whose current application is an older version of the policy."""
     rows = await session.execute(
-        text(
-            "SELECT a.record_id FROM sla_applications a"
-            " WHERE a.current AND a.policy_id = :policy AND a.policy_version < :version"
-            " AND EXISTS (SELECT 1 FROM sla_targets t WHERE t.record_id = a.record_id"
-            " AND t.state = ANY(:states))"
-            " ORDER BY a.applied_at, a.record_id"
-        ),
-        {"policy": policy.id, "version": policy.version, "states": list(OPEN_STATES)},
+        text(_STALE_IDS),
+        _stale_params(policy),
     )
     return [row.record_id for row in rows]
 
 
-async def start(
+async def _policy(
     session: AsyncSession, subject: Subject, code: str, policy_id: uuid.UUID
-) -> SlaReapplyJob:
-    """Queue the job for the open records on an older version (none: done at once, total 0)."""
+) -> SlaPolicy:
+    """The live policy of a record type that can be re-applied (needs `sla.manage`)."""
     require(subject, MANAGE)
     policy = await session.scalar(
         select(SlaPolicy).where(
@@ -76,6 +87,26 @@ async def start(
     rtype = record_type(code)
     if policy is None or rtype is None or rtype.reapply is None:
         raise NotFound(code="sla_policy_not_found")
+    return policy
+
+
+async def count(
+    session: AsyncSession, subject: Subject, code: str, policy_id: uuid.UUID
+) -> tuple[int, int]:
+    """(open records a re-apply would move now, the version they would move to): nothing runs.
+
+    Shown in the confirmation (QA 12-08, F3) so an admin sees how many records change first.
+    """
+    policy = await _policy(session, subject, code, policy_id)
+    found = await session.scalar(text(_STALE_COUNT), _stale_params(policy))
+    return int(found or 0), policy.version
+
+
+async def start(
+    session: AsyncSession, subject: Subject, code: str, policy_id: uuid.UUID
+) -> SlaReapplyJob:
+    """Queue the job for the open records on an older version (none: done at once, total 0)."""
+    policy = await _policy(session, subject, code, policy_id)
     records = await stale_records(session, policy)
     now = datetime.now(UTC)
     job = SlaReapplyJob(

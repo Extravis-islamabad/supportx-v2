@@ -5870,6 +5870,27 @@
         "type": "object"
       }
     },
+    "notifications.entries.purged": {
+      "1": {
+        "description": "The retention job removed a tenant's old entries and finished deliveries (WP-056 S2a).\n\nCounts only, no IDs (rule c): open notification centres refetch what they show.",
+        "properties": {
+          "deliveries": {
+            "title": "Deliveries",
+            "type": "integer"
+          },
+          "entries": {
+            "title": "Entries",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entries",
+          "deliveries"
+        ],
+        "title": "NotificationsPurged",
+        "type": "object"
+      }
+    },
     "notifications.group_subscriptions.changed": {
       "1": {
         "description": "A support group's notification subscriptions were saved (WP-056 S2c, REQ-NTF-026).\n\nThe group's ID only (rule c): its section on the group's page refetches what it shows.",

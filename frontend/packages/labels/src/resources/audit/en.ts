@@ -379,6 +379,8 @@ export const en = {
   'audit.action.notification.group_subscriptions_changed':
     "Changed a group's notification subscriptions",
   'audit.action.notification.layout_changed': 'Changed the notification header and footer',
+  'audit.action.notification.retention_purged':
+    'Removed old notifications and delivery log entries',
   'audit.action.notification.rule_changed': 'Changed a notification rule',
   'audit.action.notification.rule_reset': 'Reset a notification rule to the default',
   'audit.action.notification.template_changed': 'Changed a notification template',
@@ -791,6 +793,7 @@ export const en = {
   'audit.object.notification_layout': 'Notification header and footer',
   'audit.object.notification_rule': 'Notification rule',
   'audit.object.notification_template': 'Notification template',
+  'audit.object.notifications': 'Notifications',
   'audit.object.people_import': 'People import',
   'audit.object.person_erasure': 'Erasure',
   'audit.object.portal_settings': 'Portal settings',
@@ -1284,6 +1287,7 @@ export const en = {
   'event_type.monitoring_integrations.problem.handled': 'MonetX problem handled',
   'event_type.monitoring_integrations.topology_run.changed': 'Topology import moved on',
   'event_type.notifications.delivery.recorded': 'Notification delivery recorded',
+  'event_type.notifications.entries.purged': 'Old notifications removed',
   'event_type.notifications.group_subscriptions.changed':
     'Group notification subscriptions changed',
   'event_type.notifications.mail.not_sent_summary': 'E-mails given up: mail not set up',
