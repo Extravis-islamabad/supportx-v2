@@ -290,6 +290,32 @@ export const ar: LabelResource = {
   'measure.change.average_implementation_time': 'متوسط مدة التنفيذ',
   'measure.change.average_implementation_time.help':
     'متوسط المدة من البدء الفعلي إلى الانتهاء الفعلي للتنفيذ، للتغييرات التي لها الاثنان.',
+  'measure.change.average_time_in_acceptance_testing':
+    'متوسط الوقت في اختبار القبول (الزيارة الأولى)',
+  'measure.change.average_time_in_acceptance_testing.help':
+    'متوسط الوقت من أول دخول التغيير إلى اختبار القبول حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_cab_review':
+    'متوسط الوقت في مراجعة مجلس التغيير (الزيارة الأولى)',
+  'measure.change.average_time_in_cab_review.help':
+    'متوسط الوقت من أول دخول التغيير إلى مراجعة مجلس التغيير حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_closure': 'متوسط الوقت في الإغلاق (الزيارة الأولى)',
+  'measure.change.average_time_in_closure.help':
+    'متوسط الوقت من أول دخول التغيير إلى الإغلاق حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_deployment': 'متوسط الوقت في النشر (الزيارة الأولى)',
+  'measure.change.average_time_in_deployment.help':
+    'متوسط الوقت من أول دخول التغيير إلى النشر حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_implementation': 'متوسط الوقت في التنفيذ (الزيارة الأولى)',
+  'measure.change.average_time_in_implementation.help':
+    'متوسط الوقت من أول دخول التغيير إلى التنفيذ حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_planning': 'متوسط الوقت في التخطيط (الزيارة الأولى)',
+  'measure.change.average_time_in_planning.help':
+    'متوسط الوقت من أول دخول التغيير إلى التخطيط حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_review': 'متوسط الوقت في المراجعة (الزيارة الأولى)',
+  'measure.change.average_time_in_review.help':
+    'متوسط الوقت من أول دخول التغيير إلى المراجعة حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_submission': 'متوسط الوقت في التقديم (الزيارة الأولى)',
+  'measure.change.average_time_in_submission.help':
+    'متوسط الوقت من أول دخول التغيير إلى التقديم حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
   'measure.change.count': 'التغييرات',
   'measure.change.count.help': 'كل تغيير يطابق عوامل التصفية ويُسمح لك برؤيته.',
   'measure.change.emergency_share': 'نسبة الطارئة',
@@ -517,6 +543,14 @@ export const ar: LabelResource = {
   'report.changes_success_rate_by_type': 'معدل النجاح حسب نوع التغيير',
   'report.changes_success_rate_by_type.description':
     'معدل النجاح وعدد التغييرات المطلوبة في آخر 90 يومًا حسب نوع التغيير.',
+  'report.changes_time_in_stages_after_implementation':
+    'الوقت في المراحل بعد التنفيذ (الزيارة الأولى)',
+  'report.changes_time_in_stages_after_implementation.description':
+    'متوسط الزيارة الأولى لاختبار القبول والنشر والمراجعة والإغلاق، حسب نوع التغيير، آخر 90 يوماً.',
+  'report.changes_time_in_stages_to_implementation':
+    'الوقت في المراحل حتى التنفيذ (الزيارة الأولى)',
+  'report.changes_time_in_stages_to_implementation.description':
+    'متوسط الزيارة الأولى للتقديم والتخطيط ومراجعة مجلس التغيير والتنفيذ، حسب نوع التغيير، آخر 90 يوماً.',
   'report.cmdb_cis_by_type_and_state': 'عناصر التهيئة حسب النوع والحالة',
   'report.cmdb_cis_by_type_and_state.description': 'كل عنصر تهيئة يمكنك رؤيته حسب نوعه وحالته.',
   'report.cmdb_relationships_by_type': 'علاقات عناصر التهيئة',

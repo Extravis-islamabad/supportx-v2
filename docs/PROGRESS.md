@@ -1700,9 +1700,19 @@ it with no reload (rule c). Not built yet.
   - Change bulk cancel (one reason) and move to trash (REQ-CHG-101), on the change list's bulk
     bar.
   - add_child refuses any holding loop through lane C's `release_links.holds`.
-  - **Still open:** the "caused incidents" change report field and the `caused_by_change` link
-    kind (REQ-CHG-116) come once #396's type fields are on main.
-    The link kind's CHECK is already widened (0141), so that step needs no migration.
+  - **Built for R1 (2026-12-09, lane A, PR 2 of the R1 bundle):** "time per stage" (REQ-CHG-116):
+    each stage's first visit from the stage field's history, eight measures, and two built-in
+    reports.
+  - **Post-R1 (lane A; the coordinator, 2026-12-09):**
+    - "Changes that caused incidents" (REQ-CHG-116 = REQ-CHG-083 AC3). #396's type fields are on
+      main and the `caused_by_change` CHECK is widened (0141). What it still needs:
+      REQ-CHG-083's suggest/accept flow (nothing creates the links yet), and a grant migration so
+      `supportx_report` may read `work_item_links`.
+    - "Incidents linked per problem" as a report field (REQ-PRB-073): the same grant migration.
+    - REQ-CHG-082 AC3: the impact summary saved at CAB review (a new table). Also "add affected
+      services in one step" and sites in the change impact (both cmdb changes, lane B's code).
+    - REQ-CHG-116 "approval time per level" (approvals as a report entity: WP-061a/WP-063) and
+      "budget versus cost" (WP-054).
 - **S2 (0144; REQ-INC-040, -077, -078, -080, -082; #407):**
   - Checklists: typed or from the library, several per record. A tick records who and when.
     Unticked items are open work, completed by the system on close.
@@ -2125,6 +2135,15 @@ portal, S3 "still need help", S4 review and expiry reminders (0219, #684), S5 fe
 preview as a requester (#687), S7 CSV and Excel import (0220, #688), S8 print (#689). Log:
 progress-log/2026-12-03-wp-060-r1-done-lane-b.md. The rest of WP-060a/b stays after Release 1.
 
+- [x] **S1, visibility port for AI retrieval (lane B, 2026-12-02; no migration; lane C blocks):**
+  `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
+  workflow event's `version_id`; merged
+  (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
+- [x] **S7, article import CSV/XLSX (lane B, 2026-12-02; migration 0220; lane C blocks):**
+  fixed headers, dry run, sanitised HTML bodies, missing topics made, history with the file;
+  admin screen; merged (#688); the zip package is post-R1
+  (progress-log/2026-12-02-wp-060-s7-knowledge-import-lane-b.md).
+
 **Post-R1 (lane B):**
 - The record's knowledge card for requesters (#676, #681): `GET
   /knowledge/records/{type}/{id}/articles` still filters with the staff-only `visible`; use
@@ -2151,15 +2170,6 @@ engine API note. The three survey report sources stay with lane C (reports), on 
 
 ### [ ] WP-061b — Dashboards V1 (lane A from D-195, 2026-12-02; about 3 sessions in Release 1)
 Moved from lane C, after lane A's survey work. Lane C's dashboard notes come before the plan.
-
-- [~] **S1, visibility port for AI retrieval (lane B, 2026-12-02; no migration; lane C blocks):**
-  `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
-  workflow event's `version_id`; DB tests wait for a slot
-  (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
-- [~] **S7, article import CSV/XLSX (lane B, 2026-12-02; migration 0220; lane C blocks):**
-  fixed headers, dry run, sanitised HTML bodies, missing topics made, history with the file;
-  admin screen; DB tests wait for a slot; the zip package is post-R1
-  (progress-log/2026-12-02-wp-060-s7-knowledge-import-lane-b.md).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 

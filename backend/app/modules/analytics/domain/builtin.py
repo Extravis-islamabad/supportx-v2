@@ -626,6 +626,36 @@ BUILTIN_REPORTS += (
 )
 
 
+# REQ-CHG-116 "time per stage": the average first visit of each stage, by change type, over the
+# changes raised in the last 90 days; two reports, as one holds at most four measures.
+BUILTIN_REPORTS += (
+    _change(
+        "changes_time_in_stages_to_implementation",
+        filter=_CHANGE_90,
+        group_by=[{"field": "change_type"}],
+        measures=[
+            "average_time_in_submission",
+            "average_time_in_planning",
+            "average_time_in_cab_review",
+            "average_time_in_implementation",
+        ],
+        chart="table",
+    ),
+    _change(
+        "changes_time_in_stages_after_implementation",
+        filter=_CHANGE_90,
+        group_by=[{"field": "change_type"}],
+        measures=[
+            "average_time_in_acceptance_testing",
+            "average_time_in_deployment",
+            "average_time_in_review",
+            "average_time_in_closure",
+        ],
+        chart="table",
+    ),
+)
+
+
 BUILTIN: Mapping[str, BuiltinReport] = MappingProxyType({r.code: r for r in BUILTIN_REPORTS})
 BUILTIN_PREFIX = "builtin:"
 
