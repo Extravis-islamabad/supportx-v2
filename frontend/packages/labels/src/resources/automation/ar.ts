@@ -235,6 +235,7 @@ export const ar: LabelResource = {
     '{{name}} لم يعد نشطًا، فانتقل إلى المجموعة دون أن يُسند إلى أحد',
   'automation.why.unavailable.not_in_group':
     '{{name}} لم يعد في تلك المجموعة، فانتقل إليها دون أن يُسند إلى أحد',
+  'automation.why.with_considered': '{{line}} · من تمت دراستهم: {{who}}',
   'automation.workflow.approval_timeout': 'المهلة (بالساعات)',
   'automation.workflow.approval_timeout_help':
     'اتركه فارغًا للانتظار حتى يقرر أحدهم. مع تحديد مهلة، صِل فرع «انتهت المهلة».',

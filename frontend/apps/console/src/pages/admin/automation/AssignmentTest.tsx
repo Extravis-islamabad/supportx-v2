@@ -121,8 +121,10 @@ function TestResult({ result }: { result: AssignmentTest }) {
           t(`assignment_skipped.${result.assignment_skipped}`)
         ) : result.technician_id !== null ? (
           <bdi>{name(result.technician_id)}</bdi>
+        ) : result.assignment_reason !== null ? (
+          t(`assignment_reason.${result.assignment_reason}`)
         ) : (
-          t(`assignment_reason.${result.assignment_reason ?? 'no_members'}`)
+          '—'
         )}
       </Typography.Text>
       {result.rules_checked.length > 0 && (

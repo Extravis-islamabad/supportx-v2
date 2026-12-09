@@ -229,6 +229,7 @@ export const en = {
     '{{name}} is no longer active, so it went to the group with nobody on it',
   'automation.why.unavailable.not_in_group':
     '{{name}} is not in that group any more, so it went to the group with nobody on it',
+  'automation.why.with_considered': '{{line}} · Who was considered: {{who}}',
   'automation.workflow.approval_timeout': 'Timeout (hours)',
   'automation.workflow.approval_timeout_help':
     'Leave empty to wait until someone decides. With a timeout, connect its Timed out branch.',

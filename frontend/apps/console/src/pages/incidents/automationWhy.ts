@@ -74,7 +74,7 @@ export function useAutomationWhy(): (
               `${people[c.user_id]?.display_name ?? t('automation.someone')} (${t(`assignment_candidate.${c.outcome}`)})`,
           ),
         );
-        return `${line} · ${t('automation.why.considered')}: ${who}`;
+        return t('automation.why.with_considered', { line, who });
       }
       case 'matrix':
         return t('automation.why.matrix');

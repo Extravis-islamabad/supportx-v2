@@ -150,3 +150,31 @@ async def test_req_asg_015_the_test_is_for_automation_admins_and_checks_its_inpu
     assert problem(refused)[0] == 403
     unknown = await _test(world, a, a.admin, nonsense="x")
     assert problem(unknown)[0] == 422
+
+
+async def test_d204_loads_compared_are_for_automation_admins_only(world: World) -> None:
+    """REQ-ASG-004 AC3's loads are per-technician work figures (D-204): admins only; the method
+    stays visible to every reader of the record (the coordinator, 2026-12-09)."""
+    a = world.a
+    await switch_on(world, a, a.gb, method="load_balancing")
+    made = await world.create(a, a.admin, group_id=str(a.gb))
+
+    def assigned(view: dict[str, Any]) -> dict[str, Any]:
+        return dict(
+            next(
+                e["automation"]
+                for e in view["items"]
+                if (e.get("automation") or {}).get("kind") == "auto_assign"
+            )
+        )
+
+    path = f"/incidents/{made['id']}/history"
+    admin = assigned((await world.call("GET", path, a, a.admin)).json())
+    assert set(admin["loads"]) == {str(a.tech_b), str(a.tech_c)}
+    viewer = assigned((await world.call("GET", path, a, a.tech_c)).json())
+    assert viewer["method"] == "load_balancing"
+    assert "loads" not in viewer
+    for path in (f"/incidents/{made['id']}/automation", f"/automation/runs?record_id={made['id']}"):
+        seen = await world.call("GET", path, a, a.tech_c)
+        if seen.status_code == 200:
+            assert not any("loads" in r["detail"] for r in seen.json())

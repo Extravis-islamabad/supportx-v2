@@ -352,7 +352,7 @@ class AssignmentResult:
 
 
 # REQ-ASG-015: who auto-assignment considered, shown to automation admins only (the coordinator).
-WHO_CONSIDERED = frozenset({"candidates", "load_cap"})
+WHO_CONSIDERED = frozenset({"candidates", "load_cap", "loads"})
 
 
 def shown_detail(detail: Mapping[str, Any], *, considered: bool) -> dict[str, Any]:
