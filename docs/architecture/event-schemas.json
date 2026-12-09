@@ -5870,6 +5870,23 @@
         "type": "object"
       }
     },
+    "notifications.group_subscriptions.changed": {
+      "1": {
+        "description": "A support group's notification subscriptions were saved (WP-056 S2c, REQ-NTF-026).\n\nThe group's ID only (rule c): its section on the group's page refetches what it shows.",
+        "properties": {
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id"
+        ],
+        "title": "GroupSubscriptionsChanged",
+        "type": "object"
+      }
+    },
     "notifications.mail.not_sent_summary": {
       "1": {
         "description": "One run gave up on e-mails that waited 7 days for outgoing mail to be set up (D-157).\n\nOne per run and tenant, whatever the count: the people who set mail up hear it once, in the\napp (the summary is no e-mail: there is no mail to send it with). Counts and a time only.",

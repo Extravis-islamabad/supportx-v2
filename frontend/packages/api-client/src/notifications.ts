@@ -350,3 +350,49 @@ export function useSaveNotificationLayout() {
     onSuccess: changed,
   });
 }
+
+// WP-056 S2c (REQ-NTF-026): a support group's own notification subscriptions.
+export type NotificationGroupSubscriptions =
+  components['schemas']['NotificationGroupSubscriptionsOut'];
+export type NotificationGroupEvent = components['schemas']['NotificationGroupEventOut'];
+export const GROUP_SUBSCRIPTIONS_CHANGED = 'notifications.group_subscriptions_changed';
+
+/** Every group event, the group's choice, and which the organisation turned off (AC2). */
+export function useGroupSubscriptions(groupId: string) {
+  return useQuery({
+    queryKey: queryKeys.notifications.groupSubscriptions(groupId),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/notifications/groups/{group_id}/subscriptions', {
+          params: { path: { group_id: groupId } },
+        }),
+      ),
+    retry: false, // 403: the section hides itself (lane B)
+  });
+}
+
+/** Save the group's choices (If-Match: the version read, 0 before the first save). */
+export function useSaveGroupSubscriptions() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      groupId,
+      events,
+      version,
+    }: {
+      groupId: string;
+      events: Record<string, 'members' | 'head' | null>;
+      version: number;
+    }) =>
+      call(
+        api.PUT('/api/v1/notifications/groups/{group_id}/subscriptions', {
+          params: { path: { group_id: groupId }, header: ifMatch(version) },
+          body: { events },
+        }),
+      ),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(queryKeys.notifications.groupSubscriptions(saved.group_id), saved);
+    },
+  });
+}

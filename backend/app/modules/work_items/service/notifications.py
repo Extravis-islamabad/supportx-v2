@@ -53,6 +53,7 @@ from app.modules.work_items.events import (
     WorkItemMajorChanged,
     WorkItemSourceRecovered,
     WorkItemStatusChanged,
+    WorkItemUpdated,
     WorkItemWorkflowNotice,
 )
 from app.modules.work_items.infra.models import (
@@ -70,6 +71,7 @@ from app.modules.work_items.service.realtime import RECORD_KIND
 from app.modules.work_items.service.requester_names import requester_name_for
 from app.shared.action_links import LinkRequest
 from app.shared.events import EventEnvelope, record_event
+from app.shared.history import changes_since
 from app.shared.notifications.ports import (
     EventDefault,
     LabelRef,
@@ -113,8 +115,15 @@ _STATUS_EVENTS: Mapping[str, str] = {
 }
 # Events that say which work item type they are about.
 _TYPED = frozenset(
-    {WorkItemCreated.event_type, WorkItemAssigned.event_type, WorkItemStatusChanged.event_type}
+    {
+        WorkItemCreated.event_type,
+        WorkItemAssigned.event_type,
+        WorkItemStatusChanged.event_type,
+        WorkItemUpdated.event_type,
+    }
 )
+UPDATED_IN_GROUP = "incident.updated_in_group"
+HISTORY_RECORD_TYPE = "work_item"  # how work items are kept in the shared field history
 _QUIET_ACTIONS = frozenset({WorkItemAction.ASSIGN, WorkItemAction.UNASSIGN})
 
 _CONVERSATION = (
@@ -141,6 +150,13 @@ EVENTS: tuple[NotificationEvent, ...] = (
     NotificationEvent(
         "incident.created_in_group",
         NotificationCategory.CREATED,
+        EventDefault(enabled=False, recipients=("group",)),
+    ),
+    # WP-056 S2c (REQ-NTF-026): a change with a history entry, for groups that subscribe to it
+    # (off by default: every update reaches the whole audience; coordinator).
+    NotificationEvent(
+        UPDATED_IN_GROUP,
+        NotificationCategory.FOLLOWING,
         EventDefault(enabled=False, recipients=("group",)),
     ),
     NotificationEvent(
@@ -324,6 +340,20 @@ def record_link(record: WorkItem) -> str:
     """The record's console link, by its type (lane B: never /incidents for a request)."""
     code = WorkItemTypeCode(record.type)
     return f"/{_CONSOLE_PATHS.get(code.value, TYPES[code].path)}/{record.id}"
+
+
+async def saved_with_history(
+    session: AsyncSession, record: WorkItem, envelope: EventEnvelope
+) -> bool:
+    """Whether the save this event reports left a history entry (WP-056 S2c, coordinator).
+
+    "Updated in group" counts what people see changed, never a system field or a version bump.
+    """
+    version = envelope.aggregate_version
+    if version is None:
+        return False
+    found = await changes_since(session, HISTORY_RECORD_TYPE, record.id, version - 1)
+    return bool(found.fields)
 
 
 async def record_values(
@@ -582,6 +612,7 @@ class IncidentNotifications:
     conditions = ("priority", "status_category", "channel")
     event_types = (
         WorkItemCreated.event_type,
+        WorkItemUpdated.event_type,
         WorkItemAssigned.event_type,
         WorkItemConversationAdded.event_type,
         WorkItemStatusChanged.event_type,
@@ -593,7 +624,7 @@ class IncidentNotifications:
         *_SLA_EVENTS,
     )
 
-    def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:  # noqa: C901, PLR0911 - one return per event family, flat
+    def events_for(self, envelope: EventEnvelope) -> tuple[str, ...]:  # noqa: C901, PLR0911, PLR0912 - one branch per event family, flat
         """Notification events of one committed work item event (incidents only)."""
         payload = envelope.payload
         kind = envelope.event_type
@@ -621,6 +652,8 @@ class IncidentNotifications:
             return ("incident.created", "incident.created_in_group", *assigned)
         if kind == WorkItemAssigned.event_type:
             return ("incident.assigned",) if payload.get("technician_id") else ()
+        if kind == WorkItemUpdated.event_type:  # `context` keeps only saves with history
+            return (UPDATED_IN_GROUP,)
         if kind == WorkItemStatusChanged.event_type:
             action = payload["action"]
             quiet = action in _QUIET_ACTIONS
@@ -676,6 +709,10 @@ class IncidentNotifications:
         ):
             # A reply by the requester (portal, e-mail) tells the assignee instead.
             event_code = "incident.requester_replied"
+        if event_code == UPDATED_IN_GROUP and not await saved_with_history(
+            session, record, envelope
+        ):
+            return None  # a system field or a version bump only: nothing a person changed
         relatives = await _relatives(session, record, event_code, envelope)
         if relatives is None:
             return None
@@ -726,6 +763,7 @@ class IncidentNotifications:
             urgent=record.priority == "p1" or envelope.event_type in _SLA_EVENTS,
             event_code=event_code,
             entry_id=uuid.UUID(str(payload["entry_id"])) if "entry_id" in payload else None,
+            group_id=record.group_id,
         )
 
     async def delivery_changed(  # noqa: PLR0913 - the port's fields, explicit

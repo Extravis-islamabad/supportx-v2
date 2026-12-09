@@ -33,6 +33,18 @@ export const ur: LabelResource = {
   'event_delivery.stalled.title': 'واقعات کی ترسیل رکی ہوئی ہے',
   'event_delivery_state.ok': 'ترسیل جاری',
   'event_delivery_state.stalled': 'رکی ہوئی',
+  'group_notifications.audience.head': 'صرف گروپ کا سربراہ',
+  'group_notifications.audience.members': 'تمام اراکین',
+  'group_notifications.audience.off': 'بند',
+  'group_notifications.help':
+    'اس گروپ کو اس کے اپنے ریکارڈز کی خبر دیں۔ یہ کسی اور ترتیب کے بغیر خود کام کرتی ہیں۔',
+  'group_notifications.save': 'اطلاعات محفوظ کریں',
+  'group_notifications.saved': 'گروپ کی اطلاعات محفوظ ہو گئیں۔',
+  'group_notifications.title': 'اطلاعات',
+  'group_notifications.turned_off':
+    'اطلاعی قواعد میں پوری تنظیم کے لیے بند کیا گیا، اس لیے اس گروپ کے لیے بھی بند ہے۔',
+  'group_notifications.updated_warning':
+    'ہر اپ ڈیٹ آپ کے منتخب پورے حلقے کو بتاتی ہے (دس منٹ میں کئی ترامیم پر ایک پیغام جاتا ہے)۔',
   'notice.custom_field.seal_opening': 'قدروں کو کھولنا',
   'notice.custom_field.seal_sealing': 'قدروں کی مہر بندی',
   'notice.sign_in_secret.days_1': 'ایک دن کے اندر ختم ہو جائے گی',
@@ -159,6 +171,7 @@ export const ur: LabelResource = {
   'notification_event.incident.sla_warning': 'ایس ایل اے کی انتباہی حد آ گئی',
   'notification_event.incident.source_recovered': 'مانیٹرنگ کا ذریعہ بحال، واقعہ کھلا رہا',
   'notification_event.incident.status_changed': 'حالت بدلی',
+  'notification_event.incident.updated_in_group': 'گروپ میں واقعہ اپ ڈیٹ ہوا',
   'notification_event.incident.workflow_notice': 'ورک فلو کا پیغام',
   'notification_event.kb_article.approved': 'مضمون منظور ہوا',
   'notification_event.kb_article.expiry_soon': 'مضمون کی میعاد جلد ختم ہو رہی ہے',
@@ -187,6 +200,7 @@ export const ur: LabelResource = {
   'notification_event.problem.resolved': 'مسئلہ حل ہوا',
   'notification_event.problem.target_breached': 'مسئلے کی ہدف تاریخ گزر گئی',
   'notification_event.problem.target_warning': 'مسئلے کی ہدف تاریخ قریب',
+  'notification_event.problem.updated_in_group': 'گروپ میں مسئلہ اپ ڈیٹ ہوا',
   'notification_event.problem_repeat.detected': 'بار بار واقعات ملے',
   'notification_event.release.public_reply': 'درخواست گزار کو جواب',
   'notification_event.reminder.due': 'آپ کی یاد دہانی',
@@ -235,6 +249,7 @@ export const ur: LabelResource = {
   'notification_preferences.locked': 'آپ کی تنظیم کی طرف سے لازمی: اسے بند نہیں کیا جا سکتا۔',
   'notification_preferences.saved': 'ترجیحات محفوظ ہو گئیں۔',
   'notification_preferences.title': 'اطلاعات',
+  'notification_reason.coalesced': 'چند منٹ پہلے اس ریکارڈ کی اپ ڈیٹ بتائی جا چکی',
   'notification_reason.do_not_disturb': 'پریشان نہ کریں آن تھا',
   'notification_reason.gave_up': 'کئی کوششوں کے بعد ترسیل روک دی گئی',
   'notification_reason.mail_refused': 'میل سرور نے پیغام مسترد کر دیا',
@@ -263,6 +278,7 @@ export const ur: LabelResource = {
   'notification_recipient.followers': 'فالوورز',
   'notification_recipient.group': 'گروپ کے اراکین',
   'notification_recipient.group_head': 'گروپ لیڈ اور شعبے کا سربراہ',
+  'notification_recipient.group_subscription': 'گروپ کی اپنی سبسکرپشن',
   'notification_recipient.holder': 'جس کے پاس یہ ہے',
   'notification_recipient.implementer': 'نافذ کنندہ',
   'notification_recipient.licence_admins': 'لائسنس سنبھالنے والے افراد',
@@ -690,6 +706,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }} اب {{ record.status }} ہے',
   'notification_template.incident.status_changed.subject':
     '{{ record.display_id }} اب {{ record.status }} ہے: {{ record.title }}',
+  'notification_template.incident.updated_in_group.body':
+    'السلام علیکم {{ recipient.name }}،\n\nآپ کے گروپ میں {{ record.display_id }} "{{ record.title }}" اپ ڈیٹ ہوا۔\n\nحالت: {{ record.status }}\nترجیح: {{ record.priority }}',
+  'notification_template.incident.updated_in_group.in_app':
+    'آپ کے گروپ میں اپ ڈیٹ: {{ record.display_id }} {{ record.title }}',
+  'notification_template.incident.updated_in_group.subject':
+    'آپ کے گروپ میں اپ ڈیٹ: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.workflow_notice.body': '{{ notice.body }}',
   'notification_template.incident.workflow_notice.in_app': '{{ notice.subject }}',
   'notification_template.incident.workflow_notice.subject': '{{ notice.subject }}',
@@ -841,6 +863,12 @@ export const ur: LabelResource = {
     '{{ record.display_id }}: ہدف تاریخ قریب ہے',
   'notification_template.problem.target_warning.subject':
     'جلد واجب: {{ record.display_id }} {{ record.title }}',
+  'notification_template.problem.updated_in_group.body':
+    'السلام علیکم {{ recipient.name }}،\n\nآپ کے گروپ میں {{ record.display_id }} "{{ record.title }}" اپ ڈیٹ ہوا۔\n\nحالت: {{ record.status }}',
+  'notification_template.problem.updated_in_group.in_app':
+    'آپ کے گروپ میں اپ ڈیٹ: {{ record.display_id }} {{ record.title }}',
+  'notification_template.problem.updated_in_group.subject':
+    'آپ کے گروپ میں اپ ڈیٹ: {{ record.display_id }} {{ record.title }}',
   'notification_template.problem_repeat.detected.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ incident.count }} واقعات "{{ rule.name }}" سے ملتے ہیں ({{ category.name }}، {{ site.name }})۔ انہیں دیکھیں اور اگر ان کی وجہ ایک ہو تو مسئلہ بنائیں۔',
   'notification_template.problem_repeat.detected.in_app':

@@ -31,6 +31,18 @@ export const en = {
   'event_delivery.stalled.title': 'Event delivery is stalled',
   'event_delivery_state.ok': 'Delivering',
   'event_delivery_state.stalled': 'Stalled',
+  'group_notifications.audience.head': "Only the group's head",
+  'group_notifications.audience.members': 'All members',
+  'group_notifications.audience.off': 'Off',
+  'group_notifications.help':
+    'Tell this group about its own records. These work on their own, with no other setting.',
+  'group_notifications.save': 'Save notifications',
+  'group_notifications.saved': 'Group notifications saved.',
+  'group_notifications.title': 'Notifications',
+  'group_notifications.turned_off':
+    'Turned off for the whole organisation in Notification rules, so it is off for this group too.',
+  'group_notifications.updated_warning':
+    'Every update notifies the whole audience you choose (a burst of edits within ten minutes sends one message).',
   'notice.custom_field.seal_opening': 'Opening values',
   'notice.custom_field.seal_sealing': 'Sealing values',
   'notice.sign_in_secret.days_1': 'runs out within a day',
@@ -156,6 +168,7 @@ export const en = {
   'notification_event.incident.sla_warning': 'SLA warning point reached',
   'notification_event.incident.source_recovered': 'Monitoring source recovered, incident kept open',
   'notification_event.incident.status_changed': 'Status changed',
+  'notification_event.incident.updated_in_group': 'Incident in a group updated',
   'notification_event.incident.workflow_notice': 'A workflow’s message',
   'notification_event.kb_article.approved': 'Article approved',
   'notification_event.kb_article.expiry_soon': 'Article expiring soon',
@@ -182,6 +195,7 @@ export const en = {
   'notification_event.problem.resolved': 'Problem solved',
   'notification_event.problem.target_breached': 'Problem target date passed',
   'notification_event.problem.target_warning': 'Problem target date close',
+  'notification_event.problem.updated_in_group': 'Problem in a group updated',
   'notification_event.problem_repeat.detected': 'Repeated incidents found',
   'notification_event.release.public_reply': 'Reply to the requester',
   'notification_event.reminder.due': 'Your reminder',
@@ -229,6 +243,7 @@ export const en = {
   'notification_preferences.locked': 'Required by your organisation: it cannot be switched off.',
   'notification_preferences.saved': 'Preferences saved.',
   'notification_preferences.title': 'Notifications',
+  'notification_reason.coalesced': 'Told of an update to this record a few minutes ago',
   'notification_reason.do_not_disturb': 'Do not disturb was on',
   'notification_reason.gave_up': 'Delivery gave up after several tries',
   'notification_reason.mail_refused': 'The mail server refused the message',
@@ -257,6 +272,7 @@ export const en = {
   'notification_recipient.followers': 'Followers',
   'notification_recipient.group': 'Group members',
   'notification_recipient.group_head': 'Group lead and department head',
+  'notification_recipient.group_subscription': "The group's own subscription",
   'notification_recipient.holder': 'The person who holds it',
   'notification_recipient.implementer': 'Implementer',
   'notification_recipient.licence_admins': 'People who manage the licence',
@@ -685,6 +701,12 @@ export const en = {
     '{{ record.display_id }} is now {{ record.status }}',
   'notification_template.incident.status_changed.subject':
     '{{ record.display_id }} is now {{ record.status }}: {{ record.title }}',
+  'notification_template.incident.updated_in_group.body':
+    'Hello {{ recipient.name }},\n\n{{ record.display_id }} "{{ record.title }}" in your group was updated.\n\nStatus: {{ record.status }}\nPriority: {{ record.priority }}',
+  'notification_template.incident.updated_in_group.in_app':
+    'Updated in your group: {{ record.display_id }} {{ record.title }}',
+  'notification_template.incident.updated_in_group.subject':
+    'Updated in your group: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.workflow_notice.body': '{{ notice.body }}',
   'notification_template.incident.workflow_notice.in_app': '{{ notice.subject }}',
   'notification_template.incident.workflow_notice.subject': '{{ notice.subject }}',
@@ -836,6 +858,12 @@ export const en = {
     '{{ record.display_id }}: the target date is close',
   'notification_template.problem.target_warning.subject':
     'Due soon: {{ record.display_id }} {{ record.title }}',
+  'notification_template.problem.updated_in_group.body':
+    'Hello {{ recipient.name }},\n\n{{ record.display_id }} "{{ record.title }}" in your group was updated.\n\nStatus: {{ record.status }}',
+  'notification_template.problem.updated_in_group.in_app':
+    'Updated in your group: {{ record.display_id }} {{ record.title }}',
+  'notification_template.problem.updated_in_group.subject':
+    'Updated in your group: {{ record.display_id }} {{ record.title }}',
   'notification_template.problem_repeat.detected.body':
     'Hello {{ recipient.name }},\n\n{{ incident.count }} incidents match "{{ rule.name }}" ({{ category.name }}, {{ site.name }}). Look at them and create a problem if they share a cause.',
   'notification_template.problem_repeat.detected.in_app':

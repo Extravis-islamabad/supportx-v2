@@ -33,6 +33,18 @@ export const ar: LabelResource = {
   'event_delivery.stalled.title': 'توقف تسليم الأحداث',
   'event_delivery_state.ok': 'يجري التسليم',
   'event_delivery_state.stalled': 'متوقف',
+  'group_notifications.audience.head': 'مسؤول المجموعة فقط',
+  'group_notifications.audience.members': 'كل الأعضاء',
+  'group_notifications.audience.off': 'متوقف',
+  'group_notifications.help':
+    'أبلغ هذه المجموعة بسجلاتها. تعمل هذه الإعدادات وحدها دون أي إعداد آخر.',
+  'group_notifications.save': 'احفظ الإشعارات',
+  'group_notifications.saved': 'حُفظت إشعارات المجموعة.',
+  'group_notifications.title': 'الإشعارات',
+  'group_notifications.turned_off':
+    'أُوقف للمؤسسة كلها في قواعد الإشعارات، لذا هو متوقف لهذه المجموعة أيضاً.',
+  'group_notifications.updated_warning':
+    'كل تحديث يُبلغ الجمهور الذي تختاره كاملاً (عدة تعديلات خلال عشر دقائق ترسل رسالة واحدة).',
   'notice.custom_field.seal_opening': 'فتح القيم',
   'notice.custom_field.seal_sealing': 'ختم القيم',
   'notice.sign_in_secret.days_1': 'تنتهي خلال يوم',
@@ -165,6 +177,7 @@ export const ar: LabelResource = {
   'notification_event.incident.sla_warning': 'بلوغ نقطة تحذير اتفاقية مستوى الخدمة',
   'notification_event.incident.source_recovered': 'تعافى مصدر المراقبة وبقي الحادث مفتوحًا',
   'notification_event.incident.status_changed': 'تغيّرت الحالة',
+  'notification_event.incident.updated_in_group': 'تحديث حادثة في مجموعة',
   'notification_event.incident.workflow_notice': 'رسالة من سير عمل',
   'notification_event.kb_article.approved': 'اعتُمدت المقالة',
   'notification_event.kb_article.expiry_soon': 'اقتراب انتهاء صلاحية المقالة',
@@ -192,6 +205,7 @@ export const ar: LabelResource = {
   'notification_event.problem.resolved': 'حُلّت مشكلة',
   'notification_event.problem.target_breached': 'تجاوزت مشكلة موعدها المستهدف',
   'notification_event.problem.target_warning': 'اقترب الموعد المستهدف لمشكلة',
+  'notification_event.problem.updated_in_group': 'تحديث مشكلة في مجموعة',
   'notification_event.problem_repeat.detected': 'وُجدت حوادث متكررة',
   'notification_event.release.public_reply': 'رد على مقدم الطلب',
   'notification_event.reminder.due': 'تذكيرك',
@@ -237,6 +251,7 @@ export const ar: LabelResource = {
   'notification_preferences.locked': 'تُلزمك به مؤسستك: لا يمكن إيقافه.',
   'notification_preferences.saved': 'حُفظت التفضيلات.',
   'notification_preferences.title': 'الإشعارات',
+  'notification_reason.coalesced': 'أُبلغ بتحديث لهذا السجل قبل دقائق',
   'notification_reason.do_not_disturb': 'كان وضع عدم الإزعاج مفعّلًا',
   'notification_reason.gave_up': 'توقف الإرسال بعد عدة محاولات',
   'notification_reason.mail_refused': 'رفض خادم البريد الرسالة',
@@ -265,6 +280,7 @@ export const ar: LabelResource = {
   'notification_recipient.followers': 'المتابعون',
   'notification_recipient.group': 'أعضاء المجموعة',
   'notification_recipient.group_head': 'قائد المجموعة ورئيس القسم',
+  'notification_recipient.group_subscription': 'اشتراك المجموعة نفسها',
   'notification_recipient.holder': 'الشخص الذي يحمله',
   'notification_recipient.implementer': 'المنفِّذ',
   'notification_recipient.licence_admins': 'من يديرون الترخيص',
@@ -690,6 +706,12 @@ export const ar: LabelResource = {
     'أصبح {{ record.display_id }} الآن {{ record.status }}',
   'notification_template.incident.status_changed.subject':
     'أصبح {{ record.display_id }} الآن {{ record.status }}: {{ record.title }}',
+  'notification_template.incident.updated_in_group.body':
+    'مرحباً {{ recipient.name }}،\n\nتم تحديث {{ record.display_id }} "{{ record.title }}" في مجموعتك.\n\nالحالة: {{ record.status }}\nالأولوية: {{ record.priority }}',
+  'notification_template.incident.updated_in_group.in_app':
+    'تحديث في مجموعتك: {{ record.display_id }} {{ record.title }}',
+  'notification_template.incident.updated_in_group.subject':
+    'تحديث في مجموعتك: {{ record.display_id }} {{ record.title }}',
   'notification_template.incident.workflow_notice.body': '{{ notice.body }}',
   'notification_template.incident.workflow_notice.in_app': '{{ notice.subject }}',
   'notification_template.incident.workflow_notice.subject': '{{ notice.subject }}',
@@ -841,6 +863,12 @@ export const ar: LabelResource = {
     '{{ record.display_id }}: اقترب الموعد المستهدف',
   'notification_template.problem.target_warning.subject':
     'مستحقة قريبًا: {{ record.display_id }} {{ record.title }}',
+  'notification_template.problem.updated_in_group.body':
+    'مرحباً {{ recipient.name }}،\n\nتم تحديث {{ record.display_id }} "{{ record.title }}" في مجموعتك.\n\nالحالة: {{ record.status }}',
+  'notification_template.problem.updated_in_group.in_app':
+    'تحديث في مجموعتك: {{ record.display_id }} {{ record.title }}',
+  'notification_template.problem.updated_in_group.subject':
+    'تحديث في مجموعتك: {{ record.display_id }} {{ record.title }}',
   'notification_template.problem_repeat.detected.body':
     'مرحبًا {{ recipient.name }}،\n\n{{ incident.count }} حوادث تطابق «{{ rule.name }}» ({{ category.name }}، {{ site.name }}). راجعها وأنشئ مشكلة إن كان لها سبب واحد.',
   'notification_template.problem_repeat.detected.in_app':

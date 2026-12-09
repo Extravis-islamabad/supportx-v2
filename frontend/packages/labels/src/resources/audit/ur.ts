@@ -373,6 +373,7 @@ export const ur: LabelResource = {
   'audit.action.monitoring.policy_removed': 'MonetX مسئلہ پالیسی ہٹائی',
   'audit.action.monitoring.topology_requested': 'ٹوپولوجی درآمد کی درخواست کی',
   'audit.action.monitoring.webhook_secret_rotated': 'MonetX ویب ہُک کا نیا راز بنایا',
+  'audit.action.notification.group_subscriptions_changed': 'گروپ کی اطلاعاتی سبسکرپشنز بدلیں',
   'audit.action.notification.layout_changed': 'اطلاعات کا ہیڈر اور فوٹر بدلا',
   'audit.action.notification.rule_changed': 'اطلاع کا قاعدہ تبدیل کیا',
   'audit.action.notification.rule_reset': 'اطلاع کا قاعدہ پہلے سے طے شدہ پر واپس کیا',
@@ -1282,6 +1283,7 @@ export const ur: LabelResource = {
   'event_type.monitoring_integrations.problem.handled': 'MonetX مسئلہ نمٹایا گیا',
   'event_type.monitoring_integrations.topology_run.changed': 'ٹوپولوجی درآمد آگے بڑھی',
   'event_type.notifications.delivery.recorded': 'اطلاع کی ترسیل درج ہوئی',
+  'event_type.notifications.group_subscriptions.changed': 'گروپ کی اطلاعاتی سبسکرپشنز بدل گئیں',
   'event_type.notifications.mail.not_sent_summary': 'ای میلز چھوڑ دی گئیں: میل سیٹ اپ نہیں',
   // WP-023 notifications
   'event_type.notifications.notification.created': 'اطلاع بنائی گئی',

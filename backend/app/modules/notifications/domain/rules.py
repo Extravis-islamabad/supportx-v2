@@ -35,6 +35,9 @@ class SuppressedReason(StrEnum):
     DO_NOT_DISTURB = "do_not_disturb"
     NO_ADDRESS = "no_address"  # inactive person, or no e-mail address
     MAIL_REFUSED = "mail_refused"  # the mail foundation refused the message (bad address…)
+    # WP-056 S2c (lane B): told of this record's group updates a moment ago; one message for a
+    # burst of edits, not one per edit.
+    COALESCED = "coalesced"
 
 
 class ConditionOperator(StrEnum):

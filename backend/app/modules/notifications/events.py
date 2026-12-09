@@ -75,6 +75,19 @@ class TemplateChanged(DomainEvent):
     change: str  # saved, restored, reset
 
 
+class GroupSubscriptionsChanged(DomainEvent):
+    """A support group's notification subscriptions were saved (WP-056 S2c, REQ-NTF-026).
+
+    The group's ID only (rule c): its section on the group's page refetches what it shows.
+    """
+
+    event_type: ClassVar[str] = "notifications.group_subscriptions.changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "notification_group_subscription"
+
+    group_id: uuid.UUID
+
+
 class PreferencesChanged(DomainEvent):
     """A person changed their notification preferences (every device applies them at once)."""
 
@@ -107,6 +120,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     DeliveryRecorded,
     RuleChanged,
     TemplateChanged,
+    GroupSubscriptionsChanged,
     PreferencesChanged,
     MailNotSentSummary,
 )

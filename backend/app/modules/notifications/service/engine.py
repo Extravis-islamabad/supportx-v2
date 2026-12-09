@@ -76,7 +76,7 @@ from app.modules.notifications.infra.models import (
     NotificationPreference,
     NotificationRule,
 )
-from app.modules.notifications.service import mail_summary
+from app.modules.notifications.service import group_subscriptions, mail_summary
 from app.modules.notifications.service import templates as tenant_templates
 from app.modules.organization import email_branding, site_defaults, users_in_groups
 from app.shared import action_links
@@ -329,6 +329,52 @@ def _render_or_shipped(
         if not own:
             raise
         return render(*shipped, values), True
+
+
+COALESCE_WINDOW = timedelta(minutes=10)
+_TOLD = (DeliveryState.QUEUED.value, DeliveryState.WAITING.value, DeliveryState.SENT.value)
+
+
+async def _told_recently(
+    session: AsyncSession,
+    code: str,
+    record_id: uuid.UUID,
+    user_id: uuid.UUID,
+    channel: NotificationChannel,
+) -> bool:
+    """A group update this person was told of a moment ago (WP-056 S2c, lane B's notes).
+
+    Only "updated in group" events: ten quick edits send one message, not ten, to the audience.
+    """
+    if not code.endswith(".updated_in_group"):
+        return False
+    found = await session.scalar(
+        select(NotificationDelivery.id)
+        .where(
+            NotificationDelivery.event_code == code,
+            NotificationDelivery.record_id == record_id,
+            NotificationDelivery.user_id == user_id,
+            NotificationDelivery.channel == channel.value,
+            NotificationDelivery.state.in_(_TOLD),
+            NotificationDelivery.created_at > datetime.now(UTC) - COALESCE_WINDOW,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
+def _with_subscribers(
+    people: list[Recipient], subscribed: list[Recipient], left_out: uuid.UUID | None
+) -> list[Recipient]:
+    """The rule's people plus a group's subscribers, once each, never the actor (REQ-NTF-009)."""
+    reached = {p.user_id: p for p in people}
+    for extra in subscribed:
+        if extra.user_id == left_out:
+            continue
+        known = reached.get(extra.user_id)
+        reasons = (*known.reasons, *extra.reasons) if known is not None else extra.reasons
+        reached[extra.user_id] = Recipient(extra.user_id, reasons)
+    return list(reached.values())
 
 
 def compose(  # noqa: PLR0913 - the event, the record, the person and their reading of it
@@ -859,7 +905,7 @@ def _language(person: NotifiablePerson, site: str | None) -> Language:
     return site if site in LANGUAGES else "en"
 
 
-async def notify(  # noqa: C901, PLR0913, PLR0915 - the pipeline of one event, in order
+async def notify(  # noqa: C901, PLR0912, PLR0913, PLR0915 - the pipeline of one event, in order
     session: AsyncSession,
     settings: Settings,
     source: RecordSource,
@@ -881,11 +927,17 @@ async def notify(  # noqa: C901, PLR0913, PLR0915 - the pipeline of one event, i
     code = context.event_code or code
     _, event = find_event(code)
     rule = await rule_for(session, event)
-    if not rule.applies(context.conditions):
-        return 0
-    people = recipients(
-        rule, context.relatives, await _group_members(session, rule.group_ids), _actor_id(envelope)
+    actor = _actor_id(envelope)
+    people = (
+        recipients(rule, context.relatives, await _group_members(session, rule.group_ids), actor)
+        if rule.applies(context.conditions)
+        else []
     )
+    # WP-056 S2c (REQ-NTF-026): the record's group's own subscribers, with no other setting
+    # (AC1); only a tenant rule saved as off stops them (AC2).
+    subscribed = await group_subscriptions.subscribers(session, context, code)
+    if subscribed and not await group_subscriptions.turned_off(session, code):
+        people = _with_subscribers(people, subscribed, None if rule.notify_actor else actor)
     if not people:
         return 0
     ids = [p.user_id for p in people]
@@ -940,6 +992,9 @@ async def notify(  # noqa: C901, PLR0913, PLR0915 - the pipeline of one event, i
             )
             if held is not None:
                 await _record(*common, DeliveryState.SUPPRESSED, reason=held)
+                continue
+            if await _told_recently(session, code, context.record_id, recipient.user_id, channel):
+                await _record(*common, DeliveryState.SUPPRESSED, reason=SuppressedReason.COALESCED)
                 continue
             if channel is NotificationChannel.EMAIL and not person.email:
                 await _record(*common, DeliveryState.SUPPRESSED, reason=SuppressedReason.NO_ADDRESS)

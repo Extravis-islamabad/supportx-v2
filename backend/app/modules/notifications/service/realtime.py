@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.notifications.events import (
     DeliveryRecorded,
+    GroupSubscriptionsChanged,
     NotificationCreated,
     NotificationsRead,
     PreferencesChanged,
@@ -37,6 +38,8 @@ PREFERENCES = "notifications.preferences_changed"
 DELIVERY = "notifications.delivery_recorded"
 RULES = "notifications.rules_changed"
 TEMPLATES = "notifications.templates_changed"  # WP-056 S1: the templates admin screen
+# WP-056 S2c: a group's subscriptions; the group's section refetches (rule c).
+GROUP_SUBSCRIPTIONS = "notifications.group_subscriptions_changed"
 
 
 def _user(envelope: EventEnvelope) -> uuid.UUID:
@@ -86,6 +89,20 @@ async def _templates(envelope: EventEnvelope, session: AsyncSession) -> Realtime
     )
 
 
+async def _group_subscriptions(envelope: EventEnvelope, session: AsyncSession) -> RealtimeEffects:
+    del session
+    return RealtimeEffects(
+        publications=[
+            Publication(
+                broadcast(envelope.tenant_id),
+                GROUP_SUBSCRIPTIONS,
+                ids=(str(envelope.payload["group_id"]),),
+                coalesce=True,
+            )
+        ]
+    )
+
+
 ROUTES = [
     RealtimeRoute(
         (
@@ -98,4 +115,5 @@ ROUTES = [
     RealtimeRoute((DeliveryRecorded.event_type,), _delivery),
     RealtimeRoute((RuleChanged.event_type,), _rules),
     RealtimeRoute((TemplateChanged.event_type,), _templates),
+    RealtimeRoute((GroupSubscriptionsChanged.event_type,), _group_subscriptions),
 ]
