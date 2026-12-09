@@ -194,11 +194,12 @@ export const en = {
   // SLA set-up: calendars and holidays (WP-025 session 1)
   'sla.special.title': 'Special hours for dates',
   'sla.test.checked': 'Policies checked, in order',
+  'sla.test.due': '{{target}}: {{due}} ({{zone}})',
   'sla.test.group': 'Group',
   'sla.test.help':
     'Pick a record or fill in sample values and a start. You see the policy a save would choose, why, and its due dates. Nothing is saved or sent.',
-  'sla.test.level': 'Level {{position}}',
-  'sla.test.level_never': 'Would not run',
+  'sla.test.level_at': 'Level {{position}}: {{at}}',
+  'sla.test.level_never': 'Level {{position}}: would not run',
   'sla.test.mode.record': 'An existing record',
   'sla.test.mode.sample': 'Sample values',
   'sla.test.no_policy': 'No policy would apply',

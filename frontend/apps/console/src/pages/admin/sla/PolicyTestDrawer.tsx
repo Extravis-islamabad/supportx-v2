@@ -1,8 +1,16 @@
 import { Alert, Button, Flex, Input, Segmented, Select, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useStructure, useTestSlaPolicy, type SlaPolicyTest } from '@supportx/api-client';
-import { DateTimeField, Drawer, FormProblem, useFormProblem, useLabel } from '@supportx/ui';
+import {
+  DateTimeField,
+  Drawer,
+  FormProblem,
+  useAppearance,
+  useFormProblem,
+  useLabel,
+  zoneName,
+} from '@supportx/ui';
 
 // REQ-SLA-032: test which SLA would apply. An existing record or sample values, from a start;
 // the policy, why, the earlier ones checked (AC2), and the due dates and escalation times in the
@@ -31,17 +39,21 @@ export function PolicyTestDrawer({
   const [site, setSite] = useState<string>();
   const [group, setGroup] = useState<string>();
   const [start, setStart] = useState<string | null>(null); // null: now
-  const run = () => {
-    problem.clear();
-    const when = start;
+  const body = useMemo(() => {
     const values: Record<string, string> = { priority };
     if (site !== undefined) values.site_id = site;
     if (group !== undefined) values.group_id = group;
-    test.mutate(
-      mode === 'record' ? { record: record.trim(), start: when } : { values, start: when },
-      { onError: problem.show },
-    );
+    return mode === 'record' ? { record: record.trim(), start } : { values, start };
+  }, [mode, record, priority, site, group, start]);
+  // A result is shown only for the inputs it was run with (derived, as in #842's preview): a
+  // changed input hides it until the next test, so an old answer never reads as the new one.
+  const [ranWith, setRanWith] = useState<typeof body>();
+  const run = () => {
+    problem.clear();
+    setRanWith(body);
+    test.mutate(body, { onError: problem.show });
   };
+  const current = ranWith === body && test.variables === body ? test.data : undefined;
   return (
     <Drawer
       open={open}
@@ -116,12 +128,14 @@ export function PolicyTestDrawer({
             {t('sla.test.run')}
           </Button>
         </Flex>
-        {test.data !== undefined && <TestResult result={test.data} />}
+        {current !== undefined && <TestResult result={current} />}
       </Flex>
     </Drawer>
   );
 }
 
+// AC1: shown in the calendar's own zone (the site's), not the viewer's; the zone's localized
+// name says which.
 function inZone(iso: string | null | undefined, zone: string, locale: string): string {
   if (iso == null) return '';
   return new Intl.DateTimeFormat(locale, {
@@ -133,7 +147,7 @@ function inZone(iso: string | null | undefined, zone: string, locale: string): s
 
 function TestResult({ result }: { result: SlaPolicyTest }) {
   const t = useLabel();
-  const locale = document.documentElement.lang || 'en';
+  const { locale, intlLocale } = useAppearance();
   const nameOf = (name: string, labels: Record<string, string>) => labels[locale] ?? name;
   return (
     <Flex vertical gap={10} data-testid="sla-test-result">
@@ -151,15 +165,20 @@ function TestResult({ result }: { result: SlaPolicyTest }) {
       {result.targets.map((target) => (
         <Flex vertical gap={2} key={target.kind} data-testid={`sla-test-target-${target.kind}`}>
           <Typography.Text strong>
-            {t(`sla_target_kind.${target.kind}`)}: {inZone(target.due_at, target.zone, locale)}{' '}
-            <Typography.Text type="secondary">({target.zone})</Typography.Text>
+            {t('sla.test.due', {
+              target: t(`sla_target_kind.${target.kind}`),
+              due: inZone(target.due_at, target.zone, intlLocale),
+              zone: zoneName(target.zone, intlLocale),
+            })}
           </Typography.Text>
           {target.levels.map((level) => (
             <Typography.Text key={level.position} type="secondary">
-              {t('sla.test.level', { position: level.position })}:{' '}
               {level.at === null
-                ? t('sla.test.level_never')
-                : inZone(level.at, target.zone, locale)}
+                ? t('sla.test.level_never', { position: level.position })
+                : t('sla.test.level_at', {
+                    position: level.position,
+                    at: inZone(level.at, target.zone, intlLocale),
+                  })}
             </Typography.Text>
           ))}
         </Flex>

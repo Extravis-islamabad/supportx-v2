@@ -193,11 +193,12 @@ export const ur: LabelResource = {
   // SLA set-up: calendars and holidays (WP-025 session 1)
   'sla.special.title': 'مخصوص تاریخوں کے اوقات',
   'sla.test.checked': 'جانچی گئی پالیسیاں، ترتیب سے',
+  'sla.test.due': '{{target}}: {{due}} ({{zone}})',
   'sla.test.group': 'گروپ',
   'sla.test.help':
     'کوئی ریکارڈ چنیں یا نمونہ قدریں اور آغاز کا وقت دیں۔ آپ دیکھیں گے کہ محفوظ کرنے پر کون سی پالیسی چنی جاتی، کیوں، اور اس کی مقررہ تاریخیں۔ کچھ محفوظ یا ارسال نہیں ہوتا۔',
-  'sla.test.level': 'سطح {{position}}',
-  'sla.test.level_never': 'نہیں چلے گی',
+  'sla.test.level_at': 'سطح {{position}}: {{at}}',
+  'sla.test.level_never': 'سطح {{position}}: نہیں چلے گی',
   'sla.test.mode.record': 'موجودہ ریکارڈ',
   'sla.test.mode.sample': 'نمونہ قدریں',
   'sla.test.no_policy': 'کوئی پالیسی لاگو نہیں ہوگی',

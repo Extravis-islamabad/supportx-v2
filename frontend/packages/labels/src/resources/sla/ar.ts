@@ -223,11 +223,12 @@ export const ar: LabelResource = {
   // SLA set-up: calendars and holidays (WP-025 session 1)
   'sla.special.title': 'ساعات خاصة لتواريخ محددة',
   'sla.test.checked': 'السياسات التي فُحصت، بالترتيب',
+  'sla.test.due': '{{target}}: {{due}} ({{zone}})',
   'sla.test.group': 'المجموعة',
   'sla.test.help':
     'اختر سجلاً أو أدخل قيماً تجريبية ووقت بدء. سترى السياسة التي سيختارها الحفظ وسبب ذلك ومواعيد الاستحقاق. لا يُحفظ شيء ولا يُرسل.',
-  'sla.test.level': 'المستوى {{position}}',
-  'sla.test.level_never': 'لن يعمل',
+  'sla.test.level_at': 'المستوى {{position}}: {{at}}',
+  'sla.test.level_never': 'المستوى {{position}}: لن يعمل',
   'sla.test.mode.record': 'سجل موجود',
   'sla.test.mode.sample': 'قيم تجريبية',
   'sla.test.no_policy': 'لن تنطبق أي سياسة',

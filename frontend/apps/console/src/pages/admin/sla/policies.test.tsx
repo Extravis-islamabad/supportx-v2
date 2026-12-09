@@ -249,9 +249,13 @@ describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032
     const result = await screen.findByTestId('sla-test-result');
     expect(within(result).getByTestId('sla-test-policy').textContent).toBe('Default');
     expect(within(result).getByTestId('sla-test-why').textContent).toBe('The default policy');
-    expect(within(result).getByTestId('sla-test-target-resolution').textContent).toContain(
-      'Asia/Riyadh',
-    );
+    // AC1: the calendar's zone by its localized name, never the IANA code (rule 5d), and the
+    // due time in that zone (17:00Z is 20:00 in Riyadh).
+    const due = within(result).getByTestId('sla-test-target-resolution').textContent;
+    expect(due).not.toContain('Asia/Riyadh');
+    expect(due).toContain('Arabian');
+    expect(due).toContain('8:00');
+    expect(result.textContent).toContain('Level 1:');
     expect(within(result).getByTestId('sla-test-checked').textContent).toContain(
       'Conditions not met',
     );
