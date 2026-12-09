@@ -161,6 +161,12 @@ ACTIONS: dict[str, Action] = _actions(
     ("automation.workflow_skipped", AuditCategory.RECORDS, "automation"),  # WP-048b S5
     ("automation.workflow_job_queued", AuditCategory.RECORDS, "automation"),  # bulk (S3b)
     ("automation.workflow_copied", AuditCategory.CONFIGURATION, "automation"),  # S3d
+    # §8: every privileged workflow change (the coordinator, 2026-12-09; REQ-RUL-026 AC3).
+    ("automation.workflow_created", AuditCategory.CONFIGURATION, "automation"),
+    ("automation.workflow_draft_saved", AuditCategory.CONFIGURATION, "automation"),
+    ("automation.workflow_published", AuditCategory.CONFIGURATION, "automation"),
+    ("automation.workflow_start_templates_changed", AuditCategory.CONFIGURATION, "automation"),
+    ("automation.workflow_enabled_changed", AuditCategory.CONFIGURATION, "automation"),
     ("automation.workflow_imported", AuditCategory.CONFIGURATION, "automation"),
     ("automation.workflow_exported", AuditCategory.DATA, "automation"),
     ("automation.workflow_deleted", AuditCategory.CONFIGURATION, "automation"),
