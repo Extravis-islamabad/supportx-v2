@@ -179,22 +179,25 @@ async def send(  # noqa: PLR0913 - the sender, the record and the message, expli
                 await text_templates.fill_for(session, subject, INCIDENT, template_id, incident.id)
             ).body
         try:
-            await conversations.add_entry(
-                session,
-                subject,
-                INCIDENT,
-                incident.id,
-                kind=EntryKind.REPLY,
-                visibility=Visibility.PUBLIC,
-                body=text,
-                reply_mode=None,
-                to=[],
-                cc=[],
-                source=source,
-                policy=policy,
-            )
+            # Lane B: a refusal never leaves part of a reply written (its own savepoint).
+            async with session.begin_nested():
+                await conversations.add_entry(
+                    session,
+                    subject,
+                    INCIDENT,
+                    incident.id,
+                    kind=EntryKind.REPLY,
+                    visibility=Visibility.PUBLIC,
+                    body=text,
+                    reply_mode=None,
+                    to=[],
+                    cc=[],
+                    source=source,
+                    policy=policy,
+                )
         except AppError:  # a per-incident refusal (the reply right, a closed record) skips it
             skipped += 1
+    reached = len(found.requesters) - skipped  # lane B: what went, not what was counted
     by_incident: dict[uuid.UUID, list[str]] = {}
     for person, incident in found.technicians.items():
         by_incident.setdefault(incident.id, []).append(str(person))
@@ -233,15 +236,15 @@ async def send(  # noqa: PLR0913 - the sender, the record and the message, expli
             Change(
                 "manual_notification",
                 None,
-                {"requesters": len(found.requesters), "technicians": len(found.technicians)},
+                {"requesters": reached, "technicians": len(found.technicians)},
             )
         ],
         source=source,
         automation_ref={
             "kind": "manual_notification",
             "sets": sorted(s.value for s in sets),
-            "requesters": len(found.requesters),
+            "requesters": reached,
             "technicians": len(found.technicians),
         },
     )
-    return Sent(len(found.requesters), len(found.technicians), found.left_out, skipped)
+    return Sent(reached, len(found.technicians), found.left_out, skipped)

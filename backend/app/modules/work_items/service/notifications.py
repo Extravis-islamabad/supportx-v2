@@ -256,9 +256,11 @@ EVENTS: tuple[NotificationEvent, ...] = (
     # REQ-NTF-025: sent by hand from a problem or a change to the technicians of its incidents.
     NotificationEvent(
         MANUAL_NOTICE,
-        NotificationCategory.WORKFLOW,
+        # Exactly as a mention (the coordinator): the same category, so the same channel rules;
+        # required, as someone chose to reach this person (the cap and rate limit stop abuse).
+        NotificationCategory.MENTION,
         EventDefault(enabled=True, recipients=(NOTIFIED,)),
-        required=True,  # the sender chose each person: never switched off by a preference
+        required=True,
         public=True,  # the sender's own text, the same for everyone
         variables=(
             Variable("notice.subject", "notification_variable.notice.subject"),

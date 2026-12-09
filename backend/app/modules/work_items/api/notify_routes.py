@@ -54,7 +54,8 @@ class NotifyPreviewOut(BaseModel):
 class NotifyIn(NotifySetsIn):
     """The message: a reply template, or free text (rich text, sanitised like a reply)."""
 
-    title: str = Field(min_length=1, max_length=manual_notify.SUBJECT_MAX)
+    # Lane B: no line breaks (the mail layer refuses such a subject, so every delivery would fail).
+    title: str = Field(min_length=1, max_length=manual_notify.SUBJECT_MAX, pattern=r"^[^\r\n]+$")
     body: str | None = Field(default=None, max_length=20000)
     template_id: uuid.UUID | None = None
     expected_count: int = Field(ge=1, le=manual_notify.CAP)
