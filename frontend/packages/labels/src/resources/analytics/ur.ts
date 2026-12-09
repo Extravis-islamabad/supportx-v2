@@ -15,6 +15,9 @@ export const ur: LabelResource = {
     'سروس کی حالت ایک نظر میں: ایس ایل اے کے نتائج اور رجحان، اطمینان، بڑے واقعات اور تبدیلیوں کی کارکردگی۔ صرف اعداد، کوئی ریکارڈ نہیں۔',
   'dashboard.my_work': 'میرا کام',
   'dashboard.my_work.description': 'آپ کے کھلے واقعات، اس ہفتے آپ نے کیا حل کیا اور قطار۔',
+  'dashboard.problems': 'مسائل',
+  'dashboard.problems.description':
+    'کون سے مسائل کھلے ہیں، وجوہات اور حل ڈھونڈنے میں کتنا وقت لگتا ہے، اور معلوم خرابیاں کہاں کھڑی ہیں۔',
   'dashboard.releases': 'ریلیزیں',
   'dashboard.releases.description':
     'مرحلے کے لحاظ سے کھلی ریلیزیں، کتنی وقت پر تعینات ہوئیں، تاخیر والے مراحل اور ناکام ریلیزیں۔',
@@ -115,6 +118,17 @@ export const ur: LabelResource = {
   'dashboard_widget.pending_approvals': 'زیر التوا منظوریاں',
   'dashboard_widget.pending_approvals.description':
     'سروس کی درخواستیں جو منظوری کے فیصلے کی منتظر ہیں۔',
+  'dashboard_widget.problem_known_errors_open': 'کھلی معلوم خرابیاں',
+  'dashboard_widget.problem_known_errors_open.description':
+    'کھلے مسائل جو معلوم خرابی کے طور پر درج ہیں۔',
+  'dashboard_widget.problem_open': 'کھلے مسائل',
+  'dashboard_widget.problem_open.description': 'اس وقت کھلے یا موقوف مسائل۔',
+  'dashboard_widget.problem_time_to_resolve': 'مسائل حل کرنے کا وقت',
+  'dashboard_widget.problem_time_to_resolve.description':
+    'مسئلہ درج ہونے سے حل ہونے تک اوسط وقت، موقوف وقت کے بغیر، پچھلے 180 دن۔',
+  'dashboard_widget.problem_time_to_root_cause': 'بنیادی وجہ تک وقت',
+  'dashboard_widget.problem_time_to_root_cause.description':
+    'مسئلہ درج ہونے سے اس کی بنیادی وجہ ملنے تک اوسط وقت، پچھلے 180 دن۔',
   'dashboard_widget.received_per_day': 'روزانہ موصول',
   'dashboard_widget.received_per_day.description': 'پچھلے 20 دن میں ہر روز درج واقعات۔',
   'dashboard_widget.received_today': 'آج موصول',
@@ -651,6 +665,9 @@ export const ur: LabelResource = {
   'report.incidents_unassigned_by_site': 'سائٹ کے مطابق غیر تفویض شدہ واقعات',
   'report.incidents_unassigned_by_site.description':
     'بغیر گروپ اور ٹیکنیشن کے کھلے واقعات، سائٹ کے مطابق: ہر سائٹ کی نئی ٹکٹوں کی قطار۔',
+  'report.problems_accepted_ageing': 'قبول شدہ معلوم خرابیاں عمر کے لحاظ سے',
+  'report.problems_accepted_ageing.description':
+    'کھلی معلوم خرابیاں جو حل کے بغیر قبول کی گئیں، قبول ہونے کے وقت کے لحاظ سے۔',
   'report.problems_by_status': 'حیثیت کے مطابق مسائل',
   'report.problems_by_status.description': 'مدت میں بننے والے مسائل، موجودہ حیثیت کے مطابق۔',
   'report.problems_found_per_month': 'ماہانہ درج اور حل شدہ مسائل',

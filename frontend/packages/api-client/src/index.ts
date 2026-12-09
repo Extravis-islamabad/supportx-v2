@@ -1374,6 +1374,7 @@ export {
   useProblemPrefill,
   useProblems,
   useProblemViews,
+  useProblemCounters,
   useRepeatHits,
   useRepeatRules,
   useRepeatRuleChange,
@@ -2040,6 +2041,7 @@ export {
   type ChangeImpactCi,
   type CiBase,
   type ImpactWay,
+  type ImpactBase,
   type RecordCi,
   type RecordCis,
 } from './recordCis';

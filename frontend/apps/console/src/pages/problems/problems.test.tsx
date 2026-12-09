@@ -437,6 +437,17 @@ describe('console: problems', () => {
             { week_start: '2026-11-02T00:00:00Z', count: 3 },
           ],
           partial: true,
+          // REQ-PRB-073 AC2: four weeks either side of the fix.
+          around_fix: [
+            { offset: -4, week_start: '2026-10-05T10:00:00Z', count: 1 },
+            { offset: -3, week_start: '2026-10-12T10:00:00Z', count: 2 },
+            { offset: -2, week_start: '2026-10-19T10:00:00Z', count: 0 },
+            { offset: -1, week_start: '2026-10-26T10:00:00Z', count: 1 },
+            { offset: 1, week_start: '2026-11-02T10:00:00Z', count: 0 },
+            { offset: 2, week_start: '2026-11-09T10:00:00Z', count: 0 },
+            { offset: 3, week_start: '2026-11-16T10:00:00Z', count: 0 },
+            { offset: 4, week_start: '2026-11-23T10:00:00Z', count: 0 },
+          ],
         },
       },
       [`PATCH /api/v1/problems/${PRB_ID}`]: {
@@ -451,6 +462,10 @@ describe('console: problems', () => {
     ).toBeDefined();
     expect(within(impact).getByTestId('prb-impact-partial')).toBeDefined();
     expect(within(impact).getByTestId('prb-impact-open-hours').textContent).toContain('2');
+    // REQ-PRB-073 AC2: the weeks either side of the fix, and the totals in words.
+    expect(within(impact).getByTestId('prb-impact-around-fix-summary').textContent).toBe(
+      'Incidents in the 4 weeks before the fix: 4; in the 4 weeks after: 0',
+    );
     expect(within(impact).getByTestId('prb-impact-trend')).toBeDefined();
     expect(within(impact).getByTestId('prb-impact-hours').textContent).toContain('1.5'); // 90 min
     // The root cause is locked, never shown as empty, and offers no edit.

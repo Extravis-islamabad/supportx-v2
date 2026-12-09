@@ -803,6 +803,14 @@ class WeekCountOut(BaseModel):
     count: int
 
 
+class AroundFixWeekOut(BaseModel):
+    """Caused incidents reported in one week before or after the fix (REQ-PRB-073 AC2)."""
+
+    offset: int = Field(description="-4..-1: weeks before the resolution; 1..4: weeks after.")
+    week_start: datetime = Field(description="Seven days from here, counted from the fix.")
+    count: int
+
+
 class ProblemImpactOut(BaseModel):
     """The problem's impact from the incidents it causes (REQ-PRB-033)."""
 
@@ -820,6 +828,9 @@ class ProblemImpactOut(BaseModel):
     )
     partial: bool = Field(
         description="Some caused incidents are not visible to you and are not counted."
+    )
+    around_fix: list[AroundFixWeekOut] = Field(
+        description="Four weeks either side of the resolution; empty until it is resolved."
     )
 
 
@@ -875,6 +886,9 @@ def _add_analysis_routes(router: APIRouter, wtype: WorkItemType) -> None:
             open_seconds=found.open_seconds,
             weekly=[WeekCountOut(week_start=w, count=c) for w, c in found.weekly],
             partial=found.partial,
+            around_fix=[
+                AroundFixWeekOut(offset=o, week_start=w, count=c) for o, w, c in found.around_fix
+            ],
         )
 
     @router.get("/{record_id}/evidence", summary="The problem's evidence")

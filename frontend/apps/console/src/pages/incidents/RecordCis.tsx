@@ -12,6 +12,7 @@ import {
   Typography,
 } from 'antd';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router';
 
 import {
   useChangeImpact,
@@ -19,8 +20,10 @@ import {
   useLinkCis,
   useRecordCis,
   useUnlinkCi,
+  type ChangeImpact,
   type ChangeImpactCi,
   type CiBase,
+  type ImpactBase,
   type ImpactWay,
   type RecordCi,
 } from '@supportx/api-client';
@@ -193,15 +196,22 @@ function impactCiText(t: Translate, ci: ChangeImpactCi): string {
 }
 
 /**
- * What the change's CIs reach (REQ-CHG-082 AC1, AC2; REQ-CMDB-011): cmdb's one impact service,
- * by direction and depth, as the reader may see it (hidden CIs as placeholders). Live: a link
- * or unlink refetches it, and so does the record channel.
+ * What the record's CIs reach (REQ-CHG-082 AC1, AC2; REQ-PRB-007; REQ-CMDB-011): cmdb's one
+ * impact service, by direction and depth, as the reader may see it (hidden CIs as placeholders,
+ * REQ-PRB-007 AC3), with the open incidents and changes on the CIs they can see (AC2). Live: a
+ * link or unlink refetches it, and so does the record channel.
  */
-export function ChangeImpactPanel({ recordId }: { recordId: string }) {
+export function ChangeImpactPanel({
+  recordId,
+  base = 'changes',
+}: {
+  recordId: string;
+  base?: ImpactBase;
+}) {
   const t = useLabel();
   const [direction, setDirection] = useState<ImpactWay>('down');
   const [depth, setDepth] = useState(3);
-  const impact = useChangeImpact(recordId, direction, depth);
+  const impact = useChangeImpact(recordId, direction, depth, true, base);
   const data = impact.data;
   return (
     <Flex vertical gap={12} data-testid="change-impact">
@@ -234,7 +244,11 @@ export function ChangeImpactPanel({ recordId }: { recordId: string }) {
           />
         </Flex>
       </Flex>
-      {data?.starts.length === 0 && <EmptyText>{t('changes.impact.no_cis')}</EmptyText>}
+      {data?.starts.length === 0 && (
+        <EmptyText>
+          {t(base === 'problems' ? 'problems.impact.no_cis' : 'changes.impact.no_cis')}
+        </EmptyText>
+      )}
       {data?.truncated === true && (
         <Alert type="warning" showIcon message={t('changes.impact.truncated')} />
       )}
@@ -281,8 +295,51 @@ export function ChangeImpactPanel({ recordId }: { recordId: string }) {
               </List.Item>
             )}
           />
+          <Typography.Text strong>{t('changes.impact.records')}</Typography.Text>
+          {data.records.length === 0 ? (
+            <EmptyText>{t('changes.impact.no_records')}</EmptyText>
+          ) : (
+            <List
+              size="small"
+              dataSource={data.records}
+              rowKey={(r) => `${r.id}:${r.ci_key}`}
+              data-testid="change-impact-records"
+              renderItem={(r) => (
+                <List.Item data-testid={`change-impact-record-${r.display_id}`}>
+                  <Flex gap={8} align="baseline" wrap>
+                    <Link to={`/${r.type === 'incident' ? 'incidents' : 'changes'}/${r.id}`}>
+                      <bdi>{r.display_id}</bdi>
+                    </Link>
+                    <Typography.Text>
+                      <bdi>{r.subject}</bdi>
+                    </Typography.Text>
+                  </Flex>
+                  <Typography.Text type="secondary">
+                    <bdi>{impactCiText(t, ciOf(data, r.ci_key))}</bdi>
+                  </Typography.Text>
+                </List.Item>
+              )}
+            />
+          )}
+          {data.records_more && (
+            <Typography.Text type="secondary">{t('changes.impact.records_more')}</Typography.Text>
+          )}
         </>
       )}
     </Flex>
+  );
+}
+
+/** The CI an open record is linked to: one of the starting CIs or one reached from them. */
+function ciOf(data: ChangeImpact, key: string): ChangeImpactCi {
+  return (
+    data.starts.find((c) => c.key === key) ??
+    data.cis.find((c) => c.key === key) ?? {
+      key,
+      depth: 0,
+      via: null,
+      visible: false,
+      type_names: {},
+    }
   );
 }

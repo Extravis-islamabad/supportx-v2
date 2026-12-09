@@ -614,6 +614,7 @@ export function IncidentsPage() {
       />
       {!trash && (
         <PersonalCounters
+          counters={counters.data}
           active={view}
           onOpen={(code) => {
             setTrying(undefined);

@@ -839,7 +839,10 @@ export const ar: LabelResource = {
   'changes.impact.direction': 'الاتجاه',
   'changes.impact.level': 'المستوى {{depth}}',
   'changes.impact.no_cis': 'اربط عناصر تكوين لترى ما يصل إليه هذا التغيير.',
+  'changes.impact.no_records': 'لا توجد حوادث أو تغييرات مفتوحة على العناصر التي يمكنك رؤيتها.',
   'changes.impact.no_services': 'لا توجد خدمات متأثرة يمكنك رؤيتها.',
+  'changes.impact.records': 'الحوادث والتغييرات المفتوحة على هذه العناصر',
+  'changes.impact.records_more': 'هناك المزيد مفتوح: تُعرض أول 50 من كل نوع فقط.',
   'changes.impact.services': 'الخدمات المتأثرة',
   'changes.impact.title': 'الأثر',
   'changes.impact.truncated': 'الأثر أكبر من أن يُعرض كاملًا؛ هذا جزء منه.',
@@ -2303,6 +2306,9 @@ export const ar: LabelResource = {
   'problems.from_incidents_two': 'أُنشئت من حادثتين: ستُربطان بوصفهما ناتجتين عن هذه المشكلة.',
   'problems.from_incidents_zero': 'أُنشئت من دون حوادث.',
   'problems.hidden_incident': 'حادثة لا يمكنك رؤيتها',
+  'problems.impact.around_fix': 'قبل الحل وبعده',
+  'problems.impact.around_fix_summary':
+    'الحوادث في الأسابيع الأربعة قبل الحل: {{before}}؛ وفي الأسابيع الأربعة بعده: {{after}}',
   'problems.impact.count_few': '{{count}} حوادث',
   'problems.impact.count_many': '{{count}} حادثة',
   'problems.impact.count_one': 'حادثة واحدة',
@@ -2311,6 +2317,7 @@ export const ar: LabelResource = {
   'problems.impact.count_zero': 'لا حوادث',
   'problems.impact.hours': 'الساعات المسجلة',
   'problems.impact.incidents': 'الحوادث',
+  'problems.impact.no_cis': 'اربط عناصر التهيئة لترى ما تصل إليه هذه المشكلة.',
   'problems.impact.open': 'لا تزال مفتوحة',
   'problems.impact.open_hours': 'ساعات الفتح',
   'problems.impact.partial':
@@ -2321,6 +2328,8 @@ export const ar: LabelResource = {
   'problems.impact.trend': 'المُبلّغ عنها أسبوعيًا',
   'problems.impact.trend_summary':
     'الحوادث المُبلّغ عنها أسبوعيًا خلال آخر {{weeks}} أسابيع: {{total}} في المجموع.',
+  'problems.impact.week_after': 'الأسبوع {{n}} بعد الحل',
+  'problems.impact.week_before': 'الأسبوع {{n}} قبل الحل',
   'problems.incidents': 'الحوادث',
   'problems.investigators.add': 'أضف محققًا',
   'problems.investigators.none': 'لا يوجد محققون بعد.',

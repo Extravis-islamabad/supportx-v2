@@ -18,6 +18,7 @@ or that the reader may not see comes back marked, never named.
 
 import uuid
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Literal, cast, get_args
 
 from sqlalchemy import func, select
@@ -27,7 +28,7 @@ from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, NotFound
 from app.modules import cmdb, licensing
 from app.modules.identity_access import Subject
-from app.modules.work_items.domain.lifecycle import StatusCategory
+from app.modules.work_items.domain.lifecycle import FINAL_CATEGORIES, StatusCategory
 from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
 from app.modules.work_items.events import WorkItemCiLinkChanged
 from app.modules.work_items.infra.models import WorkItem, WorkItemCi
@@ -363,3 +364,68 @@ __all__ = [
     "repoint_ci_links",
     "unlink",
 ]
+
+
+# --- open records on the items in an impact view (REQ-PRB-007 AC2) -----------------------------
+
+_DONE = (StatusCategory.RESOLVED.value, *(c.value for c in FINAL_CATEGORIES))
+OPEN_ON_LIMIT = 50  # per type (lane B: incidents never crowd out the changes); `more` says
+# when some were left out
+
+
+@dataclass(frozen=True)
+class OpenOnCi:
+    """An open incident or change on one of the CIs in an impact view, which the reader may see."""
+
+    ci_id: uuid.UUID
+    id: uuid.UUID
+    display_id: str
+    type_code: str
+    subject: str
+    status: str
+
+
+async def open_on(
+    session: AsyncSession,
+    subject: Subject,
+    ci_ids: Sequence[uuid.UUID],
+    *,
+    besides: uuid.UUID,
+) -> tuple[list[OpenOnCi], bool]:
+    """Open incidents and changes linked to any of `ci_ids`, as the reader may see them.
+
+    Each type through its own `staff_rows` (the reader's scope and view right), so a record they
+    may not open is never listed, nor counted. `besides`: the record the view is for. Returns the
+    records (by type, then display number) and whether more were left out past a type's limit.
+    """
+    if not ci_ids:
+        return [], False
+    found: list[OpenOnCi] = []
+    more = False
+    for wtype in (TYPES[WorkItemTypeCode.INCIDENT], TYPES[WorkItemTypeCode.CHANGE]):
+        rows = items.staff_rows(subject, wtype).subquery("visible")
+        query = (
+            select(
+                WorkItemCi.ci_id,
+                rows.c.id,
+                rows.c.display_id,
+                rows.c.subject,
+                rows.c.status,
+            )
+            .join(rows, rows.c.id == WorkItemCi.work_item_id)
+            .where(
+                WorkItemCi.ci_id.in_(list(ci_ids)),
+                WorkItemCi.deleted_at.is_(None),
+                rows.c.id != besides,
+                rows.c.status_category.not_in(_DONE),
+            )
+            .order_by(rows.c.display_number, WorkItemCi.ci_id)
+            .limit(OPEN_ON_LIMIT + 1)
+        )
+        rows_of_type = list(await session.execute(query))
+        more = more or len(rows_of_type) > OPEN_ON_LIMIT
+        found.extend(
+            OpenOnCi(ci_id, record_id, display_id, wtype.code.value, title, record_status)
+            for ci_id, record_id, display_id, title, record_status in rows_of_type[:OPEN_ON_LIMIT]
+        )
+    return found, more

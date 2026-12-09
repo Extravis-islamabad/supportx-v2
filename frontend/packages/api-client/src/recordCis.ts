@@ -17,8 +17,9 @@ export type ImpactWay = 'down' | 'up' | 'both';
 
 export const recordCiKeys = {
   of: (base: CiBase, id: string) => [base, 'detail', id, 'cis'] as const,
-  impact: (id: string, direction: ImpactWay, depth: number) =>
-    ['changes', 'detail', id, 'impact', direction, depth] as const,
+  // Under the record's 'impact': a link or unlink refreshes it (and a problem's figures).
+  impact: (id: string, direction: ImpactWay, depth: number, base: ImpactBase = 'changes') =>
+    [base, 'detail', id, 'impact', direction, depth] as const,
 };
 
 function listOf(base: CiBase, id: string): Promise<RecordCis> {
@@ -81,16 +82,25 @@ export function useUnlinkCi(base: CiBase, id: string) {
   });
 }
 
-/** What the change's CIs reach, by direction and depth (REQ-CHG-082 AC1, AC2). */
-export function useChangeImpact(id: string, direction: ImpactWay, depth: number, enabled = true) {
+/** The record types with a CMDB impact view: changes (REQ-CHG-082), problems (REQ-PRB-007). */
+export type ImpactBase = 'changes' | 'problems';
+
+/** What the record's CIs reach, by direction and depth, with the open records on them. */
+export function useChangeImpact(
+  id: string,
+  direction: ImpactWay,
+  depth: number,
+  enabled = true,
+  base: ImpactBase = 'changes',
+) {
   return useQuery({
-    queryKey: recordCiKeys.impact(id, direction, depth),
-    queryFn: () =>
-      call(
-        api.GET('/api/v1/changes/{record_id}/impact', {
-          params: { path: { record_id: id }, query: { direction, depth } },
-        }),
-      ),
+    queryKey: recordCiKeys.impact(id, direction, depth, base),
+    queryFn: () => {
+      const params = { path: { record_id: id }, query: { direction, depth } };
+      return base === 'problems'
+        ? call(api.GET('/api/v1/problems/{record_id}/ci-impact', { params }))
+        : call(api.GET('/api/v1/changes/{record_id}/impact', { params }));
+    },
     enabled,
     placeholderData: (previous) => previous,
     meta: { silent: true },
