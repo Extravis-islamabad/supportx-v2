@@ -1,0 +1,399 @@
+# The release pipeline (WP-014c S2, D-038): build, check, sign and bundle the on-prem images.
+#
+# Until the Nuitka build (ADR-009) exists, everything this makes is INTERNAL: private GHCR
+# packages only, never shipped to a customer, never a GitHub release, tag or public artifact.
+# Run by hand only, on main only:
+#   - `build` (environment licence-build) builds each architecture natively with the pinned
+#     licence core, checks every image's build constants, and pushes it as `unsigned-<version>-<arch>`;
+#   - `manifest` joins the architectures as `unsigned-<version>`;
+#   - `sign` (environment release) WAITS FOR THE PRODUCT OWNER'S APPROVAL, the one approval per
+#     run; then signs (key-based, no transparency log), attests SBOMs, verifies against the
+#     committed cosign.pub, tags `<version>`, and builds, signs, verifies and pushes one offline
+#     bundle per architecture.
+# Without that approval nothing is signed: the images keep only their `unsigned-*` tags in the
+# private packages, and the product owner deletes them (docs/deployment.md, "Release pipeline").
+#
+# Rules (lane C's review; tests/test_release_workflow.py enforces them):
+#   - main only: the environments' branch policies, plus each job's first step;
+#   - no Actions or registry cache in any job (a pull request can read main's caches, and these
+#     layers hold the private licence core), no upload-artifact (this repository is public);
+#   - every action pinned by full commit SHA; no id-token: write;
+#   - each secret in the one step that needs it, through env, never echoed;
+#   - every input reaches a script through env, never `${{ }}` inside `run:`;
+#   - every push is preceded by deploy/release/require_private.sh.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The release version (x.y.z)"
+        required: true
+        type: string
+      release_date:
+        description: "The release date (YYYY-MM-DD); empty means today (UTC)"
+        required: false
+        type: string
+        default: ""
+
+# One run at a time; a second dispatch waits for the first and never cancels it. (GitHub keeps
+# one waiting run per group: a third dispatch replaces the waiting one, never the running one.)
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  REGISTRY: ghcr.io/extravis-islamabad
+  TRIVY_IMAGE: aquasec/trivy:0.76.1
+  VERSION: ${{ inputs.version }}
+  RELEASE_DATE_INPUT: ${{ inputs.release_date }}
+
+jobs:
+  build:
+    name: build (${{ matrix.arch }})
+    environment: licence-build
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            wheel: x86_64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            wheel: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend_amd64: ${{ steps.push.outputs.backend_amd64 }}
+      worker_amd64: ${{ steps.push.outputs.worker_amd64 }}
+      web_amd64: ${{ steps.push.outputs.web_amd64 }}
+      backend_arm64: ${{ steps.push.outputs.backend_arm64 }}
+      worker_arm64: ${{ steps.push.outputs.worker_arm64 }}
+      web_arm64: ${{ steps.push.outputs.web_arm64 }}
+    steps:
+      - name: Main only (on top of the environment's branch policy)
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "release: runs on refs/heads/main only, not $GITHUB_REF" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the inputs
+        id: inputs
+        run: python3 deploy/release/release_inputs.py >> "$GITHUB_OUTPUT"
+      - name: Refuse to push unless every image package is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: deploy/release/require_private.sh supportx-onprem-backend supportx-onprem-worker supportx-onprem-web
+      - uses: ./.github/actions/setup-backend
+        with:
+          cache: "false"
+      - uses: ./.github/actions/setup-frontend
+        with:
+          cache: "false"
+      - uses: ./.github/actions/generated
+        with:
+          frontend: "true"
+      - name: Download the pinned licence core wheel (the token is used here only)
+        env:
+          GH_TOKEN: ${{ secrets.LICENCE_CORE_TOKEN }}
+          WHEEL_ARCH: ${{ matrix.wheel }}
+        run: |
+          tag=$(python3 -c "import tomllib;print(tomllib.load(open('deploy/licence-core.lock','rb'))['tag'])")
+          repo=$(python3 -c "import tomllib;print(tomllib.load(open('deploy/licence-core.lock','rb'))['repository'])")
+          mkdir -p "$RUNNER_TEMP/licence-core"
+          gh release download "$tag" --repo "$repo" --pattern "*manylinux_2_28_${WHEEL_ARCH}.whl" \
+            --dir "$RUNNER_TEMP/licence-core"
+      - name: Refuse any wheel whose SHA-256 is not the pinned one
+        run: |
+          python3 - "$RUNNER_TEMP/licence-core" <<'PY'
+          import hashlib, pathlib, sys, tomllib
+          pinned = tomllib.load(open("deploy/licence-core.lock", "rb"))["wheels"]
+          found = sorted(pathlib.Path(sys.argv[1]).glob("*.whl"))
+          assert len(found) == 1, f"expected one wheel, found {len(found)}"
+          for wheel in found:
+              digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
+              assert pinned.get(wheel.name) == digest, f"{wheel.name}: {digest} is not pinned"
+              print(f"{wheel.name}: {digest} (pinned)")
+          PY
+      - name: Build the on-prem images (no cache, no provenance)
+        env:
+          ARCH: ${{ matrix.arch }}
+          RELEASE_DATE: ${{ steps.inputs.outputs.release_date }}
+        run: |
+          set -euo pipefail
+          common=(--provenance=false --sbom=false --no-cache --pull
+                  --build-arg "VERSION=$VERSION" --build-arg "REVISION=$GITHUB_SHA"
+                  --label com.extravis.supportx.distribution=internal-dev-only)
+          onprem=(--build-arg "RELEASE_DATE=$RELEASE_DATE" --build-arg LICENCE_FILE_REQUIRED=1
+                  --build-context "licence=$RUNNER_TEMP/licence-core")
+          docker buildx build "${common[@]}" "${onprem[@]}" --load -f deploy/images/backend.Dockerfile \
+            -t "$REGISTRY/supportx-onprem-backend:unsigned-$VERSION-$ARCH" .
+          docker buildx build "${common[@]}" "${onprem[@]}" --load -f deploy/images/backend.Dockerfile \
+            --target worker -t "$REGISTRY/supportx-onprem-worker:unsigned-$VERSION-$ARCH" .
+          docker buildx build "${common[@]}" --load -f deploy/images/web.Dockerfile \
+            -t "$REGISTRY/supportx-onprem-web:unsigned-$VERSION-$ARCH" .
+          rm -rf "$RUNNER_TEMP/licence-core"
+      - name: Check every image before it leaves the runner
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          for image in backend worker; do
+            ref="$REGISTRY/supportx-onprem-$image:unsigned-$VERSION-$ARCH"
+            docker run --rm --network none --entrypoint python "$ref" -m tooling.build_info_check onprem
+            docker run --rm --network none --entrypoint python "$ref" -c \
+              "import sys, supportx_licence as s; sys.exit(0 if s.build_profile() == 'release' else 'not a release licence core')"
+          done
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Push by tag, unsigned (private packages only)
+        id: push
+        env:
+          ARCH: ${{ matrix.arch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          deploy/release/require_private.sh supportx-onprem-backend supportx-onprem-worker supportx-onprem-web
+          for image in backend worker web; do
+            ref="$REGISTRY/supportx-onprem-$image:unsigned-$VERSION-$ARCH"
+            docker push --quiet "$ref"
+            digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$ref" \
+              | sed -n "s|^$REGISTRY/supportx-onprem-$image@||p" | head -1)
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest for $ref" >&2; exit 1; }
+            echo "${image}_${ARCH}=$digest" >> "$GITHUB_OUTPUT"
+          done
+
+  manifest:
+    name: manifest
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      backend: ${{ steps.join.outputs.backend }}
+      worker: ${{ steps.join.outputs.worker }}
+      web: ${{ steps.join.outputs.web }}
+    steps:
+      - name: Main only (on top of the environment's branch policy)
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "release: runs on refs/heads/main only, not $GITHUB_REF" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Join the architectures, by digest (unsigned)
+        id: join
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGESTS: ${{ toJSON(needs.build.outputs) }}
+        run: |
+          set -euo pipefail
+          deploy/release/require_private.sh supportx-onprem-backend supportx-onprem-worker supportx-onprem-web
+          for image in backend worker web; do
+            amd64=$(jq -r --arg k "${image}_amd64" '.[$k] // ""' <<<"$DIGESTS")
+            arm64=$(jq -r --arg k "${image}_arm64" '.[$k] // ""' <<<"$DIGESTS")
+            for d in "$amd64" "$arm64"; do
+              [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "missing digest for $image" >&2; exit 1; }
+            done
+            repo="$REGISTRY/supportx-onprem-$image"
+            docker buildx imagetools create -t "$repo:unsigned-$VERSION" "$repo@$amd64" "$repo@$arm64"
+            index=$(docker buildx imagetools inspect "$repo:unsigned-$VERSION" --format '{{json .Manifest.Digest}}' | tr -d '"')
+            [[ "$index" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no index digest for $image" >&2; exit 1; }
+            echo "$image=$index" >> "$GITHUB_OUTPUT"
+          done
+
+  sign:
+    name: sign and bundle (waits for approval)
+    needs: [manifest]
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Main only (on top of the environment's branch policy)
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "release: runs on refs/heads/main only, not $GITHUB_REF" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the inputs
+        id: inputs
+        run: python3 deploy/release/release_inputs.py >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+        with:
+          cosign-release: v3.1.4
+      - uses: oras-project/setup-oras@5e2f2482b30b0cb3e14e67f89a80c88c659a7c63 # v2.0.3
+        with:
+          version: 1.3.6
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: The images to sign
+        id: images
+        env:
+          BACKEND: ${{ needs.manifest.outputs.backend }}
+          WORKER: ${{ needs.manifest.outputs.worker }}
+          WEB: ${{ needs.manifest.outputs.web }}
+        run: |
+          set -euo pipefail
+          for d in "$BACKEND" "$WORKER" "$WEB"; do
+            [[ "$d" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "missing index digest" >&2; exit 1; }
+          done
+          {
+            echo "backend=$REGISTRY/supportx-onprem-backend@$BACKEND"
+            echo "worker=$REGISTRY/supportx-onprem-worker@$WORKER"
+            echo "web=$REGISTRY/supportx-onprem-web@$WEB"
+          } >> "$GITHUB_OUTPUT"
+      - name: Sign every image and its architectures (the key is used here only; no tlog)
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+          REFS: ${{ steps.images.outputs.backend }} ${{ steps.images.outputs.worker }} ${{ steps.images.outputs.web }}
+        run: |
+          set -euo pipefail
+          deploy/release/require_private.sh supportx-onprem-backend supportx-onprem-worker supportx-onprem-web
+          for ref in $REFS; do
+            cosign sign --yes --recursive --key env://COSIGN_PRIVATE_KEY \
+              --use-signing-config=false --tlog-upload=false "$ref"
+          done
+      - name: SBOM per architecture (CycloneDX, Trivy)
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ github.token }}
+          REFS: ${{ steps.images.outputs.backend }} ${{ steps.images.outputs.worker }} ${{ steps.images.outputs.web }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sbom"
+          for ref in $REFS; do
+            name=${ref##*/}; name=${name%%@*}
+            for arch in amd64 arm64; do
+              digest=$(docker buildx imagetools inspect --raw "$ref" \
+                | jq -r --arg a "$arch" '.manifests[] | select(.platform.os == "linux" and .platform.architecture == $a) | .digest')
+              [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no $arch in $ref" >&2; exit 1; }
+              echo "${ref%@*}@$digest" >> "$RUNNER_TEMP/sbom/refs-$arch.txt"
+              docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD -v "$RUNNER_TEMP/sbom:/sbom" "$TRIVY_IMAGE" \
+                image --quiet --format cyclonedx --output "/sbom/$name-$arch.cdx.json" "${ref%@*}@$digest"
+            done
+          done
+      - name: Attest the SBOMs (the key is used here only; no tlog)
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          deploy/release/require_private.sh supportx-onprem-backend supportx-onprem-worker supportx-onprem-web
+          for arch in amd64 arm64; do
+            while read -r ref; do
+              name=${ref##*/}; name=${name%%@*}
+              cosign attest --yes --key env://COSIGN_PRIVATE_KEY --use-signing-config=false \
+                --tlog-upload=false --type cyclonedx \
+                --predicate "$RUNNER_TEMP/sbom/$name-$arch.cdx.json" "$ref"
+            done < "$RUNNER_TEMP/sbom/refs-$arch.txt"
+          done
+      - name: Verify with the committed public key, then tag the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REFS: ${{ steps.images.outputs.backend }} ${{ steps.images.outputs.worker }} ${{ steps.images.outputs.web }}
+        run: |
+          set -euo pipefail
+          for ref in $REFS; do
+            cosign verify --key deploy/release/cosign.pub --insecure-ignore-tlog=true "$ref" > /dev/null
+          done
+          for arch in amd64 arm64; do
+            while read -r ref; do
+              cosign verify --key deploy/release/cosign.pub --insecure-ignore-tlog=true "$ref" > /dev/null
+              cosign verify-attestation --key deploy/release/cosign.pub --insecure-ignore-tlog=true \
+                --type cyclonedx "$ref" > /dev/null
+            done < "$RUNNER_TEMP/sbom/refs-$arch.txt"
+          done
+          deploy/release/require_private.sh supportx-onprem-backend supportx-onprem-worker supportx-onprem-web
+          for ref in $REFS; do
+            oras tag "$ref" "$VERSION"
+          done
+      - name: Stage the offline bundles (one per architecture)
+        run: |
+          set -euo pipefail
+          make chart-deps
+          for arch in amd64 arm64; do
+            root="$RUNNER_TEMP/bundle/supportx-$VERSION-$arch"
+            mkdir -p "$root/images" "$root/charts" "$root/sbom" "$root/installer"
+            while read -r ref; do
+              name=${ref##*/}; name=${name%%@*}
+              oras cp --recursive --to-oci-layout "$ref" "$root/images/oci:$name"
+              cp "$RUNNER_TEMP/sbom/$name-$arch.cdx.json" "$root/sbom/"
+            done < "$RUNNER_TEMP/sbom/refs-$arch.txt"
+            python3 deploy/release/image_values.py "$RUNNER_TEMP/sbom/refs-$arch.txt" > "$root/charts/values-images.yaml"
+            helm package deploy/helm/supportx --destination "$root/charts" > /dev/null
+            cp deploy/installer/supportx_install.py "$root/installer/"
+            cp deploy/licence-core.lock "$root/"
+            python3 deploy/release/build_bundle.py "$root" "$VERSION"
+          done
+      - name: Sign the bundles' manifests (the key is used here only; no tlog)
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for arch in amd64 arm64; do
+            root="$RUNNER_TEMP/bundle/supportx-$VERSION-$arch"
+            cosign sign-blob --yes --key env://COSIGN_PRIVATE_KEY --use-signing-config=false \
+              --tlog-upload=false --bundle "$root/manifest.sigstore.json" "$root/manifest.json" > /dev/null
+          done
+      - name: Verify each bundle as a customer would, then push it (private package only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          deploy/release/require_private.sh supportx-onprem-bundle
+          for arch in amd64 arm64; do
+            name="supportx-$VERSION-$arch"
+            python3 deploy/installer/supportx_install.py verify --bundle "$RUNNER_TEMP/bundle/$name" \
+              --key deploy/release/cosign.pub
+            tar -C "$RUNNER_TEMP/bundle" -cf "$RUNNER_TEMP/$name.tar" "$name"
+            (cd "$RUNNER_TEMP" && oras push "$REGISTRY/supportx-onprem-bundle:$VERSION-$arch" \
+              "$name.tar:application/x-tar" > /dev/null)
+            rm -rf "$RUNNER_TEMP/bundle/$name" "$RUNNER_TEMP/$name.tar"
+          done
+      - name: Summary
+        env:
+          REFS: ${{ steps.images.outputs.backend }} ${{ steps.images.outputs.worker }} ${{ steps.images.outputs.web }}
+        run: |
+          {
+            echo "### Release $VERSION (INTERNAL, private packages only)"
+            echo "Signed images (tag \`$VERSION\`):"
+            for ref in $REFS; do echo "- \`$ref\`"; done
+            echo "Bundles: \`$REGISTRY/supportx-onprem-bundle:$VERSION-{amd64,arm64}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
