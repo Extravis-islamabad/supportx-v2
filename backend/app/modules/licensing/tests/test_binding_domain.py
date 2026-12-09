@@ -1,0 +1,76 @@
+"""The binding decision (WP-013 S2b-3; lane C's conditions): keystore rules and transitions."""
+
+from app.modules.licensing.domain.binding import (
+    CoreVerdict,
+    Decision,
+    State,
+    Transition,
+    changed,
+    decide,
+    transitions,
+)
+
+ID = "0b9c4f1e-7d2a-4c11-9e21-5a6b7c8d9e21"
+OLD, NEW = "h:" + "ab" * 32, "h:" + "cd" * 32
+ACTIVE = CoreVerdict(State.ACTIVE, ())
+
+
+def test_an_active_verdict_with_its_seal_stays_active() -> None:
+    decision = decide(ACTIVE, activated=True, seal_error=None, cluster_hash=OLD)
+    assert (decision.state, decision.reasons, decision.writable) == (State.ACTIVE, (), True)
+
+
+def test_a_seal_secret_gone_after_activation_is_read_only_at_once() -> None:
+    decision = decide(ACTIVE, activated=True, seal_error="missing", cluster_hash=OLD)
+    assert (decision.state, decision.reasons) == (State.READ_ONLY, ("keystore_missing",))
+    assert not decision.writable
+
+
+def test_before_activation_a_missing_seal_is_nothing() -> None:
+    decision = decide(ACTIVE, activated=False, seal_error="missing", cluster_hash=OLD)
+    assert decision.state is State.ACTIVE
+
+
+def test_an_unreadable_seal_is_an_alert_never_a_state_change() -> None:
+    for error in ("timeout", "forbidden", "bad_answer", "unreachable"):
+        decision = decide(ACTIVE, activated=True, seal_error=error, cluster_hash=OLD)
+        assert (decision.state, decision.reasons) == (State.ACTIVE, ("keystore_unverified",))
+
+
+def test_the_cores_read_only_reasons_are_kept_and_not_repeated() -> None:
+    verdict = CoreVerdict(State.READ_ONLY, ("cluster_changed",))
+    decision = decide(verdict, activated=True, seal_error="missing", cluster_hash=NEW)
+    assert decision.reasons == ("cluster_changed", "keystore_missing")
+
+
+def test_a_cluster_change_is_audited_once_with_hashes_only() -> None:
+    first = Decision(State.ACTIVE, (), cluster_hash=OLD)
+    changed_now = Decision(State.READ_ONLY, ("cluster_changed",), cluster_hash=NEW)
+    found = transitions(first, changed_now, installation_id=ID, activated_cluster_hash=OLD)
+    assert found == [
+        Transition(
+            "licensing.cluster_changed",
+            {"installation_id": ID, "from_hash": OLD, "to_hash": NEW},
+        )
+    ]
+    # The next checks while still changed write nothing more (lane C: transitions only).
+    again = transitions(changed_now, changed_now, installation_id=ID, activated_cluster_hash=OLD)
+    assert again == []
+
+
+def test_three_checks_with_the_keystore_missing_write_one_entry() -> None:
+    gone = decide(ACTIVE, activated=True, seal_error="missing", cluster_hash=OLD)
+    written: list[Transition] = []
+    previous: Decision | None = Decision(State.ACTIVE, (), cluster_hash=OLD)
+    for _ in range(3):
+        written += transitions(previous, gone, installation_id=ID, activated_cluster_hash=OLD)
+        previous = gone
+    assert written == [Transition("licensing.keystore_missing", {"installation_id": ID})]
+
+
+def test_screens_update_only_when_state_or_reasons_move() -> None:
+    a = Decision(State.ACTIVE, ())
+    assert changed(None, a)
+    assert not changed(a, Decision(State.ACTIVE, (), cluster_hash=NEW))
+    assert changed(a, Decision(State.ACTIVE, ("keystore_unverified",)))
+    assert changed(a, Decision(State.READ_ONLY, ("cluster_changed",)))
