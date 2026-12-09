@@ -20,6 +20,10 @@ ARG UV_IMAGE=ghcr.io/astral-sh/uv:0.12.19
 
 FROM ${UV_IMAGE} AS uv
 
+# WP-014c S2: the pinned licence core wheel, only in release builds (the release workflow passes
+# `--build-context licence=<dir>`); empty otherwise, so public and dev images have no core.
+FROM scratch AS licence
+
 FROM ${PYTHON_IMAGE} AS build
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never UV_PROJECT_ENVIRONMENT=/opt/venv
@@ -59,6 +63,14 @@ RUN apt-get update \
  && useradd --system --uid 10001 --gid supportx --home-dir /app --shell /usr/sbin/nologin supportx
 WORKDIR /app
 COPY --from=build-pdf /opt/venv /opt/venv
+# The licence core (WP-014c S2): installed only when the release build passes the pinned wheel,
+# checked against deploy/licence-core.lock; nothing happens in public and dev builds.
+COPY --chown=root:root deploy/licence-core.lock deploy/release/install_licence_core.py /opt/supportx/
+COPY --from=licence / /tmp/licence/
+RUN /opt/venv/bin/python /opt/supportx/install_licence_core.py /tmp/licence \
+      /opt/supportx/licence-core.lock \
+      "$(/opt/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
+ && rm -rf /tmp/licence
 COPY --chown=root:root backend/alembic.ini ./
 COPY --chown=root:root backend/app ./app
 COPY --chown=root:root backend/workers ./workers
@@ -125,6 +137,14 @@ RUN apt-get update \
  && useradd --system --uid 10001 --gid supportx --home-dir /app --shell /usr/sbin/nologin supportx
 WORKDIR /app
 COPY --from=build /opt/venv /opt/venv
+# The licence core (WP-014c S2): installed only when the release build passes the pinned wheel,
+# checked against deploy/licence-core.lock; nothing happens in public and dev builds.
+COPY --chown=root:root deploy/licence-core.lock deploy/release/install_licence_core.py /opt/supportx/
+COPY --from=licence / /tmp/licence/
+RUN /opt/venv/bin/python /opt/supportx/install_licence_core.py /tmp/licence \
+      /opt/supportx/licence-core.lock \
+      "$(/opt/venv/bin/python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')" \
+ && rm -rf /tmp/licence
 COPY --chown=root:root backend/alembic.ini ./
 COPY --chown=root:root backend/app ./app
 COPY --chown=root:root backend/workers ./workers
