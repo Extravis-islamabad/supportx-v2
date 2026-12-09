@@ -38,12 +38,13 @@ images:
     tag: ""
     digest: ""
     pullPolicy: IfNotPresent
-  # Third-party images, pinned (D-037). Digests are added by the release pipeline (WP-014c).
-  keycloak: quay.io/keycloak/keycloak:26.8.1
-  centrifugo: centrifugo/centrifugo:v6.10.1
-  postgres: ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-standard-trixie
-  seaweedfs: chrislusf/seaweedfs:4.48
-  clamav: clamav/clamav:1.5.4-debian
+  # Third-party images, pinned by tag and image-index digest (D-037; WP-014c S3: the offline
+  # bundle carries exactly these, and an install without a mirror resolves them from it).
+  keycloak: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
+  centrifugo: centrifugo/centrifugo:v6.10.1@sha256:dc233a5bc45392c3717d9c5254b5c89c67e1871335c3ce55538429b9bf25b88b
+  postgres: ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-standard-trixie@sha256:f105e137d731f6ac4f69667383f2373345ce8b72dadcc10ab6d385a7a32d6e7f
+  seaweedfs: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
+  clamav: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
   mailpit: axllent/mailpit:v1.31.6   # dev profile only (mailCatcher)
   valkey: valkey/valkey:9.1.2@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd  # HA only (valkeyHa, ADR-038); the bundled chart's own otherwise
   # HA only (valkeyHa.exporter): the metrics sidecar of each HA Valkey pod, the same exporter and
@@ -55,8 +56,8 @@ images:
   # Local AI (WP-037, D-131): pinned by digest; mirrored through Zot like the others (D-038).
   llamaCpp: ghcr.io/ggml-org/llama.cpp:server-b11960@sha256:8052c13edd987de8858f8150031e025ac3d66823f09cf3ec8220899c4abce220
   # Bundled Temporal (temporal.bundled): the server, and admin-tools for its schema Job.
-  temporalServer: temporalio/server:1.29.7
-  temporalAdminTools: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2
+  temporalServer: temporalio/server:1.29.7@sha256:688da708d0daca6ff8083334a4a7fbbdbc7e70d1cca8e2eda8c05b21fdbd601e
+  temporalAdminTools: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2@sha256:4a17b5be706c56a9238fb7b5b32a36966cee14939658b20597837b2443b277c8
   vllm: vllm/vllm-openai:v0.32.0@sha256:befccf0e7e4089aa23926bb6f887a85c0d46c2a99e6de5c5ffdf5cb7957c5b34
 
 # --- secrets (never in values) ---------------------------------------------------------------------

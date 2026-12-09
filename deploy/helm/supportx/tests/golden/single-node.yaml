@@ -2549,7 +2549,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: centrifugo
-          image: centrifugo/centrifugo:v6.10.1
+          image: centrifugo/centrifugo:v6.10.1@sha256:dc233a5bc45392c3717d9c5254b5c89c67e1871335c3ce55538429b9bf25b88b
           command: ["centrifugo", "--config", "/centrifugo/config.json"]
           env:
             - name: CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY
@@ -2652,7 +2652,7 @@ spec:
             limits: {cpu: 200m, memory: 64Mi}
         # The build directory starts as the image's own copy; `start` rebuilds into it.
         - name: copy-build
-          image: quay.io/keycloak/keycloak:26.8.1
+          image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
           command: ["/bin/sh", "-c", "cp -R /opt/keycloak/lib/quarkus/. /build/"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -2683,7 +2683,7 @@ spec:
             - {name: password-blacklists, mountPath: /lists}
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:26.8.1
+          image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
           args: ["start", "--import-realm"]
           env:
             - {name: KC_DB, value: postgres}
@@ -2857,7 +2857,7 @@ spec:
         # The entrypoint renders its config next to the template, so the config folder is
         # copied to a writable volume; the root filesystem stays read-only.
         - name: config
-          image: temporalio/server:1.29.7
+          image: temporalio/server:1.29.7@sha256:688da708d0daca6ff8083334a4a7fbbdbc7e70d1cca8e2eda8c05b21fdbd601e
           command: ["/bin/sh", "-ec", "cp -R /etc/temporal/config/. /config/"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -2871,7 +2871,7 @@ spec:
             - {name: config, mountPath: /config}
       containers:
         - name: temporal
-          image: temporalio/server:1.29.7
+          image: temporalio/server:1.29.7@sha256:688da708d0daca6ff8083334a4a7fbbdbc7e70d1cca8e2eda8c05b21fdbd601e
           env:
             - {name: DB, value: postgres12}
             - {name: DB_PORT, value: "5432"}
@@ -4126,7 +4126,7 @@ spec:
         # (earlier download or the offline bundle) is used; with none at all the pod waits, files
         # wait as "scanning" and administrators see that the scanner is unreachable.
         - name: signatures
-          image: clamav/clamav:1.5.4-debian
+          image: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
           command: ["/bin/sh", "-c"]
           args:
             - >-
@@ -4150,7 +4150,7 @@ spec:
             - {name: tmp, mountPath: /tmp}
       containers:
         - name: clamd
-          image: clamav/clamav:1.5.4-debian
+          image: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
           command: ["clamd", "--foreground", "--config-file=/etc/clamav-sx/clamd.conf"]
           ports:
             - {name: clamd, containerPort: 3310}
@@ -4181,7 +4181,7 @@ spec:
             - {name: config, mountPath: /etc/clamav-sx, readOnly: true}
             - {name: tmp, mountPath: /tmp}
         - name: freshclam
-          image: clamav/clamav:1.5.4-debian
+          image: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
           command: ["freshclam", "--daemon", "--foreground", "--config-file=/etc/clamav-sx/freshclam.conf"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -4251,7 +4251,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: seaweedfs
-          image: chrislusf/seaweedfs:4.48
+          image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
           command: ["weed"]
           args:
             - server
@@ -4605,7 +4605,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: schema
-          image: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2
+          image: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2@sha256:4a17b5be706c56a9238fb7b5b32a36966cee14939658b20597837b2443b277c8
           command: ["/bin/sh", "-ec"]
           args:
             - |
@@ -4698,7 +4698,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: namespace
-          image: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2
+          image: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2@sha256:4a17b5be706c56a9238fb7b5b32a36966cee14939658b20597837b2443b277c8
           command: ["/bin/sh", "-ec"]
           args:
             - |
@@ -4863,7 +4863,7 @@ metadata:
     helm.sh/chart: supportx-0.1.0
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-standard-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-standard-trixie@sha256:f105e137d731f6ac4f69667383f2373345ce8b72dadcc10ab6d385a7a32d6e7f
   enableSuperuserAccess: true
   bootstrap:
     initdb:

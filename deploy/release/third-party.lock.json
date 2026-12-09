@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "about": "What an offline bundle carries besides our own images (WP-014c S3). Checked by deploy/release/third_party_images.py: chart-lint fails when a rendered image is not here by digest; the release run refuses a k3s file or prerequisite chart whose SHA-256 differs.",
+  "k3s": {
+    "version": "v1.36.5+k3s1",
+    "released": "2026-09-30",
+    "install_sh": {
+      "url": "https://raw.githubusercontent.com/k3s-io/k3s/v1.36.5+k3s1/install.sh",
+      "sha256": "46177d4c99440b4c0311b67233823a8e8a2fc09693f6c89af1a7161e152fbfad"
+    },
+    "arch": {
+      "amd64": {
+        "binary": {"name": "k3s", "sha256": "d73847bcd3c5fccef0115b372e2f9a91f3032dc84bbf71518a4617565294d313"},
+        "airgap": {"name": "k3s-airgap-images-amd64.tar.zst", "sha256": "7d939471907df2d4e537a9c308bf94173e453fff4a2e9e77e9ae92a64be3007f"}
+      },
+      "arm64": {
+        "binary": {"name": "k3s-arm64", "sha256": "135e34cb9e8a1cfae3cb55577789e93501efe7edc080a8b2630458a85b07721e"},
+        "airgap": {"name": "k3s-airgap-images-arm64.tar.zst", "sha256": "aeb7b47b0f0cb1356a5f0bc1c11b7c499deceeeafcd411963064e02bfc77da84"}
+      }
+    }
+  },
+  "prereqs": [
+    {
+      "name": "cloudnative-pg",
+      "repository": "https://cloudnative-pg.github.io/charts",
+      "version": "0.29.1",
+      "sha256": "b53d3991fe84bcf38767e7702cae78666265427a127a26fff168ab4207d2b1df",
+      "namespace": "cnpg-system",
+      "release": "cnpg",
+      "values": {
+        "replicaCount": 1,
+        "image": {"tag": "1.30.1@sha256:923c267ec29636db3bee20f993d0ec4973fa22998e1adad37da79e4d32b5bc07"}
+      },
+      "wait": ["cnpg-cloudnative-pg"]
+    },
+    {
+      "name": "cert-manager",
+      "repository": "https://charts.jetstack.io",
+      "version": "v1.21.3",
+      "sha256": "9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17",
+      "namespace": "cert-manager",
+      "release": "cert-manager",
+      "values": {
+        "crds": {"enabled": true},
+        "image": {"digest": "sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc"},
+        "webhook": {"image": {"digest": "sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458"}},
+        "cainjector": {"image": {"digest": "sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f"}},
+        "startupapicheck": {"image": {"digest": "sha256:1c519d4afca1413d1e4ccd78bdc756184418ab55a34569a3b3de39d32f9974e1"}}
+      },
+      "wait": ["cert-manager", "cert-manager-cainjector", "cert-manager-webhook"]
+    },
+    {
+      "name": "plugin-barman-cloud",
+      "repository": "https://cloudnative-pg.github.io/charts",
+      "version": "0.8.1",
+      "sha256": "9ad0b9e56da2777a1a0269feaf7215e18297e9c8b5730e04acb27b5d462e9456",
+      "namespace": "cnpg-system",
+      "release": "barman-cloud",
+      "values": {
+        "replicaCount": 1,
+        "image": {"tag": "v0.15.1@sha256:c75acad19a36e8176cfe2885761ff1b836c6ef977d7257e298c99a28b5c302ef"},
+        "sidecarImage": {"tag": "v0.15.1@sha256:2287a793a804db751edd0d07d44cd549e357677e98a800eb12e2cf7c0d53f9b0"}
+      },
+      "wait": ["barman-cloud-plugin-barman-cloud"]
+    }
+  ],
+  "images": [
+    {"ref": "quay.io/keycloak/keycloak:26.8.1", "digest": "sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332", "source": "chart"},
+    {"ref": "docker.io/centrifugo/centrifugo:v6.10.1", "digest": "sha256:dc233a5bc45392c3717d9c5254b5c89c67e1871335c3ce55538429b9bf25b88b", "source": "chart"},
+    {"ref": "ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-standard-trixie", "digest": "sha256:f105e137d731f6ac4f69667383f2373345ce8b72dadcc10ab6d385a7a32d6e7f", "source": "chart"},
+    {"ref": "docker.io/chrislusf/seaweedfs:4.48", "digest": "sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d", "source": "chart"},
+    {"ref": "docker.io/clamav/clamav:1.5.4-debian", "digest": "sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076", "source": "chart"},
+    {"ref": "docker.io/temporalio/server:1.29.7", "digest": "sha256:688da708d0daca6ff8083334a4a7fbbdbc7e70d1cca8e2eda8c05b21fdbd601e", "source": "chart"},
+    {"ref": "docker.io/temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2", "digest": "sha256:4a17b5be706c56a9238fb7b5b32a36966cee14939658b20597837b2443b277c8", "source": "chart"},
+    {"ref": "docker.io/valkey/valkey:9.1.2", "digest": "sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd", "source": "chart"},
+    {"ref": "ghcr.io/oliver006/redis_exporter:v1.79.0", "digest": "sha256:67e175f144212fe5796b3134dae1f3db33782b57dc53f7c6f5d938f8f70d9754", "source": "chart"},
+    {"ref": "docker.io/library/nats:2.15.1-alpine", "digest": "sha256:7ae34c25dfd6fe2e01c6483eabef20d796690fdcac6c4d94ca780a6cf9877fde", "source": "chart"},
+    {"ref": "docker.io/natsio/nats-server-config-reloader:0.24.0", "digest": "sha256:d758a82a9c20337e46c2f7356a413faa52cf4d6b02497c3ad81f72f1ba106464", "source": "chart"},
+    {"ref": "docker.io/natsio/prometheus-nats-exporter:0.20.2", "digest": "sha256:c623b608e148e31e1c1c878673a197f1828e58ce90de4f01d22f1baa84c8fee9", "source": "chart"},
+    {"ref": "ghcr.io/cloudnative-pg/cloudnative-pg:1.30.1", "digest": "sha256:923c267ec29636db3bee20f993d0ec4973fa22998e1adad37da79e4d32b5bc07", "source": "cloudnative-pg"},
+    {"ref": "quay.io/jetstack/cert-manager-controller:v1.21.3", "digest": "sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc", "source": "cert-manager"},
+    {"ref": "quay.io/jetstack/cert-manager-webhook:v1.21.3", "digest": "sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458", "source": "cert-manager"},
+    {"ref": "quay.io/jetstack/cert-manager-cainjector:v1.21.3", "digest": "sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f", "source": "cert-manager"},
+    {"ref": "quay.io/jetstack/cert-manager-startupapicheck:v1.21.3", "digest": "sha256:1c519d4afca1413d1e4ccd78bdc756184418ab55a34569a3b3de39d32f9974e1", "source": "cert-manager"},
+    {"ref": "ghcr.io/cloudnative-pg/plugin-barman-cloud:v0.15.1", "digest": "sha256:c75acad19a36e8176cfe2885761ff1b836c6ef977d7257e298c99a28b5c302ef", "source": "plugin-barman-cloud"},
+    {"ref": "ghcr.io/cloudnative-pg/plugin-barman-cloud-sidecar:v0.15.1", "digest": "sha256:2287a793a804db751edd0d07d44cd549e357677e98a800eb12e2cf7c0d53f9b0", "source": "plugin-barman-cloud"}
+  ]
+}

@@ -450,7 +450,8 @@ installer-test: ## The offline installer and the release scripts (WP-014c): ruff
 		deploy/installer/supportx_install.py deploy/installer/tests/test_verify.py \
 		deploy/installer/tests/test_build_bundle.py deploy/installer/tests/test_release_scripts.py \
 		deploy/release/build_bundle.py deploy/release/install_licence_core.py \
-		deploy/release/release_inputs.py deploy/release/image_values.py
+		deploy/release/release_inputs.py deploy/release/image_values.py \
+		deploy/release/third_party_images.py deploy/installer/tests/test_third_party_images.py
 	uv run --project backend pytest -c deploy/installer/pytest.ini deploy/installer/tests -q
 
 chart-deps: ## Download the chart's pinned dependencies (NATS, Valkey) from Chart.lock; kept ones reused, retried
