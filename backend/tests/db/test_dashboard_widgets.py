@@ -216,8 +216,11 @@ async def test_d114_catalogue_lists_every_builtin_report_and_widget(reports: Wor
     catalogue = await _catalogue(world, a, a.tech_a)
     assert catalogue["sections"] == list(SECTIONS)
     codes = {e["code"] for e in catalogue["entries"]}
-    # "Add widget" offers the listed entries (a built-in dashboard's own short ones are not, #850).
+    # "Add widget" offers the listed entries. Exactly one is held back: the Problems dashboard's
+    # short entry for a chart the list already offers under its report's own code (#850). Any
+    # other hidden entry fails here.
     listed = {t.code for t in LISTED}
+    assert set(CATALOGUE) - listed == {"problem_time_to_root_cause_chart"}
     assert codes == listed - money - surveys - people
     everything = {e["code"] for e in (await _catalogue(world, a, a.admin))["entries"]}
     assert everything == listed

@@ -20,6 +20,7 @@ from app.modules.analytics.domain.measures import MEASURES, measure_problems
 from app.modules.analytics.domain.widgets import (
     BUILTIN_DASHBOARDS,
     CATALOGUE,
+    LISTED,
     WIDGET_ID_MAX,
     _place,
 )
@@ -653,3 +654,8 @@ def test_every_builtin_report_can_be_added_as_a_widget_once() -> None:
         if t.source.get("report_ref") and t.listed
     ]
     assert sorted(refs) == sorted(r.code for r in BUILTIN_REPORTS)
+
+
+def test_only_the_problems_dashboards_short_entry_is_held_back() -> None:
+    """#850 (coordinator): exactly one entry is not listed, so none is hidden by mistake."""
+    assert set(CATALOGUE) - {t.code for t in LISTED} == {"problem_time_to_root_cause_chart"}
