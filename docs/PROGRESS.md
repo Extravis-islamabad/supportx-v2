@@ -102,6 +102,19 @@
       quantities, approver changes, service catalogue, the work item settings check, and the
       personal-data log setting.
 
+- **A removed role holder keeps their pending approval (lane A slice, migration 0243, after
+  P4-15's 0242; the coordinator, 2026-12-10):** a stage approval row does not record that it came
+  from a role, so taking someone off the role leaves their pending row (a replaced change manager
+  can still approve). The slice records each row's source role and cancels a removed holder's
+  pending role-sourced row on the waiting level, audited, with an event (lane C's #876 review).
+- **POC runbook (lane C, 2026-12-10):** a POC tenant names a change manager and a line manager
+  (or lets the approval administrators decide, with an administrator who is not the requester);
+  since #876 they can be named after the move into approval.
+- **Releases send no approval notice (follow-up, lane A, 2026-12-10, from #876's review):** a
+  release's stage approval opens rows but notifies no approver, first-round or one who joins
+  later (#876: a role's new holder joins a waiting level). Changes notify through
+  `change_notifications._opened`; releases need the same, with en/ar/ur wording and a test.
+
 ### Engineering-practices audit (#444), lane B security items
 
 Branch `fix/security-audit-a` (2026-11-12, docs/progress-log/2026-11-12-security-audit-lane-b.md):
