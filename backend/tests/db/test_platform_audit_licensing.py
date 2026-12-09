@@ -163,3 +163,19 @@ async def test_an_altered_licensing_entry_is_found(world: World) -> None:
     await world.sql(  # put it back for the other tests sharing this chain
         "UPDATE platform_audit_entries SET details = $2::jsonb WHERE seq = $1", seq, original
     )
+
+
+async def test_no_runtime_role_can_create_in_schema_public(world: World) -> None:
+    """The definers' `search_path = pg_catalog, public` is safe only while no runtime role can
+    plant a function or operator in `public` (lane C)."""
+    rows = await world.sql(
+        "SELECT r AS role, has_schema_privilege(r, 'public', 'CREATE') AS can_create"
+        " FROM unnest($1::text[]) AS r",
+        ["supportx_app", "supportx_relay", "supportx_report", "supportx_addresses",
+         "supportx_platform_audit_writer"],
+    )  # fmt: skip
+    assert {r["role"]: r["can_create"] for r in rows} == dict.fromkeys(
+        ["supportx_app", "supportx_relay", "supportx_report", "supportx_addresses",
+         "supportx_platform_audit_writer"],
+        False,
+    )  # fmt: skip

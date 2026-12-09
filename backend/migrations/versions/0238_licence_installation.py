@@ -184,7 +184,8 @@ BEGIN
         RAISE EXCEPTION 'platform audit: unknown licensing code' USING ERRCODE = '22023';
     END IF;
     IF p_details IS NULL OR jsonb_typeof(p_details) <> 'object'
-       OR (SELECT array_agg(x ORDER BY x) FROM jsonb_object_keys(p_details) x) <> wanted THEN
+       OR COALESCE((SELECT array_agg(x ORDER BY x) FROM jsonb_object_keys(p_details) x),
+                   ARRAY[]::text[]) <> wanted THEN
         RAISE EXCEPTION 'platform audit: details must have exactly the code''s keys'
             USING ERRCODE = '22023';
     END IF;
