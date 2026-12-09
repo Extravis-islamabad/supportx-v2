@@ -153,7 +153,7 @@ function TestResult({ result }: { result: AssignmentTest }) {
                     {t(`assignment_candidate.${c.outcome}`)}
                   </Tag>
                   <Typography.Text type="secondary">
-                    {t('automation.test.load', { load: c.load, count: c.open_count })}
+                    {t('automation.test.load', { load: c.load, open: c.open_count })}
                   </Typography.Text>
                 </Flex>
               </List.Item>

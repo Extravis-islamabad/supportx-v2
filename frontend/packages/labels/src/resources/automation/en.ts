@@ -151,7 +151,7 @@ export const en = {
   'automation.test.group': 'Group',
   'automation.test.help':
     'Fill in what a new record would have. You see the group and technician a save would choose, and why. Nothing is saved.',
-  'automation.test.load': 'Load {{load}}, {{count}} open',
+  'automation.test.load': 'Load {{load}}, {{open}} open',
   'automation.test.nothing_saved': 'A test only: nothing was saved.',
   'automation.test.open': 'Test an assignment',
   'automation.test.rules': 'Routing rules checked, in order',

@@ -157,7 +157,7 @@ export const ar: LabelResource = {
   'automation.test.group': 'المجموعة',
   'automation.test.help':
     'أدخل ما سيحمله سجل جديد. سترى المجموعة والفني اللذين سيختارهما الحفظ وسبب ذلك. لا يُحفظ شيء.',
-  'automation.test.load': 'الحمل {{load}}، {{count}} مفتوحة',
+  'automation.test.load': 'الحمل {{load}}، {{open}} مفتوحة',
   'automation.test.nothing_saved': 'اختبار فقط: لم يُحفظ شيء.',
   'automation.test.open': 'اختبار الإسناد',
   'automation.test.rules': 'قواعد التوجيه التي فُحصت، بالترتيب',

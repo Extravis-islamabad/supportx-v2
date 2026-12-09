@@ -154,7 +154,7 @@ export const ur: LabelResource = {
   'automation.test.group': 'گروپ',
   'automation.test.help':
     'نئے ریکارڈ میں جو ہوگا وہ بھریں۔ آپ دیکھیں گے کہ محفوظ کرنے پر کون سا گروپ اور ٹیکنیشن چنا جاتا اور کیوں۔ کچھ محفوظ نہیں ہوتا۔',
-  'automation.test.load': 'بوجھ {{load}}، {{count}} کھلے',
+  'automation.test.load': 'بوجھ {{load}}، {{open}} کھلے',
   'automation.test.nothing_saved': 'صرف جانچ: کچھ محفوظ نہیں ہوا۔',
   'automation.test.open': 'تفویض جانچیں',
   'automation.test.rules': 'جانچے گئے روٹنگ قواعد، ترتیب سے',
