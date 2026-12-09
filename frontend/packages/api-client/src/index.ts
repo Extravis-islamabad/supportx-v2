@@ -1040,6 +1040,8 @@ export {
   useRunLog,
   useRoutingRules,
   useRoutingSettings,
+  useTestAssignment,
+  type AssignmentTest,
   useRuleFields,
   useSaveGroupAssignment,
   useSetAvailability,
@@ -2054,3 +2056,13 @@ export {
   type RecordCi,
   type RecordCis,
 } from './recordCis';
+export {
+  configHistoryKeys,
+  useConfigHistory,
+  useConfigVersion,
+  useRestoreConfigVersion,
+  type ConfigHistory,
+  type ConfigKind,
+  type ConfigVersion,
+  type ConfigVersionDetail,
+} from './configHistory';

@@ -682,6 +682,10 @@ AREA_WRITES = frozenset(
                 ("POST", ""),
                 ("PATCH", f"/{{{param}}}"),
                 ("DELETE", f"/{{{param}}}"),
+                # REQ-RUL-026: history, a version and its restore need the area's manage right.
+                ("GET", f"/{{{param}}}/history"),
+                ("GET", f"/{{{param}}}/history/{{version}}"),
+                ("POST", f"/{{{param}}}/history/{{version}}/restore"),
             )
         ),
         *(f"PUT {PREFIX}/{kind}-order" for kind in ("rules", "routing", "triggers")),

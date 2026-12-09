@@ -36,7 +36,8 @@ from app.modules.automation.service import (
     transitions,
     triggers,
 )
-from app.modules.automation.service.access import AREA_RIGHTS, require_read
+from app.modules.automation.service.access import AREA_RIGHTS, may_manage, require_read
+from app.modules.automation.service.assignment import shown_detail
 from app.modules.automation.service.registry import offered_actions
 from app.modules.automation.service.registry import record_type as registered_type
 from app.modules.identity_access import Subject
@@ -45,6 +46,13 @@ from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.listing import ListQuery, Page, list_query
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
+from app.shared.history.config_api import (
+    ConfigHistoryOut,
+    ConfigVersionDetailOut,
+    Mask,
+    detail_out,
+    history_out,
+)
 
 RESPONSES: dict[int | str, dict[str, Any]] = {
     401: {"model": ProblemDetail, "description": "Not signed in."},
@@ -324,6 +332,76 @@ async def delete_rule(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
+def _rule_mask(hidden: frozenset[str]) -> Mask:
+    """A rule version's values as the reader sees the rule itself (sealed fields hidden)."""
+
+    def mask(key: str, value: Any) -> Any:  # noqa: ANN401 - any JSON value
+        if not hidden or key not in {"conditions", "actions"}:
+            return value
+        return sealed_fields.masked(value, hidden)
+
+    return mask
+
+
+@router.get("/rules/{rule_id}/history", summary="A business rule's versions, newest first")
+async def rule_history(
+    rule_id: uuid.UUID, session: TenantSession, subject: AreaManage
+) -> ConfigHistoryOut:
+    """Who changed it, when, and which parts (REQ-RUL-026)."""
+    _, history = await business_rules.rule_versions(session, rule_id, reader=subject)
+    return history_out(history)
+
+
+@router.get(
+    "/rules/{rule_id}/history/{version}", summary="A version of a business rule, against today's"
+)
+async def rule_history_version(
+    rule_id: uuid.UUID, version: int, session: TenantSession, subject: AreaManage
+) -> ConfigVersionDetailOut:
+    """Its content, and each part where today's rule differs (REQ-RUL-026 AC1)."""
+    rule, history = await business_rules.rule_versions(session, rule_id, reader=subject)
+    hidden = await sealed_fields.hidden_for(session, subject, rule.record_type)
+    return detail_out(
+        history,
+        version,
+        current=business_rules.snapshot(rule),
+        current_version=rule.version,
+        mask=_rule_mask(hidden),
+    )
+
+
+@router.post(
+    "/rules/{rule_id}/history/{version}/restore",
+    summary="Bring back a version of a business rule",
+)
+async def restore_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    rule_id: uuid.UUID,
+    version: int,
+    expected: ExpectedVersion,
+    response: Response,
+    session: TenantSession,
+    subject: AreaManage,
+    request: Request,
+    note: Annotated[
+        AuditNote,
+        audited("automation.rule_restored", object_type="business_rule", object_param="rule_id"),
+    ],
+) -> RuleOut:
+    """Checked as any change is today; If-Match on the rule (REQ-RUL-026 AC2)."""
+    rule = await business_rules.restore_rule(
+        session,
+        rule_id,
+        version,
+        expected_version=expected,
+        author=subject,
+        source=source_of(request),
+    )
+    note.details = {"restored_version": version, "version": rule.version}
+    set_etag(response, rule.version)
+    hidden = await sealed_fields.hidden_for(session, subject, rule.record_type)
+    return _masked(_rule_out(rule), hidden, "actions")
+
+
 @router.put(
     "/rules-order",
     summary="Order the business rules of a record type",
@@ -489,6 +567,66 @@ async def delete_routing(
     """Records' history keeps naming it."""
     await routing.delete_routing(session, rule_id, expected_version=version, actor=subject)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/routing/{rule_id}/history", summary="A routing rule's versions, newest first")
+async def routing_history(
+    rule_id: uuid.UUID, session: TenantSession, subject: AreaManage
+) -> ConfigHistoryOut:
+    """Who changed it, when, and which parts (REQ-RUL-026)."""
+    _, history = await routing.routing_versions(session, rule_id, reader=subject)
+    return history_out(history)
+
+
+@router.get(
+    "/routing/{rule_id}/history/{version}",
+    summary="A version of a routing rule, against today's",
+)
+async def routing_history_version(
+    rule_id: uuid.UUID, version: int, session: TenantSession, subject: AreaManage
+) -> ConfigVersionDetailOut:
+    """Its content, and each part where today's rule differs (REQ-RUL-026 AC1)."""
+    rule, history = await routing.routing_versions(session, rule_id, reader=subject)
+    hidden = await sealed_fields.hidden_for(session, subject, rule.record_type)
+    return detail_out(
+        history,
+        version,
+        current=routing.snapshot(rule),
+        current_version=rule.version,
+        mask=_rule_mask(hidden),
+    )
+
+
+@router.post(
+    "/routing/{rule_id}/history/{version}/restore",
+    summary="Bring back a version of a routing rule",
+)
+async def restore_routing(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    rule_id: uuid.UUID,
+    version: int,
+    expected: ExpectedVersion,
+    response: Response,
+    session: TenantSession,
+    subject: AreaManage,
+    request: Request,
+    note: Annotated[
+        AuditNote,
+        audited("automation.routing_restored", object_type="routing_rule", object_param="rule_id"),
+    ],
+) -> RoutingOut:
+    """Checked as any change is today; If-Match on the rule (REQ-RUL-026 AC2)."""
+    rule = await routing.restore_routing(
+        session,
+        rule_id,
+        version,
+        expected_version=expected,
+        author=subject,
+        source=source_of(request),
+    )
+    note.details = {"restored_version": version, "version": rule.version}
+    set_etag(response, rule.version)
+    hidden = await sealed_fields.hidden_for(session, subject, rule.record_type)
+    return _masked(_routing_out(rule), hidden)
 
 
 @router.put(
@@ -733,6 +871,13 @@ class RunOut(BaseModel):
     occurred_at: datetime
 
 
+def _run_out(row: Any, subject: Subject) -> RunOut:  # noqa: ANN401 - an AutomationRun row
+    """A run as this reader sees it: who assignment considered only for automation admins."""
+    out = RunOut.model_validate(row, from_attributes=True)
+    out.detail = shown_detail(out.detail, considered=may_manage(subject, row.record_type))
+    return out
+
+
 @router.get("/runs", summary="Automation log of one record")
 async def list_runs(
     session: TenantSession,
@@ -740,9 +885,8 @@ async def list_runs(
     record_id: Annotated[uuid.UUID, Query()],
 ) -> list[RunOut]:
     """The latest 200 steps, newest first (kept 30 days)."""
-    del subject
     rows = await business_rules.record_runs(session, record_id)
-    return [RunOut.model_validate(r, from_attributes=True) for r in rows]
+    return [_run_out(r, subject) for r in rows]
 
 
 class RunPage(Page[RunOut]):
@@ -766,7 +910,7 @@ async def run_log_page(session: TenantSession, subject: LogReader, query: RunLog
     """
     page = await run_log.list_runs(session, subject, query)
     return RunPage(
-        items=[RunOut.model_validate(r, from_attributes=True) for r in page.rows],
+        items=[_run_out(r, subject) for r in page.rows],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,
@@ -952,6 +1096,64 @@ async def delete_trigger(
     """Records' history and the log keep naming it."""
     await triggers.delete_trigger(session, trigger_id, expected_version=version, actor=subject)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/triggers/{trigger_id}/history", summary="A trigger's versions, newest first")
+async def trigger_history(
+    trigger_id: uuid.UUID, session: TenantSession, subject: AreaManage
+) -> ConfigHistoryOut:
+    """Who changed it, when, and which parts (REQ-RUL-026)."""
+    _, history = await triggers.trigger_versions(session, trigger_id, reader=subject)
+    return history_out(history)
+
+
+@router.get(
+    "/triggers/{trigger_id}/history/{version}", summary="A version of a trigger, against today's"
+)
+async def trigger_history_version(
+    trigger_id: uuid.UUID, version: int, session: TenantSession, subject: AreaManage
+) -> ConfigVersionDetailOut:
+    """Its content, and each part where today's trigger differs (REQ-RUL-026 AC1)."""
+    trigger, history = await triggers.trigger_versions(session, trigger_id, reader=subject)
+    hidden = await sealed_fields.hidden_for(session, subject, trigger.record_type)
+    return detail_out(
+        history,
+        version,
+        current=triggers.snapshot(trigger),
+        current_version=trigger.version,
+        mask=_rule_mask(hidden),
+    )
+
+
+@router.post(
+    "/triggers/{trigger_id}/history/{version}/restore", summary="Bring back a version of a trigger"
+)
+async def restore_trigger(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    trigger_id: uuid.UUID,
+    version: int,
+    expected: ExpectedVersion,
+    response: Response,
+    session: TenantSession,
+    subject: AreaManage,
+    request: Request,
+    note: Annotated[
+        AuditNote,
+        audited("automation.trigger_restored", object_type="trigger", object_param="trigger_id"),
+    ],
+) -> TriggerOut:
+    """Checked as any change is today; If-Match on the trigger (REQ-RUL-026 AC2)."""
+    trigger = await triggers.restore_trigger(
+        session,
+        trigger_id,
+        version,
+        expected_version=expected,
+        author=subject,
+        source=source_of(request),
+    )
+    note.details = {"restored_version": version, "version": trigger.version}
+    set_etag(response, trigger.version)
+    hidden = await sealed_fields.hidden_for(session, subject, trigger.record_type)
+    return _masked(_trigger_out(trigger), hidden, "actions")
 
 
 @router.put(
