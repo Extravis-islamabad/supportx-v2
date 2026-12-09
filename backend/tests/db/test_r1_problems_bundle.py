@@ -19,6 +19,7 @@ import pytest
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_changes_api import CHG, a_change
 from tests.db.test_cmdb_relationships import _link, _made
+from tests.db.test_dashboards_api import _create, _patch
 from tests.db.test_incidents_api import CONSOLE, World, problem, role
 from tests.db.test_problems_api import PRB, new_problem
 from tests.db.test_work_item_cis_api import _link as _link_cis
@@ -59,6 +60,26 @@ async def test_req_prb_074_the_counters_and_the_ready_made_problem_dashboard(wor
     await world.call("PUT", f"/users/{a.requester2}/roles/{incidents_only}", a, a.admin)
     theirs = await world.call("GET", "/dashboards", a, a.requester2)
     assert "builtin:problems" not in {d["ref"] for d in theirs.json()["items"]}
+
+
+async def test_copying_the_problems_dashboard_keeps_every_widget(world: World) -> None:
+    """Lane C (#850): its chart under an unlisted catalogue entry survives a copy and an edit."""
+    a = world.a
+    body = (await world.call("GET", "/dashboards/builtin:problems", a, a.admin)).json()["body"]
+    assert len(body["widgets"]) == 12
+    assert "problem_time_to_root_cause_chart" in {w["id"] for w in body["widgets"]}
+    copy = await _create(
+        world, a, a.admin, name="Our problems", copied_from="builtin:problems", body=body
+    )
+    assert len(copy["body"]["widgets"]) == 12
+    edited = await _patch(world, a, a.admin, copy, name="Our problems (edited)", body=copy["body"])
+    assert edited.status_code == 200, edited.text
+    assert len(edited.json()["body"]["widgets"]) == 12
+    # "Add widget" offers that chart once, under its report's own entry.
+    listed = (await world.call("GET", "/dashboards/widgets", a, a.admin)).json()["entries"]
+    codes = [e["code"] for e in listed]
+    assert "problem_time_to_root_cause_chart" not in codes
+    assert codes.count("report_problems_time_to_root_cause_by_category") == 1
 
 
 async def test_req_prb_073_ac2_incidents_per_week_either_side_of_the_fix(world: World) -> None:

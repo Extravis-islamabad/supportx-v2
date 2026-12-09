@@ -27,6 +27,7 @@ from app.modules.analytics.domain.builtin import (
 from app.modules.analytics.domain.dashboard import ME, MY_GROUPS, DashboardBody, Widget
 
 KEY_NUMBERS = "key_numbers"
+WIDGET_ID_MAX = 40  # a dashboard widget's id is its catalogue code (D-114)
 OPEN_WORK = "open_work"
 QUEUES = "queues"
 TRENDS = "trends"
@@ -97,6 +98,9 @@ class WidgetTemplate:
     source: Mapping[str, Any]  # {"report": ...} | {"report_ref": ...} | {"records": ...}
     coming_with: str | None = None  # the work package that brings its data (not addable yet)
     title_key: str | None = None  # default: dashboard_widget.<code>
+    # False: a built-in dashboard's own short entry for a chart the list already offers under its
+    # long code (lane C, #850: never the same chart twice in "Add widget"); still resolvable.
+    listed: bool = True
 
     def widget(
         self, widget_id: str, x: int, y: int, w: int | None = None, h: int | None = None
@@ -439,6 +443,18 @@ PROBLEM_WIDGETS: tuple[WidgetTemplate, ...] = (
     _problem_kpi("problem_known_errors_open", "known_error_count", _PROBLEM_OPEN),
     _problem_kpi("problem_time_to_root_cause", "mean_time_to_root_cause", _PROBLEM_180),
     _problem_kpi("problem_time_to_resolve", "mean_time_to_resolve", _PROBLEM_180),
+    # A built-in report whose own widget code (`report_<code>`) is over the 40-character widget
+    # id: a short entry for the Problems dashboard, so its widget id stays a catalogue code. Not
+    # listed: "Add widget" offers the chart once, under its report's own entry.
+    WidgetTemplate(
+        "problem_time_to_root_cause_chart",
+        PROBLEMS,
+        REPORTS,
+        CHART_SIZE,
+        {"report_ref": "builtin:problems_time_to_root_cause_by_category"},
+        title_key="report.problems_time_to_root_cause_by_category",
+        listed=False,
+    ),
 )
 
 # Every built-in report, as a chart or table widget (product owner, 2026-10-28).
@@ -460,32 +476,20 @@ CATALOGUE: Mapping[str, WidgetTemplate] = MappingProxyType(
         for t in (*CURATED, *CHANGE_WIDGETS, *RELEASE_WIDGETS, *PROBLEM_WIDGETS, *FROM_REPORTS)
     }
 )
+# What "Add widget" offers: every entry but a built-in dashboard's own short one.
+LISTED: tuple[WidgetTemplate, ...] = tuple(t for t in CATALOGUE.values() if t.listed)
 
 
 def _place(*rows: tuple[str, int, int, int, int]) -> DashboardBody:
-    """A built-in dashboard: catalogue widgets at (x, y, w, h); the widget id is the code.
-
-    A widget id is at most 40 characters: a longer report widget's id drops "report_" (a code
-    without it is still unique: every report widget's code starts with it).
-    """
-    ids = [_id_of(code) for code, *_ in rows]
-    # Lane C: a shortened id must still fit and be unique on its dashboard (checked at import).
+    """A built-in dashboard: catalogue widgets at (x, y, w, h); the widget id is the code."""
+    ids = [code for code, *_ in rows]
+    # Lane C: an id must fit (40 characters) and be unique on its dashboard (checked at import).
     if any(len(i) > WIDGET_ID_MAX for i in ids) or len(set(ids)) != len(ids):
         msg = f"widget ids too long or repeated: {ids}"
         raise ValueError(msg)
     return DashboardBody(
-        widgets=[
-            CATALOGUE[code].widget(i, x, y, w, h)
-            for i, (code, x, y, w, h) in zip(ids, rows, strict=True)
-        ]
+        widgets=[CATALOGUE[code].widget(code, x, y, w, h) for code, x, y, w, h in rows]
     )
-
-
-WIDGET_ID_MAX = 40
-
-
-def _id_of(code: str) -> str:
-    return code if len(code) <= WIDGET_ID_MAX else code.removeprefix("report_")
 
 
 # Built-in ("ready-made") dashboards (REQ-DSH-003), placed from the catalogue (D-114). SLA
@@ -554,7 +558,7 @@ BUILTIN_DASHBOARDS: Mapping[str, DashboardBody] = MappingProxyType(
             ("problem_time_to_resolve", 9, 0, 3, 2),
             ("report_problems_open_by_status", 0, 2, 6, 4),
             ("report_problems_found_per_month", 6, 2, 6, 4),
-            ("report_problems_time_to_root_cause_by_category", 0, 6, 6, 4),
+            ("problem_time_to_root_cause_chart", 0, 6, 6, 4),
             ("report_problems_steps_by_priority", 6, 6, 6, 4),
             ("report_problems_known_errors_by_category", 0, 10, 6, 4),
             ("report_problems_open_ageing", 6, 10, 6, 4),
