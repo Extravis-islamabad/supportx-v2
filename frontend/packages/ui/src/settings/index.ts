@@ -1,6 +1,6 @@
 // The settings layout (QA6S-SHELL-01..10, docs: the settings QA report's proposal).
 export { EditDialog, EditDrawer } from './EditDrawer';
-export { NavigationGuardContext } from './navigationGuard';
+export { NavigationGuardContext, useReportUnsaved, type UnsavedRegistry } from './navigationGuard';
 export { FormErrorSummary, type FieldProblem } from './FormErrorSummary';
 export { RowActions, type RowAction } from './RowActions';
 export {

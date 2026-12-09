@@ -43,6 +43,7 @@ import {
   useConflict,
   useFormProblem,
   useLabel,
+  useReportUnsaved,
   useLicence,
 } from '@supportx/ui';
 
@@ -50,7 +51,7 @@ import { refreshList, useListChannel } from '@supportx/realtime';
 
 import { GroupMembersAvailability } from '../../../GroupMembersAvailability';
 import { GroupNotificationsSection } from '../notifications/GroupNotificationsSection';
-import { useDiscardGuard, useUnsavedGuard } from '../../../unsaved';
+import { useDiscardGuard } from '../../../discardGuard';
 
 type Row = {
   id: string;
@@ -456,7 +457,7 @@ function UnitEditor({
     onClose();
   };
   const close = useDiscardGuard(dirty, closed);
-  useUnsavedGuard(open && dirty);
+  useReportUnsaved(open && dirty);
   if (row?.id !== opened) {
     setOpened(row?.id);
     setVersion(row?.version);

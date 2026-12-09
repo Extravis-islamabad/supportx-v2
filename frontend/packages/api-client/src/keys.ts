@@ -239,7 +239,10 @@ export const queryKeys = {
       ['incidents', 'list', 'board', query, groupBy] as const,
     views: ['incidents', 'views'] as const,
     detail: (id: string) => ['incidents', 'detail', id] as const,
-    history: (id: string, actors: string) => ['incidents', 'history', id, actors] as const,
+    // The entries have their own segment: with the actor filter last, "automation" was the
+    // automation run log's key below, and choosing that filter crashed the page (QA P2-07).
+    history: (id: string, actors: string) =>
+      ['incidents', 'history', id, 'entries', actors] as const,
     // Under the record's history: whatever refreshes the history refreshes this (WP-029).
     automation: (id: string) => ['incidents', 'history', id, 'automation'] as const,
     // The SLA panel changes with every save, so it lives under the history too (WP-025).

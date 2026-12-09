@@ -1,4 +1,4 @@
-import { Button, Form, Input } from 'antd';
+import { Button, Form, Input, Select } from 'antd';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -193,6 +193,29 @@ describe('lanes A and B asks on #258', () => {
     fireEvent.click(screen.getByTestId('edit-cancel'));
     expect(cancel).not.toHaveBeenCalled();
     expect((await screen.findAllByText('Discard your changes?')).length).toBeGreaterThan(0);
+  });
+
+  it('typing in a picker search box is not input: Cancel closes at once (lane C, #868)', async () => {
+    const cancel = vi.fn();
+    ui(
+      <EditDrawer open title="Edit site" onCancel={cancel} onOk={vi.fn()}>
+        <Form>
+          <Form.Item name="group" label="Group">
+            <Select
+              showSearch
+              data-testid="picker"
+              options={[{ value: 'g-1', label: 'Service desk' }]}
+            />
+          </Form.Item>
+        </Form>
+      </EditDrawer>,
+    );
+    const search = (await screen.findByTestId('picker')).querySelector('input');
+    if (search === null) throw new Error('no search box');
+    fireEvent.change(search, { target: { value: 'Serv' } });
+    fireEvent.click(screen.getByTestId('edit-cancel'));
+    expect(cancel).toHaveBeenCalledTimes(1);
+    expect(screen.queryAllByText('Discard your changes?')).toHaveLength(0);
   });
 
   it('nothing typed: Cancel closes at once, and reopening starts clean', async () => {

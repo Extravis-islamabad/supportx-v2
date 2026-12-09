@@ -1,8 +1,8 @@
 import { App, Button, Flex, Form, Grid, Modal, Tooltip } from 'antd';
-import { useContext, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { Drawer } from '../Drawer';
-import { NavigationGuardContext } from './navigationGuard';
+import { useReportUnsaved } from './navigationGuard';
 
 import { useLabel } from '../appearance';
 import { SPACE } from '../density';
@@ -36,8 +36,7 @@ interface EditSurfaceProps {
 }
 
 function NavigationGuard({ dirty }: { dirty: boolean }) {
-  const useGuard = useContext(NavigationGuardContext);
-  useGuard(dirty);
+  useReportUnsaved(dirty);
   return null;
 }
 
@@ -60,10 +59,20 @@ function useTouched(open: boolean): [boolean, () => void] {
   ];
 }
 
+/**
+ * Typing that only searches is not input (lane C's #868 review): a picker's search box (a select,
+ * a date or tree picker) changes nothing until a value is chosen, which the form then reports.
+ */
+const SEARCH_ONLY = '.ant-select, .ant-picker, .ant-tree-select, .ant-cascader, [data-search-only]';
+
 function Watched({ onChange, children }: { onChange: () => void; children: ReactNode }) {
+  const typed = (event: { target: EventTarget }) => {
+    if (event.target instanceof Element && event.target.closest(SEARCH_ONLY) !== null) return;
+    onChange();
+  };
   return (
     <Form.Provider onFormChange={onChange}>
-      <div onInputCapture={onChange} onChangeCapture={onChange} style={{ display: 'contents' }}>
+      <div onInputCapture={typed} onChangeCapture={typed} style={{ display: 'contents' }}>
         {children}
       </div>
     </Form.Provider>

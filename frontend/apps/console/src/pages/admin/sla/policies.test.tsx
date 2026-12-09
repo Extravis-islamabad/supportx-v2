@@ -253,6 +253,48 @@ describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032
     restore();
   });
 
+  it('lane C, #868: the zone named and the times are the same zone (a UTC calendar, a Karachi viewer)', async () => {
+    window.history.pushState({}, '', '/admin/sla');
+    api({
+      me: fakeSession({ roles: ['tenant_admin', 'technician'], time_zone: 'Asia/Karachi' }),
+      routes: {
+        ...ROUTES,
+        'GET /api/v1/organization/sites': { body: [] },
+        [`POST ${POLICIES}/test`]: {
+          body: {
+            start: '2026-12-10T05:00:00Z',
+            policy_id: 'pol-default',
+            policy_name: 'Default',
+            policy_labels: {},
+            policy_version: 1,
+            chosen_by: 'default',
+            checked: [],
+            targets: [
+              {
+                kind: 'resolution',
+                due_at: '2026-12-10T09:30:00Z',
+                zone: 'UTC',
+                levels: [{ position: 1, at: '2026-12-10T08:30:00Z' }],
+              },
+            ],
+          },
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sla-test-open'));
+    fireEvent.click(await screen.findByTestId('sla-test-run'));
+    const target = await screen.findByTestId('sla-test-target-resolution');
+    // The calendar's zone (UTC) for the due time, its level and the zone's name alike...
+    expect(target.textContent).toContain('10 Dec 2026, 09:30');
+    expect(target.textContent).toContain('Level 1: 10 Dec 2026, 08:30');
+    expect(target.textContent).not.toContain('Pakistan');
+    // ...and the viewer's own (Karachi, UTC+5) only on the "Your time" line.
+    expect(screen.getByTestId('sla-test-mine-resolution').textContent).toBe(
+      'Your time: 10 Dec 2026, 14:30',
+    );
+  });
+
   it('runs a sample test and shows the policy, why, the due dates and what was checked', async () => {
     window.history.pushState({}, '', '/admin/sla');
     const fake = api({

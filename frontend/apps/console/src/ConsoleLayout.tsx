@@ -30,7 +30,6 @@ import {
   LicenceBanners,
   LocaleNotice,
   MfaReminder,
-  NavigationGuardContext,
   NoticeStack,
   reportError,
   useAccess,
@@ -63,7 +62,7 @@ import { usePaletteKnowledge } from './pages/knowledge/usePaletteKnowledge';
 
 import { NAV } from './nav';
 import { SlaMessagesBanner } from './SlaMessagesBanner';
-import { useUnsavedGuard } from './unsaved';
+import { UnsavedGuardProvider } from './unsaved';
 
 /** Console frame: sidebar, header (tenant switcher, user menu), banners, command palette. */
 export function ConsoleLayout() {
@@ -231,7 +230,7 @@ export function ConsoleLayout() {
 
   return (
     // Every edit drawer and dialog asks before leaving the page with unsaved input (QA P1-03).
-    <NavigationGuardContext.Provider value={useUnsavedGuard}>
+    <UnsavedGuardProvider>
       <AppShell
         nav={nav}
         activeKey={activeKey}
@@ -332,6 +331,6 @@ export function ConsoleLayout() {
           records={paletteGroups.length > 0 ? paletteGroups : undefined}
         />
       </AppShell>
-    </NavigationGuardContext.Provider>
+    </UnsavedGuardProvider>
   );
 }

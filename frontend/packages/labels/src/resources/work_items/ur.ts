@@ -1581,6 +1581,9 @@ export const ur: LabelResource = {
   'incidents.tab.time': 'وقت',
   'incidents.tab.worklogs': 'ورک لاگ',
   'incidents.take_choose_group': 'آپ کا کون سا گروپ اسے لے گا؟',
+  'incidents.take_its_group': 'اس کا گروپ',
+  'incidents.take_not_in_group':
+    'آپ {{group}} میں نہیں ہیں: صرف اس کے اراکین اسے لے سکتے ہیں۔ اس کے لیڈ سے کہیں، یا پہلے اسے اپنے کسی گروپ میں منتقل کریں۔',
   'incidents.taken': 'اب یہ آپ کا ہے۔',
   'incidents.tasks.add': 'کام شامل کریں',
   'incidents.tasks.cancel': 'منسوخ کریں',
