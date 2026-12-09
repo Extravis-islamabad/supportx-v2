@@ -810,6 +810,7 @@ export const ur: LabelResource = {
   'changes.schedule.actual_start': 'اصل آغاز',
   'changes.schedule.correct': 'اوقات درست کریں',
   'changes.schedule.correct_title': 'اصل اوقات درست کریں: {{stage}}',
+  'changes.schedule.end_before_start': 'اختتام آغاز سے پہلے ہے۔',
   'changes.schedule.reason': 'درستی کی وجہ',
   'changes.section.change': 'تبدیلی',
   'changes.starts_in': 'نئی تبدیلی {{stage}} سے شروع ہوتی ہے۔',

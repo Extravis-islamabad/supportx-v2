@@ -890,6 +890,7 @@ export const ar: LabelResource = {
   'changes.schedule.actual_start': 'البدء الفعلي',
   'changes.schedule.correct': 'تصحيح الأوقات',
   'changes.schedule.correct_title': 'تصحيح الأوقات الفعلية: {{stage}}',
+  'changes.schedule.end_before_start': 'الانتهاء قبل البدء.',
   'changes.schedule.reason': 'سبب التصحيح',
   'changes.section.change': 'التغيير',
   'changes.starts_in': 'يبدأ التغيير الجديد في مرحلة {{stage}}.',

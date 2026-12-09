@@ -1703,6 +1703,12 @@ it with no reload (rule c). Not built yet.
   - Change bulk cancel (one reason) and move to trash (REQ-CHG-101), on the change list's bulk
     bar.
   - add_child refuses any holding loop through lane C's `release_links.holds`.
+  - **Built for R1 (2026-12-09, lane A):** REQ-CHG-016 planned and actual times per stage.
+    - The implementation's actual start comes from its work-start status, not from landing in
+      "scheduled".
+    - Actual times are corrected with a reason and If-Match; history and the audit log
+      (`change.actual_time_corrected`) keep it.
+    - Log: progress-log/2026-12-09-chg-016-stage-times-lane-a.md.
   - **Built for R1 (2026-12-09, lane A, PR 2 of the R1 bundle):** "time per stage" (REQ-CHG-116):
     each stage's first visit from the stage field's history, eight measures, and two built-in
     reports.

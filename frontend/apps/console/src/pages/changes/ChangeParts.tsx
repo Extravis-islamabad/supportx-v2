@@ -729,6 +729,8 @@ function CorrectTimes({
   const [end, setEnd] = useState<string | null>(row.actual_end ?? null);
   const [reason, setReason] = useState('');
   const changed = start !== (row.actual_start ?? null) || end !== (row.actual_end ?? null);
+  // Lane C: say so before saving; the server refuses an end before the start as well.
+  const backwards = start !== null && end !== null && Date.parse(end) < Date.parse(start);
   const save = () => {
     problem.clear();
     const body: { actual_start?: string | null; actual_end?: string | null; reason: string } = {
@@ -748,7 +750,7 @@ function CorrectTimes({
       onCancel={onClose}
       okText={t('actions.save')}
       okButtonProps={{
-        disabled: !changed || reason.trim() === '',
+        disabled: !changed || backwards || reason.trim() === '',
         loading: update.isPending,
         'data-testid': 'change-schedule-correct-save',
       }}
@@ -760,7 +762,11 @@ function CorrectTimes({
         <Form.Item label={t('changes.schedule.actual_start')}>
           <DateTimeField value={start} onChange={setStart} testId="change-schedule-actual-start" />
         </Form.Item>
-        <Form.Item label={t('changes.schedule.actual_end')}>
+        <Form.Item
+          label={t('changes.schedule.actual_end')}
+          validateStatus={backwards ? 'error' : undefined}
+          help={backwards ? t('changes.schedule.end_before_start') : undefined}
+        >
           <DateTimeField value={end} onChange={setEnd} testId="change-schedule-actual-end" />
         </Form.Item>
         <Form.Item label={t('changes.schedule.reason')} required>
