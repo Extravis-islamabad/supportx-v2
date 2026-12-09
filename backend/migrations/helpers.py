@@ -20,6 +20,8 @@ from app.shared.db.rls import (
     drop_definer_function_statements,
     drop_tenant_rls_statements,
     function_grant_statements,
+    internal_function_statements,
+    replace_function_body_statements,
     report_column_grant_statements,
     report_grant_statements,
     report_revoke_statements,
@@ -121,4 +123,36 @@ def make_definer_only(table: str) -> None:
 def drop_definer_function(signature: str) -> None:
     """Reverse of `create_definer_function` (downgrades), e.g. `audit_erase_access(uuid)`."""
     for statement in drop_definer_function_statements(signature):
+        op.execute(statement)
+
+
+def create_internal_function(  # noqa: PLR0913 - one function's parts, explicit
+    name: str,
+    arguments: str,
+    returns: str,
+    body: str,
+    *,
+    language: str = "plpgsql",
+    volatility: str = "VOLATILE",
+) -> None:
+    """A migrator-owned definer only other definers call: closed to PUBLIC, granted to no one."""
+    for statement in internal_function_statements(
+        name, arguments, returns, body, language=language, volatility=volatility
+    ):
+        op.execute(statement)
+
+
+def replace_function_body(  # noqa: PLR0913 - one function's parts, explicit
+    name: str,
+    arguments: str,
+    returns: str,
+    body: str,
+    *,
+    language: str = "plpgsql",
+    volatility: str = "VOLATILE",
+) -> None:
+    """A new body for an existing definer, same signature: its grants stay exactly as they are."""
+    for statement in replace_function_body_statements(
+        name, arguments, returns, body, language=language, volatility=volatility
+    ):
         op.execute(statement)
