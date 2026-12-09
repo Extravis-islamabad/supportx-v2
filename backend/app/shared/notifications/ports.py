@@ -253,6 +253,22 @@ class RecipientVariables(Protocol):
         ...
 
 
+@runtime_checkable
+class PreviewContext(Protocol):
+    """Optional on a RecordSource: the record as a template preview reads it (WP-056 S2b).
+
+    REQ-NTF-012: an admin previews a template against a real record. The same values `context`
+    builds for an event, from the record as it is now; values only one event carries (the
+    status it came from, a reply's excerpt) are absent and the preview marks them missing.
+    No relatives: nothing is sent. The caller checks the admin's own `access` first, so a
+    record they may not see answers like one that does not exist (lane B).
+    """
+
+    async def preview_context(self, session: AsyncSession, ref: str) -> RecordContext | None:
+        """The record by its ID or display ID ("INC-12"); None when gone or of another type."""
+        ...
+
+
 class RecordSource(Protocol):
     """Registered by the module that owns a record type."""
 

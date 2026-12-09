@@ -407,6 +407,24 @@ export const en = {
   'notification_templates.part.body': 'E-mail text',
   'notification_templates.part.in_app': 'In-app text',
   'notification_templates.part.subject': 'E-mail subject',
+  'notification_templates.preview.body': 'E-mail text',
+  'notification_templates.preview.fallback':
+    'Part of your template could not be shown, so the default text is shown instead.',
+  'notification_templates.preview.help':
+    'The message as you would see it on a real record you can open, in this language. Nothing is sent or saved.',
+  'notification_templates.preview.in_app': 'In-app text',
+  'notification_templates.preview.missing_one':
+    '1 value is empty on this record. It is highlighted.',
+  'notification_templates.preview.missing_other':
+    '{{count}} values are empty on this record. They are highlighted.',
+  'notification_templates.preview.no_value': 'No value:',
+  'notification_templates.preview.record': 'Record',
+  'notification_templates.preview.record_placeholder': 'For example INC-12',
+  'notification_templates.preview.send_test': 'Send me a test e-mail',
+  'notification_templates.preview.show': 'Preview',
+  'notification_templates.preview.subject': 'E-mail subject',
+  'notification_templates.preview.test_sent': 'A test e-mail is on its way to your own address.',
+  'notification_templates.preview.title': 'Preview',
   'notification_templates.reset': 'Reset to shipped',
   'notification_templates.reset_confirm':
     'Reset to the shipped wording? Your versions stay and can be restored.',

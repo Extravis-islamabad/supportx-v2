@@ -61,6 +61,7 @@ export const ur: LabelResource = {
   'notification.table_more_rows_other': 'اور {{count}} قطاریں جو یہاں نہیں دکھائی گئیں',
   'notification.table_rows_one': '1 قطار',
   'notification.table_rows_other': '{{count}} قطاریں',
+  'notification.test_prefix': '[ٹیسٹ]',
   'notification_area.announcement': 'اعلانات',
   'notification_area.approval_delegation': 'منظوری کی تفویضات',
   'notification_area.asset': 'اثاثے',

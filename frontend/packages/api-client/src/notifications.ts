@@ -396,3 +396,44 @@ export function useSaveGroupSubscriptions() {
     },
   });
 }
+
+// WP-056 S2b (REQ-NTF-012): a template against a real record, and a test e-mail to oneself.
+export type NotificationPreview = components['schemas']['NotificationPreviewOut'];
+/** Around a missing variable's name in a preview's texts (AC3); the editor highlights it. */
+export const PREVIEW_MISSING = '⁤';
+
+interface PreviewArgs {
+  eventCode: string;
+  language: string;
+  record: string;
+  texts?: NotificationTemplateTexts;
+}
+
+/** The template as you would read it on `record` (your own access); nothing is saved. */
+export function usePreviewNotificationTemplate() {
+  return useMutation({
+    meta: { silent: true },
+    gcTime: 0,
+    mutationFn: ({ eventCode, language, record, texts }: PreviewArgs) =>
+      call(
+        api.POST('/api/v1/notifications/templates/{event_code}/{language}/preview', {
+          params: { path: { event_code: eventCode, language } },
+          body: { record, texts: texts ?? null },
+        }),
+      ),
+  });
+}
+
+/** One test e-mail of the template to your own address only, marked "Test". */
+export function useSendTestNotificationTemplate() {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ eventCode, language, record, texts }: PreviewArgs) =>
+      call(
+        api.POST('/api/v1/notifications/templates/{event_code}/{language}/test-send', {
+          params: { path: { event_code: eventCode, language } },
+          body: { record, texts: texts ?? null },
+        }),
+      ),
+  });
+}

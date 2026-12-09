@@ -51,7 +51,10 @@ from app.modules.work_items.infra.models import (
 )
 from app.modules.work_items.service import catalogue, repeat_rules
 from app.modules.work_items.service import work_items as items
-from app.modules.work_items.service.notifications import saved_with_history
+from app.modules.work_items.service.notifications import (
+    record_for_preview,
+    saved_with_history,
+)
 from app.modules.work_items.service.realtime import RECORD_KIND
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import (
@@ -260,6 +263,28 @@ async def _relatives(
     return relatives
 
 
+async def _problem_values(
+    session: AsyncSession, record: WorkItem, actor: uuid.UUID | None
+) -> dict[str, VariableValue]:
+    """The problem's own variables, for an event's context and for a template preview."""
+    people = [p for p in (record.technician_id, actor) if p is not None]
+    names = await user_names(session, [str(p) for p in people])
+    cat = await catalogue.load(session, PROBLEM)
+    status = next((s for s in cat.statuses if s.code == record.status), None)
+    return {
+        "record.display_id": record.display_id,
+        "record.title": record.subject,
+        "record.priority": LabelRef(f"priority.{record.priority}"),
+        "record.status": Localised(
+            (status.labels or {}) if status else {},
+            fallback=f"work_item_status.{record.status}",
+        ),
+        "record.link": f"/problems/{record.id}",
+        "assignee.name": names.get(str(record.technician_id)) if record.technician_id else None,
+        "actor.name": names.get(str(actor)) if actor else None,
+    }
+
+
 class ProblemNotifications:
     """`RecordSource` for problems."""
 
@@ -328,22 +353,7 @@ class ProblemNotifications:
         ):
             return None  # a system field or a version bump only: nothing a person changed
         actor = _actor(envelope)
-        people = [p for p in (record.technician_id, actor) if p is not None]
-        names = await user_names(session, [str(p) for p in people])
-        cat = await catalogue.load(session, PROBLEM)
-        status = next((s for s in cat.statuses if s.code == record.status), None)
-        shared: dict[str, VariableValue] = {
-            "record.display_id": record.display_id,
-            "record.title": record.subject,
-            "record.priority": LabelRef(f"priority.{record.priority}"),
-            "record.status": Localised(
-                (status.labels or {}) if status else {},
-                fallback=f"work_item_status.{record.status}",
-            ),
-            "record.link": f"/problems/{record.id}",
-            "assignee.name": names.get(str(record.technician_id)) if record.technician_id else None,
-            "actor.name": names.get(str(actor)) if actor else None,
-        }
+        shared = await _problem_values(session, record, actor)
         if envelope.event_type in _SLA_EVENTS:
             shared["sla.target"] = LabelRef(f"sla_target_kind.{payload['kind']}")
         if envelope.event_type == WorkItemConversationAdded.event_type:
@@ -369,6 +379,25 @@ class ProblemNotifications:
             event_code=event_code,
             entry_id=uuid.UUID(str(payload["entry_id"])) if "entry_id" in payload else None,
             group_id=record.group_id,
+        )
+
+    async def preview_context(self, session: AsyncSession, ref: str) -> RecordContext | None:
+        """The problem as a template preview reads it (WP-056 S2b, REQ-NTF-012; PreviewContext).
+
+        The values `context` builds, from the problem as it is now; event-only values are absent
+        (the preview marks them). No relatives: a preview sends nothing.
+        """
+        record = await record_for_preview(session, ref, PROBLEM.code.value)
+        if record is None:
+            return None
+        return RecordContext(
+            record_id=record.id,
+            display_id=record.display_id,
+            link=f"/problems/{record.id}",
+            variables=await _problem_values(session, record, None),
+            public_variables={},
+            relatives={},
+            conditions={},
         )
 
     async def access(

@@ -386,6 +386,7 @@ export const en = {
   'audit.action.notification.template_changed': 'Changed a notification template',
   'audit.action.notification.template_reset': 'Reset a notification template to the default',
   'audit.action.notification.template_restored': 'Restored a version of a notification template',
+  'audit.action.notification.template_test_sent': 'Sent a test e-mail of a notification template',
   'audit.action.notify_link.used': 'Stopped e-mails to someone kept informed',
   'audit.action.organization.settings_changed': 'Changed the instance settings',
   'audit.action.people.import_started': 'Started importing people',

@@ -59,6 +59,7 @@ export const en = {
   'notification.table_more_rows_other': 'and {{count}} more rows, not shown here',
   'notification.table_rows_one': '1 row',
   'notification.table_rows_other': '{{count}} rows',
+  'notification.test_prefix': '[Test]',
   'notification_area.announcement': 'Announcements',
   'notification_area.approval_delegation': 'Approval delegations',
   'notification_area.asset': 'Assets',

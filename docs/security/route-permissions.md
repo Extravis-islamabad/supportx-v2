@@ -962,6 +962,8 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/notifications/templates/{event_code}/{language}` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/notifications/templates/{event_code}/{language}` | `notifications.manage` | notifications.manage: all | - |
 | PUT | `/api/v1/notifications/templates/{event_code}/{language}` | `notifications.manage` | notifications.manage: all | - |
+| POST | `/api/v1/notifications/templates/{event_code}/{language}/preview` | `notifications.manage` | notifications.manage: all | - |
+| POST | `/api/v1/notifications/templates/{event_code}/{language}/test-send` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/notifications/templates/{event_code}/{language}/versions` | `notifications.manage` | notifications.manage: all | - |
 | POST | `/api/v1/notifications/templates/{event_code}/{language}/versions/{number}/restore` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/organization/branding` | signed_in | - | - |

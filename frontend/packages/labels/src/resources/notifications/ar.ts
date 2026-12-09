@@ -69,6 +69,7 @@ export const ar: LabelResource = {
   'notification.table_rows_other': '{{count}} صف',
   'notification.table_rows_two': 'صفان',
   'notification.table_rows_zero': 'لا صفوف',
+  'notification.test_prefix': '[اختبار]',
   'notification_area.announcement': 'الإعلانات',
   'notification_area.approval_delegation': 'تفويضات الموافقة',
   'notification_area.asset': 'الأصول',
