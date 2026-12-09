@@ -609,3 +609,29 @@ export function useChangeSettingsChange() {
     },
   });
 }
+
+/** A change template's stage rules (REQ-CHG-015), with its own If-Match. */
+export function useUpdateChangeTemplate() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      id,
+      version,
+      body,
+    }: {
+      id: string;
+      version: number;
+      body: components['schemas']['TemplatePatch'];
+    }) =>
+      call(
+        api.PATCH('/api/v1/changes/templates/{template_id}', {
+          params: { path: { template_id: id }, header: ifMatch(version) },
+          body,
+        }),
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: changeKeys.templates });
+    },
+  });
+}

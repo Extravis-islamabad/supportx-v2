@@ -333,6 +333,7 @@ export const ar: LabelResource = {
   'nav.admin_branding': 'العلامة التجارية',
   'nav.admin_catalog': 'كتالوج الخدمات',
   'nav.admin_change_boards': 'مجالس استشارات التغيير',
+  'nav.admin_change_fields': 'حقول التغيير',
   'nav.admin_change_windows': 'نوافذ التجميد والصيانة',
   'nav.admin_erasures': 'عمليات المحو',
   'nav.admin_files': 'الملفات',
@@ -902,6 +903,10 @@ export const ar: LabelResource = {
     'من يوافق على التغييرات: أعضاء كل مجلس ورئيسه وقاعدته والتغييرات التي يراجعها.',
   'setup.page.change-boards.keywords':
     'cab, مجلس استشارات التغيير, موافقات, رئيس, طارئ, مدير التغيير',
+  'setup.page.change-fields.description':
+    'الحقول المخصصة للتغيير، ولكل قالب الحقول التي تعرضها كل مرحلة أو تطلبها قبل مغادرتها أو تجعلها للقراءة فقط.',
+  'setup.page.change-fields.keywords':
+    'حقول التغيير, حقول مخصصة, قواعد المراحل, مطلوب, للقراءة فقط, قالب, التخطيط, مجلس التغيير',
   'setup.page.change-windows.description':
     'متى يُمنع التغيير ومتى يُفضَّل: فترات التجميد ونوافذ الصيانة، للجميع أو لبعض المواقع والمجموعات.',
   'setup.page.change-windows.keywords': 'تجميد, تجميد التغييرات, نافذة صيانة, تقويم التغييرات',

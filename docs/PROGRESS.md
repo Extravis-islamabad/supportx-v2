@@ -1720,6 +1720,14 @@ it with no reload (rule c). Not built yet.
   - Change bulk cancel (one reason) and move to trash (REQ-CHG-101), on the change list's bulk
     bar.
   - add_child refuses any holding loop through lane C's `release_links.holds`.
+  - **Built for R1 (2026-12-09, lane A):** REQ-CHG-015, a change's custom fields per stage.
+    - "Required to leave" is checked when the plan is sent for approval.
+    - `read_only_from` covers this stage and every later one.
+    - Stage read-only fields reach `read_only_fields`, and the server still refuses them.
+    - Admin › Change fields has the custom fields and a field-rules-by-stage grid; the change
+      page shows custom fields by stage.
+    - Post-R1: a generic template designer for changes.
+    - Log: progress-log/2026-12-09-chg-015-stage-fields-lane-a.md.
   - **Built for R1 (2026-12-09, lane A):** REQ-CHG-016 planned and actual times per stage.
     - The implementation's actual start comes from its work-start status, not from landing in
       "scheduled".

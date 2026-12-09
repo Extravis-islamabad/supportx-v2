@@ -98,11 +98,18 @@ export interface CustomFieldsScope {
  * With `scope` (0175 part 2): one CI type's fields instead. Nothing about incidents shows
  * (templates, indexes, sealing); without it, the tab is exactly as before.
  */
-export function CustomFieldsTab({ scope }: { scope?: CustomFieldsScope } = {}) {
+export function CustomFieldsTab({
+  scope,
+  entity: forEntity,
+}: {
+  scope?: CustomFieldsScope;
+  /** REQ-CHG-015: another record type's fields (default incidents). */
+  entity?: CustomFieldEntity;
+} = {}) {
   const t = useLabel();
   const { locale } = useAppearance();
   const { message, modal } = App.useApp();
-  const entity: CustomFieldEntity = scope?.entity ?? 'incident';
+  const entity: CustomFieldEntity = scope?.entity ?? forEntity ?? 'incident';
   const fields = useCustomFields(
     entity,
     false,
