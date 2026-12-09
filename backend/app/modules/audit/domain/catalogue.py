@@ -358,6 +358,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("notification.template_reset", AuditCategory.CONFIGURATION, "notifications"),
     ("notification.template_restored", AuditCategory.CONFIGURATION, "notifications"),
     ("notification.layout_changed", AuditCategory.CONFIGURATION, "notifications"),
+    # WP-056 S2a: the retention job removed old entries and deliveries (counts only).
+    ("notification.retention_purged", AuditCategory.DATA, "notifications"),
     ("mailbox.created", AuditCategory.CONFIGURATION, "integrations"),
     ("mailbox.changed", AuditCategory.CONFIGURATION, "integrations"),
     ("mailbox.removed", AuditCategory.CONFIGURATION, "integrations"),
