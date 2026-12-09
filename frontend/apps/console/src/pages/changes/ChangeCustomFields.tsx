@@ -1,4 +1,4 @@
-import { Button, Descriptions, Flex, Modal, Tag, Typography } from 'antd';
+import { Button, Descriptions, Flex, Modal, Tag } from 'antd';
 import { useState } from 'react';
 
 import {
@@ -20,6 +20,8 @@ import { stageName } from '../staged/labels';
 // `read_only_fields`, from its template's stage rules) cannot be edited, and the server
 // refuses it anyway.
 
+// The change stages in order: work_items/domain/changes.py STAGES (the console has no shared
+// copy; the admin grid keeps the same list).
 const STAGES = [
   'submission',
   'planning',
@@ -63,33 +65,41 @@ export function ChangeCustomFields({ change, canEdit }: { change: Change; canEdi
           {shown
             .filter((f) => sectionOf(f) === section)
             .map((f) => {
-              const locked = readOnly.has(`custom.${f.key}`);
+              // A retired field still shows the value it holds, but is never edited (lane C).
+              const locked = readOnly.has(`custom.${f.key}`) || f.retired;
               return (
-                <Descriptions.Item key={f.key} label={fieldName(f, locale)}>
+                <Descriptions.Item
+                  key={f.key}
+                  label={
+                    f.retired
+                      ? t('custom_fields.retired_value', { name: fieldName(f, locale) })
+                      : fieldName(f, locale)
+                  }
+                >
                   <Flex gap={8} align="center" wrap>
                     <CustomFieldValue
                       field={f}
                       value={change.custom[f.key] ?? null}
                       people={change.people}
                     />
-                    {locked ? (
-                      <Tag data-testid={`change-custom-locked-${f.key}`}>
-                        {t('changes.custom.read_only')}
-                      </Tag>
-                    ) : (
-                      canEdit && (
-                        <Button
-                          size="small"
-                          type="link"
-                          onClick={() => {
-                            setEditing(f);
-                          }}
-                          data-testid={`change-custom-edit-${f.key}`}
-                        >
-                          {t('changes.custom.edit')}
-                        </Button>
-                      )
-                    )}
+                    {locked
+                      ? !f.retired && (
+                          <Tag data-testid={`change-custom-locked-${f.key}`}>
+                            {t('changes.custom.read_only')}
+                          </Tag>
+                        )
+                      : canEdit && (
+                          <Button
+                            size="small"
+                            type="link"
+                            onClick={() => {
+                              setEditing(f);
+                            }}
+                            data-testid={`change-custom-edit-${f.key}`}
+                          >
+                            {t('changes.custom.edit')}
+                          </Button>
+                        )}
                   </Flex>
                 </Descriptions.Item>
               );
@@ -144,7 +154,6 @@ function EditField({
     >
       <Flex vertical gap={8}>
         <FormProblem problem={problem} />
-        <Typography.Text type="secondary">{t('changes.custom.title')}</Typography.Text>
         <CustomFieldControl
           field={field}
           value={value}
