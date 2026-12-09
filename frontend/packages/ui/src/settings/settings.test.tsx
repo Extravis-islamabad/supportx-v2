@@ -1,4 +1,4 @@
-import { Button } from 'antd';
+import { Button, Form, Input } from 'antd';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -166,6 +166,56 @@ describe('lanes A and B asks on #258', () => {
     await waitFor(() => {
       expect(cancel).toHaveBeenCalledTimes(1);
     });
+  });
+
+  // QA P1-03: every add/edit surface guards by default. A caller can neither forget the guard nor
+  // switch it off: typing in any form inside (or any plain input) makes Cancel and Close ask first.
+  it.each([
+    ['drawer, a form inside, no dirty prop', EditDrawer, undefined, 'form'],
+    ['drawer, dirty={false} from the caller', EditDrawer, false, 'form'],
+    ['dialog, a plain input', EditDialog, undefined, 'plain'],
+  ] as const)('%s: typed input asks before closing', async (_name, Surface, dirty, kind) => {
+    const cancel = vi.fn();
+    ui(
+      <Surface open title="Edit site" onCancel={cancel} onOk={vi.fn()} dirty={dirty}>
+        {kind === 'form' ? (
+          <Form>
+            <Form.Item name="region" label="Region">
+              <Input data-testid="typed" />
+            </Form.Item>
+          </Form>
+        ) : (
+          <input data-testid="typed" aria-label="Region" />
+        )}
+      </Surface>,
+    );
+    fireEvent.change(await screen.findByTestId('typed'), { target: { value: 'Punjab' } });
+    fireEvent.click(screen.getByTestId('edit-cancel'));
+    expect(cancel).not.toHaveBeenCalled();
+    expect((await screen.findAllByText('Discard your changes?')).length).toBeGreaterThan(0);
+  });
+
+  it('nothing typed: Cancel closes at once, and reopening starts clean', async () => {
+    const cancel = vi.fn();
+    const { rerender } = ui(
+      <EditDrawer open title="Edit site" onCancel={cancel} onOk={vi.fn()}>
+        <input data-testid="typed" aria-label="Region" />
+      </EditDrawer>,
+    );
+    fireEvent.click(await screen.findByTestId('edit-cancel'));
+    expect(cancel).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByTestId('typed'), { target: { value: 'x' } });
+    const surface = (open: boolean) => (
+      <AppearanceProvider>
+        <EditDrawer open={open} title="Edit site" onCancel={cancel} onOk={vi.fn()}>
+          <input data-testid="typed" aria-label="Region" />
+        </EditDrawer>
+      </AppearanceProvider>
+    );
+    rerender(surface(false));
+    rerender(surface(true));
+    fireEvent.click(await screen.findByTestId('edit-cancel'));
+    expect(cancel).toHaveBeenCalledTimes(2); // the earlier input belonged to the last opening
   });
 
   it('the error summary names the section and lets the caller show its tab first', async () => {

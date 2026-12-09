@@ -1,6 +1,8 @@
-import { App, Button, Flex, Grid, Modal, Tooltip } from 'antd';
+import { App, Button, Flex, Form, Grid, Modal, Tooltip } from 'antd';
+import { useContext, useState, type ReactNode } from 'react';
+
 import { Drawer } from '../Drawer';
-import type { ReactNode } from 'react';
+import { NavigationGuardContext } from './navigationGuard';
 
 import { useLabel } from '../appearance';
 import { SPACE } from '../density';
@@ -24,10 +26,48 @@ interface EditSurfaceProps {
   extra?: ReactNode;
   /** Drawer only: 960 px for wide content such as a permission table (lane B, PEO-06/07). */
   wide?: boolean;
-  /** Unsaved input: Cancel and closing ask "Discard changes?" first (lane A's review). */
+  /**
+   * Unsaved input the drawer cannot see itself. It needs no help for its own forms: any field
+   * changed inside marks it dirty (QA P1-03), and this can only add to that, never switch it off.
+   */
   dirty?: boolean;
   children: ReactNode;
   testId?: string;
+}
+
+function NavigationGuard({ dirty }: { dirty: boolean }) {
+  const useGuard = useContext(NavigationGuardContext);
+  useGuard(dirty);
+  return null;
+}
+
+/**
+ * Whether anything was entered since this surface opened (QA P1-03, by default for every user):
+ * a field of any form inside changed, or a native input or change event inside. Cleared on open.
+ */
+function useTouched(open: boolean): [boolean, () => void] {
+  const [touched, setTouched] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setTouched(false);
+  }
+  return [
+    touched,
+    () => {
+      if (!touched) setTouched(true);
+    },
+  ];
+}
+
+function Watched({ onChange, children }: { onChange: () => void; children: ReactNode }) {
+  return (
+    <Form.Provider onFormChange={onChange}>
+      <div onInputCapture={onChange} onChangeCapture={onChange} style={{ display: 'contents' }}>
+        {children}
+      </div>
+    </Form.Provider>
+  );
 }
 
 /** Cancel or close: straight away, or after "Discard changes?" when there is unsaved input. */
@@ -110,7 +150,9 @@ export function EditDrawer({
   ...footer
 }: EditSurfaceProps) {
   const phone = Grid.useBreakpoint().sm === false;
-  const cancel = useGuardedCancel(dirty, footer.onCancel);
+  const [touched, touch] = useTouched(open);
+  const unsaved = touched || dirty === true;
+  const cancel = useGuardedCancel(unsaved, footer.onCancel);
   return (
     <Drawer
       open={open}
@@ -122,7 +164,8 @@ export function EditDrawer({
       footer={<Footer {...footer} onCancel={cancel} />}
       data-testid={testId}
     >
-      {children}
+      {open && <NavigationGuard dirty={unsaved} />}
+      <Watched onChange={touch}>{children}</Watched>
     </Drawer>
   );
 }
@@ -136,7 +179,9 @@ export function EditDialog({
   dirty,
   ...footer
 }: Omit<EditSurfaceProps, 'extra' | 'wide'>) {
-  const cancel = useGuardedCancel(dirty, footer.onCancel);
+  const [touched, touch] = useTouched(open);
+  const unsaved = touched || dirty === true;
+  const cancel = useGuardedCancel(unsaved, footer.onCancel);
   return (
     <Modal
       open={open}
@@ -147,7 +192,8 @@ export function EditDialog({
       footer={<Footer {...footer} onCancel={cancel} />}
       data-testid={testId}
     >
-      {children}
+      {open && <NavigationGuard dirty={unsaved} />}
+      <Watched onChange={touch}>{children}</Watched>
     </Modal>
   );
 }
