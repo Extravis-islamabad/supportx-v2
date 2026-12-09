@@ -8,12 +8,14 @@ dashboard is listed only to those who may report on changes (AC1).
 
 import json
 import uuid
+from datetime import datetime
 from typing import Any
 
 import asyncpg
 import httpx
 import pytest
 
+from app.modules.analytics.domain.builtin import BUILTIN
 from tests.db.per_test_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_changes_api import CHG, a_change
 from tests.db.test_incidents_api import CONSOLE, Org, World, role
@@ -263,3 +265,85 @@ async def test_0143_the_reporting_role_reads_the_change_tables_per_tenant_only(
         assert bypass is False
     finally:
         await conn.close()
+
+
+# --- REQ-CHG-116 "time per stage" (2026-12-09): each stage's first visit, from its history -----
+
+
+async def _moved(
+    world: World,
+    org: Org,
+    change: dict[str, Any],
+    old: str,
+    new: str,
+    at: str,
+    version: int,
+) -> None:
+    await world.sql(
+        "INSERT INTO field_changes (id, tenant_id, record_type, record_id, record_version,"
+        " change_id, kind, field, old_value, new_value, actor_type, source, occurred_at)"
+        " VALUES ($1, $2, 'work_item', $3, $4, $5, 'updated', 'stage', to_jsonb($6::text),"
+        " to_jsonb($7::text), 'user', 'ui', $8::timestamptz)",
+        uuid.uuid4(),
+        org.tenant,
+        uuid.UUID(change["id"]),
+        version,
+        uuid.uuid4(),
+        old,
+        new,
+        datetime.fromisoformat(at),
+    )
+
+
+async def test_req_chg_116_time_in_each_stage_is_its_first_visit(world: World) -> None:
+    a = world.a
+    change = await a_change(world, a)
+    await world.sql(
+        "UPDATE work_items SET created_at = '2026-11-01T08:00:00Z'"
+        " WHERE tenant_id = $1 AND id = $2",
+        a.tenant,
+        uuid.UUID(change["id"]),
+    )
+    # Submission 2 h, planning 4 h, back to planning later (rework: not added), CAB 1 h.
+    moves = (
+        ("submission", "planning", "2026-11-01T10:00:00Z"),
+        ("planning", "cab_review", "2026-11-01T14:00:00Z"),
+        ("cab_review", "planning", "2026-11-01T15:00:00Z"),
+        ("planning", "cab_review", "2026-11-02T15:00:00Z"),
+    )
+    for version, (old, new, at) in enumerate(moves, start=2):
+        await _moved(world, a, change, old, new, at, version)
+    stages = [
+        "average_time_in_submission",
+        "average_time_in_planning",
+        "average_time_in_cab_review",
+        "average_time_in_implementation",
+    ]
+    ran = await _run(
+        world,
+        a,
+        a.admin,
+        measures=stages,
+        filter={"field": "id", "op": "eq", "value": change["id"]},
+    )
+    assert ran.status_code == 200, ran.text
+    totals = dict(zip(stages, ran.json()["totals"], strict=True))
+    assert totals == {
+        "average_time_in_submission": 2 * 3600,
+        "average_time_in_planning": 4 * 3600,  # the first visit only
+        "average_time_in_cab_review": 3600,
+        "average_time_in_implementation": None,  # never reached: no data, never 0
+    }
+    # The two built-in reports run.
+    for code in (
+        "changes_time_in_stages_to_implementation",
+        "changes_time_in_stages_after_implementation",
+    ):
+        definition = BUILTIN[code].definition.model_dump(mode="json", exclude_none=True)
+        again = await world.call(
+            "POST", RUN, a, a.admin, json={"definition": definition}, headers=CONSOLE
+        )
+        assert again.status_code == 200, (code, again.text)
+    # Another tenant's report never counts this change.
+    theirs = await _run(world, world.b, world.b.admin, measures=stages[:1])
+    assert theirs.json()["totals"] == [None]

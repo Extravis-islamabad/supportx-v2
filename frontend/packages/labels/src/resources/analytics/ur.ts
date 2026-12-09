@@ -296,6 +296,30 @@ export const ur: LabelResource = {
   'measure.change.average_implementation_time': 'نفاذ کا اوسط وقت',
   'measure.change.average_implementation_time.help':
     'نفاذ کے اصل آغاز سے اصل اختتام تک کا اوسط وقت، ان تبدیلیوں کے لیے جن کے دونوں ہیں۔',
+  'measure.change.average_time_in_acceptance_testing': 'قبولیت کی جانچ میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_acceptance_testing.help':
+    'تبدیلی کے پہلی بار قبولیت کی جانچ میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_cab_review': 'CAB جائزہ میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_cab_review.help':
+    'تبدیلی کے پہلی بار CAB جائزہ میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_closure': 'بندش میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_closure.help':
+    'تبدیلی کے پہلی بار بندش میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_deployment': 'تعیناتی میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_deployment.help':
+    'تبدیلی کے پہلی بار تعیناتی میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_implementation': 'نفاذ میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_implementation.help':
+    'تبدیلی کے پہلی بار نفاذ میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_planning': 'منصوبہ بندی میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_planning.help':
+    'تبدیلی کے پہلی بار منصوبہ بندی میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_review': 'جائزہ میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_review.help':
+    'تبدیلی کے پہلی بار جائزہ میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_submission': 'جمع کرانا میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_submission.help':
+    'تبدیلی کے پہلی بار جمع کرانا میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
   'measure.change.count': 'تبدیلیاں',
   'measure.change.count.help': 'ہر وہ تبدیلی جو فلٹرز سے ملتی ہے اور جسے آپ دیکھ سکتے ہیں۔',
   'measure.change.emergency_share': 'ہنگامی حصہ',
@@ -536,6 +560,12 @@ export const ur: LabelResource = {
   'report.changes_success_rate_by_type': 'تبدیلی کی قسم کے مطابق کامیابی کی شرح',
   'report.changes_success_rate_by_type.description':
     'پچھلے 90 دنوں میں مانگی گئی تبدیلیوں کی کامیابی کی شرح اور تعداد، قسم کے مطابق۔',
+  'report.changes_time_in_stages_after_implementation': 'نفاذ کے بعد کے مراحل میں وقت (پہلی بار)',
+  'report.changes_time_in_stages_after_implementation.description':
+    'قبولیت کی جانچ، تعیناتی، جائزہ اور بندش کا پہلی بار کا اوسط وقت، تبدیلی کی قسم کے لحاظ سے، پچھلے 90 دن۔',
+  'report.changes_time_in_stages_to_implementation': 'نفاذ تک کے مراحل میں وقت (پہلی بار)',
+  'report.changes_time_in_stages_to_implementation.description':
+    'جمع کرانا، منصوبہ بندی، CAB جائزہ اور نفاذ کا پہلی بار کا اوسط وقت، تبدیلی کی قسم کے لحاظ سے، پچھلے 90 دن۔',
   'report.cmdb_cis_by_type_and_state': 'قسم اور حالت کے مطابق کنفیگریشن آئٹمز',
   'report.cmdb_cis_by_type_and_state.description':
     'ہر وہ کنفیگریشن آئٹم جو آپ دیکھ سکتے ہیں، اس کی قسم اور حالت کے مطابق۔',

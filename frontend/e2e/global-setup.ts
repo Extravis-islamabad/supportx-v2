@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto';
 
+import { chromium } from '@playwright/test';
+
 import {
+  CONSOLE_URL,
   fixtures,
   keycloakAdmin,
   keycloakUserId,
@@ -8,6 +11,7 @@ import {
   USERS,
   type E2eUser,
 } from './stack';
+import { signIn } from './tests/helpers';
 
 /**
  * Before the suite: make sure the e2e users exist in Keycloak (Demo Company, with their roles),
@@ -61,4 +65,46 @@ export default async function globalSetup(): Promise<void> {
   // The tenant-address journey (WP-017) signs in on demo.localhost and other.localhost.
   await tenantAddressCallbacks(admin, 'add');
   fixtures('create');
+  await signEachInOnce();
+}
+
+/**
+ * A SupportX account is made at a person's first sign-in (JIT, from Keycloak). Sign every e2e user
+ * in once here, through the real BFF and Keycloak flow (no test-only path in the app), so each
+ * account exists before any spec runs. Without this, a spec that picks a person (a requester, an
+ * access check) passed only if an earlier spec in its shard had signed them in, and adding or
+ * moving a spec file reshuffled the shards (lane C's #844, 2026-12-09).
+ */
+async function signEachInOnce(): Promise<void> {
+  const browser = await chromium.launch();
+  try {
+    for (const key of Object.keys(USERS) as E2eUser[]) {
+      const context = await browser.newContext({ baseURL: CONSOLE_URL });
+      const page = await context.newPage();
+      const password = process.env[`SUPPORTX_E2E_PASSWORD_${key.toUpperCase()}`] ?? '';
+      try {
+        // A requester-only user is sent on to the portal (D-129); its shell has the user menu too.
+        await signIn(page, USERS[key].email, password, '/');
+        // Sign out again (lane B): no live SupportX or Keycloak session is left behind for a
+        // session list, the security overview or a concurrent-session rule to count.
+        const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
+          csrf_token: string;
+        };
+        const out = await page.request.post('/api/v1/auth/logout', {
+          headers: { 'X-CSRF-Token': me.csrf_token },
+        });
+        if (!out.ok()) throw new Error(`sign-out answered ${String(out.status())}`);
+      } catch (error) {
+        // Loudly, by name (lane B): a broken setup never shows up later as "Nobody found".
+        throw new Error(
+          `global setup: signing ${key} (${USERS[key].email}) in once failed at ${page.url()}: ${String(error)}`,
+          { cause: error },
+        );
+      } finally {
+        await context.close();
+      }
+    }
+  } finally {
+    await browser.close();
+  }
 }

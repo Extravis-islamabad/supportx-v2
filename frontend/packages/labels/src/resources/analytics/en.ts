@@ -298,6 +298,31 @@ export const en = {
   'measure.change.average_implementation_time': 'Average implementation time',
   'measure.change.average_implementation_time.help':
     'Mean time from the actual start to the actual end of implementation, for changes with both.',
+  'measure.change.average_time_in_acceptance_testing':
+    'Average time in acceptance testing (first visit)',
+  'measure.change.average_time_in_acceptance_testing.help':
+    'Mean time from a change first entering acceptance testing to first leaving it. A change that comes back to it later is counted on its first visit only.',
+  'measure.change.average_time_in_cab_review': 'Average time in CAB review (first visit)',
+  'measure.change.average_time_in_cab_review.help':
+    'Mean time from a change first entering CAB review to first leaving it. A change that comes back to it later is counted on its first visit only.',
+  'measure.change.average_time_in_closure': 'Average time in closure (first visit)',
+  'measure.change.average_time_in_closure.help':
+    'Mean time from a change first entering closure to first leaving it. A change that comes back to it later is counted on its first visit only.',
+  'measure.change.average_time_in_deployment': 'Average time in deployment (first visit)',
+  'measure.change.average_time_in_deployment.help':
+    'Mean time from a change first entering deployment to first leaving it. A change that comes back to it later is counted on its first visit only.',
+  'measure.change.average_time_in_implementation': 'Average time in implementation (first visit)',
+  'measure.change.average_time_in_implementation.help':
+    'Mean time from a change first entering implementation to first leaving it. A change that comes back to it later is counted on its first visit only.',
+  'measure.change.average_time_in_planning': 'Average time in planning (first visit)',
+  'measure.change.average_time_in_planning.help':
+    'Mean time from a change first entering planning to first leaving it. A change that comes back to it later is counted on its first visit only.',
+  'measure.change.average_time_in_review': 'Average time in review (first visit)',
+  'measure.change.average_time_in_review.help':
+    'Mean time from a change first entering review to first leaving it. A change that comes back to it later is counted on its first visit only.',
+  'measure.change.average_time_in_submission': 'Average time in submission (first visit)',
+  'measure.change.average_time_in_submission.help':
+    'Mean time from a change first entering submission to first leaving it. A change that comes back to it later is counted on its first visit only.',
   'measure.change.count': 'Changes',
   'measure.change.count.help': 'Every change that matches the filters and that you may see.',
   'measure.change.emergency_share': 'Emergency share',
@@ -537,6 +562,14 @@ export const en = {
   'report.changes_success_rate_by_type': 'Success rate by change type',
   'report.changes_success_rate_by_type.description':
     'Success rate and number of changes raised in the last 90 days, by change type.',
+  'report.changes_time_in_stages_after_implementation':
+    'Time in stages after implementation (first visit)',
+  'report.changes_time_in_stages_after_implementation.description':
+    'Average first visit of acceptance testing, deployment, review and closure, by change type, last 90 days.',
+  'report.changes_time_in_stages_to_implementation':
+    'Time in stages up to implementation (first visit)',
+  'report.changes_time_in_stages_to_implementation.description':
+    'Average first visit of submission, planning, CAB review and implementation, by change type, last 90 days.',
   'report.cmdb_cis_by_type_and_state': 'CIs by type and state',
   'report.cmdb_cis_by_type_and_state.description':
     'Every configuration item you may see, by its type and state.',
