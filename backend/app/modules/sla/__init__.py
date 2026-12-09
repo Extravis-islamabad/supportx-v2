@@ -62,6 +62,7 @@ from app.modules.sla.service.registry import (
     Fired,
     RecordState,
     SlaRecordType,
+    TestSnapshotHook,
     register_record_type,
 )
 from app.modules.sla.service.scheduler import SCHEDULER
@@ -137,6 +138,7 @@ __all__ = [
     "SlaTargetView",
     "SlaWarning",
     "SystemCalendar",
+    "TestSnapshotHook",
     "breach_reason_needed",
     "breach_reasons_given",
     "calendar_for_maths",

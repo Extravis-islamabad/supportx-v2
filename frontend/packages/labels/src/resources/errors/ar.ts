@@ -839,6 +839,8 @@ export const ar: LabelResource = {
     'أدخل نطاقًا مثل 10.1.0.0/16 (مع جعل جزء المضيف صفرًا)، أو عنوانًا واحدًا.',
   'errors.field.site_network_too_many': 'يمكن ربط {{max}} نطاقًا على الأكثر.',
   'errors.field.site_not_found': 'هذا الموقع غير موجود.',
+  'errors.field.sla_test_field_unknown': 'هذا ليس حقلاً يمكن لشروط اتفاقية الخدمة استخدامه.',
+  'errors.field.sla_test_value_invalid': 'هذه القيمة غير صالحة لهذا الحقل.',
   'errors.field.sso_certificate_expired': 'انتهت صلاحية الشهادة. اطلب شهادة سارية من مزوّد الهوية.',
   'errors.field.sso_certificate_missing': 'لا تحتوي البيانات الوصفية على شهادة توقيع.',
   'errors.field.sso_certificate_required': 'الصق شهادة التوقيع الخاصة بمزوّد الهوية.',
@@ -1412,6 +1414,7 @@ export const ar: LabelResource = {
   'errors.sla_target_done':
     'تحقق هدف اتفاقية مستوى الخدمة هذا أو توقف، لذا لم يعد بالإمكان تغيير موعد استحقاقه.',
   'errors.sla_target_not_found': 'لا يوجد لهذه الحادثة هدف اتفاقية مستوى خدمة كهذا.',
+  'errors.sla_test_record_not_found': 'هذا السجل غير موجود أو غير متاح لك.',
   'errors.special_hours_not_found': 'هذه الساعات الخاصة غير موجودة أو أُزيلت.',
   'errors.sso_not_tested': 'اختبر الإعداد بتسجيل دخول قبل تشغيله.',
   'errors.sso_provider_limit': 'يمكنك إضافة {{max}} إعدادات تسجيل دخول موحّد على الأكثر.',

@@ -562,3 +562,22 @@ export function useSlaReapplyCount(recordType: string, policyId: string, enabled
     gcTime: 0,
   });
 }
+
+// REQ-SLA-032: test which SLA would apply; the same choice a save makes, nothing saved.
+export type SlaPolicyTest = components['schemas']['SlaPolicyTestOut'];
+export type SlaPolicyTestInput = components['schemas']['SlaPolicyTestIn'];
+
+/** What a save at the start would do, for an existing record or sample values. */
+export function useTestSlaPolicy(recordType: string) {
+  return useMutation({
+    meta: { silent: true },
+    gcTime: 0,
+    mutationFn: (body: SlaPolicyTestInput) =>
+      call(
+        api.POST('/api/v1/sla/record-types/{record_type}/policies/test', {
+          params: { path: { record_type: recordType } },
+          body,
+        }),
+      ),
+  });
+}

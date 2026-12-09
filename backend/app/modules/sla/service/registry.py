@@ -99,6 +99,20 @@ class ReapplyHook(Protocol):
     ) -> bool: ...
 
 
+class TestSnapshotHook(Protocol):
+    """A record as its SLA sees it, for a test (REQ-SLA-032): its ID or display ID ("INC-12").
+
+    None when it does not exist or the person may not see it (the same answer either way).
+    """
+
+    async def __call__(  # noqa: D102 - the protocol's one call, documented on the class
+        self,
+        session: AsyncSession,
+        subject: Any,  # noqa: ANN401 - identity's Subject
+        ref: str,
+    ) -> Mapping[str, Any] | None: ...
+
+
 class ActionsHook(Protocol):
     """The owning module runs a level's actions; one outcome per action, never raising."""
 
@@ -132,6 +146,8 @@ class SlaRecordType:
     target_dates_only: bool = False
     # WP-048a S2 (REQ-SLA-031): re-applying a policy's new version to an open record.
     reapply: ReapplyHook | None = None
+    # WP-048a (REQ-SLA-032): an existing record's snapshot for "test which SLA would apply".
+    test_snapshot: TestSnapshotHook | None = None
 
 
 _TYPES: dict[str, SlaRecordType] = {}
