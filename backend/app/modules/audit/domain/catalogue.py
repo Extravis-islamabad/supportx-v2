@@ -548,6 +548,7 @@ ACTIONS: dict[str, Action] = _actions(
     ("change.board_changed", AuditCategory.CONFIGURATION, "work_items"),  # WP-045b S2
     ("change.approval_rerouted", AuditCategory.RECORDS, "work_items"),  # WP-045b S3
     ("change.sent_back_for_approval", AuditCategory.RECORDS, "work_items"),  # WP-045b S4
+    ("work_item.notified", AuditCategory.RECORDS, "work_items"),  # REQ-NTF-025, counts only
     ("change.actual_time_corrected", AuditCategory.RECORDS, "work_items"),  # REQ-CHG-016 AC2
     ("change.emergency_override", AuditCategory.SECURITY, "work_items"),  # D-144
     ("change.window_changed", AuditCategory.CONFIGURATION, "work_items"),  # WP-045c

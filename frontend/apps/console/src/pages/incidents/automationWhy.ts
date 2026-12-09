@@ -78,6 +78,11 @@ export function useAutomationWhy(): (
       }
       case 'matrix':
         return t('automation.why.matrix');
+      case 'manual_notification': // REQ-NTF-025: counts only, never who
+        return t('automation.why.manual_notification', {
+          requesters: typeof automation.requesters === 'number' ? automation.requesters : 0,
+          technicians: typeof automation.technicians === 'number' ? automation.technicians : 0,
+        });
       case 'auto_move':
         return autoMove(t, text(automation.rule), text(automation.action));
       case 'sla_escalation': // WP-025: an SLA escalation level's action
