@@ -111,3 +111,47 @@ async def test_a_bad_name_never_builds_a_path(namespace: str) -> None:
     assert (await store.read_key()).error == "bad_name"
     assert (await store.read_seal()).error == "bad_name"
     assert await store.write_seal(Seal("lastseen.v1.1.x", None)) == "bad_name"
+
+
+def _key_secret(data: dict[str, str], version: str = "41") -> bytes:
+    return json.dumps({"metadata": {"resourceVersion": version}, "data": data}).encode()
+
+
+async def test_the_key_is_written_once_with_the_read_version() -> None:
+    seen: list[httpx.Request] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.method == "GET":
+            return httpx.Response(200, content=_key_secret({}))
+        return httpx.Response(200, content=b"{}")
+
+    key = os.urandom(32)
+    assert await _store(httpx.MockTransport(handle)).write_key_if_absent(key) is None
+    get, patch = seen
+    assert (get.method, patch.method, patch.url.path) == ("GET", "PATCH", KEY_PATH)
+    body = json.loads(patch.content)
+    assert body["metadata"] == {"resourceVersion": "41"}  # atomic: a concurrent writer gets 409
+    assert base64.b64decode(body["data"]["installation.key"]) == key
+
+
+async def test_an_existing_key_is_never_overwritten() -> None:
+    sent: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        sent.append(request.method)
+        return httpx.Response(200, content=_key_secret({"installation.key": _b64(b"\x02" * 32)}))
+
+    assert await _store(httpx.MockTransport(handle)).write_key_if_absent(os.urandom(32)) == "exists"
+    assert sent == ["GET"]  # no PATCH at all
+
+
+async def test_a_concurrent_writer_is_a_conflict_never_a_second_key() -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            return httpx.Response(200, content=_key_secret({}))
+        return httpx.Response(409, content=b"{}")  # another writer changed it since our GET
+
+    assert (
+        await _store(httpx.MockTransport(handle)).write_key_if_absent(os.urandom(32)) == "conflict"
+    )

@@ -1,0 +1,170 @@
+"""Activation in the licence worker (WP-013 S2b-2; D-213, lane C's option A)."""
+
+import os
+import uuid
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+from app.modules.licensing.domain.activation import ActivationError
+from app.modules.licensing.infra import installation
+from app.modules.licensing.infra.cluster import ClusterRead
+from app.modules.licensing.infra.installation import InstallationRecord
+from app.modules.licensing.infra.keystore import KeyRead, ReadError
+from app.modules.licensing.service import activation
+
+UID = "6f0c1d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f"
+INSTALLATION = "0b9c4f1e-7d2a-4c11-9e21-5a6b7c8d9e21"
+NOW = datetime(2026, 12, 10, 9, 30, tzinfo=UTC)
+
+
+class FakeCore:
+    """The core's `cluster_fingerprint`, as a stand-in salted hash (the real one is the core's)."""
+
+    def cluster_fingerprint(self, salt: str, cluster_uid: str | None) -> dict[str, str | None]:
+        if cluster_uid is None:
+            return {"cluster_uid": None}
+        return {"cluster_uid": "h:" + (salt + cluster_uid).encode().hex()[:64].ljust(64, "0")}
+
+
+class FakeStore:
+    def __init__(self, key: bytes | None = None, write: ReadError | None = None) -> None:
+        self.key, self.write, self.written = key, write, b""
+
+    async def read_key(self) -> KeyRead:
+        return KeyRead(self.key, None) if self.key else KeyRead(None, "missing")
+
+    async def write_key_if_absent(self, key: bytes) -> ReadError | None:
+        if self.write is None:
+            self.written = key
+        return self.write
+
+
+@pytest.fixture
+def db(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """The installation record, in memory (the definers are DB-tested in tests/db)."""
+    state: dict[str, Any] = {"record": None}
+
+    async def read(_session: object) -> InstallationRecord | None:
+        found: InstallationRecord | None = state["record"]
+        return found
+
+    async def record(_session: object, value: InstallationRecord) -> None:
+        state["record"] = value
+
+    monkeypatch.setattr(installation, "read", read)
+    monkeypatch.setattr(installation, "record", record)
+    return state
+
+
+def _cluster(uid: str | None) -> activation.ReadCluster:
+    async def read() -> ClusterRead:
+        return ClusterRead(uid, None if uid else "timeout")
+
+    return read
+
+
+async def test_first_activation_writes_the_key_then_records_the_installation(
+    db: dict[str, Any],
+) -> None:
+    store = FakeStore()
+    found = await activation.initialise(
+        None,  # type: ignore[arg-type]  # the fixture replaces every session use
+        store=store,  # type: ignore[arg-type]  # the fake has the two methods used
+        read_cluster=_cluster(UID),
+        core=FakeCore(),
+        new_installation_id=lambda: INSTALLATION,
+    )
+    assert found == INSTALLATION
+    record = db["record"]
+    public = Ed25519PrivateKey.from_private_bytes(store.written).public_key()
+    assert record.public_key == public.public_bytes(Encoding.Raw, PublicFormat.Raw)
+    assert (
+        record.cluster_uid_hash == FakeCore().cluster_fingerprint(INSTALLATION, UID)["cluster_uid"]
+    )
+
+
+async def test_a_rebind_keeps_the_installation_id(db: dict[str, Any]) -> None:
+    db["record"] = InstallationRecord(
+        uuid.UUID(INSTALLATION), b"\x01" * 32, "lastseen.v1.1.x", None, None
+    )
+    store = FakeStore()
+    found = await activation.initialise(
+        None,  # type: ignore[arg-type]
+        store=store,  # type: ignore[arg-type]
+        read_cluster=_cluster(UID),
+        core=FakeCore(),
+        new_installation_id=lambda: "never-used",
+    )
+    assert found == INSTALLATION
+    assert db["record"].public_key != b"\x01" * 32  # the new key's public half
+    assert db["record"].last_seen == "lastseen.v1.1.x"  # the seal is kept
+
+
+@pytest.mark.parametrize(
+    ("uid", "write", "code"),
+    [
+        (None, None, "cluster_unverified"),
+        (UID, "exists", "key_exists"),
+        (UID, "conflict", "key_conflict"),
+    ],
+)
+async def test_init_refuses_with_a_code_and_records_nothing(
+    db: dict[str, Any], uid: str | None, write: ReadError | None, code: str
+) -> None:
+    with pytest.raises(ActivationError, match=code) as caught:
+        await activation.initialise(
+            None,  # type: ignore[arg-type]
+            store=FakeStore(write=write),  # type: ignore[arg-type]
+            read_cluster=_cluster(uid),
+            core=FakeCore(),
+            new_installation_id=lambda: INSTALLATION,
+        )
+    assert db["record"] is None
+    assert len(str(caught.value)) < 40  # a code, never key bytes
+
+
+async def test_the_request_is_signed_with_the_recorded_key(db: dict[str, Any]) -> None:
+    secret = os.urandom(32)  # a fresh key per run: none is ever committed
+    public = (
+        Ed25519PrivateKey.from_private_bytes(secret)
+        .public_key()
+        .public_bytes(Encoding.Raw, PublicFormat.Raw)
+    )
+    db["record"] = InstallationRecord(uuid.UUID(INSTALLATION), public, None, None, None)
+    request = await activation.activation_request(
+        None,  # type: ignore[arg-type]
+        store=FakeStore(key=secret),  # type: ignore[arg-type]
+        read_cluster=_cluster(UID),
+        core=FakeCore(),
+        now=NOW,
+    )
+    assert request["installation_id"] == INSTALLATION
+    assert secret.hex() not in str(request)
+
+
+@pytest.mark.parametrize(
+    ("record", "key", "uid", "code"),
+    [
+        (False, True, UID, "not_initialised"),
+        (True, True, None, "cluster_unverified"),
+        (True, False, UID, "key_missing"),
+        (True, True, UID, "key_mismatch"),  # the Secret holds another key than the record's
+    ],
+)
+async def test_the_request_refuses_with_a_code(
+    db: dict[str, Any], record: bool, key: bool, uid: str | None, code: str
+) -> None:
+    if record:
+        db["record"] = InstallationRecord(uuid.UUID(INSTALLATION), b"\x05" * 32, None, None, None)
+    with pytest.raises(ActivationError, match=code):
+        await activation.activation_request(
+            None,  # type: ignore[arg-type]
+            store=FakeStore(key=os.urandom(32) if key else None),  # type: ignore[arg-type]
+            read_cluster=_cluster(uid),
+            core=FakeCore(),
+            now=NOW,
+        )

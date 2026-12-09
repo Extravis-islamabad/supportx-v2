@@ -22,6 +22,7 @@ never content. The client is the caller's, opened and closed per check.
 import base64
 import binascii
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Literal
 
@@ -35,7 +36,9 @@ SEAL_FIELD = "last_seen"
 HEAD_FIELD = "chain_head"
 MAX_FIELD_BYTES = 512  # a seal or a chain head is short; anything larger is not ours
 
-ReadError = Literal["missing", "forbidden", "timeout", "unreachable", "bad_answer", "bad_name"]
+ReadError = Literal[
+    "missing", "forbidden", "timeout", "unreachable", "bad_answer", "bad_name", "exists", "conflict"
+]
 
 
 @dataclass(frozen=True)
@@ -100,8 +103,6 @@ class SecretStore:
         """Merge-patch the seal's two fields (and only them); an error code, or None."""
         if self._seal is None:
             return "bad_name"
-        if self._client is None:
-            return "unreachable"
         data: dict[str, str] = {}
         for field, value in ((SEAL_FIELD, seal.last_seen), (HEAD_FIELD, seal.chain_head)):
             if value is None:
@@ -110,16 +111,60 @@ class SecretStore:
             if len(raw) > MAX_FIELD_BYTES:
                 return "bad_answer"  # never ours: refused rather than written
             data[field] = base64.b64encode(raw).decode()
+        return await self._patch(self._seal, {"data": data})
+
+    async def write_key_if_absent(self, key: bytes) -> ReadError | None:
+        """Write the key into the chart's empty key Secret, atomically and only once.
+
+        GET, refuse if `installation.key` is already there (`exists`), then PATCH carrying the
+        GET's `metadata.resourceVersion`: a concurrent writer gets 409 (`conflict`), so there is
+        never a second key (lane C's condition 1). The installer Job's ServiceAccount holds
+        `get` and `patch` on this one name during the install only (Helm hook resources).
+        """
+        if len(key) != KEY_LENGTH:
+            return "bad_answer"
+        version, error = await self._empty_key_version()
+        if version is None:
+            return error
+        patch = {
+            "metadata": {"resourceVersion": version},
+            "data": {KEY_FIELD: base64.b64encode(key).decode()},
+        }
+        return await self._patch(self._key, patch)
+
+    async def _empty_key_version(self) -> tuple[str | None, ReadError | None]:
+        """The key Secret's resourceVersion while it holds no key; else why not."""
+        response, error = await self._fetch(self._key)
+        if response is None:
+            return None, error
+        error = _status_error(response.status_code)
+        if error is not None:
+            return None, error
+        try:
+            body = response.json()
+            version = str(body["metadata"]["resourceVersion"])
+            existing = (body.get("data") or {}).get(KEY_FIELD)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return None, "bad_answer"
+        return (None, "exists") if existing else (version, None)
+
+    async def _patch(self, path: str | None, body: Mapping[str, object]) -> ReadError | None:
+        if path is None:
+            return "bad_name"
+        if self._client is None:
+            return "unreachable"
         try:
             response = await self._client.patch(
-                self._seal,
-                content=json.dumps({"data": data}),
+                path,
+                content=json.dumps(body),
                 headers={"Content-Type": "application/merge-patch+json"},
             )
         except httpx.TimeoutException:
             return "timeout"
         except httpx.HTTPError:
             return "unreachable"
+        if response.status_code == 409:  # noqa: PLR2004 - HTTP Conflict
+            return "conflict"
         return _status_error(response.status_code)
 
     async def _get(self, path: str | None) -> tuple[dict[str, object] | None, ReadError | None]:
