@@ -43,7 +43,7 @@ prepare() {
   done
   curl -fsSL --retry 3 -o "$dir/k3s/install.sh" "$(jq -r '.k3s.install_sh.url' "$LOCK")"
   python "$ROOT/deploy/release/third_party_images.py" verify-k3s "$dir/k3s" "$ARCH"
-  (cd "$ROOT" && make chart-deps >/dev/null && IMAGE_TAG="$TAG" make images)
+  (cd "$ROOT" && make chart-deps >/dev/null && make images IMAGE_TAG="$TAG") # a make argument: the Makefile's IMAGE_TAG := dev beats the environment
   docker save "supportx-backend:$TAG" "supportx-worker:$TAG" "supportx-web:$TAG" > "$dir/images/ours.tar"
   helm package "$ROOT/deploy/helm/supportx" --destination "$dir/charts" >/dev/null
   tar -C "$dir/images/third-party/oci" -cf "$dir/images/third-party.tar" .
