@@ -452,6 +452,10 @@ export const en = {
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)
   'product.short_name': 'SX',
+  'raise.item': 'Catalogue item',
+  'raise.none': 'Nothing you can use.',
+  'raise.open_form': 'Open the form',
+  'raise.template': 'Template',
   'reset.back': 'Back to sign-in',
   'reset.email': 'Email',
   'reset.email_invalid': 'Enter an email address.',
