@@ -3657,6 +3657,8 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     - workflow and life-cycle draft history, diff and restore into the draft;
     - workflows, webhooks and connections join only after registering their secret paths;
     - actions, targets and levels shown in words in the diff (R1 shows a count).
+  - Post-R1 (test setup owner): the whole admin vitest run times out in a few files, different ones
+    each run (likely load); each passes alone (coordinator, 2026-12-09).
 
 ### [x] WP-048b — Visual workflows: designer and durable runtime (lane C; ADR-043; sessions 1-5 built, #233, #374, #379)
 

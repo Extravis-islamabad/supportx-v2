@@ -1,25 +1,27 @@
 import { Alert, App, Button, Empty, Flex, List, Modal, Table, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 
 import {
   useConfigHistory,
   useConfigVersion,
   useRestoreConfigVersion,
+  useRuleFields,
   useUser,
   type ConfigKind,
   type ConfigVersion,
+  type RuleFieldOut,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
 import { Drawer, FormProblem, useDateTime, useFormProblem, useLabel } from '@supportx/ui';
 
-import { fromTree, useFieldName } from './automation/rules';
+import { ValueText } from './automation/fields';
+import { NO_VALUE, fromTree, useFieldName } from './automation/rules';
 
 // REQ-RUL-026: a configuration object's versions (who, when, how, what changed), one version
 // against today's in words, and a restore that first lists exactly what will change and then
 // sends the version read (If-Match). Live: the history sits under its kind's realtime refresh.
 
-type Translate = ReturnType<typeof useLabel>;
-type List = ReturnType<typeof useListFormat>;
+type Kinds = ReadonlyMap<string, RuleFieldOut['kind']>;
 
 function PersonName({ id }: { id: string }) {
   const t = useLabel();
@@ -40,45 +42,53 @@ function isRedacted(value: unknown): boolean {
   );
 }
 
-/** A condition tree in words, as the editor shows it. */
-function conditionText(
-  value: unknown,
-  t: Translate,
-  list: List,
-  fieldName: (name: string) => string,
-): string {
+/** A condition tree as the editor reads it: one row per condition, values in words. */
+function ConditionText({ value, kinds }: { value: unknown; kinds: Kinds }): ReactNode {
+  const t = useLabel();
+  const fieldName = useFieldName();
   if (value === null || value === undefined) return t('config_history.every_record');
   const { join, rows } = fromTree(value as Record<string, unknown>);
-  return list(
-    rows.map((row) => {
-      const shown = Array.isArray(row.value)
-        ? list(row.value.map(String), 'disjunction')
-        : row.value;
-      const words = `${fieldName(row.field)} ${t(`rule_op.${row.op}`)}`;
-      if (shown === undefined || shown === null) return words;
-      const plain =
-        typeof shown === 'string' || typeof shown === 'number' || typeof shown === 'boolean'
-          ? String(shown)
-          : t('config_history.set');
-      return `${words} ${plain}`;
-    }),
-    join === 'and' ? 'conjunction' : 'disjunction',
+  return (
+    <Flex vertical gap={2}>
+      {rows.length > 1 && (
+        <Typography.Text type="secondary">{t(`config_history.match.${join}`)}</Typography.Text>
+      )}
+      {rows.map((row, index) => (
+        <span key={`${row.field}-${String(index)}`}>
+          {fieldName(row.field)} {t(`rule_op.${row.op}`)}
+          {!NO_VALUE.has(row.op) && (
+            <>
+              {' '}
+              <ValueText name={row.field} value={row.value} kind={kinds.get(row.field)} />
+            </>
+          )}
+        </span>
+      ))}
+    </Flex>
   );
 }
 
-/** One value in words: never a raw code, an internal ID or JSON (P9). */
-function valueText(
-  kind: ConfigKind,
-  field: string,
-  value: unknown,
-  t: Translate,
-  list: List,
-  fieldName: (name: string) => string,
-): string {
+const REFERENCES = new Set(['group_id', 'site_id', 'site_ids', 'group_ids', 'user_ids']);
+
+/** One part's value in words: never a raw code, an internal ID or JSON (P9). */
+function PartValue({
+  kind,
+  field,
+  value,
+  kinds,
+}: {
+  kind: ConfigKind;
+  field: string;
+  value: unknown;
+  kinds: Kinds;
+}): ReactNode {
+  const t = useLabel();
+  const list = useListFormat();
   if (isRedacted(value)) return t('config_history.redacted');
   if (field === 'conditions' && kind !== 'notification_rule' && kind !== 'sla_policy') {
-    return conditionText(value, t, list, fieldName);
+    return <ConditionText value={value} kinds={kinds} />;
   }
+  if (REFERENCES.has(field)) return <ValueText name={field} value={value} />;
   if (value === null || value === undefined || value === '') return '—';
   if (typeof value === 'boolean') return t(value ? 'history.yes' : 'history.no');
   if (field === 'state' && typeof value === 'string') return t(`rule_state.${value}`);
@@ -92,7 +102,11 @@ function valueText(
   if (field === 'recipients' && Array.isArray(value)) {
     return list(value.map((r) => t(`notification_recipient.${String(r)}`)));
   }
-  if (typeof value === 'string' || typeof value === 'number') return String(value);
+  if (typeof value === 'number') return String(value);
+  // Free text people typed (a name, a description); codes never reach here.
+  if (typeof value === 'string' && (field === 'name' || field === 'description')) {
+    return <bdi dir="auto">{value}</bdi>;
+  }
   if (Array.isArray(value)) return t('config_history.items', { count: value.length });
   return t('config_history.set');
 }
@@ -102,9 +116,12 @@ export function ConfigHistoryDrawer({
   id,
   title,
   currentVersion,
+  recordType,
   onClose,
 }: {
   kind: ConfigKind;
+  /** A rule's record type: its fields' kinds, so condition values read in words. */
+  recordType?: string;
   /** The object's ID (an event code for a notification rule); null: closed. */
   id: string | null;
   title: string;
@@ -115,7 +132,11 @@ export function ConfigHistoryDrawer({
   const t = useLabel();
   const { message } = App.useApp();
   const { format } = useDateTime();
-  const fieldName = useFieldName();
+  const fields = useRuleFields(recordType ?? '', recordType !== undefined && id !== null);
+  const kinds: Kinds = useMemo(
+    () => new Map((fields.data ?? []).map((f) => [f.name, f.kind])),
+    [fields.data],
+  );
   const list = useListFormat();
   const history = useConfigHistory(kind, id);
   const [chosen, setChosen] = useState<number | null>(null);
@@ -124,7 +145,9 @@ export function ConfigHistoryDrawer({
   const restore = useRestoreConfigVersion(kind);
   const problem = useFormProblem();
   const label = (field: string) => t(`config_field.${field}`);
-  const text = (field: string, value: unknown) => valueText(kind, field, value, t, list, fieldName);
+  const part = (field: string, value: unknown) => (
+    <PartValue kind={kind} field={field} value={value} kinds={kinds} />
+  );
   const close = () => {
     setChosen(null);
     setConfirming(false);
@@ -249,12 +272,12 @@ export function ConfigHistoryDrawer({
                 {
                   title: t('config_history.column.then', { version: chosen }),
                   dataIndex: 'version_value',
-                  render: (value: unknown, row) => <bdi dir="auto">{text(row.field, value)}</bdi>,
+                  render: (value: unknown, row) => part(row.field, value),
                 },
                 {
                   title: t('config_history.column.now'),
                   dataIndex: 'current_value',
-                  render: (value: unknown, row) => <bdi dir="auto">{text(row.field, value)}</bdi>,
+                  render: (value: unknown, row) => part(row.field, value),
                 },
               ]}
             />
@@ -286,12 +309,14 @@ export function ConfigHistoryDrawer({
         <Typography.Paragraph>{t('config_history.confirm_intro')}</Typography.Paragraph>
         <ul data-testid="config-restore-list">
           {differences.map((d) => (
-            <li key={d.field}>
-              {t('config_history.confirm_line', {
-                part: label(d.field),
-                from: text(d.field, d.current_value),
-                to: text(d.field, d.version_value),
-              })}
+            <li key={d.field} data-testid={`config-restore-line-${d.field}`}>
+              <Typography.Text strong>{label(d.field)}</Typography.Text>
+              <Flex gap={8} wrap align="baseline">
+                <span>{t('config_history.from')}</span>
+                {part(d.field, d.current_value)}
+                <span>{t('config_history.to')}</span>
+                {part(d.field, d.version_value)}
+              </Flex>
             </li>
           ))}
         </ul>

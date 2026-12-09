@@ -500,6 +500,7 @@ function RuleEditor({
       />
       <ConfigHistoryDrawer
         kind="business_rule"
+        recordType={RECORD_TYPE}
         id={historyOf}
         title={rule?.name ?? ''}
         currentVersion={latest?.version ?? rule?.version ?? 0}

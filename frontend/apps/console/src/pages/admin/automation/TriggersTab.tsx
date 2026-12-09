@@ -557,6 +557,7 @@ function TriggerEditor({
       />
       <ConfigHistoryDrawer
         kind="trigger"
+        recordType={recordType}
         id={historyOf}
         title={trigger?.name ?? ''}
         currentVersion={latest?.version ?? trigger?.version ?? 0}
