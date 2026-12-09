@@ -44,14 +44,18 @@ from app.modules.automation.service import (
     workflow_jobs,
     workflow_scheduler,
 )
-from app.modules.automation.service.access import area_right
+from app.modules.automation.service.access import area_right, may_manage
 from app.modules.automation.service.assignment import (
+    AssignmentPreview,
     AssignmentResult,
     Member,
     auto_assign,
     away_user_ids,
+    candidates_json,
+    shown_detail,
     step_owner,
 )
+from app.modules.automation.service.assignment import preview as preview_assignment
 from app.modules.automation.service.business_rules import (
     RulesRun,
     log_trace,
@@ -84,7 +88,7 @@ from app.modules.automation.service.registry import (
     register_event_reader,
     register_record_type,
 )
-from app.modules.automation.service.routing import route_record
+from app.modules.automation.service.routing import decide_route, route_record
 from app.modules.automation.service.transitions import NOT_FOR_YOU as TRANSITION_NOT_FOR_YOU
 from app.modules.automation.service.transitions import Audience as TransitionAudience
 from app.modules.automation.service.transitions import audience as transition_audience
@@ -220,6 +224,7 @@ __all__ = [
     "WORK_ITEM_EVENTS",
     "Applier",
     "AssignmentChoice",
+    "AssignmentPreview",
     "AssignmentResult",
     "AutomatedChange",
     "CommandResult",
@@ -250,9 +255,13 @@ __all__ = [
     "area_right",
     "auto_assign",
     "away_user_ids",
+    "candidates_json",
     "command_finished",
+    "decide_route",
     "log_trace",
+    "may_manage",
     "module",
+    "preview_assignment",
     "record_runs",
     "record_type",
     "refusal_error",
@@ -262,6 +271,7 @@ __all__ = [
     "route_record",
     "run_business_rules",
     "sealed_report",
+    "shown_detail",
     "start_workflow",
     "step_owner",
     "transition_audience",

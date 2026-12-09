@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules import metadata
 from app.modules.automation import (
     WORK_ITEM_EVENTS,
+    AssignmentPreview,
     FieldKind,
     Member,
     RecordType,
@@ -28,6 +29,9 @@ from app.modules.automation import (
     TraceLine,
     TriggerEvent,
     auto_assign,
+    candidates_json,
+    decide_route,
+    preview_assignment,
     refusal_error,
     register_record_type,
     route_record,
@@ -413,8 +417,70 @@ async def automate(  # noqa: PLR0913 - the documented order, one step after the 
             }
             if result.choice.loads:
                 ref["loads"] = result.choice.loads
+            # REQ-ASG-015 AC1: who was considered and why, as decided (IDs and counts only;
+            # shown only to automation admins, the coordinator).
+            ref["candidates"] = candidates_json(result)
+            if result.load_cap is not None:
+                ref["load_cap"] = result.load_cap
             done.entries.append(
                 (ref, [("technician_id", current.get("technician_id"), result.choice.user_id)])
             )
             current["technician_id"] = done.values["technician_id"] = result.choice.user_id
     return done
+
+
+@dataclass
+class AutomationTest:
+    """What a save of these values would do (REQ-ASG-015 AC2): nothing was written."""
+
+    refusal: Any = None  # a business rule's refusal (the save would be refused)
+    values: dict[str, Any] = field(default_factory=dict)  # what the rules set
+    routing: RoutingChoice | None = None
+    rules_checked: list[Any] = field(default_factory=list)  # automation RuleCheck, in order
+    group_id: str | None = None
+    assignment: AssignmentPreview | None = None
+
+
+async def test_automation(
+    session: AsyncSession,
+    wtype: WorkItemType,
+    entered: Mapping[str, Any],
+    *,
+    eligible: EligibleProvider,
+) -> AutomationTest:
+    """`automate`'s steps on sample values, through the same live functions, writing nothing.
+
+    Business rules (read only), the rule-person step, routing (`decide_route`, the function a
+    save logs after) and auto-assignment (`preview_assignment`: the same gates, members and
+    `choose`, without the lock, the turn, the event or the log row).
+    """
+    found = AutomationTest()
+    current = dict(entered)
+    run = await run_business_rules(session, wtype.code.value, RuleEvent.CREATE, None, current)
+    outcome = run.outcome
+    if outcome.refusal is not None:
+        found.refusal = outcome.refusal
+        return found
+    current.update(outcome.values)
+    found.values = dict(outcome.values)
+    await _rule_person_moves_record(session, outcome, entered, current, Automated())
+    checks: list[Any] = []
+    found.routing = await decide_route(session, wtype.code.value, current, trace=checks)
+    found.rules_checked = checks
+    if found.routing is not None:
+        current["group_id"] = found.routing.group_id
+    group = current.get("group_id")
+    found.group_id = None if group is None else str(group)
+    if group is not None:
+        people = await eligible()
+        found.assignment = await preview_assignment(
+            session,
+            record_type=wtype.code.value,
+            group_id=uuid.UUID(str(group)),
+            moment="create",
+            has_technician=current.get("technician_id") is not None,
+            members=lambda count_paused: group_members(
+                session, wtype, people, uuid.UUID(str(group)), count_paused=count_paused
+            ),
+        )
+    return found

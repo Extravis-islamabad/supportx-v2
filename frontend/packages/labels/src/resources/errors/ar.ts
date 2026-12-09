@@ -429,6 +429,7 @@ export const ar: LabelResource = {
   'errors.field.asset_type_not_consumable': 'اختر نوع منتج مستهلك.',
   'errors.field.assignment_from_identity_provider':
     'هذه الصلاحية مصدرها ربط مجموعة. تتغير عندما تتغير مجموعة الشخص، أو عندما يزيل مسؤول الربط.',
+  'errors.field.assignment_test_field_unknown': 'هذا ليس حقلاً يحمله سجل جديد هنا.',
   'errors.field.audience_principal_unknown':
     'هذا الموقع أو القسم أو المجموعة أو الدور أو الشخص لم يعد موجودًا.',
   'errors.field.audience_rule_duplicate': 'هذه القاعدة موجودة بالفعل في القائمة.',

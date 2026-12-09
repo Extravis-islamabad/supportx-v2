@@ -2,6 +2,19 @@ import type { LabelResource } from '../en';
 
 // automation labels (see ../README.md).
 export const ur: LabelResource = {
+  'assignment_candidate.at_cap': 'کھلے ریکارڈز کی حد پر',
+  'assignment_candidate.away': 'غیر حاضر',
+  'assignment_candidate.higher_load': 'زیادہ بوجھ',
+  'assignment_candidate.not_this_turn': 'باری نہیں',
+  'assignment_candidate.picked': 'چنا گیا',
+  'assignment_reason.all_at_cap': 'سب حد پر ہیں',
+  'assignment_reason.assigned': 'تفویض کیا',
+  'assignment_reason.no_members': 'گروپ میں ایسے رکن نہیں جو اس پر کام کر سکیں',
+  'assignment_reason.nobody_available': 'کوئی دستیاب نہیں',
+  'assignment_skipped.already_assigned': 'پہلے سے ٹیکنیشن موجود ہے',
+  'assignment_skipped.assignment_off': 'اس گروپ کے لیے خودکار تفویض بند ہے',
+  'assignment_skipped.not_at_this_moment': 'ریکارڈ بنتے وقت نہیں',
+  'assignment_skipped.not_for_type': 'اس قسم کے ریکارڈ کے لیے نہیں',
   'automation.action_add': 'عمل شامل کریں',
   'automation.action_kind': 'عمل',
   'automation.action_mode': 'جب فیلڈ میں قدر ہو',
@@ -136,6 +149,18 @@ export const ur: LabelResource = {
   'automation.someone': 'کوئی',
   'automation.someone_rule': 'ہٹایا گیا اصول',
   'automation.stop_marker': 'یہاں رکتا ہے',
+  'automation.test.considered': 'کن پر غور ہوا',
+  'automation.test.considered_note': 'گروپ کے وہ ارکان جو ریکارڈ پر کام کر سکتے ہیں۔',
+  'automation.test.group': 'گروپ',
+  'automation.test.help':
+    'نئے ریکارڈ میں جو ہوگا وہ بھریں۔ آپ دیکھیں گے کہ محفوظ کرنے پر کون سا گروپ اور ٹیکنیشن چنا جاتا اور کیوں۔ کچھ محفوظ نہیں ہوتا۔',
+  'automation.test.load': 'بوجھ {{load}}، {{open}} کھلے',
+  'automation.test.nothing_saved': 'صرف جانچ: کچھ محفوظ نہیں ہوا۔',
+  'automation.test.open': 'تفویض جانچیں',
+  'automation.test.rules': 'جانچے گئے روٹنگ قواعد، ترتیب سے',
+  'automation.test.run': 'جانچیں',
+  'automation.test.technician': 'ٹیکنیشن',
+  'automation.test.title': 'تفویض جانچیں',
   'automation.transitions.after': 'تبدیلی کے بعد',
   'automation.transitions.after_help':
     'تبدیلی محفوظ ہونے کے بعد چلتے ہیں؛ ناکام عمل تبدیلی واپس نہیں کرتا۔',
@@ -182,6 +207,7 @@ export const ur: LabelResource = {
   'automation.why.assignment_move': 'تفویض ہونے پر خودکار طور پر منتقل ہوا۔',
   'automation.why.auto_closed':
     'خودکار طور پر بند: درخواست گزار کو حل کی اطلاع دی گئی اور اس نے وقت پر جواب نہیں دیا۔',
+  'automation.why.considered': 'کن پر غور ہوا',
   'automation.why.first_task_started': 'تکمیل کا پہلا کام مکمل ہونے پر کام شروع ہوا۔',
   'automation.why.fulfilled': 'تکمیل شدہ: تمام لازمی کام مکمل ہو گئے',
   'automation.why.matrix': 'ترجیحی میٹرکس سے (اثر اور فوریت)۔',
@@ -207,6 +233,7 @@ export const ur: LabelResource = {
     '{{name}} اب فعال نہیں، اس لیے یہ کسی کو تفویض کیے بغیر گروپ میں گیا',
   'automation.why.unavailable.not_in_group':
     '{{name}} اب اس گروپ میں نہیں، اس لیے یہ کسی کو تفویض کیے بغیر گروپ میں گیا',
+  'automation.why.with_considered': '{{line}} · کن پر غور ہوا: {{who}}',
   'automation.workflow.approval_timeout': 'مہلت (گھنٹے)',
   'automation.workflow.approval_timeout_help':
     'کسی کے فیصلہ کرنے تک انتظار کے لیے خالی چھوڑیں۔ مہلت کے ساتھ اس کی «مہلت ختم» شاخ جوڑیں۔',
@@ -319,6 +346,10 @@ export const ur: LabelResource = {
   'loop_stop.own_change': 'اپنی تبدیلی',
   'loop_stop.rate': 'فی منٹ بہت زیادہ تبدیلیاں',
   'nav.admin_workflows': 'ورک فلوز',
+  'routing_rule_check.kept_group': 'مطابقت؛ چنا ہوا گروپ رکھا گیا',
+  'routing_rule_check.matched': 'مطابقت',
+  'routing_rule_check.no_match': 'شرائط پوری نہیں',
+  'routing_rule_check.site_mismatch': 'کسی اور مقام کے لیے',
   'rule_action_kind.refuse': 'محفوظ کرنے سے انکار',
   'rule_action_kind.set': 'فیلڈ مقرر کریں',
   'rule_action_mode.fill_empty': 'صرف خالی ہونے پر',

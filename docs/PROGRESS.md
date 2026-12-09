@@ -1038,6 +1038,9 @@ New `automation` module (migration 0025); incidents register their rule fields (
   turns) and load balancing (weights 4/3/2/1, loads named); only Available members of the
   record's group; nobody available → stays in the queue with `automation.assignment.waiting` and
   a log entry. On create and on a move to the group.
+  - 2026-12-09 (D-204, the coordinator; #859): REQ-ASG-004 AC3's loads are shown to automation
+    admins only (`automation.manage` or the type's area right), like REQ-ASG-015's "who was
+    considered"; every other reader sees the method.
 - [x] Every automated change is a history line naming the rule, method and loads ("why" line in
   the record history); run log `GET /automation/runs` (30 days).
 - [x] A group, site, department or custom field a rule uses cannot be removed (REQ-RUL-029 AC3).

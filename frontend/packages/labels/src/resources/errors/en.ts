@@ -475,6 +475,7 @@ export const en = {
   'errors.field.asset_type_not_consumable': 'Choose a consumable product type.',
   'errors.field.assignment_from_identity_provider':
     "This access comes from a group mapping. It changes when the person's group changes, or when an admin removes the mapping.",
+  'errors.field.assignment_test_field_unknown': 'This is not a field a new record has here.',
   'errors.field.audience_principal_unknown':
     'This site, department, group, role or person no longer exists.',
   'errors.field.audience_rule_duplicate': 'This rule is already in the list.',

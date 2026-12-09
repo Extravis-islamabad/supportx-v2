@@ -23,6 +23,7 @@ from app.modules.automation.domain.assignment import (
     AssignMethod,
     Availability,
     Candidate,
+    CandidateCheck,
     choose,
     weighted_load,
 )
@@ -345,6 +346,113 @@ class AssignmentResult:
 
     choice: AssignmentChoice
     group_id: uuid.UUID
+    # REQ-ASG-015 AC1: every member looked at and why (IDs and counts only), and the cap.
+    candidates: tuple[CandidateCheck, ...] = ()
+    load_cap: int | None = None
+
+
+# REQ-ASG-015: who auto-assignment considered, shown to automation admins only (the coordinator).
+WHO_CONSIDERED = frozenset({"candidates", "load_cap", "loads"})
+
+
+def shown_detail(detail: Mapping[str, Any], *, considered: bool) -> dict[str, Any]:
+    """A run's (or history ref's) detail as this reader sees it: no candidates unless allowed."""
+    return (
+        dict(detail) if considered else {k: v for k, v in detail.items() if k not in WHO_CONSIDERED}
+    )
+
+
+def candidates_json(result: AssignmentResult) -> list[dict[str, Any]]:
+    """The candidates as stored with the decision (history and the run log): no names."""
+    return [
+        {"user_id": c.user_id, "outcome": c.outcome, "load": c.load, "open_count": c.open_count}
+        for c in result.candidates
+    ]
+
+
+def _skipped(
+    settings: AssignmentSettings | None,
+    record_type: str,
+    moment: Literal["create", "move"],
+    *,
+    has_technician: bool,
+) -> str | None:
+    """Why auto-assignment does not apply here (None: it does). One check for a save and a test."""
+    if settings is None or not settings.enabled:
+        return "assignment_off"
+    if settings.record_types and record_type not in settings.record_types:
+        return "not_for_type"
+    if (moment == "create" and not settings.on_create) or (
+        moment == "move" and not settings.on_move
+    ):
+        return "not_at_this_moment"
+    if has_technician and settings.unassigned_only:
+        return "already_assigned"
+    return None
+
+
+async def _candidates(
+    session: AsyncSession,
+    settings: AssignmentSettings,
+    group_id: uuid.UUID,
+    members: MembersProvider,
+) -> list[Candidate]:
+    """The group's members as the choice sees them (reads only: a save and a test share it)."""
+    people = list(await members(settings.count_paused))
+    states = await availability(session, [m.user_id for m in people])
+    turns = dict(
+        (
+            await session.execute(
+                select(AssignmentTurn.user_id, AssignmentTurn.last_assigned_at).where(
+                    AssignmentTurn.group_id == group_id
+                )
+            )
+        ).all()
+    )
+    return [
+        Candidate(
+            user_id=str(m.user_id),
+            available=states[m.user_id] == Availability.AVAILABLE,
+            load=weighted_load(m.open_priorities),
+            open_count=len(m.open_priorities),
+            last_assigned_at=turns.get(m.user_id),
+        )
+        for m in people
+    ]
+
+
+@dataclass(frozen=True)
+class AssignmentPreview:
+    """What auto-assignment would do now (REQ-ASG-015 AC2); nothing was written."""
+
+    skipped: str | None  # why it would not run; None: `result` says who
+    result: AssignmentResult | None
+
+
+async def preview(  # noqa: PLR0913 - the sample record, its group and who may work it
+    session: AsyncSession,
+    *,
+    record_type: str,
+    group_id: uuid.UUID,
+    moment: Literal["create", "move"],
+    has_technician: bool,
+    members: MembersProvider,
+) -> AssignmentPreview:
+    """The same gates, candidates and `choose` as a save, with no lock, turn, event or log row."""
+    settings: AssignmentSettings | None = await session.scalar(
+        select(AssignmentSettings).where(AssignmentSettings.group_id == group_id)
+    )
+    skipped = _skipped(settings, record_type, moment, has_technician=has_technician)
+    if skipped is not None or settings is None:
+        return AssignmentPreview(skipped, None)
+    candidates = await _candidates(session, settings, group_id, members)
+    trace: list[CandidateCheck] = []
+    choice = choose(
+        AssignMethod(settings.method), candidates, load_cap=settings.load_cap, trace=trace
+    )
+    return AssignmentPreview(
+        None, AssignmentResult(choice, group_id, tuple(trace), settings.load_cap)
+    )
 
 
 async def auto_assign(  # noqa: PLR0913 - the record, the group, the moment and who may work it
@@ -367,38 +475,17 @@ async def auto_assign(  # noqa: PLR0913 - the record, the group, the moment and 
         .where(AssignmentSettings.group_id == group_id)
         .with_for_update()  # one choice at a time per group: distinct turns under bursts
     )
-    if settings is None or not settings.enabled:
-        return None
-    if settings.record_types and record_type not in settings.record_types:
-        return None
-    if (moment == "create" and not settings.on_create) or (
-        moment == "move" and not settings.on_move
+    if (
+        _skipped(settings, record_type, moment, has_technician=has_technician) is not None
+        or settings is None
     ):
         return None
-    if has_technician and settings.unassigned_only:
-        return None
-    people = list(await members(settings.count_paused))
-    states = await availability(session, [m.user_id for m in people])
-    turns = dict(
-        (
-            await session.execute(
-                select(AssignmentTurn.user_id, AssignmentTurn.last_assigned_at).where(
-                    AssignmentTurn.group_id == group_id
-                )
-            )
-        ).all()
+    candidates = await _candidates(session, settings, group_id, members)
+    trace: list[CandidateCheck] = []
+    choice = choose(
+        AssignMethod(settings.method), candidates, load_cap=settings.load_cap, trace=trace
     )
-    candidates = [
-        Candidate(
-            user_id=str(m.user_id),
-            available=states[m.user_id] == Availability.AVAILABLE,
-            load=weighted_load(m.open_priorities),
-            open_count=len(m.open_priorities),
-            last_assigned_at=turns.get(m.user_id),
-        )
-        for m in people
-    ]
-    choice = choose(AssignMethod(settings.method), candidates, load_cap=settings.load_cap)
+    result = AssignmentResult(choice, group_id, tuple(trace), settings.load_cap)
     context = session.info[SESSION_TENANT_KEY]
     if choice.user_id is not None:
         now = datetime.now(UTC)
@@ -439,8 +526,15 @@ async def auto_assign(  # noqa: PLR0913 - the record, the group, the moment and 
             automation_id=group_id,
             automation_name=None,
             outcome=choice.reason,
-            detail={"method": choice.method.value, "loads": choice.loads, "moment": moment},
+            detail={
+                "method": choice.method.value,
+                "loads": choice.loads,
+                "moment": moment,
+                # REQ-ASG-015 AC1: also when nobody was picked (person IDs and counts only).
+                "candidates": candidates_json(result),
+                "load_cap": settings.load_cap,
+            },
         )
     )
     await session.flush()
-    return AssignmentResult(choice, group_id)
+    return result
