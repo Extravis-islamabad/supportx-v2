@@ -223,3 +223,61 @@ async def test_another_installations_key_is_refused(db: dict[str, Any]) -> None:
             core=FakeCore(),
             new_installation_id=lambda: INSTALLATION,
         )
+
+
+# --- the CLI's commands (run_command) ---------------------------------------------------------
+
+
+async def _run(command: str, store: FakeStore, uid: str | None = UID) -> dict[str, Any]:
+    return await activation.run_command(
+        command,
+        session=None,  # type: ignore[arg-type]  # the installation record is faked (db fixture)
+        store=store,  # type: ignore[arg-type]  # the keystore's surface, faked
+        read_cluster=_cluster(uid),
+        core=FakeCore(),
+        now=NOW,
+        new_installation_id=lambda: INSTALLATION,
+    )
+
+
+@pytest.mark.usefixtures("db")
+async def test_init_then_request_from_the_cli() -> None:
+    store = FakeStore()
+    assert await _run("init", store) == {"installation_id": INSTALLATION}
+    store.key = store.written
+    request = await _run("request", store)
+    assert request["installation_id"] == INSTALLATION
+    assert request["format"] == "supportx-activation-request"
+
+
+async def test_rebind_only_after_the_key_is_gone(db: dict[str, Any]) -> None:
+    with pytest.raises(ActivationError, match=r"^not_initialised$"):
+        await _run("rebind", FakeStore())  # nothing to re-bind before a first init
+    store = FakeStore()
+    await _run("init", store)
+    store.key = store.written
+    with pytest.raises(ActivationError, match=r"^rebind_key_present$"):
+        await _run("rebind", store)  # never replaces a key that is there
+    first = db["record"].public_key
+    store.key, store.written = None, b""  # the operator deleted installation.key
+    assert await _run("rebind", store) == {"installation_id": INSTALLATION, "rebound": True}
+    assert db["record"].installation_id == uuid.UUID(INSTALLATION)
+    assert db["record"].public_key != first  # a new key pair, the same installation
+
+
+@pytest.mark.usefixtures("db")
+async def test_rebind_refuses_a_key_it_could_not_read() -> None:
+    await _run("init", FakeStore())
+
+    class Unreadable(FakeStore):
+        async def read_key(self) -> KeyRead:
+            return KeyRead(None, "forbidden")
+
+    with pytest.raises(ActivationError, match=r"^key_forbidden$"):
+        await _run("rebind", Unreadable())
+
+
+@pytest.mark.usefixtures("db")
+async def test_an_unknown_command_is_a_code() -> None:
+    with pytest.raises(ActivationError, match=r"^unknown_command$"):
+        await _run("import", FakeStore())

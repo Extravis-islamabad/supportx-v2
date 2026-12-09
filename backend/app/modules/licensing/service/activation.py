@@ -5,19 +5,21 @@ record, the key (through the API, by name), and the cluster's identity read now.
 for one signature and held nowhere else: never logged, never in an exception or a return value.
 """
 
+import os
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules.licensing.domain.activation import ActivationError, build_request
-from app.modules.licensing.infra import installation
-from app.modules.licensing.infra.cluster import ClusterRead
+from app.modules.licensing.infra import installation, kube, onprem
+from app.modules.licensing.infra.cluster import ClusterRead, read_cluster_uid
 from app.modules.licensing.infra.keystore import SecretStore
+from app.shared.ids import new_id
 
 ReadCluster = Callable[[], Awaitable[ClusterRead]]
 
@@ -122,3 +124,97 @@ async def initialise(
         ),
     )
     return installation_id
+
+
+COMMANDS = ("init", "rebind", "request")  # `import` arrives with the licence store (S2b-3)
+
+
+async def run_command(  # noqa: PLR0913 - one command and what it runs against, explicit
+    command: str,
+    session: AsyncSession,
+    *,
+    store: SecretStore,
+    read_cluster: ReadCluster,
+    core: ClusterHasher,
+    now: datetime,
+    new_installation_id: Callable[[], str],
+) -> dict[str, Any]:
+    """One activation command (the CLI's), as a JSON-ready answer, or `ActivationError`.
+
+    - `init`: the first activation; a re-run resumes safely (`initialise`).
+    - `rebind`: after a lost keystore (deployment.md): only with an installation recorded and its
+      key gone, so it is never a quiet second `init` and never replaces a key that is there.
+    - `request`: the signed activation request to send Extravis (licence-draft's input).
+    """
+    if command == "init":
+        made = await initialise(
+            session,
+            store=store,
+            read_cluster=read_cluster,
+            core=core,
+            new_installation_id=new_installation_id,
+        )
+        return {"installation_id": made}
+    if command == "rebind":
+        if await installation.read(session) is None:
+            raise ActivationError("not_initialised")  # noqa: EM101 - a stable code
+        read = await store.read_key()
+        if read.error is None:
+            # The key is there: nothing to re-bind, and a key that's there is never replaced.
+            raise ActivationError("rebind_key_present")  # noqa: EM101 - a stable code
+        if read.error != "missing":
+            code = f"key_{read.error}"  # unread is not gone: no re-bind
+            raise ActivationError(code)
+        made = await initialise(
+            session,
+            store=store,
+            read_cluster=read_cluster,
+            core=core,
+            new_installation_id=new_installation_id,
+        )
+        return {"installation_id": made, "rebound": True}
+    if command == "request":
+        return await activation_request(
+            session, store=store, read_cluster=read_cluster, core=core, now=now
+        )
+    raise ActivationError("unknown_command")  # noqa: EM101 - a stable code
+
+
+# Names of environment variables holding the two Secrets' NAMES (no secret value): the chart sets
+# both (S2b-4), to <release>-licence-key and <release>-licence-seal.
+KEY_SECRET_ENV = "SUPPORTX_LICENCE_KEY_SECRET"  # noqa: S105 - a variable name, not a secret
+SEAL_SECRET_ENV = "SUPPORTX_LICENCE_SEAL_SECRET"  # noqa: S105 - a variable name, not a secret
+
+
+async def run_in_cluster(session: AsyncSession, command: str, *, now: datetime) -> dict[str, Any]:
+    """`run_command` with this pod's API client, namespace, Secret names and the licence core.
+
+    Every missing piece is a stable code, never a traceback: `not_in_cluster` (no service
+    account), `secrets_not_named`, `core_missing` (the build carries no licence core).
+    """
+    client = kube.in_cluster_client()
+    namespace = kube.pod_namespace()
+    if client is None or namespace is None:
+        raise ActivationError("not_in_cluster")  # noqa: EM101 - a stable code
+    key_name, seal_name = os.environ.get(KEY_SECRET_ENV, ""), os.environ.get(SEAL_SECRET_ENV, "")
+    if not key_name or not seal_name:
+        raise ActivationError("secrets_not_named")  # noqa: EM101 - a stable code
+    found = onprem.load_core()
+    if found is None or not hasattr(found, "cluster_fingerprint"):
+        raise ActivationError("core_missing")  # noqa: EM101 - a stable code
+    core = cast("ClusterHasher", found)
+    async with client:
+        store = SecretStore(client, namespace, key_name, seal_name)
+
+        async def read_cluster() -> ClusterRead:
+            return await read_cluster_uid(client)
+
+        return await run_command(
+            command,
+            session,
+            store=store,
+            read_cluster=read_cluster,
+            core=core,
+            now=now,
+            new_installation_id=lambda: str(new_id()),  # UUIDv7, as every ID (§7.1)
+        )
