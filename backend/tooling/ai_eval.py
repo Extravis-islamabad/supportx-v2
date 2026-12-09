@@ -27,6 +27,7 @@ import os
 import re
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -135,7 +136,8 @@ WORD = re.compile(r"\w+")
 RUN_LIMIT = 4  # the same word this many times in a row
 NGRAM, NGRAM_LIMIT = 3, 3  # any three-word phrase this many times
 VARIETY_FLOOR, VARIETY_FROM = 0.4, 20  # distinct words / words, for answers this long
-SCRIPT_FLOOR = 0.6  # Arabic-script share of the letters, for ar and ur answers
+SCRIPT_FLOOR, SCRIPT_FROM = 0.6, 40  # Arabic-script share of the letters, for ar/ur answers of
+# at least this many letters (a short answer may quote an English product name or a URL)
 
 
 def degenerate(text: str, lang: str) -> str | None:
@@ -147,13 +149,13 @@ def degenerate(text: str, lang: str) -> str | None:
         if run >= RUN_LIMIT:
             return "repeated_word"
     grams = [tuple(words[k : k + NGRAM]) for k in range(len(words) - NGRAM + 1)]
-    if grams and max(grams.count(g) for g in set(grams)) >= NGRAM_LIMIT:
+    if grams and Counter(grams).most_common(1)[0][1] >= NGRAM_LIMIT:
         return "repeated_phrase"
     if len(words) >= VARIETY_FROM and len(set(words)) / len(words) < VARIETY_FLOOR:
         return "low_variety"
     if lang in {"ar", "ur"}:
         arabic, latin = len(ARABIC_SCRIPT.findall(text)), len(LATIN.findall(text))
-        if arabic + latin and arabic / (arabic + latin) < SCRIPT_FLOOR:
+        if arabic + latin >= SCRIPT_FROM and arabic / (arabic + latin) < SCRIPT_FLOOR:
             return "wrong_script"
     return None
 

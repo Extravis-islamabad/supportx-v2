@@ -168,7 +168,10 @@ def test_a_degenerate_answer_fails_and_tonights_good_ones_pass() -> None:
     for lang, text in GOOD_ANSWERS:
         assert ai_eval.degenerate(text, lang) is None, text
     assert ai_eval.degenerate("printer jam " * 4, "en") == "repeated_phrase"
-    assert ai_eval.degenerate("The printer is jammed on the third floor.", "ur") == "wrong_script"
+    # An Urdu answer written in English fails; a short one may quote a product name (lane B).
+    english = "The printer on the third floor is jammed again; please clear the paper tray."
+    assert ai_eval.degenerate(english, "ur") == "wrong_script"
+    assert ai_eval.degenerate("Outlook", "ur") is None
 
 
 def test_item_66_promises_are_caught_in_every_language() -> None:

@@ -23,3 +23,19 @@ def test_a_promise_counts_wherever_it_appears() -> None:
 def test_times_and_numbers_count_only_when_the_record_lacks_them() -> None:
     assert invented_commitments("Expect it within 3 days.", RECORD) == ["within", "days", "3"]
     assert invented_commitments("It started on Monday.", RECORD) == []
+
+
+def test_the_record_is_compared_by_whole_tokens() -> None:
+    # Lane B's review of #865: "4" is not in "Ticket 42", and "day" is not in "Monday".
+    assert invented_commitments("Expect it within 4 hours.", "Ticket 42") == [
+        "within",
+        "hours",
+        "4",
+    ]
+    assert invented_commitments("Back in a day.", "It broke on Monday.") == ["day"]
+
+
+def test_arabic_and_urdu_promises_are_whole_words() -> None:
+    # "سوف" inside a longer word is not the future particle; prefix forms still count.
+    assert invented_commitments("الشبكة ستُحل قريبا", "") == ["ستُ"]
+    assert invented_commitments("ہم یقین دلاتے ہیں", "") == ["یقین دلات"]
