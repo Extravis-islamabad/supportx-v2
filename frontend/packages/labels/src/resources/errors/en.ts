@@ -804,6 +804,8 @@ export const en = {
   'errors.field.not_shown': "This question is hidden by the form's rules, so it can't be answered.",
   'errors.field.not_visible': 'Choose one you can see.',
   'errors.field.note_too_long': 'The note can be at most {{max}} characters.',
+  'errors.field.notification_group_audience_unknown': 'Choose the members or the head.',
+  'errors.field.notification_group_event_unknown': 'This is not an event a group can subscribe to.',
   'errors.field.number_already_used': 'That number is already used. Choose {{minimum}} or higher.',
   'errors.field.oauth_certificate_invalid':
     'Paste the certificate and its RSA private key, both as PEM.',
@@ -1363,6 +1365,7 @@ export const en = {
     'This change is not waiting for approval again, so there is nothing to override.',
   'errors.nothing_to_retry': 'There is no failed step to run again.',
   'errors.notification_event_not_found': 'This notification event does not exist.',
+  'errors.notification_group_not_found': 'This group does not exist or was removed.',
   'errors.notification_language_not_found': 'Templates are kept in English, Arabic and Urdu only.',
   'errors.notification_not_found': 'This notification does not exist or is not yours.',
   'errors.notification_preview_unavailable': 'This kind of record cannot be previewed yet.',

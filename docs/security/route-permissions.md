@@ -946,6 +946,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/my-timers` | signed_in | - | - |
 | GET | `/api/v1/notifications` | signed_in | - | - |
 | GET | `/api/v1/notifications/deliveries` | signed_in | - | - |
+| GET | `/api/v1/notifications/groups/{group_id}/subscriptions` | `notifications.manage` | notifications.manage: all | - |
+| PUT | `/api/v1/notifications/groups/{group_id}/subscriptions` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/notifications/layout/{language}` | `notifications.manage` | notifications.manage: all | - |
 | PUT | `/api/v1/notifications/layout/{language}` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/notifications/mail-status` | signed_in | - | - |

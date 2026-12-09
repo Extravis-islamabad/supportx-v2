@@ -373,6 +373,9 @@ export const queryKeys = {
     templateVersions: (eventCode: string, language: string) =>
       ['notifications', 'templates', 'versions', eventCode, language] as const,
     layout: (language: string) => ['notifications', 'templates', 'layout', language] as const,
+    // WP-056 S2c: a support group's own subscriptions (REQ-NTF-026).
+    groupSubscriptions: (groupId: string) =>
+      ['notifications', 'group-subscriptions', groupId] as const,
     status: ['notifications', 'status'] as const,
     mailStatus: ['notifications', 'mail-status'] as const, // the reply composer (REQ-INC-060)
     deliveries: (recordType: string, recordId: string) =>

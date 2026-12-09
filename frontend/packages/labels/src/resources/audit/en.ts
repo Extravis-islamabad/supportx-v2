@@ -376,6 +376,8 @@ export const en = {
   'audit.action.monitoring.policy_removed': 'Removed a MonetX problem policy',
   'audit.action.monitoring.topology_requested': 'Asked for a topology import',
   'audit.action.monitoring.webhook_secret_rotated': 'Made a new MonetX webhook secret',
+  'audit.action.notification.group_subscriptions_changed':
+    "Changed a group's notification subscriptions",
   'audit.action.notification.layout_changed': 'Changed the notification header and footer',
   'audit.action.notification.retention_purged':
     'Removed old notifications and delivery log entries',
@@ -1287,6 +1289,8 @@ export const en = {
   'event_type.monitoring_integrations.topology_run.changed': 'Topology import moved on',
   'event_type.notifications.delivery.recorded': 'Notification delivery recorded',
   'event_type.notifications.entries.purged': 'Old notifications removed',
+  'event_type.notifications.group_subscriptions.changed':
+    'Group notification subscriptions changed',
   'event_type.notifications.mail.not_sent_summary': 'E-mails given up: mail not set up',
   // WP-023 notifications
   'event_type.notifications.notification.created': 'Notification created',

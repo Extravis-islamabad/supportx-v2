@@ -252,3 +252,32 @@ class NotificationLayout(TenantEntity):
     language: Mapped[str] = mapped_column(String(5))
     header: Mapped[str] = mapped_column(Text, server_default="")
     footer: Mapped[str] = mapped_column(Text, server_default="")
+
+
+class NotificationGroupSubscription(TenantEntity):
+    """A support group's own notification subscriptions (WP-056 S2c, REQ-NTF-026).
+
+    One row per group: `events` maps an event code to its audience ("members" or "head"); an
+    event not in it is off for the group. One version for the group (rule g).
+    """
+
+    __tablename__ = "notification_group_subscriptions"
+    __table_args__ = (
+        Index(
+            "ix_notification_group_subscriptions_tenant_group_live",
+            "tenant_id",
+            "group_id",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "group_id"],
+            ["support_groups.tenant_id", "support_groups.id"],
+            name="fk_notification_group_subscriptions_group",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint("jsonb_typeof(events) = 'object'", name="events_map"),
+    )
+
+    group_id: Mapped[uuid.UUID]
+    events: Mapped[dict[str, str]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
