@@ -55,6 +55,7 @@ import {
 import { builderFields } from '../../incidents/list/model';
 import { useReportWords } from '../../reports/names';
 import { LevelsEditor } from './LevelsEditor';
+import { PolicyTestButton } from './PolicyTestDrawer';
 import { ReapplyCard } from './ReapplyCard';
 import { calendarNameOf, policyName } from './names';
 
@@ -165,16 +166,20 @@ export function PoliciesTab({ editable }: { editable: boolean }) {
           {t('sla.policies.explain')}
         </Typography.Paragraph>
         {editable && (
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing('new');
-            }}
-            data-testid="sla-policy-add"
-          >
-            {t('sla.policies.add')}
-          </Button>
+          <Flex gap={8} wrap>
+            {/* REQ-SLA-032: which policy a record would get, why, and its dates. */}
+            <PolicyTestButton recordType={recordType} />
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setEditing('new');
+              }}
+              data-testid="sla-policy-add"
+            >
+              {t('sla.policies.add')}
+            </Button>
+          </Flex>
         )}
       </Flex>
       {untargeted && (

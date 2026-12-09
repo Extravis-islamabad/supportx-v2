@@ -913,6 +913,8 @@ export const en = {
     'Enter a range such as 10.1.0.0/16 (with the host part zero), or one address.',
   'errors.field.site_network_too_many': 'At most {{max}} ranges can be mapped.',
   'errors.field.site_not_found': 'This site does not exist.',
+  'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
+  'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',
   'errors.field.sso_certificate_missing': 'The metadata has no signing certificate.',
@@ -1534,6 +1536,7 @@ export const en = {
   'errors.sla_target_done':
     'This SLA target is already met or stopped, so its due date can no longer change.',
   'errors.sla_target_not_found': 'This incident has no such SLA target.',
+  'errors.sla_test_record_not_found': 'This record does not exist or is not available to you.',
   'errors.special_hours_not_found': 'These special hours do not exist or were removed.',
   'errors.sso_not_tested': 'Test the set-up with a sign-in before switching it on.',
   'errors.sso_provider_limit': 'You can have at most {{max}} single sign-on set-ups.',

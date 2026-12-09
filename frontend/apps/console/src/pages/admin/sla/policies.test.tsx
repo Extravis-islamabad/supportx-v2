@@ -195,6 +195,74 @@ describe('Admin › SLA › Policies', () => {
   });
 });
 
+describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032)', () => {
+  afterEach(() => {
+    restore();
+  });
+
+  it('runs a sample test and shows the policy, why, the due dates and what was checked', async () => {
+    window.history.pushState({}, '', '/admin/sla');
+    const fake = api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        'GET /api/v1/organization/sites': { body: [] },
+        [`POST ${POLICIES}/test`]: {
+          body: {
+            start: '2026-12-10T13:00:00Z',
+            policy_id: 'pol-default',
+            policy_name: 'Default',
+            policy_labels: {},
+            policy_version: 1,
+            chosen_by: 'default',
+            checked: [
+              {
+                policy_id: 'pol-vip',
+                name: 'VIP',
+                labels: {},
+                outcome: 'conditions_not_met',
+              },
+              { policy_id: 'pol-default', name: 'Default', labels: {}, outcome: 'fallback' },
+            ],
+            targets: [
+              {
+                kind: 'resolution',
+                due_at: '2026-12-10T17:00:00Z',
+                zone: 'Asia/Riyadh',
+                levels: [{ position: 1, at: '2026-12-10T16:00:00Z' }],
+              },
+            ],
+          },
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sla-test-open'));
+    fireEvent.click(await screen.findByTestId('sla-test-run'));
+    await waitFor(() => {
+      expect(fake.find('POST', `${POLICIES}/test`)).toHaveLength(1);
+    });
+    expect(fake.find('POST', `${POLICIES}/test`)[0]?.body).toEqual({
+      values: { priority: 'p1' },
+      start: null,
+    });
+    const result = await screen.findByTestId('sla-test-result');
+    expect(within(result).getByTestId('sla-test-policy').textContent).toBe('Default');
+    expect(within(result).getByTestId('sla-test-why').textContent).toBe('The default policy');
+    // AC1: the calendar's zone by its localized name, never the IANA code (rule 5d), and the
+    // due time in that zone (17:00Z is 20:00 in Riyadh).
+    const due = within(result).getByTestId('sla-test-target-resolution').textContent;
+    expect(due).not.toContain('Asia/Riyadh');
+    expect(due).toContain('Arabian');
+    expect(due).toContain('8:00');
+    expect(result.textContent).toContain('Level 1:');
+    expect(within(result).getByTestId('sla-test-checked').textContent).toContain(
+      'Conditions not met',
+    );
+    expect(result.textContent).toContain('nothing was saved');
+  });
+});
+
 describe('Admin › SLA › Policies › escalation levels', () => {
   afterEach(() => {
     restore();
