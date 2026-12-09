@@ -37,6 +37,11 @@ export const queryKeys = {
     roles: ['access', 'roles'] as const,
     role: (id: string) => ['access', 'roles', id] as const,
     user: (id: string) => ['access', 'user', id] as const,
+    // ADM-024 (C): why a person holds what they hold, and why they may open a record. Under
+    // `access`, so a role, group or membership change (access.changed) refreshes them too.
+    explained: (id: string, source: string) => ['access', 'user', id, 'explained', source] as const,
+    record: (type: string, recordId: string, userId: string, action: string, source: string) =>
+      ['access', 'record', type, recordId, userId, action, source] as const,
     units: (kind: 'sites' | 'groups') => ['access', kind] as const,
   },
   instance: {

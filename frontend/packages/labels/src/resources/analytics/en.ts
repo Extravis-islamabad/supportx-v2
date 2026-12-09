@@ -14,6 +14,9 @@ export const en = {
   'dashboard.my_work': 'My work',
   'dashboard.my_work.description':
     'Your open incidents, what you resolved this week and the queue.',
+  'dashboard.problems': 'Problems',
+  'dashboard.problems.description':
+    'What problems are open, how long finding causes and fixes takes, and where known errors stand.',
   'dashboard.releases': 'Releases',
   'dashboard.releases.description':
     'Open releases by stage, how many deployed on time, overdue stages and failed releases.',
@@ -112,6 +115,17 @@ export const en = {
   'dashboard_widget.pending_approvals': 'Pending approvals',
   'dashboard_widget.pending_approvals.description':
     'Service requests waiting for an approval decision.',
+  'dashboard_widget.problem_known_errors_open': 'Open known errors',
+  'dashboard_widget.problem_known_errors_open.description':
+    'Open problems recorded as known errors.',
+  'dashboard_widget.problem_open': 'Open problems',
+  'dashboard_widget.problem_open.description': 'Problems open or paused now.',
+  'dashboard_widget.problem_time_to_resolve': 'Time to resolve problems',
+  'dashboard_widget.problem_time_to_resolve.description':
+    'Average time from raising a problem to resolving it, paused time left out, last 180 days.',
+  'dashboard_widget.problem_time_to_root_cause': 'Time to root cause',
+  'dashboard_widget.problem_time_to_root_cause.description':
+    'Average time from raising a problem to finding its root cause, last 180 days.',
   'dashboard_widget.received_per_day': 'Received per day',
   'dashboard_widget.received_per_day.description': 'Incidents logged each day of the last 20 days.',
   'dashboard_widget.received_today': 'Received today',
@@ -656,6 +670,9 @@ export const en = {
   'report.incidents_unassigned_by_site': 'Unassigned incidents by site',
   'report.incidents_unassigned_by_site.description':
     'Open incidents with no group and no technician, by site: each site’s new-ticket queue.',
+  'report.problems_accepted_ageing': 'Accepted known errors by age',
+  'report.problems_accepted_ageing.description':
+    'Open known errors accepted without a fix, by how long ago they were accepted.',
   'report.problems_by_status': 'Problems by status',
   'report.problems_by_status.description':
     'Problems created in the period, by their current status.',

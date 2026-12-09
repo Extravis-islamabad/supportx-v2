@@ -6,7 +6,7 @@ they could not open. `partial` says some caused incidents were left out, so the 
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import Select, distinct, func, literal, select
@@ -37,9 +37,25 @@ class Impact:
     weekly: list[tuple[datetime, int]]  # reported per week (UTC, from Monday), every one of the
     # last TREND_WEEKS weeks, oldest first, zero when none
     partial: bool
+    # REQ-PRB-073 AC2: around the resolution, BEFORE_AFTER_WEEKS weeks either side; empty until
+    # the problem is resolved. (offset, start, count): -4..-1 before, 1..4 after.
+    around_fix: list[tuple[int, datetime, int]] = field(default_factory=list)
 
 
 TREND_WEEKS = 8
+BEFORE_AFTER_WEEKS = 4
+
+
+def around(resolved_at: datetime) -> list[tuple[int, datetime]]:
+    """The weeks either side of a fix (REQ-PRB-073 AC2), oldest first: (offset, start).
+
+    Seven-day windows from the resolution moment itself, not calendar weeks, so "the week
+    before" and "the week after" are equally long whatever day the fix landed.
+    """
+    week = timedelta(weeks=1)
+    before = [(-n, resolved_at - n * week) for n in range(BEFORE_AFTER_WEEKS, 0, -1)]
+    after = [(n, resolved_at + (n - 1) * week) for n in range(1, BEFORE_AFTER_WEEKS + 1)]
+    return before + after
 
 
 def _last_weeks(now: datetime) -> list[datetime]:
@@ -61,7 +77,7 @@ def _caused(problem_id: uuid.UUID) -> Select[uuid.UUID]:
 
 async def impact(session: AsyncSession, subject: Subject, problem_id: uuid.UUID) -> Impact:
     """The problem's impact (404 when the subject may not see the problem)."""
-    await problems.problem_of(session, subject, problem_id)
+    problem = await problems.problem_of(session, subject, problem_id)
     caused = _caused(problem_id)
     visible = items.staff_rows(subject, INCIDENT).where(WorkItem.id.in_(caused)).subquery("visible")
     all_caused = await session.scalar(
@@ -107,6 +123,24 @@ async def impact(session: AsyncSession, subject: Subject, problem_id: uuid.UUID)
         )
     }
     weekly = [(start, counted.get(start, 0)) for start in _last_weeks(datetime.now(UTC))]
+    around_fix: list[tuple[int, datetime, int]] = []
+    if problem.resolved_at is not None:
+        windows = around(problem.resolved_at)
+        start = windows[0][1]
+        end = problem.resolved_at + timedelta(weeks=BEFORE_AFTER_WEEKS)
+        offset = func.floor(
+            func.extract("epoch", visible.c.created_at - literal(problem.resolved_at)) / 604800
+        )
+        seen = {
+            int(o): int(c)
+            for o, c in await session.execute(
+                select(offset, func.count())
+                .where(visible.c.created_at >= start, visible.c.created_at < end)
+                .group_by(offset)
+            )
+        }
+        # floor(...) is -4..-1 before the fix and 0..3 after it: the n-th week after is n - 1.
+        around_fix = [(n, begins, seen.get(n if n < 0 else n - 1, 0)) for n, begins in windows]
     total = sum(priorities.values())
     return Impact(
         incidents=total,
@@ -118,6 +152,7 @@ async def impact(session: AsyncSession, subject: Subject, problem_id: uuid.UUID)
         open_seconds=int(open_seconds or 0),
         weekly=weekly,
         partial=int(all_caused or 0) > total,
+        around_fix=around_fix,
     )
 
 

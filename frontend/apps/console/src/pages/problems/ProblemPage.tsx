@@ -62,7 +62,8 @@ import { ProblemApprovals, RequestApprovalDialog } from './ProblemApprovals';
 import { useActionReason } from '../incidents/actionReason';
 import { AssignDialog } from '../incidents/assign';
 import { useHiddenPersonLabel } from '../../maskedPeople';
-import { RecordCis } from '../incidents/RecordCis';
+import { ChangeImpactPanel, RecordCis } from '../incidents/RecordCis';
+import { useAccessCheck } from '../access/AccessCheck';
 
 // The guided analysis steps in order (REQ-PRB-025, Appendix A); closed ends them.
 const GUIDED = [
@@ -232,6 +233,8 @@ function ProblemView({
   dates: ReturnType<typeof useDateTime>;
   reload: () => Promise<unknown>;
 }) {
+  // ADM-024 (C): "Check someone's access" (roles.manage only; lane A's mount, rule 8).
+  const accessCheck = useAccessCheck('problems', item.id);
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const { can } = useAccess();
@@ -333,6 +336,7 @@ function ProblemView({
   );
   return (
     <>
+      {accessCheck.drawer}
       <ProblemCrumbs displayId={item.display_id} />
       <RecordPage
         testId="prb-record"
@@ -375,6 +379,7 @@ function ProblemView({
               copyAction,
               printAction,
               mergeAction,
+              ...(accessCheck.action === null ? [] : [accessCheck.action]),
             ]}
             max={3}
             testId="prb-actions"
@@ -495,7 +500,13 @@ function ProblemView({
                     {
                       key: 'cis',
                       label: <span data-testid="prb-tab-cis">{t('cis.link.title')}</span>,
-                      children: <RecordCis base="problems" recordId={item.id} canEdit={canEdit} />,
+                      children: (
+                        // REQ-PRB-007: the impact view beside the linked CIs, as on a change.
+                        <Flex vertical gap={24}>
+                          <RecordCis base="problems" recordId={item.id} canEdit={canEdit} />
+                          <ChangeImpactPanel base="problems" recordId={item.id} />
+                        </Flex>
+                      ),
                     },
                   ]
                 : []),

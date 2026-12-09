@@ -669,6 +669,23 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   bundles (`make bundle`, the real key from GitHub secrets, D-038 (7)), SBOM, `init/up/upgrade`
   with hashing while copying, the pre-flight disk check, the egress-blocked install test, the
   KMS move. **Waiting on Haider:** the cosign release key (and the licence token, WP-013).
+- [~] **S2, the release pipeline (lane B, 2026-12-09; branch `feat/wp-014c-s2-release-pipeline`;
+  no migration; plan `~/Extravis/plans/wp-014c-s2-release-pipeline-plan.md`, coordinator approved
+  with 4 conditions, lane C with 3 blocking ones, all taken):** `.github/workflows/release.yml`
+  (manual dispatch on main; `build` in `licence-build` per architecture on standard runners with
+  the pinned wheel, `LICENCE_FILE_REQUIRED=1` and `RELEASE_DATE`, `build_info_check onprem` and a
+  release-core check in each image, pushed `unsigned-*`; `manifest`; `sign` in `release`, the one
+  approval: cosign key-based with no tlog, SBOM attestations, verify against the committed
+  `deploy/release/cosign.pub`, tag `<version>`, one signed bundle per architecture checked with
+  `supportx-install verify`); private packages only, checked before every push; no cache, no
+  artifact, no release or tag; actions pinned by SHA. The Dockerfile's optional `licence` stage
+  (`deploy/release/install_licence_core.py`: no wheel, nothing; a wheel not in the lock fails the
+  build). Tests: `tests/test_release_workflow.py` (mutation-checked), the release scripts, the
+  bundle builder; local builds proved all three cases with the real arm64 wheel. Runbook:
+  [deployment.md](deployment.md), "Release pipeline". **The first run waits on Haider (item 79):**
+  the four private packages, then one approved dispatch as the proof (digests, `cosign verify`,
+  `supportx-install verify` on the pulled bundle), recorded here. The release blocker's
+  "left for the pipeline" part is done by this slice.
 - **Goal:** Signed, verifiable releases a customer can install with no internet.
 - **Scope:** multi-arch builds on native runners (amd64, arm64); push to GHCR as **private**
   packages only; cosign signing (password-protected key in GitHub secrets, moved to a KMS before
@@ -1703,6 +1720,12 @@ it with no reload (rule c). Not built yet.
   - Change bulk cancel (one reason) and move to trash (REQ-CHG-101), on the change list's bulk
     bar.
   - add_child refuses any holding loop through lane C's `release_links.holds`.
+  - **Built for R1 (2026-12-09, lane A):** REQ-CHG-016 planned and actual times per stage.
+    - The implementation's actual start comes from its work-start status, not from landing in
+      "scheduled".
+    - Actual times are corrected with a reason and If-Match; history and the audit log
+      (`change.actual_time_corrected`) keep it.
+    - Log: progress-log/2026-12-09-chg-016-stage-times-lane-a.md.
   - **Built for R1 (2026-12-09, lane A, PR 2 of the R1 bundle):** "time per stage" (REQ-CHG-116):
     each stage's first visit from the stage field's history, eight measures, and two built-in
     reports.
@@ -3425,7 +3448,12 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     The verdict is the API's own check, each grant is judged on the record by its own predicate,
     the stage edit rule is named, and fields are named only when the asker may see them (no
     record value). See docs/progress-log/2026-12-08-adm-024-b-record-access-lane-c.md.
-  - **Open:** (C) the console page (lane C).
+  - (C), lane C (branch `feat/adm-024-c-console`; no backend; reviews lane A for the record
+    mounts, lane B for the identity screens): the person drawer's Access tab gains "Why they
+    hold this", and every work item record gets "Check someone's access" (More actions; a plain
+    button on changes and releases), both for `roles.manage` only. Names and field labels only,
+    never a value; right to left. See
+    docs/progress-log/2026-12-09-adm-024-c-console-lane-c.md.
 - [ ] **Before the first bank goes live: an external penetration test (D-211; the product owner
   arranges it; its budget goes to the CEO for approval).** The security standard is OWASP ASVS Level 2 (REQ-SEC-046); the test is by an
   outside firm before the first go-live and yearly after. Its findings go here as work items until

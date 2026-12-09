@@ -443,11 +443,14 @@ sign-in-addresses: $(DEV_ENV) ## Register tenant sign-in addresses once, as the 
 brand-assets: ## Regenerate logos, favicons and the Keycloak theme from docs/brand (branding.md)
 	$(BACKEND) uv run python -m tooling.brand_assets
 
-installer-test: ## The offline installer (WP-014c): ruff, mypy --strict and its tests (cosign needed)
-	uv run --project backend ruff check --config backend/pyproject.toml deploy/installer
-	uv run --project backend ruff format --config backend/pyproject.toml --check deploy/installer
+installer-test: ## The offline installer and the release scripts (WP-014c): ruff, mypy --strict, tests (cosign needed)
+	uv run --project backend ruff check --config backend/pyproject.toml deploy/installer deploy/release
+	uv run --project backend ruff format --config backend/pyproject.toml --check deploy/installer deploy/release
 	uv run --project backend mypy --strict --config-file backend/pyproject.toml \
-		deploy/installer/supportx_install.py deploy/installer/tests/test_verify.py
+		deploy/installer/supportx_install.py deploy/installer/tests/test_verify.py \
+		deploy/installer/tests/test_build_bundle.py deploy/installer/tests/test_release_scripts.py \
+		deploy/release/build_bundle.py deploy/release/install_licence_core.py \
+		deploy/release/release_inputs.py deploy/release/image_values.py
 	uv run --project backend pytest -c deploy/installer/pytest.ini deploy/installer/tests -q
 
 chart-deps: ## Download the chart's pinned dependencies (NATS, Valkey) from Chart.lock; kept ones reused, retried

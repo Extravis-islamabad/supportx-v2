@@ -258,6 +258,13 @@ BUILTIN_REPORTS += (
         order="value_desc",
         chart="bar",
     ),
+    # REQ-PRB-073: how long accepted known errors (accepted without a fix) have stayed open.
+    _problem(
+        "problems_accepted_ageing",
+        filter={"and": [_OPEN, {"field": "accepted_at", "op": "is_not_null"}]},
+        group_by=[{"field": "accepted_at", "bucket": "age"}],
+        chart="bar",
+    ),
     _problem(
         "problems_found_per_month",
         filter={"field": "created_at", "op": "last_n_days", "value": 365},

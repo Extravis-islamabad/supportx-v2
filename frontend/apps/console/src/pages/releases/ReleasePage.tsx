@@ -50,6 +50,7 @@ import { ReleaseStagesPart } from './ReleaseStages';
 import { IncidentTasks, IncidentWorklogs } from '../incidents/IncidentParts';
 import { ReleaseProperties } from './ReleaseProperties';
 import { useHiddenPersonLabel } from '../../maskedPeople';
+import { useAccessCheck } from '../access/AccessCheck';
 
 // Beside "More": the page's 4-action rule (UI pass 2; QA6-REL-01).
 const CANCELED = 'closure_canceled';
@@ -64,6 +65,8 @@ export function ReleasePage() {
   const t = useLabel();
   const { can } = useAccess();
   const { id = '' } = useParams();
+  // ADM-024 (C): "Check someone's access" (roles.manage only; lane A's mount, rule 8).
+  const accessCheck = useAccessCheck('releases', id);
   const queryClient = useQueryClient();
   const record = useRelease(id);
   // The path in the top bar and the tab's title: Releases › REL-12 (QA6-REL-04).
@@ -206,6 +209,8 @@ export function ReleasePage() {
           </Button>
         </Dropdown>
       )}
+      {accessCheck.button}
+      {accessCheck.drawer}
     </Flex>
   );
   return (
