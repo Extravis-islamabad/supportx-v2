@@ -197,3 +197,6 @@ async def test_req_rul_026_a_notification_rule_keeps_one_history_across_a_reset(
     )
     assert problem(refused)[0] == 422
     assert [e["field"] for e in refused.json()["errors"]] == ["body.user_ids"]
+    rules = (await world.call("GET", RULES, a, a.admin)).json()
+    kept = next(r for r in rules if r["event_code"] == code)
+    assert (kept["version"], kept["user_ids"]) == (again.json()["version"], [])  # nothing saved

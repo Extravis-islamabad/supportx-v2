@@ -19,7 +19,7 @@ from app.core.authorization import require_permission, require_signed_in
 from app.core.config import Settings
 from app.core.database import TenantSession
 from app.core.errors import PermissionDenied, ProblemDetail
-from app.modules.audit import audited
+from app.modules.audit import AuditNote, audited
 from app.modules.identity_access import PolicyService, Subject, get_policy
 from app.modules.notifications.domain.rules import ConditionOperator
 from app.modules.notifications.infra.models import Notification
@@ -404,13 +404,6 @@ async def rule_history_version(
     "/rules/{event_code}/history/{version}/restore",
     summary="Bring back a version of an event's rule",
     responses=CONFLICT | NOT_FOUND,
-    dependencies=[
-        audited(
-            "notification.rule_restored",
-            object_type="notification_rule",
-            detail_params=("event_code", "version"),
-        )
-    ],
 )
 async def restore_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     event_code: str,
@@ -420,6 +413,14 @@ async def restore_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     expected: ExpectedVersion,
     response: Response,
     request: Request,
+    note: Annotated[
+        AuditNote,
+        audited(
+            "notification.rule_restored",
+            object_type="notification_rule",
+            detail_params=("event_code",),
+        ),
+    ],
 ) -> NotificationRuleOut:
     """If-Match: the version you read ("0" while the default applies); checked as a save is."""
     view = await admin.restore_rule(
@@ -430,6 +431,8 @@ async def restore_rule(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         expected_version=expected,
         source=source_of(request),
     )
+    # Lane B: a restore of what already applies writes nothing, and the entry says so.
+    note.details.update({"restored_version": version, "unchanged": view.version == expected})
     set_etag(response, view.version)
     return _rule_out(view)
 

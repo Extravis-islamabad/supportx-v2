@@ -17,7 +17,9 @@ RLS scopes it, no definer is involved), and each save's old values are put back 
 - every value under a key that names a secret (password, token, secret, credential,
   authorization, API or private key: `SECRET_KEYS`) is replaced by `REDACTED`;
 - a `{name, value}` pair whose name names a secret (a header list) has its value replaced;
-- every string that parses as an absolute URL loses its user info, query and fragment.
+- every string that parses as an absolute URL with user info, a query or a fragment is replaced
+  by `REDACTED` plus the bare URL for display (`{"redacted": true, "url": ...}`), so it is never
+  restored altered (lane B's #863 review).
 This is the default for every caller, not opt-in; a version holding a redacted value cannot be
 restored (`config_version_redacted`). **A kind that holds URLs, headers or credentials in other
 shapes (workflows, webhooks, connections) must not join until it registers its secret paths
@@ -98,19 +100,23 @@ class ConfigHistory:
     gap: bool = False
 
 
-def _bare_url(text: str) -> str:
-    """An absolute URL without its user info, query and fragment; other text as it is."""
+def _bare_url(text: str) -> JsonValue:
+    """A URL with user info, a query or a fragment, marked redacted; other text as it is.
+
+    The bare URL is kept beside the mark for display only.
+    """
     try:
         parts = urlsplit(text)
+        port = parts.port
     except ValueError:
         return text
     if not parts.scheme or not parts.netloc:
         return text
-    host = parts.hostname or ""
-    netloc = f"{host}:{parts.port}" if parts.port else host
     if parts.username is None and not parts.query and not parts.fragment:
         return text
-    return urlunsplit((parts.scheme, netloc, parts.path, "", ""))
+    host = parts.hostname or ""
+    netloc = f"{host}:{port}" if port else host
+    return {**REDACTED, "url": urlunsplit((parts.scheme, netloc, parts.path, "", ""))}
 
 
 def redacted(value: JsonValue) -> JsonValue:
@@ -132,7 +138,7 @@ def redacted(value: JsonValue) -> JsonValue:
 
 
 def _has_redacted(value: JsonValue) -> bool:
-    if value == REDACTED:
+    if isinstance(value, Mapping) and value.get("redacted") is True:
         return True
     if isinstance(value, Mapping):
         return any(_has_redacted(v) for v in value.values())
@@ -218,6 +224,7 @@ async def record_order(  # noqa: PLR0913 - every part of a save, explicit
     version: int,
     old: int,
     new: int,
+    source: Source = "api",
 ) -> None:
     """A reorder's save: its position, so the versions stay contiguous (not shown as a version)."""
     await record_changes(
@@ -227,7 +234,7 @@ async def record_order(  # noqa: PLR0913 - every part of a save, explicit
         version=version,
         kind="updated",
         changes=[Change("position", old, new)],
-        source="api",
+        source=source,
     )
 
 

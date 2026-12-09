@@ -1263,7 +1263,11 @@ async def restore_policy(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         expected_version=expected,
         source=source_of(request),
     )
-    note.details = {"restored_version": version, "version": view.policy.version}
+    note.details = {
+        "restored_version": version,
+        "version": view.policy.version,
+        "unchanged": view.policy.version == expected,  # lane B: nothing differed, nothing saved
+    }
     set_etag(response, view.policy.version)
     return SlaPolicyOut.of(view)
 

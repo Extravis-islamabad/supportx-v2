@@ -263,6 +263,9 @@ export const en = {
   'errors.closure_rules': 'Some things are needed before this can be done.',
   'errors.command_in_flight':
     'This run is waiting on a step that would move to a different kind of step. Let it finish first.',
+  'errors.config_version_not_found': 'That version is no longer kept.',
+  'errors.config_version_redacted':
+    'That version held a secret, which history never keeps, so it cannot be restored. Change the current version instead.',
   'errors.conflict': 'Someone else changed this item. Reload to see the latest version.',
   'errors.console_requester_only': 'This account uses the requester portal, not the console.',
   'errors.contact_editing_off':

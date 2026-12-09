@@ -68,7 +68,7 @@ def test_secrets_in_values_are_redacted() -> None:
         ],
     }
     assert redacted(value) == {
-        "url": "https://hook.example:8443/x",
+        "url": {**REDACTED, "url": "https://hook.example:8443/x"},
         "plain": "https://hook.example/x",
         "note": "not a url: token=abc",
         "headers": [
@@ -77,3 +77,12 @@ def test_secrets_in_values_are_redacted() -> None:
             {"name": "Accept", "value": "application/json"},
         ],
     }
+
+
+def test_a_url_changed_by_redaction_is_never_restored() -> None:
+    """Lane B (#863): a URL with a query is marked, not silently stripped, so it is refused."""
+    stored = redacted(
+        {"conditions": {"field": "link", "op": "eq", "value": "https://portal/x?id=5"}}
+    )
+    with pytest.raises(ValidationFailed):
+        restorable(_version(stored))

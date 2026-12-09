@@ -2045,3 +2045,13 @@ export {
   type RecordCi,
   type RecordCis,
 } from './recordCis';
+export {
+  configHistoryKeys,
+  useConfigHistory,
+  useConfigVersion,
+  useRestoreConfigVersion,
+  type ConfigHistory,
+  type ConfigKind,
+  type ConfigVersion,
+  type ConfigVersionDetail,
+} from './configHistory';
