@@ -303,8 +303,10 @@ def _first_stage_move(stage: str, side: Literal["into", "out_of"]) -> ColumnElem
     Only the stage field's own rows and their timestamps are read (coordinator): never another
     field's values. The first submission begins at creation (a change is raised in it).
     """
+    if stage == STAGES[0] and side == "into":
+        return WorkItem.__table__.c.created_at
     column = FieldChange.new_value if side == "into" else FieldChange.old_value
-    first = (
+    return (
         select(func.min(FieldChange.occurred_at))
         .where(
             FieldChange.tenant_id == WorkItem.tenant_id,
@@ -316,9 +318,6 @@ def _first_stage_move(stage: str, side: Literal["into", "out_of"]) -> ColumnElem
         .correlate(WorkItem)
         .scalar_subquery()
     )
-    if stage == STAGES[0] and side == "into":
-        return WorkItem.__table__.c.created_at
-    return first
 
 
 def _time_in_stage(stage: str) -> ColumnElement[Any]:

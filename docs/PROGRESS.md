@@ -1713,6 +1713,8 @@ it with no reload (rule c). Not built yet.
       services in one step" and sites in the change impact (both cmdb changes, lane B's code).
     - REQ-CHG-116 "approval time per level" (approvals as a report entity: WP-061a/WP-063) and
       "budget versus cost" (WP-054).
+    - Time per stage on very large tenants (lane C, #851): sixteen correlated history lookups per
+      change across the eight measures; a projection (as ADR-056's report views) if it is slow.
 - **S2 (0144; REQ-INC-040, -077, -078, -080, -082; #407):**
   - Checklists: typed or from the library, several per record. A tick records who and when.
     Unticked items are open work, completed by the system on close.
