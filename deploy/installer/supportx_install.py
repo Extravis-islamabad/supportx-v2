@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""supportx-install: the SupportX offline installer (WP-014c, D-038). Slice 1: `verify`.
+"""supportx-install: the SupportX offline installer (WP-014c, D-038): `verify`, `signatures`.
 
 `verify` proves an offline bundle is the one Extravis signed, before anything is copied or
 installed. Standard library only (it runs on the customer's host, later as a Nuitka binary);
@@ -29,6 +29,14 @@ never a default and never inside the bundle or an image. This verifier and cosig
 customer out of band with their checksums, like the key's fingerprint: a verifier shipped inside
 the bundle would prove nothing. A verify run proves the bytes at that moment only: every later
 step that copies from the bundle hashes while copying (lane C's review of the plan).
+
+**`signatures` (WP-014c S3):** the ClamAV signature databases are not in the bundle, because
+their terms don't clearly allow redistribution (item 80). The customer fetches them on a
+connected machine with ClamAV's own freshclam, carries the folder in, and runs
+`supportx-install signatures --dir DIR`. Each file must pass ClamAV's own signature check
+(`sigtool --info` reports "Verification OK.", run by the ClamAV pod's image, so the host needs
+no ClamAV), because customer files have no checksum of ours to pin. Every file is checked
+before any is put in place: one refused file loads none.
 """
 
 import argparse
@@ -41,7 +49,7 @@ import stat
 import subprocess
 import sys
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -57,6 +65,12 @@ MIN_COSIGN = (3, 0, 0)  # the Sigstore bundle format of `sign-blob --bundle`
 COSIGN_TIMEOUT = 120  # seconds
 KEY_ENV = "SUPPORTX_BUNDLE_PUBLIC_KEY"
 COSIGN_ENV = "SUPPORTX_COSIGN"
+CLAMAV_DIR = "/var/lib/clamav"  # the release's ClamAV volume (deploy/scripts/clamav-signatures.sh)
+CLAMAV_CONTAINER = "freshclam"
+CLAMAV_SELECTOR = "app.kubernetes.io/component=clamav"
+SIGNATURE_DATABASES = ("main", "daily", "bytecode")
+REQUIRED_DATABASES = frozenset({"main", "daily"})
+KUBECTL_TIMEOUT = 300  # seconds: a daily.cvd copy is tens of MB
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _VERSION = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
 
@@ -318,6 +332,101 @@ def verify(root: Path, keys: Sequence[Path], cosign: str = "cosign") -> Report:
     return report
 
 
+Run = Callable[[Sequence[str]], tuple[int, str]]
+
+
+def _runner(timeout: int = KUBECTL_TIMEOUT) -> Run:
+    """Run a command by path, never through a shell; (exit code, output)."""
+
+    def run(command: Sequence[str]) -> tuple[int, str]:
+        done = subprocess.run(  # noqa: S603 - kubectl by path, the arguments are ours
+            list(command), capture_output=True, text=True, timeout=timeout, check=False
+        )
+        return done.returncode, done.stdout + done.stderr
+
+    return run
+
+
+@dataclass(frozen=True)
+class SignatureFile:
+    """One database, as ClamAV's own check reported it."""
+
+    name: str
+    version: str
+    built: str
+
+
+def _signature_files(folder: Path) -> tuple[list[Path], list[str]]:
+    """The databases in `folder` (`.cvd`, or `.cld` as freshclam keeps them), and what's wrong."""
+    found: list[Path] = []
+    problems: list[str] = []
+    for name in SIGNATURE_DATABASES:
+        candidates = [folder / f"{name}.cvd", folder / f"{name}.cld"]
+        present = [c for c in candidates if c.exists() or c.is_symlink()]
+        if len(present) > 1:
+            problems.append(f"{name}: both {name}.cvd and {name}.cld; keep one")
+        elif present and not _plain_file(present[0]):
+            problems.append(f"{present[0].name}: not a plain file")
+        elif present:
+            found.append(present[0])
+        elif name in REQUIRED_DATABASES:
+            problems.append(f"{name}.cvd: missing")
+    return found, problems
+
+
+def _sigtool_report(name: str, output: str) -> SignatureFile | None:
+    """`sigtool --info`'s fields, or None unless ClamAV verified the signature."""
+    if "Verification OK" not in output:
+        return None
+    fields = dict(
+        line.split(":", 1) for line in output.splitlines() if ":" in line and not line[0].isspace()
+    )
+    return SignatureFile(
+        name, fields.get("Version", "?").strip(), fields.get("Build time", "?").strip()
+    )
+
+
+def load_signatures(
+    folder: Path, namespace: str, kubectl: str = "kubectl", run: Run | None = None
+) -> tuple[list[SignatureFile], list[str]]:
+    """Check each database with ClamAV's own signature check in the ClamAV pod, then load them.
+
+    Returns what was loaded, or the problems (and loads nothing) when any file is refused.
+    """
+    run = run or _runner()
+    files, problems = _signature_files(folder)
+    if problems:
+        return [], problems
+    code, pod = run([kubectl, "-n", namespace, "get", "pods", "-l", CLAMAV_SELECTOR,
+                     "-o", "jsonpath={.items[0].metadata.name}"])  # fmt: skip
+    pod = pod.strip()
+    if code != 0 or not pod or "\n" in pod:
+        return [], [f"no ClamAV pod in namespace {namespace} (is clamav.enabled on?)"]
+    exec_ = [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--"]
+    checked: list[tuple[str, SignatureFile]] = []
+    for file in files:
+        incoming = f"{CLAMAV_DIR}/.incoming-{file.name}"
+        code, output = run([kubectl, "-n", namespace, "cp", str(file), f"{pod}:{incoming}",
+                            "-c", CLAMAV_CONTAINER])  # fmt: skip
+        if code != 0:
+            problems.append(f"{file.name}: could not copy into the ClamAV pod ({output.strip()})")
+            continue
+        code, output = run([*exec_, "sigtool", "--info", incoming])
+        report = _sigtool_report(file.name, output) if code == 0 else None
+        if report is None:
+            problems.append(f"refused: {file.name}: ClamAV's signature check failed")
+        checked.append((incoming, report or SignatureFile(file.name, "?", "?")))
+    if problems:
+        for incoming, _ in checked:
+            run([*exec_, "rm", "-f", incoming])
+        return [], problems
+    for incoming, report in checked:
+        code, output = run([*exec_, "mv", "-f", incoming, f"{CLAMAV_DIR}/{report.name}"])
+        if code != 0:
+            problems.append(f"{report.name}: could not put in place ({output.strip()})")
+    return ([] if problems else [r for _, r in checked]), problems
+
+
 def _keys(given: Sequence[str] | None) -> list[Path]:
     if given:
         return [Path(k) for k in given]
@@ -338,7 +447,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     check.add_argument("--cosign", default=os.environ.get(COSIGN_ENV, "cosign"))
     check.add_argument("--json", action="store_true", help="print the report as JSON")
+    sigs = commands.add_parser(
+        "signatures", help="Load ClamAV signature databases fetched on a connected machine"
+    )
+    sigs.add_argument("--dir", required=True, type=Path)
+    sigs.add_argument("--namespace", default="supportx")
+    sigs.add_argument("--kubectl", default="kubectl")
     args = parser.parse_args(argv)
+    if args.command == "signatures":
+        loaded, problems = load_signatures(args.dir, args.namespace, args.kubectl)
+        for issue in problems:
+            sys.stdout.write(f"{issue}\n")
+        for item in loaded:
+            sys.stdout.write(f"loaded: {item.name} version {item.version}, built {item.built}\n")
+        return 1 if problems else 0
     report = verify(args.bundle, _keys(args.key), args.cosign)
     if args.json:
         sys.stdout.write(json.dumps(report.as_json(), indent=2) + "\n")

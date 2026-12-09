@@ -794,6 +794,47 @@ Building and signing release bundles, and the `init`, `up` and `upgrade` steps, 
 next WP-014c slices. cosign 3.0 or later is needed (`make installer-test` runs the checks
 locally).
 
+## ClamAV signatures offline: you fetch them, the installer checks them (WP-014c S3)
+
+ClamAV's signature databases (`main`, `daily`, `bytecode`) are published by Cisco Talos, and their
+terms don't clearly allow us to redistribute them, so **the offline bundle doesn't carry them**.
+You fetch them yourself with ClamAV's official tooling on a machine that has internet access,
+then carry the folder in like any other installer file.
+
+**On a connected PC** (Docker installed; ClamAV's own image and its `freshclam`, nothing else):
+
+```sh
+deploy/scripts/clamav-signatures.sh fetch ./clamav-signatures
+```
+
+This runs the same ClamAV image the release uses, with `freshclam` against the official database
+mirror. It writes `main.cvd`, `daily.cvd` (or `.cld`) and `bytecode.cvd`. Don't copy database
+files from third-party mirrors or by hand: only freshclam (or Cisco's `cvdupdate` for a private
+mirror) fetches them as ClamAV intends. The public mirrors rate-limit by address, so fetch once
+and share the folder rather than fetching from every machine.
+
+**On the SupportX server**, with the release running:
+
+```sh
+supportx-install signatures --dir /media/clamav-signatures [--namespace supportx]
+```
+
+- **How they're checked:** each file is checked with ClamAV's own signature check (`sigtool
+  --info` must report "Verification OK."). It runs in the ClamAV pod's image, so the host needs
+  no ClamAV.
+- **Why the signature is the integrity check:** files you fetched have no checksum of ours to
+  pin, so ClamAV's signature is the only check. A file that isn't signed by Cisco Talos, or was
+  altered, is refused.
+- **All or nothing:** every file is checked before any is put in place, so one refused file
+  loads none.
+- **What you see:** `main` and `daily` are required, `bytecode` is optional. The command prints
+  each loaded database's version and build time. clamd picks them up within 10 minutes.
+
+**Refresh at least weekly.** An offline installation gets new signatures only this way, or from a
+private mirror if you run one (`clamav.privateMirror`). The readiness check warns once the
+signatures are over 48 hours old, and the "signatures older than 7 days" alert fires after a
+week; both clear after a successful load.
+
 ## Release pipeline: building and signing (WP-014c S2, D-038)
 
 `.github/workflows/release.yml` builds the on-prem images, signs them and makes one offline

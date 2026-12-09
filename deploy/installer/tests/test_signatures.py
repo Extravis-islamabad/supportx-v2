@@ -1,0 +1,108 @@
+"""`supportx-install signatures` (WP-014c S3): ClamAV databases the customer supplies.
+
+They are not in the bundle (item 80), so ClamAV's own signature check is the integrity check: a
+file sigtool doesn't verify is refused, and one refused file loads none. No cluster: kubectl is
+a fake runner that records each command.
+"""
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+import supportx_install as si
+
+OK = """File: daily.cvd
+Build time: 09 Dec 2026 08:20 -0500
+Version: 27845
+Signatures: 2077041
+Digital signature: abc
+Verification OK.
+"""
+
+
+class FakeKubectl:
+    """Answers like kubectl for the ClamAV pod; `bad` names files sigtool refuses."""
+
+    def __init__(self, bad: frozenset[str] = frozenset(), pod: str = "sx-clamav-0") -> None:
+        self.bad = bad
+        self.pod = pod
+        self.calls: list[list[str]] = []
+
+    def __call__(self, command: Sequence[str]) -> tuple[int, str]:
+        self.calls.append(list(command))
+        if "get" in command:
+            return 0, self.pod
+        if "sigtool" in command:
+            name = command[-1].rsplit(".incoming-", 1)[-1]
+            return (1, "ERROR: Verification failed\n") if name in self.bad else (0, OK)
+        return 0, ""
+
+    def moved(self) -> list[str]:
+        return [c[-1] for c in self.calls if "mv" in c]
+
+
+def _databases(
+    folder: Path, names: Sequence[str] = ("main.cvd", "daily.cvd", "bytecode.cvd")
+) -> Path:
+    folder.mkdir(exist_ok=True)
+    for name in names:
+        (folder / name).write_bytes(b"ClamAV-VDB:" + name.encode())
+    return folder
+
+
+def test_verified_databases_are_loaded(tmp_path: Path) -> None:
+    kubectl = FakeKubectl()
+    loaded, problems = si.load_signatures(_databases(tmp_path / "sigs"), "supportx", run=kubectl)
+    assert problems == []
+    assert [s.name for s in loaded] == ["main.cvd", "daily.cvd", "bytecode.cvd"]
+    assert loaded[1].version == "27845"
+    assert kubectl.moved() == [
+        f"{si.CLAMAV_DIR}/{n}" for n in ("main.cvd", "daily.cvd", "bytecode.cvd")
+    ]
+    # Checked by ClamAV in the pod, as copied: sigtool reads the incoming copy.
+    first_check = next(c for c in kubectl.calls if "sigtool" in c)
+    assert first_check[-3:] == ["sigtool", "--info", f"{si.CLAMAV_DIR}/.incoming-main.cvd"]
+
+
+def test_one_refused_file_loads_none_and_cleans_up(tmp_path: Path) -> None:
+    kubectl = FakeKubectl(bad=frozenset({"daily.cvd"}))
+    loaded, problems = si.load_signatures(_databases(tmp_path / "sigs"), "supportx", run=kubectl)
+    assert loaded == []
+    assert problems == ["refused: daily.cvd: ClamAV's signature check failed"]
+    assert kubectl.moved() == []
+    removed = [c[-1] for c in kubectl.calls if "rm" in c]
+    assert removed == [
+        f"{si.CLAMAV_DIR}/.incoming-{n}" for n in ("main.cvd", "daily.cvd", "bytecode.cvd")
+    ]
+
+
+def test_missing_or_linked_files_are_refused_before_the_cluster(tmp_path: Path) -> None:
+    kubectl = FakeKubectl()
+    folder = _databases(tmp_path / "sigs", ["main.cvd"])
+    (folder / "daily.cvd").symlink_to(folder / "main.cvd")
+    loaded, problems = si.load_signatures(folder, "supportx", run=kubectl)
+    assert loaded == []
+    assert problems == ["daily.cvd: not a plain file"]
+    assert kubectl.calls == []
+    (folder / "daily.cvd").unlink()
+    assert si.load_signatures(folder, "supportx", run=kubectl)[1] == ["daily.cvd: missing"]
+
+
+def test_bytecode_is_optional_and_cld_is_accepted(tmp_path: Path) -> None:
+    folder = _databases(tmp_path / "sigs", ["main.cvd", "daily.cld"])
+    loaded, problems = si.load_signatures(folder, "supportx", run=FakeKubectl())
+    assert problems == []
+    assert [s.name for s in loaded] == ["main.cvd", "daily.cld"]
+
+
+def test_no_clamav_pod_is_said(tmp_path: Path) -> None:
+    loaded, problems = si.load_signatures(
+        _databases(tmp_path / "s"), "supportx", run=FakeKubectl(pod="")
+    )
+    assert loaded == []
+    assert problems == ["no ClamAV pod in namespace supportx (is clamav.enabled on?)"]
+
+
+@pytest.mark.parametrize("output", ["Verification failed", "File: x\nBuild time: y\n", ""])
+def test_only_a_verified_signature_counts(output: str) -> None:
+    assert si._sigtool_report("x.cvd", output) is None  # noqa: SLF001 - the parser itself

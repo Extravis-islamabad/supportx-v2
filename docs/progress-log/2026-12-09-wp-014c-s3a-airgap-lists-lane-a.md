@@ -26,7 +26,16 @@ the installer; this slice locks the inputs and checks them, with no release.yml 
   - `verify-k3s`: each k3s file against its pin;
   - `prereqs-index`: `charts/prereqs/index.json` for the installer.
 
-**Tests:** `deploy/installer/tests/test_third_party_images.py` (10, offline). In
+**`supportx-install signatures --dir DIR`** (lane B asked for it; the installer is theirs, rule 8):
+- loads ClamAV databases the customer fetched with freshclam;
+- each must pass ClamAV's own signature check (`sigtool --info`, run in the ClamAV pod's image,
+  "Verification OK."), because customer files have no checksum of ours to pin;
+- every file is checked first, and one refused file loads none (the incoming copies are
+  removed);
+- docs: `deployment.md`, "ClamAV signatures offline" (fetch on a connected PC with official
+  tooling only, load, refresh weekly, the alerts).
+
+**Tests:** `deploy/installer/tests/test_third_party_images.py` (10) and `test_signatures.py` (8), offline (kubectl faked). In
 `make installer-test`.
 
 **Decisions:**
