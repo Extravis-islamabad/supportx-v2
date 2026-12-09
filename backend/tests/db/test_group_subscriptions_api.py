@@ -152,6 +152,13 @@ async def test_a_removed_group_stops_notifying_and_its_subscriptions_clear(world
         )
         assert live == 0
         await session.rollback()
+    # Rolled back: the group and its subscriptions are as they were for the other tests.
+    kept = await world.sql(
+        "SELECT g.deleted_at AS gone, s.deleted_at AS cleared FROM support_groups g"
+        " JOIN notification_group_subscriptions s ON s.group_id = g.id WHERE g.id = $1",
+        a.ga,
+    )
+    assert [(r["gone"], r["cleared"]) for r in kept] == [(None, None)]
 
 
 async def test_ac2_a_tenant_rule_turned_off_stops_every_groups_subscription(world: World) -> None:
@@ -180,9 +187,12 @@ async def test_ac2_a_tenant_rule_turned_off_stops_every_groups_subscription(worl
 
 async def test_saves_name_their_version_and_refuse_what_is_not_offered(world: World) -> None:
     a = world.a
+    first = await _subscribe(world, a, a.gb, {CREATED: None})
+    assert first.status_code == 200, first.text  # a saved version, so "0" is stale
     stale = await world.call(
-        "PUT", _path(a.ga), a, a.admin, json={"events": {}}, headers={"If-Match": '"0"'}
+        "PUT", _path(a.gb), a, a.admin, json={"events": {}}, headers={"If-Match": '"0"'}
     )
+    assert stale.status_code == 409, stale.text
     assert problem(stale) == (409, "version_conflict")
     unknown = await _subscribe(world, a, a.ga, {"incident.created": "members"})
     assert problem(unknown) == (422, "validation_failed")
