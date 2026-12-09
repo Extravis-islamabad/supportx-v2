@@ -57,6 +57,9 @@ from app.modules.automation import (
     transition_refusal,
     transition_settings,
 )
+from app.modules.automation import (
+    may_manage as may_manage_automation,
+)
 from app.modules.identity_access import (
     AccessRule,
     Placement,
@@ -7456,3 +7459,49 @@ async def answers_completed(  # noqa: PLR0913 - the request, its answers and the
         session, updated, item, source=source, holders=holders, wtype=SERVICE_REQUEST
     )
     return updated
+
+
+# --- explain and test an assignment (REQ-ASG-015) ----------------------------------------------
+
+TEST_INPUTS = frozenset({*RULE_INPUTS, "priority", "group_id", "technician_id"})
+
+
+async def test_assignment(
+    session: AsyncSession,
+    subject: Subject,
+    wtype: WorkItemType,
+    values: Mapping[str, Any],
+    *,
+    holders: PermissionHolders,
+) -> automation.AutomationTest:
+    """What creating a record with these values would route and assign (AC2); nothing saved.
+
+    For automation admins (`automation.manage` or the type's area right). The sample's fields
+    are the ones rules and routing read; the same `automate` steps run through the live
+    functions, with no record, history, turn, event or log row written.
+    """
+    if not may_manage_automation(subject, wtype.code.value):
+        raise PermissionDenied(code="permission_denied", params={})
+    unknown = [n for n in values if n not in TEST_INPUTS and not n.startswith("custom.")]
+    if unknown:
+        raise field_errors([(f"values.{n}", "assignment_test_field_unknown") for n in unknown])
+    cat = await config.load(session, wtype)
+    initial = _initial(cat, {})
+    requester = values.get("requester_id")
+    entered = {
+        **{name: _json(values.get(name)) for name in RULE_INPUTS},
+        **{n: v for n, v in values.items() if n.startswith("custom.")},
+        "group_id": _json(values.get("group_id")),
+        "technician_id": _json(values.get("technician_id")),
+        "priority": values.get("priority"),
+        "status": initial,
+        "status_category": cat.lifecycle.category(initial),
+        **(
+            await automation.requester_facts(session, uuid.UUID(str(requester)))
+            if requester
+            else {}
+        ),
+    }
+    return await automation.test_automation(
+        session, wtype, entered, eligible=lambda: _eligible(session, subject, wtype, holders)
+    )

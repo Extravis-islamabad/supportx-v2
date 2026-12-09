@@ -51,14 +51,30 @@ export function useAutomationWhy(): (
       case 'auto_assign': {
         const method = t(`assign_method.${text(automation.method)}`);
         const loads = automation.loads as Record<string, number> | undefined;
-        if (loads === undefined) return t('automation.why.assigned', { method });
-        const compared = listFormat(
-          Object.entries(loads).map(
-            ([user, load]) =>
-              `${people[user]?.display_name ?? t('automation.someone')} ${String(load)}`,
+        const line =
+          loads === undefined
+            ? t('automation.why.assigned', { method })
+            : t('automation.why.assigned_loads', {
+                method,
+                loads: listFormat(
+                  Object.entries(loads).map(
+                    ([user, load]) =>
+                      `${people[user]?.display_name ?? t('automation.someone')} ${String(load)}`,
+                  ),
+                ),
+              });
+        // REQ-ASG-015 AC1: who was considered and why; the server sends it to automation admins
+        // only (the coordinator), so for everyone else the line ends here.
+        const considered = automation.candidates as
+          { user_id: string; outcome: string }[] | undefined;
+        if (considered === undefined || considered.length === 0) return line;
+        const who = listFormat(
+          considered.map(
+            (c) =>
+              `${people[c.user_id]?.display_name ?? t('automation.someone')} (${t(`assignment_candidate.${c.outcome}`)})`,
           ),
         );
-        return t('automation.why.assigned_loads', { method, loads: compared });
+        return `${line} · ${t('automation.why.considered')}: ${who}`;
       }
       case 'matrix':
         return t('automation.why.matrix');

@@ -69,3 +69,30 @@ describe('the why-line of an automated change', () => {
     );
   });
 });
+
+describe('REQ-ASG-015: who auto-assignment considered', () => {
+  it('names each member with why, only when the server sent them (automation admins)', () => {
+    const { result } = renderHook(() => useAutomationWhy(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <LabelsProvider locale="en">{children}</LabelsProvider>
+      ),
+    });
+    const sara = '01900000-0000-7000-8000-0000000003c3';
+    const named = { ...people, [sara]: { display_name: 'Sara Khan', email: 's@demo.test' } };
+    const admin = result.current(
+      {
+        kind: 'auto_assign',
+        method: 'round_robin',
+        candidates: [
+          { user_id: sara, outcome: 'picked', load: 2, open_count: 1 },
+          { user_id: BILAL, outcome: 'away', load: 0, open_count: 0 },
+        ],
+      },
+      named,
+    );
+    expect(admin).toContain('Who was considered: Sara Khan (Picked), Bilal Ahmed (Away)');
+    // Anyone else gets the method only (the server leaves the candidates out).
+    const viewer = result.current({ kind: 'auto_assign', method: 'round_robin' }, named);
+    expect(viewer).not.toContain('Who was considered');
+  });
+});

@@ -220,6 +220,8 @@ ENUM_PREFIXES: dict[str, str] = {
     "WorkItemSlaOut.chosen_by": "sla_chosen_by",  # REQ-SLA-008 (WP-048a S2)
     "SlaReapplyJobOut.status": "sla_reapply_status",  # REQ-SLA-031 (WP-048a S2)
     "SlaPolicyTestCheckedOut.outcome": "sla_test_outcome",  # REQ-SLA-032
+    "CandidateOut.outcome": "assignment_candidate",  # REQ-ASG-015
+    "RuleCheckOut.outcome": "routing_rule_check",  # REQ-ASG-015
     "SlaReapplyJobOut.failure_code": "sla_reapply_failure",  # lane B, #757
     "TargetUnit": "sla_target_unit",
     "WeekPreset": "sla_week_preset",

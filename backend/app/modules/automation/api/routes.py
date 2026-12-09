@@ -36,7 +36,8 @@ from app.modules.automation.service import (
     transitions,
     triggers,
 )
-from app.modules.automation.service.access import AREA_RIGHTS, require_read
+from app.modules.automation.service.access import AREA_RIGHTS, may_manage, require_read
+from app.modules.automation.service.assignment import shown_detail
 from app.modules.automation.service.registry import offered_actions
 from app.modules.automation.service.registry import record_type as registered_type
 from app.modules.identity_access import Subject
@@ -733,6 +734,13 @@ class RunOut(BaseModel):
     occurred_at: datetime
 
 
+def _run_out(row: Any, subject: Subject) -> RunOut:  # noqa: ANN401 - an AutomationRun row
+    """A run as this reader sees it: who assignment considered only for automation admins."""
+    out = RunOut.model_validate(row, from_attributes=True)
+    out.detail = shown_detail(out.detail, considered=may_manage(subject, row.record_type))
+    return out
+
+
 @router.get("/runs", summary="Automation log of one record")
 async def list_runs(
     session: TenantSession,
@@ -740,9 +748,8 @@ async def list_runs(
     record_id: Annotated[uuid.UUID, Query()],
 ) -> list[RunOut]:
     """The latest 200 steps, newest first (kept 30 days)."""
-    del subject
     rows = await business_rules.record_runs(session, record_id)
-    return [RunOut.model_validate(r, from_attributes=True) for r in rows]
+    return [_run_out(r, subject) for r in rows]
 
 
 class RunPage(Page[RunOut]):
@@ -766,7 +773,7 @@ async def run_log_page(session: TenantSession, subject: LogReader, query: RunLog
     """
     page = await run_log.list_runs(session, subject, query)
     return RunPage(
-        items=[RunOut.model_validate(r, from_attributes=True) for r in page.rows],
+        items=[_run_out(r, subject) for r in page.rows],
         next_cursor=page.next_cursor,
         has_more=page.has_more,
         estimated_total=page.estimated_total,

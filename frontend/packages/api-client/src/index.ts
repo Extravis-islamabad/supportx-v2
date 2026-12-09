@@ -1032,6 +1032,8 @@ export {
   useRunLog,
   useRoutingRules,
   useRoutingSettings,
+  useTestAssignment,
+  type AssignmentTest,
   useRuleFields,
   useSaveGroupAssignment,
   useSetAvailability,

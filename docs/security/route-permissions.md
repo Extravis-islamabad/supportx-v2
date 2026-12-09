@@ -342,6 +342,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/changes` | `changes.create` | changes.create: all | `change` (module, permission) |
 | POST | `/api/v1/changes/approvals/decisions` | signed_in | - | `change` (module) |
 | GET | `/api/v1/changes/assignees` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| POST | `/api/v1/changes/assignment/test` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/board` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/bulk` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/bulk-jobs` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -687,6 +688,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/incidents/alias/{value}` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/approvals/decisions` | signed_in | - | `incident` (module) |
 | GET | `/api/v1/incidents/assignees` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
+| POST | `/api/v1/incidents/assignment/test` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/board` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | POST | `/api/v1/incidents/bulk` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
 | GET | `/api/v1/incidents/bulk-jobs` | `incidents.view` | incidents.view: all/site/group/own | `incident` (module, permission) |
@@ -1055,6 +1057,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems` | `problems.create` | problems.create: all | `problem` (module, permission) |
 | POST | `/api/v1/problems/approvals/decisions` | signed_in | - | `problem` (module) |
 | GET | `/api/v1/problems/assignees` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
+| POST | `/api/v1/problems/assignment/test` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/board` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/bulk` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | GET | `/api/v1/problems/bulk-jobs` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
@@ -1231,6 +1234,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/releases` | `releases.create` | releases.create: all | `release` (module, permission) |
 | POST | `/api/v1/releases/approvals/decisions` | signed_in | - | `release` (module) |
 | GET | `/api/v1/releases/assignees` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
+| POST | `/api/v1/releases/assignment/test` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | POST | `/api/v1/releases/board` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | POST | `/api/v1/releases/bulk` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/bulk-jobs` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
@@ -1432,6 +1436,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/service-requests/alias/{value}` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/approvals/decisions` | signed_in | - | `service_request` (module) |
 | GET | `/api/v1/service-requests/assignees` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
+| POST | `/api/v1/service-requests/assignment/test` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/board` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | POST | `/api/v1/service-requests/bulk` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |
 | GET | `/api/v1/service-requests/bulk-jobs` | `requests.view` | requests.view: all/site/group/own | `service_request` (module, permission) |

@@ -24,6 +24,8 @@ from app.modules import sla
 from app.modules.ai import GATEWAY_STATE, Gateway
 from app.modules.audit import AuditNote, RequestFacts, audited, entries_for_changes
 from app.modules.audit import record as record_audit
+from app.modules.automation import may_manage as may_manage_automation
+from app.modules.automation import refusal_error, shown_detail
 from app.modules.identity_access import PolicyService, Subject, get_policy, user_contacts
 from app.modules.work_items.api.announce_routes import add_announce_routes
 from app.modules.work_items.api.answer_routes import add_answer_routes
@@ -671,6 +673,61 @@ class WorkItemTakeIn(BaseModel):
 
 
 _people = people_out
+
+
+# --- explain and test an assignment (REQ-ASG-015) ----------------------------------------------
+
+
+class AssignmentTestIn(BaseModel):
+    """Sample values a new record would have: the fields rules and routing read."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    values: dict[str, Any] = Field(
+        default_factory=dict,
+        description="subject, requester_id, site_id, category_id, priority, group_id ... and "
+        "custom.<key>; unknown names are refused.",
+    )
+
+
+class RuleCheckOut(BaseModel):
+    """One routing rule looked at, in order."""
+
+    rule_id: uuid.UUID
+    outcome: Literal["matched", "no_match", "site_mismatch", "kept_group"]
+
+
+class CandidateOut(BaseModel):
+    """One group member and why they were or were not picked (IDs and counts only)."""
+
+    user_id: uuid.UUID
+    outcome: Literal["picked", "away", "at_cap", "not_this_turn", "higher_load"]
+    load: int = Field(description="Weighted open load (P1 counts 4 ... P4 counts 1).")
+    open_count: int
+
+
+class AssignmentTestOut(BaseModel):
+    """What creating a record with these values would route and assign. Nothing was saved."""
+
+    rules_set: list[str] = Field(description="Fields the business rules would set.")
+    routing_reason: str | None = Field(
+        description="rule, entry, category, site or fallback; null: no group set by routing."
+    )
+    routing_rule_id: uuid.UUID | None
+    routing_rule: str | None
+    rules_checked: list[RuleCheckOut]
+    group_id: uuid.UUID | None
+    assignment_skipped: str | None = Field(
+        description="Why auto-assignment would not run (assignment_off, not_for_type, ...)."
+    )
+    method: str | None
+    assignment_reason: str | None = Field(
+        description="assigned, nobody_available, all_at_cap or no_members."
+    )
+    technician_id: uuid.UUID | None
+    load_cap: int | None
+    candidates: list[CandidateOut]
+    people: dict[str, PersonOut]
 
 
 class WorkItemActionStateOut(BaseModel):
@@ -1902,8 +1959,17 @@ class WorkItemHistoryEntryOut(BaseModel):
         entry: HistoryEntry,
         names: dict[str, str],
         audit: dict[uuid.UUID, uuid.UUID] | None = None,
+        *,
+        candidates: bool = False,
     ) -> "WorkItemHistoryEntryOut":
-        """From a history entry plus resolved actor names (and audit links, if allowed)."""
+        """From a history entry plus resolved actor names (and audit links, if allowed).
+
+        `candidates`: whether the reader may see who auto-assignment considered (REQ-ASG-015,
+        the coordinator: automation admins only); otherwise those details are left out.
+        """
+        automation = entry.automation_ref if isinstance(entry.automation_ref, dict) else None
+        if automation is not None:
+            automation = shown_detail(automation, considered=candidates)
         return cls(
             change_id=entry.change_id,
             version=entry.version,
@@ -1914,7 +1980,7 @@ class WorkItemHistoryEntryOut(BaseModel):
             actor_name=names.get(entry.actor_id or ""),
             source=entry.source,
             reason=entry.reason,
-            automation=entry.automation_ref if isinstance(entry.automation_ref, dict) else None,
+            automation=automation,
             bulk_job_id=entry.batch_id,
             changes=[WorkItemFieldChangeOut.of(c) for c in entry.changes],
             audit_entry_id=(audit or {}).get(entry.change_id),
@@ -4380,13 +4446,63 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
         set_etag(response, view.record.version)
         return WorkItemOut.of(view)
 
+    @router.post(
+        "/assignment/test",
+        summary="Test routing and auto-assignment on sample values",
+        responses=RESPONSES,
+    )
+    async def test_assignment(
+        body: AssignmentTestIn, session: TenantSession, subject: View, policy: Policy
+    ) -> AssignmentTestOut:
+        """REQ-ASG-015 AC2: automation admins only. The same live steps as a save; no writes."""
+        found = await service.test_assignment(session, subject, wtype, body.values, holders=policy)
+        if found.refusal is not None:
+            raise refusal_error(found.refusal)  # the save would be refused the same way
+        routing = found.routing
+        preview = found.assignment
+        result = preview.result if preview is not None else None
+        candidates = list(result.candidates) if result is not None else []
+        names = await user_contacts(session, [c.user_id for c in candidates])
+        return AssignmentTestOut(
+            rules_set=sorted(found.values),
+            routing_reason=routing.reason if routing else None,
+            routing_rule_id=uuid.UUID(routing.rule_id) if routing and routing.rule_id else None,
+            routing_rule=routing.rule if routing else None,
+            rules_checked=[
+                RuleCheckOut(rule_id=uuid.UUID(c.rule_id), outcome=c.outcome)
+                for c in found.rules_checked
+            ],
+            group_id=uuid.UUID(found.group_id) if found.group_id else None,
+            assignment_skipped=preview.skipped if preview is not None else None,
+            method=result.choice.method.value if result else None,
+            assignment_reason=result.choice.reason if result else None,
+            technician_id=(
+                uuid.UUID(result.choice.user_id) if result and result.choice.user_id else None
+            ),
+            load_cap=result.load_cap if result else None,
+            candidates=[
+                CandidateOut(
+                    user_id=uuid.UUID(c.user_id),
+                    outcome=c.outcome,  # type: ignore[arg-type]  # the domain's codes
+                    load=c.load,
+                    open_count=c.open_count,
+                )
+                for c in candidates
+            ],
+            people=_people(names),
+        )
+
     @router.get("/{record_id}/automation", summary="Automation log of the record")
     async def automation_log(
         record_id: uuid.UUID, session: TenantSession, subject: View
     ) -> list[AutomationRunOut]:
         """Triggers' outcomes per action and loop stops, newest first (kept 30 days)."""
         rows = await service.automation_log(session, subject, wtype, record_id)
-        return [AutomationRunOut.model_validate(r, from_attributes=True) for r in rows]
+        considered = may_manage_automation(subject, wtype.code.value)
+        found = [AutomationRunOut.model_validate(r, from_attributes=True) for r in rows]
+        for run in found:  # REQ-ASG-015: who was considered, automation admins only
+            run.detail = shown_detail(run.detail, considered=considered)
+        return found
 
     @router.get("/{record_id}/sla", summary="SLA")
     async def sla_panel(
@@ -4437,8 +4553,22 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
             if subject.holds("audit.view")
             else {}
         )
+        considered = may_manage_automation(subject, wtype.code.value)
+        if considered:
+            # REQ-ASG-015: the people auto-assignment considered, named for automation admins.
+            ids = [
+                str(c.get("user_id"))
+                for e in entries
+                if isinstance(e.automation_ref, dict)
+                for c in (e.automation_ref.get("candidates") or [])
+                if isinstance(c, dict) and str(c.get("user_id")) not in people
+            ]
+            if ids:
+                people = {**people, **await user_contacts(session, ids)}
         return WorkItemHistoryOut(
-            items=[WorkItemHistoryEntryOut.of(e, names, audit) for e in entries],
+            items=[
+                WorkItemHistoryEntryOut.of(e, names, audit, candidates=considered) for e in entries
+            ],
             next_cursor=None if next_cursor is None else _cursor_text(*next_cursor),
             people=_people(people),
         )
