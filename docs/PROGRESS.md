@@ -408,7 +408,20 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   `licence core` CI job (merge queue and main, `licence-build` environment; not required until it
   has passed once); **the pre-upgrade licence check built** (Helm pre-upgrade hook,
   `app.modules.licensing.upgrade_check`, docs/deployment.md "Upgrading: the licence check").
-- [ ] **S2b (migration 0238, lane C blocks the keystore):** installation row and keystore file
+- [~] **S2b, item 76 = (i) (D-213); POC on today's images (D-214); slices in
+  `~/Extravis/plans/wp-013-s2b-slices.md` (lane B, 2026-12-09; lane C blocks):**
+  - [x] core v0.2.0 (private repo PR #2, lane C approved): fingerprint `k8s-v1` (`cluster_uid`,
+    `min_match` 1 only there; a read and different UID is read-only at once as `cluster_changed`,
+    an unread one is `cluster_unverified` with grace), `cluster_fingerprint` binding, and
+    `tools/licence-draft` (activation request → unsigned draft; `--grace-days 0` for a POC).
+  - [~] S2b-1, the installation record (migration 0238): the definer-only platform table
+    `licence_installation`, two definers (app role EXECUTE only, no tenant input), repository,
+    DB tests; ADR-057 "Platform table"; D-213 and D-214.
+  - [ ] S2b-2: the cluster UID reader, the keystore Secrets, the activation CLI.
+  - [ ] S2b-3: the core's `evaluate()` in the provider, the 15-minute re-check, the outbox event
+    and audit, the admin message; read-only still takes a licence; lock at v0.2.0.
+  - [ ] S2b-4: chart RBAC and Secrets, docs.
+- Earlier scope note (plan r2): installation row and keystore file
   (permissions, backup and restore, loss → re-bind, never lock-out); fingerprint and clock at
   start and every 15 minutes (`activated` from the audit chain's licence-import entry);
   `licensing.entitlement.changed` on a change; `product_uuid` is root-only in a pod (an
