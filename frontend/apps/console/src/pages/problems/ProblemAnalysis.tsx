@@ -22,6 +22,7 @@ import {
   useSession,
   useUpdateProblem,
   type Problem,
+  type ProblemImpact,
 } from '@supportx/api-client';
 import { Chart, kitOption } from '@supportx/charts';
 import { useListFormat } from '@supportx/labels';
@@ -275,6 +276,7 @@ function ImpactFigures({ id }: { id: string }) {
             />
           </div>
         )}
+        {d.around_fix.length > 0 && <AroundFix weeks={d.around_fix} />}
         {d.partial && (
           <Typography.Text type="secondary" data-testid="prb-impact-partial">
             {t('problems.impact.partial')}
@@ -282,6 +284,37 @@ function ImpactFigures({ id }: { id: string }) {
         )}
       </Flex>
     </Card>
+  );
+}
+
+/**
+ * Before and after the fix (REQ-PRB-073 AC2): the caused incidents reported in each of the four
+ * weeks either side of the resolution, counted from the moment it was resolved.
+ */
+function AroundFix({ weeks }: { weeks: ProblemImpact['around_fix'] }) {
+  const t = useLabel();
+  const categories = weeks.map((w) =>
+    w.offset < 0
+      ? t('problems.impact.week_before', { n: -w.offset })
+      : t('problems.impact.week_after', { n: w.offset }),
+  );
+  const before = weeks.filter((w) => w.offset < 0).reduce((a, w) => a + w.count, 0);
+  const after = weeks.filter((w) => w.offset > 0).reduce((a, w) => a + w.count, 0);
+  const summary = t('problems.impact.around_fix_summary', { before, after });
+  return (
+    <div data-testid="prb-impact-around-fix">
+      <Typography.Text type="secondary">{t('problems.impact.around_fix')}</Typography.Text>
+      <Chart
+        height={140}
+        ariaLabel={summary}
+        option={kitOption({
+          type: 'bar',
+          categories,
+          series: [{ name: t('problems.impact.incidents'), values: weeks.map((w) => w.count) }],
+        })}
+      />
+      <Typography.Text data-testid="prb-impact-around-fix-summary">{summary}</Typography.Text>
+    </div>
   );
 }
 

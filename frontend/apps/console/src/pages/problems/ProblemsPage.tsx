@@ -1,12 +1,13 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Input, Select, Space, Table } from 'antd';
+import { Button, Flex, Input, Select, Space, Table } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import {
   problemKeys,
   useProblemCatalogue,
+  useProblemCounters,
   useProblems,
   useProblemViews,
 } from '@supportx/api-client';
@@ -25,6 +26,7 @@ import {
 } from '@supportx/ui';
 
 import { searchOf } from '../incidents/searchOf';
+import { PersonalCounters } from '../incidents/PersonalCounters';
 import { PriorityTag, StatusTag } from '../incidents/tags';
 import { SEARCH_DELAY_MS, useDebounced } from '../../useDebounced';
 import { RepeatedIncidents } from './RepeatedIncidents';
@@ -58,6 +60,8 @@ export function ProblemsPage() {
     shown !== undefined || !views.isPending,
   );
   const catalogue = useProblemCatalogue();
+  // REQ-PRB-074: the personal counters, each also a view of the same code; live with the list.
+  const counters = useProblemCounters();
   // Each person's column widths, per view (Haider, 2026-11-10): drag or arrow keys on a header.
   const titles: Record<string, string> = {
     id: t('incidents.col.id'),
@@ -83,8 +87,9 @@ export function ProblemsPage() {
       if (m.covered === true) return;
       void queryClient.invalidateQueries({ queryKey: [...problemKeys.all, 'list'] });
       void queryClient.invalidateQueries({ queryKey: problemKeys.views });
+      void queryClient.invalidateQueries({ queryKey: problemKeys.counters });
     },
-    { covers: [[...problemKeys.all, 'list'], problemKeys.views] },
+    { covers: [[...problemKeys.all, 'list'], problemKeys.views, problemKeys.counters] },
   );
   if (list.error) reportError(list.error);
   const create = can('problems.create');
@@ -119,7 +124,17 @@ export function ProblemsPage() {
           }
         />
       }
-      kpis={<RepeatedIncidents enabled={create} />}
+      kpis={
+        <Flex vertical gap={12}>
+          <PersonalCounters
+            counters={counters.data}
+            active={shown}
+            onOpen={setView}
+            testId="prb-counter"
+          />
+          <RepeatedIncidents enabled={create} />
+        </Flex>
+      }
       filters={
         <FilterBar
           testId="prb-filterbar"
@@ -131,7 +146,14 @@ export function ProblemsPage() {
               value={shown}
               onChange={setView}
               loading={views.isLoading}
-              options={(views.data ?? []).map((v) => ({
+              // A counter's view is listed too (it is not among /views), so the selector names it.
+              // Lane C: one option per code, a built-in view first if a counter shares its code.
+              options={[
+                ...(views.data ?? []),
+                ...(counters.data ?? [])
+                  .filter((c) => !(views.data ?? []).some((v) => v.view === c.counter))
+                  .map((c) => ({ ...c, view: c.counter })),
+              ].map((v) => ({
                 value: v.view,
                 label: `${t(`work_item_view.${v.view}`)} (${String(v.count)}${v.capped ? '+' : ''})`,
               }))}

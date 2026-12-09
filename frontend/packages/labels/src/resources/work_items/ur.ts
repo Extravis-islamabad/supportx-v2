@@ -758,7 +758,10 @@ export const ur: LabelResource = {
   'changes.impact.level': 'سطح {{depth}}',
   'changes.impact.no_cis':
     'یہ دیکھنے کے لیے کہ یہ تبدیلی کہاں تک پہنچتی ہے، کنفیگریشن آئٹمز منسلک کریں۔',
+  'changes.impact.no_records': 'جو آئٹمز آپ دیکھ سکتے ہیں ان پر کوئی کھلا واقعہ یا تبدیلی نہیں۔',
   'changes.impact.no_services': 'کوئی متاثرہ سروس نہیں جو آپ دیکھ سکیں۔',
+  'changes.impact.records': 'ان آئٹمز پر کھلے واقعات اور تبدیلیاں',
+  'changes.impact.records_more': 'مزید کھلے ہیں: ہر قسم کے صرف پہلے 50 دکھائے گئے ہیں۔',
   'changes.impact.services': 'متاثرہ سروسز',
   'changes.impact.title': 'اثر',
   'changes.impact.truncated': 'اثر پورا دکھانے کے لیے بہت بڑا ہے؛ یہ اس کا حصہ ہے۔',
@@ -2120,10 +2123,15 @@ export const ur: LabelResource = {
   'problems.from_incidents_other':
     '{{count}} واقعات سے بنایا گیا: انہیں اس مسئلے کی وجہ سے جوڑا جائے گا۔',
   'problems.hidden_incident': 'ایک واقعہ جو آپ نہیں دیکھ سکتے',
+  'problems.impact.around_fix': 'حل سے پہلے اور بعد',
+  'problems.impact.around_fix_summary':
+    'حل سے پہلے کے 4 ہفتوں میں واقعات: {{before}}؛ بعد کے 4 ہفتوں میں: {{after}}',
   'problems.impact.count_one': '1 واقعہ',
   'problems.impact.count_other': '{{count}} واقعات',
   'problems.impact.hours': 'درج گھنٹے',
   'problems.impact.incidents': 'واقعات',
+  'problems.impact.no_cis':
+    'یہ دیکھنے کے لیے کہ یہ مسئلہ کہاں تک پہنچتا ہے، کنفیگریشن آئٹمز جوڑیں۔',
   'problems.impact.open': 'ابھی کھلے',
   'problems.impact.open_hours': 'کھلے رہنے کے گھنٹے',
   'problems.impact.partial':
@@ -2134,6 +2142,8 @@ export const ur: LabelResource = {
   'problems.impact.trend': 'ہر ہفتے رپورٹ ہوئے',
   'problems.impact.trend_summary':
     'پچھلے {{weeks}} ہفتوں میں ہر ہفتے رپورٹ ہونے والے واقعات: کل {{total}}۔',
+  'problems.impact.week_after': 'حل کے بعد ہفتہ {{n}}',
+  'problems.impact.week_before': 'حل سے پہلے ہفتہ {{n}}',
   'problems.incidents': 'واقعات',
   'problems.investigators.add': 'تفتیش کار شامل کریں',
   'problems.investigators.none': 'ابھی کوئی تفتیش کار نہیں۔',
@@ -3181,6 +3191,14 @@ export const ur: LabelResource = {
   'work_item.field.task.title': 'کام کا عنوان',
   'work_item.field.technician_id': 'ٹیکنیشن',
   'work_item.field.template_id': 'سانچہ',
+  'work_item.field.time_in_acceptance_testing_seconds': 'قبولیت کی جانچ میں وقت (پہلی بار)',
+  'work_item.field.time_in_cab_review_seconds': 'CAB جائزہ میں وقت (پہلی بار)',
+  'work_item.field.time_in_closure_seconds': 'بندش میں وقت (پہلی بار)',
+  'work_item.field.time_in_deployment_seconds': 'تعیناتی میں وقت (پہلی بار)',
+  'work_item.field.time_in_implementation_seconds': 'نفاذ میں وقت (پہلی بار)',
+  'work_item.field.time_in_planning_seconds': 'منصوبہ بندی میں وقت (پہلی بار)',
+  'work_item.field.time_in_review_seconds': 'جائزہ میں وقت (پہلی بار)',
+  'work_item.field.time_in_submission_seconds': 'جمع کرانا میں وقت (پہلی بار)',
   'work_item.field.urgency': 'فوریت',
   'work_item.field.workaround': 'عارضی حل',
   'work_item.field.workflow_stopped': 'ورک فلو روک دیا گیا',

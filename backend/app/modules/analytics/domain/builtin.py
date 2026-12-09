@@ -258,6 +258,13 @@ BUILTIN_REPORTS += (
         order="value_desc",
         chart="bar",
     ),
+    # REQ-PRB-073: how long accepted known errors (accepted without a fix) have stayed open.
+    _problem(
+        "problems_accepted_ageing",
+        filter={"and": [_OPEN, {"field": "accepted_at", "op": "is_not_null"}]},
+        group_by=[{"field": "accepted_at", "bucket": "age"}],
+        chart="bar",
+    ),
     _problem(
         "problems_found_per_month",
         filter={"field": "created_at", "op": "last_n_days", "value": 365},
@@ -623,6 +630,36 @@ def _worklog_reports(entity: str, folder: str, prefix: str) -> tuple[BuiltinRepo
 BUILTIN_REPORTS += (
     *_worklog_reports("incident_worklog", INCIDENTS, "incident_worklogs"),
     *_worklog_reports("service_request_worklog", SERVICE_REQUESTS, "request_worklogs"),
+)
+
+
+# REQ-CHG-116 "time per stage": the average first visit of each stage, by change type, over the
+# changes raised in the last 90 days; two reports, as one holds at most four measures.
+BUILTIN_REPORTS += (
+    _change(
+        "changes_time_in_stages_to_implementation",
+        filter=_CHANGE_90,
+        group_by=[{"field": "change_type"}],
+        measures=[
+            "average_time_in_submission",
+            "average_time_in_planning",
+            "average_time_in_cab_review",
+            "average_time_in_implementation",
+        ],
+        chart="table",
+    ),
+    _change(
+        "changes_time_in_stages_after_implementation",
+        filter=_CHANGE_90,
+        group_by=[{"field": "change_type"}],
+        measures=[
+            "average_time_in_acceptance_testing",
+            "average_time_in_deployment",
+            "average_time_in_review",
+            "average_time_in_closure",
+        ],
+        chart="table",
+    ),
 )
 
 

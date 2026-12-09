@@ -20,12 +20,14 @@ from app.modules.analytics.domain.builtin import (
     BUILTIN_REPORTS,
     CHANGES,
     INCIDENTS,
+    PROBLEMS,
     RELEASES,
     SERVICE_REQUESTS,
 )
 from app.modules.analytics.domain.dashboard import ME, MY_GROUPS, DashboardBody, Widget
 
 KEY_NUMBERS = "key_numbers"
+WIDGET_ID_MAX = 40  # a dashboard widget's id is its catalogue code (D-114)
 OPEN_WORK = "open_work"
 QUEUES = "queues"
 TRENDS = "trends"
@@ -96,6 +98,9 @@ class WidgetTemplate:
     source: Mapping[str, Any]  # {"report": ...} | {"report_ref": ...} | {"records": ...}
     coming_with: str | None = None  # the work package that brings its data (not addable yet)
     title_key: str | None = None  # default: dashboard_widget.<code>
+    # False: a built-in dashboard's own short entry for a chart the list already offers under its
+    # long code (lane C, #850: never the same chart twice in "Add widget"); still resolvable.
+    listed: bool = True
 
     def widget(
         self, widget_id: str, x: int, y: int, w: int | None = None, h: int | None = None
@@ -422,6 +427,36 @@ RELEASE_WIDGETS: tuple[WidgetTemplate, ...] = (
     _release_kpi("release_overdue", "overdue_count", recent=False),
 )
 
+# Problems' key numbers (REQ-PRB-074 AC2): open now and known errors now, then how the last 180
+# days went (problems move slower than incidents).
+_PROBLEM_180 = {"field": "created_at", "op": "last_n_days", "value": 180}
+_PROBLEM_OPEN = {"field": "status_category", "op": "in", "value": ["open", "paused"]}
+
+
+def _problem_kpi(code: str, measure: str, filter_: dict[str, Any]) -> WidgetTemplate:
+    report = {"entity": "problem", "measures": [measure], "chart": "kpi", "filter": filter_}
+    return WidgetTemplate(code, PROBLEMS, KEY_NUMBERS, KPI_SIZE, {"report": report})
+
+
+PROBLEM_WIDGETS: tuple[WidgetTemplate, ...] = (
+    _problem_kpi("problem_open", "count", _PROBLEM_OPEN),
+    _problem_kpi("problem_known_errors_open", "known_error_count", _PROBLEM_OPEN),
+    _problem_kpi("problem_time_to_root_cause", "mean_time_to_root_cause", _PROBLEM_180),
+    _problem_kpi("problem_time_to_resolve", "mean_time_to_resolve", _PROBLEM_180),
+    # A built-in report whose own widget code (`report_<code>`) is over the 40-character widget
+    # id: a short entry for the Problems dashboard, so its widget id stays a catalogue code. Not
+    # listed: "Add widget" offers the chart once, under its report's own entry.
+    WidgetTemplate(
+        "problem_time_to_root_cause_chart",
+        PROBLEMS,
+        REPORTS,
+        CHART_SIZE,
+        {"report_ref": "builtin:problems_time_to_root_cause_by_category"},
+        title_key="report.problems_time_to_root_cause_by_category",
+        listed=False,
+    ),
+)
+
 # Every built-in report, as a chart or table widget (product owner, 2026-10-28).
 FROM_REPORTS: tuple[WidgetTemplate, ...] = tuple(
     WidgetTemplate(
@@ -436,12 +471,22 @@ FROM_REPORTS: tuple[WidgetTemplate, ...] = tuple(
 )
 
 CATALOGUE: Mapping[str, WidgetTemplate] = MappingProxyType(
-    {t.code: t for t in (*CURATED, *CHANGE_WIDGETS, *RELEASE_WIDGETS, *FROM_REPORTS)}
+    {
+        t.code: t
+        for t in (*CURATED, *CHANGE_WIDGETS, *RELEASE_WIDGETS, *PROBLEM_WIDGETS, *FROM_REPORTS)
+    }
 )
+# What "Add widget" offers: every entry but a built-in dashboard's own short one.
+LISTED: tuple[WidgetTemplate, ...] = tuple(t for t in CATALOGUE.values() if t.listed)
 
 
 def _place(*rows: tuple[str, int, int, int, int]) -> DashboardBody:
     """A built-in dashboard: catalogue widgets at (x, y, w, h); the widget id is the code."""
+    ids = [code for code, *_ in rows]
+    # Lane C: an id must fit (40 characters) and be unique on its dashboard (checked at import).
+    if any(len(i) > WIDGET_ID_MAX for i in ids) or len(set(ids)) != len(ids):
+        msg = f"widget ids too long or repeated: {ids}"
+        raise ValueError(msg)
     return DashboardBody(
         widgets=[CATALOGUE[code].widget(code, x, y, w, h) for code, x, y, w, h in rows]
     )
@@ -503,6 +548,22 @@ BUILTIN_DASHBOARDS: Mapping[str, DashboardBody] = MappingProxyType(
             ("report_releases_by_closure_code", 6, 10, 6, 4),
             ("report_releases_overdue_by_manager", 0, 14, 6, 4),
             ("report_releases_approval_time_by_type", 6, 14, 6, 4),
+        ),
+        # Problems (REQ-PRB-074 AC2): what is open, how long finding causes and fixes takes, and
+        # where known errors sit; live as problems move (each widget's list channel).
+        "problems": _place(
+            ("problem_open", 0, 0, 3, 2),
+            ("problem_known_errors_open", 3, 0, 3, 2),
+            ("problem_time_to_root_cause", 6, 0, 3, 2),
+            ("problem_time_to_resolve", 9, 0, 3, 2),
+            ("report_problems_open_by_status", 0, 2, 6, 4),
+            ("report_problems_found_per_month", 6, 2, 6, 4),
+            ("problem_time_to_root_cause_chart", 0, 6, 6, 4),
+            ("report_problems_steps_by_priority", 6, 6, 6, 4),
+            ("report_problems_known_errors_by_category", 0, 10, 6, 4),
+            ("report_problems_open_ageing", 6, 10, 6, 4),
+            ("report_problems_accepted_ageing", 0, 14, 6, 4),
+            ("report_problems_open_by_technician", 6, 14, 6, 4),
         ),
         # The executive view (REQ-DSH-004): service health, SLA, satisfaction, major incidents and
         # changes, in measures only: no record lists (AC2); drill-down shows what each may list.

@@ -62,7 +62,7 @@ import { ProblemApprovals, RequestApprovalDialog } from './ProblemApprovals';
 import { useActionReason } from '../incidents/actionReason';
 import { AssignDialog } from '../incidents/assign';
 import { useHiddenPersonLabel } from '../../maskedPeople';
-import { RecordCis } from '../incidents/RecordCis';
+import { ChangeImpactPanel, RecordCis } from '../incidents/RecordCis';
 import { useAccessCheck } from '../access/AccessCheck';
 
 // The guided analysis steps in order (REQ-PRB-025, Appendix A); closed ends them.
@@ -500,7 +500,13 @@ function ProblemView({
                     {
                       key: 'cis',
                       label: <span data-testid="prb-tab-cis">{t('cis.link.title')}</span>,
-                      children: <RecordCis base="problems" recordId={item.id} canEdit={canEdit} />,
+                      children: (
+                        // REQ-PRB-007: the impact view beside the linked CIs, as on a change.
+                        <Flex vertical gap={24}>
+                          <RecordCis base="problems" recordId={item.id} canEdit={canEdit} />
+                          <ChangeImpactPanel base="problems" recordId={item.id} />
+                        </Flex>
+                      ),
                     },
                   ]
                 : []),

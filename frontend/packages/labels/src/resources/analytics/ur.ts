@@ -15,6 +15,9 @@ export const ur: LabelResource = {
     'سروس کی حالت ایک نظر میں: ایس ایل اے کے نتائج اور رجحان، اطمینان، بڑے واقعات اور تبدیلیوں کی کارکردگی۔ صرف اعداد، کوئی ریکارڈ نہیں۔',
   'dashboard.my_work': 'میرا کام',
   'dashboard.my_work.description': 'آپ کے کھلے واقعات، اس ہفتے آپ نے کیا حل کیا اور قطار۔',
+  'dashboard.problems': 'مسائل',
+  'dashboard.problems.description':
+    'کون سے مسائل کھلے ہیں، وجوہات اور حل ڈھونڈنے میں کتنا وقت لگتا ہے، اور معلوم خرابیاں کہاں کھڑی ہیں۔',
   'dashboard.releases': 'ریلیزیں',
   'dashboard.releases.description':
     'مرحلے کے لحاظ سے کھلی ریلیزیں، کتنی وقت پر تعینات ہوئیں، تاخیر والے مراحل اور ناکام ریلیزیں۔',
@@ -115,6 +118,17 @@ export const ur: LabelResource = {
   'dashboard_widget.pending_approvals': 'زیر التوا منظوریاں',
   'dashboard_widget.pending_approvals.description':
     'سروس کی درخواستیں جو منظوری کے فیصلے کی منتظر ہیں۔',
+  'dashboard_widget.problem_known_errors_open': 'کھلی معلوم خرابیاں',
+  'dashboard_widget.problem_known_errors_open.description':
+    'کھلے مسائل جو معلوم خرابی کے طور پر درج ہیں۔',
+  'dashboard_widget.problem_open': 'کھلے مسائل',
+  'dashboard_widget.problem_open.description': 'اس وقت کھلے یا موقوف مسائل۔',
+  'dashboard_widget.problem_time_to_resolve': 'مسائل حل کرنے کا وقت',
+  'dashboard_widget.problem_time_to_resolve.description':
+    'مسئلہ درج ہونے سے حل ہونے تک اوسط وقت، موقوف وقت کے بغیر، پچھلے 180 دن۔',
+  'dashboard_widget.problem_time_to_root_cause': 'بنیادی وجہ تک وقت',
+  'dashboard_widget.problem_time_to_root_cause.description':
+    'مسئلہ درج ہونے سے اس کی بنیادی وجہ ملنے تک اوسط وقت، پچھلے 180 دن۔',
   'dashboard_widget.received_per_day': 'روزانہ موصول',
   'dashboard_widget.received_per_day.description': 'پچھلے 20 دن میں ہر روز درج واقعات۔',
   'dashboard_widget.received_today': 'آج موصول',
@@ -296,6 +310,30 @@ export const ur: LabelResource = {
   'measure.change.average_implementation_time': 'نفاذ کا اوسط وقت',
   'measure.change.average_implementation_time.help':
     'نفاذ کے اصل آغاز سے اصل اختتام تک کا اوسط وقت، ان تبدیلیوں کے لیے جن کے دونوں ہیں۔',
+  'measure.change.average_time_in_acceptance_testing': 'قبولیت کی جانچ میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_acceptance_testing.help':
+    'تبدیلی کے پہلی بار قبولیت کی جانچ میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_cab_review': 'CAB جائزہ میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_cab_review.help':
+    'تبدیلی کے پہلی بار CAB جائزہ میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_closure': 'بندش میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_closure.help':
+    'تبدیلی کے پہلی بار بندش میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_deployment': 'تعیناتی میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_deployment.help':
+    'تبدیلی کے پہلی بار تعیناتی میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_implementation': 'نفاذ میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_implementation.help':
+    'تبدیلی کے پہلی بار نفاذ میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_planning': 'منصوبہ بندی میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_planning.help':
+    'تبدیلی کے پہلی بار منصوبہ بندی میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_review': 'جائزہ میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_review.help':
+    'تبدیلی کے پہلی بار جائزہ میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
+  'measure.change.average_time_in_submission': 'جمع کرانا میں اوسط وقت (پہلی بار)',
+  'measure.change.average_time_in_submission.help':
+    'تبدیلی کے پہلی بار جمع کرانا میں داخل ہونے سے پہلی بار نکلنے تک کا اوسط وقت۔ اگر بعد میں واپس آئے تو صرف پہلی بار گنی جاتی ہے۔',
   'measure.change.count': 'تبدیلیاں',
   'measure.change.count.help': 'ہر وہ تبدیلی جو فلٹرز سے ملتی ہے اور جسے آپ دیکھ سکتے ہیں۔',
   'measure.change.emergency_share': 'ہنگامی حصہ',
@@ -536,6 +574,12 @@ export const ur: LabelResource = {
   'report.changes_success_rate_by_type': 'تبدیلی کی قسم کے مطابق کامیابی کی شرح',
   'report.changes_success_rate_by_type.description':
     'پچھلے 90 دنوں میں مانگی گئی تبدیلیوں کی کامیابی کی شرح اور تعداد، قسم کے مطابق۔',
+  'report.changes_time_in_stages_after_implementation': 'نفاذ کے بعد کے مراحل میں وقت (پہلی بار)',
+  'report.changes_time_in_stages_after_implementation.description':
+    'قبولیت کی جانچ، تعیناتی، جائزہ اور بندش کا پہلی بار کا اوسط وقت، تبدیلی کی قسم کے لحاظ سے، پچھلے 90 دن۔',
+  'report.changes_time_in_stages_to_implementation': 'نفاذ تک کے مراحل میں وقت (پہلی بار)',
+  'report.changes_time_in_stages_to_implementation.description':
+    'جمع کرانا، منصوبہ بندی، CAB جائزہ اور نفاذ کا پہلی بار کا اوسط وقت، تبدیلی کی قسم کے لحاظ سے، پچھلے 90 دن۔',
   'report.cmdb_cis_by_type_and_state': 'قسم اور حالت کے مطابق کنفیگریشن آئٹمز',
   'report.cmdb_cis_by_type_and_state.description':
     'ہر وہ کنفیگریشن آئٹم جو آپ دیکھ سکتے ہیں، اس کی قسم اور حالت کے مطابق۔',
@@ -621,6 +665,9 @@ export const ur: LabelResource = {
   'report.incidents_unassigned_by_site': 'سائٹ کے مطابق غیر تفویض شدہ واقعات',
   'report.incidents_unassigned_by_site.description':
     'بغیر گروپ اور ٹیکنیشن کے کھلے واقعات، سائٹ کے مطابق: ہر سائٹ کی نئی ٹکٹوں کی قطار۔',
+  'report.problems_accepted_ageing': 'قبول شدہ معلوم خرابیاں عمر کے لحاظ سے',
+  'report.problems_accepted_ageing.description':
+    'کھلی معلوم خرابیاں جو حل کے بغیر قبول کی گئیں، قبول ہونے کے وقت کے لحاظ سے۔',
   'report.problems_by_status': 'حیثیت کے مطابق مسائل',
   'report.problems_by_status.description': 'مدت میں بننے والے مسائل، موجودہ حیثیت کے مطابق۔',
   'report.problems_found_per_month': 'ماہانہ درج اور حل شدہ مسائل',
