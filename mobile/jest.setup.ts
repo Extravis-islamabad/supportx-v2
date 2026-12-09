@@ -16,3 +16,10 @@ jest.mock('expo-secure-store', () => {
     },
   };
 });
+
+// Arabic and Urdu labels load on demand in the apps (REQ-PRT-023, #839); tests switch language
+// at once, as the app does once its language is in, so every language is loaded up front here.
+beforeAll(async () => {
+  const { loadAllLocales } = await import('@supportx/labels');
+  await loadAllLocales();
+});
