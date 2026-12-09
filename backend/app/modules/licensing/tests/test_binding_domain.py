@@ -74,3 +74,30 @@ def test_screens_update_only_when_state_or_reasons_move() -> None:
     assert not changed(a, Decision(State.ACTIVE, (), cluster_hash=NEW))
     assert changed(a, Decision(State.ACTIVE, ("keystore_unverified",)))
     assert changed(a, Decision(State.READ_ONLY, ("cluster_changed",)))
+
+
+def test_a_key_that_is_not_the_recorded_one_is_read_only_and_audited_once() -> None:
+    """Lane C's #870 condition: the keystore's key against the record's public key."""
+    swapped = decide(ACTIVE, activated=True, seal_error=None, cluster_hash=OLD, key_matches=False)
+    assert (swapped.state, swapped.reasons, swapped.writable) == (
+        State.READ_ONLY,
+        ("key_mismatch",),
+        False,
+    )
+    first = transitions(
+        Decision(State.ACTIVE, (), cluster_hash=OLD),
+        swapped,
+        installation_id=ID,
+        activated_cluster_hash=OLD,
+    )
+    assert first == [Transition("licensing.key_mismatch", {"installation_id": ID})]
+    assert transitions(swapped, swapped, installation_id=ID, activated_cluster_hash=OLD) == []
+
+
+def test_an_unread_key_is_not_a_mismatch() -> None:
+    unread = decide(ACTIVE, activated=True, seal_error=None, cluster_hash=OLD, key_matches=None)
+    assert unread.state is State.ACTIVE
+    matching = decide(ACTIVE, activated=True, seal_error=None, cluster_hash=OLD, key_matches=True)
+    assert matching.state is State.ACTIVE
+    before = decide(ACTIVE, activated=False, seal_error=None, cluster_hash=OLD, key_matches=False)
+    assert before.state is State.ACTIVE  # nothing recorded yet to compare with

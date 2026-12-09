@@ -9,6 +9,10 @@ its reasons. Two keystore rules sit on top, from the seal Secret's read:
   old database restore would pass on the database's own seal alone (lane C, plan r2 condition 1).
 - **The seal Secret couldn't be read** (a timeout, forbidden, a bad answer): nothing changes but an
   alert reason (`keystore_unverified`). An API blip never makes an install read-only.
+- **The key Secret holds another key** than the one recorded at activation (`key_matches` False:
+  the worker derives the public key from the key it read and compares): read-only at once
+  (`key_mismatch`, lane C's condition on #870). A key that could not be read is not a mismatch
+  (None: nothing known), so an API blip again changes nothing.
 
 Transitions, never repetitions (lane C): `transitions` compares a decision with the previous one,
 so the platform audit chain gets one `licensing.cluster_changed` or `licensing.keystore_missing`
@@ -20,6 +24,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 READ_ONLY_AT_ONCE = "keystore_missing"
+KEY_MISMATCH = "key_mismatch"
 UNVERIFIED_KEYSTORE = "keystore_unverified"
 SEAL_GONE = "missing"
 
@@ -70,6 +75,7 @@ def decide(
     activated: bool,
     seal_error: str | None,
     cluster_hash: str | None,
+    key_matches: bool | None = None,
 ) -> Decision:
     """The core's verdict with the keystore rules applied."""
     state, reasons = verdict.state, list(verdict.reasons)
@@ -79,6 +85,9 @@ def decide(
         reasons.append(READ_ONLY_AT_ONCE)
     elif seal_error is not None:
         reasons.append(UNVERIFIED_KEYSTORE)  # an alert, never a state change
+    if activated and key_matches is False:
+        state, grace_ends = State.READ_ONLY, None
+        reasons.append(KEY_MISMATCH)
     return Decision(state, tuple(dict.fromkeys(reasons)), grace_ends, cluster_hash)
 
 
@@ -99,6 +108,8 @@ def transitions(
             found.append(Transition("licensing.cluster_changed", details))
     if READ_ONLY_AT_ONCE in current.reasons and READ_ONLY_AT_ONCE not in before:
         found.append(Transition("licensing.keystore_missing", {"installation_id": installation_id}))
+    if KEY_MISMATCH in current.reasons and KEY_MISMATCH not in before:
+        found.append(Transition("licensing.key_mismatch", {"installation_id": installation_id}))
     return found
 
 
