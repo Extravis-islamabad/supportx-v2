@@ -147,9 +147,12 @@ export function ProblemsPage() {
               onChange={setView}
               loading={views.isLoading}
               // A counter's view is listed too (it is not among /views), so the selector names it.
+              // Lane C: one option per code, a built-in view first if a counter shares its code.
               options={[
                 ...(views.data ?? []),
-                ...(counters.data ?? []).map((c) => ({ ...c, view: c.counter })),
+                ...(counters.data ?? [])
+                  .filter((c) => !(views.data ?? []).some((v) => v.view === c.counter))
+                  .map((c) => ({ ...c, view: c.counter })),
               ].map((v) => ({
                 value: v.view,
                 label: `${t(`work_item_view.${v.view}`)} (${String(v.count)}${v.capped ? '+' : ''})`,

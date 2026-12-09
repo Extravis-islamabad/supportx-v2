@@ -369,7 +369,8 @@ __all__ = [
 # --- open records on the items in an impact view (REQ-PRB-007 AC2) -----------------------------
 
 _DONE = (StatusCategory.RESOLVED.value, *(c.value for c in FINAL_CATEGORIES))
-OPEN_ON_LIMIT = 100  # per answer; `more` says when some were left out
+OPEN_ON_LIMIT = 50  # per type (lane B: incidents never crowd out the changes); `more` says
+# when some were left out
 
 
 @dataclass(frozen=True)
@@ -395,11 +396,12 @@ async def open_on(
 
     Each type through its own `staff_rows` (the reader's scope and view right), so a record they
     may not open is never listed, nor counted. `besides`: the record the view is for. Returns the
-    records (by type, then display ID) and whether more were left out past the limit.
+    records (by type, then display number) and whether more were left out past a type's limit.
     """
     if not ci_ids:
         return [], False
     found: list[OpenOnCi] = []
+    more = False
     for wtype in (TYPES[WorkItemTypeCode.INCIDENT], TYPES[WorkItemTypeCode.CHANGE]):
         rows = items.staff_rows(subject, wtype).subquery("visible")
         query = (
@@ -417,11 +419,13 @@ async def open_on(
                 rows.c.id != besides,
                 rows.c.status_category.not_in(_DONE),
             )
-            .order_by(rows.c.display_id, WorkItemCi.ci_id)
+            .order_by(rows.c.display_number, WorkItemCi.ci_id)
             .limit(OPEN_ON_LIMIT + 1)
         )
-        for ci_id, record_id, display_id, title, record_status in await session.execute(query):
-            found.append(
-                OpenOnCi(ci_id, record_id, display_id, wtype.code.value, title, record_status)
-            )
-    return found[:OPEN_ON_LIMIT], len(found) > OPEN_ON_LIMIT
+        rows_of_type = list(await session.execute(query))
+        more = more or len(rows_of_type) > OPEN_ON_LIMIT
+        found.extend(
+            OpenOnCi(ci_id, record_id, display_id, wtype.code.value, title, record_status)
+            for ci_id, record_id, display_id, title, record_status in rows_of_type[:OPEN_ON_LIMIT]
+        )
+    return found, more

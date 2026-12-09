@@ -135,7 +135,7 @@ class ChangeImpactOut(BaseModel):
     as_of: datetime
     # REQ-PRB-007 AC2 (and a change's): open incidents and changes on the CIs the reader can see.
     records: list[ImpactRecordOut]
-    records_more: bool = Field(description="More than 100: some are not listed.")
+    records_more: bool = Field(description="Over 50 of a type: some are not listed.")
 
 
 def _impact_ci(item: cmdb.ImpactCi) -> ChangeImpactCiOut:

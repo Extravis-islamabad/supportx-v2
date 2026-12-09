@@ -468,8 +468,16 @@ def _place(*rows: tuple[str, int, int, int, int]) -> DashboardBody:
     A widget id is at most 40 characters: a longer report widget's id drops "report_" (a code
     without it is still unique: every report widget's code starts with it).
     """
+    ids = [_id_of(code) for code, *_ in rows]
+    # Lane C: a shortened id must still fit and be unique on its dashboard (checked at import).
+    if any(len(i) > WIDGET_ID_MAX for i in ids) or len(set(ids)) != len(ids):
+        msg = f"widget ids too long or repeated: {ids}"
+        raise ValueError(msg)
     return DashboardBody(
-        widgets=[CATALOGUE[code].widget(_id_of(code), x, y, w, h) for code, x, y, w, h in rows]
+        widgets=[
+            CATALOGUE[code].widget(i, x, y, w, h)
+            for i, (code, x, y, w, h) in zip(ids, rows, strict=True)
+        ]
     )
 
 

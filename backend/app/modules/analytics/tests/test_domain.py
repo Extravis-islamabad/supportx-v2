@@ -17,7 +17,7 @@ from app.modules.analytics.domain.definition import (
     ReportDefinition,
 )
 from app.modules.analytics.domain.measures import MEASURES, measure_problems
-from app.modules.analytics.domain.widgets import BUILTIN_DASHBOARDS
+from app.modules.analytics.domain.widgets import BUILTIN_DASHBOARDS, WIDGET_ID_MAX, _place
 from app.modules.analytics.service.compiler import (
     available_measures,
     check_whole_weeks,
@@ -624,3 +624,16 @@ def test_every_compile_carries_the_rows_it_was_compiled_over_flows_included() ->
         zone="UTC",
     )
     assert records_of(grouped) is narrowed.rows
+
+
+def test_ready_made_dashboard_widget_ids_fit_and_are_unique() -> None:
+    """Lane C (#850): an id shortened from a long report code still fits and never repeats."""
+    for code, body in BUILTIN_DASHBOARDS.items():
+        ids = [w.id for w in body.widgets]
+        assert len(ids) == len(set(ids)), code
+        assert all(len(i) <= WIDGET_ID_MAX for i in ids), code
+    assert "problems_time_to_root_cause_by_category" in {
+        w.id for w in BUILTIN_DASHBOARDS["problems"].widgets
+    }
+    with pytest.raises(ValueError, match="repeated"):
+        _place(("problem_open", 0, 0, 3, 2), ("problem_open", 3, 0, 3, 2))
