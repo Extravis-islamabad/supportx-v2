@@ -45,6 +45,7 @@ import { personName } from '../incidents/labels';
 import { SlaTag } from '../incidents/tags';
 import { stageName, statusName } from '../staged/labels';
 import { StagedMoveDialog } from '../staged/MoveDialog';
+import { NotifyDialog } from '../staged/NotifyDialog';
 import { ApprovalPreview, ApprovalsPart } from './ChangeApprovals';
 import { ChildrenPart } from './ChangeChildren';
 import { ChangeProperties } from './ChangeProperties';
@@ -112,6 +113,7 @@ export function ChangePage() {
   // so a refetch (a plan just written, realtime) reaches the open dialog (lane C, #844's smoke).
   const [movingTo, setMovingTo] = useState<string>();
   const [overriding, setOverriding] = useState(false);
+  const [notifying, setNotifying] = useState(false);
   const { can } = useAccess();
   const { has } = useLicence();
   useRecordChannel(
@@ -191,6 +193,17 @@ export function ChangePage() {
         >
           {moveLabel(next)}
         </WriteButton>
+      )}
+      {mayEdit && (
+        // REQ-NTF-025: a notification by hand to the linked incidents' requesters or technicians.
+        <Button
+          onClick={() => {
+            setNotifying(true);
+          }}
+          data-testid="chg-notify"
+        >
+          {t('notify.open')}
+        </Button>
       )}
       {(overflow.length > 0 || unavailable.length > 0 || mayOverride) && (
         <Dropdown
@@ -414,6 +427,14 @@ export function ChangePage() {
           }}
         />
       )}
+      <NotifyDialog
+        base="changes"
+        recordId={c.id}
+        open={notifying}
+        onClose={() => {
+          setNotifying(false);
+        }}
+      />
       {overriding && (
         <EmergencyOverrideDialog
           id={c.id}

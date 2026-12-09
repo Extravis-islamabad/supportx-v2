@@ -160,6 +160,7 @@ export const ur: LabelResource = {
   'notification_event.incident.follower_added': 'فالوور کے طور پر شامل',
   'notification_event.incident.major_declared': 'بڑا واقعہ قرار دیا گیا',
   'notification_event.incident.major_ended': 'بڑا واقعہ ختم ہوا',
+  'notification_event.incident.manual_notice': 'ہاتھ سے بھیجا گیا پیغام',
   'notification_event.incident.mentioned': 'ذکر',
   'notification_event.incident.private_note': 'نجی نوٹ',
   'notification_event.incident.public_note': 'عوامی نوٹ',
@@ -292,6 +293,7 @@ export const ur: LabelResource = {
   'notification_recipient.mentioned': 'جن کا ذکر ہوا',
   'notification_recipient.new_follower': 'نیا فالوور',
   'notification_recipient.new_investigator': 'شامل کیا گیا تفتیش کار',
+  'notification_recipient.notified': 'بھیجتے وقت چنے گئے لوگ',
   'notification_recipient.on_behalf_of': 'جس کے لیے ہے',
   'notification_recipient.other_tenant_admins': 'دیگر ٹیننٹ منتظمین',
   'notification_recipient.owner': 'مضمون کا مالک',
@@ -637,6 +639,9 @@ export const ur: LabelResource = {
     '{{ record.display_id }} اب بڑا واقعہ نہیں رہا: {{ record.title }}',
   'notification_template.incident.major_ended.subject':
     'بڑا واقعہ ختم: {{ record.display_id }} {{ record.title }}',
+  'notification_template.incident.manual_notice.body': '{{ notice.body }}',
+  'notification_template.incident.manual_notice.in_app': '{{ notice.subject }}',
+  'notification_template.incident.manual_notice.subject': '{{ notice.subject }}',
   'notification_template.incident.mentioned.body':
     'السلام علیکم {{ recipient.name }}،\n\n{{ conversation.author }} نے {{ record.display_id }} "{{ record.title }}" پر آپ کا ذکر کیا:\n\n{{ conversation.excerpt }}',
   'notification_template.incident.mentioned.in_app':

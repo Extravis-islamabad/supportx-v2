@@ -662,6 +662,7 @@ export const ur: LabelResource = {
   'audit.action.vendor.updated': 'وینڈر میں تبدیلی کی',
   'audit.action.work_item.access_explained': 'دیکھا کہ کوئی شخص ریکارڈ کیوں کھول سکتا ہے یا نہیں',
   'audit.action.work_item.dates_restored': 'ریکارڈ کی اصل تاریخیں بحال کیں',
+  'audit.action.work_item.notified': 'ہاتھ سے اطلاع بھیجی',
   'audit.action.work_item.settings_topped_up':
     'ریکارڈ کی قسم میں غائب پہلے سے طے شدہ ترتیبات شامل کیں',
   'audit.alert.probing': 'ایک فرد کی بار بار مسترد کوششیں۔',
@@ -1362,6 +1363,7 @@ export const ur: LabelResource = {
   'event_type.work_items.follower.removed': 'فالوور ہٹایا گیا',
   'event_type.work_items.list_settings.changed': 'فہرست کی ترتیبات تبدیل ہوئیں',
   'event_type.work_items.major.changed': 'بڑے واقعے کی حیثیت بدلی',
+  'event_type.work_items.manual.notice': 'ہاتھ سے بھیجی گئی اطلاع',
   'event_type.work_items.part.changed': 'کام، ورک لاگ یا ربط تبدیل ہوا',
   'event_type.work_items.portal_settings.changed': 'پورٹل کی ترتیبات تبدیل ہوئیں',
   'event_type.work_items.problem_repeat.changed': 'بار بار واقعات کا اصول یا مجموعہ بدلا',

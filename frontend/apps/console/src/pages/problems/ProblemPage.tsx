@@ -57,6 +57,7 @@ import {
 import { RELEASE_RELATIONS } from './releaseLinks';
 import { useKnownErrorAction } from './useKnownErrorAction';
 import { FollowUpDialog } from './FollowUp';
+import { NotifyDialog } from '../staged/NotifyDialog';
 import { MessageRequestersDialog } from './MessageRequesters';
 import { ProblemApprovals, RequestApprovalDialog } from './ProblemApprovals';
 import { useActionReason } from '../incidents/actionReason';
@@ -294,6 +295,17 @@ function ProblemView({
       setMessaging(true);
     },
   };
+  // REQ-NTF-025: a notification by hand to the linked incidents' requesters or technicians.
+  const [notifying, setNotifying] = useState(false);
+  const notifyAction: RecordAction = {
+    key: 'notify',
+    label: t('notify.open'),
+    allowed: canEdit,
+    testId: 'prb-op-notify',
+    onClick: () => {
+      setNotifying(true);
+    },
+  };
   const [merging, setMerging] = useState(false);
   const mergeAction: RecordAction = {
     key: 'merge',
@@ -371,6 +383,7 @@ function ProblemView({
               knownError.action,
               askAction,
               messageAction,
+              notifyAction,
               followUpAction,
               copyAction,
               printAction,
@@ -549,6 +562,14 @@ function ProblemView({
         open={following}
         onClose={() => {
           setFollowing(false);
+        }}
+      />
+      <NotifyDialog
+        base="problems"
+        recordId={item.id}
+        open={notifying}
+        onClose={() => {
+          setNotifying(false);
         }}
       />
       <MessageRequestersDialog

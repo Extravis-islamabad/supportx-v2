@@ -50,6 +50,7 @@ from app.modules.work_items.api.list_routes import (
 )
 from app.modules.work_items.api.major_routes import add_major_routes
 from app.modules.work_items.api.merge_routes import add_incident_merge_routes
+from app.modules.work_items.api.notify_routes import add_notify_routes
 from app.modules.work_items.api.parts_routes import add_parts_collection_routes, add_parts_routes
 from app.modules.work_items.api.people import PersonOut, people_out
 from app.modules.work_items.api.problem_routes import (
@@ -4507,4 +4508,7 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
     # WP-053 S5 (REQ-CMDB-019): CIs on incidents, requests, problems, changes and releases.
     if ci_links.links_cis(wtype):
         add_ci_routes(router, wtype)
+    # REQ-NTF-025 (Release 1): a notification by hand from a problem or a change.
+    if wtype.code in {WorkItemTypeCode.PROBLEM, WorkItemTypeCode.CHANGE}:
+        add_notify_routes(router, wtype)
     return router
