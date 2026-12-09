@@ -887,6 +887,8 @@ export const en = {
     'cab, change advisory board, approvals, chair, emergency, change manager',
   'setup.page.change-fields.description':
     "A change's custom fields, and per template which fields each stage shows, requires before it is left, or makes read-only.",
+  'setup.page.change-fields.keywords':
+    'change fields, custom fields, stage rules, required, read-only, template, planning, cab',
   'setup.page.change-windows.description':
     'When changes must not happen, and when they should: freezes and maintenance windows, for everyone or for some sites and groups.',
   'setup.page.change-windows.keywords':
