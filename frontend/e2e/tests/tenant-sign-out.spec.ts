@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-import { PORTAL_URL } from '../stack';
-import { signInAs } from './helpers';
+import { passwordOf, PORTAL_URL, USERS } from '../stack';
+import { signIn } from './helpers';
 
 /** A tenant's own address beside the portal's: demo.localhost:5174 on the dev stack. */
 function tenantPortal(slug: string): string {
@@ -18,7 +18,9 @@ test('signing out on a tenant host lands on a working sign-in, and signing in ag
   // or the suite's setup); without it Keycloak answered "Invalid parameter: redirect_uri".
   const demo = tenantPortal('demo');
   const home = new RegExp(`^${demo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`);
-  await signInAs(page, 'limited', `${demo}/`); // a requester, English (the menu is read by name)
+  // The English requester, signed in on the tenant host itself (signInAs resets preferences
+  // through the main address, where this browser has no session).
+  await signIn(page, USERS.limited.email, passwordOf('limited'), `${demo}/`);
   await expect(page).toHaveURL(home);
 
   await page.getByTestId('user-menu').click();
@@ -30,6 +32,6 @@ test('signing out on a tenant host lands on a working sign-in, and signing in ag
   const sentBack = new URL(page.url()).searchParams.get('redirect_uri') ?? '';
   expect(sentBack.startsWith(`${demo}/`)).toBe(true); // back to the tenant host, not the main one
 
-  await signInAs(page, 'limited', `${demo}/`);
+  await signIn(page, USERS.limited.email, passwordOf('limited'), `${demo}/`);
   await expect(page).toHaveURL(home);
 });
