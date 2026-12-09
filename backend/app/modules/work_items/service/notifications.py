@@ -23,7 +23,7 @@ from datetime import datetime
 from typing import Any
 
 import nh3
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
@@ -324,6 +324,17 @@ def record_link(record: WorkItem) -> str:
     """The record's console link, by its type (lane B: never /incidents for a request)."""
     code = WorkItemTypeCode(record.type)
     return f"/{_CONSOLE_PATHS.get(code.value, TYPES[code].path)}/{record.id}"
+
+
+async def record_for_preview(session: AsyncSession, ref: str, type_code: str) -> WorkItem | None:
+    """A live record of `type_code` by its ID or display ID ("INC-12"), for a template preview."""
+    try:
+        found = WorkItem.id == uuid.UUID(ref)
+    except ValueError:
+        found = func.upper(WorkItem.display_id) == ref.strip().upper()
+    return await session.scalar(
+        select(WorkItem).where(found, WorkItem.type == type_code, WorkItem.deleted_at.is_(None))
+    )
 
 
 async def record_values(
@@ -726,6 +737,32 @@ class IncidentNotifications:
             urgent=record.priority == "p1" or envelope.event_type in _SLA_EVENTS,
             event_code=event_code,
             entry_id=uuid.UUID(str(payload["entry_id"])) if "entry_id" in payload else None,
+        )
+
+    async def preview_context(self, session: AsyncSession, ref: str) -> RecordContext | None:
+        """The incident as a template preview reads it (WP-056 S2b, REQ-NTF-012; PreviewContext).
+
+        The values `context` builds, from the incident as it is now; event-only values are
+        absent (the preview marks them). No relatives: a preview sends nothing.
+        """
+        record = await record_for_preview(session, ref, INCIDENT.code.value)
+        if record is None:
+            return None
+        cat = await catalogue.load(session, INCIDENT)
+        shared = await record_values(session, record, cat, None)
+        public = dict(shared)
+        public["record.status"] = LabelRef(
+            f"portal_status.{portal_status(record.status, StatusCategory(record.status_category))}"
+        )
+        return RecordContext(
+            record_id=record.id,
+            display_id=record.display_id,
+            link=f"/incidents/{record.id}",
+            public_link=f"/requests/{record.id}",
+            variables=shared,
+            public_variables=public,
+            relatives={},
+            conditions={},
         )
 
     async def delivery_changed(  # noqa: PLR0913 - the port's fields, explicit

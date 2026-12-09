@@ -331,6 +331,18 @@ def _render_or_shipped(
         return render(*shipped, values), True
 
 
+def _mark_missing(values: dict[str, str | None], offered: frozenset[str], mark: str | None) -> None:
+    """A preview's empty values, as `mark + name + mark` (REQ-NTF-012 AC3); None: a real send."""
+    if mark is None:
+        return
+    for name, value in values.items():  # a value holding the mark would shift the split (lane C)
+        if value is not None and mark in value:
+            values[name] = value.replace(mark, "")
+    for name in offered:
+        if values.get(name) in (None, ""):
+            values[name] = f"{mark}{name}{mark}"
+
+
 def compose(  # noqa: PLR0913 - the event, the record, the person and their reading of it
     code: str,
     *,
@@ -344,8 +356,13 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     email_links: Mapping[str, str] | None = None,
     own: Mapping[str, VariableValue] | None = None,
     templates: Mapping[str, str] | None = None,
+    missing: str | None = None,
 ) -> Message:
     """The message in the person's language, from the content they may see (REQ-NTF-010).
+
+    `missing` (template previews only, WP-056 S2b, REQ-NTF-012 AC3): an offered variable with
+    no value for this reader renders as `missing + name + missing`, so the editor can highlight
+    it; a real send leaves it None and the value renders empty, as before.
 
     `templates`: the tenant's own texts for this event and language ("subject", "body",
     "in_app"; WP-056 S1, REQ-NTF-011), each over the shipped label, and its shared "header" and
@@ -375,6 +392,7 @@ def compose(  # noqa: PLR0913 - the event, the record, the person and their read
     values["recipient.name"] = person.name
     for name in SECRET_VARIABLES & offered:
         values[name] = SECRET_PLACEHOLDER
+    _mark_missing(values, offered, missing)
     own_texts = templates or {}
 
     def text(part: str) -> str:
@@ -525,6 +543,34 @@ def _html_tables(message: Message) -> dict[str, Markup]:
     return {spot: table_html(t, direction=direction) for spot, t in message.tables.items()}
 
 
+async def email_parts(  # noqa: PLR0913 - the message, its record and whether it threads
+    session: AsyncSession,
+    settings: Settings,
+    tenant: uuid.UUID,
+    message: Message,
+    display_id: str,
+    *,
+    token: bool = True,
+) -> tuple[str, str, str, str]:
+    """(subject with the record's token, plain text with the link, branded HTML, sender name).
+
+    What `_email` sends; also the body of a template's test e-mail (WP-056 S2b), which goes
+    with `token=False`: a reply to a test must never thread onto the real record (lane B).
+    """
+    subject = with_token(message.email.subject, display_id) if token else message.email.subject
+    brand = await email_branding(session, settings, tenant, message.language)
+    open_text = label("notification.open_record", message.language, id=display_id)
+    content = html_body(
+        _inline_tables(message),
+        link=message.link,
+        link_text=open_text,
+        colour=brand.primary_colour,
+        tables=_html_tables(message),
+    )
+    html = wrap_html(content, brand=brand, language=message.language, title=subject)
+    return subject, _text_with_link(message, open_text), html, brand.product_name
+
+
 async def _email(  # noqa: PLR0913, PLR0917 - the delivery, its message and its links, explicit
     session: AsyncSession,
     settings: Settings,
@@ -535,18 +581,9 @@ async def _email(  # noqa: PLR0913, PLR0917 - the delivery, its message and its 
 ) -> None:
     tenant, context, code = target.envelope.tenant_id, target.context, target.code
     # The record's token in the subject: a reply finds its record (REQ-NTF-002, WP-024).
-    subject = with_token(message.email.subject, context.display_id)
-    brand = await email_branding(session, settings, tenant, message.language)
-    open_text = label("notification.open_record", message.language, id=context.display_id)
-    content = html_body(
-        _inline_tables(message),
-        link=message.link,
-        link_text=open_text,
-        colour=brand.primary_colour,
-        tables=_html_tables(message),
+    subject, plain, html, sender_name = await email_parts(
+        session, settings, tenant, message, context.display_id
     )
-    html = wrap_html(content, brand=brand, language=message.language, title=subject)
-    plain = _text_with_link(message, open_text)
     common = (session, target, NotificationChannel.EMAIL)
     if not mail_configured(settings):
         waiting = Rendered(subject, plain)
@@ -572,7 +609,7 @@ async def _email(  # noqa: PLR0913, PLR0917 - the delivery, its message and its 
                 subject=subject,
                 text=plain,
                 html=html,
-                sender_name=brand.product_name,
+                sender_name=sender_name,
                 links=links,
             ),
         )
@@ -1217,3 +1254,41 @@ __all__ = [
     "waiting_count",
     "waiting_schedule",
 ]
+
+
+async def message_for(  # noqa: PLR0913 - one reader's message, explicit
+    session: AsyncSession,
+    settings: Settings,
+    source: RecordSource,
+    code: str,
+    context: RecordContext,
+    *,
+    user_id: uuid.UUID,
+    person: NotifiablePerson,
+    access: RecordAccess,
+    language: Language,
+    templates: Mapping[str, str] | None,
+    missing: str | None = None,
+) -> Message:
+    """One reader's message, built as `notify` builds it (WP-056 S2b).
+
+    A template's preview and test e-mail: their own access picks the content and their
+    RecipientVariables apply, so it shows what this reader would read, never more (condition 1).
+    """
+    _, event = find_event(code)
+    defaults = await site_defaults(session)
+    tenant = session.info[SESSION_TENANT_KEY].tenant_id
+    brand = await email_branding(session, settings, tenant, language)
+    return compose(
+        code,
+        context=context,
+        access=access,
+        person=person,
+        language=language,
+        zone=_zone(person.time_zone or defaults.time_zone),
+        origin=lambda reach: brand.console_url if reach is RecordAccess.FULL else brand.portal_url,
+        offered=frozenset(v.name for v in (*source.variables, *event.variables)),
+        own=await _recipient_variables(session, source, context, user_id, access),
+        templates=templates,
+        missing=missing,
+    )

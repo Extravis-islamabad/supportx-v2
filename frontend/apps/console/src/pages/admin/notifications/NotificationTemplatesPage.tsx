@@ -21,11 +21,15 @@ import {
   useNotificationTemplate,
   useNotificationTemplateVersions,
   useNotificationTemplates,
+  usePreviewNotificationTemplate,
   useResetNotificationTemplate,
   useRestoreNotificationTemplate,
   useSaveNotificationLayout,
   useSaveNotificationTemplate,
+  useSendTestNotificationTemplate,
+  PREVIEW_MISSING,
   type NotificationLayout,
+  type NotificationPreview,
   type NotificationTemplate,
   type NotificationTemplateSummary,
   type NotificationTemplateTexts,
@@ -342,6 +346,140 @@ function TemplateDrawer({
   );
 }
 
+/**
+ * REQ-NTF-012: the template on a real record, as you would read it (your own access picks what
+ * shows; lane B), in this language and its direction (AC1), with empty values highlighted (AC3);
+ * the texts being edited are previewed before they are saved. A test e-mail goes only to your own
+ * address, marked "Test" (AC2).
+ */
+function TemplatePreview({
+  template,
+  language,
+  texts,
+}: {
+  template: NotificationTemplate;
+  language: string;
+  texts: NotificationTemplateTexts | undefined;
+}) {
+  const t = useLabel();
+  const { message } = AntApp.useApp();
+  const preview = usePreviewNotificationTemplate();
+  const sendTest = useSendTestNotificationTemplate();
+  const problem = useFormProblem();
+  const [record, setRecord] = useState('');
+  const args = { eventCode: template.event_code, language, record: record.trim(), texts };
+  // A preview shows only while the texts and record it was made from are unchanged (lane C).
+  const [madeFrom, setMadeFrom] = useState('');
+  const current = JSON.stringify(args);
+  const shown = madeFrom === current ? preview.data : undefined;
+  const labelOf = (name: string) => {
+    const found = template.variables.find((v) => v.name === name);
+    return found === undefined ? name : t(found.label);
+  };
+  return (
+    <Flex vertical gap={8} data-testid="template-preview">
+      <Typography.Title level={5}>{t('notification_templates.preview.title')}</Typography.Title>
+      <Typography.Text type="secondary">{t('notification_templates.preview.help')}</Typography.Text>
+      <FormProblem problem={problem} />
+      <Flex gap={8} wrap>
+        <Input
+          value={record}
+          onChange={(event) => {
+            setRecord(event.target.value);
+          }}
+          placeholder={t('notification_templates.preview.record_placeholder')}
+          aria-label={t('notification_templates.preview.record')}
+          style={{ maxWidth: 240 }}
+          data-testid="template-preview-record"
+        />
+        <Button
+          disabled={args.record === ''}
+          loading={preview.isPending}
+          onClick={() => {
+            problem.clear();
+            setMadeFrom(current);
+            preview.mutate(args, { onError: problem.show });
+          }}
+          data-testid="template-preview-show"
+        >
+          {t('notification_templates.preview.show')}
+        </Button>
+        <WriteButton
+          disabled={args.record === ''}
+          loading={sendTest.isPending}
+          onClick={() => {
+            problem.clear();
+            sendTest.mutate(args, {
+              onSuccess: () => void message.success(t('notification_templates.preview.test_sent')),
+              onError: problem.show,
+            });
+          }}
+          data-testid="template-send-test"
+        >
+          {t('notification_templates.preview.send_test')}
+        </WriteButton>
+      </Flex>
+      {shown !== undefined && <PreviewShown shown={shown} labelOf={labelOf} />}
+    </Flex>
+  );
+}
+
+function PreviewShown({
+  shown,
+  labelOf,
+}: {
+  shown: NotificationPreview;
+  labelOf: (name: string) => string;
+}) {
+  const t = useLabel();
+  // Odd pieces are the names of empty variables (AC3): shown by their label, highlighted.
+  const marked = (text: string) =>
+    text.split(PREVIEW_MISSING).map((piece, index) =>
+      index % 2 === 1 ? (
+        <Tag color="warning" key={index} data-testid="template-preview-missing">
+          {/* Not by colour alone (lane C): a screen reader hears that it has no value. */}
+          <span className="sx-visually-hidden">{`${t('notification_templates.preview.no_value')} `}</span>
+          {labelOf(piece)}
+        </Tag>
+      ) : (
+        <span key={index}>{piece}</span>
+      ),
+    );
+  return (
+    <Flex
+      vertical
+      gap={8}
+      dir={shown.direction}
+      lang={shown.language}
+      data-testid="template-preview-result"
+    >
+      {shown.missing.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          message={t('notification_templates.preview.missing', { count: shown.missing.length })}
+        />
+      )}
+      {shown.fallback_parts.length > 0 && (
+        <Alert type="info" showIcon message={t('notification_templates.preview.fallback')} />
+      )}
+      {(['subject', 'body', 'in_app'] as const).map((part) => (
+        <Flex vertical gap={2} key={part}>
+          <Typography.Text type="secondary">
+            {t(`notification_templates.preview.${part}`)}
+          </Typography.Text>
+          <Typography.Paragraph
+            style={{ whiteSpace: 'pre-wrap', marginBottom: 0 }}
+            data-testid={`template-preview-${part}`}
+          >
+            {marked(shown[part])}
+          </Typography.Paragraph>
+        </Flex>
+      ))}
+    </Flex>
+  );
+}
+
 function TemplateEditor({
   template,
   language,
@@ -499,6 +637,7 @@ function TemplateEditor({
           )}
         </Flex>
       )}
+      <TemplatePreview template={template} language={language} texts={locked ? undefined : texts} />
       <Typography.Title level={5}>{t('notification_templates.versions')}</Typography.Title>
       {(versions.data ?? []).length === 0 ? (
         <EmptyText>{t('notification_templates.no_versions')}</EmptyText>

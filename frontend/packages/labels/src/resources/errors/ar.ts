@@ -1258,11 +1258,16 @@ export const ar: LabelResource = {
   'errors.notification_event_not_found': 'حدث الإشعار هذا غير موجود.',
   'errors.notification_language_not_found': 'تُحفظ القوالب بالعربية والإنجليزية والأردية فقط.',
   'errors.notification_not_found': 'هذا الإشعار غير موجود أو ليس لك.',
+  'errors.notification_preview_unavailable': 'لا يمكن معاينة هذا النوع من السجلات بعد.',
   'errors.notification_record_not_found': 'هذا السجل غير موجود أو غير متاح لك.',
   'errors.notification_rule_locked':
     'هذا إشعار أمني: لا يمكن لأحد إيقافه أو تغيير مستلميه أو إعادة تعيينه.',
   'errors.notification_template_locked': 'هذا إشعار أمني: لا يمكن تغيير صياغته.',
   'errors.notification_template_version_not_found': 'هذا الإصدار من القالب غير موجود.',
+  'errors.notification_test_no_address':
+    'لا يوجد عنوان بريد إلكتروني في حسابك، لذا لا يمكن إرسال الاختبار.',
+  'errors.notification_test_refused':
+    'رفض خادم البريد رسالة الاختبار هذه. تحقق من القالب وإعدادات البريد الصادر.',
   'errors.notify_link_not_found': 'لم يعد هذا الرابط يعمل. ربما استُخدم من قبل أو انتهت صلاحيته.',
   'errors.on_behalf_out_of_scope': 'لا يمكنك تقديم طلب لهذا الشخص. اسأل مكتب الخدمة.',
   'errors.one_target_required': 'اختر دورًا أو مجموعة دعم.',

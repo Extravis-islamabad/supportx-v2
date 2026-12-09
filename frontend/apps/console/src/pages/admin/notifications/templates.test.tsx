@@ -261,4 +261,69 @@ describe('Admin › Notification templates', () => {
     expect(fake.find('PUT', ONE)[0]?.headers.get('If-Match')).toBe('"0"');
     expect(fake.find('PUT', ONE)[1]?.headers.get('If-Match')).toBe('"1"');
   });
+  it('REQ-NTF-012 AC1, AC3: the preview shows the record as you would read it, empty values highlighted', async () => {
+    const M = '\u2064';
+    const fake = api({
+      me: ADMIN,
+      routes: routes({
+        [`POST ${ONE}/preview`]: {
+          body: {
+            display_id: 'INC-12',
+            language: 'en',
+            direction: 'ltr',
+            subject: 'Assigned: INC-12',
+            body: `Hello ${M}requester.name${M}`,
+            in_app: 'INC-12 is yours',
+            missing: ['requester.name'],
+            fallback_parts: [],
+          },
+        },
+      }),
+    });
+    await openEditor();
+    fireEvent.change(screen.getByTestId('template-subject'), {
+      target: { value: 'Draft subject' },
+    });
+    fireEvent.change(screen.getByTestId('template-preview-record'), {
+      target: { value: ' INC-12 ' },
+    });
+    fireEvent.click(screen.getByTestId('template-preview-show'));
+    const result = await screen.findByTestId('template-preview-result');
+    expect(result.getAttribute('dir')).toBe('ltr');
+    // Heard, not only seen (lane C): the hidden words come first.
+    expect(within(result).getByTestId('template-preview-missing').textContent).toBe(
+      'No value: Requester › Name',
+    );
+    expect(result.textContent).not.toContain('requester.name');
+    expect(result.textContent).toContain('1 value is empty on this record');
+    const sent = fake.find('POST', `${ONE}/preview`)[0]?.body as {
+      record: string;
+      texts: { subject: string };
+    };
+    expect(sent.record).toBe('INC-12');
+    expect(sent.texts.subject).toBe('Draft subject'); // the unsaved draft is previewed
+    // Changing the texts hides a preview made from the old ones (lane C).
+    fireEvent.change(screen.getByTestId('template-subject'), { target: { value: 'Changed' } });
+    expect(screen.queryByTestId('template-preview-result')).toBeNull();
+  });
+
+  it('REQ-NTF-012 AC2: a test e-mail is sent to yourself, never to an address you type', async () => {
+    const fake = api({
+      me: ADMIN,
+      routes: routes({ [`POST ${ONE}/test-send`]: { status: 202, body: null } }),
+    });
+    await openEditor();
+    fireEvent.change(screen.getByTestId('template-preview-record'), {
+      target: { value: 'INC-12' },
+    });
+    fireEvent.click(screen.getByTestId('template-send-test'));
+    await waitFor(() => {
+      expect(fake.find('POST', `${ONE}/test-send`)).toHaveLength(1);
+    });
+    const body = fake.find('POST', `${ONE}/test-send`)[0]?.body as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(['record', 'texts']);
+    expect(
+      await screen.findByText('A test e-mail is on its way to your own address.'),
+    ).toBeTruthy();
+  });
 });

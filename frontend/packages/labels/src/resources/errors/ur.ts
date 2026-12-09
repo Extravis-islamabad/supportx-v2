@@ -1378,11 +1378,17 @@ export const ur: LabelResource = {
   'errors.notification_language_not_found':
     'ٹیمپلیٹس صرف انگریزی، عربی اور اردو میں رکھے جاتے ہیں۔',
   'errors.notification_not_found': 'یہ اطلاع موجود نہیں یا آپ کی نہیں۔',
+  'errors.notification_preview_unavailable':
+    'اس قسم کے ریکارڈ کا ابھی پیش منظر نہیں دیکھا جا سکتا۔',
   'errors.notification_record_not_found': 'یہ ریکارڈ موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
   'errors.notification_rule_locked':
     'یہ سکیورٹی اطلاع ہے: کوئی اسے بند نہیں کر سکتا، وصول کنندگان نہیں بدل سکتا اور نہ واپس کر سکتا ہے۔',
   'errors.notification_template_locked': 'یہ سیکیورٹی اطلاع ہے: اس کے الفاظ نہیں بدلے جا سکتے۔',
   'errors.notification_template_version_not_found': 'ٹیمپلیٹ کا یہ ورژن موجود نہیں۔',
+  'errors.notification_test_no_address':
+    'آپ کے اکاؤنٹ میں ای میل پتا نہیں، اس لیے ٹیسٹ نہیں بھیجا جا سکتا۔',
+  'errors.notification_test_refused':
+    'میل سرور نے یہ ٹیسٹ ای میل رد کر دی۔ سانچہ اور باہر جانے والی میل کی ترتیبات دیکھیں۔',
   'errors.notify_link_not_found':
     'یہ لنک اب کام نہیں کرتا۔ شاید یہ پہلے استعمال ہو چکا ہے یا اس کی مدت ختم ہو گئی ہے۔',
   'errors.on_behalf_out_of_scope': 'آپ اس شخص کے لیے درخواست نہیں دے سکتے۔ سروس ڈیسک سے پوچھیں۔',

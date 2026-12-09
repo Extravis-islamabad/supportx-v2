@@ -52,7 +52,11 @@ from app.modules.work_items.service import work_items as items
 from app.modules.work_items.service.access import APPROVE_ANY
 from app.modules.work_items.service.answer_table import ANSWERS, answer_readers, answers_table
 from app.modules.work_items.service.file_access import sees_private
-from app.modules.work_items.service.notifications import move_reply_delivery, reply_excerpt
+from app.modules.work_items.service.notifications import (
+    move_reply_delivery,
+    record_for_preview,
+    reply_excerpt,
+)
 from app.modules.work_items.service.realtime import RECORD_KIND
 from app.shared import action_links
 from app.shared.action_links import LinkRequest
@@ -322,6 +326,32 @@ class ServiceRequestNotifications:
             conditions={"priority": record.priority},
             urgent=True,  # lane B: never held for a digest, so each e-mail has its own link
             event_code=event_code,
+        )
+
+    async def preview_context(self, session: AsyncSession, ref: str) -> RecordContext | None:
+        """The request as a template preview reads it (WP-056 S2b, REQ-NTF-012; PreviewContext).
+
+        The values every request event carries, from the request as it is now; an event's own
+        values (the approval's, a task's) are absent and the preview marks them missing.
+        """
+        record = await record_for_preview(session, ref, SERVICE_REQUEST.code.value)
+        if record is None:
+            return None
+        names = await user_names(session, [str(record.requester_id)])
+        variables: dict[str, VariableValue] = {
+            "record.display_id": record.display_id,
+            "record.title": record.subject,
+            "requester.name": names.get(str(record.requester_id)),
+        }
+        return RecordContext(
+            record_id=record.id,
+            display_id=record.display_id,
+            link=f"/requests/{record.id}",
+            public_link=f"/service-requests/{record.id}",
+            variables=variables,
+            public_variables=variables,
+            relatives={},
+            conditions={},
         )
 
     async def access(

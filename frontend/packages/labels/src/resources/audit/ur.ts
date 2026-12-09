@@ -380,6 +380,7 @@ export const ur: LabelResource = {
   'audit.action.notification.template_changed': 'اطلاع کا ٹیمپلیٹ بدلا',
   'audit.action.notification.template_reset': 'اطلاع کا ٹیمپلیٹ پہلے سے طے شدہ پر واپس کیا',
   'audit.action.notification.template_restored': 'اطلاع کے ٹیمپلیٹ کا ایک ورژن بحال کیا',
+  'audit.action.notification.template_test_sent': 'اطلاع کے سانچے کی ٹیسٹ ای میل بھیجی',
   'audit.action.notify_link.used': 'باخبر رکھے گئے شخص کی ای میلز روکیں',
   'audit.action.organization.settings_changed': 'تنصیب کی ترتیبات بدلیں',
   'audit.action.people.import_started': 'افراد کی درآمد شروع کی',
