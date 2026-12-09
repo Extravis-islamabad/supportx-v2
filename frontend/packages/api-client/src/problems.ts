@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import { api, call } from './client';
 import { ApiError } from './errors';
+import { queryKeys } from './keys';
 import { useSingleFlight, type ActionRun, type AssignChange } from './incidents';
 import type { FilterExpression } from './users';
 import type { components } from './schema';
@@ -534,6 +535,28 @@ export function useKnownErrorFlag(id: string) {
     onSuccess: (record) => {
       saved(record);
       void queryClient.invalidateQueries({ queryKey: knownErrorKeys.all });
+    },
+  });
+}
+
+/**
+ * Link an incident to a problem that already exists, from the incident (QA P5-01): the same
+ * route as the problem's own link; `move` takes it from another problem it is caused by.
+ */
+export function useLinkToProblem(incidentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({ problemId, move }: { problemId: string; move: boolean }) =>
+      call(
+        api.POST('/api/v1/problems/{record_id}/incidents', {
+          params: { path: { record_id: problemId } },
+          body: { incident_id: incidentId, move },
+        }),
+      ),
+    onSuccess: (_, { problemId }) => {
+      void queryClient.invalidateQueries({ queryKey: problemKeys.links(problemId) });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.incidents.links(incidentId) });
     },
   });
 }

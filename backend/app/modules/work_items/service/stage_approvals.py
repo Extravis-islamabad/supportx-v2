@@ -296,6 +296,27 @@ async def rerouted_in_this_save(
     )
 
 
+async def joined_in_this_save(
+    session: AsyncSession, record_id: uuid.UUID
+) -> list[WorkItemApproval]:
+    """The people this transaction added to a waiting level (QA P5-05; for the audit).
+
+    `created_at` defaults to now(), the transaction's start, so equal means "joined just now";
+    a role change or an owner change never opens a level, so these are joiners only.
+    """
+    return list(
+        await session.scalars(
+            select(WorkItemApproval).where(
+                WorkItemApproval.work_item_id == record_id,
+                WorkItemApproval.record_stage.is_not(None),
+                WorkItemApproval.origin == rules.ApproverOrigin.NAMED.value,
+                WorkItemApproval.approver_id.is_not(None),
+                WorkItemApproval.created_at == func.now(),
+            )
+        )
+    )
+
+
 async def _boards(
     session: AsyncSession, record: WorkItem, level: rules.LevelApprovers
 ) -> list[change_boards.Reviewing]:
@@ -476,6 +497,52 @@ async def raise_or_move_on(session: AsyncSession, wtype: WorkItemType, record: W
     if any(r.state == rules.ApprovalState.PENDING for r in await _rows(session, record, stage)):
         return
     await open_level(session, record, settings, stage=stage, index=0)
+
+
+async def join_new_holders(session: AsyncSession, wtype: WorkItemType, record: WorkItem) -> None:
+    """People who now hold a role the waiting level names join it (QA P5-05).
+
+    A level opens with its roles' holders at that moment (REQ-REL-023 AC2); one that found
+    nobody it could name waits on the administrators alone. Naming a change manager afterwards
+    left it there: a demo change whose only administrator raised it (and so may not approve it,
+    REQ-CHG-039) waited for good. Now each person the level would name today, and does not
+    yet, gets their own row, under the same rules (active, not the requester unless allowed,
+    not barred by segregation). The administrators' row stays: they may still decide.
+    """
+    if record.stage is None:
+        return
+    stage = str(record.stage)
+    settings = await settings_of(session, wtype, record, stage)
+    if settings is None or record.status != settings.raised_by:
+        return
+    waiting = [
+        r for r in await _rows(session, record, stage) if r.state == rules.ApprovalState.PENDING
+    ]
+    if not any(r.origin == rules.ApproverOrigin.ADMINISTRATORS.value for r in waiting):
+        return  # only a level that found nobody (or not everyone) gains people later
+    index = waiting[0].stage - 1  # the engine's levels count from 1
+    plan = await plan_level(session, record, settings, index=index)
+    have = {r.approver_id for r in waiting}
+    rows = [
+        _row(
+            record,
+            stage=stage,
+            index=index,
+            level=plan.level,
+            approver=person,
+            origin=rules.ApproverOrigin.NAMED,
+            reason=None,
+            board=plan.board_of.get(person),
+        )
+        for person in plan.named
+        if person not in have
+    ]
+    for row in rows:
+        row.self_approval = settings.self_approval
+        session.add(row)
+    await session.flush()
+    for row in rows:
+        await approval_event(session, record, row, "opened")
 
 
 async def _move_on_without_approvers(

@@ -2779,6 +2779,30 @@ def _copy_files(request: Request) -> FileServices:
 CopyFiles = Annotated[FileServices, Depends(_copy_files)]
 
 
+async def _audit_joined(
+    session: AsyncSession, request: Request, wtype: WorkItemType, record_id: uuid.UUID
+) -> None:
+    """Each person a role or owner change added to a waiting approval level, audited (QA P5-05)."""
+    if wtype.code not in {WorkItemTypeCode.CHANGE, WorkItemTypeCode.RELEASE}:
+        return
+    facts = RequestFacts.of(request)
+    for row in await stage_approvals.joined_in_this_save(session, record_id):
+        await record_audit(
+            session,
+            action_code=f"{wtype.code.value}.approver_joined",
+            facts=facts,
+            object_type=wtype.code.value,
+            object_id=record_id,
+            details={
+                "approval_id": str(row.id),
+                "approver_id": str(row.approver_id),
+                "stage": row.record_stage,
+                "level": row.stage,
+                "source": "role_change",
+            },
+        )
+
+
 def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0915 - one route per operation
     """Every route of one work item type."""
     router = APIRouter(
@@ -3627,6 +3651,29 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
 
     if wtype.stages is not None:  # ADR-041: staged types move by listed status transitions
 
+        @router.get(
+            "/{record_id}/approvals/preview", summary="Who would approve the record's stage"
+        )
+        async def approvals_preview(
+            record_id: uuid.UUID,
+            session: TenantSession,
+            subject: View,
+            stage: Annotated[str | None, Query(max_length=40)] = None,
+        ) -> ChangeApprovalPreviewOut | None:
+            """Before a submit: who would approve, who is left out and why (REQ-CHG-039).
+
+            Also whether the approval administrators decide too. Null: the stage needs no
+            approval. Changes nothing.
+            """
+            # Every staged type (QA P5-08: a release moved into an approval nobody
+            # could give, with no warning; changes warned).
+            found = await board_service.preview(session, subject, record_id, stage, wtype=wtype)
+            if found is None:
+                return None
+            ids = {*found.named, *(u for u, _ in found.barred)}
+            people = people_out(await user_contacts(session, sorted(str(u) for u in ids)))
+            return ChangeApprovalPreviewOut.of(found, people)
+
         @router.get("/{record_id}/stages", summary="The stage rail and the moves from here")
         async def stage_panel(
             record_id: uuid.UUID, session: TenantSession, subject: View, response: Response
@@ -3856,6 +3903,7 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
                 source=source_of(request),
                 holders=policy,
             )
+            await _audit_joined(session, request, wtype, record_id)
             set_etag(response, view.record.version)
             return RolesOut.of(view)
 
@@ -4214,27 +4262,6 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
             )
             return [StageChangesOut.of(s) for s in found]
 
-        @router.get(
-            "/{record_id}/approvals/preview", summary="Who would approve the change's stage"
-        )
-        async def approvals_preview(
-            record_id: uuid.UUID,
-            session: TenantSession,
-            subject: View,
-            stage: Annotated[str | None, Query(max_length=40)] = None,
-        ) -> ChangeApprovalPreviewOut | None:
-            """Before a submit: who would approve, who is left out and why (REQ-CHG-039).
-
-            Also whether the approval administrators decide too. Null: the stage needs no
-            approval. Changes nothing.
-            """
-            found = await board_service.preview(session, subject, record_id, stage)
-            if found is None:
-                return None
-            ids = {*found.named, *(u for u, _ in found.barred)}
-            people = people_out(await user_contacts(session, sorted(str(u) for u in ids)))
-            return ChangeApprovalPreviewOut.of(found, people)
-
         @router.get("/{record_id}/risk/questionnaire", summary="The change's risk questionnaire")
         async def risk_questionnaire(
             record_id: uuid.UUID, session: TenantSession, subject: View
@@ -4355,6 +4382,7 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
             source=source_of(request),
             holders=policy,
         )
+        await _audit_joined(session, request, wtype, record_id)  # a new owner may join a level
         set_etag(response, view.record.version)
         return WorkItemOut.of(view)
 

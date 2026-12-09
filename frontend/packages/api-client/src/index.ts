@@ -1370,6 +1370,7 @@ export {
   useProblemImpact,
   knownErrorKeys,
   useApplyKnownError,
+  useLinkToProblem,
   useKnownErrorFlag,
   useKnownErrors,
   useKnownErrorSuggestions,
@@ -1754,6 +1755,7 @@ export {
 export {
   stagedKeys,
   useDecideStagedApproval,
+  useAssignStaged,
   useSetStagedRole,
   useStagedApprovals,
   useStagedDowntimes,
