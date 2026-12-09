@@ -10,7 +10,10 @@ module.exports = {
   resolver: '<rootDir>/jest.resolver.js',
   moduleNameMapper: {
     // The labels' every-language entry (package exports subpath, #839), named for Jest's resolver.
-    '^@supportx/labels/locales$': path.join(__dirname, '../frontend/packages/labels/src/locales.ts'),
+    '^@supportx/labels/locales$': path.join(
+      __dirname,
+      '../frontend/packages/labels/src/locales.ts',
+    ),
     // openapi-fetch's default entry is ESM (.mjs), which the preset does not transform.
     '^openapi-fetch$': path.join(__dirname, 'node_modules/openapi-fetch/dist/index.cjs'),
   },
