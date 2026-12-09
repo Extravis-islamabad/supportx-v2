@@ -794,6 +794,42 @@ Building and signing release bundles, and the `init`, `up` and `upgrade` steps, 
 next WP-014c slices. cosign 3.0 or later is needed (`make installer-test` runs the checks
 locally).
 
+## Offline bundle: what it carries (WP-014c S3)
+
+An offline install needs no network at all. Besides our three signed images, the chart and the
+installer, each architecture's bundle carries:
+
+| Folder | What | Pinned by |
+|---|---|---|
+| `images/third-party/oci` | Every third-party image the chart renders, single-node and HA, backups on and off, and the prerequisites' images. Each is copied by the **index** digest the chart pins: the index blob is kept, with only this architecture's image (the other's layers are left out). | `deploy/release/third-party.lock.json` |
+| `images/third-party/index.json` | `[{ref, digest, platform_digest}]`: the original name each image is imported under, so the chart's digests resolve with no mirror | the same lock |
+| `charts/prereqs/` | CloudNativePG 0.29.1, cert-manager v1.21.3 and the Barman Cloud plugin 0.8.1, with `index.json`: the order, namespace, release, digest-pinning values and the Deployments to wait for | SHA-256 per chart |
+| `k3s/` | k3s v1.36.5+k3s1: the binary, its air-gap images tarball and `install.sh` | SHA-256 per file and architecture |
+
+**Integrity:**
+- The release run refuses a prerequisite chart or k3s file whose SHA-256 differs from the lock,
+  or a chart that renders an image or a Deployment the lock doesn't name.
+- `chart-lint` fails when the chart renders a third-party image that isn't in the lock by its
+  digest.
+- The signed manifest then covers every file, as for the rest of the bundle.
+
+**Size (measured 2026-12-09, amd64):**
+- third-party images 1.7 GB;
+- k3s 273 MB;
+- together about 2.0 GB as a gzipped tar. Image layers are already compressed, so gzip gains
+  little.
+
+Our three images add their own compressed size, which the release run reports. A
+200 GB disk has ample room for the bundle, the unpacked images and the data.
+
+**Proved without the internet:** CI's `airgap` job (`cluster.yml`; nightly, manual or full-ci)
+stages the same contents, then drops root's and every pod's outbound traffic before k3s starts.
+It installs k3s, the prerequisites and the single-node chart from those files only, and starts
+every third-party image from its pinned digest with pulling forbidden. A pod's
+`https://example.com` must fail.
+
+ClamAV's signature databases are not in the bundle; see below.
+
 ## ClamAV signatures offline: you fetch them, the installer checks them (WP-014c S3)
 
 ClamAV's signature databases (`main`, `daily`, `bytecode`) are published by Cisco Talos, and their

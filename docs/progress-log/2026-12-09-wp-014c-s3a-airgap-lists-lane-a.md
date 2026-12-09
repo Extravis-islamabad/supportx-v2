@@ -27,6 +27,7 @@ the installer; this slice locks the inputs and checks them, with no release.yml 
   - `prereqs-index`: `charts/prereqs/index.json` for the installer.
 
 **`supportx-install signatures --dir DIR`** (lane B asked for it; the installer is theirs, rule 8):
+
 - loads ClamAV databases the customer fetched with freshclam;
 - each must pass ClamAV's own signature check (`sigtool --info`, run in the ClamAV pod's image,
   "Verification OK."), because customer files have no checksum of ours to pin;
@@ -43,3 +44,21 @@ the installer; this slice locks the inputs and checks them, with no release.yml 
 - ClamAV signatures are not bundled: redistribution isn't clearly allowed (item 80, Haider). The
   installer will import CVDs the customer supplies, verified by ClamAV's own signature.
 - cert-manager ships because the POC always has backups, and the Barman plugin needs it.
+
+**S3b and S3c (same branch, one PR for S3, as the coordinator asked):**
+
+- **S3b, release.yml staging:**
+  - prerequisite charts are pulled then checked, k3s files downloaded then checked, all before
+    staging;
+  - per architecture: the third-party OCI layout (`third_party_layout.py`: each index kept,
+    the other architecture pruned, named by original reference), `charts/prereqs` with its
+    `index.json`, and `k3s/`;
+  - oras is installed by url and SHA-256;
+  - two new workflow-test rules.
+- **A real check without Docker:** oras 1.3.6 staged two real images. It found that oras lists
+  child manifests untagged in the layout (fixed). Then a full real stage of all third-party
+  images and k3s for amd64: 1.7 GB + 273 MB, about 2.0 GB, every check passing.
+- **S3c, the `airgap` job in cluster.yml** (`deploy/airgap/ci-airgap.sh`): prepare, block
+  egress (root and pods) before k3s, install from the files only, then prove. It is written but
+  has not run yet (merge freeze).
+- **Docs:** `deployment.md`, "Offline bundle: what it carries".
