@@ -194,6 +194,9 @@ async def submit(  # noqa: PLR0913 - the step, explicit
     if problem is not None:
         raise Conflict(code=problem)
     note_text = (note or "").strip()[:500] or None
+    # Read before the update: the repository updates the same loaded row, so `draft.status`
+    # afterwards is already the new one (QA 12-09 P6-01: "In review → In review").
+    was = draft.status
     updated = await VersionRepository(session).update(
         draft.id,
         expected_version=expected_version,
@@ -208,7 +211,7 @@ async def submit(  # noqa: PLR0913 - the step, explicit
     await _history(
         session,
         view.article,
-        [Change(f"version.{language}.status", draft.status, updated.status)],
+        [Change(f"version.{language}.status", was, updated.status)],
         source=source,
     )
     await _step(session, view.article, WorkflowStep.SUBMITTED, version=updated)
@@ -298,6 +301,7 @@ async def reject(  # noqa: PLR0913 - the step, explicit
     text = _reason(reason, "body.reason")
     view = await get_article(session, subject, article_id)
     version = await _in_review(view, subject, language)
+    was = version.status  # before the update, which changes this same row (P6-01)
     now = system_clock.now()
     updated = await VersionRepository(session).update(
         version.id,
@@ -312,7 +316,7 @@ async def reject(  # noqa: PLR0913 - the step, explicit
     await _history(
         session,
         view.article,
-        [Change(f"version.{language}.status", version.status, updated.status)],
+        [Change(f"version.{language}.status", was, updated.status)],
         source=source,
         reason=text,
     )

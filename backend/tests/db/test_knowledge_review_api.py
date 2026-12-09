@@ -186,9 +186,13 @@ async def test_req_kb_027_reject_needs_a_reason_the_author_sees(world: World) ->
     again = await _submit(world, a, a.tech_a, article)
     assert again["reject_reason"] is None
     history = await world.sql(
-        "SELECT field FROM field_changes WHERE record_id = $1", uuid.UUID(article["id"])
+        "SELECT old_value, new_value FROM field_changes"
+        " WHERE record_id = $1 AND field = 'version.en.status' ORDER BY occurred_at, id",
+        uuid.UUID(article["id"]),
     )
-    assert "version.en.status" in {h["field"] for h in history}
+    # Each step from what it was (QA 12-09 P6-01: never "In review → In review").
+    steps = [(json.loads(h["old_value"]), json.loads(h["new_value"])) for h in history]
+    assert steps == [("draft", "in_review"), ("in_review", "draft"), ("draft", "in_review")]
 
 
 async def test_req_kb_028_self_approval_follows_the_setting(world: World) -> None:

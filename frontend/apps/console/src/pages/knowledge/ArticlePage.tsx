@@ -8,6 +8,7 @@ import {
   ApiError,
   queryKeys,
   useKbArticle,
+  useKbArticleLinks,
   useKbHistory,
   useKbTopics,
   useKbTypes,
@@ -42,8 +43,7 @@ import { useKnowledgeLive } from './live';
 import {
   articleLanguage,
   headings,
-  historyField,
-  historyValue,
+  historyLine,
   LANGUAGES,
   shownLanguage,
   topicPath,
@@ -135,6 +135,9 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
   const contents = useMemo(() => headings(shown?.body_html ?? ''), [shown?.body_html]);
   const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
   const work = article.can_edit || article.can_approve || article.can_withdraw;
+  const missing = LANGUAGES.filter(
+    (value) => article.published[value] === undefined && article.drafts[value] === undefined,
+  );
   // Preview as a reader (WP-060 S6): the previewers' rights, or the article's author or owner.
   // The server decides and audits; this only hides a button that would be refused.
   const { can } = useAccess();
@@ -197,11 +200,30 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
                   options={LANGUAGES.map((value) => ({
                     value,
                     label: t(`knowledge.language.${value}`),
-                    disabled:
-                      article.published[value] === undefined && article.drafts[value] === undefined,
+                    disabled: missing.includes(value),
+                    // Greyed out says why (QA 12-09 P6-03).
+                    title: missing.includes(value)
+                      ? t('knowledge.language_missing', {
+                          language: t(`knowledge.language.${value}`),
+                        })
+                      : undefined,
                   }))}
                   data-testid="kb-language"
                 />
+                {/* A language with no version yet: an editor starts it here, never by typing
+                    an address (QA 12-09 P6-03; bilingual articles, D-121). */}
+                {article.can_edit &&
+                  missing.map((value) => (
+                    <Button
+                      key={value}
+                      data-testid={`kb-add-${value}`}
+                      onClick={() => {
+                        void navigate(`/knowledge/articles/${article.id}/edit/${value}`);
+                      }}
+                    >
+                      {t('knowledge.add_language', { language: t(`knowledge.language.${value}`) })}
+                    </Button>
+                  ))}
               </Flex>
             }
           />
@@ -486,6 +508,11 @@ function History({ id }: { id: string }) {
   const days = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium', timeZone: 'UTC' });
   const listFormat = useListFormat();
   const list = (items: string[]) => listFormat(items, 'conjunction');
+  const links = useKbArticleLinks(id);
+  const shown = new Map((links.data?.items ?? []).map((item) => [item.record_id, item.display_id]));
+  // A record still linked and visible to you by its ID (INC-89); otherwise only its kind.
+  const recordName = (recordType: string, recordId: string) =>
+    shown.get(recordId) ?? t(`work_item_type.${recordType}`);
   const entries = history.data?.pages.flatMap((page) => page.items) ?? [];
   if (entries.length === 0) return <EmptyText>{t('knowledge.no_history')}</EmptyText>;
   return (
@@ -504,20 +531,13 @@ function History({ id }: { id: string }) {
                 })}
               </Typography.Text>
               {entry.changes.map((change) => {
-                // Created: what it started with; later saves: from → to (QA10-P4-04).
-                const field = historyField(change.field, t);
-                const before = historyValue(change.field, change.old, t, days, list);
-                const after = historyValue(change.field, change.new, t, days, list);
-                let text = field;
-                if (after !== null && (entry.kind === 'created' || change.old == null)) {
-                  text = t('knowledge.history.set', { field, value: after });
-                } else if (after !== null && before !== null) {
-                  text = t('history.change', { field, old: before, new: after });
-                }
+                const text = historyLine(entry.kind, change, t, days, list, recordName);
                 return (
-                  <Typography.Text key={change.field} type="secondary" dir="auto">
-                    {text}
-                  </Typography.Text>
+                  text !== null && (
+                    <Typography.Text key={change.field} type="secondary" dir="auto">
+                      {text}
+                    </Typography.Text>
+                  )
                 );
               })}
               {entry.reason !== null && (

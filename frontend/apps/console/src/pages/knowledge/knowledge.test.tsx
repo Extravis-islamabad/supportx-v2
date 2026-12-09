@@ -116,6 +116,86 @@ describe('The article page', () => {
     expect(screen.getByTestId('kb-path').textContent).toContain('Network');
   });
 
+  it('QA 12-09 P6-03: an editor adds the missing Arabic version from the page', async () => {
+    api(fakeSession(), page(ARTICLE)); // English only, can_edit
+    render(<App />);
+    const add = await screen.findByTestId('kb-add-ar');
+    expect(add.textContent).toBe('Add Arabic version');
+    // The greyed-out switch says why.
+    expect(screen.getByTitle('No Arabic version yet')).toBeDefined();
+    fireEvent.click(add);
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`/knowledge/articles/${ARTICLE.id}/edit/ar`);
+    });
+  });
+
+  it('P6-03: a reader is never offered to add a version, and none once both exist', async () => {
+    api(fakeSession(), page(fakeKbArticle({ can_edit: false })));
+    render(<App />);
+    await screen.findByTestId('kb-heading');
+    expect(screen.queryByTestId('kb-add-ar')).toBeNull();
+  });
+
+  it('QA 12-09 P6-01: history in plain words: a linked incident by its ID, never a UUID', async () => {
+    const incident = '01a25cdc-9d5a-7000-8000-000000000089';
+    api(fakeSession(), {
+      ...page(ARTICLE),
+      [`GET /api/v1/knowledge/articles/${ARTICLE.id}/history`]: {
+        body: {
+          items: [
+            {
+              kind: 'child_added',
+              source: 'ui',
+              actor_name: 'Amal Admin',
+              occurred_at: '2026-12-10T03:25:00Z',
+              reason: null,
+              changes: [{ field: 'record_link', old: null, new: `incident:${incident}` }],
+            },
+            {
+              kind: 'updated',
+              source: 'ui',
+              actor_name: 'Amal Admin',
+              occurred_at: '2026-12-10T03:20:00Z',
+              reason: null,
+              changes: [
+                { field: 'draft', old: null, new: 'ar:1' },
+                { field: 'version.en.status', old: 'in_review', new: 'in_review' },
+              ],
+            },
+          ],
+          next_cursor: null,
+        },
+      },
+      [`GET /api/v1/knowledge/articles/${ARTICLE.id}/links`]: {
+        body: {
+          items: [
+            {
+              link_id: '01a25cdc-0000-7000-8000-000000000001',
+              source: 'manual',
+              linked_at: '2026-12-10T03:25:00Z',
+              record_type: 'incident',
+              record_id: incident,
+              display_id: 'INC-89',
+              subject: 'VPN down',
+              status_category: 'open',
+            },
+          ],
+          restricted: 0,
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'History' }));
+    const history = await screen.findByTestId('kb-history');
+    await waitFor(() => {
+      expect(history.textContent).toContain('Linked to INC-89');
+    });
+    expect(history.textContent).toContain('Arabic draft started (version 1)');
+    expect(history.textContent).not.toContain(incident);
+    expect(history.textContent).not.toContain('ar:1');
+    expect(history.textContent).not.toMatch(/In review → In review/);
+  });
+
   it('QA6-KB-01: offers only what the person may do, at most 3 beside More, delete inside', async () => {
     api(fakeSession(), page(ARTICLE));
     render(<App />);

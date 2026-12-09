@@ -193,7 +193,9 @@ export function historyValue(
   if (value === null || value === undefined || value === '') return t('history.empty');
   if (typeof value === 'boolean') return t(value ? 'history.yes' : 'history.no');
   if (what === 'status' && typeof value === 'string') return t(`kb_version_status.${value}`);
-  if (what === 'type' && typeof value === 'string') return t(`kb_type.${value}`);
+  if ((what === 'type' || what === 'type_code') && typeof value === 'string') {
+    return t(`kb_type.${value}`); // the history stores type_code (P6-01)
+  }
   if ((what === 'review_on' || what === 'expires_on') && typeof value === 'string') {
     const day = new Date(`${value.slice(0, 10)}T00:00:00Z`);
     return Number.isNaN(day.getTime()) ? null : dates.format(day);
@@ -207,6 +209,59 @@ export function historyValue(
   }
   if (typeof value === 'number') return String(value);
   return null;
+}
+
+/** A linked record as the history names it: its display ID when known, else its kind. */
+export type LinkedRecordName = (recordType: string, recordId: string) => string;
+
+/**
+ * One history change as a sentence (QA 12-09 P6-01: no raw code, ID or "x → x"); null when
+ * nothing visible changed, so the line is left out.
+ */
+export function historyLine(
+  kind: string,
+  change: { field: string; old?: unknown; new?: unknown },
+  t: (key: string, p?: Record<string, string>) => string,
+  dates: Intl.DateTimeFormat,
+  list: (items: string[]) => string,
+  recordName: LinkedRecordName,
+): string | null {
+  const { field } = change;
+  const language = (code: string) => t(`knowledge.language.${code}`);
+  if (field === 'draft' && typeof change.new === 'string') {
+    // "ar:2": the Arabic draft, version 2, was started.
+    const [code = '', number = ''] = change.new.split(':');
+    return t('knowledge.history.draft_started', { language: language(code), number });
+  }
+  const published = /^version\.(en|ar)\.published$/.exec(field);
+  if (published !== null && typeof change.new === 'number') {
+    return t('knowledge.history.version_published_number', {
+      language: language(published[1] ?? ''),
+      number: String(change.new),
+    });
+  }
+  if (field === 'record_link') {
+    const value = change.new ?? change.old;
+    if (typeof value !== 'string') return null;
+    const [recordType = '', recordId = ''] = value.split(':');
+    const record = recordName(recordType, recordId);
+    return t(change.new != null ? 'knowledge.history.linked' : 'knowledge.history.unlinked', {
+      record,
+    });
+  }
+  const name = historyField(field, t);
+  const before = historyValue(field, change.old, t, dates, list);
+  const after = historyValue(field, change.new, t, dates, list);
+  const created = kind === 'created' || change.old == null;
+  if (after === null) {
+    // Long text and IDs: the field is named, never its value (rule d).
+    return t(created ? 'knowledge.history.field_set' : 'knowledge.history.field_changed', {
+      field: name,
+    });
+  }
+  if (created) return t('knowledge.history.set', { field: name, value: after });
+  if (before === after) return null; // nothing a person could see changed
+  return t('history.change', { field: name, old: before ?? t('history.empty'), new: after });
 }
 
 /**
