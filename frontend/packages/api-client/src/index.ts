@@ -279,6 +279,7 @@ export {
   type ExplainSource,
   type RecordAccess,
   type RecordAccessAction,
+  type RecordAccessOrigin,
   type PermissionInfo,
   type RoleDetail,
   type RoleGrant,

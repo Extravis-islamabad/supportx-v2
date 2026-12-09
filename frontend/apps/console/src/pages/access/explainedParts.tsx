@@ -1,6 +1,11 @@
 import { Flex, Tag, Typography } from 'antd';
 
-import { useCustomFields, type CustomFieldEntity } from '@supportx/api-client';
+import {
+  useCustomFields,
+  type AccessOrigin,
+  type CustomFieldEntity,
+  type RecordAccessOrigin,
+} from '@supportx/api-client';
 import { useAppearance, useLabel } from '@supportx/ui';
 
 import { fieldName } from '../customFields/values';
@@ -11,16 +16,10 @@ import { fieldName } from '../customFields/values';
 
 /** Where a grant comes from: a role (named), through a group or a sign-in, as chips. */
 /** Where a grant comes from, as both explanations send it (names only, no IDs needed). */
-export interface OriginShown {
-  kind: string;
-  role_key: string | null;
-  role_name: string | null;
-  group_name: string | null;
-  idp_alias: string | null;
-  /** The provider's display name, as its admin named it (the alias is an internal code). */
-  idp_name?: string | null;
-  only_via_sign_in: boolean;
-}
+// The fields both explanations send (ADM-024 (A) and (B)), from the generated types.
+type Shown =
+  'kind' | 'role_key' | 'role_name' | 'group_name' | 'idp_alias' | 'idp_name' | 'only_via_sign_in';
+export type OriginShown = Pick<AccessOrigin, Shown> | Pick<RecordAccessOrigin, Shown>;
 
 export function OriginChips({ origins }: { origins: readonly OriginShown[] }) {
   const t = useLabel();

@@ -171,9 +171,11 @@ function BoardMove({
     { covers: liveKeys },
   );
   const move = panel.data?.moves.find((m) => m.to_status === dropped.to_status && m.allowed);
+  // A move no longer offered, or a panel that failed to load: close rather than stay blank.
+  const gone = panel.isError || (panel.data !== undefined && move === undefined);
   useEffect(() => {
-    if (panel.data !== undefined && move === undefined) onClose();
-  }, [panel.data, move, onClose]);
+    if (gone) onClose();
+  }, [gone, onClose]);
   if (panel.data === undefined || move === undefined) return null;
   return <MoveDialog releaseId={id} version={panel.data.version} move={move} onClose={onClose} />;
 }
