@@ -17,12 +17,13 @@ import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, time
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.build_info import is_dev_build, release_date
+from app.build_info import is_dev_build, licence_file_required, release_date
 from app.core.authorization import AUTHORIZER_STATE, Authorizer, PermissionSpec
 from app.core.entitlements import ENTITLEMENT_GATE_STATE
 from app.core.errors import ServiceUnavailable
@@ -81,6 +82,10 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
+# Where the chart mounts the licence Secret (templates/api.yaml); an on-prem build reads it there
+# when SUPPORTX_LICENCE_FILE is not set.
+DEFAULT_LICENCE_FILE = Path("/etc/supportx/licence/licence.json")
+
 
 class ModuleFeatureError(RuntimeError):
     """A module declares a feature or usage counter the catalogue does not know."""
@@ -92,13 +97,24 @@ def build_provider(settings: "Settings", database: "Database | None") -> Entitle
     A licence file the licence core refuses never stops startup (D-212): the provider reports
     the refusal and every tenant is read-only.
     """
-    if settings.entitlement_provider == "licence_file":
-        if settings.licence_file is None:  # pragma: no cover - rejected by Settings validation
+    required = licence_file_required()
+    if required and settings.entitlement_provider != "licence_file":
+        # WP-014c's release blocker (ADR-057): an on-prem build reads its signed licence file,
+        # whatever an operator configures; a subscription provider here would let them write
+        # their own plan rows. Logged, never refused: refusing would stop the start (D-212).
+        log.warning(
+            "entitlement_provider_ignored",
+            configured=settings.entitlement_provider,
+            used="licence_file",
+        )
+    if required or settings.entitlement_provider == "licence_file":
+        path = settings.licence_file or (DEFAULT_LICENCE_FILE if required else None)
+        if path is None:  # pragma: no cover - rejected by Settings validation
             raise LicenceRejectedError(
                 reason="licence_unreadable", detail="SUPPORTX_LICENCE_FILE is not set"
             )
         return LicenceFileProvider(
-            settings.licence_file,
+            path,
             verifier=LicenceCoreVerifier(
                 load_core(),
                 # Only a dev BUILD, never a profile alone: the profile is an operator's chart
