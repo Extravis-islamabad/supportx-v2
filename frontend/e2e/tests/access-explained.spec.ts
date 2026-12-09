@@ -39,15 +39,11 @@ async function check(page: Page, name: string) {
 }
 
 test("ADM-024: check someone's access on an incident, with the reason in words @smoke", async ({
-  browser,
   page,
 }) => {
   test.setTimeout(150_000);
-  // The requester-only e2e user gets their SupportX account at first sign-in: sign them in once
-  // (their own browser), so the people search can list them.
-  const limited = await browser.newContext();
-  await signInAs(await limited.newPage(), 'limited', '/');
-  await limited.close();
+  // The global setup signs every e2e user in once (#849), so the requester-only user already has
+  // a SupportX account and the people search lists them.
   await signInAs(page, 'admin', '/incidents');
   const me = (await (await page.request.get('/api/v1/auth/me')).json()) as {
     user: { id: string };
