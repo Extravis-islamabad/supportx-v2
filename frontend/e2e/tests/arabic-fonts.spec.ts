@@ -16,6 +16,24 @@ const ARABIC = 'الشبكة بطيئة جدًا في مكتب دبي';
  * glyphs each drew. Platform names carry the weight ("Noto Sans Arabic SemiBold").
  */
 async function usedFonts(page: Page, selector: string): Promise<Record<string, number>> {
+  // A face loads only once its glyphs first render (after a navigation, the body's regular
+  // weight may still be on its way): load the exact face this element uses for its own text,
+  // then measure, or Chrome reports the system fallback it drew meanwhile (FreeSerif).
+  await page
+    .locator(selector)
+    .first()
+    .evaluate(async (el) => {
+      const style = getComputedStyle(el);
+      await document.fonts.load(
+        `${style.fontWeight} ${style.fontSize} "Noto Sans Arabic"`,
+        el.textContent,
+      );
+      await document.fonts.ready;
+      // The swap is drawn on the next frames: measure after them, not before.
+      await new Promise((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(done));
+      });
+    });
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('DOM.enable');
   await cdp.send('CSS.enable');

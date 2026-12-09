@@ -17,6 +17,8 @@ export interface OriginShown {
   role_name: string | null;
   group_name: string | null;
   idp_alias: string | null;
+  /** The provider's display name, as its admin named it (the alias is an internal code). */
+  idp_name?: string | null;
   only_via_sign_in: boolean;
 }
 
@@ -33,9 +35,13 @@ export function OriginChips({ origins }: { origins: readonly OriginShown[] }) {
         const where = [
           role,
           origin.group_name,
-          // The provider's alias is an internal code (rule 5d): named as single sign-on until the
-          // endpoint sends its display name (lane B's follow-up).
-          origin.idp_alias === null ? null : t('access_explain.via_sign_in'),
+          // The provider by the name its admin gave it; its alias is an internal code (rule 5d),
+          // so without a display name it is "Single sign-on".
+          origin.idp_alias === null
+            ? null
+            : origin.idp_name
+              ? t('access_explain.via_sign_in_named', { name: `\u2068${origin.idp_name}\u2069` })
+              : t('access_explain.via_sign_in'),
         ].filter((part): part is string => part !== null && part !== '');
         return (
           <Tag key={index} title={t(`access_origin.${origin.kind}`)}>
