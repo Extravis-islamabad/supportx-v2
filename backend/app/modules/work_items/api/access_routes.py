@@ -34,6 +34,8 @@ class OriginOut(BaseModel):
     role_name: str | None
     group_name: str | None
     idp_alias: str | None
+    # The provider's display name (ADM-024 (A)); null: the console says "Single sign-on".
+    idp_name: str | None = None
     only_via_sign_in: bool
 
     @classmethod
@@ -45,6 +47,7 @@ class OriginOut(BaseModel):
             role_name=origin.role_name,
             group_name=origin.group_name,
             idp_alias=origin.idp_alias,
+            idp_name=origin.idp_name,
             only_via_sign_in=origin.only_via_sign_in,
         )
 
