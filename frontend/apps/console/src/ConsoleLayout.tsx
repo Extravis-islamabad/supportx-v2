@@ -62,6 +62,7 @@ import { usePaletteKnowledge } from './pages/knowledge/usePaletteKnowledge';
 
 import { NAV } from './nav';
 import { SlaMessagesBanner } from './SlaMessagesBanner';
+import { UnsavedGuardProvider } from './unsaved';
 
 /** Console frame: sidebar, header (tenant switcher, user menu), banners, command palette. */
 export function ConsoleLayout() {
@@ -228,105 +229,108 @@ export function ConsoleLayout() {
   if (session === undefined || session === null) return null; // SessionGate renders only with one
 
   return (
-    <AppShell
-      nav={nav}
-      activeKey={activeKey}
-      layout={session.user.nav_layout}
-      onNavigate={(path) => void navigate(path)}
-      header={(topNav, menu) => (
-        <AppHeader
-          appName="app.console.name"
-          session={session}
-          start={topNav ?? undefined}
-          menu={menu}
-          context={(narrow) => (
-            <HeaderCrumbs
-              crumbs={crumbs}
-              narrow={narrow}
-              onNavigate={(path) => void navigate(path)}
-            />
-          )}
-          onNavLayoutChange={(layout) => {
-            setNavLayout.mutate(layout, { onError: reportError });
-          }}
-          onLocaleChange={(locale) => {
-            setUiLocale.mutate(locale, { onError: reportError });
-          }}
-          onModeChange={saveMode}
-          languages={offered}
-          onLogout={() => {
-            clearAllKeptDrafts(); // an explicit sign-out: the next person at this computer starts clean
-            void logout();
-          }}
-          onProfile={() => void navigate('/profile')}
-          onOpenPalette={openPalette}
-          menuItems={[
-            ...availabilityItems,
-            {
-              // D-129: staff open the requester portal from here (as a requester sees it).
-              key: 'requester-portal',
-              icon: <ShopOutlined />,
-              label: t('nav.requester_portal'),
-              onClick: () => {
-                window.open(loginUrl('portal', '/'), '_blank', 'noopener');
-              },
-            },
-          ]}
-          extra={
-            <>
-              {licence.has('service_request') && <ApprovalsDrawer />}
-              {licence.has('incident') && <RemindersDrawer />}
-              <NotificationBell />
-              {session.user.user_type === 'technician' && licence.has('incident') && (
-                <AvailabilitySwitch userId={session.user.id} />
-              )}
-            </>
-          }
-          switchingTenant={switchTenant.isPending}
-          onSwitchTenant={(tenantId) => {
-            switchTenant.mutate(tenantId, {
-              onSuccess: (me) => {
-                void message.success(t('auth.tenant_switched', { tenant: me.tenant.name }));
-                void navigate('/');
-              },
-            });
-          }}
-        />
-      )}
-      banners={
-        <>
-          {/* A vendor support session says so on every page, never behind "N more" (S4c-3). */}
-          <LocaleNotice navigationKey={pathname} />
-          <SupportBanner />
-          {/* One notice at a time, the others behind "N more notices · View" (D-124). */}
-          <NoticeStack testId="shell-notices">
-            <ConnectivityBanner />
-            <EventDeliveryBanner />
-            {pathname !== '/profile' && <MfaReminder />}
-            <LicenceBanners />
-            <AuditAlertBanner />
-            <LoopBanner />
-            <SlaMessagesBanner />
-            <FilesBanner />
-            <NotificationsBanner />
-            <TechnicianVisibilityQuestion />
-            <AnnouncementBanners
-              enabled={licence.has('incident')}
-              onOpen={(id) => void navigate(`/announcements/${id}`)}
-            />
-          </NoticeStack>
-        </>
-      }
-    >
-      <Outlet />
-      <CommandPalette
-        open={paletteOpen}
-        onOpenChange={setPaletteOpen}
-        commands={commands}
+    // Every edit drawer and dialog asks before leaving the page with unsaved input (QA P1-03).
+    <UnsavedGuardProvider>
+      <AppShell
+        nav={nav}
+        activeKey={activeKey}
+        layout={session.user.nav_layout}
         onNavigate={(path) => void navigate(path)}
-        onQueryChange={setPaletteQuery}
-        records={paletteGroups.length > 0 ? paletteGroups : undefined}
-      />
-    </AppShell>
+        header={(topNav, menu) => (
+          <AppHeader
+            appName="app.console.name"
+            session={session}
+            start={topNav ?? undefined}
+            menu={menu}
+            context={(narrow) => (
+              <HeaderCrumbs
+                crumbs={crumbs}
+                narrow={narrow}
+                onNavigate={(path) => void navigate(path)}
+              />
+            )}
+            onNavLayoutChange={(layout) => {
+              setNavLayout.mutate(layout, { onError: reportError });
+            }}
+            onLocaleChange={(locale) => {
+              setUiLocale.mutate(locale, { onError: reportError });
+            }}
+            onModeChange={saveMode}
+            languages={offered}
+            onLogout={() => {
+              clearAllKeptDrafts(); // an explicit sign-out: the next person at this computer starts clean
+              void logout();
+            }}
+            onProfile={() => void navigate('/profile')}
+            onOpenPalette={openPalette}
+            menuItems={[
+              ...availabilityItems,
+              {
+                // D-129: staff open the requester portal from here (as a requester sees it).
+                key: 'requester-portal',
+                icon: <ShopOutlined />,
+                label: t('nav.requester_portal'),
+                onClick: () => {
+                  window.open(loginUrl('portal', '/'), '_blank', 'noopener');
+                },
+              },
+            ]}
+            extra={
+              <>
+                {licence.has('service_request') && <ApprovalsDrawer />}
+                {licence.has('incident') && <RemindersDrawer />}
+                <NotificationBell />
+                {session.user.user_type === 'technician' && licence.has('incident') && (
+                  <AvailabilitySwitch userId={session.user.id} />
+                )}
+              </>
+            }
+            switchingTenant={switchTenant.isPending}
+            onSwitchTenant={(tenantId) => {
+              switchTenant.mutate(tenantId, {
+                onSuccess: (me) => {
+                  void message.success(t('auth.tenant_switched', { tenant: me.tenant.name }));
+                  void navigate('/');
+                },
+              });
+            }}
+          />
+        )}
+        banners={
+          <>
+            {/* A vendor support session says so on every page, never behind "N more" (S4c-3). */}
+            <LocaleNotice navigationKey={pathname} />
+            <SupportBanner />
+            {/* One notice at a time, the others behind "N more notices · View" (D-124). */}
+            <NoticeStack testId="shell-notices">
+              <ConnectivityBanner />
+              <EventDeliveryBanner />
+              {pathname !== '/profile' && <MfaReminder />}
+              <LicenceBanners />
+              <AuditAlertBanner />
+              <LoopBanner />
+              <SlaMessagesBanner />
+              <FilesBanner />
+              <NotificationsBanner />
+              <TechnicianVisibilityQuestion />
+              <AnnouncementBanners
+                enabled={licence.has('incident')}
+                onOpen={(id) => void navigate(`/announcements/${id}`)}
+              />
+            </NoticeStack>
+          </>
+        }
+      >
+        <Outlet />
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          commands={commands}
+          onNavigate={(path) => void navigate(path)}
+          onQueryChange={setPaletteQuery}
+          records={paletteGroups.length > 0 ? paletteGroups : undefined}
+        />
+      </AppShell>
+    </UnsavedGuardProvider>
   );
 }

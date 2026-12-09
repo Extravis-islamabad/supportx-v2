@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 
 import {
   ApiError,
+  useStructure,
   useTakeIncident,
   type Incident,
   type IncidentActionState,
@@ -17,6 +18,8 @@ import {
   useLabel,
   type RecordAction,
 } from '@supportx/ui';
+
+import { useListFormat } from '@supportx/labels';
 
 import { useActionReason } from './actionReason';
 import { incidentView, useIncidentFieldName } from './conflict';
@@ -41,6 +44,10 @@ export function useTakeAction(
   const conflict = useConflict();
   const fieldName = useIncidentFieldName();
   const [tried, setTried] = useState<{ groupId?: string; opened: Incident }>();
+  const list = useListFormat();
+  const groups = useStructure('groups', item.group_id != null, true);
+  const groupName =
+    groups.data?.find((g) => g.id === item.group_id)?.name ?? t('incidents.take_its_group');
   const run = (groupId?: string, version = item.version) => {
     problem.clear();
     take.mutate(
@@ -72,7 +79,23 @@ export function useTakeAction(
             markHandled(error); // shown in the dialog
             return;
           }
-          // The one-click take has no form: its refusal is the app's neutral notice.
+          // The one-click take has no form to mark, so its field refusals say why in words
+          // (QA P2-03: it showed only "Some fields need your attention.").
+          if (
+            !choosing &&
+            error instanceof ApiError &&
+            error.status === 422 &&
+            error.fieldErrors.length > 0
+          ) {
+            markHandled(error);
+            const outside = error.fieldErrors.some((e) => e.code === 'technician_not_in_group');
+            void message.error(
+              outside
+                ? t('incidents.take_not_in_group', { group: groupName })
+                : list(error.fieldErrors.map((e) => t(e.message_key, e.params ?? {}))),
+            );
+            return;
+          }
           if (choosing) problem.show(error);
           else reportError(error);
         },

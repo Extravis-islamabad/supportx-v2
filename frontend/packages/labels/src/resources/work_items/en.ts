@@ -1572,6 +1572,9 @@ export const en = {
   'incidents.tab.time': 'Time',
   'incidents.tab.worklogs': 'Worklogs',
   'incidents.take_choose_group': 'Which of your groups takes it?',
+  'incidents.take_its_group': 'its group',
+  'incidents.take_not_in_group':
+    'You are not in {{group}}: only its members can take it. Ask its lead, or move it to one of your groups first.',
   'incidents.taken': 'It is yours now.',
   'incidents.tasks.add': 'Add task',
   'incidents.tasks.cancel': 'Cancel',

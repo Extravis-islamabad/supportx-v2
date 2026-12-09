@@ -26,11 +26,13 @@ export function OriginChips({ origins }: { origins: readonly OriginShown[] }) {
   return (
     <Flex gap={4} wrap data-testid="access-origins">
       {origins.map((origin, index) => {
+        // A built-in role's name is its key ("technician"): its label, never the code (QA P1-18).
+        // A custom role keeps the name the tenant gave it.
+        const key = origin.role_key;
         const role =
-          origin.role_key !== null && origin.role_name === null
-            ? t(`role.${origin.role_key}`)
-            : (origin.role_name ??
-              (origin.role_key === null ? null : t(`role.${origin.role_key}`)));
+          key !== null && (origin.role_name === null || origin.role_name === key)
+            ? t(`role.${key}`)
+            : origin.role_name;
         const where = [
           role,
           origin.group_name,

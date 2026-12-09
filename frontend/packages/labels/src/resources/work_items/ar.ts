@@ -1736,6 +1736,9 @@ export const ar: LabelResource = {
   'incidents.tab.time': 'الوقت',
   'incidents.tab.worklogs': 'سجلات العمل',
   'incidents.take_choose_group': 'أي من مجموعاتك سيتولاها؟',
+  'incidents.take_its_group': 'مجموعتها',
+  'incidents.take_not_in_group':
+    'لست عضواً في {{group}}: لا يستطيع استلامها إلا أعضاؤها. اطلب من قائدها، أو انقلها أولاً إلى إحدى مجموعاتك.',
   'incidents.taken': 'أصبحت لك الآن.',
   'incidents.tasks.add': 'إضافة مهمة',
   'incidents.tasks.cancel': 'إلغاء',
