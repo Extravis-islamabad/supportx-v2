@@ -108,7 +108,6 @@ async def test_a_rebind_keeps_the_installation_id(db: dict[str, Any]) -> None:
     ("uid", "write", "code"),
     [
         (None, None, "cluster_unverified"),
-        (UID, "exists", "key_exists"),
         (UID, "conflict", "key_conflict"),
     ],
 )
@@ -167,4 +166,60 @@ async def test_the_request_refuses_with_a_code(
             read_cluster=_cluster(uid),
             core=FakeCore(),
             now=NOW,
+        )
+
+
+class ExistingKeyStore(FakeStore):
+    """The Secret already holds a key (a re-run): writes refuse with `exists`."""
+
+    def __init__(self, key: bytes) -> None:
+        super().__init__(key=key, write="exists")
+
+
+def _public(secret: bytes) -> bytes:
+    return (
+        Ed25519PrivateKey.from_private_bytes(secret)
+        .public_key()
+        .public_bytes(Encoding.Raw, PublicFormat.Raw)
+    )
+
+
+async def test_an_interrupted_first_activation_resumes_from_the_existing_key(
+    db: dict[str, Any],
+) -> None:
+    secret = os.urandom(32)  # the key a crashed run wrote before its record
+    found = await activation.initialise(
+        None,  # type: ignore[arg-type]
+        store=ExistingKeyStore(secret),  # type: ignore[arg-type]
+        read_cluster=_cluster(UID),
+        core=FakeCore(),
+        new_installation_id=lambda: INSTALLATION,
+    )
+    assert found == INSTALLATION
+    assert db["record"].public_key == _public(secret)  # recorded from the kept key, not a new one
+
+
+async def test_a_finished_activation_is_left_as_it_is(db: dict[str, Any]) -> None:
+    secret = os.urandom(32)
+    db["record"] = InstallationRecord(uuid.UUID(INSTALLATION), _public(secret), "s", None, "h")
+    before = db["record"]
+    found = await activation.initialise(
+        None,  # type: ignore[arg-type]
+        store=ExistingKeyStore(secret),  # type: ignore[arg-type]
+        read_cluster=_cluster(UID),
+        core=FakeCore(),
+        new_installation_id=lambda: "never-used",
+    )
+    assert (found, db["record"]) == (INSTALLATION, before)
+
+
+async def test_another_installations_key_is_refused(db: dict[str, Any]) -> None:
+    db["record"] = InstallationRecord(uuid.UUID(INSTALLATION), b"\x07" * 32, None, None, None)
+    with pytest.raises(ActivationError, match="key_mismatch"):
+        await activation.initialise(
+            None,  # type: ignore[arg-type]
+            store=ExistingKeyStore(os.urandom(32)),  # type: ignore[arg-type]
+            read_cluster=_cluster(UID),
+            core=FakeCore(),
+            new_installation_id=lambda: INSTALLATION,
         )

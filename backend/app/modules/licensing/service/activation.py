@@ -77,12 +77,11 @@ async def initialise(
     - First activation: a new installation ID and key pair.
     - **Re-bind** (the operator deleted `installation.key` after losing the keystore, a
       deliberate step in deployment.md): the same installation ID, a new key pair.
-    - Refused when a key already exists (`key_exists`: never a second key), when the cluster
-      can't be read now (`cluster_unverified`: activation binds the licence to it), or when the
-      Secret was written by another process meanwhile (`key_conflict`).
-    The key is written to the Secret first (atomic, once) and the record second, so a failure in
-    between leaves a key with no record: a re-run then refuses with `key_exists`, and the operator
-    step is the same as a re-bind.
+    - **A re-run resumes safely** (lane C): a key already in the Secret is read, never replaced.
+      With no record yet (an install interrupted between the two writes) the record is written
+      from it; with a matching record nothing changes; with another record it is `key_mismatch`.
+    - Refused when the cluster can't be read now (`cluster_unverified`: activation binds the
+      licence to it) or when another process wrote the Secret meanwhile (`key_conflict`).
     """
     cluster = await read_cluster()
     if cluster.uid is None:
@@ -92,8 +91,22 @@ async def initialise(
     signer = Ed25519PrivateKey.generate()
     secret = signer.private_bytes_raw()
     error = await store.write_key_if_absent(secret)
-    del secret  # held only for the one write
-    if error is not None:
+    del secret  # not kept after the write (Python can't wipe bytes; `signer` still holds it)
+    if error == "exists":
+        # A key is already there. Resume safely (lane C): read it, and either finish a first
+        # activation that stopped before its record, or confirm a finished one. Never a second
+        # key, never an overwrite; another installation's key is refused.
+        read = await store.read_key()
+        if read.key is None:
+            code = f"key_{read.error}"
+            raise ActivationError(code)
+        signer = Ed25519PrivateKey.from_private_bytes(read.key)
+        existing = signer.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        if record is not None:
+            if record.public_key != existing:
+                raise ActivationError("key_mismatch")  # noqa: EM101 - a stable code
+            return installation_id  # already activated: nothing to do
+    elif error is not None:
         code = f"key_{error}"
         raise ActivationError(code)
     public = signer.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
