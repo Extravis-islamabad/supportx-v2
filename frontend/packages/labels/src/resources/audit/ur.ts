@@ -166,6 +166,8 @@ export const ur: LabelResource = {
   'audit.action.change.access_changed': 'تبدیلی تک رسائی رکھنے والے بدلے',
   'audit.action.change.actual_time_corrected': 'کسی تبدیلی کا اصل وقت درست کیا',
   'audit.action.change.approval_decided': 'تبدیلی منظور یا مسترد کیا',
+  'audit.action.change.approval_fallback_not_needed':
+    'منظوری کے منتظمین کی ضرورت نہیں رہی: اب یہ کردار کسی کے پاس ہے',
   'audit.action.change.approval_rerouted': 'منظوری، منظوری کے منتظمین کو بھیجی گئی',
   'audit.action.change.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
   'audit.action.change.assigned': 'تبدیلی کی تفویض بدلی',
@@ -468,6 +470,8 @@ export const ur: LabelResource = {
   'audit.action.read.security_settings': 'سیکیورٹی کی ترتیبات پڑھیں',
   'audit.action.release.access_changed': 'ریلیز تک رسائی رکھنے والے بدلے',
   'audit.action.release.approval_decided': 'ریلیز منظور یا مسترد کی',
+  'audit.action.release.approval_fallback_not_needed':
+    'منظوری کے منتظمین کی ضرورت نہیں رہی: اب یہ کردار کسی کے پاس ہے',
   'audit.action.release.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
   'audit.action.release.assigned': 'ریلیز کی تفویض بدلی',
   'audit.action.release.bulk_started': 'ریلیزز کی اجتماعی تبدیلی شروع کی',

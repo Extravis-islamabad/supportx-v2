@@ -326,6 +326,11 @@ def joined_in_this_save(session: AsyncSession) -> list[tuple[WorkItemApproval, s
     return list(session.info.get(JOINED, []))
 
 
+def filled_in_this_save(session: AsyncSession) -> list[tuple[WorkItemApproval, str]]:
+    """The fallback rows join_new_holders marked not needed in this transaction, with why."""
+    return list(session.info.get(FILLED, []))
+
+
 async def _boards(
     session: AsyncSession, record: WorkItem, level: rules.LevelApprovers
 ) -> list[change_boards.Reviewing]:
@@ -509,6 +514,7 @@ async def raise_or_move_on(session: AsyncSession, wtype: WorkItemType, record: W
 
 
 JOINED = "work_items.joined_approvals"  # session.info key: rows join_new_holders added
+FILLED = "work_items.filled_fallbacks"  # session.info key: fallback rows it marked not needed
 
 
 async def join_new_holders(
@@ -568,7 +574,11 @@ async def join_new_holders(
     for row in added:
         await approval_event(session, record, row, "opened")
     if plan.reason is None:
-        await _close(session, record, [r for r in admins if r.stage == level_no])
+        # Only a pending fallback row (the coordinator): one an administrator already decided
+        # stands and counts, and `admins` holds pending rows only.
+        fallback = [r for r in admins if r.stage == level_no]
+        await _close(session, record, fallback)
+        session.info.setdefault(FILLED, []).extend((row, source) for row in fallback)
         # Nobody new, but the gap is filled by people already on it (one who approved now also
         # holds the role): the level may be complete with no further decision, so its rule is
         # applied now, as a decision would, never left waiting on the withdrawn row.

@@ -290,3 +290,33 @@ async def test_qa_p5_05_someone_who_already_approved_is_not_asked_again(world: W
     # The gap is filled by someone who already approved: the level passes with no more asks.
     assert next(r for r in rows if r["approver_id"] is None)["state"] == "not_needed"
     assert (await current(world, a, waiting))["status"] != "planning_waiting_approval"
+
+
+async def test_qa_p5_05_a_fallback_an_admin_decided_stands(world: World) -> None:
+    """The coordinator: only a PENDING fallback row is withdrawn when the role is filled. One an
+    administrator already approved stands and counts; nobody joins for that slot."""
+    a = world.a
+    waiting = await _all_level_waiting(world)
+    rows = {r["approver_id"]: r for r in await approvals(world, a, waiting)}
+    assert (await decide(world, a, waiting, rows[None], a.admin)).status_code == 200
+    await _name_manager(world, waiting, a.tech_b)
+    after = {r["approver_id"]: r for r in await approvals(world, a, waiting)}
+    assert after[None]["state"] == "approved"  # the decision stands, never rewritten
+    assert str(a.tech_b) not in after  # no joiner for the slot already decided
+    assert (await current(world, a, waiting))["status"] == "planning_waiting_approval"
+    assert (await decide(world, a, waiting, after[str(a.tech_a)], a.tech_a)).status_code == 200
+    assert (await current(world, a, waiting))["status"] != "planning_waiting_approval"
+
+
+async def test_qa_p5_05_a_withdrawn_fallback_is_audited(world: World) -> None:
+    """The coordinator: the fallback made not needed is audited, with the role change as why."""
+    a = world.a
+    waiting = await _all_level_waiting(world)
+    await _name_manager(world, waiting, a.tech_b)
+    found = await world.sql(
+        "SELECT details->>'source' AS source FROM audit_entries WHERE tenant_id = $1 "
+        "AND action = 'release.approval_fallback_not_needed' AND object_id::text = $2",
+        a.tenant,
+        waiting["id"],
+    )
+    assert [r["source"] for r in found] == ["role_change"]

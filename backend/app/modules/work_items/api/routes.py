@@ -2782,7 +2782,10 @@ CopyFiles = Annotated[FileServices, Depends(_copy_files)]
 async def _audit_joined(
     session: AsyncSession, request: Request, wtype: WorkItemType, record_id: uuid.UUID
 ) -> None:
-    """Each person a role or owner change added to a waiting approval level, audited (QA P5-05)."""
+    """Who a role or owner change added to a waiting level, and what it withdrew (QA P5-05).
+
+    Each joiner, and each administrators' fallback row made not needed, is audited.
+    """
     if wtype.code not in {WorkItemTypeCode.CHANGE, WorkItemTypeCode.RELEASE}:
         return
     facts = RequestFacts.of(request)
@@ -2799,6 +2802,21 @@ async def _audit_joined(
                 "stage": row.record_stage,
                 "level": row.stage,
                 "source": source,  # role_change, or owner_change (lane B)
+            },
+        )
+    for row, source in stage_approvals.filled_in_this_save(session):
+        # The administrators' fallback, not needed once the role it stood in for is filled.
+        await record_audit(
+            session,
+            action_code=f"{wtype.code.value}.approval_fallback_not_needed",
+            facts=facts,
+            object_type=wtype.code.value,
+            object_id=record_id,
+            details={
+                "approval_id": str(row.id),
+                "stage": row.record_stage,
+                "level": row.stage,
+                "source": source,
             },
         )
 
