@@ -1,3 +1,6 @@
+// Every language registered, as the app does (src/AppProviders.tsx, #839): no dynamic import.
+import '@supportx/labels/locales';
+
 // SecureStore is native (Keychain / Keystore): tests use an in-memory stand-in.
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
@@ -15,11 +18,4 @@ jest.mock('expo-secure-store', () => {
       store.clear();
     },
   };
-});
-
-// Arabic and Urdu labels load on demand in the apps (REQ-PRT-023, #839); tests switch language
-// at once, as the app does once its language is in, so every language is loaded up front here.
-beforeAll(async () => {
-  const { loadAllLocales } = await import('@supportx/labels');
-  await loadAllLocales();
 });

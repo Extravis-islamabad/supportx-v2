@@ -13,6 +13,7 @@ export {
   label,
   loadAllLocales,
   loadLocale,
+  registerLocale,
   LOCALES,
   stripIsolates,
   type LabelInput,

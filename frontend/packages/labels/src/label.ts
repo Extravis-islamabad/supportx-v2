@@ -84,6 +84,19 @@ const LOADERS: Record<Exclude<Locale, 'en'>, () => Promise<Dictionary>> = {
   ur: () => import('./resources/ur').then((m) => m.ur),
 };
 
+/**
+ * Register a language's labels now, without loading anything (the mobile app bundles every
+ * language: `@supportx/labels/locales`). Every instance, made before or after, gets them.
+ */
+export function registerLocale(locale: Exclude<Locale, 'en'>, dictionary: Dictionary): void {
+  ready.set(locale, dictionary);
+  for (const ref of instances) {
+    const instance = ref.deref();
+    if (instance === undefined) instances.delete(ref);
+    else instance.addResourceBundle(locale, 'translation', dictionary, true, true);
+  }
+}
+
 /** Whether `locale`'s labels are here (English always is). */
 export function isLocaleLoaded(locale: Locale): boolean {
   return locale === 'en' || ready.has(locale);
@@ -100,12 +113,7 @@ export function loadLocale(locale: Locale): Promise<boolean> {
   if (running !== undefined) return running;
   const attempt = LOADERS[locale]()
     .then((dictionary) => {
-      ready.set(locale, dictionary);
-      for (const ref of instances) {
-        const instance = ref.deref();
-        if (instance === undefined) instances.delete(ref);
-        else instance.addResourceBundle(locale, 'translation', dictionary, true, true);
-      }
+      registerLocale(locale, dictionary);
       return true;
     })
     .catch(() => false)

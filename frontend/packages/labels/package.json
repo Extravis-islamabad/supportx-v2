@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Label dictionary (en, ar, ur) on i18next + react-i18next, humanize() fallback (architecture.md §9.5, D-013).",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./locales": "./src/locales.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
