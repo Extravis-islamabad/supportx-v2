@@ -575,6 +575,13 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            // REQ-CHG-015: a change's custom fields and their rules by stage.
+            path: 'change-fields/:section?',
+            lazy: async () => ({
+              Component: (await import('./pages/admin/changes/ChangeFieldsPage')).ChangeFieldsPage,
+            }),
+          },
+          {
             // The change screens' S4: change advisory boards (template E).
             path: 'change-boards',
             lazy: async () => ({

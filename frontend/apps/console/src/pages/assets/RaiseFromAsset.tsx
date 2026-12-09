@@ -74,7 +74,7 @@ export function RaiseDialog({
     <Modal
       open
       title={title}
-      okText={t('assets.raise.open_form')}
+      okText={t('raise.open_form')}
       okButtonProps={{ disabled: chosen === undefined, 'data-testid': `${testPrefix}-raise-ok` }}
       cancelText={t('actions.cancel')}
       onCancel={onClose}
@@ -87,7 +87,7 @@ export function RaiseDialog({
     >
       <Form layout="vertical">
         <Form.Item
-          label={t(kind === 'service_request' ? 'assets.raise.item' : 'assets.raise.template')}
+          label={t(kind === 'service_request' ? 'raise.item' : 'raise.template')}
           htmlFor={id}
           extra={hint}
         >
@@ -123,7 +123,7 @@ function Choice({
       onChange={onChange}
       options={options}
       loading={loading}
-      notFoundContent={t('assets.raise.none')}
+      notFoundContent={t('raise.none')}
       data-testid={id}
     />
   );

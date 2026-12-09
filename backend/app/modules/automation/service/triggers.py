@@ -20,7 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import SESSION_TENANT_KEY
-from app.core.errors import AppError, Conflict, PermissionDenied
+from app.core.errors import AppError, Conflict, NotFound, PermissionDenied
 from app.modules import licensing
 from app.modules.automation.domain import field_refs
 from app.modules.automation.domain.field_refs import sealed_problems, sealed_untouched
@@ -75,8 +75,29 @@ from app.modules.automation.service.registry import record_type as registered
 from app.modules.identity_access import Subject
 from app.shared.db.repository import Repository
 from app.shared.events import EventEnvelope, record_event
+from app.shared.history import Source
+from app.shared.history.config import (
+    ConfigHistory,
+    config_history,
+    find,
+    record_config,
+    record_order,
+    restorable,
+    restoring,
+)
 from app.shared.ids import new_id
 
+RECORD_TYPE = "automation_trigger"  # its configuration history (REQ-RUL-026)
+RESTORABLE = (
+    "name",
+    "description",
+    "events",
+    "site_id",
+    "conditions",
+    "actions",
+    "fire_on_own_change",
+    "state",
+)
 TOLD_AGAIN_AFTER = timedelta(hours=1)  # a loop stop is told once per record per hour
 # REQ-RUL-027: this many failed runs of one trigger within the window tell its admins, at most
 # once an hour per trigger. Constants in R1; tenant settings later (the coordinator, 12-06).
@@ -281,8 +302,22 @@ def _author_problems(
     )
 
 
+def snapshot(trigger: AutomationTrigger) -> dict[str, Any]:
+    """The trigger as one version of its history (JSON)."""
+    return {
+        "name": trigger.name,
+        "description": trigger.description,
+        "events": list(trigger.events),
+        "site_id": str(trigger.site_id) if trigger.site_id else None,
+        "conditions": trigger.conditions,
+        "actions": trigger.actions,
+        "fire_on_own_change": trigger.fire_on_own_change,
+        "state": trigger.state,
+    }
+
+
 async def create_trigger(
-    session: AsyncSession, values: Mapping[str, Any], *, author: Subject
+    session: AsyncSession, values: Mapping[str, Any], *, author: Subject, source: Source = "api"
 ) -> AutomationTrigger:
     """A new trigger, last in its type's order; a draft unless switched on deliberately.
 
@@ -304,21 +339,32 @@ async def create_trigger(
             owner_id=context.user_id,
         )
     )
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=trigger.id,
+        version=trigger.version,
+        before=None,
+        after=snapshot(trigger),
+        source=source,
+    )
     await _changed(session, trigger, "created")
     return trigger
 
 
-async def update_trigger(
+async def update_trigger(  # noqa: PLR0913 - the trigger, its values and the save's parts
     session: AsyncSession,
     trigger_id: uuid.UUID,
     values: Mapping[str, Any],
     *,
     expected_version: int,
     author: Subject,
+    source: Source = "api",
 ) -> AutomationTrigger:
     """Change a trigger (If-Match). Its record type never changes, and decides the area."""
     current = await TriggerRepository(session).get(trigger_id)
     require_area(author, current.record_type)
+    before = snapshot(current)
     merged = {
         "record_type": current.record_type,
         "name": current.name,
@@ -340,17 +386,78 @@ async def update_trigger(
     trigger = await TriggerRepository(session).update(
         trigger_id, expected_version=expected_version, changes=cleaned
     )
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=trigger.id,
+        version=trigger.version,
+        before=before,
+        after=snapshot(trigger),
+        source=source,
+    )
     await _changed(session, trigger, "updated")
     return trigger
+
+
+async def trigger_versions(
+    session: AsyncSession, trigger_id: uuid.UUID, *, reader: Subject
+) -> tuple[AutomationTrigger, ConfigHistory]:
+    """The trigger and its versions (newest first); its area's managers only."""
+    trigger = await TriggerRepository(session).get(trigger_id)
+    require_area(reader, trigger.record_type)
+    history = await config_history(
+        session, RECORD_TYPE, trigger_id, current=snapshot(trigger), current_version=trigger.version
+    )
+    return trigger, history
+
+
+async def restore_trigger(  # noqa: PLR0913 - the trigger, the version and the save's parts
+    session: AsyncSession,
+    trigger_id: uuid.UUID,
+    version: int,
+    *,
+    expected_version: int,
+    author: Subject,
+    source: Source = "api",
+) -> AutomationTrigger:
+    """Bring back an earlier version through the normal change (REQ-RUL-026 AC2)."""
+    _, history = await trigger_versions(session, trigger_id, reader=author)
+    found = find(history, version)
+    if found is None:
+        raise NotFound(code="config_version_not_found", params={"version": version})
+    content = restorable(found)
+    values = {k: content[k] for k in RESTORABLE if k in content}
+    if values.get("site_id") is not None:
+        values["site_id"] = uuid.UUID(str(values["site_id"]))
+    with restoring(session, version):
+        return await update_trigger(
+            session,
+            trigger_id,
+            values,
+            expected_version=expected_version,
+            author=author,
+            source=source,
+        )
 
 
 async def delete_trigger(
     session: AsyncSession, trigger_id: uuid.UUID, *, expected_version: int, actor: Subject
 ) -> None:
     """Remove a trigger (kept for the history and log entries that name it); area: stored type."""
-    require_area(actor, (await TriggerRepository(session).get(trigger_id)).record_type)
+    current = await TriggerRepository(session).get(trigger_id)
+    require_area(actor, current.record_type)
+    before = snapshot(current)
     trigger = await TriggerRepository(session).soft_delete(
         trigger_id, expected_version=expected_version
+    )
+    await record_config(
+        session,
+        record_type=RECORD_TYPE,
+        record_id=trigger.id,
+        version=trigger.version,
+        before=before,
+        after=None,
+        source="api",
     )
     await _changed(session, trigger, "deleted")
 
@@ -367,9 +474,20 @@ async def reorder_triggers(
         raise Conflict(code="order_out_of_date")
     by_id = {t.id: t for t in triggers}
     for position, trigger_id in enumerate(trigger_ids, start=1):
-        if by_id[trigger_id].position != position:
-            by_id[trigger_id].position = position
-            by_id[trigger_id].version += 1
+        moved = by_id[trigger_id]
+        if moved.position != position:
+            old = moved.position
+            moved.position = position
+            moved.version += 1
+            # Keeps the trigger's versions contiguous for its history (REQ-RUL-026).
+            await record_order(
+                session,
+                record_type=RECORD_TYPE,
+                record_id=trigger_id,
+                version=moved.version,
+                old=old,
+                new=position,
+            )
     await session.flush()
     context = session.info[SESSION_TENANT_KEY]
     await record_event(

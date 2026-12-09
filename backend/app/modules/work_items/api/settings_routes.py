@@ -296,6 +296,8 @@ class StageFieldRuleIO(BaseModel):
     shown: bool = True
     required: bool = False
     read_only: bool = False
+    # REQ-CHG-015 AC2: read-only in this stage and every later one ("after CAB review").
+    read_only_from: bool = False
 
 
 class TemplateTaskIO(BaseModel):

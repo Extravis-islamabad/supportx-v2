@@ -57,6 +57,9 @@ from app.modules.automation import (
     transition_refusal,
     transition_settings,
 )
+from app.modules.automation import (
+    may_manage as may_manage_automation,
+)
 from app.modules.identity_access import (
     AccessRule,
     Placement,
@@ -710,7 +713,10 @@ async def _view(  # noqa: C901, PLR0912 - one state per action and operation, fl
         conversation_count=int(entries or 0),
         hidden=unseen.hidden,
         masked=unseen.masked,
-        read_only=field_rules.read_only(subject.field_access, wtype.code.value),
+        # Role rules (ADR-047) and the template's stage rules (REQ-CHG-015 AC2), so the UI
+        # disables what the server would refuse.
+        read_only=field_rules.read_only(subject.field_access, wtype.code.value)
+        | await stage_service.read_only_fields(session, record),
         analysis_changes=analysis,
         review_required=closing.review_required(cat, record),
         custom=shown.values,
@@ -4271,6 +4277,26 @@ async def _stage_access_refused(
     return None
 
 
+async def _stages_closing(session: AsyncSession, record: WorkItem, move: Move) -> list[str]:
+    """The stages whose "required to leave" fields this move must find filled in.
+
+    The stages the move leaves, and (REQ-CHG-015 AC1) the current stage when the move asks for
+    its approval: the approval's outcome leaves the stage by itself, decided by an approver who
+    cannot fill the fields, so they are asked for when the record is sent for approval.
+    """
+    # Imported here: stage_approvals imports change_boards, which imports this module.
+    from app.modules.work_items.service import stage_approvals  # noqa: PLC0415 - see above
+
+    current = str(record.stage)
+    closing = stages_left(move, current)
+    if not move.entered and current not in closing:
+        wtype = TYPES[WorkItemTypeCode(record.type)]
+        settings = await stage_approvals.settings_of(session, wtype, record, current)
+        if settings is not None and move.target.code == settings.raised_by:
+            closing.append(current)
+    return closing
+
+
 async def _move_missing(
     session: AsyncSession, record: WorkItem, move: Move
 ) -> list[tuple[str, str]]:
@@ -4281,7 +4307,7 @@ async def _move_missing(
     dialog asks for exactly these.
     """
     rules = await stage_service.template_rules(session, record)
-    leaving = required_to_leave(rules, stages_left(move, str(record.stage)))
+    leaving = required_to_leave(rules, await _stages_closing(session, record, move))
     asked = [
         *move.transition.required_fields,
         *(n for n in leaving if n not in move.transition.required_fields),
@@ -7458,3 +7484,49 @@ async def answers_completed(  # noqa: PLR0913 - the request, its answers and the
         session, updated, item, source=source, holders=holders, wtype=SERVICE_REQUEST
     )
     return updated
+
+
+# --- explain and test an assignment (REQ-ASG-015) ----------------------------------------------
+
+TEST_INPUTS = frozenset({*RULE_INPUTS, "priority", "group_id", "technician_id"})
+
+
+async def test_assignment(
+    session: AsyncSession,
+    subject: Subject,
+    wtype: WorkItemType,
+    values: Mapping[str, Any],
+    *,
+    holders: PermissionHolders,
+) -> automation.AutomationTest:
+    """What creating a record with these values would route and assign (AC2); nothing saved.
+
+    For automation admins (`automation.manage` or the type's area right). The sample's fields
+    are the ones rules and routing read; the same `automate` steps run through the live
+    functions, with no record, history, turn, event or log row written.
+    """
+    if not may_manage_automation(subject, wtype.code.value):
+        raise PermissionDenied(code="permission_denied", params={})
+    unknown = [n for n in values if n not in TEST_INPUTS and not n.startswith("custom.")]
+    if unknown:
+        raise field_errors([(f"values.{n}", "assignment_test_field_unknown") for n in unknown])
+    cat = await config.load(session, wtype)
+    initial = _initial(cat, {})
+    requester = values.get("requester_id")
+    entered = {
+        **{name: _json(values.get(name)) for name in RULE_INPUTS},
+        **{n: v for n, v in values.items() if n.startswith("custom.")},
+        "group_id": _json(values.get("group_id")),
+        "technician_id": _json(values.get("technician_id")),
+        "priority": values.get("priority"),
+        "status": initial,
+        "status_category": cat.lifecycle.category(initial),
+        **(
+            await automation.requester_facts(session, uuid.UUID(str(requester)))
+            if requester
+            else {}
+        ),
+    }
+    return await automation.test_automation(
+        session, wtype, entered, eligible=lambda: _eligible(session, subject, wtype, holders)
+    )

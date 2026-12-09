@@ -64,6 +64,7 @@ import { useActionReason } from '../incidents/actionReason';
 import { AssignDialog } from '../incidents/assign';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 import { ChangeImpactPanel, RecordCis } from '../incidents/RecordCis';
+import { useAccessCheck } from '../access/AccessCheck';
 
 // The guided analysis steps in order (REQ-PRB-025, Appendix A); closed ends them.
 const GUIDED = [
@@ -233,6 +234,8 @@ function ProblemView({
   dates: ReturnType<typeof useDateTime>;
   reload: () => Promise<unknown>;
 }) {
+  // ADM-024 (C): "Check someone's access" (roles.manage only; lane A's mount, rule 8).
+  const accessCheck = useAccessCheck('problems', item.id);
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const { can } = useAccess();
@@ -345,6 +348,7 @@ function ProblemView({
   );
   return (
     <>
+      {accessCheck.drawer}
       <ProblemCrumbs displayId={item.display_id} />
       <RecordPage
         testId="prb-record"
@@ -388,6 +392,7 @@ function ProblemView({
               copyAction,
               printAction,
               mergeAction,
+              ...(accessCheck.action === null ? [] : [accessCheck.action]),
             ]}
             max={3}
             testId="prb-actions"

@@ -261,6 +261,9 @@ export const ur: LabelResource = {
   'errors.closure_rules': 'یہ کرنے سے پہلے کچھ چیزیں درکار ہیں۔',
   'errors.command_in_flight':
     'یہ رن ایک ایسے مرحلے کا انتظار کر رہا ہے جو دوسری قسم کے مرحلے پر جائے گا۔ پہلے اسے مکمل ہونے دیں۔',
+  'errors.config_version_not_found': 'وہ نسخہ اب محفوظ نہیں ہے۔',
+  'errors.config_version_redacted':
+    'اس نسخے میں ایک خفیہ قدر تھی جو تاریخ کبھی محفوظ نہیں رکھتی، اس لیے اسے بحال نہیں کیا جا سکتا۔ اس کے بجائے موجودہ نسخہ بدلیں۔',
   'errors.conflict':
     'کسی اور نے یہ آئٹم تبدیل کر دیا۔ تازہ ترین ورژن دیکھنے کے لیے دوبارہ لوڈ کریں۔',
   'errors.console_requester_only': 'یہ اکاؤنٹ درخواست گزار پورٹل استعمال کرتا ہے، کنسول نہیں۔',
@@ -466,6 +469,7 @@ export const ur: LabelResource = {
   'errors.field.asset_type_not_consumable': 'قابلِ صرف پروڈکٹ کی قسم منتخب کریں۔',
   'errors.field.assignment_from_identity_provider':
     'یہ رسائی گروپ میپنگ سے آتی ہے۔ یہ تب بدلتی ہے جب فرد کا گروپ بدلے، یا کوئی منتظم میپنگ ہٹا دے۔',
+  'errors.field.assignment_test_field_unknown': 'یہ ایسی فیلڈ نہیں جو یہاں نئے ریکارڈ میں ہو۔',
   'errors.field.audience_principal_unknown': 'یہ سائٹ، شعبہ، گروپ، کردار یا شخص اب موجود نہیں۔',
   'errors.field.audience_rule_duplicate': 'یہ اصول پہلے ہی فہرست میں ہے۔',
   'errors.field.auto_close_needs_notifications':

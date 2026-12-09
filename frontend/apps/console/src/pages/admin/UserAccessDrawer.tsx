@@ -26,6 +26,7 @@ import {
   useLabel,
 } from '@supportx/ui';
 
+import { PersonAccessExplained } from '../access/PersonAccessExplained';
 import { useRuleChoices } from './resourceAccessChoices';
 import { RuleSummary } from './RuleSummary';
 import { roleName } from './roleName';
@@ -79,6 +80,8 @@ export function UserAccessPanel({ user }: { user: UserDetail }) {
       <UnitsSection kind="sites" userId={user.id} memberOf={access.data.site_ids} />
       <UnitsSection kind="groups" userId={user.id} memberOf={access.data.group_ids} />
       {can('roles.manage') && <RecordsSection userId={user.id} />}
+      {/* ADM-024 (C): why they hold what they hold, from the compile the API uses. */}
+      {can('roles.manage') && <PersonAccessExplained userId={user.id} />}
     </Space>
   );
 }

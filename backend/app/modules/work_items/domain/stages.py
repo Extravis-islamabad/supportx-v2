@@ -292,7 +292,7 @@ def rail(
 
 # --- rules per stage on a template (REQ-REL-013; ADR-041; 0093) ----------------------------------
 
-RULE_FLAGS = ("shown", "required", "read_only")
+RULE_FLAGS = ("shown", "required", "read_only", "read_only_from")
 
 
 @dataclass(frozen=True)
@@ -302,6 +302,9 @@ class StageFieldRule:
     shown: bool = True
     required: bool = False  # required to leave the stage (enforced by the guard, session 3)
     read_only: bool = False  # cannot be changed while the record is in the stage
+    # REQ-CHG-015 AC2: read-only in this stage and every later one on the record's path ("after
+    # CAB review" is `read_only_from` on the stage after it), so an admin does not tick each one.
+    read_only_from: bool = False
 
 
 def parse_stage_rules(
@@ -378,9 +381,23 @@ def stages_left(move: "Move", current: str) -> list[str]:
     return [current, *move.entered[:-1]]
 
 
-def read_only_in(raw: Mapping[str, Any] | None, stage: str | None) -> frozenset[str]:
-    """The fields a stored rule set makes read-only in `stage`."""
+def read_only_in(
+    raw: Mapping[str, Any] | None, stage: str | None, order: Sequence[str] = ()
+) -> frozenset[str]:
+    """The fields a stored rule set makes read-only in `stage`.
+
+    Its own `read_only` fields, and any field an earlier stage of `order` (the type's stages in
+    order) or this one marks `read_only_from` (REQ-CHG-015 AC2).
+    """
     if not raw or stage is None:
         return frozenset()
     per_field = raw.get(stage) or {}
-    return frozenset(n for n, flags in per_field.items() if (flags or {}).get("read_only"))
+    found = {n for n, flags in per_field.items() if (flags or {}).get("read_only")}
+    upto = list(order[: order.index(stage) + 1]) if stage in order else [stage]
+    for earlier in upto:
+        found |= {
+            n
+            for n, flags in (raw.get(earlier) or {}).items()
+            if (flags or {}).get("read_only_from")
+        }
+    return frozenset(found)

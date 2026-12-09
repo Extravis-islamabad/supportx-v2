@@ -1038,6 +1038,9 @@ New `automation` module (migration 0025); incidents register their rule fields (
   turns) and load balancing (weights 4/3/2/1, loads named); only Available members of the
   record's group; nobody available → stays in the queue with `automation.assignment.waiting` and
   a log entry. On create and on a move to the group.
+  - 2026-12-09 (D-204, the coordinator; #859): REQ-ASG-004 AC3's loads are shown to automation
+    admins only (`automation.manage` or the type's area right), like REQ-ASG-015's "who was
+    considered"; every other reader sees the method.
 - [x] Every automated change is a history line naming the rule, method and loads ("why" line in
   the record history); run log `GET /automation/runs` (30 days).
 - [x] A group, site, department or custom field a rule uses cannot be removed (REQ-RUL-029 AC3).
@@ -1720,6 +1723,14 @@ it with no reload (rule c). Not built yet.
   - Change bulk cancel (one reason) and move to trash (REQ-CHG-101), on the change list's bulk
     bar.
   - add_child refuses any holding loop through lane C's `release_links.holds`.
+  - **Built for R1 (2026-12-09, lane A):** REQ-CHG-015, a change's custom fields per stage.
+    - "Required to leave" is checked when the plan is sent for approval.
+    - `read_only_from` covers this stage and every later one.
+    - Stage read-only fields reach `read_only_fields`, and the server still refuses them.
+    - Admin › Change fields has the custom fields and a field-rules-by-stage grid; the change
+      page shows custom fields by stage.
+    - Post-R1: a generic template designer for changes.
+    - Log: progress-log/2026-12-09-chg-015-stage-fields-lane-a.md.
   - **Built for R1 (2026-12-09, lane A):** REQ-CHG-016 planned and actual times per stage.
     - The implementation's actual start comes from its work-start status, not from landing in
       "scheduled".
@@ -3448,7 +3459,12 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     The verdict is the API's own check, each grant is judged on the record by its own predicate,
     the stage edit rule is named, and fields are named only when the asker may see them (no
     record value). See docs/progress-log/2026-12-08-adm-024-b-record-access-lane-c.md.
-  - **Open:** (C) the console page (lane C).
+  - (C), lane C (branch `feat/adm-024-c-console`; no backend; reviews lane A for the record
+    mounts, lane B for the identity screens): the person drawer's Access tab gains "Why they
+    hold this", and every work item record gets "Check someone's access" (More actions; a plain
+    button on changes and releases), both for `roles.manage` only. Names and field labels only,
+    never a value; right to left. See
+    docs/progress-log/2026-12-09-adm-024-c-console-lane-c.md.
 - [ ] **Before the first bank goes live: an external penetration test (D-211; the product owner
   arranges it; its budget goes to the CEO for approval).** The security standard is OWASP ASVS Level 2 (REQ-SEC-046); the test is by an
   outside firm before the first go-live and yearly after. Its findings go here as work items until
@@ -3647,6 +3663,18 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     from the same live data, mirrored in RTL, axe clean (e2e `lifecycle-map.spec.ts`).
   - Post-R1 (coordinator, 2026-12-08): editing moves on the diagram; the table stays the place
     to edit, and the keyboard and screen-reader path.
+- [~] **REQ-RUL-026 S1, configuration history and restore (#863; 2026-12-09; no migration).**
+  - Kinds: business rules, triggers, routing rules, notification rules and SLA policies.
+  - What it does: versions, a version against today in words, and restore (If-Match, a
+    confirmation listing what changes, audited `<kind>.restored`, through each kind's own save).
+  - The shared helper is `app/shared/history/config.py`; lane B reviewed it.
+  - Log: progress-log/2026-12-09-rul-026-config-history-lane-a.md.
+  - Post-R1 (REQ-RUL-026, the coordinator):
+    - workflow and life-cycle draft history, diff and restore into the draft;
+    - workflows, webhooks and connections join only after registering their secret paths;
+    - actions, targets and levels shown in words in the diff (R1 shows a count).
+  - Post-R1 (test setup owner): the whole admin vitest run times out in a few files, different ones
+    each run (likely load); each passes alone (coordinator, 2026-12-09).
 
 ### [x] WP-048b — Visual workflows: designer and durable runtime (lane C; ADR-043; sessions 1-5 built, #233, #374, #379)
 

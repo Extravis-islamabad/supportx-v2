@@ -58,6 +58,7 @@ import { LevelsEditor } from './LevelsEditor';
 import { PolicyTestButton } from './PolicyTestDrawer';
 import { ReapplyCard } from './ReapplyCard';
 import { calendarNameOf, policyName } from './names';
+import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
 
 type Translate = ReturnType<typeof useLabel>;
 type Kind = SlaTargetRow['kind'];
@@ -353,6 +354,7 @@ function PolicyEditor({
   onClose: () => void;
 }) {
   const t = useLabel();
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
   const { message } = App.useApp();
   const { create, update } = useSlaPolicyChange(recordType);
   const calendars = useSlaCalendars();
@@ -468,17 +470,29 @@ function PolicyEditor({
         title={row === undefined ? t('sla.policies.add') : t('sla.policies.edit')}
         data-testid="sla-policy-editor"
         extra={
-          <Button
-            type="primary"
-            loading={create.isPending || update.isPending}
-            disabled={filterBad}
-            onClick={() => {
-              form.submit();
-            }}
-            data-testid="sla-policy-save"
-          >
-            {t('actions.save')}
-          </Button>
+          <Space>
+            {row !== undefined && (
+              <Button
+                onClick={() => {
+                  setHistoryOf(row.id);
+                }}
+                data-testid="sla-policy-history"
+              >
+                {t('config_history.open')}
+              </Button>
+            )}
+            <Button
+              type="primary"
+              loading={create.isPending || update.isPending}
+              disabled={filterBad}
+              onClick={() => {
+                form.submit();
+              }}
+              data-testid="sla-policy-save"
+            >
+              {t('actions.save')}
+            </Button>
+          </Space>
         }
       >
         {stale && (
@@ -671,6 +685,15 @@ function PolicyEditor({
           </Form.Item>
         </Form>
         {row !== undefined && <ReapplyCard recordType={recordType} policyId={row.id} />}
+        <ConfigHistoryDrawer
+          kind="sla_policy"
+          id={historyOf}
+          title={row?.name ?? ''}
+          currentVersion={latest?.version ?? row?.version ?? 0}
+          onClose={() => {
+            setHistoryOf(null);
+          }}
+        />
       </Drawer>
       <ConflictDialog
         open={conflict !== undefined}
