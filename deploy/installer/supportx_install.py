@@ -386,24 +386,31 @@ def _sigtool_report(name: str, output: str) -> SignatureFile | None:
     )
 
 
-def load_signatures(
-    folder: Path, namespace: str, kubectl: str = "kubectl", run: Run | None = None
-) -> tuple[list[SignatureFile], list[str]]:
-    """Check each database with ClamAV's own signature check in the ClamAV pod, then load them.
+def _ready_pod(run: Run, kubectl: str, namespace: str) -> str | None:
+    """The first Ready ClamAV pod, or None."""
+    template = (
+        '{range .items[*]}{.metadata.name}{" "}'
+        '{.status.conditions[?(@.type=="Ready")].status}{"\\n"}{end}'
+    )
+    command = [kubectl, "-n", namespace, "get", "pods", "-l", CLAMAV_SELECTOR, "-o",
+               f"jsonpath={template}"]  # fmt: skip
+    code, output = run(command)
+    if code != 0:
+        return None
+    for line in output.splitlines():
+        name, _, ready = line.strip().partition(" ")
+        if name and ready.strip() == "True":
+            return name
+    return None
 
-    Returns what was loaded, or the problems (and loads nothing) when any file is refused.
-    """
-    run = run or _runner()
-    files, problems = _signature_files(folder)
-    if problems:
-        return [], problems
-    code, pod = run([kubectl, "-n", namespace, "get", "pods", "-l", CLAMAV_SELECTOR,
-                     "-o", "jsonpath={.items[0].metadata.name}"])  # fmt: skip
-    pod = pod.strip()
-    if code != 0 or not pod or "\n" in pod:
-        return [], [f"no ClamAV pod in namespace {namespace} (is clamav.enabled on?)"]
+
+def _copy_and_check(
+    run: Run, kubectl: str, namespace: str, pod: str, files: list[Path]
+) -> tuple[list[tuple[str, SignatureFile]], list[str]]:
+    """Each file copied beside the live ones and checked there by sigtool; what's wrong."""
     exec_ = [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--"]
     checked: list[tuple[str, SignatureFile]] = []
+    problems: list[str] = []
     for file in files:
         incoming = f"{CLAMAV_DIR}/.incoming-{file.name}"
         code, output = run([kubectl, "-n", namespace, "cp", str(file), f"{pod}:{incoming}",
@@ -416,15 +423,81 @@ def load_signatures(
         if report is None:
             problems.append(f"refused: {file.name}: ClamAV's signature check failed")
         checked.append((incoming, report or SignatureFile(file.name, "?", "?")))
+    return checked, problems
+
+
+def _swap(run: Run, exec_: list[str], checked: list[tuple[str, SignatureFile]]) -> list[str]:
+    """Move the checked files in; a move failing halfway puts the previous set back."""
+    for _, report in checked:
+        final = f"{CLAMAV_DIR}/{report.name}"
+        run([*exec_, "sh", "-c", f'[ ! -e "{final}" ] || cp -p "{final}" "{final}.previous"'])
+    moved: list[str] = []
+    for incoming, report in checked:
+        final = f"{CLAMAV_DIR}/{report.name}"
+        code, output = run([*exec_, "mv", "-f", incoming, final])
+        if code != 0:
+            for done in moved:  # back to the previous set, never a mix
+                restore = (
+                    f'if [ -e "{done}.previous" ]; then mv -f "{done}.previous" "{done}"; '
+                    f'else rm -f "{done}"; fi'
+                )
+                run([*exec_, "sh", "-c", restore])
+            for left, _ in checked:
+                run([*exec_, "rm", "-f", left])
+            return [
+                f"{report.name}: could not put in place ({output.strip()})",
+                "the previous signatures were put back",
+            ]
+        moved.append(final)
+    for _, report in checked:
+        run([*exec_, "rm", "-f", f"{CLAMAV_DIR}/{report.name}.previous"])
+    return []
+
+
+def load_signatures(
+    folder: Path, namespace: str, kubectl: str = "kubectl", run: Run | None = None
+) -> tuple[list[SignatureFile], list[str]]:
+    """Check each database with ClamAV's own signature check in the ClamAV pod, then load them.
+
+    Lane B's review: a Ready pod only; `kubectl cp` needs tar in the image (checked first); the
+    files go to the signatures volume (`/var/lib/clamav`, the StatefulSet's PVC, so they survive
+    a restart); every file is verified before any is moved, and a move failing halfway puts the
+    previous files back, so clamd never runs on a mixed set. Returns what was loaded, or the
+    problems (and loads nothing).
+    """
+    run = run or _runner()
+    files, problems = _signature_files(folder)
+    if problems:
+        return [], problems
+    pod = _ready_pod(run, kubectl, namespace)
+    if pod is None:
+        return [], [f"no Ready ClamAV pod in namespace {namespace} (is clamav.enabled on?)"]
+    exec_ = [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--"]
+    if run([*exec_, "tar", "--version"])[0] != 0:
+        return [], ["the ClamAV image has no tar, which kubectl cp needs: nothing was copied"]
+    checked, problems = _copy_and_check(run, kubectl, namespace, pod, files)
     if problems:
         for incoming, _ in checked:
             run([*exec_, "rm", "-f", incoming])
         return [], problems
-    for incoming, report in checked:
-        code, output = run([*exec_, "mv", "-f", incoming, f"{CLAMAV_DIR}/{report.name}"])
-        if code != 0:
-            problems.append(f"{report.name}: could not put in place ({output.strip()})")
+    problems = _swap(run, exec_, checked)
     return ([] if problems else [r for _, r in checked]), problems
+
+
+def reload_clamd(namespace: str, kubectl: str = "kubectl", run: Run | None = None) -> str:
+    """Ask clamd to load the new databases now (otherwise its SelfCheck does within 10 minutes)."""
+    run = run or _runner()
+    later = "it picks the files up within 10 minutes (SelfCheck)"
+    pod = _ready_pod(run, kubectl, namespace)
+    if pod is None:
+        return f"clamd: no Ready pod to reload; {later}"
+    reload = ["clamdscan", "--config-file=/etc/clamav-sx/clamd.conf", "--reload"]
+    code, output = run(
+        [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--", *reload]
+    )
+    if code == 0:
+        return "clamd: reloaded"
+    return f"clamd: reload not confirmed ({output.strip()}); {later}"
 
 
 def _keys(given: Sequence[str] | None) -> list[Path]:
@@ -460,6 +533,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             sys.stdout.write(f"{issue}\n")
         for item in loaded:
             sys.stdout.write(f"loaded: {item.name} version {item.version}, built {item.built}\n")
+        if loaded:
+            sys.stdout.write(reload_clamd(args.namespace, args.kubectl) + "\n")
         return 1 if problems else 0
     report = verify(args.bundle, _keys(args.key), args.cosign)
     if args.json:

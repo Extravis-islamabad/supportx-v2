@@ -21,24 +21,46 @@ Verification OK.
 
 
 class FakeKubectl:
-    """Answers like kubectl for the ClamAV pod; `bad` names files sigtool refuses."""
+    """Answers like kubectl for the ClamAV pod.
 
-    def __init__(self, bad: frozenset[str] = frozenset(), pod: str = "sx-clamav-0") -> None:
-        self.bad = bad
-        self.pod = pod
+    `bad`: files sigtool refuses; `ready`: the pod's Ready status; `tar`: whether the image has
+    tar; `fail_mv`: the file whose move fails; `reload_ok`: whether clamdscan --reload works.
+    """
+
+    def __init__(
+        self,
+        bad: frozenset[str] = frozenset(),
+        *,
+        pod: str = "sx-clamav-0",
+        ready: str = "True",
+        tar: bool = True,
+        fail_mv: str | None = None,
+        reload_ok: bool = True,
+    ) -> None:
+        self.bad, self.pod, self.ready, self.tar = bad, pod, ready, tar
+        self.fail_mv, self.reload_ok = fail_mv, reload_ok
         self.calls: list[list[str]] = []
 
     def __call__(self, command: Sequence[str]) -> tuple[int, str]:
         self.calls.append(list(command))
         if "get" in command:
-            return 0, self.pod
+            return 0, f"{self.pod} {self.ready}\n" if self.pod else ""
+        if "tar" in command:
+            return (0, "tar 1.35") if self.tar else (127, "tar: not found")
         if "sigtool" in command:
             name = command[-1].rsplit(".incoming-", 1)[-1]
             return (1, "ERROR: Verification failed\n") if name in self.bad else (0, OK)
+        if "mv" in command and self.fail_mv and command[-1].endswith("/" + self.fail_mv):
+            return 1, "mv: No space left on device"
+        if "--reload" in command:
+            return (0, "RELOADING") if self.reload_ok else (2, "connection refused")
         return 0, ""
 
     def moved(self) -> list[str]:
         return [c[-1] for c in self.calls if "mv" in c]
+
+    def shell(self) -> list[str]:
+        return [c[-1] for c in self.calls if "sh" in c]
 
 
 def _databases(
@@ -100,7 +122,49 @@ def test_no_clamav_pod_is_said(tmp_path: Path) -> None:
         _databases(tmp_path / "s"), "supportx", run=FakeKubectl(pod="")
     )
     assert loaded == []
-    assert problems == ["no ClamAV pod in namespace supportx (is clamav.enabled on?)"]
+    assert problems == ["no Ready ClamAV pod in namespace supportx (is clamav.enabled on?)"]
+    _, problems = si.load_signatures(
+        _databases(tmp_path / "s"), "supportx", run=FakeKubectl(ready="False")
+    )
+    assert problems == ["no Ready ClamAV pod in namespace supportx (is clamav.enabled on?)"]
+
+
+def test_no_tar_in_the_image_copies_nothing(tmp_path: Path) -> None:
+    kubectl = FakeKubectl(tar=False)
+    loaded, problems = si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
+    assert loaded == []
+    assert problems == ["the ClamAV image has no tar, which kubectl cp needs: nothing was copied"]
+    assert not [c for c in kubectl.calls if "cp" in c]
+
+
+def test_files_land_on_the_signatures_volume(tmp_path: Path) -> None:
+    kubectl = FakeKubectl()
+    si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
+    copied = [c[5] for c in kubectl.calls if c[3] == "cp"]
+    assert all(target.startswith("sx-clamav-0:/var/lib/clamav/.incoming-") for target in copied)
+    assert si.CLAMAV_DIR == "/var/lib/clamav"  # the StatefulSet's PVC (clamav.yaml)
+
+
+def test_a_move_failing_halfway_puts_the_previous_set_back(tmp_path: Path) -> None:
+    kubectl = FakeKubectl(fail_mv="daily.cvd")
+    loaded, problems = si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
+    assert loaded == []
+    assert problems == [
+        "daily.cvd: could not put in place (mv: No space left on device)",
+        "the previous signatures were put back",
+    ]
+    restored = [c for c in kubectl.shell() if 'previous" "' in c or '.previous"; then mv' in c]
+    assert len(restored) == 1  # main.cvd, the one moved before the failure
+    assert f"{si.CLAMAV_DIR}/main.cvd" in restored[0]
+    removed = [c[-1] for c in kubectl.calls if "rm" in c]
+    assert f"{si.CLAMAV_DIR}/.incoming-bytecode.cvd" in removed
+
+
+def test_clamd_is_told_to_reload_and_says_so() -> None:
+    assert si.reload_clamd("supportx", run=FakeKubectl()) == "clamd: reloaded"
+    said = si.reload_clamd("supportx", run=FakeKubectl(reload_ok=False))
+    assert said.startswith("clamd: reload not confirmed (connection refused)")
+    assert "SelfCheck" in said
 
 
 @pytest.mark.parametrize("output", ["Verification failed", "File: x\nBuild time: y\n", ""])

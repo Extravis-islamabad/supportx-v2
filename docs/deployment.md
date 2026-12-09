@@ -825,10 +825,16 @@ supportx-install signatures --dir /media/clamav-signatures [--namespace supportx
 - **Why the signature is the integrity check:** files you fetched have no checksum of ours to
   pin, so ClamAV's signature is the only check. A file that isn't signed by Cisco Talos, or was
   altered, is refused.
+- **Where they go:** a Ready ClamAV pod is needed, and its image's `tar` (which `kubectl cp`
+  uses). The files go to the signatures volume (`/var/lib/clamav`, the StatefulSet's PVC), so
+  they survive a restart.
 - **All or nothing:** every file is checked before any is put in place, so one refused file
-  loads none.
+  loads none. If moving them in fails halfway, the previous files are put back, so clamd never
+  runs on a mix.
 - **What you see:** `main` and `daily` are required, `bytecode` is optional. The command prints
-  each loaded database's version and build time. clamd picks them up within 10 minutes.
+  each loaded database's version and build time, then asks clamd to reload (`clamdscan
+  --reload`) and says whether it did. If not, clamd's own SelfCheck picks them up within 10
+  minutes.
 
 **Refresh at least weekly.** An offline installation gets new signatures only this way, or from a
 private mirror if you run one (`clamav.privateMirror`). The readiness check warns once the
