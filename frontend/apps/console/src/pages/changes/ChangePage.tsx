@@ -54,6 +54,7 @@ import { DetailsPart, PlanPart, RiskPart, RolesPart, SchedulePart } from './Chan
 import { EMERGENCY_PATH, riskTone } from './labels';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 import { ChangeImpactPanel, RecordCis } from '../incidents/RecordCis';
+import { useAccessCheck } from '../access/AccessCheck';
 
 const NO_TYPING: Typing = {};
 
@@ -92,6 +93,8 @@ export function ChangePage() {
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const { id = '' } = useParams();
+  // ADM-024 (C): "Check someone's access" (roles.manage only; lane A's mount, rule 8).
+  const accessCheck = useAccessCheck('changes', id);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
@@ -258,6 +261,8 @@ export function ChangePage() {
       >
         {t('changes.pack.open')}
       </Button>
+      {accessCheck.button}
+      {accessCheck.drawer}
     </Flex>
   );
   // The tabs this person sees; an address naming one they don't (a tab gated on a permission)

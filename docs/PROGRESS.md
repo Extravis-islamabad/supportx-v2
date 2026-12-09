@@ -3448,7 +3448,12 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     The verdict is the API's own check, each grant is judged on the record by its own predicate,
     the stage edit rule is named, and fields are named only when the asker may see them (no
     record value). See docs/progress-log/2026-12-08-adm-024-b-record-access-lane-c.md.
-  - **Open:** (C) the console page (lane C).
+  - (C), lane C (branch `feat/adm-024-c-console`; no backend; reviews lane A for the record
+    mounts, lane B for the identity screens): the person drawer's Access tab gains "Why they
+    hold this", and every work item record gets "Check someone's access" (More actions; a plain
+    button on changes and releases), both for `roles.manage` only. Names and field labels only,
+    never a value; right to left. See
+    docs/progress-log/2026-12-09-adm-024-c-console-lane-c.md.
 - [ ] **Before the first bank goes live: an external penetration test (D-211; the product owner
   arranges it; its budget goes to the CEO for approval).** The security standard is OWASP ASVS Level 2 (REQ-SEC-046); the test is by an
   outside firm before the first go-live and yearly after. Its findings go here as work items until

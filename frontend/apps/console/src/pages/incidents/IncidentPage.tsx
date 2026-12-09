@@ -137,6 +137,7 @@ import { RecordAssets } from './RecordAssets';
 import { CancellationAsk } from './CancellationAsk';
 import { shownName, useHiddenPersonLabel } from '../../maskedPeople';
 import { RecordCis } from './RecordCis';
+import { useAccessCheck } from '../access/AccessCheck';
 
 const IMPACTS = ['one_person', 'team', 'department_or_site', 'organisation'] as const;
 const URGENCIES = ['low', 'medium', 'high', 'critical'] as const;
@@ -181,6 +182,8 @@ export function IncidentPage() {
 }
 
 function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promise<unknown> }) {
+  // ADM-024 (C): "Check someone's access" (roles.manage only; lane A's mount, rule 8).
+  const accessCheck = useAccessCheck('incidents', item.id);
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const dates = useDateTime();
@@ -609,6 +612,7 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
           },
         }
       : null,
+    accessCheck.action,
     deleteOp !== undefined && deleteOp.reason !== 'no_permission'
       ? {
           key: 'delete',
@@ -663,6 +667,7 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
 
   return (
     <KnowledgeSlotContext.Provider value={knowledgeSlot}>
+      {accessCheck.drawer}
       <RecordPage
         testId="inc-record"
         header={
