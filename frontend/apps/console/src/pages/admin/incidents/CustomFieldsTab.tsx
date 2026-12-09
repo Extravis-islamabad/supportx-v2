@@ -293,7 +293,10 @@ export function CustomFieldsTab({
       data-testid="settings-custom-fields"
     >
       <Typography.Paragraph type="secondary">
-        {scope === undefined ? t('custom_fields.help') : t('cmdb.fields.help')}
+        {scope === undefined
+          ? // The record type's own word (QA P5-07: the change fields said "incidents").
+            t('custom_fields.help', { context: entity === 'change' ? 'change' : undefined })
+          : t('cmdb.fields.help')}
       </Typography.Paragraph>
       {editing === null && <Problems problems={errors.map((e) => e.text)} testId="cf-problems" />}
       <Table
@@ -817,7 +820,9 @@ function CustomFieldEditor({
             {t('custom_fields.always_required')}
           </Checkbox>
           <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-            {t('custom_fields.required_help')}
+            {t('custom_fields.required_help', {
+              context: entity === 'change' ? 'change' : undefined,
+            })}
           </Typography.Paragraph>
           {errors.some((e) => e.field === 'validation') && (
             <Typography.Paragraph type="danger" role="alert" style={{ margin: 0 }}>

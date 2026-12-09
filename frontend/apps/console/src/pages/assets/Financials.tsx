@@ -43,7 +43,7 @@ import {
   WriteButton,
 } from '@supportx/ui';
 
-import { totalShown, useMoney } from './money';
+import { NO_AMOUNT, totalShown, useMoney } from './money';
 import { problemText } from './problemText';
 
 // No disposal kind: the disposal record carries the disposal cost (counted once).
@@ -323,6 +323,9 @@ export function AssetFinancialsTab({ asset, manage }: { asset: AssetRecord; mana
   const [editing, setEditing] = useState<AssetCost | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const money = useMoney(found.data?.currency);
+  // The purchase and what is left of it are in the currency it was bought in (QA P5-13: a PKR
+  // purchase read as "$1,200.00"); nothing is converted.
+  const bought = useMoney(found.data?.purchase_currency ?? found.data?.currency);
   const confirmDelete = (cost: AssetCost) => {
     modal.confirm({
       title: t('assets.financials.delete_confirm'),
@@ -347,8 +350,16 @@ export function AssetFinancialsTab({ asset, manage }: { asset: AssetRecord; mana
   const shown = (amount: string | null) => money(amount) ?? t('assets.financials.not_known');
   const terms = data.depreciation;
   const cards: { key: string; label: string; text: string }[] = [
-    { key: 'purchase', label: t('assets.financials.purchase'), text: shown(data.purchase) },
-    { key: 'book-value', label: t('assets.financials.book_value'), text: shown(data.book_value) },
+    {
+      key: 'purchase',
+      label: t('assets.financials.purchase'),
+      text: bought(data.purchase) ?? t('assets.financials.not_known'),
+    },
+    {
+      key: 'book-value',
+      label: t('assets.financials.book_value'),
+      text: bought(data.book_value) ?? t('assets.financials.not_known'),
+    },
     {
       key: 'operational',
       label: t('assets.financials.operational'),
@@ -357,7 +368,8 @@ export function AssetFinancialsTab({ asset, manage }: { asset: AssetRecord; mana
     {
       key: 'total',
       label: t('assets.financials.total_cost'),
-      text: totalShown(money, data),
+      // Two currencies, nothing converted: no honest total (the note above says why).
+      text: data.currency_differs ? NO_AMOUNT : totalShown(money, data),
     },
   ];
   return (

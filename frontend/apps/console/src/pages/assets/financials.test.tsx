@@ -139,6 +139,24 @@ function api(roles: string[], routes = {}) {
 }
 
 describe('asset financials (REQ-AST-036..038)', () => {
+  it('QA P5-13: a PKR purchase reads in PKR, never as dollars, and nothing is summed across', async () => {
+    window.history.pushState({}, '', `/assets/${asset.id}?tab=financials`);
+    const fake = api(['tenant_admin'], {
+      [`GET /api/v1/assets/${asset.id}/financials`]: {
+        body: { ...money, purchase_currency: 'PKR', currency_differs: true },
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    const tab = await screen.findByTestId('asset-financials');
+    const purchase = within(tab).getByTestId('asset-fin-purchase').textContent;
+    expect(purchase).toContain('PKR');
+    expect(purchase).not.toContain('$');
+    expect(within(tab).getByTestId('asset-fin-book-value').textContent).toContain('PKR');
+    expect(within(tab).getByTestId('asset-fin-total').textContent).toBe('—');
+    expect(within(tab).getByTestId('asset-financials-currency')).toBeTruthy();
+  });
+
   it('shows the four totals, where each depreciation setting came from, and the schedule', async () => {
     window.history.pushState({}, '', `/assets/${asset.id}?tab=financials`);
     const fake = api(['tenant_admin']);

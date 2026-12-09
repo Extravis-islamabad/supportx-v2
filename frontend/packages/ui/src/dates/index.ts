@@ -7,6 +7,6 @@ export {
   type DateTimeFieldProps,
   type DateTimeRangeFieldProps,
 } from './DateTimeField';
-export { fromPicker, toPicker, useTimeZone, zoneName } from './time';
+export { fromPicker, todayIn, toPicker, useTimeZone, zoneName } from './time';
 export { instantOf, isKnownZone, wallTimeIn, type WallTime } from './zone';
 export { pickerFormat, useDateTime, type DateTimeFormatter } from './format';

@@ -52,3 +52,12 @@ export function zoneName(zone: string, locale: string): string {
     return zone; // an unknown zone or an engine without `longGeneric`
   }
 }
+
+/**
+ * Today in `zone`, as a calendar day ("2026-12-10"): what a person means by "today" where they
+ * are (QA P5-11: a server's default is the UTC day, so stock received at 03:00 in Karachi was
+ * dated the day before).
+ */
+export function todayIn(zone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(now); // YYYY-MM-DD
+}

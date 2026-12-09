@@ -59,6 +59,8 @@ export const ar: LabelResource = {
   'custom_fields.filter_value': 'قيمة {{field}}',
   'custom_fields.help':
     'حقول تضيفها مؤسستك إلى الحوادث. ضعها في القوالب لتحديد مكان ظهورها وما إذا كانت مطلوبة. تصل التغييرات إلى النماذج والسجلات المفتوحة فورًا.',
+  'custom_fields.help_change':
+    'حقول تضيفها مؤسستك إلى التغييرات. ضعها في قوالب التغييرات لتحديد مكان ظهورها وما إذا كانت مطلوبة. تصل التعديلات إلى النماذج والسجلات المفتوحة فوراً.',
   'custom_fields.help_in.ar': 'نص المساعدة بالعربية',
   'custom_fields.help_in.en': 'نص المساعدة بالإنجليزية',
   'custom_fields.help_in.ur': 'نص المساعدة بالأردية',
@@ -101,6 +103,8 @@ export const ar: LabelResource = {
   'custom_fields.required': 'مطلوب',
   'custom_fields.required_help':
     'مطلوب في كل حادث جديد. ويمكن للقوالب أيضًا جعل الحقل مطلوبًا لحوادثها فقط.',
+  'custom_fields.required_help_change':
+    'مطلوب في كل تغيير جديد. يمكن للقوالب أيضاً جعل الحقل مطلوباً لتغييراتها فقط.',
   'custom_fields.restore': 'إعادة',
   'custom_fields.retire': 'إيقاف',
   'custom_fields.retire_recommended': 'إيقاف (موصى به)',
