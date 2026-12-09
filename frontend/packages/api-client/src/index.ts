@@ -1773,6 +1773,7 @@ export {
   useStartChangeBulkClose,
   useStartChangeBulk,
   useChangeTemplates,
+  useUpdateChangeTemplate,
   useChangeApprovalPreview,
   useAddChangeChild,
   useChangeChildren,

@@ -145,6 +145,14 @@ export const SETUP_PAGES: readonly SetupPage[] = [
     permission: 'changes.manage_boards',
     also: 'settings.manage',
   },
+  // REQ-CHG-015: a change's custom fields and their rules by stage (admins).
+  {
+    key: 'change-fields',
+    group: 'service_desk',
+    labelKey: 'nav.admin_change_fields',
+    permission: 'config.service_desk',
+    also: 'settings.manage',
+  },
   // WP-045c: freeze and maintenance windows. The change manager and admins (the coordinator).
   {
     key: 'change-windows',

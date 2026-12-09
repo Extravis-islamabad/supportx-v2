@@ -47,6 +47,7 @@ import { stageName, statusName } from '../staged/labels';
 import { StagedMoveDialog } from '../staged/MoveDialog';
 import { ApprovalPreview, ApprovalsPart } from './ChangeApprovals';
 import { ChildrenPart } from './ChangeChildren';
+import { ChangeCustomFields } from './ChangeCustomFields';
 import { ChangeProperties } from './ChangeProperties';
 import { ChangeScheduleTab } from './ChangeSchedule';
 import { EmergencyOverrideDialog } from './EmergencyOverride';
@@ -265,6 +266,8 @@ export function ChangePage() {
       children: (
         <>
           <DetailsPart id={c.id} />
+          {/* REQ-CHG-015: custom fields in their stage's section, read-only per stage rules. */}
+          <ChangeCustomFields change={c} canEdit={mayEdit} />
           <IncidentFiles item={c} canEdit={mayEdit} recordType="change" />
         </>
       ),

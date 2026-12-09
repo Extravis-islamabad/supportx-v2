@@ -33,7 +33,7 @@ from app.modules.work_items.domain.stages import (
     rail,
     read_only_in,
 )
-from app.modules.work_items.domain.types import WorkItemType
+from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
 from app.modules.work_items.infra.models import (
     WorkItem,
     WorkItemPathStage,
@@ -242,11 +242,21 @@ async def template_rules(session: AsyncSession, record: WorkItem) -> Mapping[str
 
 
 async def read_only_fields(session: AsyncSession, record: WorkItem) -> frozenset[str]:
-    """Fields the record's template makes read-only in its current stage (REQ-REL-013 AC1)."""
+    """Fields the record's template makes read-only in its current stage (REQ-REL-013 AC1).
+
+    With "read-only from this stage on" (REQ-CHG-015 AC2), an earlier stage's rule counts too,
+    in the order of the type's stages.
+    """
     if record.stage is None or record.template_id is None:
         return frozenset()
     template = await session.get(WorkItemTemplate, record.template_id)
-    return read_only_in(template.stage_rules if template else None, record.stage)
+    rules = template.stage_rules if template else None
+    if not rules:
+        return frozenset()
+    model = await load_model(
+        session, TYPES[WorkItemTypeCode(record.type)], record.lifecycle_version
+    )
+    return read_only_in(rules, record.stage, [s.code for s in model.stages])
 
 
 def first_columns(model: StageModel, path: str) -> dict[str, Any]:

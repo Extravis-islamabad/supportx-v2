@@ -710,7 +710,10 @@ async def _view(  # noqa: C901, PLR0912 - one state per action and operation, fl
         conversation_count=int(entries or 0),
         hidden=unseen.hidden,
         masked=unseen.masked,
-        read_only=field_rules.read_only(subject.field_access, wtype.code.value),
+        # Role rules (ADR-047) and the template's stage rules (REQ-CHG-015 AC2), so the UI
+        # disables what the server would refuse.
+        read_only=field_rules.read_only(subject.field_access, wtype.code.value)
+        | await stage_service.read_only_fields(session, record),
         analysis_changes=analysis,
         review_required=closing.review_required(cat, record),
         custom=shown.values,
@@ -4269,6 +4272,26 @@ async def _stage_access_refused(
     return None
 
 
+async def _stages_closing(session: AsyncSession, record: WorkItem, move: Move) -> list[str]:
+    """The stages whose "required to leave" fields this move must find filled in.
+
+    The stages the move leaves, and (REQ-CHG-015 AC1) the current stage when the move asks for
+    its approval: the approval's outcome leaves the stage by itself, decided by an approver who
+    cannot fill the fields, so they are asked for when the record is sent for approval.
+    """
+    # Imported here: stage_approvals imports change_boards, which imports this module.
+    from app.modules.work_items.service import stage_approvals  # noqa: PLC0415 - see above
+
+    current = str(record.stage)
+    closing = stages_left(move, current)
+    if not move.entered and current not in closing:
+        wtype = TYPES[WorkItemTypeCode(record.type)]
+        settings = await stage_approvals.settings_of(session, wtype, record, current)
+        if settings is not None and move.target.code == settings.raised_by:
+            closing.append(current)
+    return closing
+
+
 async def _move_missing(
     session: AsyncSession, record: WorkItem, move: Move
 ) -> list[tuple[str, str]]:
@@ -4279,7 +4302,7 @@ async def _move_missing(
     dialog asks for exactly these.
     """
     rules = await stage_service.template_rules(session, record)
-    leaving = required_to_leave(rules, stages_left(move, str(record.stage)))
+    leaving = required_to_leave(rules, await _stages_closing(session, record, move))
     asked = [
         *move.transition.required_fields,
         *(n for n in leaving if n not in move.transition.required_fields),
