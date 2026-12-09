@@ -132,10 +132,14 @@ export const en = {
   'audit.action.automation.trigger_deleted': 'Trigger removed',
   'audit.action.automation.triggers_reordered': 'Triggers reordered',
   'audit.action.automation.workflow_copied': 'Workflow copied',
+  'audit.action.automation.workflow_created': 'Added a workflow',
   'audit.action.automation.workflow_deleted': 'Workflow deleted',
+  'audit.action.automation.workflow_draft_saved': 'Saved a workflow draft',
+  'audit.action.automation.workflow_enabled_changed': 'Switched a workflow on or off',
   'audit.action.automation.workflow_exported': 'Workflow exported',
   'audit.action.automation.workflow_imported': 'Workflow imported',
   'audit.action.automation.workflow_job_queued': 'Bulk workflow action queued',
+  'audit.action.automation.workflow_published': 'Published a workflow',
   'audit.action.automation.workflow_restarted': 'Workflow restarted on a record',
   'audit.action.automation.workflow_retried': 'Workflow retried on a record',
   'audit.action.automation.workflow_run_as_role_added':
@@ -143,6 +147,8 @@ export const en = {
   'audit.action.automation.workflow_run_as_role_removed':
     "Role taken from a workflow's run-as identity",
   'audit.action.automation.workflow_skipped': 'Workflow step skipped on a record',
+  'audit.action.automation.workflow_start_templates_changed':
+    'Changed the templates that start a workflow',
   'audit.action.automation.workflow_stopped': 'Workflow stopped on a record',
   'audit.action.automation.workflow_test_live_call': 'Workflow test made a live call',
   'audit.action.branding.updated': 'Changed the branding',
