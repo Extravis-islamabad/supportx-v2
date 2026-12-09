@@ -69,7 +69,12 @@ def prune(layout: Path, arch: str) -> tuple[dict[str, str], list[str]]:
     Returns {index digest: platform manifest digest} and the problems (an image with no
     linux/<arch> manifest, or a blob it needs missing).
     """
-    index = json.loads((layout / "index.json").read_text(encoding="utf-8"))
+    index_path = layout / "index.json"
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    # oras lists each child manifest it copied as an untagged entry too: only the tagged ones
+    # are images (one per lock entry); the rest go from the index, and their blobs below.
+    index["manifests"] = [m for m in index["manifests"] if m.get("annotations", {}).get(REF_NAME)]
+    index_path.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
     keep: set[str] = set()
     platforms: dict[str, str] = {}
     problems: list[str] = []

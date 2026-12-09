@@ -65,6 +65,8 @@ def fake_copy(registry: dict[str, str]) -> object:
         index = json.loads(index_path.read_text()) if index_path.exists() else {"manifests": []}
         index["manifests"].append({"mediaType": INDEX, "digest": digest,
                                    "annotations": {layout_mod.REF_NAME: tag}})  # fmt: skip
+        # Like oras: each child manifest also listed, untagged.
+        index["manifests"] += [{"mediaType": MANIFEST, "digest": m["digest"]} for m in manifests]
         index_path.write_text(json.dumps(index))
 
     return copy
@@ -118,7 +120,17 @@ def test_an_image_without_the_architecture_is_named(tmp_path: Path) -> None:
     body = json.dumps({"mediaType": INDEX, "manifests": [_image(layout, "x", "amd64")]}).encode()
     digest = _put(layout, body)
     (layout / "index.json").write_text(
-        json.dumps({"manifests": [{"mediaType": INDEX, "digest": digest}]})
+        json.dumps(
+            {
+                "manifests": [
+                    {
+                        "mediaType": INDEX,
+                        "digest": digest,
+                        "annotations": {layout_mod.REF_NAME: "x"},
+                    }
+                ]
+            }
+        )
     )
     _, problems = layout_mod.prune(layout, "arm64")
     assert problems == [f"{digest}: no linux/arm64 image"]
