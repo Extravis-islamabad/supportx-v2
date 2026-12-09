@@ -32,6 +32,9 @@ class TargetKind(enum.StrEnum):
 
     FIRST_RESPONSE = "first_response"
     RESOLUTION = "resolution"
+    # REQ-SLA-006 (0241): a public update at least every so often; each window is a round of
+    # its own, met by a staff member's public reply or public note, which opens the next.
+    UPDATE = "update"
 
 
 class TargetUnit(enum.StrEnum):

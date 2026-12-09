@@ -67,7 +67,8 @@ const RECORD_TYPE = 'incident'; // the settings tab's type (its own choice comes
 // Every type with SLAs (WP-045d S3, the coordinator): their policies are made here.
 const POLICY_TYPES = ['incident', 'service_request', 'problem', 'change'] as const;
 type PolicyType = (typeof POLICY_TYPES)[number];
-const KINDS: Kind[] = ['first_response', 'resolution'];
+// REQ-SLA-006: the update cadence, a public update at least every so often.
+const KINDS: Kind[] = ['first_response', 'resolution', 'update'];
 const UNITS: Unit[] = ['minutes', 'hours', 'business_days'];
 const SOURCES: Source[] = ['site', 'group', 'fixed', 'around_the_clock'];
 // null: a row for every priority; the incident priorities after it, highest first.
@@ -82,6 +83,10 @@ const NOT_CONDITIONS = new Set([
   'resolution_sla_state',
   'first_response_breached',
   'resolution_breached',
+  'update_due_at',
+  'update_sla_state',
+  'update_breached',
+  'last_public_update_at',
   'paused_seconds',
   'created_at',
   'updated_at',

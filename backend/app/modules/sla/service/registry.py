@@ -27,6 +27,8 @@ GROUP = "group_id"
 STATUS_CATEGORY = "status_category"
 STATUS = "status"
 FIRST_RESPONDED_AT = "first_responded_at"
+# REQ-SLA-006: a staff member's last public reply or public note (never the requester's).
+LAST_PUBLIC_UPDATE_AT = "last_public_update_at"
 
 Snapshot = Mapping[str, Any]
 

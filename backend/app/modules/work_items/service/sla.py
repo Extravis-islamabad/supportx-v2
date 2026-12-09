@@ -44,6 +44,11 @@ _NOT_CONDITIONS = frozenset(
         "resolution_breached",
         "sla_paused_seconds",
         "first_responded_at",
+        # REQ-SLA-006 (0241): the update cadence's own stamps, never a condition.
+        "last_public_update_at",
+        "update_due_at",
+        "update_sla_state",
+        "update_breached",
         "paused_seconds",
         "created_at",
         "updated_at",
@@ -199,6 +204,7 @@ _CLOCK_FIELDS = (
     "site_id",
     "group_id",
     "first_responded_at",
+    "last_public_update_at",  # REQ-SLA-006: a staff member's public reply or note restarts it
     "item_sla_policy_id",  # REQ-SR-006: the catalog item's own policy wins
 )
 SNAPSHOT_FIELDS = tuple(dict.fromkeys((*CONDITION_FIELDS.fields, *_CLOCK_FIELDS)))
@@ -211,6 +217,9 @@ STAMP_COLUMNS = (
     "first_response_breached",
     "resolution_breached",
     "sla_paused_seconds",
+    "update_due_at",
+    "update_sla_state",
+    "update_breached",
 )
 
 

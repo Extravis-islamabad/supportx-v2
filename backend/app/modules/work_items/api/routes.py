@@ -495,7 +495,9 @@ class WorkItemDueDateIn(BaseModel):
     reason: str = Field(min_length=1, max_length=500)
 
 
-SlaKind = Literal["first_response", "resolution"]
+SlaKind = Literal["first_response", "resolution"]  # the targets a due date can be set on
+# REQ-SLA-006: the panel also shows the update cadence (no due date by hand: it is per window).
+SlaTargetKind = Literal["first_response", "resolution", "update"]
 SlaState = Literal["running", "paused", "met", "breached", "stopped"]
 # A target as lists show it: `warning` is a running target past its warning point.
 SlaShownState = Literal["running", "warning", "paused", "met", "breached", "stopped"]
@@ -546,7 +548,7 @@ class SlaTargetOut(BaseModel):
     Times are UTC; seconds are business seconds on the target's calendar.
     """
 
-    kind: SlaKind
+    kind: SlaTargetKind
     round: int
     state: SlaState
     target_seconds: int
@@ -607,7 +609,7 @@ class WorkItemSlaOut(BaseModel):
             may_set_due_dates=panel.may_set_due_dates,
             targets=[
                 SlaTargetOut(
-                    kind=cast("SlaKind", t.kind),
+                    kind=cast("SlaTargetKind", t.kind),
                     round=t.round,
                     state=cast("SlaState", t.state),
                     target_seconds=t.target_seconds,
@@ -887,6 +889,13 @@ class WorkItemOut(BaseModel):
     sla_paused_seconds: int = Field(
         default=0, description="Working time paused on the SLA (REQ-SLA-018); 0 without one."
     )
+    # REQ-SLA-006: the update cadence's current window and whether any window was missed.
+    update_due_at: datetime | None = None
+    update_sla_state: SlaShownState | None = None
+    update_breached: bool = Field(default=False, description="Any update window missed (stays).")
+    last_public_update_at: datetime | None = Field(
+        default=None, description="A staff member's last public reply or public note."
+    )
     created_at: datetime
     created_by: uuid.UUID | None
     updated_at: datetime
@@ -1062,6 +1071,10 @@ _RECORD_FIELDS = (
     "first_response_breached",
     "resolution_breached",
     "sla_paused_seconds",
+    "update_due_at",
+    "update_sla_state",
+    "update_breached",
+    "last_public_update_at",
     "created_at",
     "created_by",
     "updated_at",
@@ -1130,6 +1143,13 @@ class WorkItemListItem(BaseModel):
     resolution_breached: bool = False
     sla_paused_seconds: int = Field(
         default=0, description="Working time paused on the SLA (REQ-SLA-018); 0 without one."
+    )
+    # REQ-SLA-006: the update cadence's current window and whether any window was missed.
+    update_due_at: datetime | None = None
+    update_sla_state: SlaShownState | None = None
+    update_breached: bool = Field(default=False, description="Any update window missed (stays).")
+    last_public_update_at: datetime | None = Field(
+        default=None, description="A staff member's last public reply or public note."
     )
     created_at: datetime
     updated_at: datetime

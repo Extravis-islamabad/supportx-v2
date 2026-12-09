@@ -201,6 +201,15 @@ FIELDS = ResourceFields(
         "resolution_sla_state": _enum(WorkItem.resolution_sla_state, SLA_STATES),
         "first_response_breached": FilterField(WorkItem.first_response_breached, FieldType.BOOLEAN),
         "resolution_breached": FilterField(WorkItem.resolution_breached, FieldType.BOOLEAN),
+        # REQ-SLA-006 (0241): the update cadence, counted apart from resolution (AC3).
+        "update_due_at": FilterField(
+            WorkItem.update_due_at, FieldType.DATETIME, sortable=True, simple=False
+        ),
+        "update_sla_state": _enum(WorkItem.update_sla_state, SLA_STATES),
+        "update_breached": FilterField(WorkItem.update_breached, FieldType.BOOLEAN),
+        "last_public_update_at": FilterField(
+            WorkItem.last_public_update_at, FieldType.DATETIME, sortable=True, simple=False
+        ),
         # REQ-SLA-018 AC3 (WP-048a S2): paused business time on the SLA, as a filter and column.
         "sla_paused_seconds": FilterField(
             WorkItem.sla_paused_seconds, FieldType.INTEGER, sortable=True

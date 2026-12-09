@@ -268,6 +268,7 @@ export const en = {
   'sla_site_mode.tenant': 'Use the tenant-wide policies',
   'sla_target_kind.first_response': 'First response',
   'sla_target_kind.resolution': 'Resolution',
+  'sla_target_kind.update': 'Update cadence',
   'sla_target_state.breached': 'Overdue',
   'sla_target_state.met': 'Met',
   'sla_target_state.paused': 'Paused',

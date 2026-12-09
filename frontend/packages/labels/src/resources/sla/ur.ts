@@ -268,6 +268,7 @@ export const ur: LabelResource = {
   'sla_site_mode.tenant': 'ٹیننٹ کی عمومی پالیسیاں استعمال کریں',
   'sla_target_kind.first_response': 'پہلا جواب',
   'sla_target_kind.resolution': 'حل',
+  'sla_target_kind.update': 'تازہ کاری کا وقفہ',
   'sla_target_state.breached': 'تاخیر میں',
   'sla_target_state.met': 'پورا ہوا',
   'sla_target_state.paused': 'رکا ہوا',
