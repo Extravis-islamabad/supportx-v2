@@ -227,6 +227,7 @@ export const ur: LabelResource = {
   'automation.why.routing_site': 'ایسے گروپ کو بھیجا گیا جو ریکارڈ کی سائٹ کو سروس دیتا ہے۔',
   'automation.why.rule': 'کاروباری قاعدے «{{name}}» کے ذریعے۔',
   'automation.why.sla_escalation': 'ایس ایل اے ایسکلیشن سے: {{target}}، درجہ {{level}}',
+  'automation.why.trigger': 'ٹرگر “{{name}}” کے ذریعے۔',
   'automation.why.unavailable.away':
     '{{name}} غیر حاضر ہیں، اس لیے یہ کسی کو تفویض کیے بغیر گروپ میں گیا',
   'automation.why.unavailable.inactive':

@@ -229,6 +229,7 @@ export const ar: LabelResource = {
   'automation.why.routing_site': 'وُجِّه إلى مجموعة تخدم موقع السجل.',
   'automation.why.rule': 'بقاعدة العمل «{{name}}».',
   'automation.why.sla_escalation': 'بتصعيد اتفاقية مستوى الخدمة: {{target}}، المستوى {{level}}',
+  'automation.why.trigger': 'بواسطة المشغّل “{{name}}”.',
   'automation.why.unavailable.away':
     '{{name}} في حالة «غائب»، فانتقل إلى المجموعة دون أن يُسند إلى أحد',
   'automation.why.unavailable.inactive':

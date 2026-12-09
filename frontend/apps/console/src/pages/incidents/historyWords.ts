@@ -378,6 +378,11 @@ export function useHistoryWords(
         { who, title },
       );
     }
+    // An entry added to the conversation (a trigger's note, REQ-RUL-010): "added", never "set
+    // Conversation to Private note" (QA P4-08).
+    if (change.field === 'conversation_entry' && change.old == null && change.new != null) {
+      return t('work_item.history.entry_added', { who, entry: valueText(change, change.new) });
+    }
     // A task's own field says which task (its title is the entry's `task` line).
     // Values that are not the reader's to see (a task's extra cost, lane B's #398 review):
     // only that the field changed, never "(empty)".

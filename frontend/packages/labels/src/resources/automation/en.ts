@@ -224,6 +224,7 @@ export const en = {
   'automation.why.routing_site': "Routed to a group that serves the record's site.",
   'automation.why.rule': 'By the business rule “{{name}}”.',
   'automation.why.sla_escalation': 'By SLA escalation: {{target}}, level {{level}}',
+  'automation.why.trigger': 'By the trigger “{{name}}”.',
   'automation.why.unavailable.away': '{{name}} is Away, so it went to the group with nobody on it',
   'automation.why.unavailable.inactive':
     '{{name}} is no longer active, so it went to the group with nobody on it',

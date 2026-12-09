@@ -32,6 +32,9 @@ export function useAutomationWhy(): (
     switch (automation.kind) {
       case 'business_rule':
         return t('automation.why.rule', { name: text(automation.rule) });
+      // A trigger's change or note names the trigger, as rules are named (QA P4-08).
+      case 'trigger':
+        return t('automation.why.trigger', { name: text(automation.trigger) });
       case 'routing':
         if (automation.reason === 'rule') {
           return t('automation.why.routing_rule', { name: text(automation.rule) });

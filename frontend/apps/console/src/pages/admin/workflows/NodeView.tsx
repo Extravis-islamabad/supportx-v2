@@ -1,7 +1,14 @@
 import { Flex, Typography, theme } from 'antd';
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 
-import { Handle, INPUT, Position, type NodeProps, type WorkflowNode } from '@supportx/flow';
+import {
+  Handle,
+  INPUT,
+  Position,
+  useUpdateNodeInternals,
+  type NodeProps,
+  type WorkflowNode,
+} from '@supportx/flow';
 import { useAppearance, useLabel } from '@supportx/ui';
 
 import { CATEGORY_OF, portName } from './nodes';
@@ -19,6 +26,14 @@ export const NodeView = memo(function NodeView({ id, data, selected }: NodeProps
   const flagged = data.problems !== undefined && data.problems > 0;
   const current = data.state === 'current';
   const passed = data.state === 'passed';
+  // A step's outputs can arrive after it is drawn (Start, before the step types load): React
+  // Flow then measures its handles again, or its links have nothing to leave from and dragging
+  // from the new handle does nothing (QA P4-09).
+  const remeasure = useUpdateNodeInternals();
+  const ports = data.ports.join('|');
+  useEffect(() => {
+    remeasure(id);
+  }, [id, ports, remeasure]);
   const border = flagged
     ? token.colorError
     : current

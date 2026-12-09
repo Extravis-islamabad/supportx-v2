@@ -45,11 +45,14 @@ export function PlanTaskParts({
   base,
   recordId,
   onDone,
+  missing = [],
 }: {
   task: IncidentTask;
   base: PartsBase;
   recordId: string;
   onDone: () => void;
+  /** Fields a tick found empty: marked when the form opens (QA P4-14). */
+  missing?: readonly string[];
 }) {
   const t = useLabel();
   const { locale } = useAppearance();
@@ -59,7 +62,9 @@ export function PlanTaskParts({
     () => (task.field_values ?? {}) as Record<string, QuestionValue>,
   );
   const [asset, setAsset] = useState<string | undefined>(undefined);
-  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [problems, setProblems] = useState<Record<string, string>>(() =>
+    Object.fromEntries(missing.map((key) => [key, t('errors.field.task_field_required')])),
+  );
   const closed = task.status === 'done' || task.status === 'canceled';
   const send = (patch: Record<string, unknown>) => {
     setProblems({});
