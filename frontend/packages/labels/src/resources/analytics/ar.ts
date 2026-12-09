@@ -15,6 +15,9 @@ export const ar: LabelResource = {
     'صحة الخدمة في لمحة: نتائج اتفاقية مستوى الخدمة واتجاهها، والرضا، والحوادث الكبرى، وسير التغييرات. أرقام فقط دون سجلات.',
   'dashboard.my_work': 'عملي',
   'dashboard.my_work.description': 'حوادثك المفتوحة وما حللته هذا الأسبوع وقائمة الانتظار.',
+  'dashboard.problems': 'المشكلات',
+  'dashboard.problems.description':
+    'المشكلات المفتوحة، والوقت اللازم لإيجاد الأسباب والحلول، ووضع الأخطاء المعروفة.',
   'dashboard.releases': 'الإصدارات',
   'dashboard.releases.description':
     'الإصدارات المفتوحة حسب المرحلة، وكم منها نُشر في موعده، والمراحل المتأخرة والإصدارات الفاشلة.',
@@ -110,6 +113,17 @@ export const ar: LabelResource = {
   'dashboard_widget.overdue_list.description': 'الحوادث المفتوحة المتأخرة، الأكثر تأخرًا أولًا.',
   'dashboard_widget.pending_approvals': 'موافقات معلقة',
   'dashboard_widget.pending_approvals.description': 'طلبات الخدمة التي تنتظر قرار الموافقة.',
+  'dashboard_widget.problem_known_errors_open': 'الأخطاء المعروفة المفتوحة',
+  'dashboard_widget.problem_known_errors_open.description':
+    'المشكلات المفتوحة المسجلة كأخطاء معروفة.',
+  'dashboard_widget.problem_open': 'المشكلات المفتوحة',
+  'dashboard_widget.problem_open.description': 'المشكلات المفتوحة أو المتوقفة مؤقتاً الآن.',
+  'dashboard_widget.problem_time_to_resolve': 'الوقت حتى حل المشكلات',
+  'dashboard_widget.problem_time_to_resolve.description':
+    'متوسط الوقت من فتح المشكلة حتى حلها، دون وقت الإيقاف المؤقت، آخر 180 يوماً.',
+  'dashboard_widget.problem_time_to_root_cause': 'الوقت حتى إيجاد السبب الجذري',
+  'dashboard_widget.problem_time_to_root_cause.description':
+    'متوسط الوقت من فتح المشكلة حتى إيجاد سببها الجذري، آخر 180 يوماً.',
   'dashboard_widget.received_per_day': 'المستلمة يوميًا',
   'dashboard_widget.received_per_day.description': 'الحوادث المسجلة كل يوم خلال آخر 20 يومًا.',
   'dashboard_widget.received_today': 'المستلمة اليوم',
@@ -290,6 +304,32 @@ export const ar: LabelResource = {
   'measure.change.average_implementation_time': 'متوسط مدة التنفيذ',
   'measure.change.average_implementation_time.help':
     'متوسط المدة من البدء الفعلي إلى الانتهاء الفعلي للتنفيذ، للتغييرات التي لها الاثنان.',
+  'measure.change.average_time_in_acceptance_testing':
+    'متوسط الوقت في اختبار القبول (الزيارة الأولى)',
+  'measure.change.average_time_in_acceptance_testing.help':
+    'متوسط الوقت من أول دخول التغيير إلى اختبار القبول حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_cab_review':
+    'متوسط الوقت في مراجعة مجلس التغيير (الزيارة الأولى)',
+  'measure.change.average_time_in_cab_review.help':
+    'متوسط الوقت من أول دخول التغيير إلى مراجعة مجلس التغيير حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_closure': 'متوسط الوقت في الإغلاق (الزيارة الأولى)',
+  'measure.change.average_time_in_closure.help':
+    'متوسط الوقت من أول دخول التغيير إلى الإغلاق حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_deployment': 'متوسط الوقت في النشر (الزيارة الأولى)',
+  'measure.change.average_time_in_deployment.help':
+    'متوسط الوقت من أول دخول التغيير إلى النشر حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_implementation': 'متوسط الوقت في التنفيذ (الزيارة الأولى)',
+  'measure.change.average_time_in_implementation.help':
+    'متوسط الوقت من أول دخول التغيير إلى التنفيذ حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_planning': 'متوسط الوقت في التخطيط (الزيارة الأولى)',
+  'measure.change.average_time_in_planning.help':
+    'متوسط الوقت من أول دخول التغيير إلى التخطيط حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_review': 'متوسط الوقت في المراجعة (الزيارة الأولى)',
+  'measure.change.average_time_in_review.help':
+    'متوسط الوقت من أول دخول التغيير إلى المراجعة حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
+  'measure.change.average_time_in_submission': 'متوسط الوقت في التقديم (الزيارة الأولى)',
+  'measure.change.average_time_in_submission.help':
+    'متوسط الوقت من أول دخول التغيير إلى التقديم حتى أول خروج منها. إذا عاد إليها لاحقاً تُحسب زيارته الأولى فقط.',
   'measure.change.count': 'التغييرات',
   'measure.change.count.help': 'كل تغيير يطابق عوامل التصفية ويُسمح لك برؤيته.',
   'measure.change.emergency_share': 'نسبة الطارئة',
@@ -517,6 +557,14 @@ export const ar: LabelResource = {
   'report.changes_success_rate_by_type': 'معدل النجاح حسب نوع التغيير',
   'report.changes_success_rate_by_type.description':
     'معدل النجاح وعدد التغييرات المطلوبة في آخر 90 يومًا حسب نوع التغيير.',
+  'report.changes_time_in_stages_after_implementation':
+    'الوقت في المراحل بعد التنفيذ (الزيارة الأولى)',
+  'report.changes_time_in_stages_after_implementation.description':
+    'متوسط الزيارة الأولى لاختبار القبول والنشر والمراجعة والإغلاق، حسب نوع التغيير، آخر 90 يوماً.',
+  'report.changes_time_in_stages_to_implementation':
+    'الوقت في المراحل حتى التنفيذ (الزيارة الأولى)',
+  'report.changes_time_in_stages_to_implementation.description':
+    'متوسط الزيارة الأولى للتقديم والتخطيط ومراجعة مجلس التغيير والتنفيذ، حسب نوع التغيير، آخر 90 يوماً.',
   'report.cmdb_cis_by_type_and_state': 'عناصر التهيئة حسب النوع والحالة',
   'report.cmdb_cis_by_type_and_state.description': 'كل عنصر تهيئة يمكنك رؤيته حسب نوعه وحالته.',
   'report.cmdb_relationships_by_type': 'علاقات عناصر التهيئة',
@@ -602,6 +650,9 @@ export const ar: LabelResource = {
   'report.incidents_unassigned_by_site': 'الحوادث غير المسندة حسب الموقع',
   'report.incidents_unassigned_by_site.description':
     'الحوادث المفتوحة بلا مجموعة ولا فني حسب الموقع: قائمة التذاكر الجديدة لكل موقع.',
+  'report.problems_accepted_ageing': 'الأخطاء المعروفة المقبولة حسب العمر',
+  'report.problems_accepted_ageing.description':
+    'الأخطاء المعروفة المفتوحة التي قُبلت دون حل، حسب المدة منذ قبولها.',
   'report.problems_by_status': 'المشكلات حسب الحالة',
   'report.problems_by_status.description': 'المشكلات المنشأة في الفترة حسب حالتها الحالية.',
   'report.problems_found_per_month': 'المشكلات المسجلة والمحلولة شهريًا',

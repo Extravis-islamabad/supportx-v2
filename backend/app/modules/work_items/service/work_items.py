@@ -4189,6 +4189,8 @@ async def _stage_move(  # noqa: PLR0913 - the move and its context, explicit
         reason_code=reason_code,
         reason_text=text,
     )
+    # REQ-CHG-016 AC1: within a stage, leaving its waiting status starts the work.
+    await stage_service.stamp_work_start(session, updated, from_status=before["status"], now=now)
     await _record_stage_move(
         session,
         before,

@@ -1,8 +1,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { MemoryRouter } from 'react-router';
 import { fakeApi } from '@supportx/api-client/testing';
 import { AppearanceProvider, createQueryClient, ErrorReporterProvider } from '@supportx/ui';
 
@@ -13,6 +14,7 @@ import { ChangeImpactPanel, RecordCis } from './RecordCis';
 // placeholders.
 
 const CHG = '01a1a2b3-0000-7000-8000-0000000c0001';
+const PRB = '01a1a2b3-0000-7000-8000-0000000b0001';
 const LINKED = {
   id: 'l-1',
   ci_id: 'ci-1',
@@ -39,7 +41,9 @@ function show(ui: ReactNode) {
   render(
     <QueryClientProvider client={client}>
       <AppearanceProvider initialLocale="en">
-        <ErrorReporterProvider>{ui}</ErrorReporterProvider>
+        <ErrorReporterProvider>
+          <MemoryRouter>{ui}</MemoryRouter>
+        </ErrorReporterProvider>
       </AppearanceProvider>
     </QueryClientProvider>,
   );
@@ -76,6 +80,72 @@ describe("a record's configuration items", () => {
     expect(fake.find('DELETE', `/api/v1/changes/${CHG}/cis/l-1`)[0]?.headers.get('If-Match')).toBe(
       '"2"',
     );
+  });
+});
+
+describe("a problem's impact from the CMDB (REQ-PRB-007)", () => {
+  it('shows the services, a hidden item unnamed, and the open records on the items', async () => {
+    const fake = fakeApi({
+      [`GET /api/v1/problems/${PRB}/ci-impact`]: {
+        body: {
+          direction: 'down',
+          depth: 3,
+          starts: [
+            {
+              key: 'ci-1',
+              depth: 0,
+              via: null,
+              visible: true,
+              display_id: 'CI-1',
+              name: 'Mail server',
+              type_names: {},
+            },
+          ],
+          cis: [{ key: 'r1', depth: 1, via: 'ci-1', visible: false, type_names: {} }],
+          services: [{ id: 's-1', name: 'Email' }],
+          restricted: 1,
+          affected_users: null,
+          affected_users_partial: false,
+          affected_users_reason: 'no_subscribers',
+          truncated: false,
+          as_of: '2026-12-09T09:00:00Z',
+          records: [
+            {
+              ci_key: 'ci-1',
+              id: 'inc-1',
+              display_id: 'INC-42',
+              type: 'incident',
+              subject: 'Mail is slow',
+              status: 'open',
+            },
+            {
+              ci_key: 'ci-1',
+              id: 'chg-1',
+              display_id: 'CHG-7',
+              type: 'change',
+              subject: 'Patch the mail server',
+              status: 'scheduled',
+            },
+          ],
+          records_more: false,
+        },
+      },
+    });
+    restore = fake.restore;
+    show(<ChangeImpactPanel base="problems" recordId={PRB} />);
+    // AC1: the business service on top of the server.
+    expect(await screen.findByText('Email')).toBeDefined();
+    // AC3: an item the reader may not see is there, unnamed.
+    expect(screen.getByText('A configuration item you cannot see')).toBeDefined();
+    // AC2: open incidents (and changes) on the items, by display ID, each opening its record.
+    const records = screen.getByTestId('change-impact-records');
+    expect(within(records).getByText('INC-42').closest('a')?.getAttribute('href')).toBe(
+      '/incidents/inc-1',
+    );
+    expect(within(records).getByText('CHG-7').closest('a')?.getAttribute('href')).toBe(
+      '/changes/chg-1',
+    );
+    expect(fake.find('GET', `/api/v1/changes/${PRB}/impact`)).toHaveLength(0);
   });
 });
 
@@ -116,6 +186,8 @@ describe("a change's impact (REQ-CHG-082)", () => {
           affected_users_reason: null,
           truncated: false,
           as_of: '2026-12-04T09:00:00Z',
+          records: [],
+          records_more: false,
         },
       }),
     });

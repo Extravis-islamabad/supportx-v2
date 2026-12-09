@@ -274,3 +274,65 @@ describe('console: a change’s schedule (WP-045c S2)', () => {
     expect(title).toBeTruthy();
   });
 });
+
+describe('console: correcting a stage’s actual times (REQ-CHG-016 AC2)', () => {
+  it('needs a reason, sends only what changed, with the row’s own If-Match', async () => {
+    const started = {
+      stage: 'implementation',
+      scheduled_start: null,
+      scheduled_end: null,
+      actual_start: '2027-03-06T22:10:00Z',
+      actual_end: null,
+      outcome: null,
+      version: 3,
+    };
+    const fake = api({
+      [`GET /api/v1/changes/${CHG_ID}/schedule`]: { body: [started] },
+      [`PATCH /api/v1/changes/${CHG_ID}/schedule/implementation`]: {
+        body: { ...started, actual_start: '2027-03-06T22:30:00Z', version: 4 },
+        headers: { ETag: '"4"' },
+      },
+    });
+    await openSchedule();
+    fireEvent.click(await screen.findByTestId('change-schedule-correct-implementation'));
+    const dialog = await screen.findByTestId('change-schedule-correct');
+    const save = () =>
+      within(document.body).getByTestId<HTMLButtonElement>('change-schedule-correct-save');
+    expect(save().disabled).toBe(true); // nothing changed yet
+    const found = screen.getByTestId('change-schedule-actual-start');
+    const input = found instanceof HTMLInputElement ? found : found.querySelector('input');
+    if (input === null) throw new Error('not a date field');
+    fireEvent.mouseDown(input);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '6 Mar 2027 22:30' } });
+    fireEvent.keyDown(input, { key: 'Enter', code: 'Enter' });
+    fireEvent.blur(input);
+    await waitFor(() => {
+      expect(save().disabled).toBe(true); // a reason first
+    });
+    fireEvent.change(within(dialog).getByTestId('change-schedule-correct-reason'), {
+      target: { value: 'The window log says 22:30' },
+    });
+    await waitFor(() => {
+      expect(save().disabled).toBe(false);
+    });
+    fireEvent.click(save());
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/changes/${CHG_ID}/schedule/implementation`)).toHaveLength(
+        1,
+      );
+    });
+    const sent = fake.find('PATCH', `/api/v1/changes/${CHG_ID}/schedule/implementation`)[0];
+    expect(sent?.headers.get('If-Match')).toBe('"3"');
+    const body = sent?.body as Record<string, unknown>;
+    expect(body.reason).toBe('The window log says 22:30');
+    expect(Object.keys(body).sort()).toEqual(['actual_start', 'reason']);
+  });
+
+  it('is not offered before the stage has started, or without the right to edit', async () => {
+    api({}, ['changes.view']);
+    await openSchedule();
+    await screen.findByTestId('change-schedule');
+    expect(screen.queryByTestId('change-schedule-correct-implementation')).toBeNull();
+  });
+});

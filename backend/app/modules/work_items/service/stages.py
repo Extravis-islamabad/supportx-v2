@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import Conflict
 from app.modules.identity_access import AccessRule
+from app.modules.work_items.domain.changes import WAITING_TO_START
 from app.modules.work_items.domain.lifecycle import ReasonList, ReasonMode, StatusCategory
 from app.modules.work_items.domain.stages import (
     FIRST_LIFECYCLE,
@@ -406,12 +407,41 @@ async def _stamp_actual(
     """
     tenant = catalogue.tenant_of(session)
     if left is not None:
-        await _upsert_schedule(session, tenant, record.id, left, actual_end=now)
+        # Left without the work being started first (REQ-CHG-016): it started as it ended.
+        start = now if _waiting(record, left) is not None else None
+        await _upsert_schedule(session, tenant, record.id, left, actual_start=start, actual_end=now)
     for index, stage in enumerate(stages):
         passed = index < len(stages) - 1
+        if not passed and record.status == _waiting(record, stage):
+            # Entered in its waiting status: the row is there, the work not started yet.
+            await _upsert_schedule(session, tenant, record.id, stage, reopened=True)
+            continue
         await _upsert_schedule(
             session, tenant, record.id, stage, actual_start=now, actual_end=now if passed else None
         )
+
+
+def _waiting(record: WorkItem, stage: str) -> str | None:
+    """The stage's waiting status for this record's type, if its start waits for the work."""
+    if record.type != WorkItemTypeCode.CHANGE:
+        return None
+    return WAITING_TO_START.get(stage)
+
+
+async def stamp_work_start(
+    session: AsyncSession, record: WorkItem, *, from_status: str, now: datetime
+) -> None:
+    """A move out of a stage's waiting status starts its work (REQ-CHG-016 AC1).
+
+    "Implementation in progress" (or an outcome reached straight from "scheduled") stamps the
+    implementation's actual start; the first start is kept if it goes back and on again.
+    """
+    stage = str(record.stage)
+    waiting = _waiting(record, stage)
+    if waiting is None or from_status != waiting or record.status == waiting:
+        return
+    tenant = catalogue.tenant_of(session)
+    await _upsert_schedule(session, tenant, record.id, stage, actual_start=now)
 
 
 async def _upsert_schedule(  # noqa: PLR0913 - the row's key and the dates, explicit
@@ -422,6 +452,7 @@ async def _upsert_schedule(  # noqa: PLR0913 - the row's key and the dates, expl
     *,
     actual_start: datetime | None = None,
     actual_end: datetime | None = None,
+    reopened: bool = False,
 ) -> None:
     row = await session.get(WorkItemStageSchedule, (tenant, record_id, stage))
     if row is None:
@@ -429,7 +460,7 @@ async def _upsert_schedule(  # noqa: PLR0913 - the row's key and the dates, expl
         session.add(row)
     if actual_start is not None and row.actual_start is None:
         row.actual_start = actual_start
-    if actual_start is not None:
+    if actual_start is not None or reopened:
         row.actual_end = None  # entered again (going back): open until it is left
     if actual_end is not None:
         row.actual_end = actual_end

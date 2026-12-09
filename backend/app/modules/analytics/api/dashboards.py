@@ -21,7 +21,7 @@ from app.modules.analytics.domain.builtin import BUILTIN as BUILTIN_REPORTS
 from app.modules.analytics.domain.dashboard import DashboardBody, Widget
 from app.modules.analytics.domain.widgets import (
     BUILTIN_ENTITIES,
-    CATALOGUE,
+    LISTED,
     SECTIONS,
     WidgetTemplate,
 )
@@ -386,7 +386,7 @@ async def widget_catalogue(
     entries: list[WidgetCatalogueEntryOut] = []
     zone = _zone(request)
     now = datetime.now(zone)
-    for template in CATALOGUE.values():
+    for template in LISTED:  # not a built-in dashboard's own short entry (lane C, #850)
         entity = _entity(template)
         if entity not in sources:
             try:

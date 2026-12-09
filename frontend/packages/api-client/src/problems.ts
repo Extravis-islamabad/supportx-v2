@@ -32,6 +32,8 @@ export const problemKeys = {
   all: ['problems'] as const,
   list: (query: ProblemsQuery) => ['problems', 'list', query] as const,
   views: ['problems', 'views'] as const,
+  // REQ-PRB-074: under 'problems', so the list channel's refresh covers it.
+  counters: ['problems', 'counters'] as const,
   repeats: ['problems', 'repeats'] as const,
   repeatRules: ['problems', 'repeat-rules'] as const,
   repeatIncidents: (hitId: string) => ['problems', 'repeats', hitId, 'incidents'] as const,
@@ -786,5 +788,16 @@ export function useRepeatRuleChange() {
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: problemKeys.repeatRules });
     },
+  });
+}
+
+/** Personal problem counters (REQ-PRB-074): the same five every type has (REQ-INC-128). */
+export function useProblemCounters(enabled = true) {
+  return useQuery({
+    queryKey: problemKeys.counters,
+    queryFn: () => call(api.GET('/api/v1/problems/counters')),
+    enabled,
+    // Overdue (a missed target date) changes with the clock, not only with events.
+    refetchInterval: 60_000,
   });
 }

@@ -109,7 +109,9 @@ export function ChangePage() {
   const details = useChangeDetails(id).data;
   const dates = useDateTime();
   const pending = (approvals.data?.items ?? []).filter((a) => a.state === 'pending').length;
-  const [moving, setMoving] = useState<StageMove>();
+  // Only the chosen move's key: the move itself is read from the live stages data each render,
+  // so a refetch (a plan just written, realtime) reaches the open dialog (lane C, #844's smoke).
+  const [movingTo, setMovingTo] = useState<string>();
   const [overriding, setOverriding] = useState(false);
   const { can } = useAccess();
   const { has } = useLicence();
@@ -149,6 +151,8 @@ export function ChangePage() {
   }
   const c = record.data;
   const moves = panel.data?.moves ?? [];
+  const moving: StageMove | undefined =
+    movingTo === undefined ? undefined : moves.find((m) => m.to_status === movingTo);
   const allowed = moves.filter((m) => m.allowed);
   // Canceling ends the change: never beside the positive moves, always in "More".
   const ending = (m: StageMove) => m.to_status === CANCELED;
@@ -183,7 +187,7 @@ export function ChangePage() {
           type="primary"
           data-testid={`move-${next.to_status}`}
           onClick={() => {
-            setMoving(next);
+            setMovingTo(next.to_status);
           }}
         >
           {moveLabel(next)}
@@ -215,7 +219,7 @@ export function ChangePage() {
                 danger: ending(m),
                 label: <span data-testid={`move-${m.to_status}`}>{moveLabel(m)}</span>,
                 onClick: () => {
-                  setMoving(m);
+                  setMovingTo(m.to_status);
                 },
               })),
               ...(unavailable.length > 0
@@ -308,7 +312,9 @@ export function ChangePage() {
     {
       key: 'schedule',
       label: t('staged.tab.schedule'),
-      children: <ChangeScheduleTab change={c} stages={<SchedulePart id={c.id} />} />,
+      children: (
+        <ChangeScheduleTab change={c} stages={<SchedulePart id={c.id} canEdit={mayEdit} />} />
+      ),
     },
     {
       key: 'tasks',
@@ -409,7 +415,7 @@ export function ChangePage() {
             ) : undefined
           }
           onClose={() => {
-            setMoving(undefined);
+            setMovingTo(undefined);
           }}
         />
       )}

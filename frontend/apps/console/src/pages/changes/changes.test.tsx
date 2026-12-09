@@ -509,6 +509,47 @@ describe('console: changes', () => {
     expect(screen.getByTestId('move-ok')).toHaveProperty('disabled', true);
   });
 
+  it('lane C (#844 smoke): an open move dialog follows the refreshed stages, so a plan written meanwhile unblocks it', async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    try {
+      let written = false;
+      const unblocked = {
+        ...panel,
+        moves: panel.moves.map((m) =>
+          m.to_status === 'planning_awaiting_approval' ? { ...m, missing: [] } : m,
+        ),
+      };
+      window.history.pushState({}, '', `/changes/${CHG_ID}`);
+      const fake = api({
+        [`GET /api/v1/changes/${CHG_ID}/stages`]: () => ({ body: written ? unblocked : panel }),
+      });
+      render(<App />);
+      const moves = await screen.findByTestId('change-moves');
+      fireEvent.click(within(moves).getByTestId('move-planning_awaiting_approval'));
+      await screen.findByTestId('move-dialog');
+      expect(screen.getByTestId('move-ok')).toHaveProperty('disabled', true);
+      await waitFor(() => {
+        expect(realtime.channels()).toContain(`t:${fakeSession().tenant.id}:wi:${CHG_ID}`);
+      });
+      // The backout plan is written (here, by the refresh that follows it): the dialog follows.
+      written = true;
+      const before = fake.find('GET', `/api/v1/changes/${CHG_ID}/stages`).length;
+      act(() => {
+        realtime.publish(`:wi:${CHG_ID}`, { type: 'refresh', ids: [] });
+      });
+      await waitFor(() => {
+        expect(fake.find('GET', `/api/v1/changes/${CHG_ID}/stages`).length).toBeGreaterThan(before);
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId('move-ok')).toHaveProperty('disabled', false);
+      });
+      expect(screen.queryByTestId('move-plan-backout')).toBeNull();
+    } finally {
+      setDefaultClientFactory(inertClientFactory);
+    }
+  });
+
   it('REQ-CHG-057: the questionnaire scores as you answer; the assessment carries the details version', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}?tab=risk`);
     const fake = api({
