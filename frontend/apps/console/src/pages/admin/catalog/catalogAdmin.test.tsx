@@ -155,6 +155,62 @@ describe('Admin › Service catalog', () => {
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
 
+  it('QA P4-03: Publish after my own audience save carries its new version, and the save says so', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const rule = {
+      effect: 'include',
+      principal_kind: 'group',
+      principal_id: GROUP,
+      available: true,
+    };
+    const audience = `/api/v1/catalog/items/${ITEM}/audience`;
+    const fake = api({
+      [`GET ${audience}`]: { body: { rules: [rule], version: laptop.version } },
+      [`PUT ${audience}`]: { body: { rules: [rule], version: laptop.version + 1 } },
+      [`PATCH /api/v1/catalog/items/${ITEM}`]: {
+        body: { ...laptop, status: 'published', version: laptop.version + 2 },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Who can request it' }));
+    fireEvent.click(await screen.findByTestId('audience-save'));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(fake.find('PUT', audience)[0]?.headers.get('If-Match')).toBe(
+      `"${String(laptop.version)}"`,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Publishing' }));
+    fireEvent.click(await screen.findByTestId('cat-publish'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)[0]?.headers.get('If-Match')).toBe(
+      `"${String(laptop.version + 1)}"`,
+    );
+  });
+
+  it('QA P4-02: typing a question key letter by letter keeps the box and its focus', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    api();
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Form' }));
+    const card = await screen.findByTestId('cat-question-0');
+    let box = within(card).getByRole<HTMLInputElement>('textbox', { name: 'Key' });
+    box.focus();
+    let typed = '';
+    for (const letter of 'kit_type') {
+      typed += letter;
+      fireEvent.change(box, { target: { value: typed } });
+      const now = within(screen.getByTestId('cat-question-0')).getByRole<HTMLInputElement>(
+        'textbox',
+        { name: 'Key' },
+      );
+      expect(now).toBe(box); // the same element, not a remounted one
+      expect(document.activeElement).toBe(box);
+      box = now;
+    }
+    expect(box.value).toBe('kit_type');
+  });
+
   it('WP-047b S2a (REQ-CAT-011): a section is added, a question is put in it, and both are saved', async () => {
     window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
     const fake = api({

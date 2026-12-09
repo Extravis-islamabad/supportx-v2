@@ -1055,6 +1055,10 @@ export const ar: LabelResource = {
   'conversation.someone': 'شخص ما',
   'conversation.system_empty':
     'لا توجد رسائل نظام بعد. ستظهر هنا الإشعارات المرسلة بشأن هذه الحادثة بمجرد تفعيل الإشعارات.',
+  'conversation.system_empty_change':
+    'لا توجد رسائل نظام بعد. ستظهر هنا الإشعارات المرسلة بشأن هذا التغيير بمجرد تفعيل الإشعارات.',
+  'conversation.system_empty_request':
+    'لا توجد رسائل نظام بعد. ستظهر هنا الإشعارات المرسلة بشأن هذا الطلب بمجرد تفعيل الإشعارات.',
   'conversation.to': 'إلى',
   'conversation.truncated': 'تُعرض أحدث 500 إدخال فقط.',
   'conversation.typing.note': '{{name}} يكتب ملاحظة…',
