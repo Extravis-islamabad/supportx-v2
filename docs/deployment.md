@@ -105,6 +105,20 @@ announcement and a migration path that removes nothing silently (Haider's rule).
 - `values-staging.yaml` (D-169): on top of `values-single-node.yaml`, the staging laptop: its
   LAN name, its own CA's certificate, locally built images, demo data, laptop sizes. Only with
   [the staging laptop runbook](runbooks/staging-laptop.md).
+- `values-poc.yaml` (D-214): on top of `values-single-node.yaml`, the on-prem POC: one server
+  with 8 vCPU / 32 GB / **200 GB SSD** (the installer's pre-flight floor; ask the customer for
+  250 GB), fully offline, local AI off.
+  - **Disk:** PostgreSQL 60 + 15 GiB WAL, uploads 30 GiB, NATS 10 GiB. With the OS, k3s, images
+    and the kept bundle, that's about 190 GB.
+  - **Backups are on:** WAL archived continuously plus a daily base backup, restorable to any
+    moment within 30 days.
+  - **The backup target must be the bank's own S3-compatible storage, off the server.**
+    `supportx-install init` asks for it and refuses to finish without one; the file leaves it
+    empty on purpose, because empty means the server's own SeaweedFS, which doesn't survive losing
+    the server.
+  - Uploaded files are copied to the same target nightly (WP-014c).
+  - The images are today's (not Nuitka-compiled), allowed for the POC only, under a signed POC
+    agreement and a time-limited licence (D-214).
 - `values-ha.yaml` (WP-014b, ADR-038): three or more nodes. Two or three copies of every stateless
   component, PostgreSQL with one primary and two standbys, two PgBouncer copies, a three-server
   NATS cluster and Valkey with Sentinel. Copies sit on different nodes, each with a
