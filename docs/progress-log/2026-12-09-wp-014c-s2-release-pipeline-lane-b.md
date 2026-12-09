@@ -1,4 +1,4 @@
-# 2026-12-09 — WP-014c S2: the release pipeline (lane B)
+### 2026-12-09 — WP-014c S2: the release pipeline (lane B)
 
 - **Built:** `.github/workflows/release.yml`, plus:
   - the Dockerfile's optional `licence` stage;
