@@ -479,13 +479,15 @@ def _restore(
 def load_signatures(
     folder: Path, namespace: str, kubectl: str = "kubectl", run: Run | None = None
 ) -> tuple[list[SignatureFile], list[str]]:
-    """Check each database with ClamAV's own signature check in the ClamAV pod, then load them.
+    """Check each database with ClamAV's own signature check in the ClamAV pods, then load them.
 
-    Lane B's review: a Ready pod only; `kubectl cp` needs tar in the image (checked first); the
-    files go to the signatures volume (`/var/lib/clamav`, the StatefulSet's PVC, so they survive
-    a restart); every file is verified before any is moved, and a move failing halfway puts the
-    previous files back, so clamd never runs on a mixed set. Returns what was loaded, or the
-    problems (and loads nothing).
+    Lane B's review: Ready pods only; `kubectl cp` needs tar in the image; the files go to the
+    signatures volume (`/var/lib/clamav`, the StatefulSet's PVC, so they survive a restart).
+    Two phases, so HA's pods never end up on different sets by a problem we could see first:
+    every pod gets its copies and sigtool's check before any pod swaps, and any problem there
+    removes the copies from every pod and loads nothing. Then each pod swaps; a swap failing
+    puts that pod's previous files back, and the result names the pods that did load (with
+    problems, so the command exits non-zero). Returns what was loaded and the problems.
     """
     run = run or _runner()
     files, problems = _signature_files(folder)
@@ -494,22 +496,62 @@ def load_signatures(
     pods = _ready_pods(run, kubectl, namespace)
     if not pods:
         return [], [f"no Ready ClamAV pod in namespace {namespace} (is clamav.enabled on?)"]
-    loaded: list[SignatureFile] = []
+    staged, problems = _stage(run, kubectl, namespace, pods, files)
+    if problems:
+        return [], problems
+    return _swap_all(run, staged)
+
+
+Staged = list[tuple[str, list[str], list[tuple[str, SignatureFile]]]]
+NOTHING_LOADED = "nothing was loaded on any pod"
+
+
+def _clean(run: Run, entries: Staged) -> None:
+    """The incoming copies off each of these pods."""
+    for _, exec_, checked in entries:
+        for incoming, _ in checked:
+            run([*exec_, "rm", "-f", incoming])
+
+
+def _stage(
+    run: Run, kubectl: str, namespace: str, pods: list[str], files: list[Path]
+) -> tuple[Staged, list[str]]:
+    """Every pod's copies, each checked by sigtool; any problem cleans every pod (lane B, HA)."""
+    staged: Staged = []
     for pod in pods:
         exec_ = [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--"]
         if run([*exec_, "tar", "--version"])[0] != 0:
-            no_tar = "the ClamAV image has no tar, which kubectl cp needs: nothing was copied"
-            return [], [f"{pod}: {no_tar}"]
+            _clean(run, staged)
+            return [], [
+                f"{pod}: the ClamAV image has no tar, which kubectl cp needs",
+                NOTHING_LOADED,
+            ]
         checked, problems = _copy_and_check(run, kubectl, namespace, pod, files)
+        staged.append((pod, exec_, checked))
         if problems:
-            for incoming, _ in checked:
-                run([*exec_, "rm", "-f", incoming])
-            return [], problems
+            _clean(run, staged)
+            return [], [*(f"{pod}: {problem}" for problem in problems), NOTHING_LOADED]
+    return staged, []
+
+
+def _swap_all(run: Run, staged: Staged) -> tuple[list[SignatureFile], list[str]]:
+    """Each pod swaps in turn; one failing says which pods loaded (the command then fails)."""
+    done: list[str] = []
+    for at, (pod, exec_, checked) in enumerate(staged):
         problems = _swap(run, exec_, checked)
-        if problems:
-            return [], [f"{pod}: {problem}" for problem in problems]
-        loaded = [r for _, r in checked]
-    return loaded, []
+        if not problems:
+            done.append(pod)
+            continue
+        rest = staged[at + 1 :]
+        _clean(run, rest)
+        said = [f"{pod}: {problem}" for problem in problems]
+        said.append(f"loaded on: {', '.join(done)}" if done else NOTHING_LOADED)
+        if rest:
+            said.append(f"not loaded on: {', '.join(p for p, _, _ in rest)}")
+        if done:
+            said.append("the pods now hold different signatures: run this again once fixed")
+        return ([r for _, r in checked] if done else []), said
+    return [r for _, r in staged[0][2]], []
 
 
 def reload_clamd(namespace: str, kubectl: str = "kubectl", run: Run | None = None) -> str:
