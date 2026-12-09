@@ -31,6 +31,13 @@ adding keys to the same module land in different places instead of both at the e
 A brand-new module folder also needs its three imports in `en.ts`, `ar.ts` and `ur.ts`, in the
 spread and in the `…ByModule` map.
 
+## Arabic and Urdu load on demand
+
+The apps bundle English only (the reference, and the fallback); `resources/ar.ts` and `ur.ts`
+are fetched when a person's language needs them (REQ-PRT-023: the portal's first load). Nothing
+changes when adding a label. `loadLocale` / `loadAllLocales` load them; tests preload them all in
+their setup files, and `useLabelsIn` (a text written in every language) loads them on first use.
+
 ## Urdu still to translate
 
 `ur-missing.json` lists the 370 older keys that had no Urdu when the files were split (they fall

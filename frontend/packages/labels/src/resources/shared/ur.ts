@@ -950,6 +950,8 @@ export const ur: LabelResource = {
   'shell.coming_soon': 'یہ حصہ تیار کیا جا رہا ہے اور جلد دستیاب ہوگا۔',
   'shell.go_home': 'ہوم پر جائیں',
   'shell.loading': 'لوڈ ہو رہا ہے…',
+  'shell.locale_unavailable':
+    '{{language}} لوڈ نہیں ہو سکی، اس لیے یہ صفحہ انگریزی میں ہے۔ اگلا صفحہ کھولنے پر دوبارہ کوشش ہوگی۔',
   'shell.menu': 'مینو',
   'shell.not_found': 'صفحہ نہیں ملا',
   'shell.not_found_body': 'اس پتے پر کچھ نہیں ہے۔',

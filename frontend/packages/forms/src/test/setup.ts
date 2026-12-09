@@ -1,5 +1,6 @@
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
+import { loadAllLocales } from '@supportx/labels';
 
 afterEach(() => {
   cleanup();
@@ -26,3 +27,6 @@ Object.defineProperty(navigator, 'clipboard', {
   configurable: true,
   value: { writeText: () => Promise.resolve() },
 });
+
+// Arabic and Urdu load on demand in the app (REQ-PRT-023); tests render any language at once.
+await loadAllLocales();

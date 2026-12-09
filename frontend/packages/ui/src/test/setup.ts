@@ -2,6 +2,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { loadAllLocales } from '@supportx/labels';
 
 afterEach(() => {
   cleanup();
@@ -50,3 +51,6 @@ for (const proto of [Range.prototype, Element.prototype, Text.prototype] as obje
 afterEach(() => {
   window.localStorage.removeItem('supportx.locale');
 });
+
+// Arabic and Urdu load on demand in the app (REQ-PRT-023); tests render any language at once.
+await loadAllLocales();

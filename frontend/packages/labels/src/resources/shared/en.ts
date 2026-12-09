@@ -971,6 +971,8 @@ export const en = {
   'shell.coming_soon': 'This area is being built and will be available in a coming release.',
   'shell.go_home': 'Go to home',
   'shell.loading': 'Loading…',
+  'shell.locale_unavailable':
+    '{{language}} could not be loaded, so this page is in English. It will try again when you open another page.',
   'shell.menu': 'Menu',
   'shell.not_found': 'Page not found',
   'shell.not_found_body': 'There is nothing at this address.',

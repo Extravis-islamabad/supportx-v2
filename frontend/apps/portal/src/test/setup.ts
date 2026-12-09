@@ -2,6 +2,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
 
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { loadAllLocales } from '@supportx/labels';
 
 // The rich-text editor (@tiptap/react) destroys itself on a 1 ms timer after unmount. Let that
 // timer run here, while jsdom's window still exists: otherwise it can fire after the test file's
@@ -57,3 +58,6 @@ if (typeof Element.prototype.scrollIntoView !== 'function') {
 afterEach(() => {
   window.localStorage.removeItem('supportx.locale');
 });
+
+// Arabic and Urdu load on demand in the app (REQ-PRT-023); tests render any language at once.
+await loadAllLocales();

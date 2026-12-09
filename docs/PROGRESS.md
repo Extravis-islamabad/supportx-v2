@@ -1235,6 +1235,17 @@ it with no reload (rule c). Not built yet.
 - [ ] S3 preview as a person (REQ-PRT-032): Haider approved its conditions (D-143); lane A builds
   both halves under the 2026-11-18 rebalance, lane B blocks the identity part, reusing lane C's
   RecentAuth. Planned with WP-047b.
+- [x] **The portal's first load: Arabic and Urdu labels on demand (REQ-PRT-023; lane C, 2026-12-09;
+  branch `feat/labels-split`; review: lane A).** Both apps bundle English only; `resources/ar.ts`
+  and `ur.ts` load when a person's language needs them. `<html lang dir>` is set from the stored
+  preference before the first render, and nothing shows until the language is in, so there is no
+  English or left-to-right flash. A chunk that cannot load shows English with a labelled notice and
+  retries on the next navigation. The portal's first load went from about 1,400,685 to 869,004
+  bytes gzip, and the budget from 1,400,000 to 900,000. `bundle_budget` also fails when Arabic or
+  Urdu labels reach the first load.
+  - [ ] **Post-R1 (part 2, the coordinator 2026-12-09):** the portal loads only the label modules it
+    uses (the console-only modules' English, 60-80 KB), the rest on demand, with a strict-mode
+    test that no portal page needs one at first render. Plan: `~/Extravis/plans/lanec/labels-split-plan.md`.
 
 ### [x] WP-044a — Problems: record, creation, templates, statuses, assignment (lane A, 2026-11-05; 5 sessions; #211, merged 2026-11-05)
 - **Plan:** ~/Desktop/wp-044-plan.md (all of WP-044, 13 sessions; coordinator approved

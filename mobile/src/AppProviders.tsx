@@ -3,6 +3,9 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { isRtlLocale, LabelsProvider } from '@supportx/labels';
+// Every language in the app bundle: the phone works offline, and has no first-load budget
+// (the web apps load Arabic and Urdu on demand instead, #839).
+import '@supportx/labels/locales';
 
 import { useSettings } from './settings';
 

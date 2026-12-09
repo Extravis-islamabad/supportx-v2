@@ -969,6 +969,8 @@ export const ar: LabelResource = {
   'shell.coming_soon': 'هذا القسم قيد الإنشاء وسيتوفر في إصدار قادم.',
   'shell.go_home': 'الذهاب إلى الرئيسية',
   'shell.loading': 'جارٍ التحميل…',
+  'shell.locale_unavailable':
+    'تعذّر تحميل {{language}}، لذا تظهر هذه الصفحة بالإنجليزية. ستُعاد المحاولة عند فتح صفحة أخرى.',
   'shell.menu': 'القائمة',
   'shell.not_found': 'الصفحة غير موجودة',
   'shell.not_found_body': 'لا يوجد شيء على هذا العنوان.',

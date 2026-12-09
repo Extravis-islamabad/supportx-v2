@@ -1,3 +1,6 @@
+// Every language registered, as the app does (src/AppProviders.tsx, #839): no dynamic import.
+import '@supportx/labels/locales';
+
 // SecureStore is native (Keychain / Keystore): tests use an in-memory stand-in.
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();

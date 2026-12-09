@@ -14,12 +14,19 @@ import re
 import sys
 from pathlib import Path
 
-# Gzip bytes. Set 2026-12-04 at the measured 1,355,009 plus about 3%: today most of it is every
-# label in every language (lane C's labels package); splitting those is post-R1.
-# Raised 2026-12-08 to 1,410,000 for WP-056 S1's notification template labels (console-only, but
-# every label module loads with the portal; measured 1,400,685). Temporary until the label split
-# (lane C, R1): the portal then loads only the label modules it uses.
-BUDGETS: dict[str, int] = {"portal": 1_410_000}
+# Gzip bytes. 2026-12-09: 869,004 measured once Arabic and Urdu labels load on demand (lane C's
+# labels split, part 1; was about 1,400,685 with every language up front), plus about 3.5%. The
+# console-only modules' English (60-80 KB) still loads up front: their split is post-R1.
+BUDGETS: dict[str, int] = {"portal": 900_000}
+
+# Text that must never be in an app's first load (REQ-PRT-023): Arabic and Urdu labels arrive on
+# demand (packages/labels, lane C). One distinctive label per language, from the shared module.
+FORBIDDEN: dict[str, tuple[tuple[str, str], ...]] = {
+    "portal": (
+        ("Arabic labels", "تعذّر تحميل {{language}}"),
+        ("Urdu labels", "لوڈ نہیں ہو سکی"),
+    ),
+}
 
 _ASSET = re.compile(r'(?:src|href)="([^"]+\.(?:js|css))"')
 
@@ -39,6 +46,17 @@ def first_load(dist: Path) -> dict[str, int]:
     return sizes
 
 
+def forbidden_in(dist: Path, app: str) -> list[str]:
+    """What the first load carries that it must not (each forbidden text found, by name)."""
+    html = (dist / "index.html").read_text(encoding="utf-8")
+    texts: list[str] = []
+    for ref in dict.fromkeys(_ASSET.findall(html)):
+        tail = ref.split("/assets/", 1)[-1] if "/assets/" in ref else ref.rsplit("/", 1)[-1]
+        path = dist / "assets" / tail if "/assets/" in ref else dist / tail
+        texts.append(path.read_text(encoding="utf-8", errors="replace"))
+    return [name for name, marker in FORBIDDEN.get(app, ()) if any(marker in t for t in texts)]
+
+
 def check(dist: Path, budget: int) -> tuple[bool, str]:
     """Whether the build is within the budget, and a report to print."""
     sizes = first_load(dist)
@@ -55,7 +73,10 @@ def main(argv: list[str]) -> int:
     app = argv[1] if len(argv) > 1 else dist.resolve().parent.name
     ok, report = check(dist, BUDGETS[app])
     print(report)  # noqa: T201 - a CI tool's report
-    return 0 if ok else 1
+    found = forbidden_in(dist, app)
+    for name in found:
+        print(f"first load carries {name}: they must load on demand")  # noqa: T201 - the report
+    return 0 if ok and not found else 1
 
 
 if __name__ == "__main__":
