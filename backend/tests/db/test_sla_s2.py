@@ -299,6 +299,14 @@ async def test_req_sla_031_running_records_keep_their_version_until_re_applied(
     closed = await world.act(a, a.tech_a, closed_later, "resolve")
     assert closed.status_code == 200, closed.text
 
+    # The confirmation first says how many open records would move (QA 12-08, F3); nothing runs.
+    counted = await world.call(
+        "GET", f"/sla/record-types/incident/policies/{policy['id']}/reapply-count", a, a.admin
+    )
+    assert counted.status_code == 200, counted.text
+    assert counted.json() == {"open_records": 1, "policy_version": policy["version"] + 1}
+    assert (await _panel_incident(world, a, item))["policy_version"] == policy["version"]
+
     # AC2: re-apply as a background job.
     started = await world.call(
         "POST",
@@ -357,6 +365,10 @@ async def test_re_applying_needs_sla_manage(world: World) -> None:
         headers={"Idempotency-Key": str(uuid.uuid4()), **CONSOLE},
     )
     assert refused.status_code == 403, refused.text
+    counted = await world.call(
+        "GET", f"/sla/record-types/incident/policies/{policy['id']}/reapply-count", a, a.tech_a
+    )
+    assert counted.status_code == 403, counted.text
 
 
 async def _panel_incident(world: World, org: Org, item: dict[str, Any]) -> dict[str, Any]:

@@ -305,6 +305,8 @@ export const en = {
     "The database isn't answering right now. Please try again in a moment.",
   'errors.default_board_kept':
     'The default change advisory board cannot be removed. Changes that no other board reviews go to it.',
+  'errors.default_desk_code_unavailable':
+    'The IT desk could not be set up: every code it could take is used by another desk. Rename one of those desks.',
   'errors.default_site_required':
     'The default site cannot be removed. Make another site the default first.',
   'errors.delivery_not_failed': 'This reply has not failed, so there is nothing to resend.',

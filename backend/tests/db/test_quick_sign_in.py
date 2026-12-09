@@ -474,3 +474,41 @@ async def test_the_mfa_rules_judge_the_token_as_keycloak_sent_it(
     async with quick.client() as client:
         assert (await _sign_in(quick, client, "admin")).status_code == 200
     assert seen == [None]
+
+
+SHOWCASE_PORTAL = "http://showcase.localhost:5174"
+
+
+async def test_the_showcase_host_signs_in_its_personas_and_lands_there(quick: Quick) -> None:
+    """F5 (lane A's QA): PRT-032's preview opens the portal on the tenant host, so quick sign-in
+    answers there too and the browser lands on that host, where its cookie is."""
+    quick.enrol("admin@showcase.test", roles=("tenant_admin", "technician"))
+    async with quick.client(SHOWCASE_PORTAL) as client:
+        assert (await client.get(PERSONAS)).status_code == 200
+        done = await client.post(
+            SIGN_IN, json={"persona": "admin"}, headers={"Origin": SHOWCASE_PORTAL}
+        )
+        assert done.status_code == 200, done.text
+        # The admin is a console persona: the console's port, on the showcase host.
+        assert done.json()["redirect_to"].startswith("http://showcase.localhost:5173/")
+        assert (await client.get("/api/v1/auth/me")).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("base", "headers"),
+    [
+        # Another tenant's host has no personas: nothing answers.
+        ("http://demo.localhost:5173", {"Origin": "http://demo.localhost:5173"}),
+        # The showcase host still needs the page on that same address (sign-in CSRF).
+        (SHOWCASE_PORTAL, {"Origin": "http://localhost:5174"}),
+        (SHOWCASE_PORTAL, {"Origin": SHOWCASE_PORTAL, "X-Forwarded-Host": "demo.localhost"}),
+    ],
+)
+async def test_other_tenant_hosts_and_cross_host_posts_find_nothing(
+    quick: Quick, base: str, headers: dict[str, str]
+) -> None:
+    quick.enrol("admin@showcase.test")
+    async with quick.client(base) as client:
+        answered = await client.post(SIGN_IN, json={"persona": "admin"}, headers=headers)
+    assert answered.status_code == 404
+    assert quick.idp.password_grants == []

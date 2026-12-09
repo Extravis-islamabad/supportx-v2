@@ -3,8 +3,8 @@
 `/api/v1/auth/dev/...` answers 404, as if it did not exist, unless all of these hold:
 - `SUPPORTX_DEV_QUICK_SIGN_IN` is on, which only the local dev profile allows (app/core/config.py)
   and the Helm chart refuses to render (templates/_guards.tpl);
-- the request comes from a loopback address with a localhost Host header, and nothing forwarded
-  from elsewhere;
+- the request comes from a loopback address with a localhost Host header (or the showcase
+  tenant's own `showcase.localhost`, F5), and nothing forwarded from elsewhere;
 - the showcase tenant exists.
 A sign-in goes through Keycloak and the normal session path (AuthService.quick_sign_in) and is
 audited (`session.quick_sign_in`: who, which persona, the client address). Hidden from OpenAPI.
@@ -148,7 +148,9 @@ async def sign_in(
         raise ServiceUnavailable(code="database_not_configured")
     if not who.enrolled:
         return await _send_setup_link(request, who, showcase, database)
-    result = await auth.quick_sign_in(who, showcase)
+    result = await auth.quick_sign_in(
+        who, showcase, quick.app_origin_on(auth.origin(who.app), request.headers.get("host"))
+    )
     try:
         await record_alone(
             database,

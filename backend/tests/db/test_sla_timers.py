@@ -380,3 +380,53 @@ async def test_auto_close_counts_business_days_on_the_records_own_calendar(world
     assert around.add_working_days(saturday, 1) == saturday + timedelta(days=1)
     # Monday to Friday by default (wp-025-plan.md §2): Saturday + 1 working day is Monday.
     assert office.add_working_days(saturday, 1).astimezone(office.zone).weekday() == 0
+
+
+async def _past_warning_point(world: World, item: dict[str, Any], *, warned: bool) -> None:
+    """Put the resolution clock past its warning point, as hours of running would (by SQL)."""
+    await world.sql(
+        "UPDATE sla_targets SET used_seconds = target_seconds * 80 / 100,"
+        " warned_at = CASE WHEN $2 THEN now() END, warning_at = NULL"
+        " WHERE record_id = $1 AND kind = 'resolution'",
+        uuid.UUID(item["id"]),
+        warned,
+    )
+
+
+async def _pause_and_resume(world: World, org: Org, item: dict[str, Any]) -> None:
+    waiting = await world.act(org, org.tech_a, item, "wait_requester", "more_information", "Logs")
+    assert waiting.status_code == 200, waiting.text
+    resumed = await world.act(org, org.tech_a, waiting.json(), "resume")
+    assert resumed.status_code == 200, resumed.text
+
+
+async def test_a_warning_given_stays_through_a_pause_and_is_not_sent_again(world: World) -> None:
+    """QA 12-08 (F4): a clock past its warning point showed "running" after a pause and resume."""
+    a = world.a
+    item = await _p1(world, a)
+    await _past_warning_point(world, item, warned=True)
+    await _pause_and_resume(world, a, item)
+    row = (await _targets(world, item))["resolution:1"]
+    assert row["state"] == "running"
+    assert row["warned_at"] is not None  # kept: lists still count it as at risk
+    assert (await world.fresh(a, item))["resolution_sla_state"] == "warning"
+    assert "sla.target.warning" not in await _events(world, item)  # never a second warning
+    later = datetime.now(UTC) + timedelta(seconds=5)
+    assert [f for f in await _fire_all(world, a, item, later) if ":resolution:" in f] == []
+
+
+async def test_a_warning_not_yet_given_past_the_point_comes_once_after_a_resume(
+    world: World,
+) -> None:
+    a = world.a
+    item = await _p1(world, a)
+    await _past_warning_point(world, item, warned=False)
+    await _pause_and_resume(world, a, item)
+    row = (await _targets(world, item))["resolution:1"]
+    assert row["warned_at"] is None
+    assert row["warning_at"] is not None  # the timer gives it, once
+    later = datetime.now(UTC) + timedelta(seconds=5)
+    fired = [f for f in await _fire_all(world, a, item, later) if ":resolution:" in f]
+    assert fired == ["warning:resolution:"]
+    assert await _fire_all(world, a, item, later + timedelta(seconds=1)) == []
+    assert (await world.fresh(a, item))["resolution_sla_state"] == "warning"

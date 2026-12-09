@@ -370,6 +370,7 @@ export const ar: LabelResource = {
   'audit.action.monitoring.topology_requested': 'طلب استيراد الطوبولوجيا',
   'audit.action.monitoring.webhook_secret_rotated': 'أنشأ سر Webhook جديدًا لـ MonetX',
   'audit.action.notification.layout_changed': 'غيّر رأس الإشعارات وتذييلها',
+  'audit.action.notification.retention_purged': 'أزال الإشعارات القديمة وسجلات التسليم',
   'audit.action.notification.rule_changed': 'غيّر قاعدة إشعار',
   'audit.action.notification.rule_reset': 'أعاد قاعدة إشعار إلى الافتراضي',
   'audit.action.notification.template_changed': 'غيّر قالب إشعار',
@@ -770,6 +771,7 @@ export const ar: LabelResource = {
   'audit.object.notification_layout': 'رأس الإشعارات وتذييلها',
   'audit.object.notification_rule': 'قاعدة إشعار',
   'audit.object.notification_template': 'قالب إشعار',
+  'audit.object.notifications': 'الإشعارات',
   'audit.object.people_import': 'استيراد الأشخاص',
   'audit.object.person_erasure': 'محو البيانات',
   'audit.object.portal_settings': 'إعدادات البوابة',
@@ -1271,6 +1273,7 @@ export const ar: LabelResource = {
   'event_type.monitoring_integrations.problem.handled': 'عولجت مشكلة MonetX',
   'event_type.monitoring_integrations.topology_run.changed': 'تقدّم استيراد الطوبولوجيا',
   'event_type.notifications.delivery.recorded': 'سُجّل إرسال إشعار',
+  'event_type.notifications.entries.purged': 'أُزيلت الإشعارات القديمة',
   'event_type.notifications.mail.not_sent_summary': 'رسائل بريد تُخلي عنها: البريد غير مُعدّ',
   // WP-023 notifications
   'event_type.notifications.notification.created': 'أُنشئ إشعار',

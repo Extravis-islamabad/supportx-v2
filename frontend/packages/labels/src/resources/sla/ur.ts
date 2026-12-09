@@ -140,7 +140,16 @@ export const ur: LabelResource = {
   'sla.policy.field.unit': 'اکائی',
   'sla.reapply.confirm_body':
     'پرانے ورژن والا ہر کھلا ریکارڈ اپنے آغاز سے دوبارہ حساب ہوتا ہے، اور جو ہدف گزر چکا ہو وہ فوراً خلاف ورزی بنتا ہے۔ ہر ریکارڈ کی ہسٹری میں ایک اندراج ہوتا ہے۔',
+  'sla.reapply.confirm_count_one':
+    'ایک کھلا ریکارڈ پرانے ورژن پر ہے اور ورژن {{version}} پر منتقل ہو جائے گا۔',
+  'sla.reapply.confirm_count_other':
+    '{{count}} کھلے ریکارڈ پرانے ورژن پر ہیں اور ورژن {{version}} پر منتقل ہو جائیں گے۔',
+  'sla.reapply.confirm_none': 'کوئی کھلا ریکارڈ پرانے ورژن پر نہیں: دوبارہ لاگو کرنے کو کچھ نہیں۔',
   'sla.reapply.confirm_title': 'یہ ورژن کھلے ریکارڈز پر دوبارہ لاگو کریں؟',
+  'sla.reapply.confirm_unchecked':
+    'پھر بھی دوبارہ لاگو کریں، یہ جانے بغیر کہ کتنے کھلے ریکارڈ بدلیں گے',
+  'sla.reapply.count_failed': 'ریکارڈز کی تعداد جانچی نہیں جا سکی۔',
+  'sla.reapply.counting': 'کھلے ریکارڈز گنے جا رہے ہیں…',
   'sla.reapply.failed':
     'دوبارہ لاگو کرنا رک گیا۔ جن ریکارڈز تک پہنچا وہ نیا ورژن رکھتے ہیں؛ باقی کے لیے دوبارہ کہیں۔',
   'sla.reapply.help':

@@ -9,6 +9,7 @@ from app.modules.identity_access.domain.quick_sign_in import (
     PERSONAS,
     QUICK_SIGN_IN_CLIENT,
     accepted_client_id,
+    app_origin_on,
     candidate_steps,
     is_local,
     persona,
@@ -71,6 +72,11 @@ def test_keycloak_refusals_become_reason_codes(
         ("127.0.0.1", "localhost:5173", ["203.0.113.9"], False),  # forwarded from outside
         ("127.0.0.1", "localhost:5173", ['for="198.51.100.2";proto=http'], False),
         (None, "localhost", [], False),
+        # F5: the showcase tenant's own dev address, still from loopback only.
+        ("127.0.0.1", "showcase.localhost:5174", [], True),
+        ("10.0.0.5", "showcase.localhost:5174", [], False),
+        ("127.0.0.1", "demo.localhost:5173", [], False),  # no personas on another tenant
+        ("127.0.0.1", "showcase.localhost.evil.example", [], False),
     ],
 )
 def test_only_loopback_with_a_localhost_host(
@@ -82,6 +88,18 @@ def test_only_loopback_with_a_localhost_host(
 def test_a_tunnel_naming_another_host_is_not_local() -> None:
     assert is_local("127.0.0.1", "localhost:5173", [], ["localhost:5173"]) is True
     assert is_local("127.0.0.1", "localhost:5173", [], ["abc.ngrok.example"]) is False
+    assert is_local("127.0.0.1", "showcase.localhost:5174", [], ["demo.localhost"]) is False
+
+
+def test_on_the_showcase_host_the_app_lands_there_on_its_own_port() -> None:
+    """F5: the cookie is the tenant host's, so the landing is too; elsewhere unchanged."""
+    console = "http://localhost:5173"
+    assert app_origin_on(console, "showcase.localhost:5174") == "http://showcase.localhost:5173"
+    assert app_origin_on("http://localhost:5174", "showcase.localhost:5173") == (
+        "http://showcase.localhost:5174"
+    )
+    assert app_origin_on(console, "localhost:5173") == console
+    assert app_origin_on(console, "demo.localhost:5173") == console
 
 
 # --- which client's tokens a session may hold (D-200) ---------------------------------------------
