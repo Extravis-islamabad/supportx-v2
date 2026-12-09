@@ -17,6 +17,9 @@ Expand only:
 
 No new table (so no new RLS), no data step (no record has an update target until a policy
 sets one). Down is refused while any tenant has an update target, window or level (rule 5h).
+Down also drops `last_public_update_at`, which every staff public reply stamps even without an
+update target: it is derived, and can be rebuilt from `work_item_conversations` (the latest
+public entry not by the requester), so nothing is lost for good (lane B's #852 note).
 
 Revision ID: 0241
 Revises: 0240 (main's head at its queue turn)
@@ -56,28 +59,54 @@ END $$;
 """
 
 
+# Lane B's #852 review: each kind CHECK is swapped without a long lock. It is added NOT VALID
+# (no scan while the ALTER holds ACCESS EXCLUSIVE), and validated after that commit, in an
+# autocommit block, under SHARE UPDATE EXCLUSIVE: SLA writes go on while a large table is checked.
+_ADD = {
+    (table, condition): (
+        f"ALTER TABLE {table} ADD CONSTRAINT ck_{table}_kind_code CHECK ({condition}) NOT VALID"
+    )
+    for table in KIND_TABLES
+    for condition in (OLD_KINDS, NEW_KINDS)
+}
+_VALIDATE = {
+    table: f"ALTER TABLE {table} VALIDATE CONSTRAINT ck_{table}_kind_code" for table in KIND_TABLES
+}
+
+
+_COLUMNS_ADD = (
+    "ALTER TABLE work_items ADD COLUMN IF NOT EXISTS last_public_update_at timestamptz",
+    "ALTER TABLE work_items ADD COLUMN IF NOT EXISTS update_due_at timestamptz",
+    "ALTER TABLE work_items ADD COLUMN IF NOT EXISTS update_sla_state varchar(20)",
+    (
+        "ALTER TABLE work_items ADD COLUMN IF NOT EXISTS update_breached boolean"
+        " NOT NULL DEFAULT false"
+    ),
+)
+
+
 def _kinds(condition: str) -> None:
+    """Swap each kind CHECK, NOT VALID (validated by `_validate`, after the commit)."""
     for table in KIND_TABLES:
-        name = f"ck_{table}_kind_code"
-        op.drop_constraint(op.f(name), table, type_="check")
-        op.create_check_constraint(op.f(name), table, condition)
+        op.drop_constraint(op.f(f"ck_{table}_kind_code"), table, type_="check", if_exists=True)
+        op.execute(_ADD[table, condition])
+
+
+def _validate() -> None:
+    """Inside an autocommit block: each CHECK checked against the rows, without blocking writes."""
+    for table in KIND_TABLES:
+        op.execute(_VALIDATE[table])
 
 
 def upgrade() -> None:
     """The kind, the record's columns, then the index outside the transaction."""
     _kinds(NEW_KINDS)
-    op.add_column(
-        "work_items", sa.Column("last_public_update_at", sa.DateTime(timezone=True), nullable=True)
-    )
-    op.add_column(
-        "work_items", sa.Column("update_due_at", sa.DateTime(timezone=True), nullable=True)
-    )
-    op.add_column("work_items", sa.Column("update_sla_state", sa.String(length=20), nullable=True))
-    op.add_column(
-        "work_items",
-        sa.Column("update_breached", sa.Boolean(), server_default="false", nullable=False),
-    )
+    # Rerunnable (the coordinator): the CHECKs commit before the version stamp (the autocommit
+    # block below), so an upgrade stopped there is finished by running it again.
+    for statement in _COLUMNS_ADD:
+        op.execute(statement)
     with op.get_context().autocommit_block():
+        _validate()
         op.create_index(
             INDEX,
             "work_items",
@@ -96,3 +125,5 @@ def downgrade() -> None:
     for column in reversed(COLUMNS):
         op.drop_column("work_items", column)
     _kinds(OLD_KINDS)
+    with op.get_context().autocommit_block():
+        _validate()

@@ -30,6 +30,44 @@ async def _has_columns(url: str) -> bool:
         await conn.close()
 
 
+async def _kind_checks(url: str) -> dict[str, tuple[bool, bool]]:
+    """Each kind CHECK: (validated, allows 'update'), lane B's NOT VALID then VALIDATE."""
+    conn = await asyncpg.connect(url)
+    try:
+        rows = await conn.fetch(
+            "SELECT conname, convalidated, pg_get_constraintdef(oid) AS def FROM pg_constraint"
+            " WHERE conname IN ('ck_sla_policy_targets_kind_code', 'ck_sla_targets_kind_code',"
+            " 'ck_sla_escalation_levels_kind_code')"
+        )
+        return {r["conname"]: (r["convalidated"], "'update'" in r["def"]) for r in rows}
+    finally:
+        await conn.close()
+
+
+async def _version(url: str) -> str:
+    conn = await asyncpg.connect(url)
+    try:
+        return str(await conn.fetchval("SELECT version_num FROM alembic_version"))
+    finally:
+        await conn.close()
+
+
+async def _stopped_before_the_stamp(url: str) -> None:
+    """As if the upgrade stopped after its first commit: the CHECKs NOT VALID, not stamped."""
+    conn = await asyncpg.connect(url)
+    try:
+        for table in ("sla_policy_targets", "sla_targets", "sla_escalation_levels"):
+            name = f"ck_{table}_kind_code"
+            await conn.execute(f"ALTER TABLE {table} DROP CONSTRAINT {name}")
+            await conn.execute(
+                f"ALTER TABLE {table} ADD CONSTRAINT {name}"
+                " CHECK (kind IN ('first_response', 'resolution', 'update')) NOT VALID"
+            )
+        await conn.execute("UPDATE alembic_version SET version_num = '0240'")
+    finally:
+        await conn.close()
+
+
 async def _tenant_with_an_update_window(url: str) -> None:
     conn = await asyncpg.connect(url)
     try:
@@ -60,8 +98,18 @@ def test_0241_upgrades_downgrades_and_refuses_while_a_tenant_has_an_update_windo
     try:
         db_testing.migrate(database.migrator_url, "0241")
         assert asyncio.run(_has_columns(database.admin_url))
+        assert asyncio.run(_version(database.admin_url)) == "0241"  # stamped after the block
+        # A rerun finishes an upgrade that stopped after its first commit (the coordinator).
+        asyncio.run(_stopped_before_the_stamp(database.admin_url))
+        db_testing.migrate(database.migrator_url, "0241")
+        assert asyncio.run(_version(database.admin_url)) == "0241"
+        checks = asyncio.run(_kind_checks(database.admin_url))
+        assert len(checks) == 3
+        assert all(valid and update for valid, update in checks.values()), checks
         db_testing.downgrade(database.migrator_url, BEFORE)
         assert not asyncio.run(_has_columns(database.admin_url))
+        narrowed = asyncio.run(_kind_checks(database.admin_url))
+        assert all(valid and not update for valid, update in narrowed.values()), narrowed
         db_testing.migrate(database.migrator_url, "0241")
         asyncio.run(_tenant_with_an_update_window(database.admin_url))
         with pytest.raises(Exception, match="downgrade refused"):
