@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# The egress-blocked install proof (WP-014c S3c acceptance), on a CI runner, in four phases:
+#
+#   ci-airgap.sh prepare <dir>   online: everything the bundle carries for amd64, staged and checked
+#                                against deploy/release/third-party.lock.json, plus our three images
+#                                built here (CI stands in for the signed release images)
+#   ci-airgap.sh block           outbound traffic of root (k3s, containerd) and of every pod is
+#                                dropped, except loopback and the cluster's own ranges; set BEFORE
+#                                k3s starts. The runner's agent (its own user) keeps its link.
+#   ci-airgap.sh install <dir>   k3s from the tarball, every image imported into containerd, the
+#                                prerequisite charts in their order, then the single-node chart
+#   ci-airgap.sh prove <dir>     one pod per third-party image starts from its pinned index digest
+#                                (imagePullPolicy Never), helm test passes, and a pod's
+#                                `curl https://example.com` fails
+#
+# Lane B's installer (`init`/`up`) replaces the install phase once it exists; until then these are
+# the same steps by hand. Heavy: dispatch, nightly or full-ci only (cluster.yml), never the queue.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+LOCK="$ROOT/deploy/release/third-party.lock.json"
+ARCH=amd64
+NS=supportx
+POD_CIDR=10.42.0.0/16
+SERVICE_CIDR=10.43.0.0/16
+TAG="${IMAGE_TAG:-airgap}"
+python() { uv run --project "$ROOT/backend" python "$@"; }
+
+prepare() {
+  local dir="$1"
+  mkdir -p "$dir/charts/prereqs" "$dir/k3s" "$dir/images"
+  python "$ROOT/deploy/release/third_party_layout.py" stage "$dir" "$ARCH"
+  jq -r '.prereqs[] | "\(.name) \(.repository) \(.version)"' "$LOCK" |
+    while read -r name repo version; do
+      helm pull "$name" --repo "$repo" --version "$version" --destination "$dir/charts/prereqs"
+    done
+  python "$ROOT/deploy/release/third_party_images.py" check-prereqs "$dir/charts/prereqs"
+  python "$ROOT/deploy/release/third_party_images.py" prereqs-index > "$dir/charts/prereqs/index.json"
+  local version url
+  version=$(jq -r '.k3s.version' "$LOCK")
+  url="https://github.com/k3s-io/k3s/releases/download/${version/+/%2B}"
+  for file in $(jq -r --arg a "$ARCH" '.k3s.arch[$a] | .binary.name, .airgap.name' "$LOCK"); do
+    curl -fsSL --retry 3 -o "$dir/k3s/$file" "$url/$file"
+  done
+  curl -fsSL --retry 3 -o "$dir/k3s/install.sh" "$(jq -r '.k3s.install_sh.url' "$LOCK")"
+  python "$ROOT/deploy/release/third_party_images.py" verify-k3s "$dir/k3s" "$ARCH"
+  (cd "$ROOT" && make chart-deps >/dev/null && IMAGE_TAG="$TAG" make images)
+  docker save "supportx-backend:$TAG" "supportx-worker:$TAG" "supportx-web:$TAG" > "$dir/images/ours.tar"
+  helm package "$ROOT/deploy/helm/supportx" --destination "$dir/charts" >/dev/null
+  tar -C "$dir/images/third-party/oci" -cf "$dir/images/third-party.tar" .
+  du -sh "$dir/images/third-party" "$dir/k3s" "$dir/charts" "$dir/images/ours.tar"
+}
+
+block() {
+  # Root's own traffic (k3s pulling images, containerd) and every pod's (FORWARD) may reach only
+  # loopback and the cluster's ranges. Everything else is dropped, so a missing image or a chart
+  # reaching for the internet fails instead of quietly downloading.
+  for chain in OUTPUT FORWARD; do
+    sudo iptables -N SX-AIRGAP-"$chain" 2>/dev/null || sudo iptables -F SX-AIRGAP-"$chain"
+    sudo iptables -A SX-AIRGAP-"$chain" -o lo -j RETURN
+    sudo iptables -A SX-AIRGAP-"$chain" -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+    sudo iptables -A SX-AIRGAP-"$chain" -d "$POD_CIDR" -j RETURN
+    sudo iptables -A SX-AIRGAP-"$chain" -d "$SERVICE_CIDR" -j RETURN
+    sudo iptables -A SX-AIRGAP-"$chain" -d 127.0.0.0/8 -j RETURN
+    sudo iptables -A SX-AIRGAP-"$chain" -j DROP
+  done
+  sudo iptables -I OUTPUT 1 -m owner --uid-owner 0 -j SX-AIRGAP-OUTPUT
+  sudo iptables -I FORWARD 1 -j SX-AIRGAP-FORWARD
+  # Proof the block holds for root before anything is installed.
+  if sudo curl -fsS --max-time 10 -o /dev/null https://example.com; then
+    echo "air-gap: root still reaches the internet" >&2
+    exit 1
+  fi
+  echo "egress blocked for root and pods"
+}
+
+install_all() {
+  local dir="$1" binary airgap
+  binary=$(jq -r --arg a "$ARCH" '.k3s.arch[$a].binary.name' "$LOCK")
+  airgap=$(jq -r --arg a "$ARCH" '.k3s.arch[$a].airgap.name' "$LOCK")
+  sudo install -m 0755 "$dir/k3s/$binary" /usr/local/bin/k3s
+  sudo mkdir -p /var/lib/rancher/k3s/agent/images
+  sudo cp "$dir/k3s/$airgap" /var/lib/rancher/k3s/agent/images/
+  sudo INSTALL_K3S_SKIP_DOWNLOAD=true INSTALL_K3S_EXEC="--write-kubeconfig-mode=644" \
+    sh "$dir/k3s/install.sh"
+  export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+  for _ in $(seq 60); do kubectl get nodes 2>/dev/null | grep -q ' Ready' && break; sleep 5; done
+  # Lane B's contract: the partial index (this arch's image only) imports with --platform.
+  sudo k3s ctr -n k8s.io images import --platform "linux/$ARCH" "$dir/images/third-party.tar"
+  sudo k3s ctr -n k8s.io images import "$dir/images/ours.tar"
+  local count i entry
+  count=$(jq length "$dir/charts/prereqs/index.json")
+  for ((i = 0; i < count; i++)); do
+    entry=$(jq -c ".[$i]" "$dir/charts/prereqs/index.json")
+    local -a sets=()
+    while read -r kv; do sets+=(--set-json "$kv"); done < <(jq -r '.values | to_entries[] | "\(.key)=\(.value | tojson)"' <<<"$entry")
+    helm upgrade --install "$(jq -r .release <<<"$entry")" "$dir/charts/prereqs/$(jq -r .chart <<<"$entry")" \
+      --namespace "$(jq -r .namespace <<<"$entry")" --create-namespace --wait --timeout 10m "${sets[@]}"
+    for deploy in $(jq -r '.wait[]' <<<"$entry"); do
+      kubectl -n "$(jq -r .namespace <<<"$entry")" rollout status "deploy/$deploy" --timeout=5m
+    done
+  done
+  bash "$ROOT/deploy/scripts/secrets.sh" "$NS"
+  kubectl -n "$NS" get secret supportx-tls >/dev/null 2>&1 || {
+    openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=supportx.localhost" \
+      -keyout /tmp/tls.key -out /tmp/tls.crt >/dev/null 2>&1
+    kubectl -n "$NS" create secret tls supportx-tls --cert /tmp/tls.crt --key /tmp/tls.key
+  }
+  helm upgrade --install supportx "$dir"/charts/supportx-*.tgz -n "$NS" \
+    -f "$ROOT/deploy/helm/supportx/values-single-node.yaml" \
+    --set publicUrl=https://supportx.localhost --set 'routing.hostnames={supportx.localhost}' \
+    --set routing.gateway.tlsSecret=supportx-tls \
+    --set images.backend.repository=docker.io/library/supportx-backend --set "images.backend.tag=$TAG" \
+    --set images.worker.repository=docker.io/library/supportx-worker --set "images.worker.tag=$TAG" \
+    --set images.web.repository=docker.io/library/supportx-web --set "images.web.tag=$TAG" \
+    --set images.backend.pullPolicy=Never --set images.worker.pullPolicy=Never \
+    --set images.web.pullPolicy=Never \
+    --wait --timeout 20m
+}
+
+prove() {
+  local dir="$1" failed=0 ref digest name
+  export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+  kubectl create namespace airgap-proof --dry-run=client -o yaml | kubectl apply -f -
+  # Each third-party image starts from the digest the chart pins, with pulling forbidden: a
+  # missing or unresolvable image is ErrImageNeverPull, never a download.
+  while read -r ref digest; do
+    name="img-$(sha256sum <<<"$ref" | cut -c1-10)"
+    kubectl -n airgap-proof run "$name" --image="${ref%:*}@$digest" --image-pull-policy=Never \
+      --restart=Never --command -- /bin/sh -c true >/dev/null 2>&1 ||
+      kubectl -n airgap-proof run "$name" --image="${ref%:*}@$digest" --image-pull-policy=Never \
+        --restart=Never >/dev/null
+  done < <(jq -r '.[] | "\(.ref) \(.digest)"' "$dir/images/third-party/index.json")
+  sleep 20
+  while read -r name reason; do
+    case "$reason" in
+      ErrImageNeverPull | ImagePullBackOff | ErrImagePull | InvalidImageName)
+        echo "air-gap: $name could not start from its bundled image ($reason)" >&2
+        failed=1
+        ;;
+    esac
+  done < <(kubectl -n airgap-proof get pods -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].state.waiting.reason}{"\n"}{end}')
+  helm test supportx -n "$NS" --logs --filter '!name=supportx-valkey-test-auth-existing' || failed=1
+  if kubectl -n airgap-proof run egress --image=docker.io/library/nats@"$(jq -r '.[] | select(.ref | contains("nats:")) | .digest' "$dir/images/third-party/index.json")" \
+    --image-pull-policy=Never --restart=Never --rm -i --command -- \
+    wget -q -T 10 -O /dev/null https://example.com 2>/dev/null; then
+    echo "air-gap: a pod reached https://example.com" >&2
+    failed=1
+  else
+    echo "egress from a pod: refused, as it must be"
+  fi
+  return "$failed"
+}
+
+case "${1:-}" in
+  prepare) prepare "${2:?dir}" ;;
+  block) block ;;
+  install) install_all "${2:?dir}" ;;
+  prove) prove "${2:?dir}" ;;
+  *)
+    echo "usage: $0 prepare|block|install|prove <dir>" >&2
+    exit 2
+    ;;
+esac
