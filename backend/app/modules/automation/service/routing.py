@@ -16,7 +16,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.errors import Conflict, NotFound
 from app.modules.automation.domain import field_refs
-from app.modules.automation.domain.assignment import RoutingChoice, RoutingRuleDef, route
+from app.modules.automation.domain.assignment import (
+    RoutingChoice,
+    RoutingRuleDef,
+    RuleCheck,
+    route,
+)
 from app.modules.automation.domain.field_refs import sealed_problems, sealed_untouched
 from app.modules.automation.domain.rules import (
     NAME_MAX,
@@ -287,6 +292,40 @@ async def route_record(
     Only active groups are ever chosen; a rule naming a group made inactive since is passed
     over, so the next rule (or the category, or the fallback) decides.
     """
+    choice = await decide_route(session, record_type, record, entry_group_id=entry_group_id)
+    if choice is not None:
+        context = session.info[SESSION_TENANT_KEY]
+        session.add(
+            AutomationRun(
+                tenant_id=context.tenant_id,
+                record_type=record_type,
+                record_id=record_id,
+                kind="routing",
+                automation_id=uuid.UUID(choice.rule_id) if choice.rule_id else None,
+                automation_name=choice.rule,
+                outcome=choice.reason,
+                # IDs only (names are read when shown); REQ-ASG-013's site and whether the
+                # chosen group serves it, for the explain line.
+                detail={
+                    "group_id": choice.group_id,
+                    **({"site_id": choice.site_id} if choice.site_id else {}),
+                    **({} if choice.serves_site is None else {"serves_site": choice.serves_site}),
+                },
+            )
+        )
+        await session.flush()
+    return choice
+
+
+async def decide_route(
+    session: AsyncSession,
+    record_type: str,
+    record: Mapping[str, JsonValue],
+    *,
+    entry_group_id: uuid.UUID | None = None,
+    trace: list[RuleCheck] | None = None,
+) -> RoutingChoice | None:
+    """The routing decision with reads only: a save logs it after; a test (REQ-ASG-015) does not."""
     rows = await session.scalars(
         select(RoutingRule)
         .where(
@@ -327,33 +366,12 @@ async def route_record(
     if isinstance(site, (str, uuid.UUID)):  # JSON text, or a UUID from a caller
         record = {**record, "site_id": str(site)}  # the domain compares text
         site_groups = [str(g) for g in await groups_serving_site(session, uuid.UUID(str(site)))]
-    choice = route(
+    return route(
         definitions,
         record,
         category_group=category_group,
         fallback_group=str(fallback) if fallback else None,
         entry_group=str(entry) if entry else None,
         site_groups=site_groups,
+        trace=trace,
     )
-    if choice is not None:
-        context = session.info[SESSION_TENANT_KEY]
-        session.add(
-            AutomationRun(
-                tenant_id=context.tenant_id,
-                record_type=record_type,
-                record_id=record_id,
-                kind="routing",
-                automation_id=uuid.UUID(choice.rule_id) if choice.rule_id else None,
-                automation_name=choice.rule,
-                outcome=choice.reason,
-                # IDs only (names are read when shown); REQ-ASG-013's site and whether the
-                # chosen group serves it, for the explain line.
-                detail={
-                    "group_id": choice.group_id,
-                    **({"site_id": choice.site_id} if choice.site_id else {}),
-                    **({} if choice.serves_site is None else {"serves_site": choice.serves_site}),
-                },
-            )
-        )
-        await session.flush()
-    return choice

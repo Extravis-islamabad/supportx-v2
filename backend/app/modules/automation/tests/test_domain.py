@@ -397,3 +397,69 @@ def test_req_asg_011_everyone_at_the_cap_leaves_the_record_in_the_queue() -> Non
 def test_req_asg_002_ac5_no_members_no_one_outside_the_group() -> None:
     choice = choose(AssignMethod.LOAD_BALANCING, [])
     assert (choice.user_id, choice.reason) == (None, "no_members")
+
+
+# --- REQ-ASG-015: the traces of routing and the choice ------------------------------------------
+
+
+def test_req_asg_015_choose_says_why_each_member_was_or_was_not_picked() -> None:
+    from datetime import UTC, datetime  # noqa: PLC0415 - local to the REQ's tests
+
+    from app.modules.automation.domain.assignment import (  # noqa: PLC0415 - as above
+        AssignMethod,
+        Candidate,
+        CandidateCheck,
+        choose,
+    )
+
+    early = datetime(2026, 12, 1, tzinfo=UTC)
+    people = [
+        Candidate("a", available=True, load=2, open_count=1, last_assigned_at=early),
+        Candidate("b", available=False, load=0, open_count=0, last_assigned_at=None),
+        Candidate("c", available=True, load=0, open_count=5, last_assigned_at=None),
+        Candidate("d", available=True, load=0, open_count=0, last_assigned_at=None),
+    ]
+    trace: list[CandidateCheck] = []
+    choice = choose(AssignMethod.ROUND_ROBIN, people, load_cap=5, trace=trace)
+    assert choice.user_id == "d"
+    assert [(c.user_id, c.outcome) for c in trace] == [
+        ("a", "not_this_turn"),
+        ("b", "away"),
+        ("c", "at_cap"),
+        ("d", "picked"),
+    ]
+    # The same choice without a trace (a save): identical.
+    assert choose(AssignMethod.ROUND_ROBIN, people, load_cap=5) == choice
+    balanced: list[CandidateCheck] = []
+    choose(AssignMethod.LOAD_BALANCING, people, load_cap=5, trace=balanced)
+    assert [c.outcome for c in balanced] == ["higher_load", "away", "at_cap", "picked"]
+
+
+def test_req_asg_015_route_says_what_each_rule_did() -> None:
+    from app.modules.automation.domain.assignment import (  # noqa: PLC0415 - local
+        RoutingRuleDef,
+        RuleCheck,
+        route,
+    )
+
+    rules = [
+        RoutingRuleDef("r1", "Other site", None, "g1", site_id="s9"),
+        RoutingRuleDef("r2", "P1 only", {"field": "priority", "op": "eq", "value": "p1"}, "g2"),
+        RoutingRuleDef("r3", "Everything", None, "g3"),
+        RoutingRuleDef("r4", "Never reached", None, "g4"),
+    ]
+    trace: list[RuleCheck] = []
+    choice = route(
+        rules,
+        {"priority": "p3", "site_id": "s1"},
+        category_group=None,
+        fallback_group=None,
+        trace=trace,
+    )
+    assert choice is not None
+    assert choice.group_id == "g3"
+    assert [(c.rule_id, c.outcome) for c in trace] == [
+        ("r1", "site_mismatch"),
+        ("r2", "no_match"),
+        ("r3", "matched"),
+    ]

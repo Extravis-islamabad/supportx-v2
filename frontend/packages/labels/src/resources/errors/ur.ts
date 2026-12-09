@@ -466,6 +466,7 @@ export const ur: LabelResource = {
   'errors.field.asset_type_not_consumable': 'قابلِ صرف پروڈکٹ کی قسم منتخب کریں۔',
   'errors.field.assignment_from_identity_provider':
     'یہ رسائی گروپ میپنگ سے آتی ہے۔ یہ تب بدلتی ہے جب فرد کا گروپ بدلے، یا کوئی منتظم میپنگ ہٹا دے۔',
+  'errors.field.assignment_test_field_unknown': 'یہ ایسی فیلڈ نہیں جو یہاں نئے ریکارڈ میں ہو۔',
   'errors.field.audience_principal_unknown': 'یہ سائٹ، شعبہ، گروپ، کردار یا شخص اب موجود نہیں۔',
   'errors.field.audience_rule_duplicate': 'یہ اصول پہلے ہی فہرست میں ہے۔',
   'errors.field.auto_close_needs_notifications':

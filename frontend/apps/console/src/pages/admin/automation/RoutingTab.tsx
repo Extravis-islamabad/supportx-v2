@@ -45,6 +45,7 @@ import {
   useSettingsDraft,
 } from '@supportx/ui';
 
+import { AssignmentTestButton } from './AssignmentTest';
 import { ConditionBuilder } from './fields';
 import { fromTree, toTree, type Conditions } from './rules';
 import { conditionAt, missingProblems, useEditorProblems, whereOf } from './problems';
@@ -67,6 +68,7 @@ export function RoutingTab() {
   const t = useLabel();
   const { message } = App.useApp();
   const RECORD_TYPE = useAutomationType();
+  const access = useAutomationAccess();
   // The fallback group and a group's auto-assignment are cross-area: automation.manage only.
   const editable = useAutomationAccess().canManageAll;
   // One save bar for the tab (template E, D-147): the routing settings and the chosen group's
@@ -112,9 +114,13 @@ export function RoutingTab() {
   };
   return (
     <Space direction="vertical" size="large" style={{ width: '100%' }}>
-      <Typography.Paragraph type="secondary" style={{ margin: 0, maxWidth: 720 }}>
-        {t('automation.routing.explain')}
-      </Typography.Paragraph>
+      <Flex justify="space-between" align="baseline" wrap gap={8}>
+        <Typography.Paragraph type="secondary" style={{ margin: 0, maxWidth: 720 }}>
+          {t('automation.routing.explain')}
+        </Typography.Paragraph>
+        {/* REQ-ASG-015: test routing and assignment on sample values (admins of this type). */}
+        {access.canEdit(RECORD_TYPE) && <AssignmentTestButton />}
+      </Flex>
       <RoutingSettingsCard
         loading={settings.isPending}
         editable={editable}
