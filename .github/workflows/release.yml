@@ -46,7 +46,8 @@ permissions: {}
 
 env:
   REGISTRY: ghcr.io/extravis-islamabad
-  TRIVY_IMAGE: aquasec/trivy:0.76.1
+  # Pinned by digest (lane C): it runs in `sign` with a packages-write token. 0.76.1's index.
+  TRIVY_IMAGE: aquasec/trivy:0.76.1@sha256:790fd66d1697395d8693d1acaa1ea702406a20f109b6fc7bac8db623eca6c06c
   VERSION: ${{ inputs.version }}
   RELEASE_DATE_INPUT: ${{ inputs.release_date }}
 

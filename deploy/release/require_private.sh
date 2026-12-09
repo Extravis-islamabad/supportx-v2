@@ -12,7 +12,7 @@
 # a later change of visibility (lane C).
 set -euo pipefail
 
-owner="${RELEASE_PACKAGE_OWNER:-Extravis-islamabad}"
+owner="Extravis-islamabad"  # fixed: no environment variable can point the check elsewhere
 [ "$#" -gt 0 ] || { echo "require_private: no package named" >&2; exit 2; }
 for package in "$@"; do
   case "$package" in

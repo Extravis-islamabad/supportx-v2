@@ -9,7 +9,8 @@ with the release key. These tests fail on any change that would:
 - use an action not pinned by full commit SHA, or ask for `id-token: write`;
 - put `${{ }}` inside a script (inputs reach scripts through env only);
 - push, tag or sign without checking first that the packages are private;
-- sign without `--tlog-upload=false` (the signatures never reach a public log).
+- sign without `--tlog-upload=false` (the signatures never reach a public log);
+- run a container image that is not pinned by digest, unless it is the image this run just built.
 """
 
 import re
@@ -180,3 +181,22 @@ def test_images_go_to_the_private_release_packages_only() -> None:
             assert "${common[@]}" in line
     assert "--provenance=false" in text
     assert "--no-cache" in text
+
+
+DIGEST_PINNED = re.compile(r"^[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}$")
+
+
+def test_every_container_run_is_pinned_by_digest_or_our_own_build() -> None:
+    data = _load()
+    assert DIGEST_PINNED.fullmatch(data["env"]["TRIVY_IMAGE"])
+    runs = 0
+    for _, step in _steps():
+        script = step.get("run", "").replace("\\\n", " ")
+        for line in script.splitlines():
+            if "docker run" not in line:
+                continue
+            runs += 1
+            # Our own: the image built and checked in this job, by its unsigned tag.
+            own = '"$ref"' in line and "$REGISTRY/supportx-onprem-$image:unsigned-" in script
+            assert '"$TRIVY_IMAGE"' in line or own, line
+    assert runs >= 3
