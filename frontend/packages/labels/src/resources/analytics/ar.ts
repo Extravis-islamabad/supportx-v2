@@ -15,6 +15,9 @@ export const ar: LabelResource = {
     'صحة الخدمة في لمحة: نتائج اتفاقية مستوى الخدمة واتجاهها، والرضا، والحوادث الكبرى، وسير التغييرات. أرقام فقط دون سجلات.',
   'dashboard.my_work': 'عملي',
   'dashboard.my_work.description': 'حوادثك المفتوحة وما حللته هذا الأسبوع وقائمة الانتظار.',
+  'dashboard.problems': 'المشكلات',
+  'dashboard.problems.description':
+    'المشكلات المفتوحة، والوقت اللازم لإيجاد الأسباب والحلول، ووضع الأخطاء المعروفة.',
   'dashboard.releases': 'الإصدارات',
   'dashboard.releases.description':
     'الإصدارات المفتوحة حسب المرحلة، وكم منها نُشر في موعده، والمراحل المتأخرة والإصدارات الفاشلة.',
@@ -110,6 +113,17 @@ export const ar: LabelResource = {
   'dashboard_widget.overdue_list.description': 'الحوادث المفتوحة المتأخرة، الأكثر تأخرًا أولًا.',
   'dashboard_widget.pending_approvals': 'موافقات معلقة',
   'dashboard_widget.pending_approvals.description': 'طلبات الخدمة التي تنتظر قرار الموافقة.',
+  'dashboard_widget.problem_known_errors_open': 'الأخطاء المعروفة المفتوحة',
+  'dashboard_widget.problem_known_errors_open.description':
+    'المشكلات المفتوحة المسجلة كأخطاء معروفة.',
+  'dashboard_widget.problem_open': 'المشكلات المفتوحة',
+  'dashboard_widget.problem_open.description': 'المشكلات المفتوحة أو المتوقفة مؤقتاً الآن.',
+  'dashboard_widget.problem_time_to_resolve': 'الوقت حتى حل المشكلات',
+  'dashboard_widget.problem_time_to_resolve.description':
+    'متوسط الوقت من فتح المشكلة حتى حلها، دون وقت الإيقاف المؤقت، آخر 180 يوماً.',
+  'dashboard_widget.problem_time_to_root_cause': 'الوقت حتى إيجاد السبب الجذري',
+  'dashboard_widget.problem_time_to_root_cause.description':
+    'متوسط الوقت من فتح المشكلة حتى إيجاد سببها الجذري، آخر 180 يوماً.',
   'dashboard_widget.received_per_day': 'المستلمة يوميًا',
   'dashboard_widget.received_per_day.description': 'الحوادث المسجلة كل يوم خلال آخر 20 يومًا.',
   'dashboard_widget.received_today': 'المستلمة اليوم',
@@ -602,6 +616,9 @@ export const ar: LabelResource = {
   'report.incidents_unassigned_by_site': 'الحوادث غير المسندة حسب الموقع',
   'report.incidents_unassigned_by_site.description':
     'الحوادث المفتوحة بلا مجموعة ولا فني حسب الموقع: قائمة التذاكر الجديدة لكل موقع.',
+  'report.problems_accepted_ageing': 'الأخطاء المعروفة المقبولة حسب العمر',
+  'report.problems_accepted_ageing.description':
+    'الأخطاء المعروفة المفتوحة التي قُبلت دون حل، حسب المدة منذ قبولها.',
   'report.problems_by_status': 'المشكلات حسب الحالة',
   'report.problems_by_status.description': 'المشكلات المنشأة في الفترة حسب حالتها الحالية.',
   'report.problems_found_per_month': 'المشكلات المسجلة والمحلولة شهريًا',

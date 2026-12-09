@@ -12,7 +12,7 @@ B's `cmdb.ci_refs`).
 import time
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -102,6 +102,17 @@ class ChangeImpactServiceOut(BaseModel):
     name: str
 
 
+class ImpactRecordOut(BaseModel):
+    """An open incident or change on a CI in the view, which the reader may see (REQ-PRB-007)."""
+
+    ci_key: str = Field(description="The CI it is linked to (a key in `starts` or `cis`).")
+    id: uuid.UUID
+    display_id: str
+    type: Literal["incident", "change"]
+    subject: str
+    status: str = Field(description="A status code of the record's type.")
+
+
 class ChangeImpactOut(BaseModel):
     """What the change's CIs reach (REQ-CHG-082 AC1, AC2), through cmdb's one impact service.
 
@@ -122,6 +133,9 @@ class ChangeImpactOut(BaseModel):
     affected_users_reason: str | None
     truncated: bool
     as_of: datetime
+    # REQ-PRB-007 AC2 (and a change's): open incidents and changes on the CIs the reader can see.
+    records: list[ImpactRecordOut]
+    records_more: bool = Field(description="More than 100: some are not listed.")
 
 
 def _impact_ci(item: cmdb.ImpactCi) -> ChangeImpactCiOut:
@@ -148,7 +162,8 @@ class WorkItemCisIn(BaseModel):
 def add_ci_routes(router: APIRouter, wtype: WorkItemType) -> None:
     """The record's CIs (and, for a change, their impact)."""
     View = Annotated[Subject, Depends(require_permission(wtype.permission("view")))]  # noqa: N806 - type alias
-    if wtype.code is WorkItemTypeCode.CHANGE:
+    # REQ-CHG-082 for changes; REQ-PRB-007 for problems: the same walk from the record's CIs.
+    if wtype.code in {WorkItemTypeCode.CHANGE, WorkItemTypeCode.PROBLEM}:
         _add_impact_route(router, wtype)
 
     @router.get("/{record_id}/cis", summary="CIs linked to a record")
@@ -219,12 +234,17 @@ __all__ = ["add_ci_routes"]
 
 
 def _add_impact_route(router: APIRouter, wtype: WorkItemType) -> None:
-    """REQ-CHG-082 (R1: AC1, AC2; REQ-CMDB-011): a change's impact through cmdb's `impact_of`."""
+    """A change's (REQ-CHG-082) or problem's (REQ-PRB-007) impact, through cmdb's `impact_of`."""
     View = Annotated[Subject, Depends(require_permission(wtype.permission("view")))]  # noqa: N806 - type alias
 
+    # A problem's own "/impact" is its incident figures (REQ-PRB-033), so its CMDB view is apart.
+    path = (
+        "/{record_id}/impact" if wtype.code is WorkItemTypeCode.CHANGE else "/{record_id}/ci-impact"
+    )
+
     @router.get(
-        "/{record_id}/impact",
-        summary="What the change's CIs reach",
+        path,
+        summary="What the record's CIs reach",
         dependencies=[requires_feature(Feature.CMDB)],
     )
     async def change_impact(
@@ -234,7 +254,7 @@ def _add_impact_route(router: APIRouter, wtype: WorkItemType) -> None:
         direction: ImpactWay = "down",
         depth: Annotated[int, Query(ge=1, le=10)] = 3,
     ) -> ChangeImpactOut:
-        """From the change's linked CIs, by depth and direction: services, CIs and people.
+        """From the record's linked CIs, by depth and direction: services, CIs and people.
 
         The reader's own subject goes to cmdb, so the walk shows only what they may see (hidden
         CIs as placeholders, lane B); a time limit answers a large graph partly (`truncated`).
@@ -253,6 +273,8 @@ def _add_impact_route(router: APIRouter, wtype: WorkItemType) -> None:
                 affected_users_reason=None,
                 truncated=False,
                 as_of=datetime.now(UTC),
+                records=[],
+                records_more=False,
             )
         found = await cmdb.impact_of(
             session,
@@ -263,6 +285,9 @@ def _add_impact_route(router: APIRouter, wtype: WorkItemType) -> None:
             deadline=time.monotonic() + IMPACT_DEADLINE_SECONDS,
         )
         users = found.affected_users
+        # The open records on the CIs the reader can see; a placeholder's key is not a CI ID.
+        seen = {uuid.UUID(c.key): c.key for c in (*found.starts, *found.cis) if c.info.visible}
+        open_records, more = await service.open_on(session, subject, list(seen), besides=record_id)
         return ChangeImpactOut(
             direction=direction,
             depth=depth,
@@ -275,4 +300,16 @@ def _add_impact_route(router: APIRouter, wtype: WorkItemType) -> None:
             affected_users_reason=found.affected_users_reason,
             truncated=found.truncated,
             as_of=found.as_of,
+            records=[
+                ImpactRecordOut(
+                    ci_key=seen[r.ci_id],
+                    id=r.id,
+                    display_id=r.display_id,
+                    type=cast("Literal['incident', 'change']", r.type_code),
+                    subject=r.subject,
+                    status=r.status,
+                )
+                for r in open_records
+            ],
+            records_more=more,
         )

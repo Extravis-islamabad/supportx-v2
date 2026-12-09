@@ -1144,6 +1144,7 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems/{record_id}/checklists` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | DELETE | `/api/v1/problems/{record_id}/checklists/{checklist_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/checklists/{checklist_id}/items` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
+| GET | `/api/v1/problems/{record_id}/ci-impact` | `problems.view` | problems.view: all/site/group/own | `cmdb` (route); `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}/cis` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/cis` | `problems.view` | problems.view: all/site/group/own | `cmdb` (route); `problem` (module, permission) |
 | DELETE | `/api/v1/problems/{record_id}/cis/{link_id}` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
