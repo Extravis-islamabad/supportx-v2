@@ -154,7 +154,8 @@ describe('buttons never vanish: each says why it is off', () => {
 describe('QA10-P4-04: history values as people read them', () => {
   const t = (key: string, params?: Record<string, string>) =>
     params === undefined ? key : `${key}(${Object.values(params).join(',')})`;
-  const days = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+  const fmt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+  const days = (day: string) => fmt.format(new Date(`${day}T00:00:00Z`));
   const list = (items: string[]) => items.join(' & ');
 
   it('labels codes, formats dates, lists keywords and hides long text and IDs', () => {
@@ -175,7 +176,8 @@ describe('QA10-P4-04: history values as people read them', () => {
 describe('QA 12-09 P6-01: every history line in plain words, never a code or an ID', () => {
   const t = (key: string, params?: Record<string, string>) =>
     params === undefined ? key : `${key}(${Object.values(params).join(',')})`;
-  const days = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+  const fmt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+  const days = (day: string) => fmt.format(new Date(`${day}T00:00:00Z`));
   const list = (items: string[]) => items.join(' & ');
   const ID = '01a25cdc-9d5a-7000-8000-000000000001';
   const named = (type: string, id: string) => (id === ID ? 'INC-89' : `work_item_type.${type}`);

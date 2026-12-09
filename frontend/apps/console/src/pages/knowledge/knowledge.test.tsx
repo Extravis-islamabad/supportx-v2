@@ -194,6 +194,24 @@ describe('The article page', () => {
     expect(history.textContent).not.toContain(incident);
     expect(history.textContent).not.toContain('ar:1');
     expect(history.textContent).not.toMatch(/In review → In review/);
+    // P6-06: the person's date format, never US month-first ("Dec 10, 2026, 3:25 AM").
+    expect(history.textContent).not.toMatch(/Dec \d+, 2026/);
+    expect(history.textContent).not.toMatch(/\d:\d\d [AP]M/);
+  });
+
+  it('QA 12-09 P6-08: at most 4 header actions beside More; settings and preview inside', async () => {
+    api(fakeSession(), page(ARTICLE));
+    render(<App />);
+    await screen.findByTestId('kb-print');
+    const bar = screen.getByTestId('kb-print').closest('[data-sx-no-print]'); // the action bar
+    if (!(bar instanceof HTMLElement)) throw new Error('no action bar');
+    const buttons = within(bar)
+      .getAllByRole('button')
+      .filter((b) => b.getAttribute('data-testid') !== 'kb-more');
+    expect(buttons.length).toBeLessThanOrEqual(4);
+    expect(screen.queryByTestId('kb-settings')).toBeNull();
+    fireEvent.click(screen.getByTestId('kb-more'));
+    expect(await screen.findByTestId('kb-settings')).toBeDefined();
   });
 
   it('QA6-KB-01: offers only what the person may do, at most 3 beside More, delete inside', async () => {
@@ -238,6 +256,7 @@ describe('The article page', () => {
       'GET /api/v1/users': { body: { items: [], has_more: false, next_cursor: null } },
     });
     render(<App />);
+    fireEvent.click(await screen.findByTestId('kb-more')); // in More (QA 12-09 P6-08)
     fireEvent.click(await screen.findByTestId('kb-settings'));
     const dialog = await screen.findByTestId('kb-settings-dialog');
     fireEvent.click(within(dialog.closest('.ant-modal') ?? dialog).getByText('Save'));

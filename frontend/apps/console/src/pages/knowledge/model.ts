@@ -185,7 +185,7 @@ export function historyValue(
   field: string,
   value: unknown,
   t: (key: string, p?: Record<string, string>) => string,
-  dates: Intl.DateTimeFormat,
+  formatDay: (day: string) => string,
   list: (items: string[]) => string,
 ): string | null {
   const what = /^version\.(?:en|ar)\.(\w+)$/.exec(field)?.[1] ?? field;
@@ -197,8 +197,8 @@ export function historyValue(
     return t(`kb_type.${value}`); // the history stores type_code (P6-01)
   }
   if ((what === 'review_on' || what === 'expires_on') && typeof value === 'string') {
-    const day = new Date(`${value.slice(0, 10)}T00:00:00Z`);
-    return Number.isNaN(day.getTime()) ? null : dates.format(day);
+    const day = value.slice(0, 10);
+    return Number.isNaN(new Date(`${day}T00:00:00Z`).getTime()) ? null : formatDay(day);
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return t('history.empty');
@@ -222,7 +222,7 @@ export function historyLine(
   kind: string,
   change: { field: string; old?: unknown; new?: unknown },
   t: (key: string, p?: Record<string, string>) => string,
-  dates: Intl.DateTimeFormat,
+  formatDay: (day: string) => string,
   list: (items: string[]) => string,
   recordName: LinkedRecordName,
 ): string | null {
@@ -250,8 +250,8 @@ export function historyLine(
     });
   }
   const name = historyField(field, t);
-  const before = historyValue(field, change.old, t, dates, list);
-  const after = historyValue(field, change.new, t, dates, list);
+  const before = historyValue(field, change.old, t, formatDay, list);
+  const after = historyValue(field, change.new, t, formatDay, list);
   const created = kind === 'created' || change.old == null;
   if (after === null) {
     // Long text and IDs: the field is named, never its value (rule d).
