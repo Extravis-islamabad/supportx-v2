@@ -150,6 +150,9 @@ class AccessOriginOut(BaseModel):
     group_id: uuid.UUID | None
     group_name: str | None
     idp_alias: str | None = Field(description="The sign-in provider whose group gives it.")
+    idp_name: str | None = Field(
+        default=None, description="That provider's display name, as its admin named it."
+    )
     only_via_sign_in: bool = Field(
         description="Counts only when signed in through that provider (D-188): never for jobs, "
         "mail approvals or a password sign-in."
@@ -491,6 +494,7 @@ def _origin_out(origin: Origin) -> AccessOriginOut:
         group_id=origin.group_id,
         group_name=origin.group_name,
         idp_alias=origin.idp_alias,
+        idp_name=origin.idp_name,
         only_via_sign_in=origin.only_via_sign_in,
         support_grant_id=origin.support_grant_id,
     )
