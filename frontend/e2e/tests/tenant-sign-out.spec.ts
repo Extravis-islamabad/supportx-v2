@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-import { PORTAL_URL, SEEDED } from '../stack';
-import { signIn } from './helpers';
+import { PORTAL_URL } from '../stack';
+import { signInAs } from './helpers';
 
 /** A tenant's own address beside the portal's: demo.localhost:5174 on the dev stack. */
 function tenantPortal(slug: string): string {
@@ -18,17 +18,18 @@ test('signing out on a tenant host lands on a working sign-in, and signing in ag
   // or the suite's setup); without it Keycloak answered "Invalid parameter: redirect_uri".
   const demo = tenantPortal('demo');
   const home = new RegExp(`^${demo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/`);
-  await signIn(page, SEEDED.arabic.email, SEEDED.arabic.password, `${demo}/`);
+  await signInAs(page, 'limited', `${demo}/`); // a requester, English (the menu is read by name)
   await expect(page).toHaveURL(home);
 
   await page.getByTestId('user-menu').click();
-  await page.getByText('Sign out').click();
+  // auth.sign_out in English, exactly: never "Sign out everywhere else" or another item.
+  await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/realms\/supportx\/protocol\/openid-connect\/auth/);
   await expect(page.getByText(/invalid parameter/i)).toHaveCount(0);
   await expect(page.getByLabel(/username or email/i)).toBeVisible();
   const sentBack = new URL(page.url()).searchParams.get('redirect_uri') ?? '';
   expect(sentBack.startsWith(`${demo}/`)).toBe(true); // back to the tenant host, not the main one
 
-  await signIn(page, SEEDED.arabic.email, SEEDED.arabic.password, `${demo}/`);
+  await signInAs(page, 'limited', `${demo}/`);
   await expect(page).toHaveURL(home);
 });
