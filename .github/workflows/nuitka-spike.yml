@@ -1,0 +1,147 @@
+# TEMPORARY (lane C, Nuitka plan stage 1): measures a Nuitka 2.8.10 (D-215) compile of the backend
+# on the standard runners. Deleted before the PR is ready; never on main.
+#
+# It follows release.yml's rules (lane B's review of the plan): actions pinned by SHA, no
+# permissions beyond reading the code, no secrets, no Actions cache, NO upload-artifact (a compiled
+# tree in a public repo's artifacts is the leak the release avoids) and no registry push. Results go
+# to the run summary only.
+name: Nuitka spike (temporary)
+
+on:
+  push:
+    branches: [spike/nuitka-2810]
+    paths: [.github/workflows/nuitka-spike.yml]
+
+permissions: {}
+
+concurrency:
+  group: nuitka-spike
+  cancel-in-progress: true
+
+jobs:
+  spike:
+    name: spike (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-backend
+        with:
+          cache: "false"
+      - uses: ./.github/actions/setup-frontend
+        with:
+          cache: "false"
+      - uses: ./.github/actions/generated
+        with:
+          frontend: "true"
+      - name: Disk and memory before
+        run: |
+          df -h / "$RUNNER_TEMP"
+          free -m
+          nproc
+      - name: Install the pinned Nuitka (D-215), its hash checked first
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          version=$(python3 -c "import tomllib;print(tomllib.load(open('../deploy/release/nuitka.lock','rb'))['version'])")
+          url=$(python3 -c "import tomllib;print(tomllib.load(open('../deploy/release/nuitka.lock','rb'))['url'])")
+          sha=$(python3 -c "import tomllib;print(tomllib.load(open('../deploy/release/nuitka.lock','rb'))['sha256'])")
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/nuitka.tar.gz" "$url"
+          echo "$sha  $RUNNER_TEMP/nuitka.tar.gz" | sha256sum -c -
+          uv pip install --python .venv/bin/python "$RUNNER_TEMP/nuitka.tar.gz"
+          .venv/bin/python -m nuitka --version | head -1
+          gcc --version | head -1
+      - name: Compile app, workers and tooling (module mode), timed
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/compiled"
+          mkdir -p "$out"
+          for pkg in app workers tooling; do
+            echo "::group::$pkg"
+            /usr/bin/time -v -o "$RUNNER_TEMP/time-$pkg.txt" .venv/bin/python -m nuitka \
+              --module "$pkg" --include-package="$pkg" --include-package-data="$pkg" \
+              --nofollow-import-to='*.tests' --nofollow-import-to='*.tests.*' \
+              --output-dir="$out" --jobs="$(nproc)" --lto=no --assume-yes-for-downloads \
+              --remove-output --quiet
+            echo "::endgroup::"
+            grep -E "Elapsed|Maximum resident" "$RUNNER_TEMP/time-$pkg.txt"
+          done
+          ls -la "$out"
+      - name: Disk after the compile
+        run: df -h / "$RUNNER_TEMP"
+      - name: Size, source against compiled
+        working-directory: backend
+        run: |
+          du -sh app workers tooling
+          du -sh "$RUNNER_TEMP/compiled"
+          du -ah "$RUNNER_TEMP/compiled" | sort -h | tail -5
+      - name: The compiled app imports, and its OpenAPI matches the source byte for byte
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          .venv/bin/python -m tooling.export_openapi "$RUNNER_TEMP/source.json"
+          # Run against the compiled packages only: a copy of nothing but the .so files and data,
+          # with the source tree out of the path (and app/__file__ must be the .so).
+          cd "$RUNNER_TEMP/compiled"
+          PYTHONSAFEPATH=1 PYTHONPATH="$RUNNER_TEMP/compiled" "$GITHUB_WORKSPACE/backend/.venv/bin/python" -c "
+          import app, tooling, sys
+          assert app.__file__.endswith('.so'), app.__file__
+          print('app is', app.__file__)
+          from tooling.export_openapi import build_schema, render
+          open('$RUNNER_TEMP/compiled.json', 'w').write(render(build_schema()))
+          "
+          if cmp -s "$RUNNER_TEMP/source.json" "$RUNNER_TEMP/compiled.json"; then
+            echo "OpenAPI: identical"
+          else
+            echo "::error::OpenAPI differs between source and compiled"
+            diff <(head -c 200000 "$RUNNER_TEMP/source.json") <(head -c 200000 "$RUNNER_TEMP/compiled.json") | head -40
+            exit 1
+          fi
+      - name: Import every module discover_modules finds (compiled)
+        run: |
+          cd "$RUNNER_TEMP/compiled"
+          PYTHONSAFEPATH=1 PYTHONPATH="$RUNNER_TEMP/compiled" "$GITHUB_WORKSPACE/backend/.venv/bin/python" -c "
+          import importlib, pkgutil, app.modules as m
+          names = [n.name for n in pkgutil.walk_packages(m.__path__, 'app.modules.') if '.tests' not in n.name]
+          for name in names:
+              importlib.import_module(name)
+          print('imported', len(names), 'modules')
+          "
+      - name: "Alembic option 1b: sourceless .pyc migrations give the same SQL"
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          .venv/bin/alembic upgrade head --sql > "$RUNNER_TEMP/source.sql" 2>"$RUNNER_TEMP/source.err" || { tail -20 "$RUNNER_TEMP/source.err"; exit 1; }
+          work="$RUNNER_TEMP/alembic-pyc"
+          mkdir -p "$work"
+          cp -r migrations "$work/"
+          .venv/bin/python -m compileall -q -b "$work/migrations"
+          find "$work/migrations" -name '*.py' -delete
+          sed -e "s#^script_location = .*#script_location = $work/migrations#" alembic.ini > "$work/alembic.ini"
+          printf 'sourceless = true\n' >> "$work/alembic.ini"
+          .venv/bin/alembic -c "$work/alembic.ini" upgrade head --sql > "$RUNNER_TEMP/pyc.sql" 2>"$RUNNER_TEMP/pyc.err" || { tail -20 "$RUNNER_TEMP/pyc.err"; exit 1; }
+          if cmp -s "$RUNNER_TEMP/source.sql" "$RUNNER_TEMP/pyc.sql"; then echo "Alembic 1b: identical SQL ($(wc -l < "$RUNNER_TEMP/source.sql") lines)"; else echo "::error::Alembic 1b SQL differs"; diff "$RUNNER_TEMP/source.sql" "$RUNNER_TEMP/pyc.sql" | head -20; exit 1; fi
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Nuitka spike, ${{ matrix.arch }}"
+            for pkg in app workers tooling; do
+              [ -f "$RUNNER_TEMP/time-$pkg.txt" ] && echo "- $pkg: $(grep -E 'Elapsed' "$RUNNER_TEMP/time-$pkg.txt" | sed 's/.*: //') wall, $(grep -E 'Maximum resident' "$RUNNER_TEMP/time-$pkg.txt" | sed 's/.*: //') KB peak"
+            done
+            echo "- compiled size: $(du -sh "$RUNNER_TEMP/compiled" 2>/dev/null | cut -f1)"
+            echo "- disk free after: $(df -h / | tail -1 | awk '{print $4}')"
+          } >> "$GITHUB_STEP_SUMMARY"
