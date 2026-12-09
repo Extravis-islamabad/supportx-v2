@@ -326,3 +326,83 @@ async def test_a_release_build_refuses_unsigned_licences_and_dev_cores_whatever_
         EntitlementState.READ_ONLY,
         StateReason.LICENCE_REFUSED,
     )
+
+
+# --- LICENCE_FILE_REQUIRED (WP-014c's release blocker, ADR-057) -------------------------------
+
+
+def _required(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app import build_info  # noqa: PLC0415
+
+    monkeypatch.setattr(build_info, "LICENCE_FILE_REQUIRED", True)
+    monkeypatch.setattr(build_info, "RELEASE_DATE", "2027-07-01")
+
+
+def test_an_onprem_build_reads_its_licence_file_whatever_the_provider_setting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An operator's provider=subscription never reaches plan rows they could write themselves."""
+    import structlog  # noqa: PLC0415
+
+    from app.core.config import Settings  # noqa: PLC0415
+    from app.modules import licensing  # noqa: PLC0415
+
+    _required(monkeypatch)
+
+    def never(*_args: object, **_kwargs: object) -> None:
+        msg = "an on-prem build must never read subscription plan rows"
+        raise AssertionError(msg)
+
+    monkeypatch.setattr(licensing, "SubscriptionProvider", never)
+    path = tmp_path / "licence.json"
+    path.write_bytes(signed())
+    settings = Settings(entitlement_provider="subscription", licence_file=path, profile="test")
+    with structlog.testing.capture_logs() as logs:
+        provider = licensing.build_provider(settings, database=object())  # type: ignore[arg-type]  # never used
+    assert isinstance(provider, LicenceFileProvider)
+    ignored = [e for e in logs if e["event"] == "entitlement_provider_ignored"]
+    assert [(e["configured"], e["used"]) for e in ignored] == [("subscription", "licence_file")]
+
+
+async def test_an_onprem_build_with_no_licence_file_is_read_only_never_stopped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-212: no file at the chart's path → licence_unreadable → read-only, the start goes on."""
+    from app.core.config import Settings  # noqa: PLC0415
+    from app.modules import licensing  # noqa: PLC0415
+
+    _required(monkeypatch)
+    monkeypatch.setattr(licensing, "DEFAULT_LICENCE_FILE", Path("/nonexistent/licence.json"))
+    provider = licensing.build_provider(Settings(profile="test"), database=None)
+    assert isinstance(provider, LicenceFileProvider)
+    assert provider.refusal == "licence_unreadable"
+    status = (await provider.load(TENANT)).status(NOW)
+    assert (status.state, status.reason) == (
+        EntitlementState.READ_ONLY,
+        StateReason.LICENCE_REFUSED,
+    )
+
+
+def test_an_onprem_build_never_takes_the_dev_paths_even_with_a_dev_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The coordinator: is_dev_build() is False with the flag, so an unsigned file is refused
+    and a dev core is never used, whatever the profile and settings say."""
+    from app import build_info  # noqa: PLC0415
+    from app.core.config import Settings  # noqa: PLC0415
+    from app.modules import licensing  # noqa: PLC0415
+
+    monkeypatch.setattr(build_info, "LICENCE_FILE_REQUIRED", True)
+    monkeypatch.setattr(build_info, "RELEASE_DATE", None)  # even without a date (lane C)
+    assert not build_info.is_dev_build()
+    path = tmp_path / "licence.json"
+    path.write_bytes(json.dumps(FIELDS).encode())  # unsigned
+    settings = Settings(
+        entitlement_provider="licence_file",
+        licence_file=path,
+        profile="dev",
+        licence_allow_dev_core=True,
+    )
+    provider = licensing.build_provider(settings, database=None)
+    assert isinstance(provider, LicenceFileProvider)
+    assert provider.refusal in {"licence_core_missing", "licence_unsigned"}
