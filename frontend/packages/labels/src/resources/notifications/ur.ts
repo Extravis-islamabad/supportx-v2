@@ -37,7 +37,7 @@ export const ur: LabelResource = {
   'group_notifications.audience.members': 'تمام اراکین',
   'group_notifications.audience.off': 'بند',
   'group_notifications.help':
-    'اس گروپ کو اس کے اپنے ریکارڈز کی خبر دیں۔ یہ کسی اور ترتیب کے بغیر خود کام کرتی ہیں۔',
+    'اس گروپ کو اس کے اپنے ریکارڈز کی خبر دیں۔ یہ کسی اور ترتیب کے بغیر خود کام کرتی ہیں اور تنظیم کے اطلاعی قاعدے کی شرائط استعمال نہیں کرتیں۔ ہر شخص کو صرف ان ریکارڈز کی خبر دی جاتی ہے جو وہ دیکھ سکتا ہے۔',
   'group_notifications.save': 'اطلاعات محفوظ کریں',
   'group_notifications.saved': 'گروپ کی اطلاعات محفوظ ہو گئیں۔',
   'group_notifications.title': 'اطلاعات',
