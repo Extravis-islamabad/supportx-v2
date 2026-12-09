@@ -1,6 +1,6 @@
 # SupportX v2 task runner. `make check` must be green before any task is reported done (CLAUDE.md).
 .DEFAULT_GOAL := help
-.PHONY: installer-test bundle-budget ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
+.PHONY: notices installer-test bundle-budget ai-bundle ai-dev-model ai-demo-model ai-model-stop ai-model-status ai-eval help decisions progress-log api-errors route-permissions setup lint typecheck test format check build precommit audit audit-backend audit-frontend not-shipped-check licence-check semgrep labels-json backend-test-timings backend-shard-weights ci-metrics \
 	backend-dev backend-env generated generated-backend generated-frontend openapi openapi-check openapi-diff \
 	db-bootstrap db-migrate db-downgrade db-revision db-current db-seed showcase-seed dev-quick-sign-in catalog-starter db-guard custom-field-indexes dev-subscription mail-inbound-test e2e e2e-smoke e2e-signin \
 	worker-relay worker-consumers worker-consumers-pdf worker-fanout worker-indexes worker-sla worker-workflows events-tail events-stats dlq-list dlq-replay events-schemas events-check \
@@ -442,6 +442,9 @@ sign-in-addresses: $(DEV_ENV) ## Register tenant sign-in addresses once, as the 
 
 brand-assets: ## Regenerate logos, favicons and the Keycloak theme from docs/brand (branding.md)
 	$(BACKEND) uv run python -m tooling.brand_assets
+
+notices: ## Regenerate deploy/release/THIRD-PARTY-NOTICES (DB-IP, fonts, runtime NOTICEs; WP-014c S3)
+	uv run --project backend python deploy/release/third_party_notices.py > deploy/release/THIRD-PARTY-NOTICES
 
 installer-test: ## The offline installer and the release scripts (WP-014c): ruff, mypy --strict, tests (cosign needed)
 	uv run --project backend ruff check --config backend/pyproject.toml deploy/installer deploy/release

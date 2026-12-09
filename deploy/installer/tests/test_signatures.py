@@ -21,35 +21,39 @@ Verification OK.
 
 
 class FakeKubectl:
-    """Answers like kubectl for the ClamAV pod.
+    """Answers like kubectl for the ClamAV pods.
 
-    `bad`: files sigtool refuses; `ready`: the pod's Ready status; `tar`: whether the image has
-    tar; `fail_mv`: the file whose move fails; `reload_ok`: whether clamdscan --reload works.
+    `bad`: files sigtool refuses; `pods`: the pods and their Ready status; `tar`: whether the image
+    has tar; `fail_mv`: the file whose move into place fails; `fail_aside`: the file that cannot
+    be set aside; `reload_ok`: whether clamdscan --reload works.
     """
 
     def __init__(
         self,
         bad: frozenset[str] = frozenset(),
         *,
-        pod: str = "sx-clamav-0",
-        ready: str = "True",
+        pods: tuple[tuple[str, str], ...] = (("sx-clamav-0", "True"),),
         tar: bool = True,
         fail_mv: str | None = None,
+        fail_aside: str | None = None,
         reload_ok: bool = True,
     ) -> None:
-        self.bad, self.pod, self.ready, self.tar = bad, pod, ready, tar
-        self.fail_mv, self.reload_ok = fail_mv, reload_ok
+        self.bad, self.pods, self.tar = bad, pods, tar
+        self.fail_mv, self.fail_aside, self.reload_ok = fail_mv, fail_aside, reload_ok
         self.calls: list[list[str]] = []
 
-    def __call__(self, command: Sequence[str]) -> tuple[int, str]:
+    def __call__(self, command: Sequence[str]) -> tuple[int, str]:  # noqa: PLR0911 - one answer per command
         self.calls.append(list(command))
         if "get" in command:
-            return 0, f"{self.pod} {self.ready}\n" if self.pod else ""
+            return 0, "".join(f"{name} {ready}\n" for name, ready in self.pods)
         if "tar" in command:
             return (0, "tar 1.35") if self.tar else (127, "tar: not found")
         if "sigtool" in command:
             name = command[-1].rsplit(".incoming-", 1)[-1]
             return (1, "ERROR: Verification failed\n") if name in self.bad else (0, OK)
+        aside = self.fail_aside and f'/{self.fail_aside}.previous"' in command[-1]
+        if "sh" in command and aside and command[-1].startswith("[ ! -e"):
+            return 1, "mv: read-only file system"
         if "mv" in command and self.fail_mv and command[-1].endswith("/" + self.fail_mv):
             return 1, "mv: No space left on device"
         if "--reload" in command:
@@ -61,6 +65,9 @@ class FakeKubectl:
 
     def shell(self) -> list[str]:
         return [c[-1] for c in self.calls if "sh" in c]
+
+    def in_pod(self, pod: str) -> list[list[str]]:
+        return [c for c in self.calls if pod in c]
 
 
 def _databases(
@@ -119,12 +126,12 @@ def test_bytecode_is_optional_and_cld_is_accepted(tmp_path: Path) -> None:
 
 def test_no_clamav_pod_is_said(tmp_path: Path) -> None:
     loaded, problems = si.load_signatures(
-        _databases(tmp_path / "s"), "supportx", run=FakeKubectl(pod="")
+        _databases(tmp_path / "s"), "supportx", run=FakeKubectl(pods=())
     )
     assert loaded == []
     assert problems == ["no Ready ClamAV pod in namespace supportx (is clamav.enabled on?)"]
     _, problems = si.load_signatures(
-        _databases(tmp_path / "s"), "supportx", run=FakeKubectl(ready="False")
+        _databases(tmp_path / "s"), "supportx", run=FakeKubectl(pods=(("sx-clamav-0", "False"),))
     )
     assert problems == ["no Ready ClamAV pod in namespace supportx (is clamav.enabled on?)"]
 
@@ -133,7 +140,9 @@ def test_no_tar_in_the_image_copies_nothing(tmp_path: Path) -> None:
     kubectl = FakeKubectl(tar=False)
     loaded, problems = si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
     assert loaded == []
-    assert problems == ["the ClamAV image has no tar, which kubectl cp needs: nothing was copied"]
+    assert problems == [
+        "sx-clamav-0: the ClamAV image has no tar, which kubectl cp needs: nothing was copied"
+    ]
     assert not [c for c in kubectl.calls if "cp" in c]
 
 
@@ -150,20 +159,52 @@ def test_a_move_failing_halfway_puts_the_previous_set_back(tmp_path: Path) -> No
     loaded, problems = si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
     assert loaded == []
     assert problems == [
-        "daily.cvd: could not put in place (mv: No space left on device)",
-        "the previous signatures were put back",
+        "sx-clamav-0: daily.cvd: could not put in place (mv: No space left on device)",
+        "sx-clamav-0: the previous signatures were put back",
     ]
-    restored = [c for c in kubectl.shell() if 'previous" "' in c or '.previous"; then mv' in c]
-    assert len(restored) == 1  # main.cvd, the one moved before the failure
-    assert f"{si.CLAMAV_DIR}/main.cvd" in restored[0]
+    back = 'mv -f "/var/lib/clamav/main.cvd.previous" "/var/lib/clamav/main.cvd"'
+    assert any(back in c for c in kubectl.shell())  # main.cvd, already moved, goes back
     removed = [c[-1] for c in kubectl.calls if "rm" in c]
     assert f"{si.CLAMAV_DIR}/.incoming-bytecode.cvd" in removed
+
+
+def test_the_other_form_of_a_database_is_set_aside_too(tmp_path: Path) -> None:
+    """Lane B: clamd refuses daily.cvd beside daily.cld, so loading one moves the other aside."""
+    kubectl = FakeKubectl()
+    si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
+    aside = [c for c in kubectl.shell() if c.startswith("[ ! -e") and ".previous" in c]
+    assert any('/var/lib/clamav/daily.cld" ]' in c for c in aside)
+    assert any('/var/lib/clamav/main.cld" ]' in c for c in aside)
+    # On success the set-aside copies are removed, so only one form remains.
+    removed = [c[-1] for c in kubectl.calls if "rm" in c]
+    assert f"{si.CLAMAV_DIR}/daily.cld.previous" in removed
+
+
+def test_a_failed_backup_changes_nothing(tmp_path: Path) -> None:
+    """Lane B: a failed backup then a failed move lost main; now nothing moves at all."""
+    kubectl = FakeKubectl(fail_aside="daily.cvd")
+    loaded, problems = si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
+    assert loaded == []
+    aside = "sx-clamav-0: daily.cvd: could not set the current file aside"
+    assert problems == [f"{aside} (mv: read-only file system); nothing was changed"]
+    assert not [c for c in kubectl.calls if c[-3:-1] == ["mv", "-f"] and ".incoming-" in c[-2]]
+
+
+def test_every_ready_pod_is_loaded(tmp_path: Path) -> None:
+    """Lane B: HA runs two ClamAV pods, each with its own volume."""
+    kubectl = FakeKubectl(pods=(("sx-clamav-0", "True"), ("sx-clamav-1", "True")))
+    loaded, problems = si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
+    assert problems == []
+    assert len(loaded) == 3
+    for pod in ("sx-clamav-0", "sx-clamav-1"):
+        assert any("sigtool" in c for c in kubectl.in_pod(pod))
+        assert any(c[-3:-1] == ["mv", "-f"] or "mv" in c for c in kubectl.in_pod(pod))
 
 
 def test_clamd_is_told_to_reload_and_says_so() -> None:
     assert si.reload_clamd("supportx", run=FakeKubectl()) == "clamd: reloaded"
     said = si.reload_clamd("supportx", run=FakeKubectl(reload_ok=False))
-    assert said.startswith("clamd: reload not confirmed (connection refused)")
+    assert said.startswith("clamd: sx-clamav-0: not confirmed (connection refused)")
     assert "SelfCheck" in said
 
 

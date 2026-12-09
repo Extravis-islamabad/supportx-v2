@@ -386,8 +386,8 @@ def _sigtool_report(name: str, output: str) -> SignatureFile | None:
     )
 
 
-def _ready_pod(run: Run, kubectl: str, namespace: str) -> str | None:
-    """The first Ready ClamAV pod, or None."""
+def _ready_pods(run: Run, kubectl: str, namespace: str) -> list[str]:
+    """Every Ready ClamAV pod: HA runs two, each with its own signatures volume (lane B)."""
     template = (
         '{range .items[*]}{.metadata.name}{" "}'
         '{.status.conditions[?(@.type=="Ready")].status}{"\\n"}{end}'
@@ -396,12 +396,13 @@ def _ready_pod(run: Run, kubectl: str, namespace: str) -> str | None:
                f"jsonpath={template}"]  # fmt: skip
     code, output = run(command)
     if code != 0:
-        return None
+        return []
+    pods = []
     for line in output.splitlines():
         name, _, ready = line.strip().partition(" ")
         if name and ready.strip() == "True":
-            return name
-    return None
+            pods.append(name)
+    return pods
 
 
 def _copy_and_check(
@@ -426,32 +427,53 @@ def _copy_and_check(
     return checked, problems
 
 
+def _counterpart(name: str) -> str:
+    """The same database in the other form: clamd refuses both daily.cvd and daily.cld (lane B)."""
+    stem, _, suffix = name.rpartition(".")
+    return f"{stem}.{'cld' if suffix == 'cvd' else 'cvd'}"
+
+
 def _swap(run: Run, exec_: list[str], checked: list[tuple[str, SignatureFile]]) -> list[str]:
-    """Move the checked files in; a move failing halfway puts the previous set back."""
-    for _, report in checked:
-        final = f"{CLAMAV_DIR}/{report.name}"
-        run([*exec_, "sh", "-c", f'[ ! -e "{final}" ] || cp -p "{final}" "{final}.previous"'])
-    moved: list[str] = []
-    for incoming, report in checked:
-        final = f"{CLAMAV_DIR}/{report.name}"
-        code, output = run([*exec_, "mv", "-f", incoming, final])
+    """Move the checked files in; anything failing puts the previous set back, never a mix.
+
+    Each live file, and its other form (`.cvd`/`.cld`), is kept aside first; if any keeping
+    fails, nothing is moved at all (lane B: a failed backup then a failed move lost `main`).
+    """
+    names = [r.name for _, r in checked] + [_counterpart(r.name) for _, r in checked]
+    kept: list[str] = []
+    for name in names:
+        live = f"{CLAMAV_DIR}/{name}"
+        code, output = run(
+            [*exec_, "sh", "-c", f'[ ! -e "{live}" ] || mv -f "{live}" "{live}.previous"']
+        )
         if code != 0:
-            for done in moved:  # back to the previous set, never a mix
-                restore = (
-                    f'if [ -e "{done}.previous" ]; then mv -f "{done}.previous" "{done}"; '
-                    f'else rm -f "{done}"; fi'
-                )
-                run([*exec_, "sh", "-c", restore])
-            for left, _ in checked:
-                run([*exec_, "rm", "-f", left])
+            _restore(run, exec_, kept, checked)
+            aside = f"{name}: could not set the current file aside ({output.strip()})"
+            return [f"{aside}; nothing was changed"]
+        kept.append(live)
+    for incoming, report in checked:
+        code, output = run([*exec_, "mv", "-f", incoming, f"{CLAMAV_DIR}/{report.name}"])
+        if code != 0:
+            _restore(run, exec_, kept, checked)
             return [
                 f"{report.name}: could not put in place ({output.strip()})",
                 "the previous signatures were put back",
             ]
-        moved.append(final)
-    for _, report in checked:
-        run([*exec_, "rm", "-f", f"{CLAMAV_DIR}/{report.name}.previous"])
+    for live in kept:
+        run([*exec_, "rm", "-f", f"{live}.previous"])
     return []
+
+
+def _restore(
+    run: Run, exec_: list[str], kept: list[str], checked: list[tuple[str, SignatureFile]]
+) -> None:
+    """Back to the files as they were: each kept file returns; new ones and incoming copies go."""
+    for _, report in checked:
+        run([*exec_, "rm", "-f", f"{CLAMAV_DIR}/{report.name}"])
+    for live in kept:
+        run([*exec_, "sh", "-c", f'[ ! -e "{live}.previous" ] || mv -f "{live}.previous" "{live}"'])
+    for incoming, _ in checked:
+        run([*exec_, "rm", "-f", incoming])
 
 
 def load_signatures(
@@ -469,35 +491,44 @@ def load_signatures(
     files, problems = _signature_files(folder)
     if problems:
         return [], problems
-    pod = _ready_pod(run, kubectl, namespace)
-    if pod is None:
+    pods = _ready_pods(run, kubectl, namespace)
+    if not pods:
         return [], [f"no Ready ClamAV pod in namespace {namespace} (is clamav.enabled on?)"]
-    exec_ = [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--"]
-    if run([*exec_, "tar", "--version"])[0] != 0:
-        return [], ["the ClamAV image has no tar, which kubectl cp needs: nothing was copied"]
-    checked, problems = _copy_and_check(run, kubectl, namespace, pod, files)
-    if problems:
-        for incoming, _ in checked:
-            run([*exec_, "rm", "-f", incoming])
-        return [], problems
-    problems = _swap(run, exec_, checked)
-    return ([] if problems else [r for _, r in checked]), problems
+    loaded: list[SignatureFile] = []
+    for pod in pods:
+        exec_ = [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--"]
+        if run([*exec_, "tar", "--version"])[0] != 0:
+            no_tar = "the ClamAV image has no tar, which kubectl cp needs: nothing was copied"
+            return [], [f"{pod}: {no_tar}"]
+        checked, problems = _copy_and_check(run, kubectl, namespace, pod, files)
+        if problems:
+            for incoming, _ in checked:
+                run([*exec_, "rm", "-f", incoming])
+            return [], problems
+        problems = _swap(run, exec_, checked)
+        if problems:
+            return [], [f"{pod}: {problem}" for problem in problems]
+        loaded = [r for _, r in checked]
+    return loaded, []
 
 
 def reload_clamd(namespace: str, kubectl: str = "kubectl", run: Run | None = None) -> str:
     """Ask clamd to load the new databases now (otherwise its SelfCheck does within 10 minutes)."""
     run = run or _runner()
     later = "it picks the files up within 10 minutes (SelfCheck)"
-    pod = _ready_pod(run, kubectl, namespace)
-    if pod is None:
+    pods = _ready_pods(run, kubectl, namespace)
+    if not pods:
         return f"clamd: no Ready pod to reload; {later}"
     reload = ["clamdscan", "--config-file=/etc/clamav-sx/clamd.conf", "--reload"]
-    code, output = run(
-        [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--", *reload]
-    )
-    if code == 0:
+    said = []
+    for pod in pods:
+        command = [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--", *reload]
+        code, output = run(command)
+        said.append(f"{pod}: reloaded" if code == 0 else f"{pod}: not confirmed ({output.strip()})")
+    if len(pods) == 1 and said[0].endswith("reloaded"):
         return "clamd: reloaded"
-    return f"clamd: reload not confirmed ({output.strip()}); {later}"
+    tail = "" if all(x.endswith("reloaded") for x in said) else f"; {later}"
+    return "clamd: " + "; ".join(said) + tail
 
 
 def _keys(given: Sequence[str] | None) -> list[Path]:

@@ -828,6 +828,8 @@ It installs k3s, the prerequisites and the single-node chart from those files on
 every third-party image from its pinned digest with pulling forbidden. A pod's
 `https://example.com` must fail.
 
+**Notices:** `THIRD-PARTY-NOTICES` at the bundle's root carries the DB-IP Lite attribution (CC BY 4.0), the bundled fonts' Open Font License texts and the NOTICE files of our runtime dependencies (`make notices` regenerates it; a test fails when it is out of date). Our own images are labelled `org.opencontainers.image.licenses=LicenseRef-Extravis-Proprietary`.
+
 ClamAV's signature databases are not in the bundle; see below.
 
 ## ClamAV signatures offline: you fetch them, the installer checks them (WP-014c S3)
@@ -867,6 +869,7 @@ supportx-install signatures --dir /media/clamav-signatures [--namespace supportx
 - **All or nothing:** every file is checked before any is put in place, so one refused file
   loads none. If moving them in fails halfway, the previous files are put back, so clamd never
   runs on a mix.
+- **`.cvd`, not `.cld`:** freshclam keeps a database it has patched as `.cld`, which may carry no Cisco Talos signature for `sigtool` to check, and is then refused. Fetch with `deploy/scripts/clamav-signatures.sh fetch` into an empty folder, which writes signed `.cvd` files.
 - **What you see:** `main` and `daily` are required, `bytecode` is optional. The command prints
   each loaded database's version and build time, then asks clamd to reload (`clamdscan
   --reload`) and says whether it did. If not, clamd's own SelfCheck picks them up within 10

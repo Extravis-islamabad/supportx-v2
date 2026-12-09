@@ -240,3 +240,11 @@ def test_oras_is_installed_by_checksum() -> None:
         r"https://github\.com/oras-project/oras/releases/download/v[\d.]+/\S+", oras["with"]["url"]
     )
     assert re.fullmatch(r"[0-9a-f]{64}", oras["with"]["checksum"])
+
+
+def test_the_sign_job_runs_on_amd64_as_its_oras_download_assumes() -> None:
+    """Lane C's #869 review: setup-oras fetches the linux_amd64 build; the job must match."""
+    sign = _load()["jobs"]["sign"]
+    assert sign["runs-on"] == "ubuntu-24.04"  # GitHub's standard runner: amd64
+    oras = next(s for s in sign["steps"] if str(s.get("uses", "")).startswith("oras-project/"))
+    assert "linux_amd64" in oras["with"]["url"]
