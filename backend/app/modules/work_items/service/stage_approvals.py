@@ -25,6 +25,8 @@ from dataclasses import dataclass, replace
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.audit import WORKER
+from app.modules.audit import record as record_audit
 from app.modules.identity_access import active_user_ids
 from app.modules.organization import users_in_groups
 from app.modules.work_items.domain import approvals as rules
@@ -321,16 +323,6 @@ async def rerouted_in_this_save(
     )
 
 
-def joined_in_this_save(session: AsyncSession) -> list[tuple[WorkItemApproval, str]]:
-    """The rows join_new_holders added in this transaction, with why (for the audit)."""
-    return list(session.info.get(JOINED, []))
-
-
-def filled_in_this_save(session: AsyncSession) -> list[tuple[WorkItemApproval, str]]:
-    """The fallback rows join_new_holders marked not needed in this transaction, with why."""
-    return list(session.info.get(FILLED, []))
-
-
 async def _boards(
     session: AsyncSession, record: WorkItem, level: rules.LevelApprovers
 ) -> list[change_boards.Reviewing]:
@@ -513,8 +505,9 @@ async def raise_or_move_on(session: AsyncSession, wtype: WorkItemType, record: W
     await open_level(session, record, settings, stage=stage, index=0)
 
 
-JOINED = "work_items.joined_approvals"  # session.info key: rows join_new_holders added
-FILLED = "work_items.filled_fallbacks"  # session.info key: fallback rows it marked not needed
+# session.info key: the request's audit facts, set by the staged types' routers; a worker's
+# transaction (a bulk assign) has none and is audited as the worker (lane B's review of #876).
+REQUEST_FACTS = "work_items.request_facts"
 
 
 async def join_new_holders(
@@ -534,8 +527,8 @@ async def join_new_holders(
     because of the gap, is withdrawn (not needed), as if the level opened today: on an "all"
     level it would otherwise wait for the administrators too. They keep their approve right.
 
-    The rows added are returned and kept on the session (`JOINED`, with `source`) for the route's
-    audit, so only these are audited as joined.
+    Each row added, and each fallback withdrawn, is audited here (`source`: role_change or
+    owner_change), whoever the caller.
     """
     if record.stage is None:
         return []
@@ -573,12 +566,16 @@ async def join_new_holders(
     await session.flush()
     for row in added:
         await approval_event(session, record, row, "opened")
+        await _audit(session, record, row, f"{record.type}.approver_joined", source)
     if plan.reason is None:
         # Only a pending fallback row (the coordinator): one an administrator already decided
         # stands and counts, and `admins` holds pending rows only.
         fallback = [r for r in admins if r.stage == level_no]
         await _close(session, record, fallback)
-        session.info.setdefault(FILLED, []).extend((row, source) for row in fallback)
+        for row in fallback:
+            await _audit(
+                session, record, row, f"{record.type}.approval_fallback_not_needed", source
+            )
         # Nobody new, but the gap is filled by people already on it (one who approved now also
         # holds the role): the level may be complete with no further decision, so its rule is
         # applied now, as a decision would, never left waiting on the withdrawn row.
@@ -593,8 +590,31 @@ async def join_new_holders(
         )
         if not added and settled is not None:
             await after_decision(session, wtype, record, settled, source="system")
-    session.info.setdefault(JOINED, []).extend((row, source) for row in added)
     return added
+
+
+async def _audit(
+    session: AsyncSession, record: WorkItem, row: WorkItemApproval, action: str, source: str
+) -> None:
+    """One joiner or withdrawn fallback, audited where it happens.
+
+    Every path that changes a role or the owner is covered: a route, take, a move that takes
+    the record, a bulk job (lane B's review of #876).
+    """
+    await record_audit(
+        session,
+        action_code=action,
+        facts=session.info.get(REQUEST_FACTS, WORKER),
+        object_type=record.type,
+        object_id=record.id,
+        details={
+            "approval_id": str(row.id),
+            "approver_id": str(row.approver_id) if row.approver_id else None,
+            "stage": row.record_stage,
+            "level": row.stage,
+            "source": source,
+        },
+    )
 
 
 async def _move_on_without_approvers(

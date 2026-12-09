@@ -172,3 +172,46 @@ async def test_item_87_someone_who_names_themselves_does_not_join(world: World) 
     assert preview.status_code == 200, preview.text
     left_out = {b["user_id"]: b["reason"] for b in preview.json()["barred"]}
     assert left_out == {str(a.admin): "segregation_of_duties"}
+
+
+async def test_qa_p5_05_taking_a_change_as_its_owner_never_joins(world: World) -> None:
+    """Lane B's review and item 87: a level naming the change owner, opened with nobody owning
+    it; the technician who takes the change does not join, as a change's owner may never approve
+    it (REQ-CHG-039: segregation bars the technician), so nothing is audited as joined either."""
+    a = world.a
+    current = (await world.call("GET", f"{CHG}/settings", a, a.admin)).json()
+    levels = await world.call(
+        "PUT",
+        f"{CHG}/settings/stages/submission/approvals",
+        a,
+        a.admin,
+        json={
+            "approvals": {
+                "raised_by": "submission_awaiting_acceptance",
+                "approved": "submission_accepted",
+                "rejected": "submission_rejected",
+                "levels": [{"rule": "any", "approvers": [{"role": "change_owner"}]}],
+            }
+        },
+        headers={"If-Match": f'"{current["version"]}"', **CONSOLE},
+    )
+    assert levels.status_code == 200, levels.text
+    item = await a_change(world, a)
+    assert (await move(world, a, item, "submission_awaiting_acceptance")).status_code == 200
+    fresh = (await world.call("GET", f"{CHG}/{item['id']}", a, a.admin)).json()
+    taken = await world.call(
+        "POST",
+        f"{CHG}/{item['id']}/take",
+        a,
+        a.tech_a,
+        headers={"If-Match": f'"{fresh["version"]}"', **CONSOLE},
+    )
+    assert taken.status_code == 200, taken.text
+    assert [r["approver_id"] for r in await _rows(world, a, item)] == [None]
+    found = await world.sql(
+        "SELECT 1 FROM audit_entries WHERE tenant_id = $1 "
+        "AND action = 'change.approver_joined' AND object_id::text = $2",
+        a.tenant,
+        item["id"],
+    )
+    assert found == []

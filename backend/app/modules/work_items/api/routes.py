@@ -2779,46 +2779,9 @@ def _copy_files(request: Request) -> FileServices:
 CopyFiles = Annotated[FileServices, Depends(_copy_files)]
 
 
-async def _audit_joined(
-    session: AsyncSession, request: Request, wtype: WorkItemType, record_id: uuid.UUID
-) -> None:
-    """Who a role or owner change added to a waiting level, and what it withdrew (QA P5-05).
-
-    Each joiner, and each administrators' fallback row made not needed, is audited.
-    """
-    if wtype.code not in {WorkItemTypeCode.CHANGE, WorkItemTypeCode.RELEASE}:
-        return
-    facts = RequestFacts.of(request)
-    for row, source in stage_approvals.joined_in_this_save(session):
-        await record_audit(
-            session,
-            action_code=f"{wtype.code.value}.approver_joined",
-            facts=facts,
-            object_type=wtype.code.value,
-            object_id=record_id,
-            details={
-                "approval_id": str(row.id),
-                "approver_id": str(row.approver_id),
-                "stage": row.record_stage,
-                "level": row.stage,
-                "source": source,  # role_change, or owner_change (lane B)
-            },
-        )
-    for row, source in stage_approvals.filled_in_this_save(session):
-        # The administrators' fallback, not needed once the role it stood in for is filled.
-        await record_audit(
-            session,
-            action_code=f"{wtype.code.value}.approval_fallback_not_needed",
-            facts=facts,
-            object_type=wtype.code.value,
-            object_id=record_id,
-            details={
-                "approval_id": str(row.id),
-                "stage": row.record_stage,
-                "level": row.stage,
-                "source": source,
-            },
-        )
+async def _request_facts(request: Request, session: TenantSession) -> None:
+    """The request's audit facts on its session, for audits written in the service."""
+    session.info[stage_approvals.REQUEST_FACTS] = RequestFacts.of(request)
 
 
 def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0915 - one route per operation
@@ -2826,7 +2789,12 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
     router = APIRouter(
         prefix=f"/{wtype.path}",
         tags=[wtype.path],
-        dependencies=[Depends(rate_limit("work_items"))],
+        dependencies=[
+            Depends(rate_limit("work_items")),
+            # A staged record's role or owner change audits who joined an approval level, from
+            # any route (set a role, take one, assign, take, a move): with this request's facts.
+            *([Depends(_request_facts)] if wtype.stages is not None else []),
+        ],
         responses=RESPONSES,
     )
     perm = wtype.permission
@@ -3921,7 +3889,6 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
                 source=source_of(request),
                 holders=policy,
             )
-            await _audit_joined(session, request, wtype, record_id)
             set_etag(response, view.record.version)
             return RolesOut.of(view)
 
@@ -4400,7 +4367,6 @@ def build_router(wtype: WorkItemType) -> APIRouter:  # noqa: C901, PLR0912, PLR0
             source=source_of(request),
             holders=policy,
         )
-        await _audit_joined(session, request, wtype, record_id)  # a new owner may join a level
         set_etag(response, view.record.version)
         return WorkItemOut.of(view)
 

@@ -314,9 +314,10 @@ async def test_qa_p5_05_a_withdrawn_fallback_is_audited(world: World) -> None:
     waiting = await _all_level_waiting(world)
     await _name_manager(world, waiting, a.tech_b)
     found = await world.sql(
-        "SELECT details->>'source' AS source FROM audit_entries WHERE tenant_id = $1 "
+        "SELECT details->>'source' AS source, client FROM audit_entries WHERE tenant_id = $1 "
         "AND action = 'release.approval_fallback_not_needed' AND object_id::text = $2",
         a.tenant,
         waiting["id"],
     )
-    assert [r["source"] for r in found] == ["role_change"]
+    # The request's own facts reached the service's audit (lane B): the console, not a worker.
+    assert [(r["source"], r["client"]) for r in found] == [("role_change", "console")]
