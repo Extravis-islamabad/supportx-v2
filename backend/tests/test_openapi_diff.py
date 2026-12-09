@@ -319,3 +319,41 @@ def test_true_additional_properties_stays_a_plain_object() -> None:
         "schema"
     ]["additionalProperties"] = True
     assert openapi_diff.breaking_changes(old, new), "a value schema replaced by `true`"
+
+
+def _union_document(request: dict[str, Any], response: dict[str, Any]) -> dict[str, Any]:
+    document = _map_document(_item())
+    things = document["paths"]["/api/v1/things"]
+    # Own content objects: _map_document shares one between the GET and the POST.
+    things["post"]["requestBody"]["content"] = {"application/json": {"schema": request}}
+    things["get"]["responses"]["200"]["content"] = {"application/json": {"schema": response}}
+    return document
+
+
+MAP = {"type": "object", "additionalProperties": {"$ref": "#/components/schemas/Item"}}
+OPTIONAL_MAP = {"anyOf": [MAP, {"type": "null"}]}
+
+
+def test_a_request_map_may_also_accept_null() -> None:
+    """dict[str, M] → dict[str, M] | None in a request: old requests stay valid (lane C)."""
+    assert (
+        openapi_diff.breaking_changes(_union_document(MAP, MAP), _union_document(OPTIONAL_MAP, MAP))
+        == []
+    )
+
+
+def test_null_around_a_map_is_judged_as_before() -> None:
+    """Unions keep main's rules: a response that gains or loses null, or a request that loses
+    it, is still reported (the map/object guard leaves unions alone)."""
+    for old, new in (
+        (_union_document(MAP, MAP), _union_document(MAP, OPTIONAL_MAP)),
+        (_union_document(MAP, OPTIONAL_MAP), _union_document(MAP, MAP)),
+        (_union_document(OPTIONAL_MAP, MAP), _union_document(MAP, MAP)),
+    ):
+        assert openapi_diff.breaking_changes(old, new), (old, new)
+
+
+def test_a_map_inside_a_union_may_still_gain_an_optional_property() -> None:
+    grown = _union_document(OPTIONAL_MAP, OPTIONAL_MAP)
+    grown["components"]["schemas"]["Item"]["properties"]["flag"] = {"type": "boolean"}
+    assert openapi_diff.breaking_changes(_union_document(OPTIONAL_MAP, OPTIONAL_MAP), grown) == []

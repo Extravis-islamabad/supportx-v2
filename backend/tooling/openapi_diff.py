@@ -73,6 +73,10 @@ def _is_map(schema: Mapping[str, Any]) -> bool:
     return "propertyNames" in schema or isinstance(schema.get("additionalProperties"), dict)
 
 
+def _is_union(schema: Mapping[str, Any]) -> bool:
+    return "anyOf" in schema or "oneOf" in schema
+
+
 def _json_schema(container: Mapping[str, Any] | None) -> Any:  # noqa: ANN401 - JSON Schema
     content = (container or {}).get("content", {})
     for media in ("application/json", "application/problem+json"):
@@ -118,9 +122,11 @@ class _Walk:
         old, new = self.ro.resolve(old) or {}, self.rn.resolve(new) or {}
         if depth > MAX_DEPTH or not isinstance(old, dict) or not isinstance(new, dict):
             return []
-        if _is_map(old) != _is_map(new):
+        if _is_map(old) != _is_map(new) and not _is_union(old) and not _is_union(new):
             # A map that became an object (or the reverse): the object branch below compares
             # only the old properties, so without this a map turned object passed unseen.
+            # Unions (`dict[str, M] | None`) are left to `_widened` and the union branch below,
+            # exactly as before (lane C).
             return [f"{label} changed type"]
         if "properties" in old or "properties" in new:
             return self._object(label, old, new, depth)
