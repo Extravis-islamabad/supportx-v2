@@ -804,6 +804,8 @@ export const en = {
   'errors.field.not_shown': "This question is hidden by the form's rules, so it can't be answered.",
   'errors.field.not_visible': 'Choose one you can see.',
   'errors.field.note_too_long': 'The note can be at most {{max}} characters.',
+  'errors.field.notification_group_audience_unknown': 'Choose the members or the head.',
+  'errors.field.notification_group_event_unknown': 'This is not an event a group can subscribe to.',
   'errors.field.number_already_used': 'That number is already used. Choose {{minimum}} or higher.',
   'errors.field.oauth_certificate_invalid':
     'Paste the certificate and its RSA private key, both as PEM.',
@@ -911,6 +913,8 @@ export const en = {
     'Enter a range such as 10.1.0.0/16 (with the host part zero), or one address.',
   'errors.field.site_network_too_many': 'At most {{max}} ranges can be mapped.',
   'errors.field.site_not_found': 'This site does not exist.',
+  'errors.field.sla_test_field_unknown': 'This is not a field SLA conditions can use.',
+  'errors.field.sla_test_value_invalid': 'This value is not valid for the field.',
   'errors.field.sso_certificate_expired':
     'The certificate has expired. Ask the identity provider for a current one.',
   'errors.field.sso_certificate_missing': 'The metadata has no signing certificate.',
@@ -1363,6 +1367,7 @@ export const en = {
     'This change is not waiting for approval again, so there is nothing to override.',
   'errors.nothing_to_retry': 'There is no failed step to run again.',
   'errors.notification_event_not_found': 'This notification event does not exist.',
+  'errors.notification_group_not_found': 'This group does not exist or was removed.',
   'errors.notification_language_not_found': 'Templates are kept in English, Arabic and Urdu only.',
   'errors.notification_not_found': 'This notification does not exist or is not yours.',
   'errors.notification_preview_unavailable': 'This kind of record cannot be previewed yet.',
@@ -1531,6 +1536,7 @@ export const en = {
   'errors.sla_target_done':
     'This SLA target is already met or stopped, so its due date can no longer change.',
   'errors.sla_target_not_found': 'This incident has no such SLA target.',
+  'errors.sla_test_record_not_found': 'This record does not exist or is not available to you.',
   'errors.special_hours_not_found': 'These special hours do not exist or were removed.',
   'errors.sso_not_tested': 'Test the set-up with a sign-in before switching it on.',
   'errors.sso_provider_limit': 'You can have at most {{max}} single sign-on set-ups.',

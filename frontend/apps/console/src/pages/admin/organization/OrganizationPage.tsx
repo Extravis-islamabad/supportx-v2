@@ -49,6 +49,7 @@ import {
 import { refreshList, useListChannel } from '@supportx/realtime';
 
 import { GroupMembersAvailability } from '../../../GroupMembersAvailability';
+import { GroupNotificationsSection } from '../notifications/GroupNotificationsSection';
 
 type Row = {
   id: string;
@@ -595,6 +596,8 @@ function UnitEditor({
             groupId={row.id}
             canSet={can('users.manage') || (me !== undefined && row.lead_id === me)}
           />
+          {/* WP-056 S2c (lane A): the group's own notifications, saved on their own. */}
+          <GroupNotificationsSection groupId={row.id} />
         </>
       )}
       <ConflictDialog

@@ -109,6 +109,7 @@ async def test_each_grant_names_the_role_and_group_it_comes_from(world: World) -
             "group_id": str(group),
             "group_name": "Field engineers",
             "idp_alias": None,
+            "idp_name": None,
             "only_via_sign_in": False,
             "support_grant_id": None,
         }

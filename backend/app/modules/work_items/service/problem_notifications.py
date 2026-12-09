@@ -51,7 +51,10 @@ from app.modules.work_items.infra.models import (
 )
 from app.modules.work_items.service import catalogue, repeat_rules
 from app.modules.work_items.service import work_items as items
-from app.modules.work_items.service.notifications import record_for_preview
+from app.modules.work_items.service.notifications import (
+    record_for_preview,
+    saved_with_history,
+)
 from app.modules.work_items.service.realtime import RECORD_KIND
 from app.shared.events import EventEnvelope
 from app.shared.notifications.ports import (
@@ -93,7 +96,17 @@ _TYPED = frozenset(
     }
 )
 
+UPDATED_IN_GROUP = "problem.updated_in_group"
+
 EVENTS: tuple[NotificationEvent, ...] = (
+    # WP-056 S2c (REQ-NTF-026): a change with a history entry, for groups that subscribe to it
+    # (off by default: every update reaches the whole audience; coordinator).
+    NotificationEvent(
+        UPDATED_IN_GROUP,
+        NotificationCategory.FOLLOWING,
+        EventDefault(enabled=False, recipients=("group",)),
+        public=False,
+    ),
     NotificationEvent(
         "problem.created_in_group",
         NotificationCategory.CREATED,
@@ -306,7 +319,9 @@ class ProblemNotifications:
             return ("problem.assigned",) if payload.get("technician_id") else ()
         if kind == WorkItemUpdated.event_type:
             # Marked a known error (REQ-PRB-036); `context` checks it is live, not retired.
-            return ("problem.known_error",) if _known_error_now(payload) else ()
+            # Any save with history also tells subscribed groups (S2c; `context` checks it).
+            known = ("problem.known_error",) if _known_error_now(payload) else ()
+            return (*known, UPDATED_IN_GROUP)
         if kind == WorkItemStatusChanged.event_type:
             found = _STATUS_EVENTS.get(str(payload["action"]))
             return (found,) if found else ()
@@ -333,6 +348,10 @@ class ProblemNotifications:
             record.known_error_at is None or record.known_error_retired_at is not None
         ):
             return None  # the flag was removed or retired: nothing to tell
+        if event_code == UPDATED_IN_GROUP and not await saved_with_history(
+            session, record, envelope
+        ):
+            return None  # a system field or a version bump only: nothing a person changed
         actor = _actor(envelope)
         shared = await _problem_values(session, record, actor)
         if envelope.event_type in _SLA_EVENTS:
@@ -359,6 +378,7 @@ class ProblemNotifications:
             urgent=envelope.event_type in _SLA_EVENTS,
             event_code=event_code,
             entry_id=uuid.UUID(str(payload["entry_id"])) if "entry_id" in payload else None,
+            group_id=record.group_id,
         )
 
     async def preview_context(self, session: AsyncSession, ref: str) -> RecordContext | None:

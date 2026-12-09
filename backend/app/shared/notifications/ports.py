@@ -172,6 +172,8 @@ class RecordContext:
     # "/requests/<id>"): people with PUBLIC access are sent there (REQ-PRT-024 AC2). None sends
     # them to the portal's home, as before.
     public_link: str | None = None
+    # The record's support group, for the group's own subscriptions (WP-056 S2c, REQ-NTF-026).
+    group_id: uuid.UUID | None = None
 
     def __post_init__(self) -> None:
         """A portal link is a path, never an address elsewhere."""

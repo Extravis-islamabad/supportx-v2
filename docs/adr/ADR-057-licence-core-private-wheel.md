@@ -78,18 +78,20 @@ licensing stricter, or choose between paths that are each still enforced.
 | Valkey entitlement cache | entitlement service | operator (Valkey access) | No for licence files: `LicenceFileProvider.cacheable = False`, the licence is never read from Valkey. |
 | `SUPPORTX_ENTITLEMENT_CACHE_TTL_SECONDS` | cache | operator | No: staleness only, and not used for licence files. |
 | `tenant_subscriptions` rows | `SubscriptionProvider` | Extravis platform tooling (SaaS); an on-prem operator who owns the database | Only through the provider choice (next row), closed by WP-014c. |
-| `app.entitlementProvider` / `SUPPORTX_ENTITLEMENT_PROVIDER` | `build_provider` | operator-controlled, **closed by WP-014c** | Today yes: an on-prem operator can switch to `subscription` and write their own plan rows with the database superuser. WP-014c's release blocker (below) closes it before any on-prem bundle ships. |
+| `app.entitlementProvider` / `SUPPORTX_ENTITLEMENT_PROVIDER` | `build_provider` | operator-controlled, **closed by the build-fixed `LICENCE_FILE_REQUIRED`** | No in an on-prem build: the flag makes `build_provider` use the licence file whatever the setting says (logged `entitlement_provider_ignored`); plan rows are never read. SaaS images leave the flag off. |
+| `app/build_info.py` `LICENCE_FILE_REQUIRED` | `build_provider`, `is_dev_build` | **build-fixed** (the on-prem bundle build) | No. It also makes the build never a dev build, whatever its date. `tooling/build_info_check.py` refuses an on-prem image without it and a release date, and a SaaS image with it. Known limit as item 7. |
 | Usage counts (technicians, assets, desks) | `check_limit` | operator (database) | Partly: counts are live rows; deleting rows lowers the count but also removes the people. Inherent; not a bypass of the signed limit. |
 | System clock | term, grace | operator (host) | Today yes (winding the clock back); S2b's signed last-seen check closes it (`clock_rolled_back`, `clock_missing`). |
 | Fingerprint sources (host files) | S2b binding | operator (host) | S2b (measured on k3d first, lane C's S2b review). |
 
-**The provider choice (coordinator, 2026-12-08):** no new decision is needed; it follows the rule
-above. It is a **release blocker on WP-014c**: a build-fixed `LICENCE_FILE_REQUIRED` in
+**The provider choice (coordinator, 2026-12-08; built 2026-12-09):** no new decision is needed; it
+follows the rule above. It was a **release blocker on WP-014c**: a build-fixed `LICENCE_FILE_REQUIRED` in
 `app/build_info.py`, set by the on-prem bundle build and unset for SaaS images, makes
 `build_provider` use the licence file whatever `SUPPORTX_ENTITLEMENT_PROVIDER` says (a build
 constant, not a deployment-mode branch: rule 5f holds), with a test that an on-prem build with
-`provider=subscription` never reads plan rows and is read-only. Until then on-prem images are
-internal and never shipped (D-038).
+`provider=subscription` never reads plan rows; with no licence file it starts read-only
+(`licence_refused`, D-212), never refused. The release pipeline runs
+`python -m tooling.build_info_check onprem|saas` inside each image it builds.
 
 ## Consequences
 

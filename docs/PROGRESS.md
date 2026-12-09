@@ -622,13 +622,16 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - [x] The pre-upgrade licence check in the installer (WP-013 S2a, 2026-12-08: a Helm pre-upgrade hook).
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
-- [ ] **Release blocker (coordinator, 2026-12-08; from WP-013 S2a's licensing-input sweep, ADR-057):**
+- [~] **Release blocker (coordinator, 2026-12-08; from WP-013 S2a's licensing-input sweep, ADR-057):**
   the on-prem bundle build sets a build-fixed `LICENCE_FILE_REQUIRED` in `app/build_info.py`
   (unset for SaaS images), so `build_provider` uses the licence file whatever
   `SUPPORTX_ENTITLEMENT_PROVIDER` says; an operator can no longer switch to `subscription` and
-  write their own plan rows. Test: an on-prem build with `provider=subscription` never reads plan
-  rows and is read-only. The release pipeline also always sets `RELEASE_DATE` (a release image is
-  never a dev build).
+  write their own plan rows. **Built 2026-12-09 (lane B):** the constant and the Dockerfile's
+  `LICENCE_FILE_REQUIRED=1` build argument (both images); an on-prem build is never a dev build
+  (lane C); no licence file → read-only (D-212); tests (no plan-row read, no file, dev profile
+  ignored); `tooling/build_info_check.py onprem|saas`. **Left for WP-014c's pipeline:** pass
+  `--build-arg LICENCE_FILE_REQUIRED=1` and `RELEASE_DATE` for the bundle and run
+  `python -m tooling.build_info_check onprem` (or `saas`) inside each image before signing.
 - [x] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
   chart; fixed 2026-12-07, branch `fix/airgap-subchart-images`: the mirror in `images.registry`,
   `global.imageRegistry` and `global.image.registry` alike, refused when they differ; the five
@@ -4194,7 +4197,7 @@ WP-059-062; REL-020..022 move to WP-058b once lane A's WP-045c lands.
 Trimmed for R1 (coordinator, 2026-12-08). Reviews: lane B blocking (its module and the template
 sandbox); lane C for the console. Plan: the R1 slice of REQ-NTF-003, -011, -012, -013, -026, -028.
 
-- [~] **S1** — templates (REQ-NTF-011, REQ-NTF-013; migration 0239):
+- [x] **S1** — templates (REQ-NTF-011, REQ-NTF-013; migration 0239; #835, merged 2026-12-08):
   - a tenant's own template per event and language over the shipped label, with numbered
     versions, restore (audited, who) and reset; an edit is kept and marked "new default
     available" when an upgrade improves the shipped one, never overwritten;
@@ -4206,8 +4209,20 @@ sandbox); lane C for the console. Plan: the R1 slice of REQ-NTF-003, -011, -012,
   - the shared header and footer per language around every e-mail;
   - Admin › Notification templates: the list, the editor with the variable picker, versions,
     compare and restore, live.
-- [ ] **S2** — preview and test send (REQ-NTF-012), group subscriptions (REQ-NTF-026), retention
-  jobs for in-app entries (90 days) and the delivery log (180 days) (REQ-NTF-003, -028 AC3).
+- [x] **S2** — three PRs, merged 2026-12-09:
+  - **S2a** (#841): old notifications are removed automatically, centre entries after 90 days and
+    finished deliveries after 180, never queued or waiting ones (REQ-NTF-003, -028 AC3). It runs
+    per tenant in batches, with an audit count per run, and open centres refetch.
+  - **S2b** (#842): a template's preview against a real record, as the admin would see it, in the
+    language and its direction, empty values highlighted. A test e-mail goes only to the admin's
+    own address, marked "Test", without the record's reply token (REQ-NTF-012).
+  - **S2c** (#843, migration 0240): a support group's own subscriptions (members or head) to
+    new and updated records in the group, with no other setting (REQ-NTF-026). Only a tenant rule
+    saved as off stops them. "Updated" is off by default, counts only saves with history, and a
+    burst is coalesced.
+  - Log: progress-log/2026-12-09-wp-056-s2{a,b,c}-*-lane-a.md.
+- [~] **Follow-ups** (one PR): the group section says a subscription ignores the rule's conditions
+  (lane B); a DB test that a group subscriber who cannot see the record gets nothing (coordinator).
 - Post-R1 unless Haider decides otherwise: REQ-NTF-022 throttling (the coordinator recommends the
   bulk-assignment summary, AC1, in R1); "unpicked for N minutes"; NTF-015, -019, -027 and -028's
   search.

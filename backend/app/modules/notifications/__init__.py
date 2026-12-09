@@ -12,10 +12,17 @@ to: approval replies, WP-047a S4); otherwise they use the port.
 
 from app.core.authorization import PermissionSpec
 from app.core.modules import ModuleSpec
+from app.modules.notifications.api.group_routes import router as group_router
 from app.modules.notifications.api.routes import router
 from app.modules.notifications.api.template_routes import router as template_router
 from app.modules.notifications.events import EVENTS
-from app.modules.notifications.service import licence_warnings, mail_summary, person_data, retention
+from app.modules.notifications.service import (
+    group_subscriptions,
+    licence_warnings,
+    mail_summary,
+    person_data,
+    retention,
+)
 from app.modules.notifications.service.admin import MANAGE
 from app.modules.notifications.service.engine import DISPATCH, waiting_schedule
 from app.modules.notifications.service.erasure import ERASED
@@ -34,12 +41,12 @@ person_data.register()
 
 module = ModuleSpec(
     name="notifications",
-    routers=[router, template_router],
+    routers=[router, template_router, group_router],
     events=EVENTS,
     # Tenant admins hold every permission; the rules screen is theirs (and custom roles').
     permissions=(PermissionSpec(MANAGE),),
     realtime=ROUTES,
-    consumers=[DISPATCH, ERASED],
+    consumers=[DISPATCH, ERASED, group_subscriptions.GROUP_REMOVED],
     schedules=[
         ScheduleSpec(
             "notifications__mail_waiting",

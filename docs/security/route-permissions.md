@@ -946,6 +946,8 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/my-timers` | signed_in | - | - |
 | GET | `/api/v1/notifications` | signed_in | - | - |
 | GET | `/api/v1/notifications/deliveries` | signed_in | - | - |
+| GET | `/api/v1/notifications/groups/{group_id}/subscriptions` | `notifications.manage` | notifications.manage: all | - |
+| PUT | `/api/v1/notifications/groups/{group_id}/subscriptions` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/notifications/layout/{language}` | `notifications.manage` | notifications.manage: all | - |
 | PUT | `/api/v1/notifications/layout/{language}` | `notifications.manage` | notifications.manage: all | - |
 | GET | `/api/v1/notifications/mail-status` | signed_in | - | - |
@@ -1599,6 +1601,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/sla/record-types/{record_type}/policies` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | POST | `/api/v1/sla/record-types/{record_type}/policies` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | PUT | `/api/v1/sla/record-types/{record_type}/policies/order` | `sla.view` | sla.view: all | `sla` (module, permission) |
+| POST | `/api/v1/sla/record-types/{record_type}/policies/test` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | POST | `/api/v1/sla/record-types/{record_type}/policies/{policy_id}/reapply` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/record-types/{record_type}/policies/{policy_id}/reapply-count` | `sla.view` | sla.view: all | `sla` (module, permission) |
 | GET | `/api/v1/sla/record-types/{record_type}/settings` | `sla.view` | sla.view: all | `sla` (module, permission) |

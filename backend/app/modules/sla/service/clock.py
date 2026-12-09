@@ -40,6 +40,7 @@ from app.modules.sla.domain.policy import (
     TargetKind,
     TargetRow,
     TargetState,
+    Trace,
     match_for_site,
     target_seconds,
     targets_for,
@@ -313,7 +314,11 @@ class _Choice:
     chosen_by: str | None  # REQ-SLA-008: catalog_item, conditions or default
 
 
-async def _choose(run: _Run, code: str) -> _Choice:
+async def _choose(run: _Run, code: str, trace: Trace | None = None) -> _Choice:
+    """The policy for the record: the one path a save and a test take (REQ-SLA-032, coordinator).
+
+    `trace` (a test only) collects each policy checked and why it was or was not chosen.
+    """
     policies = await policies_of(run.session, code)
 
     def matcher(policy: SlaPolicy) -> Any:  # noqa: ANN401 - the domain's Condition
@@ -334,6 +339,7 @@ async def _choose(run: _Run, code: str) -> _Choice:
             run.after,
             site,
             site_first=await sites.has_own(run.session, site),
+            trace=trace,
         )
         found = next((p for p in policies if matched and p.id == matched.id), None)
         if found is not None and not found.fallback:

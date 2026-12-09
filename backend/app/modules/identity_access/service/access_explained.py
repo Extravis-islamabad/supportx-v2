@@ -56,6 +56,9 @@ class Origin:
     group_id: uuid.UUID | None = None
     group_name: str | None = None
     idp_alias: str | None = None
+    # The sign-in provider's display name, as its admin named it (the chip shows this, never
+    # the alias, which is a technical key).
+    idp_name: str | None = None
     only_via_sign_in: bool = False
     support_grant_id: uuid.UUID | None = None
 
@@ -184,12 +187,15 @@ async def _origins(
                     base,
                     kind=kind,
                     idp_alias=alias,
+                    idp_name=provider,
                     only_via_sign_in=role not in strict.roles,
                 )
                 # A managed role always has a live mapping: deleting one makes what it gave
                 # hand-made or removes it in the same transaction (group_mappings). The fallback
                 # only names a row written behind the API's back; it is a guess (lane C, #830).
-                for kind, alias in managed.get(role, [(OriginKind.DIRECTORY_GROUP, None)])
+                for kind, alias, provider in managed.get(
+                    role, [(OriginKind.DIRECTORY_GROUP, None, None)]
+                )
             ]
         listed += [
             _replace(
@@ -239,10 +245,15 @@ async def _own(
 
 async def _managed_sources(
     session: AsyncSession, user_id: uuid.UUID
-) -> dict[uuid.UUID, list[tuple[OriginKind, str | None]]]:
-    """Each managed role's mappings: a directory group, or a sign-in provider's (its alias)."""
+) -> dict[uuid.UUID, list[tuple[OriginKind, str | None, str | None]]]:
+    """Each managed role's mappings: a directory group, or a sign-in provider's (alias, name)."""
     rows = await session.execute(
-        select(AccessSourceRow.target_id, IdpGroupMapping.source_kind, SsoProvider.alias)
+        select(
+            AccessSourceRow.target_id,
+            IdpGroupMapping.source_kind,
+            SsoProvider.alias,
+            SsoProvider.display_name,
+        )
         .join(IdpGroupMapping, IdpGroupMapping.id == AccessSourceRow.mapping_id)
         .outerjoin(
             SsoProvider,
@@ -257,14 +268,16 @@ async def _managed_sources(
             IdpGroupMapping.deleted_at.is_(None),
         )
     )
-    found: dict[uuid.UUID, list[tuple[OriginKind, str | None]]] = {}
+    found: dict[uuid.UUID, list[tuple[OriginKind, str | None, str | None]]] = {}
     for row in rows:
         kind = (
             OriginKind.SSO_GROUP
             if row.source_kind == SourceKind.SSO.value
             else OriginKind.DIRECTORY_GROUP
         )
-        entry = (kind, row.alias if kind is OriginKind.SSO_GROUP else None)
+        sso = kind is OriginKind.SSO_GROUP
+        # An empty display name is no name: the console then says "Single sign-on".
+        entry = (kind, row.alias if sso else None, (row.display_name or None) if sso else None)
         if entry not in found.setdefault(row.target_id, []):
             found[row.target_id].append(entry)
     return found

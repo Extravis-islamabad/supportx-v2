@@ -809,6 +809,8 @@ export const ur: LabelResource = {
     'فارم کے اصول اس سوال کو چھپاتے ہیں، اس لیے اس کا جواب نہیں دیا جا سکتا۔',
   'errors.field.not_visible': 'ایسا منتخب کریں جو آپ دیکھ سکیں۔',
   'errors.field.note_too_long': 'نوٹ زیادہ سے زیادہ {{max}} حروف کا ہو سکتا ہے۔',
+  'errors.field.notification_group_audience_unknown': 'اراکین یا سربراہ منتخب کریں۔',
+  'errors.field.notification_group_event_unknown': 'یہ ایسا واقعہ نہیں جس کی گروپ سبسکرپشن لے سکے۔',
   'errors.field.number_already_used':
     'یہ نمبر پہلے ہی استعمال ہو چکا ہے۔ {{minimum}} یا اس سے زیادہ منتخب کریں۔',
   'errors.field.oauth_certificate_invalid':
@@ -918,6 +920,8 @@ export const ur: LabelResource = {
     '10.1.0.0/16 جیسی رینج درج کریں (ہوسٹ والا حصہ صفر ہو)، یا ایک ایڈریس۔',
   'errors.field.site_network_too_many': 'زیادہ سے زیادہ {{max}} رینجز منسلک کی جا سکتی ہیں۔',
   'errors.field.site_not_found': 'یہ مقام موجود نہیں۔',
+  'errors.field.sla_test_field_unknown': 'یہ ایسی فیلڈ نہیں جسے SLA کی شرائط استعمال کر سکیں۔',
+  'errors.field.sla_test_value_invalid': 'یہ قدر اس فیلڈ کے لیے درست نہیں۔',
   'errors.field.sso_certificate_expired':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے۔ شناخت فراہم کنندہ سے نیا لیں۔',
   'errors.field.sso_certificate_missing': 'میٹا ڈیٹا میں دستخطی سرٹیفکیٹ نہیں ہے۔',
@@ -1375,6 +1379,7 @@ export const ur: LabelResource = {
     'یہ تبدیلی دوبارہ منظوری کی منتظر نہیں، اس لیے نظر انداز کرنے کو کچھ نہیں۔',
   'errors.nothing_to_retry': 'دوبارہ چلانے کے لیے کوئی ناکام مرحلہ نہیں۔',
   'errors.notification_event_not_found': 'اطلاع کا یہ واقعہ موجود نہیں۔',
+  'errors.notification_group_not_found': 'یہ گروپ موجود نہیں یا ہٹا دیا گیا۔',
   'errors.notification_language_not_found':
     'ٹیمپلیٹس صرف انگریزی، عربی اور اردو میں رکھے جاتے ہیں۔',
   'errors.notification_not_found': 'یہ اطلاع موجود نہیں یا آپ کی نہیں۔',
@@ -1543,6 +1548,7 @@ export const ur: LabelResource = {
   'errors.sla_target_done':
     'یہ SLA ہدف پورا ہو چکا ہے یا رک چکا ہے، اس لیے اس کی مقررہ تاریخ اب نہیں بدل سکتی۔',
   'errors.sla_target_not_found': 'اس واقعے کا ایسا کوئی SLA ہدف نہیں ہے۔',
+  'errors.sla_test_record_not_found': 'یہ ریکارڈ موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
   'errors.special_hours_not_found': 'یہ مخصوص اوقات موجود نہیں یا ہٹا دیے گئے ہیں۔',
   'errors.sso_not_tested': 'چالو کرنے سے پہلے سیٹ اپ کو ایک سائن اِن سے آزمائیں۔',
   'errors.sso_provider_limit': 'آپ زیادہ سے زیادہ {{max}} سنگل سائن آن سیٹ اپ رکھ سکتے ہیں۔',

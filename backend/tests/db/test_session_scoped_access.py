@@ -270,22 +270,25 @@ async def test_the_access_explanation_marks_what_only_a_sign_in_applies(world: W
 
     async def explained(
         source: AccessSource,
-    ) -> tuple[Subject, dict[str, list[tuple[str, str | None, bool]]]]:
+    ) -> tuple[Subject, dict[str, list[tuple[str, str | None, str | None, bool]]]]:
         async with world.app.state.db.tenant_session(TenantContext(cast.org.tenant)) as session:
             found = await explain_grants(
                 session, policy, cast.org.tenant, cast.person, source=source
             )
         origins = {
-            g.permission: [(o.kind.value, o.idp_alias, o.only_via_sign_in) for o in g.origins]
+            g.permission: [
+                (o.kind.value, o.idp_alias, o.idp_name, o.only_via_sign_in) for o in g.origins
+            ]
             for g in found.grants
         }
         return found.subject, origins
 
     subject, could = await explained(ANY_SOURCE)
     assert subject == await _compiled(world, cast, ANY_SOURCE)
-    assert could[SSO_RIGHT] == [("sso_group", cast.alias, True)]
-    assert could[DIRECTORY_RIGHT] == [("directory_group", None, False)]
+    # The provider by the name its admin gave it, so the console never shows the alias.
+    assert could[SSO_RIGHT] == [("sso_group", cast.alias, "Acme sign-in", True)]
+    assert could[DIRECTORY_RIGHT] == [("directory_group", None, None, False)]
     subject, strict = await explained(NO_SIGN_IN)
     assert subject == await _compiled(world, cast, NO_SIGN_IN)
     assert SSO_RIGHT not in strict
-    assert strict[DIRECTORY_RIGHT] == [("directory_group", None, False)]
+    assert strict[DIRECTORY_RIGHT] == [("directory_group", None, None, False)]
