@@ -53,7 +53,7 @@ export const en = {
   'access_explain.stage_not_met': 'They are not among those this stage allows.',
   'access_explain.stage_rule': "This stage's rule for changes",
   'access_explain.tenant_admin': 'Tenant administrator: every permission, on every record.',
-  'access_explain.via_sign_in': 'sign-in {{alias}}',
+  'access_explain.via_sign_in': 'Single sign-on',
   'access_explain.with_condition': 'when a condition holds',
   'access_explain_source.any': 'Everything they could hold',
   'access_explain_source.no_sign_in': 'What jobs and mail approvals act with',

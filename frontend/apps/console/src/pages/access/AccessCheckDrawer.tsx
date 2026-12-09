@@ -10,7 +10,7 @@ import {
   type RecordAccessAction,
 } from '@supportx/api-client';
 import { useRecordChannel } from '@supportx/realtime';
-import { Drawer, useLabel } from '@supportx/ui';
+import { describeError, Drawer, useLabel } from '@supportx/ui';
 
 import { UserPicker } from '../incidents/pickers';
 import { FieldList, GrantReach, OriginChips } from './explainedParts';
@@ -78,7 +78,15 @@ export function AccessCheckDrawer({
             }))}
           />
         </Flex>
-        {person === null ? null : found.data === undefined ? (
+        {person === null ? null : found.isError ? (
+          // A refusal, a gone record or person, or a server error: in words (lane B, #844).
+          <Alert
+            type="error"
+            showIcon
+            message={describeError(found.error, t).title}
+            data-testid="access-check-error"
+          />
+        ) : found.data === undefined ? (
           <Spin />
         ) : (
           <Verdict data={found.data} entity={ENTITY[type]} />

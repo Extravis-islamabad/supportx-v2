@@ -59,7 +59,7 @@ export const ar: LabelResource = {
   'access_explain.stage_not_met': 'ليس ضمن من تسمح لهم هذه المرحلة.',
   'access_explain.stage_rule': 'قاعدة هذه المرحلة للتغييرات',
   'access_explain.tenant_admin': 'مسؤول المؤسسة: كل الصلاحيات على كل السجلات.',
-  'access_explain.via_sign_in': 'تسجيل الدخول {{alias}}',
+  'access_explain.via_sign_in': 'تسجيل الدخول الموحّد',
   'access_explain.with_condition': 'عند تحقق شرط',
   'access_explain_source.any': 'كل ما يمكن أن يملكه',
   'access_explain_source.no_sign_in': 'ما تعمل به المهام وموافقات البريد',

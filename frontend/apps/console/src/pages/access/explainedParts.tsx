@@ -33,9 +33,9 @@ export function OriginChips({ origins }: { origins: readonly OriginShown[] }) {
         const where = [
           role,
           origin.group_name,
-          origin.idp_alias === null
-            ? null
-            : t('access_explain.via_sign_in', { alias: origin.idp_alias }),
+          // The provider's alias is an internal code (rule 5d): named as single sign-on until the
+          // endpoint sends its display name (lane B's follow-up).
+          origin.idp_alias === null ? null : t('access_explain.via_sign_in'),
         ].filter((part): part is string => part !== null && part !== '');
         return (
           <Tag key={index} title={t(`access_origin.${origin.kind}`)}>

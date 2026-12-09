@@ -106,7 +106,9 @@ describe('a person: why they hold what they hold', () => {
     expect(screen.getByTestId('access-explained-dropped').textContent).toContain(
       'Already covered by their',
     );
-    for (const code of ['incidents.view', 'group_role', 'sso_group', 'impact_details']) {
+    // A sign-in provider reads as "Single sign-on", never its alias (rule 5d, the coordinator).
+    expect(screen.getByText('Single sign-on', { exact: false })).toBeTruthy();
+    for (const code of ['incidents.view', 'group_role', 'sso_group', 'impact_details', 'azure']) {
       expect(container.textContent).not.toContain(code);
     }
   });
@@ -125,6 +127,30 @@ describe('a person: why they hold what they hold', () => {
     expect((await screen.findByTestId('access-explained-blocked')).textContent).toContain(
       'deactivated',
     );
+  });
+
+  it('a refusal or a missing person says so in words, never a spinner (lane B, #844)', async () => {
+    for (const [status, code] of [
+      [403, 'permission_denied'],
+      [404, 'user_not_found'],
+    ] as const) {
+      restore = consoleApi({
+        me: ADMIN,
+        routes: {
+          [`GET /api/v1/users/${PERSON}/access/explained`]: {
+            status,
+            body: { code, message_key: `errors.${code}`, params: {}, errors: [] },
+          },
+          'GET /api/v1/permissions': { body: [] },
+        },
+      }).restore;
+      const { unmount } = shown(<PersonAccessExplained userId={PERSON} />);
+      const error = await screen.findByTestId('access-explained-error');
+      expect(error.textContent).not.toBe('');
+      expect(error.textContent).not.toContain(code);
+      unmount();
+      restore();
+    }
   });
 
   it('reads right to left in Arabic', async () => {

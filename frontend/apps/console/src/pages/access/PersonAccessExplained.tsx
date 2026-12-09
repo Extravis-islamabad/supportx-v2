@@ -8,7 +8,7 @@ import {
   type ExplainSource,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
-import { useLabel } from '@supportx/ui';
+import { describeError, useLabel } from '@supportx/ui';
 
 import { FieldList, GrantReach, OriginChips } from './explainedParts';
 
@@ -35,7 +35,20 @@ export function PersonAccessExplained({ userId }: { userId: string }) {
         style={{ marginBottom: 8 }}
         data-testid="access-explained-source"
       />
-      {found.data === undefined ? <Spin /> : <Explained data={found.data} />}
+      {found.isError ? (
+        // A refusal (403: a vendor support account), a gone person (404) or a server error says
+        // so in words, never a spinner for ever (lane B's #844 review).
+        <Alert
+          type="error"
+          showIcon
+          message={describeError(found.error, t).title}
+          data-testid="access-explained-error"
+        />
+      ) : found.data === undefined ? (
+        <Spin />
+      ) : (
+        <Explained data={found.data} />
+      )}
     </section>
   );
 }
