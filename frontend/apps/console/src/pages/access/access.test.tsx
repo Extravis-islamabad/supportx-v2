@@ -47,7 +47,8 @@ function explained(over: Partial<AccessExplained> = {}): AccessExplained {
             kind: 'group_role',
             role_id: null,
             role_key: 'technician',
-            role_name: null,
+            // As the server sends a built-in role: its name is its key (QA P1-18).
+            role_name: 'technician',
             group_id: null,
             group_name: 'Service desk',
             idp_alias: null,
@@ -102,6 +103,14 @@ describe('a person: why they hold what they hold', () => {
     const section = await screen.findByTestId('access-explained-grants');
     within(section).getByRole('button').click(); // open the module
     expect(await screen.findByText('Service desk', { exact: false })).toBeTruthy();
+    // A built-in role by its label, never its key (QA P1-18); a custom role keeps its name.
+    const origins = screen
+      .getAllByTestId('access-origins')
+      .map((o) => o.textContent)
+      .join(' ');
+    expect(origins).toContain('Technician · Service desk');
+    expect(origins).not.toContain('technician');
+    expect(origins).toContain('Field crew');
     expect(screen.getByText('(only when they sign in through it)', { exact: false })).toBeTruthy();
     expect(screen.getByTestId('access-explained-dropped').textContent).toContain(
       'Already covered by their',

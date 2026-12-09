@@ -122,6 +122,8 @@ export function LevelsEditor({
                         disabled={disabled}
                         suffix={t('sla.levels.minutes')}
                         aria-label={t('sla.levels.offset')}
+                        // Wide enough for the number and its unit (QA P1-07: it was squashed).
+                        style={{ width: 220 }}
                         onChange={(value) => {
                           const amount = (value ?? 0) * 60;
                           change(index, { offset_seconds: before ? -amount : amount });

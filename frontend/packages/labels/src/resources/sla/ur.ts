@@ -212,6 +212,7 @@ export const ur: LabelResource = {
   'sla.test.start': 'آغاز',
   'sla.test.start_now': 'آغاز (خالی: ابھی)',
   'sla.test.title': 'جانچیں کون سا SLA لاگو ہوگا',
+  'sla.test.your_time': 'آپ کا وقت: {{at}}',
   'sla.week.add_period': 'دورانیہ شامل کریں',
   'sla.week.closed': 'بند',
   'sla.week.day': 'دن',

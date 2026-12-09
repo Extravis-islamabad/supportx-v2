@@ -254,7 +254,12 @@ describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032
     const due = within(result).getByTestId('sla-test-target-resolution').textContent;
     expect(due).not.toContain('Asia/Riyadh');
     expect(due).toContain('Arabian');
-    expect(due).toContain('8:00');
+    // Written as the app writes times (QA P1-08), not the browser's default "Dec 10, 8:00 PM".
+    expect(due).toContain('10 Dec 2026, 20:00');
+    // The viewer's zone differs from Riyadh here, so their own time is beside it.
+    expect(within(result).getByTestId('sla-test-mine-resolution').textContent).toMatch(
+      /^Your time: 10 Dec 2026, \d\d:00$/,
+    );
     expect(result.textContent).toContain('Level 1:');
     expect(within(result).getByTestId('sla-test-checked').textContent).toContain(
       'Conditions not met',

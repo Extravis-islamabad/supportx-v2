@@ -242,6 +242,7 @@ export const ar: LabelResource = {
   'sla.test.start': 'البدء',
   'sla.test.start_now': 'البدء (فارغ: الآن)',
   'sla.test.title': 'اختبر أي اتفاقية خدمة ستنطبق',
+  'sla.test.your_time': 'بتوقيتك: {{at}}',
   'sla.week.add_period': 'إضافة فترة',
   'sla.week.closed': 'مغلق',
   'sla.week.day': 'اليوم',
