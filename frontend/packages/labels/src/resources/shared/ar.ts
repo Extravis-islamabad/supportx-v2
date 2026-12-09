@@ -459,6 +459,10 @@ export const ar: LabelResource = {
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)
   'product.short_name': 'SX',
+  'raise.item': 'عنصر الكتالوج',
+  'raise.none': 'لا شيء يمكنك استخدامه.',
+  'raise.open_form': 'فتح النموذج',
+  'raise.template': 'القالب',
   'reset.back': 'العودة إلى تسجيل الدخول',
   'reset.email': 'البريد الإلكتروني',
   'reset.email_invalid': 'أدخل عنوان بريد إلكتروني.',
