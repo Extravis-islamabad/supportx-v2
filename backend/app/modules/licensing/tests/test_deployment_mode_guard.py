@@ -4,7 +4,8 @@ CLAUDE.md rule f / architecture.md §1.2: "Licensing decides features, never the
 The scan parses every Python file under app/ and workers/ and flags identifiers, attribute names
 and string literals that name a deployment mode, plus any use of the provider settings. Comments
 and docstrings are prose and are not scanned. Allowed: app/modules/licensing/ (it owns the
-providers) and the settings declaration in app/core/config.py.
+providers), the settings declaration in app/core/config.py, and app/build_info.py, which only
+holds the build-fixed LICENCE_FILE_REQUIRED that licensing alone reads (WP-014c, ADR-057).
 """
 
 import ast
@@ -16,6 +17,8 @@ SCANNED = ("app", "workers")
 ALLOWED = (
     BACKEND / "app/modules/licensing",
     BACKEND / "app/core/config.py",
+    # The build constant's declaration; licensing alone reads it (ADR-057's input table).
+    BACKEND / "app/build_info.py",
 )
 # Names that encode a deployment mode or reach for the provider choice.
 _IDENTIFIER = re.compile(

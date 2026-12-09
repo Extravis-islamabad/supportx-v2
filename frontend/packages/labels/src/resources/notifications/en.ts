@@ -35,7 +35,7 @@ export const en = {
   'group_notifications.audience.members': 'All members',
   'group_notifications.audience.off': 'Off',
   'group_notifications.help':
-    'Tell this group about its own records. These work on their own, with no other setting.',
+    "Tell this group about its own records. These work on their own, with no other setting, and do not use the conditions of the organisation's notification rule. Each person is told only about records they may see.",
   'group_notifications.save': 'Save notifications',
   'group_notifications.saved': 'Group notifications saved.',
   'group_notifications.title': 'Notifications',

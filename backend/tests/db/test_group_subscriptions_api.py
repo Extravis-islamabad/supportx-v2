@@ -80,6 +80,34 @@ async def test_ac1_a_group_subscription_notifies_its_members_with_no_other_setti
     assert all(list(r["reasons"]) == ["group_subscription"] for r in told)
 
 
+async def test_a_subscriber_who_cannot_see_the_record_is_told_nothing(world: World) -> None:
+    """Condition 1 (coordinator, #843): the per-recipient access check covers subscribers too."""
+    a = world.a
+    await world.sql(
+        "INSERT INTO group_members (tenant_id, group_id, user_id) VALUES ($1, $2, $3)"
+        " ON CONFLICT DO NOTHING",
+        a.tenant,
+        a.gb,
+        a.requester2,
+    )
+    saved = await _subscribe(world, a, a.gb, {CREATED: "members"})
+    assert saved.status_code == 200, saved.text
+    item = await world.create(
+        a, a.admin, subject="QA-1209 hidden from a member", group_id=str(a.gb)
+    )
+    await run_engine(world, a)
+    rows = _told(list(await deliveries(world, a, item)), CREATED)
+    theirs = [r for r in rows if r["user_id"] == a.requester2]
+    assert theirs, "the requester is a member, so the subscription reached them"
+    assert {(r["state"], r["reason"]) for r in theirs} == {("suppressed", "no_access")}
+    await world.sql(
+        "DELETE FROM group_members WHERE tenant_id = $1 AND group_id = $2 AND user_id = $3",
+        a.tenant,
+        a.gb,
+        a.requester2,
+    )
+
+
 async def test_the_head_audience_is_the_groups_lead_only(world: World) -> None:
     a = world.a
     await world.sql("UPDATE support_groups SET lead_id = $1 WHERE id = $2", a.tech_a, a.gb)

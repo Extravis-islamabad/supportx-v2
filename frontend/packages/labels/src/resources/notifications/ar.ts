@@ -37,7 +37,7 @@ export const ar: LabelResource = {
   'group_notifications.audience.members': 'كل الأعضاء',
   'group_notifications.audience.off': 'متوقف',
   'group_notifications.help':
-    'أبلغ هذه المجموعة بسجلاتها. تعمل هذه الإعدادات وحدها دون أي إعداد آخر.',
+    'أبلغ هذه المجموعة بسجلاتها. تعمل هذه الإعدادات وحدها دون أي إعداد آخر، ولا تستخدم شروط قاعدة الإشعارات في المؤسسة. لا يُبلَّغ كل شخص إلا بالسجلات التي يحق له رؤيتها.',
   'group_notifications.save': 'احفظ الإشعارات',
   'group_notifications.saved': 'حُفظت إشعارات المجموعة.',
   'group_notifications.title': 'الإشعارات',

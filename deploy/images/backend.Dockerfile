@@ -73,6 +73,14 @@ RUN if [ -n "$RELEASE_DATE" ]; then \
       && sed -i "s/^RELEASE_DATE: str | None = None$/RELEASE_DATE: str | None = \"$RELEASE_DATE\"/" app/build_info.py \
       && grep -q "^RELEASE_DATE: str | None = \"$RELEASE_DATE\"$" app/build_info.py; \
     fi
+# The on-prem bundle build only (WP-014c, ADR-057): the installation always reads its signed
+# licence file. A build constant in app/build_info.py, never an environment variable.
+ARG LICENCE_FILE_REQUIRED=
+RUN if [ "$LICENCE_FILE_REQUIRED" = "1" ]; then \
+      sed -i "s/^LICENCE_FILE_REQUIRED: bool = False$/LICENCE_FILE_REQUIRED: bool = True/" app/build_info.py \
+      && grep -q "^LICENCE_FILE_REQUIRED: bool = True$" app/build_info.py; \
+    elif [ -n "$LICENCE_FILE_REQUIRED" ]; then echo "LICENCE_FILE_REQUIRED must be 1 or empty" >&2; exit 1; \
+    fi
 RUN python -m compileall -q app workers migrations tooling
 USER 10001:10001
 EXPOSE 9464
@@ -133,6 +141,14 @@ RUN if [ -n "$RELEASE_DATE" ]; then \
       printf '%s\n' "$RELEASE_DATE" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' \
       && sed -i "s/^RELEASE_DATE: str | None = None$/RELEASE_DATE: str | None = \"$RELEASE_DATE\"/" app/build_info.py \
       && grep -q "^RELEASE_DATE: str | None = \"$RELEASE_DATE\"$" app/build_info.py; \
+    fi
+# The on-prem bundle build only (WP-014c, ADR-057): the installation always reads its signed
+# licence file. A build constant in app/build_info.py, never an environment variable.
+ARG LICENCE_FILE_REQUIRED=
+RUN if [ "$LICENCE_FILE_REQUIRED" = "1" ]; then \
+      sed -i "s/^LICENCE_FILE_REQUIRED: bool = False$/LICENCE_FILE_REQUIRED: bool = True/" app/build_info.py \
+      && grep -q "^LICENCE_FILE_REQUIRED: bool = True$" app/build_info.py; \
+    elif [ -n "$LICENCE_FILE_REQUIRED" ]; then echo "LICENCE_FILE_REQUIRED must be 1 or empty" >&2; exit 1; \
     fi
 RUN python -m compileall -q app workers migrations tooling
 USER 10001:10001

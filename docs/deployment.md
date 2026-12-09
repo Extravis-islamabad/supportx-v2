@@ -1098,6 +1098,15 @@ dashboards (Perses) and traces (Jaeger).
 | [alerts.md](runbooks/alerts.md) | What each monitoring alert means, the first checks and the likely fixes (WP-014b) |
 | [staging-laptop.md](runbooks/staging-laptop.md) | Staging on a spare laptop: OS, k3s, first install, the nightly pull-based upgrade (D-169) |
 
+## On-prem: the licence file is always used
+
+An on-prem installation image is built with `LICENCE_FILE_REQUIRED` (a build constant, never a
+setting): it always reads the signed licence file in the Secret named by `app.licenceSecret`
+(`/etc/supportx/licence/licence.json`), whatever `app.entitlementProvider` or
+`SUPPORTX_ENTITLEMENT_PROVIDER` says (a different value is logged as
+`entitlement_provider_ignored`). With no licence file yet, SupportX starts **read-only** with the
+admin banner until a licence is imported (D-212); it is never refused.
+
 ## Upgrading: the licence check
 
 On a licence-file install (`app.entitlementProvider: licence_file`), every `helm upgrade` first
