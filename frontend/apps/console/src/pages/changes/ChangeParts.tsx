@@ -44,6 +44,7 @@ import {
   RichTextView,
   ToneTag,
   WriteButton,
+  lengthLimit,
   useAppearance,
   useDateTime,
   useFormProblem,
@@ -636,10 +637,11 @@ function OutcomeSelect({ id, row }: { id: string; row: StageSchedule }) {
  * sets the actual dates; a stage that records an outcome takes it here, as implementing one
  * needs it before it completes. Planning the windows and the calendar come with WP-045c.
  */
-export function SchedulePart({ id }: { id: string }) {
+export function SchedulePart({ id, canEdit = false }: { id: string; canEdit?: boolean }) {
   const t = useLabel();
   const { format } = useDateTime();
   const schedule = useStagedSchedule('changes', id);
+  const [correcting, setCorrecting] = useState<StageSchedule | null>(null);
   const when = (value: string | null | undefined) => (value ? format(value) : '');
   return (
     <div
@@ -677,8 +679,108 @@ export function SchedulePart({ id }: { id: string }) {
             title: t('staged.schedule.outcome'),
             render: (_, r) => (r.stage in OUTCOMES ? <OutcomeSelect id={id} row={r} /> : null),
           },
+          {
+            key: 'correct',
+            title: '',
+            // REQ-CHG-016 AC2: the engine's actual times, corrected with a reason (history and
+            // the audit log keep it). Only once a stage has started.
+            render: (_, r) =>
+              canEdit && r.actual_start != null ? (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setCorrecting(r);
+                  }}
+                  data-testid={`change-schedule-correct-${r.stage}`}
+                >
+                  {t('changes.schedule.correct')}
+                </Button>
+              ) : null,
+          },
         ]}
       />
+      {correcting !== null && (
+        <CorrectTimes
+          id={id}
+          row={correcting}
+          onClose={() => {
+            setCorrecting(null);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Correct a stage's actual start and end (REQ-CHG-016 AC2): a reason is required, If-Match. */
+function CorrectTimes({
+  id,
+  row,
+  onClose,
+}: {
+  id: string;
+  row: StageSchedule;
+  onClose: () => void;
+}) {
+  const t = useLabel();
+  const update = useUpdateStagedSchedule('changes');
+  const problem = useFormProblem();
+  const [start, setStart] = useState<string | null>(row.actual_start ?? null);
+  const [end, setEnd] = useState<string | null>(row.actual_end ?? null);
+  const [reason, setReason] = useState('');
+  const changed = start !== (row.actual_start ?? null) || end !== (row.actual_end ?? null);
+  // Lane C: say so before saving; the server refuses an end before the start as well.
+  const backwards = start !== null && end !== null && Date.parse(end) < Date.parse(start);
+  const save = () => {
+    problem.clear();
+    const body: { actual_start?: string | null; actual_end?: string | null; reason: string } = {
+      reason: reason.trim(),
+    };
+    if (start !== (row.actual_start ?? null)) body.actual_start = start;
+    if (end !== (row.actual_end ?? null)) body.actual_end = end;
+    update.mutate(
+      { id, stage: row.stage, version: row.version, body },
+      { onSuccess: onClose, onError: problem.show },
+    );
+  };
+  return (
+    <Modal
+      open
+      title={t('changes.schedule.correct_title', { stage: stageName(t, row.stage) })}
+      onCancel={onClose}
+      okText={t('actions.save')}
+      okButtonProps={{
+        disabled: !changed || backwards || reason.trim() === '',
+        loading: update.isPending,
+        'data-testid': 'change-schedule-correct-save',
+      }}
+      onOk={save}
+      data-testid="change-schedule-correct"
+    >
+      <Form layout="vertical">
+        <FormProblem problem={problem} />
+        <Form.Item label={t('changes.schedule.actual_start')}>
+          <DateTimeField value={start} onChange={setStart} testId="change-schedule-actual-start" />
+        </Form.Item>
+        <Form.Item
+          label={t('changes.schedule.actual_end')}
+          validateStatus={backwards ? 'error' : undefined}
+          help={backwards ? t('changes.schedule.end_before_start') : undefined}
+        >
+          <DateTimeField value={end} onChange={setEnd} testId="change-schedule-actual-end" />
+        </Form.Item>
+        <Form.Item label={t('changes.schedule.reason')} required>
+          <Input.TextArea
+            value={reason}
+            onChange={(event) => {
+              setReason(event.target.value);
+            }}
+            count={lengthLimit(500)}
+            autoSize={{ minRows: 2 }}
+            data-testid="change-schedule-correct-reason"
+          />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }

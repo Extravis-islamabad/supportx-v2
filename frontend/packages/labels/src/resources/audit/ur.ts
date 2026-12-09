@@ -156,6 +156,7 @@ export const ur: LabelResource = {
   'audit.action.catalog.starter_published': 'ابتدائی کیٹلاگ شائع کیا',
   'audit.action.catalog.starter_seeded': 'ابتدائی کیٹلاگ شامل کیا',
   'audit.action.change.access_changed': 'تبدیلی تک رسائی رکھنے والے بدلے',
+  'audit.action.change.actual_time_corrected': 'کسی تبدیلی کا اصل وقت درست کیا',
   'audit.action.change.approval_decided': 'تبدیلی منظور یا مسترد کیا',
   'audit.action.change.approval_rerouted': 'منظوری، منظوری کے منتظمین کو بھیجی گئی',
   'audit.action.change.assigned': 'تبدیلی کی تفویض بدلی',
