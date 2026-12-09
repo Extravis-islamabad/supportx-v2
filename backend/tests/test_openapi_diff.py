@@ -200,3 +200,122 @@ def test_cli_reports_accepted_breaks_without_failing(
     (tmp_path / "new.json").write_text(json.dumps(base))
     assert openapi_diff.main([str(tmp_path / "old.json"), str(tmp_path / "new.json")]) == 0
     assert "ACCEPTED schema 'UnitIn' was removed or renamed" in capsys.readouterr().out
+
+
+# Maps whose values are a schema (`dict[str, Model]`, #855). Small documents, so each test
+# shows exactly the change it judges: one response map and one request-body map of `Item`.
+def _map_document(item: dict[str, Any], *, nest: int = 1) -> dict[str, Any]:
+    value: dict[str, Any] = {"$ref": "#/components/schemas/Item"}
+    for _ in range(nest):
+        value = {"type": "object", "additionalProperties": value}
+    content = {"application/json": {"schema": value}}
+    return {
+        "openapi": "3.1.0",
+        "paths": {
+            "/api/v1/things": {
+                "get": {"responses": {"200": {"content": content}}},
+                "post": {"requestBody": {"content": content}, "responses": {"201": {}}},
+            }
+        },
+        "components": {"schemas": {"Item": item}},
+    }
+
+
+ITEM: dict[str, Any] = {
+    "type": "object",
+    "properties": {"name": {"type": "string"}, "count": {"type": "integer"}},
+    "required": ["name", "count"],
+}
+
+
+def _item(**changes: Any) -> dict[str, Any]:  # noqa: ANN401 - JSON Schema
+    item = copy.deepcopy(ITEM)
+    for key, value in changes.items():
+        if value is None:
+            item["properties"].pop(key)
+            item["required"] = [r for r in item["required"] if r != key]
+        else:
+            item["properties"][key] = value
+    return item
+
+
+@pytest.mark.parametrize("nest", [1, 2])
+def test_a_map_value_may_gain_an_optional_property(nest: int) -> None:
+    """Added optional in the response and the request: additive, also two maps deep."""
+    old = _map_document(_item(), nest=nest)
+    new = _map_document(_item(flag={"type": "boolean"}), nest=nest)
+    assert openapi_diff.breaking_changes(old, new) == []
+
+
+def test_a_map_value_gaining_a_required_property_breaks_the_request() -> None:
+    old = _map_document(_item())
+    grown = _item(flag={"type": "boolean"})
+    grown["required"].append("flag")
+    problems = openapi_diff.breaking_changes(old, _map_document(grown))
+    assert any("POST /api/v1/things: body{}: new required field 'flag'" in p for p in problems)
+    assert not any(" 200: response" in p for p in problems), problems
+
+
+@pytest.mark.parametrize("nest", [1, 2])
+def test_a_map_value_losing_a_property_breaks(nest: int) -> None:
+    problems = openapi_diff.breaking_changes(
+        _map_document(_item(), nest=nest), _map_document(_item(count=None), nest=nest)
+    )
+    where = "{}" * nest
+    assert f"GET /api/v1/things 200: response{where}.count was removed" in problems, problems
+
+
+@pytest.mark.parametrize("nest", [1, 2])
+def test_a_type_change_inside_a_map_value_breaks(nest: int) -> None:
+    problems = openapi_diff.breaking_changes(
+        _map_document(_item(), nest=nest),
+        _map_document(_item(count={"type": "string"}), nest=nest),
+    )
+    where = "{}" * nest
+    assert f"GET /api/v1/things 200: response{where}.count changed type" in problems, problems
+    assert f"POST /api/v1/things: body{where}.count changed type" in problems, problems
+
+
+def test_a_map_value_that_stops_being_a_map_breaks() -> None:
+    """dict[str, Item] → dict[str, str]: the value is no longer an object."""
+    old = _map_document(_item())
+    new = copy.deepcopy(old)
+    new["paths"]["/api/v1/things"]["get"]["responses"]["200"]["content"]["application/json"][
+        "schema"
+    ]["additionalProperties"] = {"type": "string"}
+    problems = openapi_diff.breaking_changes(old, new)
+    # Reported as the item's properties gone (the value is now a plain string).
+    assert "GET /api/v1/things 200: response{}.name was removed" in problems, problems
+
+
+def test_a_map_that_becomes_an_object_or_gains_key_codes_breaks() -> None:
+    old = _map_document(_item())
+    schema_path = ("paths", "/api/v1/things", "get", "responses", "200", "content",
+                   "application/json", "schema")  # fmt: skip
+
+    def response_schema(document: dict[str, Any]) -> dict[str, Any]:
+        node: Any = document
+        for part in schema_path:
+            node = node[part]
+        found: dict[str, Any] = node
+        return found
+
+    as_object = copy.deepcopy(old)
+    response_schema(as_object).pop("additionalProperties")
+    response_schema(as_object)["properties"] = {"a": {"type": "string"}}
+    assert openapi_diff.breaking_changes(old, as_object), "a map turned into an object"
+
+    keyed = copy.deepcopy(old)
+    response_schema(keyed)["propertyNames"] = {"enum": ["a", "b"]}
+    problems = openapi_diff.breaking_changes(old, keyed)
+    assert "GET /api/v1/things 200: response{key} changed type" in problems, problems
+
+
+def test_true_additional_properties_stays_a_plain_object() -> None:
+    """`additionalProperties: true` is no value schema: any change of it is still a change."""
+    old = _map_document(_item())
+    new = copy.deepcopy(old)
+    new["paths"]["/api/v1/things"]["get"]["responses"]["200"]["content"]["application/json"][
+        "schema"
+    ]["additionalProperties"] = True
+    assert openapi_diff.breaking_changes(old, new), "a value schema replaced by `true`"
