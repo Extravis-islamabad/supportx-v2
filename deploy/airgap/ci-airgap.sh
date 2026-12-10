@@ -155,7 +155,17 @@ install_all() {
   # pod with kubectl, never a second helm upgrade: every upgrade restarts the API (its pods wait
   # for that revision's migrate Job), more than this node holds next to ClamAV (runs
   # 48469649053, 48476310759). ClamAV then waits for its signatures, never Ready before them.
-  helm upgrade --install supportx "${release[@]}" --set clamav.replicas=0 --wait --timeout 20m
+  # The Temporal namespace Job's own words, kept as it runs: its pod is deleted at its deadline,
+  # taking its log (runs 48492290897, 48534997714 failed there and left nothing to read).
+  ( while sleep 30; do
+      kubectl -n "$NS" logs -l app.kubernetes.io/component=temporal-namespace --tail=2 \
+        --prefix 2>/dev/null || true
+    done ) &
+  local watch=$!
+  local rc=0
+  helm upgrade --install supportx "${release[@]}" --set clamav.replicas=0 --wait --timeout 20m || rc=$?
+  kill "$watch" 2>/dev/null || true
+  [ "$rc" -eq 0 ] || exit "$rc"
   kubectl -n "$NS" scale statefulset/supportx-clamav --replicas=1
   # Not `--wait`: ClamAV has no signatures yet and waits for them (not Ready, by design), as
   # on a customer's first offline install. Every other workload must be ready.
