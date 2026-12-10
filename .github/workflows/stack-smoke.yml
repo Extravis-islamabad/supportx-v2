@@ -241,12 +241,14 @@ jobs:
         if: ${{ failure() && steps.changes.outputs.run == 'true' }}
         run: |
           make dev-ps
-          tail -n 200 api.log relay.log consumers.log fanout.log indexes.log console.log portal.log || true
-          # Warnings and errors from the whole run (the tails above only show its end).
-          grep -hE '\[(warning|error) ' api.log consumers.log relay.log | tail -n 100 || true
+          # Warnings and errors from the whole run, never a log whole (public job logs, 12-11).
+          deploy/scripts/ci-log-lines.sh api.log relay.log consumers.log fanout.log indexes.log console.log portal.log
+          # Never Keycloak's log (client secrets, test passwords), never a log whole: the repo
+          # and so its job logs are public (12-11). Warnings and errors only.
           docker compose --project-directory deploy/compose -f deploy/compose/docker-compose.yml \
-            --profile full logs --no-color --tail=200 keycloak postgres pgbouncer centrifugo
-          docker logs --tail=100 clamav || true
+            --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
+            | deploy/scripts/ci-log-lines.sh || true
+          docker logs --tail=300 clamav 2>&1 | deploy/scripts/ci-log-lines.sh || true
       - name: Upload Playwright report
         if: ${{ failure() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -388,11 +390,13 @@ jobs:
         if: ${{ failure() }}
         run: |
           make dev-ps
-          tail -n 200 api.log relay.log consumers.log fanout.log indexes.log console.log portal.log || true
-          grep -hE '\[(warning|error) ' api.log consumers.log relay.log | tail -n 100 || true
+          deploy/scripts/ci-log-lines.sh api.log relay.log consumers.log fanout.log indexes.log console.log portal.log
+          # Never Keycloak's log (client secrets, test passwords), never a log whole: the repo
+          # and so its job logs are public (12-11). Warnings and errors only.
           docker compose --project-directory deploy/compose -f deploy/compose/docker-compose.yml \
-            --profile full logs --no-color --tail=200 keycloak postgres pgbouncer centrifugo
-          docker logs --tail=100 clamav || true
+            --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
+            | deploy/scripts/ci-log-lines.sh || true
+          docker logs --tail=300 clamav 2>&1 | deploy/scripts/ci-log-lines.sh || true
       # Always, not only on failure: the report shows each journey's time, so the suite's size
       # stays visible.
       - name: Upload Playwright report

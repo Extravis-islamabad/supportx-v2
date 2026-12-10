@@ -57,6 +57,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # This run's throwaway passwords (ci-<role>-<run id>, used by the services below) masked
+      # in the rest of the job log (lane C's review of #879): the repo and its logs are public.
+      - name: Mask this run's throwaway passwords
+        run: |
+          for role in admin app migrator relay; do echo "::add-mask::ci-$role-${{ github.run_id }}"; done
       - name: Start SeaweedFS (S3 API; same image as the Helm chart)
         run: |
           docker run -d --name seaweedfs -p 8333:8333 chrislusf/seaweedfs:4.48 \

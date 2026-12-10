@@ -72,6 +72,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # This run's throwaway passwords (ci-<role>-<run id>, used by the services below) masked
+      # in the rest of the job log (lane C's review of #879): the repo and its logs are public.
+      - name: Mask this run's throwaway passwords
+        run: |
+          for role in admin app migrator relay; do echo "::add-mask::ci-$role-${{ github.run_id }}"; done
       - name: Start NATS JetStream (same image as the dev stack)
         run: |
           docker run -d --name nats -p 4222:4222 -p 8222:8222 nats:2.15.1-alpine -js -m 8222
