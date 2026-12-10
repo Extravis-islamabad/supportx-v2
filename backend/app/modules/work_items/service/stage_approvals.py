@@ -19,7 +19,7 @@ and refuses a person's move to a completing status while that stage still needs 
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
 from sqlalchemy import func, select, update
@@ -246,6 +246,9 @@ async def open_level(
 ) -> list[WorkItemApproval]:
     """Level `index` (0-based) of the stage: one row per approver, never none."""
     plan = await plan_level(session, record, settings, index=index)
+    await _refuse_self_named(  # D-216: each self-named holder refused, audited as it opens
+        session, record, settings, index=index, people=None, source="level_opened"
+    )
     rows = [
         _row(
             record,
@@ -511,7 +514,12 @@ REQUEST_FACTS = "work_items.request_facts"
 
 
 async def join_new_holders(
-    session: AsyncSession, wtype: WorkItemType, record: WorkItem, *, source: str
+    session: AsyncSession,
+    wtype: WorkItemType,
+    record: WorkItem,
+    *,
+    source: str,
+    newly_named: Collection[uuid.UUID] = (),
 ) -> list[WorkItemApproval]:
     """People who now hold a role the waiting level names join it (QA P5-05).
 
@@ -528,7 +536,9 @@ async def join_new_holders(
     level it would otherwise wait for the administrators too. They keep their approve right.
 
     Each row added, and each fallback withdrawn, is audited here (`source`: role_change or
-    owner_change), whoever the caller.
+    owner_change), whoever the caller. So is each person in `newly_named` (added by this save)
+    refused because they named themselves (D-216): refused and audited, once, not again on a
+    later unrelated change.
     """
     if record.stage is None:
         return []
@@ -538,6 +548,11 @@ async def join_new_holders(
         return []
     rows = await _rows(session, record, stage)
     waiting = [r for r in rows if r.state == rules.ApprovalState.PENDING]
+    if waiting and newly_named:
+        await _refuse_self_named(
+            session, record, settings, index=waiting[0].stage - 1, people=newly_named,
+            source=source,
+        )  # fmt: skip
     admins = [r for r in waiting if r.origin == rules.ApproverOrigin.ADMINISTRATORS.value]
     if not admins:
         return []  # only a level that found nobody (or not everyone) gains people later
@@ -615,6 +630,41 @@ async def _audit(
             "source": source,
         },
     )
+
+
+async def _refuse_self_named(  # noqa: PLR0913 - the refusal and its context, explicit
+    session: AsyncSession,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    *,
+    index: int,
+    people: Collection[uuid.UUID] | None,
+    source: str,
+) -> None:
+    """Refuse and audit each holder who named themselves (D-216, Haider's item 87).
+
+    Not only left out: audited too. `people` limits it to this save's new holders (None:
+    everyone, as a level opens).
+    """
+    level = settings.levels[index]
+    refused = await self_named(session, record, level.roles)
+    if people is not None:
+        refused &= set(people)
+    for person in sorted(refused, key=str):
+        await record_audit(
+            session,
+            action_code=f"{record.type}.approver_refused_self_named",
+            facts=session.info.get(REQUEST_FACTS, WORKER),
+            object_type=record.type,
+            object_id=record.id,
+            details={
+                "approver_id": str(person),
+                "roles": sorted(level.roles),
+                "stage": str(record.stage),
+                "level": index + 1,
+                "source": source,
+            },
+        )
 
 
 async def _move_on_without_approvers(

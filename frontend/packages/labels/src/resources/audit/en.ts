@@ -170,6 +170,8 @@ export const en = {
     'The approval administrators were not needed: the role is now held',
   'audit.action.change.approval_rerouted': 'Approval went to the approval administrators',
   'audit.action.change.approver_joined': 'A new role holder joined the waiting approval',
+  'audit.action.change.approver_refused_self_named':
+    'Refused as an approver: they named themselves to the role',
   'audit.action.change.assigned': 'Changed who a change is assigned to',
   'audit.action.change.board_changed': 'Changed a change advisory board',
   'audit.action.change.bulk_started': 'Started a bulk change of changes',
@@ -477,6 +479,8 @@ export const en = {
   'audit.action.release.approval_fallback_not_needed':
     'The approval administrators were not needed: the role is now held',
   'audit.action.release.approver_joined': 'A new role holder joined the waiting approval',
+  'audit.action.release.approver_refused_self_named':
+    'Refused as an approver: they named themselves to the role',
   'audit.action.release.assigned': 'Changed who a release is assigned to',
   'audit.action.release.bulk_started': 'Started a bulk change of releases',
   'audit.action.release.canceled': 'Cancelled a release',

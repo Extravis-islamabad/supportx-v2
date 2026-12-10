@@ -169,6 +169,7 @@ export const ar: LabelResource = {
     'لم تعد هناك حاجة إلى مسؤولي الموافقات: أصبح للدور حامل',
   'audit.action.change.approval_rerouted': 'أُحيلت الموافقة إلى مسؤولي الموافقات',
   'audit.action.change.approver_joined': 'انضم حامل دور جديد إلى الموافقة المنتظرة',
+  'audit.action.change.approver_refused_self_named': 'رُفض كموافِق: عيّن نفسه في الدور',
   'audit.action.change.assigned': 'غيّر إسناد تغيير',
   'audit.action.change.board_changed': 'غيّر مجلسًا استشاريًا للتغييرات',
   'audit.action.change.bulk_started': 'بدأ تغييرًا جماعيًا للتغييرات',
@@ -466,6 +467,7 @@ export const ar: LabelResource = {
   'audit.action.release.approval_fallback_not_needed':
     'لم تعد هناك حاجة إلى مسؤولي الموافقات: أصبح للدور حامل',
   'audit.action.release.approver_joined': 'انضم حامل دور جديد إلى الموافقة المنتظرة',
+  'audit.action.release.approver_refused_self_named': 'رُفض كموافِق: عيّن نفسه في الدور',
   'audit.action.release.assigned': 'غيّر إسناد إصدار',
   'audit.action.release.bulk_started': 'بدأ تغييرًا جماعيًا للإصدارات',
   'audit.action.release.canceled': 'ألغى إصدارًا',

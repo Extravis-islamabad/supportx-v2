@@ -174,6 +174,43 @@ async def test_item_87_someone_who_names_themselves_does_not_join(world: World) 
     assert left_out == {str(a.admin): "segregation_of_duties"}
 
 
+async def _refusals(world: World, a: Org, item: dict[str, Any]) -> list[Any]:
+    return list(
+        await world.sql(
+            "SELECT details->>'approver_id' AS who, details->>'source' AS source "
+            "FROM audit_entries WHERE tenant_id = $1 "
+            "AND action = 'change.approver_refused_self_named' AND object_id::text = $2",
+            a.tenant,
+            item["id"],
+        )
+    )
+
+
+async def test_d216_a_self_named_approver_is_refused_and_audited_once(world: World) -> None:
+    """D-216 (item 87): refused AND audited. Naming yourself to a role a waiting level names
+    writes one refusal entry; a later unrelated save of the same role does not repeat it."""
+    a = world.a
+    item = await a_change(world, a)
+    assert (await move(world, a, item, "submission_awaiting_acceptance")).status_code == 200
+    await _set_line_manager(world, a, item, [str(a.admin)])  # the admin names themselves
+    first = await _refusals(world, a, item)
+    assert [(r["who"], r["source"]) for r in first] == [(str(a.admin), "role_change")]
+    await _set_line_manager(world, a, item, [str(a.admin), str(a.tech_b)])  # someone else added
+    assert len(await _refusals(world, a, item)) == 1  # not audited again
+
+
+async def test_d216_a_self_named_holder_is_audited_when_the_level_opens(world: World) -> None:
+    """D-216: named themselves before the level opened; refused and audited as it opens."""
+    a = world.a
+    item = await a_change(world, a)
+    await _set_line_manager(world, a, item, [str(a.admin)])  # before the level opens
+    assert await _refusals(world, a, item) == []  # no level waits yet: nothing refused
+    fresh = (await world.call("GET", f"{CHG}/{item['id']}", a, a.admin)).json()  # role saved
+    assert (await move(world, a, fresh, "submission_awaiting_acceptance")).status_code == 200
+    rows = await _refusals(world, a, item)
+    assert [(r["who"], r["source"]) for r in rows] == [(str(a.admin), "level_opened")]
+
+
 async def test_qa_p5_05_taking_a_change_as_its_owner_never_joins(world: World) -> None:
     """Lane B's review and item 87: a level naming the change owner, opened with nobody owning
     it; the technician who takes the change does not join, as a change's owner may never approve

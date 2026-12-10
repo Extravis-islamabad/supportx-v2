@@ -552,6 +552,8 @@ ACTIONS: dict[str, Action] = _actions(
     ("release.approver_joined", AuditCategory.RECORDS, "work_items"),
     ("change.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
     ("release.approval_fallback_not_needed", AuditCategory.RECORDS, "work_items"),
+    ("change.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
+    ("release.approver_refused_self_named", AuditCategory.RECORDS, "work_items"),
     ("change.sent_back_for_approval", AuditCategory.RECORDS, "work_items"),  # WP-045b S4
     ("change.actual_time_corrected", AuditCategory.RECORDS, "work_items"),  # REQ-CHG-016 AC2
     ("change.emergency_override", AuditCategory.SECURITY, "work_items"),  # D-144

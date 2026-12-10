@@ -5175,7 +5175,13 @@ async def _write_role(  # noqa: PLR0913 - the change and its context, explicit
     # New holders join a level still waiting on its roles (QA P5-05). Imported here: see above.
     from app.modules.work_items.service import stage_approvals  # noqa: PLC0415 - import cycle
 
-    await stage_approvals.join_new_holders(session, wtype, updated, source="role_change")
+    await stage_approvals.join_new_holders(
+        session,
+        wtype,
+        updated,
+        source="role_change",
+        newly_named=[u for u in users if u not in held[0]],  # D-216: refusals audited once
+    )
     return await roles_of(session, subject, wtype, updated.id)
 
 
