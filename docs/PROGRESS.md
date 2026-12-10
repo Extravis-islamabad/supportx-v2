@@ -102,6 +102,14 @@
       quantities, approver changes, service catalogue, the work item settings check, and the
       personal-data log setting.
 
+- **`supportx-install up` (lane B, when built; the coordinator, 2026-12-10, #869):** with ClamAV
+  waiting for its first signatures, `up` installs with ClamAV at 0 replicas and
+  `--wait` (post-install hooks find their database), then scales ClamAV up with kubectl, never a
+  second helm upgrade (each one restarts the API for its revision's migrations); it waits for every non-ClamAV rollout, exits non-zero naming any that fails
+  (lane B: the sign-in addresses hook should also retry an unready database, not only Keycloak),
+  and prints the ClamAV next step
+  (`supportx-install signatures --dir …`) as its very last line. The air-gap proof's install step
+  (`deploy/airgap/ci-airgap.sh`) does this today.
 - **A removed role holder keeps their pending approval (lane A slice, migration 0243, after
   P4-15's 0242; the coordinator, 2026-12-10):** a stage approval row does not record that it came
   from a role, so taking someone off the role leaves their pending row (a replaced change manager
@@ -741,6 +749,20 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - **Acceptance:** a bundle built in CI installs on a VM with no network and passes the smoke test;
   a tampered image or bundle is refused.
 - **Depends on:** WP-014b, WP-013; repo private (D-015) before any image is pushed
+
+- [~] **S3, the air-gapped bundle (lane A, 2026-12-09; lane B reviews, rule 8).** On-prem POC:
+  one server, fully offline, AI off.
+  - S3a (local, branch `feat/wp-014c-s3a-airgap-lists`): `deploy/release/third-party.lock.json`
+    pins k3s v1.36.5+k3s1 (binary, air-gap images, install.sh per architecture), the
+    prerequisite charts (CloudNativePG 0.29.1, cert-manager v1.21.3, plugin-barman-cloud 0.8.1;
+    the POC always has backups) and every third-party image by index digest.
+    `deploy/release/third_party_images.py` checks the rendered chart against it (in chart-lint),
+    the pulled prerequisite charts, and the k3s files. `values.yaml` pins the seven tag-only
+    images by digest.
+  - Next: S3b (release.yml staging) and S3c (egress-blocked install job, docs).
+  - ClamAV signatures are not bundled: redistribution isn't clearly allowed (item 80). The
+    installer imports CVDs the customer supplies, checked by ClamAV's own signature.
+  - Log: progress-log/2026-12-09-wp-014c-s3a-airgap-lists-lane-a.md.
 
 ### [ ] WP-014d — Deployment part 4: SaaS cell (planned, D-038; with WP-017)
 - **Goal:** One region cell (§14.1) from the same chart.

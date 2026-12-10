@@ -726,6 +726,12 @@ data:
     # New signatures from the sidecar are picked up within 10 minutes; one copy in memory.
     SelfCheck 600
     ConcurrentDatabaseReload no
+  # The probes' and the installer's own client config: clamd above listens on every address,
+  # and clamdscan given no TCPAddr could not connect to it from its own container (air-gap run
+  # 48540408023: listening on 0.0.0.0 and [::] at 3310, yet "Could not connect", so never Ready).
+  clamdscan.conf: |
+    TCPSocket 3310
+    TCPAddr 127.0.0.1
   freshclam.conf: |
     Foreground yes
     DatabaseDirectory /var/lib/clamav
@@ -2549,7 +2555,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: centrifugo
-          image: centrifugo/centrifugo:v6.10.1
+          image: centrifugo/centrifugo:v6.10.1@sha256:dc233a5bc45392c3717d9c5254b5c89c67e1871335c3ce55538429b9bf25b88b
           command: ["centrifugo", "--config", "/centrifugo/config.json"]
           env:
             - name: CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY
@@ -2652,7 +2658,7 @@ spec:
             limits: {cpu: 200m, memory: 64Mi}
         # The build directory starts as the image's own copy; `start` rebuilds into it.
         - name: copy-build
-          image: quay.io/keycloak/keycloak:26.8.1
+          image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
           command: ["/bin/sh", "-c", "cp -R /opt/keycloak/lib/quarkus/. /build/"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -2683,7 +2689,7 @@ spec:
             - {name: password-blacklists, mountPath: /lists}
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:26.8.1
+          image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
           args: ["start", "--import-realm"]
           env:
             - {name: KC_DB, value: postgres}
@@ -2857,7 +2863,7 @@ spec:
         # The entrypoint renders its config next to the template, so the config folder is
         # copied to a writable volume; the root filesystem stays read-only.
         - name: config
-          image: temporalio/server:1.29.7
+          image: temporalio/server:1.29.7@sha256:688da708d0daca6ff8083334a4a7fbbdbc7e70d1cca8e2eda8c05b21fdbd601e
           command: ["/bin/sh", "-ec", "cp -R /etc/temporal/config/. /config/"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -2871,7 +2877,7 @@ spec:
             - {name: config, mountPath: /config}
       containers:
         - name: temporal
-          image: temporalio/server:1.29.7
+          image: temporalio/server:1.29.7@sha256:688da708d0daca6ff8083334a4a7fbbdbc7e70d1cca8e2eda8c05b21fdbd601e
           env:
             - {name: DB, value: postgres12}
             - {name: DB_PORT, value: "5432"}
@@ -4122,16 +4128,17 @@ spec:
         fsGroup: 1000
         seccompProfile: {type: RuntimeDefault}
       initContainers:
-        # First signatures before clamd starts. With no mirror reachable, an existing database
-        # (earlier download or the offline bundle) is used; with none at all the pod waits, files
-        # wait as "scanning" and administrators see that the scanner is unreachable.
+        # First signatures before clamd starts, when a mirror is reachable. Never fails: an
+        # air-gapped site has none until `supportx-install signatures` loads them, and a failing
+        # init container would crash-loop the pod, which the installer can never load into
+        # (airgap run 48452632938). clamd below waits for them instead.
         - name: signatures
-          image: clamav/clamav:1.5.4-debian
+          image: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
           command: ["/bin/sh", "-c"]
           args:
             - >-
               freshclam --foreground --config-file=/etc/clamav-sx/freshclam.conf
-              || ls /var/lib/clamav/main.c?d >/dev/null 2>&1
+              || echo "no mirror reachable: clamd waits for signatures (supportx-install signatures)"
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -4150,20 +4157,45 @@ spec:
             - {name: tmp, mountPath: /tmp}
       containers:
         - name: clamd
-          image: clamav/clamav:1.5.4-debian
-          command: ["clamd", "--foreground", "--config-file=/etc/clamav-sx/clamd.conf"]
+          image: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
+          # Waits for the main and daily databases (lane B: both, as the installer checks), saying
+          # every five minutes what to run, then starts clamd on them. Ready only once clamd
+          # answers; meanwhile uploads wait as "scanning" (the coordinator's conditions).
+          command: ["/bin/sh", "-c"]
+          args:
+            - >-
+              n=0;
+              until ls /var/lib/clamav/main.c?d >/dev/null 2>&1
+              && ls /var/lib/clamav/daily.c?d >/dev/null 2>&1; do
+              [ $((n % 20)) -eq 0 ] && echo "no virus signatures yet: run supportx-install signatures";
+              n=$((n + 1)); sleep 15; done;
+              date +%s > /tmp/clamd-started;
+              exec clamd --foreground --config-file=/etc/clamav-sx/clamd.conf
           ports:
             - {name: clamd, containerPort: 3310}
-          startupProbe:
-            tcpSocket: {port: clamd}
-            periodSeconds: 5
-            failureThreshold: 60      # loading the signatures takes a minute or two
+          # Ready when clamd answers PING; never while it waits for signatures.
           readinessProbe:
-            tcpSocket: {port: clamd}
+            exec:
+              command: ["clamdscan", "--config-file=/etc/clamav-sx/clamdscan.conf", "--ping", "1"]
             periodSeconds: 10
+            timeoutSeconds: 5
+          # Alive while waiting (no signatures: nothing to restart for), and for 20 minutes after
+          # clamd starts on them: loading takes minutes on a busy node, and a kill mid-load only
+          # starts the load again (the air-gap proof's single node took over five, run
+          # 48480944391). After that, clamd must answer within ten tries.
           livenessProbe:
-            tcpSocket: {port: clamd}
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - >-
+                  ! ls /var/lib/clamav/main.c?d >/dev/null 2>&1
+                  || ! ls /var/lib/clamav/daily.c?d >/dev/null 2>&1
+                  || [ $(( $(date +%s) - $(cat /tmp/clamd-started 2>/dev/null || echo 0) )) -lt 1200 ]
+                  || clamdscan --config-file=/etc/clamav-sx/clamdscan.conf --ping 1
             periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 10
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -4181,7 +4213,7 @@ spec:
             - {name: config, mountPath: /etc/clamav-sx, readOnly: true}
             - {name: tmp, mountPath: /tmp}
         - name: freshclam
-          image: clamav/clamav:1.5.4-debian
+          image: clamav/clamav:1.5.4-debian@sha256:6982509b9e1415bf23cb49d0c55872fdd57fd2b92be33fa26d487da42d322076
           command: ["freshclam", "--daemon", "--foreground", "--config-file=/etc/clamav-sx/freshclam.conf"]
           securityContext:
             allowPrivilegeEscalation: false
@@ -4251,7 +4283,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: seaweedfs
-          image: chrislusf/seaweedfs:4.48
+          image: chrislusf/seaweedfs:4.48@sha256:4e61d15fd35994cb1e43e1e553dff106794841fd9a99ade2fc8c8bfce4d7872d
           command: ["weed"]
           args:
             - server
@@ -4605,7 +4637,7 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: schema
-          image: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2
+          image: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2@sha256:4a17b5be706c56a9238fb7b5b32a36966cee14939658b20597837b2443b277c8
           command: ["/bin/sh", "-ec"]
           args:
             - |
@@ -4698,15 +4730,26 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: namespace
-          image: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2
+          image: temporalio/admin-tools:1.29.7-tctl-1.18.4-cli-1.7.2@sha256:4a17b5be706c56a9238fb7b5b32a36966cee14939658b20597837b2443b277c8
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              until temporal operator cluster health --address "$TEMPORAL_ADDRESS" >/dev/null 2>&1; do
-                echo "waiting for Temporal"; sleep 5
+              # Each call bounded: the CLI has no timeout of its own, and one health call made
+              # while the frontend was half up hung for the whole deadline (air-gap run
+              # 48496899900: Temporal started, the namespace never came). Its error is shown.
+              t=""; command -v timeout >/dev/null 2>&1 && t="timeout 20"
+              until out=$($t temporal operator cluster health --address "$TEMPORAL_ADDRESS" 2>&1); do
+                echo "waiting for Temporal: $(printf '%s' "$out" | tail -n 1)"; sleep 5
               done
-              temporal operator namespace describe -n "$NS" --address "$TEMPORAL_ADDRESS" >/dev/null 2>&1 ||
-                temporal operator namespace create -n "$NS" --retention "${DAYS}d" --address "$TEMPORAL_ADDRESS"
+              # Describe or create, each bounded and retried: a describe that timed out must not
+              # make a create fail the Job on a namespace that exists ("already exists" is done).
+              until $t temporal operator namespace describe -n "$NS" --address "$TEMPORAL_ADDRESS" >/dev/null 2>&1; do
+                if out=$($t temporal operator namespace create -n "$NS" --retention "${DAYS}d" --address "$TEMPORAL_ADDRESS" 2>&1) ||
+                  printf '%s' "$out" | grep -qi "already exists"; then
+                  break
+                fi
+                echo "creating namespace $NS: $(printf '%s' "$out" | tail -n 1)"; sleep 5
+              done
           env:
             - {name: TEMPORAL_ADDRESS, value: "supportx-temporal-frontend:7233"}
             - {name: NS, value: "supportx"}
@@ -4863,7 +4906,7 @@ metadata:
     helm.sh/chart: supportx-0.1.0
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-standard-trixie
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.15-202610190958-standard-trixie@sha256:f105e137d731f6ac4f69667383f2373345ce8b72dadcc10ab6d385a7a32d6e7f
   enableSuperuserAccess: true
   bootstrap:
     initdb:
@@ -5049,6 +5092,13 @@ spec:
       tcp_keepidle: "5"
       tcp_keepintvl: "2"
       tcp_keepcnt: "3"
+  template:
+    spec:
+      # The pinned image (in the offline bundle), never the operator's default from the
+      # internet (airgap run 48428489867).
+      containers:
+        - name: pgbouncer
+          image: ghcr.io/cloudnative-pg/pgbouncer:1.25.2@sha256:b15c428057d1ffbc19fb70496911a5f1a47066dcc1315bf794f4e85ade29e2e5
 ---
 # Source: supportx/templates/sign-in-addresses.yaml
 apiVersion: batch/v1

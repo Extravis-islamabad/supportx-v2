@@ -24,7 +24,9 @@ on:
         # the single-node smoke or the hour-long Playwright job.
         description: "Which jobs to run"
         type: choice
-        options: [all, ha-smoke]
+        # Each choice runs its own job only (all: every job). Before "airgap", the jobs read any
+        # choice but ha-smoke as all, so an air-gap dispatch also ran the k3d jobs.
+        options: [all, ha-smoke, airgap]
         default: all
 
 permissions:
@@ -83,7 +85,7 @@ jobs:
     # the deployment or its images (the decide job), or labelled full-ci; never in the merge
     # queue. Skipped here, it takes no runner.
     needs: [decide]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only != 'ha-smoke') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -173,7 +175,7 @@ jobs:
     # the deployment or its images (the decide job), or labelled full-ci; never in the merge
     # queue. Skipped here, it takes no runner.
     needs: [decide]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only != 'ha-smoke') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -290,6 +292,94 @@ jobs:
           # Every namespace: an OOM kill or an eviction shows even when the container state rolls over.
           kubectl get events -A --sort-by=.lastTimestamp | tail -n 100 || true
 
+  airgap:
+    # WP-014c S3c acceptance: the offline install with outbound traffic dropped. Everything the
+    # bundle carries (third-party images by index digest, this architecture only; the prerequisite
+    # charts; k3s from its tarball) is staged and checked against the lock while online, then
+    # root's and every pod's egress is dropped BEFORE k3s starts, and k3s, the prerequisites and
+    # the single-node chart install from those files only. One pod per third-party image must
+    # start from its pinned digest (pulling forbidden), helm test must pass, and a pod's
+    # https://example.com must fail (deploy/airgap/ci-airgap.sh). Heavy: nightly, manual
+    # (`only: airgap` or all), or a PR labelled full-ci; never the merge queue.
+    name: air-gapped install (egress blocked)
+    needs: [decide]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'airgap')) || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && needs.decide.outputs.full == 'true')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-backend
+      - uses: ./.github/actions/setup-frontend
+      - uses: ./.github/actions/generated
+        with:
+          frontend: "true"
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.1
+      - name: Helm chart dependencies (cached by Chart.lock)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: deploy/helm/supportx/charts/*.tgz
+          key: helm-chart-deps-${{ hashFiles('deploy/helm/supportx/Chart.lock') }}
+      - uses: oras-project/setup-oras@5e2f2482b30b0cb3e14e67f89a80c88c659a7c63 # v2.0.3
+        with:
+          url: https://github.com/oras-project/oras/releases/download/v1.3.6/oras_1.3.6_linux_amd64.tar.gz
+          checksum: 66fb0ad7206f3f6fa77ed5b552049d364ccf4b50b1684554f731f76302b52ca0
+      - name: Free disk space (unused preinstalled toolchains)
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h / | tail -1
+      - name: Stage the bundle's contents for amd64, checked against the lock (online)
+        run: bash deploy/airgap/ci-airgap.sh prepare "$RUNNER_TEMP/airgap"
+      - name: Drop outbound traffic for root and pods, before k3s starts
+        run: bash deploy/airgap/ci-airgap.sh block
+      - name: Install k3s, the prerequisites and SupportX from the staged files only
+        run: bash deploy/airgap/ci-airgap.sh install "$RUNNER_TEMP/airgap"
+      - name: Prove it (each third-party image from its digest, helm test, no egress from a pod)
+        run: bash deploy/airgap/ci-airgap.sh prove "$RUNNER_TEMP/airgap"
+      - name: Diagnostics on failure
+        if: ${{ failure() }}
+        env:
+          KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -n 80 || true
+          sudo k3s ctr -n k8s.io images ls -q | sort | head -n 80 || true
+          sudo iptables -S | grep SX-AIRGAP || true
+          # The workloads' own words (run 48492290897: Temporal never reported healthy, and its
+          # namespace Job's pod was gone at the deadline, so nothing said why).
+          for d in temporal sla-timers workflow-timers api; do
+            echo "== $d"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
+            echo "== $d (previous)"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --previous --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
+          done
+          kubectl -n supportx logs -l app.kubernetes.io/component=temporal-namespace --tail=60 | deploy/scripts/ci-log-lines.sh --redact || true
+          # Every service log through ci-log-lines.sh (the repository, so its logs, is public):
+          # warnings and errors only, redacted; lines already picked by grep are redacted.
+          # Lane B's two suspects for a Temporal that never reports SERVING: 512 history shards
+          # acquired slowly on a busy node (CPU throttling), or a restarted server waiting out
+          # dead ringpop members.
+          echo "== temporal shards and membership"
+          kubectl -n supportx logs deploy/supportx-temporal --all-containers --tail=-1 2>/dev/null |
+            grep -iE "shard|membership|ringpop|unknown" | tail -n 40 | deploy/scripts/ci-log-lines.sh --redact || true
+          echo "== temporal restarts"
+          kubectl -n supportx get pods -l app.kubernetes.io/component=temporal -o jsonpath='{range .items[*]}{.metadata.name}{" restarts="}{.status.containerStatuses[0].restartCount}{" last="}{.status.containerStatuses[0].lastState.terminated.reason}{"\n"}{end}' || true
+          echo "== temporal cpu"
+          kubectl -n supportx exec deploy/supportx-temporal -- cat /sys/fs/cgroup/cpu.stat 2>/dev/null || true
+          kubectl -n supportx get deploy supportx-temporal -o jsonpath='{.spec.template.spec.containers[0].resources}{"\n"}' || true
+          for c in clamd freshclam; do
+            echo "== clamav/$c"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
+            echo "== clamav/$c (previous)"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --previous --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
+          done
+          # Run 48520143134: clamd loaded (SelfCheck OK) but never answered the readiness PING.
+          # Its start (what it bound to), the pod's listening sockets (3310 is 0CEE), and the
+          # probe's own ping, verbose, from inside the container.
+          echo "== clamav/clamd start"; kubectl -n supportx logs supportx-clamav-0 -c clamd | grep -viE "^.*Limits:|support enabled" | head -n 40 | deploy/scripts/ci-log-lines.sh --redact || true
+          echo "== clamav listening"; kubectl -n supportx exec supportx-clamav-0 -c clamd -- sh -c 'grep -i ":0CEE" /proc/net/tcp /proc/net/tcp6; cat /etc/hosts' || true
+          echo "== clamav ping"; kubectl -n supportx exec supportx-clamav-0 -c clamd -- sh -c 'for f in clamdscan clamd; do echo "-- $f.conf"; clamdscan --config-file=/etc/clamav-sx/$f.conf --ping 3:2 -v; echo "rc=$?"; done; od -c /etc/hosts | head -n 4' || true
+
   ha-smoke:
     # WP-014b, ADR-038: the HA profile (values-ha.yaml with small requests, values-ha-ci.yaml) on a
     # four-node k3d cluster. The Valkey master dies, Sentinel promotes a replica, a signed-in
@@ -300,7 +390,7 @@ jobs:
     # queue. Not tied to the full-ci label (coordinator, 2026-11-05): a migration PR needs the
     # core profile and e2e, not the HA cluster.
     needs: [decide]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.valkey == 'true'))) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'ha-smoke')) || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.valkey == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 80  # 60 before the combined node-loss step and the settle waits
     steps:
@@ -464,7 +554,7 @@ jobs:
 
   e2e:
     name: Playwright on k3d (nightly)
-    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only != 'ha-smoke') }}
+    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
