@@ -103,9 +103,9 @@
       personal-data log setting.
 
 - **`supportx-install up` (lane B, when built; the coordinator, 2026-12-10, #869):** with ClamAV
-  waiting for its first signatures, `up` installs in two passes (everything but ClamAV with
-  `--wait`, so post-install hooks find their database; then ClamAV without it, as `--wait` would
-  never finish); it waits for every non-ClamAV rollout, exits non-zero naming any that fails
+  waiting for its first signatures, `up` installs in two passes (ClamAV at 0 replicas with
+  `--wait`, so post-install hooks find their database; then its pod without it, as `--wait` would
+  never finish; only the replica count changes, so nothing else restarts); it waits for every non-ClamAV rollout, exits non-zero naming any that fails
   (lane B: the sign-in addresses hook should also retry an unready database, not only Keycloak),
   and prints the ClamAV next step
   (`supportx-install signatures --dir …`) as its very last line. The air-gap proof's install step

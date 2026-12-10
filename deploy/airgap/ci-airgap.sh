@@ -140,11 +140,14 @@ install_all() {
     --set images.backend.pullPolicy=Never --set images.worker.pullPolicy=Never
     --set images.web.pullPolicy=Never
   )
-  # Two passes, as an operator would (deployment.md): first everything but ClamAV with --wait, so
-  # the post-install hooks run once their database and Keycloak are up (without --wait they ran
-  # at once and the sign-in addresses hook found no database, run 48463691779); then ClamAV,
-  # which on a first offline install waits for its signatures and is never Ready before them.
-  helm upgrade --install supportx "${release[@]}" --set clamav.enabled=false --wait --timeout 20m
+  # Two passes, as an operator would (deployment.md): first with no ClamAV pod (replicas 0) and
+  # --wait, so the post-install hooks run once their database and Keycloak are up (without
+  # --wait they ran at once and the sign-in addresses hook found no database, run 48463691779);
+  # then its one pod, which on a first offline install waits for its signatures and is never
+  # Ready before them. Only the replica count differs, so nothing else rolls in between
+  # (clamav.enabled=false changed the scanner address and rolled every backend pod at once,
+  # more than a single node holds, run 48469649053).
+  helm upgrade --install supportx "${release[@]}" --set clamav.replicas=0 --wait --timeout 20m
   helm upgrade --install supportx "${release[@]}" --timeout 20m
   # Not `--wait`: ClamAV has no signatures yet and waits for them (not Ready, by design), as
   # on a customer's first offline install. Every other workload must be ready.
