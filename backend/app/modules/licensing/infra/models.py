@@ -93,3 +93,49 @@ class LicenceInstallation(Base):
     cluster_uid_hash: Mapped[str | None] = mapped_column(String(66))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class LicenceState(Base):
+    """The on-prem licence state (WP-013 S2b-3; 0242): the accepted licence and the last decision.
+
+    A platform table like `licence_installation` (rule 5a's stated exception, ADR-054): no
+    tenant_id, RLS enabled with no policy and no grant. Read and written only through
+    `licence_state_get()`, `licence_state_put_document(...)` and `licence_state_put_decision(...)`
+    (infra/licence_state.py); this model exists for the schema check, never for queries. One row.
+    """
+
+    __tablename__ = "licence_state"
+    __table_args__ = (
+        CheckConstraint("singleton", name="singleton"),
+        CheckConstraint(
+            "document IS NULL OR octet_length(document) BETWEEN 1 AND 65536", name="document"
+        ),
+        CheckConstraint(
+            "document_sha256 IS NULL OR document_sha256 ~ '^[0-9a-f]{64}$'",
+            name="document_sha256",
+        ),
+        CheckConstraint(
+            "stamp IS NULL OR stamp ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}\\|[^|]{1,100}\\|[0-9a-f]{64}$'",
+            name="stamp",
+        ),
+        CheckConstraint(
+            "last_state IS NULL OR last_state IN ('active', 'grace', 'read_only')",
+            name="last_state",
+        ),
+        CheckConstraint("cardinality(last_reasons) <= 16", name="last_reasons"),
+    )
+
+    singleton: Mapped[bool] = mapped_column(primary_key=True, server_default=text("true"))
+    document: Mapped[bytes | None] = mapped_column(LargeBinary)
+    document_sha256: Mapped[str | None] = mapped_column(String(64))
+    uploaded_at: Mapped[datetime | None]
+    uploaded_by: Mapped[uuid.UUID | None]
+    uploaded_tenant: Mapped[uuid.UUID | None]
+    stamp: Mapped[str | None] = mapped_column(Text)
+    last_state: Mapped[str | None] = mapped_column(String(20))
+    last_reasons: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), server_default=text("'{}'::text[]")
+    )
+    decided_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
