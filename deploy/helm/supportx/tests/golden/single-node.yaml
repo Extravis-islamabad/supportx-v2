@@ -5049,6 +5049,13 @@ spec:
       tcp_keepidle: "5"
       tcp_keepintvl: "2"
       tcp_keepcnt: "3"
+  template:
+    spec:
+      # The pinned image (in the offline bundle), never the operator's default from the
+      # internet (airgap run 48428489867).
+      containers:
+        - name: pgbouncer
+          image: ghcr.io/cloudnative-pg/pgbouncer:1.25.2@sha256:b15c428057d1ffbc19fb70496911a5f1a47066dcc1315bf794f4e85ade29e2e5
 ---
 # Source: supportx/templates/sign-in-addresses.yaml
 apiVersion: batch/v1
