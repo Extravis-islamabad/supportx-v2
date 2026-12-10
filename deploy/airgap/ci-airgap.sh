@@ -69,7 +69,8 @@ block() {
   # FORWARD once it starts, above ours, so a pod reached example.com (airgap run 48442165547).
   # The raw table sees every packet first and k3s writes nothing there: from the pod network,
   # only the cluster's ranges, this node and loopback are allowed. (No conntrack in raw, hence
-  # the node's own address: replies to its kubelet probes and API calls go back to it.)
+  # the node's own address: replies to its kubelet probes and API calls go back to it. That also
+  # lets a pod reach anything the node itself listens on: fine for this proof, never a firewall.)
   local node_ip
   node_ip=$(hostname -I | awk '{print $1}')
   sudo iptables -t raw -N SX-AIRGAP-PODS 2>/dev/null || sudo iptables -t raw -F SX-AIRGAP-PODS
@@ -153,14 +154,47 @@ prove() {
     esac
   done < <(kubectl -n airgap-proof get pods -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.containerStatuses[0].state.waiting.reason}{"\n"}{end}')
   helm test supportx -n "$NS" --logs --filter '!name=supportx-valkey-test-auth-existing' || failed=1
-  if kubectl -n airgap-proof run egress --image=docker.io/library/nats@"$(jq -r '.[] | select(.ref | contains("nats:")) | .digest' "$dir/images/third-party/index.json")" \
-    --image-pull-policy=Never --restart=Never --rm -i --command -- \
-    wget -q -T 10 -O /dev/null https://example.com 2>/dev/null; then
-    echo "air-gap: a pod reached https://example.com" >&2
-    failed=1
-  else
-    echo "egress from a pod: refused, as it must be"
-  fi
+  # Fail closed (lane B): the block's three rules must be in place before anything is proved,
+  # so a skipped or lost rule can never pass for "no egress".
+  local rule
+  for rule in "-t raw -C PREROUTING -s $POD_CIDR -j SX-AIRGAP-PODS" \
+    "-C FORWARD -j SX-AIRGAP-FORWARD" \
+    "-C OUTPUT -m owner --uid-owner 0 -j SX-AIRGAP-OUTPUT"; do
+    # shellcheck disable=SC2086 # the rule is split into iptables' own words on purpose
+    if ! sudo iptables $rule 2>/dev/null; then
+      echo "air-gap: the block rule is missing: iptables $rule" >&2
+      failed=1
+    fi
+  done
+  # Scope (lane B): the proof covers root's traffic and every pod's. OUTPUT drops only uid 0 on
+  # purpose: the runner's own user (and the host's DNS resolver it depends on) must keep the
+  # job's link to GitHub. So a host-network process running as non-root is not covered; SupportX
+  # runs none, and k3s's own components run as root.
+  # From a pod, and from a host-network pod (the node's address, covered by OUTPUT as root):
+  # each must reach the cluster's API service (it has a network at all) and must not reach an
+  # internet address, by IP so a missing DNS answer cannot pass for a block.
+  local nats probe how
+  nats=docker.io/library/nats@"$(jq -r '.[] | select(.ref | contains("nats:")) | .digest' "$dir/images/third-party/index.json")"
+  # The probe says its verdict in words, and only "BLOCKED" passes: never kubectl's exit code
+  # alone, which a kubectl that dropped the container's code would turn into a silent pass.
+  probe='if ! nc -z -w 5 10.43.0.1 443; then echo NO-NETWORK; elif nc -z -w 5 1.1.1.1 443; then echo REACHED; else echo BLOCKED; fi'
+  for how in pod host; do
+    local overrides='{}'
+    if [ "$how" = host ]; then overrides='{"spec":{"hostNetwork":true}}'; fi
+    local said
+    said=$(kubectl -n airgap-proof run "egress-$how" --image="$nats" --image-pull-policy=Never \
+      --restart=Never --rm -i --overrides="$overrides" --command -- sh -c "$probe" 2>&1 || true)
+    # A whole line, never a substring (lane B): the probe's own text contains BLOCKED, so an
+    # error that echoed the command must not pass. Its last verdict line decides.
+    local verdict
+    verdict=$(printf '%s\n' "$said" | grep -xE 'BLOCKED|REACHED|NO-NETWORK' | tail -n 1 || true)
+    case $verdict in
+      BLOCKED) echo "egress from a $how: refused, as it must be" ;;
+      NO-NETWORK) echo "air-gap: the $how probe has no cluster network, so it proves nothing" >&2; failed=1 ;;
+      REACHED) echo "air-gap: a $how reached the internet (1.1.1.1:443)" >&2; failed=1 ;;
+      *) echo "air-gap: the $how probe did not run: $said" >&2; failed=1 ;;
+    esac
+  done
   return "$failed"
 }
 
