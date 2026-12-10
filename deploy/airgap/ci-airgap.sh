@@ -173,7 +173,7 @@ install_all() {
   # The customer's step: load the databases (offline), then clamd starts on them and is Ready.
   python "$ROOT/deploy/installer/supportx_install.py" signatures --dir "$dir.clamav-db" \
     --namespace "$NS"
-  kubectl -n "$NS" rollout status statefulset/supportx-clamav --timeout=10m
+  kubectl -n "$NS" rollout status statefulset/supportx-clamav --timeout=20m
   echo "install: ClamAV is Ready on the loaded signatures"
 }
 

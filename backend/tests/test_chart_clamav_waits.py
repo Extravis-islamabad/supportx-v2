@@ -10,6 +10,7 @@ against a scratch folder (a fake clamdscan), so the behaviour is tested, not onl
 import os
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,9 @@ def _clamav() -> dict:  # type: ignore[type-arg]  # a rendered manifest, YAML
     pytest.fail("no ClamAV StatefulSet rendered")
 
 
+STARTED = "/tmp/clamd-started"  # noqa: S108 - the pod's own emptyDir path, swapped in tests
+
+
 def _run(script: str, folder: Path, ping: int) -> int:
     """The rendered shell, on `folder` instead of the volume, with clamdscan answering `ping`."""
     bin_dir = folder / "bin"
@@ -48,8 +52,9 @@ def _run(script: str, folder: Path, ping: int) -> int:
         tool.write_text(f"#!/bin/sh\n{body}\n")
         tool.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+    script = script.replace(DB, str(folder / "db")).replace(STARTED, str(folder / "started"))
     return subprocess.run(  # noqa: S603 - the chart's own shell, on a scratch folder
-        ["/bin/sh", "-c", script.replace(DB, str(folder / "db"))],
+        ["/bin/sh", "-c", script],
         env=env, capture_output=True, text=True, check=False, timeout=10,
     ).returncode  # fmt: skip
 
@@ -75,6 +80,7 @@ def test_clamd_waits_for_both_databases_then_starts(tmp_path: Path) -> None:
     (tmp_path / "db" / "main.cvd").write_text("x")
     (tmp_path / "db" / "daily.cld").write_text("x")
     assert _run(script, tmp_path, ping=1) == 0  # both there: clamd starts at once
+    assert (tmp_path / "started").read_text().strip().isdigit()  # its start, for the liveness grace
 
 
 def test_a_waiting_clamd_is_alive_but_not_ready(tmp_path: Path) -> None:
@@ -93,3 +99,20 @@ def test_a_waiting_clamd_is_alive_but_not_ready(tmp_path: Path) -> None:
     (tmp_path / "db" / "daily.cvd").write_text("x")
     assert _run(alive, tmp_path, ping=0) == 0
     assert _run(alive, tmp_path, ping=1) != 0
+
+
+def test_a_loading_clamd_is_alive_for_twenty_minutes(tmp_path: Path) -> None:
+    # Run 48480944391: loading took over five minutes on a busy node, and the liveness probe
+    # killed clamd mid-load again and again. Alive for 20 minutes from its start, then it must
+    # answer.
+    clamd = next(c for c in _clamav()["containers"] if c["name"] == "clamd")
+    alive = clamd["livenessProbe"]["exec"]["command"][-1]
+    (tmp_path / "db").mkdir()
+    (tmp_path / "db" / "main.cvd").write_text("x")
+    (tmp_path / "db" / "daily.cvd").write_text("x")
+    now = int(time.time())
+    (tmp_path / "started").write_text(f"{now - 60}\n")  # started a minute ago, still loading
+    assert _run(alive, tmp_path, ping=1) == 0
+    (tmp_path / "started").write_text(f"{now - 1300}\n")  # past the grace: must answer
+    assert _run(alive, tmp_path, ping=1) != 0
+    assert _run(alive, tmp_path, ping=0) == 0

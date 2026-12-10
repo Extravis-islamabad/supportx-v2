@@ -108,6 +108,7 @@ spec:
               && ls /var/lib/clamav/daily.c?d >/dev/null 2>&1; do
               [ $((n % 20)) -eq 0 ] && echo "no virus signatures yet: run supportx-install signatures";
               n=$((n + 1)); sleep 15; done;
+              date +%s > /tmp/clamd-started;
               exec clamd --foreground --config-file=/etc/clamav-sx/clamd.conf
           ports:
             - {name: clamd, containerPort: 3310}
@@ -117,8 +118,10 @@ spec:
               command: ["clamdscan", "--config-file=/etc/clamav-sx/clamd.conf", "--ping", "1"]
             periodSeconds: 10
             timeoutSeconds: 5
-          # Alive while waiting (no signatures: nothing to restart for); once they are there,
-          # clamd must answer within ten tries (loading them takes a minute or two).
+          # Alive while waiting (no signatures: nothing to restart for), and for 20 minutes after
+          # clamd starts on them: loading takes minutes on a busy node, and a kill mid-load only
+          # starts the load again (the air-gap proof's single node took over five, run
+          # 48480944391). After that, clamd must answer within ten tries.
           livenessProbe:
             exec:
               command:
@@ -127,6 +130,7 @@ spec:
                 - >-
                   ! ls /var/lib/clamav/main.c?d >/dev/null 2>&1
                   || ! ls /var/lib/clamav/daily.c?d >/dev/null 2>&1
+                  || [ $(( $(date +%s) - $(cat /tmp/clamd-started 2>/dev/null || echo 0) )) -lt 1200 ]
                   || clamdscan --config-file=/etc/clamav-sx/clamd.conf --ping 1
             periodSeconds: 30
             timeoutSeconds: 10
