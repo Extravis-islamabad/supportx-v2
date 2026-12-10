@@ -40,7 +40,11 @@ test('QA P1-03: closing an edited drawer asks first, and reopening shows the sav
 
   // Closed with the X: asked before the typing is lost.
   await page.locator('.ant-drawer-open .ant-drawer-close').click();
-  await expect(page.getByText('Discard your changes?').first()).toBeVisible(LIVE);
+  // The VISIBLE confirm, by its role and name: a hidden copy of the title can sit earlier in the
+  // page (CI run 48525061815), and exactly one confirm may ask (lane C's #868 review).
+  const discard = page.getByRole('dialog', { name: 'Discard your changes?' });
+  await expect(discard).toBeVisible(LIVE);
+  await expect(discard).toHaveCount(1);
   await page.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(editor).toHaveCount(0, LIVE);
 

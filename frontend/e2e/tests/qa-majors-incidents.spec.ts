@@ -193,7 +193,11 @@ test('QA P2-05: no error toast after a successful trash or merge', async ({ brow
       .getByText(into.display_id, { exact: false })
       .first()
       .click();
-    await expect(page.getByTestId('inc-merge-preview')).toBeVisible(LIVE);
+    // Deterministic by setup: both incidents are created alike (the same requester and the same
+    // default group), so nobody new would see the kept one, and the dialog says exactly that
+    // (CI run 48525061815). This test is about the toast after a SUCCESSFUL merge, not the
+    // audience preview, which has its own tests.
+    await expect(page.getByTestId('inc-merge-nothing-wider')).toBeVisible(LIVE);
     const wider = page.getByTestId('inc-merge-wider-ok');
     if (await wider.isVisible()) await wider.check();
     await page.getByTestId('inc-merge-confirm').click();
