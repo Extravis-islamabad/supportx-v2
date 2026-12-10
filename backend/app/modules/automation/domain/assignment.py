@@ -60,6 +60,32 @@ class RoutingChoice:
     serves_site: bool | None = None
 
 
+# REQ-ASG-015: what routing and assignment looked at, in order, when a caller asks (a test or
+# the explanation stored with an auto-assignment). A save passes no trace and is unchanged.
+RULE_MATCHED, RULE_NO_MATCH, RULE_SITE_MISMATCH = "matched", "no_match", "site_mismatch"
+RULE_KEPT_GROUP = "kept_group"  # matched, but the record keeps the group a person chose
+PICKED, AWAY, AT_CAP = "picked", "away", "at_cap"
+NOT_THIS_TURN, HIGHER_LOAD = "not_this_turn", "higher_load"
+
+
+@dataclass(frozen=True)
+class RuleCheck:
+    """One routing rule looked at, and what came of it."""
+
+    rule_id: str
+    outcome: str
+
+
+@dataclass(frozen=True)
+class CandidateCheck:
+    """One group member looked at (IDs and counts only, never a name: the coordinator)."""
+
+    user_id: str
+    outcome: str  # picked | away | at_cap | not_this_turn | higher_load
+    load: int
+    open_count: int
+
+
 def route(  # noqa: PLR0913 - the rules, the record and each keyword-only fallback by name
     rules: Sequence[RoutingRuleDef],
     record: Mapping[str, JsonValue],
@@ -68,6 +94,7 @@ def route(  # noqa: PLR0913 - the rules, the record and each keyword-only fallba
     fallback_group: str | None,
     entry_group: str | None = None,
     site_groups: Sequence[str] = (),
+    trace: list[RuleCheck] | None = None,
 ) -> RoutingChoice | None:
     """The group for a record (REQ-ASG-001).
 
@@ -77,15 +104,22 @@ def route(  # noqa: PLR0913 - the rules, the record and each keyword-only fallba
     first is chosen when no rule, entry point or category decides.
     """
     has_group = record.get("group_id") is not None
+
+    def checked(rule: RoutingRuleDef, outcome: str) -> None:
+        if trace is not None:
+            trace.append(RuleCheck(rule.id, outcome))
+
     for rule in rules:
         if rule.site_id is not None and record.get("site_id") != rule.site_id:
+            checked(rule, RULE_SITE_MISMATCH)
             continue
         if not matches(rule.conditions, None, record):
+            checked(rule, RULE_NO_MATCH)
             continue
-        if has_group and not rule.overwrite:
+        if (has_group and not rule.overwrite) or record.get("group_id") == rule.group_id:
+            checked(rule, RULE_KEPT_GROUP)
             return None
-        if record.get("group_id") == rule.group_id:
-            return None
+        checked(rule, RULE_MATCHED)
         return RoutingChoice(rule.group_id, "rule", rule.id, rule.name)
     if has_group:
         return None
@@ -142,7 +176,11 @@ class AssignmentChoice:
 
 
 def choose(
-    method: AssignMethod, candidates: Sequence[Candidate], *, load_cap: int | None = None
+    method: AssignMethod,
+    candidates: Sequence[Candidate],
+    *,
+    load_cap: int | None = None,
+    trace: list[CandidateCheck] | None = None,
 ) -> AssignmentChoice:
     """Pick one available member under the cap (REQ-ASG-003, 004, 006, 011).
 
@@ -150,6 +188,38 @@ def choose(
     lowest weighted load, ties to whoever was assigned least recently. Nobody: the record stays
     in the group queue, with the reason.
     """
+    choice = _choose(method, candidates, load_cap)
+    if trace is not None:
+        trace.extend(_why(method, candidates, load_cap, choice.user_id))
+    return choice
+
+
+def _why(
+    method: AssignMethod,
+    candidates: Sequence[Candidate],
+    load_cap: int | None,
+    picked: str | None,
+) -> list[CandidateCheck]:
+    """Each member and why they were or were not picked (REQ-ASG-015 AC1), in the given order."""
+    found: list[CandidateCheck] = []
+    for c in candidates:
+        if c.user_id == picked:
+            outcome = PICKED
+        elif not c.available:
+            outcome = AWAY
+        elif load_cap is not None and c.open_count >= load_cap:
+            outcome = AT_CAP
+        elif method == AssignMethod.LOAD_BALANCING:
+            outcome = HIGHER_LOAD  # a higher load, or the same with a later turn
+        else:
+            outcome = NOT_THIS_TURN
+        found.append(CandidateCheck(c.user_id, outcome, c.load, c.open_count))
+    return found
+
+
+def _choose(
+    method: AssignMethod, candidates: Sequence[Candidate], load_cap: int | None
+) -> AssignmentChoice:
     if not candidates:
         return AssignmentChoice(None, method, "no_members")
     available = [c for c in candidates if c.available]

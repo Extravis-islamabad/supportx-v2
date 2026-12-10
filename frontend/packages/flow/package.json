@@ -2,6 +2,7 @@
   "name": "@supportx/flow",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "React Flow nodes for workflows, life cycles and CMDB maps (architecture.md \u00a76.7).",
   "exports": {

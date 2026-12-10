@@ -58,6 +58,7 @@ export const ur: LabelResource = {
   'access_explain.stage_rule': 'تبدیلیوں کے لیے اس مرحلے کا اصول',
   'access_explain.tenant_admin': 'ٹیننٹ ایڈمن: ہر ریکارڈ پر ہر اجازت۔',
   'access_explain.via_sign_in': 'سنگل سائن آن',
+  'access_explain.via_sign_in_named': 'سائن اِن: {{name}}',
   'access_explain.with_condition': 'جب کوئی شرط پوری ہو',
   'access_explain_source.any': 'وہ سب جو ان کے پاس ہو سکتا ہے',
   'access_explain_source.no_sign_in': 'جس کے ساتھ جابز اور میل منظوریاں کام کرتی ہیں',

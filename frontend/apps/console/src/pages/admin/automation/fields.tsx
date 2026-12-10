@@ -1,17 +1,22 @@
-import { Button, Flex, Input, InputNumber, Select, Space, Typography } from 'antd';
+import { Button, Flex, Input, InputNumber, Select, Space, Tag, Typography } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import type { ReactNode } from 'react';
 
 import {
   useCustomFields,
   useIncidentCatalogue,
+  useIncidentCategories,
   useStructure,
+  useUser,
+  type CustomField,
+  type IncidentCatalogue,
   type RuleFieldOut,
 } from '@supportx/api-client';
+import { useListFormat } from '@supportx/labels';
 import { useAppearance, useLabel } from '@supportx/ui';
 
 import { choiceName } from '../../customFields/values';
-import { levelLabel, scaleLabel, statusLabel } from '../../incidents/labels';
+import { categoryPath, levelLabel, scaleLabel, statusLabel } from '../../incidents/labels';
 import { CategoryPicker, UserPicker } from '../../incidents/pickers';
 import { TagsInput } from '../../incidents/TagsInput';
 
@@ -24,6 +29,121 @@ import {
   type Condition,
   type Conditions,
 } from './rules';
+
+type Translate = ReturnType<typeof useLabel>;
+
+/** A code of a rule field by its label (what the input offers and the read-only text shows). */
+function codeLabelOf(
+  t: Translate,
+  catalogue: IncidentCatalogue | undefined,
+  custom: readonly CustomField[] | undefined,
+  name: string,
+  code: string,
+  locale: string,
+): string {
+  switch (name) {
+    case 'priority':
+    case 'impact':
+    case 'urgency':
+      return scaleLabel(t, catalogue, name, code, locale);
+    case 'status':
+      return statusLabel(t, catalogue, code, locale);
+    case 'level':
+      return levelLabel(t, catalogue, code, locale);
+    case 'channel':
+      return t(`work_item_channel.${code}`);
+    case 'status_category':
+      return t(`status_category.${code}`);
+    default: {
+      const found = custom?.find((f) => `custom.${f.key}` === name);
+      return found === undefined ? code : choiceName(t, found, code, locale);
+    }
+  }
+}
+
+const CODE_FIELDS = new Set(['priority', 'impact', 'urgency', 'status', 'level', 'channel']);
+
+function unitKindOf(name: string): 'groups' | 'sites' | 'departments' | null {
+  if (name.endsWith('group_id') || name === 'group_ids') return 'groups';
+  if (name.endsWith('site_id') || name === 'site_ids') return 'sites';
+  if (name.endsWith('department_id')) return 'departments';
+  return null;
+}
+
+function Person({ id }: { id: string }) {
+  const t = useLabel();
+  const person = useUser(id, { silent: true });
+  if (person.isError)
+    return <Typography.Text type="secondary">{t('config_history.removed')}</Typography.Text>;
+  const name = person.data?.display_name;
+  return name === undefined ? (
+    <Typography.Text type="secondary">{t('config_history.someone')}</Typography.Text>
+  ) : (
+    <bdi dir="auto">{name}</bdi>
+  );
+}
+
+/**
+ * One stored value of a rule field (or a configuration part), read-only and in words: codes by
+ * their labels, groups, sites, departments and categories by name, people by name. Never an ID or
+ * a code (P9, lane C's #863 review); something since removed says so.
+ */
+export function ValueText({
+  name,
+  value,
+  kind,
+}: {
+  name: string;
+  value: unknown;
+  kind?: RuleFieldOut['kind'];
+}): ReactNode {
+  const t = useLabel();
+  const { locale } = useAppearance();
+  const list = useListFormat();
+  const units = unitKindOf(name);
+  const reference = kind === 'reference' || name.endsWith('_id') || name.endsWith('_ids');
+  const coded =
+    kind === 'code' || kind === 'codes' || CODE_FIELDS.has(name) || name.startsWith('custom.');
+  const catalogue = useIncidentCatalogue(coded);
+  const custom = useCustomFields('incident');
+  const groups = useStructure('groups', units === 'groups');
+  const sites = useStructure('sites', units === 'sites');
+  const departments = useStructure('departments', units === 'departments');
+  const categories = useIncidentCategories(name === 'category_id');
+  const items = Array.isArray(value) ? (value as unknown[]) : [value];
+  if (value === null || value === undefined || value === '' || items.length === 0) return '—';
+  if (typeof value === 'boolean') return t(value ? 'history.yes' : 'history.no');
+  if (reference && units === null && name !== 'category_id') {
+    return (
+      <Flex gap={4} wrap>
+        {items.map((id) => (
+          <Tag key={String(id)}>
+            <Person id={String(id)} />
+          </Tag>
+        ))}
+      </Flex>
+    );
+  }
+  const word = (item: unknown): string => {
+    const text = typeof item === 'string' || typeof item === 'number' ? String(item) : null;
+    if (text === null)
+      return typeof item === 'boolean'
+        ? t(item ? 'history.yes' : 'history.no')
+        : t('config_history.set');
+    if (units !== null) {
+      const pool =
+        units === 'groups' ? groups.data : units === 'sites' ? sites.data : departments.data;
+      return pool?.find((u) => u.id === text)?.name ?? t('config_history.removed');
+    }
+    if (name === 'category_id') {
+      const path = categoryPath(t, categories.data ?? [], text, locale);
+      return path === '' ? t('config_history.removed') : path;
+    }
+    if (coded) return codeLabelOf(t, catalogue.data, custom.data, name, text, locale);
+    return text;
+  };
+  return <bdi dir="auto">{list(items.map(word))}</bdi>;
+}
 
 /** The input for one value of one field: codes by their labels, references by their names. */
 export function ValueInput({
@@ -54,26 +174,8 @@ export function ValueInput({
     'departments',
     field.name === 'department_id' || field.name === 'requester.department_id',
   );
-  const codeLabel = (code: string): string => {
-    switch (field.name) {
-      case 'priority':
-      case 'impact':
-      case 'urgency':
-        return scaleLabel(t, catalogue.data, field.name, code, locale);
-      case 'status':
-        return statusLabel(t, catalogue.data, code, locale);
-      case 'level':
-        return levelLabel(t, catalogue.data, code, locale);
-      case 'channel':
-        return t(`work_item_channel.${code}`);
-      case 'status_category':
-        return t(`status_category.${code}`);
-      default: {
-        const found = custom.data?.find((f) => `custom.${f.key}` === field.name);
-        return found === undefined ? code : choiceName(t, found, code, locale);
-      }
-    }
-  };
+  const codeLabel = (code: string): string =>
+    codeLabelOf(t, catalogue.data, custom.data, field.name, code, locale);
   const common = { 'data-testid': testId, 'aria-label': ariaLabel, style: { minWidth: 200 } };
   if (field.kind === 'code' || (field.kind === 'codes' && field.values !== null)) {
     return (

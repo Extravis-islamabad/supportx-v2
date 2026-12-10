@@ -137,6 +137,10 @@ class Identity:
     # How this sign-in authenticated (the verified ID token's `amr`, the realm's AMR mapper,
     # #653): `otp` or `hwk` when a second factor was used (WP-057 S6a). Read at login only.
     amr: tuple[str, ...] = ()
+    # The ID token's `acr` (Keycloak's level of assurance, "0"/"1"/"2"), a short code or None.
+    # Logged with `amr` when a sign-in is refused as `mfa_not_used` (the recovery-code watch,
+    # #798, #872); never a decision input.
+    acr: str | None = None
 
     @property
     def user_type(self) -> Literal[UserType.TECHNICIAN, UserType.REQUESTER]:
@@ -232,6 +236,7 @@ def identity_from(claims: Mapping[str, Any]) -> Identity:
         auth_time=_auth_time(claims.get("auth_time")),
         subject_only=subject_only,
         amr=_amr(claims.get("amr")),
+        acr=_acr(claims.get("acr")),
     )
 
 
@@ -244,6 +249,16 @@ def _amr(value: object) -> tuple[str, ...]:
     if not isinstance(value, list):
         return ()
     return tuple(v for v in value[:AMR_MAX] if isinstance(v, str) and 0 < len(v) <= AMR_LENGTH_MAX)
+
+
+ACR_LENGTH_MAX = 20  # a level code ("0", "1", "2" or a short name)
+
+
+def _acr(value: object) -> str | None:
+    """The assurance level as a short code, or None (absent or malformed)."""
+    if isinstance(value, str) and 0 < len(value) <= ACR_LENGTH_MAX:
+        return value
+    return None
 
 
 def _auth_time(value: object) -> int | None:

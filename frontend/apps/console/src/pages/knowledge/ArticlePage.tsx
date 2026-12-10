@@ -8,6 +8,7 @@ import {
   ApiError,
   queryKeys,
   useKbArticle,
+  useKbArticleLinks,
   useKbHistory,
   useKbTopics,
   useKbTypes,
@@ -29,6 +30,7 @@ import {
   RichTextView,
   useAccess,
   useAppearance,
+  useDateTime,
   useLabel,
   Tabs,
 } from '@supportx/ui';
@@ -42,8 +44,7 @@ import { useKnowledgeLive } from './live';
 import {
   articleLanguage,
   headings,
-  historyField,
-  historyValue,
+  historyLine,
   LANGUAGES,
   shownLanguage,
   topicPath,
@@ -84,7 +85,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
   const t = useLabel();
   const navigate = useNavigate();
   const joinParts = useJoinParts();
-  const { locale, intlLocale } = useAppearance();
+  const { locale } = useAppearance();
   const queryClient = useQueryClient();
   const me = useSession().data?.user.id ?? null;
   const [wanted, setWanted] = useState<KbLanguage>(articleLanguage(locale));
@@ -95,6 +96,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
   const types = useKbTypes();
   const body = useRef<HTMLDivElement>(null);
   const [settings, setSettings] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
 
   const viewers = useRecordChannel(
     'kb',
@@ -133,8 +135,12 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
   const path = topicPath(topics.data ?? [], article.topic_id, articleLanguage(locale));
   const type = (types.data ?? []).find((row) => row.code === article.type_code);
   const contents = useMemo(() => headings(shown?.body_html ?? ''), [shown?.body_html]);
-  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
+  // The shared formatter (QA 12-09 P6-06): the person's date and time format, never US order.
+  const dt = useDateTime();
   const work = article.can_edit || article.can_approve || article.can_withdraw;
+  const missing = LANGUAGES.filter(
+    (value) => article.published[value] === undefined && article.drafts[value] === undefined,
+  );
   // Preview as a reader (WP-060 S6): the previewers' rights, or the article's author or owner.
   // The server decides and audits; this only hides a button that would be refused.
   const { can } = useAccess();
@@ -197,37 +203,83 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
                   options={LANGUAGES.map((value) => ({
                     value,
                     label: t(`knowledge.language.${value}`),
-                    disabled:
-                      article.published[value] === undefined && article.drafts[value] === undefined,
+                    disabled: missing.includes(value),
+                    // Greyed out says why (QA 12-09 P6-03).
+                    title: missing.includes(value)
+                      ? t('knowledge.language_missing', {
+                          language: t(`knowledge.language.${value}`),
+                        })
+                      : undefined,
                   }))}
                   data-testid="kb-language"
                 />
+                {/* A language with no version yet: an editor starts it here, never by typing
+                    an address (QA 12-09 P6-03; bilingual articles, D-121). */}
+                {article.can_edit &&
+                  missing.map((value) => (
+                    <Button
+                      key={value}
+                      data-testid={`kb-add-${value}`}
+                      onClick={() => {
+                        void navigate(`/knowledge/articles/${article.id}/edit/${value}`);
+                      }}
+                    >
+                      {t('knowledge.add_language', { language: t(`knowledge.language.${value}`) })}
+                    </Button>
+                  ))}
               </Flex>
             }
           />
         }
         actions={
           <Space wrap data-sx-no-print>
-            {work && (
+            {/* At most 4 actions beside More (QA 12-09 P6-08): up to 3 steps and Print; the
+                article settings and the preview are in More with the rest. */}
+            {work ? (
               <ArticleActions
                 article={article}
                 language={language}
                 onEdit={() => {
                   void navigate(`/knowledge/articles/${article.id}/edit/${language}`);
                 }}
+                extras={[
+                  ...(article.can_edit
+                    ? [
+                        {
+                          key: 'settings',
+                          label: t('knowledge.article_settings'),
+                          onClick: () => {
+                            setSettings(true);
+                          },
+                        },
+                      ]
+                    : []),
+                  ...(mayPreview
+                    ? [
+                        {
+                          key: 'preview',
+                          label: t('knowledge.preview.open'),
+                          onClick: () => {
+                            setPreviewing(true);
+                          },
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            ) : (
+              mayPreview && <ArticlePreview articleId={article.id} language={language} />
+            )}
+            {work && mayPreview && (
+              <ArticlePreview
+                articleId={article.id}
+                language={language}
+                opened={previewing}
+                onClose={() => {
+                  setPreviewing(false);
+                }}
               />
             )}
-            {article.can_edit && (
-              <Button
-                onClick={() => {
-                  setSettings(true);
-                }}
-                data-testid="kb-settings"
-              >
-                {t('knowledge.article_settings')}
-              </Button>
-            )}
-            {mayPreview && <ArticlePreview articleId={article.id} language={language} />}
             {/* Every reader may print (WP-060 S8), so the bar always shows. */}
             <Button
               icon={<PrinterOutlined aria-hidden />}
@@ -303,7 +355,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
                         content:
                           article.review_on === null
                             ? t('knowledge.never')
-                            : dateFormat.format(new Date(article.review_on)),
+                            : dt.formatDay(article.review_on.slice(0, 10)),
                         filled: true,
                       },
                       {
@@ -312,7 +364,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
                         content:
                           article.expires_on === null
                             ? t('knowledge.never')
-                            : dateFormat.format(new Date(article.expires_on)),
+                            : dt.formatDay(article.expires_on.slice(0, 10)),
                         filled: true,
                       },
                       {
@@ -381,7 +433,7 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
                   : 'knowledge.print_published',
                 {
                   number: String(shown.number),
-                  date: dateFormat.format(new Date(printedAt)),
+                  date: dt.formatDay(printedAt.slice(0, 10)), // the day alone, as printed before
                 },
               )}
             </Typography.Text>
@@ -446,9 +498,8 @@ function ArticleView({ article, reload }: { article: KbArticle; reload: () => Pr
 
 function Versions({ id }: { id: string }) {
   const t = useLabel();
-  const { intlLocale } = useAppearance();
   const versions = useKbVersions(id);
-  const format = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium', timeStyle: 'short' });
+  const dt = useDateTime();
   return (
     <List
       size="small"
@@ -462,9 +513,7 @@ function Versions({ id }: { id: string }) {
             <span>{t(`knowledge.language.${version.language}`)}</span>
             <VersionStatusTag status={version.status} />
             {version.published_at !== null && (
-              <Typography.Text type="secondary">
-                {format.format(new Date(version.published_at))}
-              </Typography.Text>
+              <Typography.Text type="secondary">{dt.format(version.published_at)}</Typography.Text>
             )}
             {version.change_note !== null && (
               <Typography.Text type="secondary" dir="auto">
@@ -480,12 +529,15 @@ function Versions({ id }: { id: string }) {
 
 function History({ id }: { id: string }) {
   const t = useLabel();
-  const { intlLocale } = useAppearance();
   const history = useKbHistory(id);
-  const format = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium', timeStyle: 'short' });
-  const days = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium', timeZone: 'UTC' });
+  const dt = useDateTime();
   const listFormat = useListFormat();
   const list = (items: string[]) => listFormat(items, 'conjunction');
+  const links = useKbArticleLinks(id);
+  const shown = new Map((links.data?.items ?? []).map((item) => [item.record_id, item.display_id]));
+  // A record still linked and visible to you by its ID (INC-89); otherwise only its kind.
+  const recordName = (recordType: string, recordId: string) =>
+    shown.get(recordId) ?? t(`work_item_type.${recordType}`);
   const entries = history.data?.pages.flatMap((page) => page.items) ?? [];
   if (entries.length === 0) return <EmptyText>{t('knowledge.no_history')}</EmptyText>;
   return (
@@ -500,24 +552,17 @@ function History({ id }: { id: string }) {
               <Typography.Text>
                 {t('knowledge.history.by', {
                   name: entry.actor_name ?? t(`change_source.${entry.source}`),
-                  when: format.format(new Date(entry.occurred_at)),
+                  when: dt.format(entry.occurred_at),
                 })}
               </Typography.Text>
               {entry.changes.map((change) => {
-                // Created: what it started with; later saves: from → to (QA10-P4-04).
-                const field = historyField(change.field, t);
-                const before = historyValue(change.field, change.old, t, days, list);
-                const after = historyValue(change.field, change.new, t, days, list);
-                let text = field;
-                if (after !== null && (entry.kind === 'created' || change.old == null)) {
-                  text = t('knowledge.history.set', { field, value: after });
-                } else if (after !== null && before !== null) {
-                  text = t('history.change', { field, old: before, new: after });
-                }
+                const text = historyLine(entry.kind, change, t, dt.formatDay, list, recordName);
                 return (
-                  <Typography.Text key={change.field} type="secondary" dir="auto">
-                    {text}
-                  </Typography.Text>
+                  text !== null && (
+                    <Typography.Text key={change.field} type="secondary" dir="auto">
+                      {text}
+                    </Typography.Text>
+                  )
                 );
               })}
               {entry.reason !== null && (

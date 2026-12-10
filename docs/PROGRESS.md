@@ -417,7 +417,26 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   `licence core` CI job (merge queue and main, `licence-build` environment; not required until it
   has passed once); **the pre-upgrade licence check built** (Helm pre-upgrade hook,
   `app.modules.licensing.upgrade_check`, docs/deployment.md "Upgrading: the licence check").
-- [ ] **S2b (migration 0238, lane C blocks the keystore):** installation row and keystore file
+- [~] **S2b, item 76 = (i) (D-213); POC on today's images (D-214); slices in
+  `~/Extravis/plans/wp-013-s2b-slices.md` (lane B, 2026-12-09; lane C blocks):**
+  - [x] core v0.2.0 (private repo PR #2, lane C approved): fingerprint `k8s-v1` (`cluster_uid`,
+    `min_match` 1 only there; a read and different UID is read-only at once as `cluster_changed`,
+    an unread one is `cluster_unverified` with grace), `cluster_fingerprint` binding, and
+    `tools/licence-draft` (activation request → unsigned draft; `--grace-days 0` for a POC).
+  - [x] S2b-1, the installation record (migration 0238, #870 merged 12-10): the definer-only platform table
+    `licence_installation`, two definers (app role EXECUTE only, no tenant input), repository,
+    DB tests; ADR-057 "Platform table"; D-213 and D-214.
+  - [~] S2b-2: the cluster UID reader (`infra/cluster.py`, the service account's token read per
+    request), the keystore (`infra/keystore.py`: the key Secret read and the seal Secret patched
+    by API, by name, option A), the activation request (licence-draft's format) and `init` (a
+    re-run resumes safely), the activation CLI `workers.licence_activation init|rebind|request`
+    (JSON on stdout, codes never tracebacks). With it, S2b-3's pure rules: the binding decision
+    (keystore missing / unverified, `key_mismatch`, transitions only), anti-rollback order
+    (`supersedes` on the same day; the seal keeps the stamp). Chart RBAC and Secrets: S2b-4.
+  - [ ] S2b-3: the core's `evaluate()` in the provider, the 15-minute re-check, the outbox event
+    and audit, the admin message; read-only still takes a licence; lock at v0.2.0.
+  - [ ] S2b-4: chart RBAC and Secrets, docs.
+- Earlier scope note (plan r2): installation row and keystore file
   (permissions, backup and restore, loss → re-bind, never lock-out); fingerprint and clock at
   start and every 15 minutes (`activated` from the audit chain's licence-import entry);
   `licensing.entitlement.changed` on a change; `product_uuid` is root-only in a pod (an
@@ -1061,6 +1080,9 @@ New `automation` module (migration 0025); incidents register their rule fields (
   turns) and load balancing (weights 4/3/2/1, loads named); only Available members of the
   record's group; nobody available → stays in the queue with `automation.assignment.waiting` and
   a log entry. On create and on a move to the group.
+  - 2026-12-09 (D-204, the coordinator; #859): REQ-ASG-004 AC3's loads are shown to automation
+    admins only (`automation.manage` or the type's area right), like REQ-ASG-015's "who was
+    considered"; every other reader sees the method.
 - [x] Every automated change is a history line naming the rule, method and loads ("why" line in
   the record history); run log `GET /automation/runs` (30 days).
 - [x] A group, site, department or custom field a rule uses cannot be removed (REQ-RUL-029 AC3).
@@ -3683,6 +3705,18 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     from the same live data, mirrored in RTL, axe clean (e2e `lifecycle-map.spec.ts`).
   - Post-R1 (coordinator, 2026-12-08): editing moves on the diagram; the table stays the place
     to edit, and the keyboard and screen-reader path.
+- [~] **REQ-RUL-026 S1, configuration history and restore (#863; 2026-12-09; no migration).**
+  - Kinds: business rules, triggers, routing rules, notification rules and SLA policies.
+  - What it does: versions, a version against today in words, and restore (If-Match, a
+    confirmation listing what changes, audited `<kind>.restored`, through each kind's own save).
+  - The shared helper is `app/shared/history/config.py`; lane B reviewed it.
+  - Log: progress-log/2026-12-09-rul-026-config-history-lane-a.md.
+  - Post-R1 (REQ-RUL-026, the coordinator):
+    - workflow and life-cycle draft history, diff and restore into the draft;
+    - workflows, webhooks and connections join only after registering their secret paths;
+    - actions, targets and levels shown in words in the diff (R1 shows a count).
+  - Post-R1 (test setup owner): the whole admin vitest run times out in a few files, different ones
+    each run (likely load); each passes alone (coordinator, 2026-12-09).
 
 ### [x] WP-048b — Visual workflows: designer and durable runtime (lane C; ADR-043; sessions 1-5 built, #233, #374, #379)
 

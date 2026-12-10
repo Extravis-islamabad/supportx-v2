@@ -440,3 +440,22 @@ export function useRunLog(query: RunLogQuery, enabled = true) {
     enabled,
   });
 }
+
+// REQ-ASG-015: test routing and auto-assignment on sample values; nothing is saved.
+export type AssignmentTest = components['schemas']['AssignmentTestOut'];
+const TEST_PATHS = {
+  incident: '/api/v1/incidents/assignment/test',
+  service_request: '/api/v1/service-requests/assignment/test',
+  problem: '/api/v1/problems/assignment/test',
+  change: '/api/v1/changes/assignment/test',
+} as const;
+
+/** What a save of these values would route and assign (automation admins). */
+export function useTestAssignment(recordType: keyof typeof TEST_PATHS) {
+  return useMutation({
+    meta: { silent: true },
+    gcTime: 0,
+    mutationFn: (values: Record<string, unknown>) =>
+      call(api.POST(TEST_PATHS[recordType], { body: { values } })),
+  });
+}

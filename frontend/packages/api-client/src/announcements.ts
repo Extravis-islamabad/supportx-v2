@@ -105,6 +105,10 @@ export function useAnnouncement(id: string | undefined) {
     enabled: id !== undefined,
     // A 404 is an answer here (deleted, or not for this user), not a reason to retry.
     retry: false,
+    // The page shows its own "not found" or error result, so no toast as well: moving it to
+    // the trash removes this query while the page is still open, and its refetch answers 404
+    // (QA 12-09 P6-02: "moved to the trash", then "does not exist").
+    meta: { silent: true },
   });
 }
 

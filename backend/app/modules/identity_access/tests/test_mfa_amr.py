@@ -38,6 +38,15 @@ def test_a_malformed_amr_proves_nothing(value: object) -> None:
     assert identity_from({**BASE, "amr": value}).amr == ()
 
 
+@pytest.mark.parametrize(
+    ("value", "kept"),
+    [("1", "1"), ("2", "2"), (None, None), (2, None), ("", None), ("x" * 21, None)],
+)
+def test_acr_is_kept_as_a_short_code_for_the_log(value: object, kept: str | None) -> None:
+    """Only logged at an `mfa_not_used` refusal (the recovery-code watch); never decides."""
+    assert identity_from({**BASE, "acr": value}).acr == kept
+
+
 def test_a_password_free_passkey_is_not_a_second_factor() -> None:
     assert "webauthn" in SECOND_FACTORS
     assert "otp" in SECOND_FACTORS

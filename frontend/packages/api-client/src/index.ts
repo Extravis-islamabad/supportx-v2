@@ -279,6 +279,7 @@ export {
   type ExplainSource,
   type RecordAccess,
   type RecordAccessAction,
+  type RecordAccessOrigin,
   type PermissionInfo,
   type RoleDetail,
   type RoleGrant,
@@ -955,7 +956,9 @@ export {
 export type { components, paths } from './schema';
 export {
   fetchMe,
+  identityOf,
   sessionRefusalCode,
+  useIdentityGuard,
   useLogout,
   useSession,
   useSwitchTenant,
@@ -1040,6 +1043,8 @@ export {
   useRunLog,
   useRoutingRules,
   useRoutingSettings,
+  useTestAssignment,
+  type AssignmentTest,
   useRuleFields,
   useSaveGroupAssignment,
   useSetAvailability,
@@ -1767,6 +1772,10 @@ export {
   useSaveStagedDowntime,
   useStagedSettings,
   useUpdateStagedSchedule,
+  useNotify,
+  useNotifyPreview,
+  type NotifyPreview,
+  type NotifySet,
   useWriteStagedPlan,
   type StagedPath,
   type RoleDefOut,
@@ -2054,3 +2063,13 @@ export {
   type RecordCi,
   type RecordCis,
 } from './recordCis';
+export {
+  configHistoryKeys,
+  useConfigHistory,
+  useConfigVersion,
+  useRestoreConfigVersion,
+  type ConfigHistory,
+  type ConfigKind,
+  type ConfigVersion,
+  type ConfigVersionDetail,
+} from './configHistory';

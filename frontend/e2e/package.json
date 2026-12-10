@@ -2,6 +2,7 @@
   "name": "@supportx/e2e",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Playwright end-to-end journeys against a running stack (architecture.md \u00a716.2).",
   "scripts": {

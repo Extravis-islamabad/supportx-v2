@@ -7,6 +7,7 @@ import {
   Drawer,
   FormProblem,
   useAppearance,
+  useDateTime,
   useFormProblem,
   useLabel,
   zoneName,
@@ -134,20 +135,12 @@ export function PolicyTestDrawer({
   );
 }
 
-// AC1: shown in the calendar's own zone (the site's), not the viewer's; the zone's localized
-// name says which.
-function inZone(iso: string | null | undefined, zone: string, locale: string): string {
-  if (iso == null) return '';
-  return new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: zone,
-  }).format(new Date(iso));
-}
-
 function TestResult({ result }: { result: SlaPolicyTest }) {
   const t = useLabel();
   const { locale, intlLocale } = useAppearance();
+  // AC1: in the calendar's own zone (the site's), named; written the way the rest of the app
+  // writes times (QA P1-08), with the viewer's own time beside it when the zones differ.
+  const { formatIn, format, zone: mine } = useDateTime();
   const nameOf = (name: string, labels: Record<string, string>) => labels[locale] ?? name;
   return (
     <Flex vertical gap={10} data-testid="sla-test-result">
@@ -167,17 +160,22 @@ function TestResult({ result }: { result: SlaPolicyTest }) {
           <Typography.Text strong>
             {t('sla.test.due', {
               target: t(`sla_target_kind.${target.kind}`),
-              due: inZone(target.due_at, target.zone, intlLocale),
+              due: formatIn(target.due_at, target.zone),
               zone: zoneName(target.zone, intlLocale),
             })}
           </Typography.Text>
+          {target.due_at != null && target.zone !== mine && (
+            <Typography.Text type="secondary" data-testid={`sla-test-mine-${target.kind}`}>
+              {t('sla.test.your_time', { at: format(target.due_at) })}
+            </Typography.Text>
+          )}
           {target.levels.map((level) => (
             <Typography.Text key={level.position} type="secondary">
               {level.at === null
                 ? t('sla.test.level_never', { position: level.position })
                 : t('sla.test.level_at', {
                     position: level.position,
-                    at: inZone(level.at, target.zone, intlLocale),
+                    at: formatIn(level.at, target.zone),
                   })}
             </Typography.Text>
           ))}

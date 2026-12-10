@@ -331,18 +331,32 @@ async def list_workflows(
     response_model=WorkflowOut,
 )
 async def create_workflow(
-    body: WorkflowIn, session: TenantSession, subject: Manage, idempotency: Idempotency
+    body: WorkflowIn,
+    session: TenantSession,
+    subject: Manage,
+    idempotency: Idempotency,
+    # Every privileged change is audited (§8; the coordinator, 2026-12-09): a replay is not.
+    note: Annotated[AuditNote, audited("automation.workflow_created", object_type="workflow")],
 ) -> Response:
     """It starts as a draft from start to end, disabled and not yet published."""
     del subject
+    note.skip = True
 
     async def operation() -> Created:
         made = await workflow_admin.create_workflow(
             session, record_type=body.record_type, name=body.name, description=body.description
         )
+        note.skip = False
+        note.object_id = str(made.id)
+        note.details = _versions(made)
         return Created(_out(made), {"ETag": f'"{made.version}"'})
 
     return await idempotency.run(body, operation)
+
+
+def _versions(flow: Workflow) -> dict[str, int | None]:
+    """An audit entry's details: the workflow's versions, never its definition or scripts."""
+    return {"version": flow.version, "published_version": flow.published_version}
 
 
 IMPORT_MAX_BYTES = 1_000_000  # a workflow file's ceiling (the parser's size cap)
@@ -566,7 +580,10 @@ async def get_workflow(
     return _out(found, problems)
 
 
-@router.put("/{workflow_id}/draft", summary="Save the draft (problems and all)")
+@router.put(
+    "/{workflow_id}/draft",
+    summary="Save the draft (problems and all)",
+)
 async def save_draft(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     workflow_id: uuid.UUID,
     body: DraftIn,
@@ -574,18 +591,37 @@ async def save_draft(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     response: Response,
     session: TenantSession,
     subject: Manage,
+    note: Annotated[
+        AuditNote,
+        audited(
+            "automation.workflow_draft_saved", object_type="workflow", object_param="workflow_id"
+        ),
+    ],
 ) -> WorkflowOut:
     """Saved whatever its problems; they come back for the canvas to mark (REQ-WF-019)."""
     saved, problems = await workflow_admin.save_draft(
         session, workflow_id, expected_version=version, definition=body.definition, author=subject
     )
     set_etag(response, saved.version)
+    note.details = _versions(saved)
     return _out(saved, problems)
 
 
-@router.post("/{workflow_id}/publish", summary="Publish the draft as the next version")
+@router.post(
+    "/{workflow_id}/publish",
+    summary="Publish the draft as the next version",
+)
 async def publish(
-    workflow_id: uuid.UUID, version: ExpectedVersion, session: TenantSession, subject: Publish
+    workflow_id: uuid.UUID,
+    version: ExpectedVersion,
+    session: TenantSession,
+    subject: Publish,
+    note: Annotated[
+        AuditNote,
+        audited(
+            "automation.workflow_published", object_type="workflow", object_param="workflow_id"
+        ),
+    ],
 ) -> WorkflowOut:
     """Refused while the draft has problems (422 workflow_has_problems)."""
     await workflow_admin.publish(
@@ -593,10 +629,14 @@ async def publish(
     )
     found = await session.get(Workflow, workflow_id)
     assert found is not None  # just published  # noqa: S101
+    note.details = _versions(found)
     return _out(found)
 
 
-@router.put("/{workflow_id}/start-templates", summary="Templates that start the workflow")
+@router.put(
+    "/{workflow_id}/start-templates",
+    summary="Templates that start the workflow",
+)
 async def set_start_templates(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     workflow_id: uuid.UUID,
     body: StartTemplatesIn,
@@ -604,6 +644,14 @@ async def set_start_templates(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     response: Response,
     session: TenantSession,
     subject: Publish,
+    note: Annotated[
+        AuditNote,
+        audited(
+            "automation.workflow_start_templates_changed",
+            object_type="workflow",
+            object_param="workflow_id",
+        ),
+    ],
 ) -> WorkflowOut:
     """A record made from one of them starts the workflow, when it is on (REQ-WF-010 AC1)."""
     del subject
@@ -611,10 +659,14 @@ async def set_start_templates(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         session, workflow_id, expected_version=version, template_ids=body.template_ids
     )
     set_etag(response, changed.version)
+    note.details = _versions(changed)
     return _out(changed)
 
 
-@router.put("/{workflow_id}/enabled", summary="Switch a workflow on or off")
+@router.put(
+    "/{workflow_id}/enabled",
+    summary="Switch a workflow on or off",
+)
 async def set_enabled(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     workflow_id: uuid.UUID,
     body: EnabledIn,
@@ -622,6 +674,14 @@ async def set_enabled(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     response: Response,
     session: TenantSession,
     subject: Publish,
+    note: Annotated[
+        AuditNote,
+        audited(
+            "automation.workflow_enabled_changed",
+            object_type="workflow",
+            object_param="workflow_id",
+        ),
+    ],
 ) -> WorkflowOut:
     """Off: no new instances; running ones keep going (REQ-WF-010 AC3)."""
     del subject
@@ -629,6 +689,7 @@ async def set_enabled(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
         session, workflow_id, expected_version=version, enabled=body.enabled
     )
     set_etag(response, changed.version)
+    note.details = _versions(changed) | {"enabled": changed.enabled}
     return _out(changed)
 
 
