@@ -127,3 +127,17 @@ def test_k3s_files_must_match_their_pins(tmp_path: Path, arch: str) -> None:
 def test_the_lock_pins_both_architectures() -> None:
     lock = json.loads(tpi.LOCK.read_text(encoding="utf-8"))
     assert set(lock["k3s"]["arch"]) == {"amd64", "arm64"}
+
+
+def test_the_pgbouncer_pin_follows_the_cnpg_operator() -> None:
+    """The pooler's image is pinned to the CloudNativePG operator's own default (#869): an
+    operator bump may change that default, so this trips until the pin is read again (lane B).
+    When it fails: look up the new operator's default PgBouncer image, update images.pgbouncer
+    in values.yaml and its lock entry, then the pair below."""
+    lock = tpi.load()
+    cnpg = next(p for p in lock["prereqs"] if p["name"] == "cloudnative-pg")
+    operator = cnpg["values"]["image"]["tag"].split("@")[0]
+    pgbouncer = next(
+        i["ref"] for i in lock["images"] if i["ref"].startswith("ghcr.io/cloudnative-pg/pgbouncer:")
+    )
+    assert (operator, pgbouncer.rsplit(":", 1)[1]) == ("1.30.1", "1.25.2")
