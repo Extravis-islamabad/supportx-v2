@@ -90,6 +90,7 @@ import { AddToDashboardButton } from './addToDashboard';
 import { EmailButton, ScheduleButton } from './schedules';
 import { MatrixTable } from './matrix';
 import { gaugeSeries } from './gauge';
+import { sameDefinition } from './sameDefinition';
 import {
   drillable,
   percentOf,
@@ -254,7 +255,7 @@ function ReportView({ latest }: { latest: Base }) {
     setModel(fromDsl(next.definition.filter) ?? { join: 'and', rows: [] });
     setView(tabular(next.definition.chart) ? 'table' : 'chart');
   };
-  const edited = JSON.stringify(definition) !== JSON.stringify(base.definition);
+  const edited = !sameDefinition(definition, base.definition);
   // REQ-RPT-040 AC2: leaving a report with unsaved changes asks first. The page's own moves
   // (to the copy just saved, back to the list after deleting) go without asking.
   const ownMove = useRef(false);
@@ -1147,7 +1148,7 @@ function Actions({
   const [name, setName] = useState(t('reports.copy_of', { name: base.name }));
   const [folder, setFolder] = useState<string>('mine');
   const [key] = useState(() => crypto.randomUUID());
-  const changed = JSON.stringify(definition) !== JSON.stringify(base.definition);
+  const changed = !sameDefinition(definition, base.definition);
   // A save someone else beat (409): who, when and what, in the shared dialog (BUG-05).
   const conflict = useConflict();
   const removeConflict = useConflictRetry();
