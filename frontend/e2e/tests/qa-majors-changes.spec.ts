@@ -240,6 +240,8 @@ test('QA P5-08: a standard release warns before Waiting for approval, and can th
       requester_id: (await me(page)).user.id,
       // The types are major, minor, emergency and maintenance (no "standard": the first live
       // run was refused, 422). The approval it checks does not depend on the type.
+      // "Standard" in the QA report is the default release TEMPLATE (release_template.standard),
+      // not a type: a release made with no template follows it anyway, so this is the bug's path.
       release_type: 'minor',
     });
     const accepted = await call(page, 'POST', `/releases/${release.id}/moves`, {
