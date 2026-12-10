@@ -23,8 +23,15 @@ interface RunResult {
  * rows of the grouping list and never appeared (#889's first run).
  */
 async function choose(page: Page, testId: string, text: string): Promise<void> {
-  await page.getByTestId(testId).click();
-  const list = page.locator('.ant-select-dropdown:visible:not([class*="-leave"])');
+  const select = page.getByTestId(testId);
+  await select.click();
+  // This select's own list, by the id its combobox names (aria-controls): another select's list
+  // (the first grouping's also offers "Priority") must never answer for it (#889's second run).
+  const listId = await select.getByRole('combobox').getAttribute('aria-controls');
+  if (listId === null) throw new Error(`${testId} names no list`);
+  const list = page
+    .locator('.ant-select-dropdown')
+    .filter({ has: page.locator(`[id="${listId}"]`) });
   const option = list.getByText(text, { exact: true }).first();
   await expect(list).toBeVisible(LIVE);
   for (let step = 0; step < 30 && (await option.count()) === 0; step += 1) {
@@ -32,6 +39,8 @@ async function choose(page: Page, testId: string, text: string): Promise<void> {
       holder.scrollTop += 120;
     });
   }
+  // Bounded, and said in words (lane C): never a silent wait on the click.
+  if ((await option.count()) === 0) throw new Error(`no option "${text}" in ${testId}'s list`);
   await option.click();
 }
 
