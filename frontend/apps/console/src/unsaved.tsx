@@ -13,21 +13,33 @@ import { NavigationGuardContext, useLabel, type UnsavedRegistry } from '@support
 export function UnsavedGuardProvider({ children }: { children: ReactNode }) {
   const t = useLabel();
   const { modal } = App.useApp();
-  const [dirty, setDirty] = useState<ReadonlySet<string>>(() => new Set());
+  // Kept in refs, read by the blocker as a move starts: a surface's report takes effect at once,
+  // never one render late (a create that opens what it made was asked "Discard your changes?"
+  // after its own save, lane C's trace of workflows.spec:135). `any` drives the browser warning.
+  const dirty = useRef(new Set<string>());
+  const submitting = useRef(new Set<string>());
+  const [any, setAny] = useState(false);
   const report = useCallback((id: string, unsaved: boolean) => {
-    setDirty((current) => {
-      if (current.has(id) === unsaved) return current;
-      const next = new Set(current);
-      if (unsaved) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+    if (unsaved) dirty.current.add(id);
+    else {
+      dirty.current.delete(id);
+      submitting.current.delete(id);
+    }
+    setAny(dirty.current.size > 0);
   }, []);
-  const registry = useMemo<UnsavedRegistry>(() => ({ report }), [report]);
-  const any = dirty.size > 0;
+  const submit = useCallback((id: string, on: boolean) => {
+    if (on) submitting.current.add(id);
+    else submitting.current.delete(id);
+  }, []);
+  const registry = useMemo<UnsavedRegistry>(
+    () => ({ report, submitting: submit }),
+    [report, submit],
+  );
+  // Asked only for input no save is taking care of: a surface submitting its input moves on.
+  const unsaved = () => [...dirty.current].some((id) => !submitting.current.has(id));
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      any && currentLocation.pathname !== nextLocation.pathname,
+      unsaved() && currentLocation.pathname !== nextLocation.pathname,
   );
   const asking = useRef(false);
   useEffect(() => {

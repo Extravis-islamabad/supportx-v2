@@ -13,7 +13,20 @@ function canonical(definition: ReportDefinition): ReportDefinition {
   return { ...definition, filter: (toDsl(model) ?? null) as ReportDefinition['filter'] };
 }
 
+/** JSON with every object's keys in order: the same definition, whatever order it came in. */
+function sorted(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner !== null && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner as Record<string, unknown>).sort(([x], [y]) =>
+            x < y ? -1 : x > y ? 1 : 0,
+          ),
+        )
+      : inner,
+  );
+}
+
 /** Whether two definitions say the same thing (unsaved changes, the "changed from" notice). */
 export function sameDefinition(a: ReportDefinition, b: ReportDefinition): boolean {
-  return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+  return sorted(canonical(a)) === sorted(canonical(b));
 }

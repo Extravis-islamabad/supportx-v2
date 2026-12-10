@@ -1,9 +1,11 @@
 import { CloseOutlined } from '@ant-design/icons';
-import { Alert, Button, Flex, List, Modal, Select, Skeleton, Typography } from 'antd';
+import { Alert, App, Button, Flex, List, Modal, Select, Skeleton, Typography } from 'antd';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import {
+  ApiError,
+  useLinkIncident,
   useMergeProblem,
   useProblemLinks,
   useRelatedProblem,
@@ -12,7 +14,9 @@ import {
   type Problem,
   type ProblemLink,
 } from '@supportx/api-client';
-import { EmptyText, reportError, useLabel, WriteButton } from '@supportx/ui';
+import { EmptyText, markHandled, reportError, useLabel, WriteButton } from '@supportx/ui';
+
+import { IncidentPicker } from '../incidents/IncidentPicker';
 
 import { useDebounced } from '../../useDebounced';
 import { RELEASE_RELATIONS } from './releaseLinks';
@@ -33,8 +37,9 @@ function Other({ link, hidden }: { link: ProblemLink; hidden: string }) {
 }
 
 /**
- * The incidents this problem causes (REQ-PRB-043): each can be unlinked. The server checks the
- * incident's edit right, so the button is offered with the problem's edit right and a refusal
+ * The incidents this problem causes (REQ-PRB-043): each can be unlinked, and an existing one
+ * linked (QA P5-01: only a new problem from an incident could gain one). The server checks the
+ * incident's edit right, so both are offered with the problem's edit right and a refusal
  * explains itself.
  */
 export function CausedIncidents({ id, canEdit }: { id: string; canEdit: boolean }) {
@@ -43,39 +48,92 @@ export function CausedIncidents({ id, canEdit }: { id: string; canEdit: boolean 
   const unlink = useUnlinkIncident(id);
   const rows = (links.data ?? []).filter((l) => l.relation === 'causes');
   if (links.isLoading) return <Skeleton active paragraph={{ rows: 2 }} />;
-  if (rows.length === 0) {
-    return <EmptyText>{t('problems.no_incidents')}</EmptyText>;
-  }
   return (
-    <List
-      size="small"
-      dataSource={rows}
-      data-testid="prb-incidents"
-      renderItem={(link) => (
-        <List.Item
-          actions={
-            canEdit && link.other_id !== null
-              ? [
-                  <Button
-                    key="unlink"
-                    size="small"
-                    type="text"
-                    icon={<CloseOutlined />}
-                    aria-label={t('problems.unlink', { id: link.other_display_id ?? '' })}
-                    data-testid={`prb-unlink-${link.other_display_id ?? ''}`}
-                    onClick={() => {
-                      if (link.other_id !== null) {
-                        unlink.mutate(link.other_id, { onError: reportError });
-                      }
-                    }}
-                  />,
-                ]
-              : []
-          }
-        >
-          <Other link={link} hidden={t('problems.hidden_incident')} />
-        </List.Item>
+    <Flex vertical gap={8}>
+      {rows.length === 0 ? (
+        <EmptyText>{t('problems.no_incidents')}</EmptyText>
+      ) : (
+        <List
+          size="small"
+          dataSource={rows}
+          data-testid="prb-incidents"
+          renderItem={(link) => (
+            <List.Item
+              actions={
+                canEdit && link.other_id !== null
+                  ? [
+                      <Button
+                        key="unlink"
+                        size="small"
+                        type="text"
+                        icon={<CloseOutlined />}
+                        aria-label={t('problems.unlink', { id: link.other_display_id ?? '' })}
+                        data-testid={`prb-unlink-${link.other_display_id ?? ''}`}
+                        onClick={() => {
+                          if (link.other_id !== null) {
+                            unlink.mutate(link.other_id, { onError: reportError });
+                          }
+                        }}
+                      />,
+                    ]
+                  : []
+              }
+            >
+              <Other link={link} hidden={t('problems.hidden_incident')} />
+            </List.Item>
+          )}
+        />
       )}
+      {canEdit && <LinkIncident id={id} />}
+    </Flex>
+  );
+}
+
+/** Link an incident that already exists; one caused by another problem moves only if asked. */
+function LinkIncident({ id }: { id: string }) {
+  const t = useLabel();
+  const { modal } = App.useApp();
+  const link = useLinkIncident(id);
+  const [picked, setPicked] = useState<string | null>(null);
+  const send = (incidentId: string, move: boolean) => {
+    link.mutate(
+      { incidentId, move },
+      {
+        onSuccess: () => {
+          setPicked(null);
+        },
+        onError: (error) => {
+          if (error instanceof ApiError && error.code === 'incident_has_problem' && !move) {
+            markHandled(error);
+            void modal.confirm({
+              title: t('problems.link_incident.move_title'),
+              content: t('errors.incident_has_problem', error.params),
+              okText: t('problems.link_incident.move'),
+              cancelText: t('actions.cancel'),
+              onOk: () => {
+                send(incidentId, true);
+              },
+              onCancel: () => {
+                setPicked(null);
+              },
+            });
+            return;
+          }
+          setPicked(null);
+          reportError(error);
+        },
+      },
+    );
+  };
+  return (
+    <IncidentPicker
+      value={picked}
+      onChange={(next) => {
+        setPicked(next);
+        if (next !== null) send(next, false);
+      }}
+      testId="prb-link-incident"
+      ariaLabel={t('problems.link_incident.label')}
     />
   );
 }
@@ -108,16 +166,19 @@ export function ProblemReleases({ id }: { id: string }) {
 }
 
 /** Pick an open problem by its words (the similar-problems search: visible, open ones only). */
-function ProblemPicker({
+export function ProblemPicker({
   exclude,
   onPick,
   label,
   testId,
+  value = null,
 }: {
   exclude: string[];
   onPick: (id: string) => void;
   label: string;
   testId: string;
+  /** The pick to show; null (the default) clears the box after each pick. */
+  value?: string | null;
 }) {
   const [search, setSearch] = useState('');
   const found = useSimilarProblems(useDebounced(search, 300));
@@ -125,7 +186,7 @@ function ProblemPicker({
     <Select
       showSearch
       filterOption={false}
-      value={null}
+      value={value}
       placeholder={label}
       aria-label={label}
       onSearch={setSearch}

@@ -33,6 +33,18 @@ describe('sameDefinition (QA P8-08)', () => {
     expect(sameDefinition(opened(none), none)).toBe(true);
   });
 
+  it('the same definition with its keys in another order is the same (lane C, #889)', () => {
+    const reordered = {
+      chart: 'bar',
+      measures: ['response_rate', 'count'],
+      group_by: [{ bucket: null, field: 'survey' }],
+      filter: { value: null, op: 'last_month', field: 'sent_at' },
+      entity: 'survey_invite',
+    } as unknown as ReportDefinition;
+    expect(sameDefinition(reordered, SHIPPED)).toBe(true);
+    expect(sameDefinition(opened(reordered), SHIPPED)).toBe(true);
+  });
+
   it('a real change still counts', () => {
     const thisMonth = {
       ...SHIPPED,

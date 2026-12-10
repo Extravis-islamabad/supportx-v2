@@ -37,6 +37,8 @@ export function restoredStanding(
     first_response_sla_state?: string | null;
     resolution_due_at?: string | null;
     resolution_sla_state?: string | null;
+    update_due_at?: string | null;
+    update_sla_state?: string | null;
   },
   now: number,
 ): string[] {
@@ -44,6 +46,7 @@ export function restoredStanding(
   const targets = [
     ['first_response', item.first_response_sla_state, item.first_response_due_at],
     ['resolution', item.resolution_sla_state, item.resolution_due_at],
+    ['update', item.update_sla_state, item.update_due_at],
   ] as const;
   for (const [kind, state, due] of targets) {
     if (state == null || !OPEN_SLA.has(state)) continue;

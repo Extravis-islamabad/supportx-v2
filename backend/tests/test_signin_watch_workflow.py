@@ -46,3 +46,22 @@ def test_no_artifact_carries_the_keycloak_log() -> None:
     for step in _steps().values():
         if str(step.get("uses", "")).startswith("actions/upload-artifact"):
             assert "keycloak" not in str(step.get("with", {}).get("path", "")).lower()
+
+
+def test_stack_smoke_watches_too_on_every_run() -> None:
+    """#888's run 48531157243: the refusal recurred in a Stack smoke shard, passed on retry, and
+    the failure-only diagnostics never printed it. Every job that runs the sign-in journeys
+    watches on every run."""
+    workflow = WORKFLOW.with_name("stack-smoke.yml")
+    data: dict[str, Any] = yaml.safe_load(workflow.read_text(encoding="utf-8"))
+    for name, job in data["jobs"].items():
+        if not any("Playwright" in str(step.get("name", "")) for step in job.get("steps", [])):
+            continue
+        watch = [
+            s
+            for s in job["steps"]
+            if s.get("name") == "Recovery-code watch (mfa_not_used refusals)"
+        ]
+        assert len(watch) == 1, name
+        assert watch[0]["if"].startswith("${{ always()"), name
+        assert "ci-log-lines.sh --redact" in watch[0]["run"], name
