@@ -270,7 +270,14 @@ function RoleForm({
                   {t('roles.copy_narrowed_item', {
                     permission: t(`permission.${n.permission}`),
                     kept: t(`scope.${n.kept}`),
-                    dropped: list(n.dropped.map((d) => t(`scope.${d}`))),
+                    // Lane C (#887): a dropped grant's condition is named, never lost silently.
+                    dropped: list(
+                      n.dropped.map((d) =>
+                        d.conditional
+                          ? t('roles.copy_narrowed_conditional', { scope: t(`scope.${d.scope}`) })
+                          : t(`scope.${d.scope}`),
+                      ),
+                    ),
                   })}
                 </li>
               ))}

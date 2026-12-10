@@ -1464,6 +1464,7 @@ export const ar: LabelResource = {
   'roles.copy': 'نسخ',
   'roles.copy_customise': 'نسخ وتخصيص',
   'roles.copy_name': 'نسخة من {{name}}',
+  'roles.copy_narrowed_conditional': '{{scope}} (بشرط)',
   'roles.copy_narrowed_few':
     'كان لـ {{count}} صلاحيات نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منها.',
   'roles.copy_narrowed_item': '{{permission}}: أُبقي «{{kept}}»، وليس «{{dropped}}».',

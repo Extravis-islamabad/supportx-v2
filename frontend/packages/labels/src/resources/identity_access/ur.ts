@@ -1481,6 +1481,7 @@ export const ur: LabelResource = {
   'roles.copy': 'کاپی کریں',
   'roles.copy_customise': 'نقل بنائیں اور اپنی مرضی کے مطابق کریں',
   'roles.copy_name': '{{name}} کی کاپی',
+  'roles.copy_narrowed_conditional': '{{scope}} (ایک شرط کے ساتھ)',
   'roles.copy_narrowed_item': '{{permission}}: “{{kept}}” رکھا گیا، “{{dropped}}” نہیں۔',
   'roles.copy_narrowed_one': 'ایک اجازت کی دو رسائیاں تھیں؛ اپنی مرضی کا کردار ایک رکھتا ہے۔',
   'roles.copy_narrowed_other':

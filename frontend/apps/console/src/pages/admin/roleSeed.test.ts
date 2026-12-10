@@ -16,7 +16,13 @@ describe('copying a role keeps one scope per permission, and says so (QA 2026-12
     ]);
     expect(matrix['incidents.view']?.scope).toBe('group');
     expect(matrix['incidents.create']?.scope).toBe('all');
-    expect(narrowed).toEqual([{ permission: 'incidents.view', kept: 'group', dropped: ['own'] }]);
+    expect(narrowed).toEqual([
+      {
+        permission: 'incidents.view',
+        kept: 'group',
+        dropped: [{ scope: 'own', conditional: false }],
+      },
+    ]);
   });
 
   it('reports nothing when every permission has one scope', () => {
@@ -30,5 +36,18 @@ describe('copying a role keeps one scope per permission, and says so (QA 2026-12
       grant('x.view', 'own'),
     ]);
     expect(matrix['x.view']?.scope).toBe('all');
+  });
+
+  it('a site/group tie is explicit: no condition first, then site before group, in any order', () => {
+    for (const grants of [
+      [grant('t.view', 'group'), grant('t.view', 'site')],
+      [grant('t.view', 'site'), grant('t.view', 'group')],
+    ]) {
+      expect(seedMatrix(grants).matrix['t.view']?.scope).toBe('site');
+    }
+    const conditional = { ...grant('t.view', 'site'), condition: { field: 'x' } } as RoleGrant;
+    const { matrix, narrowed } = seedMatrix([conditional, grant('t.view', 'group')]);
+    expect(matrix['t.view']?.scope).toBe('group'); // the plain grant reaches more at equal reach
+    expect(narrowed[0]?.dropped).toEqual([{ scope: 'site', conditional: true }]);
   });
 });

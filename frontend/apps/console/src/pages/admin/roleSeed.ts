@@ -6,24 +6,41 @@ export type Matrix = Record<string, RoleGrant | undefined>;
 // records (Technician: "Their groups" and "Own records"). A copy keeps the broadest and says what
 // it dropped, never silently (QA 2026-12-09, P1-19).
 const SCOPE_RANK: Record<string, number> = { all: 3, site: 2, group: 2, own: 1 };
+// Ties are explicit (lane C, #887): at the same reach a grant without a condition wins (it
+// reaches every such record), then this fixed order; never the order the grants arrived in.
+const TIE_ORDER = ['all', 'site', 'group', 'own'];
 
-/** The grants as one per permission (the broadest kept), and those that had more than one. */
+/** Whether `a` is kept over `b`: broader reach, then no condition, then the fixed order. */
+function better(a: RoleGrant, b: RoleGrant): boolean {
+  const reach = (SCOPE_RANK[a.scope] ?? 0) - (SCOPE_RANK[b.scope] ?? 0);
+  if (reach !== 0) return reach > 0;
+  const plain = Number(a.condition == null) - Number(b.condition == null);
+  if (plain !== 0) return plain > 0;
+  return TIE_ORDER.indexOf(a.scope) < TIE_ORDER.indexOf(b.scope);
+}
+
+/** A dropped grant as the note names it: its scope, and whether it had a condition. */
+export interface Dropped {
+  scope: string;
+  conditional: boolean;
+}
+
 export function seedMatrix(grants: readonly RoleGrant[]): {
   matrix: Matrix;
-  narrowed: { permission: string; kept: string; dropped: string[] }[];
+  narrowed: { permission: string; kept: string; dropped: Dropped[] }[];
 } {
   const byPermission = new Map<string, RoleGrant[]>();
   for (const grant of grants) {
     byPermission.set(grant.permission, [...(byPermission.get(grant.permission) ?? []), grant]);
   }
   const matrix: Matrix = {};
-  const narrowed: { permission: string; kept: string; dropped: string[] }[] = [];
+  const narrowed: { permission: string; kept: string; dropped: Dropped[] }[] = [];
   for (const [permission, held] of byPermission) {
-    const kept = held.reduce((best, grant) =>
-      (SCOPE_RANK[grant.scope] ?? 0) > (SCOPE_RANK[best.scope] ?? 0) ? grant : best,
-    );
+    const kept = held.reduce((best, grant) => (better(grant, best) ? grant : best));
     matrix[permission] = kept;
-    const dropped = held.filter((g) => g !== kept).map((g) => g.scope);
+    const dropped = held
+      .filter((g) => g !== kept)
+      .map((g) => ({ scope: g.scope, conditional: g.condition != null }));
     if (dropped.length > 0) narrowed.push({ permission, kept: kept.scope, dropped });
   }
   return { matrix, narrowed };
