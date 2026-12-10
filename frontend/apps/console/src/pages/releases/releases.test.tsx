@@ -332,6 +332,43 @@ describe('console: releases', () => {
     ).toBeNull();
   });
 
+  it('QA P5-08: a move into an approval says beforehand that nobody can approve it yet', async () => {
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    api({
+      [`GET /api/v1/releases/${REL_ID}/stages`]: {
+        body: {
+          ...panel,
+          moves: [
+            {
+              to_status: 'planning_waiting_approval',
+              to_stage: 'planning',
+              reason_mode: 'none',
+              reason_list: null,
+              required_fields: [],
+              allowed: true,
+              reason: null,
+              missing: [],
+            },
+          ],
+        },
+      },
+      [`GET /api/v1/releases/${REL_ID}/approvals/preview`]: {
+        body: {
+          stage: 'planning',
+          approver_ids: [],
+          barred: [],
+          fallback_reason: 'no_holder',
+          people: {},
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('move-planning_waiting_approval'));
+    const preview = await screen.findByTestId('approval-preview');
+    expect(preview.textContent).toContain('Nobody is named to approve this stage yet.');
+    expect(preview.textContent).toContain('Nobody holds the approving role yet');
+  });
+
   it('shows the rail, says why a move is not possible, and asks for the reason a move needs', async () => {
     window.history.pushState({}, '', `/releases/${REL_ID}`);
     const fake = api();
