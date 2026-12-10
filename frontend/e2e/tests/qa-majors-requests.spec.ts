@@ -316,7 +316,7 @@ test('QA P4-06: saved task fields show at once, and ticking the task after is no
   }
 });
 
-test('QA P4-07: a service request has a History tab, and its System view says "request" @smoke', async ({
+test('QA P4-07: a service request has a History tab, and its System view says "request"', async ({
   browser,
 }) => {
   test.fixme(true, 'QA P4-07: enable when #874 is on main');

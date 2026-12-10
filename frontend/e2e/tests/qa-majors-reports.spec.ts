@@ -57,7 +57,7 @@ async function drawn(page: Page): Promise<string[]> {
   return page.evaluate(() => [...(window as unknown as { __drawn: string[] }).__drawn]);
 }
 
-test("QA P7-03: a Gauge never shows the grand total under one priority's name @smoke", async ({
+test("QA P7-03: a Gauge never shows the grand total under one priority's name", async ({
   page,
 }) => {
   test.fixme(true, 'QA P7-03: no fix on main yet');

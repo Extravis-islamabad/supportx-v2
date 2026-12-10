@@ -36,7 +36,7 @@ async function call(
   return page.request.fetch(`${base}/api/v1${path}`, { method, data: body, headers });
 }
 
-test('QA P3-02: portal search finds a request by two of its words, in any order @smoke', async ({
+test('QA P3-02: portal search finds a request by two of its words, in any order', async ({
   browser,
 }) => {
   test.setTimeout(90_000);
