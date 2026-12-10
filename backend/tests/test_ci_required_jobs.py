@@ -361,7 +361,7 @@ DOCS_CASES: list[tuple[str, list[str] | None, list[str]]] = [
     (
         "decisions, lanes and the shared pages",
         ["docs/PROGRESS.md", "docs/decisions/D-201.md", "docs/lanes/c.md", "docs/LANES.md"],
-        [ENTRIES],
+        [ENTRIES, "tests/test_nuitka_pin.py"],  # a decision may move the Nuitka pin (D-215)
     ),
     (
         "generated and checked docs",
