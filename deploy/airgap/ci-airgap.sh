@@ -68,13 +68,15 @@ block() {
   # A pod's own traffic, before any filter chain: k3s inserts its own ACCEPT rules at the top of
   # FORWARD once it starts, above ours, so a pod reached example.com (airgap run 48442165547).
   # The raw table sees every packet first and k3s writes nothing there: from the pod network,
-  # only the cluster's ranges, this node and loopback are allowed. (No conntrack in raw, hence
-  # the node's own address: replies to its kubelet probes and API calls go back to it. That also
-  # lets a pod reach anything the node itself listens on: fine for this proof, never a firewall.)
-  local node_ip
-  node_ip=$(hostname -I | awk '{print $1}')
+  # only private addresses and loopback are allowed. That also lets a pod reach anything on the
+  # private network the node sits on: fine for this proof (it is about the internet), never a
+  # firewall.
   sudo iptables -t raw -N SX-AIRGAP-PODS 2>/dev/null || sudo iptables -t raw -F SX-AIRGAP-PODS
-  for allowed in "$POD_CIDR" "$SERVICE_CIDR" "$node_ip/32" 127.0.0.0/8; do
+  # Private ranges, not just the node's address: kubelet probes and API calls come from the
+  # node's real address (not always `hostname -I`'s first), and with no conntrack in raw the
+  # pods' replies to them must pass (run 48452632938: startup probes timed out). The proof is
+  # about the internet, so every private range stays open and every public one is dropped.
+  for allowed in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 127.0.0.0/8; do
     sudo iptables -t raw -A SX-AIRGAP-PODS -d "$allowed" -j RETURN
   done
   sudo iptables -t raw -A SX-AIRGAP-PODS -j DROP
