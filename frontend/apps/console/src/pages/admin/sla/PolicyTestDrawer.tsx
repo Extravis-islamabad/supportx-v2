@@ -30,6 +30,8 @@ export function PolicyTestDrawer({
   onClose: () => void;
 }) {
   const t = useLabel();
+  const { intlLocale } = useAppearance();
+  const { zone: myZone } = useDateTime();
   const test = useTestSlaPolicy(recordType);
   const problem = useFormProblem();
   const sites = useStructure('sites', open);
@@ -115,8 +117,12 @@ export function PolicyTestDrawer({
           </Flex>
         )}
         <Flex vertical gap={2}>
-          <Typography.Text type="secondary">{t('sla.test.start_now')}</Typography.Text>
-          <DateTimeField value={start} onChange={setStart} testId="sla-test-start" />
+          {/* The start is entered in the viewer's zone, said here; a separate note under the
+              field read as the zone of the due times below, which are the calendar's (QA P8-05). */}
+          <Typography.Text type="secondary" data-testid="sla-test-start-zone">
+            {t('sla.test.start_now', { zone: zoneName(myZone, intlLocale) })}
+          </Typography.Text>
+          <DateTimeField value={start} onChange={setStart} testId="sla-test-start" hideZone />
         </Flex>
         <Flex>
           <Button
