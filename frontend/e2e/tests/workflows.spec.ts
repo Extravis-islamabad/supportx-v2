@@ -142,9 +142,18 @@ test('REQ-WF-008, -028: a workflow built by keyboard, published, run on an incid
   try {
     await page.getByTestId('workflows-add').click();
     await page.getByTestId('workflow-name').fill(name);
+    // The id from the create's own answer, so the clean-up finds it even when opening it fails
+    // (a blocked move once left one "E2E keyboard …" behind per try, lane C).
+    const made = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/automation/workflows' &&
+        response.status() === 201,
+    );
     await page.getByRole('button', { name: 'Add workflow' }).last().click();
+    flow = ((await (await made).json()) as { id: string }).id;
     await expect(page.getByTestId('workflow-designer')).toBeVisible(LIVE);
-    flow = page.url().split('/').at(-1) ?? '';
+    expect(page.url()).toContain(flow);
     await expect(page.getByTestId('node-start')).toBeVisible(LIVE);
 
     // A note step from the palette's button (no drag), then its settings in Advanced.
