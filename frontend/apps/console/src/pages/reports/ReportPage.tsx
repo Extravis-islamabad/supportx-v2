@@ -89,6 +89,7 @@ import { useLeaveGuard } from '../admin/useLeaveGuard';
 import { AddToDashboardButton } from './addToDashboard';
 import { EmailButton, ScheduleButton } from './schedules';
 import { MatrixTable } from './matrix';
+import { gaugeSeries } from './gauge';
 import {
   drillable,
   percentOf,
@@ -1040,7 +1041,10 @@ export function Results({
     categories,
     series:
       chart === 'gauge'
-        ? [{ name: series[0]?.name ?? '', values: [result.totals[0] ?? null] }]
+        ? gaugeSeries(
+            result.totals,
+            measures[0] ? words.measure(result.entity, measures[0].code).name : '',
+          )
         : series,
     categoryColors: second ? undefined : result.rows.map((r) => priorityColour(r.keys[0])),
     format: (value) => words.value({ unit }, value),
