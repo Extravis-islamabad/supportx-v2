@@ -159,7 +159,7 @@ install_all() {
   # taking its log (runs 48492290897, 48534997714 failed there and left nothing to read).
   ( while sleep 30; do
       kubectl -n "$NS" logs -l app.kubernetes.io/component=temporal-namespace --tail=2 \
-        --prefix 2>/dev/null || true
+        --prefix 2>/dev/null | "$ROOT/deploy/scripts/ci-log-lines.sh" --redact || true
     done ) &
   local watch=$!
   local rc=0

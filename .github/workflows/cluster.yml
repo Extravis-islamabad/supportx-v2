@@ -352,29 +352,31 @@ jobs:
           # The workloads' own words (run 48492290897: Temporal never reported healthy, and its
           # namespace Job's pod was gone at the deadline, so nothing said why).
           for d in temporal sla-timers workflow-timers api; do
-            echo "== $d"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --tail=60 || true
-            echo "== $d (previous)"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --previous --tail=40 || true
+            echo "== $d"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
+            echo "== $d (previous)"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --previous --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
           done
-          kubectl -n supportx logs -l app.kubernetes.io/component=temporal-namespace --tail=60 || true
+          kubectl -n supportx logs -l app.kubernetes.io/component=temporal-namespace --tail=60 | deploy/scripts/ci-log-lines.sh --redact || true
+          # Every service log through ci-log-lines.sh (the repository, so its logs, is public):
+          # warnings and errors only, redacted; lines already picked by grep are redacted.
           # Lane B's two suspects for a Temporal that never reports SERVING: 512 history shards
           # acquired slowly on a busy node (CPU throttling), or a restarted server waiting out
           # dead ringpop members.
           echo "== temporal shards and membership"
           kubectl -n supportx logs deploy/supportx-temporal --all-containers --tail=-1 2>/dev/null |
-            grep -iE "shard|membership|ringpop|unknown" | tail -n 40 || true
+            grep -iE "shard|membership|ringpop|unknown" | tail -n 40 | deploy/scripts/ci-log-lines.sh --redact || true
           echo "== temporal restarts"
           kubectl -n supportx get pods -l app.kubernetes.io/component=temporal -o jsonpath='{range .items[*]}{.metadata.name}{" restarts="}{.status.containerStatuses[0].restartCount}{" last="}{.status.containerStatuses[0].lastState.terminated.reason}{"\n"}{end}' || true
           echo "== temporal cpu"
           kubectl -n supportx exec deploy/supportx-temporal -- cat /sys/fs/cgroup/cpu.stat 2>/dev/null || true
           kubectl -n supportx get deploy supportx-temporal -o jsonpath='{.spec.template.spec.containers[0].resources}{"\n"}' || true
           for c in clamd freshclam; do
-            echo "== clamav/$c"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --tail=40 || true
-            echo "== clamav/$c (previous)"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --previous --tail=40 || true
+            echo "== clamav/$c"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
+            echo "== clamav/$c (previous)"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --previous --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
           done
           # Run 48520143134: clamd loaded (SelfCheck OK) but never answered the readiness PING.
           # Its start (what it bound to), the pod's listening sockets (3310 is 0CEE), and the
           # probe's own ping, verbose, from inside the container.
-          echo "== clamav/clamd start"; kubectl -n supportx logs supportx-clamav-0 -c clamd | grep -viE "^.*Limits:|support enabled" | head -n 40 || true
+          echo "== clamav/clamd start"; kubectl -n supportx logs supportx-clamav-0 -c clamd | grep -viE "^.*Limits:|support enabled" | head -n 40 | deploy/scripts/ci-log-lines.sh --redact || true
           echo "== clamav listening"; kubectl -n supportx exec supportx-clamav-0 -c clamd -- sh -c 'grep -i ":0CEE" /proc/net/tcp /proc/net/tcp6; cat /etc/hosts' || true
           echo "== clamav ping"; kubectl -n supportx exec supportx-clamav-0 -c clamd -- sh -c 'for f in clamdscan clamd; do echo "-- $f.conf"; clamdscan --config-file=/etc/clamav-sx/$f.conf --ping 3:2 -v; echo "rc=$?"; done; od -c /etc/hosts | head -n 4' || true
 
