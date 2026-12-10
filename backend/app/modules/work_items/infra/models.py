@@ -648,6 +648,13 @@ class WorkItem(TenantEntity):
             "resolution_sla_state",
             postgresql_where=text("resolution_sla_state IN ('warning', 'breached')"),
         ),
+        # REQ-SLA-006 (0241, built concurrently).
+        Index(
+            "ix_work_items_tenant_update_sla_state",
+            "tenant_id",
+            "update_sla_state",
+            postgresql_where=text("update_sla_state IN ('warning', 'breached')"),
+        ),
         UniqueConstraint(
             "tenant_id", "type", "display_number", name="uq_work_items_tenant_type_number"
         ),
@@ -1012,6 +1019,12 @@ class WorkItem(TenantEntity):
     resolution_sla_state: Mapped[str | None] = mapped_column(String(20))
     first_response_breached: Mapped[bool] = mapped_column(Boolean, server_default="false")
     resolution_breached: Mapped[bool] = mapped_column(Boolean, server_default="false")
+    # REQ-SLA-006 (0241): the update cadence target's current window, and whether any window was
+    # ever missed; `last_public_update_at` is a staff member's last public reply or public note.
+    last_public_update_at: Mapped[datetime | None]
+    update_due_at: Mapped[datetime | None]
+    update_sla_state: Mapped[str | None] = mapped_column(String(20))
+    update_breached: Mapped[bool] = mapped_column(Boolean, server_default="false")
     # REQ-SLA-018 (0230): business time paused on the SLA (`paused_seconds` is calendar time).
     sla_paused_seconds: Mapped[int] = mapped_column(BigInteger, server_default="0")
     # REQ-SLA-021 (0229): the breach reason given, mirrored for reports (sla owns the list).

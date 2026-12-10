@@ -1,7 +1,18 @@
-import { useChangeDetails, useStagedSettings, type Change } from '@supportx/api-client';
+import { Select } from 'antd';
+import { useState } from 'react';
+
 import {
+  useAssignStaged,
+  useChangeDetails,
+  useIncidentAssignees,
+  useStagedSettings,
+  type Change,
+} from '@supportx/api-client';
+import {
+  FormProblem,
   PropertiesPanel,
   PropertyList,
+  useFormProblem,
   useAppearance,
   useLabel,
   type PropertyItem,
@@ -31,6 +42,7 @@ export function ChangeProperties({ change }: { change: Change }) {
           code,
         )
       : null;
+  const assignable = change.operations.find((o) => o.action === 'assign')?.allowed === true;
   const items: PropertyItem[] = [
     {
       key: 'status',
@@ -65,10 +77,13 @@ export function ChangeProperties({ change }: { change: Change }) {
     {
       key: 'owner',
       label: t('work_item_role.change_owner'),
-      content: change.technician_id
-        ? personName(change.people, change.technician_id, hidden)
-        : null,
-      filled: Boolean(change.technician_id),
+      // Set here (QA P5-05: the Roles tab sent people to this panel, which had no control).
+      content: assignable ? (
+        <OwnerPicker change={change} />
+      ) : change.technician_id ? (
+        personName(change.people, change.technician_id, hidden)
+      ) : null,
+      filled: assignable || Boolean(change.technician_id),
     },
     {
       key: 'requester',
@@ -88,5 +103,51 @@ export function ChangeProperties({ change }: { change: Change }) {
         },
       ]}
     />
+  );
+}
+
+/** The change owner: someone from the change's group, as its assign offers (REQ-CHG-034). */
+function OwnerPicker({ change }: { change: Change }) {
+  const t = useLabel();
+  const hidden = useHiddenPersonLabel();
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const people = useIncidentAssignees(change.group_id, search, open, 'changes');
+  const assign = useAssignStaged('changes');
+  const problem = useFormProblem();
+  const current = change.technician_id ?? undefined;
+  const options = new Map<string, string>();
+  if (current !== undefined) options.set(current, personName(change.people, current, hidden));
+  for (const p of people.data ?? []) options.set(p.id, p.display_name);
+  return (
+    <>
+      <Select
+        showSearch
+        allowClear
+        filterOption={false}
+        size="small"
+        style={{ minWidth: 200, maxWidth: '100%' }}
+        aria-label={t('work_item_role.change_owner')}
+        placeholder={t('staged.roles.nobody')}
+        value={current}
+        onOpenChange={setOpen}
+        onSearch={setSearch}
+        loading={people.isFetching}
+        options={[...options].map(([value, label]) => ({ value, label }))}
+        data-testid="change-owner"
+        onChange={(technician: string | undefined) => {
+          assign.mutate(
+            {
+              id: change.id,
+              version: change.version,
+              groupId: change.group_id,
+              technicianId: technician ?? null,
+            },
+            { onError: problem.show },
+          );
+        }}
+      />
+      <FormProblem problem={problem} />
+    </>
   );
 }

@@ -26,7 +26,7 @@ from app.modules.organization import existing_unit_ids, users_in_groups
 from app.modules.work_items.domain import change_boards as rules
 from app.modules.work_items.domain.change_risk import RiskLevel
 from app.modules.work_items.domain.templates import PickList
-from app.modules.work_items.domain.types import TYPES, WorkItemTypeCode
+from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
 from app.modules.work_items.events import ChangeBoardChanged
 from app.modules.work_items.infra.models import (
     ChangeBoard,
@@ -540,13 +540,21 @@ class Preview:
 
 
 async def preview(
-    session: AsyncSession, subject: Subject, record_id: uuid.UUID, stage: str | None
+    session: AsyncSession,
+    subject: Subject,
+    record_id: uuid.UUID,
+    stage: str | None,
+    *,
+    wtype: WorkItemType | None = None,
 ) -> Preview | None:
-    """Who approves the stage (the record's own by default) and who is left out, and why."""
+    """Who approves the stage (the record's own by default) and who is left out, and why.
+
+    A change's by default; any staged type's (a release's, QA P5-08) when named.
+    """
     # Imported here: stage approvals import this module for the boards.
     from app.modules.work_items.service import stage_approvals  # noqa: PLC0415 - see above
 
-    wtype = TYPES[WorkItemTypeCode.CHANGE]
+    wtype = wtype or TYPES[WorkItemTypeCode.CHANGE]
     record = await items.visible_record(session, subject, wtype, record_id)
     code = stage or record.stage
     settings = await stage_approvals.settings_of(session, wtype, record, code)

@@ -173,6 +173,12 @@ export function IncidentSla({
             </ToneTag>
           }
         >
+          {target.kind === 'update' && (
+            // REQ-SLA-006 AC2: what restarts it, so nobody expects a private note to count.
+            <Descriptions.Item label={t('incidents.sla.update_rule')}>
+              <span data-testid="inc-sla-update-rule">{t('incidents.sla.update_hint')}</span>
+            </Descriptions.Item>
+          )}
           {target.due_at !== null && (
             <Descriptions.Item label={t('incidents.sla.due')}>
               <span data-testid={`inc-sla-${target.kind}-due`}>{dates.format(target.due_at)}</span>
@@ -224,6 +230,7 @@ export function IncidentSla({
           )}
           {byHand &&
             panel.may_set_due_dates &&
+            target.kind !== 'update' && // REQ-SLA-006: a window has no due date set by hand
             ['running', 'paused', 'breached'].includes(target.state) && (
               <Descriptions.Item>
                 <Button
@@ -239,10 +246,10 @@ export function IncidentSla({
             )}
         </Descriptions>
       ))}
-      {editing !== null && (
+      {editing !== null && editing.kind !== 'update' && (
         <DueDateDialog
           item={item}
-          target={editing}
+          target={{ ...editing, kind: editing.kind }}
           onClose={() => {
             setEditing(null);
           }}
@@ -259,7 +266,7 @@ function DueDateDialog({
   onClose,
 }: {
   item: Incident;
-  target: IncidentSlaTarget;
+  target: IncidentSlaTarget & { kind: SlaTargetKind };
   onClose: () => void;
 }) {
   const t = useLabel();

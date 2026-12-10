@@ -224,15 +224,26 @@ export type ChangeBoard = components['schemas']['BoardOut'];
 export type ChangeBoardInput = components['schemas']['BoardIn'];
 export type ChangeBoardPatch = components['schemas']['BoardPatch'];
 
-/** Before a submit: who would approve the stage, who is left out and why (REQ-CHG-039). */
-export function useChangeApprovalPreview(id: string, stage: string | null, enabled: boolean) {
+/**
+ * Before a submit: who would approve the stage, who is left out and why (REQ-CHG-039). A
+ * release's too (QA P5-08: it moved into an approval nobody could give, with no warning).
+ */
+export function useChangeApprovalPreview(
+  id: string,
+  stage: string | null,
+  enabled: boolean,
+  path: 'changes' | 'releases' = 'changes',
+) {
   return useQuery({
-    queryKey: [...keys.part(id, 'approval-preview'), stage ?? ''],
+    queryKey: [path, 'detail', id, 'approval-preview', stage ?? ''],
     queryFn: () =>
       call(
-        api.GET('/api/v1/changes/{record_id}/approvals/preview', {
-          params: { path: { record_id: id }, query: { stage: stage ?? undefined } },
-        }),
+        api.GET(
+          `/api/v1/${path}/{record_id}/approvals/preview` as '/api/v1/changes/{record_id}/approvals/preview',
+          {
+            params: { path: { record_id: id }, query: { stage: stage ?? undefined } },
+          },
+        ),
       ),
     enabled: id !== '' && enabled,
   });
