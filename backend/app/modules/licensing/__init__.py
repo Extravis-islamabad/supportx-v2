@@ -52,6 +52,7 @@ from app.modules.licensing.infra.providers import (
     StaticProvider,
     SubscriptionProvider,
 )
+from app.modules.licensing.infra.stored_binding import StoredBinding
 from app.modules.licensing.service.activation import COMMANDS as ACTIVATION_COMMANDS
 from app.modules.licensing.service.activation import run_in_cluster as run_activation
 from app.modules.licensing.service.cache_consumer import CACHE_INVALIDATION
@@ -128,11 +129,15 @@ def build_provider(settings: "Settings", database: "Database | None") -> Entitle
                 allow_dev_core=is_dev_build() and settings.licence_allow_dev_core,
                 dev_public_key=settings.licence_dev_public_key,
             ),
-            # WP-013 S2b: the fingerprint, installation binding and clock check replace this.
+            # The binding is the licence worker's (WP-013 S2b-3): it decides, stores it, and
+            # every API process applies the stored decision (`binding` below).
             installation=NoInstallationCheck(),
             # §13.5 at run time: a release dated after maintenance_until is read-only. The date
             # is the image's build constant, never a setting an operator could override.
             release_date=_release_day(),
+            # The stored licence (it wins over the file) and the worker's decision, read at most
+            # every 30 s; without a database (a bare tool) the file alone, as before.
+            binding=StoredBinding(database) if database is not None else None,
         )
     return None if database is None else SubscriptionProvider(database)
 
