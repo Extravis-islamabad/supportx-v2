@@ -2,6 +2,7 @@
   "name": "@supportx/eslint-plugin",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "SupportX ESLint rules: no raw codes or hard-coded text in JSX (architecture.md §9.5, CLAUDE.md rule d).",
   "exports": {

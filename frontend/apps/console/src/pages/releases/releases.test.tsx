@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -8,6 +8,9 @@ import {
   fakeUser,
   problem,
 } from '@supportx/api-client/testing';
+
+import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
+import { scriptedRealtime } from '@supportx/realtime/testing';
 
 import { App } from '../../App';
 import { consoleApi, listCalls } from '../../test/api';
@@ -377,6 +380,48 @@ describe('console: releases', () => {
       to_status: 'build_completed',
       fields: { release_version: '4.2.0' },
     });
+  });
+
+  it('an open move dialog follows the refreshed panel, and closes when its move is gone', async () => {
+    // The changes.spec race (#844's smoke): the dialog must not keep the moves it opened with.
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    try {
+      window.history.pushState({}, '', `/releases/${REL_ID}`);
+      let current = panel;
+      api({ [`GET /api/v1/releases/${REL_ID}/stages`]: () => ({ body: current }) });
+      render(<App />);
+      fireEvent.click(await screen.findByTestId('release-more'));
+      fireEvent.click(await screen.findByTestId('move-build_completed'));
+      expect(await screen.findByTestId('move-field-release_version')).toBeTruthy();
+      await waitFor(() => {
+        expect(realtime.channels()).toContain(`t:${fakeSession().tenant.id}:wi:${REL_ID}`);
+      });
+      // The version was filled elsewhere: the refreshed panel no longer lists it as missing.
+      current = {
+        ...panel,
+        moves: panel.moves.map((m) =>
+          m.to_status === 'build_completed' ? { ...m, missing: [] } : m,
+        ),
+      };
+      act(() => {
+        realtime.publish(`:wi:${REL_ID}`, { type: 'refresh', ids: [] });
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('move-field-release_version')).toBeNull();
+      });
+      expect(screen.getByTestId('move-dialog')).toBeTruthy();
+      // Another move landed first: this move is no longer offered, so the dialog closes.
+      current = { ...panel, moves: panel.moves.filter((m) => m.to_status !== 'build_completed') };
+      act(() => {
+        realtime.publish(`:wi:${REL_ID}`, { type: 'refresh', ids: [] });
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('move-dialog')).toBeNull();
+      });
+    } finally {
+      setDefaultClientFactory(inertClientFactory);
+    }
   });
 
   it('asks for the resolution a resolving move needs, once, as the move itself (QA 2026-12-02)', async () => {
@@ -1214,6 +1259,38 @@ describe('console: releases by stage (WP-058b S5b)', () => {
     expect(await within(build).findByText('REL-1')).toBeTruthy();
     await moveTo('Testing');
     expect(await screen.findByTestId('move-dialog')).toBeTruthy();
+  });
+
+  it("REQ-REL-056: the board's move dialog follows the release's refreshed panel", async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    try {
+      window.history.pushState({}, '', '/releases/board');
+      const needing = {
+        ...toTesting,
+        missing: [{ field: 'release_version', code: 'required_to_leave_stage' }],
+      };
+      let current = { ...panel, moves: [needing] };
+      api({ [`GET /api/v1/releases/${REL_ID}/stages`]: () => ({ body: current }) });
+      render(<App />);
+      const build = await screen.findByTestId('release-board-column-build');
+      await within(build).findByText('REL-1');
+      await moveTo('Testing');
+      expect(await screen.findByTestId('move-field-release_version')).toBeTruthy();
+      await waitFor(() => {
+        expect(realtime.channels()).toContain(`t:${fakeSession().tenant.id}:wi:${REL_ID}`);
+      });
+      current = { ...panel, moves: [toTesting] };
+      act(() => {
+        realtime.publish(`:wi:${REL_ID}`, { type: 'refresh', ids: [] });
+      });
+      await waitFor(() => {
+        expect(screen.queryByTestId('move-field-release_version')).toBeNull();
+      });
+      expect(screen.getByTestId('move-dialog')).toBeTruthy();
+    } finally {
+      setDefaultClientFactory(inertClientFactory);
+    }
   });
 
   it('REQ-REL-056 AC1: a stage it cannot reach is refused in words and the card stays', async () => {

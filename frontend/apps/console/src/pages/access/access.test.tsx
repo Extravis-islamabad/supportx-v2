@@ -113,6 +113,26 @@ describe('a person: why they hold what they hold', () => {
     }
   });
 
+  it('a sign-in provider is named as its admin named it, never by its alias', async () => {
+    const base = explained();
+    person({
+      ...base,
+      grants: base.grants.map((g) => ({
+        ...g,
+        origins: g.origins.map((o) =>
+          o.idp_alias === null ? o : { ...o, idp_name: 'Contoso Entra ID' },
+        ),
+      })),
+    });
+    const { container } = shown(<PersonAccessExplained userId={PERSON} />);
+    const section = await screen.findByTestId('access-explained-grants');
+    within(section).getByRole('button').click();
+    expect(await screen.findByText('Sign-in: ', { exact: false })).toBeTruthy();
+    expect(container.textContent).toContain('Contoso Entra ID');
+    expect(container.textContent).not.toContain('Single sign-on');
+    expect(container.textContent).not.toContain('azure');
+  });
+
   it('a tenant admin reads as every permission, not an empty list', async () => {
     person(explained({ is_tenant_admin: true, grants: [], dropped: [] }));
     shown(<PersonAccessExplained userId={PERSON} />);

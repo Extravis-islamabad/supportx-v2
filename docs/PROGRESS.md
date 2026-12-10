@@ -1051,6 +1051,9 @@ New `automation` module (migration 0025); incidents register their rule fields (
   turns) and load balancing (weights 4/3/2/1, loads named); only Available members of the
   record's group; nobody available → stays in the queue with `automation.assignment.waiting` and
   a log entry. On create and on a move to the group.
+  - 2026-12-09 (D-204, the coordinator; #859): REQ-ASG-004 AC3's loads are shown to automation
+    admins only (`automation.manage` or the type's area right), like REQ-ASG-015's "who was
+    considered"; every other reader sees the method.
 - [x] Every automated change is a history line naming the rule, method and loads ("why" line in
   the record history); run log `GET /automation/runs` (30 days).
 - [x] A group, site, department or custom field a rule uses cannot be removed (REQ-RUL-029 AC3).
@@ -3673,6 +3676,18 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     from the same live data, mirrored in RTL, axe clean (e2e `lifecycle-map.spec.ts`).
   - Post-R1 (coordinator, 2026-12-08): editing moves on the diagram; the table stays the place
     to edit, and the keyboard and screen-reader path.
+- [~] **REQ-RUL-026 S1, configuration history and restore (#863; 2026-12-09; no migration).**
+  - Kinds: business rules, triggers, routing rules, notification rules and SLA policies.
+  - What it does: versions, a version against today in words, and restore (If-Match, a
+    confirmation listing what changes, audited `<kind>.restored`, through each kind's own save).
+  - The shared helper is `app/shared/history/config.py`; lane B reviewed it.
+  - Log: progress-log/2026-12-09-rul-026-config-history-lane-a.md.
+  - Post-R1 (REQ-RUL-026, the coordinator):
+    - workflow and life-cycle draft history, diff and restore into the draft;
+    - workflows, webhooks and connections join only after registering their secret paths;
+    - actions, targets and levels shown in words in the diff (R1 shows a count).
+  - Post-R1 (test setup owner): the whole admin vitest run times out in a few files, different ones
+    each run (likely load); each passes alone (coordinator, 2026-12-09).
 
 ### [x] WP-048b — Visual workflows: designer and durable runtime (lane C; ADR-043; sessions 1-5 built, #233, #374, #379)
 
