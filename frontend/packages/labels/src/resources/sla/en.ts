@@ -239,7 +239,7 @@ export const en = {
   'sla.test.run': 'Test',
   'sla.test.site': 'Site',
   'sla.test.start': 'Start',
-  'sla.test.start_now': 'Start (empty: now)',
+  'sla.test.start_now': 'Start, in your time, {{zone}} (empty: now)',
   'sla.test.title': 'Test which SLA would apply',
   'sla.test.your_time': 'Your time: {{at}}',
   'sla.week.add_period': 'Add period',

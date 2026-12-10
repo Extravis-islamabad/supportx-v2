@@ -238,7 +238,7 @@ export const ur: LabelResource = {
   'sla.test.run': 'جانچیں',
   'sla.test.site': 'مقام',
   'sla.test.start': 'آغاز',
-  'sla.test.start_now': 'آغاز (خالی: ابھی)',
+  'sla.test.start_now': 'آغاز، آپ کے وقت میں، {{zone}} (خالی: ابھی)',
   'sla.test.title': 'جانچیں کون سا SLA لاگو ہوگا',
   'sla.test.your_time': 'آپ کا وقت: {{at}}',
   'sla.week.add_period': 'دورانیہ شامل کریں',

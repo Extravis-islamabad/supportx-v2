@@ -47,7 +47,6 @@ test.describe('in Pakistan time', () => {
   test('QA P1-08: the SLA test shows its times in the zone it names, named in words', async ({
     page,
   }) => {
-    test.fixme(true, 'QA P1-08: no fix on main yet (re-checked as P8-05)');
     await signInAs(page, 'admin', '/admin/sla/policies');
     await page.getByTestId('sla-test-open').click();
     const drawer = page.getByTestId('sla-test-drawer');
