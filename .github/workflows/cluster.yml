@@ -346,6 +346,17 @@ jobs:
           kubectl get events -A --sort-by=.lastTimestamp | tail -n 80 || true
           sudo k3s ctr -n k8s.io images ls -q | sort | head -n 80 || true
           sudo iptables -S | grep SX-AIRGAP || true
+          # The workloads' own words (run 48492290897: Temporal never reported healthy, and its
+          # namespace Job's pod was gone at the deadline, so nothing said why).
+          for d in temporal sla-timers workflow-timers api; do
+            echo "== $d"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --tail=60 || true
+            echo "== $d (previous)"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --previous --tail=40 || true
+          done
+          kubectl -n supportx logs -l app.kubernetes.io/component=temporal-namespace --tail=60 || true
+          for c in clamd freshclam; do
+            echo "== clamav/$c"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --tail=40 || true
+            echo "== clamav/$c (previous)"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --previous --tail=40 || true
+          done
 
   ha-smoke:
     # WP-014b, ADR-038: the HA profile (values-ha.yaml with small requests, values-ha-ci.yaml) on a
