@@ -1,0 +1,255 @@
+"""The licence check (WP-013 S2b-3): lane C's conditions on the design (12-11), with fakes.
+
+The database definers are DB-tested (tests/db/test_licence_state.py); here the check's order and
+rules: one runner, anti-rollback against the seal before anything is honoured, transitions from
+the STORED decision, and the seal written only after the commit (the check never writes it).
+"""
+
+import hashlib
+import json
+import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+from app.modules.licensing.domain.licence_order import LicenceStamp
+from app.modules.licensing.infra import installation, licence_state
+from app.modules.licensing.infra.cluster import ClusterRead
+from app.modules.licensing.infra.installation import InstallationRecord
+from app.modules.licensing.infra.keystore import KeyRead, Seal, SealRead
+from app.modules.licensing.service import licence_check
+
+NOW = datetime(2027, 2, 1, 9, 0, tzinfo=UTC)
+ID = uuid.UUID("0b9c4f1e-7d2a-4c11-9e21-5a6b7c8d9e21")
+UID = "6f0c1d2e-3a4b-4c5d-8e9f-0a1b2c3d4e5f"
+SECRET = Ed25519PrivateKey.generate().private_bytes_raw()  # a fresh key per run: none committed
+PUBLIC = (
+    Ed25519PrivateKey.from_private_bytes(SECRET)
+    .public_key()
+    .public_bytes(Encoding.Raw, PublicFormat.Raw)
+)
+HASH = "h:" + "ab" * 32
+
+
+def _doc(licence_id: str, issued: str, supersedes: str | None = None) -> bytes:
+    body = {"licence_id": licence_id, "issued_at": issued}
+    if supersedes:
+        body["supersedes"] = supersedes
+    return json.dumps(body, sort_keys=True).encode()
+
+
+NEW_DOC = _doc("LIC-2027-00418", "2027-01-05")
+OLD_DOC = _doc("LIC-POC-2026-001", "2026-12-10")
+
+
+class FakeLicenceError(ValueError):
+    pass
+
+
+@dataclass
+class Status:
+    state: str = "active"
+    reasons: list[str] = field(default_factory=list)
+    grace_ends: int | None = None
+
+
+@dataclass
+class Licence:
+    payload: str
+    status: Status = field(default_factory=Status)
+
+    def evaluate(self, **_: Any) -> Status:  # noqa: ANN401 - the core's keyword arguments
+        return self.status
+
+
+@dataclass
+class FakeCore:
+    status: Status = field(default_factory=Status)
+    LicenceError: type[Exception] = FakeLicenceError
+
+    def verify(self, raw: bytes, *, dev_public_key: bytes | None = None) -> Licence:
+        del dev_public_key
+        return Licence(raw.decode(), self.status)
+
+    def cluster_fingerprint(self, salt: str, cluster_uid: str | None) -> dict[str, str | None]:
+        del salt
+        return {"cluster_uid": HASH if cluster_uid else None}
+
+    def check_clock(self, *_: Any, **__: Any) -> tuple[str, int | None]:  # noqa: ANN401 - stub
+        return ("ok", None)
+
+    def seal_last_seen(self, secret: bytes, unix: int) -> str:
+        del secret
+        return f"lastseen.v1.{unix}.c2ln"
+
+
+@dataclass
+class FakeStore:
+    seal: Seal | None = None
+    seal_error: str | None = None
+    key: bytes | None = SECRET
+
+    async def read_key(self) -> KeyRead:
+        return KeyRead(self.key, None) if self.key else KeyRead(None, "missing")
+
+    async def read_seal(self) -> SealRead:
+        if self.seal_error:
+            return SealRead(None, self.seal_error)  # type: ignore[arg-type]  # a ReadError code
+        return SealRead(self.seal or Seal(None, None), None)
+
+
+@pytest.fixture
+def db(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """The installation, the licence state and the audit chain, in memory."""
+    state: dict[str, Any] = {
+        "record": InstallationRecord(ID, PUBLIC, None, None, HASH),
+        "stored": licence_state.LicenceState(document=NEW_DOC),
+        "audit": [],
+        "locked": True,
+    }
+
+    async def read_record(_s: object) -> InstallationRecord | None:
+        found: InstallationRecord | None = state["record"]
+        return found
+
+    async def write_record(_s: object, value: InstallationRecord) -> None:
+        state["record"] = value
+
+    async def read_state(_s: object) -> licence_state.LicenceState | None:
+        found: licence_state.LicenceState = state["stored"]
+        return found
+
+    async def put_decision(_s: object, value: str, reasons: Any) -> None:  # noqa: ANN401 - codes
+        from dataclasses import replace  # noqa: PLC0415 - the fixture's own helper
+
+        state["stored"] = replace(state["stored"], last_state=value, last_reasons=tuple(reasons))
+
+    async def append(_s: object, code: str, details: Any) -> int:  # noqa: ANN401 - jsonb
+        state["audit"].append((code, dict(details)))
+        return len(state["audit"])
+
+    async def locked(_s: object) -> bool:
+        return bool(state["locked"])
+
+    monkeypatch.setattr(installation, "read", read_record)
+    monkeypatch.setattr(installation, "record", write_record)
+    monkeypatch.setattr(licence_state, "read", read_state)
+    monkeypatch.setattr(licence_state, "put_decision", put_decision)
+    monkeypatch.setattr(licence_check, "append_licensing", append)
+    monkeypatch.setattr(licence_check, "_locked", locked)
+    return state
+
+
+def _ports(store: FakeStore | None = None, core: FakeCore | None = None) -> licence_check.Ports:
+    async def cluster() -> ClusterRead:
+        return ClusterRead(UID, None)
+
+    return licence_check.Ports(
+        store=store or FakeStore(),
+        read_cluster=cluster,
+        core=core or FakeCore(),
+        file_document=lambda: None,
+    )
+
+
+async def _check(ports: licence_check.Ports) -> licence_check.Outcome | None:
+    return await licence_check.check(None, ports, now=NOW)  # type: ignore[arg-type]  # faked
+
+
+async def test_another_runner_holding_the_lock_means_nothing_is_done(db: dict[str, Any]) -> None:
+    """Condition 3: one runner; the second skips, writing nothing."""
+    db["locked"] = False
+    assert await _check(_ports()) is None
+    assert db["audit"] == []
+    assert db["stored"].last_state is None
+
+
+async def test_an_active_licence_returns_the_seal_to_write_after_the_commit(
+    db: dict[str, Any],
+) -> None:
+    """Condition 1: the check returns the seal; it never writes it (the caller does, after)."""
+    outcome = await _check(_ports())
+    assert outcome is not None
+    assert (outcome.decision.state.value, outcome.decision.reasons) == ("active", ())
+    stamp = LicenceStamp.parse(outcome.seal.stamp or "")
+    assert stamp is not None
+    assert (stamp.licence_id, stamp.sha256) == (
+        "LIC-2027-00418",
+        hashlib.sha256(NEW_DOC).hexdigest(),
+    )
+    assert outcome.seal.last_seen == f"lastseen.v1.{int(NOW.timestamp())}.c2ln"
+    assert db["stored"].last_state == "active"  # the decision went to the database
+    assert not hasattr(FakeStore, "write_seal")  # the check had no way to write the seal
+
+
+async def test_an_older_document_in_the_database_is_rolled_back_whoever_wrote_it(
+    db: dict[str, Any],
+) -> None:
+    """Condition 2: the seal's stamp is newer: the document is never honoured; read-only."""
+    newer = LicenceStamp.parse(f"2027-01-05|LIC-2027-00418|{hashlib.sha256(NEW_DOC).hexdigest()}")
+    assert newer is not None
+    db["stored"] = licence_state.LicenceState(document=OLD_DOC)  # put straight via the definer
+    outcome = await _check(_ports(FakeStore(seal=Seal(None, None, newer.text()))))
+    assert outcome is not None
+    assert outcome.decision.state.value == "read_only"
+    assert "licence_rolled_back" in outcome.decision.reasons
+    assert outcome.seal.stamp is None  # the seal keeps the newer stamp: never moved back
+
+
+@pytest.mark.usefixtures("db")
+async def test_a_seal_left_behind_by_a_crash_recovers_on_the_next_check() -> None:
+    """Condition 1: the seal write failed after the commit; the seal is OLDER, never read-only."""
+    first = await _check(_ports())
+    assert first is not None
+    # The seal Secret never got `first.seal`: it still holds an older stamp, or none at all.
+    older = LicenceStamp.parse(f"2026-12-10|LIC-POC-2026-001|{hashlib.sha256(OLD_DOC).hexdigest()}")
+    assert older is not None
+    for seal in (Seal(None, None), Seal(None, None, older.text())):
+        again = await _check(_ports(FakeStore(seal=seal)))
+        assert again is not None
+        assert again.decision.state.value == "active"  # never a false rollback
+        assert again.seal.stamp == first.seal.stamp  # the next write puts it right
+
+
+async def test_a_restart_never_announces_a_still_true_reason_again(db: dict[str, Any]) -> None:
+    """Lane C's note 1 on #882: `previous` is the STORED decision."""
+    stranger = Ed25519PrivateKey.generate().private_bytes_raw()  # not the recorded key
+    first = await _check(_ports(FakeStore(key=stranger)))
+    assert first is not None
+    assert first.decision.reasons == ("key_mismatch",)
+    assert [t.code for t in first.transitions] == ["licensing.key_mismatch"]
+    assert first.announce
+    # A new worker process: nothing in memory, only what the database holds.
+    second = await _check(_ports(FakeStore(key=stranger)))
+    assert second is not None
+    assert second.transitions == []
+    assert not second.announce
+    assert [code for code, _ in db["audit"]] == ["licensing.key_mismatch"]  # one entry, ever
+
+
+@pytest.mark.usefixtures("db")
+async def test_a_refused_licence_is_read_only_never_a_lock_out() -> None:
+    class Refusing(FakeCore):
+        def verify(self, raw: bytes, *, dev_public_key: bytes | None = None) -> Licence:
+            del raw, dev_public_key
+            code = "signature_invalid"  # the core's stable refusal code
+            raise FakeLicenceError(code)
+
+    outcome = await _check(_ports(core=Refusing()))
+    assert outcome is not None
+    assert (outcome.decision.state.value, outcome.decision.reasons) == (
+        "read_only",
+        ("signature_invalid",),
+    )
+    assert outcome.decision.writable is False  # D-212: read-only, the install still runs
+
+
+async def test_the_announcement_id_is_derived_from_the_decision() -> None:
+    tenant = uuid.uuid4()
+    first = licence_check.decided_event_id(NOW, tenant)
+    assert first == licence_check.decided_event_id(NOW, tenant)  # a re-send is the same event
+    assert first != licence_check.decided_event_id(NOW, uuid.uuid4())
