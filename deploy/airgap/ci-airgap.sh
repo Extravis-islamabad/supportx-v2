@@ -255,7 +255,9 @@ prove() {
   # own API server, and the probe runs as root, the user the host's block holds (the runner's own
   # agent must keep its connection; run 48549144040's host probe checked the Service VIP instead).
   local probe_pod='if ! nc -z -w 5 10.43.0.1 443; then echo NO-NETWORK; elif nc -z -w 5 1.1.1.1 443; then echo REACHED; else echo BLOCKED; fi'
-  local probe_host='if ! nc -z -w 5 127.0.0.1 6443; then echo NO-NETWORK; elif nc -z -w 5 1.1.1.1 443; then echo REACHED; else echo BLOCKED; fi'
+  # Root, checked in its own words (lane B): run as anyone else, the root-only block would not
+  # apply and the verdict would mean nothing, so a policy that changed the user must fail it.
+  local probe_host='if [ "$(id -u)" != 0 ]; then echo NOT-ROOT; elif ! nc -z -w 5 127.0.0.1 6443; then echo NO-NETWORK; elif nc -z -w 5 1.1.1.1 443; then echo REACHED; else echo BLOCKED; fi'
   for how in pod host; do
     local overrides='{}' probe="$probe_pod"
     if [ "$how" = host ]; then
@@ -268,11 +270,12 @@ prove() {
     # A whole line, never a substring (lane B): the probe's own text contains BLOCKED, so an
     # error that echoed the command must not pass. Its last verdict line decides.
     local verdict
-    verdict=$(printf '%s\n' "$said" | grep -xE 'BLOCKED|REACHED|NO-NETWORK' | tail -n 1 || true)
+    verdict=$(printf '%s\n' "$said" | grep -xE 'BLOCKED|REACHED|NO-NETWORK|NOT-ROOT' | tail -n 1 || true)
     case $verdict in
       BLOCKED) echo "egress from a $how: refused, as it must be" ;;
       NO-NETWORK) echo "air-gap: the $how probe has no network, so it proves nothing: $said" >&2; failed=1 ;;
       REACHED) echo "air-gap: a $how reached the internet (1.1.1.1:443)" >&2; failed=1 ;;
+      NOT-ROOT) echo "air-gap: the $how probe did not run as root, so the host block was not tested" >&2; failed=1 ;;
       *) echo "air-gap: the $how probe did not run: $said" >&2; failed=1 ;;
     esac
   done
