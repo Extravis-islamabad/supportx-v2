@@ -29,7 +29,7 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, TypeVar
 
 import asyncpg
 from fastapi import Depends, Request
@@ -205,7 +205,10 @@ def _failure_code(error: BaseException) -> str:
     return type(error).__name__
 
 
-async def wait_for_database[T](
+T = TypeVar("T")
+
+
+async def wait_for_database(
     step: Callable[[], Awaitable[T]],
     *,
     what: str,
