@@ -357,6 +357,12 @@ jobs:
             echo "== clamav/$c"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --tail=40 || true
             echo "== clamav/$c (previous)"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --previous --tail=40 || true
           done
+          # Run 48520143134: clamd loaded (SelfCheck OK) but never answered the readiness PING.
+          # Its start (what it bound to), the pod's listening sockets (3310 is 0CEE), and the
+          # probe's own ping, verbose, from inside the container.
+          echo "== clamav/clamd start"; kubectl -n supportx logs supportx-clamav-0 -c clamd | grep -viE "^.*Limits:|support enabled" | head -n 40 || true
+          echo "== clamav listening"; kubectl -n supportx exec supportx-clamav-0 -c clamd -- sh -c 'grep -i ":0CEE" /proc/net/tcp /proc/net/tcp6; cat /etc/hosts' || true
+          echo "== clamav ping"; kubectl -n supportx exec supportx-clamav-0 -c clamd -- sh -c 'clamdscan --config-file=/etc/clamav-sx/clamd.conf --ping 3:2 -v; echo "rc=$?"; cat /etc/clamav-sx/clamd.conf' || true
 
   ha-smoke:
     # WP-014b, ADR-038: the HA profile (values-ha.yaml with small requests, values-ha-ci.yaml) on a
