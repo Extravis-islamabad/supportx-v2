@@ -35,11 +35,6 @@ interface EditSurfaceProps {
   testId?: string;
 }
 
-function NavigationGuard({ dirty }: { dirty: boolean }) {
-  useReportUnsaved(dirty);
-  return null;
-}
-
 /**
  * Whether anything was entered since this surface opened (QA P1-03, by default for every user):
  * a field of any form inside changed, or a native input or change event inside. Cleared on open.
@@ -160,8 +155,17 @@ export function EditDrawer({
 }: EditSurfaceProps) {
   const phone = Grid.useBreakpoint().sm === false;
   const [touched, touch] = useTouched(open);
-  const unsaved = touched || dirty === true;
+  const unsaved = open && (touched || dirty === true);
   const cancel = useGuardedCancel(unsaved, footer.onCancel);
+  const guard = useReportUnsaved(unsaved, footer.saving === true);
+  const ok = () => {
+    guard.submitted(); // the save's own move (create, then open it) is never asked about
+    footer.onOk();
+  };
+  const input = () => {
+    guard.edited();
+    touch();
+  };
   return (
     <Drawer
       open={open}
@@ -170,11 +174,10 @@ export function EditDrawer({
       width={phone ? '100%' : wide ? 960 : 640}
       onClose={cancel}
       destroyOnHidden
-      footer={<Footer {...footer} onCancel={cancel} />}
+      footer={<Footer {...footer} onCancel={cancel} onOk={ok} />}
       data-testid={testId}
     >
-      {open && <NavigationGuard dirty={unsaved} />}
-      <Watched onChange={touch}>{children}</Watched>
+      <Watched onChange={input}>{children}</Watched>
     </Drawer>
   );
 }
@@ -189,8 +192,17 @@ export function EditDialog({
   ...footer
 }: Omit<EditSurfaceProps, 'extra' | 'wide'>) {
   const [touched, touch] = useTouched(open);
-  const unsaved = touched || dirty === true;
+  const unsaved = open && (touched || dirty === true);
   const cancel = useGuardedCancel(unsaved, footer.onCancel);
+  const guard = useReportUnsaved(unsaved, footer.saving === true);
+  const ok = () => {
+    guard.submitted(); // the save's own move (create, then open it) is never asked about
+    footer.onOk();
+  };
+  const input = () => {
+    guard.edited();
+    touch();
+  };
   return (
     <Modal
       open={open}
@@ -198,11 +210,10 @@ export function EditDialog({
       width={520}
       onCancel={cancel}
       destroyOnHidden
-      footer={<Footer {...footer} onCancel={cancel} />}
+      footer={<Footer {...footer} onCancel={cancel} onOk={ok} />}
       data-testid={testId}
     >
-      {open && <NavigationGuard dirty={unsaved} />}
-      <Watched onChange={touch}>{children}</Watched>
+      <Watched onChange={input}>{children}</Watched>
     </Modal>
   );
 }
