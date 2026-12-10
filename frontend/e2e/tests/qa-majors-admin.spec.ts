@@ -103,17 +103,21 @@ test('QA P1-06: "Confirm it is you" opens on top of the erase drawer, usable; ca
   // the drawer's mask.
   const cancel = page.getByTestId('reauth-cancel');
   await expect(page.getByTestId('reauth-ask')).toBeVisible(LIVE);
+  // Measured and hit-tested together, again until they agree: the dialog zooms in, so a box
+  // read once mid-animation misses the button (CI run 48531157243). A dialog really under the
+  // drawer still fails, as the hit is then the drawer at every moment.
   for (const button of [cancel, page.getByTestId('reauth-confirm')]) {
-    const box = await button.boundingBox();
-    expect(box).not.toBeNull();
-    const onTop = await button.evaluate(
-      (element, at) => {
-        const hit = document.elementFromPoint(at.x, at.y);
-        return hit !== null && element.contains(hit);
-      },
-      { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 },
-    );
-    expect(onTop, 'the confirmation sits above the drawer').toBe(true);
+    await expect
+      .poll(
+        () =>
+          button.evaluate((element) => {
+            const box = element.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return hit !== null && element.contains(hit);
+          }),
+        { message: 'the confirmation sits above the drawer', ...LIVE },
+      )
+      .toBe(true);
   }
 
   // Usable: Cancel closes it (never "Sign in again", never a submitted erasure).
