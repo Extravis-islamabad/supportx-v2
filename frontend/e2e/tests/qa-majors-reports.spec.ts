@@ -25,14 +25,16 @@ interface RunResult {
 async function choose(page: Page, testId: string, text: string): Promise<void> {
   const select = page.getByTestId(testId);
   await select.click();
-  // This select's own list, by the id its combobox names (aria-controls): another select's list
+  // This select's own dropdown, picked by the id its combobox names (aria-controls); another's
   // (the first grouping's also offers "Priority") must never answer for it (#889's second run).
   const listId = await select.getByRole('combobox').getAttribute('aria-controls');
   if (listId === null) throw new Error(`${testId} names no list`);
   const list = page
     .locator('.ant-select-dropdown')
     .filter({ has: page.locator(`[id="${listId}"]`) });
-  const option = list.getByText(text, { exact: true }).first();
+  // The visible row antd draws (its title is the label), never the hidden accessibility listbox
+  // the id points to, whose zero-size options hold only the active row and its neighbours (lane C).
+  const option = list.locator(`.ant-select-item-option[title="${text}"]`).first();
   await expect(list).toBeVisible(LIVE);
   for (let step = 0; step < 30 && (await option.count()) === 0; step += 1) {
     await list.locator('.rc-virtual-list-holder').evaluate((holder) => {
