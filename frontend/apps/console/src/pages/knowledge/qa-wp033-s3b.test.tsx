@@ -240,6 +240,38 @@ describe('Approval inbox (D-120)', () => {
     ).not.toBeNull();
   });
 
+  it('QA 12-09 P6-04: each language version waiting is its own row, previewed in its language', async () => {
+    const both = fakeKbArticle({
+      published: {},
+      drafts: {
+        en: REVIEW,
+        ar: {
+          ...REVIEW,
+          language: 'ar',
+          title: 'إعادة تعيين الرمز',
+          body_html: '<p>افتح البوابة.</p>',
+        },
+      },
+      can_approve: true,
+    });
+    window.history.pushState({}, '', '/knowledge/approvals');
+    api({
+      'GET /api/v1/knowledge/articles': {
+        body: [row(both, REVIEW.title), { ...row(both, 'إعادة تعيين الرمز'), language: 'ar' }],
+      },
+      [`GET /api/v1/knowledge/articles/${both.id}`]: { body: both },
+    });
+    render(<App />);
+    const queue = await screen.findByTestId('kb-inbox-queue');
+    await within(queue).findByTestId('kb-inbox-item-KB-1');
+    expect(within(queue).getByTestId('kb-inbox-item-KB-1-ar')).toBeDefined();
+    expect(queue.textContent).toContain('2'); // "Waiting for you (2)"
+    const preview = await openItem('KB-1-ar');
+    expect(
+      within(preview).getByTestId('kb-inbox-review-body').closest('[dir="rtl"]'),
+    ).not.toBeNull();
+  });
+
   it('a technician who may not approve gets "no access", not an empty inbox', async () => {
     window.history.pushState({}, '', '/knowledge/approvals');
     api(inbox([]), fakeSession());

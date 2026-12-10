@@ -91,6 +91,7 @@ const COMMON: Record<string, FakeRoute> = {
     ],
   },
   'GET /api/v1/knowledge/articles': { body: [ROW] },
+  'GET /api/v1/knowledge/suggestions': { body: [ROW] },
   [RECORD_ARTICLES]: { body: { items: [], restricted: 0 } },
 };
 
@@ -140,6 +141,31 @@ describe('Knowledge in the reply editor (REQ-KB-063)', () => {
   beforeEach(() => {
     window.history.pushState({}, '', `/incidents/${ITEM.id}`);
     localStorage.clear();
+  });
+
+  it('QA 12-09 P6-07: opened with the subject, it suggests by any word; typing searches', async () => {
+    const fake = api({});
+    await openComposer('reply');
+    const open = await waitFor(() => {
+      const found = screen
+        .queryAllByTestId('kb-picker-open')
+        .filter((button) => button.closest('[data-testid="kb-card"]') === null)
+        .at(-1);
+      if (found === undefined) throw new Error('no picker in the editor yet');
+      return found;
+    });
+    fireEvent.click(open);
+    await waitFor(() => {
+      expect(fake.find('GET', '/api/v1/knowledge/suggestions')).not.toHaveLength(0);
+    });
+    const asked = new URL(String(fake.find('GET', '/api/v1/knowledge/suggestions')[0]?.url));
+    expect(asked.searchParams.get('text')).toBe(ITEM.subject);
+    // The whole subject is never sent as one all-words search.
+    const searches = fake
+      .find('GET', '/api/v1/knowledge/articles')
+      .map((call) => new URL(String(call.url)).searchParams.get('search'));
+    expect(searches).not.toContain(ITEM.subject);
+    expect(await screen.findByTestId('kb-picker-link-KB-1')).toBeDefined();
   });
 
   it('warns before a public insert when the server says the requester cannot read it', async () => {

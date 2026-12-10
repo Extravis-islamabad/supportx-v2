@@ -205,9 +205,12 @@ describe('One announcement', () => {
       },
     });
     render(<App />);
-    expect(
-      await screen.findByText('This announcement does not exist or is not available to you.'),
-    ).toBeDefined();
+    const text = 'This announcement does not exist or is not available to you.';
+    expect(await screen.findByText(text)).toBeDefined();
+    // Said once, by the page: no toast as well (QA 12-09 P6-02: after moving it to the trash,
+    // the page's refetch answered 404 and a warning toast followed the success message).
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getAllByText(text)).toHaveLength(1);
   });
 });
 

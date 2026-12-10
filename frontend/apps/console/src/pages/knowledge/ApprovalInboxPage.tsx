@@ -17,6 +17,7 @@ import {
   RichTextView,
   useAccess,
   useAppearance,
+  useDateTime,
   useLabel,
 } from '@supportx/ui';
 
@@ -34,7 +35,8 @@ const dirOf = (language: string) => (language === 'ar' ? 'rtl' : 'ltr');
  */
 export function ApprovalInboxPage() {
   const t = useLabel();
-  const { locale, intlLocale } = useAppearance();
+  const { locale } = useAppearance();
+  const dt = useDateTime(); // the person's date format (QA 12-09 P6-06)
   const { can } = useAccess();
   const allowed = can('knowledge.approve');
   const language = articleLanguage(locale);
@@ -46,24 +48,36 @@ export function ApprovalInboxPage() {
   // Articles this screen decided: when one leaves the queue it was us, not someone else.
   const [mine, setMine] = useState<ReadonlySet<string>>(new Set());
   const rows = useMemo(() => list.data ?? [], [list.data]);
+  // One row per language version waiting (QA 12-09 P6-04): a row is its article and language.
   const chosen = params.get('article') ?? (wide ? rows[0]?.id : undefined);
+  const chosenLanguage =
+    params.get('lang') ??
+    rows.find((r) => r.id === chosen)?.language ??
+    (wide ? rows[0]?.language : undefined);
+  const keyOf = (r: { id: string; language: string }) => `${r.id}:${r.language}`;
+  const chosenKey = chosen === undefined ? undefined : `${chosen}:${chosenLanguage ?? language}`;
 
   if (!allowed) return <NoAccess titleKey="knowledge.inbox.title" />;
 
-  const choose = (id: string | undefined) => {
+  const choose = (item: { id: string; language: string } | undefined) => {
     const next = new URLSearchParams(params);
-    if (id === undefined) next.delete('article');
-    else next.set('article', id);
+    if (item === undefined) {
+      next.delete('article');
+      next.delete('lang');
+    } else {
+      next.set('article', item.id);
+      next.set('lang', item.language);
+    }
     setParams(next, { replace: true });
   };
-  const decided = (id: string) => {
-    setMine(new Set(mine).add(id));
-    const after = rows.filter((row) => row.id !== id);
-    choose(wide ? after[0]?.id : undefined);
+  const decided = (key: string) => {
+    setMine(new Set(mine).add(key));
+    const after = rows.filter((r) => keyOf(r) !== key);
+    choose(wide ? after[0] : undefined);
   };
   const gone =
-    chosen !== undefined && list.data !== undefined && !rows.some((r) => r.id === chosen);
-  const row = rows.find((r) => r.id === chosen);
+    chosenKey !== undefined && list.data !== undefined && !rows.some((r) => keyOf(r) === chosenKey);
+  const row = rows.find((r) => keyOf(r) === chosenKey);
   const preview =
     chosen === undefined ? null : gone ? (
       <Alert
@@ -71,7 +85,7 @@ export function ApprovalInboxPage() {
         showIcon
         role="status"
         message={
-          mine.has(chosen)
+          mine.has(chosenKey)
             ? t('knowledge.inbox.decided_by_you')
             : t('knowledge.inbox.decided_elsewhere')
         }
@@ -80,7 +94,7 @@ export function ApprovalInboxPage() {
             <Button
               size="small"
               onClick={() => {
-                choose(rows[0]?.id);
+                choose(rows[0]);
               }}
               data-testid="kb-inbox-next"
             >
@@ -93,9 +107,9 @@ export function ApprovalInboxPage() {
     ) : (
       <Preview
         id={chosen}
-        language={(row?.language ?? language) as KbLanguage}
+        language={(row?.language ?? chosenLanguage ?? language) as KbLanguage}
         onDecided={() => {
-          decided(chosen);
+          if (chosenKey !== undefined) decided(chosenKey);
         }}
       />
     );
@@ -119,24 +133,31 @@ export function ApprovalInboxPage() {
             locale={{ emptyText: <Empty description={t('knowledge.inbox.empty')} /> }}
             renderItem={(item) => (
               <List.Item
-                key={item.id}
+                key={keyOf(item)}
                 onClick={() => {
-                  choose(item.id);
+                  choose(item);
                 }}
                 style={{
                   cursor: 'pointer',
                   paddingInline: 8,
-                  background: item.id === chosen ? 'var(--ant-control-item-bg-active)' : undefined,
+                  background:
+                    keyOf(item) === chosenKey ? 'var(--ant-control-item-bg-active)' : undefined,
                 }}
-                aria-current={item.id === chosen ? 'true' : undefined}
-                data-testid={`kb-inbox-item-${item.display_id}`}
+                aria-current={keyOf(item) === chosenKey ? 'true' : undefined}
+                // One row per article keeps its plain ID; a second language version of the same
+                // article adds its code (QA 12-09 P6-04).
+                data-testid={
+                  item.language !== language && rows.some((r) => r.id === item.id && r !== item)
+                    ? `kb-inbox-item-${item.display_id}-${item.language}`
+                    : `kb-inbox-item-${item.display_id}`
+                }
               >
                 <Flex vertical gap={2} style={{ minWidth: 0, width: '100%' }}>
                   <Typography.Link
                     ellipsis
                     dir="auto"
                     onClick={() => {
-                      choose(item.id);
+                      choose(item);
                     }}
                     lang={item.language}
                   >
@@ -155,12 +176,7 @@ export function ApprovalInboxPage() {
                   )}
                   <Space size={4}>
                     <Tag>{t(`knowledge.language.${item.language}`)}</Tag>
-                    <Typography.Text type="secondary">
-                      {new Intl.DateTimeFormat(intlLocale, {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).format(new Date(item.updated_at))}
-                    </Typography.Text>
+                    <Typography.Text type="secondary">{dt.format(item.updated_at)}</Typography.Text>
                   </Space>
                 </Flex>
               </List.Item>
