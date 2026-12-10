@@ -63,6 +63,8 @@ from app.modules.licensing.service.entitlements import (
     uninstall,
 )
 from app.modules.licensing.service.gate import EntitlementRateLimits, RouteGate
+from app.modules.licensing.service.licence_check import EVERY_SECONDS as LICENCE_CHECK_EVERY_SECONDS
+from app.modules.licensing.service.licence_check import run_in_cluster as run_licence_check
 from app.modules.licensing.service.ports import EntitlementProvider
 from app.modules.licensing.service.realtime import ROUTES as REALTIME_ROUTES
 from app.modules.licensing.service.subscriptions import (
@@ -401,6 +403,7 @@ module = ModuleSpec(
 
 __all__ = [
     "ACTIVATION_COMMANDS",
+    "LICENCE_CHECK_EVERY_SECONDS",
     "ActivationError",
     "Edition",
     "Entitlement",
@@ -428,6 +431,7 @@ __all__ = [
     "require_writable",
     "reserve_capacity",
     "run_activation",
+    "run_licence_check",
     "start_service",
     "start_worker_service",
     "summary",

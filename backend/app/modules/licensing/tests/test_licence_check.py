@@ -92,6 +92,15 @@ class FakeStore:
     seal: Seal | None = None
     seal_error: str | None = None
     key: bytes | None = SECRET
+    written: list[Seal] = field(default_factory=list)
+    write_error: str | None = None
+    log: list[str] | None = None  # shared with the run_once test: the order of steps
+
+    async def write_seal(self, seal: Seal) -> Any:  # noqa: ANN401 - a ReadError code or None
+        self.written.append(seal)
+        if self.log is not None:
+            self.log.append("seal")
+        return self.write_error
 
     async def read_key(self) -> KeyRead:
         return KeyRead(self.key, None) if self.key else KeyRead(None, "missing")
@@ -172,8 +181,10 @@ async def test_an_active_licence_returns_the_seal_to_write_after_the_commit(
     db: dict[str, Any],
 ) -> None:
     """Condition 1: the check returns the seal; it never writes it (the caller does, after)."""
-    outcome = await _check(_ports())
+    store = FakeStore()
+    outcome = await _check(_ports(store))
     assert outcome is not None
+    assert store.written == []  # the check itself never writes the seal
     assert (outcome.decision.state.value, outcome.decision.reasons) == ("active", ())
     stamp = LicenceStamp.parse(outcome.seal.stamp or "")
     assert stamp is not None
@@ -183,7 +194,6 @@ async def test_an_active_licence_returns_the_seal_to_write_after_the_commit(
     )
     assert outcome.seal.last_seen == f"lastseen.v1.{int(NOW.timestamp())}.c2ln"
     assert db["stored"].last_state == "active"  # the decision went to the database
-    assert not hasattr(FakeStore, "write_seal")  # the check had no way to write the seal
 
 
 async def test_an_older_document_in_the_database_is_rolled_back_whoever_wrote_it(
@@ -253,3 +263,59 @@ async def test_the_announcement_id_is_derived_from_the_decision() -> None:
     first = licence_check.decided_event_id(NOW, tenant)
     assert first == licence_check.decided_event_id(NOW, tenant)  # a re-send is the same event
     assert first != licence_check.decided_event_id(NOW, uuid.uuid4())
+
+
+class FakeDatabase:
+    """platform_session as a context manager, noting its commit in the shared step log."""
+
+    def __init__(self, log: list[str]) -> None:
+        self.log = log
+
+    def platform_session(self) -> Any:  # noqa: ANN401 - an async context manager
+        log = self.log
+
+        class Session:
+            async def __aenter__(self) -> None:
+                return None
+
+            async def __aexit__(self, *exc: object) -> None:
+                log.append("commit")
+
+        return Session()
+
+
+@pytest.mark.parametrize("write_error", [None, "timeout"])
+async def test_run_once_commits_then_writes_the_seal_then_tells_the_tenants(
+    db: dict[str, Any], monkeypatch: pytest.MonkeyPatch, write_error: str | None
+) -> None:
+    """Condition 1: the database first, then the seal; a failed seal write still tells tenants."""
+    steps: list[str] = []
+    stranger = Ed25519PrivateKey.generate().private_bytes_raw()  # a change worth announcing
+
+    async def announce(_database: object, decided_at: datetime) -> int:
+        assert decided_at == NOW
+        steps.append("announce")
+        return 2
+
+    monkeypatch.setattr(licence_check, "announce", announce)
+    store = FakeStore(key=stranger, log=steps, write_error=write_error)
+    outcome = await licence_check.run_once(FakeDatabase(steps), _ports(store), now=NOW)  # type: ignore[arg-type]  # faked
+    assert outcome is not None
+    assert steps == ["commit", "seal", "announce"]
+    assert db["stored"].last_state == "read_only"
+
+
+async def test_run_once_does_nothing_more_when_another_runner_holds_the_lock(
+    db: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db["locked"] = False
+    steps: list[str] = []
+
+    async def announce(*_: object) -> int:
+        steps.append("announce")
+        return 0
+
+    monkeypatch.setattr(licence_check, "announce", announce)
+    store = FakeStore(log=steps)
+    assert await licence_check.run_once(FakeDatabase(steps), _ports(store), now=NOW) is None  # type: ignore[arg-type]  # faked
+    assert steps == ["commit"]  # no seal, no announcement
