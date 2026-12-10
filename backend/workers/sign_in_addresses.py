@@ -17,7 +17,9 @@ import sys
 import time
 from typing import Self
 
+import asyncpg
 from pydantic import model_validator
+from sqlalchemy.exc import InterfaceError, OperationalError
 
 from app.core.config import Settings
 from app.core.database import Database
@@ -29,6 +31,15 @@ KEY_FILE_ENV = "SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE"
 OK_OUTCOMES = frozenset({"unchanged", "applied"})
 DEPLOY_WAIT_SECONDS = 480.0  # inside the hook Job's 600 s deadline
 DEPLOY_RETRY_SECONDS = 15.0
+# A database not up yet (an install without `helm --wait`, or a slow start; lane A, #869 run
+# 48463691779): the deploy run waits for it as it waits for Keycloak, within the same deadline.
+DATABASE_NOT_READY = (
+    OSError,  # connection refused, unreachable
+    TimeoutError,
+    OperationalError,
+    InterfaceError,
+    asyncpg.CannotConnectNowError,  # PostgreSQL still starting
+)
 
 
 class AddressJobSettings(Settings):
@@ -56,9 +67,16 @@ async def main(mode: str) -> int:
     deadline = time.monotonic() + DEPLOY_WAIT_SECONDS
     try:
         while True:
-            result = await run_sign_in_address_job(
-                database, settings, os.environ.get(KEY_FILE_ENV), mode=mode
-            )
+            try:
+                result = await run_sign_in_address_job(
+                    database, settings, os.environ.get(KEY_FILE_ENV), mode=mode
+                )
+            except DATABASE_NOT_READY as error:
+                if mode != "deploy" or time.monotonic() >= deadline:
+                    raise  # the cron run (every 2 minutes) and a deploy past its wait fail loudly
+                log.warning("sign_in_addresses_database_not_ready", error=type(error).__name__)
+                await asyncio.sleep(DEPLOY_RETRY_SECONDS)
+                continue
             not_set_up = result.details.get("reason") == "not_configured"  # REASON_NOT_CONFIGURED
             if mode == "deploy" and not_set_up:
                 # An install without the secret yet: never block the upgrade; every waiting
