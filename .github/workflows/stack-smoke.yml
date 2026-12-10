@@ -237,6 +237,18 @@ jobs:
           env: |
             E2E_GLOBAL_TIMEOUT_MINUTES
             SUPPORTX_AI_FAKE_ECHO
+      # The recovery-code watch (#798, #872, #888: the same refusal at sign-in-security.spec.ts:228,
+      # passing on retry every time). Every run, failed or not: a retried flake never reaches the
+      # failure diagnostics. The API logs the token's amr and acr only; redacted all the same.
+      - name: Recovery-code watch (mfa_not_used refusals)
+        if: ${{ always() }}
+        run: |
+          if grep -F 'mfa_not_used_refusal' api.log 2>/dev/null | deploy/scripts/ci-log-lines.sh --redact > mfa-watch.log \
+            && [ -s mfa-watch.log ]; then
+            echo "::warning title=mfa_not_used::a sign-in was refused as mfa_not_used; amr and acr below"
+            head -n 20 mfa-watch.log
+            { echo "### mfa_not_used refusals"; echo '```'; head -n 20 mfa-watch.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Diagnostics on failure
         if: ${{ failure() && steps.changes.outputs.run == 'true' }}
         run: |
@@ -386,6 +398,18 @@ jobs:
               ( [.. | objects | select(has("specs")) | .specs[]] | .[]
                 | "| \(.file): \(.title) | \(.tests[0].status) | \(([.tests[0].results[].duration] | add // 0) / 1000 | floor) |" )
           ' smoke-results.json >> "$GITHUB_STEP_SUMMARY"
+      # The recovery-code watch (#798, #872, #888: the same refusal at sign-in-security.spec.ts:228,
+      # passing on retry every time). Every run, failed or not: a retried flake never reaches the
+      # failure diagnostics. The API logs the token's amr and acr only; redacted all the same.
+      - name: Recovery-code watch (mfa_not_used refusals)
+        if: ${{ always() }}
+        run: |
+          if grep -F 'mfa_not_used_refusal' api.log 2>/dev/null | deploy/scripts/ci-log-lines.sh --redact > mfa-watch.log \
+            && [ -s mfa-watch.log ]; then
+            echo "::warning title=mfa_not_used::a sign-in was refused as mfa_not_used; amr and acr below"
+            head -n 20 mfa-watch.log
+            { echo "### mfa_not_used refusals"; echo '```'; head -n 20 mfa-watch.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Diagnostics on failure
         if: ${{ failure() }}
         run: |
