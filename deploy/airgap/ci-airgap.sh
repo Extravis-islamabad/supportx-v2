@@ -170,9 +170,15 @@ install_all() {
   done
   echo "install: every workload is ready except ClamAV, which waits for its signatures"
   # ClamAV is up and waiting: its freshclam container runs, clamd is not Ready.
-  local pod running ready
-  pod=$(kubectl -n "$NS" get pods -l app.kubernetes.io/component=clamav -o name | head -n 1)
-  running=$(kubectl -n "$NS" get "$pod" -o jsonpath='{.status.containerStatuses[?(@.name=="freshclam")].state.running.startedAt}')
+  local pod="" running="" ready
+  # Scaled up seconds ago (run 48502697896 checked one second after, before the pod existed):
+  # wait up to ten minutes for its freshclam container to run, which the installer also needs.
+  for _ in $(seq 1 120); do
+    pod=$(kubectl -n "$NS" get pods -l app.kubernetes.io/component=clamav -o name | head -n 1)
+    [ -n "$pod" ] && running=$(kubectl -n "$NS" get "$pod" -o jsonpath='{.status.containerStatuses[?(@.name=="freshclam")].state.running.startedAt}')
+    [ -n "$running" ] && break
+    sleep 5
+  done
   ready=$(kubectl -n "$NS" get "$pod" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')
   echo "ClamAV before its signatures: freshclam running since ${running:-never}, Ready=$ready"
   [ -n "$running" ] && [ "$ready" != "True" ] || {
