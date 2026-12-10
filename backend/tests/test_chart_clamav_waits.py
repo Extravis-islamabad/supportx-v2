@@ -28,13 +28,20 @@ pytestmark = pytest.mark.skipif(
 )
 
 
-def _clamav() -> dict:  # type: ignore[type-arg]  # a rendered manifest, YAML
+ROOT = CHART.parents[2]
+
+
+def _rendered() -> list[dict]:  # type: ignore[type-arg]  # rendered manifests, YAML
     rendered = subprocess.run(  # noqa: S603 - the test's own helm call
         ["helm", "template", "supportx", str(CHART), "-n", "supportx", *BASE],  # noqa: S607
         capture_output=True, text=True, check=True,
     ).stdout  # fmt: skip
-    for doc in yaml.safe_load_all(rendered):
-        if doc and doc.get("kind") == "StatefulSet" and doc["metadata"]["name"].endswith("clamav"):
+    return [doc for doc in yaml.safe_load_all(rendered) if doc]
+
+
+def _clamav() -> dict:  # type: ignore[type-arg]  # a rendered manifest, YAML
+    for doc in _rendered():
+        if doc.get("kind") == "StatefulSet" and doc["metadata"]["name"].endswith("clamav"):
             return doc["spec"]["template"]["spec"]  # type: ignore[no-any-return]
     pytest.fail("no ClamAV StatefulSet rendered")
 
@@ -116,3 +123,25 @@ def test_a_loading_clamd_is_alive_for_twenty_minutes(tmp_path: Path) -> None:
     (tmp_path / "started").write_text(f"{now - 1300}\n")  # past the grace: must answer
     assert _run(alive, tmp_path, ping=1) != 0
     assert _run(alive, tmp_path, ping=0) == 0
+
+
+def test_every_clamdscan_call_names_the_address_clamd_listens_on() -> None:
+    """Run 48540408023: clamd listened on 0.0.0.0 and [::] at 3310, yet clamdscan given no
+    TCPAddr could not connect from its own container, so ClamAV was never Ready. The probes and
+    the installer use a client config naming 127.0.0.1; clamd keeps listening on every address
+    (the consumers reach it through the Service)."""
+    rendered = _rendered()
+    config = next(
+        d for d in rendered if d["kind"] == "ConfigMap" and "clamdscan.conf" in d.get("data", {})
+    )
+    assert "TCPAddr 127.0.0.1" in config["data"]["clamdscan.conf"]
+    assert "TCPAddr" not in config["data"]["clamd.conf"]  # clamd: every address
+    clamd = next(c for c in _clamav()["containers"] if c["name"] == "clamd")
+    probes = " ".join(
+        [*clamd["readinessProbe"]["exec"]["command"], *clamd["livenessProbe"]["exec"]["command"]]
+    )
+    assert probes.count("--config-file=/etc/clamav-sx/clamdscan.conf") == 2
+    assert "clamav-sx/clamd.conf" not in probes
+    installer = (ROOT / "deploy/installer/supportx_install.py").read_text()
+    assert "--config-file=/etc/clamav-sx/clamdscan.conf" in installer
+    assert '"--config-file=/etc/clamav-sx/clamd.conf"' not in installer

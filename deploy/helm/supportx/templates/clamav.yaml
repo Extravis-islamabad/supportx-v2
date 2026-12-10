@@ -25,6 +25,12 @@ data:
     # New signatures from the sidecar are picked up within 10 minutes; one copy in memory.
     SelfCheck 600
     ConcurrentDatabaseReload no
+  # The probes' and the installer's own client config: clamd above listens on every address,
+  # and clamdscan given no TCPAddr could not connect to it from its own container (air-gap run
+  # 48540408023: listening on 0.0.0.0 and [::] at 3310, yet "Could not connect", so never Ready).
+  clamdscan.conf: |
+    TCPSocket 3310
+    TCPAddr 127.0.0.1
   freshclam.conf: |
     Foreground yes
     DatabaseDirectory /var/lib/clamav
@@ -115,7 +121,7 @@ spec:
           # Ready when clamd answers PING; never while it waits for signatures.
           readinessProbe:
             exec:
-              command: ["clamdscan", "--config-file=/etc/clamav-sx/clamd.conf", "--ping", "1"]
+              command: ["clamdscan", "--config-file=/etc/clamav-sx/clamdscan.conf", "--ping", "1"]
             periodSeconds: 10
             timeoutSeconds: 5
           # Alive while waiting (no signatures: nothing to restart for), and for 20 minutes after
@@ -131,7 +137,7 @@ spec:
                   ! ls /var/lib/clamav/main.c?d >/dev/null 2>&1
                   || ! ls /var/lib/clamav/daily.c?d >/dev/null 2>&1
                   || [ $(( $(date +%s) - $(cat /tmp/clamd-started 2>/dev/null || echo 0) )) -lt 1200 ]
-                  || clamdscan --config-file=/etc/clamav-sx/clamd.conf --ping 1
+                  || clamdscan --config-file=/etc/clamav-sx/clamdscan.conf --ping 1
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 10

@@ -575,7 +575,7 @@ def reload_clamd(namespace: str, kubectl: str = "kubectl", run: Run | None = Non
     pods = _clamav_pods(run, kubectl, namespace)
     if not pods:
         return f"clamd: no running pod to reload; {later}"
-    reload = ["clamdscan", "--config-file=/etc/clamav-sx/clamd.conf", "--reload"]
+    reload = ["clamdscan", "--config-file=/etc/clamav-sx/clamdscan.conf", "--reload"]
     said = []
     for pod, ready in pods:
         if not ready:
