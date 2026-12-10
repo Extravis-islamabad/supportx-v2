@@ -30,10 +30,12 @@ Definers:
   same checks, now writing through it as `identity_access`, so its entries are byte for byte what
   they were.
 - `platform_audit_licensing_append(code, details)`: the app role's only way into the chain, for
-  three licensing codes with exact, typed detail keys (never free text), as module `licensing`:
+  four licensing codes with exact, typed detail keys (never free text), as module `licensing`:
   `licensing.licence_imported` (installation_id, licence_id, key_id, expires),
-  `licensing.keystore_missing` (installation_id), `licensing.cluster_changed` (installation_id,
-  from_hash, to_hash: salted `h:` hashes, never a raw UID). Callers write transitions only.
+  `licensing.keystore_missing` (installation_id), `licensing.key_mismatch` (installation_id: the
+  key Secret holds another key than the one recorded, lane C), `licensing.cluster_changed`
+  (installation_id, from_hash, to_hash: salted `h:` hashes, never a raw UID). Callers write
+  transitions only.
 
 No data step. Downgrade is refused while an installation exists (rule 5h): dropping it would
 unbind a licensed install; it restores 0213's `platform_audit_append` body exactly.
@@ -178,6 +180,7 @@ BEGIN
         WHEN 'licensing.licence_imported' THEN
             ARRAY['expires', 'installation_id', 'key_id', 'licence_id']
         WHEN 'licensing.keystore_missing' THEN ARRAY['installation_id']
+        WHEN 'licensing.key_mismatch' THEN ARRAY['installation_id']
         WHEN 'licensing.cluster_changed' THEN ARRAY['from_hash', 'installation_id', 'to_hash']
         ELSE NULL END;
     IF wanted IS NULL THEN

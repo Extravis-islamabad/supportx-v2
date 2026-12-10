@@ -141,11 +141,14 @@ async def test_both_definers_share_one_chain_and_it_verifies(world: World, job: 
         {"installation_id": INSTALLATION, "from_hash": HASH_A, "to_hash": HASH_B},
     )
     assert changed == imported + 1
+    # Lane C's #870 condition: a key that is not the recorded one is its own transition.
+    mismatch = await _licensing(world, "licensing.key_mismatch", {"installation_id": INSTALLATION})
+    assert mismatch == changed + 1
     async with world.app.state.db.platform_session() as session:
         kept, anchors = await platform_chain.rows(session), await platform_chain.anchors(session)
     assert platform_chain.verify_rows(kept, anchors, TRUSTED).finding is None
     modules = {r["seq"]: r["module"] for r in kept}
-    assert (modules[imported], modules[changed]) == ("licensing", "licensing")
+    assert {modules[imported], modules[changed], modules[mismatch]} == {"licensing"}
 
 
 async def test_an_altered_licensing_entry_is_found(world: World) -> None:
