@@ -62,6 +62,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # the schema checks compare with the PR's merge base (needs the history)
+      # This run's throwaway passwords (ci-<role>-<run id>, used by the services below) masked
+      # in the rest of the job log (lane C's review of #879): the repo and its logs are public.
+      - name: Mask this run's throwaway passwords
+        run: |
+          for role in admin app migrator relay; do echo "::add-mask::ci-$role-${{ github.run_id }}"; done
       - name: Changes (docs-only PRs skip)
         id: changes
         uses: ./.github/actions/changes
@@ -535,6 +540,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # This run's throwaway passwords (ci-<role>-<run id>, used by the services below) masked
+      # in the rest of the job log (lane C's review of #879): the repo and its logs are public.
+      - name: Mask this run's throwaway passwords
+        run: |
+          for role in admin app migrator relay; do echo "::add-mask::ci-$role-${{ github.run_id }}"; done
       - name: Changes (docs-only PRs skip)
         id: changes
         uses: ./.github/actions/changes
