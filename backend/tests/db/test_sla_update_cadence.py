@@ -45,10 +45,19 @@ async def _with_cadence(world: World, *, levels: bool = False) -> None:
         {k: t[k] for k in ("kind", "priority", "amount", "unit", "source") if k in t}
         for t in default["targets"]
     ]
+    # On the P1 resolution target's own calendar: left to the policy's default ("Operating
+    # hours"), a record made after hours had its first window due the next morning, after its
+    # around-the-clock resolution target, and firing every timer up to the window breached that
+    # too (lane B's #893 queue run, 19:23Z). The same calendar: 2 hours before 4, at any hour.
+    source = next(
+        t.get("source", "site")
+        for t in default["targets"]
+        if t["kind"] == "resolution" and t.get("priority") == "p1"
+    )
     body: dict[str, Any] = {
         "targets": [
             *targets,
-            {"kind": "update", "priority": "p1", "amount": 2, "unit": "hours"},
+            {"kind": "update", "priority": "p1", "amount": 2, "unit": "hours", "source": source},
         ]
     }
     if levels:
