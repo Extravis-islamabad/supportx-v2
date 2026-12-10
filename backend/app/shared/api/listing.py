@@ -28,7 +28,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, tzinfo
 from decimal import Decimal, InvalidOperation
-from typing import Annotated, Any
+from typing import Annotated, Any, Generic, TypeVar
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import Depends, Query, Request, Response
@@ -61,7 +61,10 @@ _CURSOR_VERSION = 1
 # --- envelope ------------------------------------------------------------------------------------
 
 
-class Page[ItemT](BaseModel):
+ItemT = TypeVar("ItemT")
+
+
+class Page(BaseModel, Generic[ItemT]):
     """Standard list response."""
 
     items: list[ItemT]
@@ -382,8 +385,11 @@ class ListQuery:
     codec: CursorCodec
 
 
+RowT = TypeVar("RowT")
+
+
 @dataclass(frozen=True)
-class PageResult[RowT]:
+class PageResult(Generic[RowT]):
     """Rows of one page plus the envelope fields."""
 
     rows: list[RowT]

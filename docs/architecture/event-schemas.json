@@ -8315,6 +8315,52 @@
         "type": "object"
       }
     },
+    "work_items.manual.notice": {
+      "1": {
+        "description": "A person tells chosen people about an incident by hand (REQ-NTF-025).\n\nSent from a problem or a change to the technicians of its linked incidents: one notice on\none of each person's own incidents, so the engine checks their access to that incident.\nThe same engine as every notice: access and preferences at send time, the delivery log.",
+        "properties": {
+          "body": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Body",
+            "type": "object"
+          },
+          "recipient_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recipient Ids",
+            "type": "array"
+          },
+          "record_id": {
+            "format": "uuid",
+            "title": "Record Id",
+            "type": "string"
+          },
+          "subject": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Subject",
+            "type": "object"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "record_id",
+          "type",
+          "recipient_ids",
+          "subject",
+          "body"
+        ],
+        "title": "WorkItemManualNotice",
+        "type": "object"
+      }
+    },
     "work_items.part.changed": {
       "1": {
         "description": "A task, worklog or link of a record was added, changed or removed (WP-020e).\n\nThe record's screens refresh that part; IDs only, never the part's content.",

@@ -17,7 +17,7 @@ import binascii
 import uuid
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Generic, TypeVar
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -45,8 +45,11 @@ MANAGED_COLUMNS = frozenset(
 )
 
 
+T = TypeVar("T")
+
+
 @dataclass(frozen=True)
-class Page[T]:
+class Page(Generic[T]):
     """One page of results plus the cursor for the next page (None on the last page)."""
 
     items: Sequence[T]
@@ -66,7 +69,10 @@ def decode_cursor(cursor: str) -> uuid.UUID:
         raise BadRequest(code="invalid_cursor") from exc
 
 
-class Repository[EntityT]:
+EntityT = TypeVar("EntityT")
+
+
+class Repository(Generic[EntityT]):
     """Subclass per entity and set `model`: `class TicketRepository(Repository[Ticket])`."""
 
     model: ClassVar[type[Any]]

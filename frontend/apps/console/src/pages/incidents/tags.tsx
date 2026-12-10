@@ -132,6 +132,17 @@ export function SlaTag({
       </Tooltip>
     );
   }
+  if (state === 'paused') {
+    // Paused: nothing counts down, even with a due date set by hand while it waits (QA P2-01:
+    // the header said "Due in 23 h" while the SLA panel said "Paused").
+    return (
+      <Tooltip title={dueAt === null ? undefined : format(dueAt)}>
+        <Tag data-testid="inc-due" data-state="paused">
+          {stateText}
+        </Tag>
+      </Tooltip>
+    );
+  }
   if (dueAt === null) {
     // Paused or done: no moment to count to.
     return <Tag data-testid="inc-due">{stateText || format(null)}</Tag>;

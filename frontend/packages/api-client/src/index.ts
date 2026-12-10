@@ -956,7 +956,9 @@ export {
 export type { components, paths } from './schema';
 export {
   fetchMe,
+  identityOf,
   sessionRefusalCode,
+  useIdentityGuard,
   useLogout,
   useSession,
   useSwitchTenant,
@@ -1772,6 +1774,10 @@ export {
   useSaveStagedDowntime,
   useStagedSettings,
   useUpdateStagedSchedule,
+  useNotify,
+  useNotifyPreview,
+  type NotifyPreview,
+  type NotifySet,
   useWriteStagedPlan,
   type StagedPath,
   type RoleDefOut,

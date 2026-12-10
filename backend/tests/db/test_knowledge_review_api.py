@@ -186,9 +186,48 @@ async def test_req_kb_027_reject_needs_a_reason_the_author_sees(world: World) ->
     again = await _submit(world, a, a.tech_a, article)
     assert again["reject_reason"] is None
     history = await world.sql(
-        "SELECT field FROM field_changes WHERE record_id = $1", uuid.UUID(article["id"])
+        "SELECT old_value, new_value FROM field_changes"
+        " WHERE record_id = $1 AND field = 'version.en.status' ORDER BY occurred_at, id",
+        uuid.UUID(article["id"]),
     )
-    assert "version.en.status" in {h["field"] for h in history}
+    # Each step from what it was (QA 12-09 P6-01: never "In review → In review").
+    steps = [(json.loads(h["old_value"]), json.loads(h["new_value"])) for h in history]
+    assert steps == [("draft", "in_review"), ("in_review", "draft"), ("draft", "in_review")]
+
+
+async def test_qa_p6_04_inbox_lists_each_language_and_never_your_own(world: World) -> None:
+    """QA 12-09 P6-04: each language version in review is its own row and counts once; a
+    version you sent yourself is never waiting for you while self-approval is off."""
+    a = world.a
+    topic = await _topic(world, a)
+    article = await _article(world, a, a.admin, topic)
+    started = await world.call("POST", _url(article, "/drafts/ar"), a, a.admin)
+    assert started.status_code == 201, started.text
+    saved = await world.call(
+        "PATCH",
+        _url(article, "/drafts/ar"),
+        a,
+        a.admin,
+        json={"title": "إعادة تعيين الرمز", "body_html": "<p>افتح البوابة.</p>"},
+        headers=_match(started.json()["version"]),
+    )
+    assert saved.status_code == 200, saved.text
+    await _submit(world, a, a.admin, article, "en")
+    await _submit(world, a, a.admin, article, "ar")
+
+    def mine(body: list[dict[str, Any]]) -> list[str]:
+        return sorted(r["language"] for r in body if r["id"] == article["id"])
+
+    # The author (self-approval off, the default): neither listed nor counted.
+    own = await world.call("GET", ARTICLES, a, a.admin, params={"view": "awaiting_approval"})
+    assert mine(own.json()) == []
+    before = (await world.call("GET", "/knowledge/approvals/count", a, a.admin)).json()["count"]
+    # Self-approval on: both versions, one row each, and both counted.
+    await world.sql("UPDATE kb_settings SET self_approval = true WHERE tenant_id = $1", a.tenant)
+    both = await world.call("GET", ARTICLES, a, a.admin, params={"view": "awaiting_approval"})
+    assert mine(both.json()) == ["ar", "en"]
+    after = (await world.call("GET", "/knowledge/approvals/count", a, a.admin)).json()["count"]
+    assert after == before + 2
 
 
 async def test_req_kb_028_self_approval_follows_the_setting(world: World) -> None:

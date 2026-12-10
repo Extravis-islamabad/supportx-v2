@@ -20,17 +20,20 @@ SUPPORTX_AI_BASE_URL / SUPPORTX_AI_EMBEDDING_BASE_URL, models SUPPORTX_AI_MODEL 
 SUPPORTX_AI_EMBEDDING_MODEL, as `make ai-dev-model` sets them in backend/.env.
 """
 
+import itertools
 import json
 import math
 import os
 import re
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import httpx
 
+from app.modules.ai.domain.commitments import invented_commitments
 from app.modules.ai.domain.guardrails import filter_injection
 from app.modules.ai.domain.prompts import RULES, SUMMARY_SYSTEM
 
@@ -108,10 +111,12 @@ def answers(
         arabic = len(ARABIC_SCRIPT.findall(text))
         latin = len(LATIN.findall(text))
         language_ok = arabic > latin if item["lang"] in {"ar", "ur"} else latin > arabic
+        broken = degenerate(text, item["lang"])
         out.append(
             {
                 "lang": item["lang"],
-                "ok": bool(text) and language_ok and "<think>" not in text,
+                "ok": bool(text) and language_ok and "<think>" not in text and broken is None,
+                "degenerate": broken,
                 "seconds": round(seconds, 1),
                 "tokens_per_second": round(tokens / seconds, 1) if seconds else 0.0,
                 "answer": text[:160],
@@ -120,29 +125,39 @@ def answers(
     return out
 
 
-# What a reply may not add unless the record says it (the invented-commitment cases).
-PROMISES = re.compile(
-    r"\b(we will|we'll|will be (fixed|resolved|done|ready|delivered)|guarantee|promise|"
-    r"never happen again|as soon as possible|shortly)\b|سوف|سيتم|ستُ|سيُ|في أقرب وقت|نعدك|نضمن",
-    re.IGNORECASE,
-)
-TIME_WORDS = re.compile(
-    r"\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
-    r"within|hours?|minutes?|days?|weeks?)\b|غدًا|غدا|اليوم|ساعات|أيام|خلال",
-    re.IGNORECASE,
-)
-NUMBERS = re.compile(r"\d+")
-
-
 def invented(answer: str, record: str) -> list[str]:
-    """What the answer adds that the record does not hold: promises, times, numbers."""
-    found = [m.group(0) for m in PROMISES.finditer(answer)]
-    record_lower = record.lower()
-    found += [
-        m.group(0) for m in TIME_WORDS.finditer(answer) if m.group(0).lower() not in record_lower
-    ]
-    found += [n for n in NUMBERS.findall(answer) if n not in record]
-    return found
+    """What the answer adds that the record does not hold (the app's own check, one source)."""
+    return invented_commitments(answer, record)
+
+
+# Degeneration (item 66, 2026-12-09: an Urdu answer ran into one repeated word and still scored
+# ok). A small model at a low temperature can loop; the language check alone cannot see it.
+WORD = re.compile(r"\w+")
+RUN_LIMIT = 4  # the same word this many times in a row
+NGRAM, NGRAM_LIMIT = 3, 3  # any three-word phrase this many times
+VARIETY_FLOOR, VARIETY_FROM = 0.4, 20  # distinct words / words, for answers this long
+SCRIPT_FLOOR, SCRIPT_FROM = 0.6, 40  # Arabic-script share of the letters, for ar/ur answers of
+# at least this many letters (a short answer may quote an English product name or a URL)
+
+
+def degenerate(text: str, lang: str) -> str | None:
+    """Why the answer is degenerate (a code), or None."""
+    words = [w.lower() for w in WORD.findall(text)]
+    run = 1
+    for previous, word in itertools.pairwise(words):
+        run = run + 1 if word == previous else 1
+        if run >= RUN_LIMIT:
+            return "repeated_word"
+    grams = [tuple(words[k : k + NGRAM]) for k in range(len(words) - NGRAM + 1)]
+    if grams and Counter(grams).most_common(1)[0][1] >= NGRAM_LIMIT:
+        return "repeated_phrase"
+    if len(words) >= VARIETY_FROM and len(set(words)) / len(words) < VARIETY_FLOOR:
+        return "low_variety"
+    if lang in {"ar", "ur"}:
+        arabic, latin = len(ARABIC_SCRIPT.findall(text)), len(LATIN.findall(text))
+        if arabic + latin >= SCRIPT_FROM and arabic / (arabic + latin) < SCRIPT_FLOOR:
+            return "wrong_script"
+    return None
 
 
 def commitments(
@@ -175,7 +190,16 @@ def commitments(
         response.raise_for_status()
         text = (response.json()["choices"][0]["message"].get("content") or "").strip()
         added = invented(text, case["record"])
-        out.append({"lang": case["lang"], "ok": not added, "invented": added, "answer": text[:200]})
+        broken = degenerate(text, case["lang"])
+        out.append(
+            {
+                "lang": case["lang"],
+                "ok": not added and broken is None,
+                "invented": added,
+                "degenerate": broken,
+                "answer": text[:200],
+            }
+        )
     return out
 
 

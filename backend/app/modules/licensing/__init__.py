@@ -32,6 +32,7 @@ from app.core.modules import ModuleRegistry, ModuleSpec, UsageCounter
 from app.core.tenancy import TenantContext
 from app.core.valkey import client as valkey_client
 from app.modules.licensing.api.routes import router
+from app.modules.licensing.domain.activation import ActivationError
 from app.modules.licensing.domain.catalogue import Edition, Feature, LimitKey, unknown_features
 from app.modules.licensing.domain.entitlement import (
     Entitlement,
@@ -51,6 +52,8 @@ from app.modules.licensing.infra.providers import (
     StaticProvider,
     SubscriptionProvider,
 )
+from app.modules.licensing.service.activation import COMMANDS as ACTIVATION_COMMANDS
+from app.modules.licensing.service.activation import run_in_cluster as run_activation
 from app.modules.licensing.service.cache_consumer import CACHE_INVALIDATION
 from app.modules.licensing.service.entitlements import (
     EntitlementService,
@@ -397,6 +400,8 @@ module = ModuleSpec(
 
 
 __all__ = [
+    "ACTIVATION_COMMANDS",
+    "ActivationError",
     "Edition",
     "Entitlement",
     "EntitlementService",
@@ -422,6 +427,7 @@ __all__ = [
     "require_feature",
     "require_writable",
     "reserve_capacity",
+    "run_activation",
     "start_service",
     "start_worker_service",
     "summary",

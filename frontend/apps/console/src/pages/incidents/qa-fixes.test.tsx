@@ -84,6 +84,36 @@ describe('QA findings on one incident', () => {
     vi.restoreAllMocks();
   });
 
+  it('QA P2-03: Take by someone outside the group says why, naming the group', async () => {
+    api({
+      routes: {
+        ...COMMON,
+        [`GET ${PATH}`]: { body: { ...ITEM, group_id: 'g-b', technician_id: null } },
+        [`POST ${PATH}/take`]: {
+          status: 422,
+          body: problem(422, 'validation_failed', {
+            errors: [
+              {
+                field: 'body.technician_id',
+                code: 'technician_not_in_group',
+                message_key: 'errors.field.technician_not_in_group',
+                params: {},
+              },
+            ],
+          }),
+        },
+      },
+    });
+    render(<App />);
+    await clickAction('inc-op-take');
+    expect(
+      await screen.findByText(
+        'You are not in Network: only its members can take it. Ask its lead, or move it to one of your groups first.',
+      ),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toContain('Some fields need your attention.');
+  });
+
   it('BUG-01: the Assign dialog shows the current assignment after a live change and never clears the technician', async () => {
     const fake = api({
       routes: {

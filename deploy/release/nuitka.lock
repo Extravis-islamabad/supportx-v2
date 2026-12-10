@@ -1,0 +1,6 @@
+# D-215 (2026-12-09): the only Nuitka production builds use. Apache-2.0; never 4.x (AGPL from 4.0).
+# The build fetches this exact sdist and checks its SHA-256 before installing it. Changing either
+# line needs a new decision that names the new version and hash (backend/tests/test_nuitka_pin.py).
+version = "2.8.10"
+url = "https://files.pythonhosted.org/packages/source/n/nuitka/nuitka-2.8.10.tar.gz"
+sha256 = "03e4d0756d8a11cb2627da3a2d9b518c802d031bf4f2c629e0a7b8c773497452"

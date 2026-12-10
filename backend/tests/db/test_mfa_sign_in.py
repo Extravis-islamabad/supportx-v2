@@ -20,6 +20,7 @@ from typing import Any
 
 import asyncpg
 import pytest
+from structlog.testing import capture_logs
 
 from app.modules.identity_access.infra.keycloak_admin import Credential
 from tests.db.test_auth_bff import Bff, bff
@@ -102,8 +103,22 @@ async def test_holding_a_factor_without_using_it_is_refused_where_mfa_is_require
     admin = _admin(bff)
     person = bff.user("a", email=_email("skipped"))  # no `amr`: no second step happened
     admin.credentials_of[person.subject] = [Credential("otp", "otp", _ms(bff, -3600))]
-    refused = await bff.login(person)
+    person = replace(person, amr=("pwd",), acr="1")
+    with capture_logs() as logs:
+        refused = await bff.login(person)
     assert (refused.status_code, refused.json()["code"]) == (403, "mfa_not_used")
+    # The recovery-code watch (#798, #872): what the token said, and nothing about the person.
+    said = [e for e in logs if e["event"] == "mfa_not_used_refusal"]
+    assert len(said) == 1
+    assert {k: said[0][k] for k in ("amr", "acr", "tenant")} == {
+        "amr": ["pwd"],
+        "acr": "1",
+        "tenant": str(a),
+    }
+    shown = repr(said[0])
+    assert person.subject not in shown
+    assert person.email not in shown
+    assert person.name not in shown
     assert bff.cookie() is None
     assert len(bff.idp.ended_sessions) == 1  # Keycloak's own session ends too
     rows = await _sql(

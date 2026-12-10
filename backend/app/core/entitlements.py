@@ -16,7 +16,7 @@ production profile always has a database, so the gate is always installed there.
 """
 
 from collections.abc import Awaitable, Callable, Mapping
-from typing import Any, Protocol
+from typing import Any, Protocol, TypeVar
 
 from fastapi import Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,13 +50,16 @@ class EntitlementGate(Protocol):
         ...
 
 
-def entitlement_exempt[Endpoint: Callable[..., Any]](endpoint: Endpoint) -> Endpoint:
+Endpoint = TypeVar("Endpoint", bound=Callable[..., Any])
+
+
+def entitlement_exempt(endpoint: Endpoint) -> Endpoint:
     """Mark a route as outside entitlement checks (no tenant needed: health, login flow)."""
     setattr(endpoint, _EXEMPT_ATTR, True)
     return endpoint
 
 
-def read_only_exempt[Endpoint: Callable[..., Any]](endpoint: Endpoint) -> Endpoint:
+def read_only_exempt(endpoint: Endpoint) -> Endpoint:
     """Mark a non-GET route that must keep working in read-only mode (exports, logout)."""
     setattr(endpoint, _READ_ONLY_EXEMPT_ATTR, True)
     return endpoint

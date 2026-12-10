@@ -419,3 +419,55 @@ export function useRemoveStagedDowntime(path: StagedPath) {
     },
   });
 }
+
+// REQ-NTF-025: a notification by hand from a problem or a change (Release 1 scope).
+export type NotifyPreview = components['schemas']['NotifyPreviewOut'];
+export type NotifyInput = components['schemas']['NotifyIn'];
+export type NotifySet = components['schemas']['NotifySet'];
+type NotifyBase = 'problems' | 'changes';
+
+/** Who a notification would reach (the counts to confirm); nothing is sent. */
+export function useNotifyPreview(base: NotifyBase, id: string) {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (sets: NotifySet[]) =>
+      base === 'problems'
+        ? call(
+            api.POST('/api/v1/problems/{record_id}/notify/preview', {
+              params: { path: { record_id: id } },
+              body: { sets },
+            }),
+          )
+        : call(
+            api.POST('/api/v1/changes/{record_id}/notify/preview', {
+              params: { path: { record_id: id } },
+              body: { sets },
+            }),
+          ),
+  });
+}
+
+/** Send it, naming the count the sender confirmed (409 when it moved). */
+export function useNotify(base: NotifyBase, id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (body: NotifyInput) =>
+      base === 'problems'
+        ? call(
+            api.POST('/api/v1/problems/{record_id}/notify', {
+              params: { path: { record_id: id } },
+              body,
+            }),
+          )
+        : call(
+            api.POST('/api/v1/changes/{record_id}/notify', {
+              params: { path: { record_id: id } },
+              body,
+            }),
+          ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: [base, 'history', id] });
+    },
+  });
+}

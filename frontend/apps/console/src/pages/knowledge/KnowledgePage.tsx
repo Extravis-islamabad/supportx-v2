@@ -29,6 +29,7 @@ import {
   NoAccess,
   useAccess,
   useAppearance,
+  useDateTime,
   useLabel,
   WriteButton,
 } from '@supportx/ui';
@@ -62,7 +63,7 @@ function useDebounced<T>(value: T, delay: number): T {
 export function KnowledgePage() {
   const t = useLabel();
   const navigate = useNavigate();
-  const { locale, intlLocale } = useAppearance();
+  const { locale } = useAppearance();
   const { can } = useAccess();
   const allowed = can('knowledge.view');
   const language: KbLanguage = articleLanguage(locale);
@@ -92,7 +93,7 @@ export function KnowledgePage() {
   const selected = allTopics.find((topic) => topic.id === topicId);
   const typeByCode = new Map((types.data ?? []).map((type) => [type.code, type]));
   const topicById = new Map(allTopics.map((topic) => [topic.id, topic]));
-  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
+  const dt = useDateTime(); // the person's date format (QA 12-09 P6-06)
 
   if (!allowed) return <NoAccess titleKey="nav.knowledge" />;
 
@@ -346,7 +347,7 @@ export function KnowledgePage() {
               key: 'review_on',
               title: t('knowledge.field.review_on'),
               render: (_, row) =>
-                row.review_on === null ? null : dateFormat.format(new Date(row.review_on)),
+                row.review_on === null ? null : dt.formatDay(row.review_on.slice(0, 10)),
             },
           ]}
         />

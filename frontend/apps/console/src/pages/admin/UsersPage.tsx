@@ -289,9 +289,12 @@ export function UsersPage() {
               title: t('users.col.last_login'),
               render: (_, user) => (
                 <span style={{ whiteSpace: 'nowrap' }} data-testid={`user-last-login-${user.id}`}>
-                  {user.last_login_at === null
-                    ? t('users.never')
-                    : dates.format(user.last_login_at)}
+                  {/* A value you may not see is null too: never show it as "Never" (P1-20). */}
+                  {user.withheld?.includes('last_login_at') === true
+                    ? t('layout.restricted_hidden')
+                    : user.last_login_at === null
+                      ? t('users.never')
+                      : dates.format(user.last_login_at)}
                 </span>
               ),
             },

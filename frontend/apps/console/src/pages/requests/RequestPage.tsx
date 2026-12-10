@@ -103,6 +103,8 @@ export function RequestPage() {
               serviceRequestKeys.detail(id),
               queryKeys.incidents.conversation(id),
               queryKeys.incidents.worklogs(id),
+              // Its files, kept live like a change's (a note's attachments, QA P1-01).
+              queryKeys.files.record('service_request', id),
             ],
     },
   );

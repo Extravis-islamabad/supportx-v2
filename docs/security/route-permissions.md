@@ -468,6 +468,8 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/changes/{record_id}/links/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/mentionable` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/moves` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| POST | `/api/v1/changes/{record_id}/notify` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
+| POST | `/api/v1/changes/{record_id}/notify/preview` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/plan` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | PUT | `/api/v1/changes/{record_id}/plan/{section}` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/read` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -1191,6 +1193,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems/{record_id}/merge` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}/message-recipients` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/messages/incident-requesters` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
+| POST | `/api/v1/problems/{record_id}/notify` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
+| POST | `/api/v1/problems/{record_id}/notify/preview` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/read` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}/reminders` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/reminders` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |

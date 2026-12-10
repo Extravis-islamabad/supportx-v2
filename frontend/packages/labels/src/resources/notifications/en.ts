@@ -157,6 +157,7 @@ export const en = {
   'notification_event.incident.follower_added': 'Added as a follower',
   'notification_event.incident.major_declared': 'Major incident declared',
   'notification_event.incident.major_ended': 'Major incident ended',
+  'notification_event.incident.manual_notice': 'A message sent by hand',
   'notification_event.incident.mentioned': 'Mentioned',
   'notification_event.incident.private_note': 'Private note',
   'notification_event.incident.public_note': 'Public note',
@@ -286,6 +287,7 @@ export const en = {
   'notification_recipient.mentioned': 'People mentioned',
   'notification_recipient.new_follower': 'The new follower',
   'notification_recipient.new_investigator': 'The investigator added',
+  'notification_recipient.notified': 'The people chosen when sending',
   'notification_recipient.on_behalf_of': 'Person it is for',
   'notification_recipient.other_tenant_admins': 'The other tenant administrators',
   'notification_recipient.owner': 'Article owner',
@@ -632,6 +634,9 @@ export const en = {
     '{{ record.display_id }} is no longer a major incident: {{ record.title }}',
   'notification_template.incident.major_ended.subject':
     'Major incident ended: {{ record.display_id }} {{ record.title }}',
+  'notification_template.incident.manual_notice.body': '{{ notice.body }}',
+  'notification_template.incident.manual_notice.in_app': '{{ notice.subject }}',
+  'notification_template.incident.manual_notice.subject': '{{ notice.subject }}',
   'notification_template.incident.mentioned.body':
     'Hello {{ recipient.name }},\n\n{{ conversation.author }} mentioned you on {{ record.display_id }} "{{ record.title }}":\n\n{{ conversation.excerpt }}',
   'notification_template.incident.mentioned.in_app':
