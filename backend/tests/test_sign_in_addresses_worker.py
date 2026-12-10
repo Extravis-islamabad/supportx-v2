@@ -5,10 +5,13 @@ at once, the database was not ready, and the hook failed after 27 s. The deploy 
 the database as it waits for Keycloak, within its deadline; the cron run still fails loudly.
 """
 
+import socket
 from types import SimpleNamespace
 from typing import Any
 
+import asyncpg
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from app.core import database
 from workers import sign_in_addresses as worker
@@ -76,3 +79,38 @@ async def test_an_error_that_is_not_the_database_is_never_retried(
     with pytest.raises(KeyError):
         await worker.main("deploy")
     assert setup == ["deploy"]
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        FileNotFoundError("/run/secrets/sign-in-key/private-key.pem"),  # a missing key file
+        PermissionError("key file"),
+        OperationalError("connect", {}, asyncpg.InvalidPasswordError("wrong password")),
+        OperationalError("select", {}, asyncpg.UndefinedTableError("no such table")),
+    ],
+)
+async def test_what_is_not_a_connection_never_made_fails_at_once(
+    setup: list[str], monkeypatch: pytest.MonkeyPatch, error: BaseException
+) -> None:
+    """Lane C's review of #884: a wrong password or a missing key file never waits 480 s."""
+    monkeypatch.setattr(worker, "run_sign_in_address_job", _job([error, "applied"], setup))
+    with pytest.raises(type(error)):
+        await worker.main("deploy")
+    assert setup == ["deploy"]  # no second try
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        OperationalError("connect", {}, ConnectionRefusedError("refused")),  # wrapped by SQLAlchemy
+        socket.gaierror("name not known yet"),
+        asyncpg.CannotConnectNowError("the database system is starting up"),
+    ],
+)
+async def test_a_connection_never_made_is_waited_on_however_wrapped(
+    setup: list[str], monkeypatch: pytest.MonkeyPatch, error: BaseException
+) -> None:
+    monkeypatch.setattr(worker, "run_sign_in_address_job", _job([error, "applied"], setup))
+    assert await worker.main("deploy") == 0
+    assert setup == ["deploy", "deploy"]
