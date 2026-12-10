@@ -3695,6 +3695,19 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     from the same live data, mirrored in RTL, axe clean (e2e `lifecycle-map.spec.ts`).
   - Post-R1 (coordinator, 2026-12-08): editing moves on the diagram; the table stays the place
     to edit, and the keyboard and screen-reader path.
+- [~] **REQ-SLA-006 update cadence (lane A, 2026-12-09; migration 0241; reviews: lane C console,
+  lane B migration):** a public update at least every so often, per priority.
+  - Each window is a round of the record's `update` clock. A staff member's public reply or public
+    note meets the window and opens the next; a private note, an automated note or the
+    requester's reply never does.
+  - A missed window is an update breach, and its levels run. Breaches are counted apart from
+    resolution breaches (`update_breached`, `update_sla_state`, `update_due_at` and
+    `last_public_update_at` on the record).
+  - It pauses with the record's SLA clock and stops on resolve, close or cancel. A reopen opens a
+    fresh window.
+  - The first window opens when the SLA applies, at the record's creation (D-222, Haider's
+    item 78).
+  - Log: progress-log/2026-12-09-sla-006-update-cadence-lane-a.md.
 - [~] **REQ-RUL-026 S1, configuration history and restore (#863; 2026-12-09; no migration).**
   - Kinds: business rules, triggers, routing rules, notification rules and SLA policies.
   - What it does: versions, a version against today in words, and restore (If-Match, a

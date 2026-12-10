@@ -358,6 +358,7 @@ export const ar: LabelResource = {
   'sla_site_mode.tenant': 'استخدام سياسات المستأجر العامة',
   'sla_target_kind.first_response': 'الاستجابة الأولى',
   'sla_target_kind.resolution': 'الحل',
+  'sla_target_kind.update': 'وتيرة التحديث',
   'sla_target_state.breached': 'متأخر',
   'sla_target_state.met': 'متحقق',
   'sla_target_state.paused': 'متوقف مؤقتًا',
