@@ -868,12 +868,13 @@ supportx-install signatures --dir /media/clamav-signatures [--namespace supportx
   StatefulSet's PVC), so they survive a restart.
 - **The first install:** an offline site has no signatures until you load them, so ClamAV starts
   and **waits** (not Ready, its log says to run this command) instead of failing. Install in two
-  passes: first `helm upgrade --install … --set clamav.replicas=0 --wait` (everything else,
-  with its post-install steps once the database and Keycloak are up), then the same command
-  without that `--set` and without `--wait` (ClamAV's pod, waiting). Only the replica count
-  changes between them, so nothing else restarts. Then load the signatures; clamd
-  starts on them by itself, and the installer says so. Until then uploads wait as "scanning",
-  and the admin files page says the scanner does not answer.
+  steps: `helm upgrade --install … --set clamav.replicas=0 --wait` (everything else, with its
+  post-install steps once the database and Keycloak are up), then
+  `kubectl -n supportx scale statefulset/supportx-clamav --replicas=1` (ClamAV's pod, waiting;
+  `2` with the HA values). Not a second `helm upgrade`: every upgrade restarts the API pods for
+  that revision's migrations. Later upgrades use the chart's own replica count as usual. Then
+  load the signatures; clamd starts on them by itself, and the installer says so. Until then
+  uploads wait as "scanning", and the admin files page says the scanner does not answer.
 - **All or nothing:** every file is checked before any is put in place, so one refused file
   loads none. If moving them in fails halfway, the previous files are put back, so clamd never
   runs on a mix.
