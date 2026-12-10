@@ -96,10 +96,17 @@ jobs:
           # Run against the compiled packages only: a copy of nothing but the .so files and data,
           # with the source tree out of the path (and app/__file__ must be the .so).
           cd "$RUNNER_TEMP/compiled"
+          # No source of ours may be in the compiled tree (D-215 plan: no SupportX .py or .pyc).
+          if find . -name '*.py' -o -name '*.pyc' | grep -q .; then
+            echo "::error::source files in the compiled tree"; find . -name '*.py' -o -name '*.pyc' | head -20; exit 1
+          fi
           PYTHONSAFEPATH=1 PYTHONPATH="$RUNNER_TEMP/compiled" "$GITHUB_WORKSPACE/backend/.venv/bin/python" -c "
           import app, tooling, sys
-          assert app.__file__.endswith('.so'), app.__file__
-          print('app is', app.__file__)
+          # Nuitka reports a compiled package's __file__ as its virtual source path
+          # (app/__init__.py) though no .py exists: its own marker is __compiled__.
+          assert '__compiled__' in vars(app), 'app is not the compiled package'
+          assert '__compiled__' in vars(tooling), 'tooling is not the compiled package'
+          print('app is compiled:', app.__compiled__)
           from tooling.export_openapi import build_schema, render
           open('$RUNNER_TEMP/compiled.json', 'w').write(render(build_schema()))
           "
