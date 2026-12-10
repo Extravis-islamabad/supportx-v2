@@ -110,7 +110,6 @@ async function confirmMove(page: Page): Promise<void> {
 }
 
 test('QA P5-01: an incident links to a problem that already exists', async ({ browser }) => {
-  test.fixme(true, 'QA P5-01: enable when #876 is on main');
   const admin = await open(browser, 'admin', '/');
   try {
     const page = admin.page;
@@ -153,7 +152,6 @@ test('QA P5-01: an incident links to a problem that already exists', async ({ br
 test('QA P5-05: a normal change gets past plan approval once a change manager is named late', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P5-05: enable when #876 is on main');
   test.setTimeout(180_000);
   const admin = await open(browser, 'admin', '/');
   const tech = await open(browser, 'tech', '/');
@@ -230,7 +228,6 @@ test('QA P5-05: a normal change gets past plan approval once a change manager is
 test('QA P5-08: a standard release warns before Waiting for approval, and can then be approved', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P5-08: enable when #876 is on main');
   test.setTimeout(120_000);
   const admin = await open(browser, 'admin', '/');
   try {

@@ -44,6 +44,7 @@ function Other({ link, hidden }: { link: ProblemLink; hidden: string }) {
  */
 export function CausedIncidents({ id, canEdit }: { id: string; canEdit: boolean }) {
   const t = useLabel();
+  const { modal } = App.useApp();
   const links = useProblemLinks(id);
   const unlink = useUnlinkIncident(id);
   const rows = (links.data ?? []).filter((l) => l.relation === 'causes');
@@ -70,9 +71,21 @@ export function CausedIncidents({ id, canEdit }: { id: string; canEdit: boolean 
                         aria-label={t('problems.unlink', { id: link.other_display_id ?? '' })}
                         data-testid={`prb-unlink-${link.other_display_id ?? ''}`}
                         onClick={() => {
-                          if (link.other_id !== null) {
-                            unlink.mutate(link.other_id, { onError: reportError });
-                          }
+                          const other = link.other_id;
+                          if (other === null) return;
+                          // Asked first (QA P5-03): one click removed it with no word.
+                          void modal.confirm({
+                            title: t('problems.unlink_confirm', {
+                              id: link.other_display_id ?? '',
+                            }),
+                            content: t('problems.unlink_confirm_body'),
+                            okText: t('problems.unlink_ok'),
+                            okButtonProps: { danger: true },
+                            cancelText: t('actions.cancel'),
+                            onOk: () => {
+                              unlink.mutate(other, { onError: reportError });
+                            },
+                          });
                         }}
                       />,
                     ]
@@ -204,6 +217,7 @@ export function ProblemPicker({
 /** Related problems (REQ-PRB-045): shown on both, added and removed here. */
 export function RelatedProblems({ id, canEdit }: { id: string; canEdit: boolean }) {
   const t = useLabel();
+  const { modal } = App.useApp();
   const links = useProblemLinks(id);
   const change = useRelatedProblem(id);
   const rows = (links.data ?? []).filter(
@@ -224,8 +238,22 @@ export function RelatedProblems({ id, canEdit }: { id: string; canEdit: boolean 
               type="text"
               icon={<CloseOutlined />}
               aria-label={t('problems.related.remove', { id: link.other_display_id ?? '' })}
+              data-testid={`prb-related-remove-${link.other_display_id ?? ''}`}
               onClick={() => {
-                change.mutate({ remove: link.id, version: link.version }, { onError: reportError });
+                // Asked first (QA P5-03).
+                void modal.confirm({
+                  title: t('problems.related.remove_confirm', { id: link.other_display_id ?? '' }),
+                  content: t('problems.related.remove_confirm_body'),
+                  okText: t('problems.unlink_ok'),
+                  okButtonProps: { danger: true },
+                  cancelText: t('actions.cancel'),
+                  onOk: () => {
+                    change.mutate(
+                      { remove: link.id, version: link.version },
+                      { onError: reportError },
+                    );
+                  },
+                });
               }}
             />
           )}
