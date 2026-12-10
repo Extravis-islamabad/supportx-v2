@@ -322,7 +322,12 @@ async def test_me_describes_the_session_without_tokens(bff: Bff) -> None:
     assert len(body["csrf_token"]) >= 32
     # The CSRF token is random URL-safe text and may contain "at-" by chance (#884's queue run
     # 48479832086 failed on that): it is the one value meant to be there, so it is left out.
-    shown = response.text.replace(body["csrf_token"], "")
+    csrf = body["csrf_token"]
+    # Lane C (#886): left out of the scan only because it is not a token the IdP issued.
+    assert csrf not in bff.idp.refresh_tokens
+    assert not csrf.startswith("at-")  # the fake's access tokens
+    assert csrf.count(".") < 2  # never a signed ID token (header.payload.signature)
+    shown = response.text.replace(csrf, "")
     for secret in ("at-", "refresh", "id_token", bff.idp.kid):
         assert secret not in shown
 
