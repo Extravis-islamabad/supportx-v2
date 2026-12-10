@@ -24,6 +24,8 @@ on:
         # the single-node smoke or the hour-long Playwright job.
         description: "Which jobs to run"
         type: choice
+        # Each choice runs its own job only (all: every job). Before "airgap", the jobs read any
+        # choice but ha-smoke as all, so an air-gap dispatch also ran the k3d jobs.
         options: [all, ha-smoke, airgap]
         default: all
 
@@ -83,7 +85,7 @@ jobs:
     # the deployment or its images (the decide job), or labelled full-ci; never in the merge
     # queue. Skipped here, it takes no runner.
     needs: [decide]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only != 'ha-smoke') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -173,7 +175,7 @@ jobs:
     # the deployment or its images (the decide job), or labelled full-ci; never in the merge
     # queue. Skipped here, it takes no runner.
     needs: [decide]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only != 'ha-smoke') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all') || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.full == 'true' || needs.decide.outputs.deployment == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -385,7 +387,7 @@ jobs:
     # queue. Not tied to the full-ci label (coordinator, 2026-11-05): a migration PR needs the
     # core profile and e2e, not the HA cluster.
     needs: [decide]
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.valkey == 'true'))) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.only == 'all' || inputs.only == 'ha-smoke')) || (github.event_name == 'pull_request' && needs.decide.outputs.draft != 'true' && (needs.decide.result != 'success' || needs.decide.outputs.valkey == 'true'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 80  # 60 before the combined node-loss step and the settle waits
     steps:
@@ -552,7 +554,7 @@ jobs:
 
   e2e:
     name: Playwright on k3d (nightly)
-    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only != 'ha-smoke') }}
+    if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.only == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
