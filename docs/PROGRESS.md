@@ -430,15 +430,19 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   - [x] S2b-1, the installation record (migration 0238, #870 merged 12-10): the definer-only platform table
     `licence_installation`, two definers (app role EXECUTE only, no tenant input), repository,
     DB tests; ADR-057 "Platform table"; D-213 and D-214.
-  - [~] S2b-2: the cluster UID reader (`infra/cluster.py`, the service account's token read per
+  - [x] S2b-2 (#882 merged 12-11): the cluster UID reader (`infra/cluster.py`, the service account's token read per
     request), the keystore (`infra/keystore.py`: the key Secret read and the seal Secret patched
     by API, by name, option A), the activation request (licence-draft's format) and `init` (a
     re-run resumes safely), the activation CLI `workers.licence_activation init|rebind|request`
     (JSON on stdout, codes never tracebacks). With it, S2b-3's pure rules: the binding decision
     (keystore missing / unverified, `key_mismatch`, transitions only), anti-rollback order
     (`supersedes` on the same day; the seal keeps the stamp). Chart RBAC and Secrets: S2b-4.
-  - [ ] S2b-3: the core's `evaluate()` in the provider, the 15-minute re-check, the outbox event
-    and audit, the admin message; read-only still takes a licence; lock at v0.2.0.
+  - [~] S2b-3 (migration 0242, `licence_state`; lane C's conditions 12-11): the licence worker's
+    15-minute check (one runner, anti-rollback against the seal, transitions from the stored
+    decision, the database then the seal, per-tenant events), the API's stored-decision rule
+    (30 s; a deleted row or a stopped worker never reads as active), `binding_reasons`
+    (`licence_binding`), the CLI `import`. Next: the D-217 upload route (its own PR, no
+    migration) and the lock bump to core v0.2.0 with S2b-4.
   - [ ] S2b-4: chart RBAC and Secrets, docs.
 - Earlier scope note (plan r2): installation row and keystore file
   (permissions, backup and restore, loss → re-bind, never lock-out); fingerprint and clock at

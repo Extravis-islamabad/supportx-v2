@@ -102,10 +102,22 @@ def transitions(
     before = set(previous.reasons) if previous else set()
     found: list[Transition] = []
     if "cluster_changed" in current.reasons and "cluster_changed" not in before:
-        details = {"installation_id": installation_id}
-        if activated_cluster_hash and current.cluster_hash:
-            details |= {"from_hash": activated_cluster_hash, "to_hash": current.cluster_hash}
-            found.append(Transition("licensing.cluster_changed", details))
+        # The core reports cluster_changed only for a UID read and different, and activation
+        # records the hash it was bound to: both are known, or something is wrong upstream. Never
+        # a silent skip (lane C's note 2 on #882): the audit entry needs both hashes.
+        if not activated_cluster_hash or not current.cluster_hash:
+            msg = "cluster_changed without both hashes"
+            raise ValueError(msg)
+        found.append(
+            Transition(
+                "licensing.cluster_changed",
+                {
+                    "installation_id": installation_id,
+                    "from_hash": activated_cluster_hash,
+                    "to_hash": current.cluster_hash,
+                },
+            )
+        )
     if READ_ONLY_AT_ONCE in current.reasons and READ_ONLY_AT_ONCE not in before:
         found.append(Transition("licensing.keystore_missing", {"installation_id": installation_id}))
     if KEY_MISMATCH in current.reasons and KEY_MISMATCH not in before:

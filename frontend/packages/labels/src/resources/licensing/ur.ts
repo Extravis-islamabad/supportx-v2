@@ -6,6 +6,8 @@ export const ur: LabelResource = {
   'edition.essentials': 'بنیادی',
   'edition.professional': 'پروفیشنل',
   'entitlement_reason.expired': 'لائسنس یا سبسکرپشن کی میعاد ختم ہو گئی ہے۔',
+  'entitlement_reason.licence_binding':
+    'اس انسٹالیشن کے لائسنس کی وابستگی کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ لائسنس دوبارہ جاری کروانے کے لیے Extravis سے رابطہ کریں۔',
   'entitlement_reason.licence_mismatch': 'لائسنس اس انسٹالیشن سے مطابقت نہیں رکھتا۔',
   'entitlement_reason.licence_refused':
     'لائسنس کی تصدیق نہیں ہو سکی، اس لیے SupportX صرف پڑھنے کے لیے ہے۔ درست لائسنس امپورٹ کریں۔',

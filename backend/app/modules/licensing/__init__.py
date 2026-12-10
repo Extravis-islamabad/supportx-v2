@@ -52,6 +52,7 @@ from app.modules.licensing.infra.providers import (
     StaticProvider,
     SubscriptionProvider,
 )
+from app.modules.licensing.infra.stored_binding import StoredBinding
 from app.modules.licensing.service.activation import COMMANDS as ACTIVATION_COMMANDS
 from app.modules.licensing.service.activation import run_in_cluster as run_activation
 from app.modules.licensing.service.cache_consumer import CACHE_INVALIDATION
@@ -63,6 +64,10 @@ from app.modules.licensing.service.entitlements import (
     uninstall,
 )
 from app.modules.licensing.service.gate import EntitlementRateLimits, RouteGate
+from app.modules.licensing.service.licence_check import EVERY_SECONDS as LICENCE_CHECK_EVERY_SECONDS
+from app.modules.licensing.service.licence_check import ImportRefusedError as LicenceImportRefused
+from app.modules.licensing.service.licence_check import import_in_cluster as import_licence
+from app.modules.licensing.service.licence_check import run_in_cluster as run_licence_check
 from app.modules.licensing.service.ports import EntitlementProvider
 from app.modules.licensing.service.realtime import ROUTES as REALTIME_ROUTES
 from app.modules.licensing.service.subscriptions import (
@@ -126,11 +131,15 @@ def build_provider(settings: "Settings", database: "Database | None") -> Entitle
                 allow_dev_core=is_dev_build() and settings.licence_allow_dev_core,
                 dev_public_key=settings.licence_dev_public_key,
             ),
-            # WP-013 S2b: the fingerprint, installation binding and clock check replace this.
+            # The binding is the licence worker's (WP-013 S2b-3): it decides, stores it, and
+            # every API process applies the stored decision (`binding` below).
             installation=NoInstallationCheck(),
             # §13.5 at run time: a release dated after maintenance_until is read-only. The date
             # is the image's build constant, never a setting an operator could override.
             release_date=_release_day(),
+            # The stored licence (it wins over the file) and the worker's decision, read at most
+            # every 30 s; without a database (a bare tool) the file alone, as before.
+            binding=StoredBinding(database) if database is not None else None,
         )
     return None if database is None else SubscriptionProvider(database)
 
@@ -401,12 +410,14 @@ module = ModuleSpec(
 
 __all__ = [
     "ACTIVATION_COMMANDS",
+    "LICENCE_CHECK_EVERY_SECONDS",
     "ActivationError",
     "Edition",
     "Entitlement",
     "EntitlementService",
     "EntitlementState",
     "Feature",
+    "LicenceImportRefused",
     "LimitCheck",
     "LimitKey",
     "StaticProvider",
@@ -420,6 +431,7 @@ __all__ = [
     "entitled_features",
     "has_feature",
     "hold_limit",
+    "import_licence",
     "licence_refusal",
     "may_write",
     "module",
@@ -428,6 +440,7 @@ __all__ = [
     "require_writable",
     "reserve_capacity",
     "run_activation",
+    "run_licence_check",
     "start_service",
     "start_worker_service",
     "summary",
