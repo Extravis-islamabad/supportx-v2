@@ -2242,6 +2242,9 @@ export const en = {
   'problems.related.hidden': 'A problem you cannot see',
   'problems.related.none': 'No related problems.',
   'problems.related.remove': 'Remove the link to {{id}}',
+  'problems.related.remove_confirm': 'Remove {{id}} from the related problems?',
+  'problems.related.remove_confirm_body':
+    'Both problems stay as they are; you can relate them again.',
   'problems.related.title': 'Related problems',
   'problems.releases.hidden': 'A release you cannot see',
   'problems.releases.title': 'Releases',
@@ -2265,6 +2268,10 @@ export const en = {
   'problems.tab.overview': 'Overview',
   'problems.target_date': 'Target date',
   'problems.unlink': 'Unlink {{id}}',
+  'problems.unlink_confirm': 'Remove the link to {{id}}?',
+  'problems.unlink_confirm_body':
+    'The incident stays as it is; it is no longer listed under this problem. You can link it again.',
+  'problems.unlink_ok': 'Remove link',
   'rail_state.current': 'Current',
   'rail_state.done': 'Done',
   'rail_state.future': 'Not yet',

@@ -2249,6 +2249,9 @@ export const ur: LabelResource = {
   'problems.related.hidden': 'ایک مسئلہ جو آپ نہیں دیکھ سکتے',
   'problems.related.none': 'کوئی متعلقہ مسئلہ نہیں۔',
   'problems.related.remove': '{{id}} سے لنک ہٹائیں',
+  'problems.related.remove_confirm': '{{id}} کو متعلقہ مسائل سے ہٹا دیں؟',
+  'problems.related.remove_confirm_body':
+    'دونوں مسائل جیسے ہیں ویسے رہیں گے؛ آپ انہیں دوبارہ جوڑ سکتے ہیں۔',
   'problems.related.title': 'متعلقہ مسائل',
   'problems.releases.hidden': 'ایک ریلیز جو آپ نہیں دیکھ سکتے',
   'problems.releases.title': 'ریلیزیں',
@@ -2272,6 +2275,10 @@ export const ur: LabelResource = {
   'problems.tab.overview': 'جائزہ',
   'problems.target_date': 'ہدف کی تاریخ',
   'problems.unlink': '{{id}} الگ کریں',
+  'problems.unlink_confirm': '{{id}} سے ربط ہٹا دیں؟',
+  'problems.unlink_confirm_body':
+    'واقعہ جیسا ہے ویسا رہے گا؛ بس اب اس مسئلے کے تحت درج نہیں ہوگا۔ آپ اسے دوبارہ جوڑ سکتے ہیں۔',
+  'problems.unlink_ok': 'ربط ہٹائیں',
   'rail_state.current': 'موجودہ',
   'rail_state.done': 'مکمل',
   'rail_state.future': 'ابھی نہیں',

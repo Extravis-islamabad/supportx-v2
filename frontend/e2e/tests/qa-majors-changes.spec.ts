@@ -110,7 +110,6 @@ async function confirmMove(page: Page): Promise<void> {
 }
 
 test('QA P5-01: an incident links to a problem that already exists', async ({ browser }) => {
-  test.fixme(true, 'QA P5-01: enable when #876 is on main');
   const admin = await open(browser, 'admin', '/');
   try {
     const page = admin.page;
@@ -127,7 +126,10 @@ test('QA P5-01: an incident links to a problem that already exists', async ({ br
 
     await page.goto(`/incidents/${incident.id}`);
     await clickAction(page, 'inc-op-link-problem');
-    const dialog = page.getByTestId('inc-link-problem');
+    // The dialog itself, not antd's modal root (which carries the test id and reads as hidden).
+    const dialog = page
+      .getByRole('dialog')
+      .filter({ has: page.getByTestId('inc-link-problem-pick') });
     await expect(dialog).toBeVisible(LIVE);
     await dialog.getByRole('combobox').click();
     await page.keyboard.type(`Known VPN drops ${tag}`);
@@ -153,7 +155,6 @@ test('QA P5-01: an incident links to a problem that already exists', async ({ br
 test('QA P5-05: a normal change gets past plan approval once a change manager is named late', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P5-05: enable when #876 is on main');
   test.setTimeout(180_000);
   const admin = await open(browser, 'admin', '/');
   const tech = await open(browser, 'tech', '/');
@@ -230,15 +231,23 @@ test('QA P5-05: a normal change gets past plan approval once a change manager is
 test('QA P5-08: a standard release warns before Waiting for approval, and can then be approved', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P5-08: enable when #876 is on main');
   test.setTimeout(120_000);
   const admin = await open(browser, 'admin', '/');
   try {
     const page = admin.page;
     const release = await made(page, '/releases', {
       subject: `E2E standard release ${stamp()}`,
-      requester_id: (await me(page)).user.id,
-      release_type: 'standard',
+      // Someone else's release, as P5-05's change is: the admin who raised it may never approve
+      // it (self-approval is off, REQ-CHG-039 for every row, the fallback too), which left the
+      // approve button hidden on #894's third run. Lina asks; the administrators decide.
+      // Still a regression test: before #876 (8d45f2e03) a release's move into an approval had
+      // no preview, so the "approval-preview" check below fails on that code first.
+      requester_id: await userId(page, USERS.limited.email),
+      // No type, as releases.spec.ts makes one: the create checks a type against the tenant's own
+      // list, which refused both "standard" and "minor" on the e2e stack (422). The approval it
+      // tests is set per stage, never per type, so the type does not matter here. "Standard" in
+      // the QA report is the default release TEMPLATE (release_template.standard), which a
+      // release made with no template follows: the bug's path.
     });
     const accepted = await call(page, 'POST', `/releases/${release.id}/moves`, {
       body: { to_status: 'submission_accepted' },
