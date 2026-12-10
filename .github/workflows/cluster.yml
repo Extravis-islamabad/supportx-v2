@@ -264,6 +264,9 @@ jobs:
         if: ${{ failure() && steps.changes.outputs.run != 'false' }}
         run: |
           kubectl get pods -A -o wide || true
+          # Every Service with its type and ports (names and ports only, no data): which one holds
+          # a NodePort another asked for ("provided port is already allocated", #869's runs).
+          kubectl get svc -A -o wide || true
           kubectl -n supportx describe pods | tail -n 200 || true
           # Any container that restarted: the useful log is the previous instance's (a probe- or
           # OOM-killed one), the current one has only just started (lane C, 2026-11-24).
