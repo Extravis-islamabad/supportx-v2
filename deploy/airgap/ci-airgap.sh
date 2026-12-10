@@ -129,16 +129,23 @@ install_all() {
       -keyout /tmp/tls.key -out /tmp/tls.crt >/dev/null 2>&1
     kubectl -n "$NS" create secret tls supportx-tls --cert /tmp/tls.crt --key /tmp/tls.key
   }
-  helm upgrade --install supportx "$dir"/charts/supportx-*.tgz -n "$NS" \
-    -f "$ROOT/deploy/helm/supportx/values-single-node.yaml" \
-    --set publicUrl=https://supportx.localhost --set 'routing.hostnames={supportx.localhost}' \
-    --set routing.gateway.tlsSecret=supportx-tls \
-    --set images.backend.repository=docker.io/library/supportx-backend --set "images.backend.tag=$TAG" \
-    --set images.worker.repository=docker.io/library/supportx-worker --set "images.worker.tag=$TAG" \
-    --set images.web.repository=docker.io/library/supportx-web --set "images.web.tag=$TAG" \
-    --set images.backend.pullPolicy=Never --set images.worker.pullPolicy=Never \
-    --set images.web.pullPolicy=Never \
-    --timeout 20m
+  local -a release=(
+    "$dir"/charts/supportx-*.tgz -n "$NS"
+    -f "$ROOT/deploy/helm/supportx/values-single-node.yaml"
+    --set publicUrl=https://supportx.localhost --set 'routing.hostnames={supportx.localhost}'
+    --set routing.gateway.tlsSecret=supportx-tls
+    --set images.backend.repository=docker.io/library/supportx-backend --set "images.backend.tag=$TAG"
+    --set images.worker.repository=docker.io/library/supportx-worker --set "images.worker.tag=$TAG"
+    --set images.web.repository=docker.io/library/supportx-web --set "images.web.tag=$TAG"
+    --set images.backend.pullPolicy=Never --set images.worker.pullPolicy=Never
+    --set images.web.pullPolicy=Never
+  )
+  # Two passes, as an operator would (deployment.md): first everything but ClamAV with --wait, so
+  # the post-install hooks run once their database and Keycloak are up (without --wait they ran
+  # at once and the sign-in addresses hook found no database, run 48463691779); then ClamAV,
+  # which on a first offline install waits for its signatures and is never Ready before them.
+  helm upgrade --install supportx "${release[@]}" --set clamav.enabled=false --wait --timeout 20m
+  helm upgrade --install supportx "${release[@]}" --timeout 20m
   # Not `--wait`: ClamAV has no signatures yet and waits for them (not Ready, by design), as
   # on a customer's first offline install. Every other workload must be ready.
   local workload
