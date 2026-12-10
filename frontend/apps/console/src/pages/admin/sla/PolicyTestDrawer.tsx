@@ -148,6 +148,7 @@ function TestResult({ result }: { result: SlaPolicyTest }) {
   // writes times (QA P1-08), with the viewer's own time beside it when the zones differ.
   const { formatIn, format, zone: mine } = useDateTime();
   const nameOf = (name: string, labels: Record<string, string>) => labels[locale] ?? name;
+  const zones = [...new Set(result.targets.map((target) => target.zone))];
   return (
     <Flex vertical gap={10} data-testid="sla-test-result">
       <Alert type="info" showIcon message={t('sla.test.nothing_saved')} />
@@ -159,6 +160,12 @@ function TestResult({ result }: { result: SlaPolicyTest }) {
       {result.chosen_by !== null && (
         <Typography.Text data-testid="sla-test-why">
           {t(`sla_chosen_by.${result.chosen_by}`)}
+        </Typography.Text>
+      )}
+      {zones.length === 1 && zones[0] !== undefined && (
+        // The one zone the times below are written in (the calendar's), named once (QA P8-05).
+        <Typography.Text type="secondary" data-testid="sla-test-zone">
+          {t('datetime.time_zone_note', { zone: zoneName(zones[0], intlLocale) })}
         </Typography.Text>
       )}
       {result.targets.map((target) => (

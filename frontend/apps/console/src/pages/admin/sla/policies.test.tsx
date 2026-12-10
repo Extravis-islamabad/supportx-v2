@@ -300,6 +300,10 @@ describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032
     if (!(drawer instanceof HTMLElement)) throw new Error('the test drawer is not open');
     expect(drawer.textContent).not.toContain('GMT+00:00');
     expect(within(drawer).queryByTestId('time-zone-note')).toBeNull();
+    // Named once above the results, as the due lines name it.
+    expect(screen.getByTestId('sla-test-zone').textContent).toBe(
+      'Times are in Coordinated Universal Time.',
+    );
     expect(screen.getByTestId('sla-test-start-zone').textContent).toBe(
       'Start, in your time, Pakistan Standard Time (empty: now)',
     );
