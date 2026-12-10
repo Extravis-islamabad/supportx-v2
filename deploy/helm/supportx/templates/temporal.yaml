@@ -237,8 +237,15 @@ spec:
               until out=$($t temporal operator cluster health --address "$TEMPORAL_ADDRESS" 2>&1); do
                 echo "waiting for Temporal: $(printf '%s' "$out" | tail -n 1)"; sleep 5
               done
-              $t temporal operator namespace describe -n "$NS" --address "$TEMPORAL_ADDRESS" >/dev/null 2>&1 ||
-                $t temporal operator namespace create -n "$NS" --retention "${DAYS}d" --address "$TEMPORAL_ADDRESS"
+              # Describe or create, each bounded and retried: a describe that timed out must not
+              # make a create fail the Job on a namespace that exists ("already exists" is done).
+              until $t temporal operator namespace describe -n "$NS" --address "$TEMPORAL_ADDRESS" >/dev/null 2>&1; do
+                if out=$($t temporal operator namespace create -n "$NS" --retention "${DAYS}d" --address "$TEMPORAL_ADDRESS" 2>&1) ||
+                  printf '%s' "$out" | grep -qi "already exists"; then
+                  break
+                fi
+                echo "creating namespace $NS: $(printf '%s' "$out" | tail -n 1)"; sleep 5
+              done
           env:
             - {name: TEMPORAL_ADDRESS, value: {{ printf "%s-temporal-frontend:7233" $rel | quote }}}
             - {name: NS, value: {{ .Values.temporal.namespace | quote }}}

@@ -48,6 +48,15 @@ prepare() {
   helm package "$ROOT/deploy/helm/supportx" --destination "$dir/charts" >/dev/null
   tar -C "$dir/images/third-party/oci" -cf "$dir/images/third-party.tar" .
   du -sh "$dir/images/third-party" "$dir/k3s" "$dir/charts" "$dir/images/ours.tar"
+  # The Temporal namespace Job bounds each CLI call with `timeout` (the CLI has none; one call hung
+  # for the whole deadline, runs 48492290897 and 48496899900). Without it the Job falls back to
+  # unbounded calls, so the image we bundle must have it (lane B, #869).
+  local tools
+  tools="$(jq -r '.. | objects | select(has("ref")?) | select(.ref | test("/temporalio/admin-tools:"))
+    | "\(.ref | sub(":[^:/]+$"; ""))@\(.digest)"' "$LOCK" | head -n 1)"
+  [ -n "$tools" ] || { echo "prepare: no admin-tools image in the lock" >&2; exit 1; }
+  docker run --rm --platform "linux/$ARCH" --entrypoint /bin/sh "$tools" -c 'command -v timeout' ||
+    { echo "prepare: $tools has no timeout command (the Temporal namespace Job needs it)" >&2; exit 1; }
   # The virus databases a customer would bring (item 80: never in the bundle, so beside it):
   # fetched now, while online, with the documented script (the official image's freshclam), and
   # loaded after the offline install with `supportx-install signatures`, the customer's real path.
