@@ -65,6 +65,8 @@ from app.modules.licensing.service.entitlements import (
 )
 from app.modules.licensing.service.gate import EntitlementRateLimits, RouteGate
 from app.modules.licensing.service.licence_check import EVERY_SECONDS as LICENCE_CHECK_EVERY_SECONDS
+from app.modules.licensing.service.licence_check import ImportRefusedError as LicenceImportRefused
+from app.modules.licensing.service.licence_check import import_in_cluster as import_licence
 from app.modules.licensing.service.licence_check import run_in_cluster as run_licence_check
 from app.modules.licensing.service.ports import EntitlementProvider
 from app.modules.licensing.service.realtime import ROUTES as REALTIME_ROUTES
@@ -415,6 +417,7 @@ __all__ = [
     "EntitlementService",
     "EntitlementState",
     "Feature",
+    "LicenceImportRefused",
     "LimitCheck",
     "LimitKey",
     "StaticProvider",
@@ -428,6 +431,7 @@ __all__ = [
     "entitled_features",
     "has_feature",
     "hold_limit",
+    "import_licence",
     "licence_refusal",
     "may_write",
     "module",

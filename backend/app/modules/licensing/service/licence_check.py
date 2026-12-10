@@ -26,7 +26,8 @@ import hashlib
 import json
 import os
 import uuid
-from collections.abc import Awaitable, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from typing import Any, Protocol, cast
@@ -49,7 +50,7 @@ from app.modules.licensing.domain.binding import (
     decide,
     transitions,
 )
-from app.modules.licensing.domain.licence_order import LicenceStamp, rolled_back
+from app.modules.licensing.domain.licence_order import LicenceStamp, Order, compare, rolled_back
 from app.modules.licensing.events import EntitlementChanged
 from app.modules.licensing.infra import installation, kube, licence_state, onprem
 from app.modules.licensing.infra.cluster import ClusterRead, read_cluster_uid
@@ -293,24 +294,29 @@ async def run_once(database: Database, ports: Ports, *, now: datetime) -> Outcom
 EVERY_SECONDS = 15 * 60  # §13.5; the coordinator kept 15 minutes for key_mismatch (12-11)
 
 
-async def run_in_cluster(database: Database, settings: Settings, *, now: datetime) -> str:
-    """One check with this pod's API client, Secrets and the licence core; a short outcome code.
+@asynccontextmanager
+async def _in_cluster(settings: Settings) -> AsyncIterator[Ports | str]:
+    """The pod's own ports (API client, Secrets, core, file), or a code for what is missing.
 
     Every missing piece is a code, never a traceback, and never a state change: `not_in_cluster`,
     `secrets_not_named`, `core_missing` (the last decision stands until a check can run).
     """
     client = kube.in_cluster_client()
     namespace = kube.pod_namespace()
-    if client is None or namespace is None:
-        return "not_in_cluster"
     key_name = os.environ.get(KEY_SECRET_ENV, "")
     seal_name = os.environ.get(SEAL_SECRET_ENV, "")
-    if not key_name or not seal_name:
-        return "secrets_not_named"
     found = onprem.load_core()
+    if client is None or namespace is None:
+        yield "not_in_cluster"
+        return
+    if not key_name or not seal_name:
+        await client.aclose()
+        yield "secrets_not_named"
+        return
     if found is None or not hasattr(found, "check_clock"):
-        return "core_missing"  # a core without the S2b calls (v0.2.0's) can't check
-
+        await client.aclose()
+        yield "core_missing"  # a core without the S2b calls (v0.2.0's) can't check
+        return
     licence_file = settings.licence_file  # only the licensing module reads it (rule f)
 
     def file_document() -> bytes | None:
@@ -321,18 +327,92 @@ async def run_in_cluster(database: Database, settings: Settings, *, now: datetim
         except OSError:
             return None
 
+    async def read_cluster() -> ClusterRead:
+        return await read_cluster_uid(client)
+
     async with client:
-
-        async def read_cluster() -> ClusterRead:
-            return await read_cluster_uid(client)
-
-        ports = Ports(
+        yield Ports(
             store=SecretStore(client, namespace, key_name, seal_name),
             read_cluster=read_cluster,
             core=cast("Core", found),
             file_document=file_document,
         )
+
+
+async def run_in_cluster(database: Database, settings: Settings, *, now: datetime) -> str:
+    """One check with this pod's ports; a short outcome code."""
+    async with _in_cluster(settings) as ports:
+        if isinstance(ports, str):
+            return ports
         outcome = await run_once(database, ports, now=now)
-    if outcome is None:
-        return "skipped"
-    return outcome.decision.state.value
+    return "skipped" if outcome is None else outcome.decision.state.value
+
+
+async def import_in_cluster(
+    database: Database, settings: Settings, raw: bytes, *, now: datetime
+) -> dict[str, str]:
+    """`import_licence` with this pod's ports; a missing piece is a refusal code."""
+    async with _in_cluster(settings) as ports:
+        if isinstance(ports, str):
+            raise ImportRefusedError(ports)
+        return await import_licence(database, ports, raw, now=now)
+
+
+OPEN_ENDED = "9999-12-31"  # the audit's `expires` for a licence without an end (a date, always)
+
+
+class ImportRefusedError(ValueError):
+    """The licence was not imported; `args[0]` is a stable code (labelled for the CLI's answer)."""
+
+
+async def import_licence(
+    database: Database, ports: Ports, raw: bytes, *, now: datetime
+) -> dict[str, str]:
+    """Import a licence (§13.2; D-212: also while read-only), then check once.
+
+    Verified by the core; its order stamp, built from the verified payload only, must be newer
+    than BOTH the seal's and the database's accepted stamps (anti-rollback, lane C): an older one,
+    or a same-day one not marked as superseding the current, is refused. The same licence again
+    is a no-op. Stored and audited (`licensing.licence_imported`) in one transaction; the check
+    that follows commits its decision first, then writes the new stamp to the seal.
+    """
+    if len(raw) > licence_state.MAX_DOCUMENT_BYTES:
+        raise ImportRefusedError("licence_too_large")  # noqa: EM101 - a stable code
+    try:
+        licence = ports.core.verify(raw)
+    except ports.core.LicenceError as refused:
+        code = str(refused.args[0]) if refused.args else "licence_refused"
+        raise ImportRefusedError(code) from None
+    stamp = stamp_of(licence.payload, raw)
+    seal = (await ports.store.read_seal()).seal
+    async with database.platform_session() as session:
+        record = await installation.read(session)
+        if record is None:
+            raise ImportRefusedError("not_initialised")  # noqa: EM101 - a stable code
+        stored = await licence_state.read(session)
+        kept = [
+            LicenceStamp.parse(text)
+            for text in (seal.stamp if seal else None, stored.stamp if stored else None)
+            if text
+        ]
+        for current in kept:
+            order = compare(current, stamp)
+            if order is Order.SAME:
+                return {"outcome": "unchanged", "licence_id": stamp.licence_id}
+            if order is not Order.NEWER:
+                raise ImportRefusedError(order.value)  # licence_older | licence_same_date
+        await licence_state.put_document(session, raw, stamp.text())
+        data = json.loads(licence.payload)
+        await append_licensing(
+            session,
+            "licensing.licence_imported",
+            {
+                "installation_id": str(record.installation_id),
+                "licence_id": stamp.licence_id,
+                "key_id": str(licence.key_id),
+                "expires": str(data.get("expires_at") or OPEN_ENDED)[:10],
+            },
+        )
+    outcome = await run_once(database, ports, now=now)
+    state = outcome.decision.state.value if outcome is not None else "skipped"
+    return {"outcome": "imported", "licence_id": stamp.licence_id, "state": state}

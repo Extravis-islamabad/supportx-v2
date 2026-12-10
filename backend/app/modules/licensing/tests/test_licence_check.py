@@ -61,6 +61,7 @@ class Status:
 class Licence:
     payload: str
     status: Status = field(default_factory=Status)
+    key_id: str = "prod-2026"
 
     def evaluate(self, **_: Any) -> Status:  # noqa: ANN401 - the core's keyword arguments
         return self.status
@@ -319,3 +320,97 @@ async def test_run_once_does_nothing_more_when_another_runner_holds_the_lock(
     store = FakeStore(log=steps)
     assert await licence_check.run_once(FakeDatabase(steps), _ports(store), now=NOW) is None  # type: ignore[arg-type]  # faked
     assert steps == ["commit"]  # no seal, no announcement
+
+
+# --- import (§13.2; anti-rollback against the seal AND the database) ---------------------------
+
+
+@pytest.fixture
+def imports(db: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    db["stored"] = licence_state.LicenceState()  # nothing imported yet
+    db["put"] = []
+    db["runs"] = 0
+
+    async def put_document(_s: object, raw: bytes, stamp: str, **_: object) -> None:
+        db["put"].append((raw, stamp))
+
+    async def run_once(*_: object, **__: object) -> None:
+        db["runs"] += 1
+
+    monkeypatch.setattr(licence_state, "put_document", put_document)
+    monkeypatch.setattr(licence_check, "run_once", run_once)
+    return db
+
+
+def _stamp(doc: bytes, issued: str, licence_id: str) -> str:
+    return f"{issued}|{licence_id}|{hashlib.sha256(doc).hexdigest()}"
+
+
+async def _import(doc: bytes, store: FakeStore | None = None) -> dict[str, str]:
+    return await licence_check.import_licence(
+        FakeDatabase([]),  # type: ignore[arg-type]  # the session surface, faked
+        _ports(store),
+        doc,
+        now=NOW,
+    )
+
+
+async def test_a_first_licence_is_stored_audited_and_checked(imports: dict[str, Any]) -> None:
+    answer = await _import(NEW_DOC)
+    assert answer == {"outcome": "imported", "licence_id": "LIC-2027-00418", "state": "skipped"}
+    assert imports["put"] == [(NEW_DOC, _stamp(NEW_DOC, "2027-01-05", "LIC-2027-00418"))]
+    code, details = imports["audit"][0]
+    assert code == "licensing.licence_imported"
+    assert details == {
+        "installation_id": str(ID),
+        "licence_id": "LIC-2027-00418",
+        "key_id": "prod-2026",
+        "expires": "9999-12-31",  # the test document has no end date
+    }
+    assert imports["runs"] == 1  # the check writes the seal after its own commit
+
+
+async def test_an_older_licence_than_the_seals_is_refused(imports: dict[str, Any]) -> None:
+    """Even with the database emptied (a restore), the seal's stamp refuses the older one."""
+    seal = Seal(None, None, _stamp(NEW_DOC, "2027-01-05", "LIC-2027-00418"))
+    with pytest.raises(licence_check.ImportRefusedError, match=r"^licence_older$"):
+        await _import(OLD_DOC, FakeStore(seal=seal))
+    assert imports["put"] == []
+    assert imports["audit"] == []
+
+
+async def test_a_same_day_licence_needs_its_signed_supersedes(imports: dict[str, Any]) -> None:
+    imports["stored"] = licence_state.LicenceState(
+        stamp=_stamp(NEW_DOC, "2027-01-05", "LIC-2027-00418")
+    )
+    same_day = _doc("LIC-2027-00419", "2027-01-05")
+    with pytest.raises(licence_check.ImportRefusedError, match=r"^licence_same_date$"):
+        await _import(same_day)
+    marked = _doc("LIC-2027-00419", "2027-01-05", supersedes="LIC-2027-00418")
+    assert (await _import(marked))["outcome"] == "imported"
+
+
+async def test_the_same_licence_again_changes_nothing(imports: dict[str, Any]) -> None:
+    imports["stored"] = licence_state.LicenceState(
+        stamp=_stamp(NEW_DOC, "2027-01-05", "LIC-2027-00418")
+    )
+    assert (await _import(NEW_DOC))["outcome"] == "unchanged"
+    assert imports["put"] == []
+    assert imports["runs"] == 0
+
+
+async def test_a_licence_the_core_refuses_is_not_imported(imports: dict[str, Any]) -> None:
+    class Refusing(FakeCore):
+        def verify(self, raw: bytes, *, dev_public_key: bytes | None = None) -> Licence:
+            del raw, dev_public_key
+            code = "signature_invalid"
+            raise FakeLicenceError(code)
+
+    with pytest.raises(licence_check.ImportRefusedError, match=r"^signature_invalid$"):
+        await licence_check.import_licence(
+            FakeDatabase([]),  # type: ignore[arg-type]  # faked
+            _ports(core=Refusing()),
+            NEW_DOC,
+            now=NOW,
+        )
+    assert imports["put"] == []

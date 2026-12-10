@@ -6,6 +6,7 @@ from typing import Any
 import pytest
 
 from app.core import database
+from app.modules.licensing import LicenceImportRefused
 from workers import licence_check as worker
 
 
@@ -58,3 +59,37 @@ async def test_a_failing_check_is_logged_and_the_loop_goes_on(
     with pytest.raises(SystemExit):
         await worker.main(once=False)
     assert len(calls) == 2  # the first failure did not stop it
+
+
+async def test_an_import_answers_one_json_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    async def imported(_database: object, _settings: object, raw: bytes, *, now: object) -> Any:  # noqa: ANN401 - the answer
+        del now
+        assert raw == b"{}"
+        return {"outcome": "imported", "licence_id": "LIC-1", "state": "active"}
+
+    monkeypatch.setattr(worker, "import_licence", imported)
+    assert await worker.import_file(b"{}") == 0
+    import json  # noqa: PLC0415 - this test only
+
+    assert json.loads(capsys.readouterr().out) == {
+        "licence_id": "LIC-1",
+        "outcome": "imported",
+        "state": "active",
+    }
+
+
+async def test_an_import_refusal_or_an_unreadable_file_is_a_code(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import json  # noqa: PLC0415 - this test only
+
+    async def refused(*_: object, **__: object) -> Any:  # noqa: ANN401 - never returns
+        raise LicenceImportRefused("licence_older")  # noqa: EM101 - the code under test
+
+    monkeypatch.setattr(worker, "import_licence", refused)
+    assert await worker.import_file(b"{}") == 1
+    assert json.loads(capsys.readouterr().out) == {"error": "licence_older"}
+    assert await worker.import_file(None) == 1
+    assert json.loads(capsys.readouterr().out) == {"error": "licence_unreadable"}
