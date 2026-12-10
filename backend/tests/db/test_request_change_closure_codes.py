@@ -9,14 +9,20 @@
 """
 
 import json
-from typing import Any
+import uuid
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+from typing import Any, cast
 
 import asyncpg
 
 from app.modules.work_items.domain.templates import CHANGE_CLOSURE_CODES, REQUEST_CLOSURE_CODES
-from tests.db.test_changes_api import CHG
-from tests.db.test_incidents_api import World, world
+from conftest import assign_system_role, create_tenant
+from tests.db.test_changes_api import CHG, new_change
+from tests.db.test_entitlements import set_term
+from tests.db.test_incidents_api import Org, World, world
 from tests.db.test_service_requests_api import SR, an_item, raise_request
+from tests.db.test_users_api import seed_users
 
 __all__ = ["world"]  # the fixture, re-used
 
@@ -36,13 +42,17 @@ async def _codes(world: World, path: str, user: Any) -> dict[str, bool]:  # noqa
     return {v["code"]: v["disabled"] for v in got.json()["closure_codes"]}
 
 
-async def _topped_up(world: World, kind: str) -> list[dict[str, Any]]:
+async def _topped_up(
+    world: World,
+    kind: str,
+    tenant: uuid.UUID | None = None,
+) -> list[dict[str, Any]]:
     conn = await asyncpg.connect(world.db.admin_url)
     try:
         rows = await conn.fetch(
             "SELECT details, actor_type, actor_id FROM audit_entries WHERE tenant_id = $1"
             " AND action = 'work_item.settings_topped_up'",
-            world.a.tenant,
+            tenant or world.a.tenant,
         )
     finally:
         await conn.close()
@@ -68,22 +78,22 @@ async def test_a_new_tenant_s_requests_and_changes_close_with_their_own_codes(
     assert not any(changes.values())
 
 
-async def _as_seeded_before_v7(world: World, kind: str) -> None:
+async def _as_seeded_before_v7(world: World, kind: str, tenant: uuid.UUID | None = None) -> None:
     """The type as a tenant seeded before version 7 has it: an incident's closure codes."""
-    a = world.a
+    tenant = tenant or world.a.tenant
     conn = await asyncpg.connect(world.db.admin_url)
     try:
         await conn.execute(
             "DELETE FROM work_item_reasons WHERE tenant_id = $1 AND type = $2"
             " AND list = 'closure_code'",
-            a.tenant,
+            tenant,
             kind,
         )
         for i, code in enumerate(INCIDENT_STYLE):
             await conn.execute(
                 "INSERT INTO work_item_reasons (tenant_id, type, list, code, sort_order)"
                 " VALUES ($1, $2, 'closure_code', $3, $4)",
-                a.tenant,
+                tenant,
                 kind,
                 code,
                 i,
@@ -91,7 +101,7 @@ async def _as_seeded_before_v7(world: World, kind: str) -> None:
         await conn.execute(
             "UPDATE work_item_type_settings SET seed_version = 6"
             " WHERE tenant_id = $1 AND type = $2",
-            a.tenant,
+            tenant,
             kind,
         )
     finally:
@@ -177,3 +187,30 @@ async def test_an_older_tenant_is_topped_up_on_first_use_keeping_a_used_code(
     # A second read changes nothing.
     assert await _codes(world, SR, a.tech_a) == codes
     assert len(await _topped_up(world, "service_request")) == 1
+
+
+async def test_a_read_only_install_tops_up_on_its_first_read(world: World) -> None:
+    """Lane C (D-212): read-only blocks writes by people, never a read; a lapsed install's first
+    read still seeds and tops the settings up (the system's own writes), cleanly, no error. A
+    fresh tenant lapsed before its first request (entitlements are cached per tenant)."""
+    lapsed = await create_tenant(world.db.migrator_url, "Read-only install")
+    (admin,) = await seed_users(world.db, lapsed, [{"user_type": "technician"}])
+    await assign_system_role(world.db.admin_url, lapsed, admin, "tenant_admin")
+    await set_term(
+        world.db, lapsed, expires_at=datetime.now(UTC) - timedelta(days=60), grace_days=14
+    )
+    org = cast("Org", SimpleNamespace(tenant=lapsed, requester=admin))
+    # It is read-only: a person's write is refused (else this proves nothing).
+    refused = await new_change(world, org, admin)
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["code"] == "read_only_mode"
+    # The first read seeds the change settings with its own codes.
+    seeded = await world.call("GET", f"{CHG}/settings", org, admin)
+    assert seeded.status_code == 200, seeded.text
+    assert [v["code"] for v in seeded.json()["closure_codes"]] == list(CHANGE_CLOSURE_CODES)
+    # And an older seed is topped up on the next read, read-only or not.
+    await _as_seeded_before_v7(world, "change", lapsed)
+    topped = await world.call("GET", f"{CHG}/settings", org, admin)
+    assert topped.status_code == 200, topped.text
+    assert set(CHANGE_CLOSURE_CODES) <= {v["code"] for v in topped.json()["closure_codes"]}
+    assert len(await _topped_up(world, "change", lapsed)) == 1
