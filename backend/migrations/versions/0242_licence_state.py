@@ -28,7 +28,7 @@ No data step. Downgrade is refused while the row exists (rule 5h): dropping it w
 licence an install was given.
 
 Revision ID: 0242
-Revises: 0238 (main's head when drafted; re-pointed at its queue turn)
+Revises: 0241 (main's head; re-pointed at its queue turn)
 Created: 2026-12-11
 """
 
@@ -40,7 +40,7 @@ from alembic import op
 from migrations.helpers import create_definer_function, drop_definer_function, make_definer_only
 
 revision: str = "0242"
-down_revision: str | None = "0238"  # main's head at its queue turn
+down_revision: str | None = "0241"  # main's head at its queue turn
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
