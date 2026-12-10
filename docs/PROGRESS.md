@@ -414,10 +414,16 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     `min_match` 1 only there; a read and different UID is read-only at once as `cluster_changed`,
     an unread one is `cluster_unverified` with grace), `cluster_fingerprint` binding, and
     `tools/licence-draft` (activation request → unsigned draft; `--grace-days 0` for a POC).
-  - [~] S2b-1, the installation record (migration 0238): the definer-only platform table
+  - [x] S2b-1, the installation record (migration 0238, #870 merged 12-10): the definer-only platform table
     `licence_installation`, two definers (app role EXECUTE only, no tenant input), repository,
     DB tests; ADR-057 "Platform table"; D-213 and D-214.
-  - [ ] S2b-2: the cluster UID reader, the keystore Secrets, the activation CLI.
+  - [~] S2b-2: the cluster UID reader (`infra/cluster.py`, the service account's token read per
+    request), the keystore (`infra/keystore.py`: the key Secret read and the seal Secret patched
+    by API, by name, option A), the activation request (licence-draft's format) and `init` (a
+    re-run resumes safely), the activation CLI `workers.licence_activation init|rebind|request`
+    (JSON on stdout, codes never tracebacks). With it, S2b-3's pure rules: the binding decision
+    (keystore missing / unverified, `key_mismatch`, transitions only), anti-rollback order
+    (`supersedes` on the same day; the seal keeps the stamp). Chart RBAC and Secrets: S2b-4.
   - [ ] S2b-3: the core's `evaluate()` in the provider, the 15-minute re-check, the outbox event
     and audit, the admin message; read-only still takes a licence; lock at v0.2.0.
   - [ ] S2b-4: chart RBAC and Secrets, docs.
