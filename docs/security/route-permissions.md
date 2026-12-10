@@ -1320,6 +1320,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/releases/{record_id}/access/{user_id}` | `roles.manage` | roles.manage: all | `release` (module) |
 | POST | `/api/v1/releases/{record_id}/actions/{action}` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}/approvals` | signed_in | - | `release` (module) |
+| GET | `/api/v1/releases/{record_id}/approvals/preview` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | POST | `/api/v1/releases/{record_id}/approvals/{approval_id}/decision` | signed_in | - | `release` (module) |
 | POST | `/api/v1/releases/{record_id}/assign` | `releases.assign` | releases.assign: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}/automation` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
