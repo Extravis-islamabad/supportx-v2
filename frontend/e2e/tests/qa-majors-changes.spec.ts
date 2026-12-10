@@ -237,7 +237,12 @@ test('QA P5-08: a standard release warns before Waiting for approval, and can th
     const page = admin.page;
     const release = await made(page, '/releases', {
       subject: `E2E standard release ${stamp()}`,
-      requester_id: (await me(page)).user.id,
+      // Someone else's release, as P5-05's change is: the admin who raised it may never approve
+      // it (self-approval is off, REQ-CHG-039 for every row, the fallback too), which left the
+      // approve button hidden on #894's third run. Lina asks; the administrators decide.
+      // Still a regression test: before #876 (8d45f2e03) a release's move into an approval had
+      // no preview, so the "approval-preview" check below fails on that code first.
+      requester_id: await userId(page, USERS.limited.email),
       // No type, as releases.spec.ts makes one: the create checks a type against the tenant's own
       // list, which refused both "standard" and "minor" on the e2e stack (422). The approval it
       // tests is set per stage, never per type, so the type does not matter here. "Standard" in
