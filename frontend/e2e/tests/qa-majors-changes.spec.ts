@@ -126,7 +126,10 @@ test('QA P5-01: an incident links to a problem that already exists', async ({ br
 
     await page.goto(`/incidents/${incident.id}`);
     await clickAction(page, 'inc-op-link-problem');
-    const dialog = page.getByTestId('inc-link-problem');
+    // The dialog itself, not antd's modal root (which carries the test id and reads as hidden).
+    const dialog = page
+      .getByRole('dialog')
+      .filter({ has: page.getByTestId('inc-link-problem-pick') });
     await expect(dialog).toBeVisible(LIVE);
     await dialog.getByRole('combobox').click();
     await page.keyboard.type(`Known VPN drops ${tag}`);
@@ -235,7 +238,9 @@ test('QA P5-08: a standard release warns before Waiting for approval, and can th
     const release = await made(page, '/releases', {
       subject: `E2E standard release ${stamp()}`,
       requester_id: (await me(page)).user.id,
-      release_type: 'standard',
+      // The types are major, minor, emergency and maintenance (no "standard": the first live
+      // run was refused, 422). The approval it checks does not depend on the type.
+      release_type: 'minor',
     });
     const accepted = await call(page, 'POST', `/releases/${release.id}/moves`, {
       body: { to_status: 'submission_accepted' },
