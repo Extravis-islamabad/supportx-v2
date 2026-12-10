@@ -250,10 +250,18 @@ prove() {
   nats=docker.io/library/nats@"$(jq -r '.[] | select(.ref | contains("nats:")) | .digest' "$dir/images/third-party/index.json")"
   # The probe says its verdict in words, and only "BLOCKED" passes: never kubectl's exit code
   # alone, which a kubectl that dropped the container's code would turn into a silent pass.
-  probe='if ! nc -z -w 5 10.43.0.1 443; then echo NO-NETWORK; elif nc -z -w 5 1.1.1.1 443; then echo REACHED; else echo BLOCKED; fi'
+  # First that the probe has a network at all (else "blocked" proves nothing), then the internet.
+  # A pod checks the cluster's API Service; on the host's network the honest check is the node's
+  # own API server, and the probe runs as root, the user the host's block holds (the runner's own
+  # agent must keep its connection; run 48549144040's host probe checked the Service VIP instead).
+  local probe_pod='if ! nc -z -w 5 10.43.0.1 443; then echo NO-NETWORK; elif nc -z -w 5 1.1.1.1 443; then echo REACHED; else echo BLOCKED; fi'
+  local probe_host='if ! nc -z -w 5 127.0.0.1 6443; then echo NO-NETWORK; elif nc -z -w 5 1.1.1.1 443; then echo REACHED; else echo BLOCKED; fi'
   for how in pod host; do
-    local overrides='{}'
-    if [ "$how" = host ]; then overrides='{"spec":{"hostNetwork":true}}'; fi
+    local overrides='{}' probe="$probe_pod"
+    if [ "$how" = host ]; then
+      overrides='{"spec":{"hostNetwork":true,"securityContext":{"runAsUser":0,"runAsNonRoot":false}}}'
+      probe="$probe_host"
+    fi
     local said
     said=$(kubectl -n airgap-proof run "egress-$how" --image="$nats" --image-pull-policy=Never \
       --restart=Never --rm -i --overrides="$overrides" --command -- sh -c "$probe" 2>&1 || true)
@@ -263,7 +271,7 @@ prove() {
     verdict=$(printf '%s\n' "$said" | grep -xE 'BLOCKED|REACHED|NO-NETWORK' | tail -n 1 || true)
     case $verdict in
       BLOCKED) echo "egress from a $how: refused, as it must be" ;;
-      NO-NETWORK) echo "air-gap: the $how probe has no cluster network, so it proves nothing" >&2; failed=1 ;;
+      NO-NETWORK) echo "air-gap: the $how probe has no network, so it proves nothing: $said" >&2; failed=1 ;;
       REACHED) echo "air-gap: a $how reached the internet (1.1.1.1:443)" >&2; failed=1 ;;
       *) echo "air-gap: the $how probe did not run: $said" >&2; failed=1 ;;
     esac
