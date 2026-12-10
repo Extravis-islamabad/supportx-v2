@@ -238,11 +238,11 @@ test('QA P5-08: a standard release warns before Waiting for approval, and can th
     const release = await made(page, '/releases', {
       subject: `E2E standard release ${stamp()}`,
       requester_id: (await me(page)).user.id,
-      // The types are major, minor, emergency and maintenance (no "standard": the first live
-      // run was refused, 422). The approval it checks does not depend on the type.
-      // "Standard" in the QA report is the default release TEMPLATE (release_template.standard),
-      // not a type: a release made with no template follows it anyway, so this is the bug's path.
-      release_type: 'minor',
+      // No type, as releases.spec.ts makes one: the create checks a type against the tenant's own
+      // list, which refused both "standard" and "minor" on the e2e stack (422). The approval it
+      // tests is set per stage, never per type, so the type does not matter here. "Standard" in
+      // the QA report is the default release TEMPLATE (release_template.standard), which a
+      // release made with no template follows: the bug's path.
     });
     const accepted = await call(page, 'POST', `/releases/${release.id}/moves`, {
       body: { to_status: 'submission_accepted' },
