@@ -1133,6 +1133,17 @@ class AuthService:
             used=mfa_rules.mfa_used(identity.amr),
         )
         if refusal is not None:
+            if refusal == mfa_rules.MFA_NOT_USED:
+                # The recovery-code watch (#798, #872): a sign-in Keycloak let through, refused
+                # here for showing no second factor. What the token said, to tell a Keycloak
+                # omission from a misreading: method codes and the level only (the request ID
+                # and tenant are bound to the log line), never the token, subject or a name.
+                log.warning(
+                    "mfa_not_used_refusal",
+                    amr=list(identity.amr),
+                    acr=identity.acr,
+                    tenant=str(tenant_id),
+                )
             await self._log_policy_refusal(tenant_id, identity, attempt, refusal)
             raise PermissionDenied(code=refusal)
         # Ruling (b): the route audits it and tells the person (`mfa_added_at_sign_in`).

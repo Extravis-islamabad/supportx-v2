@@ -126,13 +126,52 @@ jobs:
               ( [.. | objects | select(has("specs")) | .specs[]] | .[]
                 | "| \(.file): \(.title) | \(.tests[0].status) | \(([.tests[0].results[].duration] | add // 0) / 1000 | floor) |" )
           ' signin-results.json >> "$GITHUB_STEP_SUMMARY"
+      # The recovery-code watch (#798, #872; memory "recovery-code amr watch"): a sign-in refused
+      # as mfa_not_used logs the token's amr and acr only (never the token, subject or a name).
+      # It recurred in a run that passed on retry, so this prints on every run, failed or not.
+      - name: Recovery-code watch (mfa_not_used refusals)
+        if: ${{ always() && steps.changes.outputs.run == 'true' }}
+        run: |
+          if grep -F 'mfa_not_used_refusal' api.log > mfa-watch.log 2>/dev/null; then
+            echo "::warning title=mfa_not_used::a sign-in was refused as mfa_not_used; amr and acr below"
+            cut -c1-400 mfa-watch.log | head -n 20
+            { echo "### mfa_not_used refusals"; echo '```'; cut -c1-400 mfa-watch.log | head -n 20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      # On failure only, the API's sign-in lines (the callback and the refusal; the repo is public,
+      # so nothing else), kept 3 days, uploaded only when gitleaks finds nothing in them. Never the
+      # Keycloak server log, which can echo client secrets and the test passwords.
+      - name: Sign-in lines for the artifact (failure only), checked by gitleaks
+        id: signin-lines
+        if: ${{ failure() && steps.changes.outputs.run == 'true' }}
+        continue-on-error: true # a refused bundle is not uploaded; the job's result is the tests'
+        env:
+          GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1 # as security.yml
+        run: |
+          bundle="$RUNNER_TEMP/signin-lines"
+          mkdir -p "$bundle"
+          chmod 777 "$bundle"
+          grep -E 'auth/callback|auth_callback|mfa_not_used_refusal|sign_in_refused' api.log \
+            | cut -c1-400 > "$bundle/api-sign-in.log" || true
+          docker run --rm -v "$PWD:/repo" -v "$bundle:/bundle" "$GITLEAKS_IMAGE" \
+            dir /bundle --config /repo/.gitleaks.toml --no-banner --redact --exit-code 1
+          echo "clean=true" >> "$GITHUB_OUTPUT"
+      - name: Upload the sign-in lines (failure only, 3 days)
+        if: ${{ failure() && steps.signin-lines.outputs.clean == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signin-api-lines
+          path: ${{ runner.temp }}/signin-lines/api-sign-in.log
+          retention-days: 3
       - name: Diagnostics on failure
         if: ${{ failure() }}
         run: |
           make dev-ps || true
-          tail -n 200 api.log relay.log consumers.log fanout.log console.log portal.log || true
+          deploy/scripts/ci-log-lines.sh api.log relay.log consumers.log fanout.log console.log portal.log
+          # Never Keycloak's log (client secrets, test passwords), never a log whole: the repo
+          # and so its job logs are public (12-11). Warnings and errors only.
           docker compose --project-directory deploy/compose -f deploy/compose/docker-compose.yml \
-            --profile full logs --no-color --tail=200 keycloak postgres pgbouncer centrifugo || true
+            --profile full logs --no-color --tail=500 postgres pgbouncer centrifugo 2>&1 \
+            | deploy/scripts/ci-log-lines.sh || true
       - name: Upload Playwright report
         if: ${{ always() && steps.changes.outputs.run == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
