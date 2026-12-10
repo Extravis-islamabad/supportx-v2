@@ -85,7 +85,7 @@ class StoredBinding:
         stored = (
             None
             if state is None
-            else Stored(state.last_state, state.last_reasons, state.decided_at)
+            else Stored(state.last_state, state.last_reasons, state.decided_at, state.uploaded_at)
         )
         applied = apply(
             activated=record is not None,

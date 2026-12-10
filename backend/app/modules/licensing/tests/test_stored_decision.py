@@ -76,3 +76,12 @@ def test_a_fresh_decision_applies_as_the_worker_made_it() -> None:
 def test_activated_with_no_decision_yet_is_grace_not_active() -> None:
     just_initialised = _apply(stored=Stored(None, (), None))
     assert (just_initialised.reasons, just_initialised.degraded_since) == ((UNVERIFIED,), NOW)
+
+
+def test_with_no_decision_grace_runs_from_when_the_licence_was_stored_so_it_ends() -> None:
+    """Lane C's #893 blocker: never from `now`, which each 30 s read would move on for ever."""
+    stored_at = NOW - timedelta(days=1)  # imported a day ago; the worker never ran
+    later = _apply(stored=Stored(None, (), None, since=stored_at), now=NOW)
+    assert later.degraded_since == stored_at
+    much_later = _apply(stored=Stored(None, (), None, since=stored_at), now=NOW + timedelta(days=9))
+    assert much_later.degraded_since == stored_at  # the same anchor: the grace period can end

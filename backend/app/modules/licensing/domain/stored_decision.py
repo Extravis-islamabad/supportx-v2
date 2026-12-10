@@ -45,6 +45,9 @@ class Stored:
     state: str | None  # active | grace | read_only (None: no decision yet)
     reasons: tuple[str, ...]
     decided_at: datetime | None
+    # When the row's licence was stored (its uploaded_at): the anchor while there is no decision
+    # yet, so that grace runs from a fixed moment and can end (lane C's #893 review).
+    since: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -83,8 +86,10 @@ def apply(  # noqa: PLR0911, PLR0913 - one return per rule (lane C), its inputs 
             return last_known  # never a flip to active because the database blinked
         return Applied(reasons=(UNVERIFIED,), degraded_since=now)  # a cold start: grace
     if stored.state is None or stored.decided_at is None:
-        # Activated, but the worker has not decided yet (just after `init`): grace from now.
-        return Applied(reasons=(UNVERIFIED,), degraded_since=now)
+        # Activated, a licence stored, but no decision yet (an import before the worker's first
+        # check, or a worker that never runs): grace from when the licence was stored, a fixed
+        # moment, so it ends; never from `now`, which each 30 s read would move on for good.
+        return Applied(reasons=(UNVERIFIED,), degraded_since=stored.since or now)
     if now - stored.decided_at > STALE_AFTER:
         return Applied(reasons=(UNVERIFIED,), degraded_since=stored.decided_at)
     if stored.state == "read_only":

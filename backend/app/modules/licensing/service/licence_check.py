@@ -25,6 +25,7 @@ API processes read that decision and the verified licence, and the clock decides
 import hashlib
 import json
 import os
+import re
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
@@ -108,6 +109,19 @@ class Outcome:
     transitions: list[Transition]
     announce: bool  # state or reasons moved: every tenant's screens must update
     seal: Seal  # to write after the commit (condition 1)
+
+
+CODE = re.compile(r"^[a-z_]{1,40}$")  # as 0242's licence_state_put_decision checks
+
+
+def stored_codes(reasons: Sequence[str]) -> list[str]:
+    """The reasons as the definer stores them: a code, or `licence_refused` for anything else.
+
+    One odd message from the core (not a short code) would make the definer refuse, roll back
+    every check, and leave the installation drifting to read-only with no reason stored (lane
+    C's #893 review); it is kept as the generic refusal instead, never dropped. Duplicates go.
+    """
+    return list(dict.fromkeys(r if CODE.fullmatch(r) else "licence_refused" for r in reasons))
 
 
 def stamp_of(payload: str, document: bytes) -> LicenceStamp:
@@ -208,7 +222,7 @@ async def check(session: AsyncSession, ports: Ports, *, now: datetime) -> Outcom
     head: int | None = None
     for transition in found:
         head = await append_licensing(session, transition.code, transition.details)
-    await licence_state.put_decision(session, decision.state.value, decision.reasons)
+    await licence_state.put_decision(session, decision.state.value, stored_codes(decision.reasons))
 
     last_seen = ports.core.seal_last_seen(key_read.key, unix) if key_read.key is not None else None
     unverified = "cluster_unverified" in decision.reasons

@@ -414,3 +414,23 @@ async def test_a_licence_the_core_refuses_is_not_imported(imports: dict[str, Any
             now=NOW,
         )
     assert imports["put"] == []
+
+
+def test_a_reason_that_is_not_a_code_is_stored_as_licence_refused() -> None:
+    """Lane C's #893 condition: the definer would refuse it and roll back every check."""
+    assert licence_check.stored_codes(
+        ["key_mismatch", "Signature: bad base64!", "x" * 41, "key_mismatch"]
+    ) == ["key_mismatch", "licence_refused"]
+
+
+@pytest.mark.usefixtures("db")
+async def test_an_odd_core_message_still_stores_a_decision() -> None:
+    class Odd(FakeCore):
+        def verify(self, raw: bytes, *, dev_public_key: bytes | None = None) -> Licence:
+            del raw, dev_public_key
+            message = "Unexpected EOF at byte 17"  # not a code
+            raise FakeLicenceError(message)
+
+    outcome = await _check(_ports(core=Odd()))
+    assert outcome is not None
+    assert outcome.decision.state.value == "read_only"
