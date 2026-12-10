@@ -102,6 +102,12 @@
       quantities, approver changes, service catalogue, the work item settings check, and the
       personal-data log setting.
 
+- **`supportx-install up` (lane B, when built; the coordinator, 2026-12-10, #869):** with ClamAV
+  waiting for its first signatures, `up` must not use `helm --wait`; it waits for every
+  non-ClamAV rollout itself, exits non-zero naming any that fails, and prints the ClamAV next step
+  (`supportx-install signatures --dir …`) as its very last line. The air-gap proof's install step
+  (`deploy/airgap/ci-airgap.sh`) does this today.
+
 ### Engineering-practices audit (#444), lane B security items
 
 Branch `fix/security-audit-a` (2026-11-12, docs/progress-log/2026-11-12-security-audit-lane-b.md):

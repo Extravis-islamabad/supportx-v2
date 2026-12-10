@@ -76,16 +76,17 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       {{- with include "supportx.scheduling" $c }}{{ . | nindent 6 }}{{- end }}
       initContainers:
-        # First signatures before clamd starts. With no mirror reachable, an existing database
-        # (earlier download or the offline bundle) is used; with none at all the pod waits, files
-        # wait as "scanning" and administrators see that the scanner is unreachable.
+        # First signatures before clamd starts, when a mirror is reachable. Never fails: an
+        # air-gapped site has none until `supportx-install signatures` loads them, and a failing
+        # init container would crash-loop the pod, which the installer can never load into
+        # (airgap run 48452632938). clamd below waits for them instead.
         - name: signatures
           image: {{ include "supportx.thirdPartyImage" (dict "root" . "image" .Values.images.clamav) }}
           command: ["/bin/sh", "-c"]
           args:
             - >-
               freshclam --foreground --config-file=/etc/clamav-sx/freshclam.conf
-              || ls /var/lib/clamav/main.c?d >/dev/null 2>&1
+              || echo "no mirror reachable: clamd waits for signatures (supportx-install signatures)"
           {{- include "supportx.containerSecurityContext" . | nindent 10 }}
           resources:
             {{- toYaml .Values.clamav.resources | nindent 12 }}
@@ -96,19 +97,40 @@ spec:
       containers:
         - name: clamd
           image: {{ include "supportx.thirdPartyImage" (dict "root" . "image" .Values.images.clamav) }}
-          command: ["clamd", "--foreground", "--config-file=/etc/clamav-sx/clamd.conf"]
+          # Waits for the main and daily databases (lane B: both, as the installer checks), saying
+          # every five minutes what to run, then starts clamd on them. Ready only once clamd
+          # answers; meanwhile uploads wait as "scanning" (the coordinator's conditions).
+          command: ["/bin/sh", "-c"]
+          args:
+            - >-
+              n=0;
+              until ls /var/lib/clamav/main.c?d >/dev/null 2>&1
+              && ls /var/lib/clamav/daily.c?d >/dev/null 2>&1; do
+              [ $((n % 20)) -eq 0 ] && echo "no virus signatures yet: run supportx-install signatures";
+              n=$((n + 1)); sleep 15; done;
+              exec clamd --foreground --config-file=/etc/clamav-sx/clamd.conf
           ports:
             - {name: clamd, containerPort: 3310}
-          startupProbe:
-            tcpSocket: {port: clamd}
-            periodSeconds: 5
-            failureThreshold: 60      # loading the signatures takes a minute or two
+          # Ready when clamd answers PING; never while it waits for signatures.
           readinessProbe:
-            tcpSocket: {port: clamd}
+            exec:
+              command: ["clamdscan", "--config-file=/etc/clamav-sx/clamd.conf", "--ping", "1"]
             periodSeconds: 10
+            timeoutSeconds: 5
+          # Alive while waiting (no signatures: nothing to restart for); once they are there,
+          # clamd must answer within ten tries (loading them takes a minute or two).
           livenessProbe:
-            tcpSocket: {port: clamd}
+            exec:
+              command:
+                - /bin/sh
+                - -c
+                - >-
+                  ! ls /var/lib/clamav/main.c?d >/dev/null 2>&1
+                  || ! ls /var/lib/clamav/daily.c?d >/dev/null 2>&1
+                  || clamdscan --config-file=/etc/clamav-sx/clamd.conf --ping 1
             periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 10
           {{- include "supportx.containerSecurityContext" . | nindent 10 }}
           resources:
             {{- toYaml .Values.clamav.resources | nindent 12 }}

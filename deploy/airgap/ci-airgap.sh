@@ -48,6 +48,13 @@ prepare() {
   helm package "$ROOT/deploy/helm/supportx" --destination "$dir/charts" >/dev/null
   tar -C "$dir/images/third-party/oci" -cf "$dir/images/third-party.tar" .
   du -sh "$dir/images/third-party" "$dir/k3s" "$dir/charts" "$dir/images/ours.tar"
+  # The virus databases a customer would bring (item 80: never in the bundle, so beside it):
+  # fetched now, while online, with the documented script (the official image's freshclam), and
+  # loaded after the offline install with `supportx-install signatures`, the customer's real path.
+  local sigs="$dir.clamav-db"
+  mkdir -p "$sigs"
+  bash "$ROOT/deploy/scripts/clamav-signatures.sh" fetch "$sigs"  # the documented customer step
+  ls -l "$sigs"
 }
 
 block() {
@@ -70,7 +77,8 @@ block() {
   # The raw table sees every packet first and k3s writes nothing there: from the pod network,
   # only private addresses and loopback are allowed. That also lets a pod reach anything on the
   # private network the node sits on: fine for this proof (it is about the internet), never a
-  # firewall.
+  # firewall. CI-ONLY (the coordinator): these rules are this proof's harness, never advice for
+  # a customer's network; deployment.md says how a site blocks egress.
   sudo iptables -t raw -N SX-AIRGAP-PODS 2>/dev/null || sudo iptables -t raw -F SX-AIRGAP-PODS
   # Private ranges, not just the node's address: kubelet probes and API calls come from the
   # node's real address (not always `hostname -I`'s first), and with no conntrack in raw the
@@ -130,7 +138,34 @@ install_all() {
     --set images.web.repository=docker.io/library/supportx-web --set "images.web.tag=$TAG" \
     --set images.backend.pullPolicy=Never --set images.worker.pullPolicy=Never \
     --set images.web.pullPolicy=Never \
-    --wait --timeout 20m
+    --timeout 20m
+  # Not `--wait`: ClamAV has no signatures yet and waits for them (not Ready, by design), as
+  # on a customer's first offline install. Every other workload must be ready.
+  local workload
+  # Each one waited for, and any that fails is named in words with a non-zero exit (the
+  # coordinator: without --wait the install itself must wait; lane B's `up` does the same).
+  for workload in $(kubectl -n "$NS" get deploy,statefulset -o name | grep -v clamav); do
+    kubectl -n "$NS" rollout status "$workload" --timeout=15m || {
+      echo "install: $workload did not become ready (see kubectl -n $NS describe $workload)" >&2
+      exit 1
+    }
+  done
+  echo "install: every workload is ready except ClamAV, which waits for its signatures"
+  # ClamAV is up and waiting: its freshclam container runs, clamd is not Ready.
+  local pod running ready
+  pod=$(kubectl -n "$NS" get pods -l app.kubernetes.io/component=clamav -o name | head -n 1)
+  running=$(kubectl -n "$NS" get "$pod" -o jsonpath='{.status.containerStatuses[?(@.name=="freshclam")].state.running.startedAt}')
+  ready=$(kubectl -n "$NS" get "$pod" -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')
+  echo "ClamAV before its signatures: freshclam running since ${running:-never}, Ready=$ready"
+  [ -n "$running" ] && [ "$ready" != "True" ] || {
+    echo "air-gap: ClamAV should be running and waiting for signatures" >&2
+    exit 1
+  }
+  # The customer's step: load the databases (offline), then clamd starts on them and is Ready.
+  python "$ROOT/deploy/installer/supportx_install.py" signatures --dir "$dir.clamav-db" \
+    --namespace "$NS"
+  kubectl -n "$NS" rollout status statefulset/supportx-clamav --timeout=10m
+  echo "install: ClamAV is Ready on the loaded signatures"
 }
 
 prove() {
@@ -168,7 +203,9 @@ prove() {
       failed=1
     fi
   done
-  # Scope (lane B): the proof covers root's traffic and every pod's. OUTPUT drops only uid 0 on
+  # Scope (lane B): the proof covers root's traffic and every pod's, to the internet: private
+  # addresses stay open (see block()), so it does not show pods are kept off the site's own LAN.
+  # OUTPUT drops only uid 0 on
   # purpose: the runner's own user (and the host's DNS resolver it depends on) must keep the
   # job's link to GitHub. So a host-network process running as non-root is not covered; SupportX
   # runs none, and k3s's own components run as root.

@@ -25,7 +25,8 @@ export const ar: LabelResource = {
   'file_warning.files_not_scanned': 'خُزّنت بعض الملفات دون فحص.',
   'file_warning.files_scan_failed': 'تعذّر فحص بعض الملفات.',
   'file_warning.scanner_not_installed': 'لا يوجد ماسح للبرامج الضارة: لا تُفحص الملفات.',
-  'file_warning.scanner_unreachable': 'ماسح البرامج الضارة لا يستجيب: الملفات الجديدة تنتظر.',
+  'file_warning.scanner_unreachable':
+    'ماسح البرامج الضارة لا يستجيب: الملفات الجديدة تنتظر. في التثبيت الجديد، ربما لم تُحمَّل توقيعات الفيروسات بعد: شغّل supportx-install signatures.',
   'file_warning.signatures_stale': 'عمر تواقيع البرامج الضارة أكثر من 7 أيام.',
   'files.admin.blocked': 'أنواع الملفات المحظورة',
   'files.admin.blocked_hint':

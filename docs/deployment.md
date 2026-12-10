@@ -863,9 +863,14 @@ supportx-install signatures --dir /media/clamav-signatures [--namespace supportx
 - **Why the signature is the integrity check:** files you fetched have no checksum of ours to
   pin, so ClamAV's signature is the only check. A file that isn't signed by Cisco Talos, or was
   altered, is refused.
-- **Where they go:** a Ready ClamAV pod is needed, and its image's `tar` (which `kubectl cp`
-  uses). The files go to the signatures volume (`/var/lib/clamav`, the StatefulSet's PVC), so
-  they survive a restart.
+- **Where they go:** a running ClamAV pod is needed (Ready or not), and its image's `tar` (which
+  `kubectl cp` uses). The files go to the signatures volume (`/var/lib/clamav`, the
+  StatefulSet's PVC), so they survive a restart.
+- **The first install:** an offline site has no signatures until you load them, so ClamAV starts
+  and **waits** (not Ready, its log says to run this command) instead of failing. Don't wait on
+  it when installing: `helm upgrade --install` without `--wait`, then check the other workloads,
+  then load the signatures; clamd starts on them by itself, and the installer says so. Until
+  then uploads wait as "scanning", and the admin files page says the scanner does not answer.
 - **All or nothing:** every file is checked before any is put in place, so one refused file
   loads none. If moving them in fails halfway, the previous files are put back, so clamd never
   runs on a mix.

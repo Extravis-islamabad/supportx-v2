@@ -386,11 +386,20 @@ def _sigtool_report(name: str, output: str) -> SignatureFile | None:
     )
 
 
-def _ready_pods(run: Run, kubectl: str, namespace: str) -> list[str]:
-    """Every Ready ClamAV pod: HA runs two, each with its own signatures volume (lane B)."""
+def _clamav_pods(run: Run, kubectl: str, namespace: str) -> list[tuple[str, bool]]:
+    """Every ClamAV pod that can take files, with whether clamd is Ready.
+
+    HA runs two, each with its own signatures volume (lane B). A pod can take files when its
+    freshclam container is running (it holds the writable volume): decided by that container's
+    own state, never the pod phase, which reads Running for a crash-looping pod too (lane B).
+    clamd need not be Ready: on a first offline install it waits for these very files
+    (airgap run 48452632938).
+    """
     template = (
         '{range .items[*]}{.metadata.name}{" "}'
-        '{.status.conditions[?(@.type=="Ready")].status}{"\\n"}{end}'
+        '{.status.conditions[?(@.type=="Ready")].status}{" "}'
+        f'{{.status.containerStatuses[?(@.name=="{CLAMAV_CONTAINER}")].state.running.startedAt}}'
+        '{"\\n"}{end}'
     )
     command = [kubectl, "-n", namespace, "get", "pods", "-l", CLAMAV_SELECTOR, "-o",
                f"jsonpath={template}"]  # fmt: skip
@@ -399,9 +408,9 @@ def _ready_pods(run: Run, kubectl: str, namespace: str) -> list[str]:
         return []
     pods = []
     for line in output.splitlines():
-        name, _, ready = line.strip().partition(" ")
-        if name and ready.strip() == "True":
-            pods.append(name)
+        name, ready, started = ([*line.split(), "", "", ""])[:3]
+        if name and started:
+            pods.append((name, ready == "True"))
     return pods
 
 
@@ -481,7 +490,8 @@ def load_signatures(
 ) -> tuple[list[SignatureFile], list[str]]:
     """Check each database with ClamAV's own signature check in the ClamAV pods, then load them.
 
-    Lane B's review: Ready pods only; `kubectl cp` needs tar in the image; the files go to the
+    Lane B's review: running pods (clamd may still wait for its first files); `kubectl cp` needs
+    tar in the image; the files go to the
     signatures volume (`/var/lib/clamav`, the StatefulSet's PVC, so they survive a restart).
     Two phases, so HA's pods never end up on different sets by a problem we could see first:
     every pod gets its copies and sigtool's check before any pod swaps, and any problem there
@@ -493,9 +503,9 @@ def load_signatures(
     files, problems = _signature_files(folder)
     if problems:
         return [], problems
-    pods = _ready_pods(run, kubectl, namespace)
+    pods = [name for name, _ in _clamav_pods(run, kubectl, namespace)]
     if not pods:
-        return [], [f"no Ready ClamAV pod in namespace {namespace} (is clamav.enabled on?)"]
+        return [], [f"no running ClamAV pod in namespace {namespace} (is clamav.enabled on?)"]
     staged, problems = _stage(run, kubectl, namespace, pods, files)
     if problems:
         return [], problems
@@ -555,22 +565,29 @@ def _swap_all(run: Run, staged: Staged) -> tuple[list[SignatureFile], list[str]]
 
 
 def reload_clamd(namespace: str, kubectl: str = "kubectl", run: Run | None = None) -> str:
-    """Ask clamd to load the new databases now (otherwise its SelfCheck does within 10 minutes)."""
+    """Ask clamd to load the new databases now (otherwise its SelfCheck does within 10 minutes).
+
+    A pod whose clamd is not Ready yet is waiting for its first signatures: it starts clamd on
+    them by itself, so that is said, never "not confirmed" (lane B: a first load is no failure).
+    """
     run = run or _runner()
     later = "it picks the files up within 10 minutes (SelfCheck)"
-    pods = _ready_pods(run, kubectl, namespace)
+    pods = _clamav_pods(run, kubectl, namespace)
     if not pods:
-        return f"clamd: no Ready pod to reload; {later}"
+        return f"clamd: no running pod to reload; {later}"
     reload = ["clamdscan", "--config-file=/etc/clamav-sx/clamd.conf", "--reload"]
     said = []
-    for pod in pods:
+    for pod, ready in pods:
+        if not ready:
+            said.append(f"{pod}: clamd starts with the new files")
+            continue
         command = [kubectl, "-n", namespace, "exec", pod, "-c", CLAMAV_CONTAINER, "--", *reload]
         code, output = run(command)
         said.append(f"{pod}: reloaded" if code == 0 else f"{pod}: not confirmed ({output.strip()})")
-    if len(pods) == 1 and said[0].endswith("reloaded"):
-        return "clamd: reloaded"
-    tail = "" if all(x.endswith("reloaded") for x in said) else f"; {later}"
-    return "clamd: " + "; ".join(said) + tail
+    if len(pods) == 1 and not said[0].endswith(")"):
+        return "clamd: " + said[0].split(": ", 1)[1]
+    failed = any(x.endswith(")") for x in said)
+    return "clamd: " + "; ".join(said) + (f"; {later}" if failed else "")
 
 
 def _keys(given: Sequence[str] | None) -> list[Path]:

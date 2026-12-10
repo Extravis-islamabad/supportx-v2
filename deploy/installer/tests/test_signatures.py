@@ -23,7 +23,8 @@ Verification OK.
 class FakeKubectl:
     """Answers like kubectl for the ClamAV pods.
 
-    `bad`: files sigtool refuses; `pods`: the pods and their Ready status; `tar`: whether the image
+    `bad`: files sigtool refuses; `pods`: the pods, their Ready status, and "no" third when
+    their freshclam container is not running; `tar`: whether the image
     has tar; `fail_mv`: the file whose move into place fails; `fail_aside`: the file that cannot
     be set aside; `reload_ok`: whether clamdscan --reload works; `only`: the one pod those
     failures happen in (every pod when None).
@@ -33,7 +34,7 @@ class FakeKubectl:
         self,
         bad: frozenset[str] = frozenset(),
         *,
-        pods: tuple[tuple[str, str], ...] = (("sx-clamav-0", "True"),),
+        pods: tuple[tuple[str, ...], ...] = (("sx-clamav-0", "True"),),
         tar: bool = True,
         fail_mv: str | None = None,
         fail_aside: str | None = None,
@@ -48,7 +49,11 @@ class FakeKubectl:
         self.calls.append(list(command))
         here = self.only is None or self.only in command
         if "get" in command:
-            return 0, "".join(f"{name} {ready}\n" for name, ready in self.pods)
+            # name, Ready, and when freshclam started (empty: not running, e.g. crash-looping)
+            return 0, "".join(
+                f"{pod[0]} {pod[1]} {'' if pod[2:3] == ('no',) else '2026-12-10T00:00:00Z'}\n"
+                for pod in self.pods
+            )
         if "tar" in command:
             return (0, "tar 1.35") if self.tar or not here else (127, "tar: not found")
         if "sigtool" in command:
@@ -137,11 +142,26 @@ def test_no_clamav_pod_is_said(tmp_path: Path) -> None:
         _databases(tmp_path / "s"), "supportx", run=FakeKubectl(pods=())
     )
     assert loaded == []
-    assert problems == ["no Ready ClamAV pod in namespace supportx (is clamav.enabled on?)"]
+    assert problems == ["no running ClamAV pod in namespace supportx (is clamav.enabled on?)"]
+    # Lane B: a crash-looping pod (its phase may still read Running) is never chosen.
     _, problems = si.load_signatures(
-        _databases(tmp_path / "s"), "supportx", run=FakeKubectl(pods=(("sx-clamav-0", "False"),))
+        _databases(tmp_path / "s"),
+        "supportx",
+        run=FakeKubectl(pods=(("sx-clamav-0", "False", "no"),)),
     )
-    assert problems == ["no Ready ClamAV pod in namespace supportx (is clamav.enabled on?)"]
+    assert problems == ["no running ClamAV pod in namespace supportx (is clamav.enabled on?)"]
+
+
+def test_a_first_load_into_a_waiting_pod(tmp_path: Path) -> None:
+    """An empty volume, then a running not-Ready pod (clamd waiting), then `signatures` loads,
+    and clamd starts on them by itself: said so, never as a failed reload (the coordinator,
+    lane B; airgap run 48452632938)."""
+    kubectl = FakeKubectl(pods=(("sx-clamav-0", "False"),))
+    loaded, problems = si.load_signatures(_databases(tmp_path / "s"), "supportx", run=kubectl)
+    assert problems == []
+    assert [s.name for s in loaded] == ["main.cvd", "daily.cvd", "bytecode.cvd"]
+    assert si.reload_clamd("supportx", run=kubectl) == "clamd: clamd starts with the new files"
+    assert not [c for c in kubectl.calls if "--reload" in c]  # nothing to reload yet
 
 
 def test_no_tar_in_the_image_copies_nothing(tmp_path: Path) -> None:
