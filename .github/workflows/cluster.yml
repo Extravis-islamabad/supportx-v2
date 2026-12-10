@@ -353,6 +353,17 @@ jobs:
             echo "== $d (previous)"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --previous --tail=40 || true
           done
           kubectl -n supportx logs -l app.kubernetes.io/component=temporal-namespace --tail=60 || true
+          # Lane B's two suspects for a Temporal that never reports SERVING: 512 history shards
+          # acquired slowly on a busy node (CPU throttling), or a restarted server waiting out
+          # dead ringpop members.
+          echo "== temporal shards and membership"
+          kubectl -n supportx logs deploy/supportx-temporal --all-containers --tail=-1 2>/dev/null |
+            grep -iE "shard|membership|ringpop|unknown" | tail -n 40 || true
+          echo "== temporal restarts"
+          kubectl -n supportx get pods -l app.kubernetes.io/component=temporal -o jsonpath='{range .items[*]}{.metadata.name}{" restarts="}{.status.containerStatuses[0].restartCount}{" last="}{.status.containerStatuses[0].lastState.terminated.reason}{"\n"}{end}' || true
+          echo "== temporal cpu"
+          kubectl -n supportx exec deploy/supportx-temporal -- cat /sys/fs/cgroup/cpu.stat 2>/dev/null || true
+          kubectl -n supportx get deploy supportx-temporal -o jsonpath='{.spec.template.spec.containers[0].resources}{"\n"}' || true
           for c in clamd freshclam; do
             echo "== clamav/$c"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --tail=40 || true
             echo "== clamav/$c (previous)"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --previous --tail=40 || true
