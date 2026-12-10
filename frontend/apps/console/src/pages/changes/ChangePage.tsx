@@ -45,8 +45,10 @@ import { personName } from '../incidents/labels';
 import { SlaTag } from '../incidents/tags';
 import { stageName, statusName } from '../staged/labels';
 import { StagedMoveDialog } from '../staged/MoveDialog';
+import { NotifyDialog } from '../staged/NotifyDialog';
 import { ApprovalPreview, ApprovalsPart } from './ChangeApprovals';
 import { ChildrenPart } from './ChangeChildren';
+import { ChangeCustomFields } from './ChangeCustomFields';
 import { ChangeProperties } from './ChangeProperties';
 import { ChangeScheduleTab } from './ChangeSchedule';
 import { EmergencyOverrideDialog } from './EmergencyOverride';
@@ -54,6 +56,7 @@ import { DetailsPart, PlanPart, RiskPart, RolesPart, SchedulePart } from './Chan
 import { EMERGENCY_PATH, riskTone } from './labels';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 import { ChangeImpactPanel, RecordCis } from '../incidents/RecordCis';
+import { useAccessCheck } from '../access/AccessCheck';
 
 const NO_TYPING: Typing = {};
 
@@ -92,6 +95,8 @@ export function ChangePage() {
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const { id = '' } = useParams();
+  // ADM-024 (C): "Check someone's access" (roles.manage only; lane A's mount, rule 8).
+  const accessCheck = useAccessCheck('changes', id);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const asked = params.get('tab');
@@ -108,8 +113,11 @@ export function ChangePage() {
   const details = useChangeDetails(id).data;
   const dates = useDateTime();
   const pending = (approvals.data?.items ?? []).filter((a) => a.state === 'pending').length;
-  const [moving, setMoving] = useState<StageMove>();
+  // Only the chosen move's key: the move itself is read from the live stages data each render,
+  // so a refetch (a plan just written, realtime) reaches the open dialog (lane C, #844's smoke).
+  const [movingTo, setMovingTo] = useState<string>();
   const [overriding, setOverriding] = useState(false);
+  const [notifying, setNotifying] = useState(false);
   const { can } = useAccess();
   const { has } = useLicence();
   useRecordChannel(
@@ -148,6 +156,8 @@ export function ChangePage() {
   }
   const c = record.data;
   const moves = panel.data?.moves ?? [];
+  const moving: StageMove | undefined =
+    movingTo === undefined ? undefined : moves.find((m) => m.to_status === movingTo);
   const allowed = moves.filter((m) => m.allowed);
   // Canceling ends the change: never beside the positive moves, always in "More".
   const ending = (m: StageMove) => m.to_status === CANCELED;
@@ -182,11 +192,22 @@ export function ChangePage() {
           type="primary"
           data-testid={`move-${next.to_status}`}
           onClick={() => {
-            setMoving(next);
+            setMovingTo(next.to_status);
           }}
         >
           {moveLabel(next)}
         </WriteButton>
+      )}
+      {mayEdit && (
+        // REQ-NTF-025: a notification by hand to the linked incidents' requesters or technicians.
+        <Button
+          onClick={() => {
+            setNotifying(true);
+          }}
+          data-testid="chg-notify"
+        >
+          {t('notify.open')}
+        </Button>
       )}
       {(overflow.length > 0 || unavailable.length > 0 || mayOverride) && (
         <Dropdown
@@ -214,7 +235,7 @@ export function ChangePage() {
                 danger: ending(m),
                 label: <span data-testid={`move-${m.to_status}`}>{moveLabel(m)}</span>,
                 onClick: () => {
-                  setMoving(m);
+                  setMovingTo(m.to_status);
                 },
               })),
               ...(unavailable.length > 0
@@ -254,6 +275,8 @@ export function ChangePage() {
       >
         {t('changes.pack.open')}
       </Button>
+      {accessCheck.button}
+      {accessCheck.drawer}
     </Flex>
   );
   // The tabs this person sees; an address naming one they don't (a tab gated on a permission)
@@ -265,6 +288,8 @@ export function ChangePage() {
       children: (
         <>
           <DetailsPart id={c.id} />
+          {/* REQ-CHG-015: custom fields in their stage's section, read-only per stage rules. */}
+          <ChangeCustomFields change={c} canEdit={mayEdit} />
           <IncidentFiles item={c} canEdit={mayEdit} recordType="change" />
         </>
       ),
@@ -305,7 +330,9 @@ export function ChangePage() {
     {
       key: 'schedule',
       label: t('staged.tab.schedule'),
-      children: <ChangeScheduleTab change={c} stages={<SchedulePart id={c.id} />} />,
+      children: (
+        <ChangeScheduleTab change={c} stages={<SchedulePart id={c.id} canEdit={mayEdit} />} />
+      ),
     },
     {
       key: 'tasks',
@@ -406,10 +433,18 @@ export function ChangePage() {
             ) : undefined
           }
           onClose={() => {
-            setMoving(undefined);
+            setMovingTo(undefined);
           }}
         />
       )}
+      <NotifyDialog
+        base="changes"
+        recordId={c.id}
+        open={notifying}
+        onClose={() => {
+          setNotifying(false);
+        }}
+      />
       {overriding && (
         <EmergencyOverrideDialog
           id={c.id}

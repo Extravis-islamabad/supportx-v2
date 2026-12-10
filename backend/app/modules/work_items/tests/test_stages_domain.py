@@ -141,3 +141,20 @@ def test_the_rail_shows_done_current_skipped_and_future_and_keeps_every_round() 
     assert states["deployment"] == (RailState.FUTURE, 0)
     emergency = [s.stage for s in rail(M, path=EMERGENCY_PATH, current="build", entries=entries)]
     assert "planning" not in emergency  # off the path: not shown at all
+
+
+def test_req_chg_015_read_only_from_a_stage_on() -> None:
+    """A field `read_only_from` implementation is read-only there and in every later stage."""
+    from app.modules.work_items.domain.stages import read_only_in  # noqa: PLC0415 - local
+
+    order = ["planning", "cab_review", "implementation", "review", "closure"]
+    raw = {
+        "implementation": {"custom.vendor": {"read_only_from": True}},
+        "review": {"custom.notes": {"read_only": True}},
+    }
+    assert read_only_in(raw, "cab_review", order) == frozenset()
+    assert read_only_in(raw, "implementation", order) == {"custom.vendor"}
+    assert read_only_in(raw, "review", order) == {"custom.vendor", "custom.notes"}
+    assert read_only_in(raw, "closure", order) == {"custom.vendor"}
+    # Without an order (an unknown stage), only its own rules count.
+    assert read_only_in(raw, "review") == {"custom.notes"}

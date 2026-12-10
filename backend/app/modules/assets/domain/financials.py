@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
+from typing import TypeVar
 
 from app.modules.assets.domain.catalogue import AssetDepreciationMethod, Problem, amount_problems
 
@@ -143,6 +144,9 @@ class ResolvedTerms:
         return AssetDepreciationMethod(self.choice.value)
 
 
+T = TypeVar("T")
+
+
 def resolve(  # noqa: PLR0913 - the asset's three settings and the product's three, explicit
     *,
     asset_method: str | None,
@@ -154,7 +158,7 @@ def resolve(  # noqa: PLR0913 - the asset's three settings and the product's thr
 ) -> ResolvedTerms:
     """The asset's own settings first; what it leaves empty comes from its product (AC2)."""
 
-    def pick[T](own: T | None, inherited: T | None) -> tuple[T | None, TermsSource | None]:
+    def pick(own: T | None, inherited: T | None) -> tuple[T | None, TermsSource | None]:
         if own is not None:
             return own, TermsSource.ASSET
         if inherited is not None:

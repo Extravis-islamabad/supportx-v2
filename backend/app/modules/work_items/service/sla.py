@@ -111,10 +111,33 @@ def register_sla() -> None:
                 record_state=record_state,
                 preferred_policy=_item_policy,
                 reapply=_reapply,
+                test_snapshot=_test_snapshot_for(code),
                 default_targets=_DEFAULT_TARGETS.get(code),
                 target_dates_only=code is WorkItemTypeCode.PROBLEM,
             )
         )
+
+
+def _test_snapshot_for(code: WorkItemTypeCode) -> sla.TestSnapshotHook:
+    """The record's snapshot for an SLA test (REQ-SLA-032), if this person may see it."""
+
+    async def found(session: AsyncSession, subject: Any, ref: str) -> Mapping[str, Any] | None:  # noqa: ANN401 - identity's Subject
+        # Imported here: work_items.py imports this module (the save path calls it).
+        from app.core.errors import NotFound  # noqa: PLC0415 - with the import below
+        from app.modules.work_items.domain.types import TYPES  # noqa: PLC0415 - as above
+        from app.modules.work_items.service import work_items as items  # noqa: PLC0415 - see above
+        from app.modules.work_items.service.notifications import record_for_preview  # noqa: PLC0415
+
+        record = await record_for_preview(session, ref, code.value)
+        if record is None:
+            return None
+        try:
+            await items.visible_record(session, subject, TYPES[code], record.id)
+        except NotFound:
+            return None  # the same answer as a record that does not exist
+        return snapshot(record)
+
+    return found
 
 
 _DEFAULT_TARGETS = {

@@ -65,6 +65,7 @@ import { itemName } from './items';
 import { RecordAssets } from '../incidents/RecordAssets';
 import { ConvertDialog, MovedBanner } from '../incidents/MergeConvert';
 import { useHiddenPersonLabel } from '../../maskedPeople';
+import { useAccessCheck } from '../access/AccessCheck';
 
 const NO_TYPING: Typing = {};
 
@@ -102,6 +103,8 @@ export function RequestPage() {
               serviceRequestKeys.detail(id),
               queryKeys.incidents.conversation(id),
               queryKeys.incidents.worklogs(id),
+              // Its files, kept live like a change's (a note's attachments, QA P1-01).
+              queryKeys.files.record('service_request', id),
             ],
     },
   );
@@ -148,6 +151,8 @@ function ApprovalsSummary({ recordId }: { recordId: string }) {
 }
 
 function RequestRecord({ r }: { r: ServiceRequest }) {
+  // ADM-024 (C): "Check someone's access" (roles.manage only; lane A's mount, rule 8).
+  const accessCheck = useAccessCheck('service-requests', r.id);
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const answerWords = useAnswerWords();
@@ -227,6 +232,7 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
     required.every((task) => task.status === 'done');
   return (
     <>
+      {accessCheck.drawer}
       <RequestCrumbs item={r} />
       <RecordPage
         testId="sr-record"
@@ -325,6 +331,7 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
               [assignAction, take.action].filter((a): a is RecordAction => a !== null),
               status.actions,
               convertAction === null ? [] : [convertAction],
+              accessCheck.action === null ? [] : [accessCheck.action],
             )}
           />
         }

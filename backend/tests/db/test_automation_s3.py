@@ -22,7 +22,7 @@ import asyncio
 import functools
 import uuid
 from collections.abc import Callable, Mapping
-from typing import Any
+from typing import Any, TypeVar
 
 import asyncpg
 import pytest
@@ -56,7 +56,10 @@ pytestmark = [pytest.mark.db]
 __all__ = ["module_world", "shared_world"]  # the fixtures, used by name
 
 
-def in_world[Test: Callable[..., Any]](test: Test) -> Test:
+Test = TypeVar("Test", bound=Callable[..., Any])
+
+
+def in_world(test: Test) -> Test:
     """The marks of a test on the module's shared incidents world (Valkey, the module loop)."""
     marked: Test = pytest.mark.valkey(MODULE_LOOP(test))
     return marked
@@ -682,6 +685,10 @@ AREA_WRITES = frozenset(
                 ("POST", ""),
                 ("PATCH", f"/{{{param}}}"),
                 ("DELETE", f"/{{{param}}}"),
+                # REQ-RUL-026: history, a version and its restore need the area's manage right.
+                ("GET", f"/{{{param}}}/history"),
+                ("GET", f"/{{{param}}}/history/{{version}}"),
+                ("POST", f"/{{{param}}}/history/{{version}}/restore"),
             )
         ),
         *(f"PUT {PREFIX}/{kind}-order" for kind in ("rules", "routing", "triggers")),

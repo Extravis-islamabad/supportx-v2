@@ -8,7 +8,7 @@ import {
 import { theme } from 'antd';
 import type { ReactNode } from 'react';
 
-import { useIncidentCounters } from '@supportx/api-client';
+import type { PersonalCounter } from '@supportx/api-client';
 import { useAppearance, useLabel, useMinWidth } from '@supportx/ui';
 
 import { COUNTERS } from './counters';
@@ -26,26 +26,31 @@ const LOOKS: Record<(typeof COUNTERS)[number], { icon: ReactNode; bg: string; fg
 /**
  * Personal counters (REQ-INC-128): live (the list channel refreshes them; overdue and due today
  * also every minute). Each opens the view of the same name, which lists exactly the counted
- * records. "Pending my approval" comes with approvals (WP-030).
+ * records. "Pending my approval" comes with approvals (WP-030). Problems show the same tiles
+ * (REQ-PRB-074); each page passes its own type's counters, live on its own list channel.
  */
 export function PersonalCounters({
   active,
   onOpen,
+  counters,
+  testId = 'inc-counter',
 }: {
-  active: string;
+  active: string | undefined;
   onOpen: (view: string) => void;
+  counters: readonly PersonalCounter[] | undefined;
+  /** The tiles' test ID prefix; the group's is `${testId}s`. */
+  testId?: string;
 }) {
   const t = useLabel();
   const { token } = theme.useToken();
   const { mode } = useAppearance();
-  const counters = useIncidentCounters();
   const wide = useMinWidth(576);
-  const found = new Map((counters.data ?? []).map((c) => [c.counter, c]));
+  const found = new Map((counters ?? []).map((c) => [c.counter, c]));
   return (
     <div
       role="group"
       aria-label={t('counters.title')}
-      data-testid="inc-counters"
+      data-testid={`${testId}s`}
       style={
         wide
           ? {
@@ -89,7 +94,7 @@ export function PersonalCounters({
               onOpen(code);
             }}
             aria-pressed={on}
-            data-testid={`inc-counter-${code}`}
+            data-testid={`${testId}-${code}`}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -129,7 +134,7 @@ export function PersonalCounters({
                   lineHeight: 1.1,
                   color: !on && warn ? token.colorError : undefined,
                 }}
-                data-testid={`inc-counter-${code}-count`}
+                data-testid={`${testId}-${code}-count`}
               >
                 {count}
               </span>

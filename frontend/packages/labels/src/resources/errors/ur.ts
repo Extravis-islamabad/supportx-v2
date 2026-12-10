@@ -261,6 +261,9 @@ export const ur: LabelResource = {
   'errors.closure_rules': 'یہ کرنے سے پہلے کچھ چیزیں درکار ہیں۔',
   'errors.command_in_flight':
     'یہ رن ایک ایسے مرحلے کا انتظار کر رہا ہے جو دوسری قسم کے مرحلے پر جائے گا۔ پہلے اسے مکمل ہونے دیں۔',
+  'errors.config_version_not_found': 'وہ نسخہ اب محفوظ نہیں ہے۔',
+  'errors.config_version_redacted':
+    'اس نسخے میں ایک خفیہ قدر تھی جو تاریخ کبھی محفوظ نہیں رکھتی، اس لیے اسے بحال نہیں کیا جا سکتا۔ اس کے بجائے موجودہ نسخہ بدلیں۔',
   'errors.conflict':
     'کسی اور نے یہ آئٹم تبدیل کر دیا۔ تازہ ترین ورژن دیکھنے کے لیے دوبارہ لوڈ کریں۔',
   'errors.console_requester_only': 'یہ اکاؤنٹ درخواست گزار پورٹل استعمال کرتا ہے، کنسول نہیں۔',
@@ -466,6 +469,7 @@ export const ur: LabelResource = {
   'errors.field.asset_type_not_consumable': 'قابلِ صرف پروڈکٹ کی قسم منتخب کریں۔',
   'errors.field.assignment_from_identity_provider':
     'یہ رسائی گروپ میپنگ سے آتی ہے۔ یہ تب بدلتی ہے جب فرد کا گروپ بدلے، یا کوئی منتظم میپنگ ہٹا دے۔',
+  'errors.field.assignment_test_field_unknown': 'یہ ایسی فیلڈ نہیں جو یہاں نئے ریکارڈ میں ہو۔',
   'errors.field.audience_principal_unknown': 'یہ سائٹ، شعبہ، گروپ، کردار یا شخص اب موجود نہیں۔',
   'errors.field.audience_rule_duplicate': 'یہ اصول پہلے ہی فہرست میں ہے۔',
   'errors.field.auto_close_needs_notifications':
@@ -920,6 +924,8 @@ export const ur: LabelResource = {
     '10.1.0.0/16 جیسی رینج درج کریں (ہوسٹ والا حصہ صفر ہو)، یا ایک ایڈریس۔',
   'errors.field.site_network_too_many': 'زیادہ سے زیادہ {{max}} رینجز منسلک کی جا سکتی ہیں۔',
   'errors.field.site_not_found': 'یہ مقام موجود نہیں۔',
+  'errors.field.sla_test_field_unknown': 'یہ ایسی فیلڈ نہیں جسے SLA کی شرائط استعمال کر سکیں۔',
+  'errors.field.sla_test_value_invalid': 'یہ قدر اس فیلڈ کے لیے درست نہیں۔',
   'errors.field.sso_certificate_expired':
     'سرٹیفکیٹ کی میعاد ختم ہو چکی ہے۔ شناخت فراہم کنندہ سے نیا لیں۔',
   'errors.field.sso_certificate_missing': 'میٹا ڈیٹا میں دستخطی سرٹیفکیٹ نہیں ہے۔',
@@ -1392,8 +1398,11 @@ export const ur: LabelResource = {
     'آپ کے اکاؤنٹ میں ای میل پتا نہیں، اس لیے ٹیسٹ نہیں بھیجا جا سکتا۔',
   'errors.notification_test_refused':
     'میل سرور نے یہ ٹیسٹ ای میل رد کر دی۔ سانچہ اور باہر جانے والی میل کی ترتیبات دیکھیں۔',
+  'errors.notify_count_changed': 'لوگوں کی تعداد {{people}} ہو گئی: دیکھ کر دوبارہ بھیجیں۔',
   'errors.notify_link_not_found':
     'یہ لنک اب کام نہیں کرتا۔ شاید یہ پہلے استعمال ہو چکا ہے یا اس کی مدت ختم ہو گئی ہے۔',
+  'errors.notify_too_many':
+    'ایک اطلاع زیادہ سے زیادہ {{max}} لوگوں تک پہنچ سکتی ہے (یہ {{people}} ہوگی)۔',
   'errors.on_behalf_out_of_scope': 'آپ اس شخص کے لیے درخواست نہیں دے سکتے۔ سروس ڈیسک سے پوچھیں۔',
   'errors.one_target_required': 'ایک کردار یا ایک سپورٹ گروپ منتخب کریں۔',
   'errors.open_work_blocked': 'یہ کام کھلا ہونے تک یہ نہیں ہو سکتا: {{items}}۔',
@@ -1546,6 +1555,7 @@ export const ur: LabelResource = {
   'errors.sla_target_done':
     'یہ SLA ہدف پورا ہو چکا ہے یا رک چکا ہے، اس لیے اس کی مقررہ تاریخ اب نہیں بدل سکتی۔',
   'errors.sla_target_not_found': 'اس واقعے کا ایسا کوئی SLA ہدف نہیں ہے۔',
+  'errors.sla_test_record_not_found': 'یہ ریکارڈ موجود نہیں یا آپ کے لیے دستیاب نہیں۔',
   'errors.special_hours_not_found': 'یہ مخصوص اوقات موجود نہیں یا ہٹا دیے گئے ہیں۔',
   'errors.sso_not_tested': 'چالو کرنے سے پہلے سیٹ اپ کو ایک سائن اِن سے آزمائیں۔',
   'errors.sso_provider_limit': 'آپ زیادہ سے زیادہ {{max}} سنگل سائن آن سیٹ اپ رکھ سکتے ہیں۔',

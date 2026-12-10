@@ -469,6 +469,186 @@
       "decision": "D-209",
       "date": "2026-12-07",
       "why": "Default only, type and range unchanged (integer, 300 to 86400), D-209: the default goes from 1800 to 300, so a new AD directory syncs changes every 5 minutes. Not a contract break."
+    },
+    {
+      "break": "GET /api/v1/changes/templates 200: response[].stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "GET /api/v1/incidents/templates 200: response[].stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "GET /api/v1/problems/templates 200: response[].stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "GET /api/v1/releases/templates 200: response[].stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "GET /api/v1/service-requests/templates 200: response[].stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/changes/templates/{template_id} 200: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/changes/templates/{template_id}: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/incidents/templates/{template_id} 200: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/incidents/templates/{template_id}: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/problems/templates/{template_id} 200: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/problems/templates/{template_id}: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/releases/templates/{template_id} 200: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/releases/templates/{template_id}: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/service-requests/templates/{template_id} 200: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "PATCH /api/v1/service-requests/templates/{template_id}: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/changes/templates 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/changes/templates/{template_id}/copy 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/changes/templates: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/incidents/templates 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/incidents/templates/{template_id}/copy 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/incidents/templates: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/problems/templates 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/problems/templates/{template_id}/copy 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/problems/templates: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/releases/templates 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/releases/templates/{template_id}/copy 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/releases/templates: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/service-requests/templates 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/service-requests/templates/{template_id}/copy 201: response.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
+    },
+    {
+      "break": "POST /api/v1/service-requests/templates: body.stage_rules changed type",
+      "decision": "D-095",
+      "date": "2026-12-09",
+      "why": "REQ-CHG-015: an added optional flag read_only_from in stage rules; old requests stay valid (it defaults to false) and responses gain one optional boolean. The diff tool compares nested map values by shape (teaching it map values is lane B's post-R1 CI tooling). Approved by the coordinator 2026-12-09. Not a contract break."
     }
   ]
 }

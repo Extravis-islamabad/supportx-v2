@@ -67,6 +67,14 @@ from app.shared.api.filters import compile_filter
 from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Change, Source, explain_conflict, record_changes
+from app.shared.history.config import (
+    ConfigHistory,
+    config_history,
+    find,
+    record_config,
+    restorable,
+    restoring,
+)
 from app.shared.ids import new_id
 
 RECORD_TYPE = "sla_policy"
@@ -776,13 +784,13 @@ async def create_policy(
         raise ValidationFailed(errors=[_field("name", "name_taken")]) from None
     await _replace_targets(session, row.id, rows)
     await _replace_levels(session, row.id, levels)
-    await record_changes(
+    await record_config(
         session,
         record_type=RECORD_TYPE,
         record_id=row.id,
         version=row.version,
-        kind="created",
-        changes=[Change(k, None, v) for k, v in _snapshot(row, rows, levels).items()],
+        before=None,
+        after=_snapshot(row, rows, levels),
         source=source,
     )
     await record_event(
@@ -870,13 +878,14 @@ async def update_policy(  # noqa: C901, PLR0912, PLR0913, PLR0915 - one rule per
         await _replace_levels(session, row.id, levels)
     after = _snapshot(updated, rows, levels)
     changes = [Change(k, before[k], after[k]) for k in after if before[k] != after[k]]
-    await record_changes(
+    # Its configuration history (REQ-RUL-026): redacted, and a restore names its version.
+    await record_config(
         session,
         record_type=RECORD_TYPE,
         record_id=row.id,
         version=updated.version,
-        kind="updated",
-        changes=changes,
+        before=before,
+        after=after,
         source=source,
     )
     await record_event(
@@ -891,6 +900,56 @@ async def update_policy(  # noqa: C901, PLR0912, PLR0913, PLR0915 - one rule per
         aggregate_version=updated.version,
     )
     return await get_policy(session, subject, row.id)
+
+
+async def policy_versions(
+    session: AsyncSession, subject: Subject, policy_id: uuid.UUID
+) -> tuple[SlaPolicy, dict[str, Any], ConfigHistory]:
+    """The policy, today's content, and its versions (newest first); SLA managers only."""
+    require(subject, MANAGE)
+    row = await _row(session, policy_id)
+    current = _snapshot(
+        row,
+        target_rows((await targets_of(session, [row.id]))[row.id]),
+        (await levels_of(session, [row.id]))[row.id],
+    )
+    history = await config_history(
+        session, RECORD_TYPE, row.id, current=current, current_version=row.version
+    )
+    return row, current, history
+
+
+async def restore_policy(  # noqa: PLR0913 - the policy, the version and the save's parts
+    session: AsyncSession,
+    subject: Subject,
+    policy_id: uuid.UUID,
+    version: int,
+    *,
+    expected_version: int,
+    source: Source,
+) -> PolicyView:
+    """Bring back an earlier version through the normal change (REQ-RUL-026 AC2).
+
+    Today's checks run on it (a calendar, a site or a group since removed is refused with its
+    labelled reason and nothing is saved); the fallback keeps no conditions and stays enabled.
+    """
+    row, _, history = await policy_versions(session, subject, policy_id)
+    found = find(history, version)
+    if found is None:
+        raise NotFound(code="config_version_not_found", params={"version": version})
+    values = restorable(found)
+    if row.fallback:
+        values.pop("conditions", None)
+        values.pop("enabled", None)
+    with restoring(session, version):
+        return await update_policy(
+            session,
+            subject,
+            policy_id,
+            values,
+            expected_version=expected_version,
+            source=source,
+        )
 
 
 async def reorder_policies(

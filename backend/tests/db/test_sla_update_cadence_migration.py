@@ -14,7 +14,7 @@ from tooling import db_testing
 
 pytestmark = pytest.mark.db
 
-BEFORE = "0240"  # 0241's down revision
+BEFORE = "0238"  # 0241's down revision
 
 
 async def _has_columns(url: str) -> bool:
@@ -63,7 +63,7 @@ async def _stopped_before_the_stamp(url: str) -> None:
                 f"ALTER TABLE {table} ADD CONSTRAINT {name}"
                 " CHECK (kind IN ('first_response', 'resolution', 'update')) NOT VALID"
             )
-        await conn.execute("UPDATE alembic_version SET version_num = '0240'")
+        await conn.execute("UPDATE alembic_version SET version_num = $1", BEFORE)
     finally:
         await conn.close()
 

@@ -50,6 +50,7 @@ import { ReleaseStagesPart } from './ReleaseStages';
 import { IncidentTasks, IncidentWorklogs } from '../incidents/IncidentParts';
 import { ReleaseProperties } from './ReleaseProperties';
 import { useHiddenPersonLabel } from '../../maskedPeople';
+import { useAccessCheck } from '../access/AccessCheck';
 
 // Beside "More": the page's 4-action rule (UI pass 2; QA6-REL-01).
 const CANCELED = 'closure_canceled';
@@ -64,6 +65,8 @@ export function ReleasePage() {
   const t = useLabel();
   const { can } = useAccess();
   const { id = '' } = useParams();
+  // ADM-024 (C): "Check someone's access" (roles.manage only; lane A's mount, rule 8).
+  const accessCheck = useAccessCheck('releases', id);
   const queryClient = useQueryClient();
   const record = useRelease(id);
   // The path in the top bar and the tab's title: Releases › REL-12 (QA6-REL-04).
@@ -78,7 +81,9 @@ export function ReleasePage() {
   const pendingApprovals = (approvals.data?.items ?? []).filter(
     (a) => a.state === 'pending',
   ).length;
-  const [moving, setMoving] = useState<StageMove>();
+  // Only the move's key: the dialog reads the move from the live panel on every render, so a
+  // refetch or realtime refresh (a plan written, a field filled) reaches it while it is open.
+  const [movingTo, setMovingTo] = useState<string>();
   const [tab, setTab] = useState('details');
   // Its tasks and worklogs live under the shared parts' keys (WP-058b S3).
   const liveKeys = [
@@ -124,6 +129,13 @@ export function ReleasePage() {
   const primary = next?.to_status;
   const overflow = [...positive.filter((m) => m !== next), ...allowed.filter(ending)];
   const unavailable = moves.filter((m) => !m.allowed);
+  // Gone from the list (another move landed first): nothing to render, so the dialog closes.
+  const moving = moves.find((m) => m.to_status === movingTo && m.allowed);
+  // Gone from the loaded panel: clear the key (adjusting state while rendering, as React
+  // advises over an effect), so the dialog never reopens by itself if the move comes back.
+  if (movingTo !== undefined && panel.data !== undefined && moving === undefined) {
+    setMovingTo(undefined);
+  }
   // A move reads as an action ("Move to: …"), never as the status it leads to (QA6-REL-02).
   const moveLabel = (m: StageMove) =>
     m.to_stage !== r.stage
@@ -146,7 +158,7 @@ export function ReleasePage() {
             type={m.to_status === primary ? 'primary' : 'default'}
             data-testid={`move-${m.to_status}`}
             onClick={() => {
-              setMoving(m);
+              setMovingTo(m.to_status);
             }}
           >
             {moveLabel(m)}
@@ -163,7 +175,7 @@ export function ReleasePage() {
                 danger: ending(m),
                 label: <span data-testid={`move-${m.to_status}`}>{moveLabel(m)}</span>,
                 onClick: () => {
-                  setMoving(m);
+                  setMovingTo(m.to_status);
                 },
               })),
               // Moves not possible now, each saying why (REQ-WI-010), out of the way.
@@ -197,6 +209,8 @@ export function ReleasePage() {
           </Button>
         </Dropdown>
       )}
+      {accessCheck.button}
+      {accessCheck.drawer}
     </Flex>
   );
   return (
@@ -274,7 +288,7 @@ export function ReleasePage() {
           version={r.version}
           move={moving}
           onClose={() => {
-            setMoving(undefined);
+            setMovingTo(undefined);
           }}
         />
       )}
@@ -287,7 +301,9 @@ export function ReleasePage() {
         subject={r.subject}
         status={r.status}
         moves={moves}
-        onMove={setMoving}
+        onMove={(m) => {
+          setMovingTo(m.to_status);
+        }}
       />
       {/* A failed workflow step, named on the header with Retry (REQ-REL-021 AC1). */}
       <WorkflowFailureBanner

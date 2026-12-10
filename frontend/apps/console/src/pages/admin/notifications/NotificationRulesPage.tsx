@@ -31,6 +31,7 @@ import { EmptyText, reportError, useDateTime, useLabel } from '@supportx/ui';
 
 import { NotificationsBanner } from '../../../notifications/NotificationsBanner';
 import { statusName } from '../../staged/labels';
+import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
 
 const CHANNELS: NotificationChannel[] = ['in_app', 'email'];
 const PRIORITIES = ['p1', 'p2', 'p3', 'p4'];
@@ -59,6 +60,7 @@ export function NotificationRulesPage() {
   const queryClient = useQueryClient();
   const rules = useNotificationRules();
   const [search, setSearch] = useState('');
+  const [historyOf, setHistoryOf] = useState<string | null>(null);
   const save = useSaveNotificationRule();
   const reset = useResetNotificationRule();
   const { format } = useDateTime();
@@ -232,19 +234,32 @@ export function NotificationRulesPage() {
     {
       key: 'reset',
       render: (_, rule) =>
-        rule.is_default || rule.locked ? null : (
-          <Button
-            size="small"
-            onClick={() => {
-              reset.mutate(
-                { eventCode: rule.event_code, version: rule.version },
-                { onError: reportError },
-              );
-            }}
-            data-testid={`rule-reset-${rule.event_code}`}
-          >
-            {t('notification_rules.reset')}
-          </Button>
+        rule.locked ? null : (
+          <Flex gap={8}>
+            <Button
+              size="small"
+              onClick={() => {
+                setHistoryOf(rule.event_code);
+              }}
+              data-testid={`rule-history-${rule.event_code}`}
+            >
+              {t('config_history.open')}
+            </Button>
+            {!rule.is_default && (
+              <Button
+                size="small"
+                onClick={() => {
+                  reset.mutate(
+                    { eventCode: rule.event_code, version: rule.version },
+                    { onError: reportError },
+                  );
+                }}
+                data-testid={`rule-reset-${rule.event_code}`}
+              >
+                {t('notification_rules.reset')}
+              </Button>
+            )}
+          </Flex>
         ),
     },
   ];
@@ -292,6 +307,15 @@ export function NotificationRulesPage() {
           }))}
         />
       )}
+      <ConfigHistoryDrawer
+        kind="notification_rule"
+        id={historyOf}
+        title={historyOf === null ? '' : t(`notification_event.${historyOf}`)}
+        currentVersion={(rules.data ?? []).find((r) => r.event_code === historyOf)?.version ?? 0}
+        onClose={() => {
+          setHistoryOf(null);
+        }}
+      />
     </Flex>
   );
 }

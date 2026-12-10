@@ -794,6 +794,82 @@ Building and signing release bundles, and the `init`, `up` and `upgrade` steps, 
 next WP-014c slices. cosign 3.0 or later is needed (`make installer-test` runs the checks
 locally).
 
+## Release pipeline: building and signing (WP-014c S2, D-038)
+
+`.github/workflows/release.yml` builds the on-prem images, signs them and makes one offline
+bundle per architecture. **Until the Nuitka build (ADR-009) exists, its output is INTERNAL:** it
+goes to private GHCR packages only and is never given to a customer. The workflow never makes a
+GitHub release, a git tag or a public artifact, and its signatures never reach a public
+transparency log.
+
+**Before the first run (product owner, once):**
+
+1. **Create the four packages as private:** `supportx-onprem-backend`, `-worker`, `-web` and
+   `-bundle` under `ghcr.io/extravis-islamabad`. A package that this public repository creates on
+   its first push would be public, so the workflow refuses to push to a package that doesn't exist
+   or isn't private. To create one, push any small placeholder image from your own machine
+   **without** an `org.opencontainers.image.source` label, then confirm it is private.
+2. In each package's settings, under **Manage Actions access**, give this repository the
+   **Write** role.
+3. **Check the environments** (Settings → Environments):
+   - `release`: deployment branches = `main` only, with you as the required reviewer;
+   - `licence-build`: `main` and `gh-readonly-queue/main/*`.
+
+   **The environments' branch policy is the main-only guard.** Each job's first step also refuses
+   any other ref, but the policy is what holds.
+4. **Check the secrets:**
+   - `release` holds `COSIGN_PRIVATE_KEY` and `COSIGN_PASSWORD`;
+   - `licence-build` holds `LICENCE_CORE_TOKEN`.
+
+**A run (Actions → Release → Run workflow, on `main`):** enter the `version` (x.y.z) and,
+optionally, the `release_date` (YYYY-MM-DD; empty means today, UTC). It becomes the images'
+`RELEASE_DATE`, which is held against each licence's maintenance date.
+1. **`build`** builds each architecture natively (`ubuntu-24.04` and `ubuntu-24.04-arm`, standard
+   runners). It:
+   - downloads the licence core wheel pinned in `deploy/licence-core.lock` and refuses one with
+     another hash;
+   - builds with `LICENCE_FILE_REQUIRED=1`, the release date and the wheel, using no cache and no
+     provenance;
+   - runs `build_info_check onprem` in each image and asserts a release-profile licence core;
+   - pushes as `unsigned-<version>-<arch>`.
+2. **`manifest`** joins the architectures as `unsigned-<version>`.
+3. **`sign` waits for your approval.** This is the only approval in a run, and nothing is signed
+   before it. Once approved, it:
+   - signs each image and each architecture with the release key;
+   - attests a CycloneDX SBOM per architecture;
+   - verifies everything against the committed `deploy/release/cosign.pub`;
+   - tags the images `<version>`;
+   - builds each architecture's bundle (images with their signatures and SBOMs as an OCI layout,
+     the chart with `charts/values-images.yaml` pinning the digests, the installer and the lock);
+   - signs each bundle's manifest, checks it with `supportx-install verify` as a customer would,
+     and pushes it as `supportx-onprem-bundle:<version>-<arch>`.
+
+**How to tell what was signed:**
+- **Released:** an image or bundle is released only if it carries the `<version>` tag and passes
+  `cosign verify --key deploy/release/cosign.pub --insecure-ignore-tlog=true`. The public key's
+  SHA-256 is `69a6d87dc4f7905f5fe2a5425264a27a0d6a94c25d734fc602337c0f898c1ef2`.
+- **Never signed:** an image with only `unsigned-*` tags. That happens when the approval was
+  rejected or timed out, or a later step failed. The pipeline never deletes anything. You remove
+  those package versions in the package settings (Delete version), and so prune old internal
+  builds yourself. The installer refuses anything unsigned.
+
+**Rules the workflow keeps** (enforced by `backend/tests/test_release_workflow.py`):
+- manual dispatch only;
+- one run at a time, never cancelled (GitHub keeps one waiting run: a third dispatch replaces the
+  waiting one);
+- no Actions or registry cache, and no uploaded artifact (a pull request can read main's caches,
+  and this repository's artifacts are public);
+- every action pinned by commit SHA;
+- no `id-token: write`;
+- each secret only in the step that uses it;
+- inputs reach scripts through the environment only;
+- a private-package check before every push, tag or signature;
+- `--tlog-upload=false` on every signature.
+
+**Monthly check (product owner):** the four packages are still private, and the environments'
+branch policies and reviewers are unchanged. The workflow checks visibility before each push,
+but only at that moment.
+
 ## Local AI models offline (air-gapped; AI-005, D-197)
 
 Basic AI (writing help, summaries, similar incidents, embeddings) runs on the installation's own
@@ -1097,6 +1173,15 @@ dashboards (Perses) and traces (Jaeger).
 | [restore.md](runbooks/restore.md) | Restore the database to a chosen moment from its backups (WP-014b) |
 | [alerts.md](runbooks/alerts.md) | What each monitoring alert means, the first checks and the likely fixes (WP-014b) |
 | [staging-laptop.md](runbooks/staging-laptop.md) | Staging on a spare laptop: OS, k3s, first install, the nightly pull-based upgrade (D-169) |
+
+## On-prem: the licence file is always used
+
+An on-prem installation image is built with `LICENCE_FILE_REQUIRED` (a build constant, never a
+setting): it always reads the signed licence file in the Secret named by `app.licenceSecret`
+(`/etc/supportx/licence/licence.json`), whatever `app.entitlementProvider` or
+`SUPPORTX_ENTITLEMENT_PROVIDER` says (a different value is logged as
+`entitlement_provider_ignored`). With no licence file yet, SupportX starts **read-only** with the
+admin banner until a licence is imported (D-212); it is never refused.
 
 ## Upgrading: the licence check
 

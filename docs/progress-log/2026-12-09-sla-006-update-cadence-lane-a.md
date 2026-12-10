@@ -19,10 +19,9 @@ conditions, each covered by a DB test. Reviews: lane C (console), lane B (the mi
   paused.
 - **Condition 2, ends:** resolve, close and cancel stop the window and never "meet" it. A reply on
   a finished record opens nothing. A reopen opens a fresh window, whatever the reopen rule.
-- **Condition 3, the start:** the first window opens when the SLA applies (creation), through
-  `clock.UPDATE_FIRST_WINDOW`. The spec does not say when the first window opens, so this is
-  PENDING Haider, item 78: option (a) is built; (b), "at the first public response", is a
-  one-line change. The PR is not queued before the answer.
+- **Condition 3, the start:** the first window opens when the SLA applies, at the record's
+  creation. Haider decided it on 2026-12-10 (D-222, item 78); the unused "first public response"
+  alternative was removed.
 - **AC3:** the record stamps `update_due_at`, `update_sla_state` and `update_breached` (any window
   ever missed). They are list fields, filters and report dimensions, so update breaches are
   counted apart from resolution breaches.

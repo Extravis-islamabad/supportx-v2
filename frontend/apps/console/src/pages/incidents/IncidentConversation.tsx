@@ -699,8 +699,10 @@ function Composer({
           aiDraft.sent(clean); // an AI draft in it: accepted, or edited and how much (REQ-AI-034)
           attachDrafts('conversation_entry', saved.entry.id, [...draftIds, ...inlineImageIds(body)])
             .then(() =>
+              // The conversation's own record type: a service request's or a change's files
+              // showed only after a reload when this said 'incident' (QA P1-01).
               queryClient.invalidateQueries({
-                queryKey: queryKeys.files.record('incident', item.id),
+                queryKey: queryKeys.files.record(RECORD_TYPE[base], item.id),
               }),
             )
             .catch(reportError);

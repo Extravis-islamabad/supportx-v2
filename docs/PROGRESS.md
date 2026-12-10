@@ -408,7 +408,26 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   `licence core` CI job (merge queue and main, `licence-build` environment; not required until it
   has passed once); **the pre-upgrade licence check built** (Helm pre-upgrade hook,
   `app.modules.licensing.upgrade_check`, docs/deployment.md "Upgrading: the licence check").
-- [ ] **S2b (migration 0238, lane C blocks the keystore):** installation row and keystore file
+- [~] **S2b, item 76 = (i) (D-213); POC on today's images (D-214); slices in
+  `~/Extravis/plans/wp-013-s2b-slices.md` (lane B, 2026-12-09; lane C blocks):**
+  - [x] core v0.2.0 (private repo PR #2, lane C approved): fingerprint `k8s-v1` (`cluster_uid`,
+    `min_match` 1 only there; a read and different UID is read-only at once as `cluster_changed`,
+    an unread one is `cluster_unverified` with grace), `cluster_fingerprint` binding, and
+    `tools/licence-draft` (activation request → unsigned draft; `--grace-days 0` for a POC).
+  - [x] S2b-1, the installation record (migration 0238, #870 merged 12-10): the definer-only platform table
+    `licence_installation`, two definers (app role EXECUTE only, no tenant input), repository,
+    DB tests; ADR-057 "Platform table"; D-213 and D-214.
+  - [~] S2b-2: the cluster UID reader (`infra/cluster.py`, the service account's token read per
+    request), the keystore (`infra/keystore.py`: the key Secret read and the seal Secret patched
+    by API, by name, option A), the activation request (licence-draft's format) and `init` (a
+    re-run resumes safely), the activation CLI `workers.licence_activation init|rebind|request`
+    (JSON on stdout, codes never tracebacks). With it, S2b-3's pure rules: the binding decision
+    (keystore missing / unverified, `key_mismatch`, transitions only), anti-rollback order
+    (`supersedes` on the same day; the seal keeps the stamp). Chart RBAC and Secrets: S2b-4.
+  - [ ] S2b-3: the core's `evaluate()` in the provider, the 15-minute re-check, the outbox event
+    and audit, the admin message; read-only still takes a licence; lock at v0.2.0.
+  - [ ] S2b-4: chart RBAC and Secrets, docs.
+- Earlier scope note (plan r2): installation row and keystore file
   (permissions, backup and restore, loss → re-bind, never lock-out); fingerprint and clock at
   start and every 15 minutes (`activated` from the audit chain's licence-import entry);
   `licensing.entitlement.changed` on a change; `product_uuid` is root-only in a pod (an
@@ -622,13 +641,16 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - [x] The pre-upgrade licence check in the installer (WP-013 S2a, 2026-12-08: a Helm pre-upgrade hook).
 
 ### [ ] WP-014c — Deployment part 3: release pipeline and air-gapped install (planned, D-038)
-- [ ] **Release blocker (coordinator, 2026-12-08; from WP-013 S2a's licensing-input sweep, ADR-057):**
+- [~] **Release blocker (coordinator, 2026-12-08; from WP-013 S2a's licensing-input sweep, ADR-057):**
   the on-prem bundle build sets a build-fixed `LICENCE_FILE_REQUIRED` in `app/build_info.py`
   (unset for SaaS images), so `build_provider` uses the licence file whatever
   `SUPPORTX_ENTITLEMENT_PROVIDER` says; an operator can no longer switch to `subscription` and
-  write their own plan rows. Test: an on-prem build with `provider=subscription` never reads plan
-  rows and is read-only. The release pipeline also always sets `RELEASE_DATE` (a release image is
-  never a dev build).
+  write their own plan rows. **Built 2026-12-09 (lane B):** the constant and the Dockerfile's
+  `LICENCE_FILE_REQUIRED=1` build argument (both images); an on-prem build is never a dev build
+  (lane C); no licence file → read-only (D-212); tests (no plan-row read, no file, dev profile
+  ignored); `tooling/build_info_check.py onprem|saas`. **Left for WP-014c's pipeline:** pass
+  `--build-arg LICENCE_FILE_REQUIRED=1` and `RELEASE_DATE` for the bundle and run
+  `python -m tooling.build_info_check onprem` (or `saas`) inside each image before signing.
 - [x] **Release 1, air-gap blocker (lane B, found 2026-12-06 while building WP-014b's monitoring
   chart; fixed 2026-12-07, branch `fix/airgap-subchart-images`: the mirror in `images.registry`,
   `global.imageRegistry` and `global.image.registry` alike, refused when they differ; the five
@@ -666,6 +688,23 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
   bundles (`make bundle`, the real key from GitHub secrets, D-038 (7)), SBOM, `init/up/upgrade`
   with hashing while copying, the pre-flight disk check, the egress-blocked install test, the
   KMS move. **Waiting on Haider:** the cosign release key (and the licence token, WP-013).
+- [~] **S2, the release pipeline (lane B, 2026-12-09; branch `feat/wp-014c-s2-release-pipeline`;
+  no migration; plan `~/Extravis/plans/wp-014c-s2-release-pipeline-plan.md`, coordinator approved
+  with 4 conditions, lane C with 3 blocking ones, all taken):** `.github/workflows/release.yml`
+  (manual dispatch on main; `build` in `licence-build` per architecture on standard runners with
+  the pinned wheel, `LICENCE_FILE_REQUIRED=1` and `RELEASE_DATE`, `build_info_check onprem` and a
+  release-core check in each image, pushed `unsigned-*`; `manifest`; `sign` in `release`, the one
+  approval: cosign key-based with no tlog, SBOM attestations, verify against the committed
+  `deploy/release/cosign.pub`, tag `<version>`, one signed bundle per architecture checked with
+  `supportx-install verify`); private packages only, checked before every push; no cache, no
+  artifact, no release or tag; actions pinned by SHA. The Dockerfile's optional `licence` stage
+  (`deploy/release/install_licence_core.py`: no wheel, nothing; a wheel not in the lock fails the
+  build). Tests: `tests/test_release_workflow.py` (mutation-checked), the release scripts, the
+  bundle builder; local builds proved all three cases with the real arm64 wheel. Runbook:
+  [deployment.md](deployment.md), "Release pipeline". **The first run waits on Haider (item 79):**
+  the four private packages, then one approved dispatch as the proof (digests, `cosign verify`,
+  `supportx-install verify` on the pulled bundle), recorded here. The release blocker's
+  "left for the pipeline" part is done by this slice.
 - **Goal:** Signed, verifiable releases a customer can install with no internet.
 - **Scope:** multi-arch builds on native runners (amd64, arm64); push to GHCR as **private**
   packages only; cosign signing (password-protected key in GitHub secrets, moved to a KMS before
@@ -1018,6 +1057,9 @@ New `automation` module (migration 0025); incidents register their rule fields (
   turns) and load balancing (weights 4/3/2/1, loads named); only Available members of the
   record's group; nobody available → stays in the queue with `automation.assignment.waiting` and
   a log entry. On create and on a move to the group.
+  - 2026-12-09 (D-204, the coordinator; #859): REQ-ASG-004 AC3's loads are shown to automation
+    admins only (`automation.manage` or the type's area right), like REQ-ASG-015's "who was
+    considered"; every other reader sees the method.
 - [x] Every automated change is a history line naming the rule, method and loads ("why" line in
   the record history); run log `GET /automation/runs` (30 days).
 - [x] A group, site, department or custom field a rule uses cannot be removed (REQ-RUL-029 AC3).
@@ -1700,9 +1742,35 @@ it with no reload (rule c). Not built yet.
   - Change bulk cancel (one reason) and move to trash (REQ-CHG-101), on the change list's bulk
     bar.
   - add_child refuses any holding loop through lane C's `release_links.holds`.
-  - **Still open:** the "caused incidents" change report field and the `caused_by_change` link
-    kind (REQ-CHG-116) come once #396's type fields are on main.
-    The link kind's CHECK is already widened (0141), so that step needs no migration.
+  - **Built for R1 (2026-12-09, lane A):** REQ-CHG-015, a change's custom fields per stage.
+    - "Required to leave" is checked when the plan is sent for approval.
+    - `read_only_from` covers this stage and every later one.
+    - Stage read-only fields reach `read_only_fields`, and the server still refuses them.
+    - Admin › Change fields has the custom fields and a field-rules-by-stage grid; the change
+      page shows custom fields by stage.
+    - Post-R1: a generic template designer for changes.
+    - Log: progress-log/2026-12-09-chg-015-stage-fields-lane-a.md.
+  - **Built for R1 (2026-12-09, lane A):** REQ-CHG-016 planned and actual times per stage.
+    - The implementation's actual start comes from its work-start status, not from landing in
+      "scheduled".
+    - Actual times are corrected with a reason and If-Match; history and the audit log
+      (`change.actual_time_corrected`) keep it.
+    - Log: progress-log/2026-12-09-chg-016-stage-times-lane-a.md.
+  - **Built for R1 (2026-12-09, lane A, PR 2 of the R1 bundle):** "time per stage" (REQ-CHG-116):
+    each stage's first visit from the stage field's history, eight measures, and two built-in
+    reports.
+  - **Post-R1 (lane A; the coordinator, 2026-12-09):**
+    - "Changes that caused incidents" (REQ-CHG-116 = REQ-CHG-083 AC3). #396's type fields are on
+      main and the `caused_by_change` CHECK is widened (0141). What it still needs:
+      REQ-CHG-083's suggest/accept flow (nothing creates the links yet), and a grant migration so
+      `supportx_report` may read `work_item_links`.
+    - "Incidents linked per problem" as a report field (REQ-PRB-073): the same grant migration.
+    - REQ-CHG-082 AC3: the impact summary saved at CAB review (a new table). Also "add affected
+      services in one step" and sites in the change impact (both cmdb changes, lane B's code).
+    - REQ-CHG-116 "approval time per level" (approvals as a report entity: WP-061a/WP-063) and
+      "budget versus cost" (WP-054).
+    - Time per stage on very large tenants (lane C, #851): sixteen correlated history lookups per
+      change across the eight measures; a projection (as ADR-056's report views) if it is slow.
 - **S2 (0144; REQ-INC-040, -077, -078, -080, -082; #407):**
   - Checklists: typed or from the library, several per record. A tick records who and when.
     Unticked items are open work, completed by the system on close.
@@ -2125,6 +2193,15 @@ portal, S3 "still need help", S4 review and expiry reminders (0219, #684), S5 fe
 preview as a requester (#687), S7 CSV and Excel import (0220, #688), S8 print (#689). Log:
 progress-log/2026-12-03-wp-060-r1-done-lane-b.md. The rest of WP-060a/b stays after Release 1.
 
+- [x] **S1, visibility port for AI retrieval (lane B, 2026-12-02; no migration; lane C blocks):**
+  `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
+  workflow event's `version_id`; merged
+  (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
+- [x] **S7, article import CSV/XLSX (lane B, 2026-12-02; migration 0220; lane C blocks):**
+  fixed headers, dry run, sanitised HTML bodies, missing topics made, history with the file;
+  admin screen; merged (#688); the zip package is post-R1
+  (progress-log/2026-12-02-wp-060-s7-knowledge-import-lane-b.md).
+
 **Post-R1 (lane B):**
 - The record's knowledge card for requesters (#676, #681): `GET
   /knowledge/records/{type}/{id}/articles` still filters with the staff-only `visible`; use
@@ -2151,15 +2228,6 @@ engine API note. The three survey report sources stay with lane C (reports), on 
 
 ### [ ] WP-061b — Dashboards V1 (lane A from D-195, 2026-12-02; about 3 sessions in Release 1)
 Moved from lane C, after lane A's survey work. Lane C's dashboard notes come before the plan.
-
-- [~] **S1, visibility port for AI retrieval (lane B, 2026-12-02; no migration; lane C blocks):**
-  `visible_article_ids`, `readable_article_ids`, `published_versions`, `published_text` and the
-  workflow event's `version_id`; DB tests wait for a slot
-  (progress-log/2026-12-02-wp-060-s1-visible-ids-lane-b.md).
-- [~] **S7, article import CSV/XLSX (lane B, 2026-12-02; migration 0220; lane C blocks):**
-  fixed headers, dry run, sanitised HTML bodies, missing topics made, history with the file;
-  admin screen; DB tests wait for a slot; the zip package is post-R1
-  (progress-log/2026-12-02-wp-060-s7-knowledge-import-lane-b.md).
 
 ### [~] WP-047a — Service requests V1: raising, approvals, fulfilment (lane A, 2026-11-23; 6 sessions; 29 REQs)
 
@@ -3410,7 +3478,12 @@ price, REQ-CAT-020; 033: AC1 done, AC2 "below a cost" waits for the price), 15 t
     The verdict is the API's own check, each grant is judged on the record by its own predicate,
     the stage edit rule is named, and fields are named only when the asker may see them (no
     record value). See docs/progress-log/2026-12-08-adm-024-b-record-access-lane-c.md.
-  - **Open:** (C) the console page (lane C).
+  - (C), lane C (branch `feat/adm-024-c-console`; no backend; reviews lane A for the record
+    mounts, lane B for the identity screens): the person drawer's Access tab gains "Why they
+    hold this", and every work item record gets "Check someone's access" (More actions; a plain
+    button on changes and releases), both for `roles.manage` only. Names and field labels only,
+    never a value; right to left. See
+    docs/progress-log/2026-12-09-adm-024-c-console-lane-c.md.
 - [ ] **Before the first bank goes live: an external penetration test (D-211; the product owner
   arranges it; its budget goes to the CEO for approval).** The security standard is OWASP ASVS Level 2 (REQ-SEC-046); the test is by an
   outside firm before the first go-live and yearly after. Its findings go here as work items until
@@ -3619,9 +3692,21 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     `last_public_update_at` on the record).
   - It pauses with the record's SLA clock and stops on resolve, close or cancel. A reopen opens a
     fresh window.
-  - The first window opens when the SLA applies. That is pending Haider (item 78, option a); do
-    not queue before the answer.
+  - The first window opens when the SLA applies, at the record's creation (D-222, Haider's
+    item 78).
   - Log: progress-log/2026-12-09-sla-006-update-cadence-lane-a.md.
+- [~] **REQ-RUL-026 S1, configuration history and restore (#863; 2026-12-09; no migration).**
+  - Kinds: business rules, triggers, routing rules, notification rules and SLA policies.
+  - What it does: versions, a version against today in words, and restore (If-Match, a
+    confirmation listing what changes, audited `<kind>.restored`, through each kind's own save).
+  - The shared helper is `app/shared/history/config.py`; lane B reviewed it.
+  - Log: progress-log/2026-12-09-rul-026-config-history-lane-a.md.
+  - Post-R1 (REQ-RUL-026, the coordinator):
+    - workflow and life-cycle draft history, diff and restore into the draft;
+    - workflows, webhooks and connections join only after registering their secret paths;
+    - actions, targets and levels shown in words in the diff (R1 shows a count).
+  - Post-R1 (test setup owner): the whole admin vitest run times out in a few files, different ones
+    each run (likely load); each passes alone (coordinator, 2026-12-09).
 
 ### [x] WP-048b — Visual workflows: designer and durable runtime (lane C; ADR-043; sessions 1-5 built, #233, #374, #379)
 

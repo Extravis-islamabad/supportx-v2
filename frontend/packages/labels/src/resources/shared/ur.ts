@@ -325,6 +325,7 @@ export const ur: LabelResource = {
   'nav.admin_branding': 'برانڈنگ',
   'nav.admin_catalog': 'سروس کیٹلاگ',
   'nav.admin_change_boards': 'تبدیلی مشاورتی بورڈ',
+  'nav.admin_change_fields': 'تبدیلی کی فیلڈز',
   'nav.admin_change_windows': 'فریز اور مینٹیننس ونڈوز',
   'nav.admin_erasures': 'مٹانے کی درخواستیں',
   'nav.admin_files': 'فائلیں',
@@ -448,6 +449,10 @@ export const ur: LabelResource = {
   'palette.title': 'یہاں جائیں',
   'product.name': 'SupportX',
   'product.short_name': 'SX',
+  'raise.item': 'کیٹلاگ آئٹم',
+  'raise.none': 'استعمال کے قابل کچھ نہیں۔',
+  'raise.open_form': 'فارم کھولیں',
+  'raise.template': 'سانچہ',
   'reset.back': 'سائن اِن پر واپس',
   'reset.email': 'ای میل',
   'reset.email_invalid': 'ای میل پتا درج کریں۔',
@@ -882,6 +887,10 @@ export const ur: LabelResource = {
     'تبدیلیاں کون منظور کرتا ہے: ہر بورڈ کے اراکین، چیئر، اصول اور جن تبدیلیوں کا وہ جائزہ لیتا ہے۔',
   'setup.page.change-boards.keywords':
     'cab, تبدیلی مشاورتی بورڈ, منظوری, چیئر, ہنگامی, تبدیلی مینیجر',
+  'setup.page.change-fields.description':
+    'تبدیلی کی اپنی فیلڈز، اور ہر سانچے میں ہر مرحلہ کون سی فیلڈز دکھاتا ہے، نکلنے سے پہلے مانگتا ہے یا صرف پڑھنے کے لیے بناتا ہے۔',
+  'setup.page.change-fields.keywords':
+    'تبدیلی کی فیلڈز, اپنی فیلڈز, مرحلہ وار قواعد, لازمی, صرف پڑھنے کے لیے, سانچہ, منصوبہ بندی, CAB',
   'setup.page.change-windows.description':
     'کب تبدیلیاں نہیں ہونی چاہئیں اور کب ہونی چاہئیں: فریز اور مینٹیننس ونڈوز، سب کے لیے یا کچھ سائٹس اور گروپس کے لیے۔',
   'setup.page.change-windows.keywords': 'فریز, تبدیلی فریز, مینٹیننس ونڈو, تبدیلیوں کا کیلنڈر',

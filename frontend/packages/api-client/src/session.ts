@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 import { api, call, setCsrfToken } from './client';
 import { ApiError } from './errors';
@@ -49,6 +50,50 @@ export function useSession() {
   });
 }
 
+/** Who and where the session is: `<user>:<tenant>`, or null when signed out. */
+export function identityOf(me: MeResponse | null | undefined): string | null {
+  return me ? `${me.user.id}:${me.tenant.id}` : null;
+}
+
+// The identity this tab's own tenant switch is moving to: that change is expected, and its
+// queries were already replaced (useSwitchTenant), so it is not a foreign change.
+let expectedIdentity: string | null = null;
+
+/** This tab is switching to `me` itself (useSwitchTenant): the guard leaves that change alone. */
+export function expectIdentity(me: MeResponse): void {
+  expectedIdentity = identityOf(me);
+}
+
+/**
+ * Another user or tenant took over this browser's session (a sign-in in another tab): never keep
+ * showing the previous identity's cached records. The cache is cleared at once and the page
+ * reloads, which also reopens every realtime subscription under the new identity (lane C,
+ * QA 2026-12-09, P1-20). The session query refetches on focus, so this fires when the tab is
+ * used again. A switch made in this tab is expected and left alone.
+ */
+export function useIdentityGuard(
+  reload: () => void = () => {
+    window.location.reload();
+  },
+): void {
+  const queryClient = useQueryClient();
+  const { data } = useSession();
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    const now = identityOf(data);
+    if (now === null) return; // signed out: remember who was here, for the next sign-in
+    const before = last.current;
+    last.current = now;
+    if (before === null || before === now) return;
+    if (expectedIdentity === now) {
+      expectedIdentity = null;
+      return;
+    }
+    queryClient.clear();
+    reload();
+  }, [data, queryClient, reload]);
+}
+
 /** Log out (ends the BFF and Keycloak sessions); the app then asks for a new login. */
 export function useLogout(): () => Promise<void> {
   const queryClient = useQueryClient();
@@ -78,6 +123,7 @@ export function useSwitchTenant() {
       call(api.POST('/api/v1/auth/switch-tenant', { body: { tenant_id: tenantId } })),
     onSuccess: (me) => {
       setCsrfToken(me.csrf_token);
+      expectIdentity(me);
       // Everything but the session itself (which the app shell observes) is replaced.
       queryClient.removeQueries({
         predicate: (query) => query.queryKey[0] !== queryKeys.session[0],

@@ -213,6 +213,24 @@ describe('SLA panel (WP-025)', () => {
     expect(due.textContent).toContain('Warning'); // said once, politely, for screen readers
   });
 
+  it('QA P2-01: a paused clock reads Paused, even with a due date set by hand', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    rememberTab(SESSION_USER, 'details');
+    const later = new Date(Date.now() + 23 * 3_600_000).toISOString();
+    api({
+      [`GET ${PATH}`]: {
+        body: { ...ITEM, resolution_due_at: later, resolution_sla_state: 'paused' },
+        headers: { ETag: '"1"' },
+      },
+      [`GET ${PATH}/sla`]: { body: panel() },
+    });
+    render(<App />);
+    const due = await screen.findByTestId('inc-due');
+    expect(due.getAttribute('data-state')).toBe('paused');
+    expect(due.textContent).toBe('Paused');
+    expect(due.textContent).not.toContain('Due in');
+  });
+
   it('WP-025 s4: an overdue target reads "Overdue by"', async () => {
     window.history.pushState({}, '', `/incidents/${ITEM.id}`);
     rememberTab(SESSION_USER, 'details');

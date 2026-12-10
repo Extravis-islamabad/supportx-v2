@@ -70,6 +70,7 @@ from app.modules.knowledge.service.articles import (
     RECORD_TYPE,
     ArticleView,
     get_article,
+    not_own_unless_allowed,
     settings_row,
 )
 from app.modules.knowledge.service.repos import (
@@ -194,6 +195,9 @@ async def submit(  # noqa: PLR0913 - the step, explicit
     if problem is not None:
         raise Conflict(code=problem)
     note_text = (note or "").strip()[:500] or None
+    # Read before the update: the repository updates the same loaded row, so `draft.status`
+    # afterwards is already the new one (QA 12-09 P6-01: "In review → In review").
+    was = draft.status
     updated = await VersionRepository(session).update(
         draft.id,
         expected_version=expected_version,
@@ -208,7 +212,7 @@ async def submit(  # noqa: PLR0913 - the step, explicit
     await _history(
         session,
         view.article,
-        [Change(f"version.{language}.status", draft.status, updated.status)],
+        [Change(f"version.{language}.status", was, updated.status)],
         source=source,
     )
     await _step(session, view.article, WorkflowStep.SUBMITTED, version=updated)
@@ -298,6 +302,7 @@ async def reject(  # noqa: PLR0913 - the step, explicit
     text = _reason(reason, "body.reason")
     view = await get_article(session, subject, article_id)
     version = await _in_review(view, subject, language)
+    was = version.status  # before the update, which changes this same row (P6-01)
     now = system_clock.now()
     updated = await VersionRepository(session).update(
         version.id,
@@ -312,7 +317,7 @@ async def reject(  # noqa: PLR0913 - the step, explicit
     await _history(
         session,
         view.article,
-        [Change(f"version.{language}.status", version.status, updated.status)],
+        [Change(f"version.{language}.status", was, updated.status)],
         source=source,
         reason=text,
     )
@@ -503,9 +508,13 @@ async def list_versions(
 
 
 async def awaiting_count(session: AsyncSession, subject: Subject) -> int:
-    """How many articles wait for this subject's decision (the live count in the menu)."""
+    """How many versions wait for this subject's decision (the live count in the menu).
+
+    One per language version, as the inbox lists them, and never the subject's own while
+    self-approval is off (QA 12-09 P6-04).
+    """
     count = await session.scalar(
-        select(func.count(func.distinct(KbArticle.id)))
+        select(func.count(func.distinct(KbArticleVersion.id)))
         .select_from(KbArticle)
         .join(
             KbTopic,
@@ -520,7 +529,12 @@ async def awaiting_count(session: AsyncSession, subject: Subject) -> int:
                 KbArticleVersion.status == VersionStatus.IN_REVIEW.value,
             ),
         )
-        .where(KbArticle.deleted_at.is_(None), staff_sees(subject), awaiting_approval(subject))
+        .where(
+            KbArticle.deleted_at.is_(None),
+            staff_sees(subject),
+            awaiting_approval(subject),
+            *await not_own_unless_allowed(session, subject),
+        )
     )
     return int(count or 0)
 

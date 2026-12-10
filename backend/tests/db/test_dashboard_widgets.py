@@ -14,7 +14,7 @@ import pytest
 
 from app.modules.analytics.domain.builtin import BUILTIN
 from app.modules.analytics.domain.dashboard import ME
-from app.modules.analytics.domain.widgets import BUILTIN_DASHBOARDS, CATALOGUE, SECTIONS
+from app.modules.analytics.domain.widgets import BUILTIN_DASHBOARDS, CATALOGUE, LISTED, SECTIONS
 from tests.db import test_reports_api
 from tests.db.test_incidents_api import BASE, CONSOLE, Org, World, field_codes
 
@@ -216,9 +216,14 @@ async def test_d114_catalogue_lists_every_builtin_report_and_widget(reports: Wor
     catalogue = await _catalogue(world, a, a.tech_a)
     assert catalogue["sections"] == list(SECTIONS)
     codes = {e["code"] for e in catalogue["entries"]}
-    assert codes == set(CATALOGUE) - money - surveys - people
+    # "Add widget" offers the listed entries. Exactly one is held back: the Problems dashboard's
+    # short entry for a chart the list already offers under its report's own code (#850). Any
+    # other hidden entry fails here.
+    listed = {t.code for t in LISTED}
+    assert set(CATALOGUE) - listed == {"problem_time_to_root_cause_chart"}
+    assert codes == listed - money - surveys - people
     everything = {e["code"] for e in (await _catalogue(world, a, a.admin))["entries"]}
-    assert everything == set(CATALOGUE)
+    assert everything == listed
     assert {f"report_{code}" for code in BUILTIN} <= everything  # every built-in report
     later = {e["code"]: e["coming_with"] for e in catalogue["entries"] if e["coming_with"]}
     # Every planned entry is real now: SLA (REQ-RPT-016) and pending approvals (REQ-DSH-007).

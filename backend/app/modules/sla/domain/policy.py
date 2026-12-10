@@ -99,12 +99,18 @@ class PolicyRule:
     site_ids: frozenset[uuid.UUID] = frozenset()  # REQ-SLA-007; empty: tenant-wide
 
 
+# REQ-SLA-032 AC2: why a policy was or was not chosen, in the order they were checked.
+MATCHED, NOT_MET, FALLBACK = "matched", "conditions_not_met", "fallback"
+Trace = list[tuple["PolicyRule", str]]
+
+
 def match_for_site(
     policies: Sequence[PolicyRule],
     record: Any,  # noqa: ANN401 - the snapshot
     site_id: uuid.UUID | None,
     *,
     site_first: bool,
+    trace: Trace | None = None,
 ) -> PolicyRule | None:
     """REQ-SLA-007: a site's own policies first (when it has them), then the tenant-wide ones.
 
@@ -113,21 +119,37 @@ def match_for_site(
     """
     if site_first and site_id is not None:
         own = [p for p in policies if site_id in p.site_ids and not p.fallback]
-        found = match(own, record)
+        found = match(own, record, trace=trace)
         if found is not None:
             return found
-    return match([p for p in policies if not p.site_ids], record)
+    return match([p for p in policies if not p.site_ids], record, trace=trace)
 
 
-def match(policies: Sequence[PolicyRule], record: Any) -> PolicyRule | None:  # noqa: ANN401 - the snapshot
-    """The first enabled policy (by position) that the record meets; else the fallback."""
+def match(
+    policies: Sequence[PolicyRule],
+    record: Any,  # noqa: ANN401 - the snapshot
+    *,
+    trace: Trace | None = None,
+) -> PolicyRule | None:
+    """The first enabled policy (by position) that the record meets; else the fallback.
+
+    `trace` (REQ-SLA-032 AC2, a test only): each policy checked and its outcome, in order. The
+    same code path chooses for a real save, which passes none.
+    """
     ordered = sorted(
         (p for p in policies if p.enabled and not p.fallback), key=lambda p: p.position
     )
     for policy in ordered:
         if policy.matches(record):
+            if trace is not None:
+                trace.append((policy, MATCHED))
             return policy
-    return next((p for p in policies if p.fallback), None)
+        if trace is not None:
+            trace.append((policy, NOT_MET))
+    fallback = next((p for p in policies if p.fallback), None)
+    if fallback is not None and trace is not None:
+        trace.append((fallback, FALLBACK))
+    return fallback
 
 
 def never_matching(policies: Sequence[PolicyRule]) -> list[uuid.UUID]:

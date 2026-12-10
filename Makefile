@@ -89,6 +89,7 @@ db-current: ## Show the database's current migration
 
 db-seed: ## Create the dev tenants and their plans if missing (idempotent, never deletes or updates)
 	$(BACKEND) uv run python -m tooling.seed_dev
+	@$(MAKE) --no-print-directory sign-in-addresses-if-ready
 
 catalog-starter: ## Add the starter catalog (D-138) to an existing tenant with an empty catalog: TENANT=<slug>
 	$(BACKEND) uv run python -m tooling.catalog_starter $(TENANT)
@@ -101,6 +102,7 @@ showcase-seed: $(DEV_ENV) ## Fill Showcase Company (slug showcase) for demos; id
 	SUPPORTX_SHOWCASE_PASSWORD="$$(env_value SHOWCASE_PASSWORD)" \
 	SUPPORTX_SHOWCASE_TOTP_KEY="$$(env_value SHOWCASE_TOTP_KEY)" \
 	uv run python -m tooling.showcase_seed showcase
+	@$(MAKE) --no-print-directory sign-in-addresses-if-ready
 
 dev-quick-sign-in: $(DEV_ENV) ## DEV ONLY: one-click sign-in per showcase persona at /dev/sign-in (D-151; never production)
 	@bash $(DEV_DIR)/scripts/dev-quick-sign-in.sh
@@ -433,6 +435,18 @@ keycloak-identity: $(DEV_ENV) ## Set up the service account SupportX manages SSO
 	SUPPORTX_KEYCLOAK_SMTP_HOST=mailpit SUPPORTX_KEYCLOAK_SMTP_PORT=1025 \
 	SUPPORTX_KEYCLOAK_WAIT_SECONDS=60 uv run python -m tooling.keycloak_identity
 
+# After a seed: each tenant's own host (demo/other/showcase.localhost) gets its console and portal
+# callbacks through the real D-190 job, as production does (QA 2026-12-09, P3-07: a sign-out
+# on showcase.localhost ended on Keycloak's "Invalid parameter: redirect_uri", because only
+# quick sign-in's own client had ever been used there). Skipped, with the command, until
+# `make keycloak-identity` has made the job's key.
+sign-in-addresses-if-ready: $(DEV_ENV)
+	@if [ -e $(SIGN_IN_KEY_DIR)/private-key.pem ]; then \
+		$(MAKE) --no-print-directory sign-in-addresses mode=deploy; \
+	else \
+		echo "sign-in addresses: skipped (run make keycloak-identity, then make sign-in-addresses mode=deploy)"; \
+	fi
+
 sign-in-addresses: $(DEV_ENV) ## Register tenant sign-in addresses once, as the cluster's job does (mode=deploy|cron, D-190)
 	@env_value() { grep "^$$1=" $(CURDIR)/$(DEV_ENV) | cut -d= -f2-; }; \
 	[ -e $(SIGN_IN_KEY_DIR)/private-key.pem ] || { echo "run make keycloak-identity first"; exit 1; }; \
@@ -443,11 +457,14 @@ sign-in-addresses: $(DEV_ENV) ## Register tenant sign-in addresses once, as the 
 brand-assets: ## Regenerate logos, favicons and the Keycloak theme from docs/brand (branding.md)
 	$(BACKEND) uv run python -m tooling.brand_assets
 
-installer-test: ## The offline installer (WP-014c): ruff, mypy --strict and its tests (cosign needed)
-	uv run --project backend ruff check --config backend/pyproject.toml deploy/installer
-	uv run --project backend ruff format --config backend/pyproject.toml --check deploy/installer
+installer-test: ## The offline installer and the release scripts (WP-014c): ruff, mypy --strict, tests (cosign needed)
+	uv run --project backend ruff check --config backend/pyproject.toml deploy/installer deploy/release
+	uv run --project backend ruff format --config backend/pyproject.toml --check deploy/installer deploy/release
 	uv run --project backend mypy --strict --config-file backend/pyproject.toml \
-		deploy/installer/supportx_install.py deploy/installer/tests/test_verify.py
+		deploy/installer/supportx_install.py deploy/installer/tests/test_verify.py \
+		deploy/installer/tests/test_build_bundle.py deploy/installer/tests/test_release_scripts.py \
+		deploy/release/build_bundle.py deploy/release/install_licence_core.py \
+		deploy/release/release_inputs.py deploy/release/image_values.py
 	uv run --project backend pytest -c deploy/installer/pytest.ini deploy/installer/tests -q
 
 chart-deps: ## Download the chart's pinned dependencies (NATS, Valkey) from Chart.lock; kept ones reused, retried

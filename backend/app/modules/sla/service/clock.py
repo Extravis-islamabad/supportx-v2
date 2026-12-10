@@ -40,6 +40,7 @@ from app.modules.sla.domain.policy import (
     TargetKind,
     TargetRow,
     TargetState,
+    Trace,
     match_for_site,
     target_seconds,
     targets_for,
@@ -94,23 +95,12 @@ OPEN, PAUSED, RESOLVED, CLOSED, CANCELED = "open", "paused", "resolved", "closed
 APPROVAL_PENDING = "approval_pending"
 DONE = frozenset({RESOLVED, CLOSED, CANCELED})
 
-# REQ-SLA-006: when an update cadence's first window opens. The spec does not say; this is
-# PENDING Haider (item 78, the coordinator 2026-12-09): "applied" (recommended) opens it when
-# the SLA applies, at creation; "first_response" would open it at the first public response.
-APPLIED, AT_FIRST_RESPONSE = "applied", "first_response"
-UPDATE_FIRST_WINDOW = APPLIED
-
 
 def _not_yet(kind: TargetKind, after: Snapshot) -> bool:
     """A target the policy has but that does not start when it applies."""
-    if kind is TargetKind.FIRST_RESPONSE:
-        return bool(after.get(FIRST_RESPONDED_AT))  # answered before any SLA applied
-    # Item 78 (b): the update cadence's first window would open at the first public response.
-    return (
-        kind is TargetKind.UPDATE
-        and UPDATE_FIRST_WINDOW == AT_FIRST_RESPONSE
-        and not after.get(FIRST_RESPONDED_AT)
-    )
+    # REQ-SLA-006: the update cadence's first window opens when the SLA applies, at the
+    # record's creation (D-222, Haider's item 78), like every other target.
+    return kind is TargetKind.FIRST_RESPONSE and bool(after.get(FIRST_RESPONDED_AT))
 
 
 def _pauses(kind: TargetKind, pausing: list[str]) -> bool:
@@ -358,7 +348,11 @@ class _Choice:
     chosen_by: str | None  # REQ-SLA-008: catalog_item, conditions or default
 
 
-async def _choose(run: _Run, code: str) -> _Choice:
+async def _choose(run: _Run, code: str, trace: Trace | None = None) -> _Choice:
+    """The policy for the record: the one path a save and a test take (REQ-SLA-032, coordinator).
+
+    `trace` (a test only) collects each policy checked and why it was or was not chosen.
+    """
     policies = await policies_of(run.session, code)
 
     def matcher(policy: SlaPolicy) -> Any:  # noqa: ANN401 - the domain's Condition
@@ -379,6 +373,7 @@ async def _choose(run: _Run, code: str) -> _Choice:
             run.after,
             site,
             site_first=await sites.has_own(run.session, site),
+            trace=trace,
         )
         found = next((p for p in policies if matched and p.id == matched.id), None)
         if found is not None and not found.fallback:
@@ -852,15 +847,14 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
             old=old_category,
             new=new_category,
         )
-    await _public_entries(run, current, applied, pausing, before, new_category)
+    await _public_entries(run, current, pausing, before, new_category)
     await _store(run, code, current, settings.warning_percent)
     return stamp_of(applied, current)
 
 
-async def _public_entries(  # noqa: PLR0913, PLR0917 - the save's state, explicit
+async def _public_entries(
     run: _Run,
     current: dict[TargetKind, _Clock],
-    applied: SlaApplication | None,
     pausing: list[str],
     before: Snapshot | None,
     new_category: str,
@@ -874,7 +868,7 @@ async def _public_entries(  # noqa: PLR0913, PLR0917 - the save's state, explici
             entry.clock = clocks.meet(entry.clock, now, calendar)
             entry.events += ("met",)
     if _public_update(before, after) and new_category not in DONE:
-        await _next_window(run, current, applied, pausing, paused=new_category == PAUSED)
+        await _next_window(run, current, pausing, paused=new_category == PAUSED)
 
 
 def _public_update(before: Snapshot | None, after: Snapshot) -> bool:
@@ -889,7 +883,6 @@ def _public_update(before: Snapshot | None, after: Snapshot) -> bool:
 async def _next_window(
     run: _Run,
     current: dict[TargetKind, _Clock],
-    applied: SlaApplication | None,
     pausing: list[str],
     *,
     paused: bool,
@@ -898,7 +891,7 @@ async def _next_window(
 
     The met round is kept (stored as it is, its waiting levels cancelled); the next round's
     levels can run again. Opened while the record is on hold, it starts paused (condition 1).
-    With item 78's option (b), the first public response opens the first window.
+    The first window opened when the SLA applied (D-222); a public update only moves it on.
     """
     kind = TargetKind.UPDATE
     entry = current.get(kind)
@@ -911,13 +904,6 @@ async def _next_window(
         calendar_id, seconds = entry.calendar_id, met.target
         earlier = entry.earlier_breach or met.breached_at is not None
         round_ = entry.round + 1
-    elif entry is None and UPDATE_FIRST_WINDOW == AT_FIRST_RESPONSE and applied is not None:
-        row = targets_for(_rows_of(applied.snapshot), run.after.get(PRIORITY)).get(kind)
-        if row is None:
-            return
-        calendar_id = await run.calendar_id(row)
-        calendar = await run.calendar(calendar_id)
-        seconds, earlier, round_ = target_seconds(row, calendar), False, 1
     else:
         return  # no update target here (or it was stopped): nothing to restart
     fresh = _Clock(

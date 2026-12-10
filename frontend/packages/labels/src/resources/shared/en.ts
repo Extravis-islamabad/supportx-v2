@@ -326,6 +326,7 @@ export const en = {
   'nav.admin_branding': 'Branding',
   'nav.admin_catalog': 'Service catalog',
   'nav.admin_change_boards': 'Change advisory boards',
+  'nav.admin_change_fields': 'Change fields',
   'nav.admin_change_windows': 'Freeze and maintenance windows',
   'nav.admin_erasures': 'Erasures',
   'nav.admin_files': 'Files',
@@ -452,6 +453,10 @@ export const en = {
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)
   'product.short_name': 'SX',
+  'raise.item': 'Catalogue item',
+  'raise.none': 'Nothing you can use.',
+  'raise.open_form': 'Open the form',
+  'raise.template': 'Template',
   'reset.back': 'Back to sign-in',
   'reset.email': 'Email',
   'reset.email_invalid': 'Enter an email address.',
@@ -884,6 +889,10 @@ export const en = {
     "Who approves changes: each board's members, chair, rule and which changes it reviews.",
   'setup.page.change-boards.keywords':
     'cab, change advisory board, approvals, chair, emergency, change manager',
+  'setup.page.change-fields.description':
+    "A change's custom fields, and per template which fields each stage shows, requires before it is left, or makes read-only.",
+  'setup.page.change-fields.keywords':
+    'change fields, custom fields, stage rules, required, read-only, template, planning, cab',
   'setup.page.change-windows.description':
     'When changes must not happen, and when they should: freezes and maintenance windows, for everyone or for some sites and groups.',
   'setup.page.change-windows.keywords':

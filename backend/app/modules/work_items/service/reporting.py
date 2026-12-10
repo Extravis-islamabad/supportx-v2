@@ -21,6 +21,7 @@ from app.modules.work_items.service import (
 )
 from app.modules.work_items.service.access import (
     FIELDS,
+    TIME_IN_STAGE,
     money_withheld,
     type_fields,
 )
@@ -101,6 +102,8 @@ CHANGE_DIMENSIONS: Mapping[str, Dimension] = {
     "freeze_overridden": Dimension(_D.BOOLEAN),
     "implementation_outcome": Dimension(_D.CODE, label_prefix="stage_outcome"),
     "implementation_seconds": Dimension(_D.NUMBER),
+    # REQ-CHG-116: the first visit of each stage, in seconds (access.TIME_IN_STAGE).
+    **{name: Dimension(_D.NUMBER) for name in TIME_IN_STAGE.values()},
     "planned_downtime_seconds": Dimension(_D.NUMBER),
     "actual_downtime_seconds": Dimension(_D.NUMBER),
 }

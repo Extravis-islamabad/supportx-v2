@@ -2,6 +2,7 @@
   "name": "@supportx/forms",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "Form helpers: React Hook Form + Zod, problem-details field errors mapped onto fields (architecture.md \u00a79.2); metadata-driven forms later (\u00a76.6).",
   "exports": {

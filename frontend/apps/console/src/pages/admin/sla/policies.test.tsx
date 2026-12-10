@@ -89,6 +89,59 @@ describe('Admin › SLA › Policies', () => {
     restore();
   });
 
+  it('QA P1-11: the list speaks of the record type shown, never of incidents for requests', async () => {
+    window.history.pushState({}, '', '/admin/sla/policies?type=service_request');
+    api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        'GET /api/v1/sla/record-types/service_request/policies': {
+          body: [policy({ record_type: 'service_request' })],
+        },
+        'GET /api/v1/sla/record-types/service_request/settings': { body: SETTINGS_ROW },
+      },
+    });
+    render(<App />);
+    const table = await screen.findByTestId('sla-policies');
+    await waitFor(() => {
+      expect(table.textContent).toContain('All service requests');
+    });
+    expect(document.body.textContent).toContain('match a service request applies');
+    expect(document.body.textContent).not.toContain('All incidents');
+    expect(document.body.textContent).not.toContain('match an incident');
+  });
+
+  it('QA P1-09: a site-only policy names its sites, and the list counts its amounts', async () => {
+    window.history.pushState({}, '', '/admin/sla');
+    api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`GET ${POLICIES}`]: {
+          body: [
+            policy({
+              id: 'pol-site',
+              name: 'Lahore lab',
+              fallback: false,
+              conditions: null,
+              site_ids: ['s-lhr'],
+            }),
+            policy(),
+          ],
+        },
+        'GET /api/v1/organization/sites': {
+          body: [{ id: 's-lhr', name: 'Lahore lab', kind: 'site' }],
+        },
+      },
+    });
+    render(<App />);
+    const row = await screen.findByTestId('sla-policy-row-pol-site');
+    await waitFor(() => {
+      expect(row.textContent).toContain('Incidents at Lahore lab');
+    });
+    expect(row.textContent).not.toContain('All incidents');
+  });
+
   it('REQ-SLA-001: lists policies in order, the default last, and flags one that never applies', async () => {
     window.history.pushState({}, '', '/admin/sla');
     api({ me: ADMIN, routes: ROUTES });
@@ -101,7 +154,7 @@ describe('Admin › SLA › Policies', () => {
       'sla-policy-row-pol-default',
     ]);
     expect(rows[2]?.textContent).toContain('Default');
-    expect(rows[2]?.textContent).toContain('P1 – Critical: 4 Hours');
+    expect(rows[2]?.textContent).toContain('P1 – Critical: 4 hours'); // counted (QA P1-09)
     expect(screen.getByTestId('sla-policy-never-pol-late')).toBeTruthy();
     // The default policy cannot be moved or deleted.
     expect(screen.queryByTestId('sla-policy-delete-pol-default')).toBeNull();
@@ -192,6 +245,121 @@ describe('Admin › SLA › Policies', () => {
       approval_pauses: null,
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
+  });
+});
+
+describe('Admin › SLA › Policies › test which SLA would apply (REQ-SLA-032)', () => {
+  afterEach(() => {
+    restore();
+  });
+
+  it('lane C, #868: the zone named and the times are the same zone (a UTC calendar, a Karachi viewer)', async () => {
+    window.history.pushState({}, '', '/admin/sla');
+    api({
+      me: fakeSession({ roles: ['tenant_admin', 'technician'], time_zone: 'Asia/Karachi' }),
+      routes: {
+        ...ROUTES,
+        'GET /api/v1/organization/sites': { body: [] },
+        [`POST ${POLICIES}/test`]: {
+          body: {
+            start: '2026-12-10T05:00:00Z',
+            policy_id: 'pol-default',
+            policy_name: 'Default',
+            policy_labels: {},
+            policy_version: 1,
+            chosen_by: 'default',
+            checked: [],
+            targets: [
+              {
+                kind: 'resolution',
+                due_at: '2026-12-10T09:30:00Z',
+                zone: 'UTC',
+                levels: [{ position: 1, at: '2026-12-10T08:30:00Z' }],
+              },
+            ],
+          },
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sla-test-open'));
+    fireEvent.click(await screen.findByTestId('sla-test-run'));
+    const target = await screen.findByTestId('sla-test-target-resolution');
+    // The calendar's zone (UTC) for the due time, its level and the zone's name alike...
+    expect(target.textContent).toContain('10 Dec 2026, 09:30');
+    expect(target.textContent).toContain('Level 1: 10 Dec 2026, 08:30');
+    expect(target.textContent).not.toContain('Pakistan');
+    // ...and the viewer's own (Karachi, UTC+5) only on the "Your time" line.
+    expect(screen.getByTestId('sla-test-mine-resolution').textContent).toBe(
+      'Your time: 10 Dec 2026, 14:30',
+    );
+  });
+
+  it('runs a sample test and shows the policy, why, the due dates and what was checked', async () => {
+    window.history.pushState({}, '', '/admin/sla');
+    const fake = api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        'GET /api/v1/organization/sites': { body: [] },
+        [`POST ${POLICIES}/test`]: {
+          body: {
+            start: '2026-12-10T13:00:00Z',
+            policy_id: 'pol-default',
+            policy_name: 'Default',
+            policy_labels: {},
+            policy_version: 1,
+            chosen_by: 'default',
+            checked: [
+              {
+                policy_id: 'pol-vip',
+                name: 'VIP',
+                labels: {},
+                outcome: 'conditions_not_met',
+              },
+              { policy_id: 'pol-default', name: 'Default', labels: {}, outcome: 'fallback' },
+            ],
+            targets: [
+              {
+                kind: 'resolution',
+                due_at: '2026-12-10T17:00:00Z',
+                zone: 'Asia/Riyadh',
+                levels: [{ position: 1, at: '2026-12-10T16:00:00Z' }],
+              },
+            ],
+          },
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sla-test-open'));
+    fireEvent.click(await screen.findByTestId('sla-test-run'));
+    await waitFor(() => {
+      expect(fake.find('POST', `${POLICIES}/test`)).toHaveLength(1);
+    });
+    expect(fake.find('POST', `${POLICIES}/test`)[0]?.body).toEqual({
+      values: { priority: 'p1' },
+      start: null,
+    });
+    const result = await screen.findByTestId('sla-test-result');
+    expect(within(result).getByTestId('sla-test-policy').textContent).toBe('Default');
+    expect(within(result).getByTestId('sla-test-why').textContent).toBe('The default policy');
+    // AC1: the calendar's zone by its localized name, never the IANA code (rule 5d), and the
+    // due time in that zone (17:00Z is 20:00 in Riyadh).
+    const due = within(result).getByTestId('sla-test-target-resolution').textContent;
+    expect(due).not.toContain('Asia/Riyadh');
+    expect(due).toContain('Arabian');
+    // Written as the app writes times (QA P1-08), not the browser's default "Dec 10, 8:00 PM".
+    expect(due).toContain('10 Dec 2026, 20:00');
+    // The viewer's zone differs from Riyadh here, so their own time is beside it.
+    expect(within(result).getByTestId('sla-test-mine-resolution').textContent).toMatch(
+      /^Your time: 10 Dec 2026, \d\d:00$/,
+    );
+    expect(result.textContent).toContain('Level 1:');
+    expect(within(result).getByTestId('sla-test-checked').textContent).toContain(
+      'Conditions not met',
+    );
+    expect(result.textContent).toContain('nothing was saved');
   });
 });
 

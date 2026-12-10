@@ -229,3 +229,69 @@ export function useUnitMutations(kind: UnitKind) {
   });
   return { create, membership };
 }
+
+// --- ADM-024 (C): access explained ----------------------------------------------------------------
+
+export type AccessExplained = components['schemas']['AccessExplainedOut'];
+export type AccessOrigin = components['schemas']['AccessOriginOut'];
+export type RecordAccess = components['schemas']['RecordAccessOut'];
+export type RecordAccessOrigin = components['schemas']['OriginOut'];
+export type ExplainSource = 'any' | 'no_sign_in';
+export type RecordAccessAction = 'view' | 'edit';
+/** The work item types whose records can be explained, by their API path. */
+export type ExplainableType =
+  'incidents' | 'service-requests' | 'problems' | 'changes' | 'releases';
+
+/** Why a person holds what they hold (ADM-024 (A); roles.manage). Off until `enabled`. */
+export function useUserAccessExplained(
+  userId: string | undefined,
+  source: ExplainSource,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.access.explained(userId ?? '', source),
+    queryFn: () =>
+      call(
+        api.GET('/api/v1/users/{user_id}/access/explained', {
+          params: { path: { user_id: userId ?? '' }, query: { source } },
+        }),
+      ),
+    enabled: enabled && userId !== undefined,
+  });
+}
+
+/**
+ * Why a person may or may not open (or edit) one record (ADM-024 (B); roles.manage, and the
+ * asker must see the record). Names roles, groups, permissions and field labels only.
+ */
+export function useRecordAccess(
+  type: ExplainableType,
+  recordId: string,
+  userId: string | undefined,
+  action: RecordAccessAction,
+  source: ExplainSource,
+) {
+  return useQuery({
+    queryKey: queryKeys.access.record(type, recordId, userId ?? '', action, source),
+    queryFn: () => {
+      const params = {
+        path: { record_id: recordId, user_id: userId ?? '' },
+        query: { action, source },
+      };
+      // One literal path per type, as openapi-fetch types each path on its own.
+      switch (type) {
+        case 'incidents':
+          return call(api.GET('/api/v1/incidents/{record_id}/access/{user_id}', { params }));
+        case 'service-requests':
+          return call(api.GET('/api/v1/service-requests/{record_id}/access/{user_id}', { params }));
+        case 'problems':
+          return call(api.GET('/api/v1/problems/{record_id}/access/{user_id}', { params }));
+        case 'changes':
+          return call(api.GET('/api/v1/changes/{record_id}/access/{user_id}', { params }));
+        case 'releases':
+          return call(api.GET('/api/v1/releases/{record_id}/access/{user_id}', { params }));
+      }
+    },
+    enabled: userId !== undefined,
+  });
+}

@@ -2,6 +2,12 @@ name: Set up frontend
 description: >-
   Node from .nvmrc, pnpm via corepack (version from frontend/package.json `packageManager`),
   pnpm store cached on frontend/pnpm-lock.yaml, then `pnpm install --frozen-lockfile`.
+inputs:
+  cache:
+    description: >-
+      Restore and save the pnpm store. The release build turns it off (WP-014c S2, lane C): a
+      job that handles the private licence core never shares an Actions cache.
+    default: "true"
 runs:
   using: composite
   steps:
@@ -23,6 +29,7 @@ runs:
       working-directory: frontend
       run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: ${{ inputs.cache == 'true' }}
       with:
         path: ${{ steps.pnpm-store.outputs.path }}
         key: pnpm-store-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}

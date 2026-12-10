@@ -58,6 +58,28 @@ a compiled artifact, and that the signing private key is never in any repository
    constant stops a configuration change from moving the date, not a modified image; the
    compiled build (WP-014c) and signed images (§13.7) close that.
 
+## Platform table: the installation record (WP-013 S2b-1, D-213; 0238)
+
+`licence_installation` holds the one installation a database was activated as: its installation
+ID, the installation key's public key, the database's copy of the last-seen seal, when the
+cluster could not first be verified, and the activation's salted cluster hash.
+
+- **A platform table, not a business table** (rule 5a's stated exception, as ADR-054's platform
+  audit chain and the other `DEFINER_ONLY_TABLES` in tooling/rls_guard.py). The installation
+  belongs to no tenant: one licence covers the whole install, so there's no `tenant_id`.
+- **RLS on, no policy, no grant:** the app role has no verb on the table. It reaches it only
+  through two migrator-owned SECURITY DEFINER functions with `search_path` pinned:
+  `licence_installation_get()` and `licence_installation_record(...)`. The app role holds EXECUTE
+  on them alone, and PUBLIC has none.
+- **No tenant input and no tenant data:** neither definer takes a tenant ID or reads any tenant
+  table; they touch `licence_installation` only. A tenant's session reads the same single record.
+- **One row per database** (a unique index on `(true)`). The record definer refuses another
+  installation ID once one exists; a re-bind keeps the ID and replaces the public key. It checks
+  every field's shape: a 32-byte key, the seal's prefix and length, the cluster hash as
+  `h:<64 hex>`, never a raw UID.
+- The private key is never stored here: it lives only in the key Secret (S2b-2).
+- Downgrade is refused while an installation exists (rule 5h).
+
 ## Every input licensing reads, and who controls it
 
 Rule (coordinator, 2026-12-08, after lane C's #833 review found two): **no operator-controlled
@@ -78,18 +100,20 @@ licensing stricter, or choose between paths that are each still enforced.
 | Valkey entitlement cache | entitlement service | operator (Valkey access) | No for licence files: `LicenceFileProvider.cacheable = False`, the licence is never read from Valkey. |
 | `SUPPORTX_ENTITLEMENT_CACHE_TTL_SECONDS` | cache | operator | No: staleness only, and not used for licence files. |
 | `tenant_subscriptions` rows | `SubscriptionProvider` | Extravis platform tooling (SaaS); an on-prem operator who owns the database | Only through the provider choice (next row), closed by WP-014c. |
-| `app.entitlementProvider` / `SUPPORTX_ENTITLEMENT_PROVIDER` | `build_provider` | operator-controlled, **closed by WP-014c** | Today yes: an on-prem operator can switch to `subscription` and write their own plan rows with the database superuser. WP-014c's release blocker (below) closes it before any on-prem bundle ships. |
+| `app.entitlementProvider` / `SUPPORTX_ENTITLEMENT_PROVIDER` | `build_provider` | operator-controlled, **closed by the build-fixed `LICENCE_FILE_REQUIRED`** | No in an on-prem build: the flag makes `build_provider` use the licence file whatever the setting says (logged `entitlement_provider_ignored`); plan rows are never read. SaaS images leave the flag off. |
+| `app/build_info.py` `LICENCE_FILE_REQUIRED` | `build_provider`, `is_dev_build` | **build-fixed** (the on-prem bundle build) | No. It also makes the build never a dev build, whatever its date. `tooling/build_info_check.py` refuses an on-prem image without it and a release date, and a SaaS image with it. Known limit as item 7. |
 | Usage counts (technicians, assets, desks) | `check_limit` | operator (database) | Partly: counts are live rows; deleting rows lowers the count but also removes the people. Inherent; not a bypass of the signed limit. |
 | System clock | term, grace | operator (host) | Today yes (winding the clock back); S2b's signed last-seen check closes it (`clock_rolled_back`, `clock_missing`). |
 | Fingerprint sources (host files) | S2b binding | operator (host) | S2b (measured on k3d first, lane C's S2b review). |
 
-**The provider choice (coordinator, 2026-12-08):** no new decision is needed; it follows the rule
-above. It is a **release blocker on WP-014c**: a build-fixed `LICENCE_FILE_REQUIRED` in
+**The provider choice (coordinator, 2026-12-08; built 2026-12-09):** no new decision is needed; it
+follows the rule above. It was a **release blocker on WP-014c**: a build-fixed `LICENCE_FILE_REQUIRED` in
 `app/build_info.py`, set by the on-prem bundle build and unset for SaaS images, makes
 `build_provider` use the licence file whatever `SUPPORTX_ENTITLEMENT_PROVIDER` says (a build
 constant, not a deployment-mode branch: rule 5f holds), with a test that an on-prem build with
-`provider=subscription` never reads plan rows and is read-only. Until then on-prem images are
-internal and never shipped (D-038).
+`provider=subscription` never reads plan rows; with no licence file it starts read-only
+(`licence_refused`, D-212), never refused. The release pipeline runs
+`python -m tooling.build_info_check onprem|saas` inside each image it builds.
 
 ## Consequences
 

@@ -11,7 +11,7 @@ And the coordinator's conditions for 0241:
 
 1. It pauses and resumes with the record's SLA clock, on the policy's calendar.
 2. No window runs on a resolved, closed or cancelled record; reopening opens a fresh one.
-3. The first window opens when the SLA applies, at creation (item 78, option a, pending Haider).
+3. The first window opens when the SLA applies, at creation (D-222, Haider's item 78).
 4. Live: the record's update stamps change in the same save as the reply, with its event.
 """
 
@@ -21,7 +21,6 @@ from typing import Any
 
 import pytest
 
-from app.modules.sla.service.clock import APPLIED, UPDATE_FIRST_WINDOW
 from tests.db import test_incidents_api
 from tests.db.test_conversation_api import say
 from tests.db.test_incidents_api import CONSOLE, World
@@ -65,8 +64,8 @@ async def _with_cadence(world: World, *, levels: bool = False) -> None:
     assert saved.status_code == 200, saved.text
 
 
-async def test_condition_3_the_first_window_opens_when_the_sla_applies(world: World) -> None:
-    assert UPDATE_FIRST_WINDOW == APPLIED  # item 78 (a), pending Haider
+async def test_d222_the_first_window_opens_when_the_sla_applies(world: World) -> None:
+    """D-222 (item 78): the update clock starts at the record's creation, when its SLA applies."""
     await _with_cadence(world)
     item = await _p1(world, world.a)
     rows = await _targets(world, item)

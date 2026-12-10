@@ -218,6 +218,45 @@ def definer_function_statements(  # noqa: PLR0913 - one statement's parts, expli
     ]
 
 
+def internal_function_statements(  # noqa: PLR0913 - one statement's parts, explicit
+    name: str,
+    arguments: str,
+    returns: str,
+    body: str,
+    *,
+    language: str = "plpgsql",
+    volatility: str = "VOLATILE",
+) -> list[str]:
+    """A migrator-owned SECURITY DEFINER function no runtime role may call (WP-013 S2b, 0238).
+
+    Only other definers (owned by the same migrator) call it: closed to PUBLIC, granted to no
+    one. Same `search_path` pin and body rules as `definer_function_statements`.
+    """
+    create, revoke, _grant = definer_function_statements(
+        name, arguments, returns, body, language=language, volatility=volatility
+    )
+    return [create, revoke]
+
+
+def replace_function_body_statements(  # noqa: PLR0913 - one statement's parts, explicit
+    name: str,
+    arguments: str,
+    returns: str,
+    body: str,
+    *,
+    language: str = "plpgsql",
+    volatility: str = "VOLATILE",
+) -> list[str]:
+    """`CREATE OR REPLACE` an existing definer's body: same signature, so its grants are kept.
+
+    No grant or revoke is issued: the function's ACL stays exactly as it was (lane C, 0238).
+    """
+    create, _revoke, _grant = definer_function_statements(
+        name, arguments, returns, body, language=language, volatility=volatility
+    )
+    return [create.replace("CREATE FUNCTION ", "CREATE OR REPLACE FUNCTION ", 1)]
+
+
 def function_grant_statements(signature: str, role: str) -> list[str]:
     """EXECUTE on an existing definer for one more runtime role (one of `DEFINER_GRANTEES`)."""
     if role not in DEFINER_GRANTEES:

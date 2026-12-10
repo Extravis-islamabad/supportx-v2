@@ -455,3 +455,60 @@ describe('Settings review 2026-11-06: editors say what is missing before sending
     expect(fake.find('POST', '/api/v1/automation/rules')).toHaveLength(0);
   });
 });
+
+describe('Admin › Automation › Routing › Test an assignment (REQ-ASG-015)', () => {
+  beforeEach(() => {
+    setDefaultClientFactory(inertClientFactory);
+  });
+
+  it('runs a test and shows the group, the technician and each member with why', async () => {
+    const fake = routes({
+      'POST /api/v1/incidents/assignment/test': {
+        body: {
+          rules_set: [],
+          routing_reason: 'rule',
+          routing_rule_id: 'rr-1',
+          routing_rule: 'Printers',
+          rules_checked: [{ rule_id: 'rr-1', outcome: 'matched' }],
+          group_id: 'g-1',
+          assignment_skipped: null,
+          method: 'round_robin',
+          assignment_reason: 'assigned',
+          technician_id: 'u-sara',
+          load_cap: null,
+          candidates: [
+            { user_id: 'u-sara', outcome: 'picked', load: 2, open_count: 1 },
+            { user_id: 'u-omar', outcome: 'away', load: 0, open_count: 0 },
+          ],
+          people: {
+            'u-sara': { display_name: 'Sara Tech', email: 's@example.com' },
+            'u-omar': { display_name: 'Omar Tech', email: 'o@example.com' },
+          },
+        },
+      },
+    });
+    open('/admin/automation/routing');
+    fireEvent.click(await screen.findByTestId('assignment-test-open'));
+    fireEvent.change(await screen.findByTestId('assignment-test-subject'), {
+      target: { value: 'Printer jammed' },
+    });
+    fireEvent.click(screen.getByTestId('assignment-test-run'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/incidents/assignment/test')).toHaveLength(1);
+    });
+    expect(fake.find('POST', '/api/v1/incidents/assignment/test')[0]?.body).toEqual({
+      values: { subject: 'Printer jammed', priority: 'p3' },
+    });
+    const result = await screen.findByTestId('assignment-test-result');
+    expect(within(result).getByTestId('assignment-test-group').textContent).toContain(
+      'Service desk',
+    );
+    expect(within(result).getByTestId('assignment-test-technician').textContent).toContain(
+      'Sara Tech',
+    );
+    expect(within(result).getByTestId('assignment-test-candidate-u-omar').textContent).toContain(
+      'Away',
+    );
+    expect(result.textContent).toContain('nothing was saved');
+  });
+});

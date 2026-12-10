@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime
 from typing import Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.core.authorization import require_permission
 from app.core.body_limit import body_limit
@@ -39,6 +39,7 @@ from app.modules.sla.service import (
     calendars,
     holidays,
     policies,
+    policy_check,
     reapply,
     records,
     sites,
@@ -49,6 +50,12 @@ from app.shared.api.concurrency import ExpectedVersion, set_etag
 from app.shared.api.idempotency import Created, Idempotency
 from app.shared.api.ratelimit import rate_limit
 from app.shared.history import source_of
+from app.shared.history.config_api import (
+    ConfigHistoryOut,
+    ConfigVersionDetailOut,
+    detail_out,
+    history_out,
+)
 
 Responses = dict[int | str, dict[str, Any]]
 RESPONSES: Responses = {
@@ -1208,6 +1215,63 @@ async def update_policy(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
     return SlaPolicyOut.of(view)
 
 
+@router.get("/policies/{policy_id}/history", summary="An SLA policy's versions, newest first")
+async def policy_history(
+    policy_id: uuid.UUID, session: TenantSession, subject: Viewer
+) -> ConfigHistoryOut:
+    """Needs `sla.manage`: who changed it, when, and which parts (REQ-RUL-026)."""
+    _, _, history = await policies.policy_versions(session, subject, policy_id)
+    return history_out(history)
+
+
+@router.get(
+    "/policies/{policy_id}/history/{version}",
+    summary="A version of an SLA policy, against today's",
+)
+async def policy_history_version(
+    policy_id: uuid.UUID, version: int, session: TenantSession, subject: Viewer
+) -> ConfigVersionDetailOut:
+    """Needs `sla.manage`: its content, and each part where today's differs (AC1)."""
+    row, current, history = await policies.policy_versions(session, subject, policy_id)
+    return detail_out(history, version, current=current, current_version=row.version)
+
+
+@router.post(
+    "/policies/{policy_id}/history/{version}/restore",
+    summary="Bring back a version of an SLA policy",
+    responses=CONFLICT,
+)
+async def restore_policy(  # noqa: PLR0913, PLR0917 - FastAPI dependencies
+    policy_id: uuid.UUID,
+    version: int,
+    expected: ExpectedVersion,
+    session: TenantSession,
+    subject: Viewer,
+    request: Request,
+    response: Response,
+    note: Annotated[
+        AuditNote,
+        audited("sla.policy_restored", object_type="sla_policy", object_param="policy_id"),
+    ],
+) -> SlaPolicyOut:
+    """Needs `sla.manage` and If-Match; checked as any change is today (REQ-RUL-026 AC2)."""
+    view = await policies.restore_policy(
+        session,
+        subject,
+        policy_id,
+        version,
+        expected_version=expected,
+        source=source_of(request),
+    )
+    note.details = {
+        "restored_version": version,
+        "version": view.policy.version,
+        "unchanged": view.policy.version == expected,  # lane B: nothing differed, nothing saved
+    }
+    set_etag(response, view.policy.version)
+    return SlaPolicyOut.of(view)
+
+
 @router.delete(
     "/policies/{policy_id}",
     summary="Delete an SLA policy",
@@ -1620,3 +1684,110 @@ async def read_reapply_job(
 ) -> SlaReapplyJobOut:
     """Its counts while it runs and after (needs `sla.manage`)."""
     return _job_out(await reapply.job(session, subject, job_id))
+
+
+# --- test which SLA would apply (WP-048a; REQ-SLA-032) -------------------------------------------
+
+
+class SlaPolicyTestIn(BaseModel):
+    """An existing record, or sample values; and the start to work the dates out from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    record: str | None = Field(
+        default=None, max_length=80, description='A record\'s ID or display ID, e.g. "INC-12".'
+    )
+    values: dict[str, Any] | None = Field(
+        default=None, description="Sample values of the type's condition fields, and priority."
+    )
+    start: datetime | None = Field(default=None, description="Now when left out.")
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "SlaPolicyTestIn":
+        if (self.record is None) == (self.values is None):
+            msg = "give either a record or sample values"
+            raise ValueError(msg)
+        return self
+
+
+class SlaPolicyTestCheckedOut(BaseModel):
+    """One policy checked, in order, and the outcome (AC2)."""
+
+    policy_id: uuid.UUID
+    name: str
+    labels: dict[str, str]
+    outcome: Literal["matched", "conditions_not_met", "fallback"]
+
+
+class SlaPolicyTestLevelOut(BaseModel):
+    """When one escalation level would run (None: never, for this test)."""
+
+    position: int
+    at: datetime | None
+
+
+class SlaPolicyTestTargetOut(BaseModel):
+    """One target's due moment and its levels, with the calendar's zone (AC1)."""
+
+    kind: str
+    due_at: datetime | None
+    zone: str
+    levels: list[SlaPolicyTestLevelOut]
+
+
+class SlaPolicyTestOut(BaseModel):
+    """What a save at `start` would do. Nothing was saved or sent (AC3)."""
+
+    start: datetime
+    policy_id: uuid.UUID | None
+    policy_name: str | None
+    policy_labels: dict[str, str]
+    policy_version: int | None
+    chosen_by: str | None = Field(description="catalog_item, conditions or default.")
+    checked: list[SlaPolicyTestCheckedOut]
+    targets: list[SlaPolicyTestTargetOut]
+
+
+@router.post(
+    "/record-types/{record_type}/policies/test",
+    summary="Test which SLA would apply",
+    responses=RESPONSES,
+)
+async def test_policy(
+    record_type: str, body: SlaPolicyTestIn, session: TenantSession, subject: Viewer
+) -> SlaPolicyTestOut:
+    """Needs `sla.manage`. The same choice a save makes; nothing is saved or sent (REQ-SLA-032)."""
+    found = await policy_check.which_policy(
+        session,
+        subject,
+        record_type,
+        start=body.start or datetime.now(UTC),
+        record=body.record,
+        values=body.values,
+    )
+    return SlaPolicyTestOut(
+        start=found.start,
+        policy_id=found.policy_id,
+        policy_name=found.policy_name,
+        policy_labels=dict(found.policy_labels),
+        policy_version=found.policy_version,
+        chosen_by=found.chosen_by,
+        checked=[
+            SlaPolicyTestCheckedOut(
+                policy_id=c.policy_id,
+                name=c.name,
+                labels=dict(c.labels),
+                outcome=c.outcome,  # type: ignore[arg-type]  # the domain's three codes
+            )
+            for c in found.checked
+        ],
+        targets=[
+            SlaPolicyTestTargetOut(
+                kind=t.kind,
+                due_at=t.due_at,
+                zone=t.zone,
+                levels=[SlaPolicyTestLevelOut(position=lv.position, at=lv.at) for lv in t.levels],
+            )
+            for t in found.targets
+        ],
+    )
