@@ -133,6 +133,16 @@ make backend-env    # writes/updates backend/.env (adds missing settings, never 
 make db-migrate     # create/upgrade tables (as supportx_migrator, directly to PostgreSQL)
 make db-seed        # dev tenants + plans (idempotent, never deletes or changes existing data)
 make showcase-seed  # Showcase Company for demos (see below)
+```
+
+Both seeds finish by registering each tenant's own host (`demo.localhost`, `other.localhost`,
+`showcase.localhost`) as a sign-in address on the console and portal clients, through the real
+D-190 job (`make sign-in-addresses mode=deploy`), as production does. Without it, the first
+normal sign-in on a tenant host (for example after signing out of a quick sign-in) ends on
+Keycloak's "Invalid parameter: redirect_uri". **An existing stack:** run `make keycloak-identity`
+once if you never have, then `make sign-in-addresses mode=deploy`.
+
+```bash
 make db-guard       # check that every table is tenant-isolated (RLS)
 make db-current     # which migration the database is at
 make db-bootstrap   # create missing roles/grants (run automatically by db-migrate)

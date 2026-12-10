@@ -18,7 +18,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, false, func, or_, select
+from sqlalchemy import ColumnElement, Select, and_, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.authorization import PermissionSpec
@@ -299,13 +299,27 @@ async def _shows_due_time(session: AsyncSession, type_code: str) -> bool:
     return wtype is not None and (await catalogue.load(session, wtype)).portal_show_due_time
 
 
+SEARCH_WORDS = 8  # words of one search that each must appear (more are ignored)
+SEARCH_WORD_TEXT = 100  # characters of the text the words come from
+
+
+def _like(word: str) -> str:
+    return "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
 def _search(text: str) -> ColumnElement[bool]:
+    """Every word in the subject, in any order, or the whole text as a display ID.
+
+    "printer floor" finds "Printer on floor 2" (QA 2026-12-09, P3-02: the text was matched as one
+    substring before). Each word is escaped for ILIKE, so "%" or "_" match only themselves.
+    """
     term = text.strip()[:SEARCH_MAX]
-    like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    return or_(
-        WorkItem.subject.ilike(like, escape="\\"),
-        func.lower(WorkItem.display_id) == term.lower(),
-    )
+    # Lane C: at most 8 words of at least 2 characters, from the first 100 characters.
+    words = [w for w in term[:SEARCH_WORD_TEXT].split() if len(w) >= 2][:SEARCH_WORDS]  # noqa: PLR2004 - one letter finds everything
+    by_id = func.lower(WorkItem.display_id) == term.lower()
+    if not words:  # never an empty AND: that would match every record
+        return by_id
+    return or_(and_(*(WorkItem.subject.ilike(_like(w), escape="\\") for w in words)), by_id)
 
 
 async def list_records(  # noqa: PLR0913 - the list's own filters

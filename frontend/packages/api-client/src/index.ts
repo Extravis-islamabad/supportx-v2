@@ -956,7 +956,9 @@ export {
 export type { components, paths } from './schema';
 export {
   fetchMe,
+  identityOf,
   sessionRefusalCode,
+  useIdentityGuard,
   useLogout,
   useSession,
   useSwitchTenant,
