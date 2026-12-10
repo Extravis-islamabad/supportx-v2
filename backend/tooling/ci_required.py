@@ -109,6 +109,8 @@ DOCS_TESTS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^docs/api/keys\.md$"), "tests/test_gitleaks_rules.py"),
     (re.compile(r"^docs/brand/"), "tests/test_brand_assets.py"),
     (re.compile(r"^docs/dev-setup\.md$"), "tests/test_qa_wp035.py"),
+    # D-215: the Nuitka pin must stay recorded by a decision, so a decision change reruns it.
+    (re.compile(r"^docs/decisions/"), "tests/test_nuitka_pin.py"),
 )
 
 
