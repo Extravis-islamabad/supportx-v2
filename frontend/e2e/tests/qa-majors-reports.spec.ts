@@ -17,14 +17,22 @@ interface RunResult {
   totals: (number | null)[];
 }
 
-/** Choose `text` in the Ant Design select with this test ID. */
+/**
+ * Choose `text` in the Ant Design select with this test ID. Its list is virtual (only the rows in
+ * view are in the page), so it scrolls until the option is there: "Created" was below the first
+ * rows of the grouping list and never appeared (#889's first run).
+ */
 async function choose(page: Page, testId: string, text: string): Promise<void> {
   await page.getByTestId(testId).click();
-  await page
-    .locator('.ant-select-dropdown:visible:not([class*="-leave"])')
-    .getByText(text, { exact: true })
-    .first()
-    .click();
+  const list = page.locator('.ant-select-dropdown:visible:not([class*="-leave"])');
+  const option = list.getByText(text, { exact: true }).first();
+  await expect(list).toBeVisible(LIVE);
+  for (let step = 0; step < 30 && (await option.count()) === 0; step += 1) {
+    await list.locator('.rc-virtual-list-holder').evaluate((holder) => {
+      holder.scrollTop += 120;
+    });
+  }
+  await option.click();
 }
 
 interface Drawn {
@@ -119,8 +127,11 @@ test("QA P7-03: a Gauge never shows the grand total under one priority's name", 
 test('QA P8-08: a built-in survey report opens as shipped, and Reset returns to it', async ({
   page,
 }) => {
+  // Signed in once: a second sign-in finds the session and never reaches Keycloak (#889's first
+  // run failed there on the second report).
+  await signInAs(page, 'admin', '/reports');
   for (const report of ['survey_response_rate', 'survey_responses_by_level']) {
-    await signInAs(page, 'admin', `/reports/builtin/${report}`);
+    await page.goto(`/reports/builtin/${report}`);
     await expect(page.getByTestId('report-result')).toBeVisible(LIVE);
     // Opened untouched: not "changed from" anything.
     await expect(page.getByTestId('report-modified')).toHaveCount(0);
