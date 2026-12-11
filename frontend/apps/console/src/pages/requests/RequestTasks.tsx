@@ -1,8 +1,14 @@
-import { Button, Card, Checkbox, Flex, List, Space, Typography } from 'antd';
+import { App, Button, Card, Checkbox, Flex, List, Space, Typography } from 'antd';
 import { useState } from 'react';
 
-import { useRequestTasks, useRequestTaskStatus, type RequestTask } from '@supportx/api-client';
-import { reportError, ToneTag, useLabel } from '@supportx/ui';
+import {
+  ApiError,
+  useRequestTasks,
+  useRequestTaskStatus,
+  type RequestTask,
+} from '@supportx/api-client';
+import { useListFormat } from '@supportx/labels';
+import { markHandled, reportError, textIn, ToneTag, useAppearance, useLabel } from '@supportx/ui';
 
 import { hasPlanParts } from '../incidents/planTask';
 import { PlanTaskParts } from '../incidents/PlanTaskParts';
@@ -88,6 +94,11 @@ export function RequestTasks({ recordId, canEdit }: { recordId: string; canEdit:
   const found = useRequestTasks(recordId);
   const change = useRequestTaskStatus(recordId);
   const [open, setOpen] = useState<string | null>(null);
+  // The required fields a tick found empty, by task (QA P4-14): its Fields open with them marked.
+  const [missing, setMissing] = useState<Record<string, string[]>>({});
+  const { message } = App.useApp();
+  const { locale } = useAppearance();
+  const listFormat = useListFormat();
   const rows = found.data?.items ?? [];
   if (found.isLoading || rows.length === 0) return null;
   const flows = rows.some((r) => (r.depends_on ?? []).length > 0);
@@ -113,7 +124,30 @@ export function RequestTasks({ recordId, canEdit }: { recordId: string; canEdit:
                     onChange={(e) => {
                       change.mutate(
                         { task, status: e.target.checked ? 'done' : 'open' },
-                        { onError: reportError },
+                        {
+                          onError: (error) => {
+                            const keys =
+                              error instanceof ApiError
+                                ? error.fieldErrors
+                                    .filter((f) => f.code === 'task_field_required')
+                                    .map((f) => f.field.replace(/^(body\.)?field_values\./, ''))
+                                : [];
+                            if (keys.length === 0 || !(error instanceof ApiError)) {
+                              reportError(error);
+                              return;
+                            }
+                            markHandled(error);
+                            const names = keys.map((key) => {
+                              const field = (task.fields ?? []).find((f) => f.key === key);
+                              return textIn(field?.label, locale) || key;
+                            });
+                            void message.error(
+                              t('requests.task_fill_first', { fields: listFormat(names) }),
+                            );
+                            setMissing({ ...missing, [task.id]: keys });
+                            setOpen(task.id);
+                          },
+                        },
                       );
                     }}
                     aria-label={task.title}
@@ -142,9 +176,11 @@ export function RequestTasks({ recordId, canEdit }: { recordId: string; canEdit:
                 </Space>
                 {open === task.id && (
                   <PlanTaskParts
-                    // A newer copy of the task starts the form from its saved values (QA P4-06).
-                    key={`${task.id}:${String(task.version)}`}
+                    // A newer copy of the task starts the form from its saved values (QA P4-06);
+                    // opened again after a refused tick, its missing fields come marked.
+                    key={`${task.id}:${String(task.version)}:${(missing[task.id] ?? []).join()}`}
                     task={task}
+                    missing={missing[task.id]}
                     base="service-requests"
                     recordId={recordId}
                     onDone={() => {

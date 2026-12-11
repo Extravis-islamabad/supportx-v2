@@ -56,6 +56,15 @@ if (!('ResizeObserver' in window)) {
   Object.assign(window, { ResizeObserver: NoResize });
 }
 
+// jsdom has no DOMMatrixReadOnly either; React Flow reads the canvas zoom from it when a step
+// is measured again (its outputs arrived, QA P4-09). Nothing is ever zoomed in jsdom: scale 1.
+if (!('DOMMatrixReadOnly' in window)) {
+  class FlatMatrix {
+    readonly m22 = 1;
+  }
+  Object.assign(window, { DOMMatrixReadOnly: FlatMatrix });
+}
+
 // No realtime gateway in unit tests: the realtime package has its own tests with a fake client.
 setDefaultClientFactory(inertClientFactory);
 

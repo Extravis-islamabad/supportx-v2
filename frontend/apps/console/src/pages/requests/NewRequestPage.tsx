@@ -187,16 +187,19 @@ export function NewRequestPage() {
       (value == null || value === '' || (Array.isArray(value) && value.length === 0))
     );
   });
-  const ready = subject.trim() !== '' && requester !== null && !missing;
+  // An item with a subject template: left empty, the server builds it from the answers
+  // (QA P4-04; work_items' _subject_from_item), so the subject is not needed here.
+  const templated = (chosen.subject_template ?? '').trim() !== '';
+  const subjectNeeded = subject.trim() === '' && !templated;
+  const ready = !subjectNeeded && requester !== null && !missing;
   // What is still missing, said beside the disabled Raise (Haider, 2026-11-10).
-  const why =
-    subject.trim() === ''
-      ? t('requests.why.subject')
-      : requester === null
-        ? t('requests.why.requester')
-        : missing
-          ? t('requests.why.answers')
-          : null;
+  const why = subjectNeeded
+    ? t('requests.why.subject')
+    : requester === null
+      ? t('requests.why.requester')
+      : missing
+        ? t('requests.why.answers')
+        : null;
   const description = textIn(chosen.descriptions, locale);
   // What is included: the fulfilment steps a requester may see (internal ones stay inside).
   const included = chosen.plan
@@ -217,7 +220,8 @@ export function NewRequestPage() {
       .mutateAsync({
         key,
         body: {
-          subject: subject.trim(),
+          // Left out when empty: the item's template then makes it (QA P4-04).
+          ...(subject.trim() === '' ? {} : { subject: subject.trim() }),
           requester_id: requester,
           catalog_item_id: chosen.id,
           answers: answersToSend(ruled, sentAnswers(shown)),
@@ -319,7 +323,12 @@ export function NewRequestPage() {
           </FormSection>
         )}
         <FormSection title={t('requests.section.request')} testId="sr-section-request">
-          <Form.Item label={t('work_item.field.subject')} htmlFor="sr-subject" required>
+          <Form.Item
+            label={t('work_item.field.subject')}
+            htmlFor="sr-subject"
+            required={!templated}
+            extra={templated ? t('requests.subject_from_answers') : undefined}
+          >
             <Input
               id="sr-subject"
               value={subject}
