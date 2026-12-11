@@ -68,7 +68,8 @@ interface ClosingProfile {
   prefix: string;
 }
 
-const PROFILES: Record<SettingsBase, ClosingProfile> = {
+// The types with a closing tab; requests and changes edit only their closure codes here.
+const PROFILES: Partial<Record<SettingsBase, ClosingProfile>> = {
   incidents: {
     type: 'incident',
     builtIn: BUILT_IN,
@@ -139,9 +140,20 @@ interface Draft {
  * (product owner, 2026-10-28): it stays off while no channel can tell requesters.
  */
 export function ClosingTab({ catalogue }: { catalogue: IncidentCatalogue }) {
+  const profile = PROFILES[useSettingsBase()];
+  // A type without a closing profile has no closing tab (requests and changes: codes only).
+  return profile === undefined ? null : <ClosingFor catalogue={catalogue} profile={profile} />;
+}
+
+function ClosingFor({
+  catalogue,
+  profile,
+}: {
+  catalogue: IncidentCatalogue;
+  profile: ClosingProfile;
+}) {
   const t = useLabel();
   const { locale } = useAppearance();
-  const profile = PROFILES[useSettingsBase()];
   // The type's own wording, where the text names the type.
   const own = (name: string) => t(`settings.closing.${profile.prefix}${name}`);
   const customFields = useCustomFields(profile.type);

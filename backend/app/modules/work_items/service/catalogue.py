@@ -28,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import SESSION_TENANT_KEY
 from app.core.tenancy import TenantContext
 from app.modules.audit import WORKER as AUDIT_WORKER
+from app.modules.audit import AuditActorType
 from app.modules.audit import record as record_audit
 from app.modules.organization import default_desk_id
 from app.modules.work_items.domain import changes as change_rules
@@ -54,7 +55,6 @@ from app.modules.work_items.domain.templates import (
     CONFIRMED_BY_REQUESTER,
     DEFAULT_LIST_VALUES,
     PROBLEM_LIST_VALUES,
-    RELEASE_CLOSURE_CODES,
     PickList,
     closure_codes_for,
     default_rules,
@@ -102,8 +102,9 @@ def settings_record_id(code: str) -> uuid.UUID:
 
 
 # 3: the closure code "confirmed by requester" (D-107); 4: staged roles and stage approvals;
-# 5: a release's own closure codes (WP-058b S4, REQ-REL-050).
-SEED_VERSION = 6
+# 5: a release's own closure codes (WP-058b S4, REQ-REL-050); 6: the `converted` status;
+# 7: a request's and a change's own closure codes (QA P4-15, P5-16).
+SEED_VERSION = 7
 STANDARD_TEMPLATE = "standard"
 MAJOR_PROBLEM_TEMPLATE = "major_problem"  # REQ-PRB-017, Appendix A: the guided life cycle
 
@@ -604,9 +605,7 @@ def _seed_v2(session: AsyncSession, wtype: WorkItemType, tenant: Any, desk: Any)
             WorkItemReason(tenant_id=tenant, type=wtype.code, list=lst, code=code, sort_order=i)
             for lst, codes in {
                 **DEFAULT_LIST_VALUES,
-                PickList.CLOSURE_CODE: closure_codes_for(
-                    release=wtype.code is WorkItemTypeCode.RELEASE
-                ),
+                PickList.CLOSURE_CODE: closure_codes_for(wtype.code),
                 **(PROBLEM_LIST_VALUES if wtype.code is WorkItemTypeCode.PROBLEM else {}),
             }.items()
             for i, code in enumerate(codes)
@@ -666,6 +665,9 @@ async def _top_up(
     if existing < 6:  # noqa: PLR2004 - the seed version that adds the `converted` status
         await _seed_v6(session, wtype, tenant)
         await session.flush()
+    if existing < 7:  # noqa: PLR2004 - the seed version that gives requests and changes theirs
+        await _seed_v7(session, wtype, tenant)
+        await session.flush()
 
 
 async def _seed_v6(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID) -> None:
@@ -700,15 +702,31 @@ async def _seed_v6(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID
 
 
 async def _seed_v5(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID) -> None:
-    """A release type seeded with an incident's closure codes gets its own (REQ-REL-050).
+    """A release type seeded with an incident's closure codes gets its own (REQ-REL-050)."""
+    if wtype.code is WorkItemTypeCode.RELEASE:
+        await _own_closure_codes(session, wtype, tenant)
 
-    The release codes are added where missing (a tenant's own code of the same name is kept).
-    An incident-style code is switched off only while it is still the untouched seeded one (no
-    name, no colour of the tenant's) and no release has ever closed with it: a code someone used
-    or renamed stays as it is (the coordinator's terms, 2026-11-12). One audit entry per tenant.
+
+async def _seed_v7(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID) -> None:
+    """A request and a change seeded with an incident's closure codes get their own.
+
+    QA P4-15 and P5-16: closing a fulfilled request, or a change, offered "Fixed" and
+    "Workaround given". The release's way (v5), done once per tenant here.
     """
-    if wtype.code is not WorkItemTypeCode.RELEASE:
-        return
+    if wtype.code in {WorkItemTypeCode.SERVICE_REQUEST, WorkItemTypeCode.CHANGE}:
+        await _own_closure_codes(session, wtype, tenant)
+
+
+async def _own_closure_codes(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID) -> None:
+    """The type's own closure codes added; the untouched, unused incident-style ones retired.
+
+    The type's codes are added where missing (a tenant's own code of the same name is kept).
+    An incident-style code is switched off only while it is still the untouched seeded one (no
+    name, no colour of the tenant's) and no record of the type has ever closed with it: a code
+    someone used or renamed stays as it is, so every closed record keeps its label (the
+    coordinator's terms, 2026-11-12). One audit entry per tenant.
+    """
+    own = closure_codes_for(wtype.code)
     closure = PickList.CLOSURE_CODE.value
     have = {
         row.code: row
@@ -720,7 +738,7 @@ async def _seed_v5(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID
             )
         )
     }
-    added = [code for code in RELEASE_CLOSURE_CODES if code not in have]
+    added = [code for code in own if code not in have]
     start = len(have)
     for i, code in enumerate(added):
         await session.execute(
@@ -748,7 +766,7 @@ async def _seed_v5(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID
         row.code
         for row in have.values()
         if row.code in incident_style
-        and row.code not in RELEASE_CLOSURE_CODES
+        and row.code not in own
         and row.disabled_at is None
         and not row.labels
         and row.colour is None
@@ -770,6 +788,9 @@ async def _seed_v5(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID
             session,
             action_code="work_item.settings_topped_up",
             facts=AUDIT_WORKER,
+            # The system's top-up, never the person whose read set it off: they changed no
+            # settings (the coordinator, #882's review).
+            actor=(AuditActorType.SYSTEM, None),
             object_type="work_item_settings",
             object_id=settings_record_id(wtype.code),
             details={
@@ -851,6 +872,7 @@ async def _seed_v4(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID
             session,
             action_code="work_item.settings_topped_up",
             facts=AUDIT_WORKER,
+            actor=(AuditActorType.SYSTEM, None),  # the system's top-up, as v5/v7's
             object_type="work_item_settings",
             object_id=settings_id,
             details={"type": wtype.code, "roles": roles_added, "stage_approvals": stages_added},
@@ -858,8 +880,12 @@ async def _seed_v4(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID
 
 
 async def _seed_v3(session: AsyncSession, wtype: WorkItemType, tenant: uuid.UUID) -> None:
-    """The closure code "confirmed by requester" (D-107); kept when a tenant already has it."""
-    if wtype.code is WorkItemTypeCode.RELEASE:  # a release is never confirmed by its requester
+    """The closure code "confirmed by requester" (D-107); kept when a tenant already has it.
+
+    Only for a type that closes that way: a type with codes of its own that leave it out (a
+    release, a change) never gets it back, or each top-up would add what v7 retires.
+    """
+    if CONFIRMED_BY_REQUESTER not in closure_codes_for(wtype.code):
         return
     await session.execute(
         insert(WorkItemReason)
