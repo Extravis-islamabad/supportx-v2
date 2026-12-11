@@ -218,3 +218,62 @@ def test_the_rehearsal_plan_lets_the_licence_check_pass(db_config: db_testing.Db
         db_testing.destroy(db_config, database)
     assert plan is None, plan
     assert refused is None, (refused, state)
+
+
+@pytest.mark.parametrize("forget", [True, False], ids=["with the forget", "control: without"])
+def test_a_stale_cached_entitlement_never_refuses_the_first_admin(
+    db_config: db_testing.DbTestConfig, monkeypatch: pytest.MonkeyPatch, forget: bool
+) -> None:
+    """The shared Valkey cache primed as `none` before the plan: the pre-check still passes.
+
+    The control (no forget) proves the mechanism: the same steps then refuse.
+    """
+    import os  # noqa: PLC0415 - this test only
+
+    from app.modules.licensing import writable_state  # noqa: PLC0415 - this test only
+    from app.shared.ids import new_id  # noqa: PLC0415 - this test only
+    from workers import first_tenant as worker  # noqa: PLC0415 - this test only
+
+    valkey = os.environ.get("SUPPORTX_TEST_VALKEY_URL")
+    if not valkey:
+        pytest.skip("needs the throwaway Valkey (SUPPORTX_TEST_VALKEY_URL)")
+    if not forget:
+
+        async def no_forget(_tenant: uuid.UUID) -> None:
+            return None
+
+        monkeypatch.setattr(worker, "forget_entitlement", no_forget)
+    database = db_testing.create(db_config)
+    try:
+
+        async def scenario() -> tuple[bool, str | None]:
+            settings = make_settings(
+                database_url=database.app_url,
+                migration_database_url=database.migrator_url,
+                entitlement_provider="subscription",
+                valkey_url=valkey,
+                valkey_key_prefix=f"ft-test-{uuid.uuid4().hex[:8]}:",
+                entitlement_cache_ttl_seconds=300,
+            )
+            app_db = Database(create_engine(database.app_url, application_name="ft-cache",
+                                            use_null_pool=True))  # fmt: skip
+            stop = await start_worker_service(settings, app_db, discover_modules())
+            try:
+                tenant = new_id()
+                await ensure_tenant(database.migrator_url, "R", "cached", tenant_id=tenant)
+                primed = (await writable_state(tenant)).allows_writes  # caches "no plan"
+                assert await worker.rehearsal_plan(database.migrator_url, tenant, settings) is None
+                refused = await worker.licence_refusal(app_db, tenant, new=True)
+            finally:
+                await stop()
+                await app_db.dispose()
+            return primed, refused
+
+        primed, refused = asyncio.run(scenario())
+    finally:
+        db_testing.destroy(db_config, database)
+    assert primed is False  # the cache really held "no entitlement" first
+    if forget:
+        assert refused is None
+    else:
+        assert refused == "licence_not_active"  # the stale entry, without the forget
