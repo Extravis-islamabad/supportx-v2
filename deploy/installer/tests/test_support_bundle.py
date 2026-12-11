@@ -1,6 +1,7 @@
 """`supportx-install support-bundle`: logs and versions, redacted, never a secret (POC runbook)."""
 
 import argparse
+import ast
 import json
 import stat
 import tarfile
@@ -128,3 +129,17 @@ def test_the_redactor_matches_ci_log_lines() -> None:
     got = sb.redact(line)
     for gone in ("user:pw", "token=1", "Zm9v", "abc ", "eyJabcdefghij"):
         assert gone not in got
+
+
+def test_every_installer_module_runs_on_python_3_9() -> None:
+    """The installer runs on the host's python3, 3.9 on older systems (lane B's review): no
+    `datetime.UTC` (3.11+), and every module parses with 3.9's grammar."""
+    for path in sorted(Path(sb.__file__).parent.glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), feature_version=(3, 9))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == "datetime":
+                assert "UTC" not in {a.name for a in node.names}, path.name
+            if isinstance(node, ast.Attribute) and node.attr == "UTC":
+                assert not (isinstance(node.value, ast.Name) and node.value.id == "datetime"), (
+                    path.name
+                )

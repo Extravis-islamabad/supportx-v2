@@ -35,7 +35,7 @@ import tempfile
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -234,7 +234,8 @@ def run(args: argparse.Namespace, runner: Run | None = None) -> int:
         return _refuse(f"kubectl not found: {args.kubectl}")
     if got is None:
         return _refuse(f"namespace {args.namespace} can't be read with {args.kubectl}")
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    # timezone.utc, not datetime.UTC (3.11+): the installer runs on the host's Python 3.9 too.
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")  # noqa: UP017
     index = _index(got, args, stamp)
     write(out, got, index, f"supportx-support-{stamp}")
     if args.json:
