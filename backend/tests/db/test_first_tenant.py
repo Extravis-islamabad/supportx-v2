@@ -139,3 +139,41 @@ def test_first_run_rerun_and_reset(db_config: db_testing.DbTestConfig) -> None:
     assert EMAIL not in flat
     assert first.password not in flat
     assert reset.password not in flat
+
+
+def test_find_and_ensure_tenant_with_a_chosen_id(db_config: db_testing.DbTestConfig) -> None:
+    """first-tenant checks the licence against the ID it then creates with (trial 10)."""
+    from app.modules.organization import find_tenant  # noqa: PLC0415 - this test only
+    from app.shared.ids import new_id  # noqa: PLC0415 - this test only
+
+    database = db_testing.create(db_config)
+    chosen = new_id()
+    try:
+
+        async def scenario() -> tuple[object, ...]:
+            before = await find_tenant(database.migrator_url, "chosen")
+            made, created = await ensure_tenant(
+                database.migrator_url, "Chosen", "chosen", tenant_id=chosen
+            )
+            again, created_again = await ensure_tenant(
+                database.migrator_url, "Renamed", "chosen", tenant_id=new_id()
+            )
+            after = await find_tenant(database.migrator_url, "chosen")
+            # RLS: the app role (no app.tenant_id set) finds no tenant this way.
+            as_app = await find_tenant(database.app_url, "chosen")
+            conn = await asyncpg.connect(database.migrator_url)
+            try:
+                name = await conn.fetchval("SELECT name FROM tenants WHERE id = $1", chosen)
+            finally:
+                await conn.close()
+            return before, made, created, again, created_again, after, as_app, name
+
+        before, made, created, again, created_again, after, as_app, name = asyncio.run(scenario())
+    finally:
+        db_testing.destroy(db_config, database)
+    assert before is None
+    assert (made, created) == (chosen, True)  # created with the checked ID
+    assert (again, created_again) == (chosen, False)  # an existing slug keeps its ID
+    assert after == chosen
+    assert name == "Chosen"  # never renamed by a re-run
+    assert as_app is None  # the app role can't discover tenants (RLS)
