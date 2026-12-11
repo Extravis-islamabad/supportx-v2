@@ -92,3 +92,5 @@ These are acceptable for a POC with no production data.
 - **Never** run `helm upgrade --force` or `kubectl replace` on the licence key Secret, and never
   change Temporal's shard count after the first install ([deployment.md](../deployment.md),
   "Temporal's shard count is set once").
+- **Install and upgrade only with `supportx-install up`;** never a hand-run `helm install/upgrade`
+  (it must use `--wait`, or the sign-in-addresses hook races the database).
