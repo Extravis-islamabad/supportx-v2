@@ -222,12 +222,14 @@ def test_every_offline_input_is_checked_against_its_lock_before_it_is_staged() -
         script.index('curl -fsSL --retry 3 -o "$RUNNER_TEMP/k3s'),
         script.index("verify-k3s"),
     )
-    staged = script.index("third_party_layout.py stage")
+    # One staging script (stage_bundle.sh), called only after the checks, with the folders that
+    # were checked: the prerequisite charts' and this architecture's k3s files.
+    staged = script.index("deploy/release/stage_bundle.sh")
     assert pulls < check_prereqs < staged
     assert k3s_download < verify_k3s < staged
-    # Copied only after the checks, from where they were checked.
-    assert script.index('cp "$prereqs"/*.tgz') > check_prereqs
-    assert script.index('cp "$RUNNER_TEMP/k3s/$arch/"*') > verify_k3s
+    call = script[staged : script.index("done", staged)]
+    assert '"$prereqs"' in call
+    assert '"$RUNNER_TEMP/k3s/$arch"' in call
     # No ClamAV signatures in the bundle: their terms don't clearly allow it (item 80).
     assert "clamav" not in script.lower()
 
