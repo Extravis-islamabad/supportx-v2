@@ -20,6 +20,7 @@ prints comes back here only, never into a pod log (an exec's output is not the c
 from __future__ import annotations  # runs on the host's python3, 3.9 too (lane B's rehearsal)
 
 import json
+import os
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -217,7 +218,7 @@ def import_licence(args: argparse.Namespace, run: st.Run) -> st.Answer:
     return answer
 
 
-def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:  # noqa: PLR0911 - one exit per check
+def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:  # noqa: C901, PLR0911 - one exit per check
     """The first organisation and its administrator; the one-time password shown once."""
     answer = st.Answer("first-tenant")
     if not SLUG.fullmatch(args.slug):
@@ -241,6 +242,10 @@ def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:  # noqa: P
               "--admin-last-name", last, "--admin-email-stdin"]  # fmt: skip
     if args.reset_admin:
         module.append("--reset-admin")
+    if not _is_root():
+        # The install state and k3s's kubeconfig are root's (0600): without root the recorded
+        # licence mode is unreadable (lane A's trial 11) and kubectl can't reach the cluster.
+        return answer.refuse("root", "run as root (sudo), as init and up")
     state = st.read_state() or {}
     if state.get("licence_mode") == "subscription":
         # Recorded by `up` only after its rehearsal gate (the signed bundle's version): the CI
@@ -283,6 +288,10 @@ def _sign_in_addresses(answer: st.Answer, run: st.Run) -> None:
         else f"the address job did not finish: {st.last_line(out)} (it runs every 2 minutes;"
         " try signing in after that)",
     )
+
+
+def _is_root() -> bool:
+    return os.geteuid() == 0
 
 
 def _person_name(value: str) -> bool:
