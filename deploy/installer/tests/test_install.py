@@ -861,3 +861,17 @@ def test_the_poc_ca_vouches_for_the_host_only_and_its_key_is_gone(
     assert answer.steps[-1].ok, answer.steps
     assert not (tmp_path / "tls" / "ca.key").exists()  # signs nothing ever again
     assert (tmp_path / "tls" / "server.key").exists()
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["admin_email_in_use", "admin_not_a_technician", "admin_inactive", "tenant_has_an_admin"],
+)
+def test_first_tenants_refusals_say_what_to_do(code: str) -> None:
+    """#908's refusals (no takeover, no requester, no second admin) each name the next step."""
+    refusal = json.dumps({"answer": il.FIRST_TENANT_ANSWER, "error": code})
+    run = Fake({"get deploy supportx-indexes": (0, json.dumps(INDEXES)),
+                "exec -i supportx-first-tenant": (1, refusal)})  # fmt: skip
+    detail = il.first_tenant(tenant_args(), run).steps[-1].detail
+    assert detail.startswith(f"refused: {code}: ")
+    assert len(detail) > len(f"refused: {code}: ") + 20

@@ -157,6 +157,14 @@ NEXT_STEP = {
     "licence_not_active": ": import the licence first: supportx-install import-licence <file>",
     "licence_no_technician_seats": ": the licence allows 0 technicians; ask Extravis for one"
     " with at least 1",
+    "admin_email_in_use": ": an account with this address exists outside this organisation;"
+    " remove it in Keycloak or use another address",
+    "admin_not_a_technician": ": a person with this address exists and is not a technician; use"
+    " another address",
+    "admin_inactive": ": a person with this address is deactivated; reactivate them or use"
+    " another address",
+    "tenant_has_an_admin": ": this organisation already has an administrator; sign in as them,"
+    " or use --reset-admin with their address",
     "activation_not_checked_yet": ": the licence worker has not checked this installation yet;"
     " wait a minute and try again. If it persists, see `kubectl -n supportx logs"
     " deploy/supportx-licence-worker` or run `supportx-install support-bundle`",
