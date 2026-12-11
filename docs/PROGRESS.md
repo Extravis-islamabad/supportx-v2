@@ -41,6 +41,18 @@
 
 ### Known gaps
 
+- **Approvals from before 0243, and owner rows, stay open when their person leaves (lane A,
+  2026-12-11; lane B's plan approval, condition 6).** Since 0243 a change's or release's open
+  approval closes when its person leaves the role that put them there. Two kinds of row do not:
+  - rows opened before 0243 carry no source, so a role change never closes them (today's
+    behaviour, until their level is decided or the record moves on);
+  - a service request's asset-owner and CI-owner rows record their asset or CI (`source_ref`),
+    but nothing closes them when the ownership moves yet: work_items may not query assets or the
+    CMDB (rule e). **Follow-up, lane B:** `assets.owner_changed` and `cmdb.ci_owner_changed`
+    through the outbox (record ID, old and new owner, version; IDs only); then lane A adds the
+    work_items consumer, which opens the new owner's row first and closes the old owner's (or
+    their delegate's) open row, under the same swap rule.
+
 - **Possible console vitest load flakes** (lane A, 2026-12-06; the coordinator). A whole local
   console vitest run under load failed 9 tests in 9 files that pass when re-run on their own:
   `src/qa-wp029-refusals.test.tsx`, `src/pages/customFields/qa-wp026.test.tsx`,

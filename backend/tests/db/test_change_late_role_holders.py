@@ -124,9 +124,10 @@ async def test_qa_p5_05_a_joiner_is_audited_and_announced(world: World) -> None:
     ]
 
 
-async def test_qa_p5_05_removal_adds_nothing_and_rewrites_nothing(world: World) -> None:
-    """The coordinator's (2): taking someone off the role gives nobody a new row, and a row
-    already there is not rewritten (rows are fixed once opened, as before)."""
+async def test_qa_p5_05_removal_closes_their_row_and_falls_back(world: World) -> None:
+    """The coordinator's (2), since 0243: taking the only holder off the role closes their open
+    row (not needed) and rewrites no other row. The joiner had withdrawn the administrators' row,
+    so the level, left with nobody, falls back to them again (a new row, no holder)."""
     a = world.a
     item = await a_change(world, a)
     assert (await move(world, a, item, "submission_awaiting_acceptance")).status_code == 200
@@ -134,7 +135,12 @@ async def test_qa_p5_05_removal_adds_nothing_and_rewrites_nothing(world: World) 
     before = await _rows(world, a, item)
     await _set_line_manager(world, a, item, [])
     after = await _rows(world, a, item)
-    assert [(r["id"], r["state"]) for r in after] == [(r["id"], r["state"]) for r in before]
+    assert [r["id"] for r in after][: len(before)] == [r["id"] for r in before]
+    assert [(r["approver_id"], r["state"], r["route_reason"]) for r in after] == [
+        (None, "not_needed", "no_holder"),  # withdrawn when tech_a joined, left as it was
+        (str(a.tech_a), "not_needed", None),
+        (None, "pending", "no_holder"),
+    ]
 
 
 async def test_qa_p5_05_a_decided_level_never_gains_joiners(world: World) -> None:
