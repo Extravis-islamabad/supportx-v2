@@ -174,8 +174,9 @@ describe('Admin › Sign-in and security › Security at a glance', () => {
     const first = render(<App />);
     const tile = await screen.findByTestId('security-tile-malware_scanning');
     expect(tile.textContent).toContain('Malware scanning');
-    expect(tile.textContent).toContain('Version 28,207');
+    expect(tile.textContent).toContain('Version 28207'); // a version, never grouped
     expect(tile.textContent).toContain('(10 days ago)');
+    expect(tile.textContent).not.toContain('Version 28,207');
     first.unmount();
     restore();
     // Before the first load (or with clamd down): said in words, no age, no version.

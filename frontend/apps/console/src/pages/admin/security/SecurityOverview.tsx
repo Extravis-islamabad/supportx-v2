@@ -187,12 +187,13 @@ export function SecurityOverview() {
       value:
         signatures.version === null
           ? t('security.overview.signatures_none')
-          : t('security.overview.signatures_version', { version: n(signatures.version) }),
+          : // A version is an identifier, never grouped ("28207", not "28,207"; lane B, #897).
+            t('security.overview.signatures_version', { version: String(signatures.version) }),
       hint:
         loaded && signatures.built_at !== null
           ? t('security.overview.signatures_built', {
               when: dates.format(signatures.built_at), // an instant, in the reader's zone
-              days: n(age),
+              count: age,
             })
           : signatures.state === 'unknown'
             ? t('security.overview.signatures_unknown')

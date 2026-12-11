@@ -1665,7 +1665,8 @@ export const ur: LabelResource = {
   'security.overview.recommendations_note':
     'یہ سفارشات ہیں۔ یہاں کچھ بھی خود سے کوئی ترتیب نہیں بدلتا۔',
   'security.overview.region': 'ڈیٹا ریجن',
-  'security.overview.signatures_built': 'اپ ڈیٹ {{when}} ({{days}} دن پہلے)',
+  'security.overview.signatures_built_one': 'اپ ڈیٹ {{when}} ({{count}} دن پہلے)',
+  'security.overview.signatures_built_other': 'اپ ڈیٹ {{when}} ({{count}} دن پہلے)',
   'security.overview.signatures_none': 'کوئی سگنیچر نہیں',
   'security.overview.signatures_not_loaded': 'ابھی لوڈ نہیں ہوئے، یا اسکینر جواب نہیں دے رہا۔',
   'security.overview.signatures_unknown': 'اسکینر نے نہیں بتایا کہ اس کے سگنیچرز کب بنے۔',
@@ -1883,7 +1884,7 @@ export const ur: LabelResource = {
     'پاس ورڈ 12 حروف سے چھوٹے ہو سکتے ہیں۔ موجودہ کم از کم: {{count}}',
   'security_flag.roles_without_mfa': 'وہ کردار جن میں کثیر عنصری تصدیق بند ہے: {{count}}',
   'security_flag.scanner_not_answering':
-    'وائرس سگنیچرز ابھی لوڈ نہیں ہوئے، یا اسکینر جواب نہیں دے رہا۔ انہیں supportx-install signatures سے لوڈ کریں۔',
+    'وائرس سگنیچرز ابھی لوڈ نہیں ہوئے، یا اسکینر جواب نہیں دے رہا۔ انسٹالیشن چلانے والا انہیں لوڈ کرتا ہے۔',
   'security_flag.service_accounts_without_owner':
     'سروس اکاؤنٹس جنہیں نئے مالک کی ضرورت ہے: {{count}}',
   'security_flag.siem_plaintext':

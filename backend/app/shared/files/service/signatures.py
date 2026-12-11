@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
 
+from app.core.logging import get_logger
 from app.shared.files.infra.scanner import ScannerUnavailableError
 from app.shared.files.service.core import FileServices
 
@@ -41,6 +42,7 @@ class SignatureStatus:
 
 
 _cache: dict[int, tuple[float, SignatureStatus]] = {}
+log = get_logger(__name__)
 
 
 async def signature_status(services: FileServices) -> SignatureStatus:
@@ -50,7 +52,19 @@ async def signature_status(services: FileServices) -> SignatureStatus:
     cached = _cache.get(key)
     if cached is not None and now - cached[0] < CACHE_SECONDS:
         return cached[1]
-    found = await _ask(services)
+    try:
+        found = await _ask(services)
+    except Exception as error:  # noqa: BLE001 - the overview never breaks on its scanner (#897)
+        # The type only (lane B): a scanner bug is seen, never hidden as "not answering" for good,
+        # and no message text (it could carry an address or a path).
+        log.warning("signature_status_failed", error_type=type(error).__name__)
+        found = SignatureStatus(
+            SignatureState.NOT_ANSWERING,
+            None,
+            None,
+            services.signature_max_age.days,
+            services.signature_critical_age.days,
+        )
     _cache[key] = (now, found)
     return found
 

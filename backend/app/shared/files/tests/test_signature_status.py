@@ -79,6 +79,18 @@ async def test_a_slow_scanner_is_given_up_on_quickly(monkeypatch: pytest.MonkeyP
     assert found.state is SignatureState.NOT_ANSWERING
 
 
+class _Broken(_NoDate):
+    async def version(self) -> ScannerVersion:
+        msg = "an unexpected failure"
+        raise RuntimeError(msg)
+
+
+async def test_any_failure_reads_as_not_answering_never_an_error() -> None:
+    """Lane B (#897): the overview never breaks on its scanner, whatever goes wrong."""
+    found = await signature_status(_services(_Broken()))
+    assert found.state is SignatureState.NOT_ANSWERING
+
+
 async def test_the_answer_is_kept_for_a_minute() -> None:
     """Opening the overview again does not ask clamd again (lane B's condition 1)."""
     scanner = FakeScanner(signature_date=BUILT)

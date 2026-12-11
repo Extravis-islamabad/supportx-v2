@@ -1666,7 +1666,8 @@ export const en = {
   'security.overview.recommendations_note':
     'These are recommendations. Nothing here changes a setting by itself.',
   'security.overview.region': 'Data region',
-  'security.overview.signatures_built': 'Updated {{when}} ({{days}} days ago)',
+  'security.overview.signatures_built_one': 'Updated {{when}} ({{count}} day ago)',
+  'security.overview.signatures_built_other': 'Updated {{when}} ({{count}} days ago)',
   'security.overview.signatures_none': 'No signatures',
   'security.overview.signatures_not_loaded': 'Not loaded yet, or the scanner is not answering.',
   'security.overview.signatures_unknown': 'The scanner did not say when its signatures were built.',
@@ -1884,7 +1885,7 @@ export const en = {
     'Passwords may be shorter than 12 characters. Minimum now: {{count}}',
   'security_flag.roles_without_mfa': 'Roles with multi-factor sign-in off: {{count}}',
   'security_flag.scanner_not_answering':
-    'Virus signatures are not loaded yet, or the scanner is not answering. Load them with supportx-install signatures.',
+    'Virus signatures are not loaded yet, or the scanner is not answering. Whoever runs the installation loads them.',
   'security_flag.service_accounts_without_owner':
     'Service accounts that need a new owner: {{count}}',
   'security_flag.siem_plaintext':
