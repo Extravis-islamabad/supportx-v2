@@ -465,3 +465,30 @@ def test_a_release_can_never_carry_the_rehearsal_version() -> None:
     spec.loader.exec_module(module)
     with pytest.raises(SystemExit, match=r"x\.y\.z"):
         module.outputs(ic.REHEARSAL_VERSION, "")
+
+
+def test_every_script_secrets_sh_runs_is_in_the_bundle_and_copied() -> None:
+    """Trial 4: secrets.sh runs sign-in-key.sh beside itself; the bundle lacked it."""
+    import re  # noqa: PLC0415 - this test only
+
+    root = Path(__file__).resolve().parents[3]
+    called = set(re.findall(r'\$\(dirname "\$0"\)/([\w.-]+\.sh)',
+                            (root / "deploy/scripts/secrets.sh").read_text()))  # fmt: skip
+    assert called == {"sign-in-key.sh"}
+    assert set(ic.SECRET_SCRIPTS) == {"secrets.sh", *called}
+    release = (root / ".github/workflows/release.yml").read_text()
+    copy = next(line for line in release.splitlines() if "deploy/scripts/secrets.sh" in line)
+    for script in ic.SECRET_SCRIPTS:
+        assert f"deploy/scripts/{script}" in copy, script
+
+
+def test_secrets_copies_both_scripts_or_names_the_missing_one(tmp_path: Path) -> None:
+    found = bundle(tmp_path, {"installer/secrets.sh": b"#!/bin/sh\n"})
+    answer = st.Answer("init")
+    assert not ic._secrets(answer, found, Fake(), tmp_path)
+    assert "installer/sign-in-key.sh" in answer.steps[-1].detail
+    found = bundle(tmp_path / "b", {"installer/secrets.sh": b"a", "installer/sign-in-key.sh": b"b"})
+    work = tmp_path / "work"
+    work.mkdir()
+    assert ic._secrets(st.Answer("init"), found, Fake(), work)
+    assert sorted(p.name for p in work.iterdir()) == ["secrets.sh", "sign-in-key.sh"]

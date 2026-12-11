@@ -10,6 +10,8 @@ object. Exit status, the same for every command: 0 done, 1 a step failed (it is 
 before anything was changed (bad flags, not root, a failed pre-flight).
 """
 
+from __future__ import annotations  # runs on the host's python3, 3.9 too (lane B's rehearsal)
+
 import json
 import os
 import subprocess
@@ -78,7 +80,7 @@ class Answer:
         self.steps.append(Step(name, ok, detail))
         return ok
 
-    def refuse(self, name: str, detail: str) -> "Answer":
+    def refuse(self, name: str, detail: str) -> Answer:
         """Refused before any change (exit 2)."""
         self.refused = True
         self.steps.append(Step(name, False, detail))

@@ -39,6 +39,8 @@ no ClamAV), because customer files have no checksum of ours to pin. Every file i
 before any is put in place: one refused file loads none.
 """
 
+from __future__ import annotations  # runs on the host's python3, 3.9 too (lane B's rehearsal)
+
 import argparse
 import hashlib
 import json
