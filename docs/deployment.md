@@ -819,9 +819,12 @@ The order, as root on the server (Ubuntu 24.04; 8 vCPU, 32 GB, 200 GB free for `
 4. `supportx-install activation-request --out activation-request.json`: send it to Extravis.
 5. `supportx-install import-licence licence.json`: the licence Extravis signed for this
    installation (also while read-only, D-212).
-6. `supportx-install first-tenant --name … --slug … --admin-email … --org-domain …`: the first
-   organisation and its administrator. The one-time password is printed once, on this terminal
-   only (`--json`: field `one_time_password`); it must be changed at first sign-in. A re-run
+6. `supportx-install first-tenant --name … --slug … --admin-email … --admin-first-name …
+   --admin-last-name … --org-domain …`: the first organisation and its administrator (both names
+   are required: Keycloak's profile asks for them). It runs in a short-lived pod of its own whose
+   own process only idles; the command runs in it by `kubectl exec`, so its output never enters a
+   container log. The one-time password is printed once, on this terminal only (`--json`: field
+   `one_time_password`); it must be changed at first sign-in. A re-run
    changes nothing; `--reset-admin` makes a new password (audited).
 
 Every command: exit 0 done, 1 a step failed (named), 2 refused before any change; `--json` prints

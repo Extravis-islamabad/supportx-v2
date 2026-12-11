@@ -12,8 +12,9 @@ prints comes back here only, never into a pod log (an exec's output is not the c
   core, anti-rollback and binding (also while read-only, D-212); the answer names the new state.
 - `first-tenant`: the first organisation and its administrator, after the licence (no exception
   to read-only). Runs in a one-off pod made from the index worker's pod spec (the one with the
-  migrator role; a tenant row is the migrator's to write, as in seed_dev), attached and deleted
-  at once (`kubectl run --rm -i`); its one-time password is printed once here.
+  migrator role; a tenant row is the migrator's to write, as in seed_dev). The pod only idles;
+  the command runs in it by `kubectl exec`, whose output never enters a container log, then the
+  pod is deleted. The one-time password is printed once, here only.
 """
 
 from __future__ import annotations  # runs on the host's python3, 3.9 too (lane B's rehearsal)
@@ -30,7 +31,8 @@ if TYPE_CHECKING:
 
 MAX_LICENCE = 64 * 1024
 FIRST_TENANT = (
-    "supportx-install first-tenant --name NAME --slug SLUG --admin-email EMAIL --org-domain DOMAIN"
+    "supportx-install first-tenant --name NAME --slug SLUG --admin-email EMAIL"
+    " --admin-first-name FIRST --admin-last-name LAST --org-domain DOMAIN"
 )
 SLUG = re.compile(r"^[a-z][a-z0-9-]{1,30}[a-z0-9]$")
 EMAIL = re.compile(r"^[^@\s]{1,64}@([a-z0-9-]+(\.[a-z0-9-]+)+)$")
@@ -56,7 +58,14 @@ TENANT_POD_RESOURCES = {"requests": {"cpu": "100m", "memory": "384Mi"},
 TENANT_POD = "supportx-first-tenant"
 
 
-def tenant_pod_overrides(deploy: dict[str, Any], module: list[str]) -> dict[str, Any]:
+# The pod's own process idles and prints nothing: the command runs in it through `kubectl exec`,
+# whose output is never the container's log, so no node log collector can ever read the one-time
+# password (the coordinator, after `kubectl run -i`: a running pod's stdout IS its log).
+IDLE = ["sleep", "900"]
+POD_DEADLINE_SECONDS = 1200  # gone on its own if the installer is interrupted before it deletes
+
+
+def tenant_pod_overrides(deploy: dict[str, Any]) -> dict[str, Any]:
     """A one-off pod made from the index worker's pod spec, for one command.
 
     Same image, env, Secrets, mounts and security context (the migrator role and the identity
@@ -71,8 +80,7 @@ def tenant_pod_overrides(deploy: dict[str, Any], module: list[str]) -> dict[str,
         if key in worker
     }
     container.update(
-        name="first-tenant", command=["python", "-m", *module], stdin=True, stdinOnce=True,
-        resources=TENANT_POD_RESOURCES,
+        name="first-tenant", command=IDLE, resources=TENANT_POD_RESOURCES,
     )  # fmt: skip
     pod_spec = {
         key: spec[key]
@@ -80,7 +88,7 @@ def tenant_pod_overrides(deploy: dict[str, Any], module: list[str]) -> dict[str,
         if key in spec
     }
     pod_spec.update(restartPolicy="Never", automountServiceAccountToken=False,
-                    containers=[container])  # fmt: skip
+                    activeDeadlineSeconds=POD_DEADLINE_SECONDS, containers=[container])  # fmt: skip
     # The release's labels, so its NetworkPolicies admit it (the database's: name + instance);
     # its own component, so the index worker's ReplicaSet never adopts it.
     labels = dict(deploy["spec"]["template"].get("metadata", {}).get("labels", {}))
@@ -89,24 +97,37 @@ def tenant_pod_overrides(deploy: dict[str, Any], module: list[str]) -> dict[str,
 
 
 def _run_pod(run: st.Run, module: list[str], stdin: bytes) -> tuple[int, str]:
-    """`kubectl run --rm -i`: attached, deleted at once (the coordinator's condition 1)."""
+    """Start the idle pod, run the command in it by exec (stdin attached), then delete it."""
     code, out = run(
         ["kubectl", "-n", st.NAMESPACE, "get", "deploy", f"{st.RELEASE}-indexes", "-o", "json"]
     )
     if code != 0:
         return code, out
     try:
-        overrides = tenant_pod_overrides(json.loads(out), module)
+        overrides = tenant_pod_overrides(json.loads(out))
     except (ValueError, KeyError) as error:
         return 1, f"cannot read the index worker's pod spec: {error}"
     image = overrides["spec"]["containers"][0]["image"]
-    run(["kubectl", "-n", st.NAMESPACE, "delete", "pod", TENANT_POD, "--ignore-not-found"])
-    return run(
-        ["kubectl", "-n", st.NAMESPACE, "run", TENANT_POD, "--rm", "-i", "--quiet",
-         "--restart=Never", f"--image={image}", f"--overrides={json.dumps(overrides)}",
-         "--pod-running-timeout=5m"],
-        stdin=stdin,
-    )  # fmt: skip
+    pod = ["kubectl", "-n", st.NAMESPACE]
+    run([*pod, "delete", "pod", TENANT_POD, "--ignore-not-found", "--wait=true"])
+    try:
+        code, out = run(
+            [*pod, "run", TENANT_POD, "--restart=Never", f"--image={image}",
+             f"--overrides={json.dumps(overrides)}"]
+        )  # fmt: skip
+        if code != 0:
+            return code, out
+        code, out = run(
+            [*pod, "wait", "--for=condition=Ready", f"pod/{TENANT_POD}", "--timeout=5m"]
+        )
+        if code != 0:
+            return code, out
+        return run(
+            [*pod, "exec", "-i", TENANT_POD, "-c", "first-tenant", "--", "python", "-m", *module],
+            stdin=stdin,
+        )
+    finally:
+        run([*pod, "delete", "pod", TENANT_POD, "--ignore-not-found", "--wait=false"])
 
 
 def _answer_line(out: str) -> dict[str, Any] | None:
@@ -167,7 +188,7 @@ def import_licence(args: argparse.Namespace, run: st.Run) -> st.Answer:
     return answer
 
 
-def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:
+def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:  # noqa: PLR0911 - one exit per check
     """The first organisation and its administrator; the one-time password shown once."""
     answer = st.Answer("first-tenant")
     if not SLUG.fullmatch(args.slug):
@@ -183,8 +204,12 @@ def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:
         return answer.refuse(
             "flags", f"--org-domain {args.org_domain} is not the admin's domain ({match[1]})"
         )
+    first, last = args.admin_first_name.strip(), args.admin_last_name.strip()
+    if not (_person_name(first) and _person_name(last)):
+        return answer.refuse("flags", "--admin-first-name and --admin-last-name: 1-100 characters")
     module = ["workers.first_tenant", "--name", args.name, "--slug", args.slug,
-              "--org-domain", args.org_domain, "--admin-email-stdin"]  # fmt: skip
+              "--org-domain", args.org_domain, "--admin-first-name", first,
+              "--admin-last-name", last, "--admin-email-stdin"]  # fmt: skip
     if args.reset_admin:
         module.append("--reset-admin")
     # The address goes on stdin: a command line shows in `ps` and in the API server's audit log.
@@ -226,6 +251,11 @@ def _sign_in_addresses(answer: st.Answer, run: st.Run) -> None:
     )
 
 
+def _person_name(value: str) -> bool:
+    """1 to 100 printable characters: Keycloak's profile requires both names (the rehearsal)."""
+    return 0 < len(value) <= 100 and value.isprintable()  # noqa: PLR2004 - the person's limit
+
+
 def register(commands: Any) -> None:  # noqa: ANN401 - argparse's private subparsers type
     """Add the licence and first-tenant commands."""
     request = commands.add_parser("activation-request", help="The request Extravis signs")
@@ -238,6 +268,8 @@ def register(commands: Any) -> None:  # noqa: ANN401 - argparse's private subpar
     tenant.add_argument("--name", required=True, help="the organisation's name")
     tenant.add_argument("--slug", required=True, help="its short name (lowercase)")
     tenant.add_argument("--admin-email", required=True)
+    tenant.add_argument("--admin-first-name", required=True, help="the administrator's first name")
+    tenant.add_argument("--admin-last-name", required=True, help="the administrator's last name")
     tenant.add_argument(
         "--org-domain", required=True, help="the organisation's email domain (must be the admin's)"
     )

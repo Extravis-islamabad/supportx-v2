@@ -78,7 +78,8 @@ TLS_SECRET = "supportx-tls"  # noqa: S105 - a Secret's name
 BACKUP_SECRET = "supportx-backup-s3"  # noqa: S105 - a Secret's name
 OUR_IMAGES = ("backend", "worker", "web")
 FIRST_TENANT = (
-    "supportx-install first-tenant --name NAME --slug SLUG --admin-email EMAIL --org-domain DOMAIN"
+    "supportx-install first-tenant --name NAME --slug SLUG --admin-email EMAIL"
+    " --admin-first-name FIRST --admin-last-name LAST --org-domain DOMAIN"
 )
 HOST = re.compile(
     r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"

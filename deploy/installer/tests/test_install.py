@@ -299,6 +299,7 @@ def test_a_refused_licence_shows_the_code() -> None:
 
 def tenant_args(**changes: Any) -> argparse.Namespace:  # noqa: ANN401 - a flag's value
     values = {"name": "Bank", "slug": "bank", "admin_email": "it.admin@bank.example",
+              "admin_first_name": "Aisha", "admin_last_name": "Khan",
               "org_domain": "bank.example", "reset_admin": False, "json": False}  # fmt: skip
     values.update(changes)
     return argparse.Namespace(**values)
@@ -328,51 +329,81 @@ INDEXES = {"spec": {"template": {
 
 def tenant_run(reply: dict[str, Any]) -> Fake:
     return Fake({"get deploy supportx-indexes": (0, json.dumps(INDEXES)),
-                 "run supportx-first-tenant": (0, json.dumps(reply) + "\n")})  # fmt: skip
+                 "exec -i supportx-first-tenant": (0, json.dumps(reply) + "\n")})  # fmt: skip
 
 
-def _pod_run(run: Fake) -> list[str]:
-    (command,) = [c for c in run.commands if "run" in c and "supportx-first-tenant" in c]
+def _exec(run: Fake) -> list[str]:
+    (command,) = [c for c in run.commands if "exec" in c]
     return command
 
 
-def test_first_tenant_runs_in_its_own_attached_pod_never_the_workers(
+def test_first_tenant_runs_by_exec_in_an_idle_pod_of_its_own(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The rehearsal's exec into the index worker was OOMKilled (512 MiB) and took it down."""
+    """Its own pod (the exec into the index worker was OOMKilled), whose own process only idles
+    and prints nothing: the password comes back through exec, which is never a container log."""
     reply = {"tenant": "created", "admin": "created", "one_time_password": "Xy7-once"}
     run = tenant_run(reply)
     answer = il.first_tenant(tenant_args(), run)
     assert answer.ok
-    assert not [c for c in run.commands if "exec" in c]
-    command = _pod_run(run)
-    assert {"--rm", "-i", "--restart=Never"} <= set(command)
-    overrides = json.loads(next(a for a in command if a.startswith("--overrides="))[12:])
+    (start,) = [c for c in run.commands if c[3:5] == ["run", "supportx-first-tenant"]]
+    assert "-i" not in start  # the pod's process is never attached: its stdout is a log
+    assert "--rm" not in start
+    overrides = json.loads(next(a for a in start if a.startswith("--overrides="))[12:])
     pod = overrides["spec"]
     (container,) = pod["containers"]
-    # The index worker's identity (image, env, Secrets, mounts, security), its own memory.
+    assert container["command"] == il.IDLE  # prints nothing, ever
+    assert "stdin" not in container
     worker = INDEXES["spec"]["template"]["spec"]["containers"][0]  # type: ignore[index]
     for key in ("image", "env", "envFrom", "volumeMounts", "securityContext"):
         assert container[key] == worker[key], key
     assert container["resources"] == il.TENANT_POD_RESOURCES
-    assert container["command"][:3] == ["python", "-m", "workers.first_tenant"]
+    assert pod["activeDeadlineSeconds"] == il.POD_DEADLINE_SECONDS
     assert "initContainers" not in pod
-    assert "livenessProbe" not in container
     assert pod["restartPolicy"] == "Never"
     assert pod["automountServiceAccountToken"] is False
-    # Admitted by the database's policy (name + instance); never adopted by the worker's RS.
     labels = overrides["metadata"]["labels"]
     assert labels["app.kubernetes.io/name"] == labels["app.kubernetes.io/instance"] == "supportx"
     assert labels["app.kubernetes.io/component"] == "first-tenant"
-    # The address on stdin only; the password shown once.
-    assert all("it.admin@bank.example" not in " ".join(c) for c in run.commands)
+    # The command: by exec, after Ready, the names passed, the address on stdin only.
+    order = [" ".join(c) for c in run.commands]
+    ready = next(i for i, c in enumerate(order) if "--for=condition=Ready" in c)
+    executed = next(i for i, c in enumerate(order) if " exec -i " in c)
+    assert ready < executed
+    command = _exec(run)
+    assert command[command.index("--") + 1 : command.index("--") + 4] == [
+        "python", "-m", "workers.first_tenant"
+    ]  # fmt: skip
+    assert "--admin-first-name" in command
+    assert command[command.index("--admin-first-name") + 1] == "Aisha"
+    assert command[command.index("--admin-last-name") + 1] == "Khan"
+    assert all("it.admin@bank.example" not in c for c in order)
     assert b"it.admin@bank.example" in run.stdin
+    # Deleted at the end, after the exec.
+    deleted = [i for i, c in enumerate(order) if "delete pod supportx-first-tenant" in c]
+    assert deleted[-1] > executed
     assert any("--from=cronjob/supportx-sign-in-addresses" in c for c in run.commands)
-    assert any("--for=condition=complete" in c for c in run.commands)
     assert answer.print(False) == st.OK
     assert capsys.readouterr().out.count("Xy7-once") == 1
     answer.print(True)
     assert json.loads(capsys.readouterr().out)["one_time_password"] == "Xy7-once"
+
+
+def test_the_pod_is_deleted_even_when_the_command_fails() -> None:
+    run = Fake({"get deploy supportx-indexes": (0, json.dumps(INDEXES)),
+                "exec -i supportx-first-tenant": (137, "command terminated")})  # fmt: skip
+    assert not il.first_tenant(tenant_args(), run).ok
+    order = [" ".join(c) for c in run.commands]
+    executed = next(i for i, c in enumerate(order) if " exec -i " in c)
+    assert any("delete pod supportx-first-tenant" in c for c in order[executed:])
+
+
+@pytest.mark.parametrize(("first", "last"), [("", "Khan"), ("Aisha", ""), ("A" * 101, "Khan")])
+def test_the_admins_names_are_required(first: str, last: str) -> None:
+    run = Fake()
+    answer = il.first_tenant(tenant_args(admin_first_name=first, admin_last_name=last), run)
+    assert answer.refused
+    assert run.commands == []
 
 
 def test_first_tenant_refuses_a_domain_the_operator_did_not_confirm() -> None:
@@ -389,11 +420,10 @@ def test_first_tenant_refuses_a_domain_the_operator_did_not_confirm() -> None:
 def test_reset_admin_is_explicit() -> None:
     run = tenant_run({"tenant": "unchanged", "admin": "unchanged"})
     il.first_tenant(tenant_args(), run)
-    first = _pod_run(run)
-    assert not any("--reset-admin" in a for a in first)
+    assert "--reset-admin" not in _exec(run)
     run = tenant_run({"tenant": "unchanged", "admin": "reset"})
     il.first_tenant(tenant_args(reset_admin=True), run)
-    assert any("--reset-admin" in a for a in _pod_run(run))
+    assert "--reset-admin" in _exec(run)
 
 
 def test_every_command_is_listed(capsys: pytest.CaptureFixture[str]) -> None:
