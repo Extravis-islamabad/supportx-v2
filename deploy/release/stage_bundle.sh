@@ -28,6 +28,9 @@ helm package deploy/helm/supportx --destination "$root/charts" > /dev/null
 # script it runs beside itself.
 cp deploy/installer/supportx-install deploy/installer/*.py "$root/installer/"
 cp deploy/scripts/secrets.sh deploy/scripts/sign-in-key.sh "$root/installer/"
+# k3s's Traefik with the Gateway API provider on (deployment.md, "Bundled Traefik"): init puts it
+# in k3s's manifests folder; without it every route answers a bare 404 (lane A's trial 18).
+cp deploy/k3d/traefik-config.yaml "$root/installer/traefik-config.yaml"
 cp deploy/release/THIRD-PARTY-NOTICES "$root/THIRD-PARTY-NOTICES"
 cp deploy/licence-core.lock "$root/"
 python3 deploy/release/build_bundle.py "$root" "$version"

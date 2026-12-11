@@ -263,7 +263,9 @@ def test_up_never_waits_on_helm_and_ends_at_the_licence(
                     "cosign": "cosign", "mode": "online", "backup": {}}, state)  # fmt: skip
     monkeypatch.setattr(st, "STATE", state)
     run = Fake({"get deploy,statefulset": (0, "deployment.apps/supportx-api\n"),
-                "get secret supportx-licence-seal": (0, "bGFzdHNlZW4=")})  # fmt: skip
+                "get secret supportx-licence-seal": (0, "bGFzdHNlZW4="),
+                "/api/v1/health": (0, "200 application/json"),
+                "/api/v1/auth/me": (0, "401 application/problem+json")})  # fmt: skip
     args = argparse.Namespace(values=None, licence_mode="licence_file", json=False)
     answer = ic.up(args, host(), run)
     assert answer.ok, answer.steps
@@ -597,7 +599,9 @@ def test_secrets_copies_both_scripts_or_names_the_missing_one(tmp_path: Path) ->
 
 # Each declared read, and the stage_bundle.sh line that puts it in the bundle.
 SECRETS_COPY = 'cp deploy/scripts/secrets.sh deploy/scripts/sign-in-key.sh "$root/installer/"'
+TRAEFIK_COPY = 'cp deploy/k3d/traefik-config.yaml "$root/installer/traefik-config.yaml"'
 STAGED_BY = {
+    "installer/traefik-config.yaml": TRAEFIK_COPY,
     "installer/secrets.sh": SECRETS_COPY,
     "installer/sign-in-key.sh": SECRETS_COPY,
     "charts/values-images.yaml": '> "$root/charts/values-images.yaml"',
@@ -624,7 +628,8 @@ def test_the_installer_reads_only_declared_bundle_paths() -> None:
         text = (here / source).read_text()
         found |= set(re.findall(r'f?"((?:installer|charts|k3s|images)/[^"]*)"', text))
     found -= set(ic.BUNDLE_READS)  # the declaration itself
-    found -= {"k3s/agent/images"}  # a host path (under /var/lib/rancher), not in the bundle
+    # Host paths (under /var/lib/rancher), not in the bundle.
+    found -= {"k3s/agent/images", "k3s/server/manifests"}
     for raw in found:
         pattern = re.sub(r"\{[^}]*\}", "*", raw)  # an f-string's fields: any value
         assert any(
@@ -769,3 +774,51 @@ def test_an_early_import_refusal_points_at_the_licence_worker(tmp_path: Path) ->
     answer = il.import_licence(argparse.Namespace(file=str(licence)), run)
     assert "licence worker has not checked" in answer.steps[-1].detail
     assert "support-bundle" in answer.steps[-1].detail
+
+
+# --- the gateway (trial 18: every route a bare 404; k3s's Traefik lacked the Gateway API) ---------
+
+
+def test_init_turns_traefiks_gateway_api_on_and_never_overwrites(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    config = b"kind: HelmChartConfig\n# kubernetesGateway enabled\n"
+    found = bundle(tmp_path, {"installer/traefik-config.yaml": config})
+    monkeypatch.setattr(ic, "K3S_MANIFESTS", tmp_path / "manifests")
+    answer = st.Answer("init")
+    assert ic._traefik_config(answer, found)
+    assert (tmp_path / "manifests" / "traefik-config.yaml").read_bytes() == config
+    assert ic._traefik_config(st.Answer("init"), found)  # a re-run: the same file, fine
+    (tmp_path / "manifests" / "traefik-config.yaml").write_bytes(b"the operator's own\n")
+    answer = st.Answer("init")
+    assert not ic._traefik_config(answer, found)
+    assert "merge" in answer.steps[-1].detail
+    assert (tmp_path / "manifests" / "traefik-config.yaml").read_bytes() == b"the operator's own\n"
+
+
+def test_the_traefik_config_goes_in_before_k3s_starts() -> None:
+    source = (Path(__file__).resolve().parents[1] / "install_cluster.py").read_text()
+    chain = source[source.index("_install_helm(answer, arch, run, work)") :]
+    assert chain.index("_traefik_config(") < chain.index("_install_k3s(")
+
+
+@pytest.mark.parametrize(
+    ("health", "me", "ok"),
+    [
+        ("200 application/json", "401 application/problem+json", True),
+        ("200 application/json", "200 application/json", True),
+        ("404 text/plain; charset=utf-8", "404 text/plain; charset=utf-8", False),  # trial 18
+        ("200 application/json", "404 text/plain; charset=utf-8", False),
+        ("200 application/json", "404 application/json", False),
+    ],
+)
+def test_up_fails_naming_the_route_when_the_api_is_not_reached(
+    health: str, me: str, ok: bool
+) -> None:
+    run = Fake({"/api/v1/health": (0, health), "/api/v1/auth/me": (0, me)})
+    answer = st.Answer("up")
+    assert ic._routes(answer, run, "sx.bank.example", 443) is ok
+    if not ok:
+        assert "https://sx.bank.example/api/v1/" in answer.steps[-1].detail
+    probe = next(c for c in run.commands if c[0] == "curl")
+    assert "sx.bank.example:443:127.0.0.1" in probe  # from this server, whatever DNS says

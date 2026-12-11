@@ -93,6 +93,7 @@ S3_PATH = re.compile(r"^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](/[A-Za-z0-9._/-]*)
 BUNDLE_READS = (
     "installer/secrets.sh",
     "installer/sign-in-key.sh",
+    "installer/traefik-config.yaml",
     "charts/values-images.yaml",
     "charts/prereqs/index.json",
     "charts/prereqs/*.tgz",
@@ -343,6 +344,32 @@ def _k3s_files(bundle: Bundle, arch: str) -> tuple[str, str, str] | None:
     return found if all(bundle.has(p) for p in found) else None
 
 
+K3S_MANIFESTS = K3S_DATA / "k3s/server/manifests"
+TRAEFIK_CONFIG = "traefik-config.yaml"
+
+
+def _traefik_config(answer: st.Answer, bundle: Bundle) -> bool:
+    """k3s's Traefik with the Gateway API provider on, before k3s starts (it applies the folder).
+
+    deployment.md's single-node step, which init skipped: every HTTPRoute was ignored and the
+    console's /api calls got Traefik's bare 404 (lane A's trial 18). A different `traefik`
+    HelmChartConfig the operator keeps there is never overwritten: merge it (the same doc).
+    """
+    dest = K3S_MANIFESTS / TRAEFIK_CONFIG
+    try:
+        wanted = bundle.read(f"installer/{TRAEFIK_CONFIG}")
+    except BundleChanged as changed:
+        return answer.add("traefik", False, str(changed))
+    if dest.exists() and dest.read_bytes() != wanted:
+        return answer.add(
+            "traefik", False, f"{dest} already holds another configuration: merge the bundle's "
+            f'installer/{TRAEFIK_CONFIG} into it (deployment.md, "Bundled Traefik")'
+        )  # fmt: skip
+    if not dest.exists():
+        bundle.copy(f"installer/{TRAEFIK_CONFIG}", dest, 0o600)
+    return answer.add("traefik", True, "Gateway API on, TLS 1.2+")
+
+
 def _install_k3s(answer: st.Answer, bundle: Bundle, arch: str, run: st.Run, work: Path) -> bool:
     files = _k3s_files(bundle, arch)
     if files is None:
@@ -591,6 +618,7 @@ def init(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noq
         work = Path(temp)
         done = (
             _install_helm(answer, arch, run, work)
+            and _traefik_config(answer, bundle)
             and _install_k3s(answer, bundle, arch, run, work)
             and _import_images(answer, bundle, arch, run, work, offline=False)
         )
@@ -692,6 +720,26 @@ def _rollouts(answer: st.Answer, run: st.Run) -> bool:
     return answer.add("rollouts", True, f"{len(names)} ready")
 
 
+def _routes(answer: st.Answer, run: st.Run, host: str, port: int) -> bool:
+    """The address users open answers through the gateway, from this server (lane A's trial 18).
+
+    /api/v1/health must be 200 and /api/v1/auth/me must be the API's own answer (200, or 401
+    with its problem body), never a bare 404: a console that never signs in must fail `up`.
+    """
+    base = f"https://{host}:{port}" if port != 443 else f"https://{host}"  # noqa: PLR2004
+    resolve = f"{host}:{port}:127.0.0.1"
+    for path, ok in (("/api/v1/health", {"200"}), ("/api/v1/auth/me", {"200", "401"})):
+        code, out = run(["curl", "-sk", "--max-time", "20", "--resolve", resolve, "-o", "/dev/null",
+                         "-w", "%{http_code} %{content_type}", base + path])  # fmt: skip
+        status, _, kind = out.strip().partition(" ")
+        if code != 0 or status not in ok or "json" not in kind:
+            return answer.add(
+                "routes", False, f"{base}{path} answered {status or 'nothing'} {kind}: the gateway "
+                'does not reach the API (deployment.md, "Bundled Traefik"; support-bundle)'
+            )  # fmt: skip
+    return answer.add("routes", True, f"{base}: the console's API answers")
+
+
 LICENCE_SEAL = f"{st.RELEASE}-licence-seal"
 FIRST_CHECK_WAIT = 300  # seconds; the worker checks every 30 s until activated (#903)
 
@@ -791,6 +839,8 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
                           else f"failed: {st.last_line(out)}"):  # fmt: skip
             return answer
     if not _rollouts(answer, run):
+        return answer
+    if not _routes(answer, run, str(state["host"]), int(str(state.get("https_port", 443)))):
         return answer
     if args.licence_mode == "licence_file" and not _first_licence_check(answer, run):
         return answer
