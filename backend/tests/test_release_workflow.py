@@ -24,7 +24,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
 LOCAL_ACTIONS = ("setup-backend", "setup-frontend", "generated")
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
-SECRETS = re.compile(r"secrets\.(\w+)")
+# `secrets.sh` is a file the bundle carries (deploy/scripts/secrets.sh), not a secret.
+SECRETS = re.compile(r"secrets\.(?!sh\b)(\w+)")
 SECRET_HOME = {
     "LICENCE_CORE_TOKEN": "build",
     "COSIGN_PRIVATE_KEY": "sign",

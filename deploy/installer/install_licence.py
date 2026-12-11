@@ -1,0 +1,172 @@
+# The installer's modules sit beside supportx_install.py (no package); a step's ok is a plain
+# positional flag (answer.add(name, ok, detail)); BundleChanged carries its file's name.
+# ruff: noqa: INP001, FBT003
+"""`activation-request`, `import-licence` and `first-tenant` (WP-013; POC, Haider 12-11).
+
+Each runs SupportX's own command inside a running pod with `kubectl exec`, attached: what it
+prints comes back here only, never into a pod log (an exec's output is not the container's).
+
+- `activation-request`: the licence worker prints the signed activation request (it alone may
+  read the installation key); saved for Extravis, who sign a licence for this installation.
+- `import-licence FILE`: the licence goes in on stdin (64 KB at most), checked by the licence
+  core, anti-rollback and binding (also while read-only, D-212); the answer names the new state.
+- `first-tenant`: the first organisation and its administrator, after the licence (no exception
+  to read-only). Runs in the index worker's pod, the one pod with the migrator role (a tenant
+  row is the migrator's to write, as in seed_dev); its one-time password is printed once here.
+"""
+
+import argparse
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import install_steps as st
+
+MAX_LICENCE = 64 * 1024
+FIRST_TENANT = (
+    "supportx-install first-tenant --name NAME --slug SLUG --admin-email EMAIL --org-domain DOMAIN"
+)
+SLUG = re.compile(r"^[a-z][a-z0-9-]{1,30}[a-z0-9]$")
+EMAIL = re.compile(r"^[^@\s]{1,64}@([a-z0-9-]+(\.[a-z0-9-]+)+)$")
+DOMAIN = re.compile(
+    r"^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+)
+
+
+def _exec(
+    run: st.Run, deploy: str, module: list[str], stdin: bytes | None = None
+) -> tuple[int, str]:
+    command = ["kubectl", "-n", st.NAMESPACE, "exec"]
+    if stdin is not None:
+        command.append("-i")
+    command += [f"deploy/{st.RELEASE}-{deploy}", "--", "python", "-m", *module]
+    return run(command, stdin=stdin) if stdin is not None else run(command)
+
+
+def _answer_line(out: str) -> dict[str, Any] | None:
+    """The command's one JSON line (the last line that parses as an object)."""
+    for line in reversed(out.splitlines()):
+        try:
+            found = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(found, dict):
+            return found
+    return None
+
+
+def activation_request(args: argparse.Namespace, run: st.Run) -> st.Answer:
+    """Print or save the signed activation request."""
+    answer = st.Answer("activation-request")
+    code, out = _exec(run, "licence-worker", ["workers.licence_activation", "request"])
+    found = _answer_line(out)
+    if code != 0 or found is None or "error" in found:
+        reason = found.get("error") if found else st.last_line(out)
+        answer.add("request", False, f"refused: {reason}")
+        return answer
+    body = json.dumps(found, indent=2, sort_keys=True) + "\n"
+    if args.out:
+        Path(args.out).write_text(body, encoding="utf-8")
+        answer.add("request", True, f"saved to {args.out}: send it to Extravis")
+    else:
+        answer.add("request", True, body.strip())
+    installation = found.get("installation_id")
+    if installation:
+        answer.add("installation", True, str(installation))
+    answer.next = ["supportx-install import-licence licence.json   (the licence Extravis sends)"]
+    return answer
+
+
+def import_licence(args: argparse.Namespace, run: st.Run) -> st.Answer:
+    """Import a signed licence (works while read-only, D-212)."""
+    answer = st.Answer("import-licence")
+    path = Path(args.file)
+    try:
+        size = path.stat().st_size
+    except OSError:
+        return answer.refuse("licence", f"{path}: not readable")
+    if size > MAX_LICENCE:
+        return answer.refuse("licence", f"{path}: larger than 64 KB, not a licence")
+    raw = path.read_bytes()
+    code, out = _exec(
+        run, "licence-worker", ["workers.licence_check", "--import", "/dev/stdin"], stdin=raw
+    )
+    found = _answer_line(out)
+    if code != 0 or found is None or "error" in found:
+        reason = found.get("error") if found else st.last_line(out)
+        answer.add("licence", False, f"refused: {reason}")
+        return answer
+    answer.add("licence", True, f"imported; the installation is now {found.get('state', '?')}")
+    answer.next = [FIRST_TENANT]
+    return answer
+
+
+def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:
+    """The first organisation and its administrator; the one-time password shown once."""
+    answer = st.Answer("first-tenant")
+    if not SLUG.fullmatch(args.slug):
+        return answer.refuse("flags", "--slug: 3-32 lowercase letters, digits and hyphens")
+    email = args.admin_email.strip()
+    match = EMAIL.fullmatch(email.lower())
+    if match is None:
+        return answer.refuse("flags", "--admin-email is not an email address")
+    if not DOMAIN.fullmatch(args.org_domain):
+        return answer.refuse("flags", "--org-domain is not a domain name")
+    if args.org_domain != match[1]:
+        # The organisation's domain decides who Keycloak sends to it: only on purpose.
+        return answer.refuse(
+            "flags", f"--org-domain {args.org_domain} is not the admin's domain ({match[1]})"
+        )
+    module = ["workers.first_tenant", "--name", args.name, "--slug", args.slug,
+              "--org-domain", args.org_domain, "--admin-email-stdin"]  # fmt: skip
+    if args.reset_admin:
+        module.append("--reset-admin")
+    # The address goes on stdin: a command line shows in `ps` and in the API server's audit log.
+    code, out = _exec(run, "indexes", module, stdin=email.encode())
+    found = _answer_line(out)
+    if code != 0 or found is None or "error" in found:
+        reason = found.get("error") if found else st.last_line(out)
+        answer.add("first tenant", False, f"refused: {reason}")
+        return answer
+    answer.add("tenant", True, f"{args.slug}: {found.get('tenant', 'ready')}")
+    answer.add("admin", True, f"{found.get('admin', 'ready')}")
+    answer.add("sign-in addresses", bool(found.get("addresses_ok", True)),
+               str(found.get("addresses", "registered")))  # fmt: skip
+    password = found.get("one_time_password")
+    if password:
+        answer.secret = str(password)
+    return answer
+
+
+def register(commands: Any) -> None:  # noqa: ANN401 - argparse's private subparsers type
+    """Add the licence and first-tenant commands."""
+    request = commands.add_parser("activation-request", help="The request Extravis signs")
+    request.add_argument("--out", help="save it to this file")
+    request.add_argument("--json", action="store_true")
+    licence = commands.add_parser("import-licence", help="Import the signed licence")
+    licence.add_argument("file")
+    licence.add_argument("--json", action="store_true")
+    tenant = commands.add_parser("first-tenant", help="The first organisation and its admin")
+    tenant.add_argument("--name", required=True, help="the organisation's name")
+    tenant.add_argument("--slug", required=True, help="its short name (lowercase)")
+    tenant.add_argument("--admin-email", required=True)
+    tenant.add_argument(
+        "--org-domain", required=True, help="the organisation's email domain (must be the admin's)"
+    )
+    tenant.add_argument(
+        "--reset-admin", action="store_true", help="a new one-time password (audited)"
+    )
+    tenant.add_argument("--json", action="store_true")
+
+
+COMMANDS = {
+    "activation-request": activation_request,
+    "import-licence": import_licence,
+    "first-tenant": first_tenant,
+}
+
+
+def run_command(args: argparse.Namespace) -> int:
+    """Run one of this module's commands; the exit status."""
+    return COMMANDS[args.command](args, st.runner()).print(args.json)

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""supportx-install: the SupportX offline installer (WP-014c, D-038): `verify`, `signatures`.
+"""supportx-install, the SupportX installer (WP-014c, D-038): `verify`, `init`, `up` and more.
 
 `verify` proves an offline bundle is the one Extravis signed, before anything is copied or
 installed. Standard library only (it runs on the customer's host, later as a Nuitka binary);
@@ -53,6 +53,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+# The installer's other commands, beside this file (the bundle's installer/ folder).
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import install_cluster
+import install_licence
 
 FORMAT = 1
 MANIFEST = "manifest.json"
@@ -610,6 +615,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     check.add_argument("--cosign", default=os.environ.get(COSIGN_ENV, "cosign"))
     check.add_argument("--json", action="store_true", help="print the report as JSON")
+    install_cluster.register(commands)
+    install_licence.register(commands)
     sigs = commands.add_parser(
         "signatures", help="Load ClamAV signature databases fetched on a connected machine"
     )
@@ -617,6 +624,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     sigs.add_argument("--namespace", default="supportx")
     sigs.add_argument("--kubectl", default="kubectl")
     args = parser.parse_args(argv)
+    if args.command in {"init", "up"}:
+        return install_cluster.run_command(args)
+    if args.command in install_licence.COMMANDS:
+        return install_licence.run_command(args)
     if args.command == "signatures":
         loaded, problems = load_signatures(args.dir, args.namespace, args.kubectl)
         for issue in problems:

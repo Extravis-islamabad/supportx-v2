@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# The POC install rehearsal, CONNECTED (Haider 12-11: the POC server has internet during the
+# install), on a CI runner, in the customer's order (the coordinator, with lane B):
+#
+#   ci-rehearsal.sh bundle    stage a bundle as release.yml does (the prerequisites, k3s, our
+#                             three images as OCI layouts with values-images.yaml, the chart, the
+#                             installer folder), write its manifest with build_bundle.py, and sign
+#                             it with a THROWAWAY cosign key made on this runner
+#   ci-rehearsal.sh verify    supportx-install verify --key <the throwaway public key>: the
+#                             customer's command with another key (verify has no default key, so
+#                             nothing test-only ships in the installer)
+#   ci-rehearsal.sh install   init → up, run from the bundle's own installer folder as root
+#                             (lane B's #907); `up --licence-mode subscription` (a dev build)
+#   ci-rehearsal.sh licence   activation-request → sign → import-licence: never in CI (only the
+#                             private repo's licence-draft signs); proven in the ONE manual
+#                             rehearsal on the real release, with Haider signing
+#   ci-rehearsal.sh tenant    first-tenant; its one-time password masked before anything prints it
+#   ci-rehearsal.sh smoke     helm test, and ClamAV Ready on online signatures (scanning on)
+#   ci-rehearsal.sh finish    shred the keys and print the report: any step skipped, failed or
+#                             pending ends it INCOMPLETE (a failed job), never green
+#
+# Keys: made in $RUNNER_TEMP/rehearsal-keys (0700), never printed, never uploaded, shredded by
+# `finish`. Heavy: dispatch only (cluster.yml `only: rehearsal`), within the queue limits.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+LOCK="$ROOT/deploy/release/third-party.lock.json"
+ARCH=amd64
+NS=supportx
+HOST=supportx.localhost
+WORK="${RUNNER_TEMP:-/tmp}"
+BUNDLE="$WORK/bundle/supportx-0.0.0-rehearsal-$ARCH"
+STAGE="$WORK/rehearsal-stage"
+KEYS="$WORK/rehearsal-keys"
+STATUS="$WORK/rehearsal-status"
+VERSION="0.0.0-rehearsal"
+TAG="${IMAGE_TAG:-rehearsal}"
+python() { uv run --project "$ROOT/backend" python "$@"; }
+# The customer runs the installer from the bundle's own folder (lane B: it carries every module).
+installer() { python3 "$BUNDLE/installer/supportx_install.py" "$@"; }
+as_root() { sudo -E env "PATH=$PATH" python3 "$BUNDLE/installer/supportx_install.py" "$@"; }
+
+# Whether supportx-install has this command (argparse lists them as {verify,init,...}).
+has() { installer --help 2>/dev/null | grep -qE "[{,]$1[,}]"; }
+record() { printf '%s\t%s\t%s\n' "$1" "$2" "${3:-}" >>"$STATUS"; }  # state, step, why
+skipped() {
+  record skipped "$1" "$2"
+  echo "::warning title=Rehearsal step skipped::$1: $2"
+}
+failed() {
+  record failed "$1" "$2"
+  echo "::error title=Rehearsal step failed::$1: $2"
+}
+
+bundle() {
+  echo "::warning title=NOT an Extravis-signed bundle::throwaway key made on this runner, CI rehearsal only"
+  mkdir -p "$BUNDLE/images/oci" "$BUNDLE/charts/prereqs" "$BUNDLE/installer" "$BUNDLE/k3s" "$STAGE"
+  # The prerequisite charts, pinned by the lock, and their index (as release.yml stages them).
+  jq -r '.prereqs[] | "\(.name) \(.repository) \(.version)"' "$LOCK" |
+    while read -r name repo version; do
+      helm pull "$name" --repo "$repo" --version "$version" --destination "$BUNDLE/charts/prereqs"
+    done
+  python "$ROOT/deploy/release/third_party_images.py" check-prereqs "$BUNDLE/charts/prereqs"
+  python "$ROOT/deploy/release/third_party_images.py" prereqs-index >"$BUNDLE/charts/prereqs/index.json"
+  # k3s at the pinned version, checked against the lock.
+  local version url file
+  version=$(jq -r '.k3s.version' "$LOCK")
+  url="https://github.com/k3s-io/k3s/releases/download/${version/+/%2B}"
+  for file in $(jq -r --arg a "$ARCH" '.k3s.arch[$a] | .binary.name, .airgap.name' "$LOCK"); do
+    curl -fsSL --retry 3 -o "$BUNDLE/k3s/$file" "$url/$file"
+  done
+  curl -fsSL --retry 3 -o "$BUNDLE/k3s/install.sh" "$(jq -r '.k3s.install_sh.url' "$LOCK")"
+  python "$ROOT/deploy/release/third_party_images.py" verify-k3s "$BUNDLE/k3s" "$ARCH"
+  # Our three images, built here (CI stands in for the release images): each saved as an OCI
+  # layout and copied in under the release's name; values-images.yaml pins their digests, which
+  # `init` names them by when it imports (lane B's #907).
+  (cd "$ROOT" && make chart-deps >/dev/null && make images IMAGE_TAG="$TAG")
+  : >"$STAGE/refs.txt"
+  local key digest
+  for key in backend worker web; do
+    rm -rf "${STAGE:?}/$key" && mkdir -p "$STAGE/$key"
+    docker save "supportx-$key:$TAG" | tar -x -C "$STAGE/$key"
+    oras cp --from-oci-layout "$STAGE/$key:$TAG" --to-oci-layout "$BUNDLE/images/oci:supportx-onprem-$key"
+    digest=$(oras manifest fetch --oci-layout --descriptor "$BUNDLE/images/oci:supportx-onprem-$key" | jq -r .digest)
+    echo "rehearsal.invalid/supportx-onprem-$key@$digest" >>"$STAGE/refs.txt"
+  done
+  python "$ROOT/deploy/release/image_values.py" "$STAGE/refs.txt" >"$BUNDLE/charts/values-images.yaml"
+  helm package "$ROOT/deploy/helm/supportx" --destination "$BUNDLE/charts" >/dev/null
+  cp "$ROOT"/deploy/installer/supportx-install "$ROOT"/deploy/installer/*.py "$BUNDLE/installer/"
+  cp "$ROOT/deploy/scripts/secrets.sh" "$BUNDLE/installer/"
+  cp "$ROOT/deploy/release/THIRD-PARTY-NOTICES" "$BUNDLE/" 2>/dev/null || true
+  cp "$ROOT/deploy/licence-core.lock" "$BUNDLE/" 2>/dev/null || true
+  python "$ROOT/deploy/release/build_bundle.py" "$BUNDLE" "$VERSION"
+  (
+    umask 077
+    mkdir -p "$KEYS"
+    openssl rand -hex 24 >"$KEYS/pass"
+    export COSIGN_PASSWORD
+    COSIGN_PASSWORD="$(cat "$KEYS/pass")"
+    cd "$KEYS"
+    cosign generate-key-pair --output-key-prefix rehearsal >/dev/null 2>&1
+    cosign sign-blob --yes --key "$KEYS/rehearsal.key" --use-signing-config=false \
+      --tlog-upload=false --bundle "$BUNDLE/manifest.sigstore.json" "$BUNDLE/manifest.json" >/dev/null 2>&1
+  )
+  du -sh "$BUNDLE"
+  record ok bundle "release layout, signed with a throwaway key"
+}
+
+verify() {
+  installer verify --bundle "$BUNDLE" --key "$KEYS/rehearsal.pub"
+  record ok verify
+}
+
+install() {
+  if ! has init || ! has up; then
+    skipped init "not in this installer yet (lane B's #907)"
+    skipped up "not in this installer yet (lane B's #907)"
+    return 0
+  fi
+  if as_root init --bundle "$BUNDLE" --key "$KEYS/rehearsal.pub" --host "$HOST" \
+    --self-signed --mode online --backup-local; then
+    record ok init "backup on this server (--backup-local): CI only"
+  else
+    failed init "exit $? (its own lines above name the step)"
+    return 0
+  fi
+  if as_root up --licence-mode subscription; then
+    record ok up "subscription mode, dev build"
+  else
+    failed up "exit $? (its own lines above name the rollout)"
+  fi
+}
+
+licence() {
+  local step
+  for step in activation-request sign import-licence; do
+    skipped "$step" "licence path NOT exercised: subscription mode, dev build (manual rehearsal)"
+  done
+}
+
+tenant() {
+  if ! has first-tenant; then
+    skipped first-tenant "not in this installer yet (lane B)"
+    return 0
+  fi
+  if ! grep -q $'^ok\tup' "$STATUS" 2>/dev/null; then
+    skipped first-tenant "up did not finish"
+    return 0
+  fi
+  local out password code=0
+  out="$(as_root first-tenant --name "Rehearsal" --slug rehearsal \
+    --admin-email admin@rehearsal.example --org-domain rehearsal.example --json)" || code=$?
+  password="$(jq -r '.one_time_password // empty' <<<"$out" 2>/dev/null || true)"
+  if [ -n "$password" ]; then
+    echo "::add-mask::$password"  # before anything else can print it (the repo is public)
+    {
+      echo "SUPPORTX_REHEARSAL_ADMIN=admin@rehearsal.example"
+      echo "SUPPORTX_REHEARSAL_PASSWORD=$password"
+    } >>"${GITHUB_ENV:-/dev/null}"
+  fi
+  jq 'del(.one_time_password)' <<<"$out" 2>/dev/null || true
+  if [ "$code" -eq 0 ] && [ -n "$password" ]; then
+    record ok first-tenant
+  else
+    failed first-tenant "exit $code (its steps above name what failed)"
+  fi
+}
+
+smoke() {
+  export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+  if ! grep -q $'^ok\tup' "$STATUS" 2>/dev/null; then
+    skipped smoke "nothing installed"
+    return 0
+  fi
+  if sudo -E helm test supportx -n "$NS" --timeout 10m; then
+    record ok "helm test"
+  else
+    failed "helm test" "see its output above"
+  fi
+  # Connected, ClamAV fetches its own signatures: its pod must become Ready (scanning on).
+  if sudo -E kubectl -n "$NS" rollout status statefulset/supportx-clamav --timeout=20m; then
+    record ok "clamav ready (online signatures)"
+  else
+    failed "clamav ready (online signatures)" "not Ready after 20 minutes"
+  fi
+  if grep -q $'^ok\tfirst-tenant' "$STATUS"; then
+    record pending "browser journeys" "the Playwright smoke spec comes with first-tenant"
+  else
+    skipped "browser journeys" "need first-tenant (sign-in, incident, scanned upload, portal sign-out and sign-in)"
+  fi
+}
+
+finish() {
+  if [ -d "$KEYS" ]; then
+    find "$KEYS" -type f -exec shred -u {} + 2>/dev/null || true
+    rm -rf "$KEYS"
+  fi
+  echo "== POC rehearsal (connected)"
+  column -t -s $'\t' "$STATUS" 2>/dev/null || cat "$STATUS"
+  if grep -qE $'^(skipped|failed|pending)\t' "$STATUS"; then
+    echo "::error title=Rehearsal INCOMPLETE::licence path NOT exercised: subscription mode, dev build; see the table for every step skipped, failed or pending"
+    exit 1
+  fi
+}
+
+case "${1:-}" in
+  bundle) bundle ;;
+  verify) verify ;;
+  install) install ;;
+  licence) licence ;;
+  tenant) tenant ;;
+  smoke) smoke ;;
+  finish) finish ;;
+  *)
+    echo "usage: $0 bundle|verify|install|licence|tenant|smoke|finish" >&2
+    exit 2
+    ;;
+esac
