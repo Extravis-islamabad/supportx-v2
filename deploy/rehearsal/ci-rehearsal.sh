@@ -170,7 +170,8 @@ tenant() {
   fi
   local out password code=0
   out="$(as_root first-tenant --name "Rehearsal" --slug rehearsal \
-    --admin-email admin@rehearsal.example --org-domain rehearsal.example --json)" || code=$?
+    --admin-email admin@rehearsal.example --admin-first-name Rehearsal --admin-last-name Admin \
+    --org-domain rehearsal.example --json)" || code=$?
   password="$(jq -r '.one_time_password // empty' <<<"$out" 2>/dev/null || true)"
   if [ -n "$password" ]; then
     echo "::add-mask::$password"  # before anything else can print it (the repo is public)

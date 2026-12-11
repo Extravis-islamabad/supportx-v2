@@ -18,8 +18,9 @@
 
 **up** (as root, after init; re-runnable): the prerequisite charts (CloudNativePG, cert-manager,
 Barman Cloud) from the bundle, then the SupportX chart with values-single-node, values-poc (when
-the chart has it), the bundle's image digests and this site's values, with NO `helm --wait`: each
-rollout is waited for in turn and a failure names it; then ClamAV's state in one plain line, and
+the chart has it), the bundle's image digests and this site's values, with ClamAV at 0 copies
+and `helm --wait` (so the post-install hooks find their database; #869's order), then ClamAV
+started; each rollout is waited for in turn and a failure names it; ClamAV's state in one line;
 the next commands (the licence, then the first tenant).
 
 `--mode online|offline` is the one switch for the network (never a branch in the app): online
@@ -74,11 +75,14 @@ K3S_DATA = Path("/var/lib/rancher")
 K3S_BIN = Path("/usr/local/bin/k3s")
 HELM_BIN = Path("/usr/local/bin/helm")
 SUPPORTX_DIR = Path("/etc/supportx")
+CLAMAV = f"{st.RELEASE}-clamav"
+CLAMAV_REPLICAS = 1  # one server (values-single-node); the install starts it after `--wait`
 TLS_SECRET = "supportx-tls"  # noqa: S105 - a Secret's name
 BACKUP_SECRET = "supportx-backup-s3"  # noqa: S105 - a Secret's name
 OUR_IMAGES = ("backend", "worker", "web")
 FIRST_TENANT = (
-    "supportx-install first-tenant --name NAME --slug SLUG --admin-email EMAIL --org-domain DOMAIN"
+    "supportx-install first-tenant --name NAME --slug SLUG --admin-email EMAIL"
+    " --admin-first-name FIRST --admin-last-name LAST --org-domain DOMAIN"
 )
 HOST = re.compile(
     r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
@@ -739,9 +743,21 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
                    "--namespace", st.NAMESPACE, "--timeout", "30m"]  # fmt: skip
         for path in files:
             command += ["-f", str(path)]
+        # #869's proven order (lane A's trial 8): with no ClamAV pod, `--wait` lets the
+        # post-install hooks (sign-in addresses, licence activation) run only once the database
+        # and Keycloak are up; without it they ran at once and failed. ClamAV is scaled back after,
+        # so it never blocks the install (it waits for signatures, by design).
+        command += ["--set", f"clamav.replicas={0}", "--wait"]
         code, out = run(command)
         if not answer.add("supportx", code == 0, "installed" if code == 0
                           else f"helm failed: {st.last_line(out)}"):  # fmt: skip
+            return answer
+    code, out = run(["kubectl", "-n", st.NAMESPACE, "get", "statefulset", CLAMAV, "-o", "name"])
+    if code == 0:
+        code, out = run(["kubectl", "-n", st.NAMESPACE, "scale", f"statefulset/{CLAMAV}",
+                         f"--replicas={CLAMAV_REPLICAS}"])  # fmt: skip
+        if not answer.add("clamav started", code == 0, f"{CLAMAV_REPLICAS} copy" if code == 0
+                          else f"failed: {st.last_line(out)}"):  # fmt: skip
             return answer
     if not _rollouts(answer, run):
         return answer
