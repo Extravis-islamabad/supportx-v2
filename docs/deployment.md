@@ -1295,6 +1295,22 @@ setting): it always reads the signed licence file in the Secret named by `app.li
 `entitlement_provider_ignored`). With no licence file yet, SupportX starts **read-only** with the
 admin banner until a licence is imported (D-212); it is never refused.
 
+## Temporal's shard count is set once
+
+The bundled Temporal fixes its number of history shards when its database is first created and
+won't start with another. `values-single-node.yaml` uses **8** (one node runs a few hundred timers
+a minute, and 8 start in seconds); the chart's default, for clusters, is 512. Choose it before the
+first install and never change it afterwards:
+
+- On install and upgrade the chart reads the running server's count (its `NUM_HISTORY_SHARDS`)
+  and refuses a `temporal.bundled.historyShards` that differs, naming both numbers. An existing
+  install keeps its count: an install made before 8 became the single-node default keeps 512, so
+  set `temporal.bundled.historyShards: 512` in your values file.
+- Where the chart can't read the cluster (`helm template`, GitOps), set
+  `temporal.bundled.liveHistoryShards` to the installation's count.
+- Only for a Temporal database you wiped on purpose, `temporal.bundled.reshardAcknowledged: true`
+  lets the count change.
+
 ## Upgrading: the licence check
 
 On a licence-file install (`app.entitlementProvider: licence_file`), every `helm upgrade` first

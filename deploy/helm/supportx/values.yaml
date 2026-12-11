@@ -163,8 +163,15 @@ temporal:
     enabled: false
     replicas: 1
     # Fixed at the first start: Temporal cannot change it later. 512 serves thousands of timers a
-    # second; raise it only for a new installation.
+    # second; raise it only for a new installation. The single-node profile sets 8.
     historyShards: 512
+    # The count this installation's Temporal database was created with. Empty: read from the
+    # running server at install/upgrade (its NUM_HISTORY_SHARDS). Set it where the chart can't read
+    # the cluster (helm template, GitOps). A historyShards that differs is refused, since Temporal
+    # would not start on it.
+    liveHistoryShards: ""
+    # Only for a Temporal database wiped on purpose: lets historyShards differ from the live count.
+    reshardAcknowledged: false
     logLevel: warn
     resources:
       requests: {cpu: 200m, memory: 512Mi}
