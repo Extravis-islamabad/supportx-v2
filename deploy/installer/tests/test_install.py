@@ -476,8 +476,8 @@ def test_every_script_secrets_sh_runs_is_in_the_bundle_and_copied() -> None:
                             (root / "deploy/scripts/secrets.sh").read_text()))  # fmt: skip
     assert called == {"sign-in-key.sh"}
     assert set(ic.SECRET_SCRIPTS) == {"secrets.sh", *called}
-    release = (root / ".github/workflows/release.yml").read_text()
-    copy = next(line for line in release.splitlines() if "deploy/scripts/secrets.sh" in line)
+    staging = (root / "deploy/release/stage_bundle.sh").read_text()  # release.yml calls it
+    copy = next(line for line in staging.splitlines() if "deploy/scripts/secrets.sh" in line)
     for script in ic.SECRET_SCRIPTS:
         assert f"deploy/scripts/{script}" in copy, script
 
@@ -492,3 +492,51 @@ def test_secrets_copies_both_scripts_or_names_the_missing_one(tmp_path: Path) ->
     work.mkdir()
     assert ic._secrets(st.Answer("init"), found, Fake(), work)
     assert sorted(p.name for p in work.iterdir()) == ["secrets.sh", "sign-in-key.sh"]
+
+
+# Each declared read, and the stage_bundle.sh line that puts it in the bundle.
+SECRETS_COPY = 'cp deploy/scripts/secrets.sh deploy/scripts/sign-in-key.sh "$root/installer/"'
+STAGED_BY = {
+    "installer/secrets.sh": SECRETS_COPY,
+    "installer/sign-in-key.sh": SECRETS_COPY,
+    "charts/values-images.yaml": '> "$root/charts/values-images.yaml"',
+    "charts/prereqs/index.json": '> "$root/charts/prereqs/index.json"',
+    "charts/prereqs/*.tgz": 'cp "$prereqs"/*.tgz "$root/charts/prereqs/"',
+    "charts/supportx-*.tgz": 'helm package deploy/helm/supportx --destination "$root/charts"',
+    "k3s/install.sh": 'cp "$k3s/"* "$root/k3s/"',
+    "k3s/k3s": 'cp "$k3s/"* "$root/k3s/"',
+    "k3s/k3s-*": 'cp "$k3s/"* "$root/k3s/"',
+    "k3s/k3s-airgap-images-*.tar.zst": 'cp "$k3s/"* "$root/k3s/"',
+    "images/oci/*": 'oras cp --recursive --to-oci-layout "$ref" "$root/images/oci:$name"',
+    "images/third-party/oci/*": "third_party_layout.py stage",
+}  # fmt: skip
+
+
+def test_the_installer_reads_only_declared_bundle_paths() -> None:
+    """Every literal bundle path in the installer's code matches a BUNDLE_READS entry."""
+    import fnmatch  # noqa: PLC0415 - this test only
+    import re  # noqa: PLC0415 - this test only
+
+    here = Path(__file__).resolve().parents[1]
+    found = set()
+    for source in ("install_cluster.py", "install_licence.py"):
+        text = (here / source).read_text()
+        found |= set(re.findall(r'f?"((?:installer|charts|k3s|images)/[^"]*)"', text))
+    found -= set(ic.BUNDLE_READS)  # the declaration itself
+    found -= {"k3s/agent/images"}  # a host path (under /var/lib/rancher), not in the bundle
+    for raw in found:
+        pattern = re.sub(r"\{[^}]*\}", "*", raw)  # an f-string's fields: any value
+        assert any(
+            fnmatch.fnmatch(glob, pattern)
+            or fnmatch.fnmatch(pattern, glob)
+            or glob.startswith(pattern + "/")  # a folder the code walks (images/oci)
+            for glob in ic.BUNDLE_READS
+        ), raw
+
+
+def test_stage_bundle_sh_stages_every_declared_read() -> None:
+    """The one staging script (release.yml and the rehearsal) puts each declared path there."""
+    script = (Path(__file__).resolve().parents[2] / "release" / "stage_bundle.sh").read_text()
+    assert set(STAGED_BY) == set(ic.BUNDLE_READS)
+    for path, line in STAGED_BY.items():
+        assert line in script, path

@@ -84,6 +84,22 @@ HOST = re.compile(
     r"^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
 )
 S3_PATH = re.compile(r"^s3://[a-z0-9][a-z0-9.-]{1,61}[a-z0-9](/[A-Za-z0-9._/-]*)?$")
+# Every path (glob) the installer reads from a bundle, declared once: a test checks that the code
+# reads nothing else and that deploy/release/stage_bundle.sh stages each one (lane A's trial 4).
+BUNDLE_READS = (
+    "installer/secrets.sh",
+    "installer/sign-in-key.sh",
+    "charts/values-images.yaml",
+    "charts/prereqs/index.json",
+    "charts/prereqs/*.tgz",
+    "charts/supportx-*.tgz",
+    "k3s/install.sh",
+    "k3s/k3s",
+    "k3s/k3s-*",
+    "k3s/k3s-airgap-images-*.tar.zst",
+    "images/oci/*",
+    "images/third-party/oci/*",
+)
 CHART = re.compile(r"^charts/supportx-[0-9A-Za-z.+-]+\.tgz$")
 REF_NAME = "org.opencontainers.image.ref.name"
 CONTAINERD_NAME = "io.containerd.image.name"
