@@ -151,6 +151,14 @@ def why(out: str) -> str:
     return f"{last} (exit {code[1]})" if code else last
 
 
+# What the operator does next, for the refusals that have one (lane A's trial 10).
+NEXT_STEP = {
+    "licence_not_active": ": import the licence first: supportx-install import-licence <file>",
+    "licence_no_technician_seats": ": the licence allows 0 technicians; ask Extravis for one"
+    " with at least 1",
+}
+
+
 def _answer_line(out: str) -> dict[str, Any] | None:
     """The command's one JSON line (the last line that parses as an object)."""
     for line in reversed(out.splitlines()):
@@ -233,12 +241,17 @@ def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:  # noqa: P
               "--admin-last-name", last, "--admin-email-stdin"]  # fmt: skip
     if args.reset_admin:
         module.append("--reset-admin")
+    state = st.read_state() or {}
+    if state.get("licence_mode") == "subscription":
+        # Recorded by `up` only after its rehearsal gate (the signed bundle's version): the CI
+        # rehearsal's tenant gets a plan; the worker refuses it on anything but a dev build.
+        module.append("--rehearsal-plan")
     # The address goes on stdin: a command line shows in `ps` and in the API server's audit log.
     code, out = _run_pod(run, module, stdin=email.encode())
     found = _answer_line(out)
     if code != 0 or found is None or "error" in found:
         reason = found.get("error") if found else why(out)
-        answer.add("first tenant", False, f"refused: {reason}")
+        answer.add("first tenant", False, f"refused: {reason}{NEXT_STEP.get(str(reason), '')}")
         return answer
     answer.add("tenant", True, f"{args.slug}: {found.get('tenant', 'ready')}")
     answer.add("admin", True, f"{found.get('admin', 'ready')}")

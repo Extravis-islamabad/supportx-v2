@@ -648,3 +648,32 @@ def test_a_failure_without_an_answer_shows_the_commands_own_last_line() -> None:
         == "ModuleNotFoundError: No module named 'workers.first_tenant'"
     )
     assert il.why("command terminated with exit code 137\n") == "(no output) (exit 137)"
+
+
+def test_a_licence_refusal_says_what_to_do() -> None:
+    refusal = '{"error": "licence_not_active"}\n'
+    run = Fake({"get deploy supportx-indexes": (0, json.dumps(INDEXES)),
+                "exec -i supportx-first-tenant": (1, refusal)})  # fmt: skip
+    answer = il.first_tenant(tenant_args(), run)
+    assert answer.steps[-1].detail == (
+        "refused: licence_not_active: import the licence first: "
+        "supportx-install import-licence <file>"
+    )
+
+
+def test_the_rehearsal_plan_is_asked_only_after_ups_gate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    state = tmp_path / "install.json"
+    monkeypatch.setattr(st, "STATE", state)
+    run = tenant_run({"tenant": "created", "admin": "created"})
+    il.first_tenant(tenant_args(), run)
+    assert "--rehearsal-plan" not in _exec(run)  # no state: never
+    st.write_state({"licence_mode": "licence_file"}, state)
+    run = tenant_run({"tenant": "created", "admin": "created"})
+    il.first_tenant(tenant_args(), run)
+    assert "--rehearsal-plan" not in _exec(run)
+    st.write_state({"licence_mode": "subscription"}, state)  # written by up after its gate
+    run = tenant_run({"tenant": "created", "admin": "created"})
+    il.first_tenant(tenant_args(), run)
+    assert "--rehearsal-plan" in _exec(run)

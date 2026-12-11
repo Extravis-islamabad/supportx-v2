@@ -719,6 +719,9 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
         return answer.refuse("bundle", "expected one charts/supportx-*.tgz")
     if args.licence_mode == "subscription" and not rehearsal_bundle(bundle):
         return answer.refuse("licence mode", "subscription is for the rehearsal bundle only")
+    if state.get("licence_mode") != args.licence_mode:
+        # first-tenant reads it: the rehearsal plan only after this gate (one gate, the bundle).
+        st.write_state({**state, "licence_mode": args.licence_mode})
     if args.licence_mode == "subscription":
         answer.add(
             "licence mode",
