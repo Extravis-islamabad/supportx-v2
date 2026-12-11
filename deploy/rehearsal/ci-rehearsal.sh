@@ -36,9 +36,11 @@ STATUS="$WORK/rehearsal-status"
 VERSION="0.0.0-rehearsal"
 TAG="${IMAGE_TAG:-rehearsal}"
 python() { uv run --project "$ROOT/backend" python "$@"; }
-# The customer runs the installer from the bundle's own folder (lane B: it carries every module).
-installer() { python3 "$BUNDLE/installer/supportx_install.py" "$@"; }
-as_root() { sudo -E env "PATH=$PATH" python3 "$BUNDLE/installer/supportx_install.py" "$@"; }
+# The customer runs the installer from the bundle's own folder (lane B: it carries every module),
+# through its wrapper, exactly as they would: run directly, Python wrote __pycache__ INTO the
+# bundle and verify refused it (trial 2, run 48824255973), a real customer bug the wrapper fixes.
+installer() { "$BUNDLE/installer/supportx-install" "$@"; }
+as_root() { sudo -E env "PATH=$PATH" "$BUNDLE/installer/supportx-install" "$@"; }
 
 # Whether supportx-install has this command (argparse lists them as {verify,init,...}).
 has() { installer --help 2>/dev/null | grep -qE "[{,]$1[,}]"; }
