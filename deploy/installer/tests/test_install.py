@@ -266,7 +266,16 @@ def test_up_never_waits_on_helm_and_ends_at_the_licence(
     answer = ic.up(args, host(), run)
     assert answer.ok, answer.steps
     (helm,) = [c for c in run.commands if "upgrade" in c and "supportx" in c]
-    assert "--wait" not in helm
+    # #869's order (lane A's trial 8): no ClamAV pod + --wait, so the hooks find the database;
+    # then ClamAV is started, never waited on.
+    assert "--wait" in helm
+    assert helm[helm.index("--set") + 1] == "clamav.replicas=0"
+    order = [" ".join(c) for c in run.commands]
+    helm_at = order.index(" ".join(helm))
+    scale_at = next(i for i, c in enumerate(order) if "scale statefulset/supportx-clamav" in c)
+    rollout_at = next(i for i, c in enumerate(order) if "rollout status" in c)
+    assert helm_at < scale_at < rollout_at
+    assert "--replicas=1" in order[scale_at]
     files_given = [Path(helm[i + 1]).name for i, a in enumerate(helm) if a == "-f"]
     assert files_given == ["values-single-node.yaml", "values-poc.yaml", "values-images.yaml",
                            "values-site.yaml"]  # fmt: skip

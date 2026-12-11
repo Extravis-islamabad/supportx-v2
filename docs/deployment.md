@@ -813,9 +813,13 @@ The order, as root on the server (Ubuntu 24.04; 8 vCPU, 32 GB, 200 GB free for `
      appear on a command line. `--backup-local` keeps backups on this server: they do not survive
      losing it (said in the output).
 3. `supportx-install up`: the prerequisite charts, then SupportX with `values-single-node.yaml`,
-   `values-poc.yaml`, the bundle's image digests and this site's values. No `helm --wait`: each
-   rollout is waited for in turn and a failure names it. ClamAV's state comes in one line. It ends
-   at the licence, printing the next commands.
+   `values-poc.yaml`, the bundle's image digests and this site's values, installed with ClamAV at
+   0 copies and `--wait` (so the post-install hooks find their database), then ClamAV started.
+   Each rollout is waited for in turn and a failure names it. ClamAV's state comes in one line. It
+   ends at the licence, printing the next commands.
+   **Install only with `supportx-install up`.** A `helm install` run by hand must use `--wait`:
+   without it the post-install hooks (sign-in addresses, licence activation) start before the
+   database is migrated and fail.
 4. `supportx-install activation-request --out activation-request.json`: send it to Extravis.
 5. `supportx-install import-licence licence.json`: the licence Extravis signed for this
    installation (also while read-only, D-212).
