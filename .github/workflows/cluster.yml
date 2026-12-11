@@ -420,6 +420,8 @@ jobs:
         run: bash deploy/rehearsal/ci-rehearsal.sh tenant
       - name: Smoke (helm test, ClamAV on online signatures)
         run: bash deploy/rehearsal/ci-rehearsal.sh smoke
+      - name: Browser smoke on the customer host (no trace, video or screenshot)
+        run: bash deploy/rehearsal/ci-rehearsal.sh journeys
       - name: The report (INCOMPLETE while any step is skipped)
         if: ${{ always() }}
         run: bash deploy/rehearsal/ci-rehearsal.sh finish

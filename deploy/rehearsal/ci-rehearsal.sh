@@ -16,6 +16,7 @@
 #                             rehearsal on the real release, with Haider signing
 #   ci-rehearsal.sh tenant    first-tenant; its one-time password masked before anything prints it
 #   ci-rehearsal.sh smoke     helm test, and ClamAV Ready on online signatures (scanning on)
+#   ci-rehearsal.sh journeys  the browser smoke on the customer host (needs first-tenant)
 #   ci-rehearsal.sh finish    shred the keys and print the report: any step skipped, failed or
 #                             pending ends it INCOMPLETE (a failed job), never green
 #
@@ -205,11 +206,23 @@ smoke() {
   else
     failed "clamav ready (online signatures)" "not Ready after 20 minutes"
   fi
-  if grep -q $'^ok\tfirst-tenant' "$STATUS"; then
-    record pending "browser journeys" "the Playwright smoke spec comes with first-tenant"
-  else
-    skipped "browser journeys" "need first-tenant (sign-in, incident, scanned upload, portal sign-out and sign-in)"
+}
+
+# The browser smoke on the customer host (frontend/e2e/tests/poc-rehearsal.spec.ts): the first
+# admin's sign-in with the one-time password and its change, an incident, a file scanned, sign-out
+# and sign-in again, and the portal's sign-in page. No trace, video or screenshot (the password).
+journeys() {
+  if ! grep -q $'^ok\tfirst-tenant' "$STATUS" 2>/dev/null; then
+    skipped "browser journeys" "need first-tenant (sign-in, incident, scanned upload, portal sign-in page)"
+    return 0
   fi
+  grep -q " $HOST$" /etc/hosts || echo "127.0.0.1 $HOST" | sudo tee -a /etc/hosts >/dev/null
+  (
+    cd "$ROOT/frontend"
+    pnpm --filter @supportx/e2e exec playwright install --with-deps chromium >/dev/null
+    SUPPORTX_CONSOLE_URL="https://$HOST" pnpm --filter @supportx/e2e exec playwright test \
+      tests/poc-rehearsal.spec.ts --reporter=line --retries=0
+  ) && record ok "browser journeys" || failed "browser journeys" "see the Playwright lines above"
 }
 
 finish() {
@@ -235,9 +248,10 @@ case "${1:-}" in
   licence) licence ;;
   tenant) tenant ;;
   smoke) smoke ;;
+  journeys) journeys ;;
   finish) finish ;;
   *)
-    echo "usage: $0 bundle|verify|install|licence|tenant|smoke|finish" >&2
+    echo "usage: $0 bundle|verify|install|licence|tenant|smoke|journeys|finish" >&2
     exit 2
     ;;
 esac
