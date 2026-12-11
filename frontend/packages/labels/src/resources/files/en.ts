@@ -23,7 +23,8 @@ export const en = {
   'file_warning.files_not_scanned': 'Some files were stored without a malware scan.',
   'file_warning.files_scan_failed': 'Some files could not be checked.',
   'file_warning.scanner_not_installed': 'No malware scanner is installed: files are not checked.',
-  'file_warning.scanner_unreachable': 'The malware scanner does not answer: new files wait.',
+  'file_warning.scanner_unreachable':
+    'The malware scanner does not answer: new files wait. On a new installation, its virus signatures are probably not loaded yet: run supportx-install signatures.',
   'file_warning.signatures_stale': 'The malware signatures are more than 7 days old.',
   'files.admin.blocked': 'Blocked file types',
   'files.admin.blocked_hint':

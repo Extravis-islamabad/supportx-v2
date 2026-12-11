@@ -11,7 +11,7 @@ type Kind = SlaLevel['kind'];
 type Recipient = NonNullable<SlaLevel['recipients']>[number];
 type Action = NonNullable<SlaLevel['actions']>[number];
 
-const KINDS: Kind[] = ['first_response', 'resolution'];
+const KINDS: Kind[] = ['first_response', 'resolution', 'update']; // REQ-SLA-006
 const MAX_LEVELS = 8; // per target (domain/escalation.py)
 const NOTE_MAX = 2000;
 const RELATIVES: Recipient['kind'][] = [

@@ -272,14 +272,37 @@ async def _may_see(  # noqa: PLR0913, PLR0917 - who asks, about whom, and where;
     )
 
 
+def _staff_public(kind: str, visibility: str, *, by_requester: bool) -> bool:
+    """A staff member's public reply or public note (REQ-SLA-006 AC2: restarts the cadence).
+
+    Never the requester's own words, and never a private note; the same "staff" rule as the
+    first response. Automated notes are private, so they never count.
+    """
+    public = kind == EntryKind.REPLY or visibility == Visibility.PUBLIC
+    return public and not by_requester
+
+
 async def _stamp_first_response(
-    session: AsyncSession, record: WorkItem, source: Source
+    session: AsyncSession,
+    record: WorkItem,
+    source: Source,
+    *,
+    first: bool = True,
+    update: bool = False,
 ) -> WorkItem:
-    """Set the first response time once (REQ-INC-065 AC3: later replies do not move it)."""
+    """Stamp the first response once (REQ-INC-065 AC3) and each public update (REQ-SLA-006).
+
+    One versioned save, so the SLA clock sees both in the same run: the first response meets
+    its target and the public update meets the cadence window and opens the next.
+    """
     audience = items.audience_of(record)
-    updated = await items.update_columns(
-        session, record, record.version, {"first_responded_at": items.now()}
-    )
+    now = items.now()
+    values: dict[str, Any] = {}
+    if first:
+        values["first_responded_at"] = now
+    if update:
+        values["last_public_update_at"] = now
+    updated = await items.update_columns(session, record, record.version, values)
     await record_changes(
         session,
         record_type=followers.RECORD_TYPE,
@@ -287,7 +310,7 @@ async def _stamp_first_response(
         version=updated.version,
         kind="updated",
         changes=[Change("first_responded_at", None, updated.first_responded_at.isoformat())]
-        if updated.first_responded_at
+        if first and updated.first_responded_at
         else [],
         source=source,
     )
@@ -299,7 +322,7 @@ async def _stamp_first_response(
             display_id=updated.display_id,
             status=updated.status,
             status_category=updated.status_category,
-            changed_fields=["first_responded_at"],
+            changed_fields=list(values),
             audience_before=audience,
         ),
         aggregate_id=updated.id,
@@ -410,8 +433,10 @@ async def add_entry(  # noqa: PLR0913, C901, PLR0912 - the composer's fields and
         changes=[Change("conversation_entry", None, _entry_code(kind, chosen))],
         source=source,
     )
-    if first:
-        record = await _stamp_first_response(session, record, source)
+    by_requester = subject.user_id in {record.requester_id, record.on_behalf_of_id}
+    update = _staff_public(kind, chosen, by_requester=by_requester)
+    if first or update:
+        record = await _stamp_first_response(session, record, source, first=first, update=update)
     for user_id in mentioned:
         await followers.follow(
             session, record, user_id, reason=FollowReason.MENTIONED, source=source
@@ -682,8 +707,14 @@ async def change_visibility(  # noqa: PLR0913 - the entry, its version and the c
         changes=[Change("note_visibility", before, visibility)],
         source=source,
     )
-    if first:
-        await _stamp_first_response(session, record, source)
+    # A note made public by staff is a public update too (REQ-SLA-006).
+    update = visibility == Visibility.PUBLIC and _staff_public(
+        EntryKind.NOTE,
+        visibility,
+        by_requester=entry.created_by in {record.requester_id, record.on_behalf_of_id},
+    )
+    if first or update:
+        await _stamp_first_response(session, record, source, first=first, update=update)
     await record_event(
         session,
         WorkItemConversationVisibilityChanged(

@@ -229,3 +229,95 @@ async def test_canceling_closes_the_open_approvals(world: World) -> None:
     canceled = await moved(world, a, waiting, "closure_canceled", reason_text="Not needed")
     assert canceled["status_category"] == "canceled"
     assert [r["state"] for r in await approvals(world, a, waiting)] == ["not_needed"]
+
+
+async def _all_level_waiting(world: World) -> dict[str, Any]:
+    """An "all" level naming tech_a and the release manager, opened with no manager yet."""
+    a = world.a
+    for person in (a.tech_a, a.tech_b):
+        await assign_system_role(world.db.admin_url, a.tenant, person, "release_manager")
+    await planning_levels(
+        world,
+        a,
+        [
+            {
+                "rule": "all",
+                "approvers": [{"user_id": str(a.tech_a)}, {"role": "release_manager"}],
+            }
+        ],
+    )
+    waiting = await to_waiting(world, a, await a_release(world, a))
+    assert {(r["approver_id"], r["route_reason"]) for r in await approvals(world, a, waiting)} == {
+        (str(a.tech_a), None),
+        (None, "no_holder"),
+    }
+    return waiting
+
+
+async def _name_manager(world: World, item: dict[str, Any], person: uuid.UUID) -> None:
+    fresh = await current(world, world.a, item)
+    named = await put_role(
+        world, world.a, item, "release_manager", users=[person], version=fresh["version"]
+    )
+    assert named.status_code == 200, named.text
+
+
+async def test_qa_p5_05_on_an_all_level_a_late_joiner_must_decide_too(world: World) -> None:
+    """QA P5-05/P5-08 (the coordinator's rule (1)): a role's holder named after the level
+    opened joins it as an ordinary row, so an "all" level passes only once they approve too.
+    The administrators' row, opened only because nobody held the role, is not needed then."""
+    a = world.a
+    waiting = await _all_level_waiting(world)
+    await _name_manager(world, waiting, a.tech_b)
+    rows = {r["approver_id"]: r for r in await approvals(world, a, waiting)}
+    assert rows[None]["state"] == "not_needed"  # the gap it stood for is filled
+    assert (await decide(world, a, waiting, rows[str(a.tech_a)], a.tech_a)).status_code == 200
+    assert (await current(world, a, waiting))["status"] == "planning_waiting_approval"
+    assert (await decide(world, a, waiting, rows[str(a.tech_b)], a.tech_b)).status_code == 200
+    assert (await current(world, a, waiting))["status"] != "planning_waiting_approval"
+
+
+async def test_qa_p5_05_someone_who_already_approved_is_not_asked_again(world: World) -> None:
+    """Lane B's review of #876: tech_a approved, then holds the role too; no second row."""
+    a = world.a
+    waiting = await _all_level_waiting(world)
+    first = next(r for r in await approvals(world, a, waiting) if r["approver_id"] == str(a.tech_a))
+    assert (await decide(world, a, waiting, first, a.tech_a)).status_code == 200
+    assert (await current(world, a, waiting))["status"] == "planning_waiting_approval"
+    await _name_manager(world, waiting, a.tech_a)
+    rows = await approvals(world, a, waiting)
+    assert [r["state"] for r in rows if r["approver_id"] == str(a.tech_a)] == ["approved"]
+    # The gap is filled by someone who already approved: the level passes with no more asks.
+    assert next(r for r in rows if r["approver_id"] is None)["state"] == "not_needed"
+    assert (await current(world, a, waiting))["status"] != "planning_waiting_approval"
+
+
+async def test_qa_p5_05_a_fallback_an_admin_decided_stands(world: World) -> None:
+    """The coordinator: only a PENDING fallback row is withdrawn when the role is filled. One an
+    administrator already approved stands and counts; nobody joins for that slot."""
+    a = world.a
+    waiting = await _all_level_waiting(world)
+    rows = {r["approver_id"]: r for r in await approvals(world, a, waiting)}
+    assert (await decide(world, a, waiting, rows[None], a.admin)).status_code == 200
+    await _name_manager(world, waiting, a.tech_b)
+    after = {r["approver_id"]: r for r in await approvals(world, a, waiting)}
+    assert after[None]["state"] == "approved"  # the decision stands, never rewritten
+    assert str(a.tech_b) not in after  # no joiner for the slot already decided
+    assert (await current(world, a, waiting))["status"] == "planning_waiting_approval"
+    assert (await decide(world, a, waiting, after[str(a.tech_a)], a.tech_a)).status_code == 200
+    assert (await current(world, a, waiting))["status"] != "planning_waiting_approval"
+
+
+async def test_qa_p5_05_a_withdrawn_fallback_is_audited(world: World) -> None:
+    """The coordinator: the fallback made not needed is audited, with the role change as why."""
+    a = world.a
+    waiting = await _all_level_waiting(world)
+    await _name_manager(world, waiting, a.tech_b)
+    found = await world.sql(
+        "SELECT details->>'source' AS source, client FROM audit_entries WHERE tenant_id = $1 "
+        "AND action = 'release.approval_fallback_not_needed' AND object_id::text = $2",
+        a.tenant,
+        waiting["id"],
+    )
+    # The request's own facts reached the service's audit (lane B): the console, not a worker.
+    assert [(r["source"], r["client"]) for r in found] == [("role_change", "console")]

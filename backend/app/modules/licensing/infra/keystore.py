@@ -10,11 +10,12 @@ group-readable and root-owned, so an owner-only mounted file can't be had):
   ServiceAccount may `get` it**, by `resourceNames`: API pods never hold the private key (they
   need only the public key, which is in the installation record).
 - **The seal Secret** (`<release>-licence-seal`): the keystore's copy of the signed last-seen
-  seal (§13.5; the database holds the other) and the platform audit chain's head at the last
-  licence entry (the anchor outside the database). The same worker ServiceAccount may `get` and
+  seal (§13.5; the database holds the other), the platform audit chain's head at the last
+  licence entry, and the accepted licence's order stamp (S2b-3): the anchors outside the
+  database. The same worker ServiceAccount may `get` and
   `patch` it, by `resourceNames`; no `list` or `watch` on either.
 
-`SecretStore` reads the key, reads the seal, and merge-patches the seal's two fields, nothing
+`SecretStore` reads the key, reads the seal, and merge-patches the seal's fields, nothing
 else. Nothing here is ever logged, returned by the API or shown: every failure is a stable code,
 never content. The client is the caller's, opened and closed per check.
 """
@@ -34,6 +35,7 @@ KEY_FIELD = "installation.key"
 KEY_LENGTH = 32
 SEAL_FIELD = "last_seen"
 HEAD_FIELD = "chain_head"
+STAMP_FIELD = "licence_stamp"  # the accepted licence's order stamp (S2b-3; lane C's anti-rollback)
 MAX_FIELD_BYTES = 512  # a seal or a chain head is short; anything larger is not ours
 
 ReadError = Literal[
@@ -51,10 +53,15 @@ class KeyRead:
 
 @dataclass(frozen=True)
 class Seal:
-    """The seal Secret's two fields (either may be absent on a fresh install)."""
+    """The seal Secret's fields (any may be absent on a fresh install).
+
+    `stamp` (S2b-3): the accepted licence's order stamp, outside the database, so a database
+    restore to an older licence is found (`licence_rolled_back`, lane C).
+    """
 
     last_seen: str | None
     chain_head: str | None
+    stamp: str | None = None
 
 
 @dataclass(frozen=True)
@@ -89,22 +96,30 @@ class SecretStore:
         return KeyRead(key, None) if len(key) == KEY_LENGTH else KeyRead(None, "bad_answer")
 
     async def read_seal(self) -> SealRead:
-        """The seal Secret's two fields."""
+        """The seal Secret's fields."""
         data, error = await self._get(self._seal)
         if data is None:
             return SealRead(None, error)
         try:
-            seal = Seal(_decode(data.get(SEAL_FIELD)), _decode(data.get(HEAD_FIELD)))
+            seal = Seal(
+                _decode(data.get(SEAL_FIELD)),
+                _decode(data.get(HEAD_FIELD)),
+                _decode(data.get(STAMP_FIELD)),
+            )
         except (binascii.Error, TypeError, ValueError, UnicodeDecodeError):
             return SealRead(None, "bad_answer")
         return SealRead(seal, None)
 
     async def write_seal(self, seal: Seal) -> ReadError | None:
-        """Merge-patch the seal's two fields (and only them); an error code, or None."""
+        """Merge-patch the seal's fields (None leaves one as it is); an error code, or None."""
         if self._seal is None:
             return "bad_name"
         data: dict[str, str] = {}
-        for field, value in ((SEAL_FIELD, seal.last_seen), (HEAD_FIELD, seal.chain_head)):
+        for field, value in (
+            (SEAL_FIELD, seal.last_seen),
+            (HEAD_FIELD, seal.chain_head),
+            (STAMP_FIELD, seal.stamp),
+        ):
             if value is None:
                 continue
             raw = value.encode()
