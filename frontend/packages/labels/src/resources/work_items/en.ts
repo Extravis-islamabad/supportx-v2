@@ -971,6 +971,10 @@ export const en = {
   'conversation.someone': 'Someone',
   'conversation.system_empty':
     'No system messages yet. Notifications sent about this incident will appear here once notifications are switched on.',
+  'conversation.system_empty_change':
+    'No system messages yet. Notifications sent about this change will appear here once notifications are switched on.',
+  'conversation.system_empty_request':
+    'No system messages yet. Notifications sent about this request will appear here once notifications are switched on.',
   'conversation.to': 'To',
   'conversation.truncated': 'Only the newest 500 entries are shown.',
   'conversation.typing.note': '{{name}} is writing a note…',

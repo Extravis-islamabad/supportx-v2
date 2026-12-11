@@ -973,6 +973,10 @@ export const ur: LabelResource = {
   'conversation.someone': 'کوئی',
   'conversation.system_empty':
     'ابھی کوئی سسٹم پیغام نہیں۔ اطلاعات چالو ہونے کے بعد اس واقعے کے بارے میں بھیجی گئی اطلاعات یہاں نظر آئیں گی۔',
+  'conversation.system_empty_change':
+    'ابھی کوئی سسٹم پیغام نہیں۔ اطلاعات چالو ہونے کے بعد اس تبدیلی کے بارے میں بھیجی گئی اطلاعات یہاں نظر آئیں گی۔',
+  'conversation.system_empty_request':
+    'ابھی کوئی سسٹم پیغام نہیں۔ اطلاعات چالو ہونے کے بعد اس درخواست کے بارے میں بھیجی گئی اطلاعات یہاں نظر آئیں گی۔',
   'conversation.to': 'بنام',
   'conversation.truncated': 'صرف تازہ ترین 500 اندراجات دکھائے گئے ہیں۔',
   'conversation.typing.note': '{{name}} نوٹ لکھ رہے ہیں…',

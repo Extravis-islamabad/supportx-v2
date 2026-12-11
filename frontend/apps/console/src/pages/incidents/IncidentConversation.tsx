@@ -313,7 +313,17 @@ function ConversationBody({
           )}
           {rows.map((row) => row.node)}
           {filter === 'system' && events.length === 0 && (
-            <EmptyText>{t('conversation.system_empty')}</EmptyText>
+            <EmptyText>
+              {t('conversation.system_empty', {
+                // The record's own word (QA P4-07): a request or change never says "incident".
+                context:
+                  base === 'service-requests'
+                    ? 'request'
+                    : base === 'changes'
+                      ? 'change'
+                      : undefined,
+              })}
+            </EmptyText>
           )}
           {filter !== 'system' && filter !== 'all' && shown.length === 0 && (
             <EmptyText>{t(`conversation.empty.${filter}`)}</EmptyText>
