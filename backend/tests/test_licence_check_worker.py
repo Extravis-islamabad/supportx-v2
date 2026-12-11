@@ -93,3 +93,28 @@ async def test_an_import_refusal_or_an_unreadable_file_is_a_code(
     assert json.loads(capsys.readouterr().out) == {"error": "licence_older"}
     assert await worker.import_file(None) == 1
     assert json.loads(capsys.readouterr().out) == {"error": "licence_unreadable"}
+
+
+async def test_until_activated_the_loop_checks_every_30_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rehearsal 12-12: the first check after activation writes the seal an import needs."""
+    sleeps: list[float] = []
+    outcomes = iter(["skipped", "active"])
+
+    async def check(*_: object, **__: object) -> str:
+        try:
+            return next(outcomes)
+        except StopIteration:
+            raise SystemExit(0) from None
+
+    async def record(seconds: float) -> None:
+        sleeps.append(seconds)
+
+    monkeypatch.setattr(worker, "run_licence_check", check)
+    monkeypatch.setattr(asyncio, "sleep", record)
+    with pytest.raises(SystemExit):
+        await worker.main(once=False)
+    from app.modules.licensing import LICENCE_CHECK_EVERY_SECONDS  # noqa: PLC0415
+
+    assert sleeps == [worker.UNTIL_ACTIVATED_SECONDS, LICENCE_CHECK_EVERY_SECONDS]

@@ -30,6 +30,7 @@ from app.modules.licensing import (
 from workers.runtime import start_ops, stop_ops
 
 log = get_logger("workers.licence_check")
+UNTIL_ACTIVATED_SECONDS = 30  # "skipped": not activated yet (or another runner held the lock)
 
 
 async def main(once: bool) -> int:  # noqa: FBT001 - the CLI's one flag
@@ -46,6 +47,7 @@ async def main(once: bool) -> int:  # noqa: FBT001 - the CLI's one flag
     ops = None if once else await start_ops(settings, ready=checked.is_set)
     try:
         while True:
+            outcome = "failed"
             try:
                 outcome = await run_licence_check(database, settings, now=datetime.now(UTC))
                 log.info("licence_check_done", outcome=outcome)
@@ -56,7 +58,11 @@ async def main(once: bool) -> int:  # noqa: FBT001 - the CLI's one flag
             if once:
                 return 0
             checked.set()
-            await asyncio.sleep(LICENCE_CHECK_EVERY_SECONDS)
+            # Until the installation is activated (the post-install hook), check again soon: the
+            # first check writes the last-seen seal a licence import needs (rehearsal 12-12:
+            # imported within the first 15 minutes, the licence was `clock_missing`, read-only).
+            waiting = outcome == "skipped"
+            await asyncio.sleep(UNTIL_ACTIVATED_SECONDS if waiting else LICENCE_CHECK_EVERY_SECONDS)
     finally:
         await database.dispose()
         await stop_ops(ops)
