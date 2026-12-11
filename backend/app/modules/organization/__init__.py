@@ -113,6 +113,7 @@ from app.modules.organization.service.structure import (
 from app.modules.organization.service.structure import seed_tenant_defaults as _seed_defaults
 from app.modules.organization.service.tenants import (
     ensure_tenant,
+    find_tenant,
     get_current_tenant,
     record_tenant_provisioned,
 )
@@ -230,6 +231,7 @@ __all__ = [
     "find_department",
     "find_group",
     "find_site",
+    "find_tenant",
     "get_branding",
     "get_current_tenant",
     "groups_serving_site",
