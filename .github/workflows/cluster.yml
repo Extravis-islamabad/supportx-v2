@@ -409,11 +409,11 @@ jobs:
       - name: Free disk space (unused preinstalled toolchains)
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - name: Build the bundle and sign it with a throwaway key (NOT an Extravis signature)
-        run: bash deploy/rehearsal/ci-rehearsal.sh bundle "$RUNNER_TEMP/bundle"
+        run: bash deploy/rehearsal/ci-rehearsal.sh bundle
       - name: supportx-install verify, with that key
-        run: bash deploy/rehearsal/ci-rehearsal.sh verify "$RUNNER_TEMP/bundle"
+        run: bash deploy/rehearsal/ci-rehearsal.sh verify
       - name: init → up (connected)
-        run: bash deploy/rehearsal/ci-rehearsal.sh install "$RUNNER_TEMP/bundle"
+        run: bash deploy/rehearsal/ci-rehearsal.sh install
       - name: Licence path (not in CI; the manual rehearsal)
         run: bash deploy/rehearsal/ci-rehearsal.sh licence
       - name: first-tenant (its one-time password masked first)
