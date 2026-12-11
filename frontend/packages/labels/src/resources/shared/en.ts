@@ -686,7 +686,7 @@ export const en = {
   'settings.keep_editing': 'Keep editing',
   'settings.keep_following': 'Keep following an incident after handing it over',
   'settings.keep_following_help':
-    'Ticked by default in the hand-over dialog; whoever hands over can untick it.',
+    'Ticked by default in the hand-over dialog, which appears when handing an incident over would take it out of your sight (to a group you are not in). Whoever hands over can untick it.',
   'settings.leave_body': 'Your changes on this page are not saved yet.',
   'settings.leave_ok': 'Leave',
   'settings.leave_stay': 'Stay',

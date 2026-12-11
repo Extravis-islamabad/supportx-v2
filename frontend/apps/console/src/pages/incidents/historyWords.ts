@@ -388,7 +388,13 @@ export function useHistoryWords(
     // A task's own field says which task (its title is the entry's `task` line).
     // Values that are not the reader's to see (a task's extra cost, lane B's #398 review):
     // only that the field changed, never "(empty)".
-    if (change.hidden) {
+    // Nothing changed: an item or checklist re-saved as it was read "from X to X" (QA P2-02).
+    if (change.old != null && JSON.stringify(change.old) === JSON.stringify(change.new)) {
+      return null;
+    }
+    // Recorded without its values (the major incident's reason and who declared it may be
+    // personal data, lane B): that it changed, never "(empty)" (QA P2-10).
+    if (change.hidden || (change.old == null && change.new == null)) {
       const named =
         change.field.startsWith('task.') && task !== undefined
           ? t('work_item.history.task_field', { field: fieldText(change.field), title: task })

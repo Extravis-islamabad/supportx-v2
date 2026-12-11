@@ -354,7 +354,8 @@ function ComposeButtons({
       <Tooltip title={why(note)}>
         <WriteButton
           disabled={disabled || note?.allowed !== true}
-          whyDisabled={t('why.no_note')}
+          // A note already open below is why, not a missing right (QA P2-15).
+          whyDisabled={disabled ? t('conversation.note_open') : t('why.no_note')}
           onClick={() => {
             onCompose({ kind: 'note' });
           }}

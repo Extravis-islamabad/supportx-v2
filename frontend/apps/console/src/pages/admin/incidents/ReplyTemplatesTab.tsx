@@ -207,7 +207,8 @@ export function ReplyTemplatesTab({ kind = 'reply' }: { kind?: ReplyTemplateKind
           <List
             loading={templates.isPending}
             dataSource={templates.data ?? []}
-            locale={{ emptyText: <EmptyText>{t('reply_templates.none')}</EmptyText> }}
+            // The resolution section says resolution templates (QA P2-13).
+            locale={{ emptyText: <EmptyText>{t(`reply_templates.none_${kind}`)}</EmptyText> }}
             data-testid="tpl-list"
             renderItem={(template) => (
               <List.Item

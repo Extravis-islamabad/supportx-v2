@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeIncident, fakeIncidentCatalogue } from '@supportx/api-client/testing';
 
 import { App } from '../../../App';
-import { consoleApi, listCalls } from '../../../test/api';
+import { consoleApi, fakeSession, listCalls } from '../../../test/api';
 import type { ReportWords } from '../../reports/names';
 import {
   builderFields,
@@ -223,6 +223,16 @@ describe('Incident list (WP-020d)', () => {
     );
   });
 
+  it('QA P2-08: with the delete right, the selection bar offers Move to trash', async () => {
+    api({ me: fakeSession({ roles: ['tenant_admin', 'technician'] }), routes: routes() });
+    render(<App />);
+    await screen.findByTestId('inc-row-INC-7');
+    const all = within(screen.getByTestId('inc-table')).getAllByRole('checkbox')[0];
+    if (all === undefined) throw new Error('no select-all checkbox');
+    fireEvent.click(all);
+    expect((await screen.findByTestId('inc-bulk-delete')).textContent).toContain('Move to trash');
+  });
+
   it('REQ-INC-119 as Haider changed it (2026-11-10): the selection bar replaces the toolbar only while rows are selected, then "all N"', async () => {
     const fake = api({
       routes: routes({
@@ -256,6 +266,8 @@ describe('Incident list (WP-020d)', () => {
     expect(screen.getByTestId('inc-selected').textContent).toBe('2 incidents selected');
     expect(screen.queryByTestId('inc-filterbar')).toBeNull(); // replaced, not stacked
     expect(screen.getByTestId('inc-filterbar-selection')).toBeDefined();
+    // QA P2-08: moving to the trash needs the delete right, which a technician has not.
+    expect(screen.queryByTestId('inc-bulk-delete')).toBeNull();
     fireEvent.click(screen.getByTestId('inc-select-all')); // AC1: every match, not the page
     expect(screen.getByTestId('inc-selected').textContent).toBe(
       'All 120 matching incidents are selected.',

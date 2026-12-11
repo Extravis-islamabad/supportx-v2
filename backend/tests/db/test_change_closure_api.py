@@ -539,13 +539,18 @@ async def test_req_chg_101_bulk_cancel_with_a_reason_and_bulk_delete(world: Worl
     assert removed["done_count"] == 1, removed
     shown = await world.call("GET", f"{CHG}/{gone['id']}", a, a.admin)
     assert shown.status_code == 404, shown.text
-    # Incidents cancel through their own life cycle, never this action.
+    # Incidents cancel through their own life cycle, never this action (moving to the trash is
+    # every type's since QA P2-08: tests/db/test_incident_bulk_trash.py).
     refused = await world.call(
         "POST",
         "/incidents/bulk",
         a,
         a.admin,
-        json={"action": "delete", "changes": {}, "record_ids": [str(uuid.uuid4())]},
+        json={
+            "action": "cancel",
+            "changes": {"reason_text": "x"},
+            "record_ids": [str(uuid.uuid4())],
+        },
         headers={"Idempotency-Key": str(uuid.uuid4()), **CONSOLE},
     )
     assert refused.status_code == 422, refused.text
