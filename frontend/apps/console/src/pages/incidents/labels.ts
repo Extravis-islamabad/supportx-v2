@@ -60,8 +60,9 @@ export function levelLabel(
   code: string | null,
   locale: string,
 ): string {
-  if (code === null) return '';
-  const value = catalogue?.levels.find((v) => v.code === code);
+  // Still loading: nothing yet, never "Unknown value" for a moment (QA P2-01).
+  if (code === null || catalogue === undefined) return '';
+  const value = catalogue.levels.find((v) => v.code === code);
   return value === undefined
     ? t('incidents.unknown_value')
     : listValueLabel(t, 'level', value, locale);
@@ -74,8 +75,8 @@ export function closureCodeLabel(
   code: string | null,
   locale: string,
 ): string {
-  if (code === null) return '';
-  const value = catalogue?.closure_codes.find((v) => v.code === code);
+  if (code === null || catalogue === undefined) return ''; // still loading (QA P2-01)
+  const value = catalogue.closure_codes.find((v) => v.code === code);
   return value === undefined
     ? t('incidents.unknown_value')
     : listValueLabel(t, 'closure_code', value, locale);
@@ -114,7 +115,8 @@ export function reasonValueLabel(
   locale: string,
   list?: string | null,
 ): string {
-  const reasons = catalogue?.reasons ?? [];
+  if (catalogue === undefined) return ''; // still loading (QA P2-01)
+  const reasons = catalogue.reasons;
   const reason =
     reasons.find((r) => r.code === code && (list == null || r.list === list)) ??
     reasons.find((r) => r.code === code);

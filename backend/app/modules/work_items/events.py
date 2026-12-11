@@ -316,6 +316,27 @@ class WorkItemWorkflowNotice(DomainEvent):
     body: dict[str, str]
 
 
+class WorkItemManualNotice(DomainEvent):
+    """A person tells chosen people about an incident by hand (REQ-NTF-025).
+
+    Sent from a problem or a change to the technicians of its linked incidents: one notice on
+    one of each person's own incidents, so the engine checks their access to that incident.
+    The same engine as every notice: access and preferences at send time, the delivery log.
+    """
+
+    event_type: ClassVar[str] = "work_items.manual.notice"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "work_item"
+
+    record_id: uuid.UUID
+    type: str
+    recipient_ids: list[
+        str
+    ]  # SupportX users only, chosen from the sender's sets (never an address)
+    subject: dict[str, str]
+    body: dict[str, str]  # plain text per language (sanitised when sent)
+
+
 class WorkItemReplyTemplatesChanged(DomainEvent):
     """A reply template was added, changed or removed (open composers reload the list)."""
 
@@ -882,6 +903,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     WorkItemAssigneeUnavailable,
     WorkItemCreated,
     WorkItemWorkflowNotice,
+    WorkItemManualNotice,
     SurveyDefinitionChanged,
     SurveySent,
     SurveyAnswered,

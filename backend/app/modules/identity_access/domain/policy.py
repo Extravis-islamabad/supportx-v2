@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 from app.core.authorization import Scope
 from app.modules.identity_access.domain import field_access as field_rules
@@ -298,8 +298,11 @@ class DropReason(StrEnum):
     COVERED = "covered"  # another unconditioned grant of the same permission already covers it
 
 
+T = TypeVar("T")
+
+
 @dataclass(frozen=True)
-class Explained[T]:
+class Explained(Generic[T]):
     """The compiled subject and, for each grant kept or dropped, where it came from.
 
     `T` tags where a raw grant came from (the service's origins); the subject is exactly the one
@@ -311,7 +314,7 @@ class Explained[T]:
     dropped: tuple[tuple[str, Grant, tuple[T, ...], DropReason, Grant | None], ...]
 
 
-def explain_subject[T](  # noqa: PLR0913 - keyword-only inputs of the compilation
+def explain_subject(  # noqa: PLR0913 - keyword-only inputs of the compilation
     *,
     tenant_id: uuid.UUID,
     user_id: uuid.UUID,
@@ -386,7 +389,7 @@ def explain_subject[T](  # noqa: PLR0913 - keyword-only inputs of the compilatio
     return Explained(subject=subject, kept=tuple(kept), dropped=tuple(dropped))
 
 
-def _add[T](listed: list[T], origin: T) -> None:
+def _add(listed: list[T], origin: T) -> None:
     if origin not in listed:
         listed.append(origin)
 

@@ -112,6 +112,7 @@ import { IncidentLinks, IncidentTasks, IncidentTime, IncidentWorklogs } from './
 import { AutoCloseNote } from './autoClose';
 import { IncidentAutomation, LoopWarning } from './IncidentAutomation';
 import { IncidentHistory } from './IncidentHistory';
+import { LinkToProblemDialog } from './LinkToProblem';
 import { RecordAllFiles } from './RecordAllFiles';
 import { RecordChecklists } from './RecordChecklists';
 import { RecordReminders } from './RecordReminders';
@@ -214,6 +215,7 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
   const [merging, setMerging] = useState(false); // WP-046b S2 (REQ-INC-088)
   const [converting, setConverting] = useState(false); // WP-046b S2 (REQ-INC-089)
   const [asking, setAsking] = useState(false); // WP-046b S1 (REQ-INC-083)
+  const [linkingProblem, setLinkingProblem] = useState(false); // QA P5-01
   const [typing, setTyping] = useState<Typing>({});
   const typingTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const me = useSession().data?.user.id ?? null;
@@ -515,6 +517,19 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
           allowed: true,
           testId: 'inc-op-create-problem',
           onClick: () => void navigate(`/problems/new?incident=${item.id}`),
+        }
+      : null,
+    // QA P5-01: link it to a problem that already exists ("the known problem"); the server
+    // checks both records' edit rights. Offered while it has no causing problem.
+    has('problem') && can('problems.edit') && !cause.data
+      ? {
+          key: 'link_problem',
+          label: t('incidents.link_problem.action'),
+          allowed: item.operations.find((o) => o.action === 'edit')?.allowed === true,
+          testId: 'inc-op-link-problem',
+          onClick: () => {
+            setLinkingProblem(true);
+          },
         }
       : null,
     // WP-046b S1 (REQ-INC-083): ask named people to approve, with the rule they decide by.
@@ -919,6 +934,14 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
           open={asking}
           onClose={() => {
             setAsking(false);
+          }}
+        />
+        <LinkToProblemDialog
+          incidentId={item.id}
+          displayId={item.display_id}
+          open={linkingProblem}
+          onClose={() => {
+            setLinkingProblem(false);
           }}
         />
         <PrintDialog

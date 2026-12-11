@@ -142,6 +142,8 @@ export function RequestTasks({ recordId, canEdit }: { recordId: string; canEdit:
                 </Space>
                 {open === task.id && (
                   <PlanTaskParts
+                    // A newer copy of the task starts the form from its saved values (QA P4-06).
+                    key={`${task.id}:${String(task.version)}`}
                     task={task}
                     base="service-requests"
                     recordId={recordId}

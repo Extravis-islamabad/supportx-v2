@@ -85,6 +85,20 @@ POPULAR_DAYS = 90  # "popular": helpful votes and record links of the last 90 da
 # --- settings and types (first use) ---------------------------------------------------------------
 
 
+async def not_own_unless_allowed(
+    session: AsyncSession, subject: Subject
+) -> list[ColumnElement[bool]]:
+    """Versions this subject may decide: never their own while self-approval is off.
+
+    D-120 (4). The approval inbox and its count used to list those too, with only "Send back"
+    possible (QA 12-09 P6-04); the article page already blocked approving them.
+    """
+    if (await settings_row(session)).self_approval:
+        return []
+    author = func.coalesce(KbArticleVersion.submitted_by, KbArticleVersion.created_by)
+    return [author != subject.user_id]
+
+
 async def settings_row(session: AsyncSession) -> KbSettings:
     """The tenant's knowledge settings, created with the defaults on first use."""
     found: KbSettings | None = await session.scalar(select(KbSettings))
@@ -780,6 +794,8 @@ async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
         if (not staff and view != "published") or (view == "trash" and not subject.holds(DELETE)):
             return []
         view_filters = _view_filters(view, subject, _today())
+        if view == "awaiting_approval":
+            view_filters += await not_own_unless_allowed(session, subject)
     statuses = {
         "my_drafts": [s.value for s in OPEN],
         "in_review": [VersionStatus.IN_REVIEW.value],
@@ -834,6 +850,17 @@ async def list_articles(  # noqa: PLR0913 - the list's filters, explicit
             statement = statement.where(found.predicate)
             ordering = [found.rank.desc(), *ordering]
     rows = (await session.execute(statement.order_by(*ordering).limit(limit * 2))).all()
+    return _rows_shown(rows, view=view, language=language, limit=limit)
+
+
+def _rows_shown(rows: Sequence[Any], *, view: str, language: str, limit: int) -> list[ArticleRow]:
+    """One row per article, in the preferred language when it has one.
+
+    The approval inbox lists each language version waiting: each is its own decision (QA 12-09
+    P6-04: an article's Arabic version in review was folded into its English one).
+    """
+    if view == "awaiting_approval":
+        return [ArticleRow(article, version) for article, version in rows][:limit]
     chosen: dict[uuid.UUID, ArticleRow] = {}
     for article, version in rows:
         current = chosen.get(article.id)

@@ -50,6 +50,7 @@ const CODED: Record<string, string> = {
   'task.priority': 'task_priority',
   first_response_sla_state: 'sla_target_state', // WP-025
   resolution_sla_state: 'sla_target_state',
+  update_sla_state: 'sla_target_state', // REQ-SLA-006
   risk: 'risk_level', // QA-2026-11-11 F-03: a change's risk, as on its header
   risk_chosen: 'risk_level',
 };
@@ -81,6 +82,8 @@ const TIMES = new Set([
   'task.due_at',
   'first_response_due_at', // WP-025
   'resolution_due_at',
+  'update_due_at', // REQ-SLA-006
+  'last_public_update_at',
 ]);
 // Rich text and references with no words of their own: "changed", never the HTML or an ID.
 // How much of a resolution's text history shows.
@@ -116,7 +119,7 @@ export type HistoryActors = 'all' | 'people' | 'automation';
 export function useHistoryWords(
   id: string,
   actors: HistoryActors = 'all',
-  base: 'incidents' | 'problems' | 'changes' = 'incidents',
+  base: 'incidents' | 'problems' | 'service-requests' | 'changes' = 'incidents',
   enabled = true,
 ) {
   const t = useLabel();
@@ -138,7 +141,11 @@ export function useHistoryWords(
   const templates = isProblem ? problemTemplates : incidentTemplates;
   const changeSettings = useStagedSettings('changes', base === 'changes' && enabled);
   // Removed fields too: their old values stay in the history (REQ-INC-014 AC4).
-  const customFields = useCustomFields(isProblem ? 'problem' : 'incident', true);
+  // A service request reads the incident lists (they share them) and its own custom fields.
+  const customFields = useCustomFields(
+    isProblem ? 'problem' : base === 'service-requests' ? 'service_request' : 'incident',
+    true,
+  );
   const customText = useCustomValueText();
   const customField = (name: string) =>
     name.startsWith('custom.')

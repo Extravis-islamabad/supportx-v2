@@ -9,7 +9,7 @@ keep it), and a correction is a new rate.
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 from enum import StrEnum
-from typing import Protocol
+from typing import Protocol, TypeVar
 
 
 class RateState(StrEnum):
@@ -35,7 +35,10 @@ def require_aware(at: datetime) -> None:
         raise ValueError(msg)
 
 
-def in_force[RateT: Dated](rates: Iterable[RateT], at: datetime) -> RateT | None:
+RateT = TypeVar("RateT", bound=Dated)
+
+
+def in_force(rates: Iterable[RateT], at: datetime) -> RateT | None:
     """The latest rate starting at or before `at` (None before the first one)."""
     require_aware(at)
     started = [r for r in rates if r.effective_from <= at]

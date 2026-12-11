@@ -200,3 +200,51 @@ def test_every_container_run_is_pinned_by_digest_or_our_own_build() -> None:
             own = '"$ref"' in line and "$REGISTRY/supportx-onprem-$image:unsigned-" in script
             assert '"$TRIVY_IMAGE"' in line or own, line
     assert runs >= 3
+
+
+def _stage() -> str:
+    """The offline bundles' staging script."""
+    return str(
+        next(
+            step["run"]
+            for _, step in _steps()
+            if step.get("name", "").startswith("Stage the offline bundles")
+        )
+    )
+
+
+def test_every_offline_input_is_checked_against_its_lock_before_it_is_staged() -> None:
+    """WP-014c S3: prerequisite charts and k3s files are refused unless they match the lock."""
+    script = _stage()
+    pulls, check_prereqs = script.index("helm pull"), script.index("check-prereqs")
+    k3s_download, verify_k3s = (
+        script.index('curl -fsSL --retry 3 -o "$RUNNER_TEMP/k3s'),
+        script.index("verify-k3s"),
+    )
+    staged = script.index("third_party_layout.py stage")
+    assert pulls < check_prereqs < staged
+    assert k3s_download < verify_k3s < staged
+    # Copied only after the checks, from where they were checked.
+    assert script.index('cp "$prereqs"/*.tgz') > check_prereqs
+    assert script.index('cp "$RUNNER_TEMP/k3s/$arch/"*') > verify_k3s
+    # No ClamAV signatures in the bundle: their terms don't clearly allow it (item 80).
+    assert "clamav" not in script.lower()
+
+
+def test_oras_is_installed_by_checksum() -> None:
+    """A build tool, but pinned like everything downloaded (the coordinator, WP-014c S3)."""
+    oras = next(
+        s for _, s in _steps() if str(s.get("uses", "")).startswith("oras-project/setup-oras@")
+    )
+    assert re.fullmatch(
+        r"https://github\.com/oras-project/oras/releases/download/v[\d.]+/\S+", oras["with"]["url"]
+    )
+    assert re.fullmatch(r"[0-9a-f]{64}", oras["with"]["checksum"])
+
+
+def test_the_sign_job_runs_on_amd64_as_its_oras_download_assumes() -> None:
+    """Lane C's #869 review: setup-oras fetches the linux_amd64 build; the job must match."""
+    sign = _load()["jobs"]["sign"]
+    assert sign["runs-on"] == "ubuntu-24.04"  # GitHub's standard runner: amd64
+    oras = next(s for s in sign["steps"] if str(s.get("uses", "")).startswith("oras-project/"))
+    assert "linux_amd64" in oras["with"]["url"]

@@ -11,7 +11,7 @@ type Kind = SlaLevel['kind'];
 type Recipient = NonNullable<SlaLevel['recipients']>[number];
 type Action = NonNullable<SlaLevel['actions']>[number];
 
-const KINDS: Kind[] = ['first_response', 'resolution'];
+const KINDS: Kind[] = ['first_response', 'resolution', 'update']; // REQ-SLA-006
 const MAX_LEVELS = 8; // per target (domain/escalation.py)
 const NOTE_MAX = 2000;
 const RELATIVES: Recipient['kind'][] = [
@@ -122,6 +122,8 @@ export function LevelsEditor({
                         disabled={disabled}
                         suffix={t('sla.levels.minutes')}
                         aria-label={t('sla.levels.offset')}
+                        // Wide enough for the number and its unit (QA P1-07: it was squashed).
+                        style={{ width: 220 }}
                         onChange={(value) => {
                           const amount = (value ?? 0) * 60;
                           change(index, { offset_seconds: before ? -amount : amount });

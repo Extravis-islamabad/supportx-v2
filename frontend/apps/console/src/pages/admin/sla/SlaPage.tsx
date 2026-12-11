@@ -51,6 +51,7 @@ import {
   ToneTag,
   useAccess,
   useFormProblem,
+  useDateTime,
   useLabel,
   useLicence,
 } from '@supportx/ui';
@@ -549,6 +550,7 @@ function CalendarEditor({
 /** Special hours for date ranges (Ramadan, a Friday prayer break), inside the calendar editor. */
 function SpecialHoursSection({ calendar }: { calendar: SlaCalendar }) {
   const t = useLabel();
+  const { formatDay } = useDateTime();
   const [editing, setEditing] = useState<SlaSpecialHours | 'new'>();
   return (
     <Form.Item label={t('sla.special.title')} extra={t('sla.special.explain')}>
@@ -571,10 +573,7 @@ function SpecialHoursSection({ calendar }: { calendar: SlaCalendar }) {
             <Flex vertical>
               <bdi>{item.name}</bdi>
               <Typography.Text type="secondary">
-                <bdi dir="ltr">
-                  {item.starts_on} – {item.ends_on}
-                </bdi>{' '}
-                ·{' '}
+                {formatDay(item.starts_on)} – {formatDay(item.ends_on)} ·{' '}
                 {item.week.length === 0
                   ? t('sla.week.closed')
                   : t('sla.calendar.hours_per_week', {
@@ -991,6 +990,7 @@ function HolidayListPanel({
   onDeleted: () => void;
 }) {
   const t = useLabel();
+  const { formatDay } = useDateTime();
   const { message } = App.useApp();
   const [year, setYear] = useState(new Date().getFullYear());
   const holidays = useSlaHolidays(list.id, year);
@@ -1045,7 +1045,22 @@ function HolidayListPanel({
                         setImportKey(crypto.randomUUID());
                         finished(result);
                       },
-                      onError: reportError,
+                      // A file that isn't a calendar says why, not "Some fields need your
+                      // attention." (there is no field to fix; QA P1-13).
+                      onError: (error: unknown) => {
+                        const reason =
+                          error instanceof ApiError && error.status === 422
+                            ? error.fieldErrors.find((f) => f.field.endsWith('file'))
+                            : undefined;
+                        if (reason === undefined) {
+                          reportError(error);
+                          return;
+                        }
+                        markHandled(error);
+                        void message.error(
+                          `${t(reason.message_key, reason.params ?? {})} ${t('sla.holidays.import_nothing')}`,
+                        );
+                      },
                     },
                   );
                   return false;
@@ -1150,12 +1165,13 @@ function HolidayListPanel({
           {
             key: 'starts',
             title: t('sla.holiday.field.starts_on'),
-            render: (_, row) => <bdi dir="ltr">{row.starts_on}</bdi>,
+            // A day as the app writes days, "25 Dec 2026" (QA P1-12), never the stored code.
+            render: (_, row) => formatDay(row.starts_on),
           },
           {
             key: 'ends',
             title: t('sla.holiday.field.ends_on'),
-            render: (_, row) => <bdi dir="ltr">{row.ends_on}</bdi>,
+            render: (_, row) => formatDay(row.ends_on),
           },
           {
             key: 'part',

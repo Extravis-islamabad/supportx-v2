@@ -47,7 +47,8 @@ function explained(over: Partial<AccessExplained> = {}): AccessExplained {
             kind: 'group_role',
             role_id: null,
             role_key: 'technician',
-            role_name: null,
+            // As the server sends a built-in role: its name is its key (QA P1-18).
+            role_name: 'technician',
             group_id: null,
             group_name: 'Service desk',
             idp_alias: null,
@@ -102,6 +103,14 @@ describe('a person: why they hold what they hold', () => {
     const section = await screen.findByTestId('access-explained-grants');
     within(section).getByRole('button').click(); // open the module
     expect(await screen.findByText('Service desk', { exact: false })).toBeTruthy();
+    // A built-in role by its label, never its key (QA P1-18); a custom role keeps its name.
+    const origins = screen
+      .getAllByTestId('access-origins')
+      .map((o) => o.textContent)
+      .join(' ');
+    expect(origins).toContain('Technician · Service desk');
+    expect(origins).not.toContain('technician');
+    expect(origins).toContain('Field crew');
     expect(screen.getByText('(only when they sign in through it)', { exact: false })).toBeTruthy();
     expect(screen.getByTestId('access-explained-dropped').textContent).toContain(
       'Already covered by their',
@@ -111,6 +120,26 @@ describe('a person: why they hold what they hold', () => {
     for (const code of ['incidents.view', 'group_role', 'sso_group', 'impact_details', 'azure']) {
       expect(container.textContent).not.toContain(code);
     }
+  });
+
+  it('a sign-in provider is named as its admin named it, never by its alias', async () => {
+    const base = explained();
+    person({
+      ...base,
+      grants: base.grants.map((g) => ({
+        ...g,
+        origins: g.origins.map((o) =>
+          o.idp_alias === null ? o : { ...o, idp_name: 'Contoso Entra ID' },
+        ),
+      })),
+    });
+    const { container } = shown(<PersonAccessExplained userId={PERSON} />);
+    const section = await screen.findByTestId('access-explained-grants');
+    within(section).getByRole('button').click();
+    expect(await screen.findByText('Sign-in: ', { exact: false })).toBeTruthy();
+    expect(container.textContent).toContain('Contoso Entra ID');
+    expect(container.textContent).not.toContain('Single sign-on');
+    expect(container.textContent).not.toContain('azure');
   });
 
   it('a tenant admin reads as every permission, not an empty list', async () => {

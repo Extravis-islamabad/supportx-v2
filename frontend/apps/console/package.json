@@ -2,6 +2,7 @@
   "name": "@supportx/console",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "description": "SupportX v2 technician console (architecture.md \u00a79.1).",
   "scripts": {

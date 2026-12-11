@@ -195,3 +195,33 @@ def test_rls_guard_sees_public_and_column_grants_on_restricted_tables(
 
     problems = asyncio.run(_inspect())
     assert any(expected in p for p in problems), problems
+
+
+def test_0238_downgrade_restores_0213s_append_byte_for_byte(
+    fresh_db: db_testing.ThrowawayDatabase,
+) -> None:
+    """0238 recreates platform_audit_append; its downgrade must give back 0213's exactly
+    (body, signature, owner and grants; the coordinator, 2026-12-10)."""
+
+    async def _function() -> tuple[str, str, str]:
+        conn = await asyncpg.connect(fresh_db.admin_url)
+        try:
+            row = await conn.fetchrow(
+                "SELECT pg_get_functiondef(p.oid) AS definition,"
+                " p.proowner::regrole::text AS owner,"
+                " COALESCE(p.proacl::text, '') AS acl"
+                " FROM pg_proc p WHERE p.proname = 'platform_audit_append'"
+            )
+        finally:
+            await conn.close()
+        assert row is not None
+        return row["definition"], row["owner"], row["acl"]
+
+    db_testing.migrate(fresh_db.migrator_url, "0240")
+    before = asyncio.run(_function())
+    db_testing.migrate(fresh_db.migrator_url, "0238")
+    after = asyncio.run(_function())
+    assert after[0] != before[0]  # the body goes through the internal writer
+    assert after[1:] == before[1:]  # same owner and grants: CREATE OR REPLACE kept them
+    db_testing.downgrade(fresh_db.migrator_url, "0240")
+    assert asyncio.run(_function()) == before
