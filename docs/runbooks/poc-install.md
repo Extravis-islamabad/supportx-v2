@@ -14,8 +14,10 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
 | Name and certificate | a DNS name for SupportX, and its TLS certificate (or accept our POC CA) |
 | Network | inbound 443 (and 80 for the redirect); outbound HTTPS during the install |
 | Backups | the customer's own S3 target or NAS, off this server (`init` refuses without one) |
-| Mail | an SMTP relay |
+| Mail | an SMTP relay is **optional** for the POC: without it everything works except notification e-mails (new tickets, approvals, replies) |
 | Paperwork | the signed POC agreement (no install before it), and the bundle's public key fingerprint from the release notes |
+| People | the Extravis signer (Haider) reachable during the install: the licence is signed on the day, in minutes |
+| Licence | nothing to prepare: the installation ID is produced on the day by `activation-request` |
 | From Extravis | the signed bundle folder, `supportx-install` and cosign, each with its sha256 from the release notes |
 
 ## The install
@@ -26,19 +28,34 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
    supportx-install verify --bundle /media/supportx-<version> --key /secure/supportx-release.pub
    ```
    Any `refused:` line stops the install. Don't continue on a bundle that fails.
-2. **Prepare the server:** `supportx-install init --bundle /media/supportx-<version>`. It runs
-   the pre-flight (CPU, memory, disk, kernel, ports, time), installs k3s at the pinned version,
-   imports our images from the bundle (hashed while copying), creates the secrets once (never
-   printed), sets up TLS and asks for the backup target.
-3. **Install SupportX:** `supportx-install up --bundle /media/supportx-<version>`. It installs the
-   database operator and the chart, waits for each part by name, creates the first tenant and its
-   admin, and registers the sign-in addresses for the customer's host. Its last line says ClamAV is
-   waiting for its virus signatures: connected, it fetches them itself within minutes.
-4. **Licence:** `supportx-install activate init`, then `supportx-install activate request`, and
-   send the request file to Extravis. When the signed POC licence comes back:
+2. **Prepare the server:**
+   ```sh
+   supportx-install init --bundle /media/supportx-<version> --host <dns name> \
+     --tls-cert <cert.pem> --tls-key <key.pem> \
+     --backup-destination s3://<bucket>/supportx --backup-endpoint <url> --backup-keys-file <file>
+   ```
+   (`--self-signed` instead of the two TLS files for our POC CA.) It runs the pre-flight (CPU,
+   memory, disk, kernel, ports, time), installs k3s at the pinned version, imports our images from
+   the bundle (hashed while copying), creates the secrets once (never printed) and sets up TLS and
+   the backup target.
+3. **Install SupportX:** `supportx-install up`. It installs the database operator and the chart,
+   waits for each part by name, and **ends at "waiting for licence"** with the next commands. It
+   doesn't create a tenant yet. ClamAV fetches its virus signatures itself (connected), within
+   minutes.
+4. **Licence:** `supportx-install activation-request --out request.json` and send the file to the
+   Extravis signer, who returns the signed POC licence in minutes. Then
    `supportx-install import-licence <file>`. The licence is time-limited and becomes read-only at
    its end date.
-5. **Smoke test, on the customer's host name:**
+5. **First tenant and admin:**
+   ```sh
+   supportx-install first-tenant --name "<customer>" --slug <short-name> \
+     --admin-email <admin's e-mail> --org-domain <their domain>
+   ```
+   It creates the tenant, its admin and the starter catalog, and registers the sign-in addresses
+   for the customer's host. **The admin's one-time password is shown once, on this terminal
+   only.** Hand it over in person or by phone, never by e-mail or chat. It must be changed at the
+   first sign-in.
+6. **Smoke test, on the customer's host name:**
    - sign in to the console as the first admin;
    - raise an incident;
    - attach a file and check it's scanned (not left "scanning");
@@ -67,9 +84,10 @@ These are acceptable for a POC with no production data.
   ```
   It holds logs and versions, redacted, and never secrets or Keycloak's logs
   ([deployment.md](../deployment.md), "Asking Extravis for help").
-- **The licence shows read-only** (rebuilt cluster, or past its end date): sign-in, the admin's
-  licence upload and the audit log still work. Ask Extravis for a re-issued licence and import it;
-  no restart is needed.
+- **The licence shows read-only** (rebuilt cluster, or past its end date): sign-in and the audit
+  log still work. Ask Extravis for a re-issued licence and import it with
+  `supportx-install import-licence <file>`; no restart is needed. (This POC has no licence upload
+  screen.)
 - **Never** run `helm upgrade --force` or `kubectl replace` on the licence key Secret, and never
   change Temporal's shard count after the first install ([deployment.md](../deployment.md),
   "Temporal's shard count is set once").
