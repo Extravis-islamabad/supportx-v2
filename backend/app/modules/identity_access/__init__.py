@@ -186,7 +186,11 @@ from app.modules.identity_access.service.field_access import (
     register_rule_listener,
     restricted_fields,
 )
-from app.modules.identity_access.service.first_admin import FirstAdmin, bootstrap_first_admin
+from app.modules.identity_access.service.first_admin import (
+    FirstAdmin,
+    bootstrap_first_admin,
+    set_first_admin_password,
+)
 from app.modules.identity_access.service.group_mappings import (
     create_mapping as create_group_mapping,
 )
@@ -920,6 +924,7 @@ __all__ = [
     "service_account_ids",
     "service_identity",
     "service_roles_out",
+    "set_first_admin_password",
     "set_service_identity_active",
     "sign_in_address_job_health",
     "subject_for",

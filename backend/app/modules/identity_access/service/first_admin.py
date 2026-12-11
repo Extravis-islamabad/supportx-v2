@@ -21,6 +21,7 @@ an account that already has a password keeps it unless `reset` (the `--reset-adm
 email address (structured logs carry IDs only; the audit entry's details hold none).
 """
 
+import dataclasses
 import secrets
 import string
 import uuid
@@ -42,7 +43,7 @@ from app.modules.identity_access.infra.keycloak_admin import (
 )
 from app.modules.identity_access.infra.models import User
 from app.modules.identity_access.service.people import create_person
-from app.modules.identity_access.service.roles import grant_system_role
+from app.modules.identity_access.service.roles import _tenant_admin_holders, grant_system_role
 from app.modules.organization import get_current_tenant
 
 log = get_logger(__name__)
@@ -61,6 +62,8 @@ class OrganizationMaker(IdentityAdmin, Protocol):
         self, *, name: str, slug: str, tenant_id: str, domain: str
     ) -> Organization: ...
 
+    async def external_links(self, user_id: str) -> list[str]: ...  # noqa: D102 - see KeycloakAdmin
+
 
 @dataclass(frozen=True)
 class FirstAdmin:
@@ -70,6 +73,12 @@ class FirstAdmin:
     admin: Outcome
     user_id: uuid.UUID
     password: str | None
+    account: str = ""
+    # A one-time password is due (a new account, one never given one, or --reset-admin); set by
+    # `set_first_admin_password` AFTER this step commits, so the person holds the account by ID
+    # first and a failure in between never strands a password nobody saw (lane A's re-read).
+    password_due: bool = False
+    reset: bool = False
 
 
 async def _ours(
@@ -78,14 +87,16 @@ async def _ours(
     """Whether an existing Keycloak account may be the first admin's: never another's.
 
     Yes when this tenant's person already holds it by ID (a re-run, or the admin signed in), or
-    when it belongs to this tenant's organization alone and never had a password (an earlier
-    run made it and stopped before its record). Anything else is someone else's account.
+    when it is an orphan an earlier run made and left before its record: a member of THIS
+    tenant's organization only, with no credential of any type and no identity provider or
+    directory link. An account in no organization is never taken (an SSO, federated or
+    admin-made user looks exactly like that; the coordinator).
     """
     if person is not None and person.external_subject == found.id:
         return True
-    if found.has_password:
+    if found.has_password or await admin.member_tenants(found.id) != [tenant]:
         return False
-    return await admin.member_tenants(found.id) == [tenant]
+    return not await admin.credentials(found.id) and not await admin.external_links(found.id)
 
 
 def one_time_password() -> str:
@@ -118,6 +129,12 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
     )
     if person is not None and person.user_type != UserType.TECHNICIAN.value:
         raise Conflict(code="admin_not_a_technician")  # never tenant_admin to a requester
+    if person is not None and person.status != "active":
+        raise Conflict(code="admin_inactive")  # never tenant_admin to a deactivated person
+    holders = await _tenant_admin_holders(session)
+    if holders - ({person.id} if person is not None else set()):
+        # The FIRST admin only: a re-run with another address never adds a second one quietly.
+        raise Conflict(code="tenant_has_an_admin")
     found = await admin.find_user(email)
     if found is not None and not await _ours(admin, found, person, str(tenant.id)):
         raise Conflict(code="admin_email_in_use")  # another tenant's (or anyone's) account
@@ -152,23 +169,9 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
             object_id=person.id, actor=(AuditActorType.SYSTEM, None),
             details={"role": TENANT_ADMIN, "first_admin": True},
         )  # fmt: skip
-    password: str | None = None
-    outcome: Outcome = "unchanged"
-    if found is None or not found.has_password or reset:
-        password = one_time_password()
-        # temporary: Keycloak asks for a new one at the first sign-in; the action too, explicitly.
-        await admin.set_password(account, password, temporary=True)
-        await admin.require_actions(account, [SET_PASSWORD])
-        outcome = "reset" if found is not None and found.has_password else "created"
-        if outcome == "reset":
-            await admin.logout_user(account)  # a new password ends the old sessions too
-            await record(
-                session, action_code="user.password_reset_forced", facts=FACTS,
-                object_type="user", object_id=person.id, actor=(AuditActorType.SYSTEM, None),
-                details={"first_admin": True, "by": "installer", "sessions_ended": True},
-            )  # fmt: skip
-    elif made_person:
-        outcome = "created"
+    due = found is None or not found.has_password or reset
+    is_reset = due and found is not None and found.has_password
+    outcome: Outcome = ("reset" if is_reset else "created") if due or made_person else "unchanged"
     log.info(
         "first_admin_done",
         tenant_id=str(tenant.id),
@@ -180,5 +183,31 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
         organization="unchanged" if existed else "created",
         admin=outcome,
         user_id=person.id,
-        password=password,
+        password=None,
+        account=account,
+        password_due=due,
+        reset=is_reset,
     )
+
+
+async def set_first_admin_password(
+    session: AsyncSession, admin: OrganizationMaker, done: FirstAdmin
+) -> FirstAdmin:
+    """The one-time password, once the admin's record is committed (the caller's second step).
+
+    Temporary (Keycloak asks for a new one at the first sign-in) and UPDATE_PASSWORD explicitly.
+    On --reset-admin the account's sessions end too, audited. Returns `done` with the password.
+    """
+    if not done.password_due:
+        return done
+    password = one_time_password()
+    await admin.set_password(done.account, password, temporary=True)
+    await admin.require_actions(done.account, [SET_PASSWORD])
+    if done.reset:
+        await admin.logout_user(done.account)  # a new password ends the old sessions too
+        await record(
+            session, action_code="user.password_reset_forced", facts=FACTS, object_type="user",
+            object_id=done.user_id, actor=(AuditActorType.SYSTEM, None),
+            details={"first_admin": True, "by": "installer", "sessions_ended": True},
+        )  # fmt: skip
+    return dataclasses.replace(done, password=password)
