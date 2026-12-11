@@ -445,6 +445,12 @@ jobs:
           # licence, mode and rehearsal fields (never the whole file).
           sudo jq -c 'keys' /etc/supportx/install.json 2>/dev/null || true
           sudo jq -c 'with_entries(select(.key | test("licen|mode|rehearsal"; "i")))' /etc/supportx/install.json 2>/dev/null || true
+          # Which routes the customer host answers, and who answers (trial 18: /api/v1/auth/me was a
+          # bare 404): status codes and the Server header only.
+          for path in / /portal/ /api/v1/health /api/v1/auth/me "/api/v1/auth/login?app=console" /auth/realms/supportx/.well-known/openid-configuration /realms/supportx/.well-known/openid-configuration; do
+            echo "route $path: $(curl -sk -o /dev/null -D - --max-time 10 "https://supportx.localhost$path" 2>/dev/null | grep -iE '^(HTTP/|server:)' | tr -d '\r' | tr '\n' ' ')"
+          done
+          kubectl -n supportx get httproute,ingress -o wide 2>/dev/null || true
           # The app's entitlement provider and profile (lane B, trial 12): two names, no secrets.
           echo "provider/profile: $(kubectl -n supportx get cm supportx-env -o jsonpath='{.data.SUPPORTX_ENTITLEMENT_PROVIDER} {.data.SUPPORTX_PROFILE}' 2>/dev/null)" || true
           kubectl -n supportx get deploy supportx-temporal -o jsonpath='{.spec.template.spec.containers[0].resources}{"\n"}' || true
