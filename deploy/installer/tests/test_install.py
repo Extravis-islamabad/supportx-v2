@@ -822,3 +822,22 @@ def test_up_fails_naming_the_route_when_the_api_is_not_reached(
         assert "https://sx.bank.example/api/v1/" in answer.steps[-1].detail
     probe = next(c for c in run.commands if c[0] == "curl")
     assert "sx.bank.example:443:127.0.0.1" in probe  # from this server, whatever DNS says
+
+
+def test_third_party_images_come_from_the_bundle_online_too(tmp_path: Path) -> None:
+    """Trial 18: Docker Hub needed three tries. Both sets are imported, hashed, on any mode."""
+    third = {
+        "images/third-party/oci/index.json": json.dumps(
+            {"schemaVersion": 2, "manifests": []}
+        ).encode(),
+        "images/third-party/oci/oci-layout": b'{"imageLayoutVersion": "1.0.0"}',
+    }
+    found = bundle(tmp_path, {**our_layout(), **third})
+    run = Fake()
+    answer = st.Answer("init")
+    assert ic._import_images(answer, found, "amd64", run, tmp_path)
+    imports = [c for c in run.commands if c[:2] == ["k3s", "ctr"]]
+    assert len(imports) == 2
+    assert "--platform" not in imports[0]  # ours: one platform already
+    assert imports[1][imports[1].index("--platform") + 1] == "linux/amd64"
+    assert [s.name for s in answer.steps] == ["our images", "third-party images"]

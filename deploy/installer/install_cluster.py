@@ -23,9 +23,9 @@ and `helm --wait` (so the post-install hooks find their database; #869's order),
 started; each rollout is waited for in turn and a failure names it; ClamAV's state in one line;
 the next commands (the licence, then the first tenant).
 
-`--mode online|offline` is the one switch for the network (never a branch in the app): online
-lets k3s pull third-party images by their pinned digests and ClamAV fetch its own signatures;
-offline imports them from the bundle and ends by asking for `supportx-install signatures`.
+`--mode online|offline` is the one switch for the network (never a branch in the app). Images
+and k3s always come from the bundle; online lets ClamAV fetch its own signatures, offline ends by
+asking for `supportx-install signatures`.
 """
 
 from __future__ import annotations  # runs on the host's python3, 3.9 too (lane B's rehearsal)
@@ -439,14 +439,18 @@ def image_archive(bundle: Bundle, folder: str, dest: Path, names: dict[str, str]
         archive.addfile(info, io.BytesIO(body))
 
 
-def _import_images(  # noqa: PLR0913 - the bundle, the host and where to work
-    answer: st.Answer, bundle: Bundle, arch: str, run: st.Run, work: Path, *, offline: bool
-) -> bool:
+def _import_images(answer: st.Answer, bundle: Bundle, arch: str, run: st.Run, work: Path) -> bool:
+    """Our images and every third-party image, from the bundle, online or not.
+
+    The third-party ones are in the bundle by the lock's digests anyway (WP-014c S3), and named
+    by their pinned digest references: importing them makes an online install independent of
+    the public registries' rate limits too (lane A's trial 18: Docker Hub needed three tries).
+    Every file is hashed against the signed manifest as it goes in, as for our own.
+    """
     sets: list[tuple[str, str, dict[str, str] | None]] = [
-        ("our images", "images/oci", our_image_names(bundle))
+        ("our images", "images/oci", our_image_names(bundle)),
+        ("third-party images", "images/third-party/oci", None),
     ]
-    if offline:
-        sets.append(("third-party images", "images/third-party/oci", None))
     for label, folder, names in sets:
         archive = work / f"{folder.replace('/', '-')}.tar"
         try:
@@ -620,7 +624,7 @@ def init(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noq
             _install_helm(answer, arch, run, work)
             and _traefik_config(answer, bundle)
             and _install_k3s(answer, bundle, arch, run, work)
-            and _import_images(answer, bundle, arch, run, work, offline=False)
+            and _import_images(answer, bundle, arch, run, work)
         )
         if not done:
             return answer
