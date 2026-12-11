@@ -693,7 +693,8 @@ export const ar: LabelResource = {
   'settings.incidents_title': 'إعدادات الحوادث',
   'settings.keep_editing': 'متابعة التحرير',
   'settings.keep_following': 'متابعة الحادث بعد تسليمه',
-  'settings.keep_following_help': 'محدد افتراضيًا في نافذة التسليم؛ ويمكن لمن يسلّم إلغاء تحديده.',
+  'settings.keep_following_help':
+    'محدد افتراضياً في نافذة التسليم، التي تظهر عندما يُخرج التسليم الحادثة من نطاق رؤيتك (إلى مجموعة لست عضواً فيها). يمكن لمن يسلّم إلغاء التحديد.',
   'settings.leave_body': 'تغييراتك في هذه الصفحة لم تُحفظ بعد.',
   'settings.leave_ok': 'غادر',
   'settings.leave_stay': 'ابقَ',

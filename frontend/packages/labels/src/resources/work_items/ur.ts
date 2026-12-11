@@ -967,6 +967,7 @@ export const ur: LabelResource = {
   'conversation.not_sent': 'نہیں بھیجا گیا: {{reason}}',
   'conversation.not_sent_detail':
     'جواب یہاں محفوظ ہے، لیکن کسی تک نہیں پہنچا۔ ای میل چینل ترتیب دینے کے بعد اسے بھیجا جا سکتا ہے۔',
+  'conversation.note_open': 'ایک نوٹ پہلے ہی نیچے کھلا ہے۔',
   'conversation.note_placeholder': 'نوٹ لکھیں۔ کسی کا ذکر کرنے کے لیے @ لکھیں۔',
   'conversation.outgoing_mail_not_set_up':
     'باہر جانے والی ای میل ابھی ترتیب نہیں دی گئی: یہ جواب یہاں محفوظ ہوگا اور اس وقت تک «نہیں بھیجا گیا» دکھائے گا۔',
@@ -1172,6 +1173,8 @@ export const ur: LabelResource = {
     'ہر واقعہ آپ کی طرف سے اپنے قواعد کے مطابق تبدیل ہوتا ہے۔ جو تبدیل نہ ہو سکے وہ وجہ کے ساتھ چھوڑ کر درج کیا جاتا ہے۔',
   'incidents.bulk.cancel': 'منسوخ کریں',
   'incidents.bulk.clear': 'انتخاب صاف کریں',
+  'incidents.bulk.delete_hint':
+    'انہیں ردی سے بحال کیا جا سکتا ہے۔ ہر واقعہ الگ جانچا جاتا ہے؛ جنہیں آپ حذف نہیں کر سکتے وہ چھوڑ دیے جاتے ہیں اور ان کا نام بتایا جاتا ہے۔',
   'incidents.bulk.details': 'تفصیل',
   'incidents.bulk.edit_hint':
     'تبدیل کرنے کے لیے فیلڈز پر نشان لگائیں۔ بغیر نشان والی فیلڈز کسی واقعے میں تبدیل نہیں ہوں گی۔',
@@ -1214,6 +1217,8 @@ export const ur: LabelResource = {
   'incidents.bulk.title.assign_other': '{{count}} واقعات تفویض کریں',
   'incidents.bulk.title.close_one': '1 واقعہ بند کریں',
   'incidents.bulk.title.close_other': '{{count}} واقعات بند کریں',
+  'incidents.bulk.title.delete_one': '1 واقعہ ردی میں منتقل کریں',
+  'incidents.bulk.title.delete_other': '{{count}} واقعات ردی میں منتقل کریں',
   'incidents.bulk.title.edit_one': '1 واقعے میں ترمیم',
   'incidents.bulk.title.edit_other': '{{count}} واقعات میں ترمیم',
   'incidents.bulk.title.resolve_one': '1 واقعہ حل کریں',
@@ -2584,7 +2589,8 @@ export const ur: LabelResource = {
     'اسے ہر اس زبان میں لکھیں جو آپ کے درخواست گزار استعمال کرتے ہیں: درخواست گزار کی زبان پہلے پیش کی جاتی ہے۔',
   'reply_templates.name': 'نام',
   'reply_templates.new': 'نیا سانچہ',
-  'reply_templates.none': 'ابھی کوئی جواب کا سانچہ نہیں۔',
+  'reply_templates.none_reply': 'ابھی جواب کے سانچے نہیں ہیں۔',
+  'reply_templates.none_resolution': 'ابھی حل کے سانچے نہیں ہیں۔',
   'reply_templates.remove': 'ہٹائیں',
   'reply_templates.remove_explained':
     'یہ کمپوزر سے ہٹ جائے گا۔ پہلے بھیجے گئے جوابات اپنا متن رکھیں گے۔',
