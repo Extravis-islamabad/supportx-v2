@@ -794,6 +794,41 @@ Building and signing release bundles, and the `init`, `up` and `upgrade` steps, 
 next WP-014c slices. cosign 3.0 or later is needed (`make installer-test` runs the checks
 locally).
 
+## Install on one server (POC): `init`, `up`, the licence, the first tenant
+
+The order, as root on the server (Ubuntu 24.04; 8 vCPU, 32 GB, 200 GB free for `/var/lib/rancher`):
+
+1. `supportx-install verify --bundle DIR --key cosign.pub`: the bundle is the one Extravis signed.
+2. `supportx-install init --bundle DIR --key cosign.pub --host supportx.bank.example
+   (--tls-cert F --tls-key F | --self-signed)
+   (--backup-destination s3://bucket/path --backup-endpoint https://… --backup-keys-file F | --backup-local)`.
+   - Pre-flight first (CPU, memory, disk, kernel 5.15+, ports 80/443/6443, the clock synchronised):
+     a failure changes nothing and every reason is shown (exit 2).
+   - helm at the pinned version (downloaded, its SHA-256 checked), k3s from the bundle, our three
+     images imported into k3s under the names the chart pins (no registry, no token on the
+     server), the Secrets (created once, never shown), the TLS Secret and the backup keys.
+   - Every bundle file it uses is hashed as it is read: a file changed after `verify` is refused.
+   - `--self-signed` makes a POC CA in `/etc/supportx/tls/ca.crt`: browsers must trust it.
+   - The backup keys file holds `ACCESS_KEY_ID=…` and `ACCESS_SECRET_KEY=…` lines; the keys never
+     appear on a command line. `--backup-local` keeps backups on this server: they do not survive
+     losing it (said in the output).
+3. `supportx-install up`: the prerequisite charts, then SupportX with `values-single-node.yaml`,
+   `values-poc.yaml`, the bundle's image digests and this site's values. No `helm --wait`: each
+   rollout is waited for in turn and a failure names it. ClamAV's state comes in one line. It ends
+   at the licence, printing the next commands.
+4. `supportx-install activation-request --out activation-request.json`: send it to Extravis.
+5. `supportx-install import-licence licence.json`: the licence Extravis signed for this
+   installation (also while read-only, D-212).
+6. `supportx-install first-tenant --name … --slug … --admin-email … --org-domain …`: the first
+   organisation and its administrator. The one-time password is printed once, on this terminal
+   only (`--json`: field `one_time_password`); it must be changed at first sign-in. A re-run
+   changes nothing; `--reset-admin` makes a new password (audited).
+
+Every command: exit 0 done, 1 a step failed (named), 2 refused before any change; `--json` prints
+one object `{command, ok, refused, steps: [{name, ok, detail}], next}`. `--mode offline` (the
+air-gapped install) comes after the POC. `up --licence-mode subscription` is for CI and dev
+images only: a release image always reads its licence file (`LICENCE_FILE_REQUIRED`).
+
 ## Offline bundle: what it carries (WP-014c S3)
 
 An offline install needs no network at all. Besides our three signed images, the chart and the
