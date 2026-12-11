@@ -27,6 +27,7 @@ from app.modules.licensing import (
     import_licence,
     run_licence_check,
 )
+from workers.runtime import start_ops, stop_ops
 
 log = get_logger("workers.licence_check")
 
@@ -39,6 +40,10 @@ async def main(once: bool) -> int:  # noqa: FBT001 - the CLI's one flag
     if database is None:
         log.error("licence_check_no_database")
         return 1
+    # The Deployment's probes (S2b-4): /healthz while the loop runs, /readyz after the first check
+    # was tried, a failed one too (a failed check changes nothing; it is no reason to restart).
+    checked = asyncio.Event()
+    ops = None if once else await start_ops(settings, ready=checked.is_set)
     try:
         while True:
             try:
@@ -50,9 +55,11 @@ async def main(once: bool) -> int:  # noqa: FBT001 - the CLI's one flag
                     return 1
             if once:
                 return 0
+            checked.set()
             await asyncio.sleep(LICENCE_CHECK_EVERY_SECONDS)
     finally:
         await database.dispose()
+        await stop_ops(ops)
 
 
 async def import_file(raw: bytes | None) -> int:

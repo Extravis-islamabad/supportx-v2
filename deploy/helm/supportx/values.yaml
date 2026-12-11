@@ -93,6 +93,19 @@ app:
   # Dev only: create the two demo tenants that match the dev realm (tooling/seed_dev.py).
   seedDevData: false
 
+# --- the on-prem licence (WP-013 S2b-4; only with app.entitlementProvider=licence_file) ------------
+licence:
+  worker:
+    # workers.licence_check: one check every 15 minutes (templates/licence.yaml).
+    resources:
+      requests: {cpu: 20m, memory: 256Mi}
+      limits: {cpu: 500m, memory: 512Mi}
+  activation:
+    # Activation runs once, at first install. After a lost keystore (docs/deployment.md, "Licence
+    # keystore"), set to `rebind` for ONE upgrade; `init` resumes an activation that never finished.
+    # Leave it empty otherwise: an ordinary upgrade runs no activation.
+    onUpgrade: ""
+
 api:
   replicas: 1
   # Proxies whose X-Forwarded-For the API trusts, as addresses or CIDRs: the gateway's pods
