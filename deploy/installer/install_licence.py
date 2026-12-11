@@ -130,6 +130,27 @@ def _run_pod(run: st.Run, module: list[str], stdin: bytes) -> tuple[int, str]:
         run([*pod, "delete", "pod", TENANT_POD, "--ignore-not-found", "--wait=false"])
 
 
+_KUBECTL_TRAILER = re.compile(r"^(command terminated with exit code \d+|pod \S+ deleted)$")
+
+
+def why(out: str) -> str:
+    """No answer line: the command's own last line, not kubectl's trailer, never a password line.
+
+    On site the operator would otherwise read only "command terminated with exit code 1" (lane
+    A's trial 9). The worker's logs carry codes and IDs only; any line naming a password is
+    skipped all the same.
+    """
+    lines = [line.strip() for line in out.splitlines() if line.strip()]
+    exit_code = next(
+        (line for line in reversed(lines) if line.startswith("command terminated")), ""
+    )
+    own = [line for line in lines
+           if not _KUBECTL_TRAILER.match(line) and "password" not in line.lower()]  # fmt: skip
+    last = own[-1][:300] if own else "(no output)"
+    code = re.search(r"exit code (\d+)", exit_code)
+    return f"{last} (exit {code[1]})" if code else last
+
+
 def _answer_line(out: str) -> dict[str, Any] | None:
     """The command's one JSON line (the last line that parses as an object)."""
     for line in reversed(out.splitlines()):
@@ -148,7 +169,7 @@ def activation_request(args: argparse.Namespace, run: st.Run) -> st.Answer:
     code, out = _exec(run, "licence-worker", ["workers.licence_activation", "request"])
     found = _answer_line(out)
     if code != 0 or found is None or "error" in found:
-        reason = found.get("error") if found else st.last_line(out)
+        reason = found.get("error") if found else why(out)
         answer.add("request", False, f"refused: {reason}")
         return answer
     body = json.dumps(found, indent=2, sort_keys=True) + "\n"
@@ -180,7 +201,7 @@ def import_licence(args: argparse.Namespace, run: st.Run) -> st.Answer:
     )
     found = _answer_line(out)
     if code != 0 or found is None or "error" in found:
-        reason = found.get("error") if found else st.last_line(out)
+        reason = found.get("error") if found else why(out)
         answer.add("licence", False, f"refused: {reason}")
         return answer
     answer.add("licence", True, f"imported; the installation is now {found.get('state', '?')}")
@@ -216,7 +237,7 @@ def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:  # noqa: P
     code, out = _run_pod(run, module, stdin=email.encode())
     found = _answer_line(out)
     if code != 0 or found is None or "error" in found:
-        reason = found.get("error") if found else st.last_line(out)
+        reason = found.get("error") if found else why(out)
         answer.add("first tenant", False, f"refused: {reason}")
         return answer
     answer.add("tenant", True, f"{args.slug}: {found.get('tenant', 'ready')}")

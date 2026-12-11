@@ -633,3 +633,18 @@ def test_stage_bundle_sh_stages_every_declared_read() -> None:
     assert set(STAGED_BY) == set(ic.BUNDLE_READS)
     for path, line in STAGED_BY.items():
         assert line in script, path
+
+
+def test_a_failure_without_an_answer_shows_the_commands_own_last_line() -> None:
+    """Trial 9: the operator saw only kubectl's "command terminated with exit code 1"."""
+    out = ("2026-12-11 [error] first_tenant_failed error=ConnectionRefusedError\n"
+           "one_time_password would never be here, but if it were: skipped\n"
+           "command terminated with exit code 1\n")  # fmt: skip
+    assert il.why(out) == (
+        "2026-12-11 [error] first_tenant_failed error=ConnectionRefusedError (exit 1)"
+    )
+    assert (
+        il.why("Traceback ...\nModuleNotFoundError: No module named 'workers.first_tenant'\n")
+        == "ModuleNotFoundError: No module named 'workers.first_tenant'"
+    )
+    assert il.why("command terminated with exit code 137\n") == "(no output) (exit 137)"
