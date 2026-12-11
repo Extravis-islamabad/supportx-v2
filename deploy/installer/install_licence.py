@@ -11,8 +11,9 @@ prints comes back here only, never into a pod log (an exec's output is not the c
 - `import-licence FILE`: the licence goes in on stdin (64 KB at most), checked by the licence
   core, anti-rollback and binding (also while read-only, D-212); the answer names the new state.
 - `first-tenant`: the first organisation and its administrator, after the licence (no exception
-  to read-only). Runs in the index worker's pod, the one pod with the migrator role (a tenant
-  row is the migrator's to write, as in seed_dev); its one-time password is printed once here.
+  to read-only). Runs in a one-off pod made from the index worker's pod spec (the one with the
+  migrator role; a tenant row is the migrator's to write, as in seed_dev), attached and deleted
+  at once (`kubectl run --rm -i`); its one-time password is printed once here.
 """
 
 from __future__ import annotations  # runs on the host's python3, 3.9 too (lane B's rehearsal)
@@ -46,6 +47,62 @@ def _exec(
         command.append("-i")
     command += [f"deploy/{st.RELEASE}-{deploy}", "--", "python", "-m", *module]
     return run(command, stdin=stdin) if stdin is not None else run(command)
+
+
+# The first-tenant pod's own memory: a second app process didn't fit beside the index worker in
+# its 512 MiB container (the rehearsal's exec was OOMKilled, and took the worker down with it).
+TENANT_POD_RESOURCES = {"requests": {"cpu": "100m", "memory": "384Mi"},
+                        "limits": {"cpu": "1", "memory": "768Mi"}}  # fmt: skip
+TENANT_POD = "supportx-first-tenant"
+
+
+def tenant_pod_overrides(deploy: dict[str, Any], module: list[str]) -> dict[str, Any]:
+    """A one-off pod made from the index worker's pod spec, for one command.
+
+    Same image, env, Secrets, mounts and security context (the migrator role and the identity
+    client are there), its own memory, the command attached on stdin. No init containers, probes
+    or ports.
+    """
+    spec = deploy["spec"]["template"]["spec"]
+    (worker,) = [c for c in spec["containers"] if c["name"] == "indexes"]
+    container = {
+        key: worker[key]
+        for key in ("image", "imagePullPolicy", "env", "envFrom", "volumeMounts", "securityContext")
+        if key in worker
+    }
+    container.update(
+        name="first-tenant", command=["python", "-m", *module], stdin=True, stdinOnce=True,
+        resources=TENANT_POD_RESOURCES,
+    )  # fmt: skip
+    pod_spec = {
+        key: spec[key]
+        for key in ("serviceAccountName", "securityContext", "volumes", "imagePullSecrets")
+        if key in spec
+    }
+    pod_spec.update(restartPolicy="Never", automountServiceAccountToken=False,
+                    containers=[container])  # fmt: skip
+    return {"apiVersion": "v1", "spec": pod_spec}
+
+
+def _run_pod(run: st.Run, module: list[str], stdin: bytes) -> tuple[int, str]:
+    """`kubectl run --rm -i`: attached, deleted at once (the coordinator's condition 1)."""
+    code, out = run(
+        ["kubectl", "-n", st.NAMESPACE, "get", "deploy", f"{st.RELEASE}-indexes", "-o", "json"]
+    )
+    if code != 0:
+        return code, out
+    try:
+        overrides = tenant_pod_overrides(json.loads(out), module)
+    except (ValueError, KeyError) as error:
+        return 1, f"cannot read the index worker's pod spec: {error}"
+    image = overrides["spec"]["containers"][0]["image"]
+    run(["kubectl", "-n", st.NAMESPACE, "delete", "pod", TENANT_POD, "--ignore-not-found"])
+    return run(
+        ["kubectl", "-n", st.NAMESPACE, "run", TENANT_POD, "--rm", "-i", "--quiet",
+         "--restart=Never", f"--image={image}", f"--overrides={json.dumps(overrides)}",
+         "--pod-running-timeout=5m"],
+        stdin=stdin,
+    )  # fmt: skip
 
 
 def _answer_line(out: str) -> dict[str, Any] | None:
@@ -127,7 +184,7 @@ def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:
     if args.reset_admin:
         module.append("--reset-admin")
     # The address goes on stdin: a command line shows in `ps` and in the API server's audit log.
-    code, out = _exec(run, "indexes", module, stdin=email.encode())
+    code, out = _run_pod(run, module, stdin=email.encode())
     found = _answer_line(out)
     if code != 0 or found is None or "error" in found:
         reason = found.get("error") if found else st.last_line(out)
