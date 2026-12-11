@@ -120,7 +120,8 @@ async def test_a_first_run_answers_once_with_the_password(
     )
     assert code == 0
     body = json.loads(capsys.readouterr().out)
-    assert body == {"tenant": "created", "tenant_id": str(TENANT), "organization": "created",
+    assert body == {"answer": worker.ANSWER_KIND, "tenant": "created", "tenant_id": str(TENANT),
+                    "organization": "created",
                     "admin": "created", "one_time_password": "Pw-once-1"}  # fmt: skip
     assert wired["kwargs"]["email"] == "it.admin@bank.example"
     assert (wired["kwargs"]["first_name"], wired["kwargs"]["last_name"]) == ("Aisha", "Khan")
@@ -162,7 +163,7 @@ async def test_refusals_change_nothing(
     assert (
         await worker.main("Bank", slug, domain, email, first="Aisha", last="Khan", reset=False) == 1
     )
-    assert json.loads(capsys.readouterr().out) == {"error": code}
+    assert json.loads(capsys.readouterr().out) == {"answer": worker.ANSWER_KIND, "error": code}
     assert "tenant" not in wired
 
 
@@ -182,7 +183,10 @@ async def test_a_refusal_from_the_app_is_its_code(
         )
         == 1
     )
-    assert json.loads(capsys.readouterr().out) == {"error": "licence_read_only"}
+    assert json.loads(capsys.readouterr().out) == {
+        "answer": worker.ANSWER_KIND,
+        "error": "licence_read_only",
+    }
 
 
 @pytest.mark.parametrize(("first", "last"), [("", "Khan"), ("Aisha", " "), ("A" * 101, "Khan"),
@@ -194,7 +198,10 @@ async def test_the_admins_name_is_required_and_checked(
     code = await worker.main("Bank", "bank", "bank.example", "a@bank.example", first=first,
                              last=last, reset=False)  # fmt: skip
     assert code == 1
-    assert json.loads(capsys.readouterr().out) == {"error": "invalid_admin_name"}
+    assert json.loads(capsys.readouterr().out) == {
+        "answer": worker.ANSWER_KIND,
+        "error": "invalid_admin_name",
+    }
     assert "tenant" not in wired
 
 
@@ -210,7 +217,7 @@ async def test_without_a_licence_in_force_nothing_is_written(
     wired.update(writable=writable, seats=seats)
     assert await worker.main("Bank", "bank", "bank.example", "a@bank.example", first="Aisha",
                              last="Khan", reset=False) == 1  # fmt: skip
-    assert json.loads(capsys.readouterr().out) == {"error": code}
+    assert json.loads(capsys.readouterr().out) == {"answer": worker.ANSWER_KIND, "error": code}
     assert "tenant" not in wired  # no tenant row
     assert "kwargs" not in wired  # no admin
 
@@ -231,6 +238,9 @@ async def test_the_rehearsal_plan_is_refused_outside_a_dev_build_reading_plans(
     monkeypatch.setattr(worker, "is_dev_build", lambda: False)  # a release image
     assert await worker.main("Bank", "bank", "bank.example", "a@bank.example", first="Aisha",
                              last="Khan", reset=False, rehearsal=True) == 1  # fmt: skip
-    assert json.loads(capsys.readouterr().out) == {"error": "rehearsal_plan_refused"}
+    assert json.loads(capsys.readouterr().out) == {
+        "answer": worker.ANSWER_KIND,
+        "error": "rehearsal_plan_refused",
+    }
     assert "tenant" not in wired  # refused before any write
     assert "kwargs" not in wired

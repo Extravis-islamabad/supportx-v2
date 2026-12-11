@@ -59,8 +59,15 @@ def _person_name(value: str) -> bool:
     return 0 < len(clean) <= 100 and all(ch.isprintable() for ch in clean)  # noqa: PLR2004
 
 
+# The answer line's marker: the installer (deploy/installer/install_licence.py, the same constant)
+# reads only the line carrying it. Logs are JSON lines too in production, on the same exec
+# stream: lane A's trial 14 parsed a log line and lost the one-time password.
+ANSWER_KIND = "supportx.first_tenant.v1"
+
+
 def _answer(body: dict[str, object]) -> None:
-    sys.stdout.write(json.dumps(body, sort_keys=True) + "\n")
+    sys.stdout.write(json.dumps({"answer": ANSWER_KIND, **body}, sort_keys=True) + "\n")
+    sys.stdout.flush()
 
 
 async def licence_refusal(database: Database, tenant_id: uuid.UUID, *, new: bool) -> str | None:
