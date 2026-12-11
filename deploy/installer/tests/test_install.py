@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import io
 import json
+import re
 import sys
 import tarfile
 from collections.abc import Sequence
@@ -342,8 +343,9 @@ INDEXES = {"spec": {"template": {
 
 
 def tenant_run(reply: dict[str, Any]) -> Fake:
+    marked = {"answer": il.FIRST_TENANT_ANSWER, **reply}
     return Fake({"get deploy supportx-indexes": (0, json.dumps(INDEXES)),
-                 "exec -i supportx-first-tenant": (0, json.dumps(reply) + "\n")})  # fmt: skip
+                 "exec -i supportx-first-tenant": (0, json.dumps(marked) + "\n")})  # fmt: skip
 
 
 def _exec(run: Fake) -> list[str]:
@@ -656,7 +658,7 @@ def test_a_failure_without_an_answer_shows_the_commands_own_last_line() -> None:
 
 
 def test_a_licence_refusal_says_what_to_do() -> None:
-    refusal = '{"error": "licence_not_active"}\n'
+    refusal = json.dumps({"answer": il.FIRST_TENANT_ANSWER, "error": "licence_not_active"})
     run = Fake({"get deploy supportx-indexes": (0, json.dumps(INDEXES)),
                 "exec -i supportx-first-tenant": (1, refusal)})  # fmt: skip
     answer = il.first_tenant(tenant_args(), run)
@@ -694,3 +696,47 @@ def test_first_tenant_needs_root_to_read_the_install_state(monkeypatch: pytest.M
     assert answer.refused
     assert answer.steps[-1].name == "root"
     assert run.commands == []
+
+
+# --- the first-tenant answer contract (trial 14: a log line was taken for the answer) ------------
+
+PRODUCTION_LOGS = "\n".join(json.dumps(line) for line in (
+    {"event": "licence_release_date_unknown", "level": "warning", "timestamp": "t"},
+    {"event": "first_admin_done", "level": "info", "timestamp": "t", "tenant_id": "x",
+     "user_id": "y", "organization": "created", "admin": "created"},
+))  # fmt: skip
+
+
+def test_the_password_survives_json_logs_on_the_same_stream() -> None:
+    """kubectl exec gives the answer (stdout) then the logs (stderr, JSON in production)."""
+    answer = {"answer": il.FIRST_TENANT_ANSWER, "tenant": "created", "admin": "created",
+              "organization": "created", "tenant_id": "x",
+              "one_time_password": "Xy7-once"}  # fmt: skip
+    out = json.dumps(answer) + "\n" + PRODUCTION_LOGS + "\n"
+    found = il._answer_line(out, il.FIRST_TENANT_ANSWER)
+    assert found is not None
+    assert found["one_time_password"] == "Xy7-once"
+    # The bug: unmarked, the last JSON line was the first_admin_done log, with no password.
+    assert il._answer_line(PRODUCTION_LOGS + "\n", il.FIRST_TENANT_ANSWER) is None
+    assert il._answer_line(PRODUCTION_LOGS + "\n") is None  # never a log line, any command
+
+
+def test_first_tenant_shows_the_password_with_production_logs_after_the_answer() -> None:
+    answer = {"answer": il.FIRST_TENANT_ANSWER, "tenant": "created", "admin": "created",
+              "one_time_password": "Xy7-once"}  # fmt: skip
+    stream = json.dumps(answer) + "\n" + PRODUCTION_LOGS
+    run = Fake({"get deploy supportx-indexes": (0, json.dumps(INDEXES)),
+                "exec -i supportx-first-tenant": (0, stream)})  # fmt: skip
+    result = il.first_tenant(tenant_args(), run)
+    assert result.secret == "Xy7-once"
+    assert [s.detail for s in result.steps if s.name == "tenant"] == ["bank: created"]
+
+
+def test_the_marker_is_the_workers_own() -> None:
+    """One constant on each side, held together here (the backend's, once #908 is in)."""
+    worker = Path(__file__).resolve().parents[3] / "backend" / "workers" / "first_tenant.py"
+    if not worker.exists() or "ANSWER_KIND" not in worker.read_text():
+        pytest.skip("the first-tenant worker (#908) is not in this tree yet")
+    found = re.search(r'^ANSWER_KIND = "([^"]+)"$', worker.read_text(), re.MULTILINE)
+    assert found is not None
+    assert found[1] == il.FIRST_TENANT_ANSWER

@@ -160,14 +160,30 @@ NEXT_STEP = {
 }
 
 
-def _answer_line(out: str) -> dict[str, Any] | None:
-    """The command's one JSON line (the last line that parses as an object)."""
+# first-tenant's answer line carries this marker (backend/workers/first_tenant.py, the same
+# constant; a contract test holds them together): lane A's trial 14 took a JSON log line for the
+# answer and lost the one-time password.
+FIRST_TENANT_ANSWER = "supportx.first_tenant.v1"
+
+
+def _is_log(found: dict[str, Any]) -> bool:
+    """A structlog JSON line (production logs share the exec stream): never an answer."""
+    return "event" in found and ("level" in found or "timestamp" in found)
+
+
+def _answer_line(out: str, kind: str | None = None) -> dict[str, Any] | None:
+    """The command's answer line, never a log line.
+
+    The last JSON object that is not a structlog line and, given `kind`, carries that marker.
+    """
     for line in reversed(out.splitlines()):
         try:
             found = json.loads(line)
         except ValueError:
             continue
-        if isinstance(found, dict):
+        if not isinstance(found, dict) or _is_log(found):
+            continue
+        if kind is None or found.get("answer") == kind:
             return found
     return None
 
@@ -257,7 +273,7 @@ def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:  # noqa: C
         answer.add("install state", True, f"none at {st.STATE}: a licence must be imported")
     # The address goes on stdin: a command line shows in `ps` and in the API server's audit log.
     code, out = _run_pod(run, module, stdin=email.encode())
-    found = _answer_line(out)
+    found = _answer_line(out, FIRST_TENANT_ANSWER)
     if code != 0 or found is None or "error" in found:
         reason = found.get("error") if found else why(out)
         answer.add("first tenant", False, f"refused: {reason}{NEXT_STEP.get(str(reason), '')}")
