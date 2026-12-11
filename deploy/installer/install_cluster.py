@@ -692,6 +692,34 @@ def _rollouts(answer: st.Answer, run: st.Run) -> bool:
     return answer.add("rollouts", True, f"{len(names)} ready")
 
 
+LICENCE_SEAL = f"{st.RELEASE}-licence-seal"
+FIRST_CHECK_WAIT = 300  # seconds; the worker checks every 30 s until activated (#903)
+
+
+def _first_licence_check(answer: st.Answer, run: st.Run) -> bool:
+    """Wait (bounded) until the licence worker's first check after activation sealed last-seen.
+
+    A licence imported before it would be refused (`activation_not_checked_yet`, the safety net):
+    the operator should never meet that. Reads only whether the seal's field exists, never it.
+    """
+    query = ["kubectl", "-n", st.NAMESPACE, "get", "secret", LICENCE_SEAL,
+             "-o", "jsonpath={.data.last_seen}"]  # fmt: skip
+    for _ in range(FIRST_CHECK_WAIT // 10):
+        code, out = run(query)
+        if code == 0 and out.strip():
+            return answer.add(
+                "licence worker", True, "checked the installation: ready for a licence"
+            )
+        run(["sleep", "10"])
+    return answer.add(
+        "licence worker",
+        False,
+        f"has not checked the installation in {FIRST_CHECK_WAIT // 60} minutes: see "
+        f"`kubectl -n {st.NAMESPACE} logs deploy/{st.RELEASE}-licence-worker`, or run "
+        "`supportx-install support-bundle` and send it to Extravis",
+    )
+
+
 def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa: C901, PLR0911, PLR0912 - one exit per step, in order
     """`supportx-install up`."""
     import supportx_install as si  # noqa: PLC0415 - supportx_install imports this module
@@ -763,6 +791,8 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
                           else f"failed: {st.last_line(out)}"):  # fmt: skip
             return answer
     if not _rollouts(answer, run):
+        return answer
+    if args.licence_mode == "licence_file" and not _first_licence_check(answer, run):
         return answer
     offline = state.get("mode") == "offline"
     answer.add(

@@ -262,7 +262,8 @@ def test_up_never_waits_on_helm_and_ends_at_the_licence(
     st.write_state({"host": "sx.bank.example", "bundle": str(found.root), "keys": ["k"],
                     "cosign": "cosign", "mode": "online", "backup": {}}, state)  # fmt: skip
     monkeypatch.setattr(st, "STATE", state)
-    run = Fake({"get deploy,statefulset": (0, "deployment.apps/supportx-api\n")})
+    run = Fake({"get deploy,statefulset": (0, "deployment.apps/supportx-api\n"),
+                "get secret supportx-licence-seal": (0, "bGFzdHNlZW4=")})  # fmt: skip
     args = argparse.Namespace(values=None, licence_mode="licence_file", json=False)
     answer = ic.up(args, host(), run)
     assert answer.ok, answer.steps
@@ -740,3 +741,31 @@ def test_the_marker_is_the_workers_own() -> None:
     found = re.search(r'^ANSWER_KIND = "([^"]+)"$', worker.read_text(), re.MULTILINE)
     assert found is not None
     assert found[1] == il.FIRST_TENANT_ANSWER
+
+
+def test_up_waits_for_the_licence_workers_first_check_bounded() -> None:
+    """Rehearsal 12-12: a licence imported before it came out read-only (clock_missing)."""
+    answer = st.Answer("up")
+    later = iter(["", "", "bGFzdHNlZW4="])  # the seal's field appears on the third look
+
+    def run(command: Sequence[str], *, stdin: bytes | None = None) -> tuple[int, str]:
+        del stdin
+        if "secret" in command:
+            assert "jsonpath={.data.last_seen}" in command  # its presence only
+            return 0, next(later)
+        return 0, ""
+
+    assert ic._first_licence_check(answer, run)
+    assert answer.steps[-1].detail == "checked the installation: ready for a licence"
+    answer = st.Answer("up")
+    assert not ic._first_licence_check(answer, Fake({"get secret": (0, "")}))
+    assert "support-bundle" in answer.steps[-1].detail
+
+
+def test_an_early_import_refusal_points_at_the_licence_worker(tmp_path: Path) -> None:
+    licence = tmp_path / "licence.json"
+    licence.write_bytes(b"{}")
+    run = Fake({"exec": (1, '{"error": "activation_not_checked_yet"}\n')})
+    answer = il.import_licence(argparse.Namespace(file=str(licence)), run)
+    assert "licence worker has not checked" in answer.steps[-1].detail
+    assert "support-bundle" in answer.steps[-1].detail

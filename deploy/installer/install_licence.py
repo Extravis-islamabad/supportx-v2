@@ -157,6 +157,9 @@ NEXT_STEP = {
     "licence_not_active": ": import the licence first: supportx-install import-licence <file>",
     "licence_no_technician_seats": ": the licence allows 0 technicians; ask Extravis for one"
     " with at least 1",
+    "activation_not_checked_yet": ": the licence worker has not checked this installation yet;"
+    " wait a minute and try again. If it persists, see `kubectl -n supportx logs"
+    " deploy/supportx-licence-worker` or run `supportx-install support-bundle`",
 }
 
 
@@ -227,7 +230,7 @@ def import_licence(args: argparse.Namespace, run: st.Run) -> st.Answer:
     found = _answer_line(out)
     if code != 0 or found is None or "error" in found:
         reason = found.get("error") if found else why(out)
-        answer.add("licence", False, f"refused: {reason}")
+        answer.add("licence", False, f"refused: {reason}{NEXT_STEP.get(str(reason), '')}")
         return answer
     answer.add("licence", True, f"imported; the installation is now {found.get('state', '?')}")
     answer.next = [FIRST_TENANT]
