@@ -5,7 +5,7 @@ import { renderUi } from '../test/render';
 import { ActionBar } from './ActionBar';
 import { EditableValue, PropertyList } from './PropertyList';
 import { sectionsBeforeProperties } from './panelOrder';
-import { RecordHeader } from './RecordPage';
+import { RecordHeader, RecordPage } from './RecordPage';
 
 // D-147 template A: the record page's properties, in-place editing, title and actions row.
 describe('template A (record page)', () => {
@@ -101,6 +101,20 @@ describe('template A (record page)', () => {
     const buttons = [...bar.querySelectorAll('button')].map((b) => b.textContent);
     expect(buttons[0]).toBe('Follow');
     expect(buttons[1]).toBe('Reply');
+  });
+});
+
+describe('the record page card', () => {
+  it("leaves room under every tab's last item, never content on the card's bottom edge", () => {
+    // Haider, 2026-12-11: a conversation's last message touched the tabs card's bottom border.
+    renderUi(
+      <RecordPage header={<h1>INC-82</h1>} panel={<div />}>
+        <div data-testid="last-message">The last message</div>
+      </RecordPage>,
+    );
+    const tabsCard = screen.getByTestId('record-tabs-card');
+    expect(tabsCard.style.paddingBottom).toBe('16px');
+    expect(tabsCard.contains(screen.getByTestId('last-message'))).toBe(true);
   });
 });
 
