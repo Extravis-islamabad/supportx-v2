@@ -165,9 +165,9 @@ temporal:
     # Fixed at the first start: Temporal cannot change it later. 512 serves thousands of timers a
     # second; raise it only for a new installation. The single-node profile sets 8.
     historyShards: 512
-    # The count this installation's Temporal database was created with. Empty: read from the
-    # running server at install/upgrade (its NUM_HISTORY_SHARDS). Set it where the chart can't read
-    # the cluster (helm template, GitOps). A historyShards that differs is refused, since Temporal
+    # The count this installation's Temporal database was created with, for where the chart can't
+    # read the cluster (helm template, GitOps). The running server's own NUM_HISTORY_SHARDS, read at
+    # install/upgrade, always wins over it. A historyShards that differs is refused, since Temporal
     # would not start on it.
     liveHistoryShards: ""
     # Only for a Temporal database wiped on purpose: lets historyShards differ from the live count.

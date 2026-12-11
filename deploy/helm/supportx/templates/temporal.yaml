@@ -22,10 +22,10 @@ Only the API, the workers that use Temporal and Temporal itself may connect (ing
 {{- $ns := dict "root" . "component" "temporal-namespace" }}
 {{- $dbHost := include "supportx.dbHost" . }}
 {{- /* The shard count is fixed when Temporal's database is created; a server started with another
-count refuses to run. The live count is the value set, else the running server's own
-NUM_HISTORY_SHARDS (lookup reads nothing under helm template, so a first install passes). */ -}}
-{{- $live := toString ($t.liveHistoryShards | default "") }}
-{{- if not $live }}
+count refuses to run. The live count is the running server's own NUM_HISTORY_SHARDS when lookup
+finds it (it always wins: a stale value in a values file can't hide it, lane B), else the value
+set (helm template and GitOps, where lookup reads nothing). Nothing found: a first install. */ -}}
+{{- $live := "" }}
 {{- $running := lookup "apps/v1" "Deployment" .Release.Namespace (printf "%s-temporal" $rel) }}
 {{- range (dig "spec" "template" "spec" "containers" list $running) }}
 {{- if eq .name "temporal" }}
@@ -34,7 +34,7 @@ NUM_HISTORY_SHARDS (lookup reads nothing under helm template, so a first install
 {{- end }}
 {{- end }}
 {{- end }}
-{{- end }}
+{{- if not $live }}{{- $live = toString ($t.liveHistoryShards | default "") }}{{- end }}
 {{- if and $live (ne $live (toString $t.historyShards)) (not $t.reshardAcknowledged) }}
 {{- fail (printf "temporal.bundled.historyShards is %v, but this installation's Temporal database was created with %s shards, and Temporal cannot change that. Keep historyShards: %s (in your values file), or, only for a Temporal database you wiped on purpose, set temporal.bundled.reshardAcknowledged: true." $t.historyShards $live $live) }}
 {{- end }}

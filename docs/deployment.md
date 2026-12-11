@@ -1308,6 +1308,10 @@ first install and never change it afterwards:
   set `temporal.bundled.historyShards: 512` in your values file.
 - Where the chart can't read the cluster (`helm template`, GitOps), set
   `temporal.bundled.liveHistoryShards` to the installation's count.
+- **The guard needs the running server.** If the Temporal Deployment is gone but its database
+  stays (bundled Temporal turned off, then on again), there is nothing to read and the guard
+  passes: set `temporal.bundled.liveHistoryShards` to the count it was created with before
+  turning it back on.
 - Only for a Temporal database you wiped on purpose, `temporal.bundled.reshardAcknowledged: true`
   lets the count change.
 
