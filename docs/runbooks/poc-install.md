@@ -49,7 +49,8 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
 5. **First tenant and admin:**
    ```sh
    supportx-install first-tenant --name "<customer>" --slug <short-name> \
-     --admin-email <admin's e-mail> --org-domain <their domain>
+     --admin-email <admin's e-mail> --admin-first-name <first name> \
+     --admin-last-name <last name> --org-domain <their domain>
    ```
    It creates the tenant, its admin and the starter catalog, and registers the sign-in addresses
    for the customer's host. **The admin's one-time password is shown once, on this terminal
