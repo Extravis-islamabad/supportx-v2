@@ -35,6 +35,9 @@ KEYS="$WORK/rehearsal-keys"
 STATUS="$WORK/rehearsal-status"
 VERSION="0.0.0-rehearsal"
 TAG="${IMAGE_TAG:-rehearsal}"
+REGISTRY=localhost:5000
+# The official registry image, pinned by digest (registry 3.0.0, 2025).
+REGISTRY_IMAGE="docker.io/library/registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e"
 python() { uv run --project "$ROOT/backend" python "$@"; }
 # The customer runs the installer from the bundle's own folder (lane B: it carries every module),
 # through its wrapper, exactly as they would: run directly, Python wrote __pycache__ INTO the
@@ -56,43 +59,40 @@ failed() {
 
 bundle() {
   echo "::warning title=NOT an Extravis-signed bundle::throwaway key made on this runner, CI rehearsal only"
-  mkdir -p "$BUNDLE/images/oci" "$BUNDLE/charts/prereqs" "$BUNDLE/installer" "$BUNDLE/k3s" "$STAGE"
-  # The prerequisite charts, pinned by the lock, and their index (as release.yml stages them).
+  mkdir -p "$STAGE/prereqs" "$STAGE/k3s"
+  # The prerequisite charts and k3s, checked against the lock BEFORE staging, as release.yml does.
   jq -r '.prereqs[] | "\(.name) \(.repository) \(.version)"' "$LOCK" |
     while read -r name repo version; do
-      helm pull "$name" --repo "$repo" --version "$version" --destination "$BUNDLE/charts/prereqs"
+      helm pull "$name" --repo "$repo" --version "$version" --destination "$STAGE/prereqs"
     done
-  python "$ROOT/deploy/release/third_party_images.py" check-prereqs "$BUNDLE/charts/prereqs"
-  python "$ROOT/deploy/release/third_party_images.py" prereqs-index >"$BUNDLE/charts/prereqs/index.json"
-  # k3s at the pinned version, checked against the lock.
+  python "$ROOT/deploy/release/third_party_images.py" check-prereqs "$STAGE/prereqs"
   local version url file
   version=$(jq -r '.k3s.version' "$LOCK")
   url="https://github.com/k3s-io/k3s/releases/download/${version/+/%2B}"
   for file in $(jq -r --arg a "$ARCH" '.k3s.arch[$a] | .binary.name, .airgap.name' "$LOCK"); do
-    curl -fsSL --retry 3 -o "$BUNDLE/k3s/$file" "$url/$file"
+    curl -fsSL --retry 3 -o "$STAGE/k3s/$file" "$url/$file"
   done
-  curl -fsSL --retry 3 -o "$BUNDLE/k3s/install.sh" "$(jq -r '.k3s.install_sh.url' "$LOCK")"
-  python "$ROOT/deploy/release/third_party_images.py" verify-k3s "$BUNDLE/k3s" "$ARCH"
-  # Our three images, built here (CI stands in for the release images): each saved as an OCI
-  # layout and copied in under the release's name; values-images.yaml pins their digests, which
-  # `init` names them by when it imports (lane B's #907).
+  curl -fsSL --retry 3 -o "$STAGE/k3s/install.sh" "$(jq -r '.k3s.install_sh.url' "$LOCK")"
+  python "$ROOT/deploy/release/third_party_images.py" verify-k3s "$STAGE/k3s" "$ARCH"
+  # Our three images, built here (CI stands in for the release images), pushed to a THROWAWAY
+  # registry on this runner, so the release's own staging pulls them exactly as it pulls the
+  # release images (oras over TLS: a throwaway certificate, trusted on this runner only).
   (cd "$ROOT" && make chart-deps >/dev/null && make images IMAGE_TAG="$TAG")
+  registry
   : >"$STAGE/refs.txt"
-  local key digest
+  local key image
   for key in backend worker web; do
-    rm -rf "${STAGE:?}/$key" && mkdir -p "$STAGE/$key"
-    docker save "supportx-$key:$TAG" | tar -x -C "$STAGE/$key"
-    oras cp --from-oci-layout "$STAGE/$key:$TAG" --to-oci-layout "$BUNDLE/images/oci:supportx-onprem-$key"
-    digest=$(oras manifest fetch --oci-layout --descriptor "$BUNDLE/images/oci:supportx-onprem-$key" | jq -r .digest)
-    echo "rehearsal.invalid/supportx-onprem-$key@$digest" >>"$STAGE/refs.txt"
+    image="$REGISTRY/supportx-onprem-$key"
+    docker tag "supportx-$key:$TAG" "$image:$TAG"
+    docker push -q "$image:$TAG" >/dev/null
+    docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$image:$TAG" |
+      grep "^$REGISTRY/" | head -n 1 >>"$STAGE/refs.txt"
   done
-  python "$ROOT/deploy/release/image_values.py" "$STAGE/refs.txt" >"$BUNDLE/charts/values-images.yaml"
-  helm package "$ROOT/deploy/helm/supportx" --destination "$BUNDLE/charts" >/dev/null
-  cp "$ROOT"/deploy/installer/supportx-install "$ROOT"/deploy/installer/*.py "$BUNDLE/installer/"
-  cp "$ROOT/deploy/scripts/secrets.sh" "$BUNDLE/installer/"
-  cp "$ROOT/deploy/release/THIRD-PARTY-NOTICES" "$BUNDLE/" 2>/dev/null || true
-  cp "$ROOT/deploy/licence-core.lock" "$BUNDLE/" 2>/dev/null || true
-  python "$ROOT/deploy/release/build_bundle.py" "$BUNDLE" "$VERSION"
+  cat "$STAGE/refs.txt"
+  # The release's own staging (lane B's stage_bundle.sh, release.yml calls it too): the layouts
+  # cannot drift (the coordinator, after trial 4).
+  (cd "$ROOT" && bash deploy/release/stage_bundle.sh "$BUNDLE" "$ARCH" "$VERSION" \
+    "$STAGE/refs.txt" "$STAGE/prereqs" "$STAGE/k3s")
   (
     umask 077
     mkdir -p "$KEYS"
@@ -108,7 +108,29 @@ bundle() {
   # Read-only from here, as a customer's mounted media often is: any step that writes into the
   # bundle (a __pycache__, a temp file) fails, as it would on site (the coordinator).
   chmod -R a-w "$BUNDLE"
-  record ok bundle "release layout, signed with a throwaway key, read-only"
+  record ok bundle "release.yml's stage_bundle.sh, signed with a throwaway key, read-only"
+}
+
+# A throwaway registry for our images, TLS with a certificate made and trusted on this runner.
+registry() {
+  local certs="$STAGE/registry-certs"
+  mkdir -p "$certs"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
+    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+    -keyout "$certs/tls.key" -out "$certs/tls.crt" >/dev/null 2>&1
+  sudo install -D -m 0644 "$certs/tls.crt" "/etc/docker/certs.d/$REGISTRY/ca.crt"
+  sudo install -m 0644 "$certs/tls.crt" /usr/local/share/ca-certificates/sx-rehearsal-registry.crt
+  sudo update-ca-certificates >/dev/null
+  docker run -d --name sx-rehearsal-registry -p "127.0.0.1:5000:5000" \
+    -v "$certs:/certs:ro" -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/tls.crt \
+    -e REGISTRY_HTTP_TLS_KEY=/certs/tls.key "$REGISTRY_IMAGE" >/dev/null
+  local _
+  for _ in $(seq 30); do
+    curl -fsS "https://$REGISTRY/v2/" >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  echo "bundle: the throwaway registry did not start" >&2
+  exit 1
 }
 
 verify() {
@@ -196,6 +218,7 @@ smoke() {
 }
 
 finish() {
+  docker rm -f sx-rehearsal-registry >/dev/null 2>&1 || true
   if [ -d "$KEYS" ]; then
     find "$KEYS" -type f -exec shred -u {} + 2>/dev/null || true
     rm -rf "$KEYS"
