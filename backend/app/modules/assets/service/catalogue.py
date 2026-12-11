@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeVar
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -187,9 +187,10 @@ async def _saved(  # noqa: PLR0913 - one save: what, who, where from
     await record_event(session, event, aggregate_id=record_id, aggregate_version=row.version)
 
 
-async def _locked[T: TenantEntity](
-    session: AsyncSession, model: type[T], item_id: uuid.UUID, code: str
-) -> T:
+T = TypeVar("T", bound=TenantEntity)
+
+
+async def _locked(session: AsyncSession, model: type[T], item_id: uuid.UUID, code: str) -> T:
     row: T | None = await session.scalar(
         select(model).where(model.id == item_id, model.deleted_at.is_(None)).with_for_update()
     )

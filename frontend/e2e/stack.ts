@@ -157,8 +157,9 @@ export async function renameSuiteUser(user: E2eUser, lastName: string): Promise<
 
 /**
  * The dev tenants' own addresses (WP-017): demo.localhost and other.localhost, on the console and
- * portal ports. Their callbacks are registered on the clients for the run (`add`) and removed
- * after it (`remove`); realm files never carry UI origins.
+ * portal ports. Their callbacks are added on the clients before a run (`add`) and kept after it:
+ * the seeds register them through the D-190 job too (P3-07). `remove` stays for one-off cleanup;
+ * realm files never carry UI origins.
  */
 const TENANT_ADDRESS_CALLBACKS: Record<string, string[]> = {
   'supportx-console': ['demo', 'other'].map(

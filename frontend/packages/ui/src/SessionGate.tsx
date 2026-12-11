@@ -6,6 +6,7 @@ import {
   sessionRefusalCode,
   setClientApp,
   setPreferredTimeZone,
+  useIdentityGuard,
   useSession,
   type App,
   type MeResponse,
@@ -52,6 +53,8 @@ export function SessionGate({ app, children, navigate = defaultNavigate }: Sessi
   const t = useLabel();
   const { locale, setLocale } = useAppearance();
   const session = useSession();
+  // Another identity took this browser's session: drop the old one's records (P1-20).
+  useIdentityGuard();
   const me = session.data;
   const userLocale = me?.user.locale;
   const userZone = me?.user.time_zone ?? null;

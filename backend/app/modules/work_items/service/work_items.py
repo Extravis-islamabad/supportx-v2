@@ -5172,6 +5172,16 @@ async def _write_role(  # noqa: PLR0913 - the change and its context, explicit
         aggregate_id=updated.id,
         aggregate_version=updated.version,
     )
+    # New holders join a level still waiting on its roles (QA P5-05). Imported here: see above.
+    from app.modules.work_items.service import stage_approvals  # noqa: PLC0415 - import cycle
+
+    await stage_approvals.join_new_holders(
+        session,
+        wtype,
+        updated,
+        source="role_change",
+        newly_named=[u for u in users if u not in held[0]],  # D-216: refusals audited once
+    )
     return await roles_of(session, subject, wtype, updated.id)
 
 
@@ -6486,6 +6496,7 @@ async def _assign(  # noqa: PLR0913, C901, PLR0912, PLR0915 - one assignment, ev
         if record.version != expected_version:
             raise await _conflict(session, _stale(record, expected_version), record.id)
         return await _view(session, subject, wtype, record)
+    owner_before = record.technician_id
     had_technician = record.technician_id is not None
     was_assigned = record.group_id is not None or had_technician
     columns: dict[str, Any] = {"group_id": group_id, "technician_id": technician_id}
@@ -6570,6 +6581,12 @@ async def _assign(  # noqa: PLR0913, C901, PLR0912, PLR0915 - one assignment, ev
                 session, stamps, updated, move, source=source, reason=None, automatic=True
             )
     await _follow_after_handover(session, subject, updated, reach, source)
+    if wtype.record_roles and updated.technician_id != owner_before:
+        # The owner role is the record's technician (a change's): a new owner joins a level
+        # still waiting on that role, as any role's new holder does (QA P5-05).
+        from app.modules.work_items.service import stage_approvals  # noqa: PLC0415 - import cycle
+
+        await stage_approvals.join_new_holders(session, wtype, updated, source="owner_change")
     if handed_over:
         return await _handed_away(session, subject, wtype, updated)
     return await _view(session, subject, wtype, updated)

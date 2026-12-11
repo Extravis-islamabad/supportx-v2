@@ -366,6 +366,49 @@ describe('Admin › SLA › Holidays', () => {
     expect(fake.find('POST', `${LISTS}/list-1/import`)).toHaveLength(1);
   });
 
+  it('QA P1-13: a file that is not a calendar says so, and that nothing was imported', async () => {
+    window.history.pushState({}, '', '/admin/sla/holidays');
+    api({
+      me: ADMIN,
+      routes: {
+        ...ROUTES,
+        [`GET ${holidays}`]: { body: [] },
+        [`POST ${LISTS}/list-1/import`]: {
+          status: 422,
+          body: {
+            type: 'urn:supportx:problem:validation_failed',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'validation_failed',
+            message_key: 'errors.validation_failed',
+            params: {},
+            errors: [
+              {
+                field: 'file',
+                code: 'ical_invalid',
+                message_key: 'errors.field.ical_invalid',
+                params: {},
+              },
+            ],
+          },
+        },
+      },
+    });
+    render(<App />);
+    await screen.findByTestId('sla-holiday-table');
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    if (input === null) throw new Error('no file input');
+    const file = new File(['"not a calendar"'], 'notes.ics', { type: 'text/calendar' });
+    await act(async () => {
+      fireEvent.change(input, { target: { files: [file] } });
+      await Promise.resolve();
+    });
+    expect(
+      await screen.findByText('This is not an iCalendar (.ics) file. Nothing was imported.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('Some fields need your attention.')).toBeNull();
+  });
+
   it('copies a year with the next year named on the button', async () => {
     window.history.pushState({}, '', '/admin/sla/holidays');
     const fake = api({
@@ -474,7 +517,7 @@ describe('Admin › SLA › Special hours for dates', () => {
     const editor = await screen.findByTestId('sla-calendar-editor');
     const range = within(editor).getByTestId('sla-special-sp-1');
     expect(range.textContent).toContain('Ramadan');
-    expect(range.textContent).toContain('2027-02-08');
+    expect(range.textContent).toContain('8 Feb 2027'); // a day as the app writes it (QA P1-12)
     expect(range.textContent).toContain('24.5 working hours a week'); // 4 × 5 h + 4.5 h
     fireEvent.click(within(editor).getByTestId('sla-special-add'));
     const special = await screen.findByTestId('sla-special-editor');

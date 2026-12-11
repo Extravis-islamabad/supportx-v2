@@ -24,28 +24,38 @@ const NOBODY: KbPreviewAudience = { site: null, group: null, department: null };
 export function ArticlePreview({
   articleId,
   language,
+  opened,
+  onClose,
 }: {
   articleId: string;
   language: KbLanguage;
+  /** Opened from elsewhere (the header's More menu, QA 12-09 P6-08): no button of its own. */
+  opened?: boolean;
+  onClose?: () => void;
 }) {
   const t = useLabel();
-  const [open, setOpen] = useState(false);
+  const [own, setOwn] = useState(false);
+  const controlled = opened !== undefined;
+  const open = controlled ? opened : own;
   return (
     <>
-      <Button
-        onClick={() => {
-          setOpen(true);
-        }}
-        data-testid="kb-preview"
-      >
-        {t('knowledge.preview.open')}
-      </Button>
+      {!controlled && (
+        <Button
+          onClick={() => {
+            setOwn(true);
+          }}
+          data-testid="kb-preview"
+        >
+          {t('knowledge.preview.open')}
+        </Button>
+      )}
       {open && (
         <PreviewDrawer
           articleId={articleId}
           language={language}
           onClose={() => {
-            setOpen(false);
+            setOwn(false);
+            onClose?.();
           }}
         />
       )}

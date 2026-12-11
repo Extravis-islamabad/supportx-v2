@@ -41,6 +41,8 @@ class FakeUser:
     # How the sign-in authenticated (the realm's AMR mapper, WP-057 S6a): ("hwk",) for a
     # security key, ("otp",) for a code; empty for a password alone (Keycloak then sends none).
     amr: tuple[str, ...] = ()
+    # The ID token's `acr` (Keycloak's level), when the test sets one.
+    acr: str | None = None
 
 
 @dataclass
@@ -109,6 +111,8 @@ class FakeIdp:
             claims["sx_idp"] = user.identity_provider
         if user.amr:
             claims["amr"] = list(user.amr)
+        if user.acr is not None:
+            claims["acr"] = user.acr
         return {**claims, **self.token_overrides}
 
     def issue_code(self, authorize_url: str, user: FakeUser) -> tuple[str, str]:

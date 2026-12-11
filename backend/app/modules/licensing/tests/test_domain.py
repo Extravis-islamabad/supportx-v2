@@ -180,6 +180,25 @@ def test_serialisation_round_trip() -> None:
     assert Entitlement.from_dict(Entitlement.none().to_dict()) == Entitlement.none()
 
 
+def test_a_broken_binding_is_read_only_with_its_codes_and_survives_the_cache() -> None:
+    """WP-013 S2b-3: the licence worker's binding reasons make the installation read-only."""
+    entitlement = Entitlement.build(
+        Edition.PROFESSIONAL,
+        term=Term(starts_at=NOW, expires_at=NOW + DAY, maintenance_until=NOW, grace_days=3),
+        degraded_since=NOW,  # a grace clock too: the broken binding wins, read-only at once
+        binding_reasons=("key_mismatch", "keystore_missing"),
+    )
+    status = entitlement.status(NOW + timedelta(minutes=1))
+    assert (status.state, status.reason) == (
+        EntitlementState.READ_ONLY,
+        StateReason.LICENCE_BINDING,
+    )
+    assert entitlement.features  # the licence's features stay: data stays readable (D-212)
+    restored = Entitlement.from_dict(json.loads(json.dumps(entitlement.to_dict())))
+    assert restored == entitlement
+    assert restored.binding_reasons == ("key_mismatch", "keystore_missing")
+
+
 # --- licence document (§13.3) ---------------------------------------------------------------------
 
 SPEC_EXAMPLE: dict[str, Any] = {

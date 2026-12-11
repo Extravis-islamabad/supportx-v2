@@ -141,6 +141,39 @@ export function useSetTakeRole(path: StagedPath) {
   });
 }
 
+/**
+ * Set the record's owner (its technician) and group: a change's "Change owner" role is held by
+ * the record's own field, so it is set here, never through the roles (QA P5-05).
+ */
+export function useAssignStaged(path: StagedPath) {
+  const refresh = useRefresh(path);
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      id,
+      version,
+      groupId,
+      technicianId,
+    }: {
+      id: string;
+      version: number;
+      groupId: string | null;
+      technicianId: string | null;
+    }) =>
+      call(
+        api.POST(at(path, `${RECORD}/assign`), {
+          params: { path: { record_id: id }, header: ifMatch(version) },
+          // The owner is picked from the change's own group (or anyone when it has none): the
+          // group stays, so whoever sets it keeps their sight of the change.
+          body: { group_id: groupId, technician_id: technicianId, confirm_lose_access: true },
+        }),
+      ),
+    onSettled: (_data, _error, { id }) => {
+      refresh(id);
+    },
+  });
+}
+
 export function useSetStagedRole(path: StagedPath) {
   const refresh = useRefresh(path);
   return useMutation({
@@ -383,6 +416,58 @@ export function useRemoveStagedDowntime(path: StagedPath) {
     onSettled: (_data, _error, { id }) => {
       void queryClient.invalidateQueries({ queryKey: keys.part(id, 'downtimes') });
       void queryClient.invalidateQueries({ queryKey: keys.part(id, 'conflicts') });
+    },
+  });
+}
+
+// REQ-NTF-025: a notification by hand from a problem or a change (Release 1 scope).
+export type NotifyPreview = components['schemas']['NotifyPreviewOut'];
+export type NotifyInput = components['schemas']['NotifyIn'];
+export type NotifySet = components['schemas']['NotifySet'];
+type NotifyBase = 'problems' | 'changes';
+
+/** Who a notification would reach (the counts to confirm); nothing is sent. */
+export function useNotifyPreview(base: NotifyBase, id: string) {
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (sets: NotifySet[]) =>
+      base === 'problems'
+        ? call(
+            api.POST('/api/v1/problems/{record_id}/notify/preview', {
+              params: { path: { record_id: id } },
+              body: { sets },
+            }),
+          )
+        : call(
+            api.POST('/api/v1/changes/{record_id}/notify/preview', {
+              params: { path: { record_id: id } },
+              body: { sets },
+            }),
+          ),
+  });
+}
+
+/** Send it, naming the count the sender confirmed (409 when it moved). */
+export function useNotify(base: NotifyBase, id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: (body: NotifyInput) =>
+      base === 'problems'
+        ? call(
+            api.POST('/api/v1/problems/{record_id}/notify', {
+              params: { path: { record_id: id } },
+              body,
+            }),
+          )
+        : call(
+            api.POST('/api/v1/changes/{record_id}/notify', {
+              params: { path: { record_id: id } },
+              body,
+            }),
+          ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: [base, 'history', id] });
     },
   });
 }

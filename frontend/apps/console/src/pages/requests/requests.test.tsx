@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CatalogItem } from '@supportx/api-client';
 import {
+  fakeConversationEntry,
   fakeIncident,
   fakeIncidentCatalogue,
   fakeSession,
@@ -904,6 +905,48 @@ describe('console: service requests', () => {
 });
 
 describe('console: the service request record (template A)', () => {
+  it("QA P1-01: a saved note refreshes the request's own files, not an incident's", async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    const fake = api({
+      [`GET /api/v1/service-requests/${SR_ID}`]: { body: { ...request, status: 'in_progress' } },
+      [`GET /api/v1/service-requests/${SR_ID}/conversation`]: {
+        body: { items: [], people: {}, next_cursor: null },
+      },
+      [`POST /api/v1/service-requests/${SR_ID}/conversation`]: {
+        status: 201,
+        body: { entry: fakeConversationEntry(), not_notified: [], people: {} },
+      },
+      [`GET /api/v1/files/records/service_request/${SR_ID}`]: { body: [] },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sr-tab-conversation'));
+    fireEvent.click(await screen.findByTestId('conv-add-note'));
+    const composer = await screen.findByTestId('conv-composer');
+    const editor = await within(composer).findByTestId('conv-editor');
+    // Typing into ProseMirror in jsdom is unreliable; Tiptap hangs its editor on the DOM node.
+    const tiptap = (
+      editor as HTMLElement & { editor: { commands: { insertContent: (h: string) => void } } }
+    ).editor;
+    act(() => {
+      tiptap.commands.insertContent('Laptop collected');
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLButtonElement>('conv-send').disabled).toBe(false);
+    });
+    const before = fake.find('GET', `/api/v1/files/records/service_request/${SR_ID}`).length;
+    fireEvent.click(screen.getByTestId('conv-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/service-requests/${SR_ID}/conversation`)).toHaveLength(1);
+    });
+    // The note's files (moved onto it after the save) show at once: the request's files refetch.
+    await waitFor(() => {
+      expect(
+        fake.find('GET', `/api/v1/files/records/service_request/${SR_ID}`).length,
+      ).toBeGreaterThan(before);
+    });
+    expect(fake.calls.filter((c) => c.path.includes('/records/incident/'))).toEqual([]);
+  });
+
   it("shows the requester and the conversation from the request's own routes", async () => {
     window.history.pushState({}, '', `/requests/${SR_ID}`);
     const fulfilled = { ...request, status: 'in_progress', approval_status: 'approved' };

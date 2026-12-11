@@ -166,7 +166,12 @@ export const ur: LabelResource = {
   'audit.action.change.access_changed': 'تبدیلی تک رسائی رکھنے والے بدلے',
   'audit.action.change.actual_time_corrected': 'کسی تبدیلی کا اصل وقت درست کیا',
   'audit.action.change.approval_decided': 'تبدیلی منظور یا مسترد کیا',
+  'audit.action.change.approval_fallback_not_needed':
+    'منظوری کے منتظمین کی ضرورت نہیں رہی: اب یہ کردار کسی کے پاس ہے',
   'audit.action.change.approval_rerouted': 'منظوری، منظوری کے منتظمین کو بھیجی گئی',
+  'audit.action.change.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
+  'audit.action.change.approver_refused_self_named':
+    'منظور کنندہ کے طور پر مسترد: انہوں نے خود کو اس کردار پر مقرر کیا',
   'audit.action.change.assigned': 'تبدیلی کی تفویض بدلی',
   'audit.action.change.board_changed': 'تبدیلیوں کا مشاورتی بورڈ تبدیل کیا',
   'audit.action.change.bulk_started': 'تبدیلیوں کی اجتماعی تبدیلی شروع کی',
@@ -467,6 +472,11 @@ export const ur: LabelResource = {
   'audit.action.read.security_settings': 'سیکیورٹی کی ترتیبات پڑھیں',
   'audit.action.release.access_changed': 'ریلیز تک رسائی رکھنے والے بدلے',
   'audit.action.release.approval_decided': 'ریلیز منظور یا مسترد کی',
+  'audit.action.release.approval_fallback_not_needed':
+    'منظوری کے منتظمین کی ضرورت نہیں رہی: اب یہ کردار کسی کے پاس ہے',
+  'audit.action.release.approver_joined': 'کردار کا نیا حامل منتظر منظوری میں شامل ہوا',
+  'audit.action.release.approver_refused_self_named':
+    'منظور کنندہ کے طور پر مسترد: انہوں نے خود کو اس کردار پر مقرر کیا',
   'audit.action.release.assigned': 'ریلیز کی تفویض بدلی',
   'audit.action.release.bulk_started': 'ریلیزز کی اجتماعی تبدیلی شروع کی',
   'audit.action.release.canceled': 'ریلیز کو منسوخ کیا',
@@ -673,6 +683,7 @@ export const ur: LabelResource = {
   'audit.action.vendor.updated': 'وینڈر میں تبدیلی کی',
   'audit.action.work_item.access_explained': 'دیکھا کہ کوئی شخص ریکارڈ کیوں کھول سکتا ہے یا نہیں',
   'audit.action.work_item.dates_restored': 'ریکارڈ کی اصل تاریخیں بحال کیں',
+  'audit.action.work_item.notified': 'ہاتھ سے اطلاع بھیجی',
   'audit.action.work_item.settings_topped_up':
     'ریکارڈ کی قسم میں غائب پہلے سے طے شدہ ترتیبات شامل کیں',
   'audit.alert.probing': 'ایک فرد کی بار بار مسترد کوششیں۔',
@@ -1373,6 +1384,7 @@ export const ur: LabelResource = {
   'event_type.work_items.follower.removed': 'فالوور ہٹایا گیا',
   'event_type.work_items.list_settings.changed': 'فہرست کی ترتیبات تبدیل ہوئیں',
   'event_type.work_items.major.changed': 'بڑے واقعے کی حیثیت بدلی',
+  'event_type.work_items.manual.notice': 'ہاتھ سے بھیجی گئی اطلاع',
   'event_type.work_items.part.changed': 'کام، ورک لاگ یا ربط تبدیل ہوا',
   'event_type.work_items.portal_settings.changed': 'پورٹل کی ترتیبات تبدیل ہوئیں',
   'event_type.work_items.problem_repeat.changed': 'بار بار واقعات کا اصول یا مجموعہ بدلا',

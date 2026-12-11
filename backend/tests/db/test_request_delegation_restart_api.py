@@ -140,7 +140,7 @@ async def test_ac3_ending_it_moves_pending_approvals_back(world: World) -> None:
     )
     events = await world.sql(
         "SELECT envelope FROM outbox_events WHERE event_type ="
-        " 'work_items.approval_delegation.changed'"
+        " 'work_items.approval_delegation.changed' ORDER BY id"  # UUIDv7: written order
     )
     changes = [
         json.loads(e["envelope"])["payload"]["change"]
@@ -178,7 +178,7 @@ async def test_a_window_that_no_longer_covers_now_gives_approvals_back(world: Wo
     assert len(audit) == 1
     events = await world.sql(
         "SELECT envelope FROM outbox_events WHERE event_type ="
-        " 'work_items.approval_delegation.changed'"
+        " 'work_items.approval_delegation.changed' ORDER BY id"  # UUIDv7: written order
     )
     changed = [
         p

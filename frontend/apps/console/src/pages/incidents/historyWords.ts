@@ -50,6 +50,7 @@ const CODED: Record<string, string> = {
   'task.priority': 'task_priority',
   first_response_sla_state: 'sla_target_state', // WP-025
   resolution_sla_state: 'sla_target_state',
+  update_sla_state: 'sla_target_state', // REQ-SLA-006
   risk: 'risk_level', // QA-2026-11-11 F-03: a change's risk, as on its header
   risk_chosen: 'risk_level',
 };
@@ -81,6 +82,8 @@ const TIMES = new Set([
   'task.due_at',
   'first_response_due_at', // WP-025
   'resolution_due_at',
+  'update_due_at', // REQ-SLA-006
+  'last_public_update_at',
 ]);
 // Rich text and references with no words of their own: "changed", never the HTML or an ID.
 // How much of a resolution's text history shows.

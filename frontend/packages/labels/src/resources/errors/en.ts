@@ -1385,8 +1385,12 @@ export const en = {
     'Your account has no e-mail address, so the test cannot be sent.',
   'errors.notification_test_refused':
     'The mail server refused this test e-mail. Check the template and outgoing mail settings.',
+  'errors.notify_count_changed':
+    'The number of people changed to {{people}}: check and send again.',
   'errors.notify_link_not_found':
     'This link no longer works. It may have been used already, or it has expired.',
+  'errors.notify_too_many':
+    'A notification can reach at most {{max}} people (this would be {{people}}).',
   'errors.on_behalf_out_of_scope':
     "You can't raise a request for this person. Ask your service desk.",
   'errors.one_target_required': 'Choose either a role or a support group.',

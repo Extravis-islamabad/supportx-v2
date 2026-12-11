@@ -43,6 +43,7 @@ import {
   useConflict,
   useFormProblem,
   useLabel,
+  useReportUnsaved,
   useLicence,
 } from '@supportx/ui';
 
@@ -50,6 +51,7 @@ import { refreshList, useListChannel } from '@supportx/realtime';
 
 import { GroupMembersAvailability } from '../../../GroupMembersAvailability';
 import { GroupNotificationsSection } from '../notifications/GroupNotificationsSection';
+import { useDiscardGuard } from '../../../discardGuard';
 
 type Row = {
   id: string;
@@ -446,6 +448,16 @@ function UnitEditor({
   // The unit as this form is based on it: the conflict dialog compares it with the live one
   // (units keep no field history, so the server cannot name the fields: QA WP-029 BUG-05).
   const [base, setBase] = useState<Row | undefined>(row);
+  // Unsaved input (QA P1-03): asked about before closing, Esc or leaving the page, and never
+  // kept for the next opening (the form store outlives the drawer's content).
+  const [dirty, setDirty] = useState(false);
+  const closed = () => {
+    form.resetFields();
+    setDirty(false);
+    onClose();
+  };
+  const close = useDiscardGuard(dirty, closed);
+  useReportUnsaved(open && dirty);
   if (row?.id !== opened) {
     setOpened(row?.id);
     setVersion(row?.version);
@@ -499,7 +511,7 @@ function UnitEditor({
     problem.clear();
     const done = () => {
       void message.success(t('common.saved'));
-      onClose();
+      closed();
     };
     if (row === undefined) {
       create.mutate(body(values) as never, { onSuccess: done, onError: failed });
@@ -517,7 +529,7 @@ function UnitEditor({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={close}
       width={520}
       destroyOnHidden
       title={row === undefined ? t(`organization.${kind}.add`) : t(`organization.${kind}.edit`)}
@@ -536,6 +548,9 @@ function UnitEditor({
         form={form}
         layout="vertical"
         initialValues={initial(kind, row)}
+        onValuesChange={() => {
+          setDirty(true);
+        }}
         onFinish={(values) => {
           save(values);
         }}
@@ -608,7 +623,7 @@ function UnitEditor({
         latest={unitView(kind, latest)}
         onReload={() => {
           setConflict(undefined);
-          onClose();
+          closed();
         }}
         onKeepMine={() => {
           setConflict(undefined);
