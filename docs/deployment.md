@@ -808,6 +808,28 @@ Building and signing release bundles, and the `init`, `up` and `upgrade` steps, 
 next WP-014c slices. cosign 3.0 or later is needed (`make installer-test` runs the checks
 locally).
 
+## Asking Extravis for help: `support-bundle`
+
+When something is wrong, collect one file and send it to Extravis:
+
+```sh
+supportx-install support-bundle --out ~/supportx-help.tar.gz            # the last 24 hours
+supportx-install support-bundle --out ~/supportx-help.tar.gz --since 2h --kubectl /usr/local/bin/kubectl
+```
+
+- **What's in it:** kubectl's and the nodes' versions; the namespace's pods, deployments,
+  statefulsets, jobs, PVCs and events; each container's state; and each container's log since
+  `--since` (at most 2,000 lines each, a week at most). Every line passes through the same
+  redactor as our CI logs: a URL's login and query string, `password`, `secret`, `token`, `key`
+  and `code` values, `Bearer`/`Basic` credentials and JWTs are replaced with `<redacted>`.
+- **What's never in it:** Secrets, ConfigMaps, any full `-o yaml` (environment values could hold
+  secrets), and Keycloak's logs.
+- **The file:** written 0600, refused if it already exists. Its top folder is
+  `supportx-support-<UTC time>/`, so two bundles never mix when unpacked; `index.json` lists what
+  was collected and what couldn't be.
+- **Exit codes:** 0 written; 1 written, but some parts couldn't be read (each named); 2 refused,
+  nothing written.
+
 ## Offline bundle: what it carries (WP-014c S3)
 
 An offline install needs no network at all. Besides our three signed images, the chart and the
