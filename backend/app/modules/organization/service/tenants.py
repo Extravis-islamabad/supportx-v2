@@ -47,7 +47,21 @@ async def record_tenant_provisioned(session: AsyncSession) -> None:
     )
 
 
-async def ensure_tenant(migrator_url: str, name: str, slug: str) -> tuple[uuid.UUID, bool]:
+async def find_tenant(migrator_url: str, slug: str) -> uuid.UUID | None:
+    """The tenant with `slug`, if there is one (read only, as supportx_migrator)."""
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        found: uuid.UUID | None = await conn.fetchval(
+            "SELECT id FROM tenants WHERE slug = $1", slug
+        )
+        return found
+    finally:
+        await conn.close()
+
+
+async def ensure_tenant(
+    migrator_url: str, name: str, slug: str, *, tenant_id: uuid.UUID | None = None
+) -> tuple[uuid.UUID, bool]:
     """The tenant with `slug`, created now if absent: (its ID, whether it was created).
 
     For the installer's first tenant (`workers.first_tenant`; POC, the coordinator's rules): run
@@ -61,7 +75,7 @@ async def ensure_tenant(migrator_url: str, name: str, slug: str) -> tuple[uuid.U
             found = await conn.fetchval("SELECT id FROM tenants WHERE slug = $1", slug)
             if found is not None:
                 return found, False
-            tenant_id = new_id()
+            tenant_id = tenant_id or new_id()  # the ID the caller checked first, if given
             await conn.execute(
                 "INSERT INTO tenants (id, name, slug, status) VALUES ($1, $2, $3, 'active')",
                 tenant_id,

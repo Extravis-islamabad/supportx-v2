@@ -19,21 +19,37 @@ import asyncio
 import json
 import re
 import sys
+import uuid
+from datetime import UTC, datetime
 
+from app.build_info import is_dev_build
 from app.core.config import Settings
-from app.core.database import Database
+from app.core.database import Database, create_engine
 from app.core.errors import AppError
 from app.core.logging import configure_logging, get_logger
 from app.core.modules import discover_modules
 from app.core.tenancy import TenantContext
 from app.modules.identity_access import KeycloakAdmin, bootstrap_first_admin
-from app.modules.licensing import start_worker_service
-from app.modules.organization import ensure_tenant, record_tenant_provisioned
+from app.modules.licensing import (
+    Edition,
+    LimitKey,
+    SubscriptionPlan,
+    apply_subscription,
+    remaining,
+    start_worker_service,
+    writable_state,
+)
+from app.modules.organization import ensure_tenant, find_tenant, record_tenant_provisioned
+from app.shared.ids import new_id
 
 log = get_logger("workers.first_tenant")
 SLUG = re.compile(r"^[a-z][a-z0-9-]{1,30}[a-z0-9]$")
 EMAIL = re.compile(r"^[^@\s]{1,64}@([a-z0-9-]+(\.[a-z0-9-]+)+)$")
 MAX_EMAIL = 320
+# The CI rehearsal's plan (dev builds reading plans only): Enterprise, its default limits.
+REHEARSAL_PLAN = SubscriptionPlan(
+    edition=Edition.ENTERPRISE, starts_at=datetime(2026, 1, 1, tzinfo=UTC)
+)
 
 
 def _person_name(value: str) -> bool:
@@ -46,8 +62,58 @@ def _answer(body: dict[str, object]) -> None:
     sys.stdout.write(json.dumps(body, sort_keys=True) + "\n")
 
 
-async def main(  # noqa: C901, PLR0911, PLR0913 - one exit per refusal; the command's arguments
-    name: str, slug: str, domain: str, email: str, *, first: str, last: str, reset: bool
+async def licence_refusal(database: Database, tenant_id: uuid.UUID, *, new: bool) -> str | None:
+    """Why the licence can't take this admin now, before anything is written; None when it can.
+
+    Through the entitlement interface only (rule f): writes must be allowed (a licence imported
+    and in force: `licence_not_active`), and a new tenant's admin needs a technician seat
+    (`licence_no_technician_seats`). Lane A's trial 10 met `technician_limit_reached` half-way
+    instead (the coordinator: check first, say what to do).
+    """
+    if not (await writable_state(tenant_id)).allows_writes:
+        return "licence_not_active"
+    if new:
+        async with database.tenant_session(TenantContext(tenant_id)) as session:
+            left = await remaining(session, LimitKey.TECHNICIANS)  # reads only; nothing to commit
+        if left is not None and left < 1:
+            return "licence_no_technician_seats"
+    return None
+
+
+def rehearsal_plan_allowed(settings: Settings) -> bool:
+    """A dev build reading plans (provider `subscription`); never a release image."""
+    return is_dev_build() and settings.entitlement_provider == "subscription"
+
+
+async def rehearsal_plan(migrator_url: str, tenant_id: uuid.UUID, settings: Settings) -> str | None:
+    """The CI rehearsal's plan, through the existing subscription mechanism (as seed_dev).
+
+    Only a dev build reading plans (provider `subscription`) takes it; anything else is refused,
+    so a release image never gets a plan this way (its provider is always the licence file).
+    The installer passes the flag only after its rehearsal gate (the signed bundle's version).
+    """
+    if not rehearsal_plan_allowed(settings):
+        return "rehearsal_plan_refused"
+    owner = Database(create_engine(migrator_url, application_name="first-tenant-plan",
+                                   use_null_pool=True))  # fmt: skip
+    try:
+        async with owner.tenant_session(TenantContext(tenant_id)) as session:
+            await apply_subscription(session, REHEARSAL_PLAN, only_if_absent=True)
+    finally:
+        await owner.dispose()
+    return None
+
+
+async def main(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915 - one exit per refusal
+    name: str,
+    slug: str,
+    domain: str,
+    email: str,
+    *,
+    first: str,
+    last: str,
+    reset: bool,
+    rehearsal: bool = False,
 ) -> int:
     """Create (or find) the tenant and its first admin; the exit status."""
     lowered = email.strip().lower()
@@ -76,10 +142,27 @@ async def main(  # noqa: C901, PLR0911, PLR0913 - one exit per refusal; the comm
         return 1
     # A technician takes a seat: the licence's limits apply here as in the API (no exception).
     stop_entitlements = await start_worker_service(settings, database, discover_modules())
+    migrator = settings.migration_database_url.get_secret_value()
+    if rehearsal and not rehearsal_plan_allowed(settings):
+        _answer({"error": "rehearsal_plan_refused"})  # before anything is written
+        return 1
     try:
-        tenant_id, created = await ensure_tenant(
-            settings.migration_database_url.get_secret_value(), name.strip(), slug
-        )
+        existing = await find_tenant(migrator, slug)
+        candidate = existing or new_id()
+        if rehearsal:
+            # CI only: the plan needs its tenant row first (the real path writes nothing yet).
+            candidate, created = await ensure_tenant(migrator, name.strip(), slug,
+                                                     tenant_id=candidate)  # fmt: skip
+            refused = await rehearsal_plan(migrator, candidate, settings)
+            if refused is not None:
+                _answer({"error": refused})
+                return 1
+        refused = await licence_refusal(database, candidate, new=existing is None)
+        if refused is not None:
+            _answer({"error": refused})
+            return 1
+        tenant_id, created = await ensure_tenant(migrator, name.strip(), slug, tenant_id=candidate)
+        created = created or (rehearsal and existing is None)
         async with database.tenant_session(TenantContext(tenant_id)) as session:
             if created:
                 await record_tenant_provisioned(session)  # the starter catalog (D-138)
@@ -125,6 +208,7 @@ if __name__ == "__main__":
     parser.add_argument("--admin-first-name", required=True)
     parser.add_argument("--admin-last-name", required=True)
     parser.add_argument("--reset-admin", action="store_true")
+    parser.add_argument("--rehearsal-plan", action="store_true", help=argparse.SUPPRESS)
     options = parser.parse_args()
     address = sys.stdin.read(MAX_EMAIL + 1)
     sys.exit(
@@ -137,6 +221,7 @@ if __name__ == "__main__":
                 first=options.admin_first_name,
                 last=options.admin_last_name,
                 reset=options.reset_admin,
+                rehearsal=options.rehearsal_plan,
             )
         )
     )
