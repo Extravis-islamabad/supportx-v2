@@ -7,7 +7,8 @@
 # Environment:
 #   PLAYWRIGHT_IMAGE       required; exported by the action's `pull` part (one pinned digest).
 #   PLAYWRIGHT_ENV_NAMES   names to pass in, one per line, each as `-e NAME` (never a value).
-#   PLAYWRIGHT_ADD_HOSTS   extra /etc/hosts entries, one `host:ip` per line.
+#   PLAYWRIGHT_ADD_HOSTS   extra /etc/hosts entries, one `host:ip` per line (TENANT_HOSTS are
+#                          always added).
 #   GITHUB_WORKSPACE, RUNNER_TEMP  from the runner.
 #
 # On the host's network, the stack, Keycloak's issuer and the Vite servers stay on the runner's
@@ -48,7 +49,16 @@ done <<< "${PLAYWRIGHT_ENV_NAMES:-}"
 octet='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
 ipv4="^${octet}\.${octet}\.${octet}\.${octet}$"
 hostname_re='^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$'
+# The dev tenants' own addresses the specs use (stack.ts, WP-017; showcase for quick sign-in),
+# always in the container's /etc/hosts. Node's getaddrinfo in the container has no *.localhost
+# rule of its own: it asked the runner's upstream DNS, which now and then answered NXDOMAIN, and
+# the tenant-address journey failed with `ENOTFOUND demo.localhost` (runs 47636626202 and
+# 48342218081). Chromium resolves *.localhost itself; only Node's API requests failed.
+TENANT_HOSTS=(demo.localhost other.localhost showcase.localhost)
 hosts=()
+for name in "${TENANT_HOSTS[@]}"; do
+  hosts+=(--add-host "$name:127.0.0.1")
+done
 while IFS= read -r entry; do
   [[ -z "$entry" ]] && continue
   host="${entry%%:*}"
@@ -72,4 +82,14 @@ docker run --rm --network host --user "$(id -u):$(id -g)" \
   -e PLAYWRIGHT_BROWSERS_PATH=/ms-playwright -e CI \
   ${passed[@]+"${passed[@]}"} ${hosts[@]+"${hosts[@]}"} \
   "$PLAYWRIGHT_IMAGE" \
-  node node_modules/@playwright/test/cli.js "$@"
+  bash -c '
+    # Fail fast, with the name, if a tenant address does not resolve here: the same resolver
+    # the tests use, before any test runs.
+    for name in '"${TENANT_HOSTS[*]}"'; do
+      getent hosts "$name" >/dev/null || {
+        echo "::error::$name does not resolve in the Playwright container (expected 127.0.0.1 from --add-host)" >&2
+        exit 1
+      }
+    done
+    exec node node_modules/@playwright/test/cli.js "$@"
+  ' playwright "$@"

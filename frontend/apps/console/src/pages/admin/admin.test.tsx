@@ -243,6 +243,45 @@ describe('Admin › Roles', () => {
     ]);
   });
 
+  it('P1-19 (D-218): a copy that narrowed a permission says so until the role is saved', async () => {
+    const fake = adminRoutes({
+      routes: {
+        'GET /api/v1/roles/r-tech': {
+          body: {
+            ...TECH_DETAIL,
+            permissions: [
+              { permission: 'requests.view', scope: 'own', condition: null },
+              { permission: 'requests.view', scope: 'all', condition: null },
+            ],
+          },
+          headers: { ETag: '"1"' },
+        },
+        'POST /api/v1/roles': {
+          status: 201,
+          body: { ...HR, id: 'r-copy', name: 'Copy of Technician' },
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('role-row-technician'));
+    fireEvent.click(await screen.findByTestId('copy-role'));
+    const note = await screen.findByTestId('role-copy-narrowed');
+    expect(note.textContent).toContain('a custom role keeps one');
+    // Still there while the admin edits (lane C, #887: visible until save).
+    fireEvent.change(screen.getByTestId('role-name'), { target: { value: 'Field technician' } });
+    expect(screen.getByTestId('role-copy-narrowed')).toBeDefined();
+    fireEvent.click(screen.getByTestId('save-role'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/roles')).toHaveLength(1);
+    });
+    const body = fake.find('POST', '/api/v1/roles')[0]?.body as {
+      permissions: { permission: string; scope: string }[];
+    };
+    expect(body.permissions).toEqual([
+      { permission: 'requests.view', scope: 'all', condition: null },
+    ]);
+  });
+
   it('REQ-ADM-017: two roles compared side by side, by module, the differences marked', async () => {
     adminRoutes({
       routes: {

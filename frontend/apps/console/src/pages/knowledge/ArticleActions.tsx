@@ -37,10 +37,14 @@ export function ArticleActions({
   onEdit,
   only,
   onDecided,
+  extras = [],
 }: {
   article: KbArticle;
   language: KbLanguage;
   onEdit: () => void;
+  /** The page's own entries for "More" (article settings, preview), after the steps that did
+   *  not fit and before withdraw and delete (QA 12-09 P6-08: at most 4 header actions). */
+  extras?: readonly { key: string; label: string; onClick: () => void }[];
   /** Show only these actions (the approval inbox: approve and send back). */
   only?: readonly (KbStep | 'edit' | 'delete')[];
   /** After a step went through (the inbox moves to the next article). */
@@ -157,18 +161,40 @@ export function ArticleActions({
           {t(`knowledge.action.${a.which}`)}
         </WriteButton>
       ))}
-      {more.length > 0 && (
+      {more.length + extras.length > 0 && (
         <Dropdown
           trigger={['click']}
           menu={{
-            items: more.map((a) => ({
-              key: a.which,
-              danger: destructive(a.which),
-              label: (
-                <span data-testid={`kb-action-${a.which}`}>{t(`knowledge.action.${a.which}`)}</span>
-              ),
-              onClick: a.onClick,
-            })),
+            items: [
+              ...more
+                .filter((a) => !destructive(a.which))
+                .map((a) => ({
+                  key: a.which,
+                  label: (
+                    <span data-testid={`kb-action-${a.which}`}>
+                      {t(`knowledge.action.${a.which}`)}
+                    </span>
+                  ),
+                  onClick: a.onClick,
+                })),
+              ...extras.map((e) => ({
+                key: `extra-${e.key}`,
+                label: <span data-testid={`kb-${e.key}`}>{e.label}</span>,
+                onClick: e.onClick,
+              })),
+              ...more
+                .filter((a) => destructive(a.which))
+                .map((a) => ({
+                  key: a.which,
+                  danger: true,
+                  label: (
+                    <span data-testid={`kb-action-${a.which}`}>
+                      {t(`knowledge.action.${a.which}`)}
+                    </span>
+                  ),
+                  onClick: a.onClick,
+                })),
+            ],
           }}
         >
           <Button data-testid="kb-more" icon={<MoreOutlined />}>

@@ -8,6 +8,7 @@ import {
   audienceWords,
   headings,
   historyField,
+  historyLine,
   historyValue,
   shownLanguage,
   stepBlocked,
@@ -153,7 +154,8 @@ describe('buttons never vanish: each says why it is off', () => {
 describe('QA10-P4-04: history values as people read them', () => {
   const t = (key: string, params?: Record<string, string>) =>
     params === undefined ? key : `${key}(${Object.values(params).join(',')})`;
-  const days = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+  const fmt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+  const days = (day: string) => fmt.format(new Date(`${day}T00:00:00Z`));
   const list = (items: string[]) => items.join(' & ');
 
   it('labels codes, formats dates, lists keywords and hides long text and IDs', () => {
@@ -168,5 +170,67 @@ describe('QA10-P4-04: history values as people read them', () => {
     expect(historyValue('topic_id', '0190-abc', t, days, list)).toBeNull();
     expect(historyValue('tech_groups', ['0190-abc'], t, days, list)).toBeNull();
     expect(historyValue('change_note', '', t, days, list)).toBe('history.empty');
+  });
+});
+
+describe('QA 12-09 P6-01: every history line in plain words, never a code or an ID', () => {
+  const t = (key: string, params?: Record<string, string>) =>
+    params === undefined ? key : `${key}(${Object.values(params).join(',')})`;
+  const fmt = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
+  const days = (day: string) => fmt.format(new Date(`${day}T00:00:00Z`));
+  const list = (items: string[]) => items.join(' & ');
+  const ID = '01a25cdc-9d5a-7000-8000-000000000001';
+  const named = (type: string, id: string) => (id === ID ? 'INC-89' : `work_item_type.${type}`);
+  const line = (kind: string, field: string, old: unknown, next: unknown) =>
+    historyLine(kind, { field, old, new: next }, t, days, list, named);
+
+  it('labels the type the history stores (type_code)', () => {
+    expect(line('created', 'type_code', null, 'how_to')).toBe(
+      'knowledge.history.set(knowledge.field.type_code,kb_type.how_to)',
+    );
+    expect(line('updated', 'type_code', 'how_to', 'troubleshooting')).toBe(
+      'history.change(knowledge.field.type_code,kb_type.how_to,kb_type.troubleshooting)',
+    );
+  });
+
+  it('says a draft was started in a language, never "ar:1"', () => {
+    expect(line('updated', 'draft', null, 'ar:1')).toBe(
+      'knowledge.history.draft_started(knowledge.language.ar,1)',
+    );
+  });
+
+  it('says which version was published, never "published: 1"', () => {
+    expect(line('updated', 'version.en.published', null, 1)).toBe(
+      'knowledge.history.version_published_number(knowledge.language.en,1)',
+    );
+    expect(line('updated', 'version.en.published', 1, 2)).toBe(
+      'knowledge.history.version_published_number(knowledge.language.en,2)',
+    );
+  });
+
+  it('names a linked record by its display ID, or its kind when not shown, never its UUID', () => {
+    expect(line('child_added', 'record_link', null, `incident:${ID}`)).toBe(
+      'knowledge.history.linked(INC-89)',
+    );
+    const gone = line('child_removed', 'record_link', `incident:0190-other`, null);
+    expect(gone).toBe('knowledge.history.unlinked(work_item_type.incident)');
+    expect(gone).not.toContain('0190');
+  });
+
+  it('a field whose value is long text or an ID says it changed, never a bare name', () => {
+    expect(line('updated', 'topic_id', 'a', 'b')).toBe(
+      'knowledge.history.field_changed(knowledge.field.topic_id)',
+    );
+    expect(line('created', 'internal_note', null, 'secret text')).toBe(
+      'knowledge.history.field_set(knowledge.field.internal_note)',
+    );
+  });
+
+  it('leaves out a line where nothing visible changed ("In review → In review")', () => {
+    expect(line('updated', 'version.en.status', 'in_review', 'in_review')).toBeNull();
+    expect(line('updated', 'version.en.status', 'draft', 'in_review')).toBe(
+      'history.change(knowledge.history.version_status(knowledge.language.en),' +
+        'kb_version_status.draft,kb_version_status.in_review)',
+    );
   });
 });

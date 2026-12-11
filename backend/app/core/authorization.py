@@ -19,7 +19,7 @@ never fails open.
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar
 
 from fastapi import Request
 
@@ -120,7 +120,10 @@ def require_signed_in() -> Callable[[Request], Awaitable[Any]]:
     return dependency
 
 
-def public_route[Endpoint: Callable[..., Any]](endpoint: Endpoint) -> Endpoint:
+Endpoint = TypeVar("Endpoint", bound=Callable[..., Any])
+
+
+def public_route(endpoint: Endpoint) -> Endpoint:
     """Mark a route that runs without a session (health probes, the login flow)."""
     setattr(endpoint, PUBLIC_ATTR, True)
     return endpoint

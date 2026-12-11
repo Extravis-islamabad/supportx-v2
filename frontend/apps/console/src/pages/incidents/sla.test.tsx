@@ -18,7 +18,10 @@ const ITEM = {
 };
 const PATH = `/api/v1/incidents/${ITEM.id}`;
 
-function target(kind: 'first_response' | 'resolution', extra: Record<string, unknown> = {}) {
+function target(
+  kind: 'first_response' | 'resolution' | 'update',
+  extra: Record<string, unknown> = {},
+) {
   return {
     kind,
     round: 1,
@@ -210,6 +213,24 @@ describe('SLA panel (WP-025)', () => {
     expect(due.textContent).toContain('Warning'); // said once, politely, for screen readers
   });
 
+  it('QA P2-01: a paused clock reads Paused, even with a due date set by hand', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    rememberTab(SESSION_USER, 'details');
+    const later = new Date(Date.now() + 23 * 3_600_000).toISOString();
+    api({
+      [`GET ${PATH}`]: {
+        body: { ...ITEM, resolution_due_at: later, resolution_sla_state: 'paused' },
+        headers: { ETag: '"1"' },
+      },
+      [`GET ${PATH}/sla`]: { body: panel() },
+    });
+    render(<App />);
+    const due = await screen.findByTestId('inc-due');
+    expect(due.getAttribute('data-state')).toBe('paused');
+    expect(due.textContent).toBe('Paused');
+    expect(due.textContent).not.toContain('Due in');
+  });
+
   it('WP-025 s4: an overdue target reads "Overdue by"', async () => {
     window.history.pushState({}, '', `/incidents/${ITEM.id}`);
     rememberTab(SESSION_USER, 'details');
@@ -264,6 +285,27 @@ describe('SLA panel (WP-025)', () => {
     const sent = fake.find('PUT', `${PATH}/due-dates/resolution`)[0];
     expect(sent?.body).toEqual({ due_at: null, reason: 'Back to normal' });
     expect(sent?.headers.get('If-Match')).toBe('"1"');
+  });
+
+  it('REQ-SLA-006: the update cadence says what restarts it and has no date set by hand', async () => {
+    window.history.pushState({}, '', `/incidents/${ITEM.id}`);
+    rememberTab(SESSION_USER, 'details');
+    api({
+      [`GET ${PATH}/sla`]: {
+        body: panel({
+          may_set_due_dates: true,
+          targets: [target('resolution'), target('update', { due_at: '2026-11-03T11:00:00Z' })],
+        }),
+      },
+    });
+    render(<App />);
+    const update = await screen.findByTestId('inc-sla-update');
+    expect(update.textContent).toContain('Update cadence');
+    expect(screen.getByTestId('inc-sla-update-rule').textContent).toBe(
+      'With each public reply or public note from staff (not private notes)',
+    );
+    expect(screen.getByTestId('inc-sla-resolution-change')).toBeDefined();
+    expect(screen.queryByTestId('inc-sla-update-change')).toBeNull();
   });
 
   it('REQ-INC-011: no policy says so', async () => {

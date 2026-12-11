@@ -553,11 +553,82 @@ describe('console: problems', () => {
     expect(await within(banner).findByText('PRB-9')).toBeDefined();
     fireEvent.click(within(banner).getByTestId('prb-undo-merge'));
     fireEvent.click(await screen.findByTestId('prb-unlink-INC-41'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove link' })); // QA P5-03
     await waitFor(() => {
       const undo = fake.calls.find((c) => c.path.endsWith('/undo-merge'));
       expect(undo?.headers.get('If-Match')).toBe('"1"');
       expect(fake.calls.some((c) => c.method === 'DELETE' && c.path.endsWith(INC_ID))).toBe(true);
     });
+  });
+
+  it('QA P5-03: removing a caused incident or a related problem asks first; Cancel keeps it', async () => {
+    window.history.pushState({}, '', `/problems/${PRB_ID}`);
+    const OTHER = '01a1a2b3-0000-7000-8000-00000000e003';
+    const RELATED_LINK = '01a1a2b3-0000-7000-8000-00000000f003';
+    const editable = {
+      ...record,
+      operations: [{ action: 'edit', allowed: true, reason: null, reason_mode: 'none' as const }],
+    };
+    const base = {
+      comment: null,
+      version: 3,
+      created_at: '2026-11-04T09:00:00Z',
+      other_known_error: false,
+    };
+    const fake = api({
+      [`GET /api/v1/problems/${PRB_ID}`]: { body: editable },
+      [`GET /api/v1/problems/${PRB_ID}/links`]: {
+        body: [
+          {
+            ...base,
+            id: crypto.randomUUID(),
+            kind: 'caused_by',
+            relation: 'causes',
+            other_type: 'incident',
+            other_id: INC_ID,
+            other_display_id: 'INC-41',
+            other_subject: 'Mail slow',
+          },
+          {
+            ...base,
+            id: RELATED_LINK,
+            kind: 'related',
+            relation: 'related',
+            other_type: 'problem',
+            other_id: OTHER,
+            other_display_id: 'PRB-12',
+            other_subject: 'DNS flaps',
+          },
+        ],
+      },
+      [`DELETE /api/v1/problems/${PRB_ID}/incidents/${INC_ID}`]: { body: { unlinked: true } },
+      [`DELETE /api/v1/problems/${PRB_ID}/links/${RELATED_LINK}`]: { body: {} },
+    });
+    const deletes = () => fake.calls.filter((c) => c.method === 'DELETE');
+    // The confirm that asks this (antd keeps a closed confirm in the page, as lane C saw on #888).
+    const confirmAsking = (title: string) =>
+      waitFor(() => {
+        const found = [...document.querySelectorAll<HTMLElement>('.ant-modal-confirm')].find((c) =>
+          c.textContent.includes(title),
+        );
+        if (found === undefined) throw new Error(`no confirm asking ${title}`);
+        return found;
+      });
+    render(<App />);
+    // The incident: asked, Cancel keeps it.
+    fireEvent.click(await screen.findByTestId('prb-unlink-INC-41'));
+    const ask = await confirmAsking('Remove the link to INC-41?');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(deletes()).toHaveLength(0);
+    // The related problem: asked, then removed with its version.
+    fireEvent.click(screen.getByTestId('prb-related-remove-PRB-12'));
+    const related = await confirmAsking('Remove PRB-12 from the related problems?');
+    fireEvent.click(within(related).getByRole('button', { name: 'Remove link' }));
+    await waitFor(() => {
+      const removed = deletes().find((c) => c.path.endsWith(RELATED_LINK));
+      expect(removed?.headers.get('If-Match')).toBe('"3"');
+    });
+    expect(deletes()).toHaveLength(1); // the incident's link was never touched
   });
 
   it('lane C WP-058b: the release that caused the problem shows, opening the release', async () => {

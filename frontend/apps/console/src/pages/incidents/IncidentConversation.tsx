@@ -313,7 +313,17 @@ function ConversationBody({
           )}
           {rows.map((row) => row.node)}
           {filter === 'system' && events.length === 0 && (
-            <EmptyText>{t('conversation.system_empty')}</EmptyText>
+            <EmptyText>
+              {t('conversation.system_empty', {
+                // The record's own word (QA P4-07): a request or change never says "incident".
+                context:
+                  base === 'service-requests'
+                    ? 'request'
+                    : base === 'changes'
+                      ? 'change'
+                      : undefined,
+              })}
+            </EmptyText>
           )}
           {filter !== 'system' && filter !== 'all' && shown.length === 0 && (
             <EmptyText>{t(`conversation.empty.${filter}`)}</EmptyText>
@@ -699,8 +709,10 @@ function Composer({
           aiDraft.sent(clean); // an AI draft in it: accepted, or edited and how much (REQ-AI-034)
           attachDrafts('conversation_entry', saved.entry.id, [...draftIds, ...inlineImageIds(body)])
             .then(() =>
+              // The conversation's own record type: a service request's or a change's files
+              // showed only after a reload when this said 'incident' (QA P1-01).
               queryClient.invalidateQueries({
-                queryKey: queryKeys.files.record('incident', item.id),
+                queryKey: queryKeys.files.record(RECORD_TYPE[base], item.id),
               }),
             )
             .catch(reportError);

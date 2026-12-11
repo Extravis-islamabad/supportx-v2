@@ -76,6 +76,7 @@ from app.modules.sla.service.policies import (
 from app.modules.sla.service.registry import (
     FIRST_RESPONDED_AT,
     GROUP,
+    LAST_PUBLIC_UPDATE_AT,
     PRIORITY,
     SITE,
     STATUS,
@@ -95,6 +96,24 @@ APPROVAL_PENDING = "approval_pending"
 DONE = frozenset({RESOLVED, CLOSED, CANCELED})
 
 
+def _not_yet(kind: TargetKind, after: Snapshot) -> bool:
+    """A target the policy has but that does not start when it applies."""
+    # REQ-SLA-006: the update cadence's first window opens when the SLA applies, at the
+    # record's creation (D-222, Haider's item 78), like every other target.
+    return kind is TargetKind.FIRST_RESPONSE and bool(after.get(FIRST_RESPONDED_AT))
+
+
+def _pauses(kind: TargetKind, pausing: list[str]) -> bool:
+    """Whether an on-hold status pauses this target (condition 1 of REQ-SLA-006's approval).
+
+    The update cadence pauses with the record's SLA clock: when the policy pauses its
+    resolution target (or names `update` itself).
+    """
+    if kind is TargetKind.UPDATE:
+        return kind.value in pausing or TargetKind.RESOLUTION.value in pausing
+    return kind.value in pausing
+
+
 @dataclass(frozen=True)
 class SlaStamp:
     """What the owning module stores on the record (list fields, filters and the panel)."""
@@ -110,6 +129,10 @@ class SlaStamp:
     resolution_breached: bool = False
     # REQ-SLA-018 (0230): the business time the resolution target (else response) spent paused.
     sla_paused_seconds: int = 0
+    # REQ-SLA-006 (0241): the update cadence's current window, and whether any was missed.
+    update_due_at: datetime | None = None
+    update_sla_state: str | None = None
+    update_breached: bool = False
 
     def columns(self) -> dict[str, Any]:
         """As record columns."""
@@ -122,6 +145,9 @@ class SlaStamp:
             "first_response_breached": self.first_response_breached,
             "resolution_breached": self.resolution_breached,
             "sla_paused_seconds": self.sla_paused_seconds,
+            "update_due_at": self.update_due_at,
+            "update_sla_state": self.update_sla_state,
+            "update_breached": self.update_breached,
         }
 
 
@@ -136,6 +162,8 @@ class _Clock:
     events: tuple[str, ...] = ()
     warned_at: datetime | None = None
     breach_reason: str | None = None
+    # REQ-SLA-006 AC3: an update window missed in an earlier round still counts as breached.
+    earlier_breach: bool = False
 
     @property
     def shown_state(self) -> str:
@@ -246,6 +274,8 @@ class _Run:
         self.actor = actor
         self.calendars: dict[uuid.UUID, Calendar] = {}
         self.levels: list[Level] = []
+        # REQ-SLA-006: update windows met in this save, stored beside the round that follows.
+        self.retired: list[tuple[TargetKind, _Clock]] = []
 
     async def calendar(self, calendar_id: uuid.UUID) -> Calendar:
         if calendar_id not in self.calendars:
@@ -279,13 +309,17 @@ async def current_clocks(
     rows = await session.scalars(query.with_for_update() if lock else query)
     latest: dict[TargetKind, _Clock] = {}
     for row in rows:  # the last round of each kind wins
-        latest[TargetKind(row.kind)] = _Clock(
+        kind = TargetKind(row.kind)
+        before = latest.get(kind)
+        latest[kind] = _Clock(
             row=row,
             calendar_id=row.calendar_id or uuid.UUID(int=0),
             clock=_from_row(row),
             round=row.round,
             warned_at=row.warned_at,
             breach_reason=row.breach_reason,
+            earlier_breach=before is not None
+            and (before.earlier_breach or before.clock.breached_at is not None),
         )
     return application, latest
 
@@ -416,8 +450,8 @@ async def _apply(  # noqa: PLR0913, PLR0917 - one policy decision, every kind in
         calendar = await run.calendar(calendar_id)
         seconds = target_seconds(row, calendar)
         if existing is None:
-            if kind is TargetKind.FIRST_RESPONSE and run.after.get(FIRST_RESPONDED_AT):
-                continue  # already answered before any SLA applied: nothing to measure
+            if _not_yet(kind, run.after):
+                continue
             current[kind] = _Clock(
                 row=None,
                 calendar_id=calendar_id,
@@ -477,7 +511,9 @@ async def _status(  # noqa: PLR0913 - the move and the policy's rules, explicit
         calendar = await run.calendar(entry.calendar_id)
         clock = entry.clock
         if new in DONE and old not in DONE:
-            if new == RESOLVED:
+            # REQ-SLA-006 (condition 2): no update window runs on a finished record; it stops,
+            # never "met" by the resolution.
+            if new == RESOLVED and kind is not TargetKind.UPDATE:
                 how = MetHow.AT_RESOLUTION if kind is TargetKind.FIRST_RESPONSE else None
                 met = clocks.meet(clock, run.now, calendar, how=how)
                 entry.events += ("met",) if met is not clock else ()
@@ -485,6 +521,18 @@ async def _status(  # noqa: PLR0913 - the move and the policy's rules, explicit
             stopped = clocks.stop(clock, run.now, calendar)
             entry.events += ("stopped",) if stopped is not clock else ()
             clock = stopped
+        elif old in DONE and new not in DONE and kind is TargetKind.UPDATE:
+            # Condition 2: a reopened record starts a fresh window (whatever the reopen rule).
+            current[kind] = _Clock(
+                row=None,
+                calendar_id=entry.calendar_id,
+                clock=clocks.start(kind, clock.target, run.now, calendar),
+                round=entry.round + 1,
+                events=("recalculated",),
+                earlier_breach=entry.earlier_breach or clock.breached_at is not None,
+            )
+            entry = current[kind]
+            clock = entry.clock
         elif old in DONE and new not in DONE and kind is TargetKind.RESOLUTION:
             if reopen_rule is ReopenRule.RESTART:
                 current[kind] = _Clock(
@@ -499,7 +547,7 @@ async def _status(  # noqa: PLR0913 - the move and the policy's rules, explicit
             else:
                 clock = clocks.reopen(clock, run.now, calendar, reopen_rule, clock.target)
                 entry.events += ("recalculated",)
-        if kind.value in pausing:
+        if _pauses(kind, pausing):
             if new == PAUSED and clock.state is not TargetState.PAUSED and clock.open:
                 clock = clocks.pause(clock, run.now, calendar)
                 entry.events += ("paused",)
@@ -513,7 +561,7 @@ async def _store(run: _Run, code: str, current: dict[TargetKind, _Clock], percen
     """Write each changed clock, open and close its pauses, and record the events."""
     tenant = run.session.info[SESSION_TENANT_KEY].tenant_id
     status = run.after.get(STATUS)
-    for kind, entry in current.items():
+    for kind, entry in [*run.retired, *current.items()]:
         if not entry.events and entry.row is not None:
             continue
         calendar = await run.calendar(entry.calendar_id)
@@ -568,7 +616,7 @@ async def _store(run: _Run, code: str, current: dict[TargetKind, _Clock], percen
             run.session, entry, calendar, [lv for lv in run.levels if lv.kind is kind], percent
         )
     await run.session.flush()
-    for kind, entry in current.items():
+    for kind, entry in [*run.retired, *current.items()]:
         for name in dict.fromkeys(entry.events):
             await record_event(
                 run.session,
@@ -688,6 +736,11 @@ def stamp_of(application: SlaApplication | None, current: dict[TargetKind, _Cloc
         entry = current.get(kind)
         return entry is not None and entry.clock.breached_at is not None
 
+    def ever_breached(kind: TargetKind) -> bool:
+        """REQ-SLA-006 AC3: any update window missed, in this round or an earlier one."""
+        entry = current.get(kind)
+        return entry is not None and (entry.earlier_breach or entry.clock.breached_at is not None)
+
     return SlaStamp(
         # A policy without a target for the record's priority is no SLA (REQ-INC-011 AC2).
         sla_policy_id=application.policy_id if application and current else None,
@@ -698,6 +751,9 @@ def stamp_of(application: SlaApplication | None, current: dict[TargetKind, _Cloc
         first_response_breached=breached(TargetKind.FIRST_RESPONSE),
         resolution_breached=breached(TargetKind.RESOLUTION),
         sla_paused_seconds=paused(),
+        update_due_at=due(TargetKind.UPDATE),
+        update_sla_state=state(TargetKind.UPDATE),
+        update_breached=ever_breached(TargetKind.UPDATE),
     )
 
 
@@ -791,14 +847,76 @@ async def on_change(  # noqa: PLR0913 - the save, explicit
             old=old_category,
             new=new_category,
         )
+    await _public_entries(run, current, pausing, before, new_category)
+    await _store(run, code, current, settings.warning_percent)
+    return stamp_of(applied, current)
+
+
+async def _public_entries(
+    run: _Run,
+    current: dict[TargetKind, _Clock],
+    pausing: list[str],
+    before: Snapshot | None,
+    new_category: str,
+) -> None:
+    """A first response meets its target; a public update meets its window (REQ-SLA-006)."""
+    after, now = run.after, run.now
     if before is not None and not before.get(FIRST_RESPONDED_AT) and after.get(FIRST_RESPONDED_AT):
         entry = current.get(TargetKind.FIRST_RESPONSE)
         if entry is not None and entry.clock.open:
             calendar = await run.calendar(entry.calendar_id)
             entry.clock = clocks.meet(entry.clock, now, calendar)
             entry.events += ("met",)
-    await _store(run, code, current, settings.warning_percent)
-    return stamp_of(applied, current)
+    if _public_update(before, after) and new_category not in DONE:
+        await _next_window(run, current, pausing, paused=new_category == PAUSED)
+
+
+def _public_update(before: Snapshot | None, after: Snapshot) -> bool:
+    """A staff member's public reply or public note in this save (REQ-SLA-006 AC2)."""
+    return (
+        before is not None
+        and after.get(LAST_PUBLIC_UPDATE_AT) is not None
+        and after.get(LAST_PUBLIC_UPDATE_AT) != before.get(LAST_PUBLIC_UPDATE_AT)
+    )
+
+
+async def _next_window(
+    run: _Run,
+    current: dict[TargetKind, _Clock],
+    pausing: list[str],
+    *,
+    paused: bool,
+) -> None:
+    """A public update meets the open window and opens the next, on the same calendar.
+
+    The met round is kept (stored as it is, its waiting levels cancelled); the next round's
+    levels can run again. Opened while the record is on hold, it starts paused (condition 1).
+    The first window opened when the SLA applied (D-222); a public update only moves it on.
+    """
+    kind = TargetKind.UPDATE
+    entry = current.get(kind)
+    if entry is not None and entry.clock.open:
+        calendar = await run.calendar(entry.calendar_id)
+        met = clocks.meet(entry.clock, run.now, calendar)
+        entry.clock = met
+        entry.events += ("met",)
+        run.retired.append((kind, entry))
+        calendar_id, seconds = entry.calendar_id, met.target
+        earlier = entry.earlier_breach or met.breached_at is not None
+        round_ = entry.round + 1
+    else:
+        return  # no update target here (or it was stopped): nothing to restart
+    fresh = _Clock(
+        row=None,
+        calendar_id=calendar_id,
+        clock=clocks.start(kind, seconds, run.now, calendar),
+        round=round_,
+        earlier_breach=earlier,
+    )
+    if paused and _pauses(kind, pausing):
+        fresh.clock = clocks.pause(fresh.clock, run.now, calendar)
+        fresh.events += ("paused",)
+    current[kind] = fresh
 
 
 async def _approval_counts(session: AsyncSession, applied: SlaApplication | None) -> bool:

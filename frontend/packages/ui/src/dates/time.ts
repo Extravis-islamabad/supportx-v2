@@ -44,7 +44,14 @@ export function fromPicker(value: Dayjs | null, zone: string): string | null {
  */
 export function zoneName(zone: string, locale: string): string {
   try {
-    const part = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'longGeneric' })
+    // UTC's generic name is "GMT+00:00", which reads as an offset rather than a zone (QA P8-05):
+    // its long name is "Coordinated Universal Time", translated by the engine.
+    const utc =
+      new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone === 'UTC';
+    const part = new Intl.DateTimeFormat(locale, {
+      timeZone: zone,
+      timeZoneName: utc ? 'long' : 'longGeneric',
+    })
       .formatToParts(new Date())
       .find((p) => p.type === 'timeZoneName');
     return part?.value ?? zone;

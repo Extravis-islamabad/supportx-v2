@@ -358,6 +358,10 @@ export function useStarView() {
 export function useMarkIncidentRead() {
   const queryClient = useQueryClient();
   return useMutation({
+    // Background and best-effort: a record just trashed, merged or converted bumps its version,
+    // the page marks it read again, and the refusal ("does not exist", "closed records cannot be
+    // changed") toasted red after a success (QA P2-05). Reading again later is harmless.
+    meta: { silent: true },
     mutationFn: async (id: string): Promise<void> => {
       await call(
         api.POST('/api/v1/incidents/{record_id}/read', { params: { path: { record_id: id } } }),

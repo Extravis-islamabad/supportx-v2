@@ -956,7 +956,9 @@ export {
 export type { components, paths } from './schema';
 export {
   fetchMe,
+  identityOf,
   sessionRefusalCode,
+  useIdentityGuard,
   useLogout,
   useSession,
   useSwitchTenant,
@@ -1370,6 +1372,7 @@ export {
   useProblemImpact,
   knownErrorKeys,
   useApplyKnownError,
+  useLinkToProblem,
   useKnownErrorFlag,
   useKnownErrors,
   useKnownErrorSuggestions,
@@ -1754,6 +1757,7 @@ export {
 export {
   stagedKeys,
   useDecideStagedApproval,
+  useAssignStaged,
   useSetStagedRole,
   useStagedApprovals,
   useStagedDowntimes,

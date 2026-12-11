@@ -83,6 +83,12 @@ ignore = [
     "D107",   # __init__ docstrings: the class docstring documents construction
     "D401",   # imperative mood: descriptive summaries ("Current time, UTC.") read better
     "N818",   # API error classes are named for the HTTP outcome (NotFound, Conflict), WP-004 spec
+    # D-215: Nuitka 2.8.10 (the pinned compiler, never 4.x) cannot run PEP 695 generics
+    # (`def f[T]`, `class C[T]`, `type X = ...`): NameError at import. These pyupgrade rules push
+    # code towards that syntax, so they are off; tests/test_no_pep695.py keeps it out.
+    "UP040",  # TypeAlias -> `type` statement
+    "UP046",  # Generic[T] -> class C[T]
+    "UP047",  # TypeVar function -> def f[T]
 ]
 
 [tool.ruff.lint.per-file-ignores]

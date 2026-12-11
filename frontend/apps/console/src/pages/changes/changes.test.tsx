@@ -712,6 +712,49 @@ describe('console: changes', () => {
     expect(screen.getByTestId('change-roles').textContent).not.toContain('Nobody yet');
   });
 
+  it('QA P5-05: a role held by several gets its people picked, its groups kept', async () => {
+    window.history.pushState({}, '', `/changes/${CHG_ID}?tab=roles`);
+    const SANA = '01a1a2b3-0000-7000-8000-00000000aa01';
+    const ALI = '01a1a2b3-0000-7000-8000-00000000aa02';
+    const DESK = '01a1a2b3-0000-7000-8000-00000000ab01';
+    const fake = api({
+      [`GET /api/v1/changes/${CHG_ID}/roles`]: {
+        body: {
+          version: 4,
+          roles: [
+            {
+              code: 'change_manager',
+              labels: null,
+              single: false,
+              system: true,
+              disabled: false,
+              user_ids: [SANA],
+              group_ids: [DESK],
+              from_record: false,
+            },
+          ],
+          people: { [SANA]: 'Sana Malik' },
+        },
+      },
+      'GET /api/v1/changes/roles/change_manager/candidates': {
+        body: [{ id: ALI, name: 'Ali Raza' }],
+      },
+      [`PUT /api/v1/changes/${CHG_ID}/roles/change_manager`]: { body: {} },
+    });
+    render(<App />);
+    const row = await screen.findByTestId('change-role-change_manager');
+    expect(row.textContent).toContain('Sana Malik'); // a holder by name, never an ID
+    fireEvent.mouseDown(within(row).getByRole('combobox'));
+    fireEvent.click(await screen.findByTitle('Ali Raza'));
+    await waitFor(() => {
+      expect(fake.find('PUT', `/api/v1/changes/${CHG_ID}/roles/change_manager`)).toHaveLength(1);
+    });
+    expect(fake.find('PUT', `/api/v1/changes/${CHG_ID}/roles/change_manager`)[0]?.body).toEqual({
+      user_ids: [SANA, ALI],
+      group_ids: [DESK],
+    });
+  });
+
   it('a channel catch-up (§8.3) refetches the change and its shared conversation', async () => {
     // The conversation panel keeps its own key, outside the change's detail key: `covers` names it.
     const realtime = scriptedRealtime();

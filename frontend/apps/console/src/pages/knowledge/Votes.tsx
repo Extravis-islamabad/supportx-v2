@@ -17,8 +17,8 @@ import {
   EmptyText,
   FormProblem,
   lengthLimit,
-  useAppearance,
   useFormProblem,
+  useDateTime,
   useLabel,
 } from '@supportx/ui';
 
@@ -249,11 +249,10 @@ function OwnerFeedbackList({ articleId }: { articleId: string }) {
   const t = useLabel();
   const isolate = useIsolate();
   const joinParts = useJoinParts();
-  const { intlLocale } = useAppearance();
   const feedback = useKbFeedback(articleId);
+  const dt = useDateTime(); // the person's date format (QA 12-09 P6-06)
   if (feedback.data === undefined) return null;
   const items = feedback.data.pages.flatMap((page) => page.items);
-  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
   return (
     <Space direction="vertical" style={{ width: '100%' }}>
       <List
@@ -275,7 +274,7 @@ function OwnerFeedbackList({ articleId }: { articleId: string }) {
                       number: isolate(String(item.version_number)),
                       language: t(`locale.${item.language}`),
                     }),
-                    dateFormat.format(new Date(item.at)),
+                    dt.format(item.at),
                   ].filter((part): part is string => part !== null),
                 )}
               </Typography.Text>
@@ -303,8 +302,7 @@ function OwnerFeedbackList({ articleId }: { articleId: string }) {
 function Unnamed({ feedback }: { feedback: KbScores['feedback'] }) {
   const t = useLabel();
   const isolate = useIsolate();
-  const { intlLocale } = useAppearance();
-  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
+  const dt = useDateTime(); // the person's date format (QA 12-09 P6-06)
   return (
     <List
       size="small"
@@ -320,7 +318,7 @@ function Unnamed({ feedback }: { feedback: KbScores['feedback'] }) {
                   number: isolate(String(item.version_number)),
                   language: t(`locale.${item.language}`),
                 }),
-                dateFormat.format(new Date(item.at)),
+                dt.format(item.at),
               ]
                 .filter((part) => part !== null)
                 .join(' · ')}

@@ -62,6 +62,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # the schema checks compare with the PR's merge base (needs the history)
+      # This run's throwaway passwords (ci-<role>-<run id>, used by the services below) masked
+      # in the rest of the job log (lane C's review of #879): the repo and its logs are public.
+      - name: Mask this run's throwaway passwords
+        run: |
+          for role in admin app migrator relay; do echo "::add-mask::ci-$role-${{ github.run_id }}"; done
       - name: Changes (docs-only PRs skip)
         id: changes
         uses: ./.github/actions/changes
@@ -177,7 +182,7 @@ jobs:
         run: uv run pytest tests/resilience --no-cov -p no:cacheprovider -v
       - name: Worker logs on failure
         if: ${{ failure() }}
-        run: tail -n 200 "$RUNNER_TEMP"/resilience-*.log || true
+        run: deploy/scripts/ci-log-lines.sh "$RUNNER_TEMP"/resilience-*.log
 
   licence-core:
     # WP-013 (ADR-057): the provider against the REAL licence core wheel, pinned by SHA-256 in
@@ -252,9 +257,15 @@ jobs:
           SUPPORTX_LDAP_FEDERATION_TESTS: "1"
           SUPPORTX_LDAP_FEDERATION_LOGS: ${{ runner.temp }}
         run: uv run pytest tests/federation --no-cov -p no:cacheprovider -v
-      - name: Keycloak and OpenLDAP logs on failure
+      - name: OpenLDAP warnings and errors on failure
         if: ${{ failure() }}
-        run: tail -n 300 "$RUNNER_TEMP"/ldap-federation-*.log || true
+        # Never Keycloak's log (its bootstrap admin password and client secrets): the repo and so
+        # its job logs are public (12-11). The test keeps it on the runner only.
+        run: |
+          for f in "$RUNNER_TEMP"/ldap-federation-*.log; do
+            case "$f" in *keycloak*) continue ;; esac
+            deploy/scripts/ci-log-lines.sh "$f"
+          done
 
   valkey-failover:
     # HA Valkey (WP-014b, ADR-038): the chart's own Valkey and Sentinel scripts, run as three
@@ -529,6 +540,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # This run's throwaway passwords (ci-<role>-<run id>, used by the services below) masked
+      # in the rest of the job log (lane C's review of #879): the repo and its logs are public.
+      - name: Mask this run's throwaway passwords
+        run: |
+          for role in admin app migrator relay; do echo "::add-mask::ci-$role-${{ github.run_id }}"; done
       - name: Changes (docs-only PRs skip)
         id: changes
         uses: ./.github/actions/changes
@@ -648,7 +664,7 @@ jobs:
           if-no-files-found: warn
       - name: NATS logs on failure
         if: ${{ steps.changes.outputs.run == 'true' && (failure()) }}
-        run: docker logs --tail 200 nats
+        run: docker logs --tail 500 nats 2>&1 | deploy/scripts/ci-log-lines.sh || true
 
   backend:
     name: backend

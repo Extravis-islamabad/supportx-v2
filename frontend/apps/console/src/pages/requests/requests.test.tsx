@@ -1,8 +1,14 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { CatalogItem } from '@supportx/api-client';
-import { fakeIncident, fakeIncidentCatalogue, fakeSession } from '@supportx/api-client/testing';
+import {
+  fakeConversationEntry,
+  fakeIncident,
+  fakeIncidentCatalogue,
+  fakeSession,
+  problem,
+} from '@supportx/api-client/testing';
 
 import { App } from '../../App';
 import { consoleApi, listCalls } from '../../test/api';
@@ -300,6 +306,37 @@ describe('console: service requests', () => {
       answers: { model: 'air' },
     });
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
+  });
+
+  it('QA P4-05: an item not for the chosen person is said at Requested for', async () => {
+    window.history.pushState({}, '', `/requests/new?item=${ITEM_ID}`);
+    const fake = api({
+      'POST /api/v1/service-requests': {
+        status: 422,
+        body: problem(422, 'validation_failed', {
+          errors: [
+            {
+              field: 'body.for_person',
+              code: 'catalog_item_not_for_person',
+              message_key: 'errors.field.catalog_item_not_for_person',
+              params: {},
+            },
+          ],
+        }),
+      },
+    });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('sr-subject'), { target: { value: 'Laptop' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'air' }));
+    fireEvent.click(screen.getByTestId('sr-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
+    });
+    const field = (
+      await screen.findByText("This item isn't available to the person you're requesting for.")
+    ).closest('.ant-form-item');
+    expect(field?.textContent).toContain('Requested for');
+    expect(screen.queryByText('Some fields need your attention.')).toBeNull();
   });
 
   it('Haider 2026-11-10 (F): the item form is template B, its context first; Raise says what is missing', async () => {
@@ -600,6 +637,41 @@ describe('console: service requests', () => {
     expect(sent?.headers.get('If-Match')).toBe('"1"');
   });
 
+  it('QA P4-07: a request has a History tab, and its System view never says incident', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    const fake = api({
+      [`GET /api/v1/service-requests/${SR_ID}/history`]: {
+        body: {
+          items: [
+            {
+              change_id: 'c-1',
+              version: 2,
+              kind: 'updated',
+              occurred_at: '2026-11-04T09:00:00Z',
+              actor_id: null,
+              actor_name: 'Sana Malik',
+              actor_type: 'user',
+              source: 'ui',
+              reason: null,
+              automation: null,
+              changes: [{ field: 'urgency', old: 'low', new: 'high' }],
+            },
+          ],
+          next_cursor: null,
+          people: {},
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Conversation/ }));
+    fireEvent.click(await screen.findByText('System'));
+    expect(await screen.findByText(/Notifications sent about this request/)).toBeTruthy();
+    expect(screen.queryByText(/about this incident/)).toBeNull();
+    fireEvent.click(screen.getByTestId('sr-tab-history'));
+    expect((await screen.findAllByText(/Sana Malik/)).length).toBeGreaterThan(0);
+    expect(fake.find('GET', `/api/v1/service-requests/${SR_ID}/history`).length).toBeGreaterThan(0);
+  });
+
   it('a rejection cannot be sent without a reason', async () => {
     window.history.pushState({}, '', `/requests/${SR_ID}`);
     api();
@@ -673,6 +745,71 @@ describe('console: service requests', () => {
     const row = await screen.findByTestId('my-approval-PRB-6');
     expect(within(row).getByRole('link').getAttribute('href')).toBe(`/problems/${SR_ID}`);
     expect(within(row).getByText('Open it to approve or reject', { exact: false })).toBeDefined();
+  });
+
+  it('QA P4-06: saved task fields show at once, and the tick after sends the new version', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    let task = {
+      id: '01a1a2b3-0000-7000-8000-00000000d002',
+      work_item_id: SR_ID,
+      title: 'Prepare kit',
+      description: null,
+      owner_id: null,
+      group_id: null,
+      status: 'open',
+      priority: 'normal',
+      due_at: null,
+      done_at: null,
+      position: 0,
+      from_plan: true,
+      required: true,
+      internal: false,
+      kind: 'standard',
+      needs_review: false,
+      fields: [
+        {
+          key: 'serial',
+          kind: 'text',
+          label: { en: 'Serial number' },
+          required: false,
+          requester_visible: false,
+        },
+      ],
+      field_values: {} as Record<string, string>,
+      version: 2,
+      created_at: '2026-11-04T08:00:00Z',
+      updated_at: '2026-11-04T08:00:00Z',
+    };
+    const path = `/api/v1/service-requests/${SR_ID}/tasks/${task.id}`;
+    const fake = api({
+      [`GET /api/v1/service-requests/${SR_ID}/tasks`]: () => ({
+        body: { items: [task], done: 0, total: 1 },
+      }),
+      [`PATCH ${path}`]: () => {
+        task = { ...task, field_values: { serial: 'SN-43' }, version: task.version + 1 };
+        return { body: task };
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sr-tab-tasks'));
+    fireEvent.click(await screen.findByTestId('sr-task-parts-0'));
+    fireEvent.change(await screen.findByLabelText('Serial number'), {
+      target: { value: 'SN-43' },
+    });
+    fireEvent.click(screen.getByTestId('plan-task-save-fields'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('plan-task-parts')).toBeNull(); // closed on save
+    });
+    await waitFor(() => {
+      expect(fake.find('GET', `/api/v1/service-requests/${SR_ID}/tasks`).length).toBeGreaterThan(1);
+    });
+    fireEvent.click(screen.getByTestId('sr-task-parts-0'));
+    expect((await screen.findByLabelText<HTMLInputElement>('Serial number')).value).toBe('SN-43');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Prepare kit' }));
+    await waitFor(() => {
+      expect(fake.find('PATCH', path)).toHaveLength(2);
+    });
+    expect(fake.find('PATCH', path)[1]?.headers.get('If-Match')).toBe('"3"');
   });
 
   it('ticks a fulfilment task done with If-Match', async () => {
@@ -768,6 +905,48 @@ describe('console: service requests', () => {
 });
 
 describe('console: the service request record (template A)', () => {
+  it("QA P1-01: a saved note refreshes the request's own files, not an incident's", async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    const fake = api({
+      [`GET /api/v1/service-requests/${SR_ID}`]: { body: { ...request, status: 'in_progress' } },
+      [`GET /api/v1/service-requests/${SR_ID}/conversation`]: {
+        body: { items: [], people: {}, next_cursor: null },
+      },
+      [`POST /api/v1/service-requests/${SR_ID}/conversation`]: {
+        status: 201,
+        body: { entry: fakeConversationEntry(), not_notified: [], people: {} },
+      },
+      [`GET /api/v1/files/records/service_request/${SR_ID}`]: { body: [] },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sr-tab-conversation'));
+    fireEvent.click(await screen.findByTestId('conv-add-note'));
+    const composer = await screen.findByTestId('conv-composer');
+    const editor = await within(composer).findByTestId('conv-editor');
+    // Typing into ProseMirror in jsdom is unreliable; Tiptap hangs its editor on the DOM node.
+    const tiptap = (
+      editor as HTMLElement & { editor: { commands: { insertContent: (h: string) => void } } }
+    ).editor;
+    act(() => {
+      tiptap.commands.insertContent('Laptop collected');
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId<HTMLButtonElement>('conv-send').disabled).toBe(false);
+    });
+    const before = fake.find('GET', `/api/v1/files/records/service_request/${SR_ID}`).length;
+    fireEvent.click(screen.getByTestId('conv-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', `/api/v1/service-requests/${SR_ID}/conversation`)).toHaveLength(1);
+    });
+    // The note's files (moved onto it after the save) show at once: the request's files refetch.
+    await waitFor(() => {
+      expect(
+        fake.find('GET', `/api/v1/files/records/service_request/${SR_ID}`).length,
+      ).toBeGreaterThan(before);
+    });
+    expect(fake.calls.filter((c) => c.path.includes('/records/incident/'))).toEqual([]);
+  });
+
   it("shows the requester and the conversation from the request's own routes", async () => {
     window.history.pushState({}, '', `/requests/${SR_ID}`);
     const fulfilled = { ...request, status: 'in_progress', approval_status: 'approved' };
