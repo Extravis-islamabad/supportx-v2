@@ -35,6 +35,7 @@ from app.modules.licensing import (
     LimitKey,
     SubscriptionPlan,
     apply_subscription,
+    forget_entitlement,
     remaining,
     start_worker_service,
     writable_state,
@@ -70,6 +71,9 @@ async def licence_refusal(database: Database, tenant_id: uuid.UUID, *, new: bool
     (`licence_no_technician_seats`). Lane A's trial 10 met `technician_limit_reached` half-way
     instead (the coordinator: check first, say what to do).
     """
+    # Read uncached: never an entitlement cached before a licence import or a plan (the shared
+    # cache; the coordinator, after lane A's trials 11-12).
+    await forget_entitlement(tenant_id)
     if not (await writable_state(tenant_id)).allows_writes:
         return "licence_not_active"
     if new:
@@ -101,6 +105,9 @@ async def rehearsal_plan(migrator_url: str, tenant_id: uuid.UUID, settings: Sett
             await apply_subscription(session, REHEARSAL_PLAN, only_if_absent=True)
     finally:
         await owner.dispose()
+    # Read at once by the licence check: never an entitlement cached before the plan (the shared
+    # cache; lane A's trials 11-12 answered licence_not_active with the plan in place).
+    await forget_entitlement(tenant_id)
     return None
 
 

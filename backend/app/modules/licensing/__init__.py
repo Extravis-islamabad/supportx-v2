@@ -349,6 +349,18 @@ def _reason_of(status: Status) -> str:
 register_write_state(_write_state_port)
 
 
+async def forget_entitlement(tenant_id: uuid.UUID) -> None:
+    """Drop the tenant's cached entitlement now, in every process (the shared cache).
+
+    The cache consumer does it on `licensing.entitlement.changed`, after the outbox relays the
+    event; a caller that changed a plan and reads it at once (the installer's rehearsal plan)
+    asks for it directly, so it never reads an entitlement cached before the change.
+    """
+    service = installed()
+    if service is not None:
+        await service.invalidate(tenant_id)
+
+
 async def check_limit(session: AsyncSession, limit: LimitKey, adding: int = 1) -> LimitCheck:
     """Whether `adding` more fit (advisory only; use `reserve_capacity` before adding)."""
     return await _service().check_limit(session, limit, adding)
@@ -429,6 +441,7 @@ __all__ = [
     "current_state",
     "current_subscription",
     "entitled_features",
+    "forget_entitlement",
     "has_feature",
     "hold_limit",
     "import_licence",
