@@ -30,7 +30,9 @@ async function call(page: Page, method: string, path: string, body?: unknown) {
 }
 
 async function keycloakSignIn(page: Page, password: string): Promise<void> {
-  await expect(page).toHaveURL(/\/realms\/[^/]+\/protocol\/openid-connect\/auth/);
+  // A first load on a freshly installed host: the app loads, asks /api/v1/auth/me, and only then
+  // goes to sign-in (trial 16 gave up after Playwright's default 5 s).
+  await expect(page).toHaveURL(/\/realms\/[^/]+\/protocol\/openid-connect\/auth/, SIGNED_IN);
   await page.locator('#username').fill(ADMIN);
   await page.locator('#kc-login').click();
   await page.locator('#password').fill(password);
@@ -42,9 +44,28 @@ test('POC rehearsal: first admin signs in, raises an incident, a file is scanned
 }) => {
   test.setTimeout(300_000);
 
+  // What the page itself says if it never reaches sign-in: its console errors, and /me's status
+  // and problem code only (lane B, trial 16). Nothing typed is ever logged.
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text().slice(0, 300));
+  });
+
   // 1. The first admin's first sign-in on the customer host: the one-time password, then the
   //    new password it must set (POC runbook: changed at first sign-in).
+  const started = Date.now();
   await page.goto('/');
+  try {
+    await expect(page).toHaveURL(/\/realms\/[^/]+\/protocol\/openid-connect\/auth/, SIGNED_IN);
+    // The coordinator: a fresh install's first impression; over ~5 s wants a loading state.
+    console.log(`first load to sign-in: ${((Date.now() - started) / 1000).toFixed(1)} s`);
+  } catch (error) {
+    const me = await page.request.get('/api/v1/auth/me');
+    const body = (await me.json().catch(() => ({}))) as { type?: string; code?: string };
+    console.log(`auth/me: ${String(me.status())} ${body.type ?? ''} ${body.code ?? ''}`);
+    console.log(`console errors: ${errors.join(' | ') || 'none'}`);
+    throw error;
+  }
   await keycloakSignIn(page, ONE_TIME);
   await expect(page.locator('#password-new')).toBeVisible(SIGNED_IN);
   const chosen = `Rh-${randomBytes(18).toString('base64url')}`;
