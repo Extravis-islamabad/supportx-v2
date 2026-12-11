@@ -5,6 +5,7 @@ rules: one runner, anti-rollback against the seal before anything is honoured, t
 the STORED decision, and the seal written only after the commit (the check never writes it).
 """
 
+import dataclasses
 import hashlib
 import json
 import uuid
@@ -333,6 +334,8 @@ async def test_run_once_does_nothing_more_when_another_runner_holds_the_lock(
 @pytest.fixture
 def imports(db: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     db["stored"] = licence_state.LicenceState()  # nothing imported yet
+    # Checked once since activation (the worker's first check sealed last-seen).
+    db["record"] = dataclasses.replace(db["record"], last_seen="lastseen.v1.1.c2ln")
     db["put"] = []
     db["runs"] = 0
 
@@ -488,3 +491,15 @@ async def test_the_import_hands_the_core_the_ports_dev_key(imports: dict[str, An
         now=NOW,
     )
     assert core.keys_seen == [bytes(32)]
+
+
+async def test_an_import_before_the_first_check_is_refused_and_stores_nothing(
+    imports: dict[str, Any],
+) -> None:
+    """Rehearsal 12-12: imported before the worker's first check after activation, the licence
+    was `clock_missing` (read-only). Refused instead, never a seal seeded (lane C's rule)."""
+    imports["record"] = dataclasses.replace(imports["record"], last_seen=None)
+    with pytest.raises(licence_check.ImportRefusedError, match="activation_not_checked_yet"):
+        await _import(NEW_DOC)
+    assert imports["put"] == []
+    assert imports["runs"] == 0

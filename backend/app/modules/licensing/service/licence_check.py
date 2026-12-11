@@ -429,6 +429,12 @@ async def import_licence(
         record = await installation.read(session)
         if record is None:
             raise ImportRefusedError("not_initialised")  # noqa: EM101 - a stable code
+        if record.last_seen is None:
+            # The licence worker has not checked this installation once since its activation, so
+            # no last-seen seal exists yet: a licence checked now would be `clock_missing`
+            # (read-only). Never seeded here: a seal deleted later must still mean read-only
+            # (lane C's rule). The worker checks within 30 s of activation; try again then.
+            raise ImportRefusedError("activation_not_checked_yet")  # noqa: EM101 - a stable code
         stored = await licence_state.read(session)
         kept = [
             LicenceStamp.parse(text)
