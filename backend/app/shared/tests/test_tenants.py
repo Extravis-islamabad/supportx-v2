@@ -4,7 +4,7 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, TypeVar
 
 import pytest
 from structlog.testing import capture_logs
@@ -47,7 +47,10 @@ def _world(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tenants, "_warned", set())
 
 
-async def _all[T](walk: AsyncIterator[T]) -> list[T]:
+T = TypeVar("T")
+
+
+async def _all(walk: AsyncIterator[T]) -> list[T]:
     return [item async for item in walk]
 
 

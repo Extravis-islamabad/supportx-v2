@@ -16,6 +16,7 @@ import {
   Switch,
   Typography,
 } from 'antd';
+import { useState } from 'react';
 
 import type {
   CatalogFormSection,
@@ -102,6 +103,13 @@ function Texts({
  * choices per language, a starting value, required or not, and who sees it. Order with the
  * arrow buttons (keyboard), like every ordered list in the admin screens.
  */
+let cardSeq = 0;
+/** A question card's identity in this editor, never sent anywhere. */
+function nextCardId(): string {
+  cardSeq += 1;
+  return `question-card-${String(cardSeq)}`;
+}
+
 export function QuestionsEditor({
   value,
   onChange,
@@ -119,6 +127,11 @@ export function QuestionsEditor({
 }) {
   const t = useLabel();
   const { locale } = useAppearance();
+  // Each card's own identity, kept beside the list: keyed by the question's key, a card was
+  // remounted on every letter typed in Key and lost focus (QA P4-02). A list replaced from
+  // outside (a reload) gets fresh ones.
+  const [ids, setIds] = useState<string[]>(() => value.map(nextCardId));
+  if (ids.length !== value.length) setIds(value.map(nextCardId));
   const put = (index: number, next: Partial<CatalogQuestion>) => {
     onChange(value.map((q, i) => (i === index ? { ...q, ...next } : q)));
   };
@@ -127,6 +140,10 @@ export function QuestionsEditor({
     const [moved] = next.splice(index, 1);
     if (moved === undefined) return;
     next.splice(index + by, 0, moved);
+    const order = [...ids];
+    const [card] = order.splice(index, 1);
+    if (card !== undefined) order.splice(index + by, 0, card);
+    setIds(order);
     onChange(next);
   };
   return (
@@ -136,7 +153,7 @@ export function QuestionsEditor({
       )}
       {value.map((question, index) => (
         <Card
-          key={`${question.key}-${String(index)}`}
+          key={ids[index] ?? `${question.key}-${String(index)}`}
           size="small"
           data-testid={`cat-question-${String(index)}`}
           title={
@@ -175,6 +192,7 @@ export function QuestionsEditor({
                 aria-label={t('catalog_admin.form.remove')}
                 disabled={disabled}
                 onClick={() => {
+                  setIds(ids.filter((_, i) => i !== index));
                   onChange(value.filter((_, i) => i !== index));
                 }}
                 data-testid={`cat-question-${String(index)}-remove`}
@@ -383,6 +401,7 @@ export function QuestionsEditor({
         icon={<PlusOutlined />}
         disabled={disabled || value.length >= 30}
         onClick={() => {
+          setIds([...ids, nextCardId()]);
           onChange([
             ...value,
             {

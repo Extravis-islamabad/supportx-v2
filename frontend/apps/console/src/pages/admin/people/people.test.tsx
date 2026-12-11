@@ -79,6 +79,17 @@ describe('Admin › People', () => {
     expect(screen.getByTestId('user-status-u-9').style.whiteSpace).toBe('nowrap');
   });
 
+  it('a last sign-in you may not see says so, never "Never" (QA 2026-12-09, P1-20)', async () => {
+    const hidden = { ...BILAL, last_login_at: null, withheld: ['last_login_at'] };
+    const never = { ...BILAL, id: 'u-10', last_login_at: null, withheld: [] };
+    routes({
+      'GET /api/v1/users': { body: { items: [hidden, never], has_more: false, next_cursor: null } },
+    });
+    render(<App />);
+    expect((await screen.findByTestId('user-last-login-u-9')).textContent).toBe('Not shown to you');
+    expect(screen.getByTestId('user-last-login-u-10').textContent).toBe('Never');
+  });
+
   it('adding someone who signs in without an email shows the problem at the field', async () => {
     const fake = routes({
       'POST /api/v1/users': {

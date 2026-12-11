@@ -59,7 +59,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Literal
+from typing import Any, Literal, TypeAlias
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -167,7 +167,7 @@ _VENDOR_TEXT = (
 )
 _CURRENCY = re.compile(r"[A-Z]{3}")
 # What a row matches on, as compared: a lowered tag, serial or vendor name, a product's ID.
-type Key = str | uuid.UUID
+Key: TypeAlias = str | uuid.UUID
 
 
 class ImportRepository(Repository[AssetImport]):

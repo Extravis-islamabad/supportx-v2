@@ -7,7 +7,7 @@ Changes send If-Match, creates take an Idempotency-Key, every change is audited.
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, TypeVar
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -215,7 +215,10 @@ class OrderIn(BaseModel):
     ids: list[uuid.UUID] = Field(max_length=200)
 
 
-def _masked[Out: BaseModel](out: Out, hidden: frozenset[str], *action_fields: str) -> Out:
+Out = TypeVar("Out", bound=BaseModel)
+
+
+def _masked(out: Out, hidden: frozenset[str], *action_fields: str) -> Out:
     """`out` with the values on `hidden` fields replaced by None (conditions and actions)."""
     if not hidden:
         return out

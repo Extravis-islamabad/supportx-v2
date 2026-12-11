@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any
+from typing import Any, TypeVar
 
 from app.modules.work_items.domain.parts import DESCRIPTION_MAX, TITLE_MAX, TaskPriority, TaskStatus
 
@@ -69,9 +69,10 @@ def detail_problems(values: Mapping[str, Any]) -> list[tuple[str, str]]:
     return problems
 
 
-def creates_loop[K: Hashable](
-    edges: Mapping[K, Collection[K]], task: K, depends_on: Iterable[K]
-) -> bool:
+K = TypeVar("K", bound=Hashable)
+
+
+def creates_loop(edges: Mapping[K, Collection[K]], task: K, depends_on: Iterable[K]) -> bool:
     """Whether `task` waiting for `depends_on` closes a loop (a task waits, at last, for itself)."""
     seen: set[K] = set()
     stack = list(depends_on)

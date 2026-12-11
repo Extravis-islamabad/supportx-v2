@@ -60,6 +60,7 @@ export const ar: LabelResource = {
   'access_explain.stage_rule': 'قاعدة هذه المرحلة للتغييرات',
   'access_explain.tenant_admin': 'مسؤول المؤسسة: كل الصلاحيات على كل السجلات.',
   'access_explain.via_sign_in': 'تسجيل الدخول الموحّد',
+  'access_explain.via_sign_in_named': 'تسجيل الدخول: {{name}}',
   'access_explain.with_condition': 'عند تحقق شرط',
   'access_explain_source.any': 'كل ما يمكن أن يملكه',
   'access_explain_source.no_sign_in': 'ما تعمل به المهام وموافقات البريد',
@@ -1463,6 +1464,17 @@ export const ar: LabelResource = {
   'roles.copy': 'نسخ',
   'roles.copy_customise': 'نسخ وتخصيص',
   'roles.copy_name': 'نسخة من {{name}}',
+  'roles.copy_narrowed_conditional': '{{scope}} (بشرط)',
+  'roles.copy_narrowed_few':
+    'كان لـ {{count}} صلاحيات نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منها.',
+  'roles.copy_narrowed_item': '{{permission}}: أُبقي «{{kept}}»، وليس «{{dropped}}».',
+  'roles.copy_narrowed_many':
+    'كان لـ {{count}} صلاحيةً نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منها.',
+  'roles.copy_narrowed_one': 'كان لصلاحية واحدة نطاقان؛ يحتفظ الدور المخصص بنطاق واحد.',
+  'roles.copy_narrowed_other':
+    'كان لـ {{count}} صلاحية نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منها.',
+  'roles.copy_narrowed_two': 'كان لصلاحيتين نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منهما.',
+  'roles.copy_narrowed_zero': 'لم يكن لأي صلاحية نطاقان.',
   'roles.default_scope': 'النطاق: {{scope}}',
   'roles.delete': 'حذف الدور',
   'roles.delete_confirm': 'لا أحد لديه هذا الدور. سيتم حذفه.',

@@ -176,7 +176,8 @@ export function RequestTasks({ recordId, canEdit }: { recordId: string; canEdit:
                 </Space>
                 {open === task.id && (
                   <PlanTaskParts
-                    // Opened again after a refused tick: its missing fields come marked.
+                    // A newer copy of the task starts the form from its saved values (QA P4-06);
+                    // opened again after a refused tick, its missing fields come marked.
                     key={`${task.id}:${String(task.version)}:${(missing[task.id] ?? []).join()}`}
                     task={task}
                     missing={missing[task.id]}

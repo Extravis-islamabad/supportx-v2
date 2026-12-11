@@ -31,6 +31,7 @@ import {
   useSlaPolicyChange,
   useSlaSettings,
   useSlaSettingsChange,
+  useStructure,
   useUnits,
   type SlaLevel,
   type SlaPolicy,
@@ -38,6 +39,7 @@ import {
   type SlaTargetRow,
 } from '@supportx/api-client';
 import { FilterBuilder, fromDsl, rowProblems, toDsl, type FilterModel } from '@supportx/forms';
+import { useListFormat } from '@supportx/labels';
 import {
   ConflictDialog,
   Drawer,
@@ -69,7 +71,8 @@ const RECORD_TYPE = 'incident'; // the settings tab's type (its own choice comes
 // Every type with SLAs (WP-045d S3, the coordinator): their policies are made here.
 const POLICY_TYPES = ['incident', 'service_request', 'problem', 'change'] as const;
 type PolicyType = (typeof POLICY_TYPES)[number];
-const KINDS: Kind[] = ['first_response', 'resolution'];
+// REQ-SLA-006: the update cadence, a public update at least every so often.
+const KINDS: Kind[] = ['first_response', 'resolution', 'update'];
 const UNITS: Unit[] = ['minutes', 'hours', 'business_days'];
 const SOURCES: Source[] = ['site', 'group', 'fixed', 'around_the_clock'];
 // null: a row for every priority; the incident priorities after it, highest first.
@@ -84,6 +87,10 @@ const NOT_CONDITIONS = new Set([
   'resolution_sla_state',
   'first_response_breached',
   'resolution_breached',
+  'update_due_at',
+  'update_sla_state',
+  'update_breached',
+  'last_public_update_at',
   'paused_seconds',
   'created_at',
   'updated_at',
@@ -100,12 +107,15 @@ function priorityName(t: Translate, priority: string | null | undefined): string
 }
 
 function amountText(t: Translate, row: SlaTargetRow): string {
-  return `${String(row.amount ?? '')} ${t(`sla_target_unit.${row.unit}`)}`;
+  // "1 hour", "8 hours": counted, in every language's plural forms (QA P1-09: "1 Hours").
+  return t(`sla.amount.${row.unit}`, { count: row.amount ?? 0 });
 }
 
 /** Admin › SLA › Policies (WP-025 session 2): first match wins; the default policy is last. */
 export function PoliciesTab({ editable }: { editable: boolean }) {
   const t = useLabel();
+  const list = useListFormat();
+  const sites = useStructure('sites', true, true);
   const { message } = App.useApp();
   // REQ-SLA-031 AC3: a record's SLA panel links here as ?type=…&policy=… (the policy opens).
   const [params] = useSearchParams();
@@ -164,7 +174,7 @@ export function PoliciesTab({ editable }: { editable: boolean }) {
       />
       <Flex justify="space-between" align="baseline" wrap gap={8}>
         <Typography.Paragraph type="secondary" style={{ margin: 0 }}>
-          {t('sla.policies.explain')}
+          {t(`sla.policies.explain_for.${recordType}`)}
         </Typography.Paragraph>
         {editable && (
           <Flex gap={8} wrap>
@@ -225,10 +235,22 @@ export function PoliciesTab({ editable }: { editable: boolean }) {
           {
             key: 'applies',
             title: t('sla.policy.field.conditions'),
+            // Named for the record type shown, and a site-only policy says which sites (QA P1-09,
+            // P1-11: it read "All incidents", and the service-request view spoke of incidents).
             render: (_, row) =>
-              row.conditions === null
-                ? t('sla.policies.all_records')
-                : t('sla.policies.with_conditions'),
+              row.conditions !== null
+                ? t(`sla.policies.applies_conditions.${recordType}`)
+                : (row.site_ids ?? []).length > 0
+                  ? t(`sla.policies.applies_sites.${recordType}`, {
+                      sites: list(
+                        (row.site_ids ?? []).map(
+                          (id) =>
+                            sites.data?.find((s) => s.id === id)?.name ??
+                            t('sla.policies.site_gone'),
+                        ),
+                      ),
+                    })
+                  : t(`sla.policies.applies_all.${recordType}`),
           },
           ...KINDS.map((kind) => ({
             key: kind,
@@ -589,6 +611,7 @@ function PolicyEditor({
                     fields={fields}
                     value={filter}
                     onChange={setFilter}
+                    emptyText={t(`sla.policies.none_for.${recordType}`)}
                     testId="sla-policy-conditions"
                   />
                 </Space>

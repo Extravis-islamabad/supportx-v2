@@ -4,6 +4,8 @@ export const en = {
   'edition.essentials': 'Essentials',
   'edition.professional': 'Professional',
   'entitlement_reason.expired': 'The licence or subscription has expired.',
+  'entitlement_reason.licence_binding':
+    "This installation's licence binding could not be confirmed, so SupportX is read-only. Contact Extravis to re-issue the licence.",
   'entitlement_reason.licence_mismatch': 'The licence does not match this installation.',
   'entitlement_reason.licence_refused':
     'The licence could not be verified, so SupportX is read-only. Import a valid licence.',

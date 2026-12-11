@@ -235,6 +235,7 @@ export function useUnitMutations(kind: UnitKind) {
 export type AccessExplained = components['schemas']['AccessExplainedOut'];
 export type AccessOrigin = components['schemas']['AccessOriginOut'];
 export type RecordAccess = components['schemas']['RecordAccessOut'];
+export type RecordAccessOrigin = components['schemas']['OriginOut'];
 export type ExplainSource = 'any' | 'no_sign_in';
 export type RecordAccessAction = 'view' | 'edit';
 /** The work item types whose records can be explained, by their API path. */

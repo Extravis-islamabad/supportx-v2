@@ -1398,8 +1398,11 @@ export const ur: LabelResource = {
     'آپ کے اکاؤنٹ میں ای میل پتا نہیں، اس لیے ٹیسٹ نہیں بھیجا جا سکتا۔',
   'errors.notification_test_refused':
     'میل سرور نے یہ ٹیسٹ ای میل رد کر دی۔ سانچہ اور باہر جانے والی میل کی ترتیبات دیکھیں۔',
+  'errors.notify_count_changed': 'لوگوں کی تعداد {{people}} ہو گئی: دیکھ کر دوبارہ بھیجیں۔',
   'errors.notify_link_not_found':
     'یہ لنک اب کام نہیں کرتا۔ شاید یہ پہلے استعمال ہو چکا ہے یا اس کی مدت ختم ہو گئی ہے۔',
+  'errors.notify_too_many':
+    'ایک اطلاع زیادہ سے زیادہ {{max}} لوگوں تک پہنچ سکتی ہے (یہ {{people}} ہوگی)۔',
   'errors.on_behalf_out_of_scope': 'آپ اس شخص کے لیے درخواست نہیں دے سکتے۔ سروس ڈیسک سے پوچھیں۔',
   'errors.one_target_required': 'ایک کردار یا ایک سپورٹ گروپ منتخب کریں۔',
   'errors.open_work_blocked': 'یہ کام کھلا ہونے تک یہ نہیں ہو سکتا: {{items}}۔',

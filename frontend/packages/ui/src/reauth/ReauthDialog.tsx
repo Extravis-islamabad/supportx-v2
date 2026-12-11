@@ -19,6 +19,9 @@ export interface ReauthDialogProps {
  * the refused change once more. Mounted inside the session gate: only a signed-in browser
  * confirms. The mobile app mounts none, so the refusal reaches its screen as it is.
  */
+/** The confirmation's stacking order: above drawers, modals and their popups (P1-06). */
+export const REAUTH_Z_INDEX = 2100;
+
 export function ReauthDialog({ deps }: ReauthDialogProps) {
   const t = useLabel();
   const [phase, setPhase] = useState<Phase | null>(null);
@@ -95,6 +98,10 @@ export function ReauthDialog({ deps }: ReauthDialogProps) {
       footer={footer}
       maskClosable={false}
       destroyOnHidden
+      // Above every drawer and modal (antd's 1000 and their nested popups): this dialog is opened
+      // from inside them (e.g. "Ask for erasure" in a person's drawer) and blocks until answered,
+      // so it must never sit under their mask (QA 2026-12-09, P1-06).
+      zIndex={REAUTH_Z_INDEX}
     >
       <Typography.Paragraph data-testid={`reauth-${phase ?? 'closed'}`}>
         {body}

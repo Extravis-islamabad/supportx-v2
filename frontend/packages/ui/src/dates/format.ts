@@ -10,6 +10,8 @@ export interface DateTimeFormatter {
   formatDay: (day: string | null | undefined) => string;
   /** A calendar month, e.g. "October 2026". Always the UTC month (audit archives are UTC). */
   formatMonth: (iso: string | null | undefined) => string;
+  /** Like `format`, in another zone: a calendar's own zone (SLA-032, QA P1-08), same style. */
+  formatIn: (iso: string | null | undefined, zone: string) => string;
   /** The time of day alone, e.g. "14:05" (REQ-RPT-008 "as of" on a widget, when it is today). */
   formatTime: (iso: string | null | undefined) => string;
   /** Whether the instant falls on today in the user's zone (never by splitting a formatted text,
@@ -98,7 +100,37 @@ export function useDateTime(): DateTimeFormatter {
   });
   const day = { format: (date: Date) => dayIn(numericUtc, date) };
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
+  const formatIn = (iso: string | null | undefined, other: string) => {
+    if (iso == null || iso === '') return '';
+    const date = new Date(iso);
+    const options = { timeZone: other } as const;
+    const day =
+      dates.dateFormat === 'medium'
+        ? new Intl.DateTimeFormat(mediumLocale, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            ...options,
+          }).format(date)
+        : ordered(
+            new Intl.DateTimeFormat(locale, {
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              ...options,
+            }).formatToParts(date),
+            dates.dateFormat,
+          );
+    const time = new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12,
+      ...options,
+    }).format(date);
+    return `${day}, ${time}`;
+  };
   return {
+    formatIn,
     zone,
     format: (iso) => (iso == null || iso === '' ? '' : absolute.format(new Date(iso))),
     formatExact: (iso) => (iso == null || iso === '' ? '' : exact.format(new Date(iso))),

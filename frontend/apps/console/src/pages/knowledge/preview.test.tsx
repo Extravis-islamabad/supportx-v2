@@ -88,11 +88,17 @@ async function choose(testId: string, name: string) {
   fireEvent.click(option);
 }
 
+/** "Preview as…" sits in the header's More for people who work on the article (QA 12-09 P6-08). */
+async function openPreview() {
+  fireEvent.click(await screen.findByTestId('kb-more'));
+  fireEvent.click(await screen.findByTestId('kb-preview'));
+}
+
 describe('Preview as a reader (REQ-KB-047)', () => {
   it('picks a site, group and department and shows the article under a banner', async () => {
     const fake = open();
     render(<App />);
-    fireEvent.click(await screen.findByTestId('kb-preview'));
+    await openPreview();
     const drawer = await screen.findByTestId('kb-preview-drawer');
     await choose('kb-preview-site', 'Riyadh');
     await choose('kb-preview-group', 'Network');
@@ -117,7 +123,7 @@ describe('Preview as a reader (REQ-KB-047)', () => {
   it('says so when the audience cannot see the article', async () => {
     open({ preview: { status: 404, body: problem(404, 'kb_article_not_found') } });
     render(<App />);
-    fireEvent.click(await screen.findByTestId('kb-preview'));
+    await openPreview();
     await choose('kb-preview-site', 'Riyadh');
     fireEvent.click(screen.getByTestId('kb-preview-show'));
     expect((await screen.findByTestId('kb-preview-hidden')).textContent).toBe(
@@ -132,7 +138,7 @@ describe('Preview as a reader (REQ-KB-047)', () => {
   it('no audience picked: requesters with no site, group or department', async () => {
     open();
     render(<App />);
-    fireEvent.click(await screen.findByTestId('kb-preview'));
+    await openPreview();
     fireEvent.click(await screen.findByTestId('kb-preview-show'));
     expect((await screen.findByTestId('kb-preview-banner')).textContent).toBe(
       'Preview: requesters with no site, group or department',
@@ -156,7 +162,7 @@ describe('Preview as a reader (REQ-KB-047)', () => {
   it('reads right to left in Arabic, in Arabic labels', async () => {
     open({ locale: 'ar' });
     render(<App />);
-    fireEvent.click(await screen.findByTestId('kb-preview'));
+    await openPreview();
     await waitFor(() => {
       expect(document.documentElement.getAttribute('dir')).toBe('rtl');
     });

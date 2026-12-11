@@ -51,6 +51,7 @@ from app.modules.work_items.events import (
     WorkItemCreated,
     WorkItemFollowerAdded,
     WorkItemMajorChanged,
+    WorkItemManualNotice,
     WorkItemSourceRecovered,
     WorkItemStatusChanged,
     WorkItemUpdated,
@@ -105,6 +106,9 @@ APPROVER = "approver"
 # A workflow's notice (WP-048b S2): its audience is the node's, resolved at send time.
 WORKFLOW_AUDIENCE = "workflow_audience"
 NOTICE = "incident.workflow_notice"
+# REQ-NTF-025: a person's message by hand, to the people they chose (named in the event).
+MANUAL_NOTICE = "incident.manual_notice"
+NOTIFIED = "notified"
 SOURCE_RECOVERED = "incident.source_recovered"
 
 _STATUS_EVENTS: Mapping[str, str] = {
@@ -249,6 +253,20 @@ EVENTS: tuple[NotificationEvent, ...] = (
         EventDefault(enabled=True, recipients=("assignee", "group_head")),
         variables=_SLA,
     ),
+    # REQ-NTF-025: sent by hand from a problem or a change to the technicians of its incidents.
+    NotificationEvent(
+        MANUAL_NOTICE,
+        # Exactly as a mention (the coordinator): the same category, so the same channel rules;
+        # required, as someone chose to reach this person (the cap and rate limit stop abuse).
+        NotificationCategory.MENTION,
+        EventDefault(enabled=True, recipients=(NOTIFIED,)),
+        required=True,
+        public=True,  # the sender's own text, the same for everyone
+        variables=(
+            Variable("notice.subject", "notification_variable.notice.subject"),
+            Variable("notice.body", "notification_variable.notice.body"),
+        ),
+    ),
     # REQ-WF-022: a workflow's notify node; its own words, to the audience it chose (lane A).
     NotificationEvent(
         NOTICE,
@@ -297,6 +315,7 @@ EVENTS: tuple[NotificationEvent, ...] = (
 
 RECIPIENT_KINDS = (
     WORKFLOW_AUDIENCE,
+    NOTIFIED,
     "requester",
     "on_behalf_of",
     "assignee",
@@ -477,6 +496,8 @@ async def _named_people(
     """The people an event names itself: the mentioned, a notify node's audience."""
     if event_code == NOTICE:
         return {WORKFLOW_AUDIENCE: await _workflow_audience(session, relatives, payload)}
+    if event_code == MANUAL_NOTICE:
+        return {NOTIFIED: frozenset(uuid.UUID(str(u)) for u in payload.get("recipient_ids", []))}
     if event_code == "incident.mentioned":
         return {"mentioned": frozenset(uuid.UUID(str(u)) for u in payload["mentioned_ids"])}
     return {}
@@ -555,6 +576,7 @@ def _approval_events(payload: Mapping[str, Any]) -> tuple[str, ...]:
 # Events that are one notification each, of their own code.
 _ONE_NOTICE = {
     WorkItemWorkflowNotice.event_type: NOTICE,
+    WorkItemManualNotice.event_type: MANUAL_NOTICE,
     # WP-053 S7a (D-050): the outside problem recovered, the incident kept open; its assignee.
     WorkItemSourceRecovered.event_type: SOURCE_RECOVERED,
 }
@@ -629,6 +651,7 @@ class IncidentNotifications:
         WorkItemStatusChanged.event_type,
         WorkItemFollowerAdded.event_type,
         WorkItemWorkflowNotice.event_type,
+        WorkItemManualNotice.event_type,
         WorkItemApprovalChanged.event_type,
         WorkItemMajorChanged.event_type,
         WorkItemCancellationRequested.event_type,
@@ -737,7 +760,7 @@ class IncidentNotifications:
             shared["change.from_status"] = status_value(payload.get("from_status"))
         if envelope.event_type in _SLA_EVENTS:
             shared["sla.target"] = LabelRef(f"sla_target_kind.{payload['kind']}")
-        if event_code == NOTICE:  # the node's own words, in each recipient's language
+        if event_code in {NOTICE, MANUAL_NOTICE}:  # the sender's own words, per language
             shared["notice.subject"] = Localised(dict(payload.get("subject") or {}))
             shared["notice.body"] = Localised(dict(payload.get("body") or {}))
         full = dict(shared)

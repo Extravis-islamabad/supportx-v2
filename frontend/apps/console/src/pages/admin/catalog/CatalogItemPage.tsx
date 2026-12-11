@@ -462,7 +462,15 @@ function ItemEditor({ id }: { id: string | undefined }) {
                 </Flex>
               )}
               {key === 'audience' && item !== undefined && (
-                <AudienceEditor kind="item" id={item.id} />
+                <AudienceEditor
+                  kind="item"
+                  id={item.id}
+                  onSaved={(version) => {
+                    // My own save moved the item's version: the next save (Publish) carries it,
+                    // never a false "someone else changed this" (QA P4-03).
+                    setOpened((was) => (was === undefined ? was : { ...was, version }));
+                  }}
+                />
               )}
               {key === 'life' && (
                 <LifeTab

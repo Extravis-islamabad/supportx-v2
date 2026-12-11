@@ -207,6 +207,8 @@ export const en = {
   'automation.why.considered': 'Who was considered',
   'automation.why.first_task_started': 'Started when the first fulfilment task was ticked done.',
   'automation.why.fulfilled': 'Fulfilled: every required task is done',
+  'automation.why.manual_notification':
+    'Notification sent by hand ({{requesters}} requesters, {{technicians}} technicians)',
   'automation.why.matrix': 'From the priority matrix (impact and urgency).',
   'automation.why.requester_canceled': 'The requester cancelled it in the portal.',
   'automation.why.requester_confirmed': 'The requester confirmed the fix, so it was closed.',

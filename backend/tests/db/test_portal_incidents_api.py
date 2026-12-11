@@ -177,6 +177,24 @@ async def test_open_closed_and_search_filters(world: World) -> None:
     assert ids(await mine(world, a, a.requester, q="100%_")) == set()
 
 
+async def test_search_finds_every_word_in_any_order(world: World) -> None:
+    """QA 2026-12-09, P3-02: two words both in the subject were "Nothing found"."""
+    a = world.a
+    printer = await world.create(a, a.admin, subject="QA-1209 Printer on floor 2 not printing")
+    theirs = await world.create(
+        a, a.admin, subject="Printer on floor 3 jammed", requester_id=str(a.requester2)
+    )
+    assert ids(await mine(world, a, a.requester, q="printer floor")) == {printer["id"]}
+    assert ids(await mine(world, a, a.requester, q="floor   PRINTER")) == {printer["id"]}
+    assert ids(await mine(world, a, a.requester, q="printer scanner")) == set()  # every word
+    # One-letter words are dropped, never an empty AND that would match everything.
+    assert ids(await mine(world, a, a.requester, q="a b")) == set()
+    # The requester's own records only: the other person's matching request is never listed.
+    assert theirs["id"] not in ids(await mine(world, a, a.requester, q="printer floor"))
+    # "%" and "_" match only themselves.
+    assert ids(await mine(world, a, a.requester, q="% _")) == set()
+
+
 async def report(world: World, org: Org, user: uuid.UUID, **body: Any) -> Any:  # noqa: ANN401
     return await world.call(
         "POST",

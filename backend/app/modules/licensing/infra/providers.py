@@ -32,6 +32,7 @@ from app.modules.licensing.domain.licence import (
 )
 from app.modules.licensing.infra.models import TenantSubscription
 from app.modules.licensing.infra.onprem import CORE_ERROR, CORE_MISSING, is_unsigned
+from app.modules.licensing.infra.stored_binding import StoredBinding
 from app.modules.licensing.service.ports import InstallationCheck, LicenceVerifier
 
 Clock = Callable[[], datetime]
@@ -120,7 +121,7 @@ class LicenceFileProvider:
 
     cacheable = False  # already in memory; every tenant of the installation shares it
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the file, its verifier and checks, keyword-only
         self,
         path: Path,
         *,
@@ -128,8 +129,11 @@ class LicenceFileProvider:
         installation: InstallationCheck,
         clock: Clock = _utcnow,
         release_date: datetime | None = None,
+        binding: StoredBinding | None = None,
     ) -> None:
         self._release_date = release_date
+        self._binding = binding  # WP-013 S2b-3: the licence worker's stored decision
+        self._stored_sha: str | None = None  # the stored licence last verified here
         self._path = path
         self._verifier = verifier
         self._installation = installation
@@ -165,14 +169,37 @@ class LicenceFileProvider:
             tenant_id,
             session,
         )  # one licence per installation (see entitlements.md, "Limits on-prem")
+        now = self._clock()
+        current = await self._binding.current(now) if self._binding is not None else None
+        if current is not None and current.document is not None:
+            self._use_stored(current.document, current.document_sha256)
         if self.document is None:
             return Entitlement.refused_licence()
         entitlement = self.document.entitlement
         if self._release_date is not None and not entitlement.upgrade_allowed(self._release_date):
             # §13.5 at run time, not only in the pre-upgrade hook (lane C's #833 review).
             entitlement = replace(entitlement, maintenance_expired=True)
-        since = self._installation.degraded_since(self.document, self._clock())
+        since = self._installation.degraded_since(self.document, now)
+        if current is not None:
+            applied = current.applied
+            if applied.read_only:
+                entitlement = replace(entitlement, binding_reasons=applied.reasons)
+            if applied.degraded_since is not None:
+                since = min(since, applied.degraded_since) if since else applied.degraded_since
         return entitlement if since is None else replace(entitlement, degraded_since=since)
+
+    def _use_stored(self, document: bytes, sha256: str | None) -> None:
+        """The stored licence wins over the file; verified again only when it changed."""
+        if sha256 is not None and sha256 == self._stored_sha:
+            return
+        try:
+            self.document, self.refusal = parse_licence(self._verifier.verify(document)), None
+        except LicenceRejectedError as exc:
+            self.document, self.refusal = None, exc.reason
+        except Exception as exc:  # noqa: BLE001 - D-212: no core failure may stop the service
+            log.error("licence_core_error", error=type(exc).__name__)  # noqa: TRY400 - no trace
+            self.document, self.refusal = None, CORE_ERROR
+        self._stored_sha = sha256
 
 
 class StaticProvider:

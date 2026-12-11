@@ -9,7 +9,7 @@ import {
 } from '@supportx/api-client/testing';
 
 import { App } from '../../App';
-import { consoleApi, listCalls } from '../../test/api';
+import { consoleApi, listCalls, problem } from '../../test/api';
 import { rememberTab } from './tabs';
 
 // The fake session's user (api-client testing fixtures).
@@ -170,6 +170,25 @@ describe('Conversation', () => {
     fireEvent.click(screen.getByTitle('System'));
     expect(within(timeline).queryAllByTestId('conv-entry')).toHaveLength(0);
     expect(timeline.textContent).toContain('No system messages yet');
+  });
+
+  it('QA P2-05: marking a gone or closed record read never shows an error', async () => {
+    const fake = api({
+      routes: {
+        ...COMMON,
+        // As after a trash, merge or convert: the page marks the record read once more.
+        [`POST ${PATH}/read`]: { status: 409, body: problem(409, 'record_closed') },
+      },
+    });
+    await openConversation();
+    await waitFor(() => {
+      expect(fake.find('POST', `${PATH}/read`).length).toBeGreaterThan(0);
+    });
+    // The app reports errors as a notification, a tick after the call fails.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(document.body.textContent).not.toContain(
+      'Closed and cancelled records cannot be changed.',
+    );
   });
 
   it('REQ-INC-061: a note is private unless chosen public, sent once with an Idempotency-Key', async () => {

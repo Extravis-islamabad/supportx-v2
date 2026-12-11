@@ -21,9 +21,9 @@ Take the lock by writing your lane here (and telling the other lanes); release i
 
 | Holder | Since | Purpose |
 |---|---|---|
-| (free) | | |
+| Lane C (supportx-v2-3c) | 2026-12-09 | Full QA (Haider's 12-step brief, coordinator 2026-12-09); stack on main 482ef4f53 |
 
-The shared stack (API :8000, workers, console 5173, portal 5174) runs from `../supportx-v2-stack`,
+The shared stack (API :8100, workers, console :5273, portal :5174; showcase at showcase.localhost) runs from `../supportx-v2-stack`,
 a clean detached worktree at origin/main, never from a lane's working branch (2026-10-28). The lock
 holder updates it with `git fetch && git -C ../supportx-v2-stack checkout --detach origin/main`; the
 API and Vite reload by themselves, the workers need a restart (`make worker-<name>` there). k3d stays

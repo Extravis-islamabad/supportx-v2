@@ -180,7 +180,7 @@ async def open_clocks(
     """
     _application, current = await current_clocks(session, record_id)
     found: list[OpenClock] = []
-    for kind in (TargetKind.FIRST_RESPONSE, TargetKind.RESOLUTION):
+    for kind in (TargetKind.FIRST_RESPONSE, TargetKind.RESOLUTION, TargetKind.UPDATE):
         entry = current.get(kind)
         row = entry.row if entry is not None else None
         if row is None or row.state not in OPEN_STATES:
