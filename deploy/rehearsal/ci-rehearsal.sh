@@ -35,7 +35,7 @@ KEYS="$WORK/rehearsal-keys"
 STATUS="$WORK/rehearsal-status"
 VERSION="0.0.0-rehearsal"
 TAG="${IMAGE_TAG:-rehearsal}"
-REGISTRY=localhost:5000
+REGISTRY=localhost  # port 80: image_values.py takes no port in a repository (trial 6)
 # The official registry image, pinned by digest (registry 3.0.0, 2025).
 REGISTRY_IMAGE="docker.io/library/registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e"
 python() { uv run --project "$ROOT/backend" python "$@"; }
@@ -76,7 +76,7 @@ bundle() {
   python "$ROOT/deploy/release/third_party_images.py" verify-k3s "$STAGE/k3s" "$ARCH"
   # Our three images, built here (CI stands in for the release images), pushed to a THROWAWAY
   # registry on this runner, so the release's own staging pulls them exactly as it pulls the
-  # release images (oras over TLS: a throwaway certificate, trusted on this runner only).
+  # release images (plain HTTP on loopback: see registry below).
   (cd "$ROOT" && make chart-deps >/dev/null && make images IMAGE_TAG="$TAG")
   registry
   : >"$STAGE/refs.txt"
@@ -115,7 +115,7 @@ bundle() {
 # Docker both use HTTP for localhost by themselves (trial 5: a TLS registry answered oras's
 # http://localhost request with 400), and nothing leaves the runner.
 registry() {
-  docker run -d --name sx-rehearsal-registry -p "127.0.0.1:5000:5000" "$REGISTRY_IMAGE" >/dev/null
+  docker run -d --name sx-rehearsal-registry -p "127.0.0.1:80:5000" "$REGISTRY_IMAGE" >/dev/null
   local _
   for _ in $(seq 30); do
     curl -fsS "http://$REGISTRY/v2/" >/dev/null 2>&1 && return 0
