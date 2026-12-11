@@ -111,22 +111,14 @@ bundle() {
   record ok bundle "release.yml's stage_bundle.sh, signed with a throwaway key, read-only"
 }
 
-# A throwaway registry for our images, TLS with a certificate made and trusted on this runner.
+# A throwaway registry for our images on this runner's loopback only. Plain HTTP: oras and
+# Docker both use HTTP for localhost by themselves (trial 5: a TLS registry answered oras's
+# http://localhost request with 400), and nothing leaves the runner.
 registry() {
-  local certs="$STAGE/registry-certs"
-  mkdir -p "$certs"
-  openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" \
-    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
-    -keyout "$certs/tls.key" -out "$certs/tls.crt" >/dev/null 2>&1
-  sudo install -D -m 0644 "$certs/tls.crt" "/etc/docker/certs.d/$REGISTRY/ca.crt"
-  sudo install -m 0644 "$certs/tls.crt" /usr/local/share/ca-certificates/sx-rehearsal-registry.crt
-  sudo update-ca-certificates >/dev/null
-  docker run -d --name sx-rehearsal-registry -p "127.0.0.1:5000:5000" \
-    -v "$certs:/certs:ro" -e REGISTRY_HTTP_TLS_CERTIFICATE=/certs/tls.crt \
-    -e REGISTRY_HTTP_TLS_KEY=/certs/tls.key "$REGISTRY_IMAGE" >/dev/null
+  docker run -d --name sx-rehearsal-registry -p "127.0.0.1:5000:5000" "$REGISTRY_IMAGE" >/dev/null
   local _
   for _ in $(seq 30); do
-    curl -fsS "https://$REGISTRY/v2/" >/dev/null 2>&1 && return 0
+    curl -fsS "http://$REGISTRY/v2/" >/dev/null 2>&1 && return 0
     sleep 1
   done
   echo "bundle: the throwaway registry did not start" >&2
@@ -223,6 +215,8 @@ finish() {
     find "$KEYS" -type f -exec shred -u {} + 2>/dev/null || true
     rm -rf "$KEYS"
   fi
+  # A phase that stopped before recording anything (the bundle) still shows in the report.
+  [ -s "$STATUS" ] || record failed bundle "stopped before it finished (its step above says why)"
   echo "== POC rehearsal (connected)"
   column -t -s $'\t' "$STATUS" 2>/dev/null || cat "$STATUS"
   if grep -qE $'^(skipped|failed|pending)\t' "$STATUS"; then
