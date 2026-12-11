@@ -54,3 +54,22 @@ export function contrastRatio(foreground: string, background: string): number {
   const [light, dark] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
   return ((light ?? 0) + 0.05) / ((dark ?? 0) + 0.05);
 }
+
+/**
+ * A KPI value's colour in its tone. Ant Design's own warning and success text colours are below
+ * 3:1 on a light card (#897's axe run: 1.9 and 2.3), so the tones come from the readable tag
+ * palette (tones.ts, at least 4.5:1 in every mode); layout/kpiTone.test.tsx measures each on the card.
+ */
+export function kpiToneColour(
+  mode: ThemeMode,
+  tone: 'default' | 'danger' | 'warning' | 'success',
+  text: string,
+): string {
+  const tones = TAG_TONES[mode];
+  return {
+    default: text,
+    danger: tones.error.color,
+    warning: tones.warning.color,
+    success: tones.success.color,
+  }[tone];
+}
