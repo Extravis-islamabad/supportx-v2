@@ -123,8 +123,8 @@ install() {
     return 0
   fi
   if as_root init --bundle "$BUNDLE" --key "$KEYS/rehearsal.pub" --host "$HOST" \
-    --self-signed --mode online --backup-local; then
-    record ok init "backup on this server (--backup-local): CI only"
+    --self-signed --mode online --backup-local --preflight-floor ci; then
+    record ok init "CI floor (rehearsal bundle) and backup on this server: CI only"
   else
     failed init "exit $? (its own lines above name the step)"
     return 0
