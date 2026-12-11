@@ -93,6 +93,8 @@ bundle() {
   # cannot drift (the coordinator, after trial 4).
   (cd "$ROOT" && bash deploy/release/stage_bundle.sh "$BUNDLE" "$ARCH" "$VERSION" \
     "$STAGE/refs.txt" "$STAGE/prereqs" "$STAGE/k3s")
+  # Needed only while staging: it holds port 80, which k3s needs (init's port check, trial 7).
+  docker rm -f sx-rehearsal-registry >/dev/null
   (
     umask 077
     mkdir -p "$KEYS"
