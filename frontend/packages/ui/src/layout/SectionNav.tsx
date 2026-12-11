@@ -32,11 +32,9 @@ export function SectionNav({
   const { token } = theme.useToken();
   return (
     <nav aria-label={label} data-testid={testId} style={{ marginBottom: SPACE.sm }}>
-      <Flex
-        wrap
-        gap={SPACE.xxs}
-        style={{ borderBottom: `1px solid ${token.colorBorderSecondary}` }}
-      >
+      {/* Each link carries its own rule, so a second line is underlined too (QA P4-10: the
+          nav's own border ran under the first line only). */}
+      <Flex wrap gap={SPACE.xxs}>
         {items.map((item) => {
           const current = item.key === active;
           return (
@@ -58,8 +56,7 @@ export function SectionNav({
                 // body text, marked by weight, its underline and aria-current.
                 color: token.colorText,
                 fontWeight: current ? 600 : 400,
-                borderBottom: `2px solid ${current ? token.colorPrimary : 'transparent'}`,
-                marginBottom: -1,
+                borderBottom: `2px solid ${current ? token.colorPrimary : token.colorBorderSecondary}`,
                 textDecoration: 'none',
               }}
             >

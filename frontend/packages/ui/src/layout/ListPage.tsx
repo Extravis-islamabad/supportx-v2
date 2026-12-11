@@ -1,10 +1,11 @@
 import { CloseOutlined, FilterOutlined, InfoCircleOutlined } from '@ant-design/icons';
 import { Badge, Button, Card, Flex, Space, Typography, theme } from 'antd';
 import { Drawer } from '../Drawer';
-import { useState, type ReactNode } from 'react';
+import { useContext, useState, type ReactNode } from 'react';
 
-import { useLabel } from '../appearance';
+import { AppearanceContext, useLabel } from '../appearance';
 import { SPACE, TYPE } from '../density';
+import { kpiToneColour } from '../tones';
 
 export interface FilterBarProps {
   /** The view picker. */
@@ -244,12 +245,9 @@ export interface KpiTileProps {
 /** A dashboard number (D-124): large value, compact height (88 px), opens its list. */
 export function KpiTile({ label, value, hint, onClick, tone = 'default', testId }: KpiTileProps) {
   const { token } = theme.useToken();
-  const colour = {
-    default: token.colorText,
-    danger: token.colorError,
-    warning: token.colorWarningText,
-    success: token.colorSuccessText,
-  }[tone];
+  // Outside an AppearanceProvider (a bare test render) it reads as the light theme (lane C).
+  const mode = useContext(AppearanceContext)?.mode ?? 'light';
+  const colour = kpiToneColour(mode, tone, token.colorText);
   const body = (
     <Flex vertical justify="center" style={{ minHeight: 64 }}>
       <Typography.Text type="secondary" style={{ fontSize: TYPE.data }} ellipsis>

@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 
 import type { CatalogQuestion } from '@supportx/api-client';
 
-import { useLabel } from '../appearance';
+import { useAppearance, useLabel } from '../appearance';
+import { pickerFormat } from '../dates/format';
 import { lengthLimit } from '../lengthLimit';
 import { LONG_TEXT_MAX, TEXT_MAX, textIn, type QuestionValue } from './answers';
 import { TableInput } from './TableAnswer';
@@ -60,6 +61,7 @@ export function QuestionField({
   forUser = null,
 }: QuestionFieldProps) {
   const t = useLabel();
+  const { dates } = useAppearance();
   const id = `sr-q-${question.key}`;
   const label = textIn(question.label, locale) || question.key;
   const common = { id, 'aria-label': label, 'data-testid': id, disabled };
@@ -157,6 +159,8 @@ export function QuestionField({
       return (
         <DatePicker
           {...common}
+          // Shown in the person's date format, sent as the calendar day (QA P4-13).
+          format={pickerFormat(dates, false)}
           value={text ? dayjs(text) : null}
           onChange={(next: dayjs.Dayjs | null) => {
             onChange(next ? next.format('YYYY-MM-DD') : null);
@@ -167,7 +171,8 @@ export function QuestionField({
       return (
         <DatePicker
           {...common}
-          showTime={{ format: 'HH:mm' }}
+          format={pickerFormat(dates, true)}
+          showTime={{ format: dates.timeFormat === '12h' ? 'hh:mm A' : 'HH:mm' }}
           value={text ? dayjs(text) : null}
           onChange={(next: dayjs.Dayjs | null) => {
             // With the reader's offset: the API stores it in UTC (WP-026's rule).

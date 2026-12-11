@@ -1,5 +1,5 @@
 import { ThunderboltOutlined, UnorderedListOutlined } from '@ant-design/icons';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Flex, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -12,7 +12,7 @@ import {
   type ReleaseListItem,
   type StageMove,
 } from '@supportx/api-client';
-import { useListChannel } from '@supportx/realtime';
+import { refreshQueries, useListChannel, useRecordChannel } from '@supportx/realtime';
 import {
   ListPage,
   PageHeader,
@@ -45,7 +45,8 @@ export function ReleaseBoardPage() {
   const queryClient = useQueryClient();
   const settings = useReleaseSettings();
   const list = useReleases({ view: 'open' });
-  const [moving, setMoving] = useState<{ id: string; version: number; move: StageMove }>();
+  // Only which release and which move: BoardMove reads the move from the live panel.
+  const [moving, setMoving] = useState<{ id: string; move: StageMove }>();
   usePageCrumbs([
     { label: t('nav.releases'), path: '/releases' },
     { label: t('releases.board.title') },
@@ -80,9 +81,13 @@ export function ReleaseBoardPage() {
       const reason = into[0]?.reason;
       return reason
         ? t(`action_reason.${reason}`)
-        : t('releases.board.no_move', { stage: stageName(t, stage) });
+        : // Says what comes first (QA P5-09: "from where it is" did not say Testing must pass).
+          t('releases.board.no_move', {
+            stage: stageName(t, stage),
+            current: stageName(t, card.column),
+          });
     }
-    setMoving({ id: card.id, version: panel.version, move: allowed });
+    setMoving({ id: card.id, move: allowed });
     return null;
   };
   return (
@@ -130,10 +135,9 @@ export function ReleaseBoardPage() {
         )}
       />
       {moving && (
-        <MoveDialog
-          releaseId={moving.id}
-          version={moving.version}
-          move={moving.move}
+        <BoardMove
+          id={moving.id}
+          dropped={moving.move}
           onClose={() => {
             setMoving(undefined);
           }}
@@ -141,4 +145,41 @@ export function ReleaseBoardPage() {
       )}
     </ListPage>
   );
+}
+
+/**
+ * The dropped card's move dialog, kept live: the move and the version come from the release's
+ * panel (just fetched by the drop, then refreshed on its record channel), never a snapshot, so
+ * a plan written or a field filled elsewhere reaches the open dialog. A move that is no longer
+ * offered closes it.
+ */
+function BoardMove({
+  id,
+  dropped,
+  onClose,
+}: {
+  id: string;
+  dropped: StageMove;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const panel = useQuery(stagedPanelQuery('releases', id));
+  const liveKeys = [releaseKeys.detail(id)];
+  useRecordChannel(
+    'wi',
+    id,
+    (m) => {
+      if (m.covered === true) return;
+      for (const key of liveKeys) refreshQueries(queryClient, key);
+    },
+    { covers: liveKeys },
+  );
+  const move = panel.data?.moves.find((m) => m.to_status === dropped.to_status && m.allowed);
+  // A move no longer offered, or a panel that failed to load: close rather than stay blank.
+  const gone = panel.isError || (panel.data !== undefined && move === undefined);
+  useEffect(() => {
+    if (gone) onClose();
+  }, [gone, onClose]);
+  if (panel.data === undefined || move === undefined) return null;
+  return <MoveDialog releaseId={id} version={panel.data.version} move={move} onClose={onClose} />;
 }

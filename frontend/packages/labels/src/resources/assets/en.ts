@@ -356,6 +356,7 @@ export const en = {
   'assets.audits.marked_by': 'Marked by',
   'assets.audits.name': 'Name',
   'assets.audits.name_first': 'Give the audit a name first.',
+  'assets.audits.need_auditors': 'Add at least one auditor before starting.',
   'assets.audits.no_discrepancies': 'No discrepancies.',
   'assets.audits.no_items': "No assets in this audit's scope.",
   'assets.audits.none': 'No audits yet. Plan one to count your assets.',

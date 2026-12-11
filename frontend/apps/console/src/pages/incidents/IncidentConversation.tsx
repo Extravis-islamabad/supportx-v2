@@ -313,7 +313,17 @@ function ConversationBody({
           )}
           {rows.map((row) => row.node)}
           {filter === 'system' && events.length === 0 && (
-            <EmptyText>{t('conversation.system_empty')}</EmptyText>
+            <EmptyText>
+              {t('conversation.system_empty', {
+                // The record's own word (QA P4-07): a request or change never says "incident".
+                context:
+                  base === 'service-requests'
+                    ? 'request'
+                    : base === 'changes'
+                      ? 'change'
+                      : undefined,
+              })}
+            </EmptyText>
           )}
           {filter !== 'system' && filter !== 'all' && shown.length === 0 && (
             <EmptyText>{t(`conversation.empty.${filter}`)}</EmptyText>
@@ -344,7 +354,8 @@ function ComposeButtons({
       <Tooltip title={why(note)}>
         <WriteButton
           disabled={disabled || note?.allowed !== true}
-          whyDisabled={t('why.no_note')}
+          // A note already open below is why, not a missing right (QA P2-15).
+          whyDisabled={disabled ? t('conversation.note_open') : t('why.no_note')}
           onClick={() => {
             onCompose({ kind: 'note' });
           }}
@@ -434,8 +445,14 @@ function EntryCard({
     );
   };
   const authorName = people[entry.created_by ?? '']?.display_name;
+  // A note with no author is the system's (a trigger's, REQ-RUL-010): "Automation", never
+  // "Someone" (QA P4-08). Mail from an unknown sender comes in as a reply, not a note.
   const author =
-    authorName === undefined ? t('conversation.someone') : shownName(authorName, hidden);
+    authorName !== undefined
+      ? shownName(authorName, hidden)
+      : entry.created_by === null && entry.kind === 'note'
+        ? t('conversation.automation')
+        : t('conversation.someone');
   const isPrivate = entry.visibility === 'private';
   const tone = entryTone(entry, mode === 'dark', token);
   const kindKey =
@@ -699,8 +716,10 @@ function Composer({
           aiDraft.sent(clean); // an AI draft in it: accepted, or edited and how much (REQ-AI-034)
           attachDrafts('conversation_entry', saved.entry.id, [...draftIds, ...inlineImageIds(body)])
             .then(() =>
+              // The conversation's own record type: a service request's or a change's files
+              // showed only after a reload when this said 'incident' (QA P1-01).
               queryClient.invalidateQueries({
-                queryKey: queryKeys.files.record('incident', item.id),
+                queryKey: queryKeys.files.record(RECORD_TYPE[base], item.id),
               }),
             )
             .catch(reportError);

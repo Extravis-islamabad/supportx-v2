@@ -468,6 +468,8 @@ inside a service is not shown here: declare it on the route too.
 | DELETE | `/api/v1/changes/{record_id}/links/{link_id}` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/mentionable` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/moves` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
+| POST | `/api/v1/changes/{record_id}/notify` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
+| POST | `/api/v1/changes/{record_id}/notify/preview` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
 | GET | `/api/v1/changes/{record_id}/plan` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
 | PUT | `/api/v1/changes/{record_id}/plan/{section}` | `changes.edit` | changes.edit: all/site/group/own | `change` (module, permission) |
 | POST | `/api/v1/changes/{record_id}/read` | `changes.view` | changes.view: all/site/group/own | `change` (module, permission) |
@@ -1191,6 +1193,8 @@ inside a service is not shown here: declare it on the route too.
 | POST | `/api/v1/problems/{record_id}/merge` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}/message-recipients` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/messages/incident-requesters` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
+| POST | `/api/v1/problems/{record_id}/notify` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
+| POST | `/api/v1/problems/{record_id}/notify/preview` | `problems.edit` | problems.edit: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/read` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | GET | `/api/v1/problems/{record_id}/reminders` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
 | POST | `/api/v1/problems/{record_id}/reminders` | `problems.view` | problems.view: all/site/group/own | `problem` (module, permission) |
@@ -1320,6 +1324,7 @@ inside a service is not shown here: declare it on the route too.
 | GET | `/api/v1/releases/{record_id}/access/{user_id}` | `roles.manage` | roles.manage: all | `release` (module) |
 | POST | `/api/v1/releases/{record_id}/actions/{action}` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}/approvals` | signed_in | - | `release` (module) |
+| GET | `/api/v1/releases/{record_id}/approvals/preview` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |
 | POST | `/api/v1/releases/{record_id}/approvals/{approval_id}/decision` | signed_in | - | `release` (module) |
 | POST | `/api/v1/releases/{record_id}/assign` | `releases.assign` | releases.assign: all/site/group/own | `release` (module, permission) |
 | GET | `/api/v1/releases/{record_id}/automation` | `releases.view` | releases.view: all/site/group/own | `release` (module, permission) |

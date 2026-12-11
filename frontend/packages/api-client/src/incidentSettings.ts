@@ -31,16 +31,17 @@ const ifMatch = (version: number) => ({ 'If-Match': `"${String(version)}"` });
  * screens are shared and only the path and the cached catalogue differ. The incident paths
  * stand for both in the typed client, as staged.ts's `at()` does for the stage engine.
  */
-export type SettingsBase = 'incidents' | 'releases';
+// Requests and changes edit their own closure codes the same way (QA P4-15, P5-16).
+export type SettingsBase = 'incidents' | 'releases' | 'service-requests' | 'changes';
 type SettingsPath = `/api/v1/incidents/settings${string}`;
 const at = <P extends SettingsPath>(base: SettingsBase, path: P): P =>
   path.replace('/api/v1/incidents', `/api/v1/${base}`) as P;
 
-/** The cached catalogue of `base`: the incident catalogue, or the release settings. */
+/** The cached catalogue of `base`: the incident catalogue, or the type's own settings. */
 export function settingsKey(base: SettingsBase): readonly string[] {
-  // The release key is releaseKeys.settings (and stagedKeys('releases').settings), spelled out
-  // here so this file does not import releases.ts.
-  return base === 'incidents' ? queryKeys.incidents.catalogue : ['releases', 'settings'];
+  // The others are each type's settings key (releaseKeys.settings, serviceRequestKeys.settings,
+  // stagedKeys(...).settings), spelled out here so this file does not import theirs.
+  return base === 'incidents' ? queryKeys.incidents.catalogue : [base, 'settings'];
 }
 
 /** Every template, the default first; disabled ones are included (they name old records). */
@@ -158,6 +159,8 @@ function send(
 const ownVersions: Record<SettingsBase, Set<number>> = {
   incidents: new Set(),
   releases: new Set(),
+  'service-requests': new Set(),
+  changes: new Set(),
 };
 
 /** Whether this tab's own save produced `base`'s catalogue `version`. */

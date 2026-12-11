@@ -29,7 +29,9 @@ import {
   useLicence,
 } from '@supportx/ui';
 
+import { SettingsBaseContext } from '../incidents/helpers';
 import { LifecycleTab } from '../incidents/LifecycleTab';
+import { PickListEditor } from '../incidents/PickListEditor';
 
 // Whom a requester may raise a request for (REQ-SR-011), widest last. Staff raise for anyone;
 // a requester always may raise for their own direct reports.
@@ -331,6 +333,16 @@ export function RequestSettingsPage() {
         testId="sr-settings-save-bar"
       />
       <LifecycleTab catalogue={saved} base="service-requests" />
+      {/* A request's own closure codes (QA P4-15: it offered an incident's "Fixed"), edited with
+          the incidents' list editor on the request settings. */}
+      <SettingsBaseContext.Provider value="service-requests">
+        <PickListEditor
+          list="closure_code"
+          title={t('pick_list.closure_code')}
+          description={t('requests.settings.closure_codes_help')}
+          values={saved.closure_codes}
+        />
+      </SettingsBaseContext.Provider>
     </Flex>
   );
 }

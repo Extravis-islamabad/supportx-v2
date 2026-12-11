@@ -15,7 +15,7 @@ licensed as the `directory_federation` add-on.
 
 import uuid
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from typing import Any, Literal, TypeVar
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -68,7 +68,10 @@ def _text(values: Mapping[str, Any], name: str) -> str | None:
     return value.strip()[:_TEXT_LIMIT]
 
 
-def _choice[E: (ldap.Security, ldap.Vendor)](kind: type[E], value: object, default: E) -> E | None:
+E = TypeVar("E", ldap.Security, ldap.Vendor)
+
+
+def _choice(kind: type[E], value: object, default: E) -> E | None:
     if value is None:
         return default
     try:

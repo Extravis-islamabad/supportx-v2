@@ -207,6 +207,8 @@ export const en = {
   'automation.why.considered': 'Who was considered',
   'automation.why.first_task_started': 'Started when the first fulfilment task was ticked done.',
   'automation.why.fulfilled': 'Fulfilled: every required task is done',
+  'automation.why.manual_notification':
+    'Notification sent by hand ({{requesters}} requesters, {{technicians}} technicians)',
   'automation.why.matrix': 'From the priority matrix (impact and urgency).',
   'automation.why.requester_canceled': 'The requester cancelled it in the portal.',
   'automation.why.requester_confirmed': 'The requester confirmed the fix, so it was closed.',
@@ -224,6 +226,7 @@ export const en = {
   'automation.why.routing_site': "Routed to a group that serves the record's site.",
   'automation.why.rule': 'By the business rule “{{name}}”.',
   'automation.why.sla_escalation': 'By SLA escalation: {{target}}, level {{level}}',
+  'automation.why.trigger': 'By the trigger “{{name}}”.',
   'automation.why.unavailable.away': '{{name}} is Away, so it went to the group with nobody on it',
   'automation.why.unavailable.inactive':
     '{{name}} is no longer active, so it went to the group with nobody on it',

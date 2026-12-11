@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { Ci } from '@supportx/api-client';
-import { fakeEntitlements, fakeIncident, fakeSession } from '@supportx/api-client/testing';
+import { fakeEntitlements, fakeIncident, fakeSession, problem } from '@supportx/api-client/testing';
 import { inertClientFactory, setDefaultClientFactory } from '@supportx/realtime';
 import { scriptedRealtime } from '@supportx/realtime/testing';
 
@@ -550,6 +550,51 @@ describe('console: changes', () => {
     }
   });
 
+  it('QA P5-06: a refusal in the open move dialog goes once the change is updated elsewhere', async () => {
+    const realtime = scriptedRealtime();
+    setDefaultClientFactory(realtime.factory);
+    try {
+      let version = change.version;
+      const unblocked = {
+        ...panel,
+        moves: panel.moves.map((m) =>
+          m.to_status === 'planning_awaiting_approval' ? { ...m, missing: [] } : m,
+        ),
+      };
+      window.history.pushState({}, '', `/changes/${CHG_ID}`);
+      api({
+        [`GET /api/v1/changes/${CHG_ID}`]: () => ({
+          body: { ...change, version },
+          headers: { ETag: `"${String(version)}"` },
+        }),
+        [`GET /api/v1/changes/${CHG_ID}/stages`]: { body: unblocked },
+        [`POST /api/v1/changes/${CHG_ID}/moves`]: {
+          status: 409,
+          body: problem(409, 'outcome_required'),
+        },
+      });
+      render(<App />);
+      const moves = await screen.findByTestId('change-moves');
+      fireEvent.click(within(moves).getByTestId('move-planning_awaiting_approval'));
+      fireEvent.click(await screen.findByTestId('move-ok'));
+      const dialog = await screen.findByTestId('move-dialog');
+      const refused = await within(dialog).findByText(/./, { selector: '.ant-alert-message' });
+      const words = refused.textContent;
+      await waitFor(() => {
+        expect(realtime.channels()).toContain(`t:${fakeSession().tenant.id}:wi:${CHG_ID}`);
+      });
+      version += 1; // set in another tab
+      act(() => {
+        realtime.publish(`:wi:${CHG_ID}`, { type: 'work_items.work_item.updated', ids: [CHG_ID] });
+      });
+      await waitFor(() => {
+        expect(within(screen.getByTestId('move-dialog')).queryByText(words)).toBeNull();
+      });
+    } finally {
+      setDefaultClientFactory(inertClientFactory);
+    }
+  });
+
   it('REQ-CHG-057: the questionnaire scores as you answer; the assessment carries the details version', async () => {
     window.history.pushState({}, '', `/changes/${CHG_ID}?tab=risk`);
     const fake = api({
@@ -560,6 +605,10 @@ describe('console: changes', () => {
     render(<App />);
     const risk = await screen.findByTestId('change-risk');
     expect(screen.getByTestId('change-risk-save')).toHaveProperty('disabled', true);
+    // QA P5-04: a question ends with its own "?", never "?:".
+    const labels = [...risk.querySelectorAll('.ant-form-item-label > label')];
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.every((l) => l.classList.contains('ant-form-item-no-colon'))).toBe(true);
     fireEvent.click(within(risk).getByLabelText('The whole organisation'));
     fireEvent.click(within(risk).getByLabelText('No'));
     expect(risk.textContent).toContain('Score: 4');
@@ -661,6 +710,49 @@ describe('console: changes', () => {
     expect(holder.textContent).toContain('Sana Malik');
     expect(holder.textContent).toContain('Set in the details panel');
     expect(screen.getByTestId('change-roles').textContent).not.toContain('Nobody yet');
+  });
+
+  it('QA P5-05: a role held by several gets its people picked, its groups kept', async () => {
+    window.history.pushState({}, '', `/changes/${CHG_ID}?tab=roles`);
+    const SANA = '01a1a2b3-0000-7000-8000-00000000aa01';
+    const ALI = '01a1a2b3-0000-7000-8000-00000000aa02';
+    const DESK = '01a1a2b3-0000-7000-8000-00000000ab01';
+    const fake = api({
+      [`GET /api/v1/changes/${CHG_ID}/roles`]: {
+        body: {
+          version: 4,
+          roles: [
+            {
+              code: 'change_manager',
+              labels: null,
+              single: false,
+              system: true,
+              disabled: false,
+              user_ids: [SANA],
+              group_ids: [DESK],
+              from_record: false,
+            },
+          ],
+          people: { [SANA]: 'Sana Malik' },
+        },
+      },
+      'GET /api/v1/changes/roles/change_manager/candidates': {
+        body: [{ id: ALI, name: 'Ali Raza' }],
+      },
+      [`PUT /api/v1/changes/${CHG_ID}/roles/change_manager`]: { body: {} },
+    });
+    render(<App />);
+    const row = await screen.findByTestId('change-role-change_manager');
+    expect(row.textContent).toContain('Sana Malik'); // a holder by name, never an ID
+    fireEvent.mouseDown(within(row).getByRole('combobox'));
+    fireEvent.click(await screen.findByTitle('Ali Raza'));
+    await waitFor(() => {
+      expect(fake.find('PUT', `/api/v1/changes/${CHG_ID}/roles/change_manager`)).toHaveLength(1);
+    });
+    expect(fake.find('PUT', `/api/v1/changes/${CHG_ID}/roles/change_manager`)[0]?.body).toEqual({
+      user_ids: [SANA, ALI],
+      group_ids: [DESK],
+    });
   });
 
   it('a channel catch-up (§8.3) refetches the change and its shared conversation', async () => {

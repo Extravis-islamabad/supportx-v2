@@ -28,3 +28,8 @@ beyond. It ships as one codebase for SaaS, on-prem and air-gapped, with real-tim
 
 git, uv (provides Python 3.12), Node 20+ with pnpm (via corepack), Docker with Compose, kubectl,
 and k3d (D-003).
+
+## Licence
+
+Copyright (c) Extravis. All rights reserved. No licence is granted to use, copy, modify or
+distribute this software. See `LICENSE`.

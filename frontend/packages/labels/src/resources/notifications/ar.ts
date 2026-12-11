@@ -166,6 +166,7 @@ export const ar: LabelResource = {
   'notification_event.incident.follower_added': 'أُضيف كمتابع',
   'notification_event.incident.major_declared': 'أُعلنت حادثة كبرى',
   'notification_event.incident.major_ended': 'انتهت الحادثة الكبرى',
+  'notification_event.incident.manual_notice': 'رسالة أُرسلت يدوياً',
   'notification_event.incident.mentioned': 'إشارة',
   'notification_event.incident.private_note': 'ملاحظة خاصة',
   'notification_event.incident.public_note': 'ملاحظة عامة',
@@ -294,6 +295,7 @@ export const ar: LabelResource = {
   'notification_recipient.mentioned': 'الأشخاص المُشار إليهم',
   'notification_recipient.new_follower': 'المتابع الجديد',
   'notification_recipient.new_investigator': 'المحقق المضاف',
+  'notification_recipient.notified': 'الأشخاص المختارون عند الإرسال',
   'notification_recipient.on_behalf_of': 'الشخص المعني',
   'notification_recipient.other_tenant_admins': 'مسؤولو المؤسسة الآخرون',
   'notification_recipient.owner': 'مالك المقالة',
@@ -637,6 +639,9 @@ export const ar: LabelResource = {
     'لم تعد {{ record.display_id }} حادثة كبرى: {{ record.title }}',
   'notification_template.incident.major_ended.subject':
     'انتهت الحادثة الكبرى: {{ record.display_id }} {{ record.title }}',
+  'notification_template.incident.manual_notice.body': '{{ notice.body }}',
+  'notification_template.incident.manual_notice.in_app': '{{ notice.subject }}',
+  'notification_template.incident.manual_notice.subject': '{{ notice.subject }}',
   'notification_template.incident.mentioned.body':
     'مرحبًا {{ recipient.name }}،\n\nأشار إليك {{ conversation.author }} في {{ record.display_id }} «{{ record.title }}»:\n\n{{ conversation.excerpt }}',
   'notification_template.incident.mentioned.in_app':

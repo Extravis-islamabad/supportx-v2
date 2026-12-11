@@ -11,7 +11,7 @@ import {
   type IncidentActionState,
   type IncidentCatalogue,
 } from '@supportx/api-client';
-import { useListFormat } from '@supportx/labels';
+import { hasLabel, useListFormat } from '@supportx/labels';
 import {
   ConflictDialog,
   FormProblem,
@@ -29,6 +29,7 @@ import { useActionReason } from './actionReason';
 import { usePreviousResolution } from './previousResolution';
 import { incidentView, useIncidentFieldName } from './conflict';
 import { MoveDialog, type OpenWork } from './MoveDialog';
+import { statusLabel } from './labels';
 import { GroupPicker } from './pickers';
 
 // Resolve asks for the resolution, close for the closure code (WP-020f): always a dialog.
@@ -108,7 +109,7 @@ export function useStatusActions(
     act.mutate(
       { ...pending, version, groupId },
       {
-        onSuccess: () => {
+        onSuccess: (saved) => {
           setAsking(null);
           setChoosing(null);
           setOpenWork(null);
@@ -118,7 +119,16 @@ export function useStatusActions(
               reportError,
             );
           }
-          void message.success(t(`incidents.done.${pending.action}`));
+          // A move with its own result wording ("Resolved."); any other says where it went, in
+          // words (QA P5-02: a problem's "Investigate" read as the toast).
+          const done = `incidents.done.${pending.action}`;
+          void message.success(
+            hasLabel(done)
+              ? t(done)
+              : t('incidents.done.moved', {
+                  status: statusLabel(t, catalogue, saved.status, locale),
+                }),
+          );
         },
         onError: (error) => {
           if (conflict.take(error)) {

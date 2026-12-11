@@ -32,6 +32,9 @@ export function useAutomationWhy(): (
     switch (automation.kind) {
       case 'business_rule':
         return t('automation.why.rule', { name: text(automation.rule) });
+      // A trigger's change or note names the trigger, as rules are named (QA P4-08).
+      case 'trigger':
+        return t('automation.why.trigger', { name: text(automation.trigger) });
       case 'routing':
         if (automation.reason === 'rule') {
           return t('automation.why.routing_rule', { name: text(automation.rule) });
@@ -78,6 +81,11 @@ export function useAutomationWhy(): (
       }
       case 'matrix':
         return t('automation.why.matrix');
+      case 'manual_notification': // REQ-NTF-025: counts only, never who
+        return t('automation.why.manual_notification', {
+          requesters: typeof automation.requesters === 'number' ? automation.requesters : 0,
+          technicians: typeof automation.technicians === 'number' ? automation.technicians : 0,
+        });
       case 'auto_move':
         return autoMove(t, text(automation.rule), text(automation.action));
       case 'sla_escalation': // WP-025: an SLA escalation level's action

@@ -45,6 +45,7 @@ import { conditionAt, isAt, missingProblems, useEditorProblems, whereOf } from '
 import { ProblemList } from './ProblemList';
 import { useAutomationAccess, useAutomationType } from './automationTypes';
 import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
+import { TableRegion } from '../../../TableRegion';
 
 const STATE_TONE: Record<RuleOut['state'], Tone> = {
   enabled: 'success',
@@ -92,122 +93,126 @@ export function BusinessRulesTab() {
           </Button>
         )}
       </Flex>
-      <Table<RuleOut>
-        rowKey="id"
-        loading={rules.isPending}
-        dataSource={list}
-        pagination={false}
-        data-testid="rules-table"
-        locale={{
-          emptyText: (
-            <Typography.Text type="secondary">{t('automation.rules.none')}</Typography.Text>
-          ),
-        }}
-        onRow={(rule) => ({
-          onClick: () => {
-            if (editable) setEditing(rule);
-          },
-          style: editable ? { cursor: 'pointer' } : undefined,
-          'data-testid': `rule-row-${rule.name}`,
-        })}
-        columns={[
-          {
-            key: 'order',
-            title: t('automation.col.order'),
-            width: 120,
-            render: (_, rule, index) => (
-              <Flex gap={4} align="center">
-                <span>{index + 1}</span>
-                {editable && (
-                  <>
-                    <Button
-                      size="small"
-                      icon={<ArrowUpOutlined />}
-                      aria-label={t('automation.move_up', { name: rule.name })}
-                      disabled={index === 0 || orderRules.isPending}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        move(index, -1);
-                      }}
-                    />
-                    <Button
-                      size="small"
-                      icon={<ArrowDownOutlined />}
-                      aria-label={t('automation.move_down', { name: rule.name })}
-                      disabled={index === list.length - 1 || orderRules.isPending}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        move(index, 1);
-                      }}
-                    />
-                  </>
-                )}
-              </Flex>
+      <TableRegion label={t('settings.section.business-rules')}>
+        <Table<RuleOut>
+          // Its own width, scrolled sideways on a phone, never names squeezed to a word a line (QA P4-10).
+          scroll={{ x: 'max-content' }}
+          rowKey="id"
+          loading={rules.isPending}
+          dataSource={list}
+          pagination={false}
+          data-testid="rules-table"
+          locale={{
+            emptyText: (
+              <Typography.Text type="secondary">{t('automation.rules.none')}</Typography.Text>
             ),
-          },
-          {
-            key: 'name',
-            title: t('automation.col.name'),
-            render: (_, rule) => (
-              <Flex gap={6} wrap align="center">
-                <bdi>{rule.name}</bdi>
-                {rule.stop_after && (
-                  <ToneTag tone="purple" testId="rule-stop-marker">
-                    {t('automation.stop_marker')}
-                  </ToneTag>
-                )}
-              </Flex>
-            ),
-          },
-          {
-            key: 'events',
-            title: t('automation.col.events'),
-            render: (_, rule) => listFormat(rule.events.map((e) => t(`rule_event.${e}`))),
-          },
-          {
-            key: 'state',
-            title: t('automation.col.state'),
-            render: (_, rule) => (
-              <ToneTag tone={STATE_TONE[rule.state]}>{t(`rule_state.${rule.state}`)}</ToneTag>
-            ),
-          },
-          ...(editable
-            ? [
-                {
-                  key: 'actions',
-                  title: <span className="sr-only">{t('automation.col.actions')}</span>,
-                  render: (_: unknown, rule: RuleOut) => (
-                    <Popconfirm
-                      title={t('automation.remove.confirm', { name: rule.name })}
-                      okText={t('automation.remove')}
-                      cancelText={t('actions.cancel')}
-                      onConfirm={() => {
-                        deleteRule.mutate(
-                          { id: rule.id, version: rule.version },
-                          { onError: reportError },
-                        );
-                      }}
-                      onPopupClick={(event) => {
-                        event.stopPropagation();
-                      }}
-                    >
+          }}
+          onRow={(rule) => ({
+            onClick: () => {
+              if (editable) setEditing(rule);
+            },
+            style: editable ? { cursor: 'pointer' } : undefined,
+            'data-testid': `rule-row-${rule.name}`,
+          })}
+          columns={[
+            {
+              key: 'order',
+              title: t('automation.col.order'),
+              width: 120,
+              render: (_, rule, index) => (
+                <Flex gap={4} align="center">
+                  <span>{index + 1}</span>
+                  {editable && (
+                    <>
                       <Button
-                        danger
                         size="small"
+                        icon={<ArrowUpOutlined />}
+                        aria-label={t('automation.move_up', { name: rule.name })}
+                        disabled={index === 0 || orderRules.isPending}
                         onClick={(event) => {
                           event.stopPropagation();
+                          move(index, -1);
                         }}
-                        data-testid={`rule-remove-${rule.name}`}
+                      />
+                      <Button
+                        size="small"
+                        icon={<ArrowDownOutlined />}
+                        aria-label={t('automation.move_down', { name: rule.name })}
+                        disabled={index === list.length - 1 || orderRules.isPending}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          move(index, 1);
+                        }}
+                      />
+                    </>
+                  )}
+                </Flex>
+              ),
+            },
+            {
+              key: 'name',
+              title: t('automation.col.name'),
+              render: (_, rule) => (
+                <Flex gap={6} wrap align="center">
+                  <bdi>{rule.name}</bdi>
+                  {rule.stop_after && (
+                    <ToneTag tone="purple" testId="rule-stop-marker">
+                      {t('automation.stop_marker')}
+                    </ToneTag>
+                  )}
+                </Flex>
+              ),
+            },
+            {
+              key: 'events',
+              title: t('automation.col.events'),
+              render: (_, rule) => listFormat(rule.events.map((e) => t(`rule_event.${e}`))),
+            },
+            {
+              key: 'state',
+              title: t('automation.col.state'),
+              render: (_, rule) => (
+                <ToneTag tone={STATE_TONE[rule.state]}>{t(`rule_state.${rule.state}`)}</ToneTag>
+              ),
+            },
+            ...(editable
+              ? [
+                  {
+                    key: 'actions',
+                    title: <span className="sr-only">{t('automation.col.actions')}</span>,
+                    render: (_: unknown, rule: RuleOut) => (
+                      <Popconfirm
+                        title={t('automation.remove.confirm', { name: rule.name })}
+                        okText={t('automation.remove')}
+                        cancelText={t('actions.cancel')}
+                        onConfirm={() => {
+                          deleteRule.mutate(
+                            { id: rule.id, version: rule.version },
+                            { onError: reportError },
+                          );
+                        }}
+                        onPopupClick={(event) => {
+                          event.stopPropagation();
+                        }}
                       >
-                        {t('automation.remove')}
-                      </Button>
-                    </Popconfirm>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+                        <Button
+                          danger
+                          size="small"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                          }}
+                          data-testid={`rule-remove-${rule.name}`}
+                        >
+                          {t('automation.remove')}
+                        </Button>
+                      </Popconfirm>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </TableRegion>
       <RuleEditor
         rule={editing === 'new' ? undefined : editing}
         open={editing !== undefined}

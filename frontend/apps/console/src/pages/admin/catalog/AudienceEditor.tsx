@@ -1,5 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Flex, Select, Typography } from 'antd';
+import { Alert, App, Button, Flex, Select, Typography } from 'antd';
 import { useState } from 'react';
 
 import {
@@ -30,11 +30,21 @@ const KINDS: Kind[] = ['site', 'department', 'group', 'role', 'user'];
  * exclude rules naming sites, departments, groups, roles and people. No include rule means
  * everyone; any exclude wins. Staff always see every item. Saved as one list with If-Match.
  */
-export function AudienceEditor({ kind, id }: { kind: 'item' | 'category'; id: string }) {
+export function AudienceEditor({
+  kind,
+  id,
+  onSaved,
+}: {
+  kind: 'item' | 'category';
+  id: string;
+  /** The target's new version: a saved audience moves it, as any edit does (QA P4-03). */
+  onSaved?: (version: number) => void;
+}) {
   const t = useLabels();
   const { can } = useAccess();
   const audience = useCatalogAudience(kind, id);
   const save = useSetCatalogAudience(kind, id);
+  const { message } = App.useApp();
   const roles = useRoles(can('roles.view'));
   const problem = useFormProblem();
   // Its own edits once made; until then the rules as loaded (no state set from an effect).
@@ -176,6 +186,8 @@ export function AudienceEditor({ kind, id }: { kind: 'item' | 'category'; id: st
               {
                 onSuccess: (saved) => {
                   setRows(saved.rules);
+                  onSaved?.(saved.version);
+                  void message.success(t('catalog_admin.saved')); // QA P4-03: it said nothing
                 },
                 onError: (error) => {
                   problem.show(error);

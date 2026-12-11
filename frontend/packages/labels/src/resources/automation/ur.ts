@@ -210,6 +210,8 @@ export const ur: LabelResource = {
   'automation.why.considered': 'کن پر غور ہوا',
   'automation.why.first_task_started': 'تکمیل کا پہلا کام مکمل ہونے پر کام شروع ہوا۔',
   'automation.why.fulfilled': 'تکمیل شدہ: تمام لازمی کام مکمل ہو گئے',
+  'automation.why.manual_notification':
+    'ہاتھ سے بھیجی گئی اطلاع ({{requesters}} درخواست گزار، {{technicians}} ٹیکنیشن)',
   'automation.why.matrix': 'ترجیحی میٹرکس سے (اثر اور فوریت)۔',
   'automation.why.requester_canceled': 'درخواست گزار نے اسے پورٹل میں منسوخ کیا۔',
   'automation.why.requester_confirmed': 'درخواست گزار نے حل کی تصدیق کی، اس لیے یہ بند کیا گیا۔',
@@ -227,6 +229,7 @@ export const ur: LabelResource = {
   'automation.why.routing_site': 'ایسے گروپ کو بھیجا گیا جو ریکارڈ کی سائٹ کو سروس دیتا ہے۔',
   'automation.why.rule': 'کاروباری قاعدے «{{name}}» کے ذریعے۔',
   'automation.why.sla_escalation': 'ایس ایل اے ایسکلیشن سے: {{target}}، درجہ {{level}}',
+  'automation.why.trigger': 'ٹرگر “{{name}}” کے ذریعے۔',
   'automation.why.unavailable.away':
     '{{name}} غیر حاضر ہیں، اس لیے یہ کسی کو تفویض کیے بغیر گروپ میں گیا',
   'automation.why.unavailable.inactive':

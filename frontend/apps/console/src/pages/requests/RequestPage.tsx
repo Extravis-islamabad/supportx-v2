@@ -60,6 +60,7 @@ import { useActionReason } from '../incidents/actionReason';
 import { AssignDialog } from '../incidents/assign';
 import { useStatusActions } from '../incidents/StatusActions';
 import { useTakeAction } from '../incidents/take';
+import { IncidentHistory } from '../incidents/IncidentHistory';
 import { IncidentSla } from '../incidents/IncidentSla';
 import { itemName } from './items';
 import { RecordAssets } from '../incidents/RecordAssets';
@@ -87,6 +88,8 @@ export function RequestPage() {
     (m) => {
       if (m.covered === true) return;
       refreshQueries(queryClient, serviceRequestKeys.detail(id));
+      // Every change is in its history too (QA P4-07); the count comes with the record.
+      refreshQueries(queryClient, [...queryKeys.incidents.all, 'history', id]);
       // WP-047a S5 (REQ-SR-052 AC3): the worklog totals and the actual cost follow a task or
       // a worklog change; that panel keeps the shared parts key.
       if (m.type === 'work_items.part_changed') {
@@ -103,6 +106,8 @@ export function RequestPage() {
               serviceRequestKeys.detail(id),
               queryKeys.incidents.conversation(id),
               queryKeys.incidents.worklogs(id),
+              // Its files, kept live like a change's (a note's attachments, QA P1-01).
+              queryKeys.files.record('service_request', id),
             ],
     },
   );
@@ -560,6 +565,16 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                   },
                 ]
               : []),
+            // Who approved, assigned, started and closed it (QA P4-07), as on an incident.
+            {
+              key: 'history',
+              label: (
+                <span data-testid="sr-tab-history">
+                  {t('incidents.tab.history', { count: r.history_count })}
+                </span>
+              ),
+              children: <IncidentHistory id={r.id} base="service-requests" />,
+            },
           ]}
         />
       </RecordPage>

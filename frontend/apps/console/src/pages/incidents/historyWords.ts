@@ -50,6 +50,7 @@ const CODED: Record<string, string> = {
   'task.priority': 'task_priority',
   first_response_sla_state: 'sla_target_state', // WP-025
   resolution_sla_state: 'sla_target_state',
+  update_sla_state: 'sla_target_state', // REQ-SLA-006
   risk: 'risk_level', // QA-2026-11-11 F-03: a change's risk, as on its header
   risk_chosen: 'risk_level',
 };
@@ -81,6 +82,8 @@ const TIMES = new Set([
   'task.due_at',
   'first_response_due_at', // WP-025
   'resolution_due_at',
+  'update_due_at', // REQ-SLA-006
+  'last_public_update_at',
 ]);
 // Rich text and references with no words of their own: "changed", never the HTML or an ID.
 // How much of a resolution's text history shows.
@@ -116,7 +119,7 @@ export type HistoryActors = 'all' | 'people' | 'automation';
 export function useHistoryWords(
   id: string,
   actors: HistoryActors = 'all',
-  base: 'incidents' | 'problems' | 'changes' = 'incidents',
+  base: 'incidents' | 'problems' | 'service-requests' | 'changes' = 'incidents',
   enabled = true,
 ) {
   const t = useLabel();
@@ -138,7 +141,11 @@ export function useHistoryWords(
   const templates = isProblem ? problemTemplates : incidentTemplates;
   const changeSettings = useStagedSettings('changes', base === 'changes' && enabled);
   // Removed fields too: their old values stay in the history (REQ-INC-014 AC4).
-  const customFields = useCustomFields(isProblem ? 'problem' : 'incident', true);
+  // A service request reads the incident lists (they share them) and its own custom fields.
+  const customFields = useCustomFields(
+    isProblem ? 'problem' : base === 'service-requests' ? 'service_request' : 'incident',
+    true,
+  );
   const customText = useCustomValueText();
   const customField = (name: string) =>
     name.startsWith('custom.')
@@ -378,10 +385,21 @@ export function useHistoryWords(
         { who, title },
       );
     }
+    // An entry added to the conversation (a trigger's note, REQ-RUL-010): "added", never "set
+    // Conversation to Private note" (QA P4-08).
+    if (change.field === 'conversation_entry' && change.old == null && change.new != null) {
+      return t('work_item.history.entry_added', { who, entry: valueText(change, change.new) });
+    }
     // A task's own field says which task (its title is the entry's `task` line).
     // Values that are not the reader's to see (a task's extra cost, lane B's #398 review):
     // only that the field changed, never "(empty)".
-    if (change.hidden) {
+    // Nothing changed: an item or checklist re-saved as it was read "from X to X" (QA P2-02).
+    if (change.old != null && JSON.stringify(change.old) === JSON.stringify(change.new)) {
+      return null;
+    }
+    // Recorded without its values (the major incident's reason and who declared it may be
+    // personal data, lane B): that it changed, never "(empty)" (QA P2-10).
+    if (change.hidden || (change.old == null && change.new == null)) {
       const named =
         change.field.startsWith('task.') && task !== undefined
           ? t('work_item.history.task_field', { field: fieldText(change.field), title: task })

@@ -22,6 +22,8 @@ export interface FilterBuilderProps {
   fields: FilterFieldOption[];
   value: FilterModel;
   onChange: (value: FilterModel) => void;
+  /** What no condition means here (an SLA policy: "every incident"); default: the generic words. */
+  emptyText?: string;
   testId?: string;
 }
 
@@ -30,7 +32,13 @@ export interface FilterBuilderProps {
  * (REQ-RPT-029). A row with a field but no value shows an inline error; callers disable their
  * run or save action while `rowProblems(value)` is not empty, and say why.
  */
-export function FilterBuilder({ fields, value, onChange, testId = 'filter' }: FilterBuilderProps) {
+export function FilterBuilder({
+  fields,
+  value,
+  onChange,
+  emptyText,
+  testId = 'filter',
+}: FilterBuilderProps) {
   const t = useLabels();
   const problems = rowProblems(value);
   const byName = new Map(fields.map((f) => [f.name, f]));
@@ -56,7 +64,7 @@ export function FilterBuilder({ fields, value, onChange, testId = 'filter' }: Fi
         />
       )}
       {value.rows.length === 0 && (
-        <Typography.Text type="secondary">{t('filter.none')}</Typography.Text>
+        <Typography.Text type="secondary">{emptyText ?? t('filter.none')}</Typography.Text>
       )}
       {value.rows.map((row, index) => {
         const field = byName.get(row.field);

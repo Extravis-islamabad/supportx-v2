@@ -14,6 +14,8 @@ from app.shared.db.rls import (
     definer_function_statements,
     definer_only_table_statements,
     function_grant_statements,
+    internal_function_statements,
+    replace_function_body_statements,
     role_table_statements,
 )
 
@@ -83,3 +85,21 @@ def test_every_runtime_role_is_revoked_but_the_tables_own() -> None:
     for role in ("PUBLIC", *RUNTIME_ROLES):
         revoked = f"REVOKE ALL ON x_runs FROM {role}" in owned
         assert revoked is (role != ADDRESSES_ROLE), role
+
+
+def test_an_internal_function_is_closed_to_public_and_granted_to_no_one() -> None:
+    statements = internal_function_statements("x_write", "p_a text", "bigint", " SELECT 1 ")
+    create, revoke = statements
+    assert "SECURITY DEFINER SET search_path = pg_catalog, public AS $$" in create
+    assert revoke == "REVOKE ALL ON FUNCTION x_write(text) FROM PUBLIC"
+    assert not any("GRANT" in s for s in statements)
+
+
+def test_a_replaced_body_keeps_the_signature_and_touches_no_grant() -> None:
+    (statement,) = replace_function_body_statements(
+        "x_append", "p_a text, p_b jsonb", "bigint", " SELECT 1 "
+    )
+    assert statement.startswith(
+        "CREATE OR REPLACE FUNCTION x_append(p_a text, p_b jsonb) RETURNS bigint"
+    )
+    assert "SECURITY DEFINER SET search_path = pg_catalog, public AS $$" in statement

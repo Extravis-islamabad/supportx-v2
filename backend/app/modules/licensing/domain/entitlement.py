@@ -58,6 +58,9 @@ class StateReason(StrEnum):
     # §13.5: this release is dated after the licence's maintenance_until (lane C's #833 review:
     # the pre-upgrade hook alone could be stepped around).
     MAINTENANCE_EXPIRED = "maintenance_expired"
+    # WP-013 S2b-3: the licence worker found the installation's binding broken (the key, the
+    # keystore, the cluster, a rolled-back licence or clock); `binding_reasons` lists its codes.
+    LICENCE_BINDING = "licence_binding"
 
 
 WRITABLE_STATES = frozenset({EntitlementState.ACTIVE, EntitlementState.GRACE})
@@ -128,6 +131,10 @@ class Entitlement:
     # §13.5: the running release is dated after maintenance_until; read-only until a renewed
     # licence is imported (the provider sets it from the release date the image carries).
     maintenance_expired: bool = False
+    # WP-013 S2b-3: read-only for the installation's binding, with the licence worker's codes
+    # (key_mismatch, keystore_missing, cluster_changed, licence_rolled_back, licence_state_missing,
+    # clock_*). The licence's features stay: data is readable, nothing is written (D-212).
+    binding_reasons: tuple[str, ...] = ()
 
     @classmethod
     def build(  # noqa: PLR0913 - keyword-only, mirrors the licence document fields
@@ -140,6 +147,7 @@ class Entitlement:
         suspended: bool = False,
         degraded_since: datetime | None = None,
         maintenance_expired: bool = False,
+        binding_reasons: tuple[str, ...] = (),
     ) -> "Entitlement":
         """Edition defaults plus add-on features and limit overrides."""
         overrides = dict(limit_overrides or {})
@@ -152,6 +160,7 @@ class Entitlement:
             suspended=suspended,
             degraded_since=degraded_since,
             maintenance_expired=maintenance_expired,
+            binding_reasons=binding_reasons,
             extra_features=extra_features,
             limit_overrides=MappingProxyType(overrides),
         )
@@ -197,7 +206,7 @@ class Entitlement:
         """Whether `adding` more fit next to `used` existing ones."""
         return LimitCheck(key=key, limit=self.limit(key), used=used, adding=adding)
 
-    def status(self, now: datetime) -> Status:  # noqa: PLR0911 - one return per state rule
+    def status(self, now: datetime) -> Status:  # noqa: C901, PLR0911 - one return per state rule
         """The state at `now` (see module docstring for the rules)."""
         if self.refused:
             return Status(EntitlementState.READ_ONLY, StateReason.LICENCE_REFUSED)
@@ -209,6 +218,8 @@ class Entitlement:
             return Status(EntitlementState.READ_ONLY, StateReason.SUSPENDED)
         if self.maintenance_expired:
             return Status(EntitlementState.READ_ONLY, StateReason.MAINTENANCE_EXPIRED)
+        if self.binding_reasons:
+            return Status(EntitlementState.READ_ONLY, StateReason.LICENCE_BINDING)
         problems: list[tuple[datetime, StateReason]] = []
         if self.term.expires_at is not None:
             problems.append((self.term.expires_at, StateReason.EXPIRED))
@@ -246,6 +257,7 @@ class Entitlement:
             "degraded_since": _iso(self.degraded_since),
             "refused": self.refused,
             "maintenance_expired": self.maintenance_expired,
+            "binding_reasons": list(self.binding_reasons),
             "term": None
             if term is None
             else {
@@ -280,6 +292,7 @@ class Entitlement:
             suspended=bool(data.get("suspended", False)),
             degraded_since=_parse(data.get("degraded_since")),
             maintenance_expired=bool(data.get("maintenance_expired", False)),
+            binding_reasons=tuple(str(r) for r in data.get("binding_reasons", ())),
         )
 
 

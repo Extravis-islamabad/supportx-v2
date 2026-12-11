@@ -5,6 +5,7 @@ query parameters, sorting, signed cursors, ETag / If-None-Match / If-Match, rate
 """
 
 import uuid
+from collections.abc import Mapping
 from datetime import datetime
 from typing import Annotated, Literal
 
@@ -126,6 +127,13 @@ class UserDetail(BaseModel):
         default=False,
         description="Your own record only: whether you may change phone and mobile here.",
     )
+    withheld: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Fields you may not see on this person (shown as restricted, never as empty): a "
+            "hidden value is null, which must not read as 'never' (QA 2026-12-09, P1-20)."
+        ),
+    )
 
     @field_validator("nav_layout", "form_density", mode="before")
     @classmethod
@@ -139,7 +147,17 @@ class UserDetail(BaseModel):
         """From the ORM row, with the fields the subject may not see hidden (WP-016)."""
         data = cls.model_validate(user, from_attributes=True).model_dump()
         data["signed_in_before"] = user.external_subject is not None
+        data["withheld"] = withheld_fields(subject, data)
         return cls.model_validate(visible(subject, directory.USERS, data))
+
+
+def withheld_fields(subject: Subject, data: Mapping[str, object]) -> list[str]:
+    """The person's fields this viewer may not see, whatever their value (P1-20)."""
+    return sorted(
+        name
+        for name, rule in directory.USERS.field_rules.items()
+        if name in data and not subject.holds(rule.permission)
+    )
 
 
 async def _own_detail(session: AsyncSession, user: User, subject: Subject) -> UserDetail:

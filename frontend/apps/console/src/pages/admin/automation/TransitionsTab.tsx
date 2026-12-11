@@ -43,6 +43,7 @@ import { fromTree, stateOp, toTree, type Conditions } from './rules';
 import { conditionAt, isAt, useEditorProblems, whereOf } from './problems';
 import { ProblemList } from './ProblemList';
 import { useAutomationAccess, useAutomationType } from './automationTypes';
+import { TableRegion } from '../../../TableRegion';
 
 // The person-run life-cycle actions, in the record page's order (REQ-INC-046).
 const ACTIONS = [
@@ -104,46 +105,50 @@ export function TransitionsTab() {
       <Typography.Paragraph type="secondary" style={{ margin: 0, maxWidth: 720 }}>
         {t('automation.transitions.explain')}
       </Typography.Paragraph>
-      <Table<Row>
-        rowKey="action"
-        loading={settings.isPending}
-        dataSource={rows}
-        pagination={false}
-        data-testid="transitions-table"
-        columns={[
-          {
-            key: 'action',
-            title: t('automation.transitions.col.action'),
-            render: (_, row) => t(`work_item_action.${row.action}`),
-          },
-          {
-            key: 'summary',
-            title: t('automation.transitions.col.settings'),
-            render: (_, row) => (
-              <span data-testid={`transition-summary-${row.action}`}>{summary(row.setting)}</span>
-            ),
-          },
-          ...(editable
-            ? [
-                {
-                  key: 'edit',
-                  title: <span className="sr-only">{t('automation.col.actions')}</span>,
-                  render: (_: unknown, row: Row) => (
-                    <Button
-                      size="small"
-                      onClick={() => {
-                        setEditing(row.action);
-                      }}
-                      data-testid={`transition-edit-${row.action}`}
-                    >
-                      {t('actions.edit')}
-                    </Button>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      <TableRegion label={t('settings.section.transitions')}>
+        <Table<Row>
+          // Its own width, scrolled sideways on a phone, never names squeezed to a word a line (QA P4-10).
+          scroll={{ x: 'max-content' }}
+          rowKey="action"
+          loading={settings.isPending}
+          dataSource={rows}
+          pagination={false}
+          data-testid="transitions-table"
+          columns={[
+            {
+              key: 'action',
+              title: t('automation.transitions.col.action'),
+              render: (_, row) => t(`work_item_action.${row.action}`),
+            },
+            {
+              key: 'summary',
+              title: t('automation.transitions.col.settings'),
+              render: (_, row) => (
+                <span data-testid={`transition-summary-${row.action}`}>{summary(row.setting)}</span>
+              ),
+            },
+            ...(editable
+              ? [
+                  {
+                    key: 'edit',
+                    title: <span className="sr-only">{t('automation.col.actions')}</span>,
+                    render: (_: unknown, row: Row) => (
+                      <Button
+                        size="small"
+                        onClick={() => {
+                          setEditing(row.action);
+                        }}
+                        data-testid={`transition-edit-${row.action}`}
+                      >
+                        {t('actions.edit')}
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </TableRegion>
       <TransitionEditor
         action={editing}
         setting={editing === undefined ? undefined : byAction.get(editing)}

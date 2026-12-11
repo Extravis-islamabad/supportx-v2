@@ -215,6 +215,8 @@ export const ar: LabelResource = {
   'automation.why.considered': 'من تمت دراستهم',
   'automation.why.first_task_started': 'بدأ العمل عند إنجاز أول مهمة تنفيذ.',
   'automation.why.fulfilled': 'تم التنفيذ: أُنجزت كل المهام المطلوبة',
+  'automation.why.manual_notification':
+    'إشعار أُرسل يدوياً ({{requesters}} مقدمي طلبات، {{technicians}} فنيين)',
   'automation.why.matrix': 'من مصفوفة الأولوية (الأثر والإلحاح).',
   'automation.why.requester_canceled': 'ألغاه الطالب من البوابة.',
   'automation.why.requester_confirmed': 'أكّد مقدّم الطلب الحل، فأُغلقت.',
@@ -229,6 +231,7 @@ export const ar: LabelResource = {
   'automation.why.routing_site': 'وُجِّه إلى مجموعة تخدم موقع السجل.',
   'automation.why.rule': 'بقاعدة العمل «{{name}}».',
   'automation.why.sla_escalation': 'بتصعيد اتفاقية مستوى الخدمة: {{target}}، المستوى {{level}}',
+  'automation.why.trigger': 'بواسطة المشغّل “{{name}}”.',
   'automation.why.unavailable.away':
     '{{name}} في حالة «غائب»، فانتقل إلى المجموعة دون أن يُسند إلى أحد',
   'automation.why.unavailable.inactive':

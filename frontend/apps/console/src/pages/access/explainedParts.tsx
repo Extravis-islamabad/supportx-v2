@@ -1,6 +1,11 @@
 import { Flex, Tag, Typography } from 'antd';
 
-import { useCustomFields, type CustomFieldEntity } from '@supportx/api-client';
+import {
+  useCustomFields,
+  type AccessOrigin,
+  type CustomFieldEntity,
+  type RecordAccessOrigin,
+} from '@supportx/api-client';
 import { useAppearance, useLabel } from '@supportx/ui';
 
 import { fieldName } from '../customFields/values';
@@ -11,31 +16,33 @@ import { fieldName } from '../customFields/values';
 
 /** Where a grant comes from: a role (named), through a group or a sign-in, as chips. */
 /** Where a grant comes from, as both explanations send it (names only, no IDs needed). */
-export interface OriginShown {
-  kind: string;
-  role_key: string | null;
-  role_name: string | null;
-  group_name: string | null;
-  idp_alias: string | null;
-  only_via_sign_in: boolean;
-}
+// The fields both explanations send (ADM-024 (A) and (B)), from the generated types.
+type Shown =
+  'kind' | 'role_key' | 'role_name' | 'group_name' | 'idp_alias' | 'idp_name' | 'only_via_sign_in';
+export type OriginShown = Pick<AccessOrigin, Shown> | Pick<RecordAccessOrigin, Shown>;
 
 export function OriginChips({ origins }: { origins: readonly OriginShown[] }) {
   const t = useLabel();
   return (
     <Flex gap={4} wrap data-testid="access-origins">
       {origins.map((origin, index) => {
+        // A built-in role's name is its key ("technician"): its label, never the code (QA P1-18).
+        // A custom role keeps the name the tenant gave it.
+        const key = origin.role_key;
         const role =
-          origin.role_key !== null && origin.role_name === null
-            ? t(`role.${origin.role_key}`)
-            : (origin.role_name ??
-              (origin.role_key === null ? null : t(`role.${origin.role_key}`)));
+          key !== null && (origin.role_name === null || origin.role_name === key)
+            ? t(`role.${key}`)
+            : origin.role_name;
         const where = [
           role,
           origin.group_name,
-          // The provider's alias is an internal code (rule 5d): named as single sign-on until the
-          // endpoint sends its display name (lane B's follow-up).
-          origin.idp_alias === null ? null : t('access_explain.via_sign_in'),
+          // The provider by the name its admin gave it; its alias is an internal code (rule 5d),
+          // so without a display name it is "Single sign-on".
+          origin.idp_alias === null
+            ? null
+            : origin.idp_name
+              ? t('access_explain.via_sign_in_named', { name: `\u2068${origin.idp_name}\u2069` })
+              : t('access_explain.via_sign_in'),
         ].filter((part): part is string => part !== null && part !== '');
         return (
           <Tag key={index} title={t(`access_origin.${origin.kind}`)}>

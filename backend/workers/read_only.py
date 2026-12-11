@@ -18,6 +18,7 @@ import functools
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
+from typing import TypeVar
 
 from app.core.logging import get_logger
 from app.shared.tenants import Keep, Skip, write_state
@@ -33,7 +34,12 @@ def recheck_at(now: datetime | None = None) -> str:
     return ((now or datetime.now(UTC)) + PAUSED_RECHECK).isoformat()
 
 
-def guarded[S, A, R](
+S = TypeVar("S")
+A = TypeVar("A")
+R = TypeVar("R")
+
+
+def guarded(
     policy: Keep | Skip,
     *,
     purpose: str,

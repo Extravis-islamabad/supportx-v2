@@ -440,6 +440,13 @@ done
 grep -q 'image: zot.local/nats@sha256:' "$OUT/airgap-single-node.yaml" || airgap_fail "the NATS image must come from the mirror, by digest"
 grep -q 'image: zot.local/valkey/valkey:9.1.2@sha256:' "$OUT/airgap-single-node.yaml" || airgap_fail "the Valkey image must come from the mirror, by digest"
 SN_ARGS=(-f "$CHART/values-single-node.yaml" --set publicUrl=https://supportx.example.com --set routing.hostnames={supportx.example.com} --set routing.gateway.tlsSecret=supportx-tls)
+# The offline bundle's third-party images (WP-014c S3): every image the single-node and HA
+# profiles render, backups on and off, is in deploy/release/third-party.lock.json by its index
+# digest, and no lock entry is stale. Our own images are pinned by the release run itself.
+helm template supportx "$CHART" --namespace supportx "${SN_ARGS[@]}" --set postgresql.cnpg.backup.enabled=true > "$OUT/single-node-backups.yaml"
+uv run --project "$ROOT/backend" python "$ROOT/deploy/release/third_party_images.py" check-chart \
+  "$OUT/single-node.yaml" "$OUT/single-node-backups.yaml" "$OUT/ha.yaml" "$OUT/backups.yaml" ||
+  airgap_fail "a rendered third-party image is not in deploy/release/third-party.lock.json by digest (above)"
 for half in "--set images.registry=zot.local" "--set global.imageRegistry=zot.local" "--set global.image.registry=zot.local"; do
   # shellcheck disable=SC2086
   if helm template supportx "$CHART" --namespace supportx "${SN_ARGS[@]}" $half >/dev/null 2>&1; then

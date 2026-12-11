@@ -44,11 +44,27 @@ export function fromPicker(value: Dayjs | null, zone: string): string | null {
  */
 export function zoneName(zone: string, locale: string): string {
   try {
-    const part = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'longGeneric' })
+    // UTC's generic name is "GMT+00:00", which reads as an offset rather than a zone (QA P8-05):
+    // its long name is "Coordinated Universal Time", translated by the engine.
+    const utc =
+      new Intl.DateTimeFormat('en', { timeZone: zone }).resolvedOptions().timeZone === 'UTC';
+    const part = new Intl.DateTimeFormat(locale, {
+      timeZone: zone,
+      timeZoneName: utc ? 'long' : 'longGeneric',
+    })
       .formatToParts(new Date())
       .find((p) => p.type === 'timeZoneName');
     return part?.value ?? zone;
   } catch {
     return zone; // an unknown zone or an engine without `longGeneric`
   }
+}
+
+/**
+ * Today in `zone`, as a calendar day ("2026-12-10"): what a person means by "today" where they
+ * are (QA P5-11: a server's default is the UTC day, so stock received at 03:00 in Karachi was
+ * dated the day before).
+ */
+export function todayIn(zone: string, now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(now); // YYYY-MM-DD
 }

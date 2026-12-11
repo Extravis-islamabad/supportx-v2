@@ -250,86 +250,97 @@ function CategoryTree({
     })();
   };
 
-  const branch = (parent: string | null, depth: number): React.ReactNode[] =>
-    (byParent.get(parent) ?? []).flatMap((c, index, siblings) => [
-      <Flex
-        key={c.id}
-        align="center"
-        gap={4}
-        style={{
-          paddingInlineStart: depth * 16,
-          background: selected === c.id ? token.controlItemBgActive : undefined,
-          borderRadius: 6,
-        }}
-        data-testid={`cat-node-${c.id}`}
-      >
-        <Button
-          type="text"
-          size="small"
-          onClick={() => {
-            onSelect(c.id);
+  // A category under a hidden one is hidden too, and reads so (QA P4-16).
+  const branch = (parent: string | null, depth: number, hiddenAbove = false): React.ReactNode[] =>
+    (byParent.get(parent) ?? []).flatMap((c, index, siblings) => {
+      const shown = c.enabled && !hiddenAbove;
+      return [
+        <Flex
+          key={c.id}
+          align="center"
+          gap={4}
+          style={{
+            paddingInlineStart: depth * 16,
+            background: selected === c.id ? token.controlItemBgActive : undefined,
+            borderRadius: 6,
           }}
-          aria-current={selected === c.id}
-          style={{ flex: 1, justifyContent: 'flex-start', minWidth: 0 }}
+          data-testid={`cat-node-${c.id}`}
         >
-          <Typography.Text ellipsis type={c.enabled ? undefined : 'secondary'} delete={!c.enabled}>
-            {textIn(c.names, locale)}
-          </Typography.Text>
-        </Button>
-        <Tooltip title={t('catalog_admin.move_up')}>
           <Button
             type="text"
             size="small"
-            icon={<ArrowUpOutlined />}
-            aria-label={t('catalog_admin.move_up')}
-            disabled={index === 0 || move.isPending}
             onClick={() => {
-              const before = siblings[index - 1];
-              if (before) swap(c, before);
+              onSelect(c.id);
             }}
-          />
-        </Tooltip>
-        <Tooltip title={t('catalog_admin.move_down')}>
-          <Button
-            type="text"
-            size="small"
-            icon={<ArrowDownOutlined />}
-            aria-label={t('catalog_admin.move_down')}
-            disabled={index === siblings.length - 1 || move.isPending}
-            onClick={() => {
-              const after = siblings[index + 1];
-              if (after) swap(c, after);
-            }}
-          />
-        </Tooltip>
-        {depth < 3 && (
-          <Tooltip title={t('catalog_admin.add_subcategory')}>
+            aria-current={selected === c.id}
+            style={{ flex: 1, justifyContent: 'flex-start', minWidth: 0 }}
+          >
+            <Typography.Text
+              ellipsis
+              type={shown ? undefined : 'secondary'}
+              delete={!shown}
+              title={
+                c.enabled && hiddenAbove ? t('catalog_admin.category_hidden_above') : undefined
+              }
+            >
+              {textIn(c.names, locale)}
+            </Typography.Text>
+          </Button>
+          <Tooltip title={t('catalog_admin.move_up')}>
             <Button
               type="text"
               size="small"
-              icon={<PlusOutlined />}
-              aria-label={t('catalog_admin.add_subcategory')}
+              icon={<ArrowUpOutlined />}
+              aria-label={t('catalog_admin.move_up')}
+              disabled={index === 0 || move.isPending}
               onClick={() => {
-                onAddChild(c.id);
+                const before = siblings[index - 1];
+                if (before) swap(c, before);
               }}
             />
           </Tooltip>
-        )}
-        <Tooltip title={t('catalog_admin.edit_category')}>
-          <Button
-            type="text"
-            size="small"
-            icon={<EditOutlined />}
-            aria-label={t('catalog_admin.edit_category')}
-            onClick={() => {
-              onEdit(c);
-            }}
-            data-testid={`cat-edit-${c.id}`}
-          />
-        </Tooltip>
-      </Flex>,
-      ...branch(c.id, depth + 1),
-    ]);
+          <Tooltip title={t('catalog_admin.move_down')}>
+            <Button
+              type="text"
+              size="small"
+              icon={<ArrowDownOutlined />}
+              aria-label={t('catalog_admin.move_down')}
+              disabled={index === siblings.length - 1 || move.isPending}
+              onClick={() => {
+                const after = siblings[index + 1];
+                if (after) swap(c, after);
+              }}
+            />
+          </Tooltip>
+          {depth < 3 && (
+            <Tooltip title={t('catalog_admin.add_subcategory')}>
+              <Button
+                type="text"
+                size="small"
+                icon={<PlusOutlined />}
+                aria-label={t('catalog_admin.add_subcategory')}
+                onClick={() => {
+                  onAddChild(c.id);
+                }}
+              />
+            </Tooltip>
+          )}
+          <Tooltip title={t('catalog_admin.edit_category')}>
+            <Button
+              type="text"
+              size="small"
+              icon={<EditOutlined />}
+              aria-label={t('catalog_admin.edit_category')}
+              onClick={() => {
+                onEdit(c);
+              }}
+              data-testid={`cat-edit-${c.id}`}
+            />
+          </Tooltip>
+        </Flex>,
+        ...branch(c.id, depth + 1, !shown),
+      ];
+    });
 
   return (
     <Flex vertical gap={2}>

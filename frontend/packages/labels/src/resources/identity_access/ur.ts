@@ -58,6 +58,7 @@ export const ur: LabelResource = {
   'access_explain.stage_rule': 'تبدیلیوں کے لیے اس مرحلے کا اصول',
   'access_explain.tenant_admin': 'ٹیننٹ ایڈمن: ہر ریکارڈ پر ہر اجازت۔',
   'access_explain.via_sign_in': 'سنگل سائن آن',
+  'access_explain.via_sign_in_named': 'سائن اِن: {{name}}',
   'access_explain.with_condition': 'جب کوئی شرط پوری ہو',
   'access_explain_source.any': 'وہ سب جو ان کے پاس ہو سکتا ہے',
   'access_explain_source.no_sign_in': 'جس کے ساتھ جابز اور میل منظوریاں کام کرتی ہیں',
@@ -1480,6 +1481,11 @@ export const ur: LabelResource = {
   'roles.copy': 'کاپی کریں',
   'roles.copy_customise': 'نقل بنائیں اور اپنی مرضی کے مطابق کریں',
   'roles.copy_name': '{{name}} کی کاپی',
+  'roles.copy_narrowed_conditional': '{{scope}} (ایک شرط کے ساتھ)',
+  'roles.copy_narrowed_item': '{{permission}}: “{{kept}}” رکھا گیا، “{{dropped}}” نہیں۔',
+  'roles.copy_narrowed_one': 'ایک اجازت کی دو رسائیاں تھیں؛ اپنی مرضی کا کردار ایک رکھتا ہے۔',
+  'roles.copy_narrowed_other':
+    '{{count}} اجازتوں کی دو رسائیاں تھیں؛ اپنی مرضی کا کردار ہر ایک کی ایک رکھتا ہے۔',
   'roles.default_scope': 'دائرہ: {{scope}}',
   'roles.delete': 'کردار حذف کریں',
   'roles.delete_confirm': 'یہ کردار کسی کے پاس نہیں۔ اسے حذف کر دیا جائے گا۔',
@@ -1664,6 +1670,12 @@ export const ur: LabelResource = {
   'security.overview.recommendations_note':
     'یہ سفارشات ہیں۔ یہاں کچھ بھی خود سے کوئی ترتیب نہیں بدلتا۔',
   'security.overview.region': 'ڈیٹا ریجن',
+  'security.overview.signatures_built_one': 'اپ ڈیٹ {{when}} ({{count}} دن پہلے)',
+  'security.overview.signatures_built_other': 'اپ ڈیٹ {{when}} ({{count}} دن پہلے)',
+  'security.overview.signatures_none': 'کوئی سگنیچر نہیں',
+  'security.overview.signatures_not_loaded': 'ابھی لوڈ نہیں ہوئے، یا اسکینر جواب نہیں دے رہا۔',
+  'security.overview.signatures_unknown': 'اسکینر نے نہیں بتایا کہ اس کے سگنیچرز کب بنے۔',
+  'security.overview.signatures_version': 'ورژن {{version}}',
   'security.overview.sso_expiry': 'قریب ترین سرٹیفکیٹ یا راز دنوں میں ختم: {{days}}',
   'security.overview.sso_required.everyone': 'سب کے لیے',
   'security.overview.sso_required.off': 'لازمی نہیں',
@@ -1844,6 +1856,7 @@ export const ur: LabelResource = {
   'security.sso_policy.title': 'سنگل سائن آن لازمی',
   'security_area.encryption': 'فیلڈ انکرپشن',
   'security_area.keys': 'API کلیدیں',
+  'security_area.malware_scanning': 'میلویئر اسکیننگ',
   'security_area.mfa': 'کثیر عنصری تصدیق',
   'security_area.network': 'نیٹ ورک رسائی',
   'security_area.passwords': 'پاس ورڈ',
@@ -1875,11 +1888,17 @@ export const ur: LabelResource = {
   'security_flag.password_short':
     'پاس ورڈ 12 حروف سے چھوٹے ہو سکتے ہیں۔ موجودہ کم از کم: {{count}}',
   'security_flag.roles_without_mfa': 'وہ کردار جن میں کثیر عنصری تصدیق بند ہے: {{count}}',
+  'security_flag.scanner_not_answering':
+    'وائرس سگنیچرز ابھی لوڈ نہیں ہوئے، یا اسکینر جواب نہیں دے رہا۔ انسٹالیشن چلانے والا انہیں لوڈ کرتا ہے۔',
   'security_flag.service_accounts_without_owner':
     'سروس اکاؤنٹس جنہیں نئے مالک کی ضرورت ہے: {{count}}',
   'security_flag.siem_plaintext':
     'بغیر خفیہ کاری کے بھیجنے والی سکیورٹی نگرانی کی منزلیں: {{count}}',
   'security_flag.sign_ins_locked': 'پچھلے 7 دنوں میں لاک ہونے والے سائن اِن: {{count}}',
+  'security_flag.signatures_stale': 'وائرس سگنیچرز پرانے ہو رہے ہیں۔ بننے کے بعد سے دن: {{count}}',
+  'security_flag.signatures_unknown': 'وائرس سگنیچرز کی عمر معلوم نہیں۔',
+  'security_flag.signatures_very_stale':
+    'وائرس سگنیچرز پرانے ہو چکے ہیں۔ بننے کے بعد سے دن: {{count}}',
   'security_flag.sso_credential_expired': 'واحد سائن اِن کا سرٹیفکیٹ یا راز ختم ہو چکا ہے۔',
   'security_flag.sso_credential_expires':
     'واحد سائن اِن کا سرٹیفکیٹ یا راز ایک مہینے میں ختم ہوگا۔ باقی دن: {{count}}',

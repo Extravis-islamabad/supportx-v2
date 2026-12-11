@@ -6,6 +6,7 @@ import {
   kbApplyCheck,
   useApplyKbArticle,
   useKbArticles,
+  useKbSuggestions,
   useKbTopics,
   type KbArticleRow,
   type KbAudience,
@@ -49,7 +50,16 @@ export function KnowledgePicker({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState(subject);
   const query = useDebounced(search, 300);
-  const list = useKbArticles({ view: 'published', language, search: query }, open);
+  // Opened with the record's subject: the suggestions' match (any word, best first), as on the
+  // new-incident form; a whole subject as one search matched nothing (QA 12-09 P6-07). What the
+  // person types searches the library as before.
+  const fromSubject = query.trim() === subject.trim();
+  const suggested = useKbSuggestions(query, language, open && fromSubject);
+  const searched = useKbArticles(
+    { view: 'published', language, search: query },
+    open && !fromSubject,
+  );
+  const list = fromSubject ? suggested : searched;
   const topics = useKbTopics(open);
   const apply = useApplyKbArticle();
   const [busy, setBusy] = useState<string | null>(null);

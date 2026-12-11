@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import {
+  ApiError,
   useCatalogCategories,
   useCatalogItem,
   useCatalogItems,
@@ -20,6 +21,7 @@ import {
   LibraryPage,
   PageHeader,
   ItemQuestions,
+  markHandled,
   reportError,
   requesterQuestions,
   RichTextView,
@@ -75,6 +77,8 @@ export function NewRequestPage() {
   // person and the plan has the CMDB; else nothing is linked, quietly. The server checks again.
   const knownCi = useRaisedFromCi(params.get('ci'));
   const [pickedRequester, setRequester] = useState<string | null | undefined>(undefined);
+  // Why the person it is for may not have it, from the server (QA P4-05).
+  const [requesterProblem, setRequesterProblem] = useState<string | null>(null);
   const knownAsset = useKnownAsset(params.get('asset'), hasAssets);
   const knownRequester = useKnownUser(params.get('requester'));
   const knownPicked = knownAsset.data === undefined ? [] : [pickedOf(knownAsset.data)];
@@ -183,16 +187,19 @@ export function NewRequestPage() {
       (value == null || value === '' || (Array.isArray(value) && value.length === 0))
     );
   });
-  const ready = subject.trim() !== '' && requester !== null && !missing;
+  // An item with a subject template: left empty, the server builds it from the answers
+  // (QA P4-04; work_items' _subject_from_item), so the subject is not needed here.
+  const templated = (chosen.subject_template ?? '').trim() !== '';
+  const subjectNeeded = subject.trim() === '' && !templated;
+  const ready = !subjectNeeded && requester !== null && !missing;
   // What is still missing, said beside the disabled Raise (Haider, 2026-11-10).
-  const why =
-    subject.trim() === ''
-      ? t('requests.why.subject')
-      : requester === null
-        ? t('requests.why.requester')
-        : missing
-          ? t('requests.why.answers')
-          : null;
+  const why = subjectNeeded
+    ? t('requests.why.subject')
+    : requester === null
+      ? t('requests.why.requester')
+      : missing
+        ? t('requests.why.answers')
+        : null;
   const description = textIn(chosen.descriptions, locale);
   // What is included: the fulfilment steps a requester may see (internal ones stay inside).
   const included = chosen.plan
@@ -213,7 +220,8 @@ export function NewRequestPage() {
       .mutateAsync({
         key,
         body: {
-          subject: subject.trim(),
+          // Left out when empty: the item's template then makes it (QA P4-04).
+          ...(subject.trim() === '' ? {} : { subject: subject.trim() }),
           requester_id: requester,
           catalog_item_id: chosen.id,
           answers: answersToSend(ruled, sentAnswers(shown)),
@@ -222,9 +230,27 @@ export function NewRequestPage() {
           ...(knownCi === undefined ? {} : { ci_ids: [knownCi.id] }),
         },
       })
-      .then((made) => {
-        done(`/requests/${made.id}`, { replace: true });
-      }, reportError);
+      .then(
+        (made) => {
+          done(`/requests/${made.id}`, { replace: true });
+        },
+        (error: unknown) => {
+          // The person it is for may not request this item (REQ-CAT-015 AC2): said at
+          // Requested for, not as a bare "some fields need your attention" (QA P4-05).
+          const forPerson =
+            error instanceof ApiError
+              ? error.fieldErrors.find((f) =>
+                  ['for_person', 'requester_id'].includes(f.field.replace(/^body\./, '')),
+                )
+              : undefined;
+          if (forPerson !== undefined && error instanceof ApiError) {
+            markHandled(error);
+            setRequesterProblem(t(forPerson.message_key, forPerson.params ?? {}));
+            return;
+          }
+          reportError(error);
+        },
+      );
   };
   return (
     // Template B (D-147, Haider 2026-11-10): the item's context, the request, its questions;
@@ -297,7 +323,12 @@ export function NewRequestPage() {
           </FormSection>
         )}
         <FormSection title={t('requests.section.request')} testId="sr-section-request">
-          <Form.Item label={t('work_item.field.subject')} htmlFor="sr-subject" required>
+          <Form.Item
+            label={t('work_item.field.subject')}
+            htmlFor="sr-subject"
+            required={!templated}
+            extra={templated ? t('requests.subject_from_answers') : undefined}
+          >
             <Input
               id="sr-subject"
               value={subject}
@@ -313,12 +344,17 @@ export function NewRequestPage() {
             htmlFor="sr-requester"
             required
             extra={onBehalf ? t('requests.on_behalf_note') : t('requests.for_yourself_note')}
+            validateStatus={requesterProblem === null ? undefined : 'error'}
+            help={requesterProblem ?? undefined}
             style={{ maxWidth: 420 }}
           >
             <UserPicker
               id="sr-requester"
               value={requester}
-              onChange={setRequester}
+              onChange={(next) => {
+                setRequester(next);
+                setRequesterProblem(null);
+              }}
               testId="sr-requester"
               ariaLabel={t('requests.requested_for')}
             />

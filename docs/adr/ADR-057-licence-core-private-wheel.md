@@ -58,6 +58,28 @@ a compiled artifact, and that the signing private key is never in any repository
    constant stops a configuration change from moving the date, not a modified image; the
    compiled build (WP-014c) and signed images (§13.7) close that.
 
+## Platform table: the installation record (WP-013 S2b-1, D-213; 0238)
+
+`licence_installation` holds the one installation a database was activated as: its installation
+ID, the installation key's public key, the database's copy of the last-seen seal, when the
+cluster could not first be verified, and the activation's salted cluster hash.
+
+- **A platform table, not a business table** (rule 5a's stated exception, as ADR-054's platform
+  audit chain and the other `DEFINER_ONLY_TABLES` in tooling/rls_guard.py). The installation
+  belongs to no tenant: one licence covers the whole install, so there's no `tenant_id`.
+- **RLS on, no policy, no grant:** the app role has no verb on the table. It reaches it only
+  through two migrator-owned SECURITY DEFINER functions with `search_path` pinned:
+  `licence_installation_get()` and `licence_installation_record(...)`. The app role holds EXECUTE
+  on them alone, and PUBLIC has none.
+- **No tenant input and no tenant data:** neither definer takes a tenant ID or reads any tenant
+  table; they touch `licence_installation` only. A tenant's session reads the same single record.
+- **One row per database** (a unique index on `(true)`). The record definer refuses another
+  installation ID once one exists; a re-bind keeps the ID and replaces the public key. It checks
+  every field's shape: a 32-byte key, the seal's prefix and length, the cluster hash as
+  `h:<64 hex>`, never a raw UID.
+- The private key is never stored here: it lives only in the key Secret (S2b-2).
+- Downgrade is refused while an installation exists (rule 5h).
+
 ## Every input licensing reads, and who controls it
 
 Rule (coordinator, 2026-12-08, after lane C's #833 review found two): **no operator-controlled
