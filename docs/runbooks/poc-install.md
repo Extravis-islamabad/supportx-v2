@@ -1,9 +1,11 @@
 # POC install on the customer's server (connected)
 
 One page for the person installing a SupportX proof of concept on the customer's own server.
-The server **has internet during the install** (Haider, 2026-12-11): the third-party images and
-k3s come from their official sources, pinned by digest; **our three images come from the signed
-bundle**, so the server never needs our registry token. Commands run on the server as root unless
+**Everything the install needs comes from the signed bundle**: our three images, every
+third-party image and k3s, each pinned and checked. The server never needs our registry token or
+Docker Hub. Internet during the install is optional (Haider, 2026-12-11): when it's there, ClamAV
+fetches its virus signatures itself; without it, load them with `supportx-install signatures`
+([deployment.md](../deployment.md)). Commands run on the server as root unless
 a step says otherwise. Details behind each step are in [deployment.md](../deployment.md).
 
 ## Before the day
@@ -11,8 +13,8 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
 | Check | Needed |
 |---|---|
 | Server | 8 vCPU, 32 GB RAM, **250 GB SSD** (the pre-flight refuses under 200 GB), Ubuntu 24.04 LTS, static IP, time sync |
-| Name and certificate | a DNS name for SupportX, and its TLS certificate (or accept our POC CA) |
-| Network | inbound 443 (and 80 for the redirect); outbound HTTPS during the install |
+| Name and certificate | **one** DNS name for the server and a TLS certificate for that name (no wildcard needed; or accept our POC CA). The console, portal and sign-in all share it |
+| Network | inbound 443 (and 80 for the redirect); outbound HTTPS is optional (ClamAV's online signature updates) |
 | Backups | the customer's own S3 target or NAS, off this server (`init` refuses without one) |
 | Mail | an SMTP relay is **optional** for the POC: without it everything works except notification e-mails (new tickets, approvals, replies) |
 | Paperwork | the signed POC agreement (no install before it), and the bundle's public key fingerprint from the release notes |
@@ -35,11 +37,12 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
      --backup-destination s3://<bucket>/supportx --backup-endpoint <url> --backup-keys-file <file>
    ```
    (`--self-signed` instead of the two TLS files for our POC CA.) It runs the pre-flight (CPU,
-   memory, disk, kernel, ports, time), installs k3s at the pinned version, imports our images from
-   the bundle (hashed while copying), creates the secrets once (never printed) and sets up TLS and
+   memory, disk, kernel, ports, time), installs k3s at the pinned version and imports every image (ours
+   and the third-party ones) from the bundle, hashed while copying, creates the secrets once (never printed) and sets up TLS and
    the backup target.
 3. **Install SupportX:** `supportx-install up`. It installs the database operator and the chart,
-   waits for each part by name, and **ends at "waiting for licence"** with the next commands. It
+   waits for each part by name, checks that the console and sign-in answer through the gateway,
+   and **ends at "waiting for licence"** with the next commands. It
    doesn't create a tenant yet. ClamAV fetches its virus signatures itself (connected), within
    minutes.
 4. **Licence:** `supportx-install activation-request --out request.json` and send the file to the
