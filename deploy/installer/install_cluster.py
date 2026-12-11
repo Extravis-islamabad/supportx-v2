@@ -508,8 +508,13 @@ def _tls(answer: st.Answer, args: argparse.Namespace, run: st.Run) -> str | None
         cert, key = folder / "server.crt", folder / "server.key"
         days = "825"
         steps = [
-            ["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-days", "3650",
-             "-subj", "/CN=SupportX POC CA", "-keyout", str(ca_key), "-out", str(ca)],
+            # A CA that can vouch for this one name only (nameConstraints), as long as the
+            # certificate (lane A's pre-review): trusting it in a browser never trusts more.
+            ["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-days", days,
+             "-subj", "/CN=SupportX POC CA", "-keyout", str(ca_key), "-out", str(ca),
+             "-addext", "basicConstraints=critical,CA:TRUE,pathlen:0",
+             "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+             "-addext", f"nameConstraints=critical,permitted;DNS:{args.host}"],
             ["openssl", "req", "-newkey", "rsa:3072", "-nodes", "-subj", f"/CN={args.host}",
              "-keyout", str(key), "-out", str(folder / "server.csr")],
         ]  # fmt: skip
@@ -527,8 +532,10 @@ def _tls(answer: st.Answer, args: argparse.Namespace, run: st.Run) -> str | None
             if code != 0:
                 answer.add("tls", False, f"openssl failed: {st.last_line(out)}")
                 return None
-        for path in (ca_key, key):
-            path.chmod(0o600)
+        key.chmod(0o600)
+        # The CA's key signs nothing else: deleted now, so it can't be used later. A renewal
+        # runs init's TLS step again (a new CA, trusted again; deployment.md).
+        ca_key.unlink(missing_ok=True)
     code, out = run(
         ["kubectl", "-n", st.NAMESPACE, "create", "secret", "tls", TLS_SECRET,
          f"--cert={cert}", f"--key={key}"]
