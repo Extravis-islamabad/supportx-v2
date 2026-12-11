@@ -59,6 +59,12 @@ MIN_CPUS = 8
 MIN_MEMORY = 30 * 1024**3  # 32 GB servers report a little under 32 GiB
 MIN_DISK = 200 * 10**9  # D-214: 200 GB free for k3s's data (the customer is asked for 250)
 MIN_KERNEL = (5, 15)
+# CI's rehearsal runners (lane A's trial 3: 4 vCPU, 15.6 GiB, 103 GB). Sizes only: kernel, ports
+# and clock are never relaxed. Accepted only for the rehearsal bundle (`rehearsal_bundle`).
+CI_FLOOR = {"cpus": 4, "memory": 14 * 1024**3, "disk": 80 * 10**9}
+# The rehearsal bundle's version, as build_bundle.py writes it into the SIGNED manifest. A release
+# is always x.y.z (release_inputs.py refuses anything else), so a release never matches it.
+REHEARSAL_VERSION = "0.0.0-rehearsal"
 PORTS = (80, 443, 6443)
 K3S_DATA = Path("/var/lib/rancher")
 K3S_BIN = Path("/usr/local/bin/k3s")
@@ -157,6 +163,15 @@ class _Hashing(io.RawIOBase):
             del block
 
 
+def rehearsal_bundle(bundle: "Bundle") -> bool:
+    """Whether this is the rehearsal bundle: the one gate for every rehearsal-only switch.
+
+    `--preflight-floor ci` and `--licence-mode subscription` both ask it; it reads the version from
+    the verified manifest, never a flag or the environment.
+    """
+    return bundle.version == REHEARSAL_VERSION
+
+
 def load_bundle(root: Path, keys: list[Path], cosign: str) -> Bundle:
     """The bundle, its signature checked as `verify` does (raises supportx_install.Refused)."""
     import supportx_install as si  # noqa: PLC0415 - supportx_install imports this module
@@ -221,16 +236,28 @@ def _kernel(text: str) -> tuple[int, int]:
     return (int(found[1]), int(found[2])) if found else (0, 0)
 
 
-def preflight(answer: st.Answer, host: Host, run: st.Run, *, k3s_running: bool) -> bool:
-    """Every check, each its own step (all are shown, not only the first failure)."""
+def preflight(
+    answer: st.Answer, host: Host, run: st.Run, *, k3s_running: bool, ci_floor: bool = False
+) -> bool:
+    """Every check, each its own step (all are shown, not only the first failure).
+
+    Sizes are always measured and shown against the POC minimums. `ci_floor` (rehearsal bundles
+    only, the caller checks) lets a size below them pass down to CI_FLOOR, with a loud warning;
+    the kernel, ports and clock are never relaxed.
+    """
     ok = True
     gib = 1024**3
     cpus, memory, disk = host.cpus(), host.memory(), host.free_disk(K3S_DATA)
-    ok &= answer.add("cpu", cpus >= MIN_CPUS, f"{cpus} vCPU (at least {MIN_CPUS})")
-    ok &= answer.add("memory", memory >= MIN_MEMORY, f"{memory / gib:.1f} GiB (at least 30)")
-    ok &= answer.add(
-        "disk", disk >= MIN_DISK, f"{disk / 10**9:.0f} GB free for {K3S_DATA} (at least 200)"
-    )
+    below = False
+    for name, value, real, shown in (
+        ("cpu", cpus, MIN_CPUS, f"{cpus} vCPU (at least {MIN_CPUS})"),
+        ("memory", memory, MIN_MEMORY, f"{memory / gib:.1f} GiB (at least 30)"),
+        ("disk", disk, MIN_DISK, f"{disk / 10**9:.0f} GB free for {K3S_DATA} (at least 200)"),
+    ):
+        floor = CI_FLOOR[{"cpu": "cpus"}.get(name, name)] if ci_floor else real
+        below |= value < real
+        ok &= answer.add(name, value >= floor, shown + (" BELOW THE POC MINIMUM" if value < real
+                                                        and value >= floor else ""))  # fmt: skip
     kernel = host.kernel()
     ok &= answer.add("kernel", _kernel(kernel) >= MIN_KERNEL, f"{kernel} (at least 5.15)")
     if not k3s_running:  # a re-run finds k3s on 6443 and the gateway on 80/443: its own
@@ -243,6 +270,8 @@ def preflight(answer: st.Answer, host: Host, run: st.Run, *, k3s_running: bool) 
     ok &= answer.add(
         "clock", synced, "synchronised" if synced else "not synchronised (enable NTP first)"
     )
+    if ci_floor and below and ok:
+        answer.add("CI FLOOR", True, "!!! below POC minimums, rehearsal only !!!")
     return bool(ok)
 
 
@@ -500,7 +529,7 @@ def _flags(answer: st.Answer, args: argparse.Namespace) -> bool:  # noqa: PLR091
     return True
 
 
-def init(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa: PLR0911 - one exit per step
+def init(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa: C901, PLR0911 - one exit per step
     """`supportx-install init`."""
     import supportx_install as si  # noqa: PLC0415 - supportx_install imports this module
 
@@ -517,8 +546,11 @@ def init(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noq
     except si.Refused as refused:
         return answer.refuse("bundle", refused.problem.line())
     answer.add("bundle", True, f"SupportX {bundle.version}, signature verified")
+    ci_floor = args.preflight_floor == "ci"
+    if ci_floor and not rehearsal_bundle(bundle):
+        return answer.refuse("preflight floor", "ci is for the rehearsal bundle only")
     code, _ = run(["systemctl", "is-active", "--quiet", "k3s"])
-    if not preflight(answer, host, run, k3s_running=code == 0):
+    if not preflight(answer, host, run, k3s_running=code == 0, ci_floor=ci_floor):
         answer.refused = True
         return answer
     with tempfile.TemporaryDirectory(prefix="supportx-init-") as temp:
@@ -552,7 +584,10 @@ def init(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noq
 
 
 def _prereqs(answer: st.Answer, bundle: Bundle, run: st.Run, work: Path) -> bool:
-    entries = json.loads(bundle.read("charts/prereqs/index.json"))
+    try:
+        entries = json.loads(bundle.read("charts/prereqs/index.json"))
+    except (BundleChanged, ValueError) as error:
+        return answer.add("prerequisites", False, str(error)[:300])
     for entry in entries:
         chart = work / entry["chart"]
         try:
@@ -648,6 +683,8 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
     charts = [p for p in bundle.listed if CHART.fullmatch(p)]
     if len(charts) != 1:
         return answer.refuse("bundle", "expected one charts/supportx-*.tgz")
+    if args.licence_mode == "subscription" and not rehearsal_bundle(bundle):
+        return answer.refuse("licence mode", "subscription is for the rehearsal bundle only")
     if args.licence_mode == "subscription":
         answer.add(
             "licence mode",
@@ -662,8 +699,8 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
         try:
             bundle.copy(charts[0], chart, 0o600)
             values = _chart_values(bundle, chart, work)
-        except BundleChanged as changed:
-            answer.add("supportx", False, str(changed))
+        except (BundleChanged, tarfile.TarError) as changed:
+            answer.add("supportx", False, str(changed)[:300])
             return answer
         site = work / "values-site.yaml"  # JSON is YAML
         site.write_text(json.dumps(site_values(state, licence_mode=args.licence_mode)))
@@ -721,6 +758,12 @@ def register(commands: Any) -> None:  # noqa: ANN401 - argparse's private subpar
     )
     first.add_argument("--backup-local", action="store_true", help="backups on this server only")
     first.add_argument("--mode", choices=("online", "offline"), default="online")
+    first.add_argument(
+        "--preflight-floor",
+        choices=("poc", "ci"),
+        default="poc",
+        help="ci: CI's smaller runners, for the rehearsal bundle only (sizes only)",
+    )
     first.add_argument("--json", action="store_true")
     then = commands.add_parser("up", help="Install or upgrade SupportX on this server")
     then.add_argument("--values", action="append", help="another values file (repeatable)")
@@ -728,7 +771,7 @@ def register(commands: Any) -> None:  # noqa: ANN401 - argparse's private subpar
         "--licence-mode",
         choices=("licence_file", "subscription"),
         default="licence_file",
-        help="subscription: CI and dev images only; a release image always reads its licence",
+        help="subscription: the rehearsal bundle only; a release image always reads its licence",
     )
     then.add_argument("--json", action="store_true")
 

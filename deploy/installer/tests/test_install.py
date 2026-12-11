@@ -64,14 +64,14 @@ def host(**changes: Any) -> ic.Host:  # noqa: ANN401 - a field's value
     return ic.Host(**values)
 
 
-def bundle(tmp_path: Path, files: dict[str, bytes]) -> ic.Bundle:
+def bundle(tmp_path: Path, files: dict[str, bytes], version: str = "1.0.0") -> ic.Bundle:
     root = tmp_path / "bundle"
     listed: dict[str, tuple[str, int]] = {}
     for rel, data in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
         (root / rel).write_bytes(data)
         listed[rel] = (hashlib.sha256(data).hexdigest(), len(data))
-    return ic.Bundle(root, listed, "1.0.0")
+    return ic.Bundle(root, listed, version)
 
 
 def our_layout() -> dict[str, bytes]:
@@ -95,7 +95,7 @@ def init_args(**changes: Any) -> argparse.Namespace:  # noqa: ANN401 - a flag's 
         "command": "init", "bundle": "b", "key": ["k.pub"], "cosign": "cosign",
         "host": "supportx.bank.example", "tls_cert": None, "tls_key": None, "self_signed": True,
         "backup_destination": None, "backup_endpoint": None, "backup_keys_file": None,
-        "backup_local": True, "mode": "online", "json": False,
+        "backup_local": True, "mode": "online", "preflight_floor": "poc", "json": False,
     }  # fmt: skip
     values.update(changes)
     return argparse.Namespace(**values)
@@ -382,3 +382,86 @@ def test_running_from_the_bundle_writes_nothing(tmp_path: Path, read_only: bool)
         for path in [folder.parent, folder, *folder.iterdir()]:
             path.chmod(path.stat().st_mode | stat.S_IWUSR)
     assert sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*")) == before
+
+
+# --- the rehearsal-only switches (the coordinator's 5 guards) -------------------------------------
+
+CI_RUNNER = {"cpus": lambda: 4, "memory": lambda: int(15.6 * 1024**3),
+             "free_disk": lambda _p: 103 * 10**9}  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("version", "refused"),
+    [("0.0.0-rehearsal", False), ("1.0.0", True), ("0.0.0", True), ("0.0.0-rehearsal2", True)],
+)
+def test_the_ci_floor_is_for_the_rehearsal_bundle_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, version: str, refused: bool
+) -> None:
+    monkeypatch.setattr(ic, "load_bundle", lambda *_: bundle(tmp_path, {}, version))
+    run = Fake({"systemctl": (3, ""), "helm": (1, "")})  # stops after the pre-flight
+    answer = ic.init(init_args(preflight_floor="ci"), host(**CI_RUNNER), run)
+    names = [s.name for s in answer.steps]
+    if refused:
+        assert answer.exit_code() == st.REFUSED
+        assert "preflight floor" in names
+        assert "cpu" not in names  # refused before anything ran
+    else:
+        steps = {s.name: s for s in answer.steps}
+        # Measured and shown against the REAL minimums, passing down to CI's floor, then loud.
+        assert steps["cpu"].ok
+        assert "4 vCPU (at least 8) BELOW THE POC MINIMUM" in steps["cpu"].detail
+        assert steps["disk"].ok
+        assert "(at least 200)" in steps["disk"].detail
+        assert steps["CI FLOOR"].detail == "!!! below POC minimums, rehearsal only !!!"
+
+
+def test_without_the_flag_a_ci_runner_is_refused_even_for_the_rehearsal(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(ic, "load_bundle", lambda *_: bundle(tmp_path, {}, ic.REHEARSAL_VERSION))
+    answer = ic.init(init_args(), host(**CI_RUNNER), Fake({"systemctl": (3, "")}))
+    assert answer.exit_code() == st.REFUSED
+    assert {s.name for s in answer.steps if not s.ok} == {"cpu", "memory", "disk"}
+
+
+def test_the_ci_floor_never_relaxes_kernel_ports_or_clock(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(ic, "load_bundle", lambda *_: bundle(tmp_path, {}, ic.REHEARSAL_VERSION))
+    bad = host(**CI_RUNNER, kernel=lambda: "5.4.0", port_free=lambda p: p != 80)
+    run = Fake({"systemctl": (3, ""), "timedatectl": (0, "no\n")})
+    answer = ic.init(init_args(preflight_floor="ci"), bad, run)
+    assert answer.exit_code() == st.REFUSED
+    assert {s.name for s in answer.steps if not s.ok} == {"kernel", "ports", "clock"}
+    assert "CI FLOOR" not in {s.name for s in answer.steps}
+
+
+@pytest.mark.parametrize(("version", "refused"), [("0.0.0-rehearsal", False), ("1.0.0", True)])
+def test_subscription_mode_goes_through_the_same_gate(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, version: str, refused: bool
+) -> None:
+    found = bundle(
+        tmp_path, {"charts/supportx-1.0.0.tgz": b"x", "charts/prereqs/index.json": b"[]"}, version
+    )
+    monkeypatch.setattr(ic, "load_bundle", lambda *_: found)
+    state = tmp_path / "install.json"
+    st.write_state({"host": "sx.bank.example", "bundle": str(found.root), "keys": ["k"],
+                    "cosign": "cosign", "mode": "online", "backup": {}}, state)  # fmt: skip
+    monkeypatch.setattr(st, "STATE", state)
+    args = argparse.Namespace(values=None, licence_mode="subscription", json=False)
+    answer = ic.up(args, host(), Fake({"helm": (1, "stop here")}))
+    assert answer.refused is refused
+    assert ("licence mode" in {s.name for s in answer.steps}) is True
+
+
+def test_a_release_can_never_carry_the_rehearsal_version() -> None:
+    import importlib.util  # noqa: PLC0415 - this test only
+
+    path = Path(__file__).resolve().parents[2] / "release" / "release_inputs.py"
+    spec = importlib.util.spec_from_file_location("release_inputs", path)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with pytest.raises(SystemExit, match=r"x\.y\.z"):
+        module.outputs(ic.REHEARSAL_VERSION, "")
