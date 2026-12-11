@@ -1340,6 +1340,7 @@ export const en = {
   'incidents.details': 'Details',
   'incidents.done.cancel': 'Cancelled.',
   'incidents.done.close': 'Closed.',
+  'incidents.done.moved': 'Moved to {{status}}.',
   'incidents.done.reopen': 'Reopened.',
   'incidents.done.resolve': 'Resolved.',
   'incidents.done.resume': 'Work resumed.',
@@ -2355,7 +2356,7 @@ export const en = {
   'releases.associations': 'Linked',
   'releases.awaiting_approval': 'Waiting for approval',
   'releases.board.list': 'List',
-  'releases.board.no_move': 'This release cannot move to {{stage}} from where it is.',
+  'releases.board.no_move': 'This release cannot move to {{stage}} yet: finish {{current}} first.',
   'releases.board.open': 'Board',
   'releases.board.title': 'Releases by stage',
   'releases.bulk.as_you':

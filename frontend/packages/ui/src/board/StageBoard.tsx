@@ -59,7 +59,18 @@ export function StageBoard<C extends BoardCard>({
   const t = useLabel();
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
-  const [refusal, setRefusal] = useState<string | null>(null);
+  // A refusal belongs to its card where it was: once that card is elsewhere (moved from its
+  // record, or live), the words no longer hold and go (QA P5-09).
+  const [refused, setRefused] = useState<{ text: string; card: string; at: string } | null>(null);
+  const refusal =
+    refused !== null && cards.find((c) => c.id === refused.card)?.column === refused.at
+      ? refused.text
+      : null;
+  const setRefusal = (text: string | null, card?: C) => {
+    setRefused(
+      text === null || card === undefined ? null : { text, card: card.id, at: card.column },
+    );
+  };
   const [busy, setBusy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   // After a move, moved or refused, focus goes back to the card's "Move to"; when the card has
@@ -95,14 +106,14 @@ export function StageBoard<C extends BoardCard>({
     if (card.column === column || busy) return;
     const reason = whyNot?.(card, column) ?? null;
     if (reason !== null) {
-      setRefusal(reason); // said, and the card stays: onMove is never called
+      setRefusal(reason, card); // said, and the card stays: onMove is never called
       refocus(card, column);
       return;
     }
     setBusy(true);
     setRefusal(null);
     try {
-      setRefusal(await onMove(card, column));
+      setRefusal(await onMove(card, column), card);
     } finally {
       setBusy(false);
       refocus(card, column);

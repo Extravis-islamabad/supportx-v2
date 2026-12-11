@@ -57,6 +57,8 @@ export const en = {
   'custom_fields.filter_value': 'Value of {{field}}',
   'custom_fields.help':
     'Fields your organisation adds to incidents. Place them on templates to choose where they show and whether they are required. Changes reach open forms and records at once.',
+  'custom_fields.help_change':
+    'Fields your organisation adds to changes. Place them on change templates to choose where they show and whether they are required. Changes reach open forms and records at once.',
   'custom_fields.help_in.ar': 'Help text in Arabic',
   'custom_fields.help_in.en': 'Help text in English',
   'custom_fields.help_in.ur': 'Help text in Urdu',
@@ -99,6 +101,8 @@ export const en = {
   'custom_fields.required': 'Required',
   'custom_fields.required_help':
     'Required on every new incident. Templates can also make a field required for their incidents only.',
+  'custom_fields.required_help_change':
+    'Required on every new change. Templates can also make a field required for their changes only.',
   'custom_fields.restore': 'Bring back',
   'custom_fields.retire': 'Retire',
   'custom_fields.retire_recommended': 'Retire (recommended)',

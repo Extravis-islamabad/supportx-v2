@@ -42,6 +42,7 @@ import {
   RecordPage,
   ToneTag,
   useAccess,
+  todayIn,
   useDateTime,
   useLabel,
   usePageCrumbs,
@@ -143,6 +144,7 @@ export function StockDialog({
   const t = useLabel();
   const siteName = useSiteNames();
   const actions = useConsumableActions();
+  const { zone } = useDateTime();
   const [d, setD] = useState<Draft>(EMPTY);
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [problem, setProblem] = useState<string | null>(null);
@@ -189,7 +191,7 @@ export function StockDialog({
               : null,
             location: d.location.trim() || null,
             unit_cost: d.cost,
-            happened_on: iso(d.day),
+            happened_on: iso(d.day) ?? todayIn(zone),
             comment,
           },
         },
@@ -207,7 +209,7 @@ export function StockDialog({
             recipient_id: d.recipientId,
             work_item_id: workItemId ?? null,
             batch_id: d.batchId,
-            happened_on: iso(d.day),
+            happened_on: iso(d.day) ?? todayIn(zone),
             comment,
           },
         },

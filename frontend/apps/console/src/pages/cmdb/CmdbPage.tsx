@@ -25,6 +25,7 @@ import {
   useAccess,
   useLicence,
   useAppearance,
+  useDateTime,
   useLabel,
 } from '@supportx/ui';
 
@@ -40,7 +41,9 @@ import { useCmdbRight } from './rights';
 export function CmdbPage() {
   const t = useLabel();
   const navigate = useNavigate();
-  const { locale, intlLocale } = useAppearance();
+  const { locale } = useAppearance();
+  // The person's date format and zone, as everywhere else (QA P5-14: it read "Nov 24, 2026").
+  const dates = useDateTime();
   const { can } = useAccess();
   const may = useCmdbRight();
   const { has, isAdmin } = useLicence();
@@ -101,7 +104,6 @@ export function CmdbPage() {
   );
   if (!has('cmdb')) return <NotInPlan titleKey="nav.cmdb" isAdmin={isAdmin} />;
   if (!allowed) return <NoAccess titleKey="nav.cmdb" />;
-  const dateFormat = new Intl.DateTimeFormat(intlLocale, { dateStyle: 'medium' });
 
   return (
     <ListPage
@@ -228,9 +230,7 @@ export function CmdbPage() {
               title: t('cmdb.field.updated_at'),
               width: 1,
               render: (_, row) => (
-                <span style={{ whiteSpace: 'nowrap' }}>
-                  {dateFormat.format(new Date(row.updated_at))}
-                </span>
+                <span style={{ whiteSpace: 'nowrap' }}>{dates.format(row.updated_at)}</span>
               ),
             },
             ...(trash && may('delete')

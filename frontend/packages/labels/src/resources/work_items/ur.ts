@@ -1345,6 +1345,7 @@ export const ur: LabelResource = {
   'incidents.details': 'تفصیل',
   'incidents.done.cancel': 'منسوخ ہو گیا۔',
   'incidents.done.close': 'بند ہو گیا۔',
+  'incidents.done.moved': '{{status}} میں منتقل کیا گیا۔',
   'incidents.done.reopen': 'دوبارہ کھل گیا۔',
   'incidents.done.resolve': 'حل ہو گیا۔',
   'incidents.done.resume': 'کام دوبارہ شروع ہو گیا۔',
@@ -2362,7 +2363,7 @@ export const ur: LabelResource = {
   'releases.associations': 'منسلک',
   'releases.awaiting_approval': 'منظوری کا انتظار',
   'releases.board.list': 'فہرست',
-  'releases.board.no_move': 'یہ ریلیز موجودہ جگہ سے {{stage}} میں نہیں جا سکتی۔',
+  'releases.board.no_move': 'یہ ریلیز ابھی {{stage}} میں نہیں جا سکتی: پہلے {{current}} مکمل کریں۔',
   'releases.board.open': 'بورڈ',
   'releases.board.title': 'مرحلہ وار ریلیزیں',
   'releases.bulk.as_you':

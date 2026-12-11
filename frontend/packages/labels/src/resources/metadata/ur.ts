@@ -59,6 +59,8 @@ export const ur: LabelResource = {
   'custom_fields.filter_value': '{{field}} کی قدر',
   'custom_fields.help':
     'وہ خانے جو آپ کی تنظیم واقعات میں شامل کرتی ہے۔ انہیں سانچوں میں رکھیں تاکہ طے ہو کہ وہ کہاں دکھیں اور کیا ضروری ہیں۔ تبدیلیاں کھلے فارموں اور ریکارڈز تک فوراً پہنچتی ہیں۔',
+  'custom_fields.help_change':
+    'وہ فیلڈز جو آپ کی تنظیم تبدیلیوں میں شامل کرتی ہے۔ انہیں تبدیلی کے سانچوں پر رکھیں تاکہ طے ہو کہ کہاں دکھیں اور لازمی ہوں یا نہیں۔ ترامیم کھلے فارموں اور ریکارڈز تک فوراً پہنچتی ہیں۔',
   'custom_fields.help_in.ar': 'عربی میں مدد کا متن',
   'custom_fields.help_in.en': 'انگریزی میں مدد کا متن',
   'custom_fields.help_in.ur': 'اردو میں مدد کا متن',
@@ -101,6 +103,8 @@ export const ur: LabelResource = {
   'custom_fields.required': 'ضروری',
   'custom_fields.required_help':
     'ہر نئے واقعے پر ضروری۔ سانچے بھی کسی خانے کو صرف اپنے واقعات کے لیے ضروری بنا سکتے ہیں۔',
+  'custom_fields.required_help_change':
+    'ہر نئی تبدیلی میں لازمی۔ سانچے بھی کسی فیلڈ کو صرف اپنی تبدیلیوں کے لیے لازمی بنا سکتے ہیں۔',
   'custom_fields.restore': 'واپس لائیں',
   'custom_fields.retire': 'ریٹائر کریں',
   'custom_fields.retire_recommended': 'ریٹائر کریں (تجویز کردہ)',

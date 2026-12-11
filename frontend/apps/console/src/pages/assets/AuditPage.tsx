@@ -17,6 +17,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import {
+  ApiError,
   queryKeys,
   useAssetAudit,
   useAssetAuditActions,
@@ -612,7 +613,11 @@ export function AuditPage() {
       { id: audit.id, version: audit.version },
       {
         onError: (error) => {
-          setSaid(problemText(t, error) ?? '');
+          // Started with nobody to audit it: say what to add (QA P5-12: "This field is required.").
+          const noAuditors =
+            error instanceof ApiError &&
+            error.fieldErrors.some((f) => f.field.replace(/^body\./, '') === 'auditor_ids');
+          setSaid(noAuditors ? t('assets.audits.need_auditors') : (problemText(t, error) ?? ''));
         },
       },
     );

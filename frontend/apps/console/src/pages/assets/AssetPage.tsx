@@ -84,7 +84,7 @@ import { okFooter } from './dialogOk';
 import { DisposalCard, DisposeAssetDialog } from './Disposal';
 import { AssetFields } from './AssetForm';
 import { AssetFinancialsTab } from './Financials';
-import { totalShown, useMoney } from './money';
+import { NO_AMOUNT, totalShown, useMoney } from './money';
 import { AssetNotes } from './Notes';
 import { LabelHistory, PrintLabelsDialog } from './PrintLabels';
 import { LinkedRecordsPanel } from './LinkedRecords';
@@ -501,6 +501,9 @@ function AssetView({ asset }: { asset: AssetRecord }) {
   // The side panel's value (REQ-AST-048): book value and total cost, for those who see money.
   const figures = useAssetFinancials(asset.id, seesMoney);
   const inBase = useMoney(figures.data?.currency);
+  // Book value is in the purchase's own currency; a total of two currencies has no honest sum
+  // (nothing is converted): QA P5-13.
+  const inBought = useMoney(figures.data?.purchase_currency ?? figures.data?.currency);
   const value: PropertyItem[] =
     figures.data === undefined
       ? []
@@ -510,7 +513,7 @@ function AssetView({ asset }: { asset: AssetRecord }) {
             label: t('assets.financials.book_value'),
             content: (
               <span data-testid="asset-panel-book-value">
-                {inBase(figures.data.book_value) ?? t('assets.financials.not_known')}
+                {inBought(figures.data.book_value) ?? t('assets.financials.not_known')}
               </span>
             ),
             filled: true,
@@ -519,7 +522,9 @@ function AssetView({ asset }: { asset: AssetRecord }) {
             key: 'tco',
             label: t('assets.financials.total_cost'),
             content: (
-              <span data-testid="asset-panel-total-cost">{totalShown(inBase, figures.data)}</span>
+              <span data-testid="asset-panel-total-cost">
+                {figures.data.currency_differs ? NO_AMOUNT : totalShown(inBase, figures.data)}
+              </span>
             ),
             filled: true,
           },
