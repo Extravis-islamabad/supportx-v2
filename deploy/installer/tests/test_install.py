@@ -312,7 +312,10 @@ def test_first_tenant_sends_the_email_on_stdin_and_shows_the_password_once(
     answer = il.first_tenant(tenant_args(), run)
     assert answer.ok
     assert "it.admin@bank.example" not in " ".join(run.commands[0])  # never on a command line
-    assert run.stdin == [b"it.admin@bank.example"]
+    assert run.stdin[0] == b"it.admin@bank.example"
+    # D-190 after the tenant, before any sign-in: one run of the address job, waited for.
+    assert any("--from=cronjob/supportx-sign-in-addresses" in c for c in run.commands[1:])
+    assert any("--for=condition=complete" in c for c in run.commands)
     assert answer.print(False) == st.OK
     assert capsys.readouterr().out.count("Xy7-once") == 1
     answer.print(True)
@@ -335,7 +338,8 @@ def test_reset_admin_is_explicit() -> None:
     il.first_tenant(tenant_args(), run)
     assert "--reset-admin" not in run.commands[0]
     il.first_tenant(tenant_args(reset_admin=True), run)
-    assert "--reset-admin" in run.commands[1]
+    execs = [c for c in run.commands if "exec" in c]
+    assert "--reset-admin" in execs[1]
 
 
 def test_every_command_is_listed(capsys: pytest.CaptureFixture[str]) -> None:
@@ -345,3 +349,36 @@ def test_every_command_is_listed(capsys: pytest.CaptureFixture[str]) -> None:
     for name in ("verify", "init", "up", "activation-request", "import-licence", "first-tenant",
                  "signatures"):  # fmt: skip
         assert name in out
+
+
+@pytest.mark.parametrize("read_only", [False, True], ids=["writable", "read-only media"])
+def test_running_from_the_bundle_writes_nothing(tmp_path: Path, read_only: bool) -> None:
+    """Trial 2: a run from the bundle's installer/ folder left __pycache__ and verify refused.
+
+    Writable is the case that broke (Python writes .pyc where it can); read-only media catches
+    any other write the installer might attempt.
+    """
+    import shutil  # noqa: PLC0415 - this test only
+    import stat  # noqa: PLC0415 - this test only
+    import subprocess  # noqa: PLC0415 - this test only
+
+    here = Path(__file__).resolve().parents[1]
+    folder = tmp_path / "bundle" / "installer"
+    folder.mkdir(parents=True)
+    for name in ("supportx-install", *(p.name for p in here.glob("*.py"))):
+        shutil.copy2(here / name, folder / name)
+    before = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*"))
+    if read_only:
+        for path in [*folder.iterdir(), folder, folder.parent]:
+            path.chmod(path.stat().st_mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+    try:
+        for args in (["--help"], ["verify", "--bundle", str(folder.parent), "--key", "none.pub"]):
+            done = subprocess.run(  # noqa: S603 - the wrapper, by path
+                ["sh", str(folder / "supportx-install"), *args],  # noqa: S607
+                capture_output=True, text=True, check=False,
+            )  # fmt: skip
+            assert "Traceback" not in done.stderr, done.stderr
+    finally:
+        for path in [folder.parent, folder, *folder.iterdir()]:
+            path.chmod(path.stat().st_mode | stat.S_IWUSR)
+    assert sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*")) == before
