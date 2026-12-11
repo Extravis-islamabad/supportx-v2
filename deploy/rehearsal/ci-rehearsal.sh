@@ -89,7 +89,7 @@ bundle() {
   python "$ROOT/deploy/release/image_values.py" "$STAGE/refs.txt" >"$BUNDLE/charts/values-images.yaml"
   helm package "$ROOT/deploy/helm/supportx" --destination "$BUNDLE/charts" >/dev/null
   cp "$ROOT"/deploy/installer/supportx-install "$ROOT"/deploy/installer/*.py "$BUNDLE/installer/"
-  cp "$ROOT/deploy/scripts/secrets.sh" "$ROOT/deploy/scripts/sign-in-key.sh" "$BUNDLE/installer/"  # as release.yml
+  cp "$ROOT/deploy/scripts/secrets.sh" "$BUNDLE/installer/"
   cp "$ROOT/deploy/release/THIRD-PARTY-NOTICES" "$BUNDLE/" 2>/dev/null || true
   cp "$ROOT/deploy/licence-core.lock" "$BUNDLE/" 2>/dev/null || true
   python "$ROOT/deploy/release/build_bundle.py" "$BUNDLE" "$VERSION"
