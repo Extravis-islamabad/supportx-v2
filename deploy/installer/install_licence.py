@@ -131,12 +131,34 @@ def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:
         return answer
     answer.add("tenant", True, f"{args.slug}: {found.get('tenant', 'ready')}")
     answer.add("admin", True, f"{found.get('admin', 'ready')}")
-    answer.add("sign-in addresses", bool(found.get("addresses_ok", True)),
-               str(found.get("addresses", "registered")))  # fmt: skip
+    _sign_in_addresses(answer, run)
     password = found.get("one_time_password")
     if password:
         answer.secret = str(password)
     return answer
+
+
+def _sign_in_addresses(answer: st.Answer, run: st.Run) -> None:
+    """D-190, before anyone signs in: one run of the address job now (QA P3-07), waited for."""
+    job = f"{st.RELEASE}-sign-in-addresses-first-tenant"
+    run(["kubectl", "-n", st.NAMESPACE, "delete", "job", job, "--ignore-not-found"])
+    code, out = run(
+        ["kubectl", "-n", st.NAMESPACE, "create", "job", job,
+         f"--from=cronjob/{st.RELEASE}-sign-in-addresses"]
+    )  # fmt: skip
+    if code == 0:
+        code, out = run(
+            ["kubectl", "-n", st.NAMESPACE, "wait", "--for=condition=complete",
+             "--timeout=5m", f"job/{job}"]
+        )  # fmt: skip
+    answer.add(
+        "sign-in addresses",
+        code == 0,
+        "registered for the console and the portal"
+        if code == 0
+        else f"the address job did not finish: {st.last_line(out)} (it runs every 2 minutes;"
+        " try signing in after that)",
+    )
 
 
 def register(commands: Any) -> None:  # noqa: ANN401 - argparse's private subparsers type

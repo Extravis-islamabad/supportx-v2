@@ -312,7 +312,10 @@ def test_first_tenant_sends_the_email_on_stdin_and_shows_the_password_once(
     answer = il.first_tenant(tenant_args(), run)
     assert answer.ok
     assert "it.admin@bank.example" not in " ".join(run.commands[0])  # never on a command line
-    assert run.stdin == [b"it.admin@bank.example"]
+    assert run.stdin[0] == b"it.admin@bank.example"
+    # D-190 after the tenant, before any sign-in: one run of the address job, waited for.
+    assert any("--from=cronjob/supportx-sign-in-addresses" in c for c in run.commands[1:])
+    assert any("--for=condition=complete" in c for c in run.commands)
     assert answer.print(False) == st.OK
     assert capsys.readouterr().out.count("Xy7-once") == 1
     answer.print(True)
@@ -335,7 +338,8 @@ def test_reset_admin_is_explicit() -> None:
     il.first_tenant(tenant_args(), run)
     assert "--reset-admin" not in run.commands[0]
     il.first_tenant(tenant_args(reset_admin=True), run)
-    assert "--reset-admin" in run.commands[1]
+    execs = [c for c in run.commands if "exec" in c]
+    assert "--reset-admin" in execs[1]
 
 
 def test_every_command_is_listed(capsys: pytest.CaptureFixture[str]) -> None:
