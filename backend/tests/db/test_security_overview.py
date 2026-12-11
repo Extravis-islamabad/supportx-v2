@@ -323,3 +323,48 @@ async def test_req_sec_044_a_group_held_admin_counts_and_a_service_account_never
         tenant,
     )
     assert _not_enrolled(await _overview(bff)) == before  # a disabled group carries nothing
+
+
+async def test_d220_the_signatures_tile_and_its_flags_through_the_api(bff: Bff) -> None:  # noqa: F811
+    """D-220: the loaded signatures' version and age, from clamd's VERSION through the route.
+
+    The API's file services are swapped for a FakeScanner (no clamd in tests); the age is from
+    the signatures' build date, and before any are loaded the tile says so, never "0 days".
+    """
+    from app.shared.files.infra.scanner import FakeScanner  # noqa: PLC0415 - test-only stand-in
+    from app.shared.files.service import signatures  # noqa: PLC0415 - its cache, reset here
+    from app.shared.files.service.core import FileServices  # noqa: PLC0415
+
+    await _signed_in(bff)
+    built = datetime.now(UTC) - timedelta(days=10, hours=1)
+    old = getattr(bff.app.state, "files", None)
+    try:
+        bff.app.state.files = FileServices(
+            storage=None, keyring=None, scanner=FakeScanner(signature_date=built)
+        )
+        signatures.forget()
+        body = await _overview(bff)
+        tile = body["signatures"]
+        assert (tile["state"], tile["age_days"], tile["warn_days"], tile["critical_days"]) == (
+            "loaded",
+            10,
+            7,
+            14,
+        )
+        stale = [f for f in body["flags"] if f["area"] == "malware_scanning"]
+        assert [(f["code"], f["severity"], f["count"]) for f in stale] == [
+            ("signatures_stale", "medium", 10)
+        ]
+        bff.app.state.files = FileServices(
+            storage=None, keyring=None, scanner=FakeScanner(down=True)
+        )
+        signatures.forget()
+        body = await _overview(bff)
+        assert (body["signatures"]["state"], body["signatures"]["age_days"]) == (
+            "not_answering",
+            None,
+        )
+        assert "scanner_not_answering" in _codes(body)
+    finally:
+        bff.app.state.files = old
+        signatures.forget()

@@ -160,6 +160,42 @@ describe('Admin › Sign-in and security › Security at a glance', () => {
     );
   });
 
+  it('D-220: the virus signatures as a tile: version and age, or "not loaded yet", never "0 days"', async () => {
+    window.history.pushState({}, '', '/admin/security');
+    const signatures = {
+      state: 'loaded',
+      version: 28207,
+      built_at: '2026-12-01T06:26:00Z',
+      age_days: 10,
+      warn_days: 7,
+      critical_days: 14,
+    };
+    api({ ...OVERVIEW, signatures });
+    const first = render(<App />);
+    const tile = await screen.findByTestId('security-tile-malware_scanning');
+    expect(tile.textContent).toContain('Malware scanning');
+    expect(tile.textContent).toContain('Version 28,207');
+    expect(tile.textContent).toContain('(10 days ago)');
+    first.unmount();
+    restore();
+    // Before the first load (or with clamd down): said in words, no age, no version.
+    api({
+      ...OVERVIEW,
+      signatures: {
+        ...signatures,
+        state: 'not_answering',
+        version: null,
+        built_at: null,
+        age_days: null,
+      },
+    });
+    render(<App />);
+    const waiting = await screen.findByTestId('security-tile-malware_scanning');
+    expect(waiting.textContent).toContain('Not loaded yet, or the scanner is not answering.');
+    expect(waiting.textContent).toContain('No signatures');
+    expect(waiting.textContent).not.toMatch(/\b0 days\b/);
+  });
+
   it('says so when nothing is weaker than recommended', async () => {
     window.history.pushState({}, '', '/admin/security');
     api({ ...OVERVIEW, flags: [] });
