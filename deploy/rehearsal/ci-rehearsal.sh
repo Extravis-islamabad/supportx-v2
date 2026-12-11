@@ -76,7 +76,7 @@ bundle() {
   python "$ROOT/deploy/release/third_party_images.py" verify-k3s "$STAGE/k3s" "$ARCH"
   # Our three images, built here (CI stands in for the release images), pushed to a THROWAWAY
   # registry on this runner, so the release's own staging pulls them exactly as it pulls the
-  # release images (oras over TLS: a throwaway certificate, trusted on this runner only).
+  # release images (plain HTTP on loopback: see registry below).
   (cd "$ROOT" && make chart-deps >/dev/null && make images IMAGE_TAG="$TAG")
   registry
   : >"$STAGE/refs.txt"
