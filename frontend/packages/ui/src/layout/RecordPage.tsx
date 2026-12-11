@@ -339,7 +339,18 @@ export function RecordPage({ header, actions, alerts, children, panel, testId }:
             : { display: 'flex', flexDirection: 'column', gap: SPACE.md }
         }
       >
-        <main style={{ ...card, minWidth: 0, padding: `0 ${String(SPACE.sm)}px` }}>{children}</main>
+        {/* Room under the last item of every tab (Haider, 2026-12-11: a conversation's last
+            message touched the card's bottom border); the tab bar keeps its own top edge. */}
+        <main
+          data-testid="record-tabs-card"
+          style={{
+            ...card,
+            minWidth: 0,
+            padding: `0 ${String(SPACE.sm)}px ${String(SPACE.md)}px`,
+          }}
+        >
+          {children}
+        </main>
         <div
           data-testid={testId === undefined ? undefined : `${testId}-panel`}
           style={
