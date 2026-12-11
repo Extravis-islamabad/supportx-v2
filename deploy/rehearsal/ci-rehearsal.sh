@@ -220,8 +220,9 @@ journeys() {
   (
     cd "$ROOT/frontend"
     pnpm --filter @supportx/e2e exec playwright install --with-deps chromium >/dev/null
+    # Its own config: no dev-stack global setup or teardown (trial 15), no trace, one try.
     SUPPORTX_CONSOLE_URL="https://$HOST" pnpm --filter @supportx/e2e exec playwright test \
-      tests/poc-rehearsal.spec.ts --reporter=line --retries=0
+      --config playwright.rehearsal.config.ts --reporter=line
   ) && record ok "browser journeys" || failed "browser journeys" "see the Playwright lines above"
 }
 
