@@ -441,6 +441,10 @@ jobs:
             echo "== $pod"; kubectl -n supportx logs "$pod" --all-containers --tail=300 2>&1 | deploy/scripts/ci-log-lines.sh || true
           done
           kubectl -n supportx get jobs -o wide || true
+          # What up recorded for first-tenant (trial 11): the state file's keys, and only its
+          # licence, mode and rehearsal fields (never the whole file).
+          sudo jq -c 'keys' /etc/supportx/install.json 2>/dev/null || true
+          sudo jq -c 'with_entries(select(.key | test("licen|mode|rehearsal"; "i")))' /etc/supportx/install.json 2>/dev/null || true
           kubectl -n supportx get deploy supportx-temporal -o jsonpath='{.spec.template.spec.containers[0].resources}{"\n"}' || true
           for c in clamd freshclam; do
             echo "== clamav/$c"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true

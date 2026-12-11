@@ -139,3 +139,82 @@ def test_first_run_rerun_and_reset(db_config: db_testing.DbTestConfig) -> None:
     assert EMAIL not in flat
     assert first.password not in flat
     assert reset.password not in flat
+
+
+def test_find_and_ensure_tenant_with_a_chosen_id(db_config: db_testing.DbTestConfig) -> None:
+    """first-tenant checks the licence against the ID it then creates with (trial 10)."""
+    from app.modules.organization import find_tenant  # noqa: PLC0415 - this test only
+    from app.shared.ids import new_id  # noqa: PLC0415 - this test only
+
+    database = db_testing.create(db_config)
+    chosen = new_id()
+    try:
+
+        async def scenario() -> tuple[object, ...]:
+            before = await find_tenant(database.migrator_url, "chosen")
+            made, created = await ensure_tenant(
+                database.migrator_url, "Chosen", "chosen", tenant_id=chosen
+            )
+            again, created_again = await ensure_tenant(
+                database.migrator_url, "Renamed", "chosen", tenant_id=new_id()
+            )
+            after = await find_tenant(database.migrator_url, "chosen")
+            # RLS: the app role (no app.tenant_id set) finds no tenant this way.
+            as_app = await find_tenant(database.app_url, "chosen")
+            conn = await asyncpg.connect(database.migrator_url)
+            try:
+                name = await conn.fetchval("SELECT name FROM tenants WHERE id = $1", chosen)
+            finally:
+                await conn.close()
+            return before, made, created, again, created_again, after, as_app, name
+
+        before, made, created, again, created_again, after, as_app, name = asyncio.run(scenario())
+    finally:
+        db_testing.destroy(db_config, database)
+    assert before is None
+    assert (made, created) == (chosen, True)  # created with the checked ID
+    assert (again, created_again) == (chosen, False)  # an existing slug keeps its ID
+    assert after == chosen
+    assert name == "Chosen"  # never renamed by a re-run
+    assert as_app is None  # the app role can't discover tenants (RLS)
+
+
+def test_the_rehearsal_plan_lets_the_licence_check_pass(db_config: db_testing.DbTestConfig) -> None:
+    """Lane A's trial 11: with --rehearsal-plan the worker still answered licence_not_active.
+
+    The worker's own steps against a real database: the tenant, the dev plan (subscription
+    provider, a dev build), then the licence check, which must find the plan's seats.
+    """
+    from app.shared.ids import new_id  # noqa: PLC0415 - this test only
+    from workers import first_tenant as worker  # noqa: PLC0415 - this test only
+
+    database = db_testing.create(db_config)
+    try:
+
+        async def scenario() -> tuple[str | None, str | None, object]:
+            settings = make_settings(
+                database_url=database.app_url,
+                migration_database_url=database.migrator_url,
+                entitlement_provider="subscription",
+            )
+            app_db = Database(create_engine(database.app_url, application_name="ft-rehearsal",
+                                            use_null_pool=True))  # fmt: skip
+            stop = await start_worker_service(settings, app_db, discover_modules())
+            try:
+                tenant = new_id()
+                await ensure_tenant(database.migrator_url, "R", "rehearsal", tenant_id=tenant)
+                plan = await worker.rehearsal_plan(database.migrator_url, tenant, settings)
+                from app.modules.licensing import writable_state  # noqa: PLC0415
+
+                state = await writable_state(tenant)
+                refused = await worker.licence_refusal(app_db, tenant, new=True)
+            finally:
+                await stop()
+                await app_db.dispose()
+            return plan, refused, state
+
+        plan, refused, state = asyncio.run(scenario())
+    finally:
+        db_testing.destroy(db_config, database)
+    assert plan is None, plan
+    assert refused is None, (refused, state)

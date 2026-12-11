@@ -306,6 +306,11 @@ def test_a_refused_licence_shows_the_code() -> None:
     assert answer.steps[-1].detail == "refused: licence_older"
 
 
+@pytest.fixture(autouse=True)
+def _as_root(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(il, "_is_root", lambda: True)
+
+
 def tenant_args(**changes: Any) -> argparse.Namespace:  # noqa: ANN401 - a flag's value
     values = {"name": "Bank", "slug": "bank", "admin_email": "it.admin@bank.example",
               "admin_first_name": "Aisha", "admin_last_name": "Khan",
@@ -677,3 +682,13 @@ def test_the_rehearsal_plan_is_asked_only_after_ups_gate(
     run = tenant_run({"tenant": "created", "admin": "created"})
     il.first_tenant(tenant_args(), run)
     assert "--rehearsal-plan" in _exec(run)
+
+
+def test_first_tenant_needs_root_to_read_the_install_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Trial 11: without root the recorded mode was unreadable, so no rehearsal plan was asked."""
+    monkeypatch.setattr(il, "_is_root", lambda: False)
+    run = Fake()
+    answer = il.first_tenant(tenant_args(), run)
+    assert answer.refused
+    assert answer.steps[-1].name == "root"
+    assert run.commands == []
