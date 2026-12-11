@@ -347,6 +347,9 @@ export function AssetFinancialsTab({ asset, manage }: { asset: AssetRecord; mana
   };
   if (found.data === undefined) return <Skeleton active />;
   const data = found.data;
+  // The purchase, its book value, salvage and depreciation schedule are in the currency it was
+  // bought in (computed from its own price, never converted, lane B on #878); cost lines are in
+  // the base currency.
   const shown = (amount: string | null) => money(amount) ?? t('assets.financials.not_known');
   const terms = data.depreciation;
   const cards: { key: string; label: string; text: string }[] = [
@@ -447,7 +450,7 @@ export function AssetFinancialsTab({ asset, manage }: { asset: AssetRecord; mana
               label: t('assets.financials.salvage'),
               children: (
                 <Flex gap={6} wrap align="center">
-                  {shown(terms.salvage_value)}
+                  {bought(terms.salvage_value) ?? t('assets.financials.not_known')}
                   <Source from={terms.salvage_from} />
                 </Flex>
               ),
@@ -483,17 +486,17 @@ export function AssetFinancialsTab({ asset, manage }: { asset: AssetRecord; mana
             {
               key: 'opening',
               title: t('assets.financials.opening'),
-              render: (_, y) => money(y.opening),
+              render: (_, y) => bought(y.opening),
             },
             {
               key: 'depreciation',
               title: t('assets.financials.depreciation_amount'),
-              render: (_, y) => money(y.depreciation),
+              render: (_, y) => bought(y.depreciation),
             },
             {
               key: 'closing',
               title: t('assets.financials.closing'),
-              render: (_, y) => money(y.closing),
+              render: (_, y) => bought(y.closing),
             },
           ]}
           data-testid="asset-depreciation-schedule"
