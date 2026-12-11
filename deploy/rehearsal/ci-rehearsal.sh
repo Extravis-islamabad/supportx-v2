@@ -118,6 +118,13 @@ bundle() {
 # Docker both use HTTP for localhost by themselves (trial 5: a TLS registry answered oras's
 # http://localhost request with 400), and nothing leaves the runner.
 registry() {
+  # Docker Hub timed out once (trial 17): three tries before giving up.
+  local try
+  for try in 1 2 3; do
+    docker pull -q "$REGISTRY_IMAGE" >/dev/null && break
+    [ "$try" -lt 3 ] || { echo "bundle: could not pull the throwaway registry image" >&2; exit 1; }
+    sleep 15
+  done
   docker run -d --name sx-rehearsal-registry -p "127.0.0.1:80:5000" "$REGISTRY_IMAGE" >/dev/null
   local _
   for _ in $(seq 30); do
