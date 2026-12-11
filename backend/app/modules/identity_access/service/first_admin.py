@@ -29,8 +29,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import get_logger
-from app.modules.audit import AuditActorType, RequestFacts, record
-from app.modules.audit.domain.catalogue import AuditClient
+from app.modules.audit import WORKER, AuditActorType, record
 from app.modules.identity_access.domain.identity import UserType
 from app.modules.identity_access.domain.permissions import TENANT_ADMIN
 from app.modules.identity_access.infra.keycloak_admin import IdentityAdmin, Organization
@@ -44,7 +43,7 @@ log = get_logger(__name__)
 SET_PASSWORD = "UPDATE_PASSWORD"  # noqa: S105 - a Keycloak required action's name
 PASSWORD_LENGTH = 20
 SYMBOLS = "-_.!@#"
-FACTS = RequestFacts(client=AuditClient.WORKER, request_id=None, ip=None, user_agent=None)
+FACTS = WORKER  # no request: the installer's command, run in a worker pod
 Outcome = Literal["created", "unchanged", "reset"]
 
 
