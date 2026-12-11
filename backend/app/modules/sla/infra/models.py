@@ -183,7 +183,7 @@ class SlaCalendarHoliday(TenantKeyed, Base):
 
 # --- session 2: policies and per-record clocks (migration 0047) ----------------------------------
 
-_KINDS = "kind IN ('first_response', 'resolution')"
+_KINDS = "kind IN ('first_response', 'resolution', 'update')"  # REQ-SLA-006: 0241
 _RECORD_TYPE = "record_type ~ '^[a-z][a-z_]{1,29}$'"
 
 

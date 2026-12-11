@@ -141,6 +141,39 @@ export function useSetTakeRole(path: StagedPath) {
   });
 }
 
+/**
+ * Set the record's owner (its technician) and group: a change's "Change owner" role is held by
+ * the record's own field, so it is set here, never through the roles (QA P5-05).
+ */
+export function useAssignStaged(path: StagedPath) {
+  const refresh = useRefresh(path);
+  return useMutation({
+    meta: { silent: true },
+    mutationFn: ({
+      id,
+      version,
+      groupId,
+      technicianId,
+    }: {
+      id: string;
+      version: number;
+      groupId: string | null;
+      technicianId: string | null;
+    }) =>
+      call(
+        api.POST(at(path, `${RECORD}/assign`), {
+          params: { path: { record_id: id }, header: ifMatch(version) },
+          // The owner is picked from the change's own group (or anyone when it has none): the
+          // group stays, so whoever sets it keeps their sight of the change.
+          body: { group_id: groupId, technician_id: technicianId, confirm_lose_access: true },
+        }),
+      ),
+    onSettled: (_data, _error, { id }) => {
+      refresh(id);
+    },
+  });
+}
+
 export function useSetStagedRole(path: StagedPath) {
   const refresh = useRefresh(path);
   return useMutation({

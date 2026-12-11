@@ -101,3 +101,15 @@ def test_an_unread_key_is_not_a_mismatch() -> None:
     assert matching.state is State.ACTIVE
     before = decide(ACTIVE, activated=False, seal_error=None, cluster_hash=OLD, key_matches=False)
     assert before.state is State.ACTIVE  # nothing recorded yet to compare with
+
+
+def test_cluster_changed_without_both_hashes_is_an_error_never_a_silent_skip() -> None:
+    """Lane C's note 2 on #882: the audit entry needs both hashes; the core guarantees them."""
+    import pytest  # noqa: PLC0415 - only this test raises
+
+    changed_now = Decision(State.READ_ONLY, ("cluster_changed",), cluster_hash=None)
+    with pytest.raises(ValueError, match="both hashes"):
+        transitions(None, changed_now, installation_id=ID, activated_cluster_hash=OLD)
+    with_hash = Decision(State.READ_ONLY, ("cluster_changed",), cluster_hash=NEW)
+    with pytest.raises(ValueError, match="both hashes"):
+        transitions(None, with_hash, installation_id=ID, activated_cluster_hash=None)
