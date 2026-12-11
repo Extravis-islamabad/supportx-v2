@@ -153,7 +153,9 @@ def test_activation_is_a_hook_with_hook_only_rights_at_first_install() -> None:
     for o in hooked:
         notes = o["metadata"]["annotations"]
         assert notes["helm.sh/hook"] == "post-install,post-upgrade", o["metadata"]["name"]
-        assert notes["helm.sh/hook-delete-policy"] == HOOK_DELETE, o["metadata"]["name"]
+        # The Job is kept on failure for its log; its rights never are (lane A's pre-review).
+        wanted = HOOK_DELETE if o["kind"] == "Job" else f"{HOOK_DELETE},hook-failed"
+        assert notes["helm.sh/hook-delete-policy"] == wanted, o["metadata"]["name"]
         weight = int(notes["helm.sh/hook-weight"])
         assert weight == (0 if o["kind"] == "Job" else -5), o["metadata"]["name"]
     job = _named(objects, "Job", "supportx-licence-activate")

@@ -203,7 +203,9 @@ spec:
 {{- if not (has $command (list "init" "rebind")) }}
 {{- fail "licence.activation.onUpgrade must be empty, init or rebind" }}
 {{- end }}
-{{- $hookRbac := dict "helm.sh/hook" "post-install,post-upgrade" "helm.sh/hook-weight" "-5" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded" }}
+{{- /* hook-failed too (lane A's pre-review): a failed activation must not leave get+patch on the
+key Secret behind. Only the Job is kept on failure, for its log. */}}
+{{- $hookRbac := dict "helm.sh/hook" "post-install,post-upgrade" "helm.sh/hook-weight" "-5" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded,hook-failed" }}
 ---
 apiVersion: v1
 kind: ServiceAccount
