@@ -31,7 +31,7 @@ RELEASE = "supportx"
 Run = Callable[..., tuple[int, str]]
 
 
-def runner(timeout: int = 1800) -> Run:
+def runner(timeout: int = 2700) -> Run:  # above helm's own --timeout 30m, so helm reports first
     """Run a command by path (no shell); kubectl and helm find k3s's kubeconfig."""
 
     def run(command: Sequence[str], *, stdin: bytes | None = None) -> tuple[int, str]:
