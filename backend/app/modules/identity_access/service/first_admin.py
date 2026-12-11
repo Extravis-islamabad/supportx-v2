@@ -30,11 +30,16 @@ from typing import Literal, Protocol
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.errors import Conflict
 from app.core.logging import get_logger
 from app.modules.audit import WORKER, AuditActorType, record
 from app.modules.identity_access.domain.identity import UserType
 from app.modules.identity_access.domain.permissions import TENANT_ADMIN
-from app.modules.identity_access.infra.keycloak_admin import IdentityAdmin, Organization
+from app.modules.identity_access.infra.keycloak_admin import (
+    IdentityAdmin,
+    KeycloakUser,
+    Organization,
+)
 from app.modules.identity_access.infra.models import User
 from app.modules.identity_access.service.people import create_person
 from app.modules.identity_access.service.roles import grant_system_role
@@ -67,6 +72,22 @@ class FirstAdmin:
     password: str | None
 
 
+async def _ours(
+    admin: OrganizationMaker, found: KeycloakUser, person: User | None, tenant: str
+) -> bool:
+    """Whether an existing Keycloak account may be the first admin's: never another's.
+
+    Yes when this tenant's person already holds it by ID (a re-run, or the admin signed in), or
+    when it belongs to this tenant's organization alone and never had a password (an earlier
+    run made it and stopped before its record). Anything else is someone else's account.
+    """
+    if person is not None and person.external_subject == found.id:
+        return True
+    if found.has_password:
+        return False
+    return await admin.member_tenants(found.id) == [tenant]
+
+
 def one_time_password() -> str:
     """20 characters from the OS's CSPRNG, with every class a realm policy may ask for."""
     pools = (string.ascii_uppercase, string.ascii_lowercase, string.digits, SYMBOLS)
@@ -90,13 +111,25 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
 ) -> FirstAdmin:
     """The first admin of the session's tenant (see the module docstring)."""
     tenant = await get_current_tenant(session)
+    # Every refusal before any write (lane A's pre-review, the coordinator: a suspected
+    # cross-tenant takeover until re-checked).
+    person = await session.scalar(
+        select(User).where(User.email == email, User.deleted_at.is_(None))
+    )
+    if person is not None and person.user_type != UserType.TECHNICIAN.value:
+        raise Conflict(code="admin_not_a_technician")  # never tenant_admin to a requester
+    found = await admin.find_user(email)
+    if found is not None and not await _ours(admin, found, person, str(tenant.id)):
+        raise Conflict(code="admin_email_in_use")  # another tenant's (or anyone's) account
     existed = await admin.organization(tenant.slug, str(tenant.id))
     organization = existed or await admin.create_organization(
         name=tenant.name, slug=tenant.slug, tenant_id=str(tenant.id), domain=domain
     )
-    person = await session.scalar(
-        select(User).where(User.email == email, User.deleted_at.is_(None))
-    )
+    account = found.id if found is not None else await admin.create_user(
+        email=email, first_name=first_name, last_name=last_name, locale="en",
+        email_verified=False,  # nothing has reached that mailbox
+    )  # fmt: skip
+    await admin.add_member(organization.id, account)
     made_person = person is None
     if person is None:
         person = await create_person(
@@ -108,18 +141,17 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
             object_id=person.id, actor=(AuditActorType.SYSTEM, None),
             details={"first_admin": True, "tenant_created": tenant_created},
         )  # fmt: skip
+    if person.external_subject is None:
+        # The account by ID (Keycloak's subject): sign-in finds the person by it, and a re-run
+        # reuses only this account (`_ours`).
+        person.external_subject = account
+        await session.flush()
     if await grant_system_role(session, person.id, TENANT_ADMIN):
         await record(
             session, action_code="user.role_assigned", facts=FACTS, object_type="user",
             object_id=person.id, actor=(AuditActorType.SYSTEM, None),
             details={"role": TENANT_ADMIN, "first_admin": True},
         )  # fmt: skip
-    found = await admin.find_user(email)
-    account = found.id if found is not None else await admin.create_user(
-        email=email, first_name=first_name, last_name=last_name, locale="en",
-        email_verified=False,  # nothing has reached that mailbox
-    )  # fmt: skip
-    await admin.add_member(organization.id, account)
     password: str | None = None
     outcome: Outcome = "unchanged"
     if found is None or not found.has_password or reset:
@@ -129,10 +161,11 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
         await admin.require_actions(account, [SET_PASSWORD])
         outcome = "reset" if found is not None and found.has_password else "created"
         if outcome == "reset":
+            await admin.logout_user(account)  # a new password ends the old sessions too
             await record(
                 session, action_code="user.password_reset_forced", facts=FACTS,
                 object_type="user", object_id=person.id, actor=(AuditActorType.SYSTEM, None),
-                details={"first_admin": True, "by": "installer"},
+                details={"first_admin": True, "by": "installer", "sessions_ended": True},
             )  # fmt: skip
     elif made_person:
         outcome = "created"

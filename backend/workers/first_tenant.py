@@ -177,9 +177,12 @@ async def main(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915 - one exit per
             return 1
         tenant_id, created = await ensure_tenant(migrator, name.strip(), slug, tenant_id=candidate)
         created = created or (rehearsal and existing is None)
+        if created:
+            # Its own commit, right after the tenant row: an admin step that fails later never
+            # leaves a tenant without its starter catalog (D-138; lane A's pre-review).
+            async with database.tenant_session(TenantContext(tenant_id)) as session:
+                await record_tenant_provisioned(session)
         async with database.tenant_session(TenantContext(tenant_id)) as session:
-            if created:
-                await record_tenant_provisioned(session)  # the starter catalog (D-138)
             result = await bootstrap_first_admin(
                 session,
                 admin,
