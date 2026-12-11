@@ -1,0 +1,337 @@
+{{- if eq .Values.app.entitlementProvider "licence_file" }}
+{{- $rel := .Release.Name -}}
+{{- $key := printf "%s-licence-key" $rel -}}
+{{- $seal := printf "%s-licence-seal" $rel -}}
+{{- $c := dict "root" . "component" "licence-worker" -}}
+{{- $a := dict "root" . "component" "licence-activate" -}}
+{{- /*
+The on-prem licence's keystore, worker and activation (WP-013 S2b-4; D-213; lane C's option A).
+Only with the signed licence file (licence_file); SaaS reads plan rows and renders none of this.
+
+- Two Secrets the chart makes EMPTY and keeps (helm.sh/resource-policy: keep): `<release>-licence-key`
+  (field installation.key, written once by activation) and `<release>-licence-seal` (the seal, the
+  audit chain head and the licence stamp, patched by the worker). Helm never owned their data, so
+  an upgrade leaves it; an uninstall leaves the Secrets; a reinstall adopts them. Never
+  `helm upgrade --force` or `kubectl replace` them (docs/deployment.md, "Licence keystore").
+- The licence worker (workers.licence_check, every 15 minutes) under its own ServiceAccount: `get`
+  on the key, `get` + `patch` on the seal, by name; no list or watch. API pods get nothing: they
+  read the stored decision from the database and never hold the private key.
+- Reading the cluster's identity (D-213): `get` on the kube-system Namespace only (its UID).
+- Activation (`workers.licence_activation init`) runs once as a post-install hook Job, the only
+  holder of `patch` on the key Secret, through hook-only RBAC deleted when it succeeds. After a
+  lost keystore, the operator deletes the key's field and upgrades once with
+  licence.activation.onUpgrade=rebind (deployment.md); an ordinary upgrade runs no activation.
+*/ -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $key }}
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $seal }}
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $rel }}-licence-worker
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $rel }}-licence-worker
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ $key | quote }}]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ $seal | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $rel }}-licence-worker
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $rel }}-licence-worker
+subjects:
+  - kind: ServiceAccount
+    name: {{ $rel }}-licence-worker
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $rel }}-licence-worker-read-jobs
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $rel }}-read-jobs
+subjects:
+  - kind: ServiceAccount
+    name: {{ $rel }}-licence-worker
+    namespace: {{ .Release.Namespace }}
+---
+# Cluster-scoped, so named after the namespace too (two releases in two namespaces don't clash).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "supportx.licenceClusterRole" . }}
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    resourceNames: ["kube-system"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "supportx.licenceClusterRole" . }}-worker
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "supportx.licenceClusterRole" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $rel }}-licence-worker
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "supportx.name" $c }}
+  labels:
+    {{- include "supportx.labels" $c | nindent 4 }}
+spec:
+  # One copy is enough; several are safe (an advisory lock lets one check run at a time).
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "supportx.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "supportx.labels" $c | nindent 8 }}
+      annotations:
+        {{- include "supportx.configChecksum" . | nindent 8 }}
+        {{- include "supportx.metricsAnnotations" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $rel }}-licence-worker
+      automountServiceAccountToken: true
+      {{- include "supportx.pullSecrets" . | nindent 6 }}
+      {{- include "supportx.podSecurityContext" . | nindent 6 }}
+      {{- with include "supportx.scheduling" $c }}{{ . | nindent 6 }}{{- end }}
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        {{- include "supportx.waitForMigrate" . | nindent 8 }}
+      containers:
+        - name: licence-worker
+          image: {{ include "supportx.image" (dict "root" . "name" "backend") }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          command: ["python", "-m", "workers.licence_check"]
+          {{- include "supportx.backendEnvFrom" . | nindent 10 }}
+          env:
+            {{- include "supportx.secretEnv" . | nindent 12 }}
+            {{- include "supportx.licenceSecretNamesEnv" . | nindent 12 }}
+            - name: SUPPORTX_SERVICE_NAME
+              value: supportx-licence-worker
+          ports:
+            - {name: metrics, containerPort: 9464}
+          startupProbe:
+            httpGet: {path: /healthz, port: metrics}
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: /healthz, port: metrics}
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: {path: /readyz, port: metrics}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          {{- include "supportx.containerSecurityContext" . | nindent 10 }}
+          resources:
+            {{- toYaml .Values.licence.worker.resources | nindent 12 }}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- if .Values.app.licenceSecret }}
+            - {name: licence, mountPath: /etc/supportx/licence, readOnly: true}
+            {{- end }}
+            {{- with include "supportx.internalCaMount" . | trim }}{{ . | nindent 12 }}{{ end }}
+            {{- with include "supportx.dbCaMount" . | trim }}{{ . | nindent 12 }}{{ end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- if .Values.app.licenceSecret }}
+        - name: licence
+          secret: {secretName: {{ .Values.app.licenceSecret }}}
+        {{- end }}
+        {{- with include "supportx.internalCaVolume" . | trim }}{{ . | nindent 8 }}{{ end }}
+        {{- with include "supportx.dbCaVolume" . | trim }}{{ . | nindent 8 }}{{ end }}
+{{- /* Activation: at first install, or on one upgrade the operator asks for (rebind). */}}
+{{- $command := ternary "init" .Values.licence.activation.onUpgrade .Release.IsInstall }}
+{{- if $command }}
+{{- if not (has $command (list "init" "rebind")) }}
+{{- fail "licence.activation.onUpgrade must be empty, init or rebind" }}
+{{- end }}
+{{- $hookRbac := dict "helm.sh/hook" "post-install,post-upgrade" "helm.sh/hook-weight" "-5" "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded" }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $rel }}-licence-activate
+  labels:
+    {{- include "supportx.labels" $a | nindent 4 }}
+  annotations:
+    {{- toYaml $hookRbac | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $rel }}-licence-activate
+  labels:
+    {{- include "supportx.labels" $a | nindent 4 }}
+  annotations:
+    {{- toYaml $hookRbac | nindent 4 }}
+rules:
+  # get + patch on the key Secret alone: activation writes installation.key once (a merge patch
+  # guarded by the Secret's resourceVersion; a field already there is never replaced).
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ $key | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $rel }}-licence-activate
+  labels:
+    {{- include "supportx.labels" $a | nindent 4 }}
+  annotations:
+    {{- toYaml $hookRbac | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $rel }}-licence-activate
+subjects:
+  - kind: ServiceAccount
+    name: {{ $rel }}-licence-activate
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $rel }}-licence-activate-read-jobs
+  labels:
+    {{- include "supportx.labels" $a | nindent 4 }}
+  annotations:
+    {{- toYaml $hookRbac | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $rel }}-read-jobs
+subjects:
+  - kind: ServiceAccount
+    name: {{ $rel }}-licence-activate
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "supportx.licenceClusterRole" . }}-activate
+  labels:
+    {{- include "supportx.labels" $a | nindent 4 }}
+  annotations:
+    {{- toYaml $hookRbac | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "supportx.licenceClusterRole" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $rel }}-licence-activate
+    namespace: {{ .Release.Namespace }}
+---
+# Kept when it fails (its log names the refusal code: deployment.md lists them); deleted when it
+# succeeds, with its ServiceAccount, so nothing can write the key afterwards.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $rel }}-licence-activate
+  labels:
+    {{- include "supportx.labels" $a | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: {{ add .Values.migrate.waitTimeoutSeconds 300 }}
+  template:
+    metadata:
+      labels:
+        {{- include "supportx.labels" $a | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ $rel }}-licence-activate
+      automountServiceAccountToken: true
+      {{- include "supportx.pullSecrets" . | nindent 6 }}
+      {{- include "supportx.podSecurityContext" . | nindent 6 }}
+      initContainers:
+        {{- include "supportx.waitForMigrate" . | nindent 8 }}
+      containers:
+        - name: licence-activate
+          image: {{ include "supportx.image" (dict "root" . "name" "backend") }}
+          imagePullPolicy: {{ .Values.images.backend.pullPolicy }}
+          command: ["python", "-m", "workers.licence_activation", {{ $command | quote }}]
+          {{- include "supportx.backendEnvFrom" . | nindent 10 }}
+          env:
+            {{- include "supportx.secretEnv" . | nindent 12 }}
+            {{- include "supportx.licenceSecretNamesEnv" . | nindent 12 }}
+            - name: SUPPORTX_SERVICE_NAME
+              value: supportx-licence-activate
+          {{- include "supportx.containerSecurityContext" . | nindent 10 }}
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            {{- with include "supportx.internalCaMount" . | trim }}{{ . | nindent 12 }}{{ end }}
+            {{- with include "supportx.dbCaMount" . | trim }}{{ . | nindent 12 }}{{ end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- with include "supportx.internalCaVolume" . | trim }}{{ . | nindent 8 }}{{ end }}
+        {{- with include "supportx.dbCaVolume" . | trim }}{{ . | nindent 8 }}{{ end }}
+{{- end }}
+{{- end }}
