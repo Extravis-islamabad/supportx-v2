@@ -105,7 +105,10 @@ bundle() {
       --tlog-upload=false --bundle "$BUNDLE/manifest.sigstore.json" "$BUNDLE/manifest.json" >/dev/null 2>&1
   )
   du -sh "$BUNDLE"
-  record ok bundle "release layout, signed with a throwaway key"
+  # Read-only from here, as a customer's mounted media often is: any step that writes into the
+  # bundle (a __pycache__, a temp file) fails, as it would on site (the coordinator).
+  chmod -R a-w "$BUNDLE"
+  record ok bundle "release layout, signed with a throwaway key, read-only"
 }
 
 verify() {
