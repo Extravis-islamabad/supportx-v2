@@ -19,12 +19,14 @@ and refuses a person's move to a completing status while that stage still needs 
 """
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.modules.audit import WORKER
+from app.modules.audit import record as record_audit
 from app.modules.identity_access import active_user_ids
 from app.modules.organization import users_in_groups
 from app.modules.work_items.domain import approvals as rules
@@ -105,6 +107,29 @@ async def level_people(
     return await _candidates(session, record, level)
 
 
+async def self_named(
+    session: AsyncSession, record: WorkItem, roles: Sequence[str]
+) -> set[uuid.UUID]:
+    """People who named themselves holders of one of these roles (Haider's item 87, option a).
+
+    Whoever may set a role could name themselves and then approve through it; their own holder
+    row (created_by is the holder) never makes them an approver, before or after the level opens.
+    Someone else naming them does.
+    """
+    if not roles:
+        return set()
+    return set(
+        await session.scalars(
+            select(WorkItemRoleHolder.user_id).where(
+                WorkItemRoleHolder.work_item_id == record.id,
+                WorkItemRoleHolder.role.in_(list(roles)),
+                WorkItemRoleHolder.user_id.is_not(None),
+                WorkItemRoleHolder.user_id == WorkItemRoleHolder.created_by,
+            )
+        )
+    )
+
+
 async def segregated(
     session: AsyncSession, record: WorkItem, *, strict: bool | None = None
 ) -> set[uuid.UUID]:
@@ -167,6 +192,8 @@ async def plan_level(
     level = _with_board_rule(level, boards)
     active = await active_user_ids(session, people)
     barred = await segregated(session, record)
+    # Item 87 (a): their own naming is not a way to approve; shown as segregation of duties.
+    barred |= await self_named(session, record, level.roles)
     named: list[uuid.UUID] = []
     left_out: list[tuple[uuid.UUID, rules.RouteReason]] = []
     reason: rules.RouteReason | None = rules.RouteReason.NO_HOLDER if unheld else None
@@ -219,6 +246,9 @@ async def open_level(
 ) -> list[WorkItemApproval]:
     """Level `index` (0-based) of the stage: one row per approver, never none."""
     plan = await plan_level(session, record, settings, index=index)
+    await _refuse_self_named(  # D-216: each self-named holder refused, audited as it opens
+        session, record, settings, index=index, people=None, source="level_opened"
+    )
     rows = [
         _row(
             record,
@@ -476,6 +506,165 @@ async def raise_or_move_on(session: AsyncSession, wtype: WorkItemType, record: W
     if any(r.state == rules.ApprovalState.PENDING for r in await _rows(session, record, stage)):
         return
     await open_level(session, record, settings, stage=stage, index=0)
+
+
+# session.info key: the request's audit facts, set by the staged types' routers; a worker's
+# transaction (a bulk assign) has none and is audited as the worker (lane B's review of #876).
+REQUEST_FACTS = "work_items.request_facts"
+
+
+async def join_new_holders(
+    session: AsyncSession,
+    wtype: WorkItemType,
+    record: WorkItem,
+    *,
+    source: str,
+    newly_named: Collection[uuid.UUID] = (),
+) -> list[WorkItemApproval]:
+    """People who now hold a role the waiting level names join it (QA P5-05).
+
+    A level opens with its roles' holders at that moment (REQ-REL-023 AC2); one that found
+    nobody it could name waits on the administrators alone. Naming a change manager afterwards
+    left it there: a demo change whose only administrator raised it (and so may not approve it,
+    REQ-CHG-039) waited for good. Now each person the level would name today gets their own row,
+    under the same rules (active, not the requester unless allowed, not segregated, not someone
+    who named themselves), unless they already have one in this round, in any state (lane B:
+    someone who approved is never asked again).
+
+    When that leaves nothing the level could not fill, the administrators' row, opened only
+    because of the gap, is withdrawn (not needed), as if the level opened today: on an "all"
+    level it would otherwise wait for the administrators too. They keep their approve right.
+
+    Each row added, and each fallback withdrawn, is audited here (`source`: role_change or
+    owner_change), whoever the caller. So is each person in `newly_named` (added by this save)
+    refused because they named themselves (D-216): refused and audited, once, not again on a
+    later unrelated change.
+    """
+    if record.stage is None:
+        return []
+    stage = str(record.stage)
+    settings = await settings_of(session, wtype, record, stage)
+    if settings is None or record.status != settings.raised_by:
+        return []
+    rows = await _rows(session, record, stage)
+    waiting = [r for r in rows if r.state == rules.ApprovalState.PENDING]
+    if waiting and newly_named:
+        await _refuse_self_named(
+            session, record, settings, index=waiting[0].stage - 1, people=newly_named,
+            source=source,
+        )  # fmt: skip
+    admins = [r for r in waiting if r.origin == rules.ApproverOrigin.ADMINISTRATORS.value]
+    if not admins:
+        return []  # only a level that found nobody (or not everyone) gains people later
+    level_no = admins[0].stage  # the engine's levels count from 1
+    opened = min(r.created_at for r in waiting if r.stage == level_no)
+    this_round = [r for r in rows if r.stage == level_no and r.created_at >= opened]
+    plan = await plan_level(session, record, settings, index=level_no - 1)
+    have = {r.approver_id for r in this_round}
+    added = [
+        _row(
+            record,
+            stage=stage,
+            index=level_no - 1,
+            level=plan.level,
+            approver=person,
+            origin=rules.ApproverOrigin.NAMED,
+            reason=None,
+            board=plan.board_of.get(person),
+        )
+        for person in plan.named
+        if person not in have
+    ]
+    for row in added:
+        row.self_approval = settings.self_approval
+        session.add(row)
+    await session.flush()
+    for row in added:
+        await approval_event(session, record, row, "opened")
+        await _audit(session, record, row, f"{record.type}.approver_joined", source)
+    if plan.reason is None:
+        # Only a pending fallback row (the coordinator): one an administrator already decided
+        # stands and counts, and `admins` holds pending rows only.
+        fallback = [r for r in admins if r.stage == level_no]
+        await _close(session, record, fallback)
+        for row in fallback:
+            await _audit(
+                session, record, row, f"{record.type}.approval_fallback_not_needed", source
+            )
+        # Nobody new, but the gap is filled by people already on it (one who approved now also
+        # holds the role): the level may be complete with no further decision, so its rule is
+        # applied now, as a decision would, never left waiting on the withdrawn row.
+        settled = next(
+            (
+                r
+                for r in this_round
+                if not r.advisory
+                and r.state in {rules.ApprovalState.APPROVED, rules.ApprovalState.REJECTED}
+            ),
+            None,
+        )
+        if not added and settled is not None:
+            await after_decision(session, wtype, record, settled, source="system")
+    return added
+
+
+async def _audit(
+    session: AsyncSession, record: WorkItem, row: WorkItemApproval, action: str, source: str
+) -> None:
+    """One joiner or withdrawn fallback, audited where it happens.
+
+    Every path that changes a role or the owner is covered: a route, take, a move that takes
+    the record, a bulk job (lane B's review of #876).
+    """
+    await record_audit(
+        session,
+        action_code=action,
+        facts=session.info.get(REQUEST_FACTS, WORKER),
+        object_type=record.type,
+        object_id=record.id,
+        details={
+            "approval_id": str(row.id),
+            "approver_id": str(row.approver_id) if row.approver_id else None,
+            "stage": row.record_stage,
+            "level": row.stage,
+            "source": source,
+        },
+    )
+
+
+async def _refuse_self_named(  # noqa: PLR0913 - the refusal and its context, explicit
+    session: AsyncSession,
+    record: WorkItem,
+    settings: rules.StageApprovals,
+    *,
+    index: int,
+    people: Collection[uuid.UUID] | None,
+    source: str,
+) -> None:
+    """Refuse and audit each holder who named themselves (D-216, Haider's item 87).
+
+    Not only left out: audited too. `people` limits it to this save's new holders (None:
+    everyone, as a level opens).
+    """
+    level = settings.levels[index]
+    refused = await self_named(session, record, level.roles)
+    if people is not None:
+        refused &= set(people)
+    for person in sorted(refused, key=str):
+        await record_audit(
+            session,
+            action_code=f"{record.type}.approver_refused_self_named",
+            facts=session.info.get(REQUEST_FACTS, WORKER),
+            object_type=record.type,
+            object_id=record.id,
+            details={
+                "approver_id": str(person),
+                "roles": sorted(level.roles),
+                "stage": str(record.stage),
+                "level": index + 1,
+                "source": source,
+            },
+        )
 
 
 async def _move_on_without_approvers(

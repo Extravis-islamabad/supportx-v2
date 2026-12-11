@@ -34,7 +34,6 @@ import {
   type StageChanges,
   type StageSchedule,
 } from '@supportx/api-client';
-import { useListFormat } from '@supportx/labels';
 import {
   DateTimeField,
   EmptyText,
@@ -391,12 +390,73 @@ function RolePicker({
   );
 }
 
+/**
+ * A role held by several (change manager, implementer, reviewer): its people picked here,
+ * its groups kept as they are. Only shown as text before, so nobody could name a change
+ * manager to approve the plan (QA P5-05).
+ */
+function RoleHoldersPicker({
+  id,
+  role,
+  label,
+  version,
+  users,
+  groups,
+  people,
+}: {
+  id: string;
+  role: string;
+  label: string;
+  version: number;
+  users: string[];
+  groups: string[];
+  people: Record<string, string>;
+}) {
+  const t = useLabel();
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const candidates = useStagedRoleCandidates('changes', role, search, open);
+  const setRole = useSetStagedRole('changes');
+  const problem = useFormProblem();
+  // The holders by name even before the candidates load, so a tag never shows an ID.
+  const options = new Map(users.map((u) => [u, people[u] ?? t('staged.roles.someone')]));
+  for (const p of candidates.data ?? []) options.set(p.id, p.name);
+  return (
+    <Space direction="vertical">
+      <Select
+        mode="multiple"
+        showSearch
+        filterOption={false}
+        style={{ minWidth: 260 }}
+        aria-label={label}
+        value={users}
+        placeholder={t('staged.roles.nobody')}
+        onOpenChange={setOpen}
+        onSearch={setSearch}
+        loading={candidates.isFetching}
+        data-testid={`role-${role}`}
+        options={[...options].map(([value, name]) => ({ value, label: name }))}
+        onChange={(next: string[]) => {
+          setRole.mutate(
+            { id, role, version, userIds: next, groupIds: groups },
+            {
+              onError: (error) => {
+                problem.show(error);
+              },
+            },
+          );
+        }}
+      />
+      <FormProblem problem={problem} />
+    </Space>
+  );
+}
+
 /** The change's roles (REQ-CHG-034): each role and its holders; pickers offer only the eligible. */
 export function RolesPart({ id }: { id: string }) {
   const t = useLabel();
   const { locale } = useAppearance();
   const roles = useStagedRoles('changes', id);
-  const list = useListFormat();
   const view = roles.data;
   if (view === undefined) return null;
   return (
@@ -435,14 +495,15 @@ export function RolesPart({ id }: { id: string }) {
                 current={r.user_ids[0]}
               />
             ) : (
-              <Typography.Text>
-                {r.user_ids.length > 0
-                  ? list(
-                      r.user_ids.map((u) => view.people[u] ?? ''),
-                      'conjunction',
-                    )
-                  : t('staged.roles.nobody')}
-              </Typography.Text>
+              <RoleHoldersPicker
+                id={id}
+                role={r.code}
+                label={name}
+                version={view.version}
+                users={r.user_ids}
+                groups={r.group_ids}
+                people={view.people}
+              />
             )}
           </List.Item>
         );

@@ -263,16 +263,39 @@ WP-013's public half comes in two parts; nothing outside the licensing module ch
    Contract (`service/ports.py`, `LicenceVerifier.verify(raw) -> bytes`): the fields the
    signature covers, as JSON, or `LicenceRejectedError(reason=...)`; the provider parses only
    what this returns, never the raw file.
-2. **Fingerprint, installation binding and clock (S2b, migration 0238).** Replace
-   `NoInstallationCheck()` with the core's check. Contract
-   (`InstallationCheck.degraded_since(document, now)`): `None` while enough hardware components
-   match, otherwise when the check first failed; the domain runs the grace period from there.
-   The clock check's `activated` input comes from the audit chain's licence-import entry, which
-   deleting a stored seal does not erase.
-3. **Re-check every 15 minutes (§13.5, S2b).** A schedule calls `LicenceFileProvider.reload()` and
-   records `licensing.entitlement.changed` (`source="licence"`) when the result changed.
-4. **Licence import.** The activation flow (§13.2) writes the new file, then reloads and records
-   the same event.
+2. **The installation binding (S2b; 0238, 0242; D-213).** API processes never read the
+   installation key, so they never decide the binding: the **licence worker**
+   (`workers/licence_check.py`, its own ServiceAccount, the only reader of the key Secret)
+   does, once at start and every 15 minutes (`service/licence_check.py`), one runner at a time
+   (a transaction-level advisory lock):
+   - the stored licence (`licence_state.document`; it wins over the mounted file, which stays
+     the bootstrap and break-glass copy), verified by the core, and **anti-rollback first**: its
+     stamp, built from the verified payload only, against the seal Secret's (an older one is
+     `licence_rolled_back`, whoever wrote it);
+   - the core's verdict (the clock seals, the `k8s-v1` fingerprint, the binding), then the
+     keystore rules (the seal gone after activation, or a key that is not the recorded one:
+     read-only at once; an unread one: an alert only);
+   - transitions only, against the STORED last decision (a restart never announces twice), to
+     the platform audit chain; the decision to `licence_state`; **then** the seal (a crash
+     between leaves the seal older, which is harmless; never newer, which would read as a
+     rollback); then `licensing.entitlement.changed` in each tenant's outbox.
+   Each API process reads the stored decision at most every 30 s (`infra/stored_binding.py`,
+   `domain/stored_decision.py`): read-only with the worker's codes (`licence_binding`), or a
+   grace clock; a missing row after activation is read-only (`licence_state_missing`), a decision
+   older than 45 minutes (the worker stopped) is `licence_unverified` with grace from when it was
+   decided, and a failed read keeps the last known state (a cold start: grace, never active).
+   The licence's own end date still comes from the verified licence on every request (D-212).
+3. **Licence import (§13.2).** `python -m workers.licence_check --import FILE`, in the licence
+   worker's pod; refused when older than the seal's or the database's accepted licence (a
+   same-day one needs its signed `supersedes`); audited (`licensing.licence_imported`), then one
+   check. Works while read-only (D-212). The upload screen follows D-217 (home-organisation
+   admins, a recent sign-in, audited, on the Security overview).
+
+**Threat notes (lane C, 12-11).** A database superuser can `UPDATE licence_state SET last_state =
+'active'`: the licence worker rewrites the decision within 15 minutes, and the seal Secret outside
+the database (the accepted stamp, the last-seen seal, the chain head) stays the anchor a database
+edit cannot move. Deleting the row is read-only (`licence_state_missing`), never a fall-back to
+the file. Stopping the worker ends in read-only after the grace period, never in "active forever".
 
 **Upgrades (§13.5).** `app.modules.licensing.upgrade_check` runs as a Helm pre-upgrade hook in the
 new image and stops a release dated after `maintenance_until`; see docs/deployment.md,

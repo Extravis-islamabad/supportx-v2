@@ -794,6 +794,101 @@ Building and signing release bundles, and the `init`, `up` and `upgrade` steps, 
 next WP-014c slices. cosign 3.0 or later is needed (`make installer-test` runs the checks
 locally).
 
+## Offline bundle: what it carries (WP-014c S3)
+
+An offline install needs no network at all. Besides our three signed images, the chart and the
+installer, each architecture's bundle carries:
+
+| Folder | What | Pinned by |
+|---|---|---|
+| `images/third-party/oci` | Every third-party image the chart renders, single-node and HA, backups on and off, and the prerequisites' images. Each is copied by the **index** digest the chart pins: the index blob is kept, with only this architecture's image (the other's layers are left out). | `deploy/release/third-party.lock.json` |
+| `images/third-party/index.json` | `[{ref, digest, platform_digest}]`: the original name each image is imported under, so the chart's digests resolve with no mirror | the same lock |
+| `charts/prereqs/` | CloudNativePG 0.29.1, cert-manager v1.21.3 and the Barman Cloud plugin 0.8.1, with `index.json`: the order, namespace, release, digest-pinning values and the Deployments to wait for | SHA-256 per chart |
+| `k3s/` | k3s v1.36.5+k3s1: the binary, its air-gap images tarball and `install.sh` | SHA-256 per file and architecture |
+
+**Integrity:**
+- The release run refuses a prerequisite chart or k3s file whose SHA-256 differs from the lock,
+  or a chart that renders an image or a Deployment the lock doesn't name.
+- `chart-lint` fails when the chart renders a third-party image that isn't in the lock by its
+  digest.
+- The signed manifest then covers every file, as for the rest of the bundle.
+
+**Size (measured 2026-12-09, amd64):**
+- third-party images 1.7 GB;
+- k3s 273 MB;
+- together about 2.0 GB as a gzipped tar. Image layers are already compressed, so gzip gains
+  little.
+
+Our three images add their own compressed size, which the release run reports. A
+200 GB disk has ample room for the bundle, the unpacked images and the data.
+
+**Proved without the internet:** CI's `airgap` job (`cluster.yml`; nightly, manual or full-ci)
+stages the same contents, then drops root's and every pod's outbound traffic before k3s starts.
+It installs k3s, the prerequisites and the single-node chart from those files only, and starts
+every third-party image from its pinned digest with pulling forbidden. A pod's
+`https://example.com` must fail.
+
+**Notices:** `THIRD-PARTY-NOTICES` at the bundle's root carries the DB-IP Lite attribution (CC BY 4.0), the bundled fonts' Open Font License texts and the NOTICE files of our runtime dependencies (`make notices` regenerates it; a test fails when it is out of date). Our own images are labelled `org.opencontainers.image.licenses=LicenseRef-Extravis-Proprietary`.
+
+ClamAV's signature databases are not in the bundle; see below.
+
+## ClamAV signatures offline: you fetch them, the installer checks them (WP-014c S3)
+
+ClamAV's signature databases (`main`, `daily`, `bytecode`) are published by Cisco Talos, and their
+terms don't clearly allow us to redistribute them, so **the offline bundle doesn't carry them**.
+You fetch them yourself with ClamAV's official tooling on a machine that has internet access,
+then carry the folder in like any other installer file.
+
+**On a connected PC** (Docker installed; ClamAV's own image and its `freshclam`, nothing else):
+
+```sh
+deploy/scripts/clamav-signatures.sh fetch ./clamav-signatures
+```
+
+This runs the same ClamAV image the release uses, with `freshclam` against the official database
+mirror. It writes `main.cvd`, `daily.cvd` (or `.cld`) and `bytecode.cvd`. Don't copy database
+files from third-party mirrors or by hand: only freshclam (or Cisco's `cvdupdate` for a private
+mirror) fetches them as ClamAV intends. The public mirrors rate-limit by address, so fetch once
+and share the folder rather than fetching from every machine.
+
+**On the SupportX server**, with the release running:
+
+```sh
+supportx-install signatures --dir /media/clamav-signatures [--namespace supportx]
+```
+
+- **How they're checked:** each file is checked with ClamAV's own signature check (`sigtool
+  --info` must report "Verification OK."). It runs in the ClamAV pod's image, so the host needs
+  no ClamAV.
+- **Why the signature is the integrity check:** files you fetched have no checksum of ours to
+  pin, so ClamAV's signature is the only check. A file that isn't signed by Cisco Talos, or was
+  altered, is refused.
+- **Where they go:** a running ClamAV pod is needed (Ready or not), and its image's `tar` (which
+  `kubectl cp` uses). The files go to the signatures volume (`/var/lib/clamav`, the
+  StatefulSet's PVC), so they survive a restart.
+- **The first install:** an offline site has no signatures until you load them, so ClamAV starts
+  and **waits** (not Ready, its log says to run this command) instead of failing. Install in two
+  steps: `helm upgrade --install … --set clamav.replicas=0 --wait` (everything else, with its
+  post-install steps once the database and Keycloak are up), then
+  `kubectl -n supportx scale statefulset/supportx-clamav --replicas=1` (ClamAV's pod, waiting;
+  `2` with the HA values). Not a second `helm upgrade`: every upgrade restarts the API pods for
+  that revision's migrations. Later upgrades use the chart's own replica count as usual. Then
+  load the signatures; clamd starts on them by itself, and the installer says so. Until then
+  uploads wait as "scanning", and the admin files page says the scanner does not answer.
+- **All or nothing:** every file is checked before any is put in place, so one refused file
+  loads none. If moving them in fails halfway, the previous files are put back, so clamd never
+  runs on a mix.
+- **`.cvd`, not `.cld`:** freshclam keeps a database it has patched as `.cld`, which may carry no Cisco Talos signature for `sigtool` to check, and is then refused. Fetch with `deploy/scripts/clamav-signatures.sh fetch` into an empty folder, which writes signed `.cvd` files.
+- **What you see:** `main` and `daily` are required, `bytecode` is optional. The command prints
+  each loaded database's version and build time, then asks clamd to reload (`clamdscan
+  --reload`) and says whether it did. If not, clamd's own SelfCheck picks them up within 10
+  minutes.
+
+**Refresh at least weekly.** An offline installation gets new signatures only this way, or from a
+private mirror if you run one (`clamav.privateMirror`). The readiness check warns once the
+signatures are over 48 hours old, and the "signatures older than 7 days" alert fires after a
+week; both clear after a successful load.
+
 ## Release pipeline: building and signing (WP-014c S2, D-038)
 
 `.github/workflows/release.yml` builds the on-prem images, signs them and makes one offline

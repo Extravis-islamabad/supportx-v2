@@ -1484,6 +1484,11 @@ export const en = {
   'roles.copy': 'Copy',
   'roles.copy_customise': 'Copy and customise',
   'roles.copy_name': 'Copy of {{name}}',
+  'roles.copy_narrowed_conditional': '{{scope}} (with a condition)',
+  'roles.copy_narrowed_item': '{{permission}}: kept “{{kept}}”, not “{{dropped}}”.',
+  'roles.copy_narrowed_one': 'One permission had two reaches; a custom role keeps one.',
+  'roles.copy_narrowed_other':
+    '{{count}} permissions had two reaches; a custom role keeps one each.',
   'roles.default_scope': 'Reaches: {{scope}}',
   'roles.delete': 'Delete role',
   'roles.delete_confirm': 'Nobody has this role. It will be deleted.',

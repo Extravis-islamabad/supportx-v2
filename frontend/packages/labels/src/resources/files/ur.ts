@@ -25,7 +25,8 @@ export const ur: LabelResource = {
   'file_warning.files_not_scanned': 'کچھ فائلیں بغیر اسکین کے محفوظ کی گئیں۔',
   'file_warning.files_scan_failed': 'کچھ فائلوں کی جانچ نہیں ہو سکی۔',
   'file_warning.scanner_not_installed': 'کوئی میلویئر اسکینر انسٹال نہیں: فائلیں جانچی نہیں جاتیں۔',
-  'file_warning.scanner_unreachable': 'میلویئر اسکینر جواب نہیں دے رہا: نئی فائلیں انتظار میں ہیں۔',
+  'file_warning.scanner_unreachable':
+    'میلویئر اسکینر جواب نہیں دے رہا: نئی فائلیں انتظار میں ہیں۔ نئی تنصیب پر غالباً وائرس سگنیچرز ابھی لوڈ نہیں ہوئے: supportx-install signatures چلائیں۔',
   'file_warning.signatures_stale': 'میلویئر سگنیچرز 7 دن سے پرانے ہیں۔',
   'files.admin.blocked': 'ممنوعہ فائل اقسام',
   'files.admin.blocked_hint':

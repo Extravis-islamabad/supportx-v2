@@ -6,6 +6,8 @@ export const ar: LabelResource = {
   'edition.essentials': 'الأساسية',
   'edition.professional': 'الاحترافية',
   'entitlement_reason.expired': 'انتهت صلاحية الترخيص أو الاشتراك.',
+  'entitlement_reason.licence_binding':
+    'تعذر تأكيد ارتباط الترخيص بهذا التثبيت، لذا أصبح SupportX للقراءة فقط. تواصل مع Extravis لإعادة إصدار الترخيص.',
   'entitlement_reason.licence_mismatch': 'الترخيص لا يطابق هذا التثبيت.',
   'entitlement_reason.licence_refused':
     'تعذّر التحقق من الترخيص، لذلك يعمل SupportX للقراءة فقط. استورد ترخيصًا صالحًا.',

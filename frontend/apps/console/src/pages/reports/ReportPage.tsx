@@ -89,6 +89,8 @@ import { useLeaveGuard } from '../admin/useLeaveGuard';
 import { AddToDashboardButton } from './addToDashboard';
 import { EmailButton, ScheduleButton } from './schedules';
 import { MatrixTable } from './matrix';
+import { gaugeSeries } from './gauge';
+import { sameDefinition } from './sameDefinition';
 import {
   drillable,
   percentOf,
@@ -253,7 +255,7 @@ function ReportView({ latest }: { latest: Base }) {
     setModel(fromDsl(next.definition.filter) ?? { join: 'and', rows: [] });
     setView(tabular(next.definition.chart) ? 'table' : 'chart');
   };
-  const edited = JSON.stringify(definition) !== JSON.stringify(base.definition);
+  const edited = !sameDefinition(definition, base.definition);
   // REQ-RPT-040 AC2: leaving a report with unsaved changes asks first. The page's own moves
   // (to the copy just saved, back to the list after deleting) go without asking.
   const ownMove = useRef(false);
@@ -1040,7 +1042,10 @@ export function Results({
     categories,
     series:
       chart === 'gauge'
-        ? [{ name: series[0]?.name ?? '', values: [result.totals[0] ?? null] }]
+        ? gaugeSeries(
+            result.totals,
+            measures[0] ? words.measure(result.entity, measures[0].code).name : '',
+          )
         : series,
     categoryColors: second ? undefined : result.rows.map((r) => priorityColour(r.keys[0])),
     format: (value) => words.value({ unit }, value),
@@ -1143,7 +1148,7 @@ function Actions({
   const [name, setName] = useState(t('reports.copy_of', { name: base.name }));
   const [folder, setFolder] = useState<string>('mine');
   const [key] = useState(() => crypto.randomUUID());
-  const changed = JSON.stringify(definition) !== JSON.stringify(base.definition);
+  const changed = !sameDefinition(definition, base.definition);
   // A save someone else beat (409): who, when and what, in the shared dialog (BUG-05).
   const conflict = useConflict();
   const removeConflict = useConflictRetry();

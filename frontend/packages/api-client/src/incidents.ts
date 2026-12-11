@@ -32,6 +32,7 @@ export type WorkItemChannel = components['schemas']['Channel'];
 export type IncidentSla = components['schemas']['WorkItemSlaOut'];
 export type IncidentSlaTarget = components['schemas']['SlaTargetOut'];
 export type IncidentSlaLevelRun = components['schemas']['SlaLevelRunOut'];
+/** The targets a due date can be set on by hand (an update window cannot: REQ-SLA-006). */
 export type SlaTargetKind = 'first_response' | 'resolution';
 
 /** List parameters the UI controls. */

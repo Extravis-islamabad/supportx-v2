@@ -1464,6 +1464,17 @@ export const ar: LabelResource = {
   'roles.copy': 'نسخ',
   'roles.copy_customise': 'نسخ وتخصيص',
   'roles.copy_name': 'نسخة من {{name}}',
+  'roles.copy_narrowed_conditional': '{{scope}} (بشرط)',
+  'roles.copy_narrowed_few':
+    'كان لـ {{count}} صلاحيات نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منها.',
+  'roles.copy_narrowed_item': '{{permission}}: أُبقي «{{kept}}»، وليس «{{dropped}}».',
+  'roles.copy_narrowed_many':
+    'كان لـ {{count}} صلاحيةً نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منها.',
+  'roles.copy_narrowed_one': 'كان لصلاحية واحدة نطاقان؛ يحتفظ الدور المخصص بنطاق واحد.',
+  'roles.copy_narrowed_other':
+    'كان لـ {{count}} صلاحية نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منها.',
+  'roles.copy_narrowed_two': 'كان لصلاحيتين نطاقان؛ يحتفظ الدور المخصص بنطاق واحد لكل منهما.',
+  'roles.copy_narrowed_zero': 'لم يكن لأي صلاحية نطاقان.',
   'roles.default_scope': 'النطاق: {{scope}}',
   'roles.delete': 'حذف الدور',
   'roles.delete_confirm': 'لا أحد لديه هذا الدور. سيتم حذفه.',

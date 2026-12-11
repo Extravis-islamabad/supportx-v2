@@ -248,11 +248,15 @@ spec:
       {{- with $pg.pooler.tcpKeepcnt }}
       tcp_keepcnt: {{ . | quote }}
       {{- end }}
-  {{- if and .Values.ha.enabled (gt (int $pg.pooler.instances) 1) }}
-  # HA (WP-014b): the copies on different nodes, like every other multi-copy component.
   template:
     spec:
-      containers: []
+      # The pinned image (in the offline bundle), never the operator's default from the
+      # internet (airgap run 48428489867).
+      containers:
+        - name: pgbouncer
+          image: {{ include "supportx.thirdPartyImage" (dict "root" . "image" .Values.images.pgbouncer) }}
+      {{- if and .Values.ha.enabled (gt (int $pg.pooler.instances) 1) }}
+      # HA (WP-014b): the copies on different nodes, like every other multi-copy component.
       affinity:
         podAntiAffinity:
           {{- if eq .Values.ha.antiAffinity "hard" }}

@@ -218,11 +218,19 @@ export function ApprovalsPart({ id }: { id: string }) {
  * (segregation of duties, REQ-CHG-039), and whether the approval administrators decide too.
  * Shown in the move dialog; it changes nothing.
  */
-export function ApprovalPreview({ id, stage }: { id: string; stage: string }) {
+export function ApprovalPreview({
+  id,
+  stage,
+  path = 'changes',
+}: {
+  id: string;
+  stage: string;
+  path?: 'changes' | 'releases';
+}) {
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
   const list = useListFormat();
-  const preview = useChangeApprovalPreview(id, stage, true);
+  const preview = useChangeApprovalPreview(id, stage, true, path);
   const p = preview.data;
   if (p === undefined || p === null) return null;
   const people = (ids: string[]) =>

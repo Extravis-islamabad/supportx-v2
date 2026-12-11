@@ -102,6 +102,27 @@
       quantities, approver changes, service catalogue, the work item settings check, and the
       personal-data log setting.
 
+- **`supportx-install up` (lane B, when built; the coordinator, 2026-12-10, #869):** with ClamAV
+  waiting for its first signatures, `up` installs with ClamAV at 0 replicas and
+  `--wait` (post-install hooks find their database), then scales ClamAV up with kubectl, never a
+  second helm upgrade (each one restarts the API for its revision's migrations); it waits for every non-ClamAV rollout, exits non-zero naming any that fails
+  (lane B: the sign-in addresses hook should also retry an unready database, not only Keycloak),
+  and prints the ClamAV next step
+  (`supportx-install signatures --dir …`) as its very last line. The air-gap proof's install step
+  (`deploy/airgap/ci-airgap.sh`) does this today.
+- **A removed role holder keeps their pending approval (lane A slice, migration 0243, after
+  P4-15's 0242; the coordinator, 2026-12-10):** a stage approval row does not record that it came
+  from a role, so taking someone off the role leaves their pending row (a replaced change manager
+  can still approve). The slice records each row's source role and cancels a removed holder's
+  pending role-sourced row on the waiting level, audited, with an event (lane C's #876 review).
+- **POC runbook (lane C, 2026-12-10):** a POC tenant names a change manager and a line manager
+  (or lets the approval administrators decide, with an administrator who is not the requester);
+  since #876 they can be named after the move into approval.
+- **Releases send no approval notice (follow-up, lane A, 2026-12-10, from #876's review):** a
+  release's stage approval opens rows but notifies no approver, first-round or one who joins
+  later (#876: a role's new holder joins a waiting level). Changes notify through
+  `change_notifications._opened`; releases need the same, with en/ar/ur wording and a test.
+
 ### Engineering-practices audit (#444), lane B security items
 
 Branch `fix/security-audit-a` (2026-11-12, docs/progress-log/2026-11-12-security-audit-lane-b.md):
@@ -414,12 +435,22 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
     `min_match` 1 only there; a read and different UID is read-only at once as `cluster_changed`,
     an unread one is `cluster_unverified` with grace), `cluster_fingerprint` binding, and
     `tools/licence-draft` (activation request → unsigned draft; `--grace-days 0` for a POC).
-  - [~] S2b-1, the installation record (migration 0238): the definer-only platform table
+  - [x] S2b-1, the installation record (migration 0238, #870 merged 12-10): the definer-only platform table
     `licence_installation`, two definers (app role EXECUTE only, no tenant input), repository,
     DB tests; ADR-057 "Platform table"; D-213 and D-214.
-  - [ ] S2b-2: the cluster UID reader, the keystore Secrets, the activation CLI.
-  - [ ] S2b-3: the core's `evaluate()` in the provider, the 15-minute re-check, the outbox event
-    and audit, the admin message; read-only still takes a licence; lock at v0.2.0.
+  - [x] S2b-2 (#882 merged 12-11): the cluster UID reader (`infra/cluster.py`, the service account's token read per
+    request), the keystore (`infra/keystore.py`: the key Secret read and the seal Secret patched
+    by API, by name, option A), the activation request (licence-draft's format) and `init` (a
+    re-run resumes safely), the activation CLI `workers.licence_activation init|rebind|request`
+    (JSON on stdout, codes never tracebacks). With it, S2b-3's pure rules: the binding decision
+    (keystore missing / unverified, `key_mismatch`, transitions only), anti-rollback order
+    (`supersedes` on the same day; the seal keeps the stamp). Chart RBAC and Secrets: S2b-4.
+  - [~] S2b-3 (migration 0242, `licence_state`; lane C's conditions 12-11): the licence worker's
+    15-minute check (one runner, anti-rollback against the seal, transitions from the stored
+    decision, the database then the seal, per-tenant events), the API's stored-decision rule
+    (30 s; a deleted row or a stopped worker never reads as active), `binding_reasons`
+    (`licence_binding`), the CLI `import`. Next: the D-217 upload route (its own PR, no
+    migration) and the lock bump to core v0.2.0 with S2b-4.
   - [ ] S2b-4: chart RBAC and Secrets, docs.
 - Earlier scope note (plan r2): installation row and keystore file
   (permissions, backup and restore, loss → re-bind, never lock-out); fingerprint and clock at
@@ -718,6 +749,20 @@ of console and portal. Each WP is sized for one Claude Code session. Status: `[ 
 - **Acceptance:** a bundle built in CI installs on a VM with no network and passes the smoke test;
   a tampered image or bundle is refused.
 - **Depends on:** WP-014b, WP-013; repo private (D-015) before any image is pushed
+
+- [~] **S3, the air-gapped bundle (lane A, 2026-12-09; lane B reviews, rule 8).** On-prem POC:
+  one server, fully offline, AI off.
+  - S3a (local, branch `feat/wp-014c-s3a-airgap-lists`): `deploy/release/third-party.lock.json`
+    pins k3s v1.36.5+k3s1 (binary, air-gap images, install.sh per architecture), the
+    prerequisite charts (CloudNativePG 0.29.1, cert-manager v1.21.3, plugin-barman-cloud 0.8.1;
+    the POC always has backups) and every third-party image by index digest.
+    `deploy/release/third_party_images.py` checks the rendered chart against it (in chart-lint),
+    the pulled prerequisite charts, and the k3s files. `values.yaml` pins the seven tag-only
+    images by digest.
+  - Next: S3b (release.yml staging) and S3c (egress-blocked install job, docs).
+  - ClamAV signatures are not bundled: redistribution isn't clearly allowed (item 80). The
+    installer imports CVDs the customer supplies, checked by ClamAV's own signature.
+  - Log: progress-log/2026-12-09-wp-014c-s3a-airgap-lists-lane-a.md.
 
 ### [ ] WP-014d — Deployment part 4: SaaS cell (planned, D-038; with WP-017)
 - **Goal:** One region cell (§14.1) from the same chart.
@@ -3676,6 +3721,19 @@ Trimmed for R1 (coordinator, 2026-12-04). Migrations 0229 (S1), 0230 (S2), 0231 
     from the same live data, mirrored in RTL, axe clean (e2e `lifecycle-map.spec.ts`).
   - Post-R1 (coordinator, 2026-12-08): editing moves on the diagram; the table stays the place
     to edit, and the keyboard and screen-reader path.
+- [~] **REQ-SLA-006 update cadence (lane A, 2026-12-09; migration 0241; reviews: lane C console,
+  lane B migration):** a public update at least every so often, per priority.
+  - Each window is a round of the record's `update` clock. A staff member's public reply or public
+    note meets the window and opens the next; a private note, an automated note or the
+    requester's reply never does.
+  - A missed window is an update breach, and its levels run. Breaches are counted apart from
+    resolution breaches (`update_breached`, `update_sla_state`, `update_due_at` and
+    `last_public_update_at` on the record).
+  - It pauses with the record's SLA clock and stops on resolve, close or cancel. A reopen opens a
+    fresh window.
+  - The first window opens when the SLA applies, at the record's creation (D-222, Haider's
+    item 78).
+  - Log: progress-log/2026-12-09-sla-006-update-cadence-lane-a.md.
 - [~] **REQ-RUL-026 S1, configuration history and restore (#863; 2026-12-09; no migration).**
   - Kinds: business rules, triggers, routing rules, notification rules and SLA policies.
   - What it does: versions, a version against today in words, and restore (If-Match, a

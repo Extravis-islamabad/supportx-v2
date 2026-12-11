@@ -13,10 +13,12 @@ gets none of the API's other secrets, so this process checks only what it needs.
 
 import asyncio
 import os
+import socket
 import sys
 import time
 from typing import Self
 
+import asyncpg
 from pydantic import model_validator
 
 from app.core.config import Settings
@@ -29,6 +31,17 @@ KEY_FILE_ENV = "SUPPORTX_SIGN_IN_ADDRESSES_KEY_FILE"
 OK_OUTCOMES = frozenset({"unchanged", "applied"})
 DEPLOY_WAIT_SECONDS = 480.0  # inside the hook Job's 600 s deadline
 DEPLOY_RETRY_SECONDS = 15.0
+# A database not up yet (an install without `helm --wait`, or a slow start; lane A, #869 run
+# 48463691779): the deploy run waits for it as it waits for Keycloak, within the same deadline.
+# Only a connection that was never made (lane C's review of #884): a wrong password, a missing key
+# file or a failing query is never waited on; it fails at once.
+NOT_CONNECTED = (
+    ConnectionError,  # refused, reset, aborted
+    socket.gaierror,  # the database's name does not resolve yet
+    TimeoutError,
+    asyncpg.CannotConnectNowError,  # PostgreSQL still starting
+    asyncpg.TooManyConnectionsError,
+)
 
 
 class AddressJobSettings(Settings):
@@ -45,6 +58,23 @@ class AddressJobSettings(Settings):
         return self
 
 
+def not_connected(error: BaseException) -> bool:
+    """Whether the error, or what it wraps (`orig`, a cause), is a connection never made.
+
+    A re-run after a drop mid-run is safe: the job reads Keycloak and the database afresh and
+    writes only what differs, so running it again changes nothing that was already right.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(current, NOT_CONNECTED):
+            return True
+        wrapped = getattr(current, "orig", None)
+        current = wrapped if isinstance(wrapped, BaseException) else current.__cause__
+    return False
+
+
 async def main(mode: str) -> int:
     """One run; the exit status."""
     settings = AddressJobSettings.load(service_name="supportx-sign-in-addresses")
@@ -56,9 +86,16 @@ async def main(mode: str) -> int:
     deadline = time.monotonic() + DEPLOY_WAIT_SECONDS
     try:
         while True:
-            result = await run_sign_in_address_job(
-                database, settings, os.environ.get(KEY_FILE_ENV), mode=mode
-            )
+            try:
+                result = await run_sign_in_address_job(
+                    database, settings, os.environ.get(KEY_FILE_ENV), mode=mode
+                )
+            except Exception as error:
+                if mode != "deploy" or time.monotonic() >= deadline or not not_connected(error):
+                    raise  # cron, a deploy past its wait, and every other error fail loudly
+                log.warning("sign_in_addresses_database_not_ready", error=type(error).__name__)
+                await asyncio.sleep(DEPLOY_RETRY_SECONDS)
+                continue
             not_set_up = result.details.get("reason") == "not_configured"  # REASON_NOT_CONFIGURED
             if mode == "deploy" and not_set_up:
                 # An install without the secret yet: never block the upgrade; every waiting
