@@ -246,11 +246,15 @@ def first_tenant(args: argparse.Namespace, run: st.Run) -> st.Answer:  # noqa: C
         # The install state and k3s's kubeconfig are root's (0600): without root the recorded
         # licence mode is unreadable (lane A's trial 11) and kubectl can't reach the cluster.
         return answer.refuse("root", "run as root (sudo), as init and up")
-    state = st.read_state() or {}
-    if state.get("licence_mode") == "subscription":
+    state = st.read_state()
+    mode = (state or {}).get("licence_mode")
+    if mode == "subscription":
         # Recorded by `up` only after its rehearsal gate (the signed bundle's version): the CI
         # rehearsal's tenant gets a plan; the worker refuses it on anything but a dev build.
         module.append("--rehearsal-plan")
+        answer.add("rehearsal plan", True, f"requested (licence mode recorded by up, {st.STATE})")
+    elif state is None:
+        answer.add("install state", True, f"none at {st.STATE}: a licence must be imported")
     # The address goes on stdin: a command line shows in `ps` and in the API server's audit log.
     code, out = _run_pod(run, module, stdin=email.encode())
     found = _answer_line(out)
