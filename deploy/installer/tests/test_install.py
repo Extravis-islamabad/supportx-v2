@@ -304,7 +304,11 @@ def tenant_args(**changes: Any) -> argparse.Namespace:  # noqa: ANN401 - a flag'
     return argparse.Namespace(**values)
 
 
-INDEXES = {"spec": {"template": {"spec": {
+INDEXES = {"spec": {"template": {
+  "metadata": {"labels": {"app.kubernetes.io/name": "supportx",
+                          "app.kubernetes.io/instance": "supportx",
+                          "app.kubernetes.io/component": "indexes"}},
+  "spec": {
     "serviceAccountName": "supportx-workload",
     "securityContext": {"runAsNonRoot": True, "runAsUser": 10001},
     "volumes": [{"name": "tmp", "emptyDir": {}}],
@@ -356,6 +360,10 @@ def test_first_tenant_runs_in_its_own_attached_pod_never_the_workers(
     assert "livenessProbe" not in container
     assert pod["restartPolicy"] == "Never"
     assert pod["automountServiceAccountToken"] is False
+    # Admitted by the database's policy (name + instance); never adopted by the worker's RS.
+    labels = overrides["metadata"]["labels"]
+    assert labels["app.kubernetes.io/name"] == labels["app.kubernetes.io/instance"] == "supportx"
+    assert labels["app.kubernetes.io/component"] == "first-tenant"
     # The address on stdin only; the password shown once.
     assert all("it.admin@bank.example" not in " ".join(c) for c in run.commands)
     assert b"it.admin@bank.example" in run.stdin

@@ -81,7 +81,11 @@ def tenant_pod_overrides(deploy: dict[str, Any], module: list[str]) -> dict[str,
     }
     pod_spec.update(restartPolicy="Never", automountServiceAccountToken=False,
                     containers=[container])  # fmt: skip
-    return {"apiVersion": "v1", "spec": pod_spec}
+    # The release's labels, so its NetworkPolicies admit it (the database's: name + instance);
+    # its own component, so the index worker's ReplicaSet never adopts it.
+    labels = dict(deploy["spec"]["template"].get("metadata", {}).get("labels", {}))
+    labels["app.kubernetes.io/component"] = "first-tenant"
+    return {"apiVersion": "v1", "metadata": {"labels": labels}, "spec": pod_spec}
 
 
 def _run_pod(run: st.Run, module: list[str], stdin: bytes) -> tuple[int, str]:
