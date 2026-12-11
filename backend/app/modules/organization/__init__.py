@@ -111,7 +111,11 @@ from app.modules.organization.service.structure import (
     unregister_site_people_counter,
 )
 from app.modules.organization.service.structure import seed_tenant_defaults as _seed_defaults
-from app.modules.organization.service.tenants import get_current_tenant, record_tenant_provisioned
+from app.modules.organization.service.tenants import (
+    ensure_tenant,
+    get_current_tenant,
+    record_tenant_provisioned,
+)
 from app.modules.organization.service.units import (
     SYSTEM_PATH,
     Memberships,
@@ -219,6 +223,7 @@ __all__ = [
     "department_site",
     "domain_host",
     "email_branding",
+    "ensure_tenant",
     "erase_person_units",
     "existing_departments",
     "existing_unit_ids",

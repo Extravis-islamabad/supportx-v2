@@ -1,5 +1,8 @@
 """Tenant use cases."""
 
+import uuid
+
+import asyncpg
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,6 +13,7 @@ from app.modules.organization.domain.tenant import TenantStatus, TenantView
 from app.modules.organization.events import TenantProvisioned
 from app.modules.organization.infra.models import Tenant
 from app.shared.events import record_event
+from app.shared.ids import new_id
 
 
 async def get_current_tenant(session: AsyncSession) -> TenantView:
@@ -41,3 +45,37 @@ async def record_tenant_provisioned(session: AsyncSession) -> None:
         aggregate_id=context.tenant_id,
         aggregate_version=1,
     )
+
+
+async def ensure_tenant(migrator_url: str, name: str, slug: str) -> tuple[uuid.UUID, bool]:
+    """The tenant with `slug`, created now if absent: (its ID, whether it was created).
+
+    For the installer's first tenant (`workers.first_tenant`; POC, the coordinator's rules): run
+    as supportx_migrator, the only role allowed to create tenants (as tooling/seed_dev.py). A
+    tenant that exists is never changed, its name included: a re-run with the same slug is a
+    no-op. Starts with its IT desk (WP-021, D-061), as every tenant does.
+    """
+    conn = await asyncpg.connect(migrator_url)
+    try:
+        async with conn.transaction():
+            found = await conn.fetchval("SELECT id FROM tenants WHERE slug = $1", slug)
+            if found is not None:
+                return found, False
+            tenant_id = new_id()
+            await conn.execute(
+                "INSERT INTO tenants (id, name, slug, status) VALUES ($1, $2, $3, 'active')",
+                tenant_id,
+                name,
+                slug,
+            )
+            # Business tables force RLS: the desk row needs app.tenant_id set (see 0023).
+            await conn.execute("SELECT set_config('app.tenant_id', $1, true)", str(tenant_id))
+            await conn.execute(
+                "INSERT INTO desks (id, tenant_id, code, labels, is_default)"
+                " VALUES (gen_random_uuid(), $1, 'it', '{\"en\": \"IT\"}'::jsonb, true)"
+                " ON CONFLICT DO NOTHING",
+                tenant_id,
+            )
+            return tenant_id, True
+    finally:
+        await conn.close()

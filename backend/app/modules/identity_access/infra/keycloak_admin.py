@@ -521,6 +521,33 @@ class KeycloakAdmin:
                 return Organization(item["id"], item["alias"], item["name"], domains, item)
         return None
 
+    async def create_organization(
+        self, *, name: str, slug: str, tenant_id: str, domain: str
+    ) -> Organization:
+        """A tenant's organization (the installer's first tenant): alias `slug`, its `tenant_id`.
+
+        An organization already there with both is returned as it is (a re-run). The domain is
+        unverified: it only names where the admin's address belongs, never routes sign-in.
+        """
+        found = await self.organization(slug, tenant_id)
+        if found is not None:
+            return found
+        await self._call(
+            "POST",
+            "/organizations",
+            json={
+                "name": name,
+                "alias": slug,
+                "enabled": True,
+                "attributes": {"tenant_id": [tenant_id]},
+                "domains": [{"name": domain, "verified": False}],
+            },
+        )
+        made = await self.organization(slug, tenant_id)
+        if made is None:  # Keycloak said created and then can't find it: say so, never guess
+            raise IdentityAdminNotApplied(["organization"])
+        return made
+
     async def set_organization_domains(
         self, organization: Organization, domains: list[dict[str, Any]]
     ) -> None:

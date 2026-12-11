@@ -1,0 +1,125 @@
+"""The installer's first tenant and admin (`workers.first_tenant`; POC, the coordinator's rules).
+
+Against a throwaway database of its own (it creates a tenant) and Keycloak in memory:
+- a first run makes the tenant (once), its organization (alias, tenant_id, the confirmed domain),
+  a technician holding tenant_admin, an account in the organization with a TEMPORARY password and
+  UPDATE_PASSWORD, and the audit entries; the password comes back once;
+- a re-run changes nothing and returns no password; `reset` makes a new one, audited;
+- the audit details hold no address and nothing logs the address or the password.
+"""
+
+import asyncio
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+import asyncpg
+import pytest
+import structlog
+
+from app.core.database import Database, create_engine
+from app.core.tenancy import TenantContext
+from app.modules.identity_access import FirstAdmin, bootstrap_first_admin
+from app.modules.identity_access.infra.keycloak_admin import Organization
+from app.modules.licensing import Edition, SubscriptionPlan, apply_subscription
+from app.modules.organization import ensure_tenant, record_tenant_provisioned
+from tests.db.test_identity_api import FakeAdmin
+from tooling import db_testing
+
+pytestmark = pytest.mark.db
+
+EMAIL = "it.admin@bank.example"
+PLAN = SubscriptionPlan(edition=Edition.ENTERPRISE, starts_at=datetime(2026, 1, 1, tzinfo=UTC))
+
+
+@dataclass
+class Keycloak(FakeAdmin):
+    """FakeAdmin plus the installer's one call."""
+
+    async def create_organization(
+        self, *, name: str, slug: str, tenant_id: str, domain: str
+    ) -> Organization:
+        found = await self.organization(slug, tenant_id)
+        if found is not None:
+            return found
+        made = Organization(
+            f"org-{slug}", slug, name, (domain,), {"attributes": {"tenant_id": [tenant_id]}}
+        )
+        self.orgs[tenant_id] = made
+        return made
+
+
+async def _run(
+    url: str, migrator: str, admin: Keycloak, *, reset: bool = False
+) -> tuple[uuid.UUID, bool, FirstAdmin]:
+    tenant_id, created = await ensure_tenant(migrator, "Bank", "bank")
+    database = Database(
+        create_engine(url, application_name="first-tenant-test", use_null_pool=True)
+    )
+    try:
+        async with database.tenant_session(TenantContext(tenant_id)) as session:
+            if created:
+                await apply_subscription(session, PLAN, only_if_absent=True)  # the licence's part
+                await record_tenant_provisioned(session)
+            done = await bootstrap_first_admin(
+                session, admin, email=EMAIL, domain="bank.example", tenant_created=created,
+                reset=reset,
+            )  # fmt: skip
+    finally:
+        await database.dispose()
+    return tenant_id, created, done
+
+
+async def _audit(migrator: str, tenant_id: uuid.UUID) -> list[tuple[str, str]]:
+    conn = await asyncpg.connect(migrator)
+    try:
+        await conn.execute("SELECT set_config('app.tenant_id', $1, false)", str(tenant_id))
+        rows = await conn.fetch(
+            "SELECT action, details::text FROM audit_entries WHERE tenant_id = $1"
+            " AND action IN ('user.created', 'user.role_assigned', 'user.password_reset_forced')"
+            " ORDER BY occurred_at",
+            tenant_id,
+        )
+    finally:
+        await conn.close()
+    return [(r["action"], r["details"]) for r in rows]
+
+
+def test_first_run_rerun_and_reset(db_config: db_testing.DbTestConfig) -> None:
+    database = db_testing.create(db_config)
+    admin = Keycloak()
+    try:
+        with structlog.testing.capture_logs() as logs:
+            tenant_id, created, first = asyncio.run(
+                _run(database.app_url, database.migrator_url, admin)
+            )
+            _, created_again, second = asyncio.run(
+                _run(database.app_url, database.migrator_url, admin)
+            )
+            _, _, reset = asyncio.run(
+                _run(database.app_url, database.migrator_url, admin, reset=True)
+            )
+        audit = asyncio.run(_audit(database.migrator_url, tenant_id))
+    finally:
+        db_testing.destroy(db_config, database)
+    assert (created, created_again) == (True, False)
+    assert (first.organization, first.admin) == ("created", "created")
+    assert first.password is not None
+    assert len(first.password) == 20
+    (account,) = admin.accounts.values()
+    assert account.email == EMAIL
+    assert account.id in admin.temporary_passwords
+    assert admin.required[account.id] == ["UPDATE_PASSWORD"]
+    assert admin.members["org-bank"] == {account.id}
+    assert admin.verified[EMAIL] is False  # nothing reached that mailbox
+    # A re-run: nothing new, no password.
+    assert (second.organization, second.admin, second.password) == ("unchanged", "unchanged", None)
+    # --reset-admin: a new temporary password, audited.
+    assert reset.admin == "reset"
+    assert reset.password not in (None, first.password)
+    codes = [code for code, _ in audit]
+    assert codes == ["user.created", "user.role_assigned", "user.password_reset_forced"]
+    flat = " ".join(details for _, details in audit) + " ".join(map(str, logs))
+    assert EMAIL not in flat
+    assert first.password not in flat
+    assert reset.password not in flat
