@@ -12,7 +12,7 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
 
 | Check | Needed |
 |---|---|
-| Server | 8 vCPU, 32 GB RAM, **250 GB SSD** (the pre-flight refuses under 200 GB), Ubuntu 24.04 LTS, static IP, time sync |
+| Server | 8 vCPU, 32 GB RAM, **250 GB SSD** (the pre-flight refuses under 200 GB), Ubuntu 24.04 LTS, static IP, time sync. **A dedicated server: no other users or workloads on it** (the install handles secrets as root on this machine) |
 | Name and certificate | **one** DNS name for the server and a TLS certificate for that name (no wildcard needed; or accept our POC CA). The console, portal and sign-in all share it |
 | Network | inbound 443 (and 80 for the redirect); outbound HTTPS is optional (ClamAV's online signature updates) |
 | Backups | the customer's own S3 target or NAS, off this server (`init` refuses without one) |
