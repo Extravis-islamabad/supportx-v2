@@ -5,6 +5,7 @@ rules: one runner, anti-rollback against the seal before anything is honoured, t
 the STORED decision, and the seal written only after the commit (the check never writes it).
 """
 
+import dataclasses
 import hashlib
 import json
 import uuid
@@ -71,9 +72,14 @@ class Licence:
 class FakeCore:
     status: Status = field(default_factory=Status)
     LicenceError: type[Exception] = FakeLicenceError
+    profile: str = "release"
+    keys_seen: list[bytes | None] = field(default_factory=list)
+
+    def build_profile(self) -> str:
+        return self.profile
 
     def verify(self, raw: bytes, *, dev_public_key: bytes | None = None) -> Licence:
-        del dev_public_key
+        self.keys_seen.append(dev_public_key)
         return Licence(raw.decode(), self.status)
 
     def cluster_fingerprint(self, salt: str, cluster_uid: str | None) -> dict[str, str | None]:
@@ -328,6 +334,8 @@ async def test_run_once_does_nothing_more_when_another_runner_holds_the_lock(
 @pytest.fixture
 def imports(db: dict[str, Any], monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
     db["stored"] = licence_state.LicenceState()  # nothing imported yet
+    # Checked once since activation (the worker's first check sealed last-seen).
+    db["record"] = dataclasses.replace(db["record"], last_seen="lastseen.v1.1.c2ln")
     db["put"] = []
     db["runs"] = 0
 
@@ -434,3 +442,64 @@ async def test_an_odd_core_message_still_stores_a_decision() -> None:
     outcome = await _check(_ports(core=Odd()))
     assert outcome is not None
     assert outcome.decision.state.value == "read_only"
+
+
+# --- a dev core (rehearsal 12-11): handed the dev key where allowed, refused elsewhere ------------
+
+DEV_KEY_B64 = "A" * 43 + "="  # 32 zero bytes: a key's shape, not a key anyone holds
+
+
+def _settings(**values: Any) -> Any:  # noqa: ANN401 - Settings, built without validation
+    from app.core.config import Settings  # noqa: PLC0415 - this block only
+
+    return Settings.model_construct(**values)
+
+
+def test_a_release_core_gets_no_dev_key_whatever_the_settings() -> None:
+    from app.modules.licensing.service.licence_check import dev_core_key  # noqa: PLC0415
+
+    settings = _settings(licence_allow_dev_core=True, licence_dev_public_key=DEV_KEY_B64)
+    assert dev_core_key(FakeCore(profile="release"), settings) == (None, None)
+
+
+def test_a_dev_core_is_refused_unless_a_dev_build_allows_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.licensing.service import licence_check  # noqa: PLC0415
+
+    dev = FakeCore(profile="dev")
+    allowed = _settings(licence_allow_dev_core=True, licence_dev_public_key=DEV_KEY_B64)
+    monkeypatch.setattr(licence_check, "is_dev_build", lambda: False)  # a release image
+    assert licence_check.dev_core_key(dev, allowed) == (None, "core_dev_build")
+    monkeypatch.setattr(licence_check, "is_dev_build", lambda: True)
+    not_allowed = _settings(licence_allow_dev_core=False, licence_dev_public_key=None)
+    assert licence_check.dev_core_key(dev, not_allowed) == (None, "core_dev_build")
+    assert licence_check.dev_core_key(dev, allowed) == (bytes(32), None)
+
+
+async def test_the_import_hands_the_core_the_ports_dev_key(imports: dict[str, Any]) -> None:
+    """The import (and the check) verify with the allowed dev key; a release run passes None."""
+    del imports
+    import dataclasses  # noqa: PLC0415 - this test only
+
+    core = FakeCore(profile="dev")
+    ports = dataclasses.replace(_ports(core=core), dev_key=bytes(32))
+    await licence_check.import_licence(
+        FakeDatabase([]),  # type: ignore[arg-type]  # the session surface, faked
+        ports,
+        NEW_DOC,
+        now=NOW,
+    )
+    assert core.keys_seen == [bytes(32)]
+
+
+async def test_an_import_before_the_first_check_is_refused_and_stores_nothing(
+    imports: dict[str, Any],
+) -> None:
+    """Rehearsal 12-12: imported before the worker's first check after activation, the licence
+    was `clock_missing` (read-only). Refused instead, never a seal seeded (lane C's rule)."""
+    imports["record"] = dataclasses.replace(imports["record"], last_seen=None)
+    with pytest.raises(licence_check.ImportRefusedError, match="activation_not_checked_yet"):
+        await _import(NEW_DOC)
+    assert imports["put"] == []
+    assert imports["runs"] == 0
