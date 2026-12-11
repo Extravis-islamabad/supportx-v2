@@ -445,6 +445,8 @@ jobs:
           # licence, mode and rehearsal fields (never the whole file).
           sudo jq -c 'keys' /etc/supportx/install.json 2>/dev/null || true
           sudo jq -c 'with_entries(select(.key | test("licen|mode|rehearsal"; "i")))' /etc/supportx/install.json 2>/dev/null || true
+          # The app's entitlement provider and profile (lane B, trial 12): two names, no secrets.
+          echo "provider/profile: $(kubectl -n supportx get cm supportx-env -o jsonpath='{.data.SUPPORTX_ENTITLEMENT_PROVIDER} {.data.SUPPORTX_PROFILE}' 2>/dev/null)" || true
           kubectl -n supportx get deploy supportx-temporal -o jsonpath='{.spec.template.spec.containers[0].resources}{"\n"}' || true
           for c in clamd freshclam; do
             echo "== clamav/$c"; kubectl -n supportx logs supportx-clamav-0 -c "$c" --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true

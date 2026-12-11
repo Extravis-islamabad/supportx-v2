@@ -680,8 +680,10 @@ def test_the_rehearsal_plan_is_asked_only_after_ups_gate(
     assert "--rehearsal-plan" not in _exec(run)
     st.write_state({"licence_mode": "subscription"}, state)  # written by up after its gate
     run = tenant_run({"tenant": "created", "admin": "created"})
-    il.first_tenant(tenant_args(), run)
+    answer = il.first_tenant(tenant_args(), run)
     assert "--rehearsal-plan" in _exec(run)
+    # Shown as a step (trial 11 could not tell whether it was asked).
+    assert any(s.name == "rehearsal plan" and "requested" in s.detail for s in answer.steps)
 
 
 def test_first_tenant_needs_root_to_read_the_install_state(monkeypatch: pytest.MonkeyPatch) -> None:
