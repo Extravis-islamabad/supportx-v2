@@ -23,8 +23,10 @@ from app.core.config import Settings
 from app.core.database import Database
 from app.core.errors import AppError
 from app.core.logging import configure_logging, get_logger
+from app.core.modules import discover_modules
 from app.core.tenancy import TenantContext
 from app.modules.identity_access import KeycloakAdmin, bootstrap_first_admin
+from app.modules.licensing import start_worker_service
 from app.modules.organization import ensure_tenant, record_tenant_provisioned
 
 log = get_logger("workers.first_tenant")
@@ -60,6 +62,8 @@ async def main(name: str, slug: str, domain: str, email: str, *, reset: bool) ->
     if admin is None or database is None:
         _answer({"error": "not_configured"})
         return 1
+    # A technician takes a seat: the licence's limits apply here as in the API (no exception).
+    stop_entitlements = await start_worker_service(settings, database, discover_modules())
     try:
         tenant_id, created = await ensure_tenant(
             settings.migration_database_url.get_secret_value(), name.strip(), slug
@@ -78,6 +82,7 @@ async def main(name: str, slug: str, domain: str, email: str, *, reset: bool) ->
         _answer({"error": "failed"})
         return 1
     finally:
+        await stop_entitlements()
         await admin.close()
         await database.dispose()
     body: dict[str, object] = {

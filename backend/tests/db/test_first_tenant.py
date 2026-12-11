@@ -18,11 +18,18 @@ import pytest
 import structlog
 
 from app.core.database import Database, create_engine
+from app.core.modules import discover_modules
 from app.core.tenancy import TenantContext
 from app.modules.identity_access import FirstAdmin, bootstrap_first_admin
 from app.modules.identity_access.infra.keycloak_admin import Organization
-from app.modules.licensing import Edition, SubscriptionPlan, apply_subscription
+from app.modules.licensing import (
+    Edition,
+    SubscriptionPlan,
+    apply_subscription,
+    start_worker_service,
+)
 from app.modules.organization import ensure_tenant, record_tenant_provisioned
+from conftest import make_settings
 from tests.db.test_identity_api import FakeAdmin
 from tooling import db_testing
 
@@ -53,19 +60,26 @@ async def _run(
     url: str, migrator: str, admin: Keycloak, *, reset: bool = False
 ) -> tuple[uuid.UUID, bool, FirstAdmin]:
     tenant_id, created = await ensure_tenant(migrator, "Bank", "bank")
-    database = Database(
-        create_engine(url, application_name="first-tenant-test", use_null_pool=True)
-    )
+    if created:  # the plan the licence gives on-prem; only the migrator writes plans (seed_dev)
+        owner = Database(create_engine(migrator, application_name="ft-plan", use_null_pool=True))
+        try:
+            async with owner.tenant_session(TenantContext(tenant_id)) as session:
+                await apply_subscription(session, PLAN, only_if_absent=True)
+        finally:
+            await owner.dispose()
+    database = Database(create_engine(url, application_name="ft-test", use_null_pool=True))
+    # As the worker does: the licence's (here the plan's) limits apply to the admin's seat.
+    stop = await start_worker_service(make_settings(database_url=url), database, discover_modules())
     try:
         async with database.tenant_session(TenantContext(tenant_id)) as session:
             if created:
-                await apply_subscription(session, PLAN, only_if_absent=True)  # the licence's part
                 await record_tenant_provisioned(session)
             done = await bootstrap_first_admin(
                 session, admin, email=EMAIL, domain="bank.example", tenant_created=created,
                 reset=reset,
             )  # fmt: skip
     finally:
+        await stop()
         await database.dispose()
     return tenant_id, created, done
 

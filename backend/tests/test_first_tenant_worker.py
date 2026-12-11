@@ -74,6 +74,13 @@ def wired(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
         result: FirstAdmin = seen["result"]
         return result
 
+    async def started(*_: object) -> Any:  # noqa: ANN401 - the stop callable
+        async def stop() -> None:
+            seen["stopped"] = True
+
+        return stop
+
+    monkeypatch.setattr(worker, "start_worker_service", started)
     monkeypatch.setattr(worker, "ensure_tenant", ensure)
     monkeypatch.setattr(worker, "record_tenant_provisioned", provisioned)
     monkeypatch.setattr(worker, "bootstrap_first_admin", bootstrap)
@@ -92,6 +99,7 @@ async def test_a_first_run_answers_once_with_the_password(
                     "admin": "created", "one_time_password": "Pw-once-1"}  # fmt: skip
     assert wired["kwargs"]["email"] == "it.admin@bank.example"
     assert wired["provisioned"] is True
+    assert wired["stopped"] is True  # the entitlement service is stopped again
 
 
 async def test_no_password_field_when_none_was_set(
