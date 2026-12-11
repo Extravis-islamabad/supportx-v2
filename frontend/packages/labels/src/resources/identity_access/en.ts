@@ -1671,6 +1671,12 @@ export const en = {
   'security.overview.recommendations_note':
     'These are recommendations. Nothing here changes a setting by itself.',
   'security.overview.region': 'Data region',
+  'security.overview.signatures_built_one': 'Updated {{when}} ({{count}} day ago)',
+  'security.overview.signatures_built_other': 'Updated {{when}} ({{count}} days ago)',
+  'security.overview.signatures_none': 'No signatures',
+  'security.overview.signatures_not_loaded': 'Not loaded yet, or the scanner is not answering.',
+  'security.overview.signatures_unknown': 'The scanner did not say when its signatures were built.',
+  'security.overview.signatures_version': 'Version {{version}}',
   'security.overview.sso_expiry': 'Soonest certificate or secret ends in days: {{days}}',
   'security.overview.sso_required.everyone': 'For everyone',
   'security.overview.sso_required.off': 'Not required',
@@ -1851,6 +1857,7 @@ export const en = {
   'security.sso_policy.title': 'Single sign-on required',
   'security_area.encryption': 'Field encryption',
   'security_area.keys': 'API keys',
+  'security_area.malware_scanning': 'Malware scanning',
   'security_area.mfa': 'Multi-factor sign-in',
   'security_area.network': 'Network access',
   'security_area.passwords': 'Passwords',
@@ -1882,11 +1889,18 @@ export const en = {
   'security_flag.password_short':
     'Passwords may be shorter than 12 characters. Minimum now: {{count}}',
   'security_flag.roles_without_mfa': 'Roles with multi-factor sign-in off: {{count}}',
+  'security_flag.scanner_not_answering':
+    'Virus signatures are not loaded yet, or the scanner is not answering. Whoever runs the installation loads them.',
   'security_flag.service_accounts_without_owner':
     'Service accounts that need a new owner: {{count}}',
   'security_flag.siem_plaintext':
     'Security monitoring destinations sending without encryption: {{count}}',
   'security_flag.sign_ins_locked': 'Sign-ins locked out in the last 7 days: {{count}}',
+  'security_flag.signatures_stale':
+    'Virus signatures are getting old. Days since they were built: {{count}}',
+  'security_flag.signatures_unknown': 'The age of the virus signatures is unknown.',
+  'security_flag.signatures_very_stale':
+    'Virus signatures are out of date. Days since they were built: {{count}}',
   'security_flag.sso_credential_expired': 'A single sign-on certificate or secret has run out.',
   'security_flag.sso_credential_expires':
     'A single sign-on certificate or secret runs out within a month. Days left: {{count}}',

@@ -834,22 +834,39 @@ ClamAV's signature databases are not in the bundle; see below.
 
 ## ClamAV signatures offline: you fetch them, the installer checks them (WP-014c S3)
 
-ClamAV's signature databases (`main`, `daily`, `bytecode`) are published by Cisco Talos, and their
-terms don't clearly allow us to redistribute them, so **the offline bundle doesn't carry them**.
-You fetch them yourself with ClamAV's official tooling on a machine that has internet access,
-then carry the folder in like any other installer file.
+ClamAV's signature databases (`main`, `daily`, `bytecode`) are published by Cisco Talos. We don't
+redistribute them without Talos's written permission (D-220), so **the offline bundle doesn't carry
+them, and Extravis never fetches them for you**. You fetch them yourself, on **your own** machine
+that has internet access (our on-site engineer can help you there, on your machine, but never
+downloads them on Extravis systems or hands you files we fetched). Then carry the three files in
+like any other installer file.
 
-**On a connected PC** (Docker installed; ClamAV's own image and its `freshclam`, nothing else):
+**On a connected machine, with Cisco's `cvdupdate` (the usual way):** it needs Python 3.6 or newer.
+
+```sh
+python3 -m pip install --user cvdupdate
+cvd config set --dbs-directory ./clamav-signatures   # where it writes, so nothing is guessed
+cvd update
+```
+
+`cvd update` writes the current databases into that folder. Copy `main.cvd`, `daily.cvd` and
+`bytecode.cvd` to a USB drive or share (`main` and `daily` are required; the `.cdiff` patch files are
+not needed). Run it once and share the folder: the public mirrors rate-limit by address. Later
+updates: `python3 -m pip install --user --upgrade cvdupdate`, then `cvd update` again.
+
+**Or with Docker, through ClamAV's own image and its `freshclam`:**
 
 ```sh
 deploy/scripts/clamav-signatures.sh fetch ./clamav-signatures
 ```
 
-This runs the same ClamAV image the release uses, with `freshclam` against the official database
-mirror. It writes `main.cvd`, `daily.cvd` (or `.cld`) and `bytecode.cvd`. Don't copy database
-files from third-party mirrors or by hand: only freshclam (or Cisco's `cvdupdate` for a private
-mirror) fetches them as ClamAV intends. The public mirrors rate-limit by address, so fetch once
-and share the folder rather than fetching from every machine.
+This runs the same ClamAV image the release uses, with `freshclam` against the official mirror, and
+writes the same three files. Don't copy database files from third-party mirrors or by hand: only
+Cisco's `cvdupdate` or `freshclam` fetch them as ClamAV intends.
+
+**How old they are:** the security overview's "Virus signatures" line shows the loaded version and
+when Talos built it, and warns when they are older than the platform's limits (7 days, critical at
+14 by default). Repeat these steps before that, weekly for an offline site.
 
 **On the SupportX server**, with the release running:
 

@@ -50,6 +50,7 @@ from app.modules.identity_access.service.expiry_alerts import expiry_items
 from app.modules.identity_access.service.identity_settings import get_identity_settings
 from app.modules.identity_access.service.network_rules import get_network_rules
 from app.shared.fields import key_ring_since
+from app.shared.files.service.signatures import SignatureState, SignatureStatus
 
 VIEW_SIGN_INS = "identity.view_sign_ins"  # the sign-in log's right (GET /identity/sign-ins)
 
@@ -75,6 +76,18 @@ class KeysTile:
     active: int
     out_of_policy: int
     unused: int
+
+
+@dataclass(frozen=True)
+class SignaturesTile:
+    """D-220: the loaded virus signatures, by clamd's own VERSION (never a file's date)."""
+
+    state: str  # loaded, unknown or not_answering
+    version: int | None
+    built_at: datetime | None  # when Talos built the loaded daily database
+    age_days: int | None  # whole days since then; None unless loaded
+    warn_days: int
+    critical_days: int
 
 
 @dataclass(frozen=True)
@@ -106,6 +119,7 @@ class Overview:
     # Tiles left out because the viewer lacks their screen's right (lane B, #537): their numbers
     # are null and no flag from them is shown.
     tiles_hidden: list[rules.SecurityArea]
+    signatures: SignaturesTile | None = None  # None: not gathered (no files services)
 
 
 async def _sso(session: AsyncSession, now: datetime) -> tuple[int, int | None]:
@@ -171,8 +185,26 @@ async def _seal_states(session: AsyncSession) -> dict[str, int]:
     return {} if _seal_counter is None else await _seal_counter(session)
 
 
+def _signatures_tile(found: SignatureStatus, now: datetime) -> SignaturesTile:
+    age = None
+    if found.state is SignatureState.LOADED and found.built_at is not None:
+        age = max(0, (now - found.built_at).days)  # a clock behind Talos's reads as 0, never <0
+    return SignaturesTile(
+        state=found.state.value,
+        version=found.version,
+        built_at=found.built_at,
+        age_days=age,
+        warn_days=found.warn_days,
+        critical_days=found.critical_days,
+    )
+
+
 async def overview(
-    session: AsyncSession, subject: Subject, settings: Settings, now: datetime
+    session: AsyncSession,
+    subject: Subject,
+    settings: Settings,
+    now: datetime,
+    signatures: SignatureStatus | None = None,
 ) -> Overview:
     """Gather each tile from its screen's own service, then the flags (identity.manage)."""
     found = await get_identity_settings(session)
@@ -198,6 +230,7 @@ async def overview(
     else:
         hidden.append(rules.SecurityArea.SIGN_IN_EVENTS)
     without_owner = None if accounts is None else sum(1 for a in accounts if a.needs_new_owner)
+    tile = None if signatures is None else _signatures_tile(signatures, now)
     choices = rules.Choices(
         roles_without_mfa=sum(1 for p in policies if p.mode == "off"),
         # REQ-SEC-044 AC1: "optional" is flagged too, for every administrator role.
@@ -225,6 +258,10 @@ async def overview(
         support_removals_stuck=len(await support_grants.stuck_removals(session, now)),
         plaintext_siem_destinations=await plaintext_siem_destinations(session),
         directory_access_stale=await group_mappings.stale_sources(session, now),
+        signatures_state="not_checked" if tile is None else tile.state,
+        signatures_age_days=None if tile is None else tile.age_days,
+        signatures_warn_days=settings.files_signature_max_age_days,
+        signatures_critical_days=settings.files_signature_critical_age_days,
     )
     return Overview(
         sso_required=sso_policy.required,
@@ -253,4 +290,5 @@ async def overview(
         flags=[f for f in rules.flags(choices) if f.area not in hidden],
         recommendations=rules.RECOMMENDATIONS,
         tiles_hidden=hidden,
+        signatures=tile,
     )

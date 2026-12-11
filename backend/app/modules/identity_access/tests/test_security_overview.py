@@ -121,3 +121,43 @@ def test_a_stuck_support_removal_is_a_high_flag() -> None:
         (SecurityArea.VENDOR_SUPPORT, SecuritySeverity.HIGH, 2)
     ]
     assert not [f for f in flags(SOUND) if f.code == "support_removals_stuck"]
+
+
+def _signatures(**over: Any) -> list[tuple[str, str, int | None]]:  # noqa: ANN401 - Choices fields
+    found = flags(dataclasses.replace(SOUND, **over))
+    return [
+        (f.code, f.severity.value, f.count)
+        for f in found
+        if f.area is SecurityArea.MALWARE_SCANNING
+    ]
+
+
+def test_d220_signature_age_warns_at_7_and_is_critical_at_14() -> None:
+    """The age is from the loaded daily database's build date (the service passes whole days)."""
+    loaded = {
+        "signatures_state": "loaded",
+        "signatures_warn_days": 7,
+        "signatures_critical_days": 14,
+    }
+    assert _signatures(**loaded, signatures_age_days=6) == []
+    assert _signatures(**loaded, signatures_age_days=7) == [("signatures_stale", "medium", 7)]
+    assert _signatures(**loaded, signatures_age_days=13) == [("signatures_stale", "medium", 13)]
+    assert _signatures(**loaded, signatures_age_days=14) == [("signatures_very_stale", "high", 14)]
+    # The platform's own ages, whatever they are.
+    assert _signatures(
+        signatures_state="loaded", signatures_age_days=3, signatures_warn_days=2,
+        signatures_critical_days=5,
+    ) == [("signatures_stale", "medium", 3)]  # fmt: skip
+
+
+def test_d220_never_fresh_without_an_age_and_one_state_before_signatures() -> None:
+    """Lane B: an unknown age is never fresh; the coordinator: before any signatures are loaded,
+    or with clamd down, one state that says so (never "0 days" or an error)."""
+    assert _signatures(signatures_state="unknown") == [("signatures_unknown", "medium", None)]
+    assert _signatures(signatures_state="loaded", signatures_age_days=None) == [
+        ("signatures_unknown", "medium", None)
+    ]
+    assert _signatures(signatures_state="not_answering") == [
+        ("scanner_not_answering", "medium", None)
+    ]
+    assert _signatures() == []  # not gathered: nothing said
