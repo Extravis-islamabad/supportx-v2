@@ -157,8 +157,14 @@ def test_activation_is_a_hook_with_hook_only_rights_at_first_install() -> None:
         weight = int(notes["helm.sh/hook-weight"])
         assert weight == (0 if o["kind"] == "Job" else -5), o["metadata"]["name"]
     job = _named(objects, "Job", "supportx-licence-activate")
-    (container,) = job["spec"]["template"]["spec"]["containers"]
+    pod = job["spec"]["template"]["spec"]
+    # Its own account, and its token mounted (the SA itself mounts none; the k3d proof).
+    assert pod["serviceAccountName"] == ACTIVATE_SA
+    assert pod["automountServiceAccountToken"] is True
+    (container,) = pod["containers"]
     assert container["command"] == ["python", "-m", "workers.licence_activation", "init"]
+    env = {e["name"]: e.get("value") for e in container["env"]}
+    assert (env["SUPPORTX_LICENCE_KEY_SECRET"], env["SUPPORTX_LICENCE_SEAL_SECRET"]) == (KEY, SEAL)
 
 
 def test_an_ordinary_upgrade_runs_no_activation() -> None:
