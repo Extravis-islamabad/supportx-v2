@@ -38,6 +38,7 @@ from sqlalchemy.orm import Mapped, Unmapped, mapped_column, unmapped_column
 
 from app.modules.work_items.domain.approvals import (
     ApprovalPurpose,
+    ApprovalSource,
     ApprovalState,
     ApproverOrigin,
     AutoReason,
@@ -2136,6 +2137,20 @@ class WorkItemApproval(TenantEntity):
             "approver_id",
             postgresql_where=text("deleted_at IS NULL AND state = 'pending'"),
         ),
+        # 0243: what opened the row; a role row names its role, an owner row its asset or CI.
+        CheckConstraint(
+            "source_kind IS NULL OR " + _codes("source_kind", ApprovalSource),
+            name="source_kind_code",
+        ),
+        CheckConstraint(
+            "(source_kind IS NOT DISTINCT FROM 'role') = (source_role IS NOT NULL)",
+            name="source_role_kind",
+        ),
+        CheckConstraint(
+            "(source_kind IS NOT DISTINCT FROM 'owner') = (source_ref IS NOT NULL)",
+            name="source_ref_kind",
+        ),
+        Index("ix_wia_tenant_approver_state", "tenant_id", "approver_id", "state"),
     )
 
     work_item_id: Mapped[uuid.UUID]
@@ -2191,6 +2206,11 @@ class WorkItemApproval(TenantEntity):
     # only the latest counts, earlier decisions staying in history.
     on_behalf_of_id: Mapped[uuid.UUID | None]
     round: Mapped[int] = mapped_column(Integer, server_default="1")
+    # 0243: what opened it (NULL before 0243: never closed by a role change), the role's code
+    # (codes never change or come back) and the asset or CI by ID only (rule e).
+    source_kind: Mapped[str | None] = mapped_column(String(10))
+    source_role: Mapped[str | None] = mapped_column(String(40))
+    source_ref: Mapped[uuid.UUID | None]
 
 
 class ApprovalDelegation(TenantEntity):
