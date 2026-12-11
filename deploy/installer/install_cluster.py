@@ -27,7 +27,8 @@ lets k3s pull third-party images by their pinned digests and ClamAV fetch its ow
 offline imports them from the bundle and ends by asking for `supportx-install signatures`.
 """
 
-import argparse
+from __future__ import annotations  # runs on the host's python3, 3.9 too (lane B's rehearsal)
+
 import hashlib
 import io
 import json
@@ -38,13 +39,16 @@ import shutil
 import socket
 import tarfile
 import tempfile
-from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import TYPE_CHECKING, Any, BinaryIO
 
 import install_steps as st
+
+if TYPE_CHECKING:
+    import argparse
+    from collections.abc import Callable, Iterator
 
 CHUNK = 1024 * 1024
 ARCHES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
@@ -163,7 +167,7 @@ class _Hashing(io.RawIOBase):
             del block
 
 
-def rehearsal_bundle(bundle: "Bundle") -> bool:
+def rehearsal_bundle(bundle: Bundle) -> bool:
     """Whether this is the rehearsal bundle: the one gate for every rehearsal-only switch.
 
     `--preflight-floor ci` and `--licence-mode subscription` both ask it; it reads the version from
@@ -413,10 +417,20 @@ def _import_images(  # noqa: PLR0913 - the bundle, the host and where to work
     return True
 
 
+# The Secrets script and every script it runs beside itself (`$(dirname "$0")/…`): all are in the
+# bundle's installer/ folder (release.yml) and copied together (lane A's trial 4).
+SECRET_SCRIPTS = ("secrets.sh", "sign-in-key.sh")
+
+
 def _secrets(answer: st.Answer, bundle: Bundle, run: st.Run, work: Path) -> bool:
-    if not bundle.has("installer/secrets.sh"):
-        return answer.add("secrets", False, "this bundle has no installer/secrets.sh")
-    bundle.copy("installer/secrets.sh", work / "secrets.sh", 0o700)
+    missing = [s for s in SECRET_SCRIPTS if not bundle.has(f"installer/{s}")]
+    if missing:
+        return answer.add("secrets", False, f"this bundle has no installer/{', '.join(missing)}")
+    try:
+        for script in SECRET_SCRIPTS:
+            bundle.copy(f"installer/{script}", work / script, 0o700)
+    except BundleChanged as changed:
+        return answer.add("secrets", False, str(changed))
     code, out = run(["bash", str(work / "secrets.sh"), st.NAMESPACE])
     # secrets.sh prints only which Secrets and keys it created, never a value.
     return answer.add("secrets", code == 0, "created once, never shown" if code == 0

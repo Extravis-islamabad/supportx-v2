@@ -15,13 +15,17 @@ prints comes back here only, never into a pod log (an exec's output is not the c
   row is the migrator's to write, as in seed_dev); its one-time password is printed once here.
 """
 
-import argparse
+from __future__ import annotations  # runs on the host's python3, 3.9 too (lane B's rehearsal)
+
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import install_steps as st
+
+if TYPE_CHECKING:
+    import argparse
 
 MAX_LICENCE = 64 * 1024
 FIRST_TENANT = (
