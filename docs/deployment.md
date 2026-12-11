@@ -826,8 +826,11 @@ The order, as root on the server (Ubuntu 24.04; 8 vCPU, 32 GB, 200 GB free for `
 
 Every command: exit 0 done, 1 a step failed (named), 2 refused before any change; `--json` prints
 one object `{command, ok, refused, steps: [{name, ok, detail}], next}`. `--mode offline` (the
-air-gapped install) comes after the POC. `up --licence-mode subscription` is for CI and dev
-images only: a release image always reads its licence file (`LICENCE_FILE_REQUIRED`).
+air-gapped install) comes after the POC. Two switches are for the CI rehearsal only and are
+refused unless the signed manifest's version is `0.0.0-rehearsal` (a release is always x.y.z):
+`init --preflight-floor ci` (smaller runners; sizes are still measured against the POC minimums
+and a warning says so; kernel, ports and clock are never relaxed) and `up --licence-mode
+subscription` (a release image always reads its licence file anyway, `LICENCE_FILE_REQUIRED`).
 
 ## Offline bundle: what it carries (WP-014c S3)
 
