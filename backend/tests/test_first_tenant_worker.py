@@ -103,6 +103,12 @@ def wired(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:  # noqa: C901 - on
     monkeypatch.setattr(worker, "ensure_tenant", ensure)
     monkeypatch.setattr(worker, "record_tenant_provisioned", provisioned)
     monkeypatch.setattr(worker, "bootstrap_first_admin", bootstrap)
+
+    async def password_step(_session: object, _admin: object, done: FirstAdmin) -> FirstAdmin:
+        seen["password_step"] = True
+        return done
+
+    monkeypatch.setattr(worker, "set_first_admin_password", password_step)
     return seen
 
 

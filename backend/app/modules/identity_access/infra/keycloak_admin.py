@@ -521,6 +521,17 @@ class KeycloakAdmin:
                 return Organization(item["id"], item["alias"], item["name"], domains, item)
         return None
 
+    async def external_links(self, user_id: str) -> list[str]:
+        """Where else the account comes from (none for an account made only here).
+
+        Its identity providers' aliases (SSO), plus `user-federation` when a directory (LDAP/AD)
+        owns it. An unknown account: none.
+        """
+        found = await self._json("GET", f"/users/{user_id}", missing_ok=True) or {}
+        links = await self._json("GET", f"/users/{user_id}/federated-identity", missing_ok=True)
+        aliases = [str(item.get("identityProvider")) for item in links or []]
+        return [*aliases, *(["user-federation"] if found.get("federationLink") else [])]
+
     async def create_organization(
         self, *, name: str, slug: str, tenant_id: str, domain: str
     ) -> Organization:

@@ -29,7 +29,11 @@ from app.core.errors import AppError
 from app.core.logging import configure_logging, get_logger
 from app.core.modules import discover_modules
 from app.core.tenancy import TenantContext
-from app.modules.identity_access import KeycloakAdmin, bootstrap_first_admin
+from app.modules.identity_access import (
+    KeycloakAdmin,
+    bootstrap_first_admin,
+    set_first_admin_password,
+)
 from app.modules.licensing import (
     Edition,
     LimitKey,
@@ -177,9 +181,12 @@ async def main(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915 - one exit per
             return 1
         tenant_id, created = await ensure_tenant(migrator, name.strip(), slug, tenant_id=candidate)
         created = created or (rehearsal and existing is None)
+        if created:
+            # Its own commit, right after the tenant row: an admin step that fails later never
+            # leaves a tenant without its starter catalog (D-138; lane A's pre-review).
+            async with database.tenant_session(TenantContext(tenant_id)) as session:
+                await record_tenant_provisioned(session)
         async with database.tenant_session(TenantContext(tenant_id)) as session:
-            if created:
-                await record_tenant_provisioned(session)  # the starter catalog (D-138)
             result = await bootstrap_first_admin(
                 session,
                 admin,
@@ -190,6 +197,9 @@ async def main(  # noqa: C901, PLR0911, PLR0912, PLR0913, PLR0915 - one exit per
                 tenant_created=created,
                 reset=reset,
             )
+        # The password only after the admin's record committed (lane A's re-read of #908).
+        async with database.tenant_session(TenantContext(tenant_id)) as session:
+            result = await set_first_admin_password(session, admin, result)
     except AppError as refused:  # a stable code (read-only, a seat limit, a conflict)
         _answer({"error": refused.instance_code})
         return 1
