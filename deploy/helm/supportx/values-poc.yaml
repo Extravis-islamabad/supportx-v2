@@ -1,6 +1,8 @@
 # The on-prem POC (D-214): ONE server, 8 vCPU / 32 GB RAM / 200 GB SSD (the installer's
-# pre-flight floor; the customer is asked for 250 GB), Ubuntu 24.04, fully offline, local AI off.
-# On top of values-single-node.yaml:
+# pre-flight floor; the customer is asked for 250 GB), Ubuntu 24.04, local AI off. Online during
+# the install for the first POC (Haider 12-11); the offline install comes later. `supportx-install
+# up` applies it on top of values-single-node.yaml, with the bundle's image digests and the site's
+# values (host, certificate, licence, backup target); by hand:
 #
 #   helm install supportx deploy/helm/supportx -n supportx \
 #     -f deploy/helm/supportx/values-single-node.yaml -f deploy/helm/supportx/values-poc.yaml ...
@@ -12,8 +14,8 @@
 #
 # Backups are ON (a bank POC never runs without them): PostgreSQL's WAL archived continuously and
 # a daily base backup, restorable to any moment within 30 days. The target MUST be the bank's own
-# S3-compatible storage OFF this server: `supportx-install init` asks for it and refuses to finish
-# without one. The values below are left empty on purpose: empty means this release's own
+# S3-compatible storage OFF this server: `supportx-install init` asks for it and refuses to go on
+# without one, unless the operator says --backup-local on purpose. The values below are left empty on purpose: empty means this release's own
 # SeaweedFS, on the same disk, which does not survive losing the server (the chart warns).
 
 postgresql:
@@ -22,9 +24,9 @@ postgresql:
     walStorage: {size: 15Gi}
     backup:
       enabled: true
-      destinationPath: ""     # set by the installer: e.g. s3://bank-supportx-backups/postgres
-      endpointURL: ""         # set by the installer: the bank's S3-compatible endpoint
-      credentialsSecret: ""   # created by the installer: keys of their own, never the app's
+      destinationPath: ""     # set by `up` from init's --backup-destination
+      endpointURL: ""         # set by `up` from init's --backup-endpoint
+      credentialsSecret: ""   # `supportx-backup-s3`, made by init from --backup-keys-file
       retentionPolicy: "30d"
 
 objectStorage:
