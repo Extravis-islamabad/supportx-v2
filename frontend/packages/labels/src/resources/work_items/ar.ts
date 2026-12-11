@@ -988,6 +988,7 @@ export const ar: LabelResource = {
   'cis.link.placeholder': 'ابحث بالاسم أو المعرّف',
   'cis.link.remove': 'إلغاء ربط {{name}}',
   'cis.link.title': 'عناصر التكوين',
+  'closure_code.approval_rejected': 'رُفض في الموافقة',
   'closure_code.backed_out': 'تم التراجع',
   'closure_code.canceled': 'ملغى',
   'closure_code.completed': 'مكتمل',

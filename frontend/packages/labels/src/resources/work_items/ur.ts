@@ -905,6 +905,7 @@ export const ur: LabelResource = {
   'cis.link.placeholder': 'نام یا شناخت سے تلاش کریں',
   'cis.link.remove': '{{name}} کو الگ کریں',
   'cis.link.title': 'کنفیگریشن آئٹمز',
+  'closure_code.approval_rejected': 'منظوری میں مسترد',
   'closure_code.backed_out': 'واپس لیا گیا (بیک آؤٹ)',
   'closure_code.canceled': 'منسوخ',
   'closure_code.completed': 'مکمل',

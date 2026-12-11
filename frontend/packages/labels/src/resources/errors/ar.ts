@@ -898,6 +898,7 @@ export const ar: LabelResource = {
   'errors.field.survey_one_required':
     'اختر استبيانًا واحدًا: تقارير نتائج الاستبيانات المجهولة تشمل استبيانًا واحدًا في كل مرة.',
   'errors.field.system_calendar_fixed': 'على مدار الساعة يحتسب دائمًا كل ساعة. يمكن تغيير اسمه فقط.',
+  'errors.field.system_only': 'لا يضبط هذا الرمز إلا رفض الموافقة.',
   'errors.field.target_amount_invalid': 'أدخل عددًا صحيحًا من 1 إلى 100000.',
   'errors.field.target_duplicate': 'هذا الهدف محدد بالفعل لهذه الأولوية.',
   'errors.field.task_field_required': 'املأ هذا الحقل قبل إكمال المهمة.',

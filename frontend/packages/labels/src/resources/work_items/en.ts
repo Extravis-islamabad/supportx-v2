@@ -904,6 +904,7 @@ export const en = {
   'cis.link.placeholder': 'Search by name or ID',
   'cis.link.remove': 'Unlink {{name}}',
   'cis.link.title': 'Configuration items',
+  'closure_code.approval_rejected': 'Rejected at approval',
   'closure_code.backed_out': 'Backed out',
   'closure_code.canceled': 'Cancelled',
   'closure_code.completed': 'Completed',

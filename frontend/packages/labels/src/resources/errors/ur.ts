@@ -986,6 +986,7 @@ export const ur: LabelResource = {
     'ایک سروے منتخب کریں: گمنام سروے کے نتائج کی رپورٹیں ایک وقت میں ایک ہی سروے کا احاطہ کرتی ہیں۔',
   'errors.field.system_calendar_fixed':
     'چوبیس گھنٹے ہمیشہ ہر گھنٹہ گنتا ہے۔ صرف اس کا نام بدلا جا سکتا ہے۔',
+  'errors.field.system_only': 'یہ کوڈ صرف منظوری کے مسترد ہونے پر لگتا ہے۔',
   'errors.field.target_amount_invalid': '1 سے 100,000 تک کا پورا عدد درج کریں۔',
   'errors.field.target_duplicate': 'اس ترجیح کے لیے یہ ہدف پہلے سے مقرر ہے۔',
   'errors.field.task_field_required': 'کام مکمل کرنے سے پہلے یہ بھریں۔',

@@ -977,6 +977,7 @@ export const en = {
     'Choose one survey: reports on anonymous survey results cover one survey at a time.',
   'errors.field.system_calendar_fixed':
     'Around the clock always counts every hour. Only its name can change.',
+  'errors.field.system_only': 'Only an approval rejection sets this code.',
   'errors.field.target_amount_invalid': 'Enter a whole number from 1 to 100,000.',
   'errors.field.target_duplicate': 'This target is already set for this priority.',
   'errors.field.task_field_required': 'Fill this in before completing the task.',
