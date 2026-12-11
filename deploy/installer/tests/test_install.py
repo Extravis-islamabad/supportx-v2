@@ -349,3 +349,36 @@ def test_every_command_is_listed(capsys: pytest.CaptureFixture[str]) -> None:
     for name in ("verify", "init", "up", "activation-request", "import-licence", "first-tenant",
                  "signatures"):  # fmt: skip
         assert name in out
+
+
+@pytest.mark.parametrize("read_only", [False, True], ids=["writable", "read-only media"])
+def test_running_from_the_bundle_writes_nothing(tmp_path: Path, read_only: bool) -> None:
+    """Trial 2: a run from the bundle's installer/ folder left __pycache__ and verify refused.
+
+    Writable is the case that broke (Python writes .pyc where it can); read-only media catches
+    any other write the installer might attempt.
+    """
+    import shutil  # noqa: PLC0415 - this test only
+    import stat  # noqa: PLC0415 - this test only
+    import subprocess  # noqa: PLC0415 - this test only
+
+    here = Path(__file__).resolve().parents[1]
+    folder = tmp_path / "bundle" / "installer"
+    folder.mkdir(parents=True)
+    for name in ("supportx-install", *(p.name for p in here.glob("*.py"))):
+        shutil.copy2(here / name, folder / name)
+    before = sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*"))
+    if read_only:
+        for path in [*folder.iterdir(), folder, folder.parent]:
+            path.chmod(path.stat().st_mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
+    try:
+        for args in (["--help"], ["verify", "--bundle", str(folder.parent), "--key", "none.pub"]):
+            done = subprocess.run(  # noqa: S603 - the wrapper, by path
+                ["sh", str(folder / "supportx-install"), *args],  # noqa: S607
+                capture_output=True, text=True, check=False,
+            )  # fmt: skip
+            assert "Traceback" not in done.stderr, done.stderr
+    finally:
+        for path in [folder.parent, folder, *folder.iterdir()]:
+            path.chmod(path.stat().st_mode | stat.S_IWUSR)
+    assert sorted(p.relative_to(tmp_path) for p in tmp_path.rglob("*")) == before
