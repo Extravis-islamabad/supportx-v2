@@ -91,13 +91,20 @@ async def test_a_first_run_answers_once_with_the_password(
     wired: dict[str, Any], capsys: pytest.CaptureFixture[str]
 ) -> None:
     code = await worker.main(
-        "Bank", "bank", "bank.example", " IT.Admin@Bank.Example\n", reset=False
+        "Bank",
+        "bank",
+        "bank.example",
+        " IT.Admin@Bank.Example\n",
+        first="Aisha",
+        last="Khan",
+        reset=False,
     )
     assert code == 0
     body = json.loads(capsys.readouterr().out)
     assert body == {"tenant": "created", "tenant_id": str(TENANT), "organization": "created",
                     "admin": "created", "one_time_password": "Pw-once-1"}  # fmt: skip
     assert wired["kwargs"]["email"] == "it.admin@bank.example"
+    assert (wired["kwargs"]["first_name"], wired["kwargs"]["last_name"]) == ("Aisha", "Khan")
     assert wired["provisioned"] is True
     assert wired["stopped"] is True  # the entitlement service is stopped again
 
@@ -106,7 +113,18 @@ async def test_no_password_field_when_none_was_set(
     wired: dict[str, Any], capsys: pytest.CaptureFixture[str]
 ) -> None:
     wired["result"] = FirstAdmin("unchanged", "unchanged", uuid.uuid4(), None)
-    assert await worker.main("Bank", "bank", "bank.example", "a@bank.example", reset=False) == 0
+    assert (
+        await worker.main(
+            "Bank",
+            "bank",
+            "bank.example",
+            "a@bank.example",
+            first="Aisha",
+            last="Khan",
+            reset=False,
+        )
+        == 0
+    )
     assert "one_time_password" not in json.loads(capsys.readouterr().out)
 
 
@@ -122,7 +140,9 @@ async def test_refusals_change_nothing(
     wired: dict[str, Any], capsys: pytest.CaptureFixture[str], slug: str, domain: str,
     email: str, code: str,
 ) -> None:  # fmt: skip
-    assert await worker.main("Bank", slug, domain, email, reset=False) == 1
+    assert (
+        await worker.main("Bank", slug, domain, email, first="Aisha", last="Khan", reset=False) == 1
+    )
     assert json.loads(capsys.readouterr().out) == {"error": code}
     assert "tenant" not in wired
 
@@ -131,5 +151,29 @@ async def test_a_refusal_from_the_app_is_its_code(
     wired: dict[str, Any], capsys: pytest.CaptureFixture[str]
 ) -> None:
     wired["result"] = Conflict(code="licence_read_only")
-    assert await worker.main("Bank", "bank", "bank.example", "a@bank.example", reset=False) == 1
+    assert (
+        await worker.main(
+            "Bank",
+            "bank",
+            "bank.example",
+            "a@bank.example",
+            first="Aisha",
+            last="Khan",
+            reset=False,
+        )
+        == 1
+    )
     assert json.loads(capsys.readouterr().out) == {"error": "licence_read_only"}
+
+
+@pytest.mark.parametrize(("first", "last"), [("", "Khan"), ("Aisha", " "), ("A" * 101, "Khan"),
+                                             ("Ai\nsha", "Khan")])  # fmt: skip
+async def test_the_admins_name_is_required_and_checked(
+    wired: dict[str, Any], capsys: pytest.CaptureFixture[str], first: str, last: str
+) -> None:
+    """Keycloak's profile requires both names: without them its first screen was a form."""
+    code = await worker.main("Bank", "bank", "bank.example", "a@bank.example", first=first,
+                             last=last, reset=False)  # fmt: skip
+    assert code == 1
+    assert json.loads(capsys.readouterr().out) == {"error": "invalid_admin_name"}
+    assert "tenant" not in wired

@@ -75,7 +75,8 @@ async def _run(
             if created:
                 await record_tenant_provisioned(session)
             done = await bootstrap_first_admin(
-                session, admin, email=EMAIL, domain="bank.example", tenant_created=created,
+                session, admin, email=EMAIL, first_name="Aisha", last_name="Khan",
+                domain="bank.example", tenant_created=created,
                 reset=reset,
             )  # fmt: skip
     finally:
@@ -126,6 +127,7 @@ def test_first_run_rerun_and_reset(db_config: db_testing.DbTestConfig) -> None:
     assert admin.required[account.id] == ["UPDATE_PASSWORD"]
     assert admin.members["org-bank"] == {account.id}
     assert admin.verified[EMAIL] is False  # nothing reached that mailbox
+    assert admin.names[account.id] == ("Aisha", "Khan")  # Keycloak's profile is complete
     # A re-run: nothing new, no password.
     assert (second.organization, second.admin, second.password) == ("unchanged", "unchanged", None)
     # --reset-admin: a new temporary password, audited.

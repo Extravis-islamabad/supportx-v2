@@ -5,7 +5,9 @@ licence is imported (no read-only exception: a technician takes a seat like any 
 
 1. the tenant's Keycloak organization (alias = slug, `tenant_id` attribute, the admin's domain,
    unverified: the operator confirmed it, the installer checked it is the admin's);
-2. the person, a technician holding tenant_admin (`create_person`, then the system role);
+2. the person, a technician holding tenant_admin (`create_person`, then the system role), with
+   the operator's first and last name: Keycloak's user profile requires both, so without them its
+   first screen after the password change was a half-empty profile form (the rehearsal);
 3. their Keycloak account in the organization, with a ONE-TIME password: temporary, so Keycloak
    makes them choose their own at first sign-in (UPDATE_PASSWORD), and the tenant's MFA policy
    applies at that sign-in as to everyone (the BFF enforces it, D-209);
@@ -80,6 +82,8 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
     admin: OrganizationMaker,
     *,
     email: str,
+    first_name: str,
+    last_name: str,
     domain: str,
     tenant_created: bool,
     reset: bool,
@@ -96,7 +100,7 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
     made_person = person is None
     if person is None:
         person = await create_person(
-            session, {"email": email, "first_name": "Administrator"},
+            session, {"email": email, "first_name": first_name, "last_name": last_name},
             user_type=UserType.TECHNICIAN, source="admin",
         )  # fmt: skip
         await record(
@@ -112,7 +116,7 @@ async def bootstrap_first_admin(  # noqa: PLR0913 - the tenant, the admin and th
         )  # fmt: skip
     found = await admin.find_user(email)
     account = found.id if found is not None else await admin.create_user(
-        email=email, first_name="Administrator", last_name="", locale="en",
+        email=email, first_name=first_name, last_name=last_name, locale="en",
         email_verified=False,  # nothing has reached that mailbox
     )  # fmt: skip
     await admin.add_member(organization.id, account)

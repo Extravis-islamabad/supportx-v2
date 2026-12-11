@@ -6,7 +6,8 @@ the answer reaches the operator's terminal and never a pod log (an exec's output
 container's). The admin's address comes on stdin, never on the command line.
 
     python -m workers.first_tenant --name NAME --slug SLUG --org-domain DOMAIN \\
-        --admin-email-stdin [--reset-admin] < address
+        --admin-first-name FIRST --admin-last-name LAST --admin-email-stdin [--reset-admin] \\
+        < address
 
 One JSON line on stdout: `{"tenant", "tenant_id", "organization", "admin"}` plus
 `"one_time_password"` only when one was set now; a refusal is `{"error": code}`, exit 1. Logs go
@@ -35,11 +36,19 @@ EMAIL = re.compile(r"^[^@\s]{1,64}@([a-z0-9-]+(\.[a-z0-9-]+)+)$")
 MAX_EMAIL = 320
 
 
+def _person_name(value: str) -> bool:
+    """1 to 100 characters, no control characters (Keycloak's profile and the person's limit)."""
+    clean = value.strip()
+    return 0 < len(clean) <= 100 and all(ch.isprintable() for ch in clean)  # noqa: PLR2004
+
+
 def _answer(body: dict[str, object]) -> None:
     sys.stdout.write(json.dumps(body, sort_keys=True) + "\n")
 
 
-async def main(name: str, slug: str, domain: str, email: str, *, reset: bool) -> int:  # noqa: PLR0911 - one exit per refusal
+async def main(  # noqa: C901, PLR0911, PLR0913 - one exit per refusal; the command's arguments
+    name: str, slug: str, domain: str, email: str, *, first: str, last: str, reset: bool
+) -> int:
     """Create (or find) the tenant and its first admin; the exit status."""
     lowered = email.strip().lower()
     found = EMAIL.fullmatch(lowered)
@@ -51,6 +60,9 @@ async def main(name: str, slug: str, domain: str, email: str, *, reset: bool) ->
         return 1
     if not name.strip() or len(name) > 200:  # noqa: PLR2004 - a tenant name's limit
         _answer({"error": "invalid_arguments"})
+        return 1
+    if not (_person_name(first) and _person_name(last)):
+        _answer({"error": "invalid_admin_name"})
         return 1
     settings = Settings.load(service_name="supportx-first-tenant")
     configure_logging(settings)
@@ -72,7 +84,14 @@ async def main(name: str, slug: str, domain: str, email: str, *, reset: bool) ->
             if created:
                 await record_tenant_provisioned(session)  # the starter catalog (D-138)
             result = await bootstrap_first_admin(
-                session, admin, email=lowered, domain=domain, tenant_created=created, reset=reset
+                session,
+                admin,
+                email=lowered,
+                first_name=first.strip(),
+                last_name=last.strip(),
+                domain=domain,
+                tenant_created=created,
+                reset=reset,
             )
     except AppError as refused:  # a stable code (read-only, a seat limit, a conflict)
         _answer({"error": refused.instance_code})
@@ -103,11 +122,21 @@ if __name__ == "__main__":
     parser.add_argument("--slug", required=True)
     parser.add_argument("--org-domain", required=True)
     parser.add_argument("--admin-email-stdin", action="store_true", required=True)
+    parser.add_argument("--admin-first-name", required=True)
+    parser.add_argument("--admin-last-name", required=True)
     parser.add_argument("--reset-admin", action="store_true")
     options = parser.parse_args()
     address = sys.stdin.read(MAX_EMAIL + 1)
     sys.exit(
         asyncio.run(
-            main(options.name, options.slug, options.org_domain, address, reset=options.reset_admin)
+            main(
+                options.name,
+                options.slug,
+                options.org_domain,
+                address,
+                first=options.admin_first_name,
+                last=options.admin_last_name,
+                reset=options.reset_admin,
+            )
         )
     )
