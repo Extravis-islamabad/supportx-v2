@@ -10,7 +10,8 @@ Expand only, no data step. `work_item_approvals` gets:
 - `source_ref`: the asset or CI whose owner it was, when the kind is owner. By ID only: the
   assets and CMDB tables are never a foreign key here (rule e). Recorded now; closing those rows
   waits for lane B's owner-changed events.
-- an index on (tenant_id, approver_id, state): a person's rows by state, for the removal check.
+- an index on (tenant_id, approver_id, state): a person's rows by state, for the removal check,
+  built CONCURRENTLY so writes to approvals never wait on it.
 
 The downgrade drops them; rows then behave as before this migration (no data is lost beyond the
 reason, which only steers automatic closing).
@@ -31,6 +32,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 TABLE = "work_item_approvals"
+INDEX = "ix_wia_tenant_approver_state"
 
 
 def upgrade() -> None:
@@ -54,12 +56,22 @@ def upgrade() -> None:
         TABLE,
         "(source_kind IS NOT DISTINCT FROM 'owner') = (source_ref IS NOT NULL)",
     )
-    op.create_index("ix_wia_tenant_approver_state", TABLE, ["tenant_id", "approver_id", "state"])
+    # Built CONCURRENTLY (0241's pattern): a plain build would block writes to every approval
+    # while it runs (lane B).
+    with op.get_context().autocommit_block():
+        op.create_index(
+            INDEX,
+            TABLE,
+            ["tenant_id", "approver_id", "state"],
+            postgresql_concurrently=True,
+            if_not_exists=True,
+        )
 
 
 def downgrade() -> None:
     """Drops the index, the checks and the columns."""
-    op.drop_index("ix_wia_tenant_approver_state", table_name=TABLE)
+    with op.get_context().autocommit_block():
+        op.drop_index(INDEX, table_name=TABLE, postgresql_concurrently=True, if_exists=True)
     for check in ("source_ref_kind", "source_role_kind", "source_kind_code"):
         op.drop_constraint(op.f(f"ck_{TABLE}_{check}"), TABLE, type_="check")
     for column in ("source_ref", "source_role", "source_kind"):

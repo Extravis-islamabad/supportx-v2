@@ -43,9 +43,13 @@
 
 - **Approvals from before 0243, and owner rows, stay open when their person leaves (lane A,
   2026-12-11; lane B's plan approval, condition 6).** Since 0243 a change's or release's open
-  approval closes when its person leaves the role that put them there. Two kinds of row do not:
+  approval closes when its person leaves the role that put them there. These rows do not:
   - rows opened before 0243 carry no source, so a role change never closes them (today's
     behaviour, until their level is decided or the record moves on);
+  - a workflow approval node's rows (`workflow_approvals`), even when the node names a record
+    role: they record no source yet, so they stay open until the node is decided;
+  - a service request's stage rows other than an owner's (a person, a manager, a group's
+    member, an answer): a request stage names no record roles, so nothing removes them;
   - a service request's asset-owner and CI-owner rows record their asset or CI (`source_ref`),
     but nothing closes them when the ownership moves yet: work_items may not query assets or the
     CMDB (rule e). **Follow-up, lane B:** `assets.owner_changed` and `cmdb.ci_owner_changed`
