@@ -1,5 +1,5 @@
 import { Flex, Typography, theme } from 'antd';
-import { memo, useEffect } from 'react';
+import { memo, useEffect, useRef } from 'react';
 
 import {
   Handle,
@@ -29,9 +29,13 @@ export const NodeView = memo(function NodeView({ id, data, selected }: NodeProps
   // A step's outputs can arrive after it is drawn (Start, before the step types load): React
   // Flow then measures its handles again, or its links have nothing to leave from and dragging
   // from the new handle does nothing (QA P4-09).
+  // Only on a change: React Flow measures a node itself when it is first drawn.
   const remeasure = useUpdateNodeInternals();
   const ports = data.ports.join('|');
+  const drawnWith = useRef(ports);
   useEffect(() => {
+    if (drawnWith.current === ports) return;
+    drawnWith.current = ports;
     remeasure(id);
   }, [id, ports, remeasure]);
   const border = flagged
