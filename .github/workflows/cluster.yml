@@ -436,9 +436,12 @@ jobs:
             echo "== $d"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true
           done
           # Every Job's pods that failed (a post-install hook, trial 8): their own words,
-          # warnings and errors only, redacted (the logs are public).
+          # warnings and errors only, redacted (the logs are public). NEVER Keycloak's (it can echo
+          # client secrets and passwords; lane B's review): skipped by name and by component.
           for pod in $(kubectl -n supportx get pods --field-selector=status.phase=Failed -o name 2>/dev/null); do
-            echo "== $pod"; kubectl -n supportx logs "$pod" --all-containers --tail=300 2>&1 | deploy/scripts/ci-log-lines.sh || true
+            case "$pod" in *keycloak*) continue ;; esac
+            name=$(kubectl -n supportx get "$pod" -o jsonpath='{.metadata.labels.app\.kubernetes\.io/component}' 2>/dev/null)
+            [ "$name" = keycloak ] || { echo "== $pod"; kubectl -n supportx logs "$pod" --all-containers --tail=300 2>&1 | deploy/scripts/ci-log-lines.sh; } || true
           done
           kubectl -n supportx get jobs -o wide || true
           # What up recorded for first-tenant (trial 11): the state file's keys, and only its
