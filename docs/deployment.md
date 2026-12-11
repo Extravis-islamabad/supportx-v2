@@ -1295,6 +1295,39 @@ setting): it always reads the signed licence file in the Secret named by `app.li
 `entitlement_provider_ignored`). With no licence file yet, SupportX starts **read-only** with the
 admin banner until a licence is imported (D-212); it is never refused.
 
+## Licence keystore, worker and activation (WP-013 S2b-4)
+
+On a licence-file install the chart adds (templates/licence.yaml; SaaS renders none of it):
+
+- **`<release>-licence-key` and `<release>-licence-seal`:** two Secrets the chart creates
+  **empty** and keeps (`helm.sh/resource-policy: keep`). Activation writes the installation's
+  private key into the first (field `installation.key`, once); the licence worker keeps the seal,
+  the audit chain head and the accepted licence's stamp in the second. Helm never owned their
+  data, so an upgrade leaves it, an uninstall leaves both Secrets, and a reinstall adopts them.
+  **Never** run `helm upgrade --force` or `kubectl replace` on them, and never back them up
+  into a ticket: the key is the installation's identity.
+- **The licence worker** (`<release>-licence-worker`, `python -m workers.licence_check`): checks
+  the licence every 15 minutes and records the decision the API applies. Its own ServiceAccount
+  alone may `get` the key and `get`/`patch` the seal, by name; API pods hold neither the names
+  nor a right. Both it and activation may `get` the `kube-system` Namespace (its UID binds the
+  licence to this cluster, D-213), nothing wider.
+- **Activation** (`<release>-licence-activate`, a post-install hook Job): runs
+  `workers.licence_activation init` once, at first install, under a hook-only ServiceAccount that
+  may `get`/`patch` the key Secret; the Job, its ServiceAccount and its rights are deleted when it
+  succeeds. An ordinary `helm upgrade` runs no activation. A failed activation stays for its log
+  (`kubectl logs job/<release>-licence-activate`): one JSON line with the refusal code.
+
+**Import a licence** (also while read-only, D-212), from the host:
+`kubectl exec -i deploy/<release>-licence-worker -n <namespace> -- python -m workers.licence_check --import /dev/stdin < licence.json`
+(`supportx-install import-licence` runs the same). The activation request for Extravis:
+`kubectl exec deploy/<release>-licence-worker -n <namespace> -- python -m workers.licence_activation request`.
+
+**After a lost keystore (rebind):** delete the key's field (never the installation record), then
+upgrade once with `--set licence.activation.onUpgrade=rebind`: the same installation ID gets a
+new key, and the installation stays read-only until Extravis re-issues the licence for it. Run
+the next upgrades without the setting. `onUpgrade=init` resumes a first activation that never
+finished; any other value is refused by the chart.
+
 ## Upgrading: the licence check
 
 On a licence-file install (`app.entitlementProvider: licence_file`), every `helm upgrade` first
