@@ -41,6 +41,13 @@
 
 ### Known gaps
 
+- **Merged and converted records close with no closure code (the coordinator, 2026-12-11).** An
+  approval rejection that closes a change or a request now closes it with the system code
+  "approval_rejected" (seed v8). A merge or a convert keeps no code on purpose: the status
+  (Merged, Converted) says why. Any future "closed without a code" count must leave those two
+  statuses out; no report counts it today. The change success rate is unaffected: it counts
+  implementation outcomes, which a rejected change never has.
+
 - **Possible console vitest load flakes** (lane A, 2026-12-06; the coordinator). A whole local
   console vitest run under load failed 9 tests in 9 files that pass when re-run on their own:
   `src/qa-wp029-refusals.test.tsx`, `src/pages/customFields/qa-wp026.test.tsx`,

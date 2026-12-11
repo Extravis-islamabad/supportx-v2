@@ -29,6 +29,10 @@ LIST_VALUES_MAX = 100
 
 
 CONFIRMED_BY_REQUESTER = "confirmed_by_requester"
+# Set only by an approval rejection that closes the record (a change's acceptance or CAB, a
+# request's approval): never chosen by a person, so every closed record still says why it closed.
+# Not "rejected": that is a release's own code, which people choose (REQ-REL-050).
+REJECTED_BY_APPROVAL = "approval_rejected"
 
 
 class PickList(StrEnum):
@@ -115,6 +119,7 @@ REQUEST_CLOSURE_CODES: tuple[str, ...] = (
     "withdrawn",
     # A requester's own confirmation, and auto-close, close with it (resolution.py, D-107).
     "confirmed_by_requester",
+    "approval_rejected",  # an approval rejection closes with it (REJECTED_BY_APPROVAL, seed v8)
 )
 CHANGE_CLOSURE_CODES: tuple[str, ...] = (
     "successful",
@@ -122,6 +127,7 @@ CHANGE_CLOSURE_CODES: tuple[str, ...] = (
     "backed_out",
     "failed",
     "withdrawn",
+    "approval_rejected",  # an approval rejection closes with it (REJECTED_BY_APPROVAL, seed v8)
 )
 # The types with closure codes of their own, by type code; every other type has an incident's.
 OWN_CLOSURE_CODES: dict[str, tuple[str, ...]] = {

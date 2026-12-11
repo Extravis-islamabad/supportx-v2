@@ -32,6 +32,7 @@ from app.modules.organization import users_in_groups
 from app.modules.work_items.domain import approvals as rules
 from app.modules.work_items.domain.change_boards import BoardRule
 from app.modules.work_items.domain.stages import Move, SetBy
+from app.modules.work_items.domain.templates import REJECTED_BY_APPROVAL
 from app.modules.work_items.domain.types import TYPES, WorkItemType, WorkItemTypeCode
 from app.modules.work_items.infra.models import (
     WorkItem,
@@ -40,7 +41,7 @@ from app.modules.work_items.infra.models import (
     WorkItemStage,
     WorkItemStageEntry,
 )
-from app.modules.work_items.service import catalogue, change_boards, record_roles
+from app.modules.work_items.service import catalogue, change_boards, closing, record_roles
 from app.modules.work_items.service import stages as stage_service
 from app.modules.work_items.service.approval_stage import approval_event
 from app.shared.history import Source
@@ -438,7 +439,15 @@ async def after_decision(
         from app.modules.work_items.service import reapproval  # noqa: PLC0415 - as above
 
         await reapproval.take(session, record, stage)
-    await items.system_stage_move(session, wtype, record, target=target, source=source)
+    rejection = (
+        None
+        if outcome is rules.LevelOutcome.APPROVED
+        # A rejection that closes the record closes with "approval_rejected" (closure rules apply).
+        else closing.MoveInput(closure_code=REJECTED_BY_APPROVAL, approval_rejection=True)
+    )
+    await items.system_stage_move(
+        session, wtype, record, target=target, source=source, given=rejection
+    )
 
 
 class StagedApprovalGuard:
