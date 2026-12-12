@@ -262,7 +262,11 @@ SCALED = {"manager": "kubectl", "operation": "Update", "subresource": "scale",
 
 
 def _up(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, answers: dict[str, tuple[int, str]]
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    answers: dict[str, tuple[int, str]],
+    *,
+    rebind: bool = False,
 ) -> tuple[st.Answer, Fake]:
     chart = io.BytesIO()
     with tarfile.open(fileobj=chart, mode="w:gz") as tar:
@@ -284,7 +288,9 @@ def _up(
                 "get secret supportx-licence-seal": (0, "bGFzdHNlZW4="),
                 "/api/v1/health": (0, "200 application/json"),
                 "/api/v1/auth/me": (0, "401 application/problem+json")})  # fmt: skip
-    args = argparse.Namespace(values=None, licence_mode="licence_file", json=False)
+    args = argparse.Namespace(
+        values=None, licence_mode="licence_file", json=False, rebind_licence=rebind
+    )
     return ic.up(args, host(), run), run
 
 
@@ -398,6 +404,52 @@ def test_up_after_a_failed_up_resumes_the_activation_on_its_first_upgrade(
     # is there and never replaces it, so this resumes a stopped first activation or does nothing.
     assert "licence.activation.onUpgrade=init" in _sets(helm)
     assert "licence.activation.onUpgrade=rebind" not in " ".join(" ".join(c) for c in run.commands)
+    assert _sets(clamav) == ["clamav.replicas=1"]
+
+
+def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Lane C's #913 review: init refuses to re-key a recorded installation (rebind_needed); up
+    # names that, and what to do, instead of a bare helm failure.
+    hook_log = 'starting\n{"error": "rebind_needed"}\n'
+    answers = {
+        "helm status supportx": (0, DEPLOYED),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
+        "clamav.replicas=0": (1, "Error: UPGRADE FAILED: post-upgrade hooks failed"),
+        "logs job/supportx-licence-activate": (0, hook_log),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert not answer.ok
+    assert answer.steps[-1].name == "licence key"
+    assert answer.steps[-1].detail == ic.REBIND_NEEDED
+    for words in ("support-bundle", "--rebind-licence", "activation-request", "re-issues"):
+        assert words in ic.REBIND_NEEDED
+    assert len(_helm_upgrades(run)) == 1  # ClamAV is not started on a refused activation
+
+
+def test_any_other_helm_failure_is_reported_as_helm_said(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    answers = {
+        **FRESH,
+        "clamav.replicas=0": (1, "Error: INSTALLATION FAILED: timed out waiting"),
+        "logs job/supportx-licence-activate": (1, "Error from server (NotFound)"),
+    }
+    answer, _ = _up(monkeypatch, tmp_path, answers)
+    assert answer.steps[-1].name == "supportx"
+    assert answer.steps[-1].detail == "helm failed: Error: INSTALLATION FAILED: timed out waiting"
+
+
+def test_rebind_licence_is_the_operators_choice_and_only_on_the_first_call(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    answers = {"helm status supportx": (0, DEPLOYED),
+               "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS))}  # fmt: skip
+    answer, run = _up(monkeypatch, tmp_path, answers, rebind=True)
+    assert answer.ok, answer.steps
+    helm, clamav = _helm_upgrades(run)
+    assert _sets(helm) == ["licence.activation.onUpgrade=rebind", "clamav.replicas=0"]
     assert _sets(clamav) == ["clamav.replicas=1"]
 
 

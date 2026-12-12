@@ -141,12 +141,19 @@ async def run_command(  # noqa: PLR0913 - one command and what it runs against, 
 ) -> dict[str, Any]:
     """One activation command (the CLI's), as a JSON-ready answer, or `ActivationError`.
 
-    - `init`: the first activation; a re-run resumes safely (`initialise`).
+    - `init`: the first activation; a re-run resumes safely (`initialise`). With an installation
+      recorded and its key gone it is refused (`rebind_needed`): a new key would quietly re-bind
+      the installation and make it read-only. `supportx-install up` passes init on every run
+      (#913), so a restored database or a deleted key must stop for the operator's rebind.
     - `rebind`: after a lost keystore (deployment.md): only with an installation recorded and its
       key gone, so it is never a quiet second `init` and never replaces a key that is there.
     - `request`: the signed activation request to send Extravis (licence-draft's input).
     """
     if command == "init":
+        if await installation.read(session) is not None:
+            read = await store.read_key()
+            if read.error == "missing":
+                raise ActivationError("rebind_needed")  # noqa: EM101 - a stable code
         made = await initialise(
             session,
             store=store,

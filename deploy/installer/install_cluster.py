@@ -816,6 +816,33 @@ def _release_state(answer: st.Answer, run: st.Run) -> str | None:
     return status
 
 
+ACTIVATION_JOB = f"{st.RELEASE}-licence-activate"
+REBIND_NEEDED = (
+    "the installation's licence key is missing while its record is still there (a restored "
+    "database or a deleted key Secret). That needs a deliberate rebind, never an automatic one: "
+    "first send `supportx-install support-bundle --out support.tar.gz` to Extravis; then, as "
+    "Extravis directs, `supportx-install up --rebind-licence`, a new `supportx-install "
+    "activation-request`, and import the licence Extravis re-issues (the installation is "
+    'read-only until then; deployment.md, "After a lost keystore (rebind)")'
+)
+
+
+def _activation_refusal(run: st.Run) -> str | None:
+    """The activation hook's refusal code when its Job failed (kept on failure), else None."""
+    code, out = run(["kubectl", "-n", st.NAMESPACE, "logs", f"job/{ACTIVATION_JOB}",
+                     "--tail=20"])  # fmt: skip
+    if code != 0:
+        return None
+    for line in reversed(out.splitlines()):
+        try:
+            found = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(found, dict) and isinstance(found.get("error"), str):
+            return str(found["error"])
+    return None
+
+
 REPLICAS_ONLY: dict[str, dict[str, dict[str, object]]] = {"f:spec": {"f:replicas": {}}}
 
 
@@ -854,7 +881,7 @@ def _replicas_to_helm(answer: st.Answer, run: st.Run) -> bool:
                       if code == 0 else f"failed: {st.last_line(out)}")  # fmt: skip
 
 
-def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa: C901, PLR0911, PLR0912 - one exit per step, in order
+def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa: C901, PLR0911, PLR0912, PLR0915 - one exit per step, in order
     """`supportx-install up`."""
     import supportx_install as si  # noqa: PLC0415 - supportx_install imports this module
 
@@ -917,13 +944,23 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
             return answer
         # onUpgrade=init on this call only: a re-run after an `up` that stopped before the
         # activation hook finished resumes it. init never replaces a key (it reads one that is
-        # there and finishes or confirms the record), so on a finished install it changes nothing.
+        # there and finishes or confirms the record), so on a finished install it changes nothing;
+        # with a record but no key it refuses (rebind_needed, lane C's #913 review).
+        # --rebind-licence: the operator's deliberate choice after a lost key, as Extravis directs.
+        activation = "rebind" if getattr(args, "rebind_licence", False) else "init"
         first = (
-            ["--set", "licence.activation.onUpgrade=init"]
+            ["--set", f"licence.activation.onUpgrade={activation}"]
             if (args.licence_mode == "licence_file")
             else []
         )
         code, out = run([*command, *first, "--set", f"clamav.replicas={0}", "--wait"])
+        if (
+            code != 0
+            and args.licence_mode == "licence_file"
+            and (_activation_refusal(run) == "rebind_needed")
+        ):
+            answer.add("licence key", False, REBIND_NEEDED)
+            return answer
         if not answer.add("supportx", code == 0, "installed" if code == 0
                           else f"helm failed: {st.last_line(out)}"):  # fmt: skip
             return answer
@@ -1000,6 +1037,11 @@ def register(commands: Any) -> None:  # noqa: ANN401 - argparse's private subpar
         choices=("licence_file", "subscription"),
         default="licence_file",
         help="subscription: the rehearsal bundle only; a release image always reads its licence",
+    )
+    then.add_argument(
+        "--rebind-licence",
+        action="store_true",
+        help="only after a lost licence key, as Extravis directs: a new key, the same installation",
     )
     then.add_argument("--json", action="store_true")
 

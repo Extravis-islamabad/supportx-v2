@@ -1385,9 +1385,12 @@ On a licence-file install the chart adds (templates/licence.yaml; SaaS renders n
 `kubectl exec deploy/<release>-licence-worker -n <namespace> -- python -m workers.licence_activation request`.
 
 **After a lost keystore (rebind):** delete the key's field (never the installation record), then
-upgrade once with `--set licence.activation.onUpgrade=rebind`: the same installation ID gets a
-new key, and the installation stays read-only until Extravis re-issues the licence for it. Run
-the next upgrades without the setting. `onUpgrade=init` resumes a first activation that never
+upgrade once with `--set licence.activation.onUpgrade=rebind` (on a single server:
+`supportx-install up --rebind-licence`): the same installation ID gets a new key, and the
+installation stays read-only until Extravis re-issues the licence for it. Run the next upgrades
+without the setting. `init` never does this by itself: with an installation recorded and no key
+it refuses with `rebind_needed` (a restored database, or a key Secret deleted by mistake), so a
+routine `supportx-install up` never re-binds silently. `onUpgrade=init` resumes a first activation that never
 finished; any other value is refused by the chart.
 
 ## Temporal's shard count is set once

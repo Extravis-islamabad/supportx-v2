@@ -97,6 +97,10 @@ These are acceptable for a POC with no production data.
   ```
   It holds logs and versions, redacted, and never secrets or Keycloak's logs
   ([deployment.md](../deployment.md), "Asking Extravis for help").
+- **`up` says the licence key is missing while its record is still there:** don't try to fix
+  it yourself. Send a support bundle (below) to Extravis first. Then, as Extravis directs, run
+  `supportx-install up --rebind-licence`, a new `supportx-install activation-request`, and
+  import the licence Extravis re-issues. The installation is read-only until then.
 - **The licence shows read-only** (rebuilt cluster, or past its end date): sign-in and the audit
   log still work. Ask Extravis for a re-issued licence and import it with
   `supportx-install import-licence <file>`; no restart is needed. (This POC has no licence upload
