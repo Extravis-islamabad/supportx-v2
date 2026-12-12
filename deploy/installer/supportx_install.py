@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """supportx-install, the SupportX installer (WP-014c, D-038): `verify`, `init`, `up` and more.
 
+`support-bundle` (what to send Extravis when something is wrong) lives in support_bundle.py.
+
 `verify` proves an offline bundle is the one Extravis signed, before anything is copied or
 installed. Standard library only (it runs on the customer's host, later as a Nuitka binary);
 the one outside tool is cosign, called by path.
@@ -60,6 +62,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_cluster
 import install_licence
+import support_bundle
 
 FORMAT = 1
 MANIFEST = "manifest.json"
@@ -604,6 +607,18 @@ def _keys(given: Sequence[str] | None) -> list[Path]:
     return [Path(env)] if env else []
 
 
+def _signatures(args: argparse.Namespace) -> int:
+    """`supportx-install signatures`: load ClamAV databases, then reload clamd."""
+    loaded, problems = load_signatures(args.dir, args.namespace, args.kubectl)
+    for issue in problems:
+        sys.stdout.write(f"{issue}\n")
+    for item in loaded:
+        sys.stdout.write(f"loaded: {item.name} version {item.version}, built {item.built}\n")
+    if loaded:
+        sys.stdout.write(reload_clamd(args.namespace, args.kubectl) + "\n")
+    return 1 if problems else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """`supportx-install verify --bundle DIR --key KEY [--key KEY] [--json]`."""
     parser = argparse.ArgumentParser(prog="supportx-install")
@@ -625,20 +640,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     sigs.add_argument("--dir", required=True, type=Path)
     sigs.add_argument("--namespace", default="supportx")
     sigs.add_argument("--kubectl", default="kubectl")
+    support_bundle.register(commands)
     args = parser.parse_args(argv)
     if args.command in {"init", "up"}:
         return install_cluster.run_command(args)
     if args.command in install_licence.COMMANDS:
         return install_licence.run_command(args)
+    if args.command == "support-bundle":
+        return support_bundle.run(args)
     if args.command == "signatures":
-        loaded, problems = load_signatures(args.dir, args.namespace, args.kubectl)
-        for issue in problems:
-            sys.stdout.write(f"{issue}\n")
-        for item in loaded:
-            sys.stdout.write(f"loaded: {item.name} version {item.version}, built {item.built}\n")
-        if loaded:
-            sys.stdout.write(reload_clamd(args.namespace, args.kubectl) + "\n")
-        return 1 if problems else 0
+        return _signatures(args)
     report = verify(args.bundle, _keys(args.key), args.cosign)
     if args.json:
         sys.stdout.write(json.dumps(report.as_json(), indent=2) + "\n")

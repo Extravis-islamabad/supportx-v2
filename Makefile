@@ -467,6 +467,7 @@ installer-test: ## The offline installer and the release scripts (WP-014c): ruff
 		deploy/installer/supportx_install.py deploy/installer/tests/test_verify.py \
 		deploy/installer/install_steps.py deploy/installer/install_cluster.py \
 		deploy/installer/install_licence.py deploy/installer/tests/test_install.py \
+		deploy/installer/support_bundle.py deploy/installer/tests/test_support_bundle.py \
 		deploy/installer/tests/test_build_bundle.py deploy/installer/tests/test_release_scripts.py \
 		deploy/release/build_bundle.py deploy/release/install_licence_core.py \
 		deploy/release/release_inputs.py deploy/release/image_values.py \
