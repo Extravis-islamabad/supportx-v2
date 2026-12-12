@@ -373,23 +373,10 @@ jobs:
             python3 deploy/release/third_party_images.py verify-k3s "$RUNNER_TEMP/k3s/$arch" "$arch"
           done
           for arch in amd64 arm64; do
-            root="$RUNNER_TEMP/bundle/supportx-$VERSION-$arch"
-            mkdir -p "$root/images" "$root/charts/prereqs" "$root/sbom" "$root/installer" "$root/k3s"
-            python3 deploy/release/third_party_layout.py stage "$root" "$arch"
-            cp "$prereqs"/*.tgz "$root/charts/prereqs/"
-            python3 deploy/release/third_party_images.py prereqs-index > "$root/charts/prereqs/index.json"
-            cp "$RUNNER_TEMP/k3s/$arch/"* "$root/k3s/"
-            while read -r ref; do
-              name=${ref##*/}; name=${name%%@*}
-              oras cp --recursive --to-oci-layout "$ref" "$root/images/oci:$name"
-              cp "$RUNNER_TEMP/sbom/$name-$arch.cdx.json" "$root/sbom/"
-            done < "$RUNNER_TEMP/sbom/refs-$arch.txt"
-            python3 deploy/release/image_values.py "$RUNNER_TEMP/sbom/refs-$arch.txt" > "$root/charts/values-images.yaml"
-            helm package deploy/helm/supportx --destination "$root/charts" > /dev/null
-            cp deploy/installer/supportx_install.py "$root/installer/"
-            cp deploy/release/THIRD-PARTY-NOTICES "$root/THIRD-PARTY-NOTICES"
-            cp deploy/licence-core.lock "$root/"
-            python3 deploy/release/build_bundle.py "$root" "$VERSION"
+            # The one staging script (the CI rehearsal stages with it too, so the layouts match).
+            deploy/release/stage_bundle.sh "$RUNNER_TEMP/bundle/supportx-$VERSION-$arch" "$arch" \
+              "$VERSION" "$RUNNER_TEMP/sbom/refs-$arch.txt" "$prereqs" "$RUNNER_TEMP/k3s/$arch" \
+              "$RUNNER_TEMP/sbom"
           done
       - name: Sign the bundles' manifests (the key is used here only; no tlog)
         env:

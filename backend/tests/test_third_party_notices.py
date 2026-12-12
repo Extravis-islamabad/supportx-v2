@@ -61,5 +61,9 @@ def test_every_image_we_build_says_its_licence() -> None:
 
 
 def test_the_release_puts_the_notices_in_each_bundle() -> None:
+    # The release stages each bundle through one script (shared with the rehearsal), so the
+    # notices are copied there and the workflow must call it.
     workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert 'cp deploy/release/THIRD-PARTY-NOTICES "$root/THIRD-PARTY-NOTICES"' in workflow
+    stage = (ROOT / "deploy" / "release" / "stage_bundle.sh").read_text(encoding="utf-8")
+    assert "deploy/release/stage_bundle.sh" in workflow
+    assert 'cp deploy/release/THIRD-PARTY-NOTICES "$root/THIRD-PARTY-NOTICES"' in stage
