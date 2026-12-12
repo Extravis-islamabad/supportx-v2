@@ -15,6 +15,9 @@ export const ar: LabelResource = {
   'errors.action_link_sign_in_required': 'سجّل الدخول للموافقة على هذا الطلب أو رفضه.',
   'errors.action_link_stale': 'تغيّر الطلب منذ إرسال هذا الرابط. افتحه في التطبيق.',
   'errors.action_link_used': 'تم استخدام هذا الرابط من قبل.',
+  'errors.admin_email_in_use': 'عنوان البريد الإلكتروني هذا مستخدم لحساب آخر.',
+  'errors.admin_inactive': 'هذا الشخص غير نشط. أعد تنشيطه أولًا.',
+  'errors.admin_not_a_technician': 'يجب أن يكون المسؤول فنيًا.',
   'errors.ai_mask_pattern_name_taken': 'يوجد نمط آخر بهذا الاسم.',
   'errors.ai_mask_patterns_too_many': 'يمكنك إضافة {{max}} نمط إخفاء كحد أقصى.',
   'errors.ai_output_unsafe':
@@ -1486,6 +1489,7 @@ export const ar: LabelResource = {
   'errors.technicians_only': 'يمكن للفنيين فقط رؤية المستخدمين الآخرين.',
   'errors.template_not_found': 'هذا القالب لم يعد موجودًا.',
   'errors.tenant_admin_is_technician': 'يبقى مسؤول المستأجر فنيًا. أزل دور المسؤول أولًا.',
+  'errors.tenant_has_an_admin': 'لدى هذه المؤسسة مسؤول بالفعل.',
   'errors.tenant_not_found': 'تعذّر العثور على مؤسستك.',
   'errors.tenant_not_provisioned': 'لم يتم إعداد مؤسستك في SupportX بعد. يرجى التواصل مع المسؤول.',
   'errors.tenant_suspended': 'تم تعليق وصول مؤسستك.',
