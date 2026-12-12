@@ -65,6 +65,11 @@ from tooling import showcase_seed as seed
 discover_modules()  # every module's tables on the shared metadata (as the seed does)
 
 TOLERANCE = timedelta(seconds=2)
+# A row written in the same request as its record (the same created_at: a transaction's now())
+# gets its id when the request reaches it, up to this long after the record's own id: an SLA row
+# after the SLA work, on a loaded server. Only for such rows, never earlier than the record's
+# restored time, and each is shown in the dry run (the coordinator, 2026-12-11).
+REQUEST_WINDOW = timedelta(seconds=120)
 ACTION = "work_item.dates_restored"
 FACTS = RequestFacts(
     client=AuditClient.WORKER,
@@ -101,8 +106,12 @@ class Plan:
 
     def line(self) -> str:
         """One line of the dry-run output."""
-        if self.skip is not None:
-            return f"{self.display_id}: skip: uncertain ({self.skip}); created_at {self.current}"
+        if self.skip is not None:  # the evidence found so far shows too (lane C)
+            seen = f"; evidence: {'; '.join(self.evidence)}" if self.evidence else ""
+            return (
+                f"{self.display_id}: skip: uncertain ({self.skip}); created_at {self.current}"
+                + seen
+            )
         rows = ", ".join(f"{t} {n}" for t, n in self.rows.items() if n)
         return (
             f"{self.display_id}: created_at {self.current} -> {self.restored}"
@@ -122,6 +131,22 @@ def refuse(slug: str, settings: Settings) -> str | None:
 
 def _close(a: datetime, b: datetime) -> bool:
     return abs(a - b) <= TOLERANCE
+
+
+def id_time_fit(back: datetime, id_time: datetime, *, same_request: bool) -> str | None:
+    """How a moved row's restored time fits its own id time: "exact", "window", or None (refused).
+
+    Exact: within TOLERANCE, as for the record itself. Window: only a row written in the same
+    request as the record (`same_request`: its time is the record's created_at), whose id came
+    later in that request, by at most REQUEST_WINDOW. An id earlier than the restored time, or a
+    row from another request, is refused as before: the tool rewrites real dates, so it stays
+    strict.
+    """
+    if _close(back, id_time):
+        return "exact"
+    if same_request and back - TOLERANCE <= id_time <= back + REQUEST_WINDOW:
+        return "window"
+    return None
 
 
 async def _set_tenant(session: AsyncSession) -> None:
@@ -324,13 +349,17 @@ async def _judge(  # noqa: C901, PLR0912, PLR0913 - one check per kind of eviden
             if back > now + TOLERANCE:
                 item.skip = f"a {table} row would be in the future"
                 return
-            if (
-                moved.id is not None
-                and moved.id.version == UUID_V7
-                and not _close(back, id_created_at(moved.id))
-            ):
-                item.skip = f"a {table} row ({moved.id}) does not come back to its id time"
-                return
+            if moved.id is not None and moved.id.version == UUID_V7:
+                id_time = id_created_at(moved.id)
+                fit = id_time_fit(back, id_time, same_request=moved.at == row["created_at"])
+                if fit is None:
+                    item.skip = f"a {table} row ({moved.id}) does not come back to its id time"
+                    return
+                if fit == "window":  # shown in the dry run, so an operator sees each one
+                    item.evidence.append(
+                        f"{table} row {moved.id} written later in the record's request: id time"
+                        f" {(id_time - back).total_seconds():.1f} s after the restored time"
+                    )
             change = getattr(moved, "change_id", None)
             if change is not None and not _close(back, id_created_at(change)):
                 item.skip = f"a history row ({moved.id}) does not match its change_id time"

@@ -105,6 +105,20 @@ announcement and a migration path that removes nothing silently (Haider's rule).
 - `values-staging.yaml` (D-169): on top of `values-single-node.yaml`, the staging laptop: its
   LAN name, its own CA's certificate, locally built images, demo data, laptop sizes. Only with
   [the staging laptop runbook](runbooks/staging-laptop.md).
+- `values-poc.yaml` (D-214): on top of `values-single-node.yaml`, the on-prem POC: one server
+  with 8 vCPU / 32 GB / **200 GB SSD** (the installer's pre-flight floor; ask the customer for
+  250 GB), fully offline, local AI off.
+  - **Disk:** PostgreSQL 60 + 15 GiB WAL, uploads 30 GiB, NATS 10 GiB. With the OS, k3s, images
+    and the kept bundle, that's about 190 GB.
+  - **Backups are on:** WAL archived continuously plus a daily base backup, restorable to any
+    moment within 30 days.
+  - **The backup target must be the bank's own S3-compatible storage, off the server.**
+    `supportx-install init` asks for it and refuses to finish without one; the file leaves it
+    empty on purpose, because empty means the server's own SeaweedFS, which doesn't survive losing
+    the server.
+  - Uploaded files are copied to the same target nightly (WP-014c).
+  - The images are today's (not Nuitka-compiled), allowed for the POC only, under a signed POC
+    agreement and a time-limited licence (D-214).
 - `values-ha.yaml` (WP-014b, ADR-038): three or more nodes. Two or three copies of every stateless
   component, PostgreSQL with one primary and two standbys, two PgBouncer copies, a three-server
   NATS cluster and Valkey with Sentinel. Copies sit on different nodes, each with a
@@ -1339,6 +1353,26 @@ setting): it always reads the signed licence file in the Secret named by `app.li
 `SUPPORTX_ENTITLEMENT_PROVIDER` says (a different value is logged as
 `entitlement_provider_ignored`). With no licence file yet, SupportX starts **read-only** with the
 admin banner until a licence is imported (D-212); it is never refused.
+
+## Temporal's shard count is set once
+
+The bundled Temporal fixes its number of history shards when its database is first created and
+won't start with another. `values-single-node.yaml` uses **8** (one node runs a few hundred timers
+a minute, and 8 start in seconds); the chart's default, for clusters, is 512. Choose it before the
+first install and never change it afterwards:
+
+- On install and upgrade the chart reads the running server's count (its `NUM_HISTORY_SHARDS`)
+  and refuses a `temporal.bundled.historyShards` that differs, naming both numbers. An existing
+  install keeps its count: an install made before 8 became the single-node default keeps 512, so
+  set `temporal.bundled.historyShards: 512` in your values file.
+- Where the chart can't read the cluster (`helm template`, GitOps), set
+  `temporal.bundled.liveHistoryShards` to the installation's count.
+- **The guard needs the running server.** If the Temporal Deployment is gone but its database
+  stays (bundled Temporal turned off, then on again), there is nothing to read and the guard
+  passes: set `temporal.bundled.liveHistoryShards` to the count it was created with before
+  turning it back on.
+- Only for a Temporal database you wiped on purpose, `temporal.bundled.reshardAcknowledged: true`
+  lets the count change.
 
 ## Upgrading: the licence check
 
