@@ -1646,6 +1646,7 @@ export const ar: LabelResource = {
   'incidents.panel.resolve_by': 'الحل قبل',
   'incidents.panel.sla': 'مستوى الخدمة',
   'incidents.panel.sla_state': 'الحالة',
+  'incidents.panel.status': 'الحالة ومستوى الخدمة',
   'incidents.person_unseen': 'شخص لا يمكنك رؤيته',
   'incidents.pick_person': 'ابحث بالاسم أو البريد الإلكتروني',
   'incidents.print.action': 'طباعة أو حفظ كملف PDF',

@@ -1,18 +1,13 @@
-import { AlertOutlined, EditOutlined } from '@ant-design/icons';
-import { useQueryClient } from '@tanstack/react-query';
 import {
-  App,
-  Button,
-  Card,
-  Flex,
-  Input,
-  Result,
-  Select,
-  Skeleton,
-  Space,
-  Tooltip,
-  Typography,
-} from 'antd';
+  AlertOutlined,
+  ApartmentOutlined,
+  EditOutlined,
+  EnvironmentOutlined,
+  FolderOutlined,
+  TeamOutlined,
+} from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { App, Button, Card, Flex, Input, Result, Select, Skeleton, Space, Typography } from 'antd';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
@@ -48,13 +43,17 @@ import {
   ActionBar,
   AlertStrip,
   ChannelTag,
+  CHANNEL_LOOKS,
+  ChipValue,
   ConflictDialog,
   describeError,
   EditableValue,
   FormProblem,
   inlineImageIds,
+  LevelMeter,
   lengthLimit,
   markHandled,
+  PersonValue,
   PresenceAvatars,
   PropertiesPanel,
   PropertyList,
@@ -131,6 +130,7 @@ import {
 import { DepartmentPicker, SitePicker, UserPicker } from './pickers';
 import { IMPACT_DETAILS_MAX, SUBJECT_MAX } from './form';
 import { useStatusActions } from './StatusActions';
+import { StatusSlaCard } from './RecordGlance';
 import { PriorityTag, SlaTag, StatusTag } from './tags';
 import { TagsInput } from './TagsInput';
 import { CausingProblemCard } from './CausingProblemCard';
@@ -809,6 +809,32 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                 bare: true, // its own card, with Refresh
                 children: <SummaryCard recordId={item.id} />,
               },
+              // Status and service level at a glance (QA 12-12, Haider): the same first card on
+              // incidents, service requests and changes. Priority stays editable in Properties.
+              {
+                key: 'status',
+                title: t('incidents.panel.status'),
+                testId: 'inc-panel-status',
+                children: (
+                  <StatusSlaCard
+                    testId="inc-glance"
+                    item={item}
+                    statusTag={
+                      <StatusTag
+                        status={item.status}
+                        catalogue={catalogue.data}
+                        testId="inc-glance-status"
+                      />
+                    }
+                    closure={
+                      item.closed_at === null
+                        ? undefined
+                        : closureCodeLabel(t, catalogue.data, item.closure_code, locale)
+                    }
+                    format={dates.format}
+                  />
+                ),
+              },
               {
                 key: 'properties',
                 title: t('incidents.properties'),
@@ -845,16 +871,28 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                 children: (
                   <>
                     <PropertyRow label={t('work_item.field.group_id')}>
-                      <bdi>{groupName}</bdi>
-                    </PropertyRow>
-                    <PropertyRow label={t('work_item.field.technician_id')}>
-                      {item.technician_id === null ? (
+                      {groupName === '' ? (
                         <Typography.Text type="secondary">
                           {t('incidents.unassigned')}
                         </Typography.Text>
                       ) : (
-                        <bdi>{personName(item.people, item.technician_id, hidden)}</bdi>
+                        <ChipValue icon={<TeamOutlined />}>{groupName}</ChipValue>
                       )}
+                    </PropertyRow>
+                    <PropertyRow label={t('work_item.field.technician_id')}>
+                      <PersonValue
+                        name={
+                          item.technician_id === null
+                            ? null
+                            : personName(item.people, item.technician_id, hidden)
+                        }
+                        email={
+                          item.technician_id === null
+                            ? null
+                            : item.people[item.technician_id]?.email
+                        }
+                        nobody={t('incidents.unassigned')}
+                      />
                     </PropertyRow>
                   </>
                 ),
@@ -1231,23 +1269,35 @@ function Details({
     {
       key: 'site_id',
       label: t('work_item.field.site_id'),
-      view: sites.data?.find((s) => s.id === item.site_id)?.name ?? '',
+      view: (
+        <ChipValue icon={<EnvironmentOutlined />}>
+          {sites.data?.find((s) => s.id === item.site_id)?.name ?? ''}
+        </ChipValue>
+      ),
       edit: { kind: 'site', value: item.site_id },
       filled: item.site_id !== null,
     },
     {
       key: 'department_id',
       label: t('work_item.field.department_id'),
-      view: departments.data?.find((d) => d.id === item.department_id)?.name ?? '',
+      view: (
+        <ChipValue icon={<ApartmentOutlined />}>
+          {departments.data?.find((d) => d.id === item.department_id)?.name ?? ''}
+        </ChipValue>
+      ),
       edit: { kind: 'department', value: item.department_id },
       filled: item.department_id !== null,
     },
     {
       key: 'category_id',
       label: t('work_item.field.category_id'),
-      view: retiredMark(
-        categoryPath(t, categories.data ?? [], item.category_id, locale),
-        categories.data?.find((n) => n.id === item.category_id)?.disabled === true,
+      view: (
+        <ChipValue icon={<FolderOutlined />}>
+          {retiredMark(
+            categoryPath(t, categories.data ?? [], item.category_id, locale),
+            categories.data?.find((n) => n.id === item.category_id)?.disabled === true,
+          )}
+        </ChipValue>
       ),
       edit: { kind: 'category', value: item.category_id },
       filled: item.category_id !== null,
@@ -1265,7 +1315,14 @@ function Details({
     {
       key: 'impact',
       label: t('work_item.field.impact'),
-      view: item.impact === null ? '' : scale('impact', item.impact),
+      view:
+        item.impact === null ? (
+          ''
+        ) : (
+          <LevelMeter level={IMPACTS.indexOf(item.impact) + 1} of={IMPACTS.length}>
+            {scale('impact', item.impact)}
+          </LevelMeter>
+        ),
       edit: {
         kind: 'choice',
         value: item.impact,
@@ -1287,7 +1344,14 @@ function Details({
     {
       key: 'urgency',
       label: t('work_item.field.urgency'),
-      view: item.urgency === null ? '' : scale('urgency', item.urgency),
+      view:
+        item.urgency === null ? (
+          ''
+        ) : (
+          <LevelMeter level={URGENCIES.indexOf(item.urgency) + 1} of={URGENCIES.length}>
+            {scale('urgency', item.urgency)}
+          </LevelMeter>
+        ),
       edit: {
         kind: 'choice',
         value: item.urgency,
@@ -1305,7 +1369,11 @@ function Details({
     {
       key: 'channel',
       label: t('work_item.field.channel'),
-      view: t(`work_item_channel.${item.channel}`),
+      view: (
+        <ChipValue icon={CHANNEL_LOOKS[item.channel]?.icon}>
+          {t(`work_item_channel.${item.channel}`)}
+        </ChipValue>
+      ),
       filled: true,
     },
     {
@@ -1494,11 +1562,7 @@ function Person({ item, id }: { item: Incident; id: string | null }) {
   if (id === null) return null;
   const found = item.people[id];
   if (found === undefined) return null;
-  return (
-    <Tooltip title={found.email}>
-      <span>{shownName(found.display_name, hidden)}</span>
-    </Tooltip>
-  );
+  return <PersonValue name={shownName(found.display_name, hidden)} email={found.email} />;
 }
 
 type EditorSpec =

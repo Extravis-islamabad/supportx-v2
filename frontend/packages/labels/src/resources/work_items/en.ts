@@ -1482,6 +1482,7 @@ export const en = {
   'incidents.panel.resolve_by': 'Resolve by',
   'incidents.panel.sla': 'Service level',
   'incidents.panel.sla_state': 'State',
+  'incidents.panel.status': 'Status and service level',
   'incidents.person_unseen': "Someone you can't see",
   'incidents.pick_person': 'Search by name or email',
   'incidents.print.action': 'Print or save as PDF',

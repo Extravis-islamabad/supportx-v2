@@ -1492,6 +1492,7 @@ export const ur: LabelResource = {
   'incidents.panel.resolve_by': 'حل کی آخری تاریخ',
   'incidents.panel.sla': 'سروس لیول',
   'incidents.panel.sla_state': 'حالت',
+  'incidents.panel.status': 'حیثیت اور سروس لیول',
   'incidents.person_unseen': 'کوئی جسے آپ نہیں دیکھ سکتے',
   'incidents.pick_person': 'نام یا ای میل سے تلاش کریں',
   'incidents.print.action': 'پرنٹ یا PDF کے طور پر محفوظ کریں',
