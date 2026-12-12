@@ -54,3 +54,8 @@ nats:
 temporal:
   bundled:
     enabled: true
+    # One node runs a few hundred timers a minute: 8 shards start in seconds and fit the POC's
+    # memory, where 512 kept the server from answering an air-gapped install for 15 minutes
+    # (#898's run). Set once at the first install; an existing install keeps its count (the chart
+    # refuses a change, see temporal.bundled.liveHistoryShards).
+    historyShards: 8
