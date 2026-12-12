@@ -952,7 +952,8 @@ supportx-install signatures --dir /media/clamav-signatures [--namespace supportx
   leaves kubectl owning ClamAV's replica count, and helm's server-side apply would refuse the
   next upgrade on that field, so `supportx-install up` first hands only that field back to helm
   (it removes kubectl's entry when it owns exactly `.spec.replicas`, and refuses anything wider).
-  A hand-run `helm upgrade` after a scale must do the same. Then load the signatures; clamd
+  On a single server, the supported way to upgrade or retry is always to re-run
+  `supportx-install up`, never a hand-run `helm upgrade`. Then load the signatures; clamd
   starts on them by itself, and the installer says so. Until then
   uploads wait as "scanning", and the admin files page says the scanner does not answer.
 - **All or nothing:** every file is checked before any is put in place, so one refused file
