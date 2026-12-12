@@ -198,7 +198,8 @@ function OwnerPicker({ change }: { change: Change }) {
         allowClear
         filterOption={false}
         size="small"
-        style={{ minWidth: 200, maxWidth: '100%' }}
+        // The value column's width (QA 12-13: a 200 px minimum ran past the panel's edge).
+        style={{ width: '100%', minWidth: 0 }}
         aria-label={t('work_item_role.change_owner')}
         placeholder={t('staged.roles.nobody')}
         value={current}
