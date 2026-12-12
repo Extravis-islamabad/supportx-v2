@@ -186,6 +186,11 @@ from app.modules.identity_access.service.field_access import (
     register_rule_listener,
     restricted_fields,
 )
+from app.modules.identity_access.service.first_admin import (
+    FirstAdmin,
+    bootstrap_first_admin,
+    set_first_admin_password,
+)
 from app.modules.identity_access.service.group_mappings import (
     create_mapping as create_group_mapping,
 )
@@ -814,7 +819,9 @@ __all__ = [
     "FederationFailed",
     "FederationNotInstalled",
     "FieldRule",
+    "FirstAdmin",
     "GroupSourceKind",
+    "KeycloakAdmin",
     "LeaverOutcome",
     "MailRecipient",
     "Mention",
@@ -851,6 +858,7 @@ __all__ = [
     "audience_profile",
     "authorize",
     "authorize_stored",
+    "bootstrap_first_admin",
     "check_group_grantable",
     "contacts_masked",
     "cost_rate",
@@ -916,6 +924,7 @@ __all__ = [
     "service_account_ids",
     "service_identity",
     "service_roles_out",
+    "set_first_admin_password",
     "set_service_identity_active",
     "sign_in_address_job_health",
     "subject_for",

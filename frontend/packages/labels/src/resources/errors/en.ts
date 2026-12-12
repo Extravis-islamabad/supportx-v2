@@ -13,6 +13,9 @@ export const en = {
   'errors.action_link_sign_in_required': 'Sign in to approve or reject this request.',
   'errors.action_link_stale': 'The request changed since this link was sent. Open it in the app.',
   'errors.action_link_used': 'This link has already been used.',
+  'errors.admin_email_in_use': 'This email address already belongs to another account.',
+  'errors.admin_inactive': 'This person is inactive. Reactivate them first.',
+  'errors.admin_not_a_technician': 'The administrator must be a technician.',
   'errors.ai_mask_pattern_name_taken': 'Another pattern already has this name.',
   'errors.ai_mask_patterns_too_many': 'You can have at most {{max}} masking patterns.',
   'errors.ai_output_unsafe':
@@ -1624,6 +1627,7 @@ export const en = {
   'errors.template_not_found': 'That template no longer exists.',
   'errors.tenant_admin_is_technician':
     'A tenant administrator stays a technician. Remove the administrator role first.',
+  'errors.tenant_has_an_admin': 'This organisation already has an administrator.',
   'errors.tenant_not_found': 'Your organisation could not be found.',
   'errors.tenant_not_provisioned':
     'Your organisation is not set up in SupportX yet. Please contact your administrator.',
