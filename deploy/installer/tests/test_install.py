@@ -428,6 +428,29 @@ def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
     assert len(_helm_upgrades(run)) == 1  # ClamAV is not started on a refused activation
 
 
+@pytest.mark.parametrize("code", ["rebind_key_present", "key_mismatch", "cluster_unverified",
+                                  "not_initialised", "key_forbidden"])  # fmt: skip
+def test_each_activation_refusal_has_its_own_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: str
+) -> None:
+    answers = {
+        "helm status supportx": (0, DEPLOYED),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
+        "clamav.replicas=0": (1, "Error: UPGRADE FAILED: post-upgrade hooks failed"),
+        "logs job/supportx-licence-activate": (0, json.dumps({"error": code}) + "\n"),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers, rebind=True)
+    assert answer.steps[-1].name == "licence key"
+    detail = answer.steps[-1].detail
+    if code in ic.ACTIVATION_REFUSED:
+        assert detail == ic.ACTIVATION_REFUSED[code]
+    else:
+        assert f"({code};" in detail
+        assert "support-bundle" in detail
+    assert "helm failed" not in detail
+    assert len(_helm_upgrades(run)) == 1
+
+
 def test_any_other_helm_failure_is_reported_as_helm_said(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

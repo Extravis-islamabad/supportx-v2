@@ -826,6 +826,29 @@ REBIND_NEEDED = (
     'read-only until then; deployment.md, "After a lost keystore (rebind)")'
 )
 
+SUPPORT = "send `supportx-install support-bundle --out support.tar.gz` to Extravis"
+# The activation hook's refusal codes an operator can meet, one line each (lane C's #913 note).
+ACTIVATION_REFUSED = {
+    "rebind_needed": REBIND_NEEDED,
+    "rebind_key_present": (
+        "--rebind-licence refused: the installation's licence key is still there, so there is "
+        "nothing to rebind (a key that is there is never replaced). Run `supportx-install up` "
+        "without it"
+    ),
+    "key_mismatch": (
+        "the licence key Secret holds a key that does not match this installation's record "
+        f"(another installation's key, or a half-done rebind): don't change anything; {SUPPORT}"
+    ),
+    "cluster_unverified": (
+        "the licence activation could not read this cluster's identity (kube-system), so it "
+        "binds nothing: run `supportx-install up` again in a minute; if it repeats, " + SUPPORT
+    ),
+    "not_initialised": (
+        "--rebind-licence refused: this installation was never activated. Run "
+        "`supportx-install up` without it"
+    ),
+}
+
 
 def _activation_refusal(run: st.Run) -> str | None:
     """The activation hook's refusal code when its Job failed (kept on failure), else None."""
@@ -954,12 +977,10 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
             else []
         )
         code, out = run([*command, *first, "--set", f"clamav.replicas={0}", "--wait"])
-        if (
-            code != 0
-            and args.licence_mode == "licence_file"
-            and (_activation_refusal(run) == "rebind_needed")
-        ):
-            answer.add("licence key", False, REBIND_NEEDED)
+        declined = _activation_refusal(run) if code != 0 and first else None
+        if declined is not None:
+            other = f"the licence activation refused ({declined}; deployment.md lists the codes): "
+            answer.add("licence key", False, ACTIVATION_REFUSED.get(declined, other + SUPPORT))
             return answer
         if not answer.add("supportx", code == 0, "installed" if code == 0
                           else f"helm failed: {st.last_line(out)}"):  # fmt: skip
