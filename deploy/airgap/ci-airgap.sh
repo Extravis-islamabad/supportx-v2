@@ -157,9 +157,16 @@ install_all() {
   # 48469649053, 48476310759). ClamAV then waits for its signatures, never Ready before them.
   # The Temporal namespace Job's own words, kept as it runs: its pod is deleted at its deadline,
   # taking its log (runs 48492290897, 48534997714 failed there and left nothing to read).
+  # The Temporal server's own state too (#898's run 48785776936: the Job waited its whole
+  # deadline and nothing said why the server never answered): its pod's phase, readiness,
+  # restarts and last exit, and its warnings and errors only, redacted (public logs).
   ( while sleep 30; do
       kubectl -n "$NS" logs -l app.kubernetes.io/component=temporal-namespace --tail=2 \
         --prefix 2>/dev/null | "$ROOT/deploy/scripts/ci-log-lines.sh" --redact || true
+      kubectl -n "$NS" get pods -l app.kubernetes.io/component=temporal -o jsonpath='{range .items[*]}temporal server {.metadata.name}: {.status.phase} ready={.status.containerStatuses[0].ready} restarts={.status.containerStatuses[0].restartCount} last={.status.containerStatuses[0].lastState.terminated.reason} waiting={.status.containerStatuses[0].state.waiting.reason}{"\n"}{end}' \
+        2>/dev/null | "$ROOT/deploy/scripts/ci-log-lines.sh" --redact || true
+      kubectl -n "$NS" logs -l app.kubernetes.io/component=temporal --tail=200 --prefix \
+        2>/dev/null | "$ROOT/deploy/scripts/ci-log-lines.sh" | tail -n 3 || true
     done ) &
   local watch=$!
   local rc=0
