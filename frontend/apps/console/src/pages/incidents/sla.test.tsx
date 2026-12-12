@@ -87,6 +87,8 @@ describe('SLA panel (WP-025)', () => {
     rememberTab(SESSION_USER, 'details');
     api({ [`GET ${PATH}/sla`]: { body: panel() } });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     const card = await screen.findByTestId('inc-sla');
     expect(within(card).getByTestId('inc-sla-policy').textContent).toBe('Standard support');
     expect(card.textContent).toContain('When it was created'); // any record type (SRs too)
@@ -131,6 +133,8 @@ describe('SLA panel (WP-025)', () => {
       },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     const list = await screen.findByTestId('inc-sla-resolution-pauses');
     // AC1: 30 + 45 working minutes = 1 h 15 min.
     expect(list.textContent).toContain('1 h 15 min of working time (16 h 30 min in all)');
@@ -180,6 +184,8 @@ describe('SLA panel (WP-025)', () => {
       },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     expect((await screen.findByTestId('inc-sla-resolution-state')).textContent).toBe('Warning');
     const first = screen.getByTestId('inc-sla-resolution-level-1');
     expect(first.textContent).toContain('Level 1 · 1 business hour before the due time');
@@ -206,6 +212,8 @@ describe('SLA panel (WP-025)', () => {
       [`GET ${PATH}/sla`]: { body: panel() },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     const due = await screen.findByTestId('inc-due');
     expect(due.textContent).toContain('Due in 2 h 10 min');
     expect(due.getAttribute('data-state')).toBe('warning');
@@ -225,6 +233,8 @@ describe('SLA panel (WP-025)', () => {
       [`GET ${PATH}/sla`]: { body: panel() },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     const due = await screen.findByTestId('inc-due');
     expect(due.getAttribute('data-state')).toBe('paused');
     expect(due.textContent).toBe('Paused');
@@ -243,6 +253,8 @@ describe('SLA panel (WP-025)', () => {
       [`GET ${PATH}/sla`]: { body: panel() },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     const due = await screen.findByTestId('inc-due');
     expect(due.textContent).toContain('Overdue by 25 min');
     expect(due.getAttribute('data-state')).toBe('breached');
@@ -268,6 +280,8 @@ describe('SLA panel (WP-025)', () => {
       [`PUT ${PATH}/due-dates/resolution`]: { body: { ...ITEM, version: 2 } },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     const marker = await screen.findByTestId('inc-sla-resolution-manual');
     expect(marker.textContent).toContain('Set by hand by Sara Admin: Agreed with the requester');
     // AC1: the panel says why the date does not move.
@@ -299,6 +313,8 @@ describe('SLA panel (WP-025)', () => {
       },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     const update = await screen.findByTestId('inc-sla-update');
     expect(update.textContent).toContain('Update cadence');
     expect(screen.getByTestId('inc-sla-update-rule').textContent).toBe(
@@ -313,6 +329,8 @@ describe('SLA panel (WP-025)', () => {
     rememberTab(SESSION_USER, 'details');
     api({ [`GET ${PATH}/sla`]: { body: panel({ policy_id: null, targets: [] }) } });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('inc-panel-sla-toggle'));
     expect((await screen.findByTestId('inc-sla-none')).textContent).toBe('No SLA applies');
   });
 });

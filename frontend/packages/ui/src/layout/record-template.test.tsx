@@ -5,7 +5,7 @@ import { renderUi } from '../test/render';
 import { ActionBar } from './ActionBar';
 import { EditableValue, PropertyList } from './PropertyList';
 import { sectionsBeforeProperties } from './panelOrder';
-import { RecordHeader } from './RecordPage';
+import { PropertiesPanel, RecordHeader } from './RecordPage';
 
 // D-147 template A: the record page's properties, in-place editing, title and actions row.
 describe('template A (record page)', () => {
@@ -113,7 +113,38 @@ describe('panel order (V-13)', () => {
     expect(sectionsBeforeProperties([card('requester'), card('properties')])).toEqual([
       'requester',
     ]);
+    // The status and service level card leads on purpose (QA 12-12).
+    expect(sectionsBeforeProperties([card('status'), card('properties')])).toEqual([]);
     // A panel without Properties (a release's own cards) has no such rule.
     expect(sectionsBeforeProperties([card('release'), card('schedule')])).toEqual([]);
+  });
+});
+
+// QA 12-12: a section given `open` folds; its title is a real button that says whether it is open.
+describe('a foldable panel section', () => {
+  it('starts folded with open: false and opens on its title button', () => {
+    renderUi(
+      <PropertiesPanel
+        sections={[
+          {
+            key: 'sla',
+            title: 'Service level details',
+            open: false,
+            testId: 'sla',
+            children: 'Body',
+          },
+          { key: 'properties', title: 'Properties', testId: 'props', children: 'Fields' },
+        ]}
+      />,
+    );
+    const toggle = screen.getByTestId('sla-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('sla')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('sla-toggle').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('sla').textContent).toBe('Body');
+    // A section without `open` is a plain card, with no toggle.
+    expect(screen.queryByTestId('props-toggle')).toBeNull();
+    expect(screen.getByTestId('props').textContent).toBe('Fields');
   });
 });

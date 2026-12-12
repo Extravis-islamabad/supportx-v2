@@ -3,6 +3,7 @@ import {
   ApartmentOutlined,
   EditOutlined,
   EnvironmentOutlined,
+  FileTextOutlined,
   FolderOutlined,
   TeamOutlined,
 } from '@ant-design/icons';
@@ -130,7 +131,7 @@ import {
 import { DepartmentPicker, SitePicker, UserPicker } from './pickers';
 import { IMPACT_DETAILS_MAX, SUBJECT_MAX } from './form';
 import { useStatusActions } from './StatusActions';
-import { StatusSlaCard } from './RecordGlance';
+import { StatusSlaCard, TechnicianValue } from './RecordGlance';
 import { PriorityTag, SlaTag, StatusTag } from './tags';
 import { TagsInput } from './TagsInput';
 import { CausingProblemCard } from './CausingProblemCard';
@@ -836,21 +837,23 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                 ),
               },
               {
-                key: 'properties',
-                title: t('incidents.properties'),
-                children: (
-                  <Details item={item} reload={reload} onEditing={onEditing} part="properties" />
-                ),
-              },
-              {
                 key: 'sla',
-                title: t('incidents.panel.sla'),
+                title: t('incidents.panel.sla_details'),
+                // Folded under the status card, which shows the countdowns (QA 12-12).
+                open: false,
                 testId: 'inc-panel-sla',
                 // Lane A's SLA card (WP-025, #152) in the panel section kept for it.
                 children: (
                   <div data-testid="inc-sla-card">
                     <IncidentSla item={item} />
                   </div>
+                ),
+              },
+              {
+                key: 'properties',
+                title: t('incidents.properties'),
+                children: (
+                  <Details item={item} reload={reload} onEditing={onEditing} part="properties" />
                 ),
               },
               // The causing problem, narrowly, for every technician (WP-044c D14).
@@ -880,7 +883,7 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                       )}
                     </PropertyRow>
                     <PropertyRow label={t('work_item.field.technician_id')}>
-                      <PersonValue
+                      <TechnicianValue
                         name={
                           item.technician_id === null
                             ? null
@@ -891,7 +894,8 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                             ? null
                             : item.people[item.technician_id]?.email
                         }
-                        nobody={t('incidents.unassigned')}
+                        take={take.action}
+                        testId="inc-panel-technician"
                       />
                     </PropertyRow>
                   </>
@@ -1421,10 +1425,10 @@ function Details({
         template === undefined ? (
           ''
         ) : (
-          <>
+          <ChipValue icon={<FileTextOutlined />}>
             <bdi dir="auto">{templateLabel(t, template, locale)}</bdi>
             {template.disabled && <> ({t('templates.disabled')})</>}
-          </>
+          </ChipValue>
         ),
       filled: item.template_id !== null,
     },

@@ -5,10 +5,17 @@ import {
   StopOutlined,
   WarningOutlined,
 } from '@ant-design/icons';
-import { Tooltip } from 'antd';
+import { Button, Flex, Tooltip } from 'antd';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { PropertyRow, ToneTag, useLabel, type Tone } from '@supportx/ui';
+import {
+  PersonValue,
+  PropertyRow,
+  ToneTag,
+  useLabel,
+  type RecordAction,
+  type Tone,
+} from '@supportx/ui';
 
 import { slaLook } from './slaLook';
 
@@ -189,5 +196,40 @@ export function StatusSlaCard({
         </PropertyRow>
       )}
     </div>
+  );
+}
+
+/**
+ * The technician on a record's panel, the same on incidents and requests (QA 12-12): avatar and
+ * name, or "Not taken yet" with a Take link when the reader may take it (the header's own Take,
+ * so the same checks and group choice apply).
+ */
+export function TechnicianValue({
+  name,
+  email,
+  take,
+  testId,
+}: {
+  name: string | null;
+  email?: string | null;
+  take?: RecordAction | null;
+  testId?: string;
+}) {
+  const t = useLabel();
+  return (
+    <Flex align="center" gap={8} wrap>
+      <PersonValue name={name} email={email} nobody={t('incidents.unassigned')} testId={testId} />
+      {name === null && take?.allowed === true && (
+        <Button
+          type="link"
+          size="small"
+          style={{ paddingInline: 0, height: 'auto' }}
+          onClick={take.onClick}
+          data-testid={testId === undefined ? undefined : `${testId}-take`}
+        >
+          {take.label}
+        </Button>
+      )}
+    </Flex>
   );
 }

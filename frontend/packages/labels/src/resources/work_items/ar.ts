@@ -1645,6 +1645,7 @@ export const ar: LabelResource = {
   'incidents.panel.followers': 'المتابعون',
   'incidents.panel.resolve_by': 'الحل قبل',
   'incidents.panel.sla': 'مستوى الخدمة',
+  'incidents.panel.sla_details': 'تفاصيل مستوى الخدمة',
   'incidents.panel.sla_state': 'الحالة',
   'incidents.panel.status': 'الحالة ومستوى الخدمة',
   'incidents.person_unseen': 'شخص لا يمكنك رؤيته',

@@ -1481,6 +1481,7 @@ export const en = {
   'incidents.panel.followers': 'Followers',
   'incidents.panel.resolve_by': 'Resolve by',
   'incidents.panel.sla': 'Service level',
+  'incidents.panel.sla_details': 'Service level details',
   'incidents.panel.sla_state': 'State',
   'incidents.panel.status': 'Status and service level',
   'incidents.person_unseen': "Someone you can't see",

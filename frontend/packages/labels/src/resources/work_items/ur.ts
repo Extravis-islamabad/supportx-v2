@@ -1491,6 +1491,7 @@ export const ur: LabelResource = {
   'incidents.panel.followers': 'فالوورز',
   'incidents.panel.resolve_by': 'حل کی آخری تاریخ',
   'incidents.panel.sla': 'سروس لیول',
+  'incidents.panel.sla_details': 'سروس لیول کی تفصیلات',
   'incidents.panel.sla_state': 'حالت',
   'incidents.panel.status': 'حیثیت اور سروس لیول',
   'incidents.person_unseen': 'کوئی جسے آپ نہیں دیکھ سکتے',

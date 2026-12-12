@@ -53,7 +53,7 @@ import {
 import { RecordWorkflows, WorkflowWaitingBanner } from '../workflows/RecordWorkflows';
 import { IncidentConversation, type Typing } from '../incidents/IncidentConversation';
 import { labelled, personName } from '../incidents/labels';
-import { StatusSlaCard } from '../incidents/RecordGlance';
+import { StatusSlaCard, TechnicianValue } from '../incidents/RecordGlance';
 import { PriorityTag, SlaTag, StatusTag } from '../incidents/tags';
 import { ApprovalsPanel, WithdrawButton } from './Approvals';
 import { RequestTasks } from './RequestTasks';
@@ -373,6 +373,18 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                 ),
               },
               {
+                key: 'sla',
+                title: t('incidents.panel.sla_details'),
+                // Folded under the status card, which shows the countdowns (QA 12-12).
+                open: false,
+                testId: 'sr-panel-sla',
+                children: (
+                  <div data-testid="sr-sla-card">
+                    <IncidentSla item={r} base="service-requests" />
+                  </div>
+                ),
+              },
+              {
                 key: 'properties',
                 title: t('requests.properties'),
                 children: (
@@ -410,14 +422,15 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                       </PropertyRow>
                     )}
                     <PropertyRow label={t('work_item.field.technician_id')}>
-                      <PersonValue
+                      <TechnicianValue
                         name={
                           r.technician_id === null
                             ? null
                             : personName(r.people, r.technician_id, hidden)
                         }
                         email={r.technician_id === null ? null : r.people[r.technician_id]?.email}
-                        nobody={t('incidents.unassigned')}
+                        take={take.action}
+                        testId="sr-panel-technician"
                       />
                     </PropertyRow>
                     <PropertyRow label={t('incidents.col.updated')}>
@@ -445,16 +458,6 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                   ]
                 : []),
               // Haider E3: the Service level card, as on incidents (read-only here).
-              {
-                key: 'sla',
-                title: t('incidents.panel.sla'),
-                testId: 'sr-panel-sla',
-                children: (
-                  <div data-testid="sr-sla-card">
-                    <IncidentSla item={r} base="service-requests" />
-                  </div>
-                ),
-              },
               ...(hasApprovals
                 ? [
                     {
