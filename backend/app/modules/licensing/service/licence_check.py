@@ -38,6 +38,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.build_info import is_dev_build
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.logging import get_logger
@@ -81,6 +82,7 @@ class Core(Protocol):
     @property
     def LicenceError(self) -> type[Exception]: ...  # noqa: D102, N802 - the stub's class
 
+    def build_profile(self) -> str: ...  # noqa: D102 - "release" or "dev" (the stub's contract)
     def verify(self, raw: bytes, *, dev_public_key: bytes | None = None) -> Any: ...  # noqa: ANN401, D102 - the stub's Licence
     def cluster_fingerprint(  # noqa: D102 - the stub's contract
         self, salt: str, cluster_uid: str | None
@@ -99,6 +101,24 @@ class Ports:
     read_cluster: Callable[[], Awaitable[ClusterRead]]
     core: Core
     file_document: Callable[[], bytes | None]  # the mounted licence file (bootstrap, break-glass)
+    # The dev-test public key, for a dev core allowed in dev and test only (`dev_core_key`).
+    dev_key: bytes | None = None
+
+
+def dev_core_key(core: Core, settings: Settings) -> tuple[bytes | None, str | None]:
+    """(the dev-test key to hand the core, or a refusal code): the API's rule (onprem.py).
+
+    A release core gets no key. A dev core is used only in a dev build whose settings allow it
+    (`licence_allow_dev_core`, which the settings refuse outside dev and test); otherwise the
+    check refuses it, `core_dev_build`, as the API's verifier does. Rehearsal 12-11: the check
+    and the import called `verify(raw)` without the key, so a dev core refused every licence, and
+    a dev core was not refused where it isn't allowed.
+    """
+    if core.build_profile() == "release":
+        return None, None
+    if not (is_dev_build() and settings.licence_allow_dev_core):
+        return None, "core_dev_build"
+    return onprem.dev_public_key_bytes(settings.licence_dev_public_key), None
 
 
 @dataclass(frozen=True)
@@ -169,7 +189,7 @@ async def check(session: AsyncSession, ports: Ports, *, now: datetime) -> Outcom
         reasons.append("licence_missing")
     else:
         try:
-            licence = ports.core.verify(raw)
+            licence = ports.core.verify(raw, dev_public_key=ports.dev_key)
         except ports.core.LicenceError as refused:
             reasons.append(str(refused.args[0]) if refused.args else "licence_refused")
         else:
@@ -331,6 +351,11 @@ async def _in_cluster(settings: Settings) -> AsyncIterator[Ports | str]:
         await client.aclose()
         yield "core_missing"  # a core without the S2b calls (v0.2.0's) can't check
         return
+    dev_key, refused = dev_core_key(cast("Core", found), settings)
+    if refused is not None:
+        await client.aclose()
+        yield refused
+        return
     licence_file = settings.licence_file  # only the licensing module reads it (rule f)
 
     def file_document() -> bytes | None:
@@ -350,6 +375,7 @@ async def _in_cluster(settings: Settings) -> AsyncIterator[Ports | str]:
             read_cluster=read_cluster,
             core=cast("Core", found),
             file_document=file_document,
+            dev_key=dev_key,
         )
 
 
@@ -393,7 +419,7 @@ async def import_licence(
     if len(raw) > licence_state.MAX_DOCUMENT_BYTES:
         raise ImportRefusedError("licence_too_large")  # noqa: EM101 - a stable code
     try:
-        licence = ports.core.verify(raw)
+        licence = ports.core.verify(raw, dev_public_key=ports.dev_key)
     except ports.core.LicenceError as refused:
         code = str(refused.args[0]) if refused.args else "licence_refused"
         raise ImportRefusedError(code) from None
@@ -403,6 +429,12 @@ async def import_licence(
         record = await installation.read(session)
         if record is None:
             raise ImportRefusedError("not_initialised")  # noqa: EM101 - a stable code
+        if record.last_seen is None:
+            # The licence worker has not checked this installation once since its activation, so
+            # no last-seen seal exists yet: a licence checked now would be `clock_missing`
+            # (read-only). Never seeded here: a seal deleted later must still mean read-only
+            # (lane C's rule). The worker checks within 30 s of activation; try again then.
+            raise ImportRefusedError("activation_not_checked_yet")  # noqa: EM101 - a stable code
         stored = await licence_state.read(session)
         kept = [
             LicenceStamp.parse(text)
