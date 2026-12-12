@@ -446,6 +446,7 @@ export const ur: LabelResource = {
   'palette.placeholder_search': 'صفحہ، واقعے کا نمبر، الفاظ یا نام لکھیں…',
   'palette.searching': 'تلاش جاری ہے…',
   'palette.shortcut': 'Ctrl K',
+  'palette.shortcut_mac': '⌘ K',
   'palette.title': 'یہاں جائیں',
   'product.name': 'SupportX',
   'product.short_name': 'SX',

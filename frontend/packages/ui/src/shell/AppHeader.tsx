@@ -28,6 +28,7 @@ import type { ThemeMode } from '../theme';
 
 import { useAppearance, useLabel } from '../appearance';
 import { AppearanceControls } from '../AppearanceControls';
+import { isApplePlatform } from './platform';
 import { AboutDialog } from './AboutDialog';
 import { headerRole } from './headerRole';
 
@@ -127,7 +128,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const t = useLabel();
   const { token } = theme.useToken();
-  const { mode } = useAppearance();
+  const { mode, direction } = useAppearance();
   const [aboutOpen, setAboutOpen] = useState(false);
   const screens = Grid.useBreakpoint();
   // Narrow only when a small breakpoint was measured: before the first measurement (and where
@@ -235,7 +236,12 @@ export function AppHeader({
             }}
           >
             <span style={{ flex: 1, textAlign: 'start' }}>{t('palette.open')}</span>
-            <Typography.Text keyboard>{t('palette.shortcut')}</Typography.Text>
+            <Typography.Text keyboard>
+              {/* Keys read left to right in every language ("⌘ K", never "K ⌘" in RTL). */}
+              <bdi dir="ltr">
+                {t(isApplePlatform() ? 'palette.shortcut_mac' : 'palette.shortcut')}
+              </bdi>
+            </Typography.Text>
           </Button>
         ))}
       {extra}
@@ -279,7 +285,9 @@ export function AppHeader({
           />
         }
         trigger="click"
-        placement="bottomRight"
+        // Anchored on the menu's outer side, so it opens inward in both directions (QA 12-12:
+        // in Arabic it ran off the screen's left edge).
+        placement={direction === 'rtl' ? 'bottomLeft' : 'bottomRight'}
         open={appearanceIsOpen}
         onOpenChange={(open) => {
           // Opened only from the menu item; a click on the button or outside closes it.

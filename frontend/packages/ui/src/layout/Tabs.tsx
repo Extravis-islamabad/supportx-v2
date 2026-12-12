@@ -150,9 +150,10 @@ function ScrollButtons() {
         background: token.colorBgContainer,
       }}
     >
-      {/* "Later" points to the end and "earlier" to the start: the icons mirror themselves
-          in RTL (the matrix's Arabic shot showed them flipped twice when this flipped too). */}
-      {towardsEnd ? <RightOutlined /> : <LeftOutlined />}
+      {/* Each arrow points away from the tabs, to where the hidden ones are: "later" to the
+          end and "earlier" to the start. The end is on the left in RTL, and Ant Design's icons
+          do not mirror themselves (QA 12-12: in Arabic both pointed inward). */}
+      {towardsEnd !== rtl ? <RightOutlined /> : <LeftOutlined />}
     </button>
   );
   return (
