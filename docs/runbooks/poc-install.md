@@ -15,7 +15,7 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
 | Server | 8 vCPU, 32 GB RAM, **250 GB SSD** (the pre-flight refuses under 200 GB), Ubuntu 24.04 LTS, static IP, time sync. **A dedicated server: no other users or workloads on it** (the install handles secrets as root on this machine) |
 | Name and certificate | **one** DNS name for the server and a TLS certificate for that name (no wildcard needed; or accept our POC CA). The console, portal and sign-in all share it |
 | Network | inbound 443 (and 80 for the redirect); outbound HTTPS is optional (ClamAV's online signature updates) |
-| Backups | the customer's own S3 target or NAS, off this server (`init` refuses without one) |
+| Backups | the customer's own S3 target or NAS, off this server (`init` refuses without one; its `--backup-local` is for test installs only) |
 | Mail | an SMTP relay is **optional** for the POC: without it everything works except notification e-mails (new tickets, approvals, replies) |
 | Paperwork | the signed POC agreement (no install before it), and the bundle's public key fingerprint from the release notes |
 | People | the Extravis signer (Haider) reachable during the install: the licence is signed on the day, in minutes |
@@ -42,7 +42,8 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
    the backup target.
 3. **Install SupportX:** `supportx-install up`. It installs the database operator and the chart,
    waits for each part by name, checks that the console and sign-in answer through the gateway,
-   and **ends at "waiting for licence"** with the next commands. It
+   and ends with **"licence worker: checked the installation: ready for a licence"** and the next
+   commands. It
    doesn't create a tenant yet. ClamAV fetches its virus signatures itself (connected), within
    minutes.
 4. **Licence:** `supportx-install activation-request --out request.json` and send the file to the
@@ -81,7 +82,15 @@ These are acceptable for a POC with no production data.
 ## If something goes wrong
 
 - **A step fails:** it names what failed. Run it again after fixing the cause: `init` and `up`
-  carry on from where they stopped, and never create a second key or secret.
+  carry on from where they stopped, and never create a second key or secret. A re-run of `up`
+  stops ClamAV during the upgrade and starts it again.
+- **`up` says an earlier helm operation was interrupted** (a closed session or Ctrl-C during
+  `up`): run the command it names, then `supportx-install up` again. For `pending-upgrade`, that is
+  `helm rollback supportx -n supportx --wait`. For `pending-install`, it is
+  `helm uninstall supportx -n supportx --wait`. That is safe only because the first install never
+  finished: no tenant and no data exist yet, and the licence key and generated secrets are kept.
+  **If you are not sure this server never finished an install, don't uninstall:** stop and send
+  a support bundle (below) to Extravis.
 - **Anything else:** collect one file and send it to Extravis:
   ```sh
   supportx-install support-bundle --out ~/supportx-help.tar.gz
