@@ -11,7 +11,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pytest
 
@@ -406,3 +406,37 @@ def test_an_onprem_build_never_takes_the_dev_paths_even_with_a_dev_profile(
     provider = licensing.build_provider(settings, database=None)
     assert isinstance(provider, LicenceFileProvider)
     assert provider.refusal in {"licence_core_missing", "licence_unsigned"}
+
+
+# --- plans_assignable (the installer's CI rehearsal plan, #908) ---------------------------------
+
+
+@pytest.mark.parametrize(
+    ("release_date", "file_required", "provider", "expected"),
+    [
+        (None, False, "subscription", True),  # a source checkout or dev image reading plans
+        (None, False, "licence_file", False),  # a dev build reading its licence file
+        ("2027-07-01", False, "subscription", False),  # a release image (SaaS), even with plans
+        (None, True, "subscription", False),  # an on-prem build without a date
+        ("2027-07-01", True, "subscription", False),  # the real on-prem release image
+    ],
+)
+def test_plans_are_assignable_only_in_a_dev_build_reading_plans(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    release_date: str | None,
+    file_required: bool,
+    provider: Literal["subscription", "licence_file"],
+    expected: bool,
+) -> None:
+    from app import build_info  # noqa: PLC0415
+    from app.core.config import Settings  # noqa: PLC0415
+    from app.modules import licensing  # noqa: PLC0415
+
+    # The real build constants, not a patched is_dev_build: the function reads them as shipped.
+    monkeypatch.setattr(build_info, "RELEASE_DATE", release_date)
+    monkeypatch.setattr(build_info, "LICENCE_FILE_REQUIRED", file_required)
+    path = tmp_path / "licence.json"
+    path.write_text("{}")
+    settings = Settings(entitlement_provider=provider, licence_file=path, profile="test")
+    assert licensing.plans_assignable(settings) is expected
