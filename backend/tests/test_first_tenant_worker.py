@@ -10,6 +10,7 @@ import pytest
 from app.core.config import Settings
 from app.core.database import Database
 from app.core.errors import Conflict
+from app.modules import licensing
 from app.modules.identity_access import KeycloakAdmin
 from app.modules.identity_access.service.first_admin import FirstAdmin, one_time_password
 from workers import first_tenant as worker
@@ -241,7 +242,7 @@ async def test_an_existing_tenant_needs_no_new_seat(
 async def test_the_rehearsal_plan_is_refused_outside_a_dev_build_reading_plans(
     wired: dict[str, Any], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(worker, "is_dev_build", lambda: False)  # a release image
+    monkeypatch.setattr(licensing, "is_dev_build", lambda: False)  # a release image
     assert await worker.main("Bank", "bank", "bank.example", "a@bank.example", first="Aisha",
                              last="Khan", reset=False, rehearsal=True) == 1  # fmt: skip
     assert json.loads(capsys.readouterr().out) == {

@@ -349,6 +349,16 @@ def _reason_of(status: Status) -> str:
 register_write_state(_write_state_port)
 
 
+def plans_assignable(settings: "Settings") -> bool:
+    """Whether a plan may be assigned here: only a dev build whose entitlements come from plans.
+
+    The installer's CI rehearsal assigns one (as seed_dev does). A release image is never a dev
+    build and always reads its licence file, so it is always refused. The provider choice stays
+    inside this module (CLAUDE.md rule f).
+    """
+    return is_dev_build() and settings.entitlement_provider == "subscription"
+
+
 async def forget_entitlement(tenant_id: uuid.UUID) -> None:
     """Drop the tenant's cached entitlement now, in every process (the shared cache).
 
@@ -448,6 +458,7 @@ __all__ = [
     "licence_refusal",
     "may_write",
     "module",
+    "plans_assignable",
     "remaining",
     "require_feature",
     "require_writable",

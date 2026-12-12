@@ -22,7 +22,6 @@ import sys
 import uuid
 from datetime import UTC, datetime
 
-from app.build_info import is_dev_build
 from app.core.config import Settings
 from app.core.database import Database, create_engine
 from app.core.errors import AppError
@@ -40,6 +39,7 @@ from app.modules.licensing import (
     SubscriptionPlan,
     apply_subscription,
     forget_entitlement,
+    plans_assignable,
     remaining,
     start_worker_service,
     writable_state,
@@ -96,8 +96,8 @@ async def licence_refusal(database: Database, tenant_id: uuid.UUID, *, new: bool
 
 
 def rehearsal_plan_allowed(settings: Settings) -> bool:
-    """A dev build reading plans (provider `subscription`); never a release image."""
-    return is_dev_build() and settings.entitlement_provider == "subscription"
+    """A dev build reading plans; never a release image (licensing decides, rule f)."""
+    return plans_assignable(settings)
 
 
 async def rehearsal_plan(migrator_url: str, tenant_id: uuid.UUID, settings: Settings) -> str | None:
