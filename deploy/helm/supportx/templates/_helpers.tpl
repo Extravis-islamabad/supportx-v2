@@ -460,3 +460,17 @@ Verified TLS to PostgreSQL (audit row 5): "true" when on; the CA's Secret (Cloud
 {{- end }}
 {{- $id }}
 {{- end }}
+
+{{- /* The licence worker's ClusterRole (WP-013 S2b-4): cluster-scoped, so the namespace is in the name. */ -}}
+{{- define "supportx.licenceClusterRole" -}}
+{{ .Release.Namespace }}-{{ .Release.Name }}-licence-cluster-id
+{{- end -}}
+
+{{- /* The NAMES of the licence keystore's two Secrets (no secret value): the licence worker and
+the activation Job read and patch them by name through the Kubernetes API (licensing/infra/keystore.py). */ -}}
+{{- define "supportx.licenceSecretNamesEnv" -}}
+- name: SUPPORTX_LICENCE_KEY_SECRET
+  value: {{ printf "%s-licence-key" .Release.Name | quote }}
+- name: SUPPORTX_LICENCE_SEAL_SECRET
+  value: {{ printf "%s-licence-seal" .Release.Name | quote }}
+{{- end -}}
