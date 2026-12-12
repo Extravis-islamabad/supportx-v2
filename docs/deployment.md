@@ -945,14 +945,15 @@ supportx-install signatures --dir /media/clamav-signatures [--namespace supportx
 - **The first install:** an offline site has no signatures until you load them, so ClamAV starts
   and **waits** (not Ready, its log says to run this command) instead of failing. Install in two
   steps: `helm upgrade --install … --set clamav.replicas=0 --wait` (everything else, with its
-  post-install steps once the database and Keycloak are up), then the same `helm upgrade` with
-  the same values files and `--set clamav.replicas=1` and no `--wait` (ClamAV's pod, waiting;
-  `2` with the HA values). `supportx-install up` does exactly this. The second upgrade costs one
-  more restart of the API pods (each revision runs its migrations), but helm alone then owns
-  ClamAV's replicas. Starting it with `kubectl scale` instead hands that field to kubectl, and
-  helm's server-side apply then refuses every later upgrade with a field conflict (`up` hands
-  the field back to helm on an install made that way). Then load the signatures; clamd starts on
-  them by itself, and the installer says so. Until then
+  post-install steps once the database and Keycloak are up), then
+  `kubectl -n supportx scale statefulset/supportx-clamav --replicas=1` (ClamAV's pod, waiting;
+  `2` with the HA values). Not a second `helm upgrade`: every revision rolls the API pods (they
+  wait on that revision's migrate Job), which on a small server can miss its deadline. The scale
+  leaves kubectl owning ClamAV's replica count, and helm's server-side apply would refuse the
+  next upgrade on that field, so `supportx-install up` first hands only that field back to helm
+  (it removes kubectl's entry when it owns exactly `.spec.replicas`, and refuses anything wider).
+  A hand-run `helm upgrade` after a scale must do the same. Then load the signatures; clamd
+  starts on them by itself, and the installer says so. Until then
   uploads wait as "scanning", and the admin files page says the scanner does not answer.
 - **All or nothing:** every file is checked before any is put in place, so one refused file
   loads none. If moving them in fails halfway, the previous files are put back, so clamd never
