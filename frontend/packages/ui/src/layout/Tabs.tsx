@@ -152,7 +152,9 @@ function ScrollButtons() {
     >
       {/* Each arrow points away from the tabs, to where the hidden ones are: "later" to the
           end and "earlier" to the start. The end is on the left in RTL, and Ant Design's icons
-          do not mirror themselves (QA 12-12: in Arabic both pointed inward). */}
+          do not mirror themselves (QA 12-12: in Arabic both pointed inward). The 11-12 reading
+          ("flipped twice") no longer holds: measured in Arabic on 12-13, neither button nor
+          icon has any transform, and the 3x captures show the glyph as drawn. */}
       {towardsEnd !== rtl ? <RightOutlined /> : <LeftOutlined />}
     </button>
   );
