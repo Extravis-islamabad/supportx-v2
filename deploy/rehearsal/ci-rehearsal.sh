@@ -224,6 +224,13 @@ journeys() {
     return 0
   fi
   grep -q " $HOST$" /etc/hosts || echo "127.0.0.1 $HOST" | sudo tee -a /etc/hosts >/dev/null
+  # Playwright's --with-deps runs apt as root, and Ubuntu's needrestart then restarted
+  # k3s.service mid-run, taking Keycloak and the gateway down while the test signed in
+  # (run 49018788981, 12-12). List only: never restart services here. Set in needrestart's own
+  # config, since its environment variables don't pass through Playwright's sudo.
+  if [ -d /etc/needrestart/conf.d ]; then
+    echo "\$nrconf{restart} = 'l';" | sudo tee /etc/needrestart/conf.d/90-supportx-rehearsal.conf >/dev/null
+  fi
   (
     cd "$ROOT/frontend"
     pnpm --filter @supportx/e2e exec playwright install --with-deps chromium >/dev/null

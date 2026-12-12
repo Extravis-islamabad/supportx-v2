@@ -24,6 +24,9 @@ a step says otherwise. Details behind each step are in [deployment.md](../deploy
 
 ## The install
 
+Don't run `apt upgrade` (or unattended upgrades) on the server during the install: Ubuntu's
+needrestart can restart k3s halfway through.
+
 1. **Check what you received.** Compare `supportx-install`'s and cosign's sha256 with the release
    notes, then:
    ```sh
