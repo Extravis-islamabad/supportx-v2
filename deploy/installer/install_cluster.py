@@ -779,7 +779,132 @@ def _first_licence_check(answer: st.Answer, run: st.Run) -> bool:
     )
 
 
-def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa: C901, PLR0911, PLR0912 - one exit per step, in order
+PENDING_RECOVERY = {
+    # A helm operation interrupted (Ctrl-C, a lost session, a timeout). Helm refuses another one
+    # until the release leaves this state; the runbook has the same lines ("If something goes
+    # wrong").
+    "pending-install": (
+        f"helm uninstall {st.RELEASE} -n {st.NAMESPACE} --wait, then supportx-install up. "
+        "This is safe only because the first install never finished: no tenant and no data "
+        "exist yet, and the licence key and the generated secrets are kept. If this server "
+        "ever finished an install, do not uninstall: stop and send "
+        "`supportx-install support-bundle --out support.tar.gz` to Extravis"
+    ),
+    "pending-upgrade": (
+        f"helm rollback {st.RELEASE} -n {st.NAMESPACE} --wait, then supportx-install up"
+    ),
+    "pending-rollback": (
+        f"helm rollback {st.RELEASE} -n {st.NAMESPACE} --wait, then supportx-install up"
+    ),
+}
+
+
+def _release_state(answer: st.Answer, run: st.Run) -> str | None:
+    """The release's helm status ("" for none yet); None after refusing an interrupted one."""
+    code, out = run([str(HELM_BIN), "status", st.RELEASE, "-n", st.NAMESPACE, "-o", "json"])
+    if code != 0:
+        return ""  # no release yet: a first install
+    try:
+        status = str(json.loads(out)["info"]["status"])
+    except (ValueError, KeyError, TypeError):
+        return "unknown"  # helm answers its own refusal on the upgrade itself
+    recovery = PENDING_RECOVERY.get(status)
+    if recovery is not None:
+        answer.refuse("release", f"an earlier helm operation was interrupted ({status}): "
+                      f"run {recovery}")  # fmt: skip
+        return None
+    return status
+
+
+ACTIVATION_JOB = f"{st.RELEASE}-licence-activate"
+REBIND_NEEDED = (
+    "the installation's licence key is missing while its record is still there (a restored "
+    "database or a deleted key Secret). That needs a deliberate rebind, never an automatic one: "
+    "first send `supportx-install support-bundle --out support.tar.gz` to Extravis; then, as "
+    "Extravis directs, `supportx-install up --rebind-licence`, a new `supportx-install "
+    "activation-request`, and import the licence Extravis re-issues (the installation is "
+    'read-only until then; deployment.md, "After a lost keystore (rebind)")'
+)
+
+SUPPORT = "send `supportx-install support-bundle --out support.tar.gz` to Extravis"
+# The activation hook's refusal codes an operator can meet, one line each (lane C's #913 note).
+ACTIVATION_REFUSED = {
+    "rebind_needed": REBIND_NEEDED,
+    "rebind_key_present": (
+        "--rebind-licence refused: the installation's licence key is still there, so there is "
+        "nothing to rebind (a key that is there is never replaced). Run `supportx-install up` "
+        "without it"
+    ),
+    "key_mismatch": (
+        "the licence key Secret holds a key that does not match this installation's record "
+        f"(another installation's key, or a half-done rebind): don't change anything; {SUPPORT}"
+    ),
+    "cluster_unverified": (
+        "the licence activation could not read this cluster's identity (kube-system), so it "
+        "binds nothing: run `supportx-install up` again in a minute; if it repeats, " + SUPPORT
+    ),
+    "not_initialised": (
+        "--rebind-licence refused: this installation was never activated. Run "
+        "`supportx-install up` without it"
+    ),
+}
+
+
+def _activation_refusal(run: st.Run) -> str | None:
+    """The activation hook's refusal code when its Job failed (kept on failure), else None."""
+    code, out = run(["kubectl", "-n", st.NAMESPACE, "logs", f"job/{ACTIVATION_JOB}",
+                     "--tail=20"])  # fmt: skip
+    if code != 0:
+        return None
+    for line in reversed(out.splitlines()):
+        try:
+            found = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(found, dict) and isinstance(found.get("error"), str):
+            return str(found["error"])
+    return None
+
+
+REPLICAS_ONLY: dict[str, dict[str, dict[str, object]]] = {"f:spec": {"f:replicas": {}}}
+
+
+def _replicas_to_helm(answer: st.Answer, run: st.Run) -> bool:
+    """Give ClamAV's replicas back to helm where an older `up` scaled it with kubectl.
+
+    Before 12-12, `up` started ClamAV with `kubectl scale`, which made kubectl's field manager
+    own `.spec.replicas`; helm's server-side apply then refused the next upgrade. Only an entry
+    that owns exactly that one field is removed, so no other field changes hands and no conflict
+    is forced; anything else is refused by name.
+    """
+    code, out = run(["kubectl", "-n", st.NAMESPACE, "get", "statefulset", CLAMAV,
+                     "--show-managed-fields", "-o", "json"])  # fmt: skip
+    if code != 0:
+        return True  # no ClamAV yet: a first install
+    try:
+        entries = json.loads(out)["metadata"].get("managedFields") or []
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return answer.add("clamav replicas", False, "could not read its field owners")
+    others = [(i, e) for i, e in enumerate(entries) if e.get("manager") != "helm"
+              and "f:replicas" in ((e.get("fieldsV1") or {}).get("f:spec") or {})]  # fmt: skip
+    if not others:
+        return True
+    if any(e.get("fieldsV1") != REPLICAS_ONLY for _, e in others):
+        names = ", ".join(sorted({str(e.get("manager")) for _, e in others}))
+        return answer.add("clamav replicas", False, f"also changed by {names}: ask Extravis")
+    patch: list[dict[str, object]] = []
+    for i, entry in sorted(others, reverse=True):  # highest index first: the others keep theirs
+        patch += [{"op": "test", "path": f"/metadata/managedFields/{i}/manager",
+                   "value": entry.get("manager")},
+                  {"op": "remove", "path": f"/metadata/managedFields/{i}"}]  # fmt: skip
+    code, out = run(["kubectl", "-n", st.NAMESPACE, "patch", "statefulset", CLAMAV,
+                     "--type=json", "-p", json.dumps(patch)])  # fmt: skip
+    names = ", ".join(sorted({str(e.get("manager")) for _, e in others}))
+    return answer.add("clamav replicas", code == 0, f"handed back to helm (was {names}'s)"
+                      if code == 0 else f"failed: {st.last_line(out)}")  # fmt: skip
+
+
+def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa: C901, PLR0911, PLR0912, PLR0915 - one exit per step, in order
     """`supportx-install up`."""
     import supportx_install as si  # noqa: PLC0415 - supportx_install imports this module
 
@@ -837,17 +962,38 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
         # post-install hooks (sign-in addresses, licence activation) run only once the database
         # and Keycloak are up; without it they ran at once and failed. ClamAV is scaled back after,
         # so it never blocks the install (it waits for signatures, by design).
-        command += ["--set", f"clamav.replicas={0}", "--wait"]
-        code, out = run(command)
+        status = _release_state(answer, run)
+        if status is None or not _replicas_to_helm(answer, run):
+            return answer
+        # onUpgrade=init on this call only: a re-run after an `up` that stopped before the
+        # activation hook finished resumes it. init never replaces a key (it reads one that is
+        # there and finishes or confirms the record), so on a finished install it changes nothing;
+        # with a record but no key it refuses (rebind_needed, lane C's #913 review).
+        # --rebind-licence: the operator's deliberate choice after a lost key, as Extravis directs.
+        activation = "rebind" if getattr(args, "rebind_licence", False) else "init"
+        first = (
+            ["--set", f"licence.activation.onUpgrade={activation}"]
+            if (args.licence_mode == "licence_file")
+            else []
+        )
+        code, out = run([*command, *first, "--set", f"clamav.replicas={0}", "--wait"])
+        declined = _activation_refusal(run) if code != 0 and first else None
+        if declined is not None:
+            other = f"the licence activation refused ({declined}; deployment.md lists the codes): "
+            answer.add("licence key", False, ACTIVATION_REFUSED.get(declined, other + SUPPORT))
+            return answer
         if not answer.add("supportx", code == 0, "installed" if code == 0
                           else f"helm failed: {st.last_line(out)}"):  # fmt: skip
             return answer
-    code, out = run(["kubectl", "-n", st.NAMESPACE, "get", "statefulset", CLAMAV, "-o", "name"])
-    if code == 0:
-        code, out = run(["kubectl", "-n", st.NAMESPACE, "scale", f"statefulset/{CLAMAV}",
-                         f"--replicas={CLAMAV_REPLICAS}"])  # fmt: skip
-        if not answer.add("clamav started", code == 0, f"{CLAMAV_REPLICAS} copy" if code == 0
-                          else f"failed: {st.last_line(out)}"):  # fmt: skip
+        # ClamAV back through helm too (not `kubectl scale`), and not waited on: helm alone owns
+        # its replicas, so a re-run of `up` or an upgrade never meets a server-side apply
+        # conflict on a field kubectl took (the main rehearsal, 12-12).
+        code, out = run([*command, "--set", f"clamav.replicas={CLAMAV_REPLICAS}"])
+        started = f"{CLAMAV_REPLICAS} copy" + (
+            " again (stopped during the upgrade, as on every re-run)" if status else ""
+        )
+        if not answer.add("clamav started", code == 0, started if code == 0
+                          else f"helm failed: {st.last_line(out)}"):  # fmt: skip
             return answer
     if not _rollouts(answer, run):
         return answer
@@ -912,6 +1058,11 @@ def register(commands: Any) -> None:  # noqa: ANN401 - argparse's private subpar
         choices=("licence_file", "subscription"),
         default="licence_file",
         help="subscription: the rehearsal bundle only; a release image always reads its licence",
+    )
+    then.add_argument(
+        "--rebind-licence",
+        action="store_true",
+        help="only after a lost licence key, as Extravis directs: a new key, the same installation",
     )
     then.add_argument("--json", action="store_true")
 

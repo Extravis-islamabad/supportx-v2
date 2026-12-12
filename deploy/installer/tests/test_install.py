@@ -244,9 +244,30 @@ def test_each_rollout_is_waited_for_and_a_failure_names_it() -> None:
     assert waited == ["deployment.apps/supportx-api", WEB]  # no ClamAV
 
 
-def test_up_never_waits_on_helm_and_ends_at_the_licence(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+FRESH = {
+    "helm status supportx": (1, "Error: release: not found"),
+    "get statefulset supportx-clamav": (1, "NotFound"),
+}
+DEPLOYED = json.dumps({"info": {"status": "deployed"}})
+
+
+def _clamav_fields(*entries: dict[str, Any]) -> str:
+    return json.dumps({"metadata": {"name": "supportx-clamav", "managedFields": list(entries)}})
+
+
+HELM_OWNS = {"manager": "helm", "operation": "Apply",
+             "fieldsV1": {"f:spec": {"f:replicas": {}, "f:template": {}}}}  # fmt: skip
+SCALED = {"manager": "kubectl", "operation": "Update", "subresource": "scale",
+          "fieldsV1": {"f:spec": {"f:replicas": {}}}}  # fmt: skip
+
+
+def _up(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    answers: dict[str, tuple[int, str]],
+    *,
+    rebind: bool = False,
+) -> tuple[st.Answer, Fake]:
     chart = io.BytesIO()
     with tarfile.open(fileobj=chart, mode="w:gz") as tar:
         for name in ("values-single-node.yaml", "values-poc.yaml"):
@@ -262,29 +283,218 @@ def test_up_never_waits_on_helm_and_ends_at_the_licence(
     st.write_state({"host": "sx.bank.example", "bundle": str(found.root), "keys": ["k"],
                     "cosign": "cosign", "mode": "online", "backup": {}}, state)  # fmt: skip
     monkeypatch.setattr(st, "STATE", state)
-    run = Fake({"get deploy,statefulset": (0, "deployment.apps/supportx-api\n"),
+    run = Fake({**answers,
+                "get deploy,statefulset": (0, "deployment.apps/supportx-api\n"),
                 "get secret supportx-licence-seal": (0, "bGFzdHNlZW4="),
                 "/api/v1/health": (0, "200 application/json"),
                 "/api/v1/auth/me": (0, "401 application/problem+json")})  # fmt: skip
-    args = argparse.Namespace(values=None, licence_mode="licence_file", json=False)
-    answer = ic.up(args, host(), run)
+    args = argparse.Namespace(
+        values=None, licence_mode="licence_file", json=False, rebind_licence=rebind
+    )
+    return ic.up(args, host(), run), run
+
+
+def _helm_upgrades(run: Fake) -> list[list[str]]:
+    return [c for c in run.commands if "upgrade" in c and "supportx" in c]
+
+
+def _sets(command: list[str]) -> list[str]:
+    return [command[i + 1] for i, a in enumerate(command) if a == "--set"]
+
+
+def test_up_never_waits_on_helm_and_ends_at_the_licence(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    answer, run = _up(monkeypatch, tmp_path, FRESH)
     assert answer.ok, answer.steps
-    (helm,) = [c for c in run.commands if "upgrade" in c and "supportx" in c]
+    helm, clamav = _helm_upgrades(run)
     # #869's order (lane A's trial 8): no ClamAV pod + --wait, so the hooks find the database;
     # then ClamAV is started, never waited on.
     assert "--wait" in helm
-    assert helm[helm.index("--set") + 1] == "clamav.replicas=0"
-    order = [" ".join(c) for c in run.commands]
-    helm_at = order.index(" ".join(helm))
-    scale_at = next(i for i, c in enumerate(order) if "scale statefulset/supportx-clamav" in c)
-    rollout_at = next(i for i, c in enumerate(order) if "rollout status" in c)
-    assert helm_at < scale_at < rollout_at
-    assert "--replicas=1" in order[scale_at]
+    assert _sets(helm) == ["licence.activation.onUpgrade=init", "clamav.replicas=0"]
+    # ClamAV is started by helm with the same values files (never --reuse-values), so helm alone
+    # owns its replicas: no `kubectl scale` (a re-run of `up` then stopped on helm's server-side
+    # apply conflict) and no --force-conflicts or --force to hide one (the main rehearsal, 12-12).
+    assert _sets(clamav) == ["clamav.replicas=1"]  # and no activation a second time
+    assert "--wait" not in clamav
+    assert clamav[: clamav.index("--set")] == helm[: helm.index("--set")]
+    joined = [" ".join(c) for c in run.commands]
+    assert not [c for c in joined if " scale " in c or "--force" in c or "--reuse-values" in c]
+    assert not [c for c in joined if " patch " in c]  # a fresh install hands nothing over
+    helm_at, clamav_at = joined.index(" ".join(helm)), joined.index(" ".join(clamav))
+    rollout_at = next(i for i, c in enumerate(joined) if "rollout status" in c)
+    assert helm_at < clamav_at < rollout_at
     files_given = [Path(helm[i + 1]).name for i, a in enumerate(helm) if a == "-f"]
     assert files_given == ["values-single-node.yaml", "values-poc.yaml", "values-images.yaml",
                            "values-site.yaml"]  # fmt: skip
+    assert [s.detail for s in answer.steps if s.name == "clamav started"] == ["1 copy"]
     assert answer.next[-1].startswith("supportx-install first-tenant")
     assert "signatures" not in " ".join(answer.next)  # online: ClamAV fetches its own
+
+
+def test_a_second_up_runs_the_same_two_helm_upgrades_and_needs_no_handover(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    answers = {"helm status supportx": (0, DEPLOYED),
+               "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS))}  # fmt: skip
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert answer.ok, answer.steps
+    helm, clamav = _helm_upgrades(run)
+    assert _sets(helm) == ["licence.activation.onUpgrade=init", "clamav.replicas=0"]
+    assert _sets(clamav) == ["clamav.replicas=1"]
+    assert not [c for c in run.commands if "patch" in c]
+    started = [s.detail for s in answer.steps if s.name == "clamav started"]
+    assert started == ["1 copy again (stopped during the upgrade, as on every re-run)"]
+
+
+def test_replicas_kubectl_scaled_go_back_to_helm_and_nothing_else_moves(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    status = {"manager": "k3s", "operation": "Update", "subresource": "status",
+              "fieldsV1": {"f:status": {"f:replicas": {}}}}  # fmt: skip
+    answers = {
+        "helm status supportx": (0, DEPLOYED),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS, status, SCALED)),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert answer.ok, answer.steps
+    (patch,) = [c for c in run.commands if "patch" in c]
+    assert patch[:7] == ["kubectl", "-n", "supportx", "patch", "statefulset", "supportx-clamav",
+                         "--type=json"]  # fmt: skip
+    assert json.loads(patch[-1]) == [
+        {"op": "test", "path": "/metadata/managedFields/2/manager", "value": "kubectl"},
+        {"op": "remove", "path": "/metadata/managedFields/2"},
+    ]  # only kubectl's replicas entry; k3s's status entry and helm's are left alone
+    assert [s.detail for s in answer.steps if s.name == "clamav replicas"] == [
+        "handed back to helm (was kubectl's)"
+    ]
+    joined = [" ".join(c) for c in run.commands]
+    assert joined.index(" ".join(patch)) < joined.index(" ".join(_helm_upgrades(run)[0]))
+    assert not [c for c in joined if "--force" in c]
+
+
+def test_replicas_owned_together_with_other_fields_are_refused_not_forced(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    edited = {"manager": "kubectl-edit", "operation": "Update",
+              "fieldsV1": {"f:spec": {"f:replicas": {}, "f:template": {}}}}  # fmt: skip
+    answers = {
+        "helm status supportx": (0, DEPLOYED),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS, edited)),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert not answer.ok
+    assert answer.steps[-1].detail == "also changed by kubectl-edit: ask Extravis"
+    assert not _helm_upgrades(run)
+    assert not [c for c in run.commands if "patch" in c]
+
+
+def test_up_after_a_failed_up_resumes_the_activation_on_its_first_upgrade(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    failed = json.dumps({"info": {"status": "failed"}})
+    answers = {
+        "helm status supportx": (0, failed),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert answer.ok, answer.steps
+    helm, clamav = _helm_upgrades(run)
+    # The activation hook renders on an upgrade only with onUpgrade=init; init reads a key that
+    # is there and never replaces it, so this resumes a stopped first activation or does nothing.
+    assert "licence.activation.onUpgrade=init" in _sets(helm)
+    assert "licence.activation.onUpgrade=rebind" not in " ".join(" ".join(c) for c in run.commands)
+    assert _sets(clamav) == ["clamav.replicas=1"]
+
+
+def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Lane C's #913 review: init refuses to re-key a recorded installation (rebind_needed); up
+    # names that, and what to do, instead of a bare helm failure.
+    hook_log = 'starting\n{"error": "rebind_needed"}\n'
+    answers = {
+        "helm status supportx": (0, DEPLOYED),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
+        "clamav.replicas=0": (1, "Error: UPGRADE FAILED: post-upgrade hooks failed"),
+        "logs job/supportx-licence-activate": (0, hook_log),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert not answer.ok
+    assert answer.steps[-1].name == "licence key"
+    assert answer.steps[-1].detail == ic.REBIND_NEEDED
+    for words in ("support-bundle", "--rebind-licence", "activation-request", "re-issues"):
+        assert words in ic.REBIND_NEEDED
+    assert len(_helm_upgrades(run)) == 1  # ClamAV is not started on a refused activation
+
+
+@pytest.mark.parametrize("code", ["rebind_key_present", "key_mismatch", "cluster_unverified",
+                                  "not_initialised", "key_forbidden"])  # fmt: skip
+def test_each_activation_refusal_has_its_own_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: str
+) -> None:
+    answers = {
+        "helm status supportx": (0, DEPLOYED),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
+        "clamav.replicas=0": (1, "Error: UPGRADE FAILED: post-upgrade hooks failed"),
+        "logs job/supportx-licence-activate": (0, json.dumps({"error": code}) + "\n"),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers, rebind=True)
+    assert answer.steps[-1].name == "licence key"
+    detail = answer.steps[-1].detail
+    if code in ic.ACTIVATION_REFUSED:
+        assert detail == ic.ACTIVATION_REFUSED[code]
+    else:
+        assert f"({code};" in detail
+        assert "support-bundle" in detail
+    assert "helm failed" not in detail
+    assert len(_helm_upgrades(run)) == 1
+
+
+def test_any_other_helm_failure_is_reported_as_helm_said(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    answers = {
+        **FRESH,
+        "clamav.replicas=0": (1, "Error: INSTALLATION FAILED: timed out waiting"),
+        "logs job/supportx-licence-activate": (1, "Error from server (NotFound)"),
+    }
+    answer, _ = _up(monkeypatch, tmp_path, answers)
+    assert answer.steps[-1].name == "supportx"
+    assert answer.steps[-1].detail == "helm failed: Error: INSTALLATION FAILED: timed out waiting"
+
+
+def test_rebind_licence_is_the_operators_choice_and_only_on_the_first_call(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    answers = {"helm status supportx": (0, DEPLOYED),
+               "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS))}  # fmt: skip
+    answer, run = _up(monkeypatch, tmp_path, answers, rebind=True)
+    assert answer.ok, answer.steps
+    helm, clamav = _helm_upgrades(run)
+    assert _sets(helm) == ["licence.activation.onUpgrade=rebind", "clamav.replicas=0"]
+    assert _sets(clamav) == ["clamav.replicas=1"]
+
+
+@pytest.mark.parametrize(
+    ("status", "recovery"),
+    [
+        ("pending-install", "helm uninstall supportx -n supportx --wait, then supportx-install up"),
+        ("pending-upgrade", "helm rollback supportx -n supportx --wait, then supportx-install up"),
+        ("pending-rollback", "helm rollback supportx -n supportx --wait, then supportx-install up"),
+    ],
+)
+def test_an_interrupted_helm_operation_stops_up_with_its_recovery(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, status: str, recovery: str
+) -> None:
+    answers = {"helm status supportx": (0, json.dumps({"info": {"status": status}}))}
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert answer.refused
+    assert answer.steps[-1].name == "release"
+    assert answer.steps[-1].detail.startswith(
+        f"an earlier helm operation was interrupted ({status}): run {recovery}"
+    )
+    assert not _helm_upgrades(run)
 
 
 # --- licence and first tenant ---------------------------------------------------------------------

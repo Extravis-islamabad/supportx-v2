@@ -945,11 +945,14 @@ supportx-install signatures --dir /media/clamav-signatures [--namespace supportx
 - **The first install:** an offline site has no signatures until you load them, so ClamAV starts
   and **waits** (not Ready, its log says to run this command) instead of failing. Install in two
   steps: `helm upgrade --install … --set clamav.replicas=0 --wait` (everything else, with its
-  post-install steps once the database and Keycloak are up), then
-  `kubectl -n supportx scale statefulset/supportx-clamav --replicas=1` (ClamAV's pod, waiting;
-  `2` with the HA values). Not a second `helm upgrade`: every upgrade restarts the API pods for
-  that revision's migrations. Later upgrades use the chart's own replica count as usual. Then
-  load the signatures; clamd starts on them by itself, and the installer says so. Until then
+  post-install steps once the database and Keycloak are up), then the same `helm upgrade` with
+  the same values files and `--set clamav.replicas=1` and no `--wait` (ClamAV's pod, waiting;
+  `2` with the HA values). `supportx-install up` does exactly this. The second upgrade costs one
+  more restart of the API pods (each revision runs its migrations), but helm alone then owns
+  ClamAV's replicas. Starting it with `kubectl scale` instead hands that field to kubectl, and
+  helm's server-side apply then refuses every later upgrade with a field conflict (`up` hands
+  the field back to helm on an install made that way). Then load the signatures; clamd starts on
+  them by itself, and the installer says so. Until then
   uploads wait as "scanning", and the admin files page says the scanner does not answer.
 - **All or nothing:** every file is checked before any is put in place, so one refused file
   loads none. If moving them in fails halfway, the previous files are put back, so clamd never
@@ -1382,9 +1385,12 @@ On a licence-file install the chart adds (templates/licence.yaml; SaaS renders n
 `kubectl exec deploy/<release>-licence-worker -n <namespace> -- python -m workers.licence_activation request`.
 
 **After a lost keystore (rebind):** delete the key's field (never the installation record), then
-upgrade once with `--set licence.activation.onUpgrade=rebind`: the same installation ID gets a
-new key, and the installation stays read-only until Extravis re-issues the licence for it. Run
-the next upgrades without the setting. `onUpgrade=init` resumes a first activation that never
+upgrade once with `--set licence.activation.onUpgrade=rebind` (on a single server:
+`supportx-install up --rebind-licence`): the same installation ID gets a new key, and the
+installation stays read-only until Extravis re-issues the licence for it. Run the next upgrades
+without the setting. `init` never does this by itself: with an installation recorded and no key
+it refuses with `rebind_needed` (a restored database, or a key Secret deleted by mistake), so a
+routine `supportx-install up` never re-binds silently. `onUpgrade=init` resumes a first activation that never
 finished; any other value is refused by the chart.
 
 ## Temporal's shard count is set once
