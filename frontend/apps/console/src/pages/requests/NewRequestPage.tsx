@@ -93,6 +93,9 @@ export function NewRequestPage() {
     const raisable = (items.data ?? []).filter(
       (i) => i.status === 'published' && i.kind === 'service',
     );
+    // What the library's search reads: the name, summary and description's words (QA10V-01).
+    const searchTextOf = (i: (typeof raisable)[number]): string =>
+      `${itemName(i, locale)} ${textIn(i.summaries, locale)} ${plainText(textIn(i.descriptions, locale))}`;
     const row = (i: (typeof raisable)[number]): LibraryItem => ({
       key: i.id,
       testId: `sr-row-${i.id}`,
@@ -109,7 +112,7 @@ export function NewRequestPage() {
         </Button>
       ),
       // The description is rich text: a list shows its words, never its markup (QA10V-01).
-      searchText: `${itemName(i, locale)} ${textIn(i.summaries, locale)} ${plainText(textIn(i.descriptions, locale))}`,
+      searchText: searchTextOf(i),
       description: plainText(textIn(i.descriptions, locale)) || undefined,
       tags:
         i.audience === 'technicians' ? (
@@ -145,7 +148,7 @@ export function NewRequestPage() {
     const cards = (members: typeof raisable, empty: ReactNode) => (
       <CatalogCards
         items={members.filter(
-          (i) => needle === '' || row(i).searchText.toLocaleLowerCase().includes(needle),
+          (i) => needle === '' || searchTextOf(i).toLocaleLowerCase().includes(needle),
         )}
         onPick={(id) => {
           setParams({ item: id });
