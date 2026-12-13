@@ -449,6 +449,7 @@ export const en = {
   'palette.placeholder_search': 'Type a page, an incident ID, words or a name…',
   'palette.searching': 'Searching…',
   'palette.shortcut': 'Ctrl K',
+  'palette.shortcut_mac': '⌘ K',
   'palette.title': 'Go to',
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)

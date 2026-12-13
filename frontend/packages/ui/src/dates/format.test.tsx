@@ -8,7 +8,7 @@ import { useDateTime } from './format';
 
 // REQ-RPT-008 AC1: a widget's "as of" is the time alone today, never cut from a formatted text.
 
-function formatterIn(locale: 'en' | 'ar') {
+function formatterIn(locale: 'en' | 'ar' | 'ur') {
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>
@@ -38,5 +38,17 @@ describe('formatTime and isToday', () => {
     expect(time).not.toContain('2026');
     expect(time).not.toBe('');
     expect(dates.isToday('2026-12-05T10:42:00Z', now)).toBe(false);
+  });
+});
+
+// QA 12-12: Arabic and Urdu join a day and its time with the Arabic comma, never a Latin one.
+describe('the day and time joiner', () => {
+  it('is the Arabic comma in Arabic and Urdu, a comma elsewhere', () => {
+    const iso = '2026-12-12T18:43:00Z';
+    const arabic = formatterIn('ar').format(iso);
+    expect(arabic).toContain('\u060C ');
+    expect(arabic).not.toContain(', ');
+    expect(formatterIn('ur').format(iso)).toContain('\u060C ');
+    expect(formatterIn('en').format(iso)).toContain(', ');
   });
 });

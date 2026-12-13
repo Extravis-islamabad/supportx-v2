@@ -456,6 +456,7 @@ export const ar: LabelResource = {
   'palette.placeholder_search': 'اكتب اسم صفحة أو رقم حادثة أو كلمات أو اسمًا…',
   'palette.searching': 'جارٍ البحث…',
   'palette.shortcut': 'Ctrl K',
+  'palette.shortcut_mac': '⌘ K',
   'palette.title': 'انتقال إلى',
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)
