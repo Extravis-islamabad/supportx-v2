@@ -1,4 +1,4 @@
-import { App, Button, Card, Checkbox, Flex, List, Space, Typography } from 'antd';
+import { App, Button, Card, Checkbox, Flex, List, Space, Typography, theme } from 'antd';
 import { useState } from 'react';
 
 import {
@@ -8,10 +8,19 @@ import {
   type RequestTask,
 } from '@supportx/api-client';
 import { useListFormat } from '@supportx/labels';
-import { markHandled, reportError, textIn, ToneTag, useAppearance, useLabel } from '@supportx/ui';
+import {
+  markHandled,
+  reportError,
+  textIn,
+  ToneTag,
+  useAppearance,
+  useDateTime,
+  useLabel,
+} from '@supportx/ui';
 
 import { hasPlanParts } from '../incidents/planTask';
 import { PlanTaskParts } from '../incidents/PlanTaskParts';
+import { usePeople } from '../incidents/usePeople';
 
 /** Each task's depth: 0 waits for nothing, else one more than its deepest predecessor. */
 function depths(rows: RequestTask[]): Map<string, number> {
@@ -91,6 +100,7 @@ function TaskFlow({ rows }: { rows: RequestTask[] }) {
  */
 export function RequestTasks({ recordId, canEdit }: { recordId: string; canEdit: boolean }) {
   const t = useLabel();
+  const { token } = theme.useToken();
   const found = useRequestTasks(recordId);
   const change = useRequestTaskStatus(recordId);
   const [open, setOpen] = useState<string | null>(null);
@@ -100,6 +110,8 @@ export function RequestTasks({ recordId, canEdit }: { recordId: string; canEdit:
   const { locale } = useAppearance();
   const listFormat = useListFormat();
   const rows = found.data?.items ?? [];
+  const people = usePeople(rows.map((r) => r.done_by ?? null));
+  const dates = useDateTime();
   if (found.isLoading || rows.length === 0) return null;
   const flows = rows.some((r) => (r.depends_on ?? []).length > 0);
   return (
@@ -152,8 +164,29 @@ export function RequestTasks({ recordId, canEdit }: { recordId: string; canEdit:
                     }}
                     aria-label={task.title}
                   >
-                    <bdi>{task.title}</bdi>
+                    {/* Done reads done (QA R2-3): struck through and muted, with who and when. */}
+                    <bdi
+                      style={
+                        task.status === 'done'
+                          ? { textDecoration: 'line-through', color: token.colorTextSecondary }
+                          : undefined
+                      }
+                    >
+                      {task.title}
+                    </bdi>
                   </Checkbox>
+                  {task.status === 'done' && task.done_by != null && (
+                    // D-154d: who ticked it, never a guess from the history.
+                    <Typography.Text
+                      type="secondary"
+                      data-testid={`sr-task-done-by-${String(task.position)}`}
+                    >
+                      {t('incidents.tasks.done_by', {
+                        name: people.get(task.done_by) ?? t('incidents.unknown_value'),
+                      })}
+                      {task.done_at != null && ` · ${dates.format(task.done_at)}`}
+                    </Typography.Text>
+                  )}
                   {task.from_plan && !task.required && (
                     <ToneTag tone="info">{t('requests.task_optional')}</ToneTag>
                   )}
