@@ -430,7 +430,30 @@ jobs:
         env:
           KUBECONFIG: /etc/rancher/k3s/k3s.yaml
         run: |
+          # k3s's kubeconfig is root's (0600), and this step runs as the runner user: every kubectl
+          # goes through sudo. Without it the step read nothing ("permission denied"), which left
+          # #916's red on 12-13 (run 49091617973) unexplained.
+          KUBECTL="$(command -v kubectl)"
+          kubectl() { sudo -E "$KUBECTL" "$@"; }
           kubectl get pods -A -o wide || true
+          # A rollout past its progress deadline: whether its new pods could be scheduled (the
+          # node's allocatable against what its pods request) and what each stuck one waits on.
+          echo "== node: allocatable and requested"
+          kubectl describe nodes | sed -n '/^Allocatable:/,/^Events:/p' || true
+          kubectl top nodes 2>&1 || true
+          kubectl top pods -A --sort-by=memory 2>&1 | head -n 40 || true
+          echo "== deployments and replica sets"
+          kubectl -n supportx get deploy,rs -o wide || true
+          echo "== scheduling"
+          kubectl get events -A --field-selector=reason=FailedScheduling | tail -n 40 | deploy/scripts/ci-log-lines.sh --redact || true
+          for d in $(kubectl -n supportx get deploy -o jsonpath='{range .items[?(@.status.unavailableReplicas)]}{.metadata.name}{" "}{end}' 2>/dev/null); do
+            echo "== not available: $d"
+            kubectl -n supportx describe deploy "$d" | sed -n '/^Conditions:/,$p' | deploy/scripts/ci-log-lines.sh --redact || true
+          done
+          for pod in $(kubectl -n supportx get pods --field-selector=status.phase=Pending -o name 2>/dev/null); do
+            echo "== pending: $pod"
+            kubectl -n supportx describe "$pod" | sed -n '/^Events:/,$p' | deploy/scripts/ci-log-lines.sh --redact || true
+          done
           kubectl get events -A --sort-by=.lastTimestamp | tail -n 80 | deploy/scripts/ci-log-lines.sh --redact || true
           for d in api temporal sla-timers workflow-timers; do
             echo "== $d"; kubectl -n supportx logs "deploy/supportx-$d" --all-containers --tail=500 2>&1 | deploy/scripts/ci-log-lines.sh || true

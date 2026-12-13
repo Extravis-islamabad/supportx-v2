@@ -117,6 +117,7 @@ metadata:
     {{- include "supportx.labels" $server | nindent 4 }}
 spec:
   replicas: {{ $t.replicas }}
+  {{- include "supportx.rolloutStrategy" $ | nindent 2 }}
   selector:
     matchLabels:
       {{- include "supportx.selector" $server | nindent 6 }}

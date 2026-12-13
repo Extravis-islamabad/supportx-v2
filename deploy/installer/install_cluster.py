@@ -870,12 +870,12 @@ REPLICAS_ONLY: dict[str, dict[str, dict[str, object]]] = {"f:spec": {"f:replicas
 
 
 def _replicas_to_helm(answer: st.Answer, run: st.Run) -> bool:
-    """Give ClamAV's replicas back to helm where an older `up` scaled it with kubectl.
+    """Give ClamAV's replicas back to helm before the upgrade, after `up` scaled it with kubectl.
 
-    Before 12-12, `up` started ClamAV with `kubectl scale`, which made kubectl's field manager
-    own `.spec.replicas`; helm's server-side apply then refused the next upgrade. Only an entry
-    that owns exactly that one field is removed, so no other field changes hands and no conflict
-    is forced; anything else is refused by name.
+    `up` starts ClamAV with `kubectl scale` (no second helm revision), which makes kubectl's field
+    manager own `.spec.replicas`; helm's server-side apply would then refuse the next upgrade.
+    Only an entry that owns exactly that one field is removed, so no other field changes hands
+    and no conflict is forced; anything else is refused by name.
     """
     code, out = run(["kubectl", "-n", st.NAMESPACE, "get", "statefulset", CLAMAV,
                      "--show-managed-fields", "-o", "json"])  # fmt: skip
@@ -900,7 +900,7 @@ def _replicas_to_helm(answer: st.Answer, run: st.Run) -> bool:
     code, out = run(["kubectl", "-n", st.NAMESPACE, "patch", "statefulset", CLAMAV,
                      "--type=json", "-p", json.dumps(patch)])  # fmt: skip
     names = ", ".join(sorted({str(e.get("manager")) for _, e in others}))
-    return answer.add("clamav replicas", code == 0, f"handed back to helm (was {names}'s)"
+    return answer.add("clamav replicas", code == 0, f"back to helm for the upgrade (was {names}'s)"
                       if code == 0 else f"failed: {st.last_line(out)}")  # fmt: skip
 
 
@@ -985,15 +985,18 @@ def up(args: argparse.Namespace, host: Host, run: st.Run) -> st.Answer:  # noqa:
         if not answer.add("supportx", code == 0, "installed" if code == 0
                           else f"helm failed: {st.last_line(out)}"):  # fmt: skip
             return answer
-        # ClamAV back through helm too (not `kubectl scale`), and not waited on: helm alone owns
-        # its replicas, so a re-run of `up` or an upgrade never meets a server-side apply
-        # conflict on a field kubectl took (the main rehearsal, 12-12).
-        code, out = run([*command, "--set", f"clamav.replicas={CLAMAV_REPLICAS}"])
+        # ClamAV is started by `kubectl scale`, not waited on. Not a second helm upgrade: each
+        # revision rolls the API pods (they wait on that revision's migrate Job), and on CI's
+        # floor that extra roll missed its deadline (rehearsal 49016257949, 12-12). The scale
+        # makes kubectl own .spec.replicas; the next `up` hands only that back first
+        # (_replicas_to_helm), so a re-run never meets helm's server-side apply conflict.
+        code, out = run(["kubectl", "-n", st.NAMESPACE, "scale", f"statefulset/{CLAMAV}",
+                         f"--replicas={CLAMAV_REPLICAS}"])  # fmt: skip
         started = f"{CLAMAV_REPLICAS} copy" + (
             " again (stopped during the upgrade, as on every re-run)" if status else ""
         )
         if not answer.add("clamav started", code == 0, started if code == 0
-                          else f"helm failed: {st.last_line(out)}"):  # fmt: skip
+                          else f"failed: {st.last_line(out)}"):  # fmt: skip
             return answer
     if not _rollouts(answer, run):
         return answer

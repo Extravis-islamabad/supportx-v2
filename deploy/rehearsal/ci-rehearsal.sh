@@ -9,7 +9,7 @@
 #   ci-rehearsal.sh verify    supportx-install verify --key <the throwaway public key>: the
 #                             customer's command with another key (verify has no default key, so
 #                             nothing test-only ships in the installer)
-#   ci-rehearsal.sh install   init → up, run from the bundle's own installer folder as root
+#   ci-rehearsal.sh install   init → up → up again, run from the bundle's own installer folder as root
 #                             (lane B's #907); `up --licence-mode subscription` (a dev build)
 #   ci-rehearsal.sh licence   activation-request → sign → import-licence: never in CI (only the
 #                             private repo's licence-draft signs); proven in the ONE manual
@@ -157,6 +157,19 @@ install() {
     record ok up "subscription mode, dev build"
   else
     failed up "exit $? (its own lines above name the rollout)"
+    return 0
+  fi
+  # The re-run a customer makes after an upgrade or a retry (lane B's #916, the coordinator
+  # 12-13): the first up started ClamAV with kubectl scale, so this one must hand .spec.replicas
+  # back to helm, upgrade, then scale again, all on the CI floor.
+  local out="$WORK/rehearsal-up2.txt" code=0
+  as_root up --licence-mode subscription 2>&1 | tee "$out" || code=$?  # pipefail: up's exit
+  if [ "$code" -ne 0 ]; then
+    failed up-again "exit $code (its own lines above name the step)"
+  elif grep -q "clamav replicas: back to helm" "$out"; then
+    record ok up-again "re-run on a scaled install: replicas handed back to helm, then scaled"
+  else
+    failed up-again "passed, but never handed ClamAV's replicas back to helm"
   fi
 }
 
@@ -224,6 +237,13 @@ journeys() {
     return 0
   fi
   grep -q " $HOST$" /etc/hosts || echo "127.0.0.1 $HOST" | sudo tee -a /etc/hosts >/dev/null
+  # Playwright's --with-deps runs apt as root, and Ubuntu's needrestart then restarted
+  # k3s.service mid-run, taking Keycloak and the gateway down while the test signed in
+  # (run 49018788981, 12-12). List only: never restart services here. Set in needrestart's own
+  # config, since its environment variables don't pass through Playwright's sudo.
+  if [ -d /etc/needrestart/conf.d ]; then
+    echo "\$nrconf{restart} = 'l';" | sudo tee /etc/needrestart/conf.d/90-supportx-rehearsal.conf >/dev/null
+  fi
   (
     cd "$ROOT/frontend"
     pnpm --filter @supportx/e2e exec playwright install --with-deps chromium >/dev/null

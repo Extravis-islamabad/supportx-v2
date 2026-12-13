@@ -133,6 +133,7 @@ metadata:
 spec:
   # One copy is enough; several are safe (an advisory lock lets one check run at a time).
   replicas: 1
+  {{- include "supportx.rolloutStrategy" $ | nindent 2 }}
   selector:
     matchLabels:
       {{- include "supportx.selector" $c | nindent 6 }}

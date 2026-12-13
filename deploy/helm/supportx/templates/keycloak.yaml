@@ -68,6 +68,7 @@ metadata:
     {{- include "supportx.labels" $c | nindent 4 }}
 spec:
   replicas: {{ .Values.keycloak.replicas }}
+  {{- include "supportx.rolloutStrategy" $ | nindent 2 }}
   selector:
     matchLabels:
       {{- include "supportx.selector" $c | nindent 6 }}

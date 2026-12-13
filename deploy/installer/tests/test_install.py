@@ -307,23 +307,21 @@ def test_up_never_waits_on_helm_and_ends_at_the_licence(
 ) -> None:
     answer, run = _up(monkeypatch, tmp_path, FRESH)
     assert answer.ok, answer.steps
-    helm, clamav = _helm_upgrades(run)
+    # One helm revision only: a second one rolls the API pods (they wait on that revision's
+    # migrate Job), which missed its deadline on CI's floor (rehearsal 49016257949, 12-12).
+    (helm,) = _helm_upgrades(run)
     # #869's order (lane A's trial 8): no ClamAV pod + --wait, so the hooks find the database;
-    # then ClamAV is started, never waited on.
+    # then ClamAV is started by `kubectl scale`, never waited on.
     assert "--wait" in helm
     assert _sets(helm) == ["licence.activation.onUpgrade=init", "clamav.replicas=0"]
-    # ClamAV is started by helm with the same values files (never --reuse-values), so helm alone
-    # owns its replicas: no `kubectl scale` (a re-run of `up` then stopped on helm's server-side
-    # apply conflict) and no --force-conflicts or --force to hide one (the main rehearsal, 12-12).
-    assert _sets(clamav) == ["clamav.replicas=1"]  # and no activation a second time
-    assert "--wait" not in clamav
-    assert clamav[: clamav.index("--set")] == helm[: helm.index("--set")]
     joined = [" ".join(c) for c in run.commands]
-    assert not [c for c in joined if " scale " in c or "--force" in c or "--reuse-values" in c]
+    assert not [c for c in joined if "--force" in c or "--reuse-values" in c]
     assert not [c for c in joined if " patch " in c]  # a fresh install hands nothing over
-    helm_at, clamav_at = joined.index(" ".join(helm)), joined.index(" ".join(clamav))
+    scale = ["kubectl", "-n", "supportx", "scale", "statefulset/supportx-clamav", "--replicas=1"]
+    assert scale in run.commands
+    helm_at, scale_at = joined.index(" ".join(helm)), joined.index(" ".join(scale))
     rollout_at = next(i for i, c in enumerate(joined) if "rollout status" in c)
-    assert helm_at < clamav_at < rollout_at
+    assert helm_at < scale_at < rollout_at
     files_given = [Path(helm[i + 1]).name for i, a in enumerate(helm) if a == "-f"]
     assert files_given == ["values-single-node.yaml", "values-poc.yaml", "values-images.yaml",
                            "values-site.yaml"]  # fmt: skip
@@ -332,16 +330,23 @@ def test_up_never_waits_on_helm_and_ends_at_the_licence(
     assert "signatures" not in " ".join(answer.next)  # online: ClamAV fetches its own
 
 
-def test_a_second_up_runs_the_same_two_helm_upgrades_and_needs_no_handover(
+def test_a_second_up_with_helm_owning_replicas_needs_no_handover(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     answers = {"helm status supportx": (0, DEPLOYED),
                "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS))}  # fmt: skip
     answer, run = _up(monkeypatch, tmp_path, answers)
     assert answer.ok, answer.steps
-    helm, clamav = _helm_upgrades(run)
+    (helm,) = _helm_upgrades(run)
     assert _sets(helm) == ["licence.activation.onUpgrade=init", "clamav.replicas=0"]
-    assert _sets(clamav) == ["clamav.replicas=1"]
+    assert [
+        "kubectl",
+        "-n",
+        "supportx",
+        "scale",
+        "statefulset/supportx-clamav",
+        "--replicas=1",
+    ] in run.commands
     assert not [c for c in run.commands if "patch" in c]
     started = [s.detail for s in answer.steps if s.name == "clamav started"]
     assert started == ["1 copy again (stopped during the upgrade, as on every re-run)"]
@@ -366,10 +371,13 @@ def test_replicas_kubectl_scaled_go_back_to_helm_and_nothing_else_moves(
         {"op": "remove", "path": "/metadata/managedFields/2"},
     ]  # only kubectl's replicas entry; k3s's status entry and helm's are left alone
     assert [s.detail for s in answer.steps if s.name == "clamav replicas"] == [
-        "handed back to helm (was kubectl's)"
+        "back to helm for the upgrade (was kubectl's)"
     ]
     joined = [" ".join(c) for c in run.commands]
+    scale = "kubectl -n supportx scale statefulset/supportx-clamav --replicas=1"
+    # Every re-run: hand replicas back, upgrade with ClamAV at 0, scale it again.
     assert joined.index(" ".join(patch)) < joined.index(" ".join(_helm_upgrades(run)[0]))
+    assert joined.index(" ".join(_helm_upgrades(run)[0])) < joined.index(scale)
     assert not [c for c in joined if "--force" in c]
 
 
@@ -399,12 +407,19 @@ def test_up_after_a_failed_up_resumes_the_activation_on_its_first_upgrade(
     }
     answer, run = _up(monkeypatch, tmp_path, answers)
     assert answer.ok, answer.steps
-    helm, clamav = _helm_upgrades(run)
+    (helm,) = _helm_upgrades(run)
     # The activation hook renders on an upgrade only with onUpgrade=init; init reads a key that
     # is there and never replaces it, so this resumes a stopped first activation or does nothing.
     assert "licence.activation.onUpgrade=init" in _sets(helm)
     assert "licence.activation.onUpgrade=rebind" not in " ".join(" ".join(c) for c in run.commands)
-    assert _sets(clamav) == ["clamav.replicas=1"]
+    assert [
+        "kubectl",
+        "-n",
+        "supportx",
+        "scale",
+        "statefulset/supportx-clamav",
+        "--replicas=1",
+    ] in run.commands
 
 
 def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
@@ -425,7 +440,8 @@ def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
     assert answer.steps[-1].detail == ic.REBIND_NEEDED
     for words in ("support-bundle", "--rebind-licence", "activation-request", "re-issues"):
         assert words in ic.REBIND_NEEDED
-    assert len(_helm_upgrades(run)) == 1  # ClamAV is not started on a refused activation
+    assert len(_helm_upgrades(run)) == 1
+    assert not [c for c in run.commands if "scale" in c]  # ClamAV not started on a refusal
 
 
 @pytest.mark.parametrize("code", ["rebind_key_present", "key_mismatch", "cluster_unverified",
@@ -471,9 +487,16 @@ def test_rebind_licence_is_the_operators_choice_and_only_on_the_first_call(
                "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS))}  # fmt: skip
     answer, run = _up(monkeypatch, tmp_path, answers, rebind=True)
     assert answer.ok, answer.steps
-    helm, clamav = _helm_upgrades(run)
+    (helm,) = _helm_upgrades(run)
     assert _sets(helm) == ["licence.activation.onUpgrade=rebind", "clamav.replicas=0"]
-    assert _sets(clamav) == ["clamav.replicas=1"]
+    assert [
+        "kubectl",
+        "-n",
+        "supportx",
+        "scale",
+        "statefulset/supportx-clamav",
+        "--replicas=1",
+    ] in run.commands
 
 
 @pytest.mark.parametrize(

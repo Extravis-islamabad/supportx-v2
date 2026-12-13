@@ -2207,7 +2207,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: RollingUpdate
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: valkey
@@ -2378,7 +2378,8 @@ spec:
       app.kubernetes.io/instance: supportx
       app.kubernetes.io/component: api
   strategy:
-    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   template:
     metadata:
       labels:
@@ -2524,6 +2525,9 @@ metadata:
     helm.sh/chart: supportx-0.1.0
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   selector:
     matchLabels:
       app.kubernetes.io/instance: supportx
@@ -2604,6 +2608,9 @@ metadata:
     helm.sh/chart: supportx-0.1.0
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   selector:
     matchLabels:
       app.kubernetes.io/instance: supportx
@@ -2816,6 +2823,9 @@ metadata:
     helm.sh/chart: supportx-0.1.0
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   selector:
     matchLabels:
       app.kubernetes.io/instance: supportx
@@ -2947,7 +2957,8 @@ spec:
       app.kubernetes.io/instance: supportx
       app.kubernetes.io/component: web
   strategy:
-    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   template:
     metadata:
       labels:
@@ -3024,9 +3035,11 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: supportx
       app.kubernetes.io/component: relay
+  # Surge before stopping by default: the fan-out's single consumer is never absent for long
+  # (ADR-023). On a single server it stops first and resumes from its last ack (rollout).
   strategy:
-    # Surge before stopping: the fan-out's single consumer is never absent for long (ADR-023).
-    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   template:
     metadata:
       labels:
@@ -3176,9 +3189,11 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: supportx
       app.kubernetes.io/component: consumers
+  # Surge before stopping by default: the fan-out's single consumer is never absent for long
+  # (ADR-023). On a single server it stops first and resumes from its last ack (rollout).
   strategy:
-    # Surge before stopping: the fan-out's single consumer is never absent for long (ADR-023).
-    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   template:
     metadata:
       labels:
@@ -3335,9 +3350,11 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: supportx
       app.kubernetes.io/component: fanout
+  # Surge before stopping by default: the fan-out's single consumer is never absent for long
+  # (ADR-023). On a single server it stops first and resumes from its last ack (rollout).
   strategy:
-    # Surge before stopping: the fan-out's single consumer is never absent for long (ADR-023).
-    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   template:
     metadata:
       labels:
@@ -3482,9 +3499,11 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: supportx
       app.kubernetes.io/component: indexes
+  # Surge before stopping by default: the fan-out's single consumer is never absent for long
+  # (ADR-023). On a single server it stops first and resumes from its last ack (rollout).
   strategy:
-    # Surge before stopping: the fan-out's single consumer is never absent for long (ADR-023).
-    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   template:
     metadata:
       labels:
@@ -3635,9 +3654,11 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: supportx
       app.kubernetes.io/component: sla-timers
+  # Surge before stopping by default: the fan-out's single consumer is never absent for long
+  # (ADR-023). On a single server it stops first and resumes from its last ack (rollout).
   strategy:
-    # Surge before stopping: the fan-out's single consumer is never absent for long (ADR-023).
-    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   template:
     metadata:
       labels:
@@ -3782,9 +3803,11 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: supportx
       app.kubernetes.io/component: workflow-timers
+  # Surge before stopping by default: the fan-out's single consumer is never absent for long
+  # (ADR-023). On a single server it stops first and resumes from its last ack (rollout).
   strategy:
-    # Surge before stopping: the fan-out's single consumer is never absent for long (ADR-023).
-    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 0, maxUnavailable: 1}
   template:
     metadata:
       labels:
