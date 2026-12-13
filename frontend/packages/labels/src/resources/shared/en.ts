@@ -324,7 +324,7 @@ export const en = {
   'nav.admin_assets': 'Assets',
   'nav.admin_automation': 'Automation',
   'nav.admin_branding': 'Branding',
-  'nav.admin_catalog': 'Service catalog',
+  'nav.admin_catalog': 'Service catalogue',
   'nav.admin_change_boards': 'Change advisory boards',
   'nav.admin_change_fields': 'Change fields',
   'nav.admin_change_windows': 'Freeze and maintenance windows',
