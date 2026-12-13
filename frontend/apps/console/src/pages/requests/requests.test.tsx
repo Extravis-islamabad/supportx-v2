@@ -543,6 +543,8 @@ describe('console: service requests', () => {
       },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('sr-panel-sla-toggle'));
     const card = await screen.findByTestId('sr-sla-card');
     await waitFor(() => {
       expect(card.textContent).toContain('Requests');
@@ -590,6 +592,8 @@ describe('console: service requests', () => {
       screen.queryByTestId('sr-op-assign') ?? (await actionItem('sr-op-assign', 'sr-actions'));
     expect(assign).toBeDefined();
     fireEvent.keyDown(document.body, { key: 'Escape' });
+    // The SLA details sit folded under the status card (QA 12-12): open them, so they load.
+    fireEvent.click(await screen.findByTestId('sr-panel-sla-toggle'));
     const slaPath = `/api/v1/service-requests/${SR_ID}/sla`;
     await waitFor(() => {
       expect(fake.find('GET', slaPath).length).toBeGreaterThan(0);

@@ -1481,7 +1481,9 @@ export const en = {
   'incidents.panel.followers': 'Followers',
   'incidents.panel.resolve_by': 'Resolve by',
   'incidents.panel.sla': 'Service level',
+  'incidents.panel.sla_details': 'Service level details',
   'incidents.panel.sla_state': 'State',
+  'incidents.panel.status': 'Status and service level',
   'incidents.person_unseen': "Someone you can't see",
   'incidents.pick_person': 'Search by name or email',
   'incidents.print.action': 'Print or save as PDF',
@@ -1535,6 +1537,7 @@ export const en = {
   'incidents.restored': 'Restored.',
   'incidents.restored_sla_warning':
     'Restored. While it was in the trash, the clock kept running: {{states}}',
+  'incidents.restricted_group': 'Restricted group',
   'incidents.save': 'Log incident',
   'incidents.saved': 'Saved.',
   'incidents.search': 'Search subject or ID',

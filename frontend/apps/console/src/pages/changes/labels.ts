@@ -13,8 +13,9 @@ export const EMERGENCY_PATH = 'emergency';
 
 /** Risk levels lowest first (REQ-CHG-056), and the tone each shows with. */
 export const RISKS = ['low', 'medium', 'high', 'very_high'] as const;
-export const riskTone = (risk: string): 'error' | 'warning' | 'default' =>
-  risk === 'high' || risk === 'very_high' ? 'error' : risk === 'medium' ? 'warning' : 'default';
+// Low reads green (QA 12-12: a grey "Low" read as no risk assessed); the words carry the level.
+export const riskTone = (risk: string): 'error' | 'warning' | 'success' =>
+  risk === 'high' || risk === 'very_high' ? 'error' : risk === 'medium' ? 'warning' : 'success';
 
 /** A board by its seeded code, its own labels, or the name an admin gave it. */
 export function boardName(t: Translate, locale: string, board: ChangeBoard): string {

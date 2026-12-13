@@ -67,6 +67,7 @@ export {
 } from './theme';
 export { lengthLimit } from './lengthLimit';
 export * from './layout';
+export * from './record';
 export { StageRail } from './stages/StageRail';
 export * from './settings';
 export {

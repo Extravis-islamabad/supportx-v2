@@ -1,6 +1,6 @@
-import { ShoppingCartOutlined } from '@ant-design/icons';
+import { EnvironmentOutlined, ShoppingCartOutlined, TeamOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Alert, Descriptions, Flex, Result, Skeleton, Tooltip, Typography } from 'antd';
+import { Alert, Descriptions, Flex, Result, Skeleton, Typography } from 'antd';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -26,6 +26,8 @@ import { refreshQueries, useRecordChannel } from '@supportx/realtime';
 import {
   EmptyText,
   ActionBar,
+  ChipValue,
+  PersonValue,
   PropertiesPanel,
   PropertyRow,
   RecordHeader,
@@ -51,6 +53,7 @@ import {
 import { RecordWorkflows, WorkflowWaitingBanner } from '../workflows/RecordWorkflows';
 import { IncidentConversation, type Typing } from '../incidents/IncidentConversation';
 import { labelled, personName } from '../incidents/labels';
+import { StatusSlaCard, TechnicianValue } from '../incidents/RecordGlance';
 import { PriorityTag, SlaTag, StatusTag } from '../incidents/tags';
 import { ApprovalsPanel, WithdrawButton } from './Approvals';
 import { RequestTasks } from './RequestTasks';
@@ -174,6 +177,8 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
   const money = useMoney(item.data?.currency); // base currency (D-164), named by the item
   const sites = useUnits('sites');
   const siteName = sites.data?.find((u) => u.id === r.site_id)?.name;
+  const groups = useUnits('groups');
+  const groupName = groups.data?.find((g) => g.id === r.group_id)?.name;
   const mayWithdraw =
     r.approval_status === 'pending' &&
     me !== undefined &&
@@ -342,6 +347,43 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
           <PropertiesPanel
             testId="sr-panel"
             sections={[
+              // Status and service level at a glance, as on incidents and changes (QA 12-12).
+              // A decided approval shows here; pending is the status chip's own words.
+              {
+                key: 'status',
+                title: t('incidents.panel.status'),
+                testId: 'sr-panel-status',
+                children: (
+                  <StatusSlaCard
+                    testId="sr"
+                    item={r}
+                    statusTag={
+                      <StatusTag
+                        status={r.status}
+                        catalogue={catalogue.data}
+                        testId="sr-glance-status"
+                      />
+                    }
+                    priorityTag={<PriorityTag priority={r.priority} source={r.priority_source} />}
+                    approval={
+                      hasApprovals && r.approval_status !== 'pending' ? r.approval_status : null
+                    }
+                    format={dates.format}
+                  />
+                ),
+              },
+              {
+                key: 'sla',
+                title: t('incidents.panel.sla_details'),
+                // Folded under the status card, which shows the countdowns (QA 12-12).
+                open: false,
+                testId: 'sr-panel-sla',
+                children: (
+                  <div data-testid="sr-sla-card">
+                    <IncidentSla item={r} base="service-requests" />
+                  </div>
+                ),
+              },
               {
                 key: 'properties',
                 title: t('requests.properties'),
@@ -350,41 +392,46 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                   // address on hover; no separate person card.
                   <div data-testid="sr-details">
                     <PropertyRow label={t('requests.requester')}>
-                      <Tooltip title={r.people[r.requester_id]?.email}>
-                        <bdi data-testid="sr-requester">
-                          {personName(r.people, r.requester_id, hidden)}
-                        </bdi>
-                      </Tooltip>
+                      <PersonValue
+                        name={personName(r.people, r.requester_id, hidden)}
+                        email={r.people[r.requester_id]?.email}
+                        testId="sr-requester"
+                      />
                     </PropertyRow>
                     {r.on_behalf_of_id !== null && (
                       <PropertyRow label={t('work_item.field.on_behalf_of_id')}>
-                        <bdi>{personName(r.people, r.on_behalf_of_id, hidden)}</bdi>
+                        <PersonValue
+                          name={personName(r.people, r.on_behalf_of_id, hidden)}
+                          email={r.people[r.on_behalf_of_id]?.email}
+                        />
                       </PropertyRow>
                     )}
                     {siteName !== undefined && (
                       <PropertyRow label={t('work_item.field.site_id')}>
-                        <bdi>{siteName}</bdi>
+                        <ChipValue icon={<EnvironmentOutlined />}>{siteName}</ChipValue>
                       </PropertyRow>
                     )}
                     <PropertyRow label={t('requests.item')}>
-                      <bdi>{itemName(item.data, locale)}</bdi>
+                      <ChipValue icon={<ShoppingCartOutlined />}>
+                        {itemName(item.data, locale)}
+                      </ChipValue>
                     </PropertyRow>
-                    {/* Pending is the status chip's own words: only a decided approval adds one. */}
-                    {hasApprovals && r.approval_status !== 'pending' && (
-                      <PropertyRow label={t('requests.approval')}>
-                        <span data-testid="sr-approval">
-                          {t(`approval_status.${r.approval_status ?? 'not_needed'}`)}
-                        </span>
+                    {groupName !== undefined && (
+                      <PropertyRow label={t('work_item.field.group_id')}>
+                        <ChipValue icon={<TeamOutlined />}>{groupName}</ChipValue>
                       </PropertyRow>
                     )}
                     <PropertyRow label={t('work_item.field.technician_id')}>
-                      {r.technician_id === null ? (
-                        <Typography.Text type="secondary">
-                          {t('incidents.unassigned')}
-                        </Typography.Text>
-                      ) : (
-                        <bdi>{personName(r.people, r.technician_id, hidden)}</bdi>
-                      )}
+                      <TechnicianValue
+                        name={
+                          r.technician_id === null
+                            ? null
+                            : personName(r.people, r.technician_id, hidden)
+                        }
+                        email={r.technician_id === null ? null : r.people[r.technician_id]?.email}
+                        take={take.action}
+                        testId="sr-panel-technician"
+                      />
                     </PropertyRow>
                     <PropertyRow label={t('incidents.col.updated')}>
                       {dates.format(r.updated_at)}
@@ -410,17 +457,6 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                     },
                   ]
                 : []),
-              // Haider E3: the Service level card, as on incidents (read-only here).
-              {
-                key: 'sla',
-                title: t('incidents.panel.sla'),
-                testId: 'sr-panel-sla',
-                children: (
-                  <div data-testid="sr-sla-card">
-                    <IncidentSla item={r} base="service-requests" />
-                  </div>
-                ),
-              },
               ...(hasApprovals
                 ? [
                     {

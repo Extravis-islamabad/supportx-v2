@@ -1645,7 +1645,9 @@ export const ar: LabelResource = {
   'incidents.panel.followers': 'المتابعون',
   'incidents.panel.resolve_by': 'الحل قبل',
   'incidents.panel.sla': 'مستوى الخدمة',
+  'incidents.panel.sla_details': 'تفاصيل مستوى الخدمة',
   'incidents.panel.sla_state': 'الحالة',
+  'incidents.panel.status': 'الحالة ومستوى الخدمة',
   'incidents.person_unseen': 'شخص لا يمكنك رؤيته',
   'incidents.pick_person': 'ابحث بالاسم أو البريد الإلكتروني',
   'incidents.print.action': 'طباعة أو حفظ كملف PDF',
@@ -1699,6 +1701,7 @@ export const ar: LabelResource = {
   'incidents.restored': 'تمت الاستعادة.',
   'incidents.restored_sla_warning':
     'تمت الاستعادة. استمر احتساب الوقت أثناء وجوده في سلة المحذوفات: {{states}}',
+  'incidents.restricted_group': 'مجموعة مقيّدة',
   'incidents.save': 'تسجيل الحادثة',
   'incidents.saved': 'تم الحفظ.',
   'incidents.search': 'ابحث في الموضوع أو المعرّف',

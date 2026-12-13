@@ -1491,7 +1491,9 @@ export const ur: LabelResource = {
   'incidents.panel.followers': 'فالوورز',
   'incidents.panel.resolve_by': 'حل کی آخری تاریخ',
   'incidents.panel.sla': 'سروس لیول',
+  'incidents.panel.sla_details': 'سروس لیول کی تفصیلات',
   'incidents.panel.sla_state': 'حالت',
+  'incidents.panel.status': 'حیثیت اور سروس لیول',
   'incidents.person_unseen': 'کوئی جسے آپ نہیں دیکھ سکتے',
   'incidents.pick_person': 'نام یا ای میل سے تلاش کریں',
   'incidents.print.action': 'پرنٹ یا PDF کے طور پر محفوظ کریں',
@@ -1545,6 +1547,7 @@ export const ur: LabelResource = {
   'incidents.restored': 'بحال ہو گیا۔',
   'incidents.restored_sla_warning':
     'بحال ہو گیا۔ ردی کی ٹوکری میں رہتے ہوئے وقت چلتا رہا: {{states}}',
+  'incidents.restricted_group': 'محدود گروپ',
   'incidents.save': 'واقعہ درج کریں',
   'incidents.saved': 'محفوظ ہو گیا۔',
   'incidents.search': 'موضوع یا شناخت تلاش کریں',
