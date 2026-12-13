@@ -1547,6 +1547,7 @@ export const ur: LabelResource = {
   'incidents.restored': 'بحال ہو گیا۔',
   'incidents.restored_sla_warning':
     'بحال ہو گیا۔ ردی کی ٹوکری میں رہتے ہوئے وقت چلتا رہا: {{states}}',
+  'incidents.restricted_group': 'محدود گروپ',
   'incidents.save': 'واقعہ درج کریں',
   'incidents.saved': 'محفوظ ہو گیا۔',
   'incidents.search': 'موضوع یا شناخت تلاش کریں',

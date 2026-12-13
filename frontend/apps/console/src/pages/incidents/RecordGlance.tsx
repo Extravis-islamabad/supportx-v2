@@ -162,9 +162,8 @@ export function StatusSlaCard({
       )}
       {item.sla_policy_id === null ? (
         <PropertyRow label={t('incidents.panel.sla')}>
-          <ToneTag tone="default" icon={<WarningOutlined />}>
-            {t('incidents.no_sla')}
-          </ToneTag>
+          {/* No SLA is a valid state, not a problem: neutral, no warning icon (coordinator #914). */}
+          <ToneTag tone="default">{t('incidents.no_sla')}</ToneTag>
         </PropertyRow>
       ) : (
         <>

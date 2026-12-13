@@ -22,7 +22,8 @@ Haider's QA 12-12 ask: the right-hand panel on incident, service request and cha
   - colour is never the only signal: each tag carries words and an icon, and avatars, icons and bars are aria-hidden;
   - tones come from the readable TAG_TONES palette;
   - the countdown is a timer that isn't announced, and a change of state is said politely.
-- **Labels:** one new key, `incidents.panel.status`, in en, ar and ur.
+- **Labels:** three new keys, `incidents.panel.status`, `incidents.panel.sla_details` and `incidents.restricted_group`, in en, ar and ur.
+- **Review fixes (lane A, the coordinator):** the incident group row says "Not taken yet" only when no group is set; an assigned group shows a skeleton while loading and a neutral "Restricted group" tag when the reader can't list it. "No service level" is a neutral tag with no warning icon.
 - **Tests:**
   - vitest for each renderer and the SLA tones (34 new);
   - the existing incident, request and change suites (393 tests) and the ui and labels suites pass;

@@ -67,6 +67,7 @@ import {
   RichTextField,
   RichTextView,
   SPACE,
+  ToneTag,
   useAppearance,
   useConflictRetry,
   useDateTime,
@@ -874,12 +875,23 @@ function IncidentDetail({ item, reload }: { item: Incident; reload: () => Promis
                 children: (
                   <>
                     <PropertyRow label={t('work_item.field.group_id')}>
-                      {groupName === '' ? (
+                      {/* "Unassigned" only when no group is set. An assigned group shows a
+                          skeleton while the list loads, and a neutral "Restricted group" when
+                          the reader can't list it (lane A review and coordinator, #914). */}
+                      {item.group_id === null ? (
                         <Typography.Text type="secondary">
                           {t('incidents.unassigned')}
                         </Typography.Text>
-                      ) : (
+                      ) : groupName !== '' ? (
                         <ChipValue icon={<TeamOutlined />}>{groupName}</ChipValue>
+                      ) : groups.isPending ? (
+                        <span data-testid="inc-panel-group-loading">
+                          <Skeleton.Input active size="small" />
+                        </span>
+                      ) : (
+                        <ToneTag tone="default" testId="inc-panel-group-restricted">
+                          {t('incidents.restricted_group')}
+                        </ToneTag>
                       )}
                     </PropertyRow>
                     <PropertyRow label={t('work_item.field.technician_id')}>

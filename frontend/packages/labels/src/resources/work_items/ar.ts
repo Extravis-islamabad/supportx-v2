@@ -1701,6 +1701,7 @@ export const ar: LabelResource = {
   'incidents.restored': 'تمت الاستعادة.',
   'incidents.restored_sla_warning':
     'تمت الاستعادة. استمر احتساب الوقت أثناء وجوده في سلة المحذوفات: {{states}}',
+  'incidents.restricted_group': 'مجموعة مقيّدة',
   'incidents.save': 'تسجيل الحادثة',
   'incidents.saved': 'تم الحفظ.',
   'incidents.search': 'ابحث في الموضوع أو المعرّف',

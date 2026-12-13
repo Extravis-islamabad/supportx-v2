@@ -457,7 +457,6 @@ function RequestRecord({ r }: { r: ServiceRequest }) {
                     },
                   ]
                 : []),
-              // Haider E3: the Service level card, as on incidents (read-only here).
               ...(hasApprovals
                 ? [
                     {

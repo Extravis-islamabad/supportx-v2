@@ -1537,6 +1537,7 @@ export const en = {
   'incidents.restored': 'Restored.',
   'incidents.restored_sla_warning':
     'Restored. While it was in the trash, the clock kept running: {{states}}',
+  'incidents.restricted_group': 'Restricted group',
   'incidents.save': 'Log incident',
   'incidents.saved': 'Saved.',
   'incidents.search': 'Search subject or ID',
