@@ -474,3 +474,16 @@ the activation Job read and patch them by name through the Kubernetes API (licen
 - name: SUPPORTX_LICENCE_SEAL_SECRET
   value: {{ printf "%s-licence-seal" .Release.Name | quote }}
 {{- end -}}
+
+{{/*
+How every SupportX Deployment rolls (values `rollout`). By default a new pod starts before the old
+one stops. A single server (values-single-node) stops the old one first: each helm revision rolls
+every Deployment at once (their pods wait on that revision's migrate Job), and all their surge
+pods together asked for more CPU than a small node had, so a re-run of `supportx-install up`
+missed its progress deadline (#916, 12-13).
+*/}}
+{{- define "supportx.rolloutStrategy" -}}
+strategy:
+  type: RollingUpdate
+  rollingUpdate: {maxSurge: {{ .Values.rollout.maxSurge }}, maxUnavailable: {{ .Values.rollout.maxUnavailable }}}
+{{- end }}

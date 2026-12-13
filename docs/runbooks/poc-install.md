@@ -86,7 +86,8 @@ These are acceptable for a POC with no production data.
 
 - **A step fails:** it names what failed. Run it again after fixing the cause: `init` and `up`
   carry on from where they stopped, and never create a second key or secret. A re-run of `up`
-  stops ClamAV during the upgrade and starts it again.
+  stops ClamAV during the upgrade and starts it again. On a single server it also restarts each
+  service once, one after another, so each is briefly unavailable.
 - **`up` says an earlier helm operation was interrupted** (a closed session or Ctrl-C during
   `up`): run the command it names, then `supportx-install up` again. For `pending-upgrade`, that is
   `helm rollback supportx -n supportx --wait`. For `pending-install`, it is
