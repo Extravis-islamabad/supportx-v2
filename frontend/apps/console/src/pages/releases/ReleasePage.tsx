@@ -30,6 +30,7 @@ import {
 } from '@supportx/ui';
 
 import { RecordWorkflows, WorkflowFailureBanner } from '../workflows/RecordWorkflows';
+import { riskTone } from '../changes/labels';
 import { personName } from '../incidents/labels';
 
 import { EMERGENCY_PATH, stageName, statusName } from './labels';
@@ -238,16 +239,7 @@ export function ReleasePage() {
               {/* No stage chip: the stage bar below always shows it (QA fix-round D2); the status
                   stays in Properties only, never twice (A1). */}
               {details?.risk && (
-                <ToneTag
-                  tone={
-                    details.risk === 'high'
-                      ? 'error'
-                      : details.risk === 'medium'
-                        ? 'warning'
-                        : 'default'
-                  }
-                  testId="release-risk"
-                >
+                <ToneTag tone={riskTone(details.risk)} testId="release-risk">
                   {t('releases.risk_chip', { risk: t(`release_risk.${details.risk}`) })}
                 </ToneTag>
               )}
@@ -280,7 +272,7 @@ export function ReleasePage() {
           {panel.data && <StageRail rail={panel.data.rail} testId="release-rail" />}
         </Card>
       }
-      panel={<ReleaseProperties id={r.id} release={r} />}
+      panel={<ReleaseProperties id={r.id} release={r} awaitingApproval={pendingApprovals > 0} />}
     >
       {moving && (
         <MoveDialog

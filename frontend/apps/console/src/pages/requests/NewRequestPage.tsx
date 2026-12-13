@@ -1,5 +1,5 @@
 import { Button, Form, Input, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 
 import {
@@ -14,7 +14,6 @@ import {
 } from '@supportx/api-client';
 import { answersToSend, asFormRules, ruledItemForm, withRuleValues } from '@supportx/forms';
 import {
-  EmptyText,
   FormPage,
   FormSection,
   lengthLimit,
@@ -43,6 +42,7 @@ import { KnownCiLine } from '../../KnownCiLine';
 import { useRaisedFromCi } from '../../raisedFromCi';
 import { AssetPickerField } from '../incidents/RecordAssets';
 import { plainText } from '../incidents/writingText';
+import { CatalogCards } from './CatalogCards';
 import { deliveryText, itemName } from './items';
 
 const SUBJECT_MAX = 250;
@@ -109,7 +109,7 @@ export function NewRequestPage() {
         </Button>
       ),
       // The description is rich text: a list shows its words, never its markup (QA10V-01).
-      searchText: `${itemName(i, locale)} ${plainText(textIn(i.descriptions, locale))}`,
+      searchText: `${itemName(i, locale)} ${textIn(i.summaries, locale)} ${plainText(textIn(i.descriptions, locale))}`,
       description: plainText(textIn(i.descriptions, locale)) || undefined,
       tags:
         i.audience === 'technicians' ? (
@@ -139,16 +139,38 @@ export function NewRequestPage() {
         .find((c) => c !== undefined);
       if (top !== undefined) home.set(i.id, top.id);
     }
-    const groups: LibraryGroup[] = tops.map((c) => ({
-      key: c.id,
-      label: textIn(c.names, locale),
-      items: raisable.filter((i) => home.get(i.id) === c.id).map(row),
-      empty: <EmptyText>{t('requests.catalog_empty_category')}</EmptyText>,
-    }));
+    // The rows stay the library's (its search and tab counts read them); each tab shows them as
+    // cards with the item's icon and summary (QA 12-13 R2-7), filtered by the same search text.
+    const needle = search.trim().toLocaleLowerCase();
+    const cards = (members: typeof raisable, empty: ReactNode) => (
+      <CatalogCards
+        items={members.filter(
+          (i) => needle === '' || row(i).searchText.toLocaleLowerCase().includes(needle),
+        )}
+        onPick={(id) => {
+          setParams({ item: id });
+        }}
+        empty={needle === '' ? empty : t('layout.library_no_match')}
+      />
+    );
+    const groups: LibraryGroup[] = tops.map((c) => {
+      const members = raisable.filter((i) => home.get(i.id) === c.id);
+      return {
+        key: c.id,
+        label: textIn(c.names, locale),
+        items: members.map(row),
+        content: cards(members, t('requests.catalog_empty_category')),
+      };
+    });
     const placed = new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
-    const others = raisable.filter((i) => !placed.has(i.id)).map(row);
+    const others = raisable.filter((i) => !placed.has(i.id));
     if (others.length > 0 || groups.length === 0) {
-      groups.push({ key: 'other', label: t('requests.catalog_other'), items: others });
+      groups.push({
+        key: 'other',
+        label: t('requests.catalog_other'),
+        items: others.map(row),
+        content: cards(others, t('layout.library_empty')),
+      });
     }
     return (
       <LibraryPage
