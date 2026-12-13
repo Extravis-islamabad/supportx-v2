@@ -39,6 +39,8 @@ import { EMERGENCY_PATH, riskTone } from './labels';
 
 const CHANGE_BULK: readonly string[] = ['assign', 'take', 'close', 'cancel', 'delete'];
 const SUBJECT_MIN = 180; // the subject stays readable however narrow it is dragged
+// The selection column's width, counted in the table's least width.
+const SELECT_WIDTH = 48;
 const OWN_WIDTHS = {
   id: 130,
   subject: 340,
@@ -122,6 +124,12 @@ export function ChangesPage() {
   const [ending, setEnding] = useState<'cancel' | 'delete' | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const canBulk = can('changes.edit');
+  const tableWidth =
+    (canBulk ? SELECT_WIDTH : 0) +
+    Object.keys(titles).reduce(
+      (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
+      0,
+    );
   const text = useDebounced(search, 300);
   const list = useChanges({
     view: view === 'all' ? undefined : view,
@@ -300,12 +308,15 @@ export function ChangesPage() {
         loading={list.isPending}
         dataSource={rows}
         pagination={false}
-        scroll={{ x: 1350 }}
+        // The columns' own widths, as saved or resized: a fixed figure below their sum pushed
+        // the last column past the scroll area at 1470 px (QA 12-12 #11).
+        scroll={{ x: tableWidth }}
         components={widths.components}
         rowSelection={
           canBulk
             ? {
                 fixed: true,
+                columnWidth: SELECT_WIDTH, // as counted in tableWidth
                 selectedRowKeys: selection.ids,
                 onChange: (keys) => {
                   setSelection({ ids: keys.map(String), all: false });

@@ -1081,8 +1081,10 @@ export function IncidentsPage() {
                   render: (_: unknown, row: IncidentListItem) =>
                     // Unread is said in words too, not by bold alone (lane C): a dot for the eye,
                     // "Unread" for a screen reader, in the row's first cell.
+                    // One row with the cell's own content, which may be a block (the channel
+                    // icon): the dot no longer sits on a line of its own (QA 12-12 #12).
                     index === 0 && unread.has(row.id) ? (
-                      <>
+                      <Flex align="center" gap={6} wrap={false}>
                         <span
                           aria-hidden="true"
                           data-testid="inc-unread-dot"
@@ -1092,12 +1094,12 @@ export function IncidentsPage() {
                             height: 8,
                             borderRadius: '50%',
                             background: token.colorPrimary,
-                            marginInlineEnd: 6,
+                            flex: 'none',
                           }}
                         />
                         <span className="sx-visually-hidden">{t('incidents.unread')}</span>
                         {spec.render(row, context)}
-                      </>
+                      </Flex>
                     ) : (
                       spec.render(row, context)
                     ),
