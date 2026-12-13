@@ -175,7 +175,6 @@ test('QA P1-01: files on a new service-request note show at once, with no reload
 test('QA P4-02: a question key keeps its focus while typed, letter by letter', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P4-02: enable when #874 is on main');
   const admin = await open(browser, '/');
   try {
     const page = admin.page;
@@ -198,7 +197,6 @@ test('QA P4-02: a question key keeps its focus while typed, letter by letter', a
 test('QA P4-03: Publish after my own "Save who can request it" publishes, with no false conflict', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P4-03: enable when #874 is on main');
   const admin = await open(browser, '/');
   try {
     const page = admin.page;
@@ -237,7 +235,6 @@ test('QA P4-03: Publish after my own "Save who can request it" publishes, with n
 test('QA P4-05: raising for a person outside the item\'s audience says so at "Requested for"', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P4-05: enable when #874 is on main');
   const admin = await open(browser, '/');
   try {
     const page = admin.page;
@@ -276,7 +273,6 @@ test('QA P4-05: raising for a person outside the item\'s audience says so at "Re
 test('QA P4-06: saved task fields show at once, and ticking the task after is no false conflict', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P4-06: enable when #874 is on main');
   const admin = await open(browser, '/');
   try {
     const page = admin.page;
@@ -319,7 +315,6 @@ test('QA P4-06: saved task fields show at once, and ticking the task after is no
 test('QA P4-07: a service request has a History tab, and its System view says "request"', async ({
   browser,
 }) => {
-  test.fixme(true, 'QA P4-07: enable when #874 is on main');
   const admin = await open(browser, '/');
   try {
     const page = admin.page;

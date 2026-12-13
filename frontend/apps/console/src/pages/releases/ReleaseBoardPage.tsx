@@ -81,7 +81,11 @@ export function ReleaseBoardPage() {
       const reason = into[0]?.reason;
       return reason
         ? t(`action_reason.${reason}`)
-        : t('releases.board.no_move', { stage: stageName(t, stage) });
+        : // Says what comes first (QA P5-09: "from where it is" did not say Testing must pass).
+          t('releases.board.no_move', {
+            stage: stageName(t, stage),
+            current: stageName(t, card.column),
+          });
     }
     setMoving({ id: card.id, move: allowed });
     return null;

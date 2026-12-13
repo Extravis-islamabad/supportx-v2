@@ -1,6 +1,8 @@
 import { Flex, Input } from 'antd';
 
-import { lengthLimit, useLabel } from '@supportx/ui';
+import { lengthLimit } from '@supportx/ui';
+
+import { useTextIn } from './textHints';
 
 const LANGUAGES = ['en', 'ar', 'ur'] as const;
 
@@ -11,22 +13,25 @@ export function PerLanguage({
   testId,
   limit,
   area,
+  what,
 }: {
   value: Record<string, string> | null | undefined;
   onChange: (next: Record<string, string>) => void;
   testId: string;
   limit: number;
   area?: boolean;
+  /** The field the texts are, for each box's hint ("Summary in English"). */
+  what?: string;
 }) {
-  const t = useLabel();
+  const hintIn = useTextIn();
   return (
     <Flex vertical gap={8}>
       {LANGUAGES.map((lang) => {
         const props = {
           lang,
           dir: lang === 'en' ? ('ltr' as const) : ('rtl' as const),
-          placeholder: t(`settings.name_in.${lang}`),
-          'aria-label': t(`settings.name_in.${lang}`),
+          placeholder: hintIn(what, lang),
+          'aria-label': hintIn(what, lang),
           count: lengthLimit(limit),
           value: value?.[lang] ?? '',
           'data-testid': `${testId}-${lang}`,

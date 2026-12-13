@@ -1,6 +1,6 @@
 import { AppstoreOutlined, PlusOutlined, ThunderboltOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Flex, Input, Select, Space, Table, Tag } from 'antd';
+import { Badge, Button, Flex, Input, Select, Space, Table, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -33,6 +33,7 @@ import { ChangeBulkCancel } from '../changes/ChangeBulkCancel';
 import { ChangeBulkClose } from '../changes/ChangeBulkClose';
 import { BulkBar, BulkDialog, BulkProgress } from '../incidents/list/bulk';
 import { useBulkRefresh, type Selection } from '../incidents/list/model';
+import { PRIORITY_COLOURS } from '../incidents/priorityColours';
 import { StatusTag } from '../incidents/tags';
 import { EMERGENCY_PATH, listValueName, stageName } from './labels';
 import { useOwnList } from './lists';
@@ -43,6 +44,8 @@ import { useHiddenPersonLabel, shownName } from '../../maskedPeople';
 const SUBJECT_MIN = 180; // the subject stays readable however narrow it is dragged
 // Each column's own width, as the problems list (QA10V-06: the subject took ~750 px and squeezed
 // the rest; at 390 px Updated was off-screen). The table scrolls sideways on a phone.
+// The selection column's width, counted in the table's least width.
+const SELECT_WIDTH = 48;
 const OWN_WIDTHS = {
   id: 130,
   subject: 320,
@@ -141,6 +144,12 @@ export function ReleasesPage() {
   const [ending, setEnding] = useState<'cancel' | 'delete' | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const canBulk = can('releases.edit');
+  const tableWidth =
+    (canBulk ? SELECT_WIDTH : 0) +
+    Object.keys(titles).reduce(
+      (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
+      0,
+    );
   const text = useDebounced(search, 300);
   const list = useReleases({
     view: view === 'all' ? undefined : view,
@@ -338,12 +347,15 @@ export function ReleasesPage() {
         loading={list.isPending}
         dataSource={rows}
         pagination={false}
-        scroll={{ x: 2050 }}
+        // The columns' own widths, as saved or resized: a fixed figure below their sum pushed
+        // the last column past the scroll area at 1470 px (QA 12-12 #11).
+        scroll={{ x: tableWidth }}
         components={widths.components}
         rowSelection={
           canBulk
             ? {
                 fixed: true,
+                columnWidth: SELECT_WIDTH, // as counted in tableWidth
                 selectedRowKeys: selection.ids,
                 onChange: (keys) => {
                   setSelection({ ids: keys.map(String), all: false });
@@ -444,7 +456,13 @@ export function ReleasesPage() {
             title: titles.priority,
             width: widths.width('priority'),
             onHeaderCell: () => widths.header('priority'),
-            render: (_, row) => t(`priority.${row.priority}`),
+            // A tag with the priority's colour, as on the incident list (QA 12-12 #10).
+            render: (_, row) => (
+              <Tag data-priority={row.priority}>
+                <Badge color={PRIORITY_COLOURS[row.priority]} style={{ marginInlineEnd: 6 }} />
+                {t(`priority.${row.priority}`)}
+              </Tag>
+            ),
           },
           ...(['manager', 'engineer'] as const).map((key) => ({
             key,

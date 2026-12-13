@@ -11,6 +11,7 @@ import { lengthLimit, useLabel } from '@supportx/ui';
 
 import { freshKey } from './planKeys';
 import { PlanStepParts } from './PlanStepParts';
+import { useTextIn } from './textHints';
 
 type Task = CatalogItem['plan'][number];
 const LANGUAGES = ['en', 'ar', 'ur'] as const;
@@ -35,6 +36,7 @@ export function PlanEditor({
   licensed?: boolean;
 }) {
   const t = useLabel();
+  const hintIn = useTextIn();
   const groups = useUnits('groups');
   const put = (index: number, next: Partial<Task>) => {
     onChange(value.map((task, i) => (i === index ? { ...task, ...next } : task)));
@@ -110,8 +112,8 @@ export function PlanEditor({
                   lang={lang}
                   dir={lang === 'en' ? 'ltr' : 'rtl'}
                   style={{ flex: '1 1 180px' }}
-                  placeholder={t(`settings.name_in.${lang}`)}
-                  aria-label={`${t('catalog_admin.plan.title')} (${t(`settings.name_in.${lang}`)})`}
+                  placeholder={hintIn(t('catalog_admin.plan.title'), lang)}
+                  aria-label={hintIn(t('catalog_admin.plan.title'), lang)}
                   count={lengthLimit(120)}
                   disabled={disabled}
                   value={task.title[lang] ?? ''}

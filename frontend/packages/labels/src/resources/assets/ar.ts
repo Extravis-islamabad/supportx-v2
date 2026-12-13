@@ -369,6 +369,7 @@ export const ar: LabelResource = {
   'assets.audits.marked_by': 'علّمه',
   'assets.audits.name': 'الاسم',
   'assets.audits.name_first': 'أعطِ التدقيق اسمًا أولًا.',
+  'assets.audits.need_auditors': 'أضف مدققاً واحداً على الأقل قبل البدء.',
   'assets.audits.no_discrepancies': 'لا فروقات.',
   'assets.audits.no_items': 'لا أصول ضمن نطاق هذا التدقيق.',
   'assets.audits.none': 'لا تدقيقات بعد. خطط لتدقيق لعدّ أصولك.',

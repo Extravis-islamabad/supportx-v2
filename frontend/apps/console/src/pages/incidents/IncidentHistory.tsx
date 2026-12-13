@@ -23,7 +23,7 @@ export function IncidentHistory({
 }: {
   id: string;
   /** The record's type prefix: a problem's history uses the same view (WP-044c). */
-  base?: 'incidents' | 'problems' | 'changes';
+  base?: 'incidents' | 'problems' | 'service-requests' | 'changes';
   /**
    * The printable page (WP-046b S4; lane C): every page loaded by itself, up to PRINT_PAGES,
    * no buttons; when more remain the page says so instead of silently leaving them out.

@@ -296,6 +296,7 @@ export function RiskPart({ id }: { id: string }) {
         <Form.Item
           key={question.code}
           label={t(`change_risk_question.${question.code}`)}
+          colon={false} // the question ends with its own "?" (QA P5-04: it read "?:")
           style={{ marginBottom: 0 }}
         >
           <Radio.Group

@@ -1,3 +1,9 @@
+import {
+  BranchesOutlined,
+  QuestionCircleOutlined,
+  SafetyOutlined,
+  TagOutlined,
+} from '@ant-design/icons';
 import { Select } from 'antd';
 import { useState } from 'react';
 
@@ -9,16 +15,23 @@ import {
   type Change,
 } from '@supportx/api-client';
 import {
+  ChipValue,
   FormProblem,
+  PersonValue,
   PropertiesPanel,
   PropertyList,
   useFormProblem,
+  ToneTag,
   useAppearance,
+  useDateTime,
   useLabel,
   type PropertyItem,
+  type Tone,
 } from '@supportx/ui';
 
+import { StatusSlaCard } from '../incidents/RecordGlance';
 import { personName } from '../incidents/labels';
+import { riskTone } from './labels';
 import { listValueName, statusName } from '../staged/labels';
 import { useHiddenPersonLabel } from '../../maskedPeople';
 
@@ -26,9 +39,28 @@ import { useHiddenPersonLabel } from '../../maskedPeople';
  * The change's properties on the end side (template A): where it is, what kind it is, its risk
  * and its people. Only the fields that hold a value (D-155); editing stays in the tabs.
  */
-export function ChangeProperties({ change }: { change: Change }) {
+// A staged status's tone from its fixed meaning (open, waiting, resolved, finished).
+const CATEGORY_TONES: Record<string, Tone> = {
+  open: 'info',
+  paused: 'warning',
+  resolved: 'success',
+  closed: 'default',
+  canceled: 'default',
+};
+
+export function ChangeProperties({
+  change,
+  awaitingApproval = false,
+}: {
+  change: Change;
+  /** Approvals are pending: the status reads amber, as the header's chip (QA 12-12). */
+  awaitingApproval?: boolean;
+}) {
   const hidden = useHiddenPersonLabel();
   const t = useLabel();
+  const dates = useDateTime();
+  const person = (id: string | null) =>
+    id === null ? null : personName(change.people, id, hidden);
   const { locale } = useAppearance();
   const details = useChangeDetails(change.id).data;
   const settings = useStagedSettings('changes');
@@ -45,33 +77,39 @@ export function ChangeProperties({ change }: { change: Change }) {
   const assignable = change.operations.find((o) => o.action === 'assign')?.allowed === true;
   const items: PropertyItem[] = [
     {
-      key: 'status',
-      label: t('work_item.field.status'),
-      content: statusName(t, change.status),
-      filled: true,
-    },
-    {
       key: 'path',
       label: t('changes.col.path'),
-      content: change.stage_path ? t(`stage_path.${change.stage_path}`) : null,
+      content: change.stage_path ? (
+        <ChipValue icon={<BranchesOutlined />}>{t(`stage_path.${change.stage_path}`)}</ChipValue>
+      ) : null,
       filled: Boolean(change.stage_path),
     },
     {
       key: 'type',
       label: t('work_item.field.change_type'),
-      content: own('change_type', details?.change_type),
+      content: details?.change_type ? (
+        <ChipValue icon={<TagOutlined />}>{own('change_type', details.change_type)}</ChipValue>
+      ) : null,
       filled: Boolean(details?.change_type),
     },
     {
       key: 'reason',
       label: t('work_item.field.change_reason'),
-      content: own('change_reason', details?.change_reason),
+      content: details?.change_reason ? (
+        <ChipValue icon={<QuestionCircleOutlined />}>
+          {own('change_reason', details.change_reason)}
+        </ChipValue>
+      ) : null,
       filled: Boolean(details?.change_reason),
     },
     {
       key: 'risk',
       label: t('work_item.field.risk'),
-      content: details?.risk ? t(`risk_level.${details.risk}`) : null,
+      content: details?.risk ? (
+        <ToneTag tone={riskTone(details.risk)} icon={<SafetyOutlined />} testId="change-panel-risk">
+          {t(`risk_level.${details.risk}`)}
+        </ToneTag>
+      ) : null,
       filled: Boolean(details?.risk),
     },
     {
@@ -81,14 +119,22 @@ export function ChangeProperties({ change }: { change: Change }) {
       content: assignable ? (
         <OwnerPicker change={change} />
       ) : change.technician_id ? (
-        personName(change.people, change.technician_id, hidden)
+        <PersonValue
+          name={person(change.technician_id)}
+          email={change.people[change.technician_id]?.email}
+        />
       ) : null,
       filled: assignable || Boolean(change.technician_id),
     },
     {
       key: 'requester',
       label: t('work_item.field.requester_id'),
-      content: personName(change.people, change.requester_id, hidden),
+      content: (
+        <PersonValue
+          name={person(change.requester_id)}
+          email={change.people[change.requester_id]?.email}
+        />
+      ),
       filled: true,
     },
   ];
@@ -96,6 +142,32 @@ export function ChangeProperties({ change }: { change: Change }) {
     <PropertiesPanel
       testId="change-properties"
       sections={[
+        // Status and service level at a glance, as on incidents and requests (QA 12-12).
+        {
+          key: 'status',
+          title: t('incidents.panel.status'),
+          testId: 'change-panel-status',
+          children: (
+            <StatusSlaCard
+              testId="change-glance"
+              item={change}
+              statusTag={
+                <ToneTag
+                  tone={
+                    awaitingApproval
+                      ? 'warning'
+                      : (CATEGORY_TONES[change.status_category] ?? 'default')
+                  }
+                  testId="change-glance-status"
+                >
+                  {statusName(t, change.status)}
+                </ToneTag>
+              }
+              approval={change.approval_status}
+              format={dates.format}
+            />
+          ),
+        },
         {
           key: 'change',
           title: t('changes.properties'),
@@ -126,7 +198,8 @@ function OwnerPicker({ change }: { change: Change }) {
         allowClear
         filterOption={false}
         size="small"
-        style={{ minWidth: 200, maxWidth: '100%' }}
+        // The value column's width (QA 12-13: a 200 px minimum ran past the panel's edge).
+        style={{ width: '100%', minWidth: 0 }}
         aria-label={t('work_item_role.change_owner')}
         placeholder={t('staged.roles.nobody')}
         value={current}

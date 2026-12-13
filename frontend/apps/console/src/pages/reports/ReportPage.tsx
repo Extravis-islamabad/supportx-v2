@@ -91,6 +91,7 @@ import { EmailButton, ScheduleButton } from './schedules';
 import { MatrixTable } from './matrix';
 import { gaugeSeries } from './gauge';
 import { sameDefinition } from './sameDefinition';
+import { type ShownRow, withSubtotals } from './withSubtotals';
 import {
   drillable,
   percentOf,
@@ -1091,26 +1092,6 @@ export function Results({
       )}
     </Space>
   );
-}
-
-/** A row of the table: a group, or a first grouping's subtotal (REQ-RPT-031 AC1). */
-type ShownRow = ReportRow & { subtotal?: boolean };
-
-/** The groups with each first-grouping value's subtotal after its own rows. */
-function withSubtotals(rows: readonly ReportRow[], subtotals: readonly ReportRow[]): ShownRow[] {
-  if (subtotals.length === 0) return [...rows];
-  const bySame = new Map(subtotals.map((s) => [JSON.stringify(s.keys[0] ?? null), s]));
-  const out: ShownRow[] = [];
-  rows.forEach((row, index) => {
-    out.push(row);
-    const key = JSON.stringify(row.keys[0] ?? null);
-    const next = rows[index + 1];
-    const sub = bySame.get(key);
-    if (sub !== undefined && (next === undefined || JSON.stringify(next.keys[0] ?? null) !== key)) {
-      out.push({ ...sub, subtotal: true });
-    }
-  });
-  return out;
 }
 
 function Actions({

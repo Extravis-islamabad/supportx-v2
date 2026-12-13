@@ -85,9 +85,11 @@ _KEYS = {
     BulkAction.ASSIGN_ROLE: {"role", "user_ids", "group_ids"},
     BulkAction.ATTACH_CHILD: {"parent_id"},
 }
-# The staged lists' own actions (REQ-CHG-101, REQ-REL-057): other types cancel through their
-# life cycle, and only a type with record roles has role holders to set.
-STAGED_ONLY = frozenset({BulkAction.CANCEL, BulkAction.DELETE})
+# The staged lists' own action (REQ-CHG-101, REQ-REL-057): other types cancel through their
+# life cycle, and only a type with record roles has role holders to set. Moving to the trash is
+# every type's (QA P2-08, coverage 3.8: an incident list's bulk "Move to trash"); each record
+# checks its type's delete right again.
+STAGED_ONLY = frozenset({BulkAction.CANCEL})
 ROLES_ONLY = frozenset({BulkAction.ASSIGN_ROLE})
 
 

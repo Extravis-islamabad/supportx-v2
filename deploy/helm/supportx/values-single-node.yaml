@@ -15,6 +15,14 @@ app:
 # HTTPS on Traefik's websecure listener with plain HTTP redirected to it: the chart's default
 # (routing.tls). Your certificate Secret is routing.tls.secretName (or routing.gateway.tlsSecret).
 
+# Upgrades stop each old pod before its new one starts. A helm revision rolls every Deployment at
+# once, and their surge pods together don't fit a small server (#916). A re-run of
+# `supportx-install up` restarts each service once, with a short gap per service. Valkey (the
+# upstream chart) recreates its one pod the same way.
+rollout: {maxSurge: 0, maxUnavailable: 1}
+valkey:
+  deploymentStrategy: Recreate
+
 keycloak:
   realmImport: base
 
@@ -54,3 +62,8 @@ nats:
 temporal:
   bundled:
     enabled: true
+    # One node runs a few hundred timers a minute: 8 shards start in seconds and fit the POC's
+    # memory, where 512 kept the server from answering an air-gapped install for 15 minutes
+    # (#898's run). Set once at the first install; an existing install keeps its count (the chart
+    # refuses a change, see temporal.bundled.liveHistoryShards).
+    historyShards: 8

@@ -155,6 +155,93 @@ describe('Admin › Service catalog', () => {
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
 
+  it('QA P4-16: a category under a hidden one reads as hidden too', async () => {
+    window.history.pushState({}, '', '/admin/catalog');
+    const sub: CatalogCategory = {
+      ...hardware,
+      id: '01a1a2b3-0000-7000-8000-00000000ca02',
+      names: { en: 'Docks' },
+      parent_id: CAT,
+    };
+    api({ 'GET /api/v1/catalog/categories': { body: [{ ...hardware, enabled: false }, sub] } });
+    render(<App />);
+    const child = await screen.findByTestId(`cat-node-${sub.id}`);
+    expect(child.querySelector('del')?.textContent).toBe('Docks');
+    expect(child.querySelector('[title]')?.getAttribute('title')).toBe(
+      'Hidden: a category above it is not shown to requesters.',
+    );
+  });
+
+  it('QA P4-01 and P4-11: each box is hinted as the field it is, languages named in English', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    api();
+    render(<App />);
+    expect(await screen.findByPlaceholderText('Summary in Arabic')).toBeTruthy();
+    expect(screen.getAllByLabelText('Keywords and synonyms in Urdu').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('tab', { name: 'Form' }));
+    expect((await screen.findAllByPlaceholderText('Help text in English')).length).toBeGreaterThan(
+      0,
+    );
+    fireEvent.click(screen.getByTestId('cat-section-add'));
+    expect(await screen.findByText('Title in Arabic')).toBeTruthy();
+    expect(screen.queryByText(/Title in العربية/)).toBeNull();
+  });
+  it('QA P4-03: Publish after my own audience save carries its new version, and the save says so', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const rule = {
+      effect: 'include',
+      principal_kind: 'group',
+      principal_id: GROUP,
+      available: true,
+    };
+    const audience = `/api/v1/catalog/items/${ITEM}/audience`;
+    const fake = api({
+      [`GET ${audience}`]: { body: { rules: [rule], version: laptop.version } },
+      [`PUT ${audience}`]: { body: { rules: [rule], version: laptop.version + 1 } },
+      [`PATCH /api/v1/catalog/items/${ITEM}`]: {
+        body: { ...laptop, status: 'published', version: laptop.version + 2 },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Who can request it' }));
+    fireEvent.click(await screen.findByTestId('audience-save'));
+    expect(await screen.findByText('Saved.')).toBeTruthy();
+    expect(fake.find('PUT', audience)[0]?.headers.get('If-Match')).toBe(
+      `"${String(laptop.version)}"`,
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Publishing' }));
+    fireEvent.click(await screen.findByTestId('cat-publish'));
+    await waitFor(() => {
+      expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)).toHaveLength(1);
+    });
+    expect(fake.find('PATCH', `/api/v1/catalog/items/${ITEM}`)[0]?.headers.get('If-Match')).toBe(
+      `"${String(laptop.version + 1)}"`,
+    );
+  });
+
+  it('QA P4-02: typing a question key letter by letter keeps the box and its focus', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    api();
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Form' }));
+    const card = await screen.findByTestId('cat-question-0');
+    let box = within(card).getByRole<HTMLInputElement>('textbox', { name: 'Key' });
+    box.focus();
+    let typed = '';
+    for (const letter of 'kit_type') {
+      typed += letter;
+      fireEvent.change(box, { target: { value: typed } });
+      const now = within(screen.getByTestId('cat-question-0')).getByRole<HTMLInputElement>(
+        'textbox',
+        { name: 'Key' },
+      );
+      expect(now).toBe(box); // the same element, not a remounted one
+      expect(document.activeElement).toBe(box);
+      box = now;
+    }
+    expect(box.value).toBe('kit_type');
+  });
+
   it('WP-047b S2a (REQ-CAT-011): a section is added, a question is put in it, and both are saved', async () => {
     window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
     const fake = api({
@@ -248,6 +335,25 @@ describe('Admin › Service catalog', () => {
     );
   });
 
+  it('QA P4-12: the preview shows section headings as the raise form does', async () => {
+    window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
+    const [model, ...rest] = laptop.questions;
+    if (model === undefined) throw new Error('no question');
+    api({
+      [`GET /api/v1/catalog/items/${ITEM}`]: {
+        body: {
+          ...laptop,
+          form_sections: [{ key: 'loan', label: { en: 'Loan details' } }],
+          questions: [{ ...model, section: 'loan' }, ...rest],
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('cat-preview'));
+    const drawer = await screen.findByTestId('cat-preview-drawer');
+    expect(within(drawer).getByText('Loan details')).toBeDefined();
+    expect(within(drawer).getByText('Model')).toBeDefined();
+  });
   it('names missing translations in words, never by their path', async () => {
     window.history.pushState({}, '', `/admin/catalog/items/${ITEM}`);
     api();

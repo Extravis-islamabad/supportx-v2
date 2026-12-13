@@ -102,6 +102,14 @@
       quantities, approver changes, service catalogue, the work item settings check, and the
       personal-data log setting.
 
+- **D-220, ClamAV signatures offline (lane A, 2026-12-11):** no bundled CVDs without Cisco
+  Talos's written permission; the customer's own `cvdupdate` (or `freshclam` in the official
+  image) is the route, and deployment.md says how. The installer's `signatures` already checks each
+  file with `sigtool` (#869). The security overview's Malware scanning tile shows the loaded
+  version and its age from clamd's VERSION (warn 7 days, critical 14, platform settings
+  `SUPPORTX_FILES_SIGNATURE_MAX_AGE_DAYS` / `..._CRITICAL_AGE_DAYS`), and "not loaded yet, or the
+  scanner is not answering" before any are loaded. Pending Haider: the bundle fallback, until Talos
+  answers.
 - **`supportx-install up` (lane B, when built; the coordinator, 2026-12-10, #869):** with ClamAV
   waiting for its first signatures, `up` installs with ClamAV at 0 replicas and
   `--wait` (post-install hooks find their database), then scales ClamAV up with kubectl, never a

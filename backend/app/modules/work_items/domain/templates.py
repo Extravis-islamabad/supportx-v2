@@ -105,9 +105,35 @@ RELEASE_CLOSURE_CODES: tuple[str, ...] = (
 )
 
 
-def closure_codes_for(*, release: bool) -> tuple[str, ...]:
+# A request and a change close with codes of their own kind too (QA P4-15, P5-16): a request
+# is fulfilled, not "fixed"; a change succeeds or is backed out.
+REQUEST_CLOSURE_CODES: tuple[str, ...] = (
+    "fulfilled",
+    "partially_fulfilled",
+    "not_needed",
+    "duplicate",
+    "withdrawn",
+    # A requester's own confirmation, and auto-close, close with it (resolution.py, D-107).
+    "confirmed_by_requester",
+)
+CHANGE_CLOSURE_CODES: tuple[str, ...] = (
+    "successful",
+    "successful_with_issues",
+    "backed_out",
+    "failed",
+    "withdrawn",
+)
+# The types with closure codes of their own, by type code; every other type has an incident's.
+OWN_CLOSURE_CODES: dict[str, tuple[str, ...]] = {
+    "release": RELEASE_CLOSURE_CODES,
+    "service_request": REQUEST_CLOSURE_CODES,
+    "change": CHANGE_CLOSURE_CODES,
+}
+
+
+def closure_codes_for(type_code: str) -> tuple[str, ...]:
     """The closure codes a type is seeded with."""
-    return RELEASE_CLOSURE_CODES if release else DEFAULT_LIST_VALUES[PickList.CLOSURE_CODE]
+    return OWN_CLOSURE_CODES.get(type_code, DEFAULT_LIST_VALUES[PickList.CLOSURE_CODE])
 
 
 # Which reason list a transition asks from when an admin turns its reason prompt on.

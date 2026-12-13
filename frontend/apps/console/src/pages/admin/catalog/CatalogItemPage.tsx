@@ -64,6 +64,7 @@ import { PreviewDrawer } from './PreviewDrawer';
 import { EscalateToField } from './EscalateToField';
 import { blankStage, stageOf } from './stages';
 import { PerLanguage } from './PerLanguage';
+import { useTextIn } from './textHints';
 import { StagesEditor } from './StagesEditor';
 import { QuestionsEditor } from './QuestionsEditor';
 import { FormSectionsEditor } from './FormSectionsEditor';
@@ -461,7 +462,15 @@ function ItemEditor({ id }: { id: string | undefined }) {
                 </Flex>
               )}
               {key === 'audience' && item !== undefined && (
-                <AudienceEditor kind="item" id={item.id} />
+                <AudienceEditor
+                  kind="item"
+                  id={item.id}
+                  onSaved={(version) => {
+                    // My own save moved the item's version: the next save (Publish) carries it,
+                    // never a false "someone else changed this" (QA P4-03).
+                    setOpened((was) => (was === undefined ? was : { ...was, version }));
+                  }}
+                />
               )}
               {key === 'life' && (
                 <LifeTab
@@ -766,6 +775,7 @@ function RequestOptions({ draft, set }: TabProps) {
 
 function DetailsTab({ draft, set }: TabProps) {
   const t = useLabel();
+  const hintIn = useTextIn();
   const { locale } = useAppearance();
   const categories = useCatalogCategories();
   const templates = useIncidentTemplates(draft.kind === 'incident_template');
@@ -795,6 +805,7 @@ function DetailsTab({ draft, set }: TabProps) {
             set({ summaries });
           }}
           testId="cat-summary"
+          what={t('catalog_admin.summary')}
           limit={300}
           area
         />
@@ -872,8 +883,8 @@ function DetailsTab({ draft, set }: TabProps) {
               key={lang}
               mode="tags"
               tokenSeparators={[',', '،']}
-              placeholder={t(`settings.name_in.${lang}`)}
-              aria-label={`${t('catalog_admin.keywords')} (${t(`settings.name_in.${lang}`)})`}
+              placeholder={hintIn(t('catalog_admin.keywords'), lang)}
+              aria-label={hintIn(t('catalog_admin.keywords'), lang)}
               value={draft.keywords?.[lang] ?? []}
               onChange={(words: string[]) => {
                 set({ keywords: { ...(draft.keywords ?? {}), [lang]: words } });

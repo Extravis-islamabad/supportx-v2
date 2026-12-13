@@ -18,6 +18,8 @@ import {
 } from 'antd';
 import { useMemo, useState } from 'react';
 
+import { useListFormat } from '@supportx/labels';
+
 import {
   usePermissionCatalogue,
   useRole,
@@ -47,8 +49,10 @@ import {
 import { FieldAccessTab } from './FieldAccessTab';
 import { RecordsTab } from './RecordsTab';
 import { groupByModule, roleName } from './roleName';
+import { seedMatrix } from './roleSeed';
 
 type Matrix = Record<string, RoleGrant | undefined>;
+
 const NONE = 'none';
 // What a person edits of a role, by the names the editor gives them (QA WP-029 BUG-05).
 const ROLE_PARTS: Record<string, string> = {
@@ -162,6 +166,7 @@ function RoleForm({
   onCopy?: (role: RoleSummary) => void;
 }) {
   const t = useLabel();
+  const list = useListFormat();
   const { message } = App.useApp();
   const { can } = useAccess();
   const { create, update, remove } = useRoleMutations();
@@ -172,9 +177,13 @@ function RoleForm({
   const [description, setDescription] = useState(
     initial?.description ?? (seed?.is_system === true ? '' : (seed?.description ?? '')),
   );
-  const [matrix, setMatrix] = useState<Matrix>(() =>
-    Object.fromEntries(((initial ?? seed)?.permissions ?? []).map((g) => [g.permission, g])),
+  const seeded = useMemo(
+    () => seedMatrix((initial ?? seed)?.permissions ?? []),
+    // Seeded once, from the role the form opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the form's starting point only
+    [],
   );
+  const [matrix, setMatrix] = useState<Matrix>(seeded.matrix);
   const [deleting, setDeleting] = useState(false);
   // A refused save (a rule, a limit) is shown above Save (QA WP-029 BUG-02).
   const problem = useFormProblem();
@@ -246,6 +255,35 @@ function RoleForm({
             </Space>
           }
           data-testid="role-built-in"
+        />
+      )}
+      {initial === null && seeded.narrowed.length > 0 && (
+        // P1-19: the copy can't hold two scopes on one permission; say what it kept.
+        <Alert
+          type="warning"
+          showIcon
+          message={t('roles.copy_narrowed', { count: seeded.narrowed.length })}
+          description={
+            <ul style={{ margin: 0, paddingInlineStart: 20 }}>
+              {seeded.narrowed.map((n) => (
+                <li key={n.permission}>
+                  {t('roles.copy_narrowed_item', {
+                    permission: t(`permission.${n.permission}`),
+                    kept: t(`scope.${n.kept}`),
+                    // Lane C (#887): a dropped grant's condition is named, never lost silently.
+                    dropped: list(
+                      n.dropped.map((d) =>
+                        d.conditional
+                          ? t('roles.copy_narrowed_conditional', { scope: t(`scope.${d.scope}`) })
+                          : t(`scope.${d.scope}`),
+                      ),
+                    ),
+                  })}
+                </li>
+              ))}
+            </ul>
+          }
+          data-testid="role-copy-narrowed"
         />
       )}
       {stale && role?.is_system !== true && (

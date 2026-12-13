@@ -207,6 +207,7 @@ export const en = {
   'catalog_admin.category_enabled': 'Shown to requesters',
   'catalog_admin.category_enabled_help':
     'Off hides this category and everything in it from the portal; requests already made keep working.',
+  'catalog_admin.category_hidden_above': 'Hidden: a category above it is not shown to requesters.',
   'catalog_admin.column.actions': 'Actions',
   'catalog_admin.column.category': 'Category',
   'catalog_admin.column.name': 'Name',
@@ -257,6 +258,7 @@ export const en = {
   'catalog_admin.field.template_id': 'Incident template',
   'catalog_admin.form.add': 'Add a question',
   'catalog_admin.form.add_option': 'Add a choice',
+  'catalog_admin.form.choice': 'Choice',
   'catalog_admin.form.help': 'Help text',
   'catalog_admin.form.key': 'Key',
   'catalog_admin.form.key_help': 'Used in the subject template, for example {model}.',
@@ -441,6 +443,7 @@ export const en = {
   'catalog_admin.table.remove_column': 'Remove column {{n}}',
   'catalog_admin.technician': 'Technician',
   'catalog_admin.template': 'Incident template',
+  'catalog_admin.text_in': '{{what}} in {{language}}',
   'catalog_admin.top_level': 'Top level',
   'catalog_admin.where.option': 'Question {{n}}: a choice',
   'catalog_admin.where.question_help': 'Question {{n}}: help text',
@@ -551,6 +554,8 @@ export const en = {
   'change_conflict.role_booked': 'The same person holds a role on another deployment then',
   'change_copy_part.plans': 'Plans',
   'change_copy_part.roles': 'Roles',
+  'change_fields.closure_codes_help':
+    'How a change ended: chosen when closing it, and grouped by in reports.',
   'change_fields.flag.read_only': 'Read-only in this stage',
   'change_fields.flag.read_only_from': 'Read-only from this stage on',
   'change_fields.flag.required': 'Required to leave',
@@ -902,19 +907,28 @@ export const en = {
   'cis.link.placeholder': 'Search by name or ID',
   'cis.link.remove': 'Unlink {{name}}',
   'cis.link.title': 'Configuration items',
+  'closure_code.backed_out': 'Backed out',
   'closure_code.canceled': 'Cancelled',
   'closure_code.completed': 'Completed',
   'closure_code.completed_with_issues': 'Completed with issues',
   'closure_code.confirmed_by_requester': 'Confirmed by requester',
   'closure_code.deferred': 'Deferred',
   'closure_code.duplicate': 'Duplicate',
+  'closure_code.failed': 'Failed',
   'closure_code.fixed': 'Fixed',
+  'closure_code.fulfilled': 'Fulfilled',
   'closure_code.no_fault_found': 'No fault found',
+  'closure_code.not_needed': 'No longer needed',
+  'closure_code.partially_fulfilled': 'Partly fulfilled',
   'closure_code.rejected': 'Rejected',
   'closure_code.rolled_back': 'Rolled back',
+  'closure_code.successful': 'Successful',
+  'closure_code.successful_with_issues': 'Successful with issues',
   'closure_code.user_error': 'User error',
+  'closure_code.withdrawn': 'Withdrawn',
   'closure_code.workaround': 'Workaround given',
   'conversation.add_note': 'Add note',
+  'conversation.automation': 'Automation',
   'conversation.cc': 'Cc',
   'conversation.empty.messages': 'No replies yet.',
   'conversation.empty.notes': 'No notes yet.',
@@ -954,6 +968,7 @@ export const en = {
   'conversation.not_sent': 'Not sent: {{reason}}',
   'conversation.not_sent_detail':
     'The reply is saved here, but it has not reached anyone. It can be sent once an email channel is set up.',
+  'conversation.note_open': 'A note is already open below.',
   'conversation.note_placeholder': 'Write a note. Type @ to mention someone.',
   'conversation.outgoing_mail_not_set_up':
     'Outgoing e-mail isn\'t set up yet: this reply is saved here and marked "not sent" until it is.',
@@ -971,6 +986,10 @@ export const en = {
   'conversation.someone': 'Someone',
   'conversation.system_empty':
     'No system messages yet. Notifications sent about this incident will appear here once notifications are switched on.',
+  'conversation.system_empty_change':
+    'No system messages yet. Notifications sent about this change will appear here once notifications are switched on.',
+  'conversation.system_empty_request':
+    'No system messages yet. Notifications sent about this request will appear here once notifications are switched on.',
   'conversation.to': 'To',
   'conversation.truncated': 'Only the newest 500 entries are shown.',
   'conversation.typing.note': '{{name}} is writing a note…',
@@ -1155,6 +1174,8 @@ export const en = {
     'Each incident is changed as you, with its own rules. Any that cannot be changed are skipped and listed with the reason.',
   'incidents.bulk.cancel': 'Cancel',
   'incidents.bulk.clear': 'Clear selection',
+  'incidents.bulk.delete_hint':
+    'They can be restored from the trash. Each incident is checked on its own; those you may not delete are skipped and named.',
   'incidents.bulk.details': 'Details',
   'incidents.bulk.edit_hint':
     'Tick the fields to change. Fields left unticked are not changed on any incident.',
@@ -1196,6 +1217,8 @@ export const en = {
   'incidents.bulk.title.assign_other': 'Assign {{count}} incidents',
   'incidents.bulk.title.close_one': 'Close 1 incident',
   'incidents.bulk.title.close_other': 'Close {{count}} incidents',
+  'incidents.bulk.title.delete_one': 'Move 1 incident to the trash',
+  'incidents.bulk.title.delete_other': 'Move {{count}} incidents to the trash',
   'incidents.bulk.title.edit_one': 'Edit 1 incident',
   'incidents.bulk.title.edit_other': 'Edit {{count}} incidents',
   'incidents.bulk.title.resolve_one': 'Resolve 1 incident',
@@ -1321,6 +1344,7 @@ export const en = {
   'incidents.details': 'Details',
   'incidents.done.cancel': 'Cancelled.',
   'incidents.done.close': 'Closed.',
+  'incidents.done.moved': 'Moved to {{status}}.',
   'incidents.done.reopen': 'Reopened.',
   'incidents.done.resolve': 'Resolved.',
   'incidents.done.resume': 'Work resumed.',
@@ -1457,7 +1481,9 @@ export const en = {
   'incidents.panel.followers': 'Followers',
   'incidents.panel.resolve_by': 'Resolve by',
   'incidents.panel.sla': 'Service level',
+  'incidents.panel.sla_details': 'Service level details',
   'incidents.panel.sla_state': 'State',
+  'incidents.panel.status': 'Status and service level',
   'incidents.person_unseen': "Someone you can't see",
   'incidents.pick_person': 'Search by name or email',
   'incidents.print.action': 'Print or save as PDF',
@@ -1511,6 +1537,7 @@ export const en = {
   'incidents.restored': 'Restored.',
   'incidents.restored_sla_warning':
     'Restored. While it was in the trash, the clock kept running: {{states}}',
+  'incidents.restricted_group': 'Restricted group',
   'incidents.save': 'Log incident',
   'incidents.saved': 'Saved.',
   'incidents.search': 'Search subject or ID',
@@ -2336,7 +2363,7 @@ export const en = {
   'releases.associations': 'Linked',
   'releases.awaiting_approval': 'Waiting for approval',
   'releases.board.list': 'List',
-  'releases.board.no_move': 'This release cannot move to {{stage}} from where it is.',
+  'releases.board.no_move': 'This release cannot move to {{stage}} yet: finish {{current}} first.',
   'releases.board.open': 'Board',
   'releases.board.title': 'Releases by stage',
   'releases.bulk.as_you':
@@ -2562,7 +2589,8 @@ export const en = {
     "Write it in each language your requesters use: the requester's language is offered first.",
   'reply_templates.name': 'Name',
   'reply_templates.new': 'New template',
-  'reply_templates.none': 'No reply templates yet.',
+  'reply_templates.none_reply': 'No reply templates yet.',
+  'reply_templates.none_resolution': 'No resolution templates yet.',
   'reply_templates.remove': 'Remove',
   'reply_templates.remove_explained':
     'It disappears from the composer. Replies already sent keep their text.',
@@ -2699,6 +2727,8 @@ export const en = {
   'requests.settings.auto_approve_earlier': "Don't ask an approver twice",
   'requests.settings.auto_approve_earlier_help':
     'Someone who already approved an earlier stage of the same request is not asked again; their later stage is approved automatically. An item can choose otherwise.',
+  'requests.settings.closure_codes_help':
+    'Why a request was closed: chosen when closing it, and grouped by in reports.',
   'requests.settings.first_task_starts_work': 'Start the work with the first task',
   'requests.settings.first_task_starts_work_help':
     "When the request's technician or someone of its group ticks a fulfilment task done, a New or Assigned request moves to In progress. Nobody is assigned by it.",
@@ -2717,8 +2747,10 @@ export const en = {
   'requests.settings.require_sign_in_help':
     'Off: approvers can decide from the e-mail link without signing in (after a confirmation page). On: the link works only for its approver, signed in.',
   'requests.stage_n': 'Stage {{n}}',
+  'requests.subject_from_answers': 'Leave it empty to build it from the answers.',
   'requests.tab.conversation': 'Conversation',
   'requests.task_fields': 'Fields',
+  'requests.task_fill_first': 'Fill in {{fields}} first.',
   'requests.task_handover': 'Hand over',
   'requests.task_internal': 'Internal',
   'requests.task_needs_review': 'Needs a decision',
@@ -3264,6 +3296,7 @@ export const en = {
   'work_item.history.changed_only': '{{who}} changed {{field}}',
   'work_item.history.cleared': '{{who}} cleared {{field}}',
   'work_item.history.edit_refused': 'A change was refused: the request is already being fulfilled',
+  'work_item.history.entry_added': '{{who}} added to the conversation: {{entry}}',
   'work_item.history.external_problem.opened': 'Raised from a monitoring problem',
   'work_item.history.external_problem.recovered':
     'The monitoring source recovered: resolved automatically',

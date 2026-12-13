@@ -60,6 +60,13 @@ export function AnnounceDialog({
   const [banner, setBanner] = useState(true);
   // The server's word on the chosen sites or groups (outside your scope, unknown), shown there.
   const [unitProblem, setUnitProblem] = useState<string | null>(null);
+  // Each opening starts from the subject as it is now: it was the one when the dialog first
+  // mounted, so a renamed record announced its old subject (QA P2-04).
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setTitle(item.subject);
+  }
   const close = () => {
     setKey(crypto.randomUUID());
     setTitle(item.subject);

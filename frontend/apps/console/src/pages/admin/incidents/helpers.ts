@@ -6,6 +6,7 @@ import {
   isOwnSettingsVersion,
   useIncidentCatalogue,
   useSettingsChange,
+  useServiceRequestCatalogue,
   useStagedSettings,
   type IncidentCatalogue,
   type IncidentTemplate,
@@ -47,7 +48,15 @@ export function useSettingsCatalogue(enabled = true) {
   const base = useSettingsBase();
   const incidents = useIncidentCatalogue(enabled && base === 'incidents');
   const releases = useStagedSettings('releases', enabled && base === 'releases');
-  return base === 'incidents' ? incidents : releases;
+  const requests = useServiceRequestCatalogue(enabled && base === 'service-requests');
+  const changes = useStagedSettings('changes', enabled && base === 'changes');
+  return base === 'incidents'
+    ? incidents
+    : base === 'service-requests'
+      ? requests
+      : base === 'changes'
+        ? changes
+        : releases;
 }
 
 /** Problems of one save, translated, for the dialog that made it (never only in a log). */

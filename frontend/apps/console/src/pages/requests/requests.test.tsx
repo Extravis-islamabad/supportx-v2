@@ -7,6 +7,7 @@ import {
   fakeIncident,
   fakeIncidentCatalogue,
   fakeSession,
+  problem,
 } from '@supportx/api-client/testing';
 
 import { App } from '../../App';
@@ -307,6 +308,56 @@ describe('console: service requests', () => {
     expect(sent?.headers.get('Idempotency-Key')).toBeTruthy();
   });
 
+  it('QA P4-04: with a subject template the subject may stay empty, and is left out', async () => {
+    window.history.pushState({}, '', `/requests/new?item=${ITEM_ID}`);
+    const fake = api({
+      [`GET /api/v1/catalog/items/${ITEM_ID}`]: {
+        body: { ...laptop, subject_template: 'Laptop {model} for {person}' },
+      },
+      'POST /api/v1/service-requests': { status: 201, body: request },
+    });
+    render(<App />);
+    expect(await screen.findByText('Leave it empty to build it from the answers.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'air' }));
+    expect(screen.queryByTestId('sr-send-why')).toBeNull();
+    fireEvent.click(screen.getByTestId('sr-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
+    });
+    const sent = fake.find('POST', '/api/v1/service-requests')[0]?.body as Record<string, unknown>;
+    expect('subject' in sent).toBe(false);
+  });
+  it('QA P4-05: an item not for the chosen person is said at Requested for', async () => {
+    window.history.pushState({}, '', `/requests/new?item=${ITEM_ID}`);
+    const fake = api({
+      'POST /api/v1/service-requests': {
+        status: 422,
+        body: problem(422, 'validation_failed', {
+          errors: [
+            {
+              field: 'body.for_person',
+              code: 'catalog_item_not_for_person',
+              message_key: 'errors.field.catalog_item_not_for_person',
+              params: {},
+            },
+          ],
+        }),
+      },
+    });
+    render(<App />);
+    fireEvent.change(await screen.findByTestId('sr-subject'), { target: { value: 'Laptop' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'air' }));
+    fireEvent.click(screen.getByTestId('sr-send'));
+    await waitFor(() => {
+      expect(fake.find('POST', '/api/v1/service-requests')).toHaveLength(1);
+    });
+    const field = (
+      await screen.findByText("This item isn't available to the person you're requesting for.")
+    ).closest('.ant-form-item');
+    expect(field?.textContent).toContain('Requested for');
+    expect(screen.queryByText('Some fields need your attention.')).toBeNull();
+  });
+
   it('Haider 2026-11-10 (F): the item form is template B, its context first; Raise says what is missing', async () => {
     window.history.pushState({}, '', `/requests/new?item=${ITEM_ID}`);
     api({
@@ -492,6 +543,8 @@ describe('console: service requests', () => {
       },
     });
     render(<App />);
+    // The SLA details sit folded under the status card (QA 12-12): open them.
+    fireEvent.click(await screen.findByTestId('sr-panel-sla-toggle'));
     const card = await screen.findByTestId('sr-sla-card');
     await waitFor(() => {
       expect(card.textContent).toContain('Requests');
@@ -539,6 +592,8 @@ describe('console: service requests', () => {
       screen.queryByTestId('sr-op-assign') ?? (await actionItem('sr-op-assign', 'sr-actions'));
     expect(assign).toBeDefined();
     fireEvent.keyDown(document.body, { key: 'Escape' });
+    // The SLA details sit folded under the status card (QA 12-12): open them, so they load.
+    fireEvent.click(await screen.findByTestId('sr-panel-sla-toggle'));
     const slaPath = `/api/v1/service-requests/${SR_ID}/sla`;
     await waitFor(() => {
       expect(fake.find('GET', slaPath).length).toBeGreaterThan(0);
@@ -603,6 +658,41 @@ describe('console: service requests', () => {
     );
     expect(sent?.body).toEqual({ decision: 'approve', comment: null, private: false });
     expect(sent?.headers.get('If-Match')).toBe('"1"');
+  });
+
+  it('QA P4-07: a request has a History tab, and its System view never says incident', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    const fake = api({
+      [`GET /api/v1/service-requests/${SR_ID}/history`]: {
+        body: {
+          items: [
+            {
+              change_id: 'c-1',
+              version: 2,
+              kind: 'updated',
+              occurred_at: '2026-11-04T09:00:00Z',
+              actor_id: null,
+              actor_name: 'Sana Malik',
+              actor_type: 'user',
+              source: 'ui',
+              reason: null,
+              automation: null,
+              changes: [{ field: 'urgency', old: 'low', new: 'high' }],
+            },
+          ],
+          next_cursor: null,
+          people: {},
+        },
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('tab', { name: /Conversation/ }));
+    fireEvent.click(await screen.findByText('System'));
+    expect(await screen.findByText(/Notifications sent about this request/)).toBeTruthy();
+    expect(screen.queryByText(/about this incident/)).toBeNull();
+    fireEvent.click(screen.getByTestId('sr-tab-history'));
+    expect((await screen.findAllByText(/Sana Malik/)).length).toBeGreaterThan(0);
+    expect(fake.find('GET', `/api/v1/service-requests/${SR_ID}/history`).length).toBeGreaterThan(0);
   });
 
   it('a rejection cannot be sent without a reason', async () => {
@@ -678,6 +768,130 @@ describe('console: service requests', () => {
     const row = await screen.findByTestId('my-approval-PRB-6');
     expect(within(row).getByRole('link').getAttribute('href')).toBe(`/problems/${SR_ID}`);
     expect(within(row).getByText('Open it to approve or reject', { exact: false })).toBeDefined();
+  });
+
+  it('QA P4-14: a tick refused for an empty required field names it and marks it', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    const task = {
+      id: '01a1a2b3-0000-7000-8000-00000000d003',
+      work_item_id: SR_ID,
+      title: 'Prepare kit',
+      description: null,
+      owner_id: null,
+      group_id: null,
+      status: 'open',
+      priority: 'normal',
+      due_at: null,
+      done_at: null,
+      position: 0,
+      from_plan: true,
+      required: true,
+      internal: false,
+      kind: 'standard',
+      needs_review: false,
+      fields: [
+        {
+          key: 'serial',
+          kind: 'text',
+          label: { en: 'Serial number' },
+          required: true,
+          requester_visible: false,
+        },
+      ],
+      field_values: {},
+      version: 2,
+      created_at: '2026-11-04T08:00:00Z',
+      updated_at: '2026-11-04T08:00:00Z',
+    };
+    api({
+      [`GET /api/v1/service-requests/${SR_ID}/tasks`]: {
+        body: { items: [task], done: 0, total: 1 },
+      },
+      [`PATCH /api/v1/service-requests/${SR_ID}/tasks/${task.id}`]: {
+        status: 422,
+        body: problem(422, 'validation_failed', {
+          errors: [
+            {
+              field: 'body.field_values.serial',
+              code: 'task_field_required',
+              message_key: 'errors.field.task_field_required',
+              params: {},
+            },
+          ],
+        }),
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sr-tab-tasks'));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Prepare kit' }));
+    expect(await screen.findByText('Fill in Serial number first.')).toBeTruthy();
+    const parts = await screen.findByTestId('plan-task-parts');
+    expect(within(parts).getByText('Fill this in before completing the task.')).toBeTruthy();
+    expect(screen.queryByText('Some fields need your attention.')).toBeNull();
+  });
+  it('QA P4-06: saved task fields show at once, and the tick after sends the new version', async () => {
+    window.history.pushState({}, '', `/requests/${SR_ID}`);
+    let task = {
+      id: '01a1a2b3-0000-7000-8000-00000000d002',
+      work_item_id: SR_ID,
+      title: 'Prepare kit',
+      description: null,
+      owner_id: null,
+      group_id: null,
+      status: 'open',
+      priority: 'normal',
+      due_at: null,
+      done_at: null,
+      position: 0,
+      from_plan: true,
+      required: true,
+      internal: false,
+      kind: 'standard',
+      needs_review: false,
+      fields: [
+        {
+          key: 'serial',
+          kind: 'text',
+          label: { en: 'Serial number' },
+          required: false,
+          requester_visible: false,
+        },
+      ],
+      field_values: {} as Record<string, string>,
+      version: 2,
+      created_at: '2026-11-04T08:00:00Z',
+      updated_at: '2026-11-04T08:00:00Z',
+    };
+    const path = `/api/v1/service-requests/${SR_ID}/tasks/${task.id}`;
+    const fake = api({
+      [`GET /api/v1/service-requests/${SR_ID}/tasks`]: () => ({
+        body: { items: [task], done: 0, total: 1 },
+      }),
+      [`PATCH ${path}`]: () => {
+        task = { ...task, field_values: { serial: 'SN-43' }, version: task.version + 1 };
+        return { body: task };
+      },
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByTestId('sr-tab-tasks'));
+    fireEvent.click(await screen.findByTestId('sr-task-parts-0'));
+    fireEvent.change(await screen.findByLabelText('Serial number'), {
+      target: { value: 'SN-43' },
+    });
+    fireEvent.click(screen.getByTestId('plan-task-save-fields'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('plan-task-parts')).toBeNull(); // closed on save
+    });
+    await waitFor(() => {
+      expect(fake.find('GET', `/api/v1/service-requests/${SR_ID}/tasks`).length).toBeGreaterThan(1);
+    });
+    fireEvent.click(screen.getByTestId('sr-task-parts-0'));
+    expect((await screen.findByLabelText<HTMLInputElement>('Serial number')).value).toBe('SN-43');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Prepare kit' }));
+    await waitFor(() => {
+      expect(fake.find('PATCH', path)).toHaveLength(2);
+    });
+    expect(fake.find('PATCH', path)[1]?.headers.get('If-Match')).toBe('"3"');
   });
 
   it('ticks a fulfilment task done with If-Match', async () => {

@@ -460,3 +460,30 @@ Verified TLS to PostgreSQL (audit row 5): "true" when on; the CA's Secret (Cloud
 {{- end }}
 {{- $id }}
 {{- end }}
+
+{{- /* The licence worker's ClusterRole (WP-013 S2b-4): cluster-scoped, so the namespace is in the name. */ -}}
+{{- define "supportx.licenceClusterRole" -}}
+{{ .Release.Namespace }}-{{ .Release.Name }}-licence-cluster-id
+{{- end -}}
+
+{{- /* The NAMES of the licence keystore's two Secrets (no secret value): the licence worker and
+the activation Job read and patch them by name through the Kubernetes API (licensing/infra/keystore.py). */ -}}
+{{- define "supportx.licenceSecretNamesEnv" -}}
+- name: SUPPORTX_LICENCE_KEY_SECRET
+  value: {{ printf "%s-licence-key" .Release.Name | quote }}
+- name: SUPPORTX_LICENCE_SEAL_SECRET
+  value: {{ printf "%s-licence-seal" .Release.Name | quote }}
+{{- end -}}
+
+{{/*
+How every SupportX Deployment rolls (values `rollout`). By default a new pod starts before the old
+one stops. A single server (values-single-node) stops the old one first: each helm revision rolls
+every Deployment at once (their pods wait on that revision's migrate Job), and all their surge
+pods together asked for more CPU than a small node had, so a re-run of `supportx-install up`
+missed its progress deadline (#916, 12-13).
+*/}}
+{{- define "supportx.rolloutStrategy" -}}
+strategy:
+  type: RollingUpdate
+  rollingUpdate: {maxSurge: {{ .Values.rollout.maxSurge }}, maxUnavailable: {{ .Values.rollout.maxUnavailable }}}
+{{- end }}

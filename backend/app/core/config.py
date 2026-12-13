@@ -435,6 +435,9 @@ class Settings(BaseSettings):
     files_clamd_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     files_scan_required: bool = True
     files_signature_max_age_days: int = Field(default=7, ge=1, le=90)
+    # D-220: the security overview warns at the age above and is critical at this one (a platform
+    # value, shown to tenants, never a per-tenant licence gate). Warn < critical, both 1-90 days.
+    files_signature_critical_age_days: int = Field(default=14, ge=1, le=90)
     # /ready warns (informational, not unready) once the signatures are older than this: the
     # early sign that freshclam can't reach its mirror, e.g. under the egress allow-list (WP-014b).
     files_signature_ready_warn_hours: int = Field(default=48, ge=1, le=24 * 90)
@@ -483,6 +486,17 @@ class Settings(BaseSettings):
     # dev .env's (make dev-init), never committed. Refused outside the dev profile.
     dev_quick_sign_in_client_id: str = DEV_QUICK_SIGN_IN_CLIENT_ID
     dev_quick_sign_in_client_secret: SecretStr | None = None
+
+    @model_validator(mode="after")
+    def _signature_ages_in_order(self) -> Self:
+        # D-220 (lane B): a critical age at or below the warning one would silence the warning.
+        if self.files_signature_max_age_days >= self.files_signature_critical_age_days:
+            msg = (
+                "SUPPORTX_FILES_SIGNATURE_MAX_AGE_DAYS must be below "
+                "SUPPORTX_FILES_SIGNATURE_CRITICAL_AGE_DAYS (D-220)"
+            )
+            raise ValueError(msg)
+        return self
 
     @model_validator(mode="after")
     def _dev_quick_sign_in_is_dev_only(self) -> Self:

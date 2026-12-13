@@ -46,6 +46,7 @@ import { conditionAt, isAt, missingProblems, useEditorProblems, whereOf } from '
 import { ProblemList } from './ProblemList';
 import { useAutomationAccess } from './automationTypes';
 import { ConfigHistoryDrawer } from '../ConfigHistoryDrawer';
+import { TableRegion } from '../../../TableRegion';
 
 type TriggerEvent = TriggerOut['events'][number];
 // The order the editor lists events in (lane A's nit): the life of a record, not the alphabet.
@@ -123,123 +124,129 @@ export function TriggersTab({
           </Button>
         )}
       </Flex>
-      <Table<TriggerOut>
-        rowKey="id"
-        loading={triggers.isPending}
-        dataSource={list}
-        pagination={false}
-        data-testid="triggers-table"
-        locale={{
-          emptyText: (
-            <Typography.Text type="secondary">{t('automation.triggers.none')}</Typography.Text>
-          ),
-        }}
-        onRow={(trigger) => ({
-          onClick: () => {
-            if (editable) setEditing(trigger);
-          },
-          style: editable ? { cursor: 'pointer' } : undefined,
-          'data-testid': `trigger-row-${trigger.name}`,
-        })}
-        columns={[
-          {
-            key: 'order',
-            title: t('automation.col.order'),
-            width: 120,
-            render: (_, trigger, index) => (
-              <Flex gap={4} align="center">
-                <span>{index + 1}</span>
-                {editable && (
-                  <>
-                    <Button
-                      size="small"
-                      icon={<ArrowUpOutlined />}
-                      aria-label={t('automation.move_up', { name: trigger.name })}
-                      disabled={index === 0 || orderTriggers.isPending}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        move(index, -1);
-                      }}
-                    />
-                    <Button
-                      size="small"
-                      icon={<ArrowDownOutlined />}
-                      aria-label={t('automation.move_down', { name: trigger.name })}
-                      disabled={index === list.length - 1 || orderTriggers.isPending}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        move(index, 1);
-                      }}
-                    />
-                  </>
-                )}
-              </Flex>
+      <TableRegion label={t('settings.section.triggers')}>
+        <Table<TriggerOut>
+          // Its own width, scrolled sideways on a phone, never names squeezed to a word a line (QA P4-10).
+          scroll={{ x: 'max-content' }}
+          rowKey="id"
+          loading={triggers.isPending}
+          dataSource={list}
+          pagination={false}
+          data-testid="triggers-table"
+          locale={{
+            emptyText: (
+              <Typography.Text type="secondary">{t('automation.triggers.none')}</Typography.Text>
             ),
-          },
-          {
-            key: 'name',
-            title: t('automation.col.name'),
-            render: (_, trigger) => <bdi>{trigger.name}</bdi>,
-          },
-          {
-            key: 'events',
-            title: t('automation.col.events'),
-            render: (_, trigger) => (
-              <Space size={4} wrap>
-                {listFormat(trigger.events.map((e) => t(`trigger_event.${e}`)))}
-                {offer !== undefined && trigger.events.some((e) => !offer.includes(e)) && (
-                  // A stored trigger on an event its type no longer offers never runs (L3).
-                  <ToneTag tone="warning" testId={`trigger-unoffered-${trigger.name}`}>
-                    {t('automation.triggers.event_not_offered')}
-                  </ToneTag>
-                )}
-              </Space>
-            ),
-          },
-          {
-            key: 'state',
-            title: t('automation.col.state'),
-            render: (_, trigger) => (
-              <ToneTag tone={STATE_TONE[trigger.state]}>{t(`rule_state.${trigger.state}`)}</ToneTag>
-            ),
-          },
-          ...(editable
-            ? [
-                {
-                  key: 'actions',
-                  title: <span className="sr-only">{t('automation.col.actions')}</span>,
-                  render: (_: unknown, trigger: TriggerOut) => (
-                    <Popconfirm
-                      title={t('automation.remove.confirm', { name: trigger.name })}
-                      okText={t('automation.remove')}
-                      cancelText={t('actions.cancel')}
-                      onConfirm={() => {
-                        deleteTrigger.mutate(
-                          { id: trigger.id, version: trigger.version },
-                          { onError: reportError },
-                        );
-                      }}
-                      onPopupClick={(event) => {
-                        event.stopPropagation();
-                      }}
-                    >
+          }}
+          onRow={(trigger) => ({
+            onClick: () => {
+              if (editable) setEditing(trigger);
+            },
+            style: editable ? { cursor: 'pointer' } : undefined,
+            'data-testid': `trigger-row-${trigger.name}`,
+          })}
+          columns={[
+            {
+              key: 'order',
+              title: t('automation.col.order'),
+              width: 120,
+              render: (_, trigger, index) => (
+                <Flex gap={4} align="center">
+                  <span>{index + 1}</span>
+                  {editable && (
+                    <>
                       <Button
-                        danger
                         size="small"
+                        icon={<ArrowUpOutlined />}
+                        aria-label={t('automation.move_up', { name: trigger.name })}
+                        disabled={index === 0 || orderTriggers.isPending}
                         onClick={(event) => {
                           event.stopPropagation();
+                          move(index, -1);
                         }}
-                        data-testid={`trigger-remove-${trigger.name}`}
+                      />
+                      <Button
+                        size="small"
+                        icon={<ArrowDownOutlined />}
+                        aria-label={t('automation.move_down', { name: trigger.name })}
+                        disabled={index === list.length - 1 || orderTriggers.isPending}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          move(index, 1);
+                        }}
+                      />
+                    </>
+                  )}
+                </Flex>
+              ),
+            },
+            {
+              key: 'name',
+              title: t('automation.col.name'),
+              render: (_, trigger) => <bdi>{trigger.name}</bdi>,
+            },
+            {
+              key: 'events',
+              title: t('automation.col.events'),
+              render: (_, trigger) => (
+                <Space size={4} wrap>
+                  {listFormat(trigger.events.map((e) => t(`trigger_event.${e}`)))}
+                  {offer !== undefined && trigger.events.some((e) => !offer.includes(e)) && (
+                    // A stored trigger on an event its type no longer offers never runs (L3).
+                    <ToneTag tone="warning" testId={`trigger-unoffered-${trigger.name}`}>
+                      {t('automation.triggers.event_not_offered')}
+                    </ToneTag>
+                  )}
+                </Space>
+              ),
+            },
+            {
+              key: 'state',
+              title: t('automation.col.state'),
+              render: (_, trigger) => (
+                <ToneTag tone={STATE_TONE[trigger.state]}>
+                  {t(`rule_state.${trigger.state}`)}
+                </ToneTag>
+              ),
+            },
+            ...(editable
+              ? [
+                  {
+                    key: 'actions',
+                    title: <span className="sr-only">{t('automation.col.actions')}</span>,
+                    render: (_: unknown, trigger: TriggerOut) => (
+                      <Popconfirm
+                        title={t('automation.remove.confirm', { name: trigger.name })}
+                        okText={t('automation.remove')}
+                        cancelText={t('actions.cancel')}
+                        onConfirm={() => {
+                          deleteTrigger.mutate(
+                            { id: trigger.id, version: trigger.version },
+                            { onError: reportError },
+                          );
+                        }}
+                        onPopupClick={(event) => {
+                          event.stopPropagation();
+                        }}
                       >
-                        {t('automation.remove')}
-                      </Button>
-                    </Popconfirm>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+                        <Button
+                          danger
+                          size="small"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                          }}
+                          data-testid={`trigger-remove-${trigger.name}`}
+                        >
+                          {t('automation.remove')}
+                        </Button>
+                      </Popconfirm>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </TableRegion>
       <TriggerEditor
         recordType={recordType}
         actionKinds={actionKinds}

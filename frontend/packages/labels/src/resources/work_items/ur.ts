@@ -211,6 +211,8 @@ export const ur: LabelResource = {
   'catalog_admin.category_enabled': 'درخواست گزاروں کو دکھائی جائے',
   'catalog_admin.category_enabled_help':
     'بند کرنے پر یہ کیٹیگری اور اس کا سب کچھ پورٹل سے چھپ جاتا ہے؛ پہلے کی درخواستیں کام کرتی رہتی ہیں۔',
+  'catalog_admin.category_hidden_above':
+    'چھپی ہوئی: اس سے اوپر کی کیٹیگری درخواست گزاروں کو نہیں دکھائی جاتی۔',
   'catalog_admin.column.actions': 'اقدامات',
   'catalog_admin.column.category': 'کیٹیگری',
   'catalog_admin.column.name': 'نام',
@@ -261,6 +263,7 @@ export const ur: LabelResource = {
   'catalog_admin.field.template_id': 'واقعہ سانچہ',
   'catalog_admin.form.add': 'سوال شامل کریں',
   'catalog_admin.form.add_option': 'انتخاب شامل کریں',
+  'catalog_admin.form.choice': 'انتخاب',
   'catalog_admin.form.help': 'مددگار متن',
   'catalog_admin.form.key': 'کلید',
   'catalog_admin.form.key_help': 'موضوع کے سانچے میں استعمال ہوتی ہے، مثلاً {model}۔',
@@ -444,6 +447,7 @@ export const ur: LabelResource = {
   'catalog_admin.table.remove_column': 'کالم {{n}} ہٹائیں',
   'catalog_admin.technician': 'ٹیکنیشن',
   'catalog_admin.template': 'واقعہ سانچہ',
+  'catalog_admin.text_in': '{{what}} {{language}} میں',
   'catalog_admin.top_level': 'اعلیٰ سطح',
   'catalog_admin.where.option': 'سوال {{n}}: ایک انتخاب',
   'catalog_admin.where.question_help': 'سوال {{n}}: مددگار متن',
@@ -554,6 +558,8 @@ export const ur: LabelResource = {
   'change_conflict.role_booked': 'اسی وقت یہی شخص کسی اور ڈیپلائمنٹ میں کردار رکھتا ہے',
   'change_copy_part.plans': 'منصوبے',
   'change_copy_part.roles': 'کردار',
+  'change_fields.closure_codes_help':
+    'تبدیلی کیسے ختم ہوئی: بند کرتے وقت چنا جاتا ہے اور رپورٹس میں اسی سے گروپ ہوتا ہے۔',
   'change_fields.flag.read_only': 'اس مرحلے میں صرف پڑھنے کے لیے',
   'change_fields.flag.read_only_from': 'اس مرحلے سے آگے صرف پڑھنے کے لیے',
   'change_fields.flag.required': 'نکلنے سے پہلے لازمی',
@@ -903,19 +909,28 @@ export const ur: LabelResource = {
   'cis.link.placeholder': 'نام یا شناخت سے تلاش کریں',
   'cis.link.remove': '{{name}} کو الگ کریں',
   'cis.link.title': 'کنفیگریشن آئٹمز',
+  'closure_code.backed_out': 'واپس لیا گیا (بیک آؤٹ)',
   'closure_code.canceled': 'منسوخ',
   'closure_code.completed': 'مکمل',
   'closure_code.completed_with_issues': 'مسائل کے ساتھ مکمل',
   'closure_code.confirmed_by_requester': 'درخواست گزار نے تصدیق کی',
   'closure_code.deferred': 'مؤخر',
   'closure_code.duplicate': 'دہرایا ہوا',
+  'closure_code.failed': 'ناکام',
   'closure_code.fixed': 'ٹھیک کر دیا گیا',
+  'closure_code.fulfilled': 'پورا کیا گیا',
   'closure_code.no_fault_found': 'کوئی خرابی نہیں ملی',
+  'closure_code.not_needed': 'اب ضرورت نہیں',
+  'closure_code.partially_fulfilled': 'جزوی طور پر پورا کیا گیا',
   'closure_code.rejected': 'مسترد',
   'closure_code.rolled_back': 'واپس لیا گیا',
+  'closure_code.successful': 'کامیاب',
+  'closure_code.successful_with_issues': 'مسائل کے ساتھ کامیاب',
   'closure_code.user_error': 'صارف کی غلطی',
+  'closure_code.withdrawn': 'واپس لیا گیا',
   'closure_code.workaround': 'متبادل حل دیا گیا',
   'conversation.add_note': 'نوٹ شامل کریں',
+  'conversation.automation': 'آٹومیشن',
   'conversation.cc': 'کاپی',
   'conversation.empty.messages': 'ابھی کوئی جواب نہیں۔',
   'conversation.empty.notes': 'ابھی کوئی نوٹ نہیں۔',
@@ -956,6 +971,7 @@ export const ur: LabelResource = {
   'conversation.not_sent': 'نہیں بھیجا گیا: {{reason}}',
   'conversation.not_sent_detail':
     'جواب یہاں محفوظ ہے، لیکن کسی تک نہیں پہنچا۔ ای میل چینل ترتیب دینے کے بعد اسے بھیجا جا سکتا ہے۔',
+  'conversation.note_open': 'ایک نوٹ پہلے ہی نیچے کھلا ہے۔',
   'conversation.note_placeholder': 'نوٹ لکھیں۔ کسی کا ذکر کرنے کے لیے @ لکھیں۔',
   'conversation.outgoing_mail_not_set_up':
     'باہر جانے والی ای میل ابھی ترتیب نہیں دی گئی: یہ جواب یہاں محفوظ ہوگا اور اس وقت تک «نہیں بھیجا گیا» دکھائے گا۔',
@@ -973,6 +989,10 @@ export const ur: LabelResource = {
   'conversation.someone': 'کوئی',
   'conversation.system_empty':
     'ابھی کوئی سسٹم پیغام نہیں۔ اطلاعات چالو ہونے کے بعد اس واقعے کے بارے میں بھیجی گئی اطلاعات یہاں نظر آئیں گی۔',
+  'conversation.system_empty_change':
+    'ابھی کوئی سسٹم پیغام نہیں۔ اطلاعات چالو ہونے کے بعد اس تبدیلی کے بارے میں بھیجی گئی اطلاعات یہاں نظر آئیں گی۔',
+  'conversation.system_empty_request':
+    'ابھی کوئی سسٹم پیغام نہیں۔ اطلاعات چالو ہونے کے بعد اس درخواست کے بارے میں بھیجی گئی اطلاعات یہاں نظر آئیں گی۔',
   'conversation.to': 'بنام',
   'conversation.truncated': 'صرف تازہ ترین 500 اندراجات دکھائے گئے ہیں۔',
   'conversation.typing.note': '{{name}} نوٹ لکھ رہے ہیں…',
@@ -1157,6 +1177,8 @@ export const ur: LabelResource = {
     'ہر واقعہ آپ کی طرف سے اپنے قواعد کے مطابق تبدیل ہوتا ہے۔ جو تبدیل نہ ہو سکے وہ وجہ کے ساتھ چھوڑ کر درج کیا جاتا ہے۔',
   'incidents.bulk.cancel': 'منسوخ کریں',
   'incidents.bulk.clear': 'انتخاب صاف کریں',
+  'incidents.bulk.delete_hint':
+    'انہیں ردی سے بحال کیا جا سکتا ہے۔ ہر واقعہ الگ جانچا جاتا ہے؛ جنہیں آپ حذف نہیں کر سکتے وہ چھوڑ دیے جاتے ہیں اور ان کا نام بتایا جاتا ہے۔',
   'incidents.bulk.details': 'تفصیل',
   'incidents.bulk.edit_hint':
     'تبدیل کرنے کے لیے فیلڈز پر نشان لگائیں۔ بغیر نشان والی فیلڈز کسی واقعے میں تبدیل نہیں ہوں گی۔',
@@ -1199,6 +1221,8 @@ export const ur: LabelResource = {
   'incidents.bulk.title.assign_other': '{{count}} واقعات تفویض کریں',
   'incidents.bulk.title.close_one': '1 واقعہ بند کریں',
   'incidents.bulk.title.close_other': '{{count}} واقعات بند کریں',
+  'incidents.bulk.title.delete_one': '1 واقعہ ردی میں منتقل کریں',
+  'incidents.bulk.title.delete_other': '{{count}} واقعات ردی میں منتقل کریں',
   'incidents.bulk.title.edit_one': '1 واقعے میں ترمیم',
   'incidents.bulk.title.edit_other': '{{count}} واقعات میں ترمیم',
   'incidents.bulk.title.resolve_one': '1 واقعہ حل کریں',
@@ -1326,6 +1350,7 @@ export const ur: LabelResource = {
   'incidents.details': 'تفصیل',
   'incidents.done.cancel': 'منسوخ ہو گیا۔',
   'incidents.done.close': 'بند ہو گیا۔',
+  'incidents.done.moved': '{{status}} میں منتقل کیا گیا۔',
   'incidents.done.reopen': 'دوبارہ کھل گیا۔',
   'incidents.done.resolve': 'حل ہو گیا۔',
   'incidents.done.resume': 'کام دوبارہ شروع ہو گیا۔',
@@ -1466,7 +1491,9 @@ export const ur: LabelResource = {
   'incidents.panel.followers': 'فالوورز',
   'incidents.panel.resolve_by': 'حل کی آخری تاریخ',
   'incidents.panel.sla': 'سروس لیول',
+  'incidents.panel.sla_details': 'سروس لیول کی تفصیلات',
   'incidents.panel.sla_state': 'حالت',
+  'incidents.panel.status': 'حیثیت اور سروس لیول',
   'incidents.person_unseen': 'کوئی جسے آپ نہیں دیکھ سکتے',
   'incidents.pick_person': 'نام یا ای میل سے تلاش کریں',
   'incidents.print.action': 'پرنٹ یا PDF کے طور پر محفوظ کریں',
@@ -1520,6 +1547,7 @@ export const ur: LabelResource = {
   'incidents.restored': 'بحال ہو گیا۔',
   'incidents.restored_sla_warning':
     'بحال ہو گیا۔ ردی کی ٹوکری میں رہتے ہوئے وقت چلتا رہا: {{states}}',
+  'incidents.restricted_group': 'محدود گروپ',
   'incidents.save': 'واقعہ درج کریں',
   'incidents.saved': 'محفوظ ہو گیا۔',
   'incidents.search': 'موضوع یا شناخت تلاش کریں',
@@ -2343,7 +2371,7 @@ export const ur: LabelResource = {
   'releases.associations': 'منسلک',
   'releases.awaiting_approval': 'منظوری کا انتظار',
   'releases.board.list': 'فہرست',
-  'releases.board.no_move': 'یہ ریلیز موجودہ جگہ سے {{stage}} میں نہیں جا سکتی۔',
+  'releases.board.no_move': 'یہ ریلیز ابھی {{stage}} میں نہیں جا سکتی: پہلے {{current}} مکمل کریں۔',
   'releases.board.open': 'بورڈ',
   'releases.board.title': 'مرحلہ وار ریلیزیں',
   'releases.bulk.as_you':
@@ -2569,7 +2597,8 @@ export const ur: LabelResource = {
     'اسے ہر اس زبان میں لکھیں جو آپ کے درخواست گزار استعمال کرتے ہیں: درخواست گزار کی زبان پہلے پیش کی جاتی ہے۔',
   'reply_templates.name': 'نام',
   'reply_templates.new': 'نیا سانچہ',
-  'reply_templates.none': 'ابھی کوئی جواب کا سانچہ نہیں۔',
+  'reply_templates.none_reply': 'ابھی جواب کے سانچے نہیں ہیں۔',
+  'reply_templates.none_resolution': 'ابھی حل کے سانچے نہیں ہیں۔',
   'reply_templates.remove': 'ہٹائیں',
   'reply_templates.remove_explained':
     'یہ کمپوزر سے ہٹ جائے گا۔ پہلے بھیجے گئے جوابات اپنا متن رکھیں گے۔',
@@ -2707,6 +2736,8 @@ export const ur: LabelResource = {
   'requests.settings.auto_approve_earlier': 'منظور کنندہ سے دو بار نہ پوچھیں',
   'requests.settings.auto_approve_earlier_help':
     'جس نے اسی درخواست کا پچھلا مرحلہ پہلے ہی منظور کیا ہو اس سے دوبارہ نہیں پوچھا جاتا؛ اس کا بعد والا مرحلہ خودکار طور پر منظور ہو جاتا ہے۔ کوئی آئٹم اس کے برعکس چن سکتا ہے۔',
+  'requests.settings.closure_codes_help':
+    'درخواست کیوں بند ہوئی: بند کرتے وقت چنا جاتا ہے اور رپورٹس میں اسی سے گروپ ہوتا ہے۔',
   'requests.settings.first_task_starts_work': 'پہلے کام کے ساتھ کام شروع کریں',
   'requests.settings.first_task_starts_work_help':
     'جب درخواست کا ٹیکنیشن یا اس کے گروپ کا کوئی فرد تکمیل کا کوئی کام مکمل کرے تو نئی یا تفویض شدہ درخواست جاری حالت میں چلی جاتی ہے۔ اس سے کسی کو تفویض نہیں کیا جاتا۔',
@@ -2725,8 +2756,10 @@ export const ur: LabelResource = {
   'requests.settings.require_sign_in_help':
     'بند: منظوری دہندگان سائن ان کیے بغیر ای میل لنک سے فیصلہ کر سکتے ہیں (تصدیقی صفحے کے بعد)۔ آن: لنک صرف اپنے منظوری دہندہ کے لیے، سائن ان کے بعد کام کرتا ہے۔',
   'requests.stage_n': 'مرحلہ {{n}}',
+  'requests.subject_from_answers': 'خالی چھوڑیں تو یہ جوابات سے بن جائے گا۔',
   'requests.tab.conversation': 'گفتگو',
   'requests.task_fields': 'فیلڈز',
+  'requests.task_fill_first': 'پہلے {{fields}} بھریں۔',
   'requests.task_handover': 'حوالے کریں',
   'requests.task_internal': 'اندرونی',
   'requests.task_needs_review': 'فیصلہ درکار',
@@ -3274,6 +3307,7 @@ export const ur: LabelResource = {
   'work_item.history.changed_only': '{{who}} نے {{field}} بدلا',
   'work_item.history.cleared': '{{who}} نے {{field}} خالی کیا',
   'work_item.history.edit_refused': 'ایک تبدیلی رد کی گئی: درخواست پر عمل درآمد شروع ہو چکا ہے',
+  'work_item.history.entry_added': '{{who}} نے گفتگو میں شامل کیا: {{entry}}',
   'work_item.history.external_problem.opened': 'مانیٹرنگ کے مسئلے سے بنایا گیا',
   'work_item.history.external_problem.recovered': 'مانیٹرنگ کا ذریعہ بحال: خودبخود حل',
   'work_item.history.external_problem.recovered_kept_open':

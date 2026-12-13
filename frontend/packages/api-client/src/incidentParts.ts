@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api, call } from './client';
 import { queryKeys } from './keys';
+import { serviceRequestKeys } from './serviceRequests';
 import type { components } from './schema';
 
 // Tasks, worklogs and links of an incident (WP-020e; REQ-INC-067, 072, 084).
@@ -112,6 +113,14 @@ export function useTaskChange(id: string, base: PartsBase = 'incidents') {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.incidents.tasks(id) });
+      // A request's Fulfilment tab reads its tasks under the request's own key: without this
+      // it kept the old task, its old field values and version, so the next tick was a false
+      // conflict (QA P4-06).
+      if (base === 'service-requests') {
+        void queryClient.invalidateQueries({
+          queryKey: [...serviceRequestKeys.detail(id), 'tasks'],
+        });
+      }
     },
   });
 }

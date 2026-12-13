@@ -226,6 +226,14 @@ export function StagedMoveDialog({
   const settings = useStagedSettings(path);
   const moving = useStagedMove(path);
   const problem = useFormProblem();
+  // A refusal shown here may no longer hold once the record changed elsewhere (another tab set
+  // the implementation outcome, QA P5-06): the live refresh brings the new version, and the
+  // stale words go (React's "adjust state while rendering" pattern, not an effect).
+  const [shownFor, setShownFor] = useState(version);
+  if (version !== shownFor) {
+    setShownFor(version);
+    problem.clear();
+  }
   // Open work the server listed (409 open_work_unconfirmed, REQ-REL-052, as REQ-INC-095): named
   // here, and the move is sent again only with the user's explicit confirmation (in history).
   const [openWork, setOpenWork] = useState<{ count: number; items: string } | null>(null);

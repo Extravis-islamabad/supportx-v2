@@ -18,6 +18,8 @@ from app.modules.identity_access.domain.security_overview import SecurityArea, S
 from app.modules.identity_access.service import security_overview as service
 from app.shared.api.ratelimit import rate_limit
 from app.shared.clock import system_clock
+from app.shared.files.service.core import FileServices
+from app.shared.files.service.signatures import signature_status
 
 Manage = Annotated[Subject, Depends(require_permission("identity.manage"))]
 
@@ -67,6 +69,17 @@ class RecommendationsOut(BaseModel):
     sso_expiry_urgent_days: int
 
 
+class SignaturesOut(BaseModel):
+    """D-220: the loaded virus signatures (the line on the malware scanning tile)."""
+
+    state: str = Field(description="loaded, unknown, or not_answering (not loaded yet, or down).")
+    version: int | None = Field(description="The loaded daily database's version.")
+    built_at: datetime | None = Field(description="When Cisco Talos built it.")
+    age_days: int | None = Field(description="Whole days since then; null unless loaded.")
+    warn_days: int = Field(description="The platform's warning age (days).")
+    critical_days: int = Field(description="The platform's critical age (days).")
+
+
 class SecurityOverviewOut(BaseModel):
     """One tile per area, the flags (most severe first) and the recommendations they compare to."""
 
@@ -104,6 +117,21 @@ class SecurityOverviewOut(BaseModel):
     tiles_hidden: list[SecurityArea] = Field(
         description="Tiles left out: you lack their screen's right; no flag comes from them."
     )
+    signatures: SignaturesOut | None = Field(
+        default=None, description="D-220: the loaded virus signatures' version and age."
+    )
+
+
+FILES_STATE = "files"  # the system module keeps the API's FileServices on app.state
+
+
+def _files(request: Request) -> FileServices:
+    """The API's file services (set by the system module at startup; built once otherwise)."""
+    found: FileServices | None = getattr(request.app.state, FILES_STATE, None)
+    if found is None:
+        found = FileServices.from_settings(request.app.state.settings)
+        setattr(request.app.state, FILES_STATE, found)
+    return found
 
 
 @router.get("/security-overview", summary="The security overview")
@@ -111,7 +139,10 @@ async def security_overview(
     request: Request, response: Response, session: TenantSession, subject: Manage
 ) -> SecurityOverviewOut:
     """Each area's numbers from its own screen's service, and the weak choices to look at."""
-    found = await service.overview(session, subject, request.app.state.settings, system_clock.now())
+    signatures = await signature_status(_files(request))  # cached a minute, never raises
+    found = await service.overview(
+        session, subject, request.app.state.settings, system_clock.now(), signatures
+    )
     response.headers["Cache-Control"] = "no-store"
     return SecurityOverviewOut(
         sso_required=found.sso_required,
@@ -138,4 +169,5 @@ async def security_overview(
         ],
         recommendations=RecommendationsOut.model_validate(dict(found.recommendations)),
         tiles_hidden=found.tiles_hidden,
+        signatures=None if found.signatures is None else SignaturesOut(**found.signatures.__dict__),
     )
