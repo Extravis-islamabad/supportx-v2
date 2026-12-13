@@ -40,7 +40,9 @@ import {
 } from '@supportx/ui';
 
 import { searchOf } from '../incidents/searchOf';
-import { StatusTag } from '../incidents/tags';
+import { personName } from '../incidents/labels';
+import { PriorityTag, SlaTag, StatusTag } from '../incidents/tags';
+import { useHiddenPersonLabel } from '../../maskedPeople';
 import { SEARCH_DELAY_MS, useDebounced } from '../../useDebounced';
 import { itemName } from './items';
 
@@ -57,7 +59,20 @@ const TILES: { view: string; icon: ReactNode; tone: TileTone }[] = [
 ];
 // Each column's own width, as the problems list: the table scrolls sideways on a phone and the
 // ID and subject stay in view, never one letter per line (QA10V-02).
-const OWN_WIDTHS = { id: 150, subject: 320, item: 200, status: 170, approval: 150, updated: 170 };
+// Priority, technician and due as on the incident list, at its widths (QA 12-12 #10).
+const OWN_WIDTHS = {
+  id: 150,
+  subject: 320,
+  item: 200,
+  status: 170,
+  priority: 110,
+  technician: 124,
+  due: 160,
+  approval: 150,
+  updated: 170,
+};
+// The selection column's width, counted in the table's least width.
+const SELECT_WIDTH = 48;
 
 /** The view counts as tiles: the number large, the view's name below; pressing one filters. */
 function ViewTiles({ active, onPick }: { active?: string; onPick: (view?: string) => void }) {
@@ -161,6 +176,7 @@ export function RequestsPage() {
   const { locale } = useAppearance();
   const { format } = useDateTime();
   const { can } = useAccess();
+  const hidden = useHiddenPersonLabel(); // D-180: masked names read as a stand-in
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [approval, setApproval] = useState<ApprovalStatus | undefined>(undefined);
@@ -207,6 +223,9 @@ export function RequestsPage() {
     subject: t('work_item.field.subject'),
     item: t('requests.item'),
     status: t('work_item.field.status'),
+    priority: t('work_item.field.priority'),
+    technician: t('work_item.field.technician_id'),
+    due: t('incidents.col.due'),
     approval: t('requests.approval'),
     updated: t('incidents.col.updated'),
   };
@@ -218,6 +237,13 @@ export function RequestsPage() {
     minWidths: { subject: SUBJECT_MIN },
     label: (key) => t('layout.resize_column', { column: titles[key] ?? '' }),
   });
+  const tableWidth =
+    (canBulk ? SELECT_WIDTH : 0) +
+    Object.keys(titles).reduce(
+      (sum, key) => sum + (widths.width(key) ?? OWN_WIDTHS[key as keyof typeof OWN_WIDTHS]),
+      0,
+    );
+  const people = list.data?.people ?? {};
   return (
     // The list template (D-124, Haider 2026-11-10): ListPage spaces it; one FilterBar.
     <ListPage
@@ -347,6 +373,7 @@ export function RequestsPage() {
           canBulk
             ? {
                 fixed: true,
+                columnWidth: SELECT_WIDTH, // as counted in tableWidth
                 selectedRowKeys: selection.ids,
                 onChange: (keys) => {
                   setSelection({ ids: keys.map(String), all: false });
@@ -359,7 +386,8 @@ export function RequestsPage() {
         }
         dataSource={rows}
         pagination={false}
-        scroll={{ x: 960 }}
+        // The columns' own widths: a fixed 960 below their sum cut the last column (QA 12-12 #11).
+        scroll={{ x: tableWidth }}
         data-testid="sr-list"
         onRow={(row) => ({
           // The whole row opens it, as on incidents; the ID stays a link for the keyboard.
@@ -448,6 +476,39 @@ export function RequestsPage() {
             onHeaderCell: () => widths.header('status'),
             // The dot chip of incidents and problems (QA10V-05).
             render: (_, row) => <StatusTag status={row.status} catalogue={catalogue.data} />,
+          },
+          {
+            key: 'priority',
+            title: titles.priority,
+            width: widths.width('priority'),
+            onHeaderCell: () => widths.header('priority'),
+            render: (_, row) => (
+              <PriorityTag priority={row.priority} source={row.priority_source} />
+            ),
+          },
+          {
+            key: 'technician',
+            title: titles.technician,
+            width: widths.width('technician'),
+            onHeaderCell: () => widths.header('technician'),
+            render: (_, row) => (
+              <CellText>{personName(people, row.technician_id, hidden)}</CellText>
+            ),
+          },
+          {
+            key: 'due',
+            title: titles.due,
+            width: widths.width('due'),
+            onHeaderCell: () => widths.header('due'),
+            render: (_, row) => (
+              <SlaTag
+                policyId={row.sla_policy_id}
+                dueAt={row.resolution_due_at}
+                state={row.resolution_sla_state}
+                resolvedAt={row.resolved_at}
+                format={format}
+              />
+            ),
           },
           {
             key: 'approval',

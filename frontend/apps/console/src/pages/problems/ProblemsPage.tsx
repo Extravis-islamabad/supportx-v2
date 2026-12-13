@@ -208,8 +208,15 @@ export function ProblemsPage() {
             onHeaderCell: () => widths.header('id'),
             fixed: 'left' as const,
             render: (_, row) => (
-              <Link to={`/problems/${row.id}`} data-testid={`prb-row-${row.display_id}`}>
-                <strong dir="ltr">{row.display_id}</strong>
+              // The ID reads as on every other list: bold in the text colour (QA 12-12 #10).
+              <Link
+                to={`/problems/${row.id}`}
+                style={{ color: 'inherit' }}
+                data-testid={`prb-row-${row.display_id}`}
+              >
+                <strong dir="ltr" style={{ whiteSpace: 'nowrap' }}>
+                  {row.display_id}
+                </strong>
               </Link>
             ),
           },
