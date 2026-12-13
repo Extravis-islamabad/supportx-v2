@@ -444,8 +444,11 @@ def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
     assert not [c for c in run.commands if "scale" in c]  # ClamAV not started on a refusal
 
 
-@pytest.mark.parametrize("code", ["rebind_key_present", "key_mismatch", "cluster_unverified",
-                                  "not_initialised", "key_forbidden"])  # fmt: skip
+REFUSALS = ["rebind_key_present", "key_mismatch", "key_corrupt", "cluster_unverified",
+            "not_initialised", "key_forbidden"]  # fmt: skip
+
+
+@pytest.mark.parametrize("code", REFUSALS)
 def test_each_activation_refusal_has_its_own_line(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, code: str
 ) -> None:
