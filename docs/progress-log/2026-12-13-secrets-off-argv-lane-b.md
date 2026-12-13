@@ -9,12 +9,13 @@
   - The trace is switched off first, so even `bash -x secrets.sh` prints no value.
   - Nothing else changed: the same Secrets, keys, types and lengths; existing values are never
     changed; the sign-in key steps are untouched.
-- **Tests:** `tests/test_secrets_script.py` (6) runs the script against stand-ins: a fake kubectl
+- **Tests:** `tests/test_secrets_script.py` (7) runs the script against stand-ins: a fake kubectl
   that keeps its stdin, a fake `openssl rand` with known values, and every other tool the script
   runs wrapped to log its argv. In a fresh and in an existing namespace, plain and under `bash -x`,
   no value is in any argv or in the output, and every value reaches kubectl on stdin. The new
-  Secrets are complete manifests, and an existing one only gets merge patches. Run against main's
-  script, all 6 fail. installer-test 167 pass.
+  Secrets are complete manifests, an existing one only gets merge patches, and a complete one is
+  left alone. Run against main's script, the 6 leak and manifest tests fail. installer-test 167
+  pass.
 - **Not in Monday's POC bundle:** that bundle is built from f8c41af9a. The POC server's install
   keeps the old behaviour until the next release.
 - **Next:** the rest of lane B's after-Monday list.

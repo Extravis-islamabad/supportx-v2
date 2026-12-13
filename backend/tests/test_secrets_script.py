@@ -54,7 +54,8 @@ else:
 """
 
 # kubectl: what a cluster would answer, per FAKE_STATE (fresh: nothing exists; existing: every
-# Secret exists, and supportx-app has none of the keys add_missing fills in).
+# Secret exists, and supportx-app has none of the keys add_missing fills in; complete: every
+# Secret exists with every key).
 FAKE_KUBECTL = """
 import os, sys
 args = sys.argv[1:]
@@ -66,7 +67,9 @@ if words[:2] == ["get", "namespace"]:
     sys.exit(0)
 if words[:1] == ["get"]:
     if any(a.startswith("-o") or a.startswith("jsonpath") for a in args):
-        sys.exit(0)  # an empty field
+        if os.environ["FAKE_STATE"] == "complete":
+            print("c2V0")  # a field that holds a value
+        sys.exit(0)  # otherwise an empty field
     sys.exit(1 if fresh else 0)
 if "--dry-run=client" in args:
     print("{}")
@@ -151,3 +154,11 @@ def test_an_existing_secret_gets_only_merge_patches(tmp_path: Path) -> None:
     assert len(patches) == ADDED_KEYS
     assert all(len(patch["stringData"]) == 1 for patch in patches)
     assert "create -f" not in argv  # nothing existing is replaced
+
+
+def test_a_complete_secret_is_left_alone(tmp_path: Path) -> None:
+    argv, _, stdin, output = _run(tmp_path, "complete", trace=False)
+    assert stdin == ""  # no manifest and no patch
+    assert "create -f" not in argv
+    assert "patch" not in argv
+    assert "existing values left unchanged" in output

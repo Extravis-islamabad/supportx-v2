@@ -11,6 +11,7 @@
 # No value is ever on a command line: every process's argv is readable by every user on the server
 # (ps, /proc/<pid>/cmdline). Values are made by shell builtins and command substitutions, travel to
 # kubectl on stdin as a manifest or a merge patch, and the trace stays off even under `bash -x`.
+# Needs a kubectl with `patch --patch-file` (the bundle's k3s v1.36.5 has it).
 { set +x; } 2>/dev/null
 set -euo pipefail
 
