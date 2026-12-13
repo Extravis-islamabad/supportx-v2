@@ -10,8 +10,11 @@
     `request` with `key_corrupt`, and nothing is written.
   - The installer explains `key_corrupt` in its own line: change nothing, don't rebind, send a
     support bundle. deployment.md's rebind section says the same.
+  - `supportx-install activation-request` now names the next step for its refusals too (it used
+    to print the bare code): `key_field_missing` points to the rebind, and `key_corrupt` says
+    change nothing (lane C's review note).
   - The licence check is unchanged: it uses only whether the key is there.
 - **Tests:** test_keystore (both field-missing shapes, three corrupt shapes) and
   test_activation_service (the field-gone rebind as before; a corrupt key stops all three
-  commands). Licensing 237 passed; installer-test 168 passed.
+  commands). Licensing 237 passed; installer-test 170 passed.
 - **Not in Monday's POC bundle** (f8c41af9a).

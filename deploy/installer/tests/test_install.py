@@ -538,6 +538,21 @@ def test_a_licence_goes_in_on_stdin_and_a_large_file_is_refused(tmp_path: Path) 
     assert il.import_licence(argparse.Namespace(file=str(licence)), Fake()).refused
 
 
+@pytest.mark.parametrize(
+    ("code", "words"),
+    [("key_field_missing", "--rebind-licence"), ("key_corrupt", "don't rebind")],
+)
+def test_a_refused_activation_request_says_what_to_do(code: str, words: str) -> None:
+    # Lane C's #924 note: a gone or corrupt key names its next step, not a bare code.
+    run = Fake({"exec": (1, json.dumps({"error": code}) + "\n")})
+    answer = il.activation_request(argparse.Namespace(out=None), run)
+    assert not answer.ok
+    detail = answer.steps[-1].detail
+    assert detail.startswith(f"refused: {code}: ")
+    assert words in detail
+    assert "support-bundle" in detail
+
+
 def test_a_refused_licence_shows_the_code() -> None:
     run = Fake({"exec": (1, 'log line\n{"error": "licence_older"}\n')})
     path = Path(__file__)  # any small readable file
