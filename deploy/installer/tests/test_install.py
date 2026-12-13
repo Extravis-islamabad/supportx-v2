@@ -422,6 +422,11 @@ def test_up_after_a_failed_up_resumes_the_activation_on_its_first_upgrade(
     ] in run.commands
 
 
+# The activation Job's creation time: made by this run's hook, or kept from an earlier `up`.
+THIS_RUN = "2999-01-01T00:00:00Z"
+EARLIER_RUN = "2020-01-01T00:00:00Z"
+
+
 def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -432,6 +437,7 @@ def test_a_missing_key_with_its_record_stops_up_for_a_deliberate_rebind(
         "helm status supportx": (0, DEPLOYED),
         "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
         "clamav.replicas=0": (1, "Error: UPGRADE FAILED: post-upgrade hooks failed"),
+        "get job supportx-licence-activate": (0, THIS_RUN),
         "logs job/supportx-licence-activate": (0, hook_log),
     }
     answer, run = _up(monkeypatch, tmp_path, answers)
@@ -453,6 +459,7 @@ def test_each_activation_refusal_has_its_own_line(
         "helm status supportx": (0, DEPLOYED),
         "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
         "clamav.replicas=0": (1, "Error: UPGRADE FAILED: post-upgrade hooks failed"),
+        "get job supportx-licence-activate": (0, THIS_RUN),
         "logs job/supportx-licence-activate": (0, json.dumps({"error": code}) + "\n"),
     }
     answer, run = _up(monkeypatch, tmp_path, answers, rebind=True)
@@ -465,6 +472,25 @@ def test_each_activation_refusal_has_its_own_line(
         assert "support-bundle" in detail
     assert "helm failed" not in detail
     assert len(_helm_upgrades(run)) == 1
+
+
+def test_a_refusal_kept_from_an_earlier_run_never_hides_this_runs_helm_error(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    # Lane C's #913 note b: an earlier up's activation failed (its Job kept); this run's helm
+    # failed before its hook ran. helm's own error is the answer, not the old refusal.
+    answers = {
+        "helm status supportx": (0, DEPLOYED),
+        "get statefulset supportx-clamav": (0, _clamav_fields(HELM_OWNS)),
+        "clamav.replicas=0": (1, "Error: UPGRADE FAILED: resource not ready"),
+        "get job supportx-licence-activate": (0, EARLIER_RUN),
+        "logs job/supportx-licence-activate": (0, '{"error": "rebind_needed"}\n'),
+    }
+    answer, run = _up(monkeypatch, tmp_path, answers)
+    assert answer.steps[-1].name == "supportx"
+    assert answer.steps[-1].detail == "helm failed: Error: UPGRADE FAILED: resource not ready"
+    assert not [c for c in run.commands if c[:5] == ["kubectl", "-n", "supportx", "logs",
+                                                      "job/supportx-licence-activate"]]  # fmt: skip
 
 
 def test_any_other_helm_failure_is_reported_as_helm_said(
