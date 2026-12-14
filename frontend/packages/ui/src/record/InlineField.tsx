@@ -70,6 +70,10 @@ export function InlineField<V>({
   const t = useLabel();
   const { message } = App.useApp();
   const [open, setOpen] = useState(false);
+  // What the editor was opened on (R5-UX-13 P4): a save is based on that version, so a change
+  // someone else made meanwhile is a 409 and the conflict dialog, never silently overwritten;
+  // and a change to this very field shows while the editor is open.
+  const [opened, setOpened] = useState<{ version: number; value: V } | null>(null);
   const [value, setValue] = useState<V>(saved);
   const [why, setWhy] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -142,6 +146,7 @@ export function InlineField<V>({
         testId={`${testIdPrefix}-edit-${field}`}
         focusTrigger={returnFocus}
         onEdit={() => {
+          setOpened({ version, value: saved });
           setValue(saved);
           setWhy('');
           setOpen(true);
@@ -162,6 +167,15 @@ export function InlineField<V>({
       }}
     >
       {control({ value, set: setValue, id })}
+      {opened !== null && !Object.is(opened.value, saved) && (
+        <Typography.Text
+          type="warning"
+          role="status"
+          data-testid={`${testIdPrefix}-changed-${field}`}
+        >
+          {t('layout.changed_meanwhile', { field: label })}
+        </Typography.Text>
+      )}
       {needsWhy && (
         <label htmlFor={`${id}-why`}>
           <Typography.Text type="secondary">{t('incidents.edit_reason')}</Typography.Text>
@@ -190,7 +204,7 @@ export function InlineField<V>({
           type="primary"
           loading={busy}
           onClick={() => {
-            submit(version);
+            submit(opened?.version ?? version);
           }}
           data-testid={`${testIdPrefix}-save-${field}`}
         >

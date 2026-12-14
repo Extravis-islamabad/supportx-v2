@@ -155,6 +155,8 @@ export const ar: LabelResource = {
   'layout.alerts_count_two': 'تنبيهان',
   'layout.alerts_count_zero': 'لا توجد تنبيهات',
   'layout.also_above': 'موجود أعلاه أيضًا',
+  'layout.changed_meanwhile':
+    'غيّر شخص آخر {{field}} أثناء تحريرك. سيُطلب تأكيدك قبل استبدال تغييره عند الحفظ.',
   'layout.dismiss': 'إخفاء هذا السطر',
   'layout.done': 'تم',
   'layout.edit_field': 'تعديل {{field}}',

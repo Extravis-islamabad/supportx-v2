@@ -34,3 +34,12 @@ through assign with If-Match, the group opening the dialog, no editors without t
 Next: P3 (SR and Change panels, with the change owner select converted; lane B blocks the
 server side of `read_only_fields` and the restriction map) and P4 (an open editor warns when its
 field changes live).
+
+**Optimistic concurrency (rule 5g; found while building P4, folded in here at the coordinator's
+call).** The shared `InlineField` saved with the record's live version. A live update while an
+editor was open moved it on, so a save could replace someone else's change without a word. A
+save is now based on the version the editor was opened on, so such a change is a 409 and the
+version-conflict dialog. When the edited field itself changes underneath, the editor says so
+(en/ar/ur) and keeps the person's input. The incident Properties editor already holds live
+refreshes while open. Test: `InlineField.test.tsx` (the notice on a live change; the save sent
+with the opened version).

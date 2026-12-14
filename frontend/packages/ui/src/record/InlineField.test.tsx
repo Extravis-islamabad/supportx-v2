@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { ApiError } from '@supportx/api-client';
 import { Input } from 'antd';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderUi } from '../test/render';
@@ -120,5 +121,54 @@ describe('InlineField', () => {
     });
     expect(screen.queryByText('Saved.')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('P4: a change made meanwhile is said, and the save is based on what was opened (409, never an overwrite)', async () => {
+    const save = vi.fn(() => Promise.resolve());
+    function Harness() {
+      const [record, setRecord] = useState({ value: 'hq', version: 4 });
+      return (
+        <>
+          <button
+            type="button"
+            onClick={() => {
+              setRecord({ value: 'dxb', version: 5 }); // someone else saved it (live update)
+            }}
+          >
+            live update
+          </button>
+          <InlineField<string>
+            field="site_id"
+            label="Site"
+            value={record.value}
+            version={record.version}
+            save={save}
+            reload={() => Promise.resolve(record.version)}
+            conflictLabel={(name) => name}
+            control={({ value, set, id }) => (
+              <Input
+                id={id}
+                aria-label="Site"
+                value={value}
+                onChange={(event) => {
+                  set(event.target.value);
+                }}
+              />
+            )}
+          >
+            {record.value}
+          </InlineField>
+        </>
+      );
+    }
+    renderUi(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Site' }));
+    expect(screen.queryByTestId('inline-changed-site_id')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'live update' }));
+    expect(screen.getByTestId('inline-changed-site_id').textContent).toContain('Site');
+    fireEvent.click(screen.getByTestId('inline-save-site_id'));
+    await waitFor(() => {
+      expect(save).toHaveBeenCalledWith({ site_id: 'hq' }, 4);
+    });
   });
 });

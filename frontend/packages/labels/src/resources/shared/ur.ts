@@ -153,6 +153,8 @@ export const ur: LabelResource = {
   'layout.alerts_count_one': '{{count}} انتباہ',
   'layout.alerts_count_other': '{{count}} انتباہات',
   'layout.also_above': 'اوپر بھی موجود ہے',
+  'layout.changed_meanwhile':
+    'آپ کی ترمیم کے دوران کسی اور نے {{field}} بدل دیا۔ محفوظ کرتے وقت ان کی تبدیلی بدلنے سے پہلے پوچھا جائے گا۔',
   'layout.dismiss': 'یہ سطر چھپائیں',
   'layout.done': 'ہو گیا',
   'layout.edit_field': '{{field}} میں ترمیم',
