@@ -1,4 +1,4 @@
-"""CI baselines: a CI's attributes under a name, compared later (WP-053 S7b; REQ-CMDB-033).
+"""CI baselines: a CI's attributes under a name, compared later (WP-053 S7b; REQ-CMDB-025, 026).
 
 - **Saving one** needs `cmdb.manage` on the CI (in scope; 404 if they may not see it, 403 if they
   may see but not manage it). The baseline takes its own copy of the CI as it is now, the same
@@ -127,7 +127,7 @@ async def save(
     values: Mapping[str, Any],
     source: Source,
 ) -> BaselineItem:
-    """Save the CI as it is now under a name (`cmdb.manage` on the CI)."""
+    """Save the CI as it is now under a name (`cmdb.manage` on the CI). REQ-CMDB-025: baselines."""
     ci = await manageable(session, subject, ci_id)
     name = _name(values)
     row = CiBaseline(
@@ -186,7 +186,10 @@ async def compare(
     *,
     against: uuid.UUID | None,
 ) -> versions.Comparison:
-    """The baseline (before) against another baseline of the CI, or the CI now (after)."""
+    """The baseline (before) against another baseline of the CI, or the CI now (after).
+
+    REQ-CMDB-026: compare against a baseline.
+    """
     ci = await _visible_ci(session, subject, ci_id)
     old = _copy(await _baseline(session, ci_id, baseline_id))
     new: versions.Saved

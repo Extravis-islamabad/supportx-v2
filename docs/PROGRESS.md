@@ -3902,7 +3902,7 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
 - **Follow-ups noted:** a workflow note in the recipient's language (S2 note templates); the
   `users.preview` test once that permission lands (lane B).
 
-### [~] WP-053 — CMDB (lane B; plan wp-053-cmdb-plan-lane-b.md; session 1 built 2026-11-16)
+### [~] WP-053 — CMDB (lane B; plan wp-053-cmdb-plan-lane-b.md; built 2026-11-16 to 12-08; REQ-CMDB-022 waits for WP-054)
 
 - [x] **Session 1, the foundation (migration 0173, down revision 0169; REQ-CMDB-001..005, 031,
   024's write side; D-172):**
@@ -3925,15 +3925,39 @@ Numbers: ADR-043; migrations 0105 (S1), 0106 (S2), 0107 (S3, if needed); D-146 (
   - Erasure port `cmdb` (band 500): owned CIs move to the successor; in `REQUIRED_PORTS`.
   - Console: CMDB home (template C, type tree filter), CI record (A), new CI (B), setup page
     for types, states and settings (E, `/admin/cmdb`).
-- [ ] Open from S1:
-  - the CMDB mentions port (snapshots keep description text: a definer redaction like 0167),
-    the next PR, before the erasure screens; until then erasure approval is refused;
-  - CI custom fields through metadata (a type-subtree scope; lane A reviews metadata);
-  - the ADR-047 field catalogue (once every CI read path withholds fields);
-  - a person picker for the CI owner in the form; list followers are not told when a CI leaves
-    their site or group.
-- [ ] Sessions 2+: relationships, impact maps, baselines, retention setting (D-172 c), MonetX on
-  a fixture (D-172 d), the custom rule builder (`fine_grained_access`, Enterprise).
+- [x] Open from S1, since closed: the CMDB mentions port, with snapshots redacted by a definer
+  (0176, #533); CI custom fields through metadata's type-subtree scope (0175, #535); the ADR-047
+  field catalogue for CIs (#550). The CI's "owned by" is its owner group (REQ-CMDB-002), so no
+  person picker is needed.
+- [ ] Still open from S1: list followers aren't told when a CI leaves their site or group.
+- [x] **WP-053 close-out (lane B, 2026-12-14; audited against parity file 07).** Every V1 CMDB
+  requirement is built except REQ-CMDB-022, with the PR that built it:
+  - REQ-CMDB-001..005 (types, records, states, create/copy/change, lists and views), 024
+    (version history) and 031 (permissions): #524 (S1);
+  - 006..009 (relationship types, add/remove, the map, business views): #546 (S2);
+  - 010, 011 and 030 (impact by depth and direction, one impact service, restricted items on maps
+    and paths): #563 (S3b);
+  - 012 (live health from MonetX): #640 (S6) and #746 (chips on CIs and maps);
+  - 013 and 014 (topology import; what disappears is stale, then ended, never deleted): #640;
+  - 015 and 016 (sync rules from assets and discovery; the source of each attribute): #574 (S4a);
+  - 017 and 018 (merge duplicates; import CIs and relationships): #577 (S4b);
+  - 019 (associations with counters): #605; 020 (downtime records): #608 (S5b);
+  - 023 (rules, triggers and notifications on CIs): #615 (S5d);
+  - 025 and 026 (baselines, compare): #641 (S7b);
+  - 029 (fine-grained access): #560 (S3a) and #753 (the state criterion);
+  - 032 (report sources): #606 (S5a);
+  - monitoring problems into incidents (REQ-INT, through cmdb): #660, #680.
+  - **Not built:** REQ-CMDB-022 (contracts on CIs). It needs contracts, so it's built in WP-054.
+    021, 027 and 028 are LATER.
+  - Built isn't counted as done until a QA round passes it (the coordinator, 2026-12-14). Round 4
+    (12-12) covered the CMDB list and a CI's Details, Map and Impact tabs only. **Not yet
+    QA-covered:** 001 (CI types admin), 003 (states admin, and end-of-life hidden from pickers),
+    004 (copy a CI), 006 and 007 (relationship types, adding and removing relationships), 009
+    (business views), 012 to 014 (MonetX health, topology runs, a CI going stale and ended: on the
+    fixture), 015 and 016 (sync rules, the source of an attribute), 017 (merge), 018 (import), 019
+    (associations), 020 (downtimes), 023 (rules and triggers on CIs), 024 (the history tab), 025
+    and 026 (baselines and compare), 029 and 030 (access rules, restricted items on the map and
+    impact), 032 (CMDB reports), and the monitoring problems admin page.
 - [x] **S5a's reports home (lane C, after #606; REQ-CMDB-032, REQ-RPT-015):**
   - a CMDB tab on the reports home, holding both sources' built-in and saved reports;
   - two built-ins, "CIs by type and state" and "CI relationships";
