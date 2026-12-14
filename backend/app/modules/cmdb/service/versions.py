@@ -114,7 +114,9 @@ class Comparison:
     # Masked fields: changed or not, never their values (ADR-047; S7b's baselines show these).
     masked: list[field_rules.MaskedChange] = field(default_factory=list)
     # Duplicates merged into this CI between the two versions, by their old display IDs (R5-13:
-    # a version that only records a merge compared as "no changes"; it names the event).
+    # a version that only records a merge compared as "no changes"; it names the event). Shown to
+    # whoever may see this CI, even when a duplicate was outside their scope before the merge: its
+    # display ID is now this CI's alias (REQ-CMDB-017 AC2), so it reveals nothing more (lane C).
     merged_in: list[str] = field(default_factory=list)
 
 
