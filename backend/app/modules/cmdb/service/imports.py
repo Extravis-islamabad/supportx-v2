@@ -58,6 +58,7 @@ from app.modules.cmdb.domain import merge as domain
 from app.modules.cmdb.domain import relationships as rel
 from app.modules.cmdb.domain import sources as source_rules
 from app.modules.cmdb.domain import sync as sync_rules
+from app.modules.cmdb.domain.types import CiImpact
 from app.modules.cmdb.events import CiImportProgressed
 from app.modules.cmdb.infra.models import Ci, CiImport, CiState, Relationship, RelationshipType
 from app.modules.cmdb.service import cis, relationships
@@ -68,7 +69,7 @@ from app.shared.db.repository import Repository
 from app.shared.events import record_event
 from app.shared.history import Source
 from app.shared.history.conflicts import stale_version
-from app.shared.labels import has_label, plain_label
+from app.shared.labels import LANGUAGES, has_label, plain_label
 from app.shared.tenants import PausedCategory, Refuse, each_tenant
 
 log = get_logger(__name__)
@@ -475,20 +476,61 @@ async def _visible_match(session: AsyncSession, how: _How, wanted: str) -> list[
     return list(await session.scalars(rows.limit(2)))
 
 
+def _words(value: str) -> str:
+    """A cell as compared: trimmed, case-folded (labels match in any case)."""
+    return value.strip().casefold()
+
+
+def _impact(value: str) -> str | None:
+    """An impact's code from its code or its label in any language (R5-10)."""
+    wanted = _words(value)
+    for code in CiImpact:
+        if wanted == code.value or any(
+            wanted == _words(plain_label(f"cmdb_impact.{code.value}", language))
+            for language in LANGUAGES
+        ):
+            return str(code.value)
+    return None
+
+
+async def _state(session: AsyncSession, value: str) -> Any:  # noqa: ANN401 - a UUID or None
+    """A state's ID from its code, a built-in's label or a tenant state's name, any language."""
+    wanted = _words(value)
+    rows = (
+        await session.execute(
+            select(CiState.id, CiState.api_name, CiState.built_in, CiState.names).where(
+                CiState.deleted_at.is_(None)
+            )
+        )
+    ).tuples()
+    for state_id, api_name, built_in, names in rows:
+        words = {_words(api_name)}
+        if built_in:
+            words |= {_words(plain_label(f"cmdb_ci_state.{api_name}", lang)) for lang in LANGUAGES}
+        words |= {_words(str(n)) for n in (names or {}).values() if n}
+        if wanted in words:
+            return state_id
+    return None
+
+
 async def _ci_values(session: AsyncSession, values: Mapping[str, str]) -> dict[str, Any]:
-    """The row's CI fields: empty cells leave a field alone; a state by its code."""
+    """The row's CI fields: empty cells leave a field alone.
+
+    A state, an impact and a criticality are taken by their code or by the words people see and
+    export, in English, Arabic or Urdu, in any case (R5-10: a file filled in from the screen was
+    refused row by row). A value that names nothing says so.
+    """
     found: dict[str, Any] = {k: values[k] for k in CI_VALUES if values.get(k)}
     for key in ("business_impact", "criticality"):
         if key in found:
-            found[key] = found[key].strip().lower()
+            code = _impact(found[key])
+            if code is None:
+                raise RowProblem(column=key, code="cmdb_import_unknown_impact")
+            found[key] = code
     if state := values.get("state"):
-        state_id = await session.scalar(
-            select(CiState.id).where(
-                func.lower(CiState.api_name) == state.strip().lower(), CiState.deleted_at.is_(None)
-            )
-        )
+        state_id = await _state(session, state)
         if state_id is None:
-            raise RowProblem(column="state", code=domain.NOT_FOUND)
+            raise RowProblem(column="state", code="cmdb_import_unknown_state")
         found["state_id"] = state_id
     return found
 

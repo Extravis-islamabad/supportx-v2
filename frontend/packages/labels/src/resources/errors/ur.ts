@@ -537,6 +537,8 @@ export const ur: LabelResource = {
     'اس واقعے کے اپنے ذیلی واقعات ہیں، اس لیے یہ ذیلی نہیں بن سکتا۔',
   'errors.field.choices_required': 'کم از کم ایک انتخاب شامل کریں۔',
   'errors.field.ci_not_linkable': 'آپ یہ کنفیگریشن آئٹم منسلک نہیں کر سکتے، یا یہ موجود نہیں۔',
+  'errors.field.cmdb_import_unknown_impact': 'کم، درمیانہ، زیادہ یا نازک استعمال کریں۔',
+  'errors.field.cmdb_import_unknown_state': 'اس نام یا کوڈ کی کوئی حالت نہیں۔',
   'errors.field.code_taken': 'یہ کوڈ پہلے سے استعمال میں ہے۔',
   'errors.field.column_not_sortable':
     'ریکارڈز کو اس کالم کے مطابق ترتیب نہیں دیا جا سکتا، کیونکہ اس میں کئی قدریں ہو سکتی ہیں۔',

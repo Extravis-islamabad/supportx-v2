@@ -539,6 +539,8 @@ export const en = {
     'That incident has children of its own, so it cannot become a child.',
   'errors.field.choices_required': 'Add at least one choice.',
   'errors.field.ci_not_linkable': 'You may not link this configuration item, or it does not exist.',
+  'errors.field.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.field.cmdb_import_unknown_state': 'No state has this name or code.',
   'errors.field.code_taken': 'Another one already uses this code.',
   'errors.field.column_not_sortable':
     "Records can't be sorted by this column, as it can hold several values.",

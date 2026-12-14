@@ -474,6 +474,26 @@ async def test_a_dry_run_changes_nothing_then_the_run_adds_and_a_reimport_duplic
     assert events[0]["n"] >= 3  # queued, running, checked, then the run's own
 
 
+async def test_states_and_impacts_import_by_the_words_people_see(world: World) -> None:
+    """R5-10: a file filled in from the screen imports. State and impact take their label in
+    any language and case, or their code; a value naming nothing says so in the row's column."""
+    a = world.a
+    tag = uuid.uuid4().hex[:6]
+    sheet = (
+        "Name,State,Business impact,Criticality\n"
+        f"By words {tag},In use,High,low\n"
+        f"By Arabic {tag},قيد الاستخدام,مرتفع,حرج\n"
+        f"By code {tag},in_use,medium,critical\n"
+        f"Unknown {tag},Nonexistent state,High,Low\n"
+        f"Bad impact {tag},In use,Huge,Low\n"
+    ).encode()
+    checked = await _worked(world, a, await _upload(world, a, sheet, type_code="server"))
+    assert (checked["created_count"], checked["failed_count"]) == (3, 2), checked["problems"]
+    problems = {(p["row"], p["field"], p["code"]) for p in checked["problems"]}
+    assert (5, "state", "cmdb_import_unknown_state") in problems
+    assert (6, "business_impact", "cmdb_import_unknown_impact") in problems
+
+
 def _sources(ci: dict[str, Any]) -> dict[str, str]:
     return {k: v["source"] for k, v in ci["sources"].items()}
 
