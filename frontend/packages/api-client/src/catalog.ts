@@ -35,6 +35,7 @@ export const catalogKeys = {
   audience: (kind: 'item' | 'category', id: string) => ['catalog', 'audience', kind, id] as const,
   // WP-047b S3 (REQ-CAT-029): under items, so an item change refreshes the technical view too.
   technical: [...serviceRequestKeys.items, 'technical'] as const,
+  serviceCisAll: ['catalog', 'business-service'] as const,
   serviceCis: (serviceId: string) => ['catalog', 'business-service', serviceId, 'cis'] as const,
 };
 

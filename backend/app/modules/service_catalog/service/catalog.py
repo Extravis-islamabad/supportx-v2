@@ -158,6 +158,7 @@ _IDS = (
     "template_id",
     "owner_id",
     "workflow_id",
+    "business_service_id",
 )
 
 
@@ -681,7 +682,7 @@ async def _reference_problems(
 
 
 async def _business_service_check(
-    session: AsyncSession, subject: Subject, value: uuid.UUID | str | None
+    session: AsyncSession, subject: Subject, ci_id: uuid.UUID | None
 ) -> None:
     """The item's business service (REQ-CAT-029): a business-service CI the editor may see.
 
@@ -690,10 +691,8 @@ async def _business_service_check(
     tenant's, a removed one and a CI of another type are one refusal, never named; and the
     pickers' rule on end-of-life CIs applies (`can_link`, REQ-CMDB-003 AC1).
     """
-    if value is None:
+    if ci_id is None:
         return
-    # The body arrives JSON-dumped (`model_dump(mode="json")`), so the ID is a string here.
-    ci_id = value if isinstance(value, uuid.UUID) else uuid.UUID(value)
     if ci_id not in await cmdb.business_service_ids(session, subject, [ci_id]):
         raise invalid([("business_service_id", "not_a_business_service")])
     if not await cmdb.can_link(session, subject, ci_id):

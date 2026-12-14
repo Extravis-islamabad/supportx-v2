@@ -1,13 +1,24 @@
 import { Card, Empty, List, Space, Table, Tag, Typography } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import {
+  catalogKeys,
   useBusinessServiceCis,
   useTechnicalCatalog,
   type CatalogCi,
   type TechnicalItem,
 } from '@supportx/api-client';
-import { ListPage, PageHeader, reportError, textIn, useAppearance, useLabel } from '@supportx/ui';
+import { refreshList, useListChannel } from '@supportx/realtime';
+import {
+  ListPage,
+  PageHeader,
+  reportError,
+  textIn,
+  useAccess,
+  useAppearance,
+  useLabel,
+} from '@supportx/ui';
 
 /** A CI's name as the reader may see it (a hidden or removed one says so, never named). */
 function ciWords(t: ReturnType<typeof useLabel>, ci: CatalogCi): string {
@@ -61,6 +72,20 @@ export function TechnicalCatalogPage() {
   // Live: the console refreshes every `catalog` query on the tenant's catalogue broadcast
   // (ConsoleLayout, `service_catalog.changed`), this view's included.
   const found = useTechnicalCatalog();
+  // A CI renamed, removed, or linked to or unlinked from a service (cmdb's list audiences carry
+  // relationship changes too): the services' names and their CI lists refetch (rule 5c; lane C,
+  // #936). Only for readers of the CMDB; the server checks the subscription again.
+  const { can } = useAccess();
+  const queryClient = useQueryClient();
+  useListChannel(
+    can('cmdb.view') ? 'cmdb' : null,
+    (message) => {
+      if (message.covered === true) return; // a refresh: `covers` refetched them
+      refreshList(queryClient, catalogKeys.technical);
+      refreshList(queryClient, catalogKeys.serviceCisAll);
+    },
+    { covers: [catalogKeys.technical, catalogKeys.serviceCisAll] },
+  );
   const [open, setOpen] = useState<string[]>([]);
   if (found.error) reportError(found.error);
   const rows = found.data ?? [];
@@ -81,7 +106,10 @@ export function TechnicalCatalogPage() {
             onExpandedRowsChange: (keys) => {
               setOpen(keys.map(String));
             },
-            rowExpandable: (row) => row.business_service !== null && !row.business_service.hidden,
+            rowExpandable: (row) =>
+              row.business_service !== null &&
+              !row.business_service.hidden &&
+              !row.business_service.gone,
             expandedRowRender: (row) =>
               row.business_service ? <ServiceCis serviceId={row.business_service.id} /> : null,
           }}

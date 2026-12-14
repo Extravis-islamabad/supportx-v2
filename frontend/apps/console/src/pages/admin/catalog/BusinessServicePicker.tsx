@@ -37,14 +37,16 @@ export function BusinessServicePicker({
       const ci = saved.data;
       found.unshift({
         value,
-        label:
-          ci === undefined
+        // While it loads it is not yet known whether the reader may see it (lane C, #936).
+        label: saved.isPending
+          ? t('shell.loading')
+          : ci === undefined
             ? t('catalog_tech.ci_hidden')
             : [ci.display_id, ci.name].filter(Boolean).join(' · '),
       });
     }
     return found;
-  }, [picker.data, saved.data, value, t]);
+  }, [picker.data, saved.data, saved.isPending, value, t]);
   return (
     <Select
       allowClear

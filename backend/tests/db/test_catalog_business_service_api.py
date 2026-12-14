@@ -134,8 +134,13 @@ async def test_lane_b_end_of_life_is_refused_when_newly_set_and_kept_when_saved(
         headers={**_match(ci["version"]), **CONSOLE},
     )
     assert retired.status_code == 200, retired.text
-    kept = await _patch(world, a, item, featured=True)
+    # A full-body save re-sends the unchanged service: still 200, one version, no service change
+    # (lane B's #936 review: the ID is compared as an ID, not as the JSON string).
+    before = (await world.call("GET", f"/catalog/items/{item['id']}", a, a.admin)).json()
+    kept = await _patch(world, a, item, featured=True, business_service_id=service)
     assert kept.status_code == 200, kept.text
+    assert kept.json()["version"] == before["version"] + 1
+    assert kept.json()["business_service_id"] == service
     # Newly setting an end-of-life service is refused (the pickers' rule).
     other = await _service(world, a, "Old two S3", state_id=states["retired"]["id"])
     refused = await _patch(world, a, item, business_service_id=other)
