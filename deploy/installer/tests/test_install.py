@@ -1001,7 +1001,7 @@ def test_up_waits_for_the_licence_workers_first_check_bounded() -> None:
 
     assert ic._first_licence_check(answer, run)
     assert answer.steps[-1].detail == (
-        "checked the installation: a licence can be imported (an imported one stays in force)"
+        "checked the installation: a licence can be imported (an imported licence is kept)"
     )
     answer = st.Answer("up")
     assert not ic._first_licence_check(answer, Fake({"get secret": (0, "")}))

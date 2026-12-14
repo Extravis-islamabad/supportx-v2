@@ -771,7 +771,7 @@ def _first_licence_check(answer: st.Answer, run: st.Run) -> bool:
                 "licence worker",
                 True,
                 "checked the installation: a licence can be imported "
-                "(an imported one stays in force)",
+                "(an imported licence is kept)",
             )
         run(["sleep", "10"])
     return answer.add(
