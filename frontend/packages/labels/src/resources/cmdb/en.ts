@@ -123,6 +123,7 @@ export const en = {
   'cmdb.health.map_unavailable':
     "Health from MonetX can't be shown just now. Everything else here still works.",
   'cmdb.health.node_aria': '{{node}}; {{health}}',
+  'cmdb.health.not_seen_since': 'Not seen in MonetX since {{at}}',
   'cmdb.health.problems_one': '1 problem',
   'cmdb.health.problems_other': '{{count}} problems',
   'cmdb.health.since': 'Since {{time}}',
@@ -258,6 +259,9 @@ export const en = {
   'cmdb.merge.value_set': 'Set',
   'cmdb.more': 'Show more',
   'cmdb.no': 'No',
+  'cmdb.problems.since': 'Since {{at}}',
+  'cmdb.problems.title': 'Open MonetX problems ({{n}})',
+  'cmdb.problems.titles_unavailable': "MonetX can't be read now: the titles are unavailable.",
   'cmdb.raise.change': 'Raise a change',
   'cmdb.raise.hint': 'The form opens with this configuration item linked.',
   'cmdb.raise.incident': 'Raise an incident',

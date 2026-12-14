@@ -41,7 +41,7 @@ from app.shared.egress import Allowance
 from app.shared.files.keyring import KeyRing
 from tests.db.shared_world import MODULE_LOOP, module_world, shared_world
 from tests.db.test_files_api import audit_actions
-from tests.db.test_incidents_api import Org, World
+from tests.db.test_incidents_api import Org, World, field_codes
 from tests.db.test_users_api import seed_users
 from tests.monetx_fake import FakeMonetX
 from tests.read_only import make_read_only
@@ -200,6 +200,16 @@ async def test_a_device_cannot_point_at_another_tenants_connection(world: World)
 
 
 # --- connections ----------------------------------------------------------------------------------
+
+
+async def test_plain_http_is_refused_on_save_unless_a_listed_dev_host(world: World) -> None:
+    """Lane C's QA (12-15): an http:// address saved silently, then every read failed as
+    "unreachable". The token never travels in clear, so the save refuses it with its own code;
+    only a host the installation lists by name (a dev receiver) takes plain http."""
+    a = world.a
+    refused = await _add(world, a, base_url="http://monetx.example.com")
+    assert refused.status_code == 422, refused.text
+    assert field_codes(refused) == {"base_url": "monitoring_base_url_insecure"}
 
 
 async def test_the_token_never_comes_back_and_changes_need_if_match(
@@ -622,3 +632,95 @@ async def test_monitoring_manage_sets_monetx_up(world: World, monetx: FakeMonetX
     assert _monetx(seen.json())["can_manage"] is True
     added = await _add_as(world, person)
     assert added.status_code == 201, added.text
+
+
+# --- open problems on the CI page and the stale hint (lane C's MonetX QA, 12-15) ------------------
+
+
+async def _stored_problem(
+    world: World, device: MonitoredDevice, external: str, state: str, severity: str
+) -> None:
+    async with world.app.state.db.tenant_session(TenantContext(world.a.tenant)) as session:
+        await session.execute(
+            text(
+                "INSERT INTO monitoring_problems (id, tenant_id, connection_id, external_id,"
+                " version, state, severity, device_ids, decision, opened_at, seen_at)"
+                " VALUES (:i, :t, :c, :e, 1, :s, :v, CAST(:d AS jsonb), 'noted',"
+                " now() - interval '1 hour', now())"
+            ),
+            {
+                "i": uuid.uuid4(),
+                "t": world.a.tenant,
+                "c": device.connection_id,
+                "e": external,
+                "s": state,
+                "v": severity,
+                "d": json.dumps([device.external_id]),
+            },
+        )
+
+
+async def test_a_cis_open_problems_show_with_live_titles_never_stored(
+    world: World, monetx: FakeMonetX
+) -> None:
+    devices = await _monitored(world, monetx)
+    d1 = devices["d1"]
+    await _stored_problem(world, d1, "p-open", "open", "critical")
+    await _stored_problem(world, d1, "p-gone", "recovered", "minor")
+    title = f"CPU above 95% <b>{uuid.uuid4().hex[:6]}</b>"
+    monetx.problems = [{"id": "p-open", "title": title, "device_ids": ["d1"]}]
+    found = await world.call(
+        "GET", "/monitoring/health/problems", world.a, world.a.admin, params={"ci_id": d1.ci_id}
+    )
+    assert found.status_code == 200, found.text
+    body = found.json()
+    assert body["titles_unavailable"] is False
+    assert [(p["external_id"], p["severity"], p["title"]) for p in body["items"]] == [
+        ("p-open", "critical", title)  # the recovered one is not open; the title as sent
+    ]
+    assert any(p == "/api/v1/problems" and q.get("device_id") == "d1" for p, q in monetx.reads)
+    stored = await world.sql(
+        "SELECT count(*) AS n FROM monitoring_problems WHERE tenant_id = $1"
+        " AND row_to_json(monitoring_problems)::text LIKE '%' || $2 || '%'",
+        world.a.tenant,
+        title,
+    )
+    assert stored[0]["n"] == 0  # read live, never kept
+    # MonetX unreachable: the stored part still shows, without titles, never an error.
+    monetx.fail = "monitoring_unreachable"
+    found = await world.call(
+        "GET", "/monitoring/health/problems", world.a, world.a.admin, params={"ci_id": d1.ci_id}
+    )
+    assert found.status_code == 200, found.text
+    assert found.json()["titles_unavailable"] is True
+    assert [(p["external_id"], p["title"]) for p in found.json()["items"]] == [("p-open", None)]
+    # Another tenant's reader: 404, as for any CI it may not see.
+    other = await world.call(
+        "GET", "/monitoring/health/problems", world.b, world.b.admin, params={"ci_id": d1.ci_id}
+    )
+    assert other.status_code == 404, other.text
+
+
+async def test_a_stale_device_says_since_when_and_tells_its_screens(
+    world: World, monetx: FakeMonetX
+) -> None:
+    devices = await _monitored(world, monetx)
+    seen_at = devices["d1"].last_seen_at
+    monetx.devices = [d for d in monetx.devices if d["id"] != "d1"]  # d1 missed once: stale
+    await _run_now(world, world.a, str(devices["d1"].connection_id))
+    await _import(world, world.a)
+    found = await world.call(
+        "GET", "/monitoring/health", world.a, world.a.admin, params=_ids(devices)
+    )
+    since = {i["ci_id"]: i["not_seen_since"] for i in found.json()["items"]}
+    assert since[str(devices["d2"].ci_id)] is None
+    assert since[str(devices["d1"].ci_id)] is not None
+    assert seen_at is not None
+    assert since[str(devices["d1"].ci_id)].startswith(seen_at.isoformat()[:19])
+    rows = await world.sql(
+        "SELECT envelope->'payload' AS payload FROM outbox_events WHERE tenant_id = $1"
+        " AND event_type = 'monitoring_integrations.device.seen_changed'",
+        world.a.tenant,
+    )
+    emitted = [json.loads(r["payload"]) for r in rows]
+    assert [(e["ci_id"], e["state"]) for e in emitted] == [(str(devices["d1"].ci_id), "stale")]

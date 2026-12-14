@@ -1303,6 +1303,8 @@ export const ur: LabelResource = {
     'اپنی مرضی کے خانے کی مہر بندی شروع یا مکمل ہوئی',
   'event_type.metadata.custom_field.seal_paused': 'اپنی مرضی کے خانے کی مہر بندی رک گئی',
   'event_type.monitoring_integrations.connection.changed': 'MonetX کنکشن تبدیل ہوا',
+  'event_type.monitoring_integrations.device.seen_changed':
+    'MonetX میں کنفیگریشن آئٹم کی موجودگی بدلی',
   'event_type.monitoring_integrations.health.changed': 'کنفیگریشن آئٹم کی صحت بدلی',
   'event_type.monitoring_integrations.policy.changed': 'MonetX مسئلہ پالیسی بدلی',
   'event_type.monitoring_integrations.problem.handled': 'MonetX مسئلہ نمٹایا گیا',

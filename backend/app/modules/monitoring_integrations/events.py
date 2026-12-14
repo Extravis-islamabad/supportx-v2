@@ -47,6 +47,21 @@ class HealthChanged(DomainEvent):
     state: str
 
 
+class DeviceSeenChanged(DomainEvent):
+    """A mapped device's topology state changed (seen, stale, ended): its CI's ID and the code.
+
+    So a CI not seen in the last import says so on screen at once, before it retires (lane C's
+    MonetX QA, 12-15); reaches the same channels as health.
+    """
+
+    event_type: ClassVar[str] = "monitoring_integrations.device.seen_changed"
+    schema_version: ClassVar[int] = 1
+    aggregate_type: ClassVar[str] = "cmdb_ci"
+
+    ci_id: uuid.UUID
+    state: str
+
+
 class ProblemHandled(DomainEvent):
     """A MonetX problem's version was handled (WP-053 S7a): IDs and the decision code only."""
 
@@ -82,6 +97,7 @@ EVENTS: tuple[type[DomainEvent], ...] = (
     ConnectionChanged,
     TopologyRunChanged,
     HealthChanged,
+    DeviceSeenChanged,
     ProblemHandled,
     PolicyChanged,
 )
