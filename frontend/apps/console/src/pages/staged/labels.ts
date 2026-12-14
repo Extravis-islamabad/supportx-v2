@@ -1,3 +1,5 @@
+import type { Tone } from '@supportx/ui';
+
 import { labelled } from '../incidents/labels';
 
 // Names of the staged types' codes (releases and changes, ADR-041), next to their shared move
@@ -27,3 +29,17 @@ export function listValueName(
   if (!code) return '';
   return labelled(value?.labels, locale, () => t(`${list}.${code}`));
 }
+
+// A staged status's tone from its fixed meaning (open, waiting, resolved, finished): the status
+// tag on the change and release panels (QA 12-12).
+const CATEGORY_TONES: Record<string, Tone> = {
+  open: 'info',
+  paused: 'warning',
+  resolved: 'success',
+  closed: 'default',
+  canceled: 'default',
+};
+
+/** The status tag's tone; approvals pending read amber, as the header's chip. */
+export const statusTone = (category: string, awaitingApproval: boolean): Tone =>
+  awaitingApproval ? 'warning' : (CATEGORY_TONES[category] ?? 'default');
