@@ -773,7 +773,8 @@ async def _seen_items(
     removing = list(dict.fromkeys(remove))
     if removing:
         refs = await resolver(session, subject, removing)
-        hidden = [i for i in removing if (r := refs.get(i)) is not None and r.hidden]
+        # Not answered at all counts as hidden too, so a resolver that drops IDs can't reopen it.
+        hidden = [i for i in removing if (r := refs.get(i)) is None or r.hidden]
         if hidden:
             _refuse([_error("remove", "record_not_found", count=len(hidden))])
     return adding, removing
