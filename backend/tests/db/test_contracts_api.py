@@ -365,7 +365,7 @@ async def test_saves_keep_history_events_audit_and_reach_screens(world: World) -
     assert [e.payload["action"] for e in envelopes] == ["created", "status_changed"]
     audit = await world.sql(
         "SELECT action FROM audit_entries WHERE tenant_id = $1 AND outcome = 'done'"
-        " AND action LIKE 'contract.%' ORDER BY created_at",
+        " AND action LIKE 'contract.%' ORDER BY occurred_at",
         a.tenant,
     )
     assert [r["action"] for r in audit] == ["contract.created", "contract.status_changed"]
@@ -375,7 +375,8 @@ async def test_saves_keep_history_events_audit_and_reach_screens(world: World) -
     names = {p.channel.name for p in effects.publications}
     assert f"t:{a.tenant}:contract:{contract['id']}" in names
     assert all(p.type == CONTRACT_CHANGED for p in effects.publications)
-    assert all(p.ids == (contract["id"],) for p in effects.publications)
+    [own] = [p for p in effects.publications if p.channel.name.endswith(contract["id"])]
+    assert own.ids == (contract["id"],)  # the list's messages coalesce, without IDs
 
 
 async def test_contracts_are_isolated_by_rls(world: World) -> None:

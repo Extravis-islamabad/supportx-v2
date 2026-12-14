@@ -5,6 +5,7 @@ service's, so a role with view only is refused there too (REQ-CON-015 AC1). Writ
 If-Match; creates take an Idempotency-Key.
 """
 
+import base64
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
@@ -51,7 +52,16 @@ router = APIRouter(
 
 View = Annotated[Subject, Depends(require_permission(service.VIEW))]
 Policy = Annotated[PolicyService, Depends(get_policy)]
-ContractsQuery = Annotated[ListQuery, Depends(list_query(service.CONTRACT_FIELDS))]
+# `view` and `covers_*` are read here, not filters; part of the cursor's fingerprint.
+ContractsQuery = Annotated[
+    ListQuery,
+    Depends(
+        list_query(
+            service.CONTRACT_FIELDS,
+            extra_parameters=frozenset({"view", "covers_kind", "covers_id"}),
+        )
+    ),
+]
 
 
 class ContractActionStateOut(BaseModel):
@@ -227,16 +237,21 @@ _REQUIRED = {"name", "type_id", "vendor_id", "owner_id", "term", "starts_on"}
 
 
 def _cursor(after: tuple[datetime, uuid.UUID] | None) -> str | None:
-    return None if after is None else f"{after[0].isoformat()}|{after[1]}"
+    """URL-safe (a timestamp's `+` would read as a space in a query string)."""
+    if after is None:
+        return None
+    raw = f"{after[0].isoformat()}|{after[1]}".encode()
+    return base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 
 def _after(cursor: str | None) -> tuple[datetime, uuid.UUID] | None:
     if not cursor:
         return None
     try:
-        at, last = cursor.split("|", 1)
+        raw = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4)).decode()
+        at, last = raw.split("|", 1)
         return datetime.fromisoformat(at), uuid.UUID(last)
-    except ValueError:
+    except (ValueError, UnicodeDecodeError):
         return None
 
 
