@@ -46,7 +46,6 @@ import {
   useSession,
   useTaskChange,
   useTaskTemplates,
-  useUsers,
   useWorklogChange,
   type Incident,
   type PartsBase,
@@ -75,6 +74,7 @@ import { IncidentPicker } from './IncidentPicker';
 import { statusLabel } from './labels';
 import { UserPicker } from './pickers';
 import { TaskDetails } from './TaskDetails';
+import { usePeople } from './usePeople';
 import { shownName, useHiddenPersonLabel } from '../../maskedPeople';
 
 // Tasks, worklogs and links of an incident (WP-020e; REQ-INC-067, 072, 084). Each list follows
@@ -110,20 +110,6 @@ function useNow(every: number): number {
 /** After a save: empty a field only if it still holds what was sent, not what came since. */
 function clearIfSent<T>(sent: T, empty: T): (current: T) => T {
   return (current) => (current === sent ? empty : current);
-}
-
-function usePeople(ids: (string | null | undefined)[]): Map<string, string> {
-  const hidden = useHiddenPersonLabel(); // D-180: masked names read as a stand-in
-  const wanted = [...new Set(ids.filter((id): id is string => typeof id === 'string'))].sort();
-  const users = useUsers(
-    { filter: { field: 'id', op: 'in', value: wanted }, limit: 100 },
-    wanted.length > 0,
-  );
-  return new Map(
-    (users.data?.pages ?? [])
-      .flatMap((page) => page.items)
-      .map((u) => [u.id, shownName(u.display_name, hidden)]),
-  );
 }
 
 /** Minutes as hours and minutes, in words. */
@@ -644,6 +630,8 @@ export function IncidentWorklogs({
           setMinutes(clearIfSent(minutes, null));
           setDescription(clearIfSent(description, ''));
           setCosts(clearIfSent(costs, []));
+          // Logged: the form closes, the entry shows in the list above (QA R2-4).
+          setOpen(false);
         },
         onError: reportError,
       },
@@ -654,7 +642,9 @@ export function IncidentWorklogs({
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Descriptions
         size="small"
-        column={1}
+        // A compact grid of totals, two per row where there is room (QA R2-4).
+        bordered
+        column={{ xs: 1, sm: 2 }}
         data-testid="inc-worklog-totals"
         items={[
           {
@@ -851,18 +841,17 @@ export function IncidentWorklogs({
               </Button>
             </>
           )}
-        </Flex>
-      )}
-      {canEdit && !open && (
-        <Flex>
-          <WriteButton
-            onClick={() => {
-              setOpen(true);
-            }}
-            data-testid="inc-worklog-open"
-          >
-            {t('incidents.worklogs.add')}
-          </WriteButton>
+          {/* Log time beside the timer, one row of actions (QA R2-4). */}
+          {!open && (
+            <WriteButton
+              onClick={() => {
+                setOpen(true);
+              }}
+              data-testid="inc-worklog-open"
+            >
+              {t('incidents.worklogs.add')}
+            </WriteButton>
+          )}
         </Flex>
       )}
       {canEdit && open && (
@@ -902,6 +891,7 @@ export function IncidentWorklogs({
                   hideZone
                   value={start}
                   onChange={setStart}
+                  now
                   testId="inc-worklog-start"
                 />
               </Form.Item>

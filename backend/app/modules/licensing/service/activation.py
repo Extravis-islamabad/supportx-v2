@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.licensing.domain.activation import ActivationError, build_request
 from app.modules.licensing.infra import installation, kube, onprem
 from app.modules.licensing.infra.cluster import ClusterRead, read_cluster_uid
-from app.modules.licensing.infra.keystore import SecretStore
+from app.modules.licensing.infra.keystore import KeyRead, SecretStore
 from app.shared.ids import new_id
 
 ReadCluster = Callable[[], Awaitable[ClusterRead]]
@@ -129,6 +129,17 @@ async def initialise(
 COMMANDS = ("init", "rebind", "request")  # `import` arrives with the licence store (S2b-3)
 
 
+# The key is gone when its Secret is (`missing`) or when the Secret holds no usable key: the
+# chart keeps the Secret (resource-policy keep) and deployment.md's rebind deletes only its field,
+# which reads as `bad_answer`. Neither ever overwrites a key: `write_key_if_absent` refuses a
+# Secret whose field is there at all (`exists`). Unreadable (forbidden, timeout…) is never gone.
+KEY_GONE = frozenset({"missing", "bad_answer"})
+
+
+def _key_gone(read: KeyRead) -> bool:
+    return read.key is None and read.error in KEY_GONE
+
+
 async def run_command(  # noqa: PLR0913 - one command and what it runs against, explicit
     command: str,
     session: AsyncSession,
@@ -141,12 +152,17 @@ async def run_command(  # noqa: PLR0913 - one command and what it runs against, 
 ) -> dict[str, Any]:
     """One activation command (the CLI's), as a JSON-ready answer, or `ActivationError`.
 
-    - `init`: the first activation; a re-run resumes safely (`initialise`).
+    - `init`: the first activation; a re-run resumes safely (`initialise`). With an installation
+      recorded and its key gone it is refused (`rebind_needed`): a new key would quietly re-bind
+      the installation and make it read-only. `supportx-install up` passes init on every run
+      (#913), so a restored database or a deleted key must stop for the operator's rebind.
     - `rebind`: after a lost keystore (deployment.md): only with an installation recorded and its
       key gone, so it is never a quiet second `init` and never replaces a key that is there.
     - `request`: the signed activation request to send Extravis (licence-draft's input).
     """
     if command == "init":
+        if await installation.read(session) is not None and _key_gone(await store.read_key()):
+            raise ActivationError("rebind_needed")  # noqa: EM101 - a stable code
         made = await initialise(
             session,
             store=store,
@@ -162,7 +178,7 @@ async def run_command(  # noqa: PLR0913 - one command and what it runs against, 
         if read.error is None:
             # The key is there: nothing to re-bind, and a key that's there is never replaced.
             raise ActivationError("rebind_key_present")  # noqa: EM101 - a stable code
-        if read.error != "missing":
+        if not _key_gone(read):
             code = f"key_{read.error}"  # unread is not gone: no re-bind
             raise ActivationError(code)
         made = await initialise(

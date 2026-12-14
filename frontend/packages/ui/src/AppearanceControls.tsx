@@ -32,6 +32,9 @@ export function AppearanceControls({
 }: AppearanceControlsProps) {
   const { mode, direction, locale, setMode, setDirection, setLocale } = useAppearance();
   const t = useLabel();
+  // In the menu's narrow popover the label goes above its control, so the longest choices
+  // ("Compact side bar", "شريط جانبي مضغوط") fit without running past its edge (QA 12-12).
+  const group = vertical ? ({ direction: 'vertical', size: 4 } as const) : {};
 
   return (
     <Space
@@ -41,7 +44,7 @@ export function AppearanceControls({
       data-testid="appearance-controls"
     >
       {navLayout !== undefined && onNavLayoutChange !== undefined && (
-        <Space>
+        <Space {...group}>
           <Typography.Text id="appearance-navigation-label">
             {t('appearance.navigation')}
           </Typography.Text>
@@ -54,7 +57,7 @@ export function AppearanceControls({
           />
         </Space>
       )}
-      <Space>
+      <Space {...group}>
         <Typography.Text id="appearance-theme-label">{t('appearance.theme')}</Typography.Text>
         <Segmented
           aria-labelledby="appearance-theme-label"

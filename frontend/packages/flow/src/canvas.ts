@@ -19,6 +19,7 @@ export {
   applyNodeChanges,
   useNodesInitialized,
   useReactFlow,
+  useUpdateNodeInternals,
   type Connection,
   type Edge,
   type EdgeChange,

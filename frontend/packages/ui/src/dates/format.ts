@@ -81,11 +81,13 @@ export function useDateTime(): DateTimeFormatter {
     dates.dateFormat === 'medium'
       ? (formatter.resolvedOptions().timeZone === 'UTC' ? mediumUtc : medium).format(date)
       : ordered(formatter.formatToParts(date), dates.dateFormat);
+  // The comma between day and time in the reader's script: Arabic and Urdu write "،" (QA 12-12).
+  const joiner = dateTimeJoiner(locale);
   const absolute = {
-    format: (date: Date) => `${dayIn(numeric, date)}, ${clock.format(date)}`,
+    format: (date: Date) => `${dayIn(numeric, date)}${joiner}${clock.format(date)}`,
   };
   const exact = {
-    format: (date: Date) => `${dayIn(numeric, date)}, ${clockExact.format(date)}`,
+    format: (date: Date) => `${dayIn(numeric, date)}${joiner}${clockExact.format(date)}`,
   };
   const numericUtc = new Intl.DateTimeFormat(locale, {
     year: 'numeric',
@@ -127,7 +129,7 @@ export function useDateTime(): DateTimeFormatter {
       hour12,
       ...options,
     }).format(date);
-    return `${day}, ${time}`;
+    return `${day}${joiner}${time}`;
   };
   return {
     formatIn,
@@ -180,4 +182,9 @@ export function pickerFormat(dates: DatePreferences, withTime: boolean): string 
   }[dates.dateFormat];
   if (!withTime) return day;
   return `${day} ${dates.timeFormat === '12h' ? 'hh:mm A' : 'HH:mm'}`;
+}
+
+/** What joins a day and its time: the Arabic comma in Arabic-script languages, else ", ". */
+export function dateTimeJoiner(locale: string): string {
+  return /^(ar|ur|fa)(-|$)/.test(locale) ? '\u060C ' : ', ';
 }

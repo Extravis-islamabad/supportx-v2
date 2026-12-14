@@ -72,26 +72,29 @@ async def _run_due(
 ) -> None:
     """What the minute sweep and the consumers worker do, a minute after the next run is due.
 
-    The clock moves to the latest next run due within the week, never further: a sweep more than
-    24 hours after a run's due time records it as skipped instead (ADR-055 §6).
+    The clock moves to the latest run due within a day of the earliest one, never further: a sweep
+    more than 24 hours after a run's due time records it as skipped instead (ADR-055 §6).
     """
     database = Database(
         create_engine(migrated_db.app_url, application_name="t", use_null_pool=True)
     )
     week = datetime.now(UTC) + timedelta(days=8)
+    # The runs due together: the earliest one in the week and any within a day of it. One clock
+    # for all, so none of them is over a day old and recorded as skipped (lane B, #813). A run due
+    # later is not due yet: on a Sunday after the weekly run's hour, the week reaches the NEXT
+    # Monday, where an already-sent schedule's next run sits 7 days after a new one's (queue
+    # 2026-12-13, #914). It waits for its own sweep.
     window = await world.sql(
-        "SELECT min(next_run_at) AS first, max(next_run_at) AS at FROM report_schedules"
+        "SELECT max(next_run_at) AS at FROM report_schedules"
         " WHERE tenant_id = $1 AND status = 'active' AND deleted_at IS NULL"
-        " AND next_run_at <= $2",
+        " AND next_run_at <= LEAST($2, ("
+        "   SELECT min(next_run_at) FROM report_schedules"
+        "   WHERE tenant_id = $1 AND status = 'active' AND deleted_at IS NULL"
+        " ) + interval '24 hours')",
         org.tenant,
         week,
     )
-    if window[0]["at"] is None:
-        clock = week
-    else:
-        # One clock for all: runs due more than a day apart would skip the earlier ones (lane B).
-        assert window[0]["at"] - window[0]["first"] <= timedelta(hours=24), "due runs a day apart"
-        clock = window[0]["at"] + timedelta(minutes=1)
+    clock = week if window[0]["at"] is None else window[0]["at"] + timedelta(minutes=1)
     try:
         async with database.tenant_session(TenantContext(org.tenant)) as session:
             await enqueue_due(session, clock)

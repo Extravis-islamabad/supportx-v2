@@ -40,6 +40,8 @@ const AREA_TARGET: Record<Area, { card?: string; path?: string }> = {
   vendor_support: { card: 'vendor-support-card' },
   // D-181: plaintext syslog destinations, on the audit page's Security monitoring tab.
   siem: { path: '/admin/audit?tab=siem' },
+  // D-220: the scanner and its signatures, on Admin > Files.
+  malware_scanning: { path: '/admin/files' },
 };
 
 function useOpen() {
@@ -174,6 +176,37 @@ export function SecurityOverview() {
       tone: data.support_grants_open > 0 ? ('warning' as const) : ('default' as const),
     },
   ];
+  const signatures = data.signatures ?? null;
+  if (signatures !== null) {
+    // D-220: the loaded signatures by clamd's own VERSION; never "0 days" before any are loaded.
+    const loaded = signatures.state === 'loaded' && signatures.age_days !== null;
+    const age = signatures.age_days ?? 0;
+    tiles.push({
+      key: 'malware_scanning' as const,
+      label: t('security_area.malware_scanning'),
+      value:
+        signatures.version === null
+          ? t('security.overview.signatures_none')
+          : // A version is an identifier, never grouped ("28207", not "28,207"; lane B, #897).
+            t('security.overview.signatures_version', { version: String(signatures.version) }),
+      hint:
+        loaded && signatures.built_at !== null
+          ? t('security.overview.signatures_built', {
+              when: dates.format(signatures.built_at), // an instant, in the reader's zone
+              count: age,
+            })
+          : signatures.state === 'unknown'
+            ? t('security.overview.signatures_unknown')
+            : t('security.overview.signatures_not_loaded'),
+      tone: !loaded
+        ? ('warning' as const)
+        : age >= signatures.critical_days
+          ? ('danger' as const)
+          : age >= signatures.warn_days
+            ? ('warning' as const)
+            : ('default' as const),
+    });
+  }
   if (data.data_region !== null) {
     // The installation's own statement, read only; absent when blank (never "unknown").
     tiles.push({

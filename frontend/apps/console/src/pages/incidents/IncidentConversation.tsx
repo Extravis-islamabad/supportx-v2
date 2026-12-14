@@ -445,8 +445,14 @@ function EntryCard({
     );
   };
   const authorName = people[entry.created_by ?? '']?.display_name;
+  // A note with no author is the system's (a trigger's, REQ-RUL-010): "Automation", never
+  // "Someone" (QA P4-08). Mail from an unknown sender comes in as a reply, not a note.
   const author =
-    authorName === undefined ? t('conversation.someone') : shownName(authorName, hidden);
+    authorName !== undefined
+      ? shownName(authorName, hidden)
+      : entry.created_by === null && entry.kind === 'note'
+        ? t('conversation.automation')
+        : t('conversation.someone');
   const isPrivate = entry.visibility === 'private';
   const tone = entryTone(entry, mode === 'dark', token);
   const kindKey =

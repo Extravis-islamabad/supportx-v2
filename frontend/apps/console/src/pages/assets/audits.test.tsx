@@ -250,6 +250,36 @@ describe('asset audits (REQ-AST-042, 043)', () => {
     );
   });
 
+  it('QA P5-12: starting with no auditors says to add one, never a bare "required"', async () => {
+    window.history.pushState({}, '', `/assets/audits/${audit.id}`);
+    const fake = api(['tenant_admin'], {
+      [`GET /api/v1/assets/audits/${audit.id}`]: {
+        body: { ...audit, state: 'draft', auditors: [] },
+      },
+      [`POST /api/v1/assets/audits/${audit.id}/start`]: {
+        status: 422,
+        body: problem(422, 'validation_failed', {
+          errors: [
+            {
+              field: 'auditor_ids',
+              code: 'required',
+              message_key: 'errors.field.required',
+              params: {},
+            },
+          ],
+        }),
+      },
+    });
+    restore = fake.restore;
+    render(<App />);
+    await screen.findByTestId('audit-actions');
+    fireEvent.click(await screen.findByTestId('audit-start'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Start audit' }));
+    expect(await screen.findByText('Add at least one auditor before starting.')).toBeTruthy();
+    expect(screen.queryByText('This field is required.')).toBeNull();
+  });
+
   it('a closed audit is read-only: no marking, no scanning, no fixes', async () => {
     window.history.pushState({}, '', `/assets/audits/${audit.id}`);
     const closed = {

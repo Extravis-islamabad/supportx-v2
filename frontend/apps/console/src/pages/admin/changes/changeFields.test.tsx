@@ -40,6 +40,21 @@ afterEach(() => {
 });
 
 describe('Admin › Change fields › Field rules by stage (REQ-CHG-015)', () => {
+  it('QA P5-07: the change fields say "changes", never "incidents"', async () => {
+    const fake = consoleApi({
+      me: fakeSession({ roles: ['tenant_admin'] }),
+      routes: {
+        'GET /api/v1/changes/templates': { body: [TEMPLATE] },
+        'GET /api/v1/custom-fields': { body: [FIELD] },
+      },
+    });
+    restore = fake.restore;
+    window.history.pushState({}, '', '/admin/change-fields');
+    render(<App />);
+    expect(await screen.findByText(/Fields your organisation adds to changes\./)).toBeDefined();
+    expect(document.body.textContent).not.toContain('adds to incidents');
+  });
+
   it('sets "read-only from this stage on" and keeps the other rules as they were', async () => {
     const fake = consoleApi({
       me: fakeSession({ roles: ['tenant_admin'] }),

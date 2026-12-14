@@ -5,7 +5,7 @@ import { renderUi } from '../test/render';
 import { ActionBar } from './ActionBar';
 import { EditableValue, PropertyList } from './PropertyList';
 import { sectionsBeforeProperties } from './panelOrder';
-import { RecordHeader } from './RecordPage';
+import { PropertiesPanel, RecordHeader, RecordPage } from './RecordPage';
 
 // D-147 template A: the record page's properties, in-place editing, title and actions row.
 describe('template A (record page)', () => {
@@ -104,6 +104,20 @@ describe('template A (record page)', () => {
   });
 });
 
+describe('the record page card', () => {
+  it("leaves room under every tab's last item, never content on the card's bottom edge", () => {
+    // Haider, 2026-12-11: a conversation's last message touched the tabs card's bottom border.
+    renderUi(
+      <RecordPage header={<h1>INC-82</h1>} panel={<div />}>
+        <div data-testid="last-message">The last message</div>
+      </RecordPage>,
+    );
+    const tabsCard = screen.getByTestId('record-tabs-card');
+    expect(tabsCard.style.paddingBottom).toBe('16px');
+    expect(tabsCard.contains(screen.getByTestId('last-message'))).toBe(true);
+  });
+});
+
 describe('panel order (V-13)', () => {
   const card = (key: string, bare = false) => ({ key, title: key, children: null, bare });
   it('names a carded section that comes before Properties; a bare summary may lead', () => {
@@ -113,7 +127,38 @@ describe('panel order (V-13)', () => {
     expect(sectionsBeforeProperties([card('requester'), card('properties')])).toEqual([
       'requester',
     ]);
+    // The status and service level card leads on purpose (QA 12-12).
+    expect(sectionsBeforeProperties([card('status'), card('properties')])).toEqual([]);
     // A panel without Properties (a release's own cards) has no such rule.
     expect(sectionsBeforeProperties([card('release'), card('schedule')])).toEqual([]);
+  });
+});
+
+// QA 12-12: a section given `open` folds; its title is a real button that says whether it is open.
+describe('a foldable panel section', () => {
+  it('starts folded with open: false and opens on its title button', () => {
+    renderUi(
+      <PropertiesPanel
+        sections={[
+          {
+            key: 'sla',
+            title: 'Service level details',
+            open: false,
+            testId: 'sla',
+            children: 'Body',
+          },
+          { key: 'properties', title: 'Properties', testId: 'props', children: 'Fields' },
+        ]}
+      />,
+    );
+    const toggle = screen.getByTestId('sla-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('sla')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByTestId('sla-toggle').getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('sla').textContent).toBe('Body');
+    // A section without `open` is a plain card, with no toggle.
+    expect(screen.queryByTestId('props-toggle')).toBeNull();
+    expect(screen.getByTestId('props').textContent).toBe('Fields');
   });
 });

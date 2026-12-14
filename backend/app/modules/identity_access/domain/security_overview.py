@@ -48,6 +48,7 @@ class SecurityArea(StrEnum):
     SIGN_IN_EVENTS = "sign_in_events"
     VENDOR_SUPPORT = "vendor_support"  # WP-057 S4c (D-173)
     SIEM = "siem"  # D-181: audit streaming
+    MALWARE_SCANNING = "malware_scanning"  # D-220: the virus signatures' age
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,13 @@ class Choices:
     # Administrators whose role requires MFA but who have not enrolled yet (inside the grace
     # period, or past it and stopped at sign-in): counted once each, whatever roles they hold.
     admins_not_enrolled: int = 0
+    # D-220: the loaded virus signatures (loaded, unknown or not_answering), how many whole days
+    # since Talos built them (None unless loaded), and the platform's warning and critical ages.
+    # `not_checked` (the default): nothing gathered, so nothing to flag; the service always sets it.
+    signatures_state: str = "not_checked"
+    signatures_age_days: int | None = None
+    signatures_warn_days: int = 7
+    signatures_critical_days: int = 14
 
 
 def _expiry_flags(days_left: int | None) -> Iterable[Flag]:
@@ -208,6 +216,21 @@ def _count_flags(c: Choices) -> Iterable[Flag]:
             yield Flag(code, area, severity, count)
 
 
+def _signature_flags(c: Choices) -> Iterable[Flag]:
+    """D-220: never "fresh" without an age to judge by (lane B's condition 2)."""
+    area = SecurityArea.MALWARE_SCANNING
+    if c.signatures_state == "not_checked":
+        return
+    if c.signatures_state == "not_answering":
+        yield Flag("scanner_not_answering", area, SecuritySeverity.MEDIUM)
+    elif c.signatures_state != "loaded" or c.signatures_age_days is None:
+        yield Flag("signatures_unknown", area, SecuritySeverity.MEDIUM)
+    elif c.signatures_age_days >= c.signatures_critical_days:
+        yield Flag("signatures_very_stale", area, SecuritySeverity.HIGH, c.signatures_age_days)
+    elif c.signatures_age_days >= c.signatures_warn_days:
+        yield Flag("signatures_stale", area, SecuritySeverity.MEDIUM, c.signatures_age_days)
+
+
 def flags(c: Choices) -> list[Flag]:
     """Every weaker-than-recommended choice, most severe first (ties: the tiles' order)."""
     return sort_flags(
@@ -216,6 +239,7 @@ def flags(c: Choices) -> list[Flag]:
             *_count_flags(c),
             *_expiry_flags(c.sso_expiry_days_left),
             *_password_flags(c),
+            *_signature_flags(c),
         ]
     )
 

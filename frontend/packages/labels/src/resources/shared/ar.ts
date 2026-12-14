@@ -84,6 +84,7 @@ export const ar: LabelResource = {
     'توقفت الصفحة عن العمل. غالبًا ما تحل إعادة التحميل المشكلة. إذا تكرر ذلك، أرسل إلينا المرجع.',
   'crash.reload': 'إعادة تحميل الصفحة',
   'crash.title': 'حدث خطأ في هذه الصفحة',
+  'datetime.now': 'الآن',
   'datetime.time_zone_note': 'الأوقات حسب {{zone}}.',
   'dev.chart_aria': 'مخطط أعمدة لأعداد تذاكر تجريبية لكل يوم عمل.',
   'dev.chart_title': 'عرض توضيحي: التذاكر حسب اليوم',
@@ -456,6 +457,7 @@ export const ar: LabelResource = {
   'palette.placeholder_search': 'اكتب اسم صفحة أو رقم حادثة أو كلمات أو اسمًا…',
   'palette.searching': 'جارٍ البحث…',
   'palette.shortcut': 'Ctrl K',
+  'palette.shortcut_mac': '⌘ K',
   'palette.title': 'انتقال إلى',
   'product.name': 'SupportX',
   // Shell, errors, users, profile (WP-010)

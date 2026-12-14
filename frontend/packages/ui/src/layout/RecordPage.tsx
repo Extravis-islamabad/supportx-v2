@@ -1,4 +1,5 @@
-import { Flex, Tooltip, Typography, theme } from 'antd';
+import { DownOutlined, LeftOutlined, RightOutlined } from '@ant-design/icons';
+import { Button, Flex, Tooltip, Typography, theme } from 'antd';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useAppearance } from '../appearance';
@@ -202,7 +203,6 @@ export function PropertiesPanel({
   sections: PanelSection[];
   testId?: string;
 }) {
-  const { token } = theme.useToken();
   if (DEV) {
     const early = sectionsBeforeProperties(sections);
     if (early.length > 0) {
@@ -228,40 +228,86 @@ export function PropertiesPanel({
             {section.children}
           </div>
         ) : (
-          <section
-            key={section.key}
-            aria-labelledby={`panel-${section.key}`}
-            style={{
-              background: token.colorBgContainer,
-              border: `1px solid ${token.colorBorderSecondary}`,
-              borderRadius: token.borderRadius,
-              minWidth: 0,
-            }}
-          >
-            <div
-              style={{
-                padding: `${String(SPACE.sm)}px 14px`,
-                borderBottom: `1px solid ${token.colorBorderSecondary}`,
-              }}
-            >
-              <Typography.Title
-                level={2}
-                id={`panel-${section.key}`}
-                style={{ margin: 0, fontSize: TYPE.body, fontWeight: 600 }}
-              >
-                {section.title}
-              </Typography.Title>
-            </div>
-            <div
-              data-testid={section.testId}
-              style={{ padding: `${String(SPACE.xs)}px 14px 10px` }}
-            >
-              {section.children}
-            </div>
-          </section>
+          <PanelCard key={section.key} section={section} />
         ),
       )}
     </aside>
+  );
+}
+
+/**
+ * One carded section. With `open` given it can be folded: the title is a real button
+ * (aria-expanded), and `open: false` starts it folded (QA 12-12: the SLA details under the status
+ * card). Without `open` it is a plain card, as before.
+ */
+function PanelCard({ section }: { section: PanelSection }) {
+  const { token } = theme.useToken();
+  const { direction } = useAppearance();
+  const foldable = section.open !== undefined;
+  const [open, setOpen] = useState(section.open ?? true);
+  const bodyId = `panel-${section.key}-body`;
+  const titleStyle = { margin: 0, fontSize: TYPE.body, fontWeight: 600 };
+  return (
+    <section
+      aria-labelledby={`panel-${section.key}`}
+      style={{
+        background: token.colorBgContainer,
+        border: `1px solid ${token.colorBorderSecondary}`,
+        borderRadius: token.borderRadius,
+        minWidth: 0,
+      }}
+    >
+      <div
+        style={{
+          padding: `${String(SPACE.sm)}px 14px`,
+          borderBottom: open ? `1px solid ${token.colorBorderSecondary}` : undefined,
+        }}
+      >
+        <Typography.Title level={2} id={`panel-${section.key}`} style={titleStyle}>
+          {foldable ? (
+            <Button
+              type="text"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              data-testid={section.testId === undefined ? undefined : `${section.testId}-toggle`}
+              onClick={() => {
+                setOpen((v) => !v);
+              }}
+              icon={
+                // Folded points to the line's end: right in LTR, left in RTL.
+                open ? (
+                  <DownOutlined aria-hidden />
+                ) : direction === 'rtl' ? (
+                  <LeftOutlined aria-hidden />
+                ) : (
+                  <RightOutlined aria-hidden />
+                )
+              }
+              style={{
+                ...titleStyle,
+                height: 'auto',
+                padding: 0,
+                width: '100%',
+                justifyContent: 'flex-start',
+              }}
+            >
+              {section.title}
+            </Button>
+          ) : (
+            section.title
+          )}
+        </Typography.Title>
+      </div>
+      {open && (
+        <div
+          id={bodyId}
+          data-testid={section.testId}
+          style={{ padding: `${String(SPACE.xs)}px 14px 10px` }}
+        >
+          {section.children}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -339,7 +385,18 @@ export function RecordPage({ header, actions, alerts, children, panel, testId }:
             : { display: 'flex', flexDirection: 'column', gap: SPACE.md }
         }
       >
-        <main style={{ ...card, minWidth: 0, padding: `0 ${String(SPACE.sm)}px` }}>{children}</main>
+        {/* Room under the last item of every tab (Haider, 2026-12-11: a conversation's last
+            message touched the card's bottom border); the tab bar keeps its own top edge. */}
+        <main
+          data-testid="record-tabs-card"
+          style={{
+            ...card,
+            minWidth: 0,
+            padding: `0 ${String(SPACE.sm)}px ${String(SPACE.md)}px`,
+          }}
+        >
+          {children}
+        </main>
         <div
           data-testid={testId === undefined ? undefined : `${testId}-panel`}
           style={

@@ -1,5 +1,6 @@
-import { DatePicker, Space, Typography } from 'antd';
+import { Button, DatePicker, Space, Typography } from 'antd';
 import dayjs from 'dayjs';
+import { useState } from 'react';
 
 import { useAppearance, useLabel } from '../appearance';
 
@@ -39,13 +40,16 @@ export interface DateTimeFieldProps {
   disabled?: boolean;
   /** Hide the "times are in …" note (e.g. when a range shows it once). */
   hideZone?: boolean;
+  /** Offer "Now" in the picker (QA R2-5: a worklog's start); see below why not Ant Design's. */
+  now?: boolean;
 }
 
 /**
  * Date and time entry for every form (D-035): Ant Design's DatePicker in the user's profile time
  * zone, keyboard friendly and mirrored in RTL. Values in and out are ISO instants, so forms and
  * the API never see local time. The picker's own "Now" is hidden: it would use the browser's
- * clock, which may be in another zone than the profile.
+ * clock, which may be in another zone than the profile. With `now`, our own "Now" sets the
+ * current instant itself, which is the same moment in every zone.
  */
 export function DateTimeField({
   value,
@@ -54,9 +58,12 @@ export function DateTimeField({
   testId,
   disabled,
   hideZone,
+  now,
 }: DateTimeFieldProps) {
+  const t = useLabel();
   const zone = useTimeZone();
   const { dates } = useAppearance();
+  const [open, setOpen] = useState(false);
   return (
     <Space direction="vertical" size={2}>
       <DatePicker
@@ -70,6 +77,26 @@ export function DateTimeField({
         onChange={(picked) => {
           onChange(fromPicker(picked, zone));
         }}
+        open={now === true ? open : undefined}
+        onOpenChange={now === true ? setOpen : undefined}
+        renderExtraFooter={
+          now === true
+            ? () => (
+                <Button
+                  type="link"
+                  size="small"
+                  style={{ paddingInline: 0 }}
+                  onClick={() => {
+                    onChange(new Date().toISOString());
+                    setOpen(false);
+                  }}
+                  data-testid={testId === undefined ? undefined : `${testId}-now`}
+                >
+                  {t('datetime.now')}
+                </Button>
+              )
+            : undefined
+        }
         data-testid={testId}
         style={{ minWidth: 220 }}
       />
