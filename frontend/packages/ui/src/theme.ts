@@ -155,6 +155,16 @@ function themeFor(
     components.Table = { ...components.Table, colorTextDisabled: empty };
     components.List = { ...components.List, colorTextDisabled: empty };
   }
+  // A table wider than its pane marks the edge its rows scroll under with a shadow, drawn by Ant
+  // Design in `colorSplit`: about 6% black, too faint to see, so the last visible column read as
+  // cut mid-word with no cue (QA 12-14 R5-UX-18, every list; R4-17 on assets). A quarter of the
+  // text colour shows it in each mode. Tables only: borders use their own tokens.
+  const algorithms = [dense.algorithm].flat();
+  const dark = algorithms.includes(antdTheme.darkAlgorithm);
+  components.Table = {
+    ...components.Table,
+    colorSplit: dark ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.25)',
+  };
   return withShell({
     ...base,
     algorithm: dense.algorithm,

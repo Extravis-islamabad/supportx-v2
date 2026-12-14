@@ -1,0 +1,35 @@
+{
+  "_comment": "A canned MonetX for on-screen QA only (tests/dev_servers/monetx.py). Invented devices; no real data.",
+  "devices": [
+    {"id": "dev-rtr-01", "name": "QA core router", "kind": "router", "group": "Islamabad"},
+    {"id": "dev-sw-01", "name": "QA distribution switch", "kind": "switch", "group": "Islamabad"},
+    {"id": "dev-srv-01", "name": "QA payroll server", "kind": "server", "group": "Islamabad"},
+    {"id": "dev-srv-02", "name": "QA mail server", "kind": "server", "group": "Dubai"},
+    {"id": "dev-fw-01", "name": "QA edge firewall", "kind": "firewall", "group": "Dubai"}
+  ],
+  "links": [
+    {"id": "lnk-1", "from": "dev-fw-01", "to": "dev-rtr-01"},
+    {"id": "lnk-2", "from": "dev-rtr-01", "to": "dev-sw-01"},
+    {"id": "lnk-3", "from": "dev-sw-01", "to": "dev-srv-01"},
+    {"id": "lnk-4", "from": "dev-rtr-01", "to": "dev-srv-02"}
+  ],
+  "health": {
+    "dev-rtr-01": {"status": "down", "problem_count": 1},
+    "dev-sw-01": {"status": "warning", "problem_count": 0},
+    "dev-srv-01": {"status": "up", "problem_count": 0},
+    "dev-srv-02": {"status": "degraded", "problem_count": 0},
+    "dev-fw-01": {"status": "up", "problem_count": 0}
+  },
+  "problems": [
+    {
+      "id": "prb-1",
+      "version": 1,
+      "state": "open",
+      "severity": "critical",
+      "category": "availability",
+      "title": "QA core router unreachable",
+      "device_ids": ["dev-rtr-01"],
+      "groups": ["Islamabad"]
+    }
+  ]
+}
