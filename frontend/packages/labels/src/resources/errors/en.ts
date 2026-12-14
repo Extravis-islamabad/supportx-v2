@@ -264,6 +264,9 @@ export const en = {
     'A question on this approval is still open. Wait for the answer, or decide.',
   'errors.client_id_invalid': "Enter the sync app's application (client) ID.",
   'errors.closure_rules': 'Some things are needed before this can be done.',
+  'errors.cmdb_import_ambiguous_state': 'More than one state has this name: use its code.',
+  'errors.cmdb_import_unknown_impact': 'Use Low, Medium, High or Critical.',
+  'errors.cmdb_import_unknown_state': 'No state has this name or code.',
   'errors.command_in_flight':
     'This run is waiting on a step that would move to a different kind of step. Let it finish first.',
   'errors.config_version_not_found': 'That version is no longer kept.',

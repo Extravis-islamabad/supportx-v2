@@ -243,6 +243,9 @@ export const ar: LabelResource = {
     'لا يزال هناك سؤال مفتوح على هذه الموافقة. انتظر الإجابة، أو اتخذ القرار.',
   'errors.client_id_invalid': 'أدخل معرّف التطبيق (العميل) لتطبيق المزامنة.',
   'errors.closure_rules': 'هناك أمور مطلوبة قبل تنفيذ هذا الإجراء.',
+  'errors.cmdb_import_ambiguous_state': 'لأكثر من حالة هذا الاسم: استخدم رمزها.',
+  'errors.cmdb_import_unknown_impact': 'استخدم منخفض أو متوسط أو مرتفع أو حرج.',
+  'errors.cmdb_import_unknown_state': 'لا توجد حالة بهذا الاسم أو الرمز.',
   'errors.command_in_flight':
     'هذا التشغيل ينتظر خطوة ستنتقل إلى نوع آخر من الخطوات. دعها تنتهي أولًا.',
   'errors.config_version_not_found': 'لم تعد تلك النسخة محفوظة.',
