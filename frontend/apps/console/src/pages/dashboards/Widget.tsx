@@ -535,12 +535,20 @@ function KpiTile({
         : token.colorPrimary;
   return (
     <Flex vertical gap={6} style={{ width: '100%' }}>
-      {/* The measure's name only when the card's title is not already it (R5-UX-1). */}
-      {words.measure(result.entity, measure.code).name !== title && (
-        <span style={{ fontSize: TYPE.meta, fontWeight: 600, color: token.colorTextSecondary }}>
-          {words.measure(result.entity, measure.code).name}
-        </span>
-      )}
+      {/* The measure's name, unless the card's title is already it (R5-UX-1). Its line is kept
+          either way, so every tile's number sits at the same height (lane C's #940 review). */}
+      <span
+        aria-hidden={words.measure(result.entity, measure.code).name === title || undefined}
+        style={{
+          fontSize: TYPE.meta,
+          fontWeight: 600,
+          color: token.colorTextSecondary,
+          visibility:
+            words.measure(result.entity, measure.code).name === title ? 'hidden' : undefined,
+        }}
+      >
+        {words.measure(result.entity, measure.code).name}
+      </span>
       <Flex align="flex-end" justify="space-between" gap={8}>
         <Typography.Link
           onClick={onDrill}
