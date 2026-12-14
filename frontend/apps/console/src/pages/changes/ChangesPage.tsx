@@ -57,13 +57,13 @@ const OWN_WIDTHS = {
 // the table scrolls only when these minimums cannot fit (a phone).
 const FIT_MINS = {
   id: 100,
-  subject: 200,
+  subject: 190,
   path: 120,
   type: 120,
   risk: 100,
   stage: 140,
   status: 210,
-  updated: 140,
+  updated: 160,
 };
 // The engine's built-in views a change list offers (labels `work_item_view.*`); "all" sends none.
 // Pending approval: changes waiting at a stage's approval (acceptance, the plan, the CAB);

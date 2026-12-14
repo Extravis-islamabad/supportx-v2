@@ -74,19 +74,21 @@ const OWN_WIDTHS = {
 };
 // The selection column's width, counted in the table's least width.
 const SELECT_WIDTH = 48;
-// Fit the pane (QA 12-14 R5-UX-18): Status and Due keep their common values whole (Due was the
-// column cut: "Due in 2 d"), the subject and the item share the room left over, and the table
-// scrolls only when these minimums cannot fit (a phone).
+// Fit the pane (QA 12-14 R5-UX-18; lane C's #956 review): Status, Due and Priority ("P3 –
+// Medium") keep their common values whole, the subject and the item share the room left over,
+// and the table scrolls only when these minimums cannot fit (a phone). Nine columns at 1470: the
+// subject starts narrowest (it ends in "…" and takes the room left over), so the update time
+// shows whole (lane C: a cut date-time hides the part people scan for).
 const FIT_MINS = {
-  id: 100,
-  subject: 150,
-  item: 120,
+  id: 90,
+  subject: 110,
+  item: 110,
   status: 170,
-  priority: 100,
+  priority: 130,
   technician: 110,
   due: 160,
-  approval: 110,
-  updated: 130,
+  approval: 100,
+  updated: 160,
 };
 
 /** The view counts as tiles: the number large, the view's name below; pressing one filters. */

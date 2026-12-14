@@ -16,9 +16,25 @@ export function layerOn(side: Side, direction: Direction): '::before' | '::after
   return atInlineEnd ? '::after' : '::before';
 }
 
+/**
+ * The class that says a pinned column sits on `side`: rc-table names a pinned first column
+ * `has-fix-left` and a pinned last one `has-fix-right` whatever the direction, so in right to
+ * left the first (pinned "left") column is on the right. Lane C's #956 review: the selection
+ * column pinned at the start switched off the fade on the left in Arabic.
+ */
+export function pinnedOn(side: Side, direction: Direction): string {
+  const first = (side === 'left') === (direction === 'ltr');
+  return first ? 'ant-table-has-fix-left' : 'ant-table-has-fix-right';
+}
+
+/** The table's classes when rows hide on `side` and no pinned column covers that edge. */
+export function hidingOn(side: Side, direction: Direction): string {
+  return `.ant-table-ping-${side}:not(.${pinnedOn(side, direction)})`;
+}
+
 function rule(side: Side, direction: Direction): string {
   const scope = direction === 'rtl' ? '[dir="rtl"] ' : 'html:not([dir="rtl"]) ';
-  const table = `.ant-table-ping-${side}:not(.ant-table-has-fix-${side})`;
+  const table = hidingOn(side, direction);
   const towards = side === 'right' ? 'left' : 'right'; // opaque at the hidden edge
   return (
     `${scope}${table} .ant-table-container${layerOn(side, direction)} { width: 32px; ` +

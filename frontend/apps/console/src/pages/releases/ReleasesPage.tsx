@@ -70,13 +70,13 @@ const FIT_MINS = {
   type: 90,
   stage: 170,
   status: 170,
-  priority: 90,
-  manager: 130,
-  engineer: 130,
+  priority: 130,
+  manager: 150,
+  engineer: 150,
   version: 90,
   end: 130,
   tasks: 80,
-  updated: 130,
+  updated: 160,
 };
 // The release list's views (REQ-REL-055, Appendix A; labels `work_item_view.*`).
 const VIEWS = [

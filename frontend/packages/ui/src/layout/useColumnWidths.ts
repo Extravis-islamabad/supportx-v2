@@ -3,6 +3,9 @@ import { useState, type HTMLAttributes } from 'react';
 import { useListSetting, useSaveListSetting, type ListKind } from '@supportx/api-client';
 
 import { fitColumns } from './fitColumns';
+
+/** What `fit` leaves free of the pane: the table's own borders and the rounding of widths. */
+const FIT_SLACK = 8;
 import { ResizableHeader, type ResizableHeaderProps } from './ResizableHeader';
 
 /**
@@ -63,7 +66,9 @@ export function useColumnWidths({
             grow: fit.grow?.[key] ?? 0,
             fixed: saved.get(key) ?? undefined,
           })),
-          fit.pane,
+          // A little slack for the table's borders and rounding (lane C's #956 review: the
+          // columns summed to the pane, yet it scrolled 4 px).
+          fit.pane === null ? null : fit.pane - FIT_SLACK,
           fit.extra ?? 0,
         );
   const savedWidth = (key: string) => saved.get(key) ?? fitted?.widths[key] ?? defaults[key];
