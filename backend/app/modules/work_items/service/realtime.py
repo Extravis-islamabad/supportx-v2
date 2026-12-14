@@ -49,7 +49,7 @@ from app.modules.work_items.infra.models import (
     WorkItemTask,
     WorkItemTimer,
 )
-from app.modules.work_items.service import portal
+from app.modules.work_items.service import portal_access
 from app.modules.work_items.service.access import MANAGE_DELEGATIONS, RESOURCE
 from app.modules.work_items.service.surveys import VIEW_RESULTS
 from app.shared.events import EventEnvelope
@@ -136,7 +136,7 @@ async def _portal_channel(request: ChannelRequest) -> ChannelAccess | None:
         record_id = uuid.UUID(request.channel.key or "")
     except ValueError:
         return None
-    if not await portal.hears(request.session, request.subject, record_id):
+    if not await portal_access.hears(request.session, request.subject, record_id):
         return None
     return ChannelAccess(presence=False)
 
