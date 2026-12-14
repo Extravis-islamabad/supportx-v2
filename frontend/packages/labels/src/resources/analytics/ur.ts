@@ -110,7 +110,7 @@ export const ur: LabelResource = {
   'dashboard_widget.open_by_technician': 'تکنیکی ماہر کے لحاظ سے کھلے',
   'dashboard_widget.open_by_technician.description':
     'کھلے واقعات بلحاظ تکنیکی ماہر، حالت کے مطابق تقسیم۔',
-  'dashboard_widget.overdue': 'تاخیر شدہ',
+  'dashboard_widget.overdue': 'تمام تاخیر شدہ',
   'dashboard_widget.overdue.description': 'کھلے واقعات جو حل کی مقررہ مدت سے گزر چکے ہیں۔',
   'dashboard_widget.overdue_list': 'تاخیر شدہ فہرست',
   'dashboard_widget.overdue_list.description':
