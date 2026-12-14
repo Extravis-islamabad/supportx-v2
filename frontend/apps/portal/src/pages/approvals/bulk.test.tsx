@@ -69,9 +69,9 @@ describe('portal approvals inbox (WP-032)', () => {
     restore = fake.restore;
     render(<App />);
     expect(await screen.findByTestId('portal-approval-delegated-SR-3')).toBeDefined();
-    // QA10-P2-06: what is asked opens read-only before deciding.
+    // QA10-P2-06: what is asked opens read-only before deciding, in the Approvals context (R4-2).
     expect(screen.getByTestId('portal-approval-open-SR-3').getAttribute('href')).toBe(
-      `/service-requests/${pending(3).record_id}`,
+      `/service-requests/${pending(3).record_id}?from=approvals`,
     );
     fireEvent.click(screen.getByTestId('portal-approvals-pick-all'));
     fireEvent.click(screen.getByTestId('portal-approvals-approve-picked'));

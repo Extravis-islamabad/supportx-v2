@@ -138,7 +138,12 @@ from app.modules.work_items.domain.stages import (
     required_to_leave,
     stages_left,
 )
-from app.modules.work_items.domain.templates import PickList, clean_impact_details, is_custom
+from app.modules.work_items.domain.templates import (
+    REJECTED_BY_APPROVAL,
+    PickList,
+    clean_impact_details,
+    is_custom,
+)
 from app.modules.work_items.domain.types import (
     DESCRIPTION_MAX,
     SERVICE_REQUEST,
@@ -4078,8 +4083,12 @@ async def system_stage_move(  # noqa: PLR0913 - the move and its context, explic
     target: str,
     source: Source,
     reason_text: str | None = None,
+    given: closing.MoveInput | None = None,
 ) -> WorkItem:
-    """The approvals code's entry point: the only one that may set a system status (§2)."""
+    """The approvals code's entry point: the only one that may set a system status (§2).
+
+    `given`: what the move closes with; an approval rejection brings its own closure code.
+    """
     return await _stage_move(
         session,
         wtype,
@@ -4090,6 +4099,7 @@ async def system_stage_move(  # noqa: PLR0913 - the move and its context, explic
         reason_text=reason_text,
         source=source,
         subject=None,
+        given=given or closing.MoveInput(),
     )
 
 
@@ -6285,8 +6295,17 @@ async def decided_move(  # noqa: PLR0913 - the move and what the approval decide
     changes["approval_status"] = approval_status
     if assigning:
         changes["technician_id"] = technician_id
+    closes = (
+        action == WorkItemAction.REJECT
+        and cat.lifecycle_for(record).category(target) == StatusCategory.CLOSED
+    )
+    if closes:  # every closed record says why it closed (the coordinator, 2026-12-11)
+        changes["closure_code"] = REJECTED_BY_APPROVAL
+    old_code = record.closure_code
     updated = await _update(session, record, record.version, changes)
     extra = [Change("approval_status", old_approval, approval_status)]
+    if closes:
+        extra.append(Change("closure_code", old_code, REJECTED_BY_APPROVAL))
     if assigning:
         extra.append(
             Change(

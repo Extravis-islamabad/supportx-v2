@@ -1436,3 +1436,70 @@ describe('console: the release list (WP-058b S5a)', () => {
     });
   });
 });
+
+describe('the release panel (QA 12-12 R2-10, the #914 pattern)', () => {
+  const MANAGER = '01a1a2b3-0000-7000-8000-0000000c0001';
+  const role = (code: string, userIds: string[]) => ({
+    code,
+    disabled: false,
+    from_record: false,
+    group_ids: [],
+    labels: null,
+    single: true,
+    system: true,
+    user_ids: userIds,
+  });
+
+  it('status, priority and approval as tags; risk, type and version with icons; the manager with an avatar', async () => {
+    api({
+      [`GET /api/v1/releases/${REL_ID}/details`]: {
+        body: {
+          work_item_id: REL_ID,
+          version: 7,
+          release_type: 'major',
+          risk: 'low',
+          release_version: '4.2.0',
+          build_ref: null,
+          release_reason: null,
+          release_notes: null,
+          scheduled_start: null,
+          scheduled_end: null,
+          actual_start: null,
+          actual_end: null,
+          release_manager_id: MANAGER,
+          release_engineer_id: null,
+        },
+      },
+      [`GET /api/v1/releases/${REL_ID}/roles`]: {
+        body: {
+          version: 7,
+          people: { [MANAGER]: 'Nadia Iqbal' },
+          roles: [role('release_manager', [MANAGER]), role('release_engineer', [])],
+        },
+      },
+    });
+    window.history.pushState({}, '', `/releases/${REL_ID}`);
+    render(<App />);
+
+    const status = await screen.findByTestId('release-panel-status');
+    // A pending approval: the status reads amber, as the header's chip.
+    await waitFor(() => {
+      expect(within(status).getByTestId('release-glance-status').getAttribute('data-tone')).toBe(
+        'warning',
+      );
+    });
+    expect(within(status).getByTestId('inc-priority')).toBeDefined();
+
+    const props = await screen.findByTestId('release-props');
+    await waitFor(() => {
+      expect(within(props).getByTestId('release-panel-risk').getAttribute('data-tone')).toBe(
+        'success',
+      );
+    });
+    expect(props.textContent).toContain('4.2.0');
+    const manager = await within(props).findByTestId('release-panel-release_manager');
+    expect(manager.textContent).toContain('Nadia Iqbal');
+    // No engineer named: no row, never "Not set" (D-155).
+    expect(within(props).queryByTestId('release-panel-release_engineer')).toBeNull();
+  });
+});

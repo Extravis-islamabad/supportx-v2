@@ -387,6 +387,11 @@ class Settings(BaseSettings):
     # licensing.entitlement.changed event, the TTL only bounds staleness if an event is lost.
     entitlement_cache_ttl_seconds: int = Field(default=300, ge=0, le=86400)
 
+    # Release flags (ADR-058, §16.1): which unfinished work is shown yet, as a JSON object of
+    # {code: bool} from the Helm value `releaseFlags`. Never licensing, never deployment-mode
+    # branching; codes the registry doesn't know are ignored (app/shared/release_flags).
+    release_flags: dict[str, bool] = Field(default_factory=dict)
+
     # Realtime (WP-011, docs/architecture/realtime.md). The API signs Centrifugo connection and
     # subscription tokens with `centrifugo_token_secret` (HS256, same key Centrifugo verifies);
     # the fan-out worker and revocation call Centrifugo's server API at `centrifugo_api_url`.

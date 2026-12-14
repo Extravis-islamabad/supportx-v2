@@ -37,6 +37,17 @@ describe('QA6-SH-01: the top bar names the role, not the user type', () => {
     );
     expect(screen.getByTestId('user-role').textContent).toBe('Tenant administrator');
   });
+
+  it('QA 12-13 C-17: the top bar stays in view while the page scrolls', () => {
+    render(
+      <AppearanceProvider>
+        <AppHeader appName="app.console.name" session={fakeSession()} onLogout={() => undefined} />
+      </AppearanceProvider>,
+    );
+    const bar = screen.getByRole('banner');
+    expect(bar.style.position).toBe('sticky');
+    expect(bar.style.top).toBe('0px');
+  });
 });
 
 function Notify() {

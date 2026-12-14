@@ -24,6 +24,7 @@ import type { UsersQuery } from './users';
 export const queryKeys = {
   session: ['auth', 'me'] as const,
   entitlements: ['entitlements'] as const,
+  releaseFlags: ['release-flags'] as const,
   entitlementsPaused: ['entitlements', 'paused'] as const, // ADR-055: the read-only banner's list
   health: ['system', 'health'] as const,
   eventDelivery: ['system', 'event-delivery'] as const,
