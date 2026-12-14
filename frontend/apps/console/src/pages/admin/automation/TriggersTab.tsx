@@ -480,6 +480,7 @@ function TriggerEditor({
                 edit({ conditions });
               }}
               allowOp={triggerOp}
+              recordType={recordType}
             />
           </Form.Item>
           <Form.Item
