@@ -69,6 +69,30 @@ def test_image_values_pin_each_image_by_digest() -> None:
 
 
 @pytest.mark.parametrize(
+    "registry", ["localhost:5000", "mirror.example.com:443/team/sx", "10.0.0.5:30500"]
+)
+def test_image_values_take_a_registry_with_a_port(registry: str) -> None:
+    # Lane A's trial 6: a local registry on another port was refused.
+    refs = [f"{registry}/supportx-onprem-{name}@{DIGEST}" for name in ("backend", "worker", "web")]
+    found = image_values.values(refs)
+    assert found["images"]["web"]["repository"] == f"{registry}/supportx-onprem-web"
+
+
+@pytest.mark.parametrize(
+    "web",
+    [
+        f"localhost:5000:1/supportx-onprem-web@{DIGEST}",
+        f"localhost/path:5000/supportx-onprem-web@{DIGEST}",
+        f"localhost:/supportx-onprem-web@{DIGEST}",
+    ],
+    ids=["two ports", "a port in the path", "an empty port"],
+)
+def test_image_values_refuse_a_port_anywhere_else(web: str) -> None:
+    with pytest.raises(SystemExit):
+        image_values.values([*_refs()[:2], web])
+
+
+@pytest.mark.parametrize(
     "lines",
     [
         _refs()[:2],
