@@ -68,6 +68,11 @@ function valueTooltip(format: KitInput['format']) {
     : (value: unknown) => (typeof value === 'number' ? format(value) : '');
 }
 
+/** Whether every value is a whole number (or missing): the axis then ticks in whole steps. */
+function integral(series: KitInput['series']): boolean {
+  return series.every((s) => s.values.every((v) => v === null || Number.isInteger(v)));
+}
+
 /** The ECharts option for `input` (ECharts' own theme and RTL are applied by `<Chart>`). */
 export function kitOption(input: KitInput): EChartsCoreOption {
   const format = valueTooltip(input.format);
@@ -147,7 +152,13 @@ export function kitOption(input: KitInput): EChartsCoreOption {
             overflow: 'truncate',
           },
     },
-    yAxis: { type: 'value', axisLabel: format ? { formatter: format } : undefined },
+    yAxis: {
+      type: 'value',
+      axisLabel: format ? { formatter: format } : undefined,
+      // Counts tick in whole numbers: never "0.5 releases" (QA 12-14 R4-21). Any fraction in
+      // the data (a rate, a mean) keeps ECharts' own ticks.
+      minInterval: integral(input.series) ? 1 : undefined,
+    },
     series: input.series.map((s) => ({
       name: s.name,
       type: line ? 'line' : 'bar',
