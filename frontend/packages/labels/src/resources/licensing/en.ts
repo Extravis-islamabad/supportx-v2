@@ -22,7 +22,7 @@ export const en = {
   'feature.ai_agents': 'AI Agents',
   'feature.ai_assist': 'AI Assist',
   'feature.assets': 'IT Asset Management',
-  'feature.catalog': 'Service Catalog',
+  'feature.catalog': 'Service Catalogue',
   'feature.change': 'Change Management',
   'feature.cmdb': 'Configuration Management Database',
   'feature.compliance_packs': 'Compliance Packs',

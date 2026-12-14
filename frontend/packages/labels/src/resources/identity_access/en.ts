@@ -809,9 +809,9 @@ export const en = {
   'permission.branding.manage': 'Manage branding',
   'permission.branding.manage.description':
     "Change the logo, colours and names shown on the console, portal, sign-in page and emails, and the organisation's own addresses.",
-  'permission.catalog_items.manage': 'Manage the service catalog',
+  'permission.catalog_items.manage': 'Manage the service catalogue',
   'permission.catalog_items.manage.description':
-    'Add and change catalog categories and items: their forms, approval and fulfilment.',
+    'Add and change catalogue categories and items: their forms, approval and fulfilment.',
   'permission.changes.add_note': 'Add private notes on changes',
   'permission.changes.add_note.description': 'Write staff-only notes on changes.',
   'permission.changes.approve': 'Approve changes',
@@ -1308,7 +1308,7 @@ export const en = {
   'permission_module.audit': 'Audit log',
   'permission_module.automation': 'Automation',
   'permission_module.branding': 'Branding',
-  'permission_module.catalog_items': 'Service catalog',
+  'permission_module.catalog_items': 'Service catalogue',
   'permission_module.changes': 'Changes',
   'permission_module.cmdb': 'CMDB',
   'permission_module.config': 'Configuration',
